@@ -215,6 +215,7 @@
         "notesTitle": "Department notes",
         "participants": "The data notice tells participants that a project briefing guides the questions; they do not see the text itself. It goes to Anthropic with every request of an interview. A running interview keeps the briefing it started with.",
         "placeholder": "# Project\nGoal, company, sites, vocabulary, known systems, focus areas …",
+        "reloadError": "The project briefing could not be reloaded. Your input is kept.",
         "reset": "Reset",
         "resetConfirm": "Reset",
         "resetDescription": "The briefing and every department note are emptied. The earlier versions stay in the list and can be restored.",
@@ -371,6 +372,7 @@
         "used": "Used"
       },
       "provider": "An interview sends the following data to {{provider}}:",
+      "reloadError": "The settings could not be reloaded. Your input is kept.",
       "reserved": "Reserved tokens",
       "retention": "Invitations and retention",
       "retentionHint": "Started and paused interviews use the other configured deadlines below. Those are read-only here.",

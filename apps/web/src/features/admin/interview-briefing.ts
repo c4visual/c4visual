@@ -90,7 +90,9 @@ export async function readBriefingFile(
   file: File,
 ): Promise<{ readonly text: string } | { readonly error: BriefingFileError }> {
   if (!/\.(md|txt)$/i.test(file.name)) return { error: "type" };
-  if (file.size > INTERVIEW_BRIEFING_MAX_BYTES + 3) return { error: "size" };
+  // Only a cap on what is read: CRLF line ends and a byte order mark count here but not in the
+  // stored text, which is checked once normalised below.
+  if (file.size > 2 * INTERVIEW_BRIEFING_MAX_BYTES + 3) return { error: "size" };
   let bytes: ArrayBuffer;
   try {
     bytes = await file.arrayBuffer();

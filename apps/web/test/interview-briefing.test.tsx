@@ -116,11 +116,14 @@ function briefingServer(options: { readonly failWrite?: boolean } = {}) {
     kept.set(current.version, current);
     return json(200, state());
   };
+  /** What fails from now on: the writes, the briefing's reload. */
+  const failing = { write: options.failWrite ?? false, read: false };
   const routes = (request: ApiRequest) => {
     if (request.url === API && request.method === "GET") return json(200, SETTINGS);
     if (!request.url.startsWith(BRIEFING)) return undefined;
     requests.push(request);
-    if (request.method !== "GET" && options.failWrite)
+    if (request.method !== "GET" && failing.write) return apiErrorResponse(500, "internal_error");
+    if (request.method === "GET" && request.url === BRIEFING && failing.read)
       return apiErrorResponse(500, "internal_error");
     if (request.url === BRIEFING) {
       if (request.method === "GET") return json(200, state());
@@ -141,7 +144,12 @@ function briefingServer(options: { readonly failWrite?: boolean } = {}) {
     if (request.method === "GET") return json(200, found);
     return undefined;
   };
-  return { routes, requests, writes: () => requests.filter((item) => item.method !== "GET") };
+  return {
+    routes,
+    requests,
+    failing,
+    writes: () => requests.filter((item) => item.method !== "GET"),
+  };
 }
 
 async function openPage(
@@ -275,6 +283,9 @@ describe("the project briefing on Administration · KI-Assistent", () => {
     load(new File(["a".repeat(20_001)], "lang.txt"));
     await shown(() => screen.queryByText("Die Datei ist größer als 20.000 Bytes."));
     expect(briefingField().value).toBe("# Titel\nZeile zwei\n");
+    // A Windows file counts once its line ends are LF: 24.000 bytes on disk, 18.000 stored.
+    load(new File(["ab\r\n".repeat(6000)], "windows.txt"));
+    await holds(() => briefingField().value === "ab\n".repeat(6000));
     expect(screen.getByRole("button", { name: "Datei laden …" })).toBeTruthy();
     expect(server.writes()).toEqual([]);
   });
@@ -333,6 +344,74 @@ describe("the project briefing on Administration · KI-Assistent", () => {
     expect(within(screen.getByRole("table")).getAllByRole("row")[1]?.textContent).toContain(
       "aus Version 2 wiederhergestellt",
     );
+  });
+
+  test("a failed background reload keeps the form and the draft and offers another try", async () => {
+    const { user, server, queryClient } = await openPage();
+    await user.click(briefingField());
+    await user.paste(" Ergänzung");
+    server.failing.read = true;
+    await queryClient.refetchQueries({ queryKey: ["admin", "interviewBriefing"], exact: true });
+    await shown(() =>
+      screen.queryByText(
+        "Das Projektbriefing konnte nicht neu geladen werden. Ihre Eingaben bleiben erhalten.",
+      ),
+    );
+    expect(briefingField().value).toBe(`${V3.briefing} Ergänzung`);
+    server.failing.read = false;
+    const panel = briefingField().closest("section") as HTMLElement;
+    await user.click(within(panel).getByRole("button", { name: "Erneut versuchen" }));
+    await holds(() => screen.queryByText(/konnte nicht neu geladen werden/) === null);
+    expect(briefingField().value).toBe(`${V3.briefing} Ergänzung`);
+  });
+
+  test("each failed action shows only its own error", async () => {
+    const { user } = await openPage({ failWrite: true });
+    const saveError =
+      "Das Projektbriefing konnte nicht gespeichert werden. Ihre Eingaben bleiben erhalten.";
+    const restoreError =
+      "Die Version konnte nicht wiederhergestellt werden. Versuchen Sie es erneut.";
+    await user.click(briefingField());
+    await user.paste(" Ergänzung");
+    await user.click(screen.getByRole("button", { name: "Briefing speichern" }));
+    await shown(() => screen.queryByText(saveError));
+
+    // A version opened after a failed save shows no restore error, nor the save's.
+    await user.click(screen.getByRole("button", { name: "Version 2 ansehen" }));
+    let dialog = await screen.findByRole("dialog", { name: "Projektbriefing · Version 2" });
+    await shown(() => within(dialog).queryByText(/Zweite Fassung\./));
+    expect(within(dialog).queryByRole("alert")).toBeNull();
+    await user.click(
+      within(dialog).getByRole("button", { name: "Diese Version wiederherstellen" }),
+    );
+    await shown(() => within(dialog).queryByText(restoreError));
+    await user.click(within(dialog).getByRole("button", { name: "Schließen" }));
+    await holds(() => screen.queryByRole("dialog") === null);
+    expect(screen.queryByText(restoreError)).toBeNull();
+    expect(screen.queryByText(saveError)).toBeNull();
+
+    // A failed reset shows in its dialog only, never as a save error once the dialog is gone.
+    await user.click(screen.getByRole("button", { name: "Zurücksetzen" }));
+    dialog = await screen.findByRole("dialog", { name: "Projektbriefing zurücksetzen?" });
+    expect(within(dialog).queryByRole("alert")).toBeNull();
+    await user.click(within(dialog).getByRole("button", { name: "Zurücksetzen" }));
+    await shown(() => within(dialog).queryByText(saveError));
+    await user.click(within(dialog).getByRole("button", { name: "Zurück" }));
+    await holds(() => screen.queryByRole("dialog") === null);
+    expect(screen.queryByText(saveError)).toBeNull();
+  });
+
+  test("after a reset the focus goes to the status, since „Zurücksetzen“ is disabled", async () => {
+    const { user } = await openPage();
+    await user.click(screen.getByRole("button", { name: "Zurücksetzen" }));
+    const dialog = await screen.findByRole("dialog", { name: "Projektbriefing zurücksetzen?" });
+    await user.click(within(dialog).getByRole("button", { name: "Zurücksetzen" }));
+    const status = await shown(() => screen.queryByText("Projektbriefing zurückgesetzt."));
+    await holds(() => screen.queryByRole("dialog") === null);
+    await holds(() => document.activeElement === status);
+    expect(
+      (screen.getByRole("button", { name: "Zurücksetzen" }) as HTMLButtonElement).disabled,
+    ).toBe(true);
   });
 
   test("speaks English", async () => {
