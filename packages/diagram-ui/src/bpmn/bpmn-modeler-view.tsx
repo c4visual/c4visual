@@ -383,13 +383,13 @@ export function BpmnModelerView({
         carriedDirty.current = carry?.xml !== undefined;
         await modeler.importXML(carry?.xml ?? xml);
         if (!current) return;
-        if (viewbox === undefined) {
+        // A viewbox is kept only on its own plane: when the import no longer has that plane (a
+        // sub-process expanded or removed), the main plane gets its first fit instead.
+        if (viewbox !== undefined && showRoot(modeler, canvas, root)) canvas.viewbox(viewbox);
+        else {
           fitPending.current = firstFit(modeler, canvas, host, initialMinimum.current)
             ? undefined
             : "first";
-        } else {
-          showRoot(modeler, canvas, root);
-          canvas.viewbox(viewbox);
         }
         shown.current = true;
         loaded.current = modeler;
@@ -645,13 +645,20 @@ function shownRoot(canvas: CanvasService): string | undefined {
   return typeof root?.id === "string" ? root.id : undefined;
 }
 
-/** Shows the plane of the root `id` again after an import, when the diagram still has it. */
-function showRoot(instance: BpmnJsInstance, canvas: CanvasService, id: string | undefined): void {
-  if (id === undefined) return;
+/**
+ * Shows the plane of the root `id` again after an import. False when the diagram no longer has
+ * that plane (the main plane stays shown); without an id the main plane counts as it.
+ */
+function showRoot(
+  instance: BpmnJsInstance,
+  canvas: CanvasService,
+  id: string | undefined,
+): boolean {
+  if (id === undefined) return true;
   const root = instance.get<ElementRegistryService>("elementRegistry").get(id);
-  if (root === undefined || root === canvas.getRootElement()) return;
-  if (canvas.findRoot(id) !== root) return;
-  canvas.setRootElement(root);
+  if (root === undefined || canvas.findRoot(id) !== root) return false;
+  if (root !== canvas.getRootElement()) canvas.setRootElement(root);
+  return true;
 }
 
 function isSelectable(element: ViewerElement): boolean {

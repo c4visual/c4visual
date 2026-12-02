@@ -124,7 +124,9 @@ The bpmn-js `Modeler` with BpmnView's badges, findings, markers and legend (the 
   contracts, never evidence of native font geometry or appearance.
 - **Re-import only when `xml` changes;** the first import fits the diagram, later ones (the saved
   XML coming back) keep the plane shown and its viewbox: every bpmn-js import shows the main plane,
-  so the view sets the carried root (`<id>_plane`) again first, when the diagram still has it. `tasks`, `highlighted` and `selection` update in place.
+  so the view sets the carried root (`<id>_plane`) again first, when the diagram still has it.
+  An import without that plane (the sub-process expanded or removed) gets the main plane's first
+  fit instead of the old plane's pan and zoom. `tasks`, `highlighted` and `selection` update in place.
 - **First fit beside the palette (`modeler-fit.ts`):** the first import (or the first size
   of a view mounted hidden, after `canvas.resized()` so the palette has its columns) fits with
   `fitBesidePalette`, not diagram-js's `fit-viewport`: the whole diagram, centred, at most scale 1,

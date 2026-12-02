@@ -603,6 +603,41 @@ describe("BpmnModelerView fits beside the palette", () => {
     expect(selected.map(({ id }) => id)).toEqual(["Task_Sichten"]);
   });
 
+  test("a new import without the drilled-in plane fits the main plane instead of keeping that plane's viewbox", async () => {
+    const { container, modeler, canvas, sized, resize, rerender } = await hiddenModeler({
+      xml: collapsedSubProcessXml,
+    });
+    sized(DESKTOP);
+    layOut(container, DESKTOP);
+    await resize();
+    const fitted = canvas.viewbox();
+    const registry = modeler.get<ElementRegistryService>("elementRegistry");
+    await act(async () => {
+      canvas.setRootElement(registry.get("Sub_Pruefen_plane"));
+      canvas.zoom(1.5);
+      canvas.scroll({ dx: -400, dy: -300 });
+    });
+    const navigated = canvas.viewbox();
+    expect(navigated.scale).not.toBeCloseTo(fitted.scale);
+
+    // The saved XML comes back with the sub-process turned into a task: its plane is gone.
+    const flat = collapsedSubProcessXml
+      .replace(
+        /<bpmn:subProcess id="Sub_Pruefen" name="Ware prüfen">[\s\S]*?<\/bpmn:subProcess>/,
+        '<bpmn:task id="Sub_Pruefen" name="Ware prüfen" />',
+      )
+      .replace(/<bpmndi:BPMNDiagram id="Diagram_Pruefen">[\s\S]*?<\/bpmndi:BPMNDiagram>/, "")
+      .replace(' isExpanded="false"', "");
+    expect(flat).not.toContain("Diagram_Pruefen");
+    await rerender({ xml: flat });
+    expect((canvas.getRootElement() as ViewerElement).id).toBe("Process_Pruefung");
+    // The main plane's own first fit, not the old plane's pan and zoom.
+    const shown = canvas.viewbox();
+    expect(shown.scale).toBeCloseTo(fitted.scale);
+    expect(shown.x).toBeCloseTo(fitted.x);
+    expect(shown.y).toBeCloseTo(fitted.y);
+  });
+
   test("without a laid-out palette (jsdom) the first fit is diagram-js's own", async () => {
     const { canvas, sized, resize } = await hiddenModeler();
     sized(DESKTOP);
