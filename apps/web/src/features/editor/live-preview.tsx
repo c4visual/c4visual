@@ -130,7 +130,8 @@ export function LivePreview(props: LivePreviewProps) {
     target === undefined
       ? undefined
       : graph !== undefined && selection !== null
-        ? (itemElement(graph, selection) ?? target.key)
+        ? // A line drawn for several interfaces stands for the declaration when it is one of them.
+          (itemElement(graph, selection, target.key) ?? target.key)
         : target.key;
 
   const togglePin = () => {

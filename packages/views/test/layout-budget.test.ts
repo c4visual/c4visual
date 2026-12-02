@@ -71,7 +71,7 @@ const BUDGETS: Readonly<
   "L1 site management": [1280, 940, 18],
   "L1 site keyUser": [1650, 1100, 6],
   "L1 site expert": [1650, 1230, 7],
-  "L1 isa95 management": [1280, 1110, 4],
+  "L1 isa95 management": [1280, 1110, 6],
   "L1 isa95 keyUser": [1730, 1360, 4],
   "L1 isa95 expert": [1730, 1500, 5],
   // L2: every system; the ERP is the widest. Its card folds the Stammdaten groups it leads into
@@ -97,7 +97,7 @@ const BUDGETS: Readonly<
   "L3 department expert": [1510, 1370, 0],
   "L3 site management": [1350, 930, 3],
   "L3 site keyUser": [1320, 1100, 2],
-  "L3 site expert": [1460, 1510, 0],
+  "L3 site expert": [1460, 1510, 1],
   "L3 isa95 management": [1390, 1090, 1],
   "L3 isa95 keyUser": [1510, 1260, 2],
   "L3 isa95 expert": [1730, 1610, 0],

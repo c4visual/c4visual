@@ -67,7 +67,8 @@ the design's 216–360 px; the list under it keeps its height.
   (`dl`, 104px labels, `shrink-0`): "Auswahl" (`editor.preview.selection`) with the selection's
   DSL path, then its `facts` (`explore.element.fact.*` labels, a property by its key). The
   selection is `drawnItem(graph, target.selection)` of `@c4visual/views` until a click picks
-  another; the list is of `itemElement(graph, selection)`. Texts are `editor.preview.*` in German
+  another; the list is of `itemElement(graph, selection, target.key)` (the declaration, when the
+  selected line is drawn for it among other interfaces). Texts are `editor.preview.*` in German
   and English.
 - **Theme:** `isDarkTheme(vscode.window.activeColorTheme.kind)`: dark and high contrast take the
   dark tokens (`class="dark"` on `<html>`, in the page and on every `onDidChangeActiveColorTheme`);

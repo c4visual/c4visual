@@ -32,6 +32,10 @@ const FILES = new Map([
       "  protocol rest",
       "}",
       "",
+      'interface crm_erp_bestellung crm -> erp "Bestellungen" {',
+      "  protocol rest",
+      "}",
+      "",
       'actor kunde "Kunde" {',
       "  uses crm",
       "}",
@@ -42,6 +46,8 @@ const FILES = new Map([
 
 let crm: PreviewGraph;
 let angebot: PreviewGraph;
+/** The second interface CRM → ERP, drawn inside the first one's line. */
+let bestellung: PreviewGraph;
 /** The company landscape of the actor (L0): systems without an owner in "Ohne Eigentümer". */
 let kunde: PreviewGraph;
 /** The same, "Ohne Eigentümer" collapsed. */
@@ -59,6 +65,7 @@ beforeAll(async () => {
   };
   crm = await view("element:crm");
   angebot = await view("interface:crm_erp_angebot");
+  bestellung = await view("interface:crm_erp_bestellung");
   kunde = await view("element:kunde");
   kundeCollapsed = await view("element:kunde", ["group:unowned"]);
 });
@@ -166,6 +173,19 @@ describe("the preview webview", () => {
       ["Nach", "ERP"],
     ]);
     expect(facts()).toContainEqual(["Protokoll", "REST"]);
+  });
+
+  test("an interface drawn inside another's line lists its own details", () => {
+    start();
+    receive({ type: "state", state: { view: bestellung, pinned: false } });
+    // One line for both interfaces CRM → ERP, under the first one's id.
+    expect(
+      document.querySelector('.react-flow__edge[data-id="edge:interface:crm_erp_bestellung"]'),
+    ).toBeNull();
+    expect(
+      document.querySelector('.react-flow__edge[data-id="edge:interface:crm_erp_angebot"]'),
+    ).not.toBeNull();
+    expect(facts()[0]).toEqual(["Auswahl", "crm_erp_bestellung"]);
   });
 
   test("a click on the canvas lists the clicked element's details", () => {
