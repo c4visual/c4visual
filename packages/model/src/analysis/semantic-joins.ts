@@ -53,7 +53,7 @@ import type { DataField } from "../types/data";
 import type { DataPath } from "../types/measure";
 import type { PhysicalColumn, PhysicalTable } from "../types/schema";
 import type { OrgDimension, SqlDialect } from "../types/values";
-import { type SemanticFact, semanticModel } from "./semantic-model";
+import { factChain, type SemanticFact, semanticModel } from "./semantic-model";
 import { type PhysicalTableRead, physicalTables } from "./semantic-physical";
 import { systemOf } from "./system-of";
 
@@ -333,7 +333,9 @@ function computeJoins(
       ...fact.roles.map((role) => ({ target: role.dimension, path: role.path })),
       ...fact.timeRoles.map((path) => ({ target: "date" as const, path })),
     ];
-    const headers = ancestorsOf(model, fact.fact).slice(1, 1 + MAX_HEADER_DEPTH);
+    // Only a fact with tables walks its headers, and only as far as the header joins reach.
+    const headers =
+      tables.length === 0 ? [] : ancestorsOf(model, fact.fact, 1 + MAX_HEADER_DEPTH).slice(1);
     for (const table of tables) {
       for (const header of headers) {
         if (headerJoins.length >= MAX_HEADER_JOINS) break;
@@ -477,7 +479,7 @@ function route(
     at === 0 &&
     owner !== undefined &&
     owner !== fact.fact &&
-    ancestorsOf(context.model, fact.fact).includes(owner);
+    factChain(context.model, fact.fact).includes(owner);
   const prefixed = role.length >= 2 && hasPrefixColumns(context, from, role);
   if (
     atHeader &&
@@ -665,9 +667,9 @@ function headerPaths(context: Context, from: Table, header: DataKey): RawPath[] 
     .slice(0, MAX_JOIN_PATHS_PER_ROLE);
   let keys = context.headerKeys.get(header);
   if (keys === undefined) {
-    keys = ancestorsOf(context.model, header)
-      .slice(0, MAX_HEADER_DEPTH)
-      .flatMap((key) => context.keyFields.get(key) ?? []);
+    keys = ancestorsOf(context.model, header, MAX_HEADER_DEPTH).flatMap(
+      (key) => context.keyFields.get(key) ?? [],
+    );
     context.headerKeys.set(header, keys);
   }
   return tables.map((table): RawPath => {

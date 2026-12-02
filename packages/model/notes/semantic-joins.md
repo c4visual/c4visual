@@ -76,7 +76,7 @@ applied). Pure, plain JSON, every list sorted.
 | `MAX_JOIN_FACT_TABLES` | 64 | later tables of a fact (by key) get no joins |
 | `MAX_JOIN_PATHS_PER_ROLE` | 16 | later paths of one fact table and role, and later candidate tables of one step (by key), are left out |
 | `MAX_JOIN_PATHS` | 10,000 | the analysis stops adding paths |
-| `MAX_HEADER_DEPTH` | 6 | a fact's header joins reach its nearest 6 `partOf` headers, and one header join uses the key fields of at most 6 objects |
+| `MAX_HEADER_DEPTH` | 6 | a fact's header joins reach its nearest 6 `partOf` headers (walked only that far, and only for a fact with tables), and one header join uses the key fields of at most 6 objects |
 | `MAX_HEADER_JOINS` | 10,000 | the analysis stops adding header joins |
 
 The roles themselves are capped by `semanticModel` (6 fields per path, 500 roles per fact), and

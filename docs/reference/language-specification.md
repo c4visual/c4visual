@@ -945,8 +945,9 @@ load carries the attribute groups both its tables hold.
   missing key fields as a param). One with no column for a role its fact reaches (or for a part of
   the role's path from its start: the customer's column also joins the customer group behind it),
   so the role's dimension cannot be joined, is C4V-SRC-010 (info, the shortest such roles only).
-- A DWH column whose **column lineage** stays ambiguous after the preferences (the leading system,
-  the origin, a table holding the field's object or group) is C4V-SRC-016 (warning, at the column,
+- A DWH column whose **column lineage** stays ambiguous after the preferences (a column with the
+  same mapping identity, the leading system, the origin, a table holding the field's object or
+  group) is C4V-SRC-016 (warning, at the column,
   the candidate columns as a param).
 - C4V-KPI-012 (§12) stays silent for a fact that a DWH fact table on the report's tool holds: the
   data warehouse already covers it.
@@ -1580,7 +1581,8 @@ several writers; new drafts carry none, because these cases are exact.
      lineage**. **Table lineage** follows `loadsFrom` only, read transitively. **Column
      lineage:** a DWH column is loaded from the non-`references` columns that store the same
      field in the nearest tables its table loads from (a chain of loads is no ambiguity),
-     preferring the tables of the leading system, then of the origin system, then a table that
+     preferring a column with the same mapping identity (two roles that end at one field stay
+     apart), then the tables of the leading system, then of the origin system, then a table
      whose `holds` names the field's object or group; two or more left are
      ambiguous (C4V-SRC-016). The **origin of a KPI** goes on to the column: its field's source
      columns (of source tables, the leading system's first) and DWH columns, and the source and
@@ -1717,7 +1719,7 @@ department's items, Management sees aggregated counts, Experts see everything.
 | C4V-SRC-013 | warning | Two columns of one table map the same field (the same mapping identity: `rechnung.kunde -> nummer` is `rechnung.kunde` when `nummer` is the single key field of `kunde`); reported at the later one; a column with `references` maps a role and is never compared (§8, spec 1.2) |
 | C4V-SRC-014 | error | Two `schema` blocks for the same `system`, database and schema name; reported at the later one (§8, spec 1.2) |
 | C4V-SRC-015 | info | A column's `maps` path is not in its canonical form (through a line's header, or ending with a hop to the single key field of the referenced object); the canonical one as a param (§8, spec 1.2) |
-| C4V-SRC-016 | warning | The column lineage of a mapped, non-`references` column of a DWH table stays ambiguous: two or more columns of the nearest tables it loads from store the field after the preference for the leading system, then the origin, then a table whose `holds` names the field's object or group; the candidate columns as a param; reported at the column (§8, spec 1.2) |
+| C4V-SRC-016 | warning | The column lineage of a mapped, non-`references` column of a DWH table stays ambiguous: two or more columns of the nearest tables it loads from store the field after the preference for a column with the same mapping identity, then the leading system, then the origin, then a table whose `holds` names the field's object or group; the candidate columns as a param; reported at the column (§8, spec 1.2) |
 | C4V-SRC-017 | warning | A physical statement where it has no meaning, by the table's derived role: `dbt` on a source table, `landing` on a schema whose tables load (at the schema), `history` on a column of a table that is no dimension, `kind date` on a table that is no dimension, `surrogate` together with `maps`; the statement and the role as params (§8, spec 1.2) |
 | C4V-SRC-018 | warning | A table's `dbt` name is no dbt node name (`[A-Za-z_][A-Za-z0-9_]*`), or an earlier table (by key) of the same system has it; reported at the table (§8, spec 1.2) |
 | C4V-SRC-019 | warning | A column's `references` names a column that is no `key` column of another table of the same system (compared at system level) or of a table that loads from the column's table, or of its own table without a parent-child hierarchy (its `maps` ending at a field that references its own object); reported at the column (§8, spec 1.2) |
