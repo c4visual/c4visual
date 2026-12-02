@@ -437,6 +437,13 @@ function CanvasBody({
     };
   }, []);
 
+  // The nodes React Flow was given last (`withState` gives the Tab stop and the selection data of
+  // their own), for the drill-down focus below, which compares against them on every frame.
+  const given = useRef(nodes);
+  useLayoutEffect(() => {
+    given.current = nodes;
+  }, [nodes]);
+
   // After a drill-down, keyboard focus lands on the new graph's focus element (else its first
   // item), once React Flow holds the new graph's node: an item on both levels keeps its element,
   // and it is focused once it is drawn at the new level's position. Runs after useFitView's
@@ -448,12 +455,15 @@ function CanvasBody({
     if (!answers(opened, graph, performance.now())) return;
     const focus = drillFocus(graph, opened.element)?.id;
     const target = focus !== undefined && focusable.has(focus) ? focus : flow.items[0]?.id;
-    const data = flow.nodes.find((node) => node.id === target)?.data;
-    if (target === undefined || data === undefined) return;
+    if (target === undefined || !flow.nodes.some((node) => node.id === target)) return;
     let frames = 0;
     let handle: number | undefined;
     const attempt = () => {
-      const drawn = nodesStore.getState().nodeLookup.get(target)?.internals.userNode.data === data;
+      // The new graph's node as given to React Flow: the Tab stop's or the selection's own data.
+      const data = given.current.find((node) => node.id === target)?.data;
+      const drawn =
+        data !== undefined &&
+        nodesStore.getState().nodeLookup.get(target)?.internals.userNode.data === data;
       const element = drawn ? itemElementOf(target) : undefined;
       element?.focus({ preventScroll: true });
       if (element !== undefined && element.ownerDocument.activeElement === element) return;

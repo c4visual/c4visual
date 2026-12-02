@@ -127,7 +127,9 @@ none of its style sheets and fonts.
   and the fit-view control stop it. Keyboard focus then lands on the focus element (else on the
   first item), `focus({ preventScroll: true })`, once React Flow's store holds the new graph's
   node (an item on both levels keeps its element, and focused with the old position React Flow
-  would pan to it), retried for up to 30 frames. An open that leads elsewhere (another page) or
+  would pan to it), retried for up to 30 frames. "Holds" compares with the node as React Flow was
+  given it last (`withState` gives the Tab stop and the selection data of their own, and the
+  target very often is the Tab stop: the same id on both levels, or the first item). An open that leads elsewhere (another page) or
   to nothing is forgotten after `DRILL_WAIT`, or at once when the user presses a pointer or a key
   outside the canvas (a capture listener on the document: the next graph then comes from that
   toolbar control, not from the open); a new graph without an open is fitted as before and
