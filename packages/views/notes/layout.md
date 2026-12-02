@@ -68,6 +68,7 @@
   `flowColumns` splits the domains in order into the columns, the tallest as low as it can be
   (a linear partition, the earlier columns taking as many as that allows); the plan weighs every
   count by its tallest column from one partition table (`tallestColumns`, about n³/6 steps for n
+A width-only canvas picks its column count directly and computes only that partition.
   domains, not a flow per count). Spacing: 24 px padding,
   32 px between columns and between domains in a column, 12 px between cards, the compound
   insets of `CAPABILITY_INSET`. Heights from `tileHeight` (a two-line name 18 px more). There are no

@@ -115,16 +115,6 @@ export function layoutCapabilityMap(
   const columnMin = Math.max(0, ...domains.map(neededWidth));
   const width = given(options.width);
   const height = given(options.height);
-  /**
-   * The domains' heights in columns at their narrowest, and the drawing's size with `count`: its
-   * tallest column for every count from one table (`tallestColumns`), not one flow per count.
-   */
-  const narrowest = domains.map((domain) => heightOf(domain, columnMin));
-  const { tallest } = tallestColumns(narrowest, CAPABILITY_COLUMN_GAP);
-  const sizeAt = (count: number) => ({
-    width: mapWidth(count, columnMin),
-    height: 2 * CAPABILITY_MAP_PADDING + (tallest[Math.min(count, narrowest.length) - 1] ?? 0),
-  });
   /** As many columns as fit the width at the readable zoom, the rest panned down to. */
   const acrossOnly = (room: number) => {
     const count = capabilityColumnCount(
@@ -132,11 +122,21 @@ export function layoutCapabilityMap(
       columnMin,
       Math.floor(room / CAPABILITY_READABLE_ZOOM) - 2 * CAPABILITY_MAP_PADDING,
     );
-    return { count, zoom: Math.min(CAPABILITY_MAX_ZOOM, room / sizeAt(count).width) };
+    return { count, zoom: Math.min(CAPABILITY_MAX_ZOOM, room / mapWidth(count, columnMin)) };
   };
   const plan = (): { readonly count: number; readonly zoom: number } => {
     if (domains.length === 0) return { count: 0, zoom: 1 };
     if (width !== undefined && height === undefined) return acrossOnly(width);
+    /**
+     * The domains' heights in columns at their narrowest, and the drawing's size with `count`: its
+     * tallest column for every count from one table (`tallestColumns`), not one flow per count.
+     */
+    const narrowest = domains.map((domain) => heightOf(domain, columnMin));
+    const { tallest } = tallestColumns(narrowest, CAPABILITY_COLUMN_GAP);
+    const sizeAt = (count: number) => ({
+      width: mapWidth(count, columnMin),
+      height: 2 * CAPABILITY_MAP_PADDING + (tallest[Math.min(count, narrowest.length) - 1] ?? 0),
+    });
     const best = capabilityColumnPlan(domains.length, sizeAt, {
       width: width ?? CAPABILITY_MAP_WIDTH,
       height: height ?? CAPABILITY_MAP_HEIGHT,
