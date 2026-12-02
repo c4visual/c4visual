@@ -28,7 +28,8 @@
   `MAX_CYCLE_SEARCH_STEPS` (1024) steps and falls back to the forced start of every cycle through
   the member (`forcedPath`: along members with one successor in the component), so work and output
   stay linear in the file whatever the shape of the cycle. A
-  member's `cycle` must depend only on the cycles through it, never on the rest of its component
-  (no budget shared between members, no walk rooted elsewhere): the "no new errors" gate compares
-  the param, and fixing one cycle must leave the others' findings unchanged
-  (`test/rules/cycles.test.ts`, the gate case in `test/rules/kpi/kpi-005.test.ts`).
+  member's `cycle` depends only on the cycles through it, never on the rest of its component (no
+  budget shared between members, no walk rooted elsewhere). The "no new errors" gate does not
+  compare `cycle` at all (`CYCLE_CODES` in `diagnostics-delta.ts`, ADR-0021 update 2026-12-02):
+  fixing one cycle or renaming a member leaves the others' findings (`test/rules/cycles.test.ts`,
+  the gate cases in `test/rules/kpi/kpi-005.test.ts`).

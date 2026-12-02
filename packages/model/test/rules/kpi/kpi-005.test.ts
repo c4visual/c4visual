@@ -1,5 +1,9 @@
 import { describe, expect, test } from "vitest";
-import { diagnosticsDelta, introducesErrors } from "../../../src/diagnostics-delta";
+import {
+  diagnosticsDelta,
+  introducesErrors,
+  type RenamedKeys,
+} from "../../../src/diagnostics-delta";
 import { MAX_CYCLE_KEYS } from "../../../src/rules/cycles";
 import { kpi005 } from "../../../src/rules/kpi/kpi-005";
 import type { MeasureFormula } from "../../../src/types/measure";
@@ -193,5 +197,99 @@ describe("C4V-KPI-005: formula cycle", () => {
     expect(delta.resolved.map((d) => d.target)).toEqual(["measure:a_y"]);
     expect(delta.introduced).toEqual([]);
     expect(introducesErrors(delta)).toBe(false);
+  });
+
+  describe("the no-new-errors gate (diagnosticsDelta)", () => {
+    const gate = (
+      before: ReturnType<typeof kpi005.check>,
+      after: ReturnType<typeof kpi005.check>,
+      renamedKeys?: Record<string, string>,
+    ) =>
+      diagnosticsDelta(
+        before,
+        after,
+        renamedKeys === undefined ? {} : { renamedKeys: renamedKeys as RenamedKeys },
+      );
+
+    test("65 measures on a ring: fixing a side cycle introduces nothing", () => {
+      const id = (index: number) => `k${String(index % 65).padStart(2, "0")}`;
+      const ring = (sideFixed: boolean) => [
+        ...Array.from({ length: 65 }, (_, index) =>
+          computed(
+            id(index),
+            index === 10 ? sum(id(index + 1), "seite") : sum(id(index + 1)),
+            index + 1,
+          ),
+        ),
+        computed("seite", sideFixed ? undefined : sum(id(10)), 66),
+      ];
+      const before = kpi005.check(model(...ring(false)));
+      const after = kpi005.check(model(...ring(true)));
+      expect(before).toHaveLength(66);
+      expect(after).toHaveLength(65);
+      // The paths shown change (the ring's members now run past k10) …
+      expect(after.filter((d, i) => d.params.cycle !== before[i]?.params.cycle)).not.toEqual([]);
+      // … but every measure still on a cycle keeps its finding.
+      const delta = gate(before, after);
+      expect(delta.introduced).toEqual([]);
+      expect(delta.resolved.map((d) => d.target)).toEqual(["measure:seite"]);
+      expect(introducesErrors(delta)).toBe(false);
+    });
+
+    test("fixing a cycle that shares a measure with another introduces nothing", () => {
+      // a ↔ b and a ↔ c: a reports a → b → a until b is fixed, then a → c → a.
+      const before = kpi005.check(
+        model(
+          computed("a", sum("b", "c"), 1),
+          computed("b", sum("a"), 2),
+          computed("c", sum("a"), 3),
+        ),
+      );
+      const after = kpi005.check(
+        model(
+          computed("a", sum("b", "c"), 1),
+          computed("b", undefined, 2),
+          computed("c", sum("a"), 3),
+        ),
+      );
+      expect(before.find((d) => d.target === "measure:a")?.params.cycle).toEqual([
+        "measure:a",
+        "measure:b",
+        "measure:a",
+      ]);
+      expect(after.find((d) => d.target === "measure:a")?.params.cycle).toEqual([
+        "measure:a",
+        "measure:c",
+        "measure:a",
+      ]);
+      const delta = gate(before, after);
+      expect(delta.introduced).toEqual([]);
+      expect(delta.resolved.map((d) => d.target)).toEqual(["measure:b"]);
+    });
+
+    test("renaming a measure of an unchanged cycle (F2) introduces and resolves nothing", () => {
+      // a ↔ b and a ↔ c again; b renamed to d sorts after c, so a's path changes to a → c → a.
+      const before = kpi005.check(
+        model(
+          computed("a", sum("b", "c"), 1),
+          computed("b", sum("a"), 2),
+          computed("c", sum("a"), 3),
+        ),
+      );
+      const after = kpi005.check(
+        model(
+          computed("a", sum("c", "d"), 1),
+          computed("d", sum("a"), 2),
+          computed("c", sum("a"), 3),
+        ),
+      );
+      expect(after.find((d) => d.target === "measure:a")?.params.cycle).toEqual([
+        "measure:a",
+        "measure:c",
+        "measure:a",
+      ]);
+      const delta = gate(before, after, { "measure:b": "measure:d" });
+      expect(delta).toEqual({ introduced: [], resolved: [] });
+    });
   });
 });
