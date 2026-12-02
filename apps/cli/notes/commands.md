@@ -127,7 +127,7 @@ resolved count; and the outcome (`cli.import.preview`, `wrote_*`, `nothing`,
 the safe default of a dry run first.
 
 **The scaffold lives in `packages/engine`.** `init` calls `scaffoldFiles` of
-`@c4visual/engine` (with `identifierOf` and `dslString`), the same files the web's "Eigenes
+`@c4visual/engine` (with `identifierOf`), the same files the web's "Eigenes
 Unternehmen anlegen" commits; the comments are `ui:scaffold.template.*` (shared with the web and
 the server's first import), the default and fallback name `scaffold.companyName` (from
 `cli.init.companyName`).

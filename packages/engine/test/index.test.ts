@@ -15,7 +15,6 @@ test("the package exports exactly the documented runtime API", () => {
     "closestAllowedValue",
     "compile",
     "createCompiler",
-    "dslString",
     "identifierOf",
     "planHashOf",
     "planProcessDiagram",
