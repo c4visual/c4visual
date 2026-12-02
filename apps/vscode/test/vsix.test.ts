@@ -19,18 +19,25 @@ const BUNDLES = Object.values(BUNDLE_PATHS).filter((path) => path.includes("."))
 const FONTS = [
   "IBMPlexMono-Italic-Latin1.woff2",
   "IBMPlexMono-Italic-Latin2.woff2",
+  "IBMPlexMono-Italic-Pi.woff2",
   "IBMPlexMono-Regular-Latin1.woff2",
   "IBMPlexMono-Regular-Latin2.woff2",
+  "IBMPlexMono-Regular-Pi.woff2",
   "IBMPlexMono-SemiBold-Latin1.woff2",
   "IBMPlexMono-SemiBold-Latin2.woff2",
+  "IBMPlexMono-SemiBold-Pi.woff2",
   "IBMPlexSans-Bold-Latin1.woff2",
   "IBMPlexSans-Bold-Latin2.woff2",
+  "IBMPlexSans-Bold-Pi.woff2",
   "IBMPlexSans-Medium-Latin1.woff2",
   "IBMPlexSans-Medium-Latin2.woff2",
+  "IBMPlexSans-Medium-Pi.woff2",
   "IBMPlexSans-Regular-Latin1.woff2",
   "IBMPlexSans-Regular-Latin2.woff2",
+  "IBMPlexSans-Regular-Pi.woff2",
   "IBMPlexSans-SemiBold-Latin1.woff2",
   "IBMPlexSans-SemiBold-Latin2.woff2",
+  "IBMPlexSans-SemiBold-Pi.woff2",
 ];
 
 describe("the .vsix", () => {
