@@ -60,7 +60,8 @@ export interface RouteDescriptor {
   /**
    * Error codes specific to this route. Not listed, possible on every route: `bad_request`,
    * `request_failed`, `internal_error`, and on role routes `unauthenticated` and `forbidden`
-   * (on `tokenScope: none` routes also `session_required`); on routes with a body also
+   * (on `tokenScope: none` routes also `session_required`); on public routes other than `GET`
+   * `forbidden` (a request from another origin, which the server refuses); on routes with a body also
    * `payload_too_large` and `unsupported_media_type` (`routeErrorCodes` lists them all). The
    * server answers a thrown code a route does not list as 500 in tests and development.
    * An infrastructure failure the server maps itself (the compiler, git, the interview storage)
@@ -83,6 +84,9 @@ export function routeErrorCodes(route: RouteDescriptor): readonly ApiErrorCode[]
     codes.add("unauthenticated");
     codes.add("forbidden");
     if (route.tokenScope === "none") codes.add("session_required");
+  } else if (route.method !== "GET") {
+    // The server's `Origin` check of a public write (the sign-in routes set the session cookie).
+    codes.add("forbidden");
   }
   if (route.request?.body !== undefined) {
     codes.add("payload_too_large");
@@ -178,14 +182,58 @@ export type ValidationIssue = z.infer<typeof ValidationIssue>;
 
 export type ParseResult<R extends RouteDescriptor> =
   | { readonly success: true; readonly data: ParsedRequest<R> }
-  | { readonly success: false; readonly error: ApiError };
+  | {
+      readonly success: false;
+      readonly error: ApiError;
+      /**
+       * A part held more than `REQUEST_VALUES_MAX` values: refused by its size alone, so a caller
+       * looks at none of its entries either.
+       */
+      readonly oversized: boolean;
+    };
 
 const PARTS = ["params", "query", "body"] as const;
 
 /**
+ * At most this many values in one part of a request (the part itself, every array item and every
+ * object entry, nested ones included), counted before its schema runs: a schema reports one issue
+ * per invalid value, so the count bounds the work and memory of a refusal. A limit of its own,
+ * not implied by the others: every change set and upload within the server's `maxFiles` fits
+ * (the largest holds about 400 000), but an edit batch within every per-operation, step and read
+ * limit can still count more and is then `bad_request` by this cap alone.
+ */
+export const REQUEST_VALUES_MAX = 500_000;
+
+/** At most this many issues in a `bad_request` answer; `issueCount` then gives the total. */
+export const REQUEST_ISSUES_MAX = 100;
+
+/** Whether `root` holds more than `max` values, counted without recursion; stops at `max`. */
+function valuesExceed(root: unknown, max: number): boolean {
+  let count = 1;
+  const pending: object[] = [];
+  if (typeof root === "object" && root !== null) pending.push(root);
+  for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
+    if (Array.isArray(next)) {
+      count += next.length;
+      if (count > max) return true;
+      for (const item of next) if (typeof item === "object" && item !== null) pending.push(item);
+      continue;
+    }
+    for (const key in next) {
+      if (++count > max) return true;
+      const item: unknown = Reflect.get(next, key);
+      if (typeof item === "object" && item !== null) pending.push(item);
+    }
+  }
+  return false;
+}
+
+/**
  * Validates a request against the route's schemas. On failure the error is the `bad_request`
- * body, with every issue of every part in `details.issues`. Parts without a schema are
- * `undefined` in the result, whatever was sent.
+ * body with the issues of every part in `details.issues`: at most `REQUEST_ISSUES_MAX`, and
+ * `details.issueCount` with the total when there were more. A part with more than
+ * `REQUEST_VALUES_MAX` values is one issue at its root, and its schema never runs. Parts without
+ * a schema are `undefined` in the result, whatever was sent.
  */
 export function parseRequest<R extends RouteDescriptor>(
   route: R,
@@ -193,10 +241,20 @@ export function parseRequest<R extends RouteDescriptor>(
 ): ParseResult<R> {
   const data: Record<string, unknown> = {};
   const issues: ValidationIssue[] = [];
+  let issueCount = 0;
+  let oversized = false;
   for (const part of PARTS) {
     const schema = route.request?.[part];
     if (schema === undefined) {
       data[part] = undefined;
+      continue;
+    }
+    if (valuesExceed(raw[part], REQUEST_VALUES_MAX)) {
+      oversized = true;
+      issueCount += 1;
+      if (issues.length < REQUEST_ISSUES_MAX) {
+        issues.push({ part, path: [], message: `More than ${REQUEST_VALUES_MAX} values` });
+      }
       continue;
     }
     const result = schema.safeParse(raw[part]);
@@ -204,7 +262,8 @@ export function parseRequest<R extends RouteDescriptor>(
       data[part] = result.data;
       continue;
     }
-    for (const issue of result.error.issues) {
+    issueCount += result.error.issues.length;
+    for (const issue of result.error.issues.slice(0, REQUEST_ISSUES_MAX - issues.length)) {
       issues.push({
         part,
         path: issue.path.map((key) => (typeof key === "number" ? key : String(key))),
@@ -212,8 +271,13 @@ export function parseRequest<R extends RouteDescriptor>(
       });
     }
   }
-  if (issues.length > 0) {
-    return { success: false, error: apiError("bad_request", "Invalid request", { issues }) };
+  if (issueCount > 0) {
+    const details = issueCount > issues.length ? { issues, issueCount } : { issues };
+    return {
+      success: false,
+      error: apiError("bad_request", "Invalid request", details),
+      oversized,
+    };
   }
   return { success: true, data: data as unknown as ParsedRequest<R> };
 }

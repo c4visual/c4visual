@@ -28,7 +28,9 @@ provider loop.
 - **Activity and expiry:** first start and accepted notice version/time are immutable across
   retries. Begin with a newer `INTERVIEW_NOTICE_VERSION` on a live session that accepted an older
   notice updates only the notice version and its acceptance time; `claimTurn` refuses
-  `notice_changed` until then, and the session read reports `noticeAccepted`. Begin, real participant turn admission, pause and resume establish activity; reads,
+  `notice_changed` until then, and the session read reports `noticeAccepted`. Begin, real participant turn admission, pause and resume establish activity, and so does a
+  review action (prepare, reopen, refused replay) that turns `paused` into `active`, the return
+  when AI is off and the review writer never resumes; reads,
   heartbeat and provider/tool publications do not renew participant retention. Each access uses
   current configured policy and the earlier stored deadline: loosening policy/read/heartbeat
   alone cannot extend it. Both active/paused absolute limits count from the original first start.
@@ -51,7 +53,10 @@ provider loop.
   issues. They exclude complete provider blocks, raw generated XML, operations, plan hash, lease
   hash and plaintext writer token. Only the writer acquisition response carries its token.
   Lifecycle responses use `Cache-Control: no-store`, including the token-bearing acquisition.
-  A final disclosure read follows availability loading; ended states return `session:null` even
+  A final disclosure read follows availability and budget loading (no SQL follows it); the
+  budget is read only for a started status (`active`, `paused`, `confirmed`, `submitting`), so an
+  idle tab polling a not yet started or ended interview runs no budget query, and its largest
+  counted input is one lookup on the index `ai_budget_calls_interview_input`; ended states return `session:null` even
   when the owner has an ordinary architecture role or another invitation's read grant.
   `readForParticipant` also hides contents once a submitting lifetime ends, without changing
   that pending submission's recovery state or completed association. Internal `read` (without the

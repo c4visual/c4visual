@@ -154,7 +154,12 @@ in the bpmn-js `NavigatedViewer` (pan, zoom).
   `text-muted` (the image is black). `test/bpmn-theme.test.ts` fails on a `--bio-*` variable left
   unmapped after a bpmn-js upgrade; `test/bpmn-drilldown.test.tsx` drills into a collapsed
   sub-process in BpmnView and BpmnModelerView and resolves the looks against `tokens.css`, light
-  and dark on the same DOM.
+  and dark on the same DOM. bpmn-js adds an invisible root `<id>_plane` for every collapsed
+  sub-process (also an empty one), whose business object is the sub-process: `diagramNodes`,
+  `isFlowNodeShape` and `isLaneShape` leave out roots (diagram-js's test: no `parent`), so a root
+  never gets an overlay, a focus stop, a selection or an `onChange` id, and `firstTask` looks only at
+  the plane shown (`canvas.findRoot`), since another plane's coordinates are its own
+  (`test/bpmn-plane-roots.test.tsx`).
 - **Watermark:** bpmn-js's `.bjs-powered-by` link is never hidden, moved or recoloured; in dark
   mode it only gets a light backdrop. Overlays never set a `z-index`, so the watermark (z-index
   100 in the viewer root) stays above every chip. `test/bpmn-view.test.tsx` checks it with the

@@ -348,7 +348,8 @@
 - **Diagnostic text** comes from `features/diagnostics/render.ts` (see Review):
   `diagnosticMessage(t, diagnostic, diagnosticLabels(model, audience))`.
 - **i18n:** page texts under `explore.*` in `ui.json`; legend, matrix and heatmap labels come
-  from `views.*`, kinds and values from `enums`.
+  from `views.*`, kinds and values from `enums` (`enumLabel`; `enums:elementKind` is keyed by DSL
+  keyword, so `enumLabel` reads the model kind `attributeGroup` as `group`).
 - Server state only through TanStack Query (`lib/api.ts`); no global stores for model data, no
   direct `fetch` in components.
 - **Design** ([ADR-0012](../../../docs/adr/0012-ui-design-direction.md)): calm, presentation-ready

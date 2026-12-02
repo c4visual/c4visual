@@ -568,8 +568,9 @@ number of open sessions). The steps one by one:
 
 1. **Revoke all their tokens:** Administration · API tokens („API-Tokens“, `/admin/api-tokens`),
    search for the person, „Revoke all tokens“ („Alle Tokens widerrufen“) under their name (one
-   token: its „Revoke“). This deletes every token of the person, expired ones too; each revoke is
-   one `token-revoke` event in the audit log. With an admin's login session (API tokens get 403
+   token: its „Revoke“). This deletes every token of the person, expired ones too, and the MCP
+   approvals they have not yet turned into a connection; each revoke is one `token-revoke` event
+   in the audit log. With an admin's login session (API tokens get 403
    `session_required`): `DELETE /api/v1/admin/users/<user id>/api-tokens` answers
    `{"revoked": <count>}`.
 2. **Remove their direct roles:** Administration · Direct roles (`/admin/role-assignments`),
@@ -578,7 +579,8 @@ number of open sessions). The steps one by one:
    the person, „End sessions“. Every browser of the person is signed out from its next request on.
    Without this step, an open session keeps the IdP groups of the person's last sign-in until it
    expires (`C4V_SESSION_TTL_HOURS`, 12 hours by default). This is one `sessions-end` event in the
-   audit log, with the number of sessions ended. API tokens are not touched (step 1). It does not
+   audit log, with the number of sessions ended. MCP approvals not yet turned into a connection
+   end with the sessions; API tokens are not touched (step 1). It does not
    sign the person out at the IdP: once the IdP no longer lets them in, they cannot sign in
    again. It also stops the person's [notification mails](email-notifications.md) until they
    sign in again: a role that an IdP group gives stays with the account, and a mail needs no

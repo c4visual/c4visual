@@ -8,6 +8,7 @@
  */
 import * as vscode from "vscode";
 import { nestedRoots, ROOT_SEARCH, WORKSPACE_CONFIG_FILE } from "./client-options";
+import { PATHS_IGNORE_CASE } from "./nested-roots";
 import { checkoutPath } from "./uri-converters";
 
 /** How the extension makes, starts and stops the client of one root. */
@@ -17,7 +18,10 @@ export interface CheckoutClientHost<T> {
   /** A new, not yet started client for `root`; `roots` are every root it is started among. */
   create(root: vscode.Uri, roots: readonly vscode.Uri[]): T;
   start(client: T): Promise<void>;
-  /** Stops the client and frees what belongs to it (its watchers, the preview's tie). */
+  /**
+   * Stops the client and frees what belongs to it (its watchers, the preview's tie). A stop that
+   * rejects holds up nothing: the client is no longer listed and the other clients still stop.
+   */
   stop(client: T): Promise<void>;
 }
 
@@ -65,8 +69,9 @@ export class CheckoutClients<T> {
   /** Stops every client, looks for the roots again and starts them anew. */
   restart(): Promise<void> {
     return this.enqueue(async () => {
-      await this.stopEntries(this.entries);
+      const stopping = this.entries;
       this.entries = [];
+      await this.stopEntries(stopping);
       await this.sync();
     });
   }
@@ -116,9 +121,51 @@ export class CheckoutClients<T> {
     await Promise.all(added.map(({ client }) => this.host.start(client)));
   }
 
+  /** Stops every client of `entries`; one that fails to stop keeps none of the others running. */
   private async stopEntries(entries: readonly Entry<T>[]): Promise<void> {
-    await Promise.all(entries.map(({ client }) => this.host.stop(client)));
+    await Promise.allSettled(entries.map(({ client }) => this.host.stop(client)));
   }
+}
+
+/**
+ * The running client whose checkout holds `uri`: the innermost root. Roots compare as the URI
+ * converters compare (`checkoutPath`: a drive letter or a UNC server in any case, and the root's
+ * folders without case where `ignoreCase`), so the preview asks the server that serves the document.
+ */
+export function clientAt<T>(
+  running: readonly RootClient<T>[],
+  uri: vscode.Uri,
+  ignoreCase = PATHS_IGNORE_CASE,
+): T | undefined {
+  let found: { readonly client: T; readonly length: number } | undefined;
+  for (const { root, client } of running) {
+    if (checkoutPath(root, uri, [], ignoreCase) === undefined) continue;
+    const length = root.path.replace(/\/+$/, "").length;
+    if (found === undefined || length > found.length) found = { client, length };
+  }
+  return found?.client;
+}
+
+/** What `stopLanguageClient` needs of a `LanguageClient`, its `State` values among them. */
+export interface StoppableClient<S> {
+  readonly state: S;
+  start(): Promise<void>;
+  stop(): Promise<void>;
+}
+
+/**
+ * Stops a language client in whatever state it is: one still starting is first awaited (its
+ * start cannot be stopped), and only a running one is stopped, since `stop()` throws in any other
+ * state (a client whose server did not start). A stop that fails (the 2 s timeout) is ignored: the
+ * client has written it to its output channel and counts as stopped.
+ */
+export async function stopLanguageClient<S>(
+  client: StoppableClient<S>,
+  states: { readonly starting: S; readonly running: S },
+): Promise<void> {
+  if (client.state === states.starting) await client.start().catch(() => undefined);
+  if (client.state !== states.running) return;
+  await client.stop().catch(() => undefined);
 }
 
 function nestedKey(root: vscode.Uri, roots: readonly vscode.Uri[]): string {

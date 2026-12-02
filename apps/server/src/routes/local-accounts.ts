@@ -28,7 +28,7 @@ import { checkedCredentials, passwordWork } from "../auth/password-work.ts";
 import { endUserSessions } from "../auth/sessions.ts";
 import type { LocalAccountsConfig } from "../config.ts";
 import type { Database } from "../db/client.ts";
-import { oauthCodes, sessions } from "../db/schema.ts";
+import { sessions } from "../db/schema.ts";
 import { ApiProblem } from "../errors.ts";
 import { type AuditActor, type RecordAudit, recordAuditSafely } from "../write/audit.ts";
 import { addContractRoute } from "./descriptors.ts";
@@ -246,9 +246,10 @@ export function registerLocalAccountRoutes(
     }
     const result = await setLocalAccountDisabled(db, account.id, now());
     if (result === null) throw new ApiProblem("not_found", "No such local account");
-    // Also when it was disabled already: nothing of the person stays usable.
+    // Also when it was disabled already: nothing of the person stays usable. In this order: the
+    // flag (a sign-in in flight then fails its own check), the sessions with their MCP codes (an
+    // approval or a token create in flight checks its session after its insert), the tokens.
     const ended = (await endUserSessions(db, account.id)) ?? 0;
-    await db.delete(oauthCodes).where(eq(oauthCodes.userId, account.id));
     const revoked = (await revokeUserApiTokens(db, account.id)) ?? [];
     for (const token of revoked) {
       await recordAuditSafely(

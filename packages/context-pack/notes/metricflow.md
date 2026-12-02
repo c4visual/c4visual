@@ -68,8 +68,9 @@ re-export.
 - **Filters** through the YAML writer's typed templates (`yamlTemplate`, `yamlTemplateConcat`):
   `{{ Dimension('<entity>__<dimension>') }} IN (…)` on a categorical dimension of the fact model
   (its entity the fact id) or of the dimension model the role before the path's last field reaches;
-  `not in` NULL-safe (`(… IS NULL OR … NOT IN (…))`); codes SQL-quoted and Jinja-escaped, `true`
-  and `false` on a flag the dialect's literals.
+  `not in` NULL-safe (`(… IS NULL OR … NOT IN (…))`); codes the dimension table's dialect's string
+  literals (`sqlLiteral(code, dialect)`, see [YAML writer](yaml.md)) and Jinja-escaped, `true` and
+  `false` on a flag the dialect's literals.
 - **Skipped, never exported wrong** (ADR-0042 §12), each in the header comment with its reason
   (`MetricFlowSkipReason`, by measure key; `Skipped: none` when every KPI is a metric): `noForm` (no
   data, no aggregation, a window without time), `overTimeAverage`, `noFactTable`, `field` (no

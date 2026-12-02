@@ -13,7 +13,8 @@
 //   (ADR-0020, update 2026-12-01: the self-hosted ones or ubuntu-latest);
 // - the release workflow pins its actions by commit SHA and its QEMU and BuildKit images by
 //   version and digest: Dependabot's github-actions entry keeps the SHAs current, the two
-//   images are bumped by hand.
+//   images are bumped by hand. No Dockerfile names a frontend image (`# syntax=`): the
+//   digest-pinned BuildKit builds them with its own built-in frontend.
 
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
@@ -43,6 +44,19 @@ test("the Dockerfile pins its one base image by digest, and both stages start fr
   ]);
   // Dependabot reads FROM lines, not ARG defaults: no build argument names the image.
   expect(dockerfile).not.toMatch(/^ARG NODE_IMAGE/m);
+});
+
+test("no Dockerfile pulls a frontend image: the pinned BuildKit's built-in one builds them", () => {
+  for (const file of [
+    "Dockerfile",
+    ".github/runner/Dockerfile",
+    ".github/dbt/Dockerfile",
+    ".github/skopeo/Dockerfile",
+    ".github/trivy/Dockerfile",
+  ]) {
+    // A parser directive stands before the first instruction or comment line of its own.
+    expect(read(file), file).not.toMatch(/^#\s*syntax\s*=/im);
+  }
 });
 
 test("compose.yaml pins PostgreSQL by digest; the C4visual image is the release's", () => {

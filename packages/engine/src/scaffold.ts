@@ -1,4 +1,5 @@
-import type { FileSet } from "@c4visual/model";
+import { stringLiteral } from "@c4visual/dsl";
+import { type FileSet, transliterate } from "@c4visual/model";
 import { WORKSPACE_CONFIG_FILE } from "./classify";
 import { compile } from "./compile";
 import { STARTER_ORGANIZATION_FILE } from "./starter-workspace";
@@ -16,27 +17,22 @@ const FIRST_DEPARTMENT = { id: "it", name: "IT" } as const;
 const SNAKE_CASE = /^[a-z][a-z0-9_]*$/;
 
 /**
- * The DSL identifier for a display name: umlauts transliterated (`Müller` → `mueller`), accents
- * dropped, everything else but letters and digits turned into `_`. `undefined` when nothing usable
- * is left (or it would start with a digit).
+ * The DSL identifier for a display name, with the model's `transliterate` (as `suggestId`):
+ * umlauts and letters such as `ø`, `ł`, `æ` written in ASCII (`Müller` → `mueller`, `Ørsted` →
+ * `orsted`), accents dropped, compatibility forms such as ligatures and full-width letters
+ * unfolded first (`ﬁ` → `fi`), everything else but letters and digits turned into `_`. NFKC also
+ * composes, so a decomposed name (`u` and a combining diaeresis) gives the id of the composed one
+ * (`Müller` → `mueller` both ways). The model's `transliterate` is to unfold and compose itself
+ * (PR #130, which tests that `suggestId` and this agree on the same raw names); until then the
+ * spreadsheet import gives such names other ids (`ﬁnanz` → `nanz`).
+ * `undefined` when nothing usable is left (or it would start with a digit).
  */
 export function identifierOf(name: string): string | undefined {
-  const id = name
+  const id = transliterate(name.normalize("NFKC"))
     .toLowerCase()
-    .replaceAll("ä", "ae")
-    .replaceAll("ö", "oe")
-    .replaceAll("ü", "ue")
-    .replaceAll("ß", "ss")
-    .normalize("NFKD")
-    .replace(/[̀-ͯ]/g, "")
     .replace(/[^a-z0-9]+/g, "_")
     .replace(/^_+|_+$/g, "");
   return SNAKE_CASE.test(id) ? id : undefined;
-}
-
-/** A DSL string literal (spec §2: escapes `\"` and `\\`). */
-export function dslString(text: string): string {
-  return `"${text.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`;
 }
 
 /** The `//` comments of the scaffold's files, in the workspace language. */
@@ -95,7 +91,7 @@ function scaffold(companyId: string, input: ScaffoldInput): FileSet {
       lines(
         comment(input.texts.organization),
         "",
-        `company ${companyId} ${dslString(input.company)} {`,
+        `company ${companyId} ${stringLiteral(input.company)} {`,
         "}",
       ),
     ],
@@ -115,7 +111,7 @@ function scaffold(companyId: string, input: ScaffoldInput): FileSet {
       lines(
         comment(input.texts.department),
         "",
-        `department ${department.id} ${dslString(department.name)} {`,
+        `department ${department.id} ${stringLiteral(department.name)} {`,
         "}",
       ),
     ],

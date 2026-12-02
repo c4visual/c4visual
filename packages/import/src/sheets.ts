@@ -56,6 +56,13 @@ export interface WorkbookSheets {
    * so the import can list them as ignored (ADR-0032).
    */
   readonly hiddenSheets: readonly string[];
+  /**
+   * The workbook counts its date serials from 1904-01-01 (`.xlsx` `workbookPr date1904`), not
+   * from 1899-12-30; left out for the 1900 date system and for `.ods`, which stores dates as
+   * dates. `wellKnownCell` reads a date serial by it. (`readXls` does not read the DATEMODE
+   * record yet.)
+   */
+  readonly date1904?: true;
 }
 
 /** The workbook formats the import reads (ADR-0032). */

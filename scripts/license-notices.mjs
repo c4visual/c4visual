@@ -10,9 +10,28 @@
 // sorted, no dates, no local paths, LF line endings.
 // Tests: scripts/third-party-notices.test.mjs, scripts/license-notices.test.mjs.
 
+import { execFileSync, execSync } from "node:child_process";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { embeddedFilesOf } from "./embedded-licenses.mjs";
+
+/**
+ * The JSON of `pnpm licenses list --json` with `args` (scripts/check-licenses.mjs,
+ * scripts/third-party-notices.mjs). Inside `pnpm run`, npm_execpath is the pnpm binary (or its JS
+ * entry point); under npm or npx it is npm's, which has no `licenses` command, so only a pnpm
+ * path is taken. Started otherwise, the shell resolves pnpm (pnpm.cmd on Windows).
+ */
+export function pnpmLicensesList(args, env = process.env) {
+  const all = ["licenses", "list", "--json", ...args];
+  const options = { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 };
+  const pnpm = env.npm_execpath;
+  if (pnpm && /pnpm/i.test(path.basename(pnpm))) {
+    return /\.[cm]?js$/.test(pnpm)
+      ? execFileSync(process.execPath, [pnpm, ...all], options)
+      : execFileSync(pnpm, all, options);
+  }
+  return execSync(`pnpm ${all.map((arg) => JSON.stringify(arg)).join(" ")}`, options);
+}
 
 /**
  * License and notice files at the top of a package folder, in any letter case: LICENSE,

@@ -45,6 +45,6 @@ export function registerCommitRoutes(app: FastifyInstance, deps: CommitRouteDepe
       return committed;
     },
     // JSON escaping roughly doubles text at worst.
-    { bodyLimit: deps.limits.maxBytes * 2 + BODY_OVERHEAD },
+    { bodyLimit: deps.limits.maxBytes * 2 + BODY_OVERHEAD, fileLimits: deps.limits },
   );
 }

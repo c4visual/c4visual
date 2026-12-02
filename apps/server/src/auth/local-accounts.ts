@@ -412,10 +412,47 @@ export async function deleteUnusedLocalAccount(
 }
 
 /**
- * Records a sign-in of a local account. Like every sign-in it ends the pause of the person's
+ * Signs a local account in: runs `start` (the new session's insert) in one transaction, but only
+ * while the account still has `passwordHash`, the hash the password was checked against, and is
+ * enabled; `null` when it changed since that check, and nothing is written. The check takes a
+ * while (scrypt), and "Deaktivieren", "Passwort zurücksetzen" and a password change may come in
+ * meanwhile. Each of them updates the account's row before it ends the person's sessions, and this
+ * holds that row (`FOR SHARE`) until the session is in: such a change either waits and then ends
+ * this session too, or came first, and the sign-in finds the row changed.
+ *
+ * It also records the sign-in, which like every sign-in ends the pause of the person's
  * notification mails (`users.mail_paused`, ADR-0036) that `endUserSessions` set: a password
  * reset, "Deaktivieren", or an admin's "Sitzungen beenden".
  */
-export async function recordLocalSignIn(db: Database, userId: string, now = new Date()) {
-  await db.update(users).set({ lastLoginAt: now, mailPaused: false }).where(eq(users.id, userId));
+export async function signInLocalAccount<T>(
+  db: Database,
+  account: { readonly userId: string; readonly passwordHash: string },
+  now: Date,
+  start: (tx: Database) => Promise<T>,
+): Promise<T | null> {
+  return db.transaction(async (tx) => {
+    // The user's row first, as `deleteUnusedLocalAccount` locks it: one order of locks.
+    await tx
+      .select({ id: users.id })
+      .from(users)
+      .where(and(isAccount, eq(users.id, account.userId)))
+      .for("update");
+    const [held] = await tx
+      .select({ userId: localAccounts.userId })
+      .from(localAccounts)
+      .where(
+        and(
+          eq(localAccounts.userId, account.userId),
+          eq(localAccounts.passwordHash, account.passwordHash),
+          isNull(localAccounts.disabledAt),
+        ),
+      )
+      .for("share");
+    if (held === undefined) return null;
+    await tx
+      .update(users)
+      .set({ lastLoginAt: now, mailPaused: false })
+      .where(eq(users.id, account.userId));
+    return start(tx);
+  });
 }

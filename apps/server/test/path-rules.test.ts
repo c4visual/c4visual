@@ -95,7 +95,8 @@ const MODEL_ONLY_PATHS = [
 
 /**
  * Paths Git for Windows refuses to check out: a device name, one of `< > " | ? *`, a dot
- * or space at the end of a name. A write-side rule of model only (`isPortableWorkspacePath`:
+ * or space at the end of a name, and a name longer than 255 UTF-8 bytes, which no common file
+ * system creates. A write-side rule of model only (`isPortableWorkspacePath`:
  * the upserts of `checkFileChanges`, upload files, pushed paths, the editor's new path). The
  * safety rules of all three layers accept these paths, by design: an existing file with such a
  * name must stay readable and deletable, so it can be moved away. A separate list, because the
@@ -119,6 +120,8 @@ const WINDOWS_ONLY_PATHS = [
   "catalog/foo /x.c4v",
   "catalog/foo./x.c4v",
   "catalog/x.c4v.",
+  `catalog/${"x".repeat(256)}.c4v`,
+  `departments/${"ü".repeat(128)}/a.c4v`,
 ];
 
 /** `normalizeWorkspacePath` of workspace with `null` for a refusal, like the server's. */

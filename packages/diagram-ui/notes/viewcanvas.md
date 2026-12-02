@@ -13,7 +13,8 @@ none of its style sheets and fonts.
   without DOM measuring), puts groups first and parents before children. Edges follow
   `edge.layout.points`; labels sit at `edge.layout.label` (else the route's midpoint). A label
   with `edge.labelOnDemand` (Management's text-only labels) has no box and is drawn only
-  while the pointer is on the edge or the edge is selected, at the route's midpoint
+  while the pointer is on the edge, it has the keyboard focus or it is selected, at the route's
+  midpoint
   (`data-on-demand` on the row); the edge's aria label always names it. A graph whose
   `layout.uncleared` names cards or lanes (the layout ran out of runs before their header text or
   label was clear) is logged once as a console warning, for developers; the canvas draws
@@ -127,7 +128,9 @@ none of its style sheets and fonts.
   and the fit-view control stop it. Keyboard focus then lands on the focus element (else on the
   first item), `focus({ preventScroll: true })`, once React Flow's store holds the new graph's
   node (an item on both levels keeps its element, and focused with the old position React Flow
-  would pan to it), retried for up to 30 frames. An open that leads elsewhere (another page) or
+  would pan to it), retried for up to 30 frames. "Holds" compares with the node as React Flow was
+  given it last (`withState` gives the Tab stop and the selection data of their own, and the
+  target very often is the Tab stop: the same id on both levels, or the first item). An open that leads elsewhere (another page) or
   to nothing is forgotten after `DRILL_WAIT`, or at once when the user presses a pointer or a key
   outside the canvas (a capture listener on the document: the next graph then comes from that
   toolbar control, not from the open); a new graph without an open is fitted as before and
@@ -244,7 +247,9 @@ none of its style sheets and fonts.
   `packages/views/src/layout/sizes.ts`). Removed elements are ghosts: `track` fill, 1.5px dashed
   `connector` border, title and meta line in `text-3`, the meta line "entfernt · <Abteilung>"
   (`details.declaredIn`, else the category; the Expert id after it), none of their former look.
-  Removed edges are dashed `connector` lines with a `text-3` label; added and changed edges keep
+  Removed edges are dashed `connector` lines with a `text-3` label, arrowheads in `connector`
+  too, whatever their kind: a removed `handover` (a fixed Medienbruch) never keeps the risk look
+  (the export and `trunkEnds` in packages/views draw it the same); added and changed edges keep
   their look. Lanes: an added or changed org unit gets the chip after its label; a group only the
   base has, whose org unit was removed, reads "<NAME> · ENTFERNT" in `text-3` (the chips and the ghosts' word follow the cards). The
   legend's `change` entries: the `accent-tint` card, the chip "Geändert", the ghost card. Aria
@@ -295,7 +300,13 @@ none of its style sheets and fonts.
   (the original order was chevron, card, open button). The buttons are in the
   action layer after the nodes: its first slot holds the open buttons that are Tab stops,
   then the chevrons follow in the graph's order. Edges are labelled (`role=img`)
-  but not focusable.
+  but not focusable, unless the host opts in (`edgesFocusable`, below). React Flow's own edge
+  focus look needs selectable edges (the canvas's are not) and its `outline: none` wins over the
+  app's base focus outline, so a line with the keyboard focus (`:focus-visible`, tracked in
+  `onFocus`/`onBlur`) draws a focus ring of its own (`EDGE_FOCUS_RING` in `edges.tsx`), as cards
+  have theirs: two solid 2px `accent` bands along the line with a 2px `surface` gap to it, plus
+  its label on demand. `accent` has at least 3:1 against `surface`, `surface-subtle`, `page` and
+  `lane` in both themes (WCAG 1.4.11, `test/canvas-edge-keyboard.test.tsx`).
   The item the keyboard focuses is brought into the canvas: `ViewCanvas`' `onFocus`, for
   an item that matches `:focus-visible` only (a click never moves the card under the pointer),
   calls `useFitView`'s `reveal(box)` with the item's laid-out box (absolute graph coordinates),

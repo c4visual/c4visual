@@ -21,8 +21,8 @@
  *   the `expected` of C4V-VAL-001 holds the values of a closed value set (`plc`, `core`, `0`).
  * - Enum params (listed in `diagnosticEnumParams`) hold a value of a closed set; the renderer
  *   interpolates its label `enums:<set>.<value>` instead (an unknown value as it is). `reason`
- *   (C4V-PR-007): why the BPMN file cannot be read, `doctype`, `invalid` or `notBpmn`, labelled
- *   with `enums:bpmnParseError`. `valueFormat` (C4V-VAL-005): what a well-known property holds,
+ *   (C4V-PR-007): why the BPMN file cannot be read, `doctype`, `invalid`, `notBpmn` or
+ *   `tooDeep`, labelled with `enums:bpmnParseError`. `valueFormat` (C4V-VAL-005): what a well-known property holds,
  *   `date`, `integer` or `number`, labelled with `enums:propertyFormat`. `tableRole` (C4V-SRC-017): a
  *   table's derived role, labelled with `enums:tableRole`. `dbtProblem` (C4V-SRC-018): `invalid`
  *   or `duplicate`, labelled with `enums:dbtNameProblem`. `fieldType` (C4V-KPI-015): a field's
@@ -30,7 +30,10 @@
  * - `value` (C4V-VAL-001, C4V-VAL-002) is source text: the value as written. The `value` and `property` of
  *   C4V-VAL-003 are a property's value and key (unquoted), its `expected` the scale's values.
  * - Lists may arrive as `readonly string[]`: the renderer joins them with `", "`, and `cycle` with
- *   `" → "`.
+ *   `" → "`. A `cycle` of C4V-ORG-001, C4V-MD-007, C4V-KPI-005 or C4V-SRC-006 holds at most 64
+ *   keys (spec §15); one cut there does not end with the key it starts with (or is that key
+ *   alone), and the renderer appends `" → …"` (the same in German and English), so its message
+ *   ends with an ellipsis.
  * - Counts and levels are numbers. Param names avoid i18next option names (`count`, `context`, …).
  * - Any diagnostic may carry the optional text param `suggestion` ("did you mean …?"). Messages
  *   never interpolate it; `@c4visual/diagnostic-text` appends `ui:diagnostics.didYouMean` when it
@@ -103,7 +106,7 @@ export const diagnosticParams = {
   "C4V-KPI-004": ["measure", "keyword", "field", "start", "data"],
   /**
    * `cycle`: the measures of a formula cycle (spec 1.1), a list of keys from the measure the
-   * finding is at back to it (`measure:a`, `measure:b`, `measure:a`).
+   * finding is at back to it (`measure:a`, `measure:b`, `measure:a`); at most 64 keys (spec §15).
    */
   "C4V-KPI-005": ["cycle"],
   /** `measure`: a measure without `overTime` over the periodic snapshot `data` (spec 1.1). */
@@ -174,7 +177,7 @@ export const diagnosticParams = {
   "C4V-MD-006": ["field", "data"],
   /**
    * `cycle`: transaction data keys along the `partOf` cycle, ending where it started (list,
-   * joined with →; spec 1.1).
+   * joined with →; spec 1.1); at most 64 keys (spec §15).
    */
   "C4V-MD-007": ["cycle"],
   /** `data`: the transaction data with fields, none of them a key field of its own (spec 1.1). */
@@ -189,7 +192,10 @@ export const diagnosticParams = {
    * `attribute`: the entry as written; `field`: the object's field of that display name (spec 1.1).
    */
   "C4V-MD-010": ["data", "attribute", "field"],
-  /** `cycle`: department keys along the cycle, ending where it started (list, joined with →). */
+  /**
+   * `cycle`: department keys along the cycle, ending where it started (list, joined with →); at
+   * most 64 keys (spec §15).
+   */
   "C4V-ORG-001": ["cycle"],
   /** `companies`: number of `company` declarations found. */
   "C4V-ORG-002": ["companies"],
@@ -211,7 +217,8 @@ export const diagnosticParams = {
   "C4V-PR-006": ["process", "step"],
   /**
    * `file`: the BPMN path that is in the workspace but does not parse; `reason`: why (enum param,
-   * `enums:bpmnParseError`): `doctype`, `invalid` (not well-formed XML) or `notBpmn`.
+   * `enums:bpmnParseError`): `doctype`, `invalid` (not well-formed XML), `notBpmn` or `tooDeep`
+   * (elements nested more than 100 levels deep).
    */
   "C4V-PR-007": ["process", "file", "reason"],
   /** `file`: a `.bpmn` file below `departments/<id>/` that no process's `bpmn` statement names. */
@@ -269,7 +276,7 @@ export const diagnosticParams = {
   "C4V-SRC-005": ["table", "from", "data", "fromSystem", "toSystem"],
   /**
    * `cycle`: a shortest `loadsFrom` cycle through the reported table, from it back to it (keys); a
-   * self-load is no cycle.
+   * self-load is no cycle; at most 64 keys (spec §15).
    */
   "C4V-SRC-006": ["cycle"],
   /**

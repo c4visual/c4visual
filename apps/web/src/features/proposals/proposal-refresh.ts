@@ -16,6 +16,7 @@ import {
   InvalidChangesDetails,
   InvalidResolutionDetails,
   MergeConflictDetails,
+  PayloadTooLargeDetails,
   type ProposalConflict,
   type ProposalReview,
   type ProposalSummary,
@@ -208,6 +209,13 @@ export function isValidUnicode(text: string): boolean {
 export interface ConflictState {
   readonly choice: ConflictChoice | undefined;
   readonly text: string;
+  /**
+   * The text the edit started from on the heads where the user began it, kept when the edit is
+   * carried over to new heads (whose own start differs); without it, the heads' `initial` text.
+   * A text other than its start is an edit, an emptied one included; one put back to its start
+   * is none (`isEditedConflict`).
+   */
+  readonly start?: string;
 }
 
 export type ConflictStates = Readonly<Record<string, ConflictState>>;
@@ -280,26 +288,55 @@ export interface MergedFileState {
   readonly text: string;
 }
 
+/**
+ * Whether a merged file holds the user's edit: a text other than the one the edit started from
+ * (`merged`). An emptied file is an edit; one put back to its start (an undo) is none.
+ */
+export function isEditedMergedFile(file: MergedFileState): boolean {
+  return file.text !== file.merged;
+}
+
+/**
+ * Whether a conflict's text holds the user's edit: a text other than the one the edit started
+ * from (`start`, else `before`'s, the heads' `initial`). An emptied text is an edit; one put back
+ * to its start (an undo) is none.
+ */
+export function isEditedConflict(state: ConflictState, before: ConflictState | undefined): boolean {
+  return state.text !== (state.start ?? before?.text);
+}
+
 export type MergedFileStates = Readonly<Record<string, MergedFileState>>;
 
 /**
  * The states with the files a preview offers (`RefreshVerdict.editable`) that the dialog does not
  * know yet, at "Ergebnis der Zusammenführung"; a known file keeps its state and its first texts
- * (a later preview's merged text already holds the edit).
+ * (a later preview's merged text already holds the edit) but takes the preview's target text, the
+ * comparison's other side on the current heads (an edit carried over from a conflict starts with
+ * the old conflict's).
  */
 export function offerMergedFiles(
   states: MergedFileStates,
   editable: readonly RefreshEditableFile[],
 ): MergedFileStates {
-  const added = editable.filter((file) => states[file.path] === undefined);
-  if (added.length === 0) return states;
+  const changed = editable.filter((file) => {
+    const known = states[file.path];
+    return known === undefined || known.target !== file.target;
+  });
+  if (changed.length === 0) return states;
   return {
     ...states,
     ...Object.fromEntries(
-      added.map((file) => [
-        file.path,
-        { choice: "merged", merged: file.merged, target: file.target, text: file.merged },
-      ]),
+      changed.map((file) => {
+        const known = states[file.path];
+        // A known file keeps its texts (a later merged text holds the edit) and takes the
+        // target's text the preview names: the comparison's other side on these heads.
+        return [
+          file.path,
+          known === undefined
+            ? { choice: "merged", merged: file.merged, target: file.target, text: file.merged }
+            : { ...known, target: file.target },
+        ];
+      }),
     ),
   };
 }
@@ -365,7 +402,10 @@ export type RefreshProblemKey =
   | "markers"
   | "notUnicode"
   | "notText"
-  | "notInMerge";
+  | "notInMerge"
+  | "tooLarge"
+  | "tooLargeBytes"
+  | "tooManyFiles";
 
 /**
  * The refusal texts of a scenario's refresh that name the scenario (`scenarios.refresh.problem`;
@@ -419,6 +459,8 @@ export interface RefreshProblem {
     readonly twin?: string;
     /** `forbiddenTokenScope`: the missing scope, named by its label (`problemValues`). */
     readonly scope?: TokenScope;
+    /** `tooLargeBytes` (in MB) and `tooManyFiles`: the server's limit. */
+    readonly max?: number;
   };
   readonly reload: boolean;
   /** `compileErrors`: the new errors the server names, in its order (`compareDiagnostics`). */
@@ -453,6 +495,25 @@ function own(
   reload: boolean,
 ): RefreshProblem {
   return { key: `proposals.refresh.problem.${key}`, params, reload };
+}
+
+const MIB = 1024 * 1024;
+
+/**
+ * A refresh whose resolutions pass the server's limits (`payload_too_large`, 413: their bytes past
+ * `C4V_UPLOAD_MAX_MB`, or more edited non-conflicted files than `C4V_UPLOAD_MAX_FILES`): no retry
+ * helps, so the text says which limit and stays where it happened.
+ */
+function tooLarge(details: unknown, target: string): RefreshProblem {
+  const parsed = PayloadTooLargeDetails.safeParse(details);
+  if (!parsed.success) return own("tooLarge", { target }, false);
+  return parsed.data.limit === "maxBytes"
+    ? own(
+        "tooLargeBytes",
+        { target, max: Math.max(1, Math.floor(parsed.data.maxBytes / MIB)) },
+        false,
+      )
+    : own("tooManyFiles", { target, max: parsed.data.maxFiles }, false);
 }
 
 /** How a refused refresh of a proposal into `target` reads. */
@@ -505,6 +566,8 @@ export function refreshProblem(error: unknown, target: string): RefreshProblem {
       return shared("targetGone", target, true);
     case "proposal_head_missing":
       return { key: HEAD_MISSING_KEY, params: { target }, reload: false };
+    case "payload_too_large":
+      return tooLarge(error.details, target);
     case "forbidden": {
       const { key, scope } = forbiddenProblem(error.details);
       const refused = shared(key, target, false);
@@ -530,9 +593,90 @@ export function conflictsLoadKey(
     : "proposals.refresh.dialog.loadError";
 }
 
+/**
+ * Whether a refusal says a head moved since the dialog loaded its conflicts: the proposal's
+ * branch or its target (`proposal_changed`, `ref_changed`), or a scenario's (`moved`). The
+ * conflict dialog then keeps its work and loads the conflicts of the new heads.
+ */
+export function headsMoved(problem: Pick<RefreshProblem, "key">): boolean {
+  return (
+    problem.key === "proposals.actions.problem.proposalChanged" ||
+    problem.key === "proposals.actions.problem.targetChanged" ||
+    problem.key === "scenarios.refresh.problem.moved"
+  );
+}
+
 /** Whether a refusal means the dialog's conflicts are out of date (reload them, keep the dialog). */
 export function reloadsConflicts(problem: RefreshProblem): boolean {
   return problem.key === "proposals.refresh.problem.resolutionsStale";
+}
+
+/**
+ * The conflict dialog's work: the choice and text per conflict as the dialog opened them
+ * (`initial`) and now (`states`), the edits of merged files, and each conflict's target text
+ * (`targets`, the comparison's other side when a conflict merges cleanly on new heads).
+ */
+export interface RefreshWork {
+  readonly initial: ConflictStates;
+  readonly states: ConflictStates;
+  readonly mergedFiles: MergedFileStates;
+  readonly targets: Readonly<Record<string, string | null>>;
+}
+
+/**
+ * The work of earlier heads on the conflicts of new heads ("Meine Entscheidungen behalten"). Only
+ * what the user changed in the dialog carries over, never a text of the old heads they left as
+ * it was (it would overwrite what the new merge brings):
+ * - an edit is a text other than the one it started from (an emptied file is one, a file put
+ *   back to its start is none), and its start goes with it (`start`, `merged`);
+ * - a path that still conflicts keeps a changed choice (where the new conflict offers it) and an
+ *   edited text; an unchanged one starts at the new `initial`;
+ * - an edited text of a path that no longer conflicts becomes an edit of the merge result,
+ *   compared with the old conflict's target text until a preview offers the new one;
+ * - an edited merged file stays an edit, or, where it now conflicts, becomes that conflict's edit
+ *   (one resolution per path; a conflict without an edit, a diagram or a binary file, starts at
+ *   `initial`).
+ * The gate checks all of it again on the new heads.
+ */
+export function carryOverWork(
+  work: RefreshWork,
+  conflicts: readonly ProposalConflict[],
+  initial: ConflictStates,
+): RefreshWork {
+  const byPath = new Map(conflicts.map((conflict) => [conflict.path, conflict]));
+  const states: Record<string, ConflictState> = { ...initial };
+  const mergedFiles: Record<string, MergedFileState> = {};
+  const targets = Object.fromEntries(conflicts.map((conflict) => [conflict.path, conflict.target]));
+  for (const [path, file] of Object.entries(work.mergedFiles)) {
+    if (file.choice !== "edit" || !isEditedMergedFile(file)) continue;
+    const conflict = byPath.get(path);
+    if (conflict === undefined) mergedFiles[path] = file;
+    else if (conflictChoices(conflict).includes("edit")) {
+      states[path] = { choice: "edit", text: file.text, start: file.merged };
+    }
+  }
+  for (const [path, state] of Object.entries(work.states)) {
+    const before = work.initial[path];
+    const choiceChanged = state.choice !== before?.choice;
+    const textChanged = isEditedConflict(state, before);
+    if (!choiceChanged && !textChanged) continue;
+    const start = state.start ?? before?.text ?? "";
+    const conflict = byPath.get(path);
+    if (conflict !== undefined) {
+      if (state.choice === undefined || !conflictChoices(conflict).includes(state.choice)) continue;
+      states[path] = textChanged
+        ? { choice: state.choice, text: state.text, start }
+        : { choice: state.choice, text: initial[path]?.text ?? state.text };
+    } else if (state.choice === "edit" && textChanged && mergedFiles[path] === undefined) {
+      mergedFiles[path] = {
+        choice: "edit",
+        merged: start,
+        target: work.targets[path] ?? null,
+        text: state.text,
+      };
+    }
+  }
+  return { initial, states, mergedFiles, targets };
 }
 
 // --- The gate's verdict before sending -----------------------------------------------

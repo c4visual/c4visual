@@ -55,19 +55,33 @@ export function recoveredNames(root: AstNode): (node: AstNode, property?: string
   const cuts = (span: Span) =>
     WORD_CHARACTER.test(text.slice(span.start, span.start + 2)) ||
     WORD_CHARACTER.test(text.slice(span.end, span.end + 2));
+  // Looked up once per file, so each identifier costs O(log errors), not a scan of every error.
+  const unknownEnds = new Set(unknown.map((span) => span.end));
+  const cuttingStarts = new Set(unknown.filter(cuts).map((span) => span.start));
+  const skippedSorted = [...skipped].sort((a, b) => a - b);
   return (node, property = "name") => {
     const cst = node.$cstNode;
     const name = cst === undefined ? undefined : GrammarUtils.findNodeForProperty(cst, property);
     if (name === undefined) return false;
-    if (unknown.some((span) => span.end === name.offset || (span.start === name.end && cuts(span))))
-      return true;
+    if (unknownEnds.has(name.offset) || cuttingStarts.has(name.end)) return true;
     // The node before the identifier: the declaration's keyword (`system`, `step`, …).
     const previous = CstUtils.getPreviousNode(name, false);
-    return (
-      previous !== undefined &&
-      skipped.some((offset) => offset >= previous.end && offset < name.offset)
-    );
+    if (previous === undefined) return false;
+    const first = skippedSorted[firstAtOrAfter(skippedSorted, previous.end)];
+    return first !== undefined && first < name.offset;
   };
+}
+
+/** The index of the first value of the ascending `values` at or after `offset` (binary search). */
+function firstAtOrAfter(values: readonly number[], offset: number): number {
+  let low = 0;
+  let high = values.length;
+  while (low < high) {
+    const middle = (low + high) >>> 1;
+    if ((values[middle] as number) < offset) low = middle + 1;
+    else high = middle;
+  }
+  return low;
 }
 
 /**

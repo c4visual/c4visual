@@ -8,6 +8,7 @@ import type { Diagnostic } from "@c4visual/model";
 import { type QueryKey, type UseQueryOptions, useQuery } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
+import { LeaveDialog } from "../../components/leave-dialog";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { ApiRequestError } from "../../lib/api";
@@ -21,12 +22,16 @@ import {
   type ConflictChoice,
   type ConflictState,
   type ConflictStates,
+  carryOverWork,
   choiceHint,
   conflictChoices,
   conflictResolutions,
   conflictsLoadKey,
+  headsMoved,
   initialStates,
   isCompileErrors,
+  isEditedConflict,
+  isEditedMergedFile,
   isValidUnicode,
   type MergedFileChoice,
   type MergedFileState,
@@ -36,6 +41,7 @@ import {
   type RefreshProblem,
   type RefreshSend,
   type RefreshVerdict,
+  type RefreshWork,
   refreshVerdict,
   shownMergedFiles,
 } from "./proposal-refresh";
@@ -118,7 +124,10 @@ export interface RefreshSubject {
 export interface RefreshDialogProps {
   readonly subject: RefreshSubject;
   readonly open: boolean;
-  /** "Abbrechen", Esc, or a refusal that reloads the page. */
+  /**
+   * "Abbrechen", Esc or a click outside (after "Verwerfen" when a choice changed), or a refusal
+   * that reloads the page.
+   */
   readonly onClose: () => void;
   /** Sends the refresh; resolves with the refusal that stays in the dialog, if any. */
   readonly onRefresh: (send: RefreshSend) => Promise<RefreshProblem | undefined>;
@@ -155,44 +164,148 @@ export interface RefreshDialogProps {
  * "Ergebnis der Zusammenführung | Im Vergleich bearbeiten"; an edit is sent as a resolution of
  * that path and the gate checks the edited result again. Such a file stays in the list while it
  * is edited, also after its error is gone, and leaves its row among the other files.
+ *
+ * Escape inside the comparison belongs to Monaco (its find, suggest, command and multi-cursor
+ * widgets) or the textarea and never closes the dialog (`inEditor`). Once a choice or a text
+ * differs from how the dialog opened, "Abbrechen", Escape and a click outside ask first
+ * ("Entscheidungen verwerfen?", the shared `LeaveDialog`): closing drops them.
+ *
+ * New heads while the choices hold work (the conflicts asked again, after a reconnect or
+ * "Konflikte neu laden", or a preview or refresh refused because a head moved) never reset the
+ * dialog: it keeps the choices on the old heads, sends nothing, and says the state changed with
+ * "Meine Entscheidungen behalten" (they carry over to the new heads, `carryOverWork`) and
+ * "Verwerfen und neu laden" (after the `LeaveDialog`, the new heads' conflicts from the start).
  */
 export function RefreshDialog(props: RefreshDialogProps) {
+  const { t } = useTranslation();
+  const [changed, setChanged] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const cancel = () => {
+    if (props.pending) return;
+    if (changed) setAsking(true);
+    else props.onClose();
+  };
   return (
-    <Dialog open={props.open} onOpenChange={(next) => !next && !props.pending && props.onClose()}>
-      <DialogContent className="flex max-h-[calc(100dvh-108px)] w-[1100px] flex-col">
-        {props.open && <RefreshDialogBody {...props} />}
-      </DialogContent>
-    </Dialog>
+    <>
+      <Dialog open={props.open} onOpenChange={(next) => !next && cancel()}>
+        <DialogContent
+          className="flex max-h-[calc(100dvh-108px)] w-[1100px] flex-col"
+          onEscapeKeyDown={(event) => {
+            if (inEditor(event.target)) event.preventDefault();
+          }}
+          onInteractOutside={(event) => {
+            if (inEditor(event.target)) event.preventDefault();
+          }}
+        >
+          {props.open && (
+            <RefreshDialogBody
+              {...props}
+              changed={changed}
+              onCancel={cancel}
+              onChanged={setChanged}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
+      <LeaveDialog
+        open={asking}
+        title={t("proposals.refresh.dialog.discard.title")}
+        description={t("proposals.refresh.dialog.discard.description")}
+        leaveLabel={t("proposals.refresh.dialog.discard.discard")}
+        keepLabel={t("proposals.refresh.dialog.discard.keep")}
+        keepFirst
+        onLeave={() => {
+          setAsking(false);
+          props.onClose();
+        }}
+        onKeep={() => setAsking(false)}
+      />
+    </>
   );
 }
 
-function RefreshDialogBody(props: RefreshDialogProps) {
+/**
+ * Where Escape and a pointer belong to the comparison, not to the dialog: the edit's box (Monaco
+ * or the textarea, `data-surface`) and Monaco's widgets.
+ */
+const EDITOR = "[data-surface], .monaco-editor, .quick-input-widget, .context-view";
+
+function inEditor(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest(EDITOR) !== null;
+}
+
+/** What the body adds to the dialog's props: its "Abbrechen" and whether a choice changed. */
+interface BodyProps extends RefreshDialogProps {
+  /** Whether a choice or a text differs from how the dialog opened (`onChanged`'s last word). */
+  readonly changed: boolean;
+  /** "Abbrechen": asks first when a choice or a text changed. */
+  readonly onCancel: () => void;
+  /** Whether a choice or a text differs from how the dialog opened. */
+  readonly onChanged: (changed: boolean) => void;
+}
+
+/** `files` without the conflicted paths: a conflict's own choice resolves those. */
+function withoutPaths(
+  files: MergedFileStates,
+  conflicts: readonly ProposalConflict[],
+): MergedFileStates {
+  const conflicted = new Set(conflicts.map((conflict) => conflict.path));
+  if (!Object.keys(files).some((path) => conflicted.has(path))) return files;
+  return Object.fromEntries(Object.entries(files).filter(([path]) => !conflicted.has(path)));
+}
+
+/** The heads a conflicts answer is for: a new pair is a new merge. */
+function headsOf(conflicts: RefreshConflicts): string {
+  return `${conflicts.head}:${conflicts.targetHead}`;
+}
+
+function RefreshDialogBody(props: BodyProps) {
   const { t } = useTranslation();
   const { subject } = props;
   const conflicts = useQuery(subject.conflicts);
+  // The conflicts the choices are made on. A later answer for other heads takes their place at
+  // once while nothing changed; with work it waits for the user's choice (`moved`).
+  const [accepted, setAccepted] = useState<RefreshConflicts | undefined>(undefined);
+  const latest = conflicts.data;
+  const shown =
+    latest !== undefined &&
+    (accepted === undefined || (!props.changed && headsOf(latest) !== headsOf(accepted)))
+      ? latest
+      : accepted;
+  useEffect(() => {
+    if (shown !== accepted) setAccepted(shown);
+  }, [shown, accepted]);
+  const moved = latest !== undefined && shown !== undefined && headsOf(latest) !== headsOf(shown);
+  // The choices and texts of the flow on screen, carried over by "Meine Entscheidungen behalten".
+  const work = useRef<RefreshWork | undefined>(undefined);
+  const [seed, setSeed] = useState<RefreshWork | undefined>(undefined);
+  const [asking, setAsking] = useState(false);
   // A refusal of the conflicts themselves (`proposal_not_open`, `proposal_changed` when the
   // branch is gone, `ref_not_found`): a retry cannot succeed, so the page reloads with its note.
   // Network and unknown errors keep "Bitte versuchen Sie es noch einmal"; a head commit that is
-  // gone (`proposal_head_missing`) says so and that an admin must restore the backup.
+  // gone (`proposal_head_missing`) says so and that an admin must restore the backup. A failed
+  // reload under work never closes the dialog: the work stays, with the error and a retry.
   const onLoadProblem = useRef(props.onLoadProblem);
   onLoadProblem.current = props.onLoadProblem;
   const error = conflicts.error;
   const problemOf = useRef(subject.problem);
   problemOf.current = subject.problem;
+  const keepsWork = useRef(false);
+  keepsWork.current = props.changed && shown !== undefined;
   useEffect(() => {
     if (!(error instanceof ApiRequestError)) return;
     const problem = problemOf.current(error);
-    if (problem.reload) onLoadProblem.current(problem);
+    if (problem.reload && !keepsWork.current) onLoadProblem.current(problem);
   }, [error]);
   const title = (
     <div className="border-border border-b px-[18px] py-3.5">
       <DialogTitle>{subject.title}</DialogTitle>
       <DialogDescription className="mt-1 text-text-2">
-        <DialogText subject={subject} conflicts={conflicts.data} />
+        <DialogText subject={subject} conflicts={shown} />
       </DialogDescription>
     </div>
   );
-  if (conflicts.data === undefined) {
+  if (shown === undefined) {
     return (
       <>
         {title}
@@ -205,19 +318,82 @@ function RefreshDialogBody(props: RefreshDialogProps) {
             : t("proposals.refresh.dialog.loading")}
         </p>
         <div className="flex flex-wrap justify-end gap-2 border-border border-t px-[18px] py-3">
-          <Button onClick={props.onClose}>{t("proposals.actions.cancel")}</Button>
+          <Button onClick={props.onCancel}>{t("proposals.actions.cancel")}</Button>
         </div>
       </>
     );
   }
+  const adopt = (carried: RefreshWork | undefined) => {
+    if (latest === undefined) return;
+    setSeed(carried);
+    setAccepted(latest);
+  };
   return (
     <>
       {title}
+      {moved && (
+        <div
+          role="status"
+          data-heads-moved
+          className="mx-[18px] mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-surface-subtle px-3 py-2.5"
+        >
+          <p className="min-w-0 flex-[1_1_360px] text-[13px] text-text-2 leading-[19px]">
+            <Trans
+              i18nKey="proposals.refresh.dialog.moved.text"
+              values={{ ref: subject.ref, target: subject.target }}
+              components={{ b: <b className="font-semibold text-text" /> }}
+            />
+          </p>
+          <Button onClick={() => setAsking(true)}>
+            {t("proposals.refresh.dialog.moved.discard")}
+          </Button>
+          <Button variant="primary" onClick={() => adopt(work.current)}>
+            {t("proposals.refresh.dialog.moved.keep")}
+          </Button>
+        </div>
+      )}
+      {conflicts.isError && (
+        <div
+          role="alert"
+          data-reload-failed
+          className="mx-[18px] mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-surface-subtle px-3 py-2.5"
+        >
+          <p className="min-w-0 flex-[1_1_360px] text-[13px] text-text-2 leading-[19px]">
+            <Trans
+              i18nKey="proposals.refresh.dialog.reloadError"
+              components={{ b: <b className="font-semibold text-text" /> }}
+            />
+          </p>
+          <Button disabled={conflicts.isFetching} onClick={() => void conflicts.refetch()}>
+            {t("proposals.refresh.dialog.retry")}
+          </Button>
+        </div>
+      )}
       <ResolveFlow
-        key={`${conflicts.data.head}:${conflicts.data.targetHead}`}
+        key={headsOf(shown)}
         {...props}
-        conflicts={conflicts.data}
+        conflicts={shown}
+        outdated={moved}
+        seed={seed}
+        work={work}
         reloadConflicts={() => void conflicts.refetch()}
+        loadNewHeads={async () => {
+          const answer = await conflicts.refetch();
+          return answer.isError ? "failed" : answer.data;
+        }}
+      />
+      <LeaveDialog
+        open={asking}
+        title={t("proposals.refresh.dialog.discard.title")}
+        description={t("proposals.refresh.dialog.discard.reloadDescription")}
+        leaveLabel={t("proposals.refresh.dialog.discard.discard")}
+        keepLabel={t("proposals.refresh.dialog.discard.keep")}
+        keepFirst
+        onLeave={() => {
+          setAsking(false);
+          adopt(undefined);
+        }}
+        onKeep={() => setAsking(false)}
       />
     </>
   );
@@ -258,30 +434,49 @@ function DialogText(props: {
 }
 
 function ResolveFlow(
-  props: RefreshDialogProps & {
+  props: BodyProps & {
     readonly conflicts: RefreshConflicts;
+    /** Newer heads wait for the user's choice: nothing is checked or sent meanwhile. */
+    readonly outdated: boolean;
+    /** The work carried over from the flow of earlier heads. */
+    readonly seed: RefreshWork | undefined;
+    /** Where the flow keeps its current work for a carry-over. */
+    readonly work: { current: RefreshWork | undefined };
     readonly reloadConflicts: () => void;
+    /** Asks for the conflicts again: their answer, or `failed` (the dialog says so, with a retry). */
+    readonly loadNewHeads: () => Promise<RefreshConflicts | "failed" | undefined>;
   },
 ) {
   const { t } = useTranslation();
-  const { subject, conflicts } = props;
+  const { subject, conflicts, outdated } = props;
   const { target } = subject;
   const texts = SUBJECT_TEXTS[subject.kind];
-  const [states, setStates] = useState<ConflictStates>(() => initialStates(conflicts.conflicts));
+  const [initial] = useState<ConflictStates>(() => initialStates(conflicts.conflicts));
+  const [carried] = useState(() =>
+    props.seed === undefined ? undefined : carryOverWork(props.seed, conflicts.conflicts, initial),
+  );
+  const [states, setStates] = useState<ConflictStates>(carried?.states ?? initial);
   // The non-conflicted files the blocking errors point to, and the paths the latest
   // preview offered.
-  const [mergedFiles, setMergedFiles] = useState<MergedFileStates>({});
+  const [mergedFiles, setMergedFiles] = useState<MergedFileStates>(carried?.mergedFiles ?? {});
+  props.work.current = {
+    initial,
+    states,
+    mergedFiles,
+    targets: Object.fromEntries(conflicts.conflicts.map((each) => [each.path, each.target])),
+  };
   const [offered, setOffered] = useState<readonly string[]>([]);
   const [problem, setProblem] = useState<RefreshProblem | undefined>(undefined);
   const check = conflictResolutions(conflicts.conflicts, states);
-  const edits = mergedFileEdits(mergedFiles);
+  // A conflicted path is resolved by its conflict's choice alone, never also as a merged file.
+  const edits = mergedFileEdits(withoutPaths(mergedFiles, conflicts.conflicts));
   const markers = check.markers.length + edits.markers.length;
   const notUnicode = check.notUnicode.length + edits.notUnicode.length;
   const blocked = check.unresolved.length > 0 || markers > 0 || notUnicode > 0;
   const heads = { head: conflicts.head, targetHead: conflicts.targetHead };
   const resolutions = [...check.resolutions, ...edits.resolutions];
   // The gate's verdict on what "Aktualisieren" would send, once the choices settle.
-  const request: RefreshSend | undefined = blocked ? undefined : { heads, resolutions };
+  const request: RefreshSend | undefined = blocked || outdated ? undefined : { heads, resolutions };
   const requestKey = request === undefined ? undefined : JSON.stringify(request);
   const settled = useSettled(requestKey, PREVIEW_DELAY_MS) === requestKey;
   const preview = useQuery(subject.preview(settled ? request : undefined));
@@ -294,6 +489,21 @@ function ResolveFlow(
     setMergedFiles((current) => offerMergedFiles(current, editable));
     setOffered(editable.map((file) => file.path));
   }, [previewed]);
+  // Whether closing would drop work: a choice or a text that differs from how the dialog opened.
+  // An edit is a text other than its start: an emptied file is one, an undo back to it is none.
+  const changed =
+    Object.entries(states).some(
+      ([path, state]) =>
+        state.choice !== initial[path]?.choice || isEditedConflict(state, initial[path]),
+    ) || Object.values(mergedFiles).some(isEditedMergedFile);
+  const onChanged = useRef(props.onChanged);
+  onChanged.current = props.onChanged;
+  useEffect(() => {
+    onChanged.current(changed);
+  }, [changed]);
+  useEffect(() => () => onChanged.current(false), []);
+  const changedNow = useRef(changed);
+  changedNow.current = changed;
   const shownFiles = shownMergedFiles(mergedFiles, offered);
   const shownPaths = new Set(shownFiles);
   const sideOf = (path: string): MergedFileSide | undefined =>
@@ -305,7 +515,7 @@ function ResolveFlow(
           ? "target"
           : undefined;
   const verdict = refreshVerdict(
-    { ready: !blocked, settled, preview: preview.data, error: previewError },
+    { ready: !blocked && !outdated, settled, preview: preview.data, error: previewError },
     target,
     subject.problem,
   );
@@ -315,10 +525,25 @@ function ResolveFlow(
   onLoadProblem.current = props.onLoadProblem;
   const problemOf = useRef(subject.problem);
   problemOf.current = subject.problem;
+  // A moved head with work in the dialog asks for the conflicts of the new heads instead, which
+  // keeps the work and says the state changed (`moved`); when they name the same heads after all,
+  // the dialog closes and the page reloads as for any other such refusal.
+  const loadNewHeads = useRef(props.loadNewHeads);
+  loadNewHeads.current = props.loadNewHeads;
+  const ownHeads = headsOf(conflicts);
+  const movedOrReload = useRef(async (refused: RefreshProblem) => {
+    if (headsMoved(refused) && changedNow.current) {
+      const next = await loadNewHeads.current();
+      // A failed reload keeps the dialog and the work; the dialog shows the error and a retry.
+      if (next === "failed") return;
+      if (next !== undefined && headsOf(next) !== ownHeads) return;
+    }
+    onLoadProblem.current(refused);
+  });
   useEffect(() => {
     if (previewError === null) return;
     const refused = problemOf.current(previewError);
-    if (refused.reload) onLoadProblem.current(refused);
+    if (refused.reload) void movedOrReload.current(refused);
   }, [previewError]);
   const shown =
     problem ??
@@ -342,10 +567,17 @@ function ResolveFlow(
     });
   };
   const send = async () => {
-    if (blocked) return;
+    if (blocked || outdated) return;
     setProblem(undefined);
     const refused = await props.onRefresh({ heads, resolutions });
-    if (refused !== undefined) setProblem(refused);
+    if (refused === undefined) return;
+    // A head moved meanwhile (returned only by a caller that keeps the dialog for it): with work
+    // the new heads' conflicts load beside it, without any the page reloads as before.
+    if (headsMoved(refused)) {
+      await movedOrReload.current(refused);
+      return;
+    }
+    setProblem(refused);
   };
 
   return (
@@ -488,12 +720,12 @@ function ResolveFlow(
         )}
       </div>
       <div className="flex flex-wrap justify-end gap-2 border-border border-t px-[18px] py-3">
-        <Button disabled={props.pending} onClick={props.onClose}>
+        <Button disabled={props.pending} onClick={props.onCancel}>
           {t("proposals.actions.cancel")}
         </Button>
         <Button
           variant="primary"
-          disabled={blocked || props.pending || verdict.kind === "errors"}
+          disabled={blocked || outdated || props.pending || verdict.kind === "errors"}
           onClick={() => void send()}
         >
           {props.pending ? t("proposals.refresh.pending") : t("proposals.refresh.button")}

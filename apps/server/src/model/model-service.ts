@@ -143,6 +143,11 @@ export interface CommitFilesRequest {
    * compile), stored for the new commit so it is never compiled again.
    */
   readonly compiled?: CompileResult;
+  /**
+   * Called with the new commit before the branch moves (`GitWorkspace`'s `beforeRefUpdate`): a
+   * proposal records its write intent there, so a failure after the ref moved can be finished.
+   */
+  readonly beforeRefUpdate?: ((commit: string) => Promise<void>) | undefined;
 }
 
 /** What a commit records besides its content (ADR-0021): trailers and the audit event. */
@@ -208,6 +213,11 @@ export interface CommitMergeFilesRequest {
   readonly paths: readonly string[];
   /** Exact final workspace paths, including applied conflict resolutions. */
   readonly mergedPaths: readonly string[];
+  /**
+   * Called with the new commit before the branch moves (`GitWorkspace`'s `beforeRefUpdate`): a
+   * proposal records its write intent there, so a failure after the ref moved can be finished.
+   */
+  readonly beforeRefUpdate?: ((commit: string) => Promise<void>) | undefined;
 }
 
 /** Where a failed audit record is logged (Fastify's logger fits). */
@@ -679,6 +689,9 @@ export class ModelService {
       },
       author: request.author,
       message: withTrailers(request.message, meta),
+      ...(request.beforeRefUpdate === undefined
+        ? {}
+        : { beforeRefUpdate: request.beforeRefUpdate }),
     });
     if (result.status !== "committed") return result;
     if (request.compiled !== undefined) await this.cache.put(result.commit, request.compiled);
@@ -767,6 +780,9 @@ export class ModelService {
       ...(request.edits === undefined || request.edits.size === 0 ? {} : { edits: request.edits }),
       author: request.author,
       message: withTrailers(request.message, meta),
+      ...(request.beforeRefUpdate === undefined
+        ? {}
+        : { beforeRefUpdate: request.beforeRefUpdate }),
     });
     if (result.status !== "committed") return result;
     await this.cache.put(result.commit, request.compiled);

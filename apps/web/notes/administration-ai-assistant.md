@@ -18,11 +18,19 @@ an unsaved disable. Client
 validation uses the contract's model rule, finite integer bounds and the loaded output allowance;
 linked field errors focus the first refused control only on submission. Failed saves keep the draft.
 AI availability/key status is neutral, and only key presence reaches the browser. Missing keys
-link to the real deployment guide, never to the fictitious fixture links. Usage shows actual UTC
+link to the real deployment guide, never to the fictitious fixture links: the installed help in
+the reader's language (`de/operate/ai-assistant#einrichten` and
+`#was-an-anthropic-gesendet-wird`, else the English page), as literals that
+`scripts/docs.test.mjs` checks. The table „Interviews nahe am Limit“ names each department as
+`main` does (`useMainDepartments`, `lookUpDepartment`), else by its id. Once loaded, the form
+stays: a failed background reload shows `reloadError` with „Erneut versuchen“ and keeps the draft;
+when the saved settings change under the form (a reload, a retry, another admin's save),
+`rebaseSettingsDraft` gives untouched fields the new values and keeps the edited ones. Usage shows actual UTC
 month, consumed and reserved tokens, with unknown/pending charges and the billing limitation.
 The data notice renders only the fields in the server response and the named provider.
 
-Disabling requires the standard Radix dialog: cancellation writes nothing, focus returns to Save,
+Disabling requires the standard Radix dialog: cancellation writes nothing, confirming builds the
+request from the draft at that moment (a reload while the dialog is open has rebased it), focus returns to Save,
 and pending writes prevent duplicate submissions/dismissal. Existing drafts/proposal rights stay
 intact. Active-answer cancellation is the interview agent's;
 the settings UI alone does not implement it. Expiry/deletion execution belongs to the interview

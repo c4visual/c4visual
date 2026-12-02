@@ -88,6 +88,32 @@ describe("get_element", () => {
     expect(carriers).toEqual(["interface:erp_mes_fa", "interface:erp_wms"]);
   });
 
+  test("a role lists the steps it performs through its BPMN lane, as the journey does", async () => {
+    const outcome = await session.call("get_element", { key: "role:vertrieb.innendienst" });
+    expect(outcome.isError, outcome.text).toBe(false);
+    const performed = outcome.json.steps.filter((step: { uses: string[] }) =>
+      step.uses.includes("performer"),
+    );
+    expect(performed).toEqual(
+      expect.arrayContaining(
+        ["Task_Angebot", "Task_Auftrag", "Task_Auftragsbestaetigung", "Task_Rechnung"].map(
+          (step) => ({ process: "process:o2c", step, uses: ["performer"] }),
+        ),
+      ),
+    );
+    const journey = await session.call("get_process_journey", { process: "o2c" });
+    const byJourney = journey.json.steps
+      .filter((step: { performer?: string }) => step.performer === "role:vertrieb.innendienst")
+      .map((step: { id: string }) => step.id)
+      .sort();
+    expect(
+      performed
+        .filter((step: { process: string }) => step.process === "process:o2c")
+        .map((step: { step: string }) => step.step)
+        .sort(),
+    ).toEqual(byJourney);
+  });
+
   test("covers KPIs, reports and fields: the reports and formula users of a KPI, the KPIs over a field", async () => {
     const measure = await session.call("get_element", { key: "measure:nettoumsatz" });
     expect(measure.isError, measure.text).toBe(false);

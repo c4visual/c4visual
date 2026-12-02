@@ -13,12 +13,12 @@
 // relative paths, as the docs build writes apps/docs/dist/modules.json for the help it ships).
 // The Dockerfile runs it; tests: scripts/third-party-notices.test.mjs.
 
-import { execFileSync, execSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import {
   bundledPackages,
   collectPackages,
+  pnpmLicensesList,
   renderNotices,
   sortPackages,
 } from "./license-notices.mjs";
@@ -51,20 +51,9 @@ function parseArgs(argv) {
 }
 
 function readLicenseList(projects) {
-  const args = ["licenses", "list", "--json", "--prod"];
+  const args = ["--prod"];
   for (const project of projects) args.push("--filter", `${project}...`);
-  const options = { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 };
-  // Inside `pnpm run`, npm_execpath is the pnpm binary (or its JS entry point); under npm or npx
-  // it is npm's, which has no `licenses` command.
-  // biome-ignore lint/suspicious/noUndeclaredEnvVars: a root script, not a turbo task
-  const pnpm = process.env.npm_execpath;
-  if (pnpm && /pnpm/i.test(path.basename(pnpm))) {
-    return /\.[cm]?js$/.test(pnpm)
-      ? execFileSync(process.execPath, [pnpm, ...args], options)
-      : execFileSync(pnpm, args, options);
-  }
-  // Started directly with node: resolve pnpm through the shell (pnpm.cmd on Windows).
-  return execSync(`pnpm ${args.map((arg) => JSON.stringify(arg)).join(" ")}`, options);
+  return pnpmLicensesList(args);
 }
 
 /** What the Docker image contains: the intro of its notices. */

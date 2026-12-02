@@ -435,7 +435,12 @@ function ClosedNote(props: { readonly proposal: ProposalDetail; readonly action:
     key = "proposals.review.closed.withdrawn";
   }
   return (
-    <div className="flex flex-col gap-1.5 rounded-lg border border-border bg-surface-subtle px-3 py-2.5 text-[13px] text-text-2 leading-[19px]">
+    // Focusable for the "Schwärzen" line: the focus lands here once no text is left to redact.
+    <div
+      tabIndex={-1}
+      data-closed-note
+      className="flex flex-col gap-1.5 rounded-lg border border-border bg-surface-subtle px-3 py-2.5 text-[13px] text-text-2 leading-[19px] outline-none"
+    >
       <p role="status" className="m-0">
         <Trans
           i18nKey={key}

@@ -1,5 +1,5 @@
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import { basename, dirname } from "node:path";
+import { readFile } from "node:fs/promises";
+import { basename } from "node:path";
 import {
   IGNORED_SHEET_REASONS,
   IMPORT_LIMITS,
@@ -26,9 +26,17 @@ import {
   type EditParams,
   isElementKey,
 } from "@c4visual/model";
+import type { FileSet } from "@c4visual/workspace";
 import type { CommandOptions } from "../args";
 import type { Command, CommandContext } from "../context";
 import { CliError, EXIT_CODES } from "../errors";
+import {
+  changeSetOf,
+  changeSetProblem,
+  type PathProblem,
+  treeCaseTwin,
+  writePlannedFiles,
+} from "../import-write";
 import { writeJson, writeLines } from "../io";
 import { type Messages, messagesFor } from "../messages";
 import { resolveArgument, workspaceFilePath } from "../paths";
@@ -38,8 +46,9 @@ import { ioErrorParams, readWorkspace } from "../workspace";
 // `c4visual import <file> [folder]`: the server's spreadsheet import (ADR-0032) on a local
 // workspace folder. The same reader, rows and planning loop (`@c4visual/import`), the engine's
 // `applyOperations` in process, and the submit's checks in the server's order: the operation limit,
-// something to change, the "no new errors" gate (ADR-0021). A preview by default; `--apply` writes
-// the planned files into the folder.
+// something to change, the change set's path rules, the "no new errors" gate (ADR-0021), no case
+// twin in the resulting tree. A preview by default; `--apply` writes the planned files into the
+// folder, all or nothing, and only onto files as they were when planned.
 
 /** What the import comes to; `written` only with `--apply`. */
 export type ImportStatus =
@@ -47,7 +56,8 @@ export type ImportStatus =
   | "written"
   | "nothing"
   | "introducedErrors"
-  | "tooManyOperations";
+  | "tooManyOperations"
+  | "unsafePath";
 
 /** A file the import writes (`added`, `modified`) or deletes. */
 export interface ImportFileJson {
@@ -81,6 +91,11 @@ export interface ImportJson {
   readonly introduced: readonly DiagnosticJson[];
   /** Findings of the folder the import removes. */
   readonly resolved: readonly DiagnosticJson[];
+  /**
+   * With `unsafePath`: the path the server would refuse (its `invalid_changes` details: `reason`
+   * `unsafe-path` for a path Windows cannot check out, or for a case twin with `twin`).
+   */
+  readonly pathProblem?: PathProblem;
   readonly status: ImportStatus;
 }
 
@@ -90,6 +105,8 @@ interface ImportRun {
   readonly file: string;
   readonly locale: Locale;
   readonly messages: Messages;
+  /** The folder's files the plan was made on. */
+  readonly snapshot: FileSet;
   readonly workbook: ImportWorkbook;
   readonly rows: readonly ImportRowPreview[];
   readonly sheets: readonly ImportSheetSummary[];
@@ -97,6 +114,7 @@ interface ImportRun {
   readonly operations: number;
   readonly applied: AppliedOperations | undefined;
   readonly files: readonly ImportFileJson[];
+  readonly pathProblem: PathProblem | undefined;
   readonly status: ImportStatus;
 }
 
@@ -105,13 +123,13 @@ interface ImportRun {
  * the spreadsheet, matches its rows against the folder's model and plans them as the server's
  * import does; prints each row's action and the planned files and findings. With `--apply` it
  * writes the files. Exit code 1 when the import is refused (new errors, more than
- * `IMPORT_LIMITS.maxOperations` operations), 2 when it cannot run.
+ * `IMPORT_LIMITS.maxOperations` operations, a path the server refuses), 2 when it cannot run.
  */
 export const importCommand: Command = async (dir, options, context) => {
   const planned = await planFolderImport(dir, options, context);
   let run = planned;
   if (options.apply === true && planned.status === "ready" && planned.applied !== undefined) {
-    await writeChanges(planned.root, planned.applied, context);
+    await writePlannedFiles(planned.root, planned.snapshot, planned.applied, context.show);
     run = { ...planned, status: "written" };
   }
   if (options.json) {
@@ -119,7 +137,9 @@ export const importCommand: Command = async (dir, options, context) => {
   } else {
     await writeLines(context.io.stdout, humanReport(run, context));
   }
-  return run.status === "introducedErrors" || run.status === "tooManyOperations"
+  return run.status === "introducedErrors" ||
+    run.status === "tooManyOperations" ||
+    run.status === "unsafePath"
     ? EXIT_CODES.errors
     : EXIT_CODES.ok;
 };
@@ -181,20 +201,37 @@ async function planFolderImport(
           ...applied.deleted.map((path) => ({ path, change: "deleted" as const })),
         ].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
   const operations = rows.operations.length;
-  // The server's submit checks, in its order (`requireSubmittable`, then the gate).
+  // The server's submit checks, in its order: `requireSubmittable` (the operation limit,
+  // something to change, `checkFileChanges`' path rules), the gate, then the case twin in the
+  // resulting tree that `commitFiles` refuses (`caseTwinOf`).
+  const changes = applied === undefined ? undefined : changeSetOf(applied);
+  const listProblem = changes === undefined ? undefined : changeSetProblem(changes);
+  const twin = changes === undefined ? undefined : treeCaseTwin(changes, files.keys());
   const status: ImportStatus =
     operations > IMPORT_LIMITS.maxOperations
       ? "tooManyOperations"
       : applied === undefined || changed.length === 0
         ? "nothing"
-        : applied.introduced.some((finding) => finding.severity === "error")
-          ? "introducedErrors"
-          : "ready";
+        : listProblem !== undefined
+          ? "unsafePath"
+          : applied.introduced.some((finding) => finding.severity === "error")
+            ? "introducedErrors"
+            : twin !== undefined
+              ? "unsafePath"
+              : "ready";
+  const pathProblem: PathProblem | undefined =
+    status !== "unsafePath"
+      ? undefined
+      : (listProblem ??
+        (twin === undefined
+          ? undefined
+          : { reason: "unsafe-path", path: twin.path, twin: twin.twin }));
   return {
     root,
     file,
     locale,
     messages,
+    snapshot: files,
     workbook,
     rows: rows.rows,
     sheets: rows.sheets,
@@ -202,46 +239,9 @@ async function planFolderImport(
     operations,
     applied,
     files: changed,
+    pathProblem,
     status,
   };
-}
-
-/**
- * Writes the plan's files into the folder: each with the line endings and byte order mark the
- * file had on disk (the planner works on LF text, `FolderWorkspace` reads CRLF as LF), new files
- * with LF; deleted files are removed. Failures are `cli.error.write` (exit code 2).
- */
-async function writeChanges(
-  root: string,
-  applied: AppliedOperations,
-  context: CommandContext,
-): Promise<void> {
-  for (const [path, content] of [...applied.files].sort(([a], [b]) => (a < b ? -1 : 1))) {
-    const target = workspaceFilePath(root, path);
-    try {
-      const existing = await readFile(target).catch(() => undefined);
-      const text = existing === undefined ? "" : new TextDecoder().decode(existing);
-      const bom = existing !== undefined && existing[0] === 0xef && existing[1] === 0xbb;
-      const crlf = text.includes("\r\n");
-      const written = `${bom ? "﻿" : ""}${crlf ? content.replaceAll("\n", "\r\n") : content}`;
-      await mkdir(dirname(target), { recursive: true });
-      await writeFile(target, written, "utf8");
-    } catch (error) {
-      throw new CliError("cli.error.write", ioErrorParams(error, target, context.show), {
-        cause: error,
-      });
-    }
-  }
-  for (const path of applied.deleted) {
-    const target = workspaceFilePath(root, path);
-    try {
-      await rm(target, { force: true });
-    } catch (error) {
-      throw new CliError("cli.error.write", ioErrorParams(error, target, context.show), {
-        cause: error,
-      });
-    }
-  }
 }
 
 function importJson(run: ImportRun): ImportJson {
@@ -263,6 +263,7 @@ function importJson(run: ImportRun): ImportJson {
     files: run.files,
     introduced: (applied?.introduced ?? []).map((finding) => diagnosticJson(finding, locale)),
     resolved: (applied?.resolved ?? []).map((finding) => diagnosticJson(finding, locale)),
+    ...(run.pathProblem === undefined ? {} : { pathProblem: run.pathProblem }),
     status: run.status,
   };
 }
@@ -359,13 +360,28 @@ function humanReport(run: ImportRun, context: CommandContext): string[] {
   const resolved = applied?.resolved.length ?? 0;
   if (resolved > 0) lines.push("", messages.count("cli.import.resolved", resolved));
 
-  lines.push("", outcomeText(run, context));
+  lines.push("", outcomeText(run, context, where));
   return lines;
 }
 
-function outcomeText(run: ImportRun, context: CommandContext): string {
+function outcomeText(
+  run: ImportRun,
+  context: CommandContext,
+  where: (file: string | undefined) => string,
+): string {
   const { messages } = run;
   switch (run.status) {
+    case "unsafePath": {
+      // As the web dialog reads the server's `unsafe-path` (`import.errors.*`).
+      const { path, twin } = run.pathProblem ?? {};
+      const reason =
+        path === undefined
+          ? messages.ui("import.errors.failed")
+          : twin === undefined
+            ? messages.ui("import.errors.unsafePath", { path: where(path) })
+            : messages.ui("import.errors.caseTwin", { path: where(path), twin: where(twin) });
+      return messages.text("cli.import.unsafePath", { reason });
+    }
     case "tooManyOperations":
       return messages.text("cli.import.tooMany", {
         count: run.operations,
