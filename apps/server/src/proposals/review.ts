@@ -222,14 +222,19 @@ export function appCommitsOf(
   return commits;
 }
 
-/** The merge of target and head, or `null` when their histories are unrelated (a pushed branch). */
+/**
+ * `mergeTree(ours, theirs)` with `.bpmn` files merged whole (`isWholeFile`), or `null` when the
+ * two histories are unrelated (a pushed branch). The review, the merge and the conflict check
+ * pass the target head as `ours` and the proposal head as `theirs`; the refresh passes them the
+ * other way round, so the proposal is `ours`, as its merge commit has it.
+ */
 export async function mergeOf(
   workspace: GitWorkspace,
-  targetHead: string,
-  head: string,
+  ours: string,
+  theirs: string,
 ): Promise<MergeTreeResult | null> {
   try {
-    return await workspace.mergeTree(targetHead, head, { wholeFile: isWholeFile });
+    return await workspace.mergeTree(ours, theirs, { wholeFile: isWholeFile });
   } catch (error) {
     if (error instanceof WorkspaceError && error.details.reason === "unrelated-histories") {
       return null;
