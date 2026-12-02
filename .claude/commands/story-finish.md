@@ -3,8 +3,9 @@ description: Verify, rebase and open the PR for the story of the current worktre
 ---
 
 Finish the story on the current branch `story/<n>` following `docs/process/workflow.md`, step 4
-"Finish". Stop and report if any step fails; never push to `main` directly. Until the first release
-tag the session merges its own PR (step 8); after that, the maintainer merges.
+"Finish". Stop and report if any step fails; never push to `main` directly. The session never merges:
+since the first release tag the owner reviews and squash-merges every PR, so it stops at an open
+PR with green CI (step 8).
 
 1. Get `<n>` from the branch name and read the issue (`gh issue view <n>`).
 2. `git fetch origin && git rebase origin/main`. Resolve conflicts; for `pnpm-lock.yaml` take
@@ -22,7 +23,9 @@ tag the session merges its own PR (step 8); after that, the maintainer merges.
    the attribution line required for PRs.
 7. Tick the met acceptance criteria in the issue, then
    `gh issue edit <n> --add-label status:review --remove-label status:in-progress`.
-8. Wait for CI (`gh pr checks <n> --watch`). When it is green and the PR is based on `main`,
-   `gh pr merge <n> --squash --delete-branch` with the PR title as subject. A PR stacked on another
-   story branch waits until its base is merged and it has been rebased onto `main`.
-9. Clean up: `git worktree remove ../C4visual-story-<n>`, then report the merged PR URL.
+8. Wait for CI (`gh pr checks <n> --watch`) and fix a red check with new commits. Stop at the
+   open, green PR: do not run `gh pr merge`; the owner reviews and merges it. A PR stacked on
+   another story branch says so in its body; once the owner merged its base, rebase it onto
+   `main` and retarget it.
+9. Clean up: `git worktree remove ../C4visual-story-<n>` (the branch stays on `origin` for the
+   review), then report the PR URL and that it waits for the owner's review.

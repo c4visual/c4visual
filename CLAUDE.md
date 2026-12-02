@@ -188,8 +188,8 @@ Work is tracked as GitHub Issues. Protocol: [docs/process/workflow.md](docs/proc
   claims one (the pushed branch `story/<n>` is the lock), `/story-finish` verifies, rebases and
   opens the PR. Parallel sessions each work on one story in their own git worktree.
 - Stay within the story's scope; new findings become new issues.
-- **Until the first release tag**, the maintainer's sessions squash-merge their own PR once CI is
-  green. From the first release tag on, the maintainer reviews and squash-merges every PR.
+- **The owner reviews and squash-merges every PR** (since the first release tag, `v0.1.1`). A
+  session, the maintainer's included, stops at an open PR with green CI and never merges it.
 - Shared hot spots (this file, the spec, the example workspace, i18n, diagnostic codes, ADR
   numbers) follow the rules in the workflow doc.
 - CI runs on GitHub-hosted runners. The maintainer's private archive runs it on self-hosted

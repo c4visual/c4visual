@@ -60,7 +60,8 @@ criteria, dependencies and a milestone. New reports have no ready status. Labels
 4. Rebase on `main`; run `pnpm lint`, `pnpm typecheck`, `pnpm test` and, for dependency changes, `pnpm check-licenses`.
    On a shared development machine run only affected tests while another full suite runs; CI runs the full suites.
 5. Fill the [pull request template](.github/pull_request_template.md), link `Closes #<n>` and describe evidence and limits.
-   CI checks lint, types, tests, licences, Docker and browser behavior. The maintainer reviews and squash-merges.
+   CI checks lint, types, tests, licences, Docker and browser behavior. The owner reviews and squash-merges every
+   pull request.
 
 ## Sign off your commits
 
