@@ -215,7 +215,8 @@
     - Anything else (unknown service, key, variable name, unsafe value) throws `invalid-option`
       before a process starts. Service processes bypass the `GitRunner` (they stream).
   - `quarantined({ objectDirectory, alternates? })` → `QuarantineReader`: `resolve`, `readCommit`,
-    `readFiles`, `changedPaths`, `changedEntries`, `mergeBase`, `isAncestor` as on `GitWorkspace`,
+    `readFiles`, `blobSizes`, `changedPaths`, `changedEntries`, `mergeBase`, `isAncestor` as on
+    `GitWorkspace` (`blobSizes`: the server checks a push's sizes before it reads its files),
     plus the checked
     `objectDirectory`. Pass the `pre-receive` hook's `GIT_OBJECT_DIRECTORY` and
     `GIT_ALTERNATE_OBJECT_DIRECTORIES` (split at `path.delimiter`); the reader sees the pushed

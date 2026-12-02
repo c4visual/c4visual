@@ -1268,7 +1268,11 @@
     `main` (`no-main`, `scenario-not-from-main`), a new `main` against the empty tree;
     `authorizeChange` (`commit`, the target, every changed path, transport `git`: `role`,
     `token-scope`, `unsafe-path`, `forbidden`); no symlinks or submodules (`symlink`, `submodule`,
-    from `changedEntries`); readable workspace files within the upload limits (`checkFileChanges`
+    from `changedEntries`); the size limits before any file is read (`sizeProblem`: more changed
+    paths than `maxFiles`, or added and modified blobs whose `blobSizes`, each path counted,
+    bound their texts above `maxBytes`: `too-large`; a blob's text is at least half its bytes
+    after a BOM, as reading turns CRLF into LF, so nothing `checkFileChanges` passes is refused
+    there); readable workspace files within the upload limits (`checkFileChanges`
     with `C4V_UPLOAD_*`: `not-workspace-file`, `too-large`, `unreadable`; an empty change set
     passes; `changeOf`); every added or modified path one each checkout can create (`unsafe-path` with the path): no Windows device name, none of `< > " | ? *`, no dot or space
     at the end of a name (`checkFileChanges`), and no case twin among the tip's workspace files
