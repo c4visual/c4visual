@@ -24,11 +24,49 @@ existing files.
 
 ## Unreleased
 
+### Changed
+
+- The server refuses to start when `C4V_UPLOAD_MAX_MB` exceeds 200 or `C4V_PUBLIC_URL` includes
+  a path other than `/`. Before upgrading, lower the upload limit and configure the public URL
+  as an origin where needed. See [Configuration](docs/reference/configuration.md).
+- Operation proposals accept an optional `requestId`. Guided edits and local-element proposals
+  reuse it on retry, so a response lost in transit returns the existing proposal.
+- Request validation accepts at most 500,000 values per validated part and returns up to 100
+  issues. BPMN process
+  validation reports `C4V-PR-007` when a diagram exceeds 100 nested element levels.
+
 ### Fixed
 
+- Excel imports recognise both date systems in `.xlsx` and `.xls`. Imports also rename existing
+  attribute groups by group ID and identify the correct column and limit when a cell is too long.
+- Proposal operations retain newer heads while recovering interrupted writes. A refused
+  proposal refresh keeps its conflict dialog and resolutions available. Preview and
+  commit agree on which field changes a KeyUser can make.
+- Interview draft corrections regenerate interview-generated diagrams when a step is renamed.
+  Cancelling after the deadline records the expired or abandoned state. The evaluator counts
+  distinct steps and uses new scoring and workflow versions for the revised rules.
+- The DSL editor keeps open files and drafts through refresh failures and follows diagnostics
+  across files. The process editor preserves unsaved drawings and checks for detached steps
+  before saving. Keyboard focus returns to the relevant controls after editing and navigation.
+- Journey, landscape and master-data pages restore their selections when you navigate back.
+  Element and KPI pages retain their filters and link to the relevant dependent elements.
+- The model resolves multi-step renames, schema mappings, organisational keys and lineage joins.
+  KPI diagrams connect to the declared source columns or tables when the value is stored at
+  the source. Diagram routes avoid intervening cards, and SVG exports keep the correct
+  titles and borders.
+- The CLI applies imports with safer file writes and batches Git reads when listing refs for
+  MCP. The VS Code extension keeps the latest preview active and shuts down old preview servers.
+- German and English interface and diagnostic text use consistent labels, including the hint for
+  multiple manual handovers. Installed help follows the reader's language.
 - The AI context pack (MCP `get_context_pack`, `c4visual export context`, the Exportieren menu)
   renders a description with a very long run of spaces or line breaks in linear time; before,
   such a text kept the server busy for seconds.
+
+### Security
+
+- Strengthened sign-in, credential rechecks, MCP client approval and offboarding.
+- Tightened access checks for proposal, interview and demo operations.
+- Bounded work when parsing uploads, spreadsheets, requests and diagrams.
 
 ## [0.1.1] - 2026-12-02
 
