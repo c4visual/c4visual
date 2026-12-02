@@ -162,12 +162,9 @@ describe("createProposal from operations", () => {
         propose(server.app, cookie, body),
         propose(server.app, cookie, body),
       ]);
-      const created = pair.find((answer) => answer.status === 201);
-      expect(created).toBeDefined();
-      for (const answer of pair) {
-        if (answer.status === 409) expect(answer.body.code).toBe("conflict");
-        else expect(answer).toEqual(created);
-      }
+      const [created, concurrent] = pair;
+      expect(created.status).toBe(201);
+      expect(concurrent).toEqual(created);
       expect(await propose(server.app, cookie, body)).toEqual(created);
       expect(
         (await workspace.listBranches()).filter((branch) => branch.name.startsWith("proposal/")),
@@ -177,7 +174,7 @@ describe("createProposal from operations", () => {
       const other = await sessionFor(server, [{ role: "expert" }]);
       const separate = await propose(server.app, other.cookie, body);
       expect(separate.status).toBe(201);
-      expect(separate.body.number).not.toEqual(created?.body.number);
+      expect(separate.body.number).not.toEqual(created.body.number);
     },
     UPLOAD_TIMEOUT,
   );

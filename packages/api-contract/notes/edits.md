@@ -170,5 +170,6 @@ operations, never text edits; the server plans them on the ref's head.
   `InvalidEditDetails { index, reason, params }`) is a planner's `EditFailure`.
 
 Operation proposals accept an optional UUID `requestId`. For one author, resending the same body
-returns the existing proposal. Reusing the ID with a different body or while creation is pending
-returns `409 conflict`.
+returns the existing proposal. Concurrent requests with the same ID wait for the first request
+to finish. Reusing the ID with a different body returns `409 conflict`. An interrupted write
+whose reservation still needs recovery can also return `409 conflict`.

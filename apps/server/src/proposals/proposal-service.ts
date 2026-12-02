@@ -1760,8 +1760,20 @@ export class ProposalService {
     });
   }
 
+  /** Let requests with the same author and ID share the first completed creation. */
+  withProposalRequest(
+    userId: string,
+    request: ProposalRequest,
+    create: () => Promise<ProposalSummary>,
+  ): Promise<ProposalSummary> {
+    return this.lock.run(`proposal-request:${userId}:${request.id}`, async () => {
+      const existing = await this.proposalForRequest(userId, request);
+      return existing ?? create();
+    });
+  }
+
   /** Resolves a retry before planning. The reserved row wins before a branch can be created. */
-  async proposalForRequest(
+  private async proposalForRequest(
     userId: string,
     request: ProposalRequest,
   ): Promise<ProposalSummary | undefined> {

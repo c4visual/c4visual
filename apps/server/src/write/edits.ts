@@ -555,15 +555,21 @@ export async function commitEdits(
  * @throws ApiProblem `ref_not_found`, `invalid_changes`, `payload_too_large`, `invalid_edit`,
  *   `forbidden`, `compile_errors`, and the refusals of `ProposalService.create`
  */
-export async function proposeOperations(
+export function proposeOperations(
+  deps: EditDependencies,
+  input: ProposeOperationsInput,
+): Promise<ProposalSummary> {
+  const create = () => planOperationsProposal(deps, input);
+  return input.request === undefined
+    ? create()
+    : deps.proposals.withProposalRequest(input.principal.userId, input.request, create);
+}
+
+async function planOperationsProposal(
   deps: EditDependencies,
   input: ProposeOperationsInput,
 ): Promise<ProposalSummary> {
   const { principal, transport, target } = input;
-  if (input.request !== undefined) {
-    const existing = await deps.proposals.proposalForRequest(principal.userId, input.request);
-    if (existing !== undefined) return existing;
-  }
   const extra = checkedExtras(input.extraChanges, deps.limits);
   const head = await deps.proposals.targetHeadFor(target, input.base);
   const plan = await planEdits(deps.models, head, input.operations, extra?.changes);
