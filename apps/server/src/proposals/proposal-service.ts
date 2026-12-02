@@ -5001,6 +5001,16 @@ export class ProposalService {
     if (stored.length === 0) return false;
     const workspace = await this.workspace();
     const tip = await workspace.resolve(HEADS + row.ref);
+    // Older versions could leave multiple intents on the same branch. Follow the stored
+    // transitions backwards from its current tip, so replay can advance through that chain
+    // without replacing a newer recorded head or adopting a separate, unrecorded write.
+    const tipChain = new Set<number>();
+    let at = tip;
+    for (const entry of [...stored].reverse()) {
+      if (entry.commit !== at) continue;
+      tipChain.add(entry.id);
+      at = entry.parent;
+    }
     let current = row;
     let finished = false;
     for (const entry of stored) {
@@ -5028,10 +5038,10 @@ export class ProposalService {
               ref: current.ref,
               pathCount: (await workspace.changedPaths(intent.parent, intent.commit)).length,
             };
-      // What the intent owns: the head only while the branch is at its commit and the row still
-      // names the head it started from (no newer head is ever rewound), the review state and the
+      // What the intent owns: the head only for an intent on the chain to the branch tip, while
+      // the row still names the head it started from (no newer head is ever rewound), the review state and the
       // time only while nothing changed the row after it (a later Rückfrage stays).
-      const head = tip === intent.commit && current.headCommit === intent.parent;
+      const head = tipChain.has(intent.id) && current.headCommit === intent.parent;
       const owns = {
         head,
         review: head && current.updatedAt.getTime() <= intent.at.getTime(),

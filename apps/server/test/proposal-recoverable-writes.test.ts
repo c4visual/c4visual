@@ -471,6 +471,55 @@ test("a Rückfrage after a failed append is refused while the repair fails, then
   expect((await rowOf(server, 1))?.reviewState).toBe("changes_requested");
 });
 
+test("two recorded appends left by an older version advance the proposal to the current tip", async () => {
+  const fixture = await setup();
+  const { server } = fixture;
+  const author = await fixture.person([{ role: "keyuser", department: "vertrieb" }]);
+  const start = await fixture.seed(1, author.userId);
+  const allow = await refuseEvents(server, "committed");
+  try {
+    await expect(
+      server.app.proposals.append({
+        principal: author,
+        transport: "rest",
+        author: AUTHOR,
+        number: 1,
+        expectedHead: start,
+        origin: "editor",
+        changes: upsert({ [VERTRIEB_FILE]: VERTRIEB("Vertrieb und Service") }),
+      }),
+    ).rejects.toThrow(/proposal_events/);
+  } finally {
+    await allow();
+  }
+  const [first] = await server.db.select().from(proposalWriteIntents);
+  if (!first) throw new Error("Missing first write intent");
+  // The earlier implementation could advance Git again even while the first repair failed.
+  const [tip] = await writeCommits(server.repoPath, [
+    {
+      ref: "proposal/1",
+      parent: first.commit,
+      files: { [VERTRIEB_FILE]: VERTRIEB("Vertrieb und Einkauf") },
+    },
+  ]);
+  if (!tip) throw new Error("Missing second commit");
+  const { id: _firstId, ...intent } = first;
+  await server.db
+    .insert(proposalWriteIntents)
+    .values({ ...intent, parent: first.commit, commit: tip });
+  expect((await rowOf(server, 1))?.headCommit).toBe(start);
+
+  await server.app.proposals.list();
+
+  expect((await rowOf(server, 1))?.headCommit).toBe(tip);
+  expect(
+    (await storedEvents(server, 1))
+      .filter((event) => event.type === "committed")
+      .map((event) => event.data.commit),
+  ).toEqual([first.commit, tip]);
+  expect(await server.db.select().from(proposalWriteIntents)).toEqual([]);
+});
+
 test("a write finished late never rewinds a newer head or undoes a newer Rückfrage; it adds only its own records", async () => {
   const fixture = await setup();
   const { server } = fixture;
