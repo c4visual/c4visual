@@ -36,7 +36,8 @@ const isBpmn = (path: string) => path.endsWith(".bpmn");
  * - `collision/*`: the target moves `a/` and `b/` into `c/`, the proposal adds `a/f.c4v` and
  *   `b/f.c4v`, which both would land on `c/f.c4v`.
  * - `bpmn/*`: the target edits `departments/a/p.bpmn` in place; `bpmn/moved` moves it to
- *   `departments/b/p.bpmn` and edits another line, `bpmn/move-only` only moves it.
+ *   `departments/b/p.bpmn` and edits another line, `bpmn/move-only` only moves it, and
+ *   `bpmn/moved-other` moves it there too and edits the line the target edits.
  */
 let workspace: GitWorkspace;
 let fixtureDir: string;
@@ -50,7 +51,8 @@ let ids: Record<
   | "bpmnBase"
   | "bpmnTarget"
   | "bpmnMoved"
-  | "bpmnMoveOnly",
+  | "bpmnMoveOnly"
+  | "bpmnMovedOther",
   string
 >;
 
@@ -126,6 +128,14 @@ beforeAll(async () => {
         branch: "bpmn/move-only",
         parent: "bpmnBase",
         upsert: { "departments/b/p.bpmn": PROCESS.join("\n") },
+        delete: ["departments/a/p.bpmn"],
+      },
+      bpmnMovedOther: {
+        branch: "bpmn/moved-other",
+        parent: "bpmnBase",
+        upsert: {
+          "departments/b/p.bpmn": edited(3, '    <bpmn:task id="angebot" name="Angebot prüfen" />'),
+        },
         delete: ["departments/a/p.bpmn"],
       },
     },
@@ -305,6 +315,40 @@ describe("whole-file conflicts of a moved .bpmn (ADR-0025)", () => {
     expect(merged.get("departments/b/p.bpmn")).toBe(
       edited(3, '    <bpmn:task id="angebot" name="Angebot erstellen" />'),
     );
+  });
+
+  test("moved to the same path on both sides, changed on one: clean, the change kept", async () => {
+    const change = edited(8, '    <bpmn:task id="rechnung" name="Faktura" />');
+    for (const [ours, theirs] of [
+      ["bpmn/move-only", "bpmn/moved"],
+      ["bpmn/moved", "bpmn/move-only"],
+    ] as const) {
+      const merge = await workspace.mergeTree(ours, theirs, { wholeFile: isBpmn });
+      expect(merge.status).toBe("clean");
+      const merged = await workspace.readTree(merge.tree);
+      expect([...merged.keys()]).toEqual(["c4visual.json", "departments/b/p.bpmn"]);
+      expect(merged.get("departments/b/p.bpmn")).toBe(change);
+    }
+  });
+
+  test("moved to the same path and changed on both sides: a whole-file conflict", async () => {
+    // git alone merges the two edits line by line.
+    expect((await workspace.mergeTree("bpmn/moved", "bpmn/moved-other")).status).toBe("clean");
+
+    const merge = await workspace.mergeTree("bpmn/moved", "bpmn/moved-other", {
+      wholeFile: isBpmn,
+    });
+    expect(merge.status === "conflicted" && merge.conflicts).toEqual([
+      {
+        path: "departments/b/p.bpmn",
+        kind: "content",
+        stages: {
+          base: await stage(ids.bpmnBase, "departments/a/p.bpmn"),
+          ours: await stage(ids.bpmnMoved, "departments/b/p.bpmn"),
+          theirs: await stage(ids.bpmnMovedOther, "departments/b/p.bpmn"),
+        },
+      },
+    ]);
   });
 });
 

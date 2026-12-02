@@ -199,9 +199,11 @@ export function parseRenames(output: Buffer): RenamedPath[] {
 
 /**
  * Whether the side with `changes` may have moved a file that the other side (`otherChanges`)
- * changed in place, so that git merged both into the moved file: a path the side deleted and the
- * other side changed to a version, that git does not report (`conflicts`), while the side adds a
- * `wholeFile` path or the path is one. Only then does `mergeTree` ask git for the side's renames.
+ * changed in place or moved to the same path, so that git merged both into the moved file: a
+ * path the side deleted and the other side changed to a version, that git does not report
+ * (`conflicts`), while the side adds a `wholeFile` path or the path is one; or a `wholeFile` path
+ * both sides added, to different versions, that git does not report. Only then does `mergeTree`
+ * ask git for the side's renames.
  */
 export function mayMoveWholeFile(
   changes: readonly DiffTreeEntry[],
@@ -214,14 +216,14 @@ export function mayMoveWholeFile(
   const addsWholeFile = changes.some(
     (change) => !change.from && change.to && wholeFile(change.path),
   );
-  return changes.some(
-    (change) =>
-      change.from !== undefined &&
-      change.to === undefined &&
-      otherByPath.get(change.path)?.to !== undefined &&
-      !reported.has(change.path) &&
-      (addsWholeFile || wholeFile(change.path)),
-  );
+  return changes.some((change) => {
+    const other = otherByPath.get(change.path);
+    if (other?.to === undefined || reported.has(change.path)) return false;
+    if (change.from === undefined) {
+      return other.from === undefined && wholeFile(change.path) && !sameStage(change.to, other.to);
+    }
+    return change.to === undefined && (addsWholeFile || wholeFile(change.path));
+  });
 }
 
 /**
@@ -236,6 +238,10 @@ export function mayMoveWholeFile(
  * both sides changed the content (stages: the merge base's and the in-place side's version of the
  * old path, the moving side's of the new one), and nothing to choose when only one side did (git
  * keeps that side's version); the old path is no conflict either way, the move stands.
+ *
+ * A file both sides moved to the same path is compared with the merge base's version of its old
+ * path: when only one side changed the content, git keeps that version and nothing is to choose;
+ * when both did, it is a `content` conflict with that base.
  */
 export function withWholeFileConflicts(
   conflicts: readonly MergeConflict[],
@@ -281,14 +287,31 @@ export function withWholeFileConflicts(
       });
     }
   }
+  // The merge base's version of a path a side added by moving a file there.
+  const movedFrom = (
+    own: Map<string, DiffTreeEntry>,
+    moves: readonly RenamedPath[],
+    path: string,
+  ) => own.get(moves.find((move) => move.to === path)?.from ?? "")?.from;
   for (const ours of oursChanges) {
     const theirs = theirsByPath.get(ours.path);
     if (theirs === undefined || reported.has(ours.path) || !wholeFile(ours.path)) continue;
     if (moved.has(ours.path)) continue;
     // Both sides made the same change (or both deleted the file): nothing to choose.
     if (sameStage(ours.to, theirs.to)) continue;
+    let base = ours.from;
+    if (base === undefined && theirs.from === undefined) {
+      // Both sides added the path: when both moved the same file there, its old version is the
+      // base, and a side that left the content as it was takes the other side's version.
+      const oursFrom = movedFrom(oursByPath, renames.ours, ours.path);
+      const theirsFrom = movedFrom(theirsByPath, renames.theirs, ours.path);
+      if (oursFrom !== undefined && sameStage(oursFrom, theirsFrom)) {
+        if (sameStage(ours.to, oursFrom) || sameStage(theirs.to, oursFrom)) continue;
+        base = oursFrom;
+      }
+    }
     const stages = {
-      ...(ours.from ? { base: ours.from } : {}),
+      ...(base ? { base } : {}),
       ...(ours.to ? { ours: ours.to } : {}),
       ...(theirs.to ? { theirs: theirs.to } : {}),
     };

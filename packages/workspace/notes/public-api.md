@@ -187,9 +187,11 @@
     side moved and the other changed in place (git pairs the move and merges into the new path)
     is a `rename` conflict at the new path when both changed the content (stages: base and
     in-place side at the old path, the moving side at the new one), no conflict when only one
-    did; the old path is no conflict, the move stands. The moves come from `diff-tree
-    --find-renames`, run only when a side deleted a path the other changed and git did not
-    report it.
+    did; the old path is no conflict, the move stands. A file both sides moved to the same path
+    is compared with the base version of its old path: one side unchanged takes the other's
+    version without a conflict, both changed is a `content` conflict with that base. The moves
+    come from `diff-tree --find-renames`, run only when a side deleted a path the other changed,
+    or both added a whole-file path to different versions, and git did not report it.
   - `commitMerge({ ref, expectedParent, mergeParent, mergeParentRef?, merge, resolutions?, edits?,
     author, committer?, message })` → `CommitResult`: parents `[expectedParent, mergeParent]` (which must
     be `merge.ours`/`merge.theirs`, else `invalid-changes`), the ref moved with CAS. With
