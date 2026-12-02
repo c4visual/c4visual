@@ -88,10 +88,12 @@ test("release notes put every entry under one of CHANGELOG.md's change headings"
     expect(() => notes(`### Added\n\n- A.\n\n### ${heading}\n\n- B.`)).toThrow(/heading/);
 });
 
-test("the Unreleased section of CHANGELOG.md is valid release notes", () => {
+test("the root version's section of CHANGELOG.md is valid release notes", () => {
+  // Unreleased while the version is the 0.0.0 placeholder, else the version's own section.
   const changelog = readFileSync(new URL("../CHANGELOG.md", import.meta.url), "utf8");
+  const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
   expect(() =>
-    releaseMetadata({ ...input, version: "0.0.0", event: "workflow_dispatch", changelog }),
+    releaseMetadata({ ...input, version, event: "workflow_dispatch", changelog }),
   ).not.toThrow();
 });
 
