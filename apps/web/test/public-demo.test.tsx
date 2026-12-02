@@ -6,7 +6,12 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { REPOSITORY_URL } from "../src/components/shell/public-demo";
-import { resetVisitorSessions, VISITOR_SESSIONS_PER_WINDOW } from "../src/lib/api";
+import {
+  ApiRequestError,
+  resetVisitorSessions,
+  sessionQuery,
+  VISITOR_SESSIONS_PER_WINDOW,
+} from "../src/lib/api";
 import {
   ADMIN_SESSION,
   apiCalls,
@@ -141,6 +146,46 @@ describe("a visitor of a public demo", () => {
     );
     expect(currentPath(app.router)).toBe("/r/main/landscape");
     expect(banner()).toBeTruthy();
+  });
+
+  test("a burst of 401s at once asks for one visitor session and stays on the page", async () => {
+    const app = await renderApp({ session: null, methods: PUBLIC_DEMO });
+    app.endSession();
+
+    // Several queries of a page answer 401 within one round trip: each would reset the session
+    // query, and every reset fetch (also the ones TanStack cancelled) asked for a session.
+    const unauthenticated = new ApiRequestError("unauthenticated", 401, "unauthenticated");
+    await Promise.allSettled(
+      Array.from({ length: VISITOR_SESSIONS_PER_WINDOW + 2 }, (_, index) =>
+        app.queryClient.fetchQuery({
+          queryKey: ["burst", index],
+          queryFn: () => Promise.reject(unauthenticated),
+        }),
+      ),
+    );
+
+    await waitFor(() => {
+      const state = app.queryClient.getQueryState(["session"]);
+      expect(state?.status).toBe("success");
+      expect(state?.fetchStatus).toBe("idle");
+    });
+    expect(apiCalls(app.fetchMock).filter((call) => call === DEMO_SESSION)).toHaveLength(2);
+    expect(currentPath(app.router)).toBe("/r/main/landscape");
+    expect(banner()).toBeTruthy();
+  });
+
+  test("concurrent session fetches share one visitor session", async () => {
+    const app = await renderApp({ session: null, methods: PUBLIC_DEMO });
+    app.endSession();
+
+    // Fetches TanStack no longer tracks still finish; they share the one request.
+    await Promise.all(
+      Array.from({ length: VISITOR_SESSIONS_PER_WINDOW + 1 }, (_, index) =>
+        app.queryClient.fetchQuery({ ...sessionQuery, queryKey: ["session-copy", index] }),
+      ),
+    );
+
+    expect(apiCalls(app.fetchMock).filter((call) => call === DEMO_SESSION)).toHaveLength(2);
   });
 
   test("asks for a few sessions at most, then reports the missing session (a browser without cookies)", async () => {

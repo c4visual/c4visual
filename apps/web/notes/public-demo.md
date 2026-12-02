@@ -7,7 +7,11 @@ in `lib/api.ts`, re-exported by `lib/auth.ts`), and when they say `publicDemo` i
 `useSignInWhenSessionEnds` need no branch. A visitor session that ends while the page is open
 goes the same way (any 401 resets the session query, `lib/query-client.ts`); the queries that
 failed for it are invalidated. At most `VISITOR_SESSIONS_PER_WINDOW` (3) sessions a minute are
-asked for, then the 401 stands (a browser that keeps no cookie would loop). In every other
+asked for, then the 401 stands (a browser that keeps no cookie would loop). A burst of 401s asks
+once: `sessionEnded` leaves a session query that is fetching or already failed with a 401 alone,
+and concurrent callers of `visitorSession` share the request under way
+(`pendingVisitorSession`), also session fetches that TanStack cancelled but that still finish
+(`sessionQuery` takes no abort signal). In every other
 install the only change is that the methods are read before the sign-in page opens, which reads
 them anyway.
 

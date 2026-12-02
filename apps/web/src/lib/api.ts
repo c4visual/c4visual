@@ -106,9 +106,15 @@ export const VISITOR_SESSION_WINDOW_MS = 60_000;
 
 let visitorSessions: number[] = [];
 
+type VisitorSession = RouteResponse<typeof ROUTES.publicDemoSession>;
+
+/** The visitor session being asked for now: concurrent callers share it (one request, one slot). */
+let pendingVisitorSession: Promise<VisitorSession | undefined> | undefined;
+
 /** Forgets the visitor sessions counted so far (tests). */
 export function resetVisitorSessions(): void {
   visitorSessions = [];
+  pendingVisitorSession = undefined;
 }
 
 /**
@@ -117,8 +123,17 @@ export function resetVisitorSessions(): void {
  * other install, when the methods cannot be read, and beyond
  * {@link VISITOR_SESSIONS_PER_WINDOW}: the caller then reports the missing session as it is.
  * After a session that ended while the page was open, the queries that failed for it load again.
+ * Callers that ask while a request is under way share it: a burst of 401s (several queries of a
+ * page, session fetches that TanStack cancelled but that still finish) asks once.
  */
-async function visitorSession(client: QueryClient) {
+function visitorSession(client: QueryClient): Promise<VisitorSession | undefined> {
+  pendingVisitorSession ??= askForVisitorSession(client).finally(() => {
+    pendingVisitorSession = undefined;
+  });
+  return pendingVisitorSession;
+}
+
+async function askForVisitorSession(client: QueryClient): Promise<VisitorSession | undefined> {
   const methods = await client.ensureQueryData(authMethodsQuery).catch(() => undefined);
   if (methods?.publicDemo !== true) return undefined;
   const now = Date.now();

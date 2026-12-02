@@ -6,7 +6,8 @@
   the no-access page with sign-out instead of the shell (no error boundary, so nothing on the
   console); other failures throw → the route's error page. A 401 from any later call resets
   the session query (`createQueryClient`), and the layout then opens the sign-in with the current
-  href. New pages that need a session go under `/r/$ref`; pages that show no model data (account,
+  href; not while the session query is already fetching or has failed with a 401, so a burst of
+  401s from one page asks once. New pages that need a session go under `/r/$ref`; pages that show no model data (account,
   administration) go under their own layout with the same guard and `RefFreeLayout`
   (`routes/account.tsx`).
 - **`/login`** reads `GET /api/v1/auth/methods` (contract `authMethods`: `AuthMethods`,
