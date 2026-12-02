@@ -282,6 +282,53 @@ test("expiry is live at its exact boundary; listing materializes it and a new in
   expect((await mine(server, owner.cookie)).statusCode).toBe(401);
 });
 
+test("cancel materializes only its own expiry: the refusal commits it and another invitation stays untouched", async () => {
+  let clock = NOW;
+  const { server, admin } = await setup(() => clock);
+  const owner = await person(server);
+  const other = await person(server);
+  const first = (await invite(server, admin, owner.userId)).json().invitation;
+  const second = (await invite(server, admin, other.userId)).json().invitation;
+  await server.db
+    .update(sessions)
+    .set({ expiresAt: new Date(new Date(first.expiresAt).getTime() + 60 * 60 * 1000) });
+  clock = new Date(first.expiresAt);
+  const response = await cancel(server, admin, first.id);
+  expect(response.statusCode, response.body).toBe(409);
+  const status = async (id: string) =>
+    (await server.db.select().from(interviews).where(eq(interviews.id, id)))[0]?.status;
+  expect(await status(first.id)).toBe("expired");
+  // No global update: another person's lapsed invitation waits for an access of its own.
+  expect(await status(second.id)).toBe("invited");
+  expect(
+    await server.db.select().from(auditEvents).where(eq(auditEvents.type, "interview-cancel")),
+  ).toHaveLength(0);
+});
+
+test("invitation responses carry the contract's fields only, never the participant's mail consent", async () => {
+  const { server, admin } = await setup();
+  const owner = await person(server);
+  const created = (await invite(server, admin, owner.userId)).json().invitation;
+  await server.db
+    .update(interviews)
+    .set({ mailNotifications: true })
+    .where(eq(interviews.id, created.id));
+  const listed = await server.app.inject({
+    method: "GET",
+    url: ROUTES.listInterviewInvitations.path,
+    headers: { cookie: admin },
+  });
+  expect(listed.statusCode, listed.body).toBe(200);
+  const cancelled = await cancel(server, admin, created.id);
+  expect(cancelled.statusCode, cancelled.body).toBe(200);
+  for (const item of [listed.json().items[0], cancelled.json()]) {
+    expect(item.id).toBe(created.id);
+    expect(item).not.toHaveProperty("mailNotifications");
+    expect(item).not.toHaveProperty("focusAreas");
+    expect(item).not.toHaveProperty("focusNote");
+  }
+});
+
 test("API tokens never use invite, own-start, listing or cancellation even with an admin cookie", async () => {
   const { server, admin } = await setup();
   const expert = await person(server, [{ role: "expert" }]);
