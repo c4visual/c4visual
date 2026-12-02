@@ -107,7 +107,10 @@ export async function loadDemo(
     if (step.kind === "commit") {
       heads.set(step.ref, await commitStep(deps, input, step, loadedHead(heads, step.ref), log));
     } else if (step.kind === "snapshot") {
-      await snapshotStep(deps, input, step, await sourceHead(deps, heads, step.ref), log);
+      const commit = await sourceHead(deps, heads, step.ref);
+      await snapshotStep(deps, input, step, commit, log);
+      // A later scenario may start from the snapshot: it holds the load's commit.
+      heads.set(`snapshot/${step.name}`, commit);
     } else {
       const from = await sourceHead(deps, heads, step.from);
       const created = await createScenario(
@@ -134,8 +137,9 @@ export async function loadDemo(
 }
 
 /**
- * The head each branch got from the load so far, by short name: `null` for `main` before the
- * first commit (it must not exist then). A ref the load has not written is absent.
+ * The head each branch and snapshot got from the load so far, by short name (`main`,
+ * `scenario/<slug>`, `snapshot/<slug>`): `null` for `main` before the first commit (it must not
+ * exist then). A ref the load has not written is absent.
  */
 type LoadedHeads = Map<string, string | null>;
 
@@ -164,7 +168,7 @@ async function sourceHead(
 ): Promise<string> {
   const expected = loadedHead(heads, ref);
   const actual = await deps.models.resolve(ref);
-  if (actual === null) throw new ApiProblem("ref_not_found", `No branch ${ref}`);
+  if (actual === null) throw new ApiProblem("ref_not_found", `No ref ${ref}`);
   if (expected === null || actual !== expected) {
     throw new ApiProblem("ref_changed", `${ref} moved meanwhile`, { ref, expected, actual });
   }

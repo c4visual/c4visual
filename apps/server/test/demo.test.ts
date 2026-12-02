@@ -270,6 +270,34 @@ describe("POST /api/v1/admin/demo on an empty repository", () => {
     expect(again.json()).toMatchObject({ code: "conflict", details: { reason: "not-empty" } });
     expect(events).toHaveLength(5);
   });
+
+  test("a scenario may start from a snapshot the load took: it starts at the snapshot's commit", async () => {
+    const dir = await layer(
+      [
+        { kind: "commit", ref: "main", message: "Demo" },
+        { kind: "snapshot", name: "ist", ref: "main" },
+        { kind: "commit", ref: "main", patch: "erp.patch", message: "ERP umbenannt" },
+        { kind: "scenario", name: "soll", from: "snapshot/ist" },
+      ],
+      {
+        "erp.patch": [
+          "--- a/catalog/systems.c4v",
+          "+++ b/catalog/systems.c4v",
+          "@@ -1 +1 @@",
+          '-system erp "ERP" {',
+          '+system erp "ERP-System" {',
+          "",
+        ].join("\n"),
+      },
+    );
+    const { app, repository } = await serverOn(empty, { config: { demoDir: dir } });
+    const response = await loadDemo(app, { cookie: await login(app) });
+    expect(response.statusCode).toBe(201);
+    const snapshot = await repository.resolve("refs/tags/snapshot/ist");
+    expect(snapshot).not.toBeNull();
+    expect(await repository.resolve("scenario/soll")).toBe(snapshot);
+    expect(await repository.resolve("main")).not.toBe(snapshot);
+  });
 });
 
 describe("POST /api/v1/admin/demo is refused", () => {
