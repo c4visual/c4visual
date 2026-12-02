@@ -151,7 +151,8 @@ Isomorphic like the rest: `EmptyFileSystem` by default, no Node APIs.
   (`key`, `owner`, `file`, `facts.<name>` from `ui:editor.hover`, optional `kind(keyword)`) in
   the UI language, read at hover time so a language switch applies. The default is
   `hoverMarkdown(info)` without words, a fact named by its DSL statement (`` `aggregation` `sum` ``). Free text is
-  escaped (`escapeMarkdown`). No hover for BPMN ids, keywords, strings or unresolved references;
+  escaped (`escapeMarkdown`); a code value (a physical name, `datatype`, `dbt`) is one code span with
+  its line terminators as spaces, so no line break ends it. No hover for BPMN ids, keywords, strings or unresolved references;
   `/** … */` comments are not shown (the spec has no doc comments). The schemas' completion,
   hover, outline and navigation are tested on the golden example itself
   (`test/lsp-schemas.test.ts`, its cursors found by searching the example's text).
