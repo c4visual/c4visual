@@ -637,10 +637,11 @@ describe("reading the timeline", () => {
     const first = await h.proposal(author);
     const second = await h.proposal(author);
     // A transaction takes its id first and commits after a later one: the later one is read.
-    const reserved = await h.db.execute<{ id: string }>(
-      sql`select nextval(pg_get_serial_sequence('proposal_events', 'id')) as id`,
-    );
-    const id = Number(reserved.rows[0]?.id);
+    const [reserved] = await h.db
+      .select({ id: sql`nextval(pg_get_serial_sequence('proposal_events', 'id'))`.mapWith(Number) })
+      .from(proposals)
+      .where(eq(proposals.number, first));
+    const id = reserved?.id ?? 0;
     await h.event(second, "merged", expert, { commit: COMMIT });
     expect(await h.queued()).toEqual([{ userId: author, kind: "merged" }]);
     await h.db.execute(
