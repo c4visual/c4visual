@@ -9,7 +9,7 @@ import { render } from "@testing-library/react";
 import type { i18n as I18n } from "i18next";
 import type { ReactNode } from "react";
 import { I18nextProvider } from "react-i18next";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import type { DiagnosticLabels } from "../src/features/diagnostics/render";
 import { FieldLine, FieldRow } from "../src/features/proposals/field-row";
 import { dslPath } from "../src/features/views/names";
@@ -281,6 +281,29 @@ describe("FieldLine: the save dialog's sentence", () => {
     expect(line(change, { element: SYSTEM, locale: "en" }).text).toBe(
       "mappings: 2 entries added, 1 entry removed",
     );
+  });
+
+  test("an item that stands twice (lists keep duplicates) is shown twice, each with its own key", () => {
+    const carries: FieldChange = {
+      type: "items",
+      path: ["carries"],
+      added: ["data:kunde", "data:kunde"],
+      removed: ["data:artikel", "data:artikel"],
+    };
+    const element = { key: "interface:crm_erp_angebot", kind: "interface" } as const;
+    const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      expect(line(carries, { element }).text).toBe(
+        "Überträgt: Kunde, Kunde hinzugefügt, Artikel, Artikel entfernt",
+      );
+      expect(row(carries, "keyuser", element).text).toBe(
+        "Überträgt+ Kunde+ Kunde− Artikel− Artikel",
+      );
+      const keyWarnings = errors.mock.calls.filter((call) => String(call[0]).includes("same key"));
+      expect(keyWarnings).toEqual([]);
+    } finally {
+      errors.mockRestore();
+    }
   });
 
   test("a new order of the steps", () => {

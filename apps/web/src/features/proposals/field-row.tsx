@@ -235,13 +235,16 @@ export function FieldRow(props: {
   } else if (change.type === "items") {
     body = (
       <span className="flex flex-col">
-        {change.added.map((item) => (
-          <span key={`+${JSON.stringify(item)}`}>
+        {change.added.map((item, index) => (
+          // Lists keep duplicates (spec §14): the same item may stand twice; static per render.
+          // biome-ignore lint/suspicious/noArrayIndexKey: the items are static per render
+          <span key={`+${index}`}>
             <Sign text="+" label={t("proposals.review.changes.value.added")} /> {field.value(item)}
           </span>
         ))}
-        {change.removed.map((item) => (
-          <span key={`-${JSON.stringify(item)}`} className="text-text-3">
+        {change.removed.map((item, index) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: the items are static per render
+          <span key={`-${index}`} className="text-text-3">
             <Sign text="−" label={t("proposals.review.changes.value.removed")} />{" "}
             {field.value(item)}
           </span>
@@ -340,7 +343,9 @@ export function FieldLine(props: {
     values.some((item) => isNameless(field.shown(item)))
       ? t("editor.save.field.entries", { count: values.length })
       : values.map((item, index) => (
-          <Fragment key={JSON.stringify(item)}>
+          // Lists keep duplicates (spec §14): the same item may stand twice; static per render.
+          // biome-ignore lint/suspicious/noArrayIndexKey: the items are static per render
+          <Fragment key={index}>
             {index > 0 && ", "}
             {field.value(item)}
           </Fragment>
