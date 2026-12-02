@@ -92,6 +92,7 @@
     "notifications": {
       "activity": "Activity on my proposals",
       "activityHint": "Requested changes, a comment, the acceptance, the decline or an update of your proposal.",
+      "activityHintInterview": "Requested changes on your proposal from the interview.",
       "address": "Emails go to <b>{{address}}</b>, the address from your sign-in.",
       "group": "What you get emails about",
       "hint": "Events of one proposal arrive bundled: at most one email per proposal in 10 minutes. You get no email about your own actions.",

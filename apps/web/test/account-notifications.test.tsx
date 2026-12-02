@@ -128,6 +128,34 @@ describe("Konto · Benachrichtigungen", () => {
     },
   );
 
+  test.each([
+    [
+      "de",
+      "Aktivität zu meinen Vorschlägen",
+      "Eine Rückfrage zu Ihrem Vorschlag aus dem Interview.",
+    ],
+    ["en", "Activity on my proposals", "Requested changes on your proposal from the interview."],
+  ] as const)(
+    "a participant without a role (%s) is promised only the mail the server sends: the Rückfrage",
+    async (locale, name, hint) => {
+      await openPage({
+        role: null,
+        locale,
+        mail: { configured: true, address: ADDRESS, interviewConsent: true },
+      });
+      const describedBy = box(name).getAttribute("aria-describedby") ?? "";
+      expect(document.getElementById(describedBy)?.textContent).toBe(hint);
+    },
+  );
+
+  test("an account with a role reads every kind of activity mail", async () => {
+    await openPage({ role: "keyuser" });
+    const describedBy = box("Aktivität zu meinen Vorschlägen").getAttribute("aria-describedby");
+    expect(document.getElementById(describedBy ?? "")?.textContent).toBe(
+      "Eine Rückfrage, ein Kommentar, die Übernahme, die Ablehnung oder eine Aktualisierung Ihres Vorschlags.",
+    );
+  });
+
   test("a participant without a role who agreed to no mail: the page says so, no switch", async () => {
     await openPage({ role: null });
     expect(

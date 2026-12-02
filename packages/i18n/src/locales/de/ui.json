@@ -92,6 +92,7 @@
     "notifications": {
       "activity": "Aktivität zu meinen Vorschlägen",
       "activityHint": "Eine Rückfrage, ein Kommentar, die Übernahme, die Ablehnung oder eine Aktualisierung Ihres Vorschlags.",
+      "activityHintInterview": "Eine Rückfrage zu Ihrem Vorschlag aus dem Interview.",
       "address": "E-Mails gehen an <b>{{address}}</b>, die Adresse aus Ihrer Anmeldung.",
       "group": "Wozu Sie E-Mails erhalten",
       "hint": "Ereignisse zu einem Vorschlag kommen gebündelt: höchstens eine E-Mail je Vorschlag in 10 Minuten. Über Ihre eigenen Aktionen erhalten Sie keine E-Mail.",
