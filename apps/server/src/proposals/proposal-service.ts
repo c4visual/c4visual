@@ -64,6 +64,7 @@ import type { InterviewDraftActor } from "../ai/interview-drafts.ts";
 import { requireInterviewSubmissionWrite } from "../ai/interview-submission-fence.ts";
 import type {
   InterviewSubmissionExecution,
+  InterviewSubmissionIntent,
   InterviewSubmissionReceipt,
 } from "../ai/interview-submit-types.ts";
 import {
@@ -606,6 +607,36 @@ function readingToWrite(acting: Acting): Acting {
   const { principal } = acting;
   if (principal.scopes.includes("read")) return acting;
   return { ...acting, principal: { ...principal, scopes: [...principal.scopes, "read"] } };
+}
+
+/**
+ * Whether `planned`, the replay of an interview submission's accepted `intent`, is bound to its
+ * stored `attempt`: the attempt's base commit and its plan, result, confirmation and content
+ * hashes are the intent's, the plan's content hash is that of its base and changes, and the
+ * replay applies exactly the plan's changes, plan and intent. The one binding of the submit
+ * (`createInterview`), the recovery and the evidence backfill.
+ */
+function replayBound(
+  attempt: typeof interviewSubmissionAttempts.$inferSelect,
+  intent: InterviewSubmissionIntent,
+  planned: PlannedInterviewDraft,
+): boolean {
+  const { plan } = intent;
+  const changes = {
+    upsert: [...planned.applied.files].map(([path, content]) => ({ path, content })),
+    delete: [...planned.applied.deleted],
+  };
+  return (
+    attempt.baseCommit === plan.baseCommit &&
+    attempt.planHash === plan.planHash &&
+    attempt.resultHash === plan.resultHash &&
+    attempt.confirmationHash === intent.confirmation.confirmationHash &&
+    attempt.contentHash === plan.contentHash &&
+    plan.contentHash === draftIntentHash({ baseCommit: plan.baseCommit, changes: plan.changes }) &&
+    draftIntentHash(changes) === draftIntentHash(plan.changes) &&
+    planned.applied.planHash === plan.planHash &&
+    draftIntentHash(freezeInterviewIntent(planned.content)) === draftIntentHash(plan.intent)
+  );
 }
 
 function forbidden(reason: RefusalReason, message: string): ApiProblem {
@@ -1215,22 +1246,7 @@ export class ProposalService {
     requireInterviewSnapshot(intent.confirmation);
     const { plan } = intent,
       { planned } = input;
-    const changes = {
-      upsert: [...planned.applied.files].map(([path, content]) => ({ path, content })),
-      delete: [...planned.applied.deleted],
-    };
-    if (
-      attempt.baseCommit !== plan.baseCommit ||
-      attempt.planHash !== plan.planHash ||
-      attempt.resultHash !== plan.resultHash ||
-      attempt.confirmationHash !== intent.confirmation.confirmationHash ||
-      attempt.contentHash !== plan.contentHash ||
-      plan.contentHash !==
-        draftIntentHash({ baseCommit: plan.baseCommit, changes: plan.changes }) ||
-      draftIntentHash(changes) !== draftIntentHash(plan.changes) ||
-      planned.applied.planHash !== plan.planHash ||
-      draftIntentHash(freezeInterviewIntent(planned.content)) !== draftIntentHash(plan.intent)
-    )
+    if (!replayBound(attempt, intent, planned))
       throw new ApiProblem("conflict", "Interview submission evidence changed", {
         reason: "submission_changed",
       });
@@ -1483,25 +1499,8 @@ export class ProposalService {
       });
     if (!owned || !attempt || attempt.state !== "pending" || !intent) throw refuse();
     requireInterviewSnapshot(intent.confirmation);
-    const { planned } = input,
-      plan = intent.plan;
-    const changes = {
-      upsert: [...planned.applied.files].map(([path, content]) => ({ path, content })),
-      delete: [...planned.applied.deleted],
-    };
-    if (
-      attempt.baseCommit !== plan.baseCommit ||
-      attempt.planHash !== plan.planHash ||
-      attempt.resultHash !== plan.resultHash ||
-      attempt.confirmationHash !== intent.confirmation.confirmationHash ||
-      attempt.contentHash !== plan.contentHash ||
-      plan.contentHash !==
-        draftIntentHash({ baseCommit: plan.baseCommit, changes: plan.changes }) ||
-      draftIntentHash(changes) !== draftIntentHash(plan.changes) ||
-      planned.applied.planHash !== plan.planHash ||
-      draftIntentHash(freezeInterviewIntent(planned.content)) !== draftIntentHash(plan.intent)
-    )
-      throw refuse();
+    const plan = intent.plan;
+    if (!replayBound(attempt, intent, input.planned)) throw refuse();
     if (attempt.proposalNumber === null) return null;
     const number = attempt.proposalNumber;
     const record = await loadProposal(this.db, number);
@@ -1575,23 +1574,10 @@ export class ProposalService {
     )
       return false;
     const { plan } = attempt.intent,
-      planned = input.planned,
       number = attempt.proposalNumber,
       commit = attempt.proposalCommit;
     requireInterviewSnapshot(attempt.intent.confirmation);
-    const changes = {
-      upsert: [...planned.applied.files].map(([path, content]) => ({ path, content })),
-      delete: [...planned.applied.deleted],
-    };
-    if (
-      attempt.planHash !== plan.planHash ||
-      attempt.resultHash !== plan.resultHash ||
-      attempt.confirmationHash !== attempt.intent.confirmation.confirmationHash ||
-      attempt.contentHash !== plan.contentHash ||
-      draftIntentHash(changes) !== draftIntentHash(plan.changes) ||
-      planned.applied.planHash !== plan.planHash ||
-      draftIntentHash(freezeInterviewIntent(planned.content)) !== draftIntentHash(plan.intent)
-    )
+    if (!replayBound(attempt, attempt.intent, input.planned))
       throw new ApiProblem("conflict", "Historical interview evidence is not verified", {
         reason: "evidence_unavailable",
       });

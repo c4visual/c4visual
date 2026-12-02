@@ -31,6 +31,10 @@ attempt confirmation/plan/result hashes and the actual initial commit. It contai
 or provider blocks. `readInterviewProposalEvidence` checks that association, the initial operation
 summaries and recomputed result hash; later review commits/closure never replace the initial fact.
 Completed legacy attempts receive a carrier only after real replay and exact historical proof.
+The submit (`createInterview`), the recovery and this backfill bind the replay to the stored
+attempt with one check, `replayBound` in `proposals/proposal-service.ts`: base commit, plan,
+result, confirmation and content hashes, the plan's content hash of its base and changes, and the
+replay's changes, plan and intent.
 
 Finite cleanup records an explicit unavailable marker if historical evidence cannot be proved;
 it does not manufacture approximation flags. A missing historical proposal row cannot satisfy the
