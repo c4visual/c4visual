@@ -117,15 +117,17 @@ lock:**
    `origin/main` into the branch only for a conflict: the PR's run already tests the merge with
    the current `main`. Wait for the checks with `gh pr checks <n> --watch` (one blocking
    command), not by polling. Label the issue `status:review`, remove `status:in-progress`.
-5. **Merge (until the first release tag):** once CI is green, the session squash-merges its own PR
-   (`gh pr merge <n> --squash --delete-branch`, Conventional Commit subject). The squash also
-   removes the claim commit from history. Sessions never push to `main` directly.
-   - **Stacked PRs:** merge the base PR first. Then rebase each child onto `main`
-     (`git rebase --onto origin/main <old base head> story/<n>`), retarget it to `main`, wait for
-     CI and merge.
-   - **From the first release tag on**, the maintainer reviews and squash-merges again; update this step
-     and the root `CLAUDE.md` in the release PR.
-6. After the merge:7. After the merge: `git worktree remove ../C4visual-story-<n>` and delete the branch.
+5. **Merge: the owner reviews and squash-merges** every PR (since the first release tag,
+   `v0.1.1`), with a Conventional Commit subject (`gh pr merge <n> --squash --delete-branch`). The
+   squash also removes the claim commit from history. A session stops at an open PR with green CI:
+   it never merges a PR and never pushes to `main` directly. It answers review comments with new
+   commits on the same branch.
+   - **Stacked PRs:** the owner merges the base PR first. Then the session rebases each child onto
+     `main` (`git rebase --onto origin/main <old base head> story/<n>`), retargets it to `main` and
+     waits for CI; the owner merges it.
+6. Once the PR is open and green: `git worktree remove ../C4visual-story-<n>` (the branch stays on
+   `origin` for review; a later review round checks it out in a new worktree). The owner's merge
+   deletes the branch.
 
 ## Shared files (conflict hot spots)
 
