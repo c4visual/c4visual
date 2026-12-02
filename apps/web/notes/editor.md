@@ -22,7 +22,14 @@ the DSL path), as the designs' breadcrumb does.
   `readOnly.snapshot`, a commit id `readOnly.commit` ("fester Stand (Commit)": tags are snapshots,
   ADR-0004). The server decides anyway.
 - **Data:** `workspaceQuery(ref)` (`GET …/workspace`, under `refQueryKey`) loads the files. An
-  empty `main` (`commit: null`) shows "noch keine Dateien".
+  empty `main` (`commit: null`) shows "noch keine Dateien". Only a first load that fails replaces
+  the panel ("Die Dateien konnten nicht geladen werden.", or the ref's `notFound`): a refetch that
+  fails (offline after a sleep, a server restart during a save's refetch) keeps the loaded files,
+  the working copy and Monaco's models, and a note (`RefetchNote`, `editor.state.refetchFailed`)
+  offers "Erneut versuchen" (the query's `refetch`). The base side of the save gate and the
+  diagnostics panel (`useBaseSide`) counts as failed only without data, too. The page stays
+  mounted across a ref switch: the save dialog's working copy, the comparisons
+  („Im Vergleich bearbeiten“) and the last status are the ref left's and end with the switch.
 - **Working-copy store** (`working-copy-store.ts`, pure): the one place of unsaved work.
   `WorkingCopyStore { ref, base, baseFiles, files, moves, renamedKeys }`: the loaded commit and
   its files, every current file (sorted by path), the moves (loaded path → current path) and the
@@ -224,7 +231,11 @@ the DSL path), as the designs' breadcrumb does.
   panel holds path row, Monaco and status row. Closing the last tab shows "Keine Datei geöffnet".
   × is mouse only (no button inside a tab); keyboard users press Delete on the tab.
 - **Surface:** `monaco/code-editor.tsx` is `React.lazy`, so Monaco loads when the editor first
-  shows. `loadMonaco(locale)` loads once per page; `editor-session.ts` owns the editor and one model
+  shows. `loadMonaco(locale)` loads once per page and keeps no failed load (a chunk that did not
+  download): `CodeEditor` reports it (`onUnavailable`), the panel says
+  "Der Editor konnte nicht geladen werden." (`editor.panel.failed`, `role="alert"`) with
+  "Neu laden" (the language note's reload, which stashes the unsaved work), and a later mount
+  tries again; `editor-session.ts` owns the editor and one model
   per file (`syncFiles`: an outside change, such as Verwerfen, is one undoable edit; `open` keeps
   each file's view state and reveals `line`/`column`; with an `end` after it, it selects the range
   up to there and the cursor ends at the end, as VS Code's problems panel does; a new
@@ -385,8 +396,9 @@ the DSL path), as the designs' breadcrumb does.
     separately, so the head is the "Stand geändert" dialog's `upstream` at once, and
     "Aktualisieren" (`rebaseStore`) carries the draft over. Autosave keeps writing it, on its base
     until then and on the head after, which `drafts.replace` re-keys. When the base cannot be
-    loaded, the header's "Verwerfen" (`dropStale`) removes the draft and opens the ref's
-    commit). While the drafts are looked up the panel shows "lädt".
+    loaded, the panel says so with the draft's commit (`editor.drafts.unloadable`: the ref
+    itself exists, so not its `notFound`), and the header's "Verwerfen" (`dropStale`) removes
+    the draft and opens the ref's commit). While the drafts are looked up the panel shows "lädt".
   - **Leave guards** (`useLeaveGuard`, while the writable working copy has unsaved work): a
     `beforeunload` listener of its own (also under the memory history of the tests), and
     `useBlocker` for navigation inside the app that leaves this ref's editor (`leavesEditor`:

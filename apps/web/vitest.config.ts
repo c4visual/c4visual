@@ -11,6 +11,7 @@ const MOCKING = [
   "test/editor-drafts-ref-switch.test.tsx",
   "test/editor-files.test.tsx",
   "test/editor-full-screen.test.tsx",
+  "test/editor-monaco-unavailable.test.tsx",
   "test/editor-preview.test.tsx",
   "test/editor-problems.test.tsx",
   "test/editor-save.test.tsx",

@@ -87,6 +87,11 @@ export interface CodeEditorProps {
   /** Monaco is shown; `locale` is the language of its own texts for the rest of the page. */
   readonly onReady: (info: { readonly locale: Locale }) => void;
   /**
+   * Monaco could not be loaded (a chunk failed to download): nothing is shown, and the page says
+   * so. A later mount tries again (`loadMonaco` keeps no failed load).
+   */
+  readonly onUnavailable?: () => void;
+  /**
    * The working-copy worker's language server (`WorkingCopy.languageServer`): markers, hover,
    * completion, definition, references, rename and the quick fixes come from it.
    */
@@ -202,7 +207,14 @@ export function CodeEditor(props: CodeEditorProps) {
     const tracking = createDeclarationTracker((found) => latest.current.onDeclaration(found));
     tracker.current = tracking;
     void (async () => {
-      const { monaco, locale } = await loadMonaco(latest.current.locale);
+      let loaded: Awaited<ReturnType<typeof loadMonaco>>;
+      try {
+        loaded = await loadMonaco(latest.current.locale);
+      } catch {
+        if (!disposed) latest.current.onUnavailable?.();
+        return;
+      }
+      const { monaco, locale } = loaded;
       // Monaco measures its font once: wait for Plex Mono, then measure again when all are in.
       await document.fonts?.load(MONO_FONT).catch(() => undefined);
       const element = container.current;

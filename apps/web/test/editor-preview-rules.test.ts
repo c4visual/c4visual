@@ -313,7 +313,7 @@ describe("the declaration tracker", () => {
     const writer = new StreamMessageWriter(toClient);
     const sent: { method: string; params: unknown }[] = [];
     reader.listen((message) => {
-      const request = message as { id?: number; method: string; params: unknown };
+      const request = message as unknown as { id?: number; method: string; params: unknown };
       if (request.id === undefined) return;
       sent.push({ method: request.method, params: request.params });
       const result = request.method === DECLARATION_AT_REQUEST ? ERP : { capabilities: {} };
