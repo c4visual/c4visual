@@ -197,8 +197,9 @@ is keyed to a view, an element or the example.
   turning towards its end; lines to a facing side keep the order of how far they reach, arcs back
   to a side facing the same way the reverse (the longer arc outside). A line alone on two facing
   sides with a common stretch runs straight; a line's end on a lane border sits across from its
-  other end. A compound card's top with badges offers only the stretch left of its badge box
-  (which reaches above the card): the line's last stub runs straight out of its port.
+  other end. Where an end on a compound card's top would lie under its badge box (which reaches
+  above the card; the line's last stub runs straight out of its port), the ends of that side
+  spread only over the stretch left of it; an end at most where the box starts is clear.
 - **Laying the lines.** Lines straight across a gap next to the focus get a channel each, in the
   order that keeps them from crossing (`channels`: those moving towards the side's start first,
   nearest the near side first; then those moving towards its end, the last nearest it); arcs along
