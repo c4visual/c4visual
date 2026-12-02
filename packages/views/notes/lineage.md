@@ -25,8 +25,11 @@ the drawn order top to bottom.
   of the `from` field; a formula's operands' followed down; a record count its data's
   `dwhTables`), its `time` (the date dimension through a derivable DWH join, `joinPaths`, the
   column `dateDimensionColumn`), its breakdowns (the fact role that starts the `by` path, the
-  dimension table of its DWH join, the column storing the path's end field, an org dimension's
-  code column). Only joins from the tables that store the KPI's data. Then the DWH tables these
+  dimension table of its DWH join, the column storing the path's end field; for a breakdown by
+  the dimension itself, whose path ends at the role's field, an org dimension's code column, else
+  the dimension table's columns of the join's last step, labelled with the reference field's
+  name: `by rechnungsposition.material` reads DIM_MATERIAL.MATERIAL_NO). Only joins from the
+  tables that store the KPI's data. Then the DWH tables these
   load from (bounded).
 - **Quelltabellen:** the source tables the drawn DWH tables load from (`deriveLoadTable`), in the
   DWH order, by physical name.

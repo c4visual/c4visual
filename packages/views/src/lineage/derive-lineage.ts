@@ -7,6 +7,7 @@ import {
   dateDimensionColumn,
   type ElementKey,
   type FieldKey,
+  type JoinPath,
   joinPaths,
   type LandscapeKey,
   type Measure,
@@ -410,7 +411,7 @@ class Lineage {
     );
     if (factTables.size === 0) return;
     if (measure.time !== undefined) {
-      for (const join of this.joins(semantic.fact, measure.time, factTables)) {
+      for (const { table: join } of this.joins(semantic.fact, measure.time, factTables)) {
         const table = this.model.elements[join];
         if (table?.kind !== "table") continue;
         const column = dateDimensionColumn(this.model, table);
@@ -430,14 +431,20 @@ class Lineage {
         .sort((a, b) => b.path.length - a.path.length)[0];
       if (role === undefined) continue;
       const end = breakdown.path.at(-1);
-      for (const join of this.joins(semantic.fact, role.path, factTables)) {
+      for (const { table: join, path } of this.joins(semantic.fact, role.path, factTables)) {
         const table = this.model.elements[join];
         if (table?.kind !== "table" || end === undefined) continue;
-        const column =
-          breakdown.path.length > role.path.length
-            ? this.storingColumn(end, join)
-            : (orgCodeColumn(this.model, table)?.key ?? this.storingColumn(end, join));
-        if (column !== undefined) this.feed(join, key, this.readColumn(column, end));
+        if (breakdown.path.length > role.path.length) {
+          const column = this.storingColumn(end, join);
+          if (column !== undefined) this.feed(join, key, this.readColumn(column, end));
+          continue;
+        }
+        // A breakdown by the dimension itself (its path ends at the role's field): an org
+        // dimension's code column, else the dimension table's columns of the join (a master-data
+        // dimension's columns map the object's own fields, never the fact's reference field).
+        const column = orgCodeColumn(this.model, table)?.key ?? this.storingColumn(end, join);
+        const columns = column !== undefined ? [column] : joinColumns(path, join);
+        for (const entry of columns) this.feed(join, key, this.readColumn(entry, end));
       }
     }
   }
@@ -475,20 +482,29 @@ class Lineage {
     return this.semantic.physical.measures.find((entry) => entry.measure === key);
   }
 
-  /** The DWH tables a derivable join of the DWH layer reaches from one of `factTables`. */
-  private joins(fact: DataKey, role: DataPath, factTables: ReadonlySet<SchemaKey>): SchemaKey[] {
-    const tables = joinPaths(this.model, { fact, role })
-      .joins.filter(
-        (join) =>
-          join.layer === "dwh" &&
-          join.derivable &&
-          join.table !== undefined &&
-          factTables.has(join.factTable) &&
-          join.role.length === role.length &&
-          join.role.every((field, index) => field === role[index]),
+  /**
+   * The DWH tables a derivable join of the DWH layer reaches from one of `factTables`, each with
+   * the first such join path to it.
+   */
+  private joins(
+    fact: DataKey,
+    role: DataPath,
+    factTables: ReadonlySet<SchemaKey>,
+  ): { table: SchemaKey; path: JoinPath }[] {
+    const found = new Map<SchemaKey, JoinPath>();
+    for (const join of joinPaths(this.model, { fact, role }).joins) {
+      if (
+        join.layer === "dwh" &&
+        join.derivable &&
+        join.table !== undefined &&
+        !found.has(join.table) &&
+        factTables.has(join.factTable) &&
+        join.role.length === role.length &&
+        join.role.every((field, index) => field === role[index])
       )
-      .flatMap((join) => (join.table === undefined ? [] : [join.table]));
-    return unique(tables);
+        found.set(join.table, join);
+    }
+    return [...found].map(([table, path]) => ({ table, path }));
   }
 
   /** The non-`references` column of `table` that stores `field` (the physical model's storage). */
@@ -661,6 +677,13 @@ class Lineage {
 
 function withMeta(details: ViewNodeDetails, meta: ViewLabel | undefined): ViewNodeDetails {
   return meta === undefined ? details : { ...details, meta };
+}
+
+/** The columns of `table` the last step of a join path joins on (its pairs' right side). */
+function joinColumns(path: JoinPath, table: SchemaKey): SchemaKey[] {
+  const last = path.steps.at(-1);
+  if (last === undefined || last.to !== table) return [];
+  return unique(last.pairs.map((pair) => pair.to));
 }
 
 function unique<T>(values: readonly T[]): T[] {
