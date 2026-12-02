@@ -893,6 +893,26 @@ describe("the save's rules", () => {
     expect(diagramChanges(before, before)).toMatchObject({ unlisted: false, layoutOnly: true });
   });
 
+  test("moving a task to another lane-less pool changes more than layout", async () => {
+    const xml = (
+      sales: boolean,
+    ) => `<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" targetNamespace="urn:save">
+      <bpmn:collaboration id="Collaboration">
+        <bpmn:participant id="SalesPool" processRef="Sales"/>
+        <bpmn:participant id="BillingPool" processRef="Billing"/>
+      </bpmn:collaboration>
+      <bpmn:process id="Sales">${sales ? '<bpmn:task id="Review" name="Review"/>' : ""}</bpmn:process>
+      <bpmn:process id="Billing">${sales ? "" : '<bpmn:task id="Review" name="Review"/>'}</bpmn:process>
+    </bpmn:definitions>`;
+    const before = await parseBpmn(xml(true));
+    const after = await parseBpmn(xml(false));
+    if (!before.ok || !after.ok) throw new Error("unparsable fixture");
+    expect(diagramChanges(before.document, after.document)).toMatchObject({
+      layoutOnly: false,
+      unlisted: true,
+    });
+  });
+
   test("the save bar counts retyped tasks, not other retyped flow nodes", async () => {
     const before = await parseBpmn(XML);
     // Task_Auftrag a plain task, Task_Angebot a gateway: both were tasks.

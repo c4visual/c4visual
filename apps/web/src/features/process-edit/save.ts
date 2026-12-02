@@ -292,7 +292,7 @@ export function diagramChanges(before: BpmnDocument, after: BpmnDocument): Diagr
   const flows = changedFlows(diff, before, after);
   const messageFlows = changedMessageFlows(diff, before, after);
   const unlisted =
-    changedAttributes(before.flowNodes, after.flowNodes, ["attachedTo", "subProcess"]) ||
+    changedAttributes(before.flowNodes, after.flowNodes, ["attachedTo", "process", "subProcess"]) ||
     changedAttributes(before.sequenceFlows, after.sequenceFlows, ["name", "subProcess"]) ||
     changedAttributes(before.messageFlows, after.messageFlows, ["name"]);
   const listed =
