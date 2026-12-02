@@ -78,7 +78,9 @@ here.
   `plannedDeclarations` (the planners `applyOperations` runs); the server runs it in its compile
   pool (`CompilePool.planInterviewDeclarations`, a worker task under the session's key), so
   neither the engine runtime nor a planning run reaches the server's main thread, and this
-  package imports only the engine's types for it. A planner refusal before the refused reference, or with no refused
+  package imports only the engine's types for it. Without capacity (an overloaded or closed pool)
+  the host answers `service_unavailable` and the call is that retryable refusal, the draft as it
+  was, like every other draft method. A planner refusal before the refused reference, or with no refused
   reference left, is the answer (`planner_refused` at its index, nothing applied). Tests:
   `test/interview-batch-declarations.test.ts` (one case per id-less planner, `role:d.sales` beside
   an unused catalog system `sales`, the planning runs counted). A host may refuse with

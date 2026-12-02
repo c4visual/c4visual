@@ -1,5 +1,5 @@
 import type { ProcessDescription, WriteDepartmentText } from "@c4visual/model";
-import { afterAll, expect, test } from "vitest";
+import { afterAll, beforeAll, expect, test } from "vitest";
 import { type DraftPlanOptions, InterviewDraftPlanner } from "../src/ai/interview-draft-plan.ts";
 import { emptySessionContent } from "../src/ai/session-types.ts";
 import { principalFromAuth } from "../src/auth/permissions.ts";
@@ -7,6 +7,23 @@ import { CompilePool } from "../src/model/compile-pool.ts";
 
 const pool = new CompilePool({ size: 1 });
 afterAll(() => pool.close());
+// The one worker starts once for the file, in a hook of its own: no test pays its cold start
+// (the worker thread, the engine and its first workspace) inside its own timeout.
+beforeAll(async () => {
+  await pool.applyInterviewOperations(
+    "warm",
+    new Map([["c4visual.json", '{"dslVersion":"0"}\n']]),
+    [
+      {
+        op: "writeDepartmentText",
+        path: "departments/warm/warm.c4v",
+        mode: "create",
+        text: 'department warm "Warm" {}\n',
+      },
+    ],
+    { interview: { department: "org:warm" } },
+  );
+});
 const path = "departments/sales/sales.c4v";
 const base = () =>
   new Map([

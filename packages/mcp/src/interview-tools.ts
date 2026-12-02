@@ -128,8 +128,12 @@ export interface InterviewDraftHost {
    * The keys each operation adds when planned in order on the draft the last `snapshot`
    * returned, as the planners allocate them (the engine's `plannedDeclarations`; the server runs
    * it in its compile pool). Nothing is applied. `draft_operations` asks it at most once per call.
+   * Without planning capacity (an overloaded or closed pool) it answers `service_unavailable`,
+   * like the other draft methods: the draft stays as it was and the call may be retried.
    */
-  plannedDeclarations(operations: readonly InterviewOperation[]): Promise<PlannedDeclarations>;
+  plannedDeclarations(
+    operations: readonly InterviewOperation[],
+  ): Promise<PlannedDeclarations | { readonly ok: false; readonly code: "service_unavailable" }>;
   /** Records an open point of the draft for the review. */
   noteOpenPoint(point: ProcessOpenPoint): Promise<InterviewDraftOutcome>;
   /** Removes the open point with exactly this statement (a process's or a noted one). */
@@ -1149,6 +1153,8 @@ export function createInterviewDraftTools(host: InterviewDraftHost): readonly In
         if (index !== -1 && operations.slice(0, index).some(derivesId)) {
           // One planning run per call: the whole batch, reused for the recheck.
           const declarations = await host.plannedDeclarations(operations);
+          // No planning capacity: the retryable refusal of the other draft methods.
+          if ("code" in declarations) return plannerResult(declarations, undefined, ownPath, true);
           planned = declarations.declared;
           index = firstRefused();
           // The planner refuses an operation before the refused reference: nothing of the call

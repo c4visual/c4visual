@@ -51,7 +51,7 @@ async function setup() {
   };
   const applyBatch = vi.fn(apply);
   // The host plans on the draft its last snapshot returned, as the server's compile pool does.
-  const declarations = vi.fn((operations: readonly InterviewOperation[]) =>
+  const declarations = vi.fn<InterviewDraftHost["plannedDeclarations"]>((operations) =>
     plannedDeclarations(files, operations, { interview: { department: "org:d" } }),
   );
   const host: InterviewDraftHost = {
@@ -189,4 +189,25 @@ test("a batch of creations each referenced later plans its declarations once", a
     expect(await batch.run({ operations })).toEqual(accepted(operations.length));
     expect(declarations).toHaveBeenCalledTimes(1);
   }
+});
+
+test("without planning capacity the call is the retryable service_unavailable, the draft intact", async () => {
+  const { batch, applyBatch, declarations } = await setup();
+  const operations = [
+    { op: "addRole", department: "org:d", name: "Sales" },
+    { op: "setDescription", element: "role:d.sales", description: "Sells." },
+  ];
+  declarations.mockResolvedValueOnce({ ok: false, code: "service_unavailable" });
+  expect(refusal(await batch.run({ operations }))).toEqual({
+    code: "service_unavailable",
+    issues: [
+      {
+        field: "interview",
+        reason: "Draft service or compile capacity is unavailable; retry later",
+      },
+    ],
+  });
+  expect(applyBatch).not.toHaveBeenCalled();
+  // The retry plans and applies.
+  expect(await batch.run({ operations })).toEqual(accepted(2));
 });
