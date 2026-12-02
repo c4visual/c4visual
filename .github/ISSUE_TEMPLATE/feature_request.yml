@@ -1,5 +1,6 @@
 name: Feature request
 description: Describe a problem and the outcome you need
+labels: ["type:feature"]
 body:
   - type: markdown
     attributes:
