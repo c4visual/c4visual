@@ -1135,8 +1135,10 @@ describe("saving", () => {
     await openEditor({ session: EXPERT, i18n: en });
     draw(messaged);
     const dialog = await openDialog(en.t("editor.save.title"), en.t("editor.save.gate.ok"));
+    // The pool is listed as drawn, then the message flow by its ends.
     expect(sectionText(dialog, en.t("processEdit.saveDialog.diagram"))).toBe(
-      "The message flows between the pools changed (1): " +
+      "Added · 1Kunde" +
+        "The message flows between the pools changed (1): " +
         "Auftragsbestätigung senden Task_Auftragsbestaetigung → Kunde Participant_Kunde (new)",
     );
     expect(dialog.textContent).not.toContain(en.t("processEdit.saveDialog.diagramLayout"));
