@@ -180,7 +180,10 @@ below) are in; the save with "Speichern" and `Strg S` builds on them.
   session query: a route guard's `ensureQueryData`, the refetch when the network is back or a
   link's preload may fill it with another user's or changed grants, and the page keeps the held
   session until an equivalent one (`sameGrants`: user, role, department set) arrives or `release`
-  runs. While the session is lost the Editor keeps the selection out of the URL (`holdTask`):
+  runs. Under unsaved work (`touched`, passed in as `useHeldSession(work)`) a session with other
+  grants is held the same way when it comes without a 401 in between (a refetch answering the
+  same user's reduced role): `lost` without `ended`, so no "Sitzung beendet" note. While the
+  session is lost the Editor keeps the selection out of the URL (`holdTask`):
   every navigation, a `?task=` replace included, runs the `/r/$ref` guard, which without a session
   redirects to the sign-in with `ignoreBlocker` (no leave question); the selection goes into the
   URL once the session is back. Mounted-modeler tests
@@ -291,9 +294,12 @@ below) are in; the save with "Speichern" and `Strg S` builds on them.
     or a deletion) while the page holds unsaved work (`touched`), the page keeps the process as it
     last found it (`gone`), so the modeler and the work stay, offers no rebase (nothing on that
     head to move the work to) and shows the note "**Prozess nicht mehr vorhanden.** In <ref> hat
-    jemand <Prozess> inzwischen umbenannt oder gelöscht. …" (`processEdit.gone.*`). A Key-User's
-    proposal still goes onto the loaded commit; the server decides every save. After "Verwerfen"
-    nothing is held, and the page says the element is not there.
+    jemand <Prozess> inzwischen umbenannt oder gelöscht. …" (`processEdit.gone.*`). The save
+    (`goneSaveMode`): a commit or one more commit of the proposal would go onto that head and be
+    refused every time, so on `main` or a scenario the save becomes "Als Vorschlag speichern" for
+    everyone (a proposal on the loaded commit, which still has the process; `gone.propose`), and
+    on a proposal ref the page offers no save (`gone.noSave`). After "Verwerfen" nothing is held,
+    and the page says the element is not there.
   - **Rebase**: when the ref has a newer head than the loaded commit while something
     is unsaved (a refetch, or a save refused as above), **"<ref> wurde inzwischen geändert"**
     (`ProcessRebaseDialog`, 520px) opens once per new head, as the Editor's "Stand geändert"

@@ -4922,6 +4922,8 @@
     },
     "gone": {
       "label": "Prozess nicht mehr vorhanden.",
+      "noSave": "Speichern lassen sie sich hier nicht mehr.",
+      "propose": "Speichern erstellt einen Vorschlag auf dem Stand, den Sie geladen haben.",
       "text": "In {{ref}} hat jemand {{name}} inzwischen umbenannt oder gelöscht. Ihre Änderungen bleiben auf dieser Seite, bis Sie sie verwerfen oder die Seite verlassen."
     },
     "lane": {

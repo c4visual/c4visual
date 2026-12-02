@@ -4922,6 +4922,8 @@
     },
     "gone": {
       "label": "Process no longer there.",
+      "noSave": "They can no longer be saved here.",
+      "propose": "Saving creates a proposal on the version you loaded.",
       "text": "Someone renamed or deleted {{name}} in {{ref}} meanwhile. Your changes stay on this page until you discard them or leave the page."
     },
     "lane": {

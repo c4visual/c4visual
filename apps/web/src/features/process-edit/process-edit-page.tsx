@@ -122,6 +122,7 @@ import {
   ProcessRebaseDialog,
 } from "./rebase-dialog";
 import {
+  type ProcessSaveMode,
   processSaveMode,
   type SaveSnapshot,
   saveAnswer,
@@ -175,8 +176,12 @@ export function ProcessEditPage(props: {
   const { t } = useTranslation();
   const { audience } = useAudience();
   const { locale } = useLocale();
-  // The session, or the last one the page had while it has ended: the editor stays.
-  const held = useHeldSession();
+  // The page holds unsaved work (`touched`, as of the last render): the session, the process and
+  // the loaded commit stay while it does.
+  const holdsWork = useRef(false);
+  // The session, or the last one the page had while it has ended or changed under unsaved work:
+  // the editor stays.
+  const held = useHeldSession(holdsWork);
   const session = held.session;
   const refs = useRefs();
   const navigate = useNavigate();
@@ -189,7 +194,6 @@ export function ProcessEditPage(props: {
   // work stay until the user discards them or leaves; nothing on that head to move them to.
   const seen = useRef<Process>(undefined);
   if (found !== undefined) seen.current = found;
-  const holdsWork = useRef(false);
   const gone =
     found === undefined &&
     compiled.data !== undefined &&
@@ -420,7 +424,10 @@ export function ProcessEditPage(props: {
   const isNew = useNewInProposal(currentRef, key, process !== undefined);
 
   // The save (ProcessReview design): where it goes, and the dialog once per "Speichern".
-  const mode = writable ? processSaveMode(session?.role, currentRef, refs.data?.refs) : undefined;
+  const mode = goneSaveMode(
+    writable ? processSaveMode(session?.role, currentRef, refs.data?.refs) : undefined,
+    gone,
+  );
   const [saving, setSaving] = useState<number>();
   const openings = useRef(0);
   // The "no new errors" gate (ADR-0021) as the live check sees it; the dialog checks the save itself.
@@ -820,7 +827,9 @@ export function ProcessEditPage(props: {
       <>
         {kept !== undefined && <KeptProposalNote kept={kept} id={id} currentRef={currentRef} />}
         {held.ended && access.writable && <SessionEndedNote />}
-        {gone && <GoneNote name={process.name} currentRef={currentRef} />}
+        {gone && (
+          <GoneNote name={process.name} currentRef={currentRef} proposes={mode !== undefined} />
+        )}
         {access.writable ? (
           <SaveBar
             drawingDirty={drawingDirty}
@@ -1021,6 +1030,21 @@ function opensSignIn(next: { readonly pathname: string; readonly search: unknown
   if (next.pathname !== LOGIN_PAGE_PATH) return false;
   const search = next.search as { readonly signedOut?: unknown } | undefined;
   return search?.signedOut !== true;
+}
+
+/**
+ * Where the save goes once the ref's head no longer has the process (`gone`): a commit there, or one
+ * more commit of the proposal, goes onto that head and is refused (`ref_changed`,
+ * `proposal_changed`) every time, so the page offers what still works. On `main` or a scenario
+ * that is a proposal on the loaded commit, which still has the process ("Als Vorschlag
+ * speichern", for Experts too); on a proposal ref nothing saves.
+ */
+function goneSaveMode(
+  mode: ProcessSaveMode | undefined,
+  gone: boolean,
+): ProcessSaveMode | undefined {
+  if (!gone || mode === undefined) return mode;
+  return mode.kind === "proposal" ? undefined : { kind: "propose", ref: mode.ref };
 }
 
 /** A dialog of the page or the shell is open (Radix sets `data-state`), as the Editor's Ctrl+P. */
@@ -1364,12 +1388,18 @@ function SessionEndedNote() {
  * deleted) while the page holds unsaved work. The work stays on the page until the user discards
  * it or leaves; the read-only note's look (ProcessEdit designs).
  */
-function GoneNote(props: { readonly name: string; readonly currentRef: string }) {
+function GoneNote(props: {
+  readonly name: string;
+  readonly currentRef: string;
+  /** The save goes as a proposal onto the loaded commit (`goneSaveMode`); else nothing saves. */
+  readonly proposes: boolean;
+}) {
   const { t } = useTranslation();
   return (
     <Note>
       <b className="text-text">{t("processEdit.gone.label")}</b>{" "}
-      {t("processEdit.gone.text", { name: props.name, ref: refDisplayName(props.currentRef) })}
+      {t("processEdit.gone.text", { name: props.name, ref: refDisplayName(props.currentRef) })}{" "}
+      {t(props.proposes ? "processEdit.gone.propose" : "processEdit.gone.noSave")}
     </Note>
   );
 }

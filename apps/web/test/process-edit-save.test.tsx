@@ -1770,6 +1770,33 @@ describe("errors", () => {
     expect(saveBar().textContent).toBe(unsaved);
   });
 
+  test("a session refreshed to fewer grants without a 401 keeps the work until it is discarded, then the page reads", async () => {
+    const app = await openEditor({ session: EXPERT });
+    const { user, queryClient } = app;
+    draw(RENAMED);
+    await unlinkAngebot(user);
+    const unsaved = saveBar().textContent;
+    const mounts = surfaces.mounts;
+
+    // The same user's session, now a viewer, read by a refetch that answers 200: no 401 between.
+    const viewer = session({ user: EXPERT.user, role: "viewer" });
+    app.startSession(viewer);
+    await act(() => queryClient.refetchQueries({ queryKey: ["session"], exact: true }));
+    await idle();
+    expect(queryClient.getQueryData(["session"])).toEqual(viewer);
+    expect(document.querySelectorAll('[data-testid="bpmn-modeler"]')).toHaveLength(1);
+    expect(surfaces.mounts).toBe(mounts);
+    expect(saveBar().textContent).toBe(unsaved);
+    expect(document.body.textContent).not.toContain("Nur lesen");
+    expect(sessionNote("Sitzung beendet.")).toBeUndefined();
+
+    // Discarded on purpose: the current grants take over, and the page reads.
+    discardConfirmed(within(saveBar()).getByRole("button", { name: "Verwerfen" }));
+    await shown(() => (document.body.textContent?.includes("Nur lesen") ? true : null));
+    await idle();
+    expect(document.querySelectorAll('[data-testid="bpmn-modeler"]')).toHaveLength(0);
+  });
+
   test("signing out under unsaved work asks first: staying keeps the session and the work, 'Verwerfen und abmelden' signs out", async () => {
     const app = await openEditor({ session: EXPERT });
     const { user, router, fetchMock } = app;
@@ -2428,7 +2455,7 @@ describe("the ref moves under unsaved work", () => {
     expect(surfaces.mounts).toBe(mounts);
     expect(saveBar().textContent).toBe(unsaved);
     expect(sessionNote("Prozess nicht mehr vorhanden.")?.textContent).toBe(
-      "Prozess nicht mehr vorhanden. In main hat jemand Order-to-Cash inzwischen umbenannt oder gelöscht. Ihre Änderungen bleiben auf dieser Seite, bis Sie sie verwerfen oder die Seite verlassen.",
+      "Prozess nicht mehr vorhanden. In main hat jemand Order-to-Cash inzwischen umbenannt oder gelöscht. Ihre Änderungen bleiben auf dieser Seite, bis Sie sie verwerfen oder die Seite verlassen. Speichern erstellt einen Vorschlag auf dem Stand, den Sie geladen haben.",
     );
     expect(document.body.textContent).not.toContain(
       "Dieses Element gibt es in diesem Stand nicht.",
@@ -2445,6 +2472,36 @@ describe("the ref moves under unsaved work", () => {
     await idle();
     expect(document.querySelectorAll('[data-testid="bpmn-modeler"]')).toHaveLength(0);
     expect(sessionNote("Prozess nicht mehr vorhanden.")).toBeUndefined();
+  });
+
+  test("the head lost the process: an Expert's save goes as a proposal on the loaded commit, never as a commit the head refuses", async () => {
+    const { user, server, queryClient, router } = await openEditor({ session: EXPERT });
+    draw(RENAMED);
+    await unlinkAngebot(user);
+    server.trees.set(NEXT, RENAMED_ID_FILES);
+    server.head = NEXT;
+    await act(() => queryClient.invalidateQueries({ queryKey: refQueryKey("main") }));
+    await settled();
+    expect(sessionNote("Prozess nicht mehr vorhanden.")).toBeDefined();
+
+    // "Speichern" opens the proposal's dialog: a commit would go onto the head without the process.
+    const dialog = await openDialog("Als Vorschlag speichern");
+    expect(within(dialog).queryByRole("button", { name: "Speichern" })).toBeNull();
+    await typeInto(
+      user,
+      within(dialog).getByRole("textbox", { name: "Titel des Vorschlags" }),
+      "Angebot entfällt",
+    );
+    await clickInDialog(user, dialog, "Vorschlag senden");
+    await atPath(router, /^\/r\/proposal%2F13\/process\/o2c$/);
+    await idle(false);
+    expect(server.commits).toHaveLength(0);
+    expect(server.proposals).toHaveLength(1);
+    expect(server.proposals[0]?.baseCommit).toBe(EXAMPLE_COMMIT);
+    expect(server.proposals[0]?.changes.upsert.map((file) => file.path)).toEqual([
+      BPMN_FILE,
+      VERTRIEB,
+    ]);
   });
 
   test("without unsaved work the editor follows the new head, no dialog", async () => {

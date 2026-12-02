@@ -53,22 +53,30 @@ export function sameGrants(previous: Session, next: Session): boolean {
   return before.size === after.size && [...before].every((department) => after.has(department));
 }
 
-export function useHeldSession(): HeldSession {
+/**
+ * `work`: the page holds unsaved work (read on every render). While it does, a session with other
+ * grants is not taken over even when the query gets it without a 401 in between (a refetch that
+ * answers with the same user's reduced role, or another user signed in in another tab): the page
+ * holds the last session as it does after a loss, until an equivalent one is back or `release`.
+ */
+export function useHeldSession(work: { readonly current: boolean }): HeldSession {
   const query = useSession();
   const queryClient = useQueryClient();
   const last = useRef(query.data);
-  // The page lost its session and holds `last`: only an equivalent session, or `release`, ends it.
+  // The page lost its session (or got one with other grants under unsaved work) and holds `last`:
+  // only an equivalent session, or `release`, ends it.
   const holding = useRef(false);
   // Released: the next session the query gets is the page's, whoever it is.
   const released = useRef(false);
   const [, rerender] = useReducer((count: number) => count + 1, 0);
   if (query.data === undefined) {
     if (last.current !== undefined && !released.current) holding.current = true;
-  } else if (
-    !holding.current ||
-    last.current === undefined ||
-    sameGrants(last.current, query.data)
-  ) {
+  } else if (last.current !== undefined && !sameGrants(last.current, query.data)) {
+    if (!holding.current && (!work.current || released.current)) {
+      last.current = query.data;
+      released.current = false;
+    } else holding.current = true;
+  } else {
     last.current = query.data;
     holding.current = false;
     released.current = false;
