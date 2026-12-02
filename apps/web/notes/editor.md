@@ -31,10 +31,12 @@ the DSL path), as the designs' breadcrumb does.
   mounted across a ref switch: the save dialog's working copy, the comparisons
   („Im Vergleich bearbeiten“) and the last status are the ref left's and end with the switch.
 - **Working-copy store** (`working-copy-store.ts`, pure): the one place of unsaved work.
-  `WorkingCopyStore { ref, base, baseFiles, files, moves, renamedKeys, addedMoves? }`: the loaded
+  `WorkingCopyStore { ref, base, baseFiles, files, moves, renamedKeys, newFiles? }`: the loaded
   commit and its files, every current file (sorted by path), the moves (loaded path → current
-  path), the keys a rename refactoring renamed, and the new files' moves (`addedMoves`, for
-  `committedStore` only; no save sends them). `createWorkingCopyStore`, `editFile`, `createFile` and
+  path), the keys a rename refactoring renamed, and the new files by an id of their own
+  (`newFiles`: `<created path>#<n>` → current path, `""` once deleted, an id never given twice; set
+  by `createFile`, else at a new file's first move; for `committedStore` only, no save sends
+  them). `createWorkingCopyStore`, `editFile`, `createFile` and
   `moveFile` (`StoreEdit`: the new store or a `PathProblem`), `deleteFile`; for a folder
   `folderFiles`, `checkFolderPath` (every file's new path `to/…` through `checkPath` against the
   working copy without the folder's files; the first problem with its file, `FolderProblem`),
@@ -105,10 +107,9 @@ the DSL path), as the designs' breadcrumb does.
     the store becomes `committedStore` (the saved files are the loaded ones at the new commit;
     later edits stay unsaved, and so do the moves and renamed keys recorded after the submit,
     against the new commit: a later move from the file's saved path, also of a new file the save
-    added (`addedMoves`: each new file's moves from where it was created, `""` once deleted,
-    checked against the saved store's own record so a later file at the same path is not taken
-    for it; a path whose record would be ambiguous gets none), a later rename of a saved key from
-    its new key, a move or rename back as one from the saved path or key), the dialog
+    added (found by its id in `newFiles`, so a file created, deleted or moved at the same path
+    before or after does not count for it), a later rename of a saved key from its new key, a
+    move or rename back as one from the saved path or key), the dialog
     closes, a polite status says "Gespeichert: … steht jetzt auf …", and `refQueryKey(ref)` and
     `refsQuery` are invalidated.
     On a proposal ref (`proposalCommitRequest`): `commitToProposal` with `expectedHead` = the

@@ -538,37 +538,58 @@ describe("committedStore", () => {
     expect(committedStore(saved, saved, NEXT).moves).toEqual({});
   });
 
-  test("a file the save added, moved and edited after the submit: the next save's gate pairs it", async () => {
+  describe("a file the save added, moved and edited after the submit", () => {
     const BROKEN = 'system erp "ERP" {\n  owner einkauf\n}\n';
     const EDITED = 'system erp "ERP 2" {\n  owner einkauf\n}\n';
     const ADDED = "catalog/erp.c4v";
     const MOVED = "catalog/it/erp.c4v";
     // The loaded commit has an error already (the owner is no department); the save in flight
     // carries its text into a new file (a delete and a new file of the same text).
-    const broken = createWorkingCopyStore("main", {
-      commit: COMMIT,
-      files: FILES.map((file) =>
-        file.path === "catalog/systems.c4v" ? { ...file, content: BROKEN } : file,
-      ),
-    });
-    const saved = created(deleteFile(broken, "catalog/systems.c4v"), ADDED, BROKEN);
-    // After the submit: the new file moves and is edited.
-    const move = moveFile(saved, ADDED, MOVED);
-    if (!move.ok) throw new Error(move.problem);
-    const later = editFile(move.store, MOVED, EDITED);
+    const broken = (): WorkingCopyStore =>
+      deleteFile(
+        createWorkingCopyStore("main", {
+          commit: COMMIT,
+          files: FILES.map((file) =>
+            file.path === "catalog/systems.c4v" ? { ...file, content: BROKEN } : file,
+          ),
+        }),
+        "catalog/systems.c4v",
+      );
 
-    const after = committedStore(later, saved, NEXT);
-    expect(after.moves).toEqual({ [ADDED]: MOVED });
-    expect(saveRequest(after, "").movedPaths).toEqual({ [ADDED]: MOVED });
-    // The next save, against the new commit (the saved files): the error stays inherited.
-    const before = await compiled(saved);
-    const next = await compiled(after);
-    expect(before.diagnostics.some((finding) => finding.severity === "error")).toBe(true);
-    expect(saveCheck(before, next, after).blocked).toBe(false);
-    expect(saveCheck(before, next, { ...after, moves: {} }).blocked).toBe(true);
+    /** The commit of `saved` with the file moved and edited after the submit; the next save's gate. */
+    async function nextSave(saved: WorkingCopyStore) {
+      // After the submit: the new file moves and is edited.
+      const move = moveFile(saved, ADDED, MOVED);
+      if (!move.ok) throw new Error(move.problem);
+      const later = editFile(move.store, MOVED, EDITED);
+      const after = committedStore(later, saved, NEXT);
+      expect(after.moves).toEqual({ [ADDED]: MOVED });
+      expect(saveRequest(after, "").movedPaths).toEqual({ [ADDED]: MOVED });
+      // The next save, against the new commit (the saved files): the error stays inherited.
+      const before = await compiled(saved);
+      const next = await compiled(after);
+      expect(before.diagnostics.some((finding) => finding.severity === "error")).toBe(true);
+      expect(saveCheck(before, next, after).blocked).toBe(false);
+      expect(saveCheck(before, next, { ...after, moves: {} }).blocked).toBe(true);
+    }
+
+    test("the next save's gate pairs it", async () => {
+      await nextSave(created(broken(), ADDED, BROKEN));
+    });
+
+    test("also after a temporary file at its path was created and deleted before", async () => {
+      const temporary = deleteFile(created(broken(), ADDED, "// tmp\n"), ADDED);
+      await nextSave(created(temporary, ADDED, BROKEN));
+    });
+
+    test("also after a temporary file at its path was moved away and deleted before", async () => {
+      const moved = moveFile(created(broken(), ADDED, "// tmp\n"), ADDED, "catalog/tmp.c4v");
+      if (!moved.ok) throw new Error(moved.problem);
+      await nextSave(created(deleteFile(moved.store, "catalog/tmp.c4v"), ADDED, BROKEN));
+    });
   });
 
-  test("a new file's moves count from where it was created; a reused path records none", () => {
+  test("a new file's moves follow its own id; another file at its path is not it", () => {
     const move = (store: WorkingCopyStore, from: string, to: string) => {
       const edit = moveFile(store, from, to);
       if (!edit.ok) throw new Error(edit.problem);
@@ -587,7 +608,7 @@ describe("committedStore", () => {
     const fresh = move(created(saved, "catalog/n.c4v", "y"), "catalog/n.c4v", "catalog/m.c4v");
     expect(committedStore(fresh, saved, NEXT).moves).toEqual({});
     // The saved file moves away, another new file takes its old path and moves: only the first
-    // is a move (the second's record would be ambiguous).
+    // is a move of the new commit; the second stays new.
     const reused = move(
       created(move(saved, "catalog/b.c4v", "catalog/c.c4v"), "catalog/a.c4v", "z"),
       "catalog/a.c4v",
