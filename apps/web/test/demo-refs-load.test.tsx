@@ -156,6 +156,24 @@ describe("the ref switcher", () => {
     ).toBeNull();
   });
 
+  test("a comparison picked on the ref shown stays behind: demo/main opens without it", async () => {
+    const { user, router } = await renderApp(
+      install(() => json(201, { refs: [...REFS, ...DEMO] }), {
+        url: "/r/main/landscape?compare=snapshot%2Fist-2026-q4",
+      }),
+    );
+    const popover = await openSwitcher(user);
+    await user.click(
+      within(popover).getByRole("button", { name: "Beispielunternehmen daneben laden" }),
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: "Beispielunternehmen daneben laden?",
+    });
+    await user.click(within(dialog).getByRole("button", { name: "Laden" }));
+    await waitFor(() => expect(currentPath(router)).toBe("/r/demo%2Fmain/landscape"));
+    expect(router.state.location.search).toEqual({});
+  });
+
   test("a refusal is the dialog's error note; the dialog stays", async () => {
     const { user } = await renderApp(
       install(
