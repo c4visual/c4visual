@@ -327,8 +327,10 @@ The sections:
   kind, then the department's own local tools, never another department's), "Rolle entfernen" (a
   role of the department stays as one `text-3` line with "wird entfernt" and "Rückgängig"; a new
   box just goes), "Rolle hinzufügen", the hint "Nur Rollen und ihre Anzahl, keine Namen von
-  Personen." (spec §12) and the owner line with "Eigentum trägt die IT im Katalog ein.".
-  `rolesUsageOperations` makes one batch, box by box: `removeDeclaration`, `updateRole` (trimmed
+  Personen." (spec §12) and the owner line with "Eigentum trägt die IT im Katalog ein.". While
+  the proposal is sent the whole form is frozen (the sent batch is the preview's): every field
+  and button, the Systeme chips' × and "System hinzufügen" (`ChipsField`'s `disabled`) and a
+  removed role's "Rückgängig". `rolesUsageOperations` makes one batch, box by box: `removeDeclaration`, `updateRole` (trimmed
   name; an emptied count is `null`), `removeUsage`, `addUsage`, and `addRole` with its `uses`.
   Refusals go under Name, Personen or Systeme (`roleFieldOf`). What would break: a new
   C4V-REF-001 on a removed role (`removedRoleOf`) reads "Order-to-Cash nutzt die Rolle „…“
