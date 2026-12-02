@@ -501,6 +501,97 @@ describe("POST /api/v1/admin/demo is refused", () => {
     },
   );
 
+  test("when an import creates main after the emptiness check: 409 ref_changed, the import stays", async () => {
+    // Another write lands between the load's emptiness check and its first commit (here: right
+    // after `hasRefs` answered). The demo is never laid over it.
+    const dir = await layer([{ kind: "commit", ref: "main", message: "Demo" }]);
+    const { repoPath, workspace } = await empty().copy();
+    let armed = false;
+    let imported: string | undefined;
+    const hasRefs = workspace.hasRefs.bind(workspace);
+    workspace.hasRefs = async () => {
+      const answer = await hasRefs();
+      if (!armed) return answer;
+      armed = false;
+      const result = await workspace.commit({
+        ref: "main",
+        expectedParent: null,
+        changes: { upsert: new Map(Object.entries(FILES)) },
+        author: { name: "Import", email: "import@example.com", date: new Date(0) },
+        message: "Import",
+      });
+      if (result.status !== "committed") throw new Error("the import did not commit");
+      imported = result.commit;
+      return answer;
+    };
+    const server = await startServer({
+      config: { repoPath, demoDir: dir },
+      deps: { workspace },
+    });
+    const cookie = await login(server.app);
+    armed = true;
+    const response = await loadDemo(server.app, { cookie });
+    expect(imported).toBeDefined();
+    expect(response.statusCode).toBe(409);
+    expect(response.json()).toMatchObject({
+      code: "ref_changed",
+      details: { ref: "main", expected: null, actual: imported },
+    });
+    expect(await workspace.resolve("main")).toBe(imported);
+  });
+
+  test("when another write moves main after the first commit: 409 ref_changed, nothing laid over it", async () => {
+    const dir = await layer(
+      [
+        { kind: "commit", ref: "main", message: "Demo" },
+        { kind: "commit", ref: "main", patch: "erp.patch", message: "ERP umbenannt" },
+      ],
+      {
+        "erp.patch": [
+          "--- a/catalog/systems.c4v",
+          "+++ b/catalog/systems.c4v",
+          "@@ -1 +1 @@",
+          '-system erp "ERP" {',
+          '+system erp "ERP-System" {',
+          "",
+        ].join("\n"),
+      },
+    );
+    let repository: GitWorkspace | undefined;
+    let other: string | undefined;
+    const server = await serverOn(empty, {
+      config: { demoDir: dir },
+      deps: {
+        // Another write moves main right after the load's first commit (its audit event).
+        recordAudit: async (event) => {
+          if (event.type !== "ref-update" || event.origin !== "upload" || event.new === null) {
+            return;
+          }
+          if (repository === undefined) throw new Error("the repository is not open yet");
+          if (other !== undefined) return;
+          const result = await repository.commit({
+            ref: "main",
+            expectedParent: event.new,
+            changes: { upsert: new Map([["catalog/crm.c4v", 'system crm "CRM" {\n}\n']]) },
+            author: { name: "Andere", email: "andere@example.com", date: new Date(0) },
+            message: "Andere",
+          });
+          if (result.status !== "committed") throw new Error("the other write did not commit");
+          other = result.commit;
+        },
+      },
+    });
+    repository = server.repository;
+    const response = await loadDemo(server.app, { cookie: await login(server.app) });
+    expect(other).toBeDefined();
+    expect(response.statusCode).toBe(409);
+    expect(response.json()).toMatchObject({
+      code: "ref_changed",
+      details: { ref: "main", actual: other },
+    });
+    expect(await repository.resolve("main")).toBe(other);
+  });
+
   test("with a broken demo layer: 500 before anything is written", async () => {
     const dir = await tempDir();
     await writeFile(
