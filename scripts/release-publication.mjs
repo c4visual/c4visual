@@ -8,6 +8,12 @@ const MANIFEST_TYPES = [
   "application/vnd.docker.distribution.manifest.list.v2+json",
   "application/vnd.docker.distribution.manifest.v2+json",
 ].join(", ");
+// GitHub's release list has no field filter: every entry carries its notes and each asset with its
+// uploader, some 30 KB per release. Ten per page keeps a page far below the size bound below, and
+// 1,000 pages cover 10,000 releases.
+const RELEASES_PER_PAGE = 10;
+const RELEASE_PAGES = 1000;
+const MAX_RESPONSE_CHARS = 4 * 1024 * 1024;
 
 export function assertGitHubReleaseAbsent({ status, body }) {
   if (
@@ -49,6 +55,7 @@ function validate(repo, token) {
 }
 
 async function reply(fetcher, url, headers) {
+  let tooLarge = false;
   try {
     const response = await fetcher(url, {
       method: "GET",
@@ -60,10 +67,17 @@ async function reply(fetcher, url, headers) {
     if (!/^application\/(?:json|[a-z0-9.+-]+\+json)(?:\s*;|$)/i.test(type))
       throw new Error("not JSON");
     const text = await response.text();
-    if (text.length > 256 * 1024) throw new Error("response too large");
+    if (text.length > MAX_RESPONSE_CHARS) {
+      tooLarge = true;
+      throw new Error("response too large");
+    }
     return { status: response.status, body: JSON.parse(text), link: response.headers.get("link") };
   } catch {
     // Never attach a request/credential or remote response body to an error/log.
+    if (tooLarge)
+      throw new Error(
+        `Publication target probe failed: response larger than ${MAX_RESPONSE_CHARS} characters`,
+      );
     throw new Error("Publication target probe failed: network, redirect or malformed response");
   }
 }
@@ -94,14 +108,18 @@ export async function requireNoGitHubRelease(
   // Query fixed page URLs through an explicit empty page, even after a short page;
   // never follow a server-provided URL or infer absence from a failed command.
   const ids = new Set();
-  for (let page = 1; page <= 100; page++) {
-    const url = `https://api.github.com/repos/${repo}/releases?per_page=100&page=${page}`;
+  for (let page = 1; page <= RELEASE_PAGES; page++) {
+    const url = `https://api.github.com/repos/${repo}/releases?per_page=${RELEASES_PER_PAGE}&page=${page}`;
     const listed = await reply(fetcher, url, {
       accept: "application/vnd.github+json",
       authorization: `Bearer ${token}`,
       "X-GitHub-Api-Version": "2026-03-10",
     });
-    if (listed.status !== 200 || !Array.isArray(listed.body) || listed.body.length > 100)
+    if (
+      listed.status !== 200 ||
+      !Array.isArray(listed.body) ||
+      listed.body.length > RELEASES_PER_PAGE
+    )
       throw new Error("Draft release listing is unverified; publication refused");
     if (listed.link) {
       for (const link of listed.link.split(",")) {
@@ -118,7 +136,7 @@ export async function requireNoGitHubRelease(
           // GitHub writes its links with the repository's numeric id (`/repositories/<id>/…`).
           (target.pathname !== `/repos/${repo}/releases` &&
             !/^\/repositories\/[1-9][0-9]*\/releases$/.test(target.pathname)) ||
-          target.searchParams.get("per_page") !== "100" ||
+          target.searchParams.get("per_page") !== String(RELEASES_PER_PAGE) ||
           !/^[1-9][0-9]*$/.test(target.searchParams.get("page") ?? "") ||
           (match[2] === "next" &&
             (listed.body.length === 0 || Number(target.searchParams.get("page")) !== page + 1))

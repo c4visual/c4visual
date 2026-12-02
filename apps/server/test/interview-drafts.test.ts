@@ -25,7 +25,7 @@ import {
   sessions as loginSessions,
   users,
 } from "../src/db/schema.ts";
-import { CompilePool } from "../src/model/compile-pool.ts";
+import { CompilePool, CompilePoolError } from "../src/model/compile-pool.ts";
 import { type RepositoryCopy, useSeededRepository, writeCommit } from "./git-seed.ts";
 import {
   eventually,
@@ -778,6 +778,38 @@ test("the actual host cursor advances across successful tools, provider-history 
     { fictional: "preserve provider block" },
   ]);
   expect((await s.correction([role("manual_race")], 2)).statusCode).toBe(409);
+  await s.store.finishTurn(cursor.fence, "complete");
+});
+
+test("draft_operations without planning capacity answers the retryable service_unavailable, the draft intact", async () => {
+  const s = await setup();
+  const claim = await s.store.claimTurn(s.id, s.owner.userId, s.writer, {
+    requestId: randomUUID(),
+    inputHash: "1".repeat(64),
+    revision: 0,
+  });
+  if (!claim.fence) throw new Error("Missing turn");
+  const cursor: InterviewTurnCursor = { fence: claim.fence };
+  const host = await s.drafts.bindTurn({ cursor, actor: s.actor, locale: "en" });
+  const tool = createInterviewDraftTools(host).find((tool) => tool.name === "draft_operations");
+  if (!tool) throw new Error("Missing tool");
+  const pool = (s.drafts as unknown as { options: { pool: CompilePool } }).options.pool;
+  const planning = vi
+    .spyOn(pool, "planInterviewDeclarations")
+    .mockRejectedValueOnce(new CompilePoolError("overloaded"));
+  const before = await s.current();
+  // An id-less role referred to later: the scope check asks the pool for its key.
+  const operations = [
+    { op: "addRole", department: "org:sales", name: "Capacity Probe" },
+    { op: "setDescription", element: "role:sales.capacity_probe", description: "x" },
+  ];
+  expect(await tool.run({ operations })).toMatchObject({
+    ok: false,
+    error: { code: "service_unavailable", issues: [{ field: "interview" }] },
+  });
+  expect(planning).toHaveBeenCalledTimes(1);
+  expect((await s.current()).content).toEqual(before.content);
+  expect(cursor.fence.revision).toBe(0);
   await s.store.finishTurn(cursor.fence, "complete");
 });
 

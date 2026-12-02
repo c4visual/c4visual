@@ -497,6 +497,32 @@ describe("compareDependents: what a scenario moved („im Szenario umgezogen“)
     });
   });
 
+  test("a report switching between a local tool and a system keeps the system it depends on", () => {
+    // The BI feeds Einkauf's Excel; the report runs on the Excel, on the BI or on bi_neu.
+    const on = (tool: string) =>
+      model(
+        system("bi"),
+        system("bi_neu"),
+        system("einkauf.bewertung", { local: true, category: "spreadsheet" }),
+        transactionData("rechnung"),
+        iface("bi_bewertung", "bi", "einkauf.bewertung", { carries: ["rechnung"] }),
+        report("bewertung", { department: "einkauf", system: tool }),
+      );
+    const excel = on("einkauf.bewertung");
+    const scenarioOf = (main: CompanyModel, scenario: CompanyModel) => {
+      const found = compareDependents(main, scenario, "element:bi");
+      return [...found.reports, ...found.localReports].map((r) => [r.report, r.scenario]);
+    };
+    const stays = { mark: "stays", to: [], replacedBy: [] };
+    // The Excel report rebuilt on the BI itself, and the reverse move onto the Excel it feeds.
+    expect(scenarioOf(excel, on("bi"))).toStrictEqual([["report:bewertung", stays]]);
+    expect(scenarioOf(on("bi"), excel)).toStrictEqual([["report:bewertung", stays]]);
+    // Off the Excel onto another platform: moved there.
+    expect(scenarioOf(excel, on("bi_neu"))).toStrictEqual([
+      ["report:bewertung", { mark: "moved", to: ["element:bi_neu"], replacedBy: [] }],
+    ]);
+  });
+
   test("a model compared with itself: everything stays", () => {
     const same = compareDependents(main, main, "element:bi", {
       main: { stepSequences: lanes },

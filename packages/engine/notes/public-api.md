@@ -37,6 +37,15 @@ the shared `@c4visual/dsl/source-files` folder rule; do not import the DSL root 
     objects into these `[path, content]` tuples before it calls `update`;
   - `files() → FileSet`: a copy of the current files, as of the last completed call.
   Every result deep-equals `compile(compiler.files())`. Calls run one after another in call order.
+- **`plannedDeclarations(files, operations, options?) → Promise<PlannedDeclarations>`**: plans the
+  batch in order exactly as `applyOperations` does (same planners, hints and `interview` scope,
+  one shared loop `planInOrder`), without compiling, and answers per operation the element keys it
+  adds (sorted; a rename adds its new key), with a refusal the first one (`RefusedOperation`) and
+  the keys of the operations before it. The ids a
+  planner derives without an `id` (`suggestId` over its taken ids) come from the planner itself, so
+  the interview's scope check (`packages/mcp`) names what an earlier operation of a call creates
+  exactly as the host's `applyOperations` will (`test/planned-declarations.test.ts`). The server
+  calls it only in its compile worker (`planInterviewDeclarations`).
 - **`applyOperations(files, operations, options?) → Promise<ApplyResult>`** (ADR-0022): the server's
   `previewEdits`/`commitEdits`/`proposeOperations`, the browser's working copy and the interview get
   the edited files, the compile and the findings delta in one pure call. All or nothing; no limit on
@@ -100,8 +109,11 @@ the shared `@c4visual/dsl/source-files` folder rule; do not import the DSL root 
   `c4visual init` writes it; the web's "Eigenes Unternehmen anlegen" commits it as the first
   commit of `main` (`commitChanges`, `expectedParent: null`).
 - **`identifierOf(name) → string | undefined`**: a display name as a `lower_snake_case` DSL
-  identifier (umlauts transliterated, accents dropped); `undefined` when nothing usable is left.
-  **`dslString(text)`**: a DSL string literal (escapes `\"` and `\\`).
+  identifier, transliterated by `model`'s `transliterate` like `suggestId` (umlauts, `ø`, `ł`,
+  `æ` …; accents dropped; compatibility forms such as `ﬁ` unfolded first with NFKC, which also composes a decomposed name, so NFD and NFC give the
+  same id); `undefined`
+  when nothing usable is left. The scaffold writes its names with `dsl`'s `stringLiteral`, the
+  one literal writer (line breaks as `\n`), like `starterWorkspace`.
 - **`closestAllowedValue(written, values) → string | undefined`**, re-exported from `dsl`:
   the compiler's "did you mean …?" for a value of a value set (C4V-VAL-001, C4V-VAL-002): the
   closest value within 40 % edit distance, case-insensitive, unless it would replace every

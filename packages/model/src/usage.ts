@@ -4,6 +4,7 @@
  * steps. Pure functions of the merged model; outputs are sorted by key.
  */
 
+import { systemOf } from "./analysis/system-of";
 import {
   compareElementKeys,
   compareStrings,
@@ -72,7 +73,7 @@ export function departmentUsage(model: CompanyModel): readonly DepartmentUsage[]
         compareElementKeys(a.department, b.department) || compareElementKeys(a.target, b.target),
     )
     .map(({ department, target, by, purposes }) => {
-      const system = systemOf(model, target);
+      const system = owningSystem(model, target);
       return {
         department,
         target,
@@ -103,7 +104,7 @@ export function systemUsers(model: CompanyModel): readonly SystemUsers[] {
   const systems = elementsOfKind(model, "system");
   const users = new Map(systems.map((system) => [system.key, new Set<SystemUser>()]));
   const add = (user: SystemUser, target: LandscapeKey) => {
-    const system = systemOf(model, target);
+    const system = owningSystem(model, target);
     if (system !== undefined) users.get(system)?.add(user);
   };
   for (const user of elementsOfKind(model, "department", "role", "actor")) {
@@ -121,24 +122,11 @@ export function systemUsers(model: CompanyModel): readonly SystemUsers[] {
 }
 
 /**
- * The system an element is or belongs to: parts walk up `parent` (component → container →
- * system). `undefined` for assets, actors, zones and keys that do not resolve.
+ * The system an element belongs to (the shared `systemOf`: parts collapse to their system), kept
+ * only when that is a declared system: `undefined` for assets, actors, zones and keys that do not
+ * resolve, which `systemOf` returns as they are.
  */
-function systemOf(model: CompanyModel, key: LandscapeKey): LandscapeKey | undefined {
-  let element = model.elements[key];
-  // Parts nest at most component → container → system; the bound guards malformed models.
-  for (let depth = 0; element !== undefined && depth < 3; depth++) {
-    switch (element.kind) {
-      case "system":
-        return element.key;
-      case "module":
-      case "container":
-      case "component":
-        element = model.elements[element.parent];
-        break;
-      default:
-        return undefined;
-    }
-  }
-  return undefined;
+function owningSystem(model: CompanyModel, key: LandscapeKey): LandscapeKey | undefined {
+  const system = systemOf(model, key);
+  return model.elements[system]?.kind === "system" ? system : undefined;
 }

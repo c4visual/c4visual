@@ -14,7 +14,8 @@
   "bpmnParseError": {
     "doctype": "it declares a DOCTYPE, which BPMN files must not do",
     "invalid": "it is not valid XML (empty, cut off or damaged)",
-    "notBpmn": "it is XML, but not BPMN 2.0"
+    "notBpmn": "it is XML, but not BPMN 2.0",
+    "tooDeep": "its elements are nested more than 100 levels deep"
   },
   "criticality": {
     "critical": "Critical",

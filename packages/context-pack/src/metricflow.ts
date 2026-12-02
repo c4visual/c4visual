@@ -807,7 +807,7 @@ function filterTemplate(
       ]);
 }
 
-/** The codes as SQL literals; on a flag `true` and `false` the dialect's literals. */
+/** The codes as the dialect's SQL literals; on a flag `true` and `false` its flag literals. */
 function literalList(
   values: readonly string[],
   flag: boolean,
@@ -817,7 +817,7 @@ function literalList(
   const literals = values.map((value) => {
     if (flag && value === "true") return numeric ? yamlTemplate`1` : yamlTemplate`TRUE`;
     if (flag && value === "false") return numeric ? yamlTemplate`0` : yamlTemplate`FALSE`;
-    return yamlTemplate`${sqlLiteral(value)}`;
+    return yamlTemplate`${sqlLiteral(value, dialect)}`;
   });
   const parts: YamlTemplate[] = [];
   literals.forEach((literal, index) => {

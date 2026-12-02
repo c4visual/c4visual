@@ -45,6 +45,22 @@
   strict rule would refuse every save there. A sibling origin never has the request's host, and
   a plain-http page of an https install's host does not pass. `/mcp` keeps its own strict check
   on top (it also covers API tokens).
+  **Public writes** get the check too, cookie or not: login, the first sign-in with a new
+  password, logout and the public demo's visitor session set or clear the session cookie, and
+  without it a plain form of any site (`text/plain`, Fastify parses it) or a fetch of a sibling
+  host signed a person out or replaced their cookie. There the request's own host passes over
+  either scheme (`sameOriginRequest(…, { anyScheme: true })`), so a login from a plain-http page
+  of the install's host still reaches the warning below. Routes whose descriptor says
+  `crossOrigin` (`/oauth/register`, `/oauth/token`, `/oauth/revoke`, posted by MCP clients from
+  anywhere) skip it. Logout clears the cookie only when the request carried one.
+- **A sign-in checks the account again when it starts the session** (`signInLocalAccount`,
+  ADR-0038): the password check takes one scrypt run, and a disable, a reset or the person's own
+  change may land meanwhile; the session starts in one transaction that holds the account's row
+  while it still has the verified hash and is enabled (see notes/rules.md, "Sign-in").
+  Credentials a live session mints (an API token, an MCP authorization code) are checked against
+  the session again after their insert, and `endUserSessions` / `revokeUserApiTokens` delete the
+  person's MCP codes that no connection is linked to (linked ones stay for the second-redemption
+  rule), so an offboarding or a disable that overlaps them leaves nothing usable.
 - **Sign-ins in the audit log:** `beginSession(request, reply, deps, userId, method, idToken?)`
   records `login` (local and OIDC) through `recordAuditSafely`; a failed record never fails
   the sign-in. `method` `null` is no sign-in and records nothing: the public demo's anonymous

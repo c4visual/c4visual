@@ -48,6 +48,10 @@ again (that would declare it twice): its drawn segment goes, the operation chang
 the diagram is drawn anew, appended, once the batch's operations are planned; a refusal names the
 batch operation that asked (`batchIndex`, also for a described process). A participant's correction (`correct`) never names a step of a process whose diagram was drawn before the interview (422 `invalid_edit`, `unsupported_operation`, the operation's intent `index`), not even with the drawn label: its step names are the diagram's labels, and a DSL name would win over the drawing; a diagram the interview generated follows its DSL steps: a correction that changes what it shows (a step's name or performer, a lane's performer, a removed step, the process's name) is planned like the agent's batches (`planCorrection` → `planBatch`), so the diagram is generated again and its saved BPMN matches; links the diagram does not show and a performer taken off (`null`, the lane stays drawn) stay plain later operations, and a refusal of that path is the correction's `invalid_edit` of the operation. Refinement verifies the old binding,
 regenerates from its original-base prefix, replaces that segment and reindexes later segments.
+The host's `plannedDeclarations` (the `draft_operations` scope check: the keys an id-less
+declaration gets) plans the batch on the files of the last snapshot's plan in the compile pool
+(`planInterviewDeclarations`, kind `interviewDeclarations`, the engine's `plannedDeclarations`
+in the worker), at most once per call; nothing is applied or published.
 Every unrelated/later manual operation and raw fallback text stays in active history. Superseded
 server-generated segments are replaced active intent, not an append-only audit log. An incompatible
 later operation refuses refinement atomically. Overlay file existence is never ownership proof.

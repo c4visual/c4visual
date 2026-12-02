@@ -1,16 +1,19 @@
-import { afterEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, test, vi } from "vitest";
 import {
+  buildPartialModels,
   convertTextBlock,
   type Diagnostic,
   isSyntaxError,
+  type LinkedWorkspace,
   NESTED_TOO_DEEP,
   SYNTAX_ERROR,
   UNKNOWN_CHARACTER,
   UNREADABLE_FILE,
 } from "../src/index.js";
-import { MAX_BLOCK_DEPTH } from "../src/lexer.js";
+import { MAX_BLOCK_DEPTH, stringLiteral } from "../src/lexer.js";
 import { MAX_SYNTAX_DIAGNOSTICS } from "../src/syntax-errors.js";
 import { parse, services } from "./helpers.js";
+import { link } from "./link-helpers.js";
 
 // Files built to stop or slow down the compile: each gives diagnostics, never a thrown
 // error, and the same ones in every runtime (none depends on the stack size).
@@ -189,11 +192,67 @@ describe("C4V-SYN-006: a parse that runs out of stack is a diagnostic, not a thr
     expect(parse(`actor a "A"`).diagnostics).toEqual([]);
   });
 
-  test("a string literal of 8 million characters never throws", () => {
-    // V8's regular expression engine runs out of stack on it today (a RangeError).
-    const diagnostics = parse(`actor a "${"x".repeat(8_000_000)}"`).diagnostics;
-    expect(diagnostics.length === 0 || diagnostics[0]?.code === UNREADABLE_FILE).toBe(true);
-    expect(parse(`actor a "A"`).diagnostics).toEqual([]);
+  test("a string literal of 8 million characters is read, in every runtime", () => {
+    // The grammar's regular expression ran out of stack on it in V8 (C4V-SYN-006); the lexer
+    // scans a literal instead (`stringLiteral`).
+    const name = `${"x".repeat(4_000_000)}\\"${"y".repeat(4_000_000)}`;
+    const result = parse(`actor a "${name}"`);
+    expect(result.diagnostics).toEqual([]);
+    expect(result.ast.declarations[0]).toMatchObject({ name: "a" });
+    expect((result.ast.declarations[0] as { displayName?: string }).displayName).toHaveLength(
+      8_000_001,
+    );
+  });
+});
+
+describe("a string literal is scanned as the grammar's STRING matches it", () => {
+  /** The grammar's terminal (`c4visual.langium`), sticky so it matches at an offset only. */
+  const GRAMMAR = /"(\\.|[^"\\\r\n])*"/y;
+
+  function byGrammar(text: string, offset: number): string | null {
+    GRAMMAR.lastIndex = offset;
+    return GRAMMAR.exec(text)?.[0] ?? null;
+  }
+
+  const samples = [
+    `"plain"`,
+    `""`,
+    `"a \\" b"`,
+    `"ends in a backslash\\\\"`,
+    `"escaped \\n and \\t"`,
+    `"unclosed`,
+    `"raw\nline feed"`,
+    `"raw\rcarriage return"`,
+    `"backslash before a line feed\\\n"`,
+    `"backslash at the end\\`,
+    `"line separator ${String.fromCharCode(0x2028)} inside"`,
+    `"backslash before a line separator \\${String.fromCharCode(0x2028)}"`,
+    `"backslash before a paragraph separator \\${String.fromCharCode(0x2029)}"`,
+    `"two" "literals"`,
+    `x "not at the offset"`,
+    `"""text block"""`,
+    `"emoji 😀 and \\😀"`,
+  ];
+
+  test.each(samples)("%j", (text) => {
+    expect(stringLiteral(text, 0)?.[0] ?? null).toBe(byGrammar(text, 0));
+  });
+});
+
+describe("string literals in a file", () => {
+  test("unchanged: values, escapes, an unclosed literal and a raw line break", () => {
+    const at = (text: string) =>
+      parse(text).diagnostics.map(({ code, source }) => `${code} ${source.range.start.character}`);
+    expect(parse(`actor a "A \\"B\\""`).ast.declarations[0]).toMatchObject({
+      displayName: `A "B"`,
+    });
+    expect(at(`actor a "A`)).toEqual([`${SYNTAX_ERROR} 8`, `${SYNTAX_ERROR} 9`]);
+    expect(at(`actor a "A\nB"`).slice(0, 2)).toEqual([`${SYNTAX_ERROR} 8`, `${SYNTAX_ERROR} 9`]);
+    expect(at(`actor a "A\\`)).toEqual([
+      `${SYNTAX_ERROR} 8`,
+      `${SYNTAX_ERROR} 9`,
+      `${UNKNOWN_CHARACTER} 10`,
+    ]);
   });
 });
 
@@ -209,5 +268,28 @@ describe("a text block of 150,000 lines", () => {
 
   test("parses without a diagnostic", () => {
     expect(parse(`actor a "A" { description """\n${body}  """ }`).diagnostics).toEqual([]);
+  });
+});
+
+describe("many declarations beside many lexer and parser errors", () => {
+  // `recoveredNames` looks each identifier up in the file's errors once (sets, a binary search),
+  // not by a scan of every error per identifier.
+  const COUNT = 500;
+  const lines = Array.from(
+    { length: COUNT },
+    (_, index) => `actor a${index} "A" §\nactor 2b${index} "B"\nactor c${index}§x "C"`,
+  );
+  let linked: LinkedWorkspace;
+  beforeAll(async () => {
+    linked = await link({ "catalog/actors.c4v": lines.join("\n") });
+  });
+
+  test("ids beside an unknown character that ends them stay; recovered ids are left out", () => {
+    const keys = buildPartialModels(linked).flatMap((model) =>
+      model.elements.map((element) => element.key),
+    );
+    expect(keys).toHaveLength(COUNT);
+    expect(keys.slice(0, 2)).toEqual(["element:a0", "element:a1"]);
+    expect(linked.diagnostics).toHaveLength(MAX_SYNTAX_DIAGNOSTICS);
   });
 });

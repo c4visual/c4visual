@@ -647,3 +647,148 @@ describe("joinPaths: queries, determinism and limits", () => {
     expect(JSON.stringify(dated[0]?.steps[0]?.pairs)).toContain("s.f.z");
   });
 });
+
+describe("joinPaths: org codes and days, never a surrogate or a timestamp", () => {
+  test("beside a surrogate key the org dimension joins its plain key column, never the surrogate", () => {
+    const elements = invoiceElements().filter(
+      (element) => element.key !== "schema:bi_mart.dim_werk.code",
+    );
+    const surrogate = column("bi_mart.dim_werk.sk", {
+      name: "PLANT_KEY",
+      key: true,
+      surrogate: true,
+    });
+    const withCode = joinPaths(
+      model(
+        ...elements,
+        surrogate,
+        column("bi_mart.dim_werk.code", { name: "PLANT_CODE", key: true, datatype: "NCHAR(4)" }),
+      ),
+    );
+    const plant = joinOf(withCode.joins, "bi_mart.fact_sales", ["rechnung.werk"], "site");
+    expect(plant.steps.map((s) => [s.kind, s.fragment])).toEqual([
+      ["org", "ON f.PLANT = d.PLANT_CODE"],
+    ]);
+    // A code column that is no key is never picked by elimination: not derivable.
+    for (const extra of [[], [column("bi_mart.dim_werk.code", { name: "PLANT_CODE" })]]) {
+      const result = joinPaths(model(...elements, surrogate, ...extra));
+      expect(joinOf(result.joins, "bi_mart.fact_sales", ["rechnung.werk"], "site")).toMatchObject({
+        derivable: false,
+        blocked: "noKey",
+      });
+    }
+  });
+
+  test("a mixed dimension's mapped customer key does not keep its plant key from being the code", () => {
+    const mixed = joinPaths(
+      model(
+        ...invoiceElements().filter(
+          (element) =>
+            element.key !== "schema:bi_mart.dim_werk" &&
+            element.key !== "schema:bi_mart.dim_werk.code",
+        ),
+        table("bi_mart.dim_werk", { holds: ["kunde"], holdsOrg: ["site"] }),
+        column("bi_mart.dim_werk.sk", { name: "SK", key: true, surrogate: true }),
+        column("bi_mart.dim_werk.kunde", { name: "CUSTOMER_NO", key: true, maps: "kunde.nummer" }),
+        column("bi_mart.dim_werk.code", { name: "PLANT_CODE", key: true }),
+      ),
+    );
+    const plant = joinOf(mixed.joins, "bi_mart.fact_sales", ["rechnung.werk"], "site");
+    expect(plant.derivable).toBe(true);
+    expect(plant.steps.map((s) => [s.kind, s.fragment])).toEqual([
+      ["org", "ON f.PLANT = d.PLANT_CODE"],
+    ]);
+  });
+
+  test("per role the join names its own column: a KPI's customer role and its site on one table", () => {
+    // A table holding both customers and sites: the customer role joins on the customer key, the
+    // site role on the plant code (a consumer such as the lineage diagram asks per role).
+    const m = model(
+      system("bi"),
+      masterData("kunde", { leading: "bi" }),
+      field("kunde.nummer", { key: true }),
+      transactionData("rechnung", { origin: "bi" }),
+      field("rechnung.nummer", { key: true }),
+      field("rechnung.kunde", { references: "kunde" }),
+      field("rechnung.werk", { type: "site" }),
+      schema("s", { system: "bi", dialect: "tsql" }),
+      table("s.quelle", {}),
+      table("s.fakt", { holds: ["rechnung"], loadsFrom: ["s.quelle"] }),
+      column("s.fakt.nr", { name: "NR", key: true, maps: "rechnung.nummer" }),
+      column("s.fakt.kunde", { name: "CUSTOMER_KEY", maps: "rechnung.kunde" }),
+      column("s.fakt.werk", { name: "PLANT", maps: "rechnung.werk" }),
+      table("s.dim", { holds: ["kunde"], holdsOrg: ["site"], loadsFrom: ["s.quelle"] }),
+      column("s.dim.sk", { name: "SK", key: true, surrogate: true }),
+      column("s.dim.kunde", { name: "CUSTOMER_KEY", key: true, maps: "kunde.nummer" }),
+      column("s.dim.werk", { name: "PLANT_CODE", key: true }),
+    );
+    const joinFor = (role: string) => {
+      const [join, ...rest] = joinPaths(m, {
+        fact: "data:rechnung",
+        role: [`field:${role}`],
+      }).joins.filter((j) => j.factTable === "schema:s.fakt");
+      expect(rest).toEqual([]);
+      return join;
+    };
+    expect(joinFor("rechnung.kunde")?.steps.map((s) => [s.kind, s.to, s.pairs])).toEqual([
+      [
+        "businessKey",
+        "schema:s.dim",
+        [{ from: "schema:s.fakt.kunde", to: "schema:s.dim.kunde", field: "field:kunde.nummer" }],
+      ],
+    ]);
+    expect(joinFor("rechnung.werk")?.steps.map((s) => [s.kind, s.to, s.pairs])).toEqual([
+      ["org", "schema:s.dim", [{ from: "schema:s.fakt.werk", to: "schema:s.dim.werk" }]],
+    ]);
+  });
+
+  const timed = (fieldType: "date" | "datetime", datatype?: string, dialect?: SqlDialect) =>
+    joinPaths(
+      model(
+        system("erp"),
+        transactionData("t", { origin: "erp" }),
+        field("t.nr", { key: true }),
+        field("t.zeit", { type: fieldType }),
+        schema("s", { system: "erp", ...(dialect === undefined ? {} : { dialect }) }),
+        table("s.f", { holds: ["t"] }),
+        column("s.f.nr", { name: "NR", key: true, maps: "t.nr" }),
+        column("s.f.zeit", {
+          name: "CREATED_AT",
+          ...(datatype === undefined ? {} : { datatype }),
+          maps: "t.zeit",
+        }),
+        table("s.d", { kind: "date" }),
+        column("s.d.d", { name: "CALENDAR_DATE", datatype: "DATE", key: true }),
+      ),
+    ).joins.filter((join) => join.target === "date");
+
+  test("a datetime or timestamp column never joins the date dimension by value", () => {
+    for (const [type, datatype, dialect] of [
+      ["datetime", "DATETIME2", "tsql"],
+      ["datetime", "TIMESTAMP", "postgres"],
+      ["date", "TIMESTAMP_NTZ", "snowflake"],
+      ["datetime", undefined, "tsql"],
+      ["datetime", "DATE", "oracle"],
+    ] as const) {
+      expect(timed(type, datatype, dialect)).toMatchObject([
+        { derivable: false, blocked: "missingPair", missing: ["field:t.zeit"] },
+      ]);
+    }
+  });
+
+  test("a column holding days joins the date dimension by value", () => {
+    for (const [type, datatype, dialect] of [
+      ["date", "DATE", "tsql"],
+      ["datetime", "date", "postgres"],
+      ["date", undefined, "tsql"],
+      ["date", "DATE", "oracle"],
+    ] as const) {
+      const [join, ...rest] = timed(type, datatype, dialect);
+      expect(rest).toEqual([]);
+      expect(join?.derivable).toBe(true);
+      expect(join?.steps.map((s) => [s.kind, s.pairs])).toEqual([
+        ["date", [{ from: "schema:s.f.zeit", to: "schema:s.d.d" }]],
+      ]);
+    }
+  });
+});

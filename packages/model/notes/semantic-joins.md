@@ -24,8 +24,9 @@ applied). Pure, plain JSON, every list sorted.
   2. the table's **own columns** for the role: business-key pairs (the column mapping R → Kᵢ in
      canonical form, so a single key is the column mapping R itself; the dimension's
      non-`references` column mapping O.Kᵢ) over every key field of O; the org code (the column
-     mapping the `type site` field, `orgCodeColumn`); the date (the column mapping the date field,
-     `dateDimensionColumn`);
+     mapping the `type site` field, `orgCodeColumn`: the single key column, not surrogate, that maps
+     nothing; a surrogate or a column that is no key never); the date (the day column mapping
+     the date field, `dateDimensionColumn`);
   3. the **header**: a role that starts at a header field, from a line's table with no column
      for it nor for a shorter role on the way, goes through each header table of the system and
      layer (pairs over the header's key fields, its own and its headers'), then on from there;
@@ -35,12 +36,20 @@ applied). Pure, plain JSON, every list sorted.
 - **Not derivable** (`derivable: false`, `blocked`): `noDimensionTable` (no table of the system
   and layer holds the dimension), `missingPair` (`missing` names the key fields without a column
   on either side; the pairs found are kept), `noKey` (master data without key fields, an org table
-  without a single code column, a date table without a date column), `factDate`, `history`. A
+  without a single code column, a date table without a date column), `factDate`, `history`.
+  C4V-SRC-012 reads the same `orgCodeColumn`: a surrogate-keyed org dimension is reported exactly
+  when its org join is `noKey`, also on a mixed table whose mapped customer key would not stand in
+  for the code. A
   path that is not derivable keeps the steps derived so far and has no `fragment`.
 - **Two columns for one field** (C4V-SRC-013): the first by key is taken; the rule reports them.
 - **The date dimension** is only joined where the system and layer have a `kind date` table or
-  the table a `references` for the date field: a fact's own date column needs no join. It joins by value from a date-typed column only; a
-  `DATE_KEY` joins through an explicit `references`, else the path is `missingPair`.
+  the table a `references` for the date field: a fact's own date column needs no join. It joins by
+  value only from a column that holds days: a datatype whose type name is `date` (on Oracle, whose
+  DATE carries a time of day, only when it maps a `date` field), or no datatype and a `date` field
+  mapped. A `datetime`/`timestamp` column, or one without a datatype mapping a `datetime` field,
+  equals a day only at midnight: no `=` join, the path is `missingPair` naming the field (ADR-0042
+  §3: right or not derivable). A `DATE_KEY` joins through an explicit `references`, else the path
+  is `missingPair`.
 - **History** (ADR-0042 §4) on `businessKey` and `org` steps only, never on `references`, `header`
   or `date` steps. `history from` + `to` (with or without `current`): the validity condition
   `f.d >= d.FROM AND (d.TO IS NULL OR f.d < d.TO)`; only `current`: `d.CUR = <true literal>`;
@@ -70,7 +79,7 @@ applied). Pure, plain JSON, every list sorted.
 | `MAX_JOIN_FACT_TABLES` | 64 | later tables of a fact (by key) get no joins |
 | `MAX_JOIN_PATHS_PER_ROLE` | 16 | later paths of one fact table and role, and later candidate tables of one step (by key), are left out |
 | `MAX_JOIN_PATHS` | 10,000 | the analysis stops adding paths |
-| `MAX_HEADER_DEPTH` | 6 | a fact's header joins reach its nearest 6 `partOf` headers, and one header join uses the key fields of at most 6 objects |
+| `MAX_HEADER_DEPTH` | 6 | a fact's header joins reach its nearest 6 `partOf` headers (walked only that far, and only for a fact with tables), and one header join uses the key fields of at most 6 objects |
 | `MAX_HEADER_JOINS` | 10,000 | the analysis stops adding header joins |
 
 The roles themselves are capped by `semanticModel` (6 fields per path, 500 roles per fact), and

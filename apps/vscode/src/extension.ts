@@ -1,6 +1,16 @@
 import * as vscode from "vscode";
-import { LanguageClient, type ServerOptions, TransportKind } from "vscode-languageclient/node";
-import { CheckoutClients, watchCheckoutRoots } from "./checkout-clients";
+import {
+  LanguageClient,
+  type ServerOptions,
+  State,
+  TransportKind,
+} from "vscode-languageclient/node";
+import {
+  CheckoutClients,
+  clientAt,
+  stopLanguageClient,
+  watchCheckoutRoots,
+} from "./checkout-clients";
 import { checkoutClientOptions, clientName, findCheckoutRoots } from "./client-options";
 import { BUNDLE_PATHS, COMMANDS, LANGUAGE_ID } from "./index";
 import { Preview } from "./preview";
@@ -41,18 +51,9 @@ function previewSource(client: LanguageClient): PreviewSource {
   };
 }
 
-/** The running client whose checkout holds `uri`: the innermost root. */
+/** The running client whose checkout holds `uri`: the innermost root (`clientAt`). */
 function clientFor(uri: vscode.Uri): RunningClient | undefined {
-  const target = uri.toString();
-  let found: { readonly client: RunningClient; readonly length: number } | undefined;
-  for (const candidate of clients?.running ?? []) {
-    const root = candidate.root.toString().replace(/\/+$/, "");
-    if (!target.startsWith(`${root}/`)) continue;
-    if (found === undefined || root.length > found.length) {
-      found = { client: candidate.client, length: root.length };
-    }
-  }
-  return found?.client;
+  return clientAt(clients?.running ?? [], uri);
 }
 
 /**
@@ -91,7 +92,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     async stop({ client, watchers, source }) {
       preview?.forget(source);
       try {
-        await client.stop();
+        await stopLanguageClient(client, { starting: State.Starting, running: State.Running });
       } finally {
         for (const watcher of watchers) watcher.dispose();
       }
@@ -109,7 +110,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     vscode.commands.registerCommand(COMMANDS.restartServer, () => checkouts.restart()),
     vscode.commands.registerCommand(COMMANDS.openPreview, () => shown.open()),
   );
-  await checkouts.refresh();
+  // As above: a client that does not start fails neither the activation nor the other clients.
+  await checkouts.refresh().catch(() => undefined);
 }
 
 /** Stops the language servers. */
