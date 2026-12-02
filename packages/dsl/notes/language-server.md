@@ -113,7 +113,9 @@ Isomorphic like the rest: `EmptyFileSystem` by default, no Node APIs.
     snippet<n>`), so the completion and the panel offer the same: a statement with the same
     keyword (a step's `system`) gets none, because no template fits inside a step. `measure` has
     two (from data, as a formula), `local` one per local declaration (`local system …`), and after
-    a written `local` the four come without it. Each item names its template in `data.template`
+    a written `local` the four come without it. The place and the token before (`local`) are
+    found once per completion context (`#placeOf`), and only for a keyword a template starts
+    with (`TEMPLATE_WORDS`), never once per offered keyword. Each item names its template in `data.template`
     (`deduplicateItems` keeps two of one keyword); the web client shows the template's name beside
     the keyword's row („Kennzahl aus Daten“; "Vorlage" for an item without). Placeholders
     carry the words of `placeholderText` (`createC4visualLspServices`; the web worker passes the

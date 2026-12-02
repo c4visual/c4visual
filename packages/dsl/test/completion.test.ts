@@ -13,7 +13,7 @@ import {
   SOFT_KEYWORDS,
   TRIGGER_KINDS,
 } from "@c4visual/model";
-import { beforeAll, describe, expect, test } from "vitest";
+import { beforeAll, describe, expect, test, vi } from "vitest";
 import {
   DECLARATION_TEMPLATES,
   declarationPlaceAt,
@@ -774,6 +774,21 @@ describe("snippets for a client with snippet support", () => {
     expect(schedule?.textEdit?.newText).toBe('schedule "$1"');
     expect(schedule?.insertTextFormat).toBe(2);
     expect(items.find((item) => item.label === "event")?.insertTextFormat).toBeUndefined();
+  });
+
+  test("the place and the token before are found once per request, not once per keyword", async () => {
+    // A department block offers many keywords and nine templates; each lexing of the whole text
+    // is one `tokenize`: Langium's own and one per completion context, never one per keyword
+    // (15 before).
+    await snippets.write(PROBE, "department einkauf {\n<|>\n}");
+    const tokenize = vi.spyOn(snippets.services.C4visual.parser.Lexer, "tokenize");
+    try {
+      const items = await snippets.completion(PROBE);
+      expect(templatesOf(items)).toHaveLength(9);
+      expect(tokenize.mock.calls.length).toBeLessThanOrEqual(4);
+    } finally {
+      tokenize.mockRestore();
+    }
   });
 
   test("a client without snippet support gets no snippets", async () => {

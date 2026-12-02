@@ -32,14 +32,27 @@ import type { C4visualScopeProvider } from "../scope-provider.js";
 import { sourceFileArea } from "../source-files.js";
 import {
   completionTemplates,
+  DECLARATION_TEMPLATES,
   declarationPlaceAt,
   type PlaceholderText,
+  type TemplatePlace,
   templateSnippet,
 } from "../templates.js";
 import { closedValueSet, openValueSet } from "../value-checks.js";
 import { workspaceFilePath } from "../workspace-session.js";
 import { declarationInfo, displayNameOf, type HoverFormatter } from "./hover.js";
 import type { C4visualLspServices } from "./lsp-module.js";
+
+/**
+ * The keywords a template can start with (`completionTemplates`): each template's first word,
+ * and the word after `local`.
+ */
+const TEMPLATE_WORDS: ReadonlySet<string> = new Set(
+  DECLARATION_TEMPLATES.flatMap(({ keyword }) => {
+    const [first, second] = keyword.split(" ");
+    return first === "local" && second !== undefined ? [first, second] : [first ?? ""];
+  }),
+);
 
 /** A `CompletionList` of the language server protocol. */
 type CompletionList = Awaited<ReturnType<DefaultCompletionProvider["getCompletion"]>>;
@@ -118,6 +131,14 @@ export class C4visualCompletionProvider extends DefaultCompletionProvider {
   #valuesOffered: CompletionContext | undefined;
   /** The last context whose property keys or values were offered: `ID` and `STRING` both ask. */
   #propertiesOffered: CompletionContext | undefined;
+  /** The declaration place of the last context with snippets: every keyword of a context asks. */
+  #snippetPlace:
+    | {
+        readonly context: CompletionContext;
+        readonly place: TemplatePlace | undefined;
+        readonly afterLocal: boolean;
+      }
+    | undefined;
 
   constructor(
     services: C4visualLspServices,
@@ -273,11 +294,9 @@ export class C4visualCompletionProvider extends DefaultCompletionProvider {
       kind: this.getKeywordCompletionItemKind(keyword),
       sortText: `1${keyword.value}`,
     });
-    if (!this.#snippets) return;
-    const file = workspaceFilePath(context.document.uri) ?? "";
-    const text = context.textDocument.getText();
-    const { place } = declarationPlaceAt(file, text, context.tokenOffset);
-    const afterLocal = this.#tokenBefore(context) === "local";
+    // No template starts with most keywords: they need neither the place nor the token before.
+    if (!this.#snippets || !TEMPLATE_WORDS.has(keyword.value)) return;
+    const { place, afterLocal } = this.#placeOf(context);
     for (const [index, { template, skip }] of completionTemplates(
       place,
       keyword.value,
@@ -338,6 +357,19 @@ export class C4visualCompletionProvider extends DefaultCompletionProvider {
         sortText: `0${String(index).padStart(2, "0")}`,
       });
     }
+  }
+
+  /**
+   * The declaration place at the context's position and whether `local` stands before it: once
+   * per context, which scans the text to the cursor and lexes it.
+   */
+  #placeOf(context: CompletionContext): { place: TemplatePlace | undefined; afterLocal: boolean } {
+    if (this.#snippetPlace?.context === context) return this.#snippetPlace;
+    const file = workspaceFilePath(context.document.uri) ?? "";
+    const text = context.textDocument.getText();
+    const { place } = declarationPlaceAt(file, text, context.tokenOffset);
+    this.#snippetPlace = { context, place, afterLocal: this.#tokenBefore(context) === "local" };
+    return this.#snippetPlace;
   }
 
   /** The text of the token before the context's token: a property key, without its quotes. */
