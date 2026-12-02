@@ -219,6 +219,24 @@ describe("the „Bausteine | Elemente“ panel", () => {
     await waitFor(() => expect(screen.queryByRole("tooltip")).toBeNull());
   });
 
+  test("Escape dismisses the pointer-opened card with focus in the source editor", async () => {
+    localStorage.setItem(STORAGE_KEY, "open");
+    const { user } = await openEditor(SYSTEMS);
+    act(() => editorProps().onCursor({ line: 4, column: 1 }));
+    const filter = within(panel()).getByRole("combobox", { name: "Bausteine filtern" });
+    await user.click(filter);
+    await screen.findByRole("tooltip");
+    const source = screen.getByRole("textbox", { name: /^Quelltext / });
+    act(() => source.focus());
+    const list = panel().querySelector<HTMLElement>("[cmdk-list]");
+    if (list === null) throw new Error("no list");
+    fireEvent.pointerEnter(list);
+    expect(screen.getByRole("tooltip")).toBeTruthy();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    expect(document.activeElement).toBe(source);
+  });
+
   test("in a department block a click inserts the template with its words at the cursor's depth", async () => {
     localStorage.setItem(STORAGE_KEY, "open");
     const { user } = await openEditor(CONTROLLING);

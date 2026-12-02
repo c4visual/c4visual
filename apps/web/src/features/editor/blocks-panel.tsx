@@ -290,6 +290,14 @@ function BlocksTabContent(props: {
   const templates = groups.flatMap((group) => group.templates);
   const current = templates.find((template) => template.id === selected);
   const showCard = (focused || hovered) && !dismissed && current !== undefined;
+  useEffect(() => {
+    if (!showCard) return;
+    const dismiss = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setDismissed(true);
+    };
+    document.addEventListener("keydown", dismiss, true);
+    return () => document.removeEventListener("keydown", dismiss, true);
+  }, [showCard]);
   return (
     <CommandPrimitive
       label={t("editor.blocks.filter")}
