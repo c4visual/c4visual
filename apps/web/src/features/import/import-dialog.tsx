@@ -70,6 +70,11 @@ interface ImportRequest {
    * the preview's select "System der Tabellen" chose it; the catalog import's only.
    */
   readonly system?: LandscapeKey;
+  /**
+   * A department's import of local tools: the department chosen when the file was read. Its
+   * preview, re-plans and proposal all go to this one, whatever the select shows later.
+   */
+  readonly department?: OrgKey;
 }
 
 type Step =
@@ -96,7 +101,7 @@ const INPUT =
 
 /**
  * The body of a request: the file, the content kind, the unticked rows and the tables sheet's
- * system (each left out when none).
+ * system (each left out when none). A department goes only into `localBody`.
  */
 function requestBody(request: ImportRequest, excluded: readonly ImportRowRef[]) {
   return {
@@ -210,27 +215,35 @@ function ImportFlow(props: {
   const pickSeq = useRef(0);
   const planSeq = useRef(0);
 
+  // A department's requests go to the department of their `ImportRequest`, never to the one the
+  // select shows when they are sent.
   const preview = useMutation({
-    mutationFn: (body: PreviewImportRequest) =>
-      local && department !== undefined
+    mutationFn: (input: {
+      readonly request: ImportRequest;
+      readonly excluded: readonly ImportRowRef[];
+    }) => {
+      const body: PreviewImportRequest = requestBody(input.request, input.excluded);
+      const to = input.request.department;
+      return to !== undefined
         ? callApi(ROUTES.previewLocalImport, {
             params: { ref: currentRef },
-            body: localBody(body, department),
+            body: localBody(body, to),
           })
-        : callApi(ROUTES.previewImport, { params: { ref: currentRef }, body }),
+        : callApi(ROUTES.previewImport, { params: { ref: currentRef }, body });
+    },
   });
   const commit = useMutation({
     mutationFn: (body: CommitImportRequest) =>
       callApi(ROUTES.commitImport, { params: { ref: currentRef }, body }),
   });
   const propose = useMutation({
-    mutationFn: (body: ProposeImportRequest) =>
-      local && department !== undefined
+    mutationFn: (input: { readonly body: ProposeImportRequest; readonly department?: OrgKey }) =>
+      input.department !== undefined
         ? callApi(ROUTES.proposeLocalImport, {
             params: { ref: currentRef },
-            body: localBody(body, department),
+            body: localBody(input.body, input.department),
           })
-        : callApi(ROUTES.proposeImport, { params: { ref: currentRef }, body }),
+        : callApi(ROUTES.proposeImport, { params: { ref: currentRef }, body: input.body }),
   });
   const busy = detecting || preview.isPending || commit.isPending || propose.isPending;
 
@@ -249,6 +262,10 @@ function ImportFlow(props: {
 
   const format = file === undefined ? undefined : importFormat(file.name);
 
+  /** A request for a file read now: in a department's import, with the department chosen now. */
+  const fileRequest = (data: ImportRequest["file"]): ImportRequest =>
+    local && department !== undefined ? { file: data, department } : { file: data };
+
   /** A picked file: a CSV file is previewed at once, so the select shows what its headers name. */
   const pick = async (picked: File | undefined) => {
     const seq = ++pickSeq.current;
@@ -256,6 +273,9 @@ function ImportFlow(props: {
     setFile(picked);
     setContent(undefined);
     setDetected(undefined);
+    // An earlier pick's detection or the starter's load may still run: their answers are
+    // dropped, so this pick alone decides whether anything is being checked.
+    setDetecting(false);
     if (picked === undefined) return;
     if (picked.size === 0) {
       setProblem({ key: "import.errors.empty", params: {}, replan: false });
@@ -264,8 +284,8 @@ function ImportFlow(props: {
     if (importFormat(picked.name) !== "csv") return;
     setDetecting(true);
     try {
-      const request: ImportRequest = { file: await readImportFile(picked) };
-      const answer = await preview.mutateAsync(requestBody(request, []));
+      const request = fileRequest(await readImportFile(picked));
+      const answer = await preview.mutateAsync({ request, excluded: [] });
       if (seq !== pickSeq.current) return;
       const kind = answer.sheets[0]?.kind;
       setContent(kind);
@@ -279,6 +299,8 @@ function ImportFlow(props: {
 
   const validate = async () => {
     if (file === undefined || file.size === 0) return;
+    // Another pick (or department) while this check runs: its answer is dropped.
+    const seq = pickSeq.current;
     setProblem(null);
     // The CSV file's first preview already is the answer for the kind its headers name.
     if (detected !== undefined && content === detected.content) {
@@ -292,13 +314,15 @@ function ImportFlow(props: {
     }
     try {
       const request: ImportRequest = {
-        file: detected?.request.file ?? (await readImportFile(file)),
+        ...(detected?.request ?? fileRequest(await readImportFile(file))),
         ...(format === "csv" && content !== undefined ? { content } : {}),
       };
-      const answer = await preview.mutateAsync(requestBody(request, []));
-      setStep({ kind: "preview", preview: answer, request, excluded: [] });
+      const answer = await preview.mutateAsync({ request, excluded: [] });
+      if (seq === pickSeq.current) {
+        setStep({ kind: "preview", preview: answer, request, excluded: [] });
+      }
     } catch (error) {
-      setProblem(problemOf(error));
+      if (seq === pickSeq.current) setProblem(problemOf(error));
     }
   };
 
@@ -314,8 +338,8 @@ function ImportFlow(props: {
         const starter = await fetchStarterFile(currentRef, locale);
         if (seq !== pickSeq.current) return;
         setFile(starter);
-        const request: ImportRequest = { file: await readImportFile(starter) };
-        const answer = await preview.mutateAsync(requestBody(request, []));
+        const request = fileRequest(await readImportFile(starter));
+        const answer = await preview.mutateAsync({ request, excluded: [] });
         if (seq === pickSeq.current) {
           setStep({ kind: "preview", preview: answer, request, excluded: [] });
         }
@@ -339,7 +363,7 @@ function ImportFlow(props: {
     const seq = ++planSeq.current;
     setProblem(null);
     try {
-      const answer = await preview.mutateAsync(requestBody(request, excluded));
+      const answer = await preview.mutateAsync({ request, excluded });
       if (seq === planSeq.current) setStep({ ...current, request, preview: answer, excluded });
     } catch (error) {
       if (seq === planSeq.current) setProblem(problemOf(error));
@@ -373,12 +397,16 @@ function ImportFlow(props: {
     if (base === null) return;
     setProblem(null);
     try {
+      const department = current.request.department;
       const proposal = await propose.mutateAsync({
-        ...requestBody(current.request, current.excluded),
-        base,
-        title: importProposalTitle(
-          t("import.dialog.proposalTitle", { file: current.request.file.name }),
-        ),
+        body: {
+          ...requestBody(current.request, current.excluded),
+          base,
+          title: importProposalTitle(
+            t("import.dialog.proposalTitle", { file: current.request.file.name }),
+          ),
+        },
+        ...(department === undefined ? {} : { department }),
       });
       // A new proposal is a new branch (the ref list) and a new entry of the proposal lists.
       void queryClient.invalidateQueries({ queryKey: refsQuery.queryKey });
@@ -450,6 +478,7 @@ function ImportFlow(props: {
             csv={format === "csv"}
             content={content}
             detecting={detecting}
+            busy={busy}
             onFile={(picked) => void pick(picked)}
             onContent={setContent}
           />
@@ -582,6 +611,8 @@ function SelectStep(props: {
   readonly csv: boolean;
   readonly content: ImportSheetKind | undefined;
   readonly detecting: boolean;
+  /** A check runs: the department stays the one its file was read for. */
+  readonly busy: boolean;
   readonly onFile: (file: File | undefined) => void;
   readonly onContent: (content: ImportSheetKind | undefined) => void;
 }) {
@@ -604,6 +635,7 @@ function SelectStep(props: {
           <select
             id={`${id}-department`}
             value={local.department}
+            disabled={props.busy}
             onChange={(event) => {
               const chosen = local.departments.find(
                 (item) => item.key === event.currentTarget.value,
@@ -655,7 +687,7 @@ function SelectStep(props: {
           <select
             id={`${id}-content`}
             value={props.content ?? ""}
-            disabled={props.detecting}
+            disabled={props.busy}
             aria-describedby={`${id}-content-hint`}
             onChange={(event) => {
               const value = event.currentTarget.value;

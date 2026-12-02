@@ -982,11 +982,18 @@ ADR-0010's monaco-languageclient).
   - **Client** (`client.ts`): `createWorkingCopyClient(factory?)` → `load`, `update` (return
     their version), `apply(operations, change?)` (a promise of its answer,
     `WorkingCopyApplyAnswer`: the worker's, or `dropped` when a load replaced the working copy
-    first; before the first load it waits for it), `setRender`, `files()` (follows every
-    `applied`), `subscribe`, `terminate`. Answers to versions before the last load are dropped.
-    It keeps its own copy of the files: a crashed worker is reported (`error` `failed`) and
-    replaced by a new one that loads them. Without `Worker` (jsdom) the same handler runs on the
-    main thread, imported on demand.
+    first; before the first load it waits for it: only `load` starts the working copy, never
+    `setRender`, which the hook calls on mount), `setRender`, `files()` (follows every `applied`,
+    except a path an `update` sent after that apply wrote: the client keeps the version of the
+    last update per path, so a late answer never puts older text back), `subscribe`,
+    `terminate`. Answers to versions before the last load are dropped. It keeps its own copy of
+    the files: a crashed worker is reported (`error` `failed`) and replaced by a new one that
+    loads them, at most `MAX_RESTARTS` (3) times within `RESTART_WINDOW_MS` (60 s; the clock
+    `now` is an option for tests). One crash more and the client stays without a worker until
+    the next `load`: applies still waiting are answered `error` `failed`, and so is every later
+    `update` and `apply` at once, so the editor's save gate says the check is unavailable
+    instead of waiting. Without `Worker` (jsdom) the same handler runs on the main thread,
+    imported on demand.
   - **Hook** (`use-working-copy.ts`): `useWorkingCopy({ files, audience, factory? })` →
     `{ compiled, version, pending, error, update, apply, files }` (`applied` is a compile,
     `refused` keeps the last one; `pending` does not wait for an apply); a new `files` set loads

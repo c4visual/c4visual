@@ -719,6 +719,114 @@ function invalidImport(details: object): Response {
   return json(422, { code: "invalid_import", message: "invalid import", details });
 }
 
+/** A preview answer that waits until `release(answer)`, as on a busy server. */
+function heldAnswer() {
+  let release!: (answer: Response) => void;
+  const answer = new Promise<Response>((resolve) => {
+    release = resolve;
+  });
+  return { answer, release };
+}
+
+describe("answers that come after another choice", () => {
+  test("another file during a CSV file's detection: Prüfen checks the new file", async () => {
+    const held = heldAnswer();
+    const { user, calls } = await openPage({
+      api: { preview: (_body, call) => (call === 1 ? held.answer : json(200, importPreview())) },
+    });
+    const dialog = await openDialog(user);
+    await user.upload(fileInput(dialog), csvFile());
+    await within(dialog).findByRole("button", { name: /^Wird geprüft/ });
+
+    await user.upload(fileInput(dialog), xlsxFile());
+    // The CSV file's late answer changes nothing, and nothing is left "Wird geprüft …".
+    held.release(json(200, csvPreview()));
+    const validate = await within(dialog).findByRole("button", { name: "Prüfen" });
+    await waitFor(() => expect(validate.hasAttribute("disabled")).toBe(false));
+    expect(calls).toHaveLength(1);
+    expect(within(dialog).queryByRole("combobox", { name: "Inhalt" })).toBeNull();
+
+    await user.click(within(dialog).getByRole("button", { name: "Prüfen" }));
+    expect(await within(dialog).findByText("Vorschau")).toBeTruthy();
+    expect(calls.map((call) => (call.body as { file: { name: string } }).file.name)).toEqual([
+      "schnittstellen.csv",
+      "systeme.xlsx",
+    ]);
+  });
+
+  test("another file while a check runs: the older answer never becomes the preview", async () => {
+    const held = heldAnswer();
+    const { user, calls } = await openPage({
+      api: { preview: (_body, call) => (call === 1 ? held.answer : json(200, importPreview())) },
+    });
+    const dialog = await openDialog(user);
+    await check(user, dialog, xlsxFile("alt.xlsx"));
+    await within(dialog).findByRole("button", { name: /^Wird geprüft/ });
+
+    await user.upload(fileInput(dialog), xlsxFile("neu.xlsx"));
+    held.release(json(200, importPreview()));
+    await waitFor(() => expect(within(dialog).getByText("neu.xlsx")).toBeTruthy());
+    await waitFor(() =>
+      expect(within(dialog).getByRole("button", { name: "Prüfen" }).hasAttribute("disabled")).toBe(
+        false,
+      ),
+    );
+    expect(within(dialog).queryByText("Vorschau")).toBeNull();
+
+    await user.click(within(dialog).getByRole("button", { name: "Prüfen" }));
+    expect(await within(dialog).findByText("Vorschau")).toBeTruthy();
+    expect(calls.map((call) => (call.body as { file: { name: string } }).file.name)).toEqual([
+      "alt.xlsx",
+      "neu.xlsx",
+    ]);
+  });
+
+  test("a CSV check keeps the content kind displayed in the chooser", async () => {
+    const held = heldAnswer();
+    const { user, calls } = await openPage({
+      api: { preview: (_body, call) => (call === 1 ? json(200, csvPreview()) : held.answer) },
+    });
+    const dialog = await openDialog(user);
+    await user.upload(fileInput(dialog), csvFile());
+    const select = await within(dialog).findByRole("combobox", { name: "Inhalt" });
+    const validate = await within(dialog).findByRole("button", { name: "Prüfen" });
+    await waitFor(() => expect(select.hasAttribute("disabled")).toBe(false));
+    await user.selectOptions(select, "systems");
+    await user.click(validate);
+    await within(dialog).findByRole("button", { name: /^Wird geprüft/ });
+    expect(select.hasAttribute("disabled")).toBe(true);
+    held.release(json(200, importPreview()));
+    expect(await within(dialog).findByText("Vorschau")).toBeTruthy();
+    expect(calls[1]?.body).toMatchObject({ content: "systems" });
+  });
+
+  test("a department's check keeps its department: the select waits, the proposal follows the preview", async () => {
+    const held = heldAnswer();
+    const { user, calls } = await openPage({
+      role: "keyuser",
+      departments: ["org:einkauf", "org:vertrieb"],
+      api: { preview: () => held.answer },
+    });
+    const dialog = await openLocalDialog(user);
+    await check(user, dialog, xlsxFile("werkzeuge.xlsx"));
+    await within(dialog).findByRole("button", { name: /^Wird geprüft/ });
+    const department = within(dialog).getByRole("combobox", { name: "Abteilung" });
+    expect(department.hasAttribute("disabled")).toBe(true);
+
+    held.release(json(200, importPreview()));
+    await user.click(
+      await within(dialog).findByRole("button", { name: "Als Vorschlag speichern" }),
+    );
+    expect(await within(dialog).findByText("Vorschlag angelegt")).toBeTruthy();
+    expect(
+      calls.map((call) => [call.route, (call.body as { department: string }).department]),
+    ).toEqual([
+      ["localPreview", "org:einkauf"],
+      ["localPropose", "org:einkauf"],
+    ]);
+  });
+});
+
 describe("row issues from packages/i18n", () => {
   test.each<Locale>(["de", "en"])(
     "a planner's refusal reads its edit.errors.invalid text in %s, not its code",
