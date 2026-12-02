@@ -329,14 +329,17 @@ export function readXlsx(
   };
 }
 
-/** Whether the workbook uses the 1904 date system (`workbookPr date1904`, an `xsd:boolean`). */
+/**
+ * Whether the workbook uses the 1904 date system: `workbookPr date1904`, an `xsd:boolean`, true
+ * for `true` or `1` after its whitespace (spaces, tabs, line breaks) is collapsed.
+ */
 function readDate1904(xml: string, workbook: string): true | undefined {
   let date1904: true | undefined;
   parseXml(xml, workbook, {
     open(name, attrs) {
       if (name !== "s:workbookPr") return;
-      const value = attrs().date1904;
-      if (value === "1" || value === "true") date1904 = true;
+      const tokens = (attrs().date1904 ?? "").split(/[ \t\r\n]+/).filter((token) => token !== "");
+      if (tokens.length === 1 && (tokens[0] === "1" || tokens[0] === "true")) date1904 = true;
     },
   });
   return date1904;

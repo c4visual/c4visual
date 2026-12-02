@@ -70,6 +70,20 @@ describe("the date system of a workbook", () => {
     expect(read(xlsx(rows, '<workbookPr date1904="true"/>'))).toMatchObject({ date1904: true });
   });
 
+  test("`date1904` is read as an xsd:boolean: whitespace around the value does not count", () => {
+    const rows = [["ID"], ["erp"]];
+    for (const value of [" true ", "\ttrue", "1 ", "\n 1\n", "&#9;true&#10;", "&#13;1"]) {
+      expect(read(xlsx(rows, `<workbookPr date1904="${value}"/>`)), value).toMatchObject({
+        date1904: true,
+      });
+    }
+    for (const value of [" false ", "0", " 0\t", "", " ", "True", "yes", "1 1", "t rue"]) {
+      expect(read(xlsx(rows, `<workbookPr date1904="${value}"/>`)), value).not.toHaveProperty(
+        "date1904",
+      );
+    }
+  });
+
   test("a 1904-system workbook's date cell imports as the date it shows", async () => {
     const { model } = await compile(FILES);
     const plan = (workbookPr: string, serial: number) =>
