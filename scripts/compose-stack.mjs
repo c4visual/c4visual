@@ -44,7 +44,8 @@ export function composeEnv(env = process.env) {
 /**
  * Runs a command without a shell; resolves with its output, rejects on a non-zero exit (with the
  * last `detailLines` lines of stderr). `inherit` passes stdout and stderr through; `echo` writes
- * stderr through while still collecting it.
+ * stderr through while still collecting it. A child that exits before it has read all of `input`
+ * makes its stdin fail (EPIPE): that is kept and named in the rejection, never thrown.
  */
 export function run(
   command,
@@ -59,6 +60,10 @@ export function run(
     });
     const stdout = [];
     const stderr = [];
+    let stdinError;
+    child.stdin?.on("error", (error) => {
+      stdinError = error;
+    });
     child.stdout?.on("data", (chunk) => stdout.push(chunk));
     child.stderr?.on("data", (chunk) => {
       stderr.push(chunk);
@@ -75,7 +80,14 @@ export function run(
           .split("\n")
           .slice(-detailLines)
           .join("\n");
-        reject(new Error(`${command} ${args.join(" ")} exited with ${code ?? signal}\n${detail}`));
+        const unread = stdinError
+          ? ` (its input not read: ${stdinError.code ?? stdinError.message})`
+          : "";
+        reject(
+          new Error(
+            `${command} ${args.join(" ")} exited with ${code ?? signal}${unread}\n${detail}`,
+          ),
+        );
       }
     });
     child.stdin?.end(input);

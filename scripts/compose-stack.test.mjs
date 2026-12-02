@@ -11,6 +11,7 @@ import {
   envFileContents,
   parseStackArgs,
   removeImage,
+  run,
 } from "./compose-stack.mjs";
 
 const defaults = { port: 3990, project: "c4visual-test", image: "c4visual:test" };
@@ -430,4 +431,15 @@ test("an invalid source stamp refuses before the image build", async () => {
   } finally {
     stack.dispose();
   }
+});
+
+test("run: a child that exits before reading its input rejects with its exit, never throws", async () => {
+  // More than any pipe buffer holds, so writing it fails once the child is gone.
+  const input = Buffer.alloc(16 * 1024 * 1024, 120);
+  await expect(
+    run(process.execPath, ["-e", "process.stderr.write('gone early'); process.exit(3)"], {
+      input,
+      env: process.env,
+    }),
+  ).rejects.toThrow(/exited with 3[\s\S]*gone early/);
 });
