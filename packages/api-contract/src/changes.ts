@@ -87,8 +87,8 @@ export const FILE_CHANGES_LIMITS = {
  * The longest list of files a request names: the highest `C4V_UPLOAD_MAX_FILES` the server can be
  * configured for. Bounds each list of a change set, an upload's files, a refresh's resolutions and
  * the entries of `renamedKeys` and `movedPaths`, so zod refuses a longer one before it reads
- * the items; the configured limit is `checkFileChanges`'s (413). The server answers a longer
- * file list with that 413 too, before the schemas run (`fileListsTooLong`).
+ * the items; the configured limit is `checkFileChanges`'s (413). The server checks that limit on
+ * the combined entries before the schemas run (`fileListsTooLarge`), so a longer list is a 413 too.
  */
 export const FILE_CHANGES_MAX = 100_000;
 
@@ -185,8 +185,9 @@ export type FileUpsert = z.infer<typeof FileUpsert>;
  * The structure of a change set without its rules. A route takes this as its body and calls
  * `checkFileChanges` in the handler, so a refused set gets `invalid_changes` (422) or
  * `payload_too_large` (413) with the server's configured limits instead of `bad_request`. A list
- * longer than `FILE_CHANGES_MAX` the schema refuses before reading it; the server answers it with
- * the same 413 before the schema runs (`fileListsTooLong`).
+ * longer than `FILE_CHANGES_MAX` the schema refuses before reading it; the server counts upserts
+ * plus deletes against its limit before the schema runs (`fileListsTooLarge`), so a size limit
+ * is a 413 there.
  */
 export const FileChangesShape = z.strictObject({
   upsert: z.array(FileUpsert).max(FILE_CHANGES_MAX).default([]),
@@ -297,40 +298,6 @@ function tooLarge(limits: FileChangesLimits, limit: "maxBytes" | "maxFiles"): Fi
     message: `The change set exceeds ${what}`,
     details: { limit, maxBytes: limits.maxBytes, maxFiles: limits.maxFiles },
   };
-}
-
-/** `object[key]` when `object` is an object, else `undefined`. */
-function at(object: unknown, key: string): unknown {
-  return typeof object === "object" && object !== null ? Reflect.get(object, key) : undefined;
-}
-
-/** Length of `value` when it is an array, else 0. */
-function lengthOf(value: unknown): number {
-  return Array.isArray(value) ? value.length : 0;
-}
-
-/**
- * `payload_too_large` (`maxFiles`, with the server's `limits`) when a request body names a file
- * list longer than `FILE_CHANGES_MAX`: `changes` or `extraChanges` (`upsert`, `delete`) or an
- * upload's `files`. Read from the lists' lengths alone, never an entry, before `parseRequest`:
- * the schemas refuse such a list as `bad_request`, and a size limit stays a 413 that clients
- * tell apart from malformed input. Shorter lists go through the schemas and
- * `checkFileChanges` (or the upload's own count) as before.
- */
-export function fileListsTooLong(
-  body: unknown,
-  limits: FileChangesLimits,
-): FileChangesProblem | undefined {
-  const lengths = [
-    lengthOf(at(at(body, "changes"), "upsert")),
-    lengthOf(at(at(body, "changes"), "delete")),
-    lengthOf(at(at(body, "extraChanges"), "upsert")),
-    lengthOf(at(at(body, "extraChanges"), "delete")),
-    lengthOf(at(body, "files")),
-  ];
-  return lengths.some((length) => length > FILE_CHANGES_MAX)
-    ? tooLarge(limits, "maxFiles")
-    : undefined;
 }
 
 /**

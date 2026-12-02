@@ -2,9 +2,10 @@
 
 `apps/server` registers every contract route with `addContractRoute(app, ROUTES.x, handler)`
 (`url: route.path`, the route's role, token scope, `grantAware` and status, `parseRequest`
-before the handler; with the option `fileLimits`, `fileListsTooLong` before that: a file list
-over `FILE_CHANGES_MAX` is 413 `payload_too_large` on `commitChanges`, `previewEdits`,
-`commitEdits`, `createProposal`, `commitToProposal` and `stageUpload`), the token, role-mapping
+before the handler; with the option `fileLimits`, `fileListsTooLarge` before that: more file
+entries than the configured `maxFiles` is 413 `payload_too_large` on `commitChanges`,
+`previewEdits`, `commitEdits`, `createProposal`, `commitToProposal` and `stageUpload`, and the
+option on a route without file lists (`hasFileLists`) throws when it is registered), the token, role-mapping
 and auth routes included (`logout` answers 204 when
 its handler returns `undefined`; the OIDC routes return the reply they redirected). Departments
 go out as org keys, health failures as `service_unavailable`, and Fastify's `maxParamLength` is

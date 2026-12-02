@@ -126,7 +126,6 @@ export {
   FileChangesShape,
   FileUpsert,
   fileChangesSchema,
-  fileListsTooLong,
   INVALID_CHANGES_REASONS,
   InvalidChangesDetails,
   InvalidChangesReason,
@@ -257,6 +256,7 @@ export {
   ApiErrorCode,
   apiError,
 } from "./errors";
+export { fileListsTooLarge, hasFileLists } from "./file-lists";
 export {
   CommitImportRequest,
   CommitImportResponse,

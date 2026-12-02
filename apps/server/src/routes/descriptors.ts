@@ -3,7 +3,8 @@ import {
   type RouteDescriptor as ContractRoute,
   EDIT_LIMITS,
   type FileChangesLimits,
-  fileListsTooLong,
+  fileListsTooLarge,
+  hasFileLists,
   type ParsedRequest,
   parseRequest,
   type RouteResponse,
@@ -196,9 +197,10 @@ export interface ContractRouteOptions extends RouteOptions {
   /** The route's transport (ADR-0021); contract routes are `rest` unless they say otherwise. */
   readonly transport?: Transport;
   /**
-   * The configured file limits of a route that takes a change set or an upload: a file list
-   * longer than `FILE_CHANGES_MAX` answers 413 `payload_too_large` with them before the schemas
-   * run (`fileListsTooLong`, read from the lists' lengths alone), never `bad_request`.
+   * The configured file limits of a route that takes a change set or an upload (`hasFileLists`):
+   * more entries than `maxFiles` in the lists the route's schema defines (upserts plus deletes, or
+   * an upload's files) answer 413 `payload_too_large` with them before the schemas and the value
+   * budget run (`fileListsTooLarge`, read from the lists' lengths alone), never `bad_request`.
    */
   readonly fileLimits?: FileChangesLimits;
 }
@@ -252,6 +254,10 @@ export function addContractRoute<R extends ContractRoute>(
   handler: ContractHandler<R>,
   options: ContractRouteOptions = {},
 ): void {
+  const { fileLimits } = options;
+  if (fileLimits !== undefined && !hasFileLists(route)) {
+    throw new Error(`${route.method} ${route.path} takes no file lists to limit`);
+  }
   app.route({
     method: route.method,
     url: route.path,
@@ -266,12 +272,10 @@ export function addContractRoute<R extends ContractRoute>(
     },
     ...routeOptions(options),
     handler: async (request, reply) => {
-      const tooLong =
-        options.fileLimits === undefined
-          ? undefined
-          : fileListsTooLong(request.body, options.fileLimits);
-      if (tooLong !== undefined) {
-        throw new ApiProblem(tooLong.code, tooLong.message, tooLong.details);
+      const tooLarge =
+        fileLimits === undefined ? undefined : fileListsTooLarge(route, request.body, fileLimits);
+      if (tooLarge !== undefined) {
+        throw new ApiProblem(tooLarge.code, tooLarge.message, tooLarge.details);
       }
       const parsed = parseRequest(route, {
         params: request.params,

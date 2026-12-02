@@ -1,8 +1,10 @@
 import {
   COLOUR_PROFILE_MAX_PROPERTIES,
+  EDIT_LIMITS,
   FILE_CHANGES_MAX,
   FileChangesShape,
-  fileListsTooLong,
+  fileListsTooLarge,
+  hasFileLists,
   MovedPathsSchema,
   ProfileColours,
   parseRequest,
@@ -126,12 +128,13 @@ describe("list and record bounds", () => {
   });
 });
 
-describe("fileListsTooLong", () => {
-  const limits = { maxBytes: 1024, maxFiles: 2000 };
-  const problem = {
+describe("fileListsTooLarge", () => {
+  const limits = { maxBytes: 1024, maxFiles: FILE_CHANGES_MAX };
+  const details = { limit: "maxFiles", maxBytes: 1024, maxFiles: FILE_CHANGES_MAX };
+  const changeSet = {
     code: "payload_too_large",
-    message: "The change set exceeds 2000 files",
-    details: { limit: "maxFiles", maxBytes: 1024, maxFiles: 2000 },
+    message: `The change set exceeds ${FILE_CHANGES_MAX} files`,
+    details,
   };
   /** A list of `length` entries that throws when an entry is read: only its length may be. */
   const unread = (length: number) =>
@@ -141,33 +144,111 @@ describe("fileListsTooLong", () => {
         return Reflect.get(target, key, receiver);
       },
     });
+  const half = FILE_CHANGES_MAX / 2;
 
-  test("a file list longer than FILE_CHANGES_MAX is a size problem, read by its length", () => {
-    const over = () => unread(FILE_CHANGES_MAX + 1);
-    for (const body of [
-      { changes: { upsert: over() } },
-      { changes: { delete: over() } },
-      { operations: [], extraChanges: { upsert: over() } },
-      { operations: [], extraChanges: { delete: over() } },
-      { kind: "files", files: over() },
-    ]) {
-      expect(fileListsTooLong(body, limits)).toEqual(problem);
-    }
+  test("upserts plus deletes count against maxFiles, read by their lengths", () => {
+    // A move of every file: each list within FILE_CHANGES_MAX, both together over the limit.
+    const move = { upsert: unread(FILE_CHANGES_MAX), delete: unread(FILE_CHANGES_MAX) };
+    expect(fileListsTooLarge(ROUTES.commitChanges, { changes: move }, limits)).toEqual(changeSet);
+    const over = { upsert: unread(half), delete: unread(half + 1) };
+    expect(fileListsTooLarge(ROUTES.commitChanges, { changes: over }, limits)).toEqual(changeSet);
+    const within = { upsert: unread(half), delete: unread(half) };
+    expect(fileListsTooLarge(ROUTES.commitChanges, { changes: within }, limits)).toBeUndefined();
   });
 
-  test("shorter lists and other bodies are left to the schemas", () => {
-    const at = () => unread(FILE_CHANGES_MAX);
-    for (const body of [
-      { changes: { upsert: at(), delete: at() } },
-      { kind: "files", files: at() },
-      { changes: "x" },
-      { changes: null },
-      [],
-      null,
+  test("only the lists the route's schema defines for the body's type count", () => {
+    const many = { upsert: unread(FILE_CHANGES_MAX + 1) };
+    const one = { upsert: [{ path: "catalog/a.c4v", content: "" }] };
+    // A key the route's schema does not take never counts (the schema refuses it as unknown).
+    for (const [route, body] of [
+      [ROUTES.commitChanges, { changes: one, files: unread(FILE_CHANGES_MAX + 1) }],
+      [ROUTES.commitChanges, { changes: one, extraChanges: many }],
+      [ROUTES.previewEdits, { operations: [], changes: many }],
+      [ROUTES.createProposal, { changes: one, extraChanges: many }],
+      [ROUTES.createProposal, { source: "operations", changes: many }],
+      [ROUTES.stageUpload, { kind: "zip", data: "", files: unread(FILE_CHANGES_MAX + 1) }],
+    ] as const) {
+      expect(fileListsTooLarge(route, body, limits), route.path).toBeUndefined();
+    }
+    for (const [route, body] of [
+      [ROUTES.createProposal, { changes: many }],
+      [ROUTES.createProposal, { source: "changes", changes: many }],
+      [ROUTES.createProposal, { source: "operations", extraChanges: many }],
+      [ROUTES.commitToProposal, { changes: many }],
+      [ROUTES.commitToProposal, { source: "operations", extraChanges: many }],
+      [ROUTES.previewEdits, { extraChanges: many }],
+      [ROUTES.commitEdits, { extraChanges: many }],
+    ] as const) {
+      expect(fileListsTooLarge(route, body, limits), route.path).toEqual(changeSet);
+    }
+    const upload = { kind: "files", files: unread(FILE_CHANGES_MAX + 1) };
+    expect(fileListsTooLarge(ROUTES.stageUpload, upload, limits)).toEqual({
+      code: "payload_too_large",
+      message: `The upload exceeds ${FILE_CHANGES_MAX} files`,
+      details,
+    });
+  });
+
+  test("routes without file lists and bodies of another shape", () => {
+    expect(hasFileLists(ROUTES.commitChanges)).toBe(true);
+    expect(hasFileLists(ROUTES.declineProposal)).toBe(false);
+    expect(fileListsTooLarge(ROUTES.declineProposal, { changes: unreadMany() }, limits)).toBe(
       undefined,
-      "body",
-    ]) {
-      expect(fileListsTooLong(body, limits)).toBeUndefined();
+    );
+    for (const body of [null, undefined, "x", [], { changes: "x" }, { changes: { upsert: 1 } }]) {
+      expect(fileListsTooLarge(ROUTES.commitChanges, body, limits)).toBeUndefined();
+    }
+    function unreadMany() {
+      return { upsert: unread(FILE_CHANGES_MAX + 1) };
     }
   });
+});
+
+describe("the largest valid change set fits the value budget", () => {
+  const upserts = (count: number) =>
+    Array.from({ length: count }, (_, index) => ({ path: `catalog/s${index}.c4v`, content: "" }));
+  const renamed = Object.fromEntries(
+    Array.from({ length: FILE_CHANGES_MAX }, (_, index) => [
+      `element:a${index}`,
+      `element:b${index}`,
+    ]),
+  );
+  const head = {
+    expectedParent: "a".repeat(40),
+    origin: "editor" as const,
+    message: "Viele Dateien",
+  };
+
+  test("maxFiles upserts with the most renamed keys", () => {
+    const body = { ...head, changes: { upsert: upserts(FILE_CHANGES_MAX) }, renamedKeys: renamed };
+    const parsed = parseRequest(ROUTES.commitChanges, { params: { ref: "main" }, body });
+    expect(parsed.success).toBe(true);
+  });
+
+  test("a move of half the files, each recorded, with the most renamed keys", () => {
+    const moved = upserts(half());
+    const body = {
+      ...head,
+      changes: { upsert: moved, delete: moved.map((file) => `catalog/old/${file.path}`) },
+      movedPaths: Object.fromEntries(moved.map((file) => [`catalog/old/${file.path}`, file.path])),
+      renamedKeys: renamed,
+    };
+    const parsed = parseRequest(ROUTES.commitChanges, { params: { ref: "main" }, body });
+    expect(parsed.success).toBe(true);
+  });
+
+  test("a full batch of operations with maxFiles generated files", () => {
+    const operations = Array.from({ length: EDIT_LIMITS.operations }, (_, index) => ({
+      op: "ensureDepartment",
+      department: `org:d${index}`,
+      name: `D${index}`,
+    }));
+    const body = { operations, extraChanges: { upsert: upserts(FILE_CHANGES_MAX) } };
+    const parsed = parseRequest(ROUTES.previewEdits, { params: { ref: "main" }, body });
+    expect(parsed.success).toBe(true);
+  });
+
+  function half() {
+    return FILE_CHANGES_MAX / 2;
+  }
 });
