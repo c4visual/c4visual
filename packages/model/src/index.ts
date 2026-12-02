@@ -177,6 +177,7 @@ export {
   type PropertyScaleChange,
   REFERENCE_FIELD_NAMES,
   type ValueChange,
+  type WorkspaceSettingChange,
 } from "./diff";
 export {
   DIFF_SUMMARY_CHANGES,

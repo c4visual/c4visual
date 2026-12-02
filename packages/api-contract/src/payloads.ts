@@ -8,6 +8,7 @@ import {
   type StepSequences,
 } from "@c4visual/model";
 import { z } from "zod";
+import { WorkspaceSettingChangeSchema } from "./edit-summaries";
 
 // Payloads whose types are owned elsewhere. They are not re-modelled in zod: zod can't infer the
 // model's template-literal `ElementIndex`, and a second definition would drift. Each schema is a
@@ -87,7 +88,12 @@ export const ModelDiffSchema = z.custom<ModelDiff>(
       Array.isArray(entry.fields),
     ) &&
     (value.propertyScales === undefined ||
-      (Array.isArray(value.propertyScales) && value.propertyScales.every(isPropertyScaleChange))),
+      (Array.isArray(value.propertyScales) && value.propertyScales.every(isPropertyScaleChange))) &&
+    (value.workspaceSettings === undefined ||
+      (Array.isArray(value.workspaceSettings) &&
+        value.workspaceSettings.every(
+          (setting) => WorkspaceSettingChangeSchema.safeParse(setting).success,
+        ))),
   "Expected a model diff",
 );
 

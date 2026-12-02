@@ -8,6 +8,7 @@ import {
   REFERENCE_FIELD_NAMES,
   type RenamedKeys,
   type System,
+  summarizeDiff,
 } from "@c4visual/model";
 import { describe, expect, test } from "vitest";
 import {
@@ -51,6 +52,27 @@ function fieldsOf(before: ModelElement, after: ModelElement) {
 function unsorted(...elements: readonly ModelElement[]): CompanyModel {
   return { elements: Object.fromEntries(elements.map((e) => [e.key, e])) } as CompanyModel;
 }
+
+describe("workspace settings", () => {
+  test("compares the effective settings and includes their old and new values in summaries", () => {
+    const proposed = { ...EMPTY, currency: "USD", fiscalYearStart: 4 };
+    const changes = diff(EMPTY, proposed);
+    const settings = [
+      { setting: "currency", before: "EUR", after: "USD" },
+      { setting: "fiscalYearStart", before: 1, after: 4 },
+    ];
+    expect(changes).toEqual({ added: [], removed: [], changed: [], workspaceSettings: settings });
+    expect(summarizeDiff(changes, EMPTY, proposed)).toEqual(
+      settings.map((change) => ({ change: "workspaceSettingChanged", ...change })),
+    );
+    expect(diff(EMPTY, { ...EMPTY, currency: "EUR", fiscalYearStart: 1 })).not.toHaveProperty(
+      "workspaceSettings",
+    );
+    expect(diff(proposed, EMPTY).workspaceSettings).toEqual(
+      settings.map(({ setting, before, after }) => ({ setting, before: after, after: before })),
+    );
+  });
+});
 
 describe("keys", () => {
   test("lists added, removed and changed keys, each sorted by key, with kind and department", () => {

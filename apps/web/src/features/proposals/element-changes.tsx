@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { cn } from "../../lib/utils";
 import type { DiagnosticLabels } from "../diagnostics/render";
 import { Chip } from "../views/ui/panel";
-import { addedFieldChange, FieldRow, ScaleRow } from "./field-row";
+import { addedFieldChange, FieldRow, ScaleRow, WorkspaceSettingsChanges } from "./field-row";
 import { fieldChangeKey, scaleChanges, shownFields } from "./proposal-review";
 
 // A module of its own, as field-row.tsx: the upload dialog (in every /r/$ref page's chunk) and the
@@ -61,7 +61,7 @@ export function ElementChangeList(props: {
   const { t } = useTranslation();
   const groups = CHANGE_GROUPS.filter(([group]) => props.changes[group].length > 0);
   const scales = scaleChanges(props.diff);
-  if (groups.length === 0 && scales.length === 0) {
+  if (groups.length === 0 && scales.length === 0 && !props.diff.workspaceSettings?.length) {
     return <p className="text-[13px] text-text-3">{t("review.upload.preview.elementsNone")}</p>;
   }
   return (
@@ -97,6 +97,7 @@ export function ElementChangeList(props: {
           ))}
         </div>
       )}
+      <WorkspaceSettingsChanges changes={props.diff.workspaceSettings} />
       <FieldLines
         diff={props.diff}
         added={props.added}

@@ -1625,7 +1625,11 @@
       "scaleRemoved": "Werteskala „{{property}}“ entfernen",
       "stepAdded": "Schritt „{{step}}“ in {{name}} hinzufügen",
       "stepRemoved": "Schritt „{{step}}“ aus {{name}} entfernen",
-      "stepRenamed": "Schritt „{{from}}“ in {{name}} in „{{step}}“ umbenennen"
+      "stepRenamed": "Schritt „{{from}}“ in {{name}} in „{{step}}“ umbenennen",
+      "workspaceSettingChanged": {
+        "currency": "Währung des Arbeitsbereichs von {{before}} auf {{after}} ändern",
+        "fiscalYearStart": "Geschäftsjahresbeginn von Monat {{before}} auf Monat {{after}} verschieben"
+      }
     },
     "errors": {
       "badRequest": "Eine Angabe passt so nicht. Prüfen Sie das markierte Feld.",
@@ -5737,6 +5741,11 @@
           "no": "nein",
           "removed": "entfernt",
           "yes": "ja"
+        },
+        "workspaceSettings": {
+          "currency": "Währung",
+          "fiscalYearStart": "Geschäftsjahresbeginn",
+          "title": "Arbeitsbereichseinstellungen"
         }
       },
       "closed": {
