@@ -100,11 +100,11 @@ second PR's run queues until one is free. That is accepted: `e2e` sets a run's w
 s on `main` before this change, against 125-238 s for `verify`), so the extra job lengthens no run,
 and neither test job has to share its runner's share of the machine with the other.
 
-**Every test step is capped at one runner's share of the machine**: 32 threads for four
-runners, so 8 Vitest workers per job. `verify` runs at most 2 packages at a time
-(`--concurrency=2`) with at most 4 workers each (`-- --maxWorkers=4`, which overrides each
-package's `vitest.config.ts`), the tests in `scripts/` with 4; `server` runs one package with 8
-(the limit of `apps/server/vitest.config.ts` too). Before, `pnpm test` started up to 10 packages at
+**Every test step is capped at one runner's CPUs**: a GitHub-hosted Linux runner has 4, so 4
+Vitest workers per job. `verify` runs at most 2 packages at a time (`--concurrency=2`) with at
+most 2 workers each (`-- --maxWorkers=2`, which overrides each package's `vitest.config.ts`), the
+tests in `scripts/` with 4; `server` runs one package with 4. On the four self-hosted runners of
+one 32-thread machine the share was 8 workers per job. Before, `pnpm test` started up to 10 packages at
 once, each with up to "cores - 1" workers (31 on this machine) unless its config set fewer (server
 8, web 6, diagram-ui 4): with four jobs on the machine, the tests ran 20 to 80 times slower than on
 an idle machine and test after test needed a fix to stay inside its 5 s timeout.

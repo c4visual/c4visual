@@ -84,7 +84,7 @@ jobs:
 
       - name: Test
         if: steps.scope.outputs.scope != 'affected' && steps.scope.outputs.scope != 'docs'
-        run: pnpm turbo run test --concurrency=2 --filter=!@c4visual/server -- --maxWorkers=4
+        run: pnpm turbo run test --concurrency=2 --filter=!@c4visual/server -- --maxWorkers=2
 
       # Scope `affected`: the packages the PR changes and their dependents, against its base. Lint is
       # `biome check .` at the root (no package has a lint task), so it runs in its own step above.
@@ -98,7 +98,7 @@ jobs:
         if: steps.scope.outputs.scope == 'affected'
         env:
           TURBO_SCM_BASE: ${{ steps.scope.outputs.base }}
-        run: pnpm turbo run test --affected --concurrency=2 --filter=!@c4visual/server -- --maxWorkers=4
+        run: pnpm turbo run test --affected --concurrency=2 --filter=!@c4visual/server -- --maxWorkers=2
 
       # Scope `affected` with a filter: the packages whose own turbo.json names a changed file
       # outside them (the language specification and the glossary for i18n ...), which
@@ -107,7 +107,7 @@ jobs:
         if: steps.scope.outputs.scope == 'affected' && steps.scope.outputs.filter != ''
         env:
           FILTER: ${{ steps.scope.outputs.filter }}
-        run: pnpm turbo run test $FILTER --concurrency=2 --filter=!@c4visual/server -- --maxWorkers=4
+        run: pnpm turbo run test $FILTER --concurrency=2 --filter=!@c4visual/server -- --maxWorkers=2
 
       # Every scope: the tests in scripts/ (they pin docs and configs), the rest of `pnpm test`.
       - name: Test scripts

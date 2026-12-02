@@ -168,11 +168,11 @@ const FILTERED = `${AFFECTED} && steps.scope.outputs.filter != ''`;
 const SERVER_READS = "contains(steps.scope.outputs.filter, '--filter=@c4visual/server')";
 
 /** The CI test commands: everything but the server in `verify`, the server in `server`. */
-const TEST = "pnpm turbo run test --concurrency=2 --filter=!@c4visual/server -- --maxWorkers=4";
+const TEST = "pnpm turbo run test --concurrency=2 --filter=!@c4visual/server -- --maxWorkers=2";
 const TEST_AFFECTED =
-  "pnpm turbo run test --affected --concurrency=2 --filter=!@c4visual/server -- --maxWorkers=4";
+  "pnpm turbo run test --affected --concurrency=2 --filter=!@c4visual/server -- --maxWorkers=2";
 const TEST_READS =
-  "pnpm turbo run test $FILTER --concurrency=2 --filter=!@c4visual/server -- --maxWorkers=4";
+  "pnpm turbo run test $FILTER --concurrency=2 --filter=!@c4visual/server -- --maxWorkers=2";
 const TEST_SCRIPTS = "pnpm exec vitest run --dir scripts --maxWorkers=4";
 const TEST_SERVER = "pnpm turbo run test --filter=@c4visual/server -- --maxWorkers=4";
 const TEST_SERVER_AFFECTED =
