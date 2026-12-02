@@ -210,3 +210,29 @@ describe("the reference position at the cursor", () => {
     });
   });
 });
+
+describe("a header whose target did not parse", () => {
+  // Error recovery leaves an interface's or a relationship's `target` out; the whole header is
+  // then its reference part, which is where the user is choosing the target.
+  test("the declaration and the reference position at the cursor, never a thrown error", async () => {
+    const services = createC4visualLspServices();
+    const { output, indices } = replaceIndices({
+      text: `interface i crm -> <|>"Name" {}\nsystem erp "ERP" {\n  app -><|>\n}\n`,
+    });
+    await createWorkspaceSession({ shared: services.shared }).load([["catalog/c.c4v", output]]);
+    const document = services.shared.workspace.LangiumDocuments.getDocument(
+      workspaceDocumentUri("catalog/c.c4v"),
+    );
+    if (document === undefined) throw new Error("no document");
+    expect(
+      indices.map((offset) => {
+        const found = declarationAt(document, offset);
+        const reference = found?.reference;
+        return [found?.key, reference?.keyword, reference?.accepts.join(" ")];
+      }),
+    ).toEqual([
+      ["interface:i", "interface", "system module container component asset actor"],
+      ["element:erp", "->", "module container component"],
+    ]);
+  });
+});

@@ -706,3 +706,25 @@ actor a "A" { uses ${word} }`;
     ]);
   });
 });
+
+describe("a relationship without a target: C4V-SYN-001, never a thrown error", () => {
+  // Error recovery keeps the relationship with its source alone; a source that is another
+  // system's part (C4V-REF-003) reads the other endpoint to suggest one of the system's own.
+  const FILES = {
+    "catalog/systems.c4v":
+      'system crm "CRM" {\n  container app "App"\n}\nsystem erp "ERP" {\n  crm.app ->\n}\n',
+    "departments/einkauf/einkauf.c4v":
+      'department einkauf "Einkauf" {\n  local system x "X" { crm.app -> }\n}\n',
+  };
+  let linked: LinkedWorkspace;
+  beforeAll(async () => {
+    linked = await link(FILES);
+  });
+
+  test.each(Object.keys(FILES))("%s: the foreign part, then the syntax error", (file) => {
+    expect(fileOf(linked, file).diagnostics.map(({ code }) => code)).toEqual([
+      "C4V-REF-003",
+      SYNTAX_ERROR,
+    ]);
+  });
+});

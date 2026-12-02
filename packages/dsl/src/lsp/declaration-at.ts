@@ -107,12 +107,13 @@ export function referenceAt(
 
 /**
  * Whether `offset` is in the part of `node` that holds references: an interface's or a
- * relationship's header (up to its target), every other node whole.
+ * relationship's header (up to its target), every other node whole. A header whose target did
+ * not parse (error recovery leaves `target` out: `app ->`) is all reference part.
  */
 function inReferencePart(node: AstNode, offset: number): boolean {
   if (ast.isInterface(node) || ast.isRelationship(node)) {
-    const end = node.target.$refNode?.end;
-    return end !== undefined && offset <= end;
+    const end = node.target?.$refNode?.end;
+    return end === undefined || offset <= end;
   }
   return true;
 }

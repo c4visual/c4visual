@@ -449,15 +449,17 @@ function ownerOf(node: AstNode, indexManager: IndexManager): DeclarationInfo["ow
     return name === undefined ? { key } : { key, name };
   }
   if (!ast.isSystem(node) && !ast.isMasterData(node) && !ast.isInterface(node)) return undefined;
-  const statement = node.statements.find(ast.isOwnerStatement);
-  if (statement !== undefined) {
-    const target = statement.target.ref;
-    const key = referenceKey(statement.target);
+  // Error recovery leaves the reference of a lone `owner` out: the model then falls back to the
+  // scoping department too (`firstKey`).
+  const reference = node.statements.find(ast.isOwnerStatement)?.target;
+  if (reference !== undefined) {
+    const target = reference.ref;
+    const key = referenceKey(reference);
     if (target !== undefined && key !== undefined) {
       const name = displayNameOf(target, indexManager);
       return name === undefined ? { key } : { key, name };
     }
-    const text = statement.target.$refText.replace(/\s+/g, "");
+    const text = reference.$refText.replace(/\s+/g, "");
     return PATH.test(text) ? { key: `org:${text}` } : undefined;
   }
   const department = scopingDepartment(node);

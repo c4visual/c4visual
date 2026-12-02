@@ -383,6 +383,17 @@ describe("display names", () => {
     });
   });
 
+  test("a candidate with a lone `owner` (no reference parsed) is offered with its hover", async () => {
+    const items = await itemsAt(
+      `system lone "Einsam" {\n  owner\n}\nmasterData m "M" { leading <|> }`,
+      CATALOG_PROBE,
+    );
+    expect(items.find((item) => item.label === "lone")?.documentation).toEqual({
+      kind: "markdown",
+      value: "**Einsam** `system`\n\n`element:lone`  \ncatalog/probe\\.c4v",
+    });
+  });
+
   test("a department is named by its declaring block, also after an earlier contribution", async () => {
     // a.c4v sorts before einkauf.c4v and holds a contribution without a display name.
     const contributed = await lspWorkspace({
