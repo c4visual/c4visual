@@ -202,7 +202,7 @@ label, or the property key.
 | `Strategy` | `Strategie` | `disposition` | `keep`, `invest`, `migrate` or `retire`, or the word („Ablösen“, „Retire“) |
 
 - **Dates** are written `2028-12-31` or `31.12.2028`; a date cell of a workbook works too, also
-  in an `.xlsx` saved in the 1904 date system (Excel for Mac 2008 and older).
+  in an Excel workbook (`.xlsx` or `.xls`) saved in the 1904 date system.
 - **Numbers** are written without a thousands separator: `184000`, not `184.000`. A number
   typed as text with points before groups of three digits (`184.000`, `1.250.000`) could mean
   thousands or decimals, so it skips its row as an invalid value. A number cell of a workbook is

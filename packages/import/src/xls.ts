@@ -12,6 +12,7 @@ import { damaged, normalizeLineBreaks } from "./zip-xml";
 const RECORD = {
   formula: 0x0006,
   eof: 0x000a,
+  date1904: 0x0022,
   filePass: 0x002f,
   continue: 0x003c,
   boundSheet: 0x0085,
@@ -191,6 +192,7 @@ interface Globals {
   readonly sheets: readonly SheetEntry[];
   readonly hiddenSheets: readonly string[];
   readonly sharedStrings: readonly string[];
+  readonly date1904?: true;
   /** Where the globals substream ends: the sheets' substreams follow it. */
   readonly end: number;
   /**
@@ -221,10 +223,19 @@ function readGlobals(stream: Uint8Array): Globals {
   const offsets = new Set<number>();
   const starts = new Set<number>();
   let sharedStrings: string[] = [];
+  let date1904: true | undefined;
   let end = bof.next;
   for (let record = recordAt(stream, bof.next); record !== undefined; ) {
     end = record.next;
     switch (record.type) {
+      case RECORD.date1904: {
+        if (record.data.byteLength !== 2)
+          throw damaged("The .xls date system record has the wrong size");
+        const mode = view(record.data).getUint16(0, true);
+        if (mode > 1) throw damaged("The .xls date system is unknown");
+        date1904 = mode === 1 ? true : undefined;
+        break;
+      }
       case RECORD.filePass:
         throw invalidImport("encrypted", "The workbook is encrypted with a password");
       case RECORD.boundSheet: {
@@ -256,6 +267,7 @@ function readGlobals(stream: Uint8Array): Globals {
     sheets,
     hiddenSheets,
     sharedStrings,
+    date1904,
     end,
     nextStart: nextStarts(starts),
   };
@@ -468,5 +480,6 @@ export function readXls(data: Uint8Array, budget: CellBudget = new CellBudget())
   return {
     sheets: globals.sheets.map((sheet) => readWorksheet(stream, sheet, globals, budget)),
     hiddenSheets: globals.hiddenSheets,
+    ...(globals.date1904 ? { date1904: true } : {}),
   };
 }
