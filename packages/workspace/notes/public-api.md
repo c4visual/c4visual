@@ -3,6 +3,8 @@
 - `FileSet = ReadonlyMap<string, string>`: POSIX path → UTF-8 text with LF, sorted by path (same
   shape as in `model`, declared locally). Workspace files: `c4visual.json`, `**/*.c4v`, `**/*.bpmn`
   (`isWorkspaceFile`). `normalizeWorkspacePath` is the boundary check for incoming paths.
+  `toStoredText(text)` is a text as reads return it (no leading BOM, LF): what the server
+  compares, compiles and commits, so a commit's blob, its reads and its compile agree.
 - `new FolderWorkspace(root, options?).readFiles()`: skips symlinks, `node_modules` and
   dot-directories. `skipNestedWorkspaces: true` also skips a nested workspace: a folder below the
   root that holds its own `c4visual.json` (not a folder of that name), with everything in it.

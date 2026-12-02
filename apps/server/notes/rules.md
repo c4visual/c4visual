@@ -529,9 +529,15 @@
     tree is no commit: a merge stores the result for its merge commit). `mergeCacheStats` =
     `{ hits, compiles }`. Compile only clean merges (conflicted trees hold markers).
   - `compileOverlay(base, changes: FileChanges, { renamedKeys?, movedPaths? }) → { baseCommit,
-    base, files, changes, movedPaths, gate, result } | null`: lays the change set (upserts and
-    deletions) over the tree of `base` (ref, commit id, or `null` for the empty tree), compiles
-    and runs the write gate; nothing is written or cached; `null` if `base` does not exist; a
+    base, files, changes, stored, movedPaths, gate, result } | null`: lays the change set
+    (upserts and deletions) over the tree of `base` (ref, commit id, or `null` for the empty
+    tree), compiles and runs the write gate; every upsert is taken as git stores it and reads
+    return it (`toStoredText` of `@c4visual/workspace`: no leading BOM, LF), so an upsert that
+    differs from the base's file in those alone is `unchanged`, moves (`movedPathsOf`) pair
+    those texts, and the compile is the one of the commit's files; `stored` is that change set,
+    which the callers commit (`commitChanges`,
+    `ProposalService.create` and `append` without a staged compile), so blob, reads, compare and
+    cached compile agree; nothing is written or cached; `null` if `base` does not exist; a
     deleted path the base lacks is 422 `invalid_changes` (`missing-delete`), an entry of a
     client's `movedPaths` that is no move of the set `invalid-moved-path`; `movedPaths` of
     the result is `movedPathsOf` merged with the client's (`withMovedPaths`). Callers check the

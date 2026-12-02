@@ -634,6 +634,20 @@ function requireValidChanges(changes: FileChanges, limits: FileChangesLimits): v
   if (problem !== undefined) throw new ApiProblem(problem.code, problem.message, problem.details);
 }
 
+/**
+ * The change set with the texts its compile read: a staged compile's as sent (the caller's plan
+ * or checked upload), an overlay's `stored` ones (`compileOverlay`: no leading BOM, LF, as git
+ * stores them and reads return them), so the commit's blob, its reads and its cached compile
+ * agree.
+ */
+function compiledTexts(
+  sent: FileChanges,
+  staged: StagedCompile | undefined,
+  overlay: StagedCompile | OverlayCompile,
+): FileChanges {
+  return staged === undefined && "stored" in overlay ? overlay.stored : sent;
+}
+
 /** Every path a change set names, sorted. */
 function namedPaths(changes: FileChanges): string[] {
   return [...changes.upsert.map((file) => file.path), ...changes.delete].sort();
@@ -1781,15 +1795,15 @@ export class ProposalService {
     const targetHead = await this.models.resolve(target);
     if (targetHead === null) throw new ApiProblem("ref_not_found", `No branch ${target}`);
     const base = await this.requireOnTarget(workspace, input.baseCommit, targetHead);
+    const staged = input.staged?.baseCommit === base ? input.staged : undefined;
     const overlay =
-      input.staged?.baseCommit === base
-        ? input.staged
-        : await this.models.compileOverlay(base, input.changes, {
-            renamedKeys: input.renamedKeys,
-            movedPaths: input.movedPaths,
-          });
+      staged ??
+      (await this.models.compileOverlay(base, input.changes, {
+        renamedKeys: input.renamedKeys,
+        movedPaths: input.movedPaths,
+      }));
     if (overlay === null) throw invalidChanges("base-not-on-target", "The base commit is missing");
-    const changes = effectiveChanges(input.changes, overlay);
+    const changes = effectiveChanges(compiledTexts(input.changes, staged, overlay), overlay);
     await this.requireNoCaseTwin(base, changes);
     await this.requireClientRenames(input, base, overlay);
     requireGate(overlay.gate);
@@ -1972,15 +1986,15 @@ export class ProposalService {
           changes: input.maintainedBy ?? [],
         },
       );
+      const staged = input.staged?.baseCommit === head ? input.staged : undefined;
       const overlay =
-        input.staged?.baseCommit === head
-          ? input.staged
-          : await this.models.compileOverlay(head, input.changes, {
-              renamedKeys: input.renamedKeys,
-              movedPaths: input.movedPaths,
-            });
+        staged ??
+        (await this.models.compileOverlay(head, input.changes, {
+          renamedKeys: input.renamedKeys,
+          movedPaths: input.movedPaths,
+        }));
       if (overlay === null) throw new ApiProblem("proposal_changed", `#${row.number} moved`);
-      const changes = effectiveChanges(input.changes, overlay);
+      const changes = effectiveChanges(compiledTexts(input.changes, staged, overlay), overlay);
       await this.requireNoCaseTwin(head, changes);
       await this.requireClientRenames(input, head, overlay);
       requireGate(overlay.gate);
@@ -2043,19 +2057,22 @@ export class ProposalService {
    * `propose` onto its target on what it changes since its merge base plus `paths`
    * (`proposal_changed` without the branch, `proposal_head_missing` without its head commit too).
    * The token scope is the principal's: pass one with every scope to leave it to the append.
-   * Returns the head the checks ran on and the proposal's target. Writes nothing; {@link append}
-   * checks everything again.
+   * Returns the head the checks ran on, the proposal's target and their merge base (where the
+   * replay of a later save reads ADR-0041's relation, `null` without shared history). Writes
+   * nothing; {@link append} checks everything again.
    */
-  async authorizeAppend(
-    input: AuthorizeAppendInput,
-  ): Promise<{ readonly head: string; readonly target: string }> {
+  async authorizeAppend(input: AuthorizeAppendInput): Promise<{
+    readonly head: string;
+    readonly target: string;
+    readonly mergeBase: string | null;
+  }> {
     // Outside the lock, so nothing is finished here: the append does that ({@link requireOpen}).
     const { row } = requireStatusOpen(await this.requireRecord(input.number));
     this.requireAuthorOrReviewer(row, input.principal);
     const workspace = await this.workspace();
     const { head, targetHead } = await this.branchAndTarget(workspace, row);
     if (head === null) throw new ApiProblem("proposal_changed", `#${row.number} has no branch`);
-    await this.authorizeAppendPaths(
+    const { mergeBase } = await this.authorizeAppendPaths(
       workspace,
       row,
       input,
@@ -2065,7 +2082,7 @@ export class ProposalService {
         changes: [],
       },
     );
-    return { head, target: row.targetRef };
+    return { head, target: row.targetRef, mergeBase };
   }
 
   /**
@@ -4301,19 +4318,21 @@ export class ProposalService {
     );
     if (!operations.some(isReplayedOperation)) return [];
     const fields = operations.some((operation) => fieldOperation(operation) !== undefined);
-    const [base, headFiles] = await Promise.all([
+    const read = (commit: string) =>
       fields
-        ? this.models.readCompiled(mergeBase)
-        : this.models.readFiles(mergeBase).then((files) => ({ files, result: undefined })),
-      this.models.readFiles(head),
-    ]);
+        ? this.models.readCompiled(commit)
+        : this.models.readFiles(commit).then((files) => ({ files, result: undefined }));
+    const [base, headFiles] = await Promise.all([read(mergeBase), read(head)]);
     return replayMaintainedBy({
       base: base.files,
-      head: headFiles,
+      head: headFiles.files,
       paths: own,
       operations,
       apply: (files, ops, options) => this.models.applyOperations(files, ops, options),
       baseModel: base.result?.model,
+      // A field an earlier save added is declared on the head; its group's maintainers are
+      // read at the merge base.
+      headModel: headFiles.result?.model,
     });
   }
 

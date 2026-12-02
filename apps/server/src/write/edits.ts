@@ -22,7 +22,7 @@ import {
   isElementKey,
   movedPathsOf,
 } from "@c4visual/model";
-import type { Signature } from "@c4visual/workspace";
+import { type Signature, toStoredText } from "@c4visual/workspace";
 import {
   ACTION_SCOPE,
   authorizeChange,
@@ -42,7 +42,9 @@ import type { ProposalService, StagedCompile } from "../proposals/proposal-servi
 import { requireGate, type WriteGate, writeGate } from "./gate.ts";
 import {
   chosenFieldDepartment,
+  type FieldContext,
   fieldListsOfChanges,
+  fieldOperation,
   maintainedByOfPlan,
   maintainedDepartments,
 } from "./maintained-by.ts";
@@ -362,9 +364,12 @@ async function requireHead(models: ModelService, ref: string): Promise<string> {
  *
  * A proposal ref's head is read as `commitEdits` reads it, so a form edit's preview answers
  * the code its commit answers: a closed proposal has no branch (`ref_not_found`), a branch without
- * an open proposal is `proposal_not_open` ({@link openProposalOf}), and an open proposal whose
- * branch is gone is `proposal_changed`, 404 `proposal_head_missing` when the stored head commit is
- * gone too ({@link proposalHead}).
+ * an open proposal is `proposal_not_open` ({@link openProposalOf}), then the rights of an append
+ * as `appendOperations` checks them before its plan ({@link proposalHead}: its creator or a
+ * reviewer, `forbidden` `role`; the scope on what the proposal already changes; without the branch
+ * `proposal_changed`, 404 `proposal_head_missing` when the stored head commit is gone too). The
+ * key-user field exception reads its relation at the proposal's merge base with its target, as
+ * the save does ({@link fieldContextAt}).
  *
  * @throws ApiProblem `ref_not_found`, `invalid_edit`, `forbidden` (`details { reason, paths }`),
  *   `invalid_changes`, `payload_too_large`, `proposal_not_open`, `proposal_changed`,
@@ -376,25 +381,30 @@ export async function previewEdits(
 ): Promise<EditPreview> {
   const { ref, transport } = input;
   const extra = checkedExtras(input.extraChanges, deps.limits);
-  // The route's scope is `read`: no token scope here, nor in the proposal's checks without its
-  // branch (`authorizeAppend` checks the principal's).
+  // The route's scope is `read`: no token scope here, nor in the proposal's checks
+  // (`authorizeAppend` checks the principal's).
   const principal = { ...input.principal, scopes: TOKEN_SCOPES };
-  const head =
+  const onProposal =
     refKind(ref) === "proposal"
       ? await proposalHead(deps, {
           principal,
           transport,
           number: await openProposalOf(deps, ref),
-          ref,
+          paths: extra?.paths ?? [],
         })
-      : await requireHead(deps.models, ref);
+      : undefined;
+  const head = onProposal?.head ?? (await requireHead(deps.models, ref));
   const plan = await planEdits(deps.models, head, input.operations, extra?.changes);
+  const context =
+    onProposal === undefined
+      ? { model: plan.base.model }
+      : await fieldContextAt(deps.models, onProposal.mergeBase, plan, input.operations);
   authorizePlan(
     principal,
     { action: "propose", target: writeTarget(ref) },
     { paths: authorizedPaths(plan, extra) },
     transport,
-    maintainedByOfPlan(input.operations, plan.applied, extra?.paths, { model: plan.base.model }),
+    maintainedByOfPlan(input.operations, plan.applied, extra?.paths, context),
   );
   return editPreviewOf(plan);
 }
@@ -446,10 +456,16 @@ export async function commitEdits(
   let last: EditPlan | undefined;
   let lostAppend: ApiProblem | undefined;
   for (let attempt = 0; attempt < EDIT_COMMIT_ATTEMPTS; attempt++) {
-    const head =
+    const onProposal =
       proposal === undefined
-        ? await requireHead(deps.models, ref)
-        : await proposalHead(deps, { principal, transport, number: proposal, ref });
+        ? undefined
+        : await proposalHead(deps, {
+            principal,
+            transport,
+            number: proposal,
+            paths: extra?.paths ?? [],
+          });
+    const head = onProposal?.head ?? (await requireHead(deps.models, ref));
     const plan = await planEdits(deps.models, head, input.operations, extra?.changes);
     last = plan;
     if (plan.applied.planHash !== input.planHash) throw editsChanged(ref, plan);
@@ -470,7 +486,7 @@ export async function commitEdits(
     const renamedKeys = plan.applied.renamedKeys;
     const hasRenames = Object.keys(renamedKeys).length > 0;
 
-    if (proposal !== undefined) {
+    if (onProposal !== undefined && proposal !== undefined) {
       try {
         const appended = await deps.proposals.append({
           principal,
@@ -482,9 +498,12 @@ export async function commitEdits(
           origin,
           message,
           ...(hasRenames ? { renamedKeys } : {}),
-          maintainedBy: maintainedByOfPlan(input.operations, plan.applied, extra?.paths, {
-            model: plan.base.model,
-          }),
+          maintainedBy: maintainedByOfPlan(
+            input.operations,
+            plan.applied,
+            extra?.paths,
+            await fieldContextAt(deps.models, onProposal.mergeBase, plan, input.operations),
+          ),
           staged: stagedOf(plan),
           operations: {
             operations: input.operations,
@@ -657,7 +676,7 @@ export async function appendOperations(
   // creator or a reviewer, in scope with what the proposal already changes. Without the branch
   // the change-set source's answer: 404 `proposal_head_missing` when the stored head
   // commit is gone too, else `proposal_changed`. `append` checks all of it again under the lock.
-  const { head } = await deps.proposals.authorizeAppend({
+  const { head, mergeBase } = await deps.proposals.authorizeAppend({
     principal,
     transport,
     number,
@@ -670,9 +689,12 @@ export async function appendOperations(
     });
   }
   const plan = await planEdits(deps.models, head, input.operations, extra?.changes);
-  const maintainedBy = maintainedByOfPlan(input.operations, plan.applied, extra?.paths, {
-    model: plan.base.model,
-  });
+  const maintainedBy = maintainedByOfPlan(
+    input.operations,
+    plan.applied,
+    extra?.paths,
+    await fieldContextAt(deps.models, mergeBase, plan, input.operations),
+  );
   requireOneDepartment(
     principal,
     authorizedPaths(plan, extra),
@@ -727,7 +749,13 @@ function checkedExtras(
     return undefined;
   }
   requireValidChanges(changes, limits);
-  return { changes, paths: namedPaths(changes) };
+  // As git stores them (no leading BOM, LF): what the plan compares with the head's files, pairs
+  // as moves, compiles and commits.
+  const stored: FileChanges = {
+    upsert: changes.upsert.map(({ path, content }) => ({ path, content: toStoredText(content) })),
+    delete: changes.delete,
+  };
+  return { changes: stored, paths: namedPaths(stored) };
 }
 
 /**
@@ -812,23 +840,42 @@ function overlayFilesOf(plan: EditPlan): OverlayFile[] {
 }
 
 /**
- * The head of the open proposal `number`'s branch `ref`. Without the branch the answer is the
- * proposal's own, from the proposal service's checks as for `appendOperations`:
- * `forbidden` `role` for anyone but its creator or a reviewer, 404 `proposal_head_missing` when
- * the stored head commit is gone too (a partial restore), `proposal_not_open` when it closed
- * meanwhile, else 409 `proposal_changed`; never `ref_not_found`. `commitEdits` and
- * `previewEdits` read a proposal ref's head here.
+ * The head of the open proposal `number` and its merge base with the target, after the rights of
+ * an append as `appendOperations` checks them before its plan (`ProposalService.authorizeAppend`
+ * with the `extraChanges` paths `paths`): `forbidden` `role` for anyone but its creator or a
+ * reviewer (an interview proposal: a reviewer), `authorizeChange` on what the proposal already
+ * changes, `proposal_not_open` when it closed meanwhile; without the branch 404
+ * `proposal_head_missing` when the stored head commit is gone too (a partial restore), else 409
+ * `proposal_changed`; never `ref_not_found` for the branch. `commitEdits` and `previewEdits` read
+ * a proposal ref's head here.
  */
 async function proposalHead(
   deps: EditDependencies,
-  input: EditActing & { readonly number: number; readonly ref: string },
-): Promise<string> {
-  const head = await deps.models.resolve(input.ref);
-  if (head !== null) return head;
-  const { principal, transport, number } = input;
-  await deps.proposals.authorizeAppend({ principal, transport, number, paths: [] });
-  // The branch is back (a restore between the two reads): the head moved under the caller.
-  throw new ApiProblem("proposal_changed", `#${number} moved; preview again`);
+  input: EditActing & { readonly number: number; readonly paths: readonly string[] },
+): Promise<{ readonly head: string; readonly mergeBase: string | null }> {
+  const { head, mergeBase } = await deps.proposals.authorizeAppend(input);
+  return { head, mergeBase };
+}
+
+/**
+ * What a batch added to a proposal reads the key-user field exception on (ADR-0041): whose data
+ * a group or record is, on the compile of the proposal's merge base with its target, where the
+ * replay of its later saves reads it (`ProposalService.ownMaintainedBy`), never on its head,
+ * which holds the proposal's own unmerged changes: a step that `writes` a record or a
+ * `setMaintainedBy` of an earlier save opens no field before an Expert merged it. A field that
+ * an earlier save added is found on the head the batch is planned on (`declaredOn`, the plan's
+ * base), so its group is read there and the group's maintainers at the merge base. Without a
+ * merge base no field operation counts; without a field operation nothing is compiled.
+ */
+async function fieldContextAt(
+  models: ModelService,
+  mergeBase: string | null,
+  plan: Pick<EditPlan, "base">,
+  operations: readonly EditOperation[],
+): Promise<FieldContext> {
+  if (mergeBase === null) return {};
+  if (!operations.some((operation) => fieldOperation(operation) !== undefined)) return {};
+  return { model: (await models.compiledCommit(mergeBase)).model, declaredOn: plan.base.model };
 }
 
 /** The number of the open proposal on a proposal branch. */
