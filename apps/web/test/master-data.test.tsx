@@ -3,11 +3,11 @@
 // are tested on their own, in master-data-check-result.test.tsx.
 
 import { deriveMasterDataMatrix, leadingCounts } from "@c4visual/views";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
 import { compiledExample, EXAMPLE_COMMIT, EXAMPLE_FILES } from "./example";
 import { currentPath, renderApp } from "./helpers";
-import { viewsSettled } from "./settle";
+import { shown, viewsSettled } from "./settle";
 
 async function workspace() {
   return { result: await compiledExample(), files: EXAMPLE_FILES, commit: EXAMPLE_COMMIT };
@@ -329,6 +329,35 @@ describe("object view", () => {
   test("an unknown object is not found", async () => {
     await renderApp({ url: "/r/main/masterdata/nope", workspace: await workspace() });
     expect(await screen.findByText("Dieses Element gibt es in diesem Stand nicht.")).toBeTruthy();
+  });
+
+  test("a card selected in one object's data flow stays there: another object shows its Befunde", async () => {
+    const { queryClient, router } = await renderApp({
+      url: "/r/main/masterdata/kunde",
+      workspace: await workspace(),
+    });
+    await viewsSettled(queryClient);
+    // The ERP, in Kundenstamm's flow and in Materialstamm's: its details take the rail's place.
+    const erp = await shown(() =>
+      document.querySelector<HTMLElement>('.react-flow__node[data-id="element:erp"]'),
+    );
+    fireEvent.click(erp);
+    expect(await screen.findByRole("complementary", { name: "Details: ERP" })).toBeTruthy();
+    await act(() =>
+      router.navigate({
+        to: "/r/$ref/masterdata/$id",
+        params: { ref: "main", id: "material" },
+      }),
+    );
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Materialstamm"),
+    );
+    await viewsSettled(queryClient);
+    await shown(() =>
+      document.querySelector<HTMLElement>('.react-flow__node[data-id="data:material"]'),
+    );
+    expect(screen.queryByRole("complementary", { name: "Details: ERP" })).toBeNull();
+    expect(screen.getByRole("complementary", { name: "Befunde" })).toBeTruthy();
   });
 });
 

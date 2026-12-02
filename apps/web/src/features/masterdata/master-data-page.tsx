@@ -168,7 +168,21 @@ export function MasterDataPage(props: {
   );
   const graph = view.data;
   const flow = object !== undefined && graph !== undefined && view.error === null;
-  const [selection, setSelection] = useState<string | null>(null);
+  // The selection belongs to the data flow it was made in: another object or ref shows its own
+  // „Befunde“, not the card chosen before (the route keeps this page across both).
+  const [selected, setSelected] = useState<{
+    readonly ref: string;
+    readonly object: DataKey;
+    readonly id: string;
+  }>();
+  const selection =
+    selected !== undefined && selected.ref === currentRef && selected.object === object?.key
+      ? selected.id
+      : null;
+  const setSelection = (id: string | null) =>
+    setSelected(
+      id === null || object === undefined ? undefined : { ref: currentRef, object: object.key, id },
+    );
   // A ghost of the change overlay is only in the base: it opens no panel and leads nowhere.
   const selectItem = (id: string | null) =>
     setSelection(id !== null && graph !== undefined && isGhost(graph, id) ? null : id);
