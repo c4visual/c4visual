@@ -8,7 +8,9 @@ run a paid evaluation while implementing/tests. Concrete SDK/local-HTTP injectio
 
 The owned serial PGlite/Git/app runtime uses real authenticated routes, worker plans, ledger and
 canonical submission proof. It is not cross-process PostgreSQL evidence. Three independent runs
-per persona keep every outcome, raw category matching and null-aware statistics. Golden files are
+per persona keep every outcome, raw category matching and null-aware statistics. An abort (the
+`--max-minutes` timer, SIGINT) also while a persona's base is installed and compiled marks the
+remaining runs `batch_cancelled` and still writes the final report. Golden files are
 scorer-only and unchanged; an empty target-folder scaffold plus remaining shared facts/inherited
 baseline diagnostics is explicit. Natural-language persona cards remain separately authored.
 

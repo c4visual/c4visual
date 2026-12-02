@@ -602,6 +602,46 @@ test(
 );
 
 test(
+  "an abort while a persona is prepared cancels the batch and still writes its final report",
+  async () => {
+    const { runPersonaBatch } = await import("../src/ai/eval/persona-runner.ts");
+    const controller = new AbortController(),
+      base = await current();
+    const reports: unknown[] = [];
+    // The time limit or SIGINT lands once the controlled base is installed, before its compiles.
+    const report = await runPersonaBatch({
+      runtime: {
+        ...base,
+        installBase: async (files) => {
+          const commit = await base.installBase(files);
+          controller.abort();
+          return commit;
+        },
+      },
+      golden: GOLDEN,
+      personas: [PERSONA],
+      settings: SETTINGS,
+      signal: controller.signal,
+      versions: { sourceCommit: "scripted-fixture" },
+      providerMode: "scripted_owned_http",
+      progress: (snapshot) => {
+        reports.push(snapshot);
+      },
+    });
+    const runs = report.summary.departments[0]?.runs ?? [];
+    expect(runs.map((r) => [r.state, r.reason])).toEqual(
+      Array(3).fill(["not_run", "batch_cancelled"]),
+    );
+    // The first and the final progress report; the final one is the returned report.
+    expect(reports).toHaveLength(2);
+    expect(reports.at(-1)).toEqual(report);
+    expect(await runtime.db.select().from(interviews)).toHaveLength(0);
+    expect(generations).toBe(0);
+  },
+  UPLOAD_TIMEOUT,
+);
+
+test(
   "a lost actual submit response retries identical consent and never creates a fourth proposal or paid turn",
   async () => {
     let lost = false;
