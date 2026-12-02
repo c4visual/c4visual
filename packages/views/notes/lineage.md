@@ -68,7 +68,10 @@ the top, source tables at the middle of what they load, the focus KPI at the mid
 reports at the middle of their KPIs, never above the card before. Lines leave a card's right side
 and enter the next lane's left side; a load's label sits on the row of its DWH table, other labels
 on the row of their source; a line changes height in a channel of its source (left of the label
-column) or target (right of it), one per card, so lines into or out of one card join. The label box
+column) or target (right of it), one per card, so lines into or out of one card join. A card with
+several label rows spreads them 36 px apart around its middle; the rows of a gap then keep apart
+from the top down (each at least 36 px and its label box 8 px below the one above it), so the
+rows of two tables that stand close never meet. The label box
 goes on the bundle's last line (drawn last, nothing runs over it). A load between two DWH tables
 runs left of the lane's cards, without a label box. Direct source-to-KPI lines use their own
 channels and cross the DWH lane below its cards. The collapsed card is `LINEAGE_COLLAPSED_HEIGHT`

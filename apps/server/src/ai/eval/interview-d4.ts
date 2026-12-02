@@ -56,8 +56,11 @@ import { INTERVIEW_WORKFLOW_VERSION } from "./workflow-version.ts";
  * gates (false positives 0, precision 1) and every other gate bind in every run as before. Every
  * evaluation records its `focus` and `completenessPopulations`. The workflow and scoring versions
  * it evaluates are unchanged.
+ *
+ * /10: evaluation requires workflow /6 and scoring /7 so the normalization gate uses
+ * the corrected declaration and step identities. The gate thresholds are unchanged.
  */
-export const INTERVIEW_D4_VERSION = "interview-d4/9" as const;
+export const INTERVIEW_D4_VERSION = "interview-d4/10" as const;
 /** `informational`: a completeness gate outside the run's focus; its value is kept, it never fails. */
 export type D4GateStatus = "pass" | "fail" | "not_applicable" | "not_run" | "informational";
 /** `minimum`: the value must reach the bar; `maximum`: it must not exceed it; `check`: verified. */

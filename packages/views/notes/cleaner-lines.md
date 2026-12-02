@@ -208,7 +208,9 @@ is keyed to a view, an element or the example.
   turning towards its end; lines to a facing side keep the order of how far they reach, arcs back
   to a side facing the same way the reverse (the longer arc outside). A line alone on two facing
   sides with a common stretch runs straight; a line's end on a lane border sits across from its
-  other end.
+  other end. Where an end on a compound card's top would lie under its badge box (which reaches
+  above the card; the line's last stub runs straight out of its port), the ends of that side
+  spread only over the stretch left of it; an end at most where the box starts is clear.
 - **Laying the lines.** Lines straight across a gap next to the focus get a channel each, in the
   order that keeps them from crossing (`channels`: those moving towards the side's start first,
   nearest the near side first; then those moving towards its end, the last nearest it); arcs along
@@ -224,7 +226,9 @@ is keyed to a view, an element or the example.
   through what it must not: the gaps grow by 32 px and the drawing is laid again, at most three
   times; the attempt with the fewest such problems stands.
 - **Work.** `GRID_BUDGET` (40 000 expansions) per line and `CENTRED_WORK` (1 500 000) per view
-  over every attempt, then plain out-across-in shapes. A view stays layered where centring would
+  over every attempt, then plain out-across-in shapes. `onWork` is called once per
+  `layoutView` call: the units' layered sub-layouts, the expansions (`LayoutWork.gridWork`) and
+  the label places, plus the layered layout's own when the view falls back to it. A view stays layered where centring would
   not help: more than `MAX_UNITS` (64) units, or a focus card with more than `MAX_FOCUS_LINES` (30) lines
   (the ERP of the demo company: 43 to 61 by audience; a count, not the card's size, so colouring
   a view never switches its arrangement). Measured on this machine: the example's and the demo company's

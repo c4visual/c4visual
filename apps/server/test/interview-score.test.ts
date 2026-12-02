@@ -114,7 +114,7 @@ const BPMN_DSL = DSL.replace(
 test("real compiled scoped populations have raw per-category counts without a passing grade", async () => {
   const expected = await population(),
     report = scoreInterview(options(expected));
-  expect(report.version).toBe("interview-score/6");
+  expect(report.version).toBe("interview-score/7");
   expect(report.categories.roles).toMatchObject({
     tp: 1,
     fp: 0,

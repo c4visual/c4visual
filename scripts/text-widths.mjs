@@ -49,16 +49,34 @@ export const FACES = {
   monoRegular: path.join(IBM, "plex-mono", "fonts", "complete", "woff", "IBMPlexMono-Regular.woff"),
 };
 
+/** The code points `from` to `to` (both included) as a string. */
+const range = (from, to) =>
+  Array.from({ length: to - from + 1 }, (_, i) => String.fromCodePoint(from + i)).join("");
+
 /**
- * The glyphs of the table: printable ASCII, Latin-1's letters and signs, and the typographic
- * marks the example and the translations use. Others fall back to their base letter, else 1 em.
+ * The glyphs of the table: printable ASCII, Latin-1's letters and signs, the typographic marks
+ * the example and the translations use, and the further signs and letters of the faces the canvas
+ * bundles (packages/diagram-ui/src/theme/fonts.css: the rest of the Latin1 subset's signs, the
+ * Latin2 subset's Latin Extended-A letters and the capital sharp s). Others fall back to their
+ * base letter, else 1 em. New glyphs go at the end: the tables keep their order.
  */
 export const GLYPHS = [
-  ...Array.from({ length: 0x7f - 0x20 }, (_, i) => String.fromCodePoint(0x20 + i)),
-  ...Array.from({ length: 0x100 - 0xa1 }, (_, i) => String.fromCodePoint(0xa1 + i)).filter(
-    (glyph) => glyph !== "­",
-  ),
+  ...range(0x20, 0x7e),
+  ...[...range(0xa1, 0xff)].filter((glyph) => glyph !== "\u00ad"),
   ..."‘’‚“”„–—…•‹›€",
+  "\u00a0",
+  "\u0131",
+  ...range(0x152, 0x153),
+  ...range(0x2020, 0x2021),
+  "\u2030",
+  "\u2044",
+  "\u2122",
+  "\u2212",
+  ...range(0x100, 0x101),
+  ...range(0x104, 0x130),
+  ...range(0x132, 0x151),
+  ...range(0x154, 0x17f),
+  "\u1e9e",
 ].join("");
 
 // --- WOFF ------------------------------------------------------------------------------------
