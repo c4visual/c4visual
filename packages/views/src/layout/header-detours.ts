@@ -874,7 +874,7 @@ function shiftedDrop(
 // --- Detours ---------------------------------------------------------------------------------
 
 /** Where a route enters a card from above and where it leaves the lane zone towards a child. */
-interface Entry {
+export interface Entry {
   readonly route: string;
   readonly card: DetourCard;
   /** The last point before the route crosses the card's top (`points[from]`, above it). */
@@ -975,7 +975,7 @@ function findEntry(route: ElkRoute, card: DetourCard, around: Surroundings): Ent
  * horizontal arrival above the card on into the corridor (`shortcut`) or comes down to a hook
  * first.
  */
-interface Detour {
+export interface Detour {
   readonly entry: Entry;
   readonly left: boolean;
   readonly level: number;
@@ -1014,23 +1014,38 @@ function detourCost(entry: Entry, left: boolean): number {
  * Splits a card's detours between its left and right side, at most `levels` on each, and nests
  * them so they never cross: by the child's x, the left ones first; on the left the leftmost takes
  * the outermost level, on the right the rightmost. Of the possible splits, the one with the least
- * added route. From the outermost level inwards, routes that arrive from their side lead their
- * arrival on into the corridor (an inner one only while every outer one does, else it would cross
- * the outer hooks).
+ * added route (on a tie, the one with more on the left). From the outermost level inwards, routes
+ * that arrive from their side lead their arrival on into the corridor (an inner one only while
+ * every outer one does, else it would cross the outer hooks).
+ *
+ * A card with fewer levels than its routes need (more than two per level) takes only the
+ * outermost ones, `levels` on each side, within the room ELK laid out; the routes between them
+ * stay as ELK laid them out (the card is then named in `HeaderClearance.crossed`), and the next
+ * ELK run gives it the room for all of them.
+ *
+ * Exported for the tests only.
  */
-function assignDetours(entries: readonly Entry[]): Detour[] {
-  const sorted = [...entries].sort(
+export function assignDetours(entries: readonly Entry[]): Detour[] {
+  const all = [...entries].sort(
     (a, b) => a.fx - b.fx || a.px - b.px || compareStrings(a.route, b.route),
   );
-  const first = sorted[0];
+  const first = all[0];
   if (first === undefined) return [];
-  const count = sorted.length;
   const { levels } = first.card;
+  if (levels <= 0) return [];
+  const sorted = all.length > 2 * levels ? [...all.slice(0, levels), ...all.slice(-levels)] : all;
+  const count = sorted.length;
   const cost = (split: number) =>
     sorted.reduce((sum, entry, i) => sum + detourCost(entry, i < split), 0);
-  let split = Math.min(count, Math.max(levels, Math.ceil(count / 2)));
-  for (let candidate = split - 1; candidate >= count - split && candidate >= 0; candidate--) {
-    if (cost(candidate) < cost(split)) split = candidate;
+  // At most `levels` on each side: the left takes from `count - levels` up to `levels`.
+  let split = Math.min(count, levels);
+  let least = cost(split);
+  for (let candidate = split - 1; candidate >= Math.max(0, count - levels); candidate--) {
+    const added = cost(candidate);
+    if (added < least) {
+      split = candidate;
+      least = added;
+    }
   }
   const sides = [
     sorted.slice(0, split).map((entry, i) => ({ entry, left: true, level: split - 1 - i })),

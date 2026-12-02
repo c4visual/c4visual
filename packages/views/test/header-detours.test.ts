@@ -11,12 +11,14 @@ import {
 } from "@c4visual/views";
 import { beforeAll, describe, expect, test } from "vitest";
 import {
+  assignDetours,
   cardBox,
   childrenBelowText,
   clearHeaders,
   DETOUR_BUDGET,
   type DetourCard,
   type ElkRoute,
+  type Entry,
   type Surroundings,
 } from "../src/layout/header-detours";
 import { compoundHeaderBoxes } from "../src/layout/sizes";
@@ -157,6 +159,61 @@ describe("children that lie below the header text however ELK places them", () =
     expect(childrenBelowText(228, 228, [214, 220], 20)).toBeUndefined();
     expect(childrenBelowText(332, 81, [176, 112], 20)).toBeUndefined();
     expect(childrenBelowText(228, 228, [], 20)).toBeUndefined();
+  });
+});
+
+describe("a card's detours are split between its sides within its levels", () => {
+  // A card drawn from x 0 to 400 (its laid-out box with the detour room around it); a route comes
+  // straight down at `x` onto a child below the header at the same x.
+  const card = (levels: number): DetourCard => {
+    const room = 8 * (levels + 1);
+    const outer = { x: -room, y: 100, width: 400 + 2 * room, height: 200 };
+    return {
+      id: "element:erp",
+      outer,
+      card: cardBox(outer, levels, false),
+      levels,
+      header: COMPOUND_HEADER_HEIGHT,
+      text: [],
+    };
+  };
+  const entry = (route: string, x: number, at: DetourCard): Entry => ({
+    route,
+    card: at,
+    from: 0,
+    to: 1,
+    px: x,
+    py: 80,
+    fx: x,
+  });
+  const sides = (detours: ReturnType<typeof assignDetours>) =>
+    detours
+      .map(({ entry: { route }, left, level }) => `${route} ${left ? "left" : "right"} ${level}`)
+      .sort();
+
+  test("the split with the least added route, also one that puts every detour on the right", () => {
+    // Three routes near the right side, three levels: all three on the right is the cheapest;
+    // the rightmost takes the outermost level.
+    const erp = card(3);
+    const detours = assignDetours([
+      entry("a", 300, erp),
+      entry("b", 340, erp),
+      entry("c", 380, erp),
+    ]);
+    expect(sides(detours)).toEqual(["a right 0", "b right 1", "c right 2"]);
+  });
+
+  test("more routes than the levels hold: only the outermost, at most `levels` on a side", () => {
+    // One level: two routes fit, the two in the middle stay as ELK laid them out.
+    const erp = card(1);
+    const detours = assignDetours([
+      entry("a", 50, erp),
+      entry("b", 150, erp),
+      entry("c", 250, erp),
+      entry("d", 350, erp),
+    ]);
+    expect(sides(detours)).toEqual(["a left 0", "d right 0"]);
+    for (const detour of detours) expect(detour.level).toBeLessThan(erp.levels);
   });
 });
 
