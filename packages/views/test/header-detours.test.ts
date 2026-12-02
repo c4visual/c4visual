@@ -578,6 +578,43 @@ describe("a route that ends on a compound card itself keeps out of its badges", 
     expect(clear(all.work)).toEqual(all);
   });
 
+  test("the ways higher up are built only as they are weighed: a vast choice costs no more than the budget", () => {
+    // A card 80 000 px wide and a route that comes from 80 000 px above it: a drop every lane
+    // across the card on every level above it, about 10^8 ways, far more than memory holds. A
+    // label band right of the badges blocks every drop there, so no way is free at ELK's height.
+    const outer = { x: 0, y: 100, width: 80_000, height: 100 };
+    const drawn = cardBox(outer, 0, true);
+    const erp: DetourCard = {
+      id: "element:erp",
+      outer,
+      card: drawn,
+      levels: 0,
+      header: COMPOUND_HEADER_HEIGHT,
+      text: [
+        { x: drawn.x, y: drawn.y, width: 200, height: COMPOUND_HEADER_HEIGHT },
+        { x: drawn.x + 300, y: drawn.y - 10, width: 100, height: 20 },
+      ],
+    };
+    const far = route("c", [{ x: 380, y: -80_000 }, ...right.points.slice(1)]);
+    const routes = [middle, far];
+    const labels = new Map([["band", { x: 396, y: -100, width: 80_000, height: 199 }]]);
+    const budget = 30_000;
+    const clearance = clearHeaders(
+      routes,
+      new Map([[erp.id, erp]]),
+      around(erp, routes, labels),
+      budget,
+    );
+    expect(clearance.work).toBe(budget);
+    // Of those weighed, a lane higher, left of the badges (as on the small card above).
+    expect(clearance.routes.get("c")).toEqual([
+      { x: 380, y: -80_000 },
+      { x: 380, y: 76 },
+      { x: 292, y: 76 },
+      { x: 292, y: 100 },
+    ]);
+  });
+
   test("nothing higher up is free either: of the ways that keep out of the header, the one least in the way", () => {
     // A label over the card's left part, from y 46 to 82, blocks every turn higher up.
     const labels = new Map([["b", { x: 100, y: 46, width: 210, height: 36 }]]);

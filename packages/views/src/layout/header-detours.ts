@@ -604,6 +604,16 @@ function jogY(card: DetourCard): number {
 interface Shift {
   readonly points: ViewPoint[];
   readonly from: number;
+  /** A way under a lane's label (`underLabel`). */
+  readonly under?: boolean;
+}
+
+/**
+ * The candidate ways one after the other, built only when `cheapest` weighs them: a route may
+ * have tens of thousands, of which the call's work (`DETOUR_BUDGET`) weighs only the first.
+ */
+function* chain(...parts: readonly Iterable<Shift>[]): Generator<Shift> {
+  for (const part of parts) yield* part;
 }
 
 /**
@@ -614,16 +624,17 @@ interface Shift {
  */
 function cheapest(
   route: ElkRoute,
-  shifts: readonly Shift[],
+  shifts: Iterable<Shift>,
   context: ShiftContext,
   strict: boolean,
-): ViewPoint[] | undefined {
+): Shift | undefined {
   let found:
-    | { readonly points: ViewPoint[]; readonly cost: number; readonly crossings: number }
+    | { readonly shift: Shift; readonly cost: number; readonly crossings: number }
     | undefined;
-  for (const { points, from } of shifts) {
+  for (const shift of shifts) {
     if (spentOut(context.work)) break;
     context.work.spent++;
+    const { points, from } = shift;
     const cost = strict
       ? freeFrom(route, points, from, context)
         ? 0
@@ -632,11 +643,11 @@ function cheapest(
     if (cost === Number.POSITIVE_INFINITY || (found !== undefined && cost > found.cost)) continue;
     const count = crossings(route, points, from, context);
     if (found === undefined || cost < found.cost || count < found.crossings) {
-      found = { points, cost, crossings: count };
+      found = { shift, cost, crossings: count };
     }
     if (cost === 0 && count === 0) break;
   }
-  return found?.points;
+  return found?.shift;
 }
 
 /** A shifted drop (`shiftedDrop`). */
@@ -680,16 +691,16 @@ function underLabelLevels(lane: DetourCard): number[] {
  * or from its horizontal arrival above the lane (`arrives`), or jogs sideways above the lane
  * first, a lane above it or higher.
  */
-function underLabel(
+function* underLabel(
   points: readonly ViewPoint[],
   from: number,
   to: number,
   lane: DetourCard,
   how: { readonly starts: boolean; readonly arrives: boolean; readonly jog: number },
-): Shift[] {
+): Generator<Shift> {
   const above = points[from];
   const turn = points[to];
-  if (above === undefined || turn === undefined) return [];
+  if (above === undefined || turn === undefined) return;
   const { card } = lane;
   const xs = dropCandidates(
     above.x,
@@ -705,21 +716,19 @@ function underLabel(
       if (y > above.y) jogs.push(y);
     }
   }
-  const shifts: Shift[] = [];
   for (const x of xs) {
     for (const y of levels) {
       const tail = [{ x, y }, { x: turn.x, y }, ...points.slice(to)];
-      if (how.starts) shifts.push({ points: [{ x, y: above.y }, ...tail], from });
+      if (how.starts) yield { points: [{ x, y: above.y }, ...tail], from, under: true };
       if (how.arrives) {
-        shifts.push({ points: [...points.slice(0, from), { x, y: above.y }, ...tail], from });
+        yield { points: [...points.slice(0, from), { x, y: above.y }, ...tail], from, under: true };
       }
       for (const jog of jogs) {
         const head = [...points.slice(0, from + 1), { x: above.x, y: jog }, { x, y: jog }];
-        shifts.push({ points: [...head, ...tail], from });
+        yield { points: [...head, ...tail], from, under: true };
       }
     }
   }
-  return shifts;
 }
 
 /**
@@ -746,10 +755,10 @@ function underLane(
       arrives: way[from - 1]?.y === above.y,
       jog: jogY(lane),
     };
-    const under = underLabel(way, from, from + 1, lane, how);
-    const found = cheapest(route, under, context, true);
+    const found = cheapest(route, underLabel(way, from, from + 1, lane, how), context, true);
     if (found === undefined) return {};
-    return { points: simplify(reversed ? [...found].reverse() : found) };
+    const under = found.points;
+    return { points: simplify(reversed ? [...under].reverse() : under) };
   }
   return undefined;
 }
@@ -833,22 +842,25 @@ function shiftedDrop(
   const shifts = [...moved, ...arrivals, ...jogs];
   const lane = topmost.lane ? topmost : undefined;
   const shifted = lane !== undefined && last ? undefined : cheapest(route, shifts, context, true);
-  if (shifted !== undefined) return { points: shifted };
+  if (shifted !== undefined) return { points: shifted.points };
   if (!last) return {};
 
   // Higher up, nearest to the card first: an arrival turns off the vertical it comes down
-  // on above `before`, a jog off the drop from `above`.
-  const higher: Shift[] = [];
+  // on above `before`, a jog off the drop from `above`. Built one at a time as they are weighed:
+  // a level every lane times every x is far more than the call's work weighs.
   const start = arrives ? points[from - 2] : above;
   const corner = arrives ? before : above;
-  if (!starts && start !== undefined && corner !== undefined && vertical(start, corner)) {
+  const top = arrives ? above.y : jog;
+  const bottom = turn.y;
+  function* higher(): Generator<Shift> {
+    if (starts || start === undefined || corner === undefined || !vertical(start, corner)) return;
     const kept = points.slice(0, arrives ? from - 1 : from + 1);
-    for (let y = (arrives ? above.y : jog) - ROUTE_LANE; y > start.y; y -= ROUTE_LANE) {
+    for (let y = top - ROUTE_LANE; y > start.y; y -= ROUTE_LANE) {
       for (const x of xs) {
-        higher.push({
-          points: [...kept, { x: corner.x, y }, { x, y }, { x, y: turn.y }, ...rest],
+        yield {
+          points: [...kept, { x: corner.x, y }, { x, y }, { x, y: bottom }, ...rest],
           from: arrives ? from - 1 : from,
-        });
+        };
       }
     }
   }
@@ -858,17 +870,15 @@ function shiftedDrop(
     // one that finds no free way: until ELK leaves it the room, it takes the way beside the label
     // least in the way.
     const under = underLabel(points, from, to, lane, { starts, arrives, jog });
-    const best = cheapest(route, [...shifts, ...higher, ...under], context, true);
-    if (best !== undefined && !under.some((shift) => shift.points === best))
-      return { points: best };
-    const found = best ?? cheapest(route, [...shifts, ...higher], context, false);
-    return { ...(found === undefined ? {} : { points: found }), under: lane };
+    const best = cheapest(route, chain(shifts, higher(), under), context, true);
+    if (best !== undefined && best.under !== true) return { points: best.points };
+    const found = best ?? cheapest(route, chain(shifts, higher()), context, false);
+    return { ...(found === undefined ? {} : { points: found.points }), under: lane };
   }
-  return {
-    points:
-      cheapest(route, higher, context, true) ??
-      cheapest(route, [...shifts, ...higher], context, false),
-  };
+  const found =
+    cheapest(route, higher(), context, true) ??
+    cheapest(route, chain(shifts, higher()), context, false);
+  return { ...(found === undefined ? {} : { points: found.points }) };
 }
 
 // --- Detours ---------------------------------------------------------------------------------
@@ -1251,7 +1261,7 @@ function endsBesideMoved(
         from,
       }));
       const now = crossings(route, way, from, context);
-      const found = cheapest(route, shifts, context, true);
+      const found = cheapest(route, shifts, context, true)?.points;
       if (found === undefined || crossings(route, found, from, context) >= now) continue;
       const points = simplify(reversed ? [...found].reverse() : found);
       result.set(route.id, points);
