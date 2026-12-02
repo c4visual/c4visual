@@ -41,6 +41,7 @@ type Mode =
   | "wait"
   | "wait-lost"
   | "unpublished"
+  | "declined"
   | "midturn"
   | "lagging";
 /** Enters `text` into the composer as one paste once it has focus: one input event. */
@@ -169,7 +170,8 @@ async function setup(
           headers: { "content-type": "text/event-stream" },
         });
       if (!saved) throw new Error("Fixture requires explicit Begin before sending");
-      if (options.mode === "unpublished") {
+      // "declined": the provider declined the answer at once, and the server kept nothing of it.
+      if (options.mode === "unpublished" || options.mode === "declined") {
         const identity = {
           interviewId: ID,
           requestId: body.requestId,
@@ -181,7 +183,7 @@ async function setup(
           revision: saved.revision,
           turnRevision: saved.revision,
           outcome: "stopped",
-          reason: "refusal",
+          reason: options.mode === "declined" ? "refusal" : "invalid_response",
           sequence: 1,
         };
         return new Response(
@@ -1000,6 +1002,27 @@ test("a definite stale-revision refusal can recover through an explicit differen
   expect(app.requests[1]?.revision).toBe(1);
   expect(app.requests[1]?.requestId).not.toBe(app.requests[0]?.requestId);
   expect(app.requests.filter((request) => request.text === NOTES)).toHaveLength(1);
+});
+
+// The provider declined the answer at once: the text stays in the field to change and send as a
+// new answer, without the discard step.
+test("a declined answer stays in the field and is sent again as a new request", async () => {
+  const app = await setup({ mode: "declined" });
+  const field = await app.begin();
+  await answer(app, field, NOTES);
+  await app.user.click(screen.getByRole("button", { name: "Senden" }));
+  await screen.findByRole("heading", {
+    name: "Der Assistent konnte diese Antwort nicht übernehmen",
+  });
+  expect(screen.getByText("Nicht übernommen")).toBeTruthy();
+  expect(field.value).toBe(NOTES);
+  await waitFor(() => expect(field.readOnly || field.disabled).toBe(false));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(notesRows()).toEqual([]);
+  await answer(app, field, " (anders)");
+  await app.user.click(screen.getByRole("button", { name: "Senden" }));
+  await waitFor(() => expect(app.requests).toHaveLength(2));
+  expect(new Set(app.requests.map((request) => request.requestId)).size).toBe(2);
 });
 
 test("assistant text the running turn has already saved shows once, as its saved entry", async () => {

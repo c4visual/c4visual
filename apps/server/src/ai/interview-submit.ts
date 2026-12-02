@@ -29,6 +29,8 @@ import {
 import {
   draftIntentHash,
   InterviewDraftPlanner,
+  OUTSIDE_INTERVIEW,
+  outsideInterview,
   type PlannedInterviewDraft,
 } from "./interview-draft-plan.ts";
 import type { InterviewDraftActor } from "./interview-drafts.ts";
@@ -58,6 +60,18 @@ function rowOf(snapshot: SessionSnapshot) {
   return snapshot.session;
 }
 function issueOf(error: unknown): InterviewSessionOpenPoint | undefined {
+  if (outsideInterview(error)) {
+    // An operation the interview may not plan: a planner issue of that operation, never a lost
+    // permission (which stays a plain `forbidden` and ends the review).
+    const index = Reflect.get(error.details as object, "index");
+    return {
+      kind: "planner",
+      reason: OUTSIDE_INTERVIEW,
+      ...(typeof index === "number" && Number.isSafeInteger(index) && index >= 0
+        ? { operationIndex: index }
+        : {}),
+    };
+  }
   if (
     !(error instanceof ApiProblem) ||
     !["invalid_edit", "compile_errors", "conflict", "ref_not_found"].includes(error.code)

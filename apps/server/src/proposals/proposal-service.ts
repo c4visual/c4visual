@@ -76,6 +76,7 @@ import {
   requireLiveProposalLogin,
 } from "../ai/proposal-access.ts";
 import { branchCreatedAt } from "../audit/store.ts";
+import { gitIdentText } from "../auth/author.ts";
 import {
   ACTION_SCOPE,
   authorizeChange,
@@ -1481,12 +1482,12 @@ export class ProposalService {
         !(allowMissingRef && (await workspace.resolve(record.row.ref)) === null)) ||
       actual.author.date !==
         new Date(Math.floor(new Date(intent.author.date).getTime() / 1000) * 1000).toISOString() ||
-      actual.committer.name !== intent.author.name ||
-      actual.committer.email !== intent.author.email ||
+      actual.committer.name !== gitIdentText(intent.author.name) ||
+      actual.committer.email !== gitIdentText(intent.author.email) ||
       actual.committer.date !==
         new Date(Math.floor(new Date(intent.author.date).getTime() / 1000) * 1000).toISOString() ||
-      actual.author.name !== intent.author.name ||
-      actual.author.email !== intent.author.email ||
+      actual.author.name !== gitIdentText(intent.author.name) ||
+      actual.author.email !== gitIdentText(intent.author.email) ||
       actual.message !==
         withTrailers(intent.message, {
           origin: "interview",

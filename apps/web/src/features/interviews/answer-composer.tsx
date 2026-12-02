@@ -171,8 +171,12 @@ const BOARD = {
   ended: { action: "interview.answer.tryAgain", pause: true },
 } as const;
 type BoardRecovery = keyof typeof BOARD;
-/** The i18n key stem of F and G: `<stem>Title`, `<stem>Chip` and the notice `<stem>`. */
-const DRAFT_STOP = { queueFull: "draftUnavailable", waitEnded: "draftWaitEnded" } as const;
+/** The i18n key stem of F, G and a declined answer: `<stem>Title`, `<stem>Chip`, notice `<stem>`. */
+const DRAFT_STOP = {
+  queueFull: "draftUnavailable",
+  waitEnded: "draftWaitEnded",
+  notTaken: "answerNotTaken",
+} as const;
 const onBoard = (value: Recovery): value is BoardRecovery => value in BOARD;
 /** From this share of its limit on the participant reads "Budget fast aufgebraucht". */
 export const BUDGET_WARNING_PERCENT = 80;

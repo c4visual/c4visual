@@ -4345,6 +4345,9 @@
   "interview": {
     "answer": {
       "another": "Eine andere Antwort schreiben",
+      "answerNotTaken": "Ihre Antwort wurde nicht ins Gespräch übernommen und nicht gespeichert. Sie steht noch im Feld: Ändern Sie sie und senden Sie sie erneut.",
+      "answerNotTakenChip": "Nicht übernommen",
+      "answerNotTakenTitle": "Der Assistent konnte diese Antwort nicht übernehmen",
       "budgetLimit": "Ein Token-Limit ist erreicht. Der nächste KI-Aufruf hat nicht begonnen. Bitten Sie die Administration, die Limits zu prüfen.",
       "check": "Gespeicherten Stand prüfen",
       "checkAgain": "Erneut prüfen",

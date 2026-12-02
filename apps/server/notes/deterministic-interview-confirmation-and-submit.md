@@ -46,7 +46,10 @@ state intact. This is not a claim that raw workspace/Git capabilities hide every
 
 `C4visual-Interview` and `C4visual-Interview-Attempt` are UUID lookup hints only. Completion verifies
 actual parent/base, full workspace contents, exact changed paths/regular-file modes, author/message,
-SQL owner/origin/target/head, exactly one stored operation batch and its created event. The final
+SQL owner/origin/target/head, exactly one stored operation batch and its created event. The author
+is frozen in the form git stores (`gitIdentText` in `auth/author.ts`, through `authorOf`: git strips
+space, control characters and `,:;<>"\'` from both ends of a name and email) and compared in that
+form, so a display name such as `Bob "The Builder"` verifies. The final
 SQL transaction binds the proposal number and completed attempt while marking the interview
 submitted. Proposal-only rights continue to use the canonical association, never trailers.
 After an accepted durable claim, response loss is an unknown/pending outcome; retry never executes

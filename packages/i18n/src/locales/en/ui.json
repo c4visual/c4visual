@@ -4345,6 +4345,9 @@
   "interview": {
     "answer": {
       "another": "Write a different answer",
+      "answerNotTaken": "Your answer was not taken into the conversation and nothing of it was saved. It is still in the field: change it and send it again.",
+      "answerNotTakenChip": "Not taken",
+      "answerNotTakenTitle": "The assistant could not take this answer",
       "budgetLimit": "A token limit was reached. The next AI call did not start. Ask an administrator to check the limits.",
       "check": "Check saved state",
       "checkAgain": "Check again",

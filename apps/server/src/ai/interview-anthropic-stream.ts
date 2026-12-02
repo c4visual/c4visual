@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 import type Anthropic from "@anthropic-ai/sdk";
+import { INTERVIEW_TOOL_LIMITS } from "@c4visual/mcp";
 import type { KnownBudgetUsage } from "./budget-request.ts";
 import type { InterviewAnthropicProblem } from "./interview-anthropic.ts";
 
@@ -17,6 +18,23 @@ const safeCounter = (value: unknown): value is number =>
   Number.isSafeInteger(value) && Number(value) >= 0;
 const object = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
+/**
+ * Whether a tool input stays inside the interview tools' depth and node limits
+ * (`INTERVIEW_TOOL_LIMITS`, the root at depth 0). The tool refuses a larger input anyway; kept in
+ * the provider history, a deeper one would make every later request of the interview unbuildable
+ * (`freezeBudgetRequest` copies at most 64 levels), so the response is refused before it is kept.
+ */
+function boundedInput(value: unknown): boolean {
+  let nodes = 0;
+  const visit = (item: unknown, depth: number): boolean => {
+    if (++nodes > INTERVIEW_TOOL_LIMITS.nodes || depth > INTERVIEW_TOOL_LIMITS.depth) return false;
+    if (item === null || typeof item !== "object") return true;
+    for (const child of Array.isArray(item) ? item : Object.values(item))
+      if (!visit(child, depth + 1)) return false;
+    return true;
+  };
+  return object(value) && visit(value, 0);
+}
 const STOPS = new Set([
   "end_turn",
   "tool_use",
@@ -207,7 +225,7 @@ export class InterviewAnthropicStream {
       if (block.type !== "tool_use") continue;
       try {
         const input: unknown = block.raw.length === 0 ? block.initialInput : JSON.parse(block.raw);
-        if (!object(input)) return "invalid_tool_input";
+        if (!boundedInput(input)) return "invalid_tool_input";
       } catch {
         return "invalid_tool_input";
       }
@@ -242,7 +260,7 @@ export class InterviewAnthropicStream {
           // A start event's input is itself complete parsed JSON when no input deltas follow.
           const parsed: unknown =
             block.raw.length === 0 ? block.initialInput : JSON.parse(block.raw);
-          if (!object(parsed) || !isDeepStrictEqual(parsed, native.input))
+          if (!boundedInput(parsed) || !isDeepStrictEqual(parsed, native.input))
             return "invalid_tool_input";
         } catch {
           return "invalid_tool_input";

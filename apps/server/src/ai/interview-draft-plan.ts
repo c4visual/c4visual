@@ -66,6 +66,33 @@ export const ownDraftPath = (path: string, department: OrgKey) =>
   (path.endsWith(".c4v") || path.endsWith(".bpmn"));
 const refuse = (reason: string) =>
   new ApiProblem("conflict", "Draft cannot be safely replayed", { reason });
+/** The `reason` of an operation the interview may not plan: see {@link outsideInterview}. */
+export const OUTSIDE_INTERVIEW = "outside_interview";
+/**
+ * An operation of the intent whose target, reference, path or diagram lies outside this
+ * interview: a refusal of that operation (`reason` {@link OUTSIDE_INTERVIEW}, `index` its place
+ * in the whole intent when one operation is to blame), never a lost permission. A bare
+ * `forbidden` stays the live authority's.
+ */
+function outside(message: string, index?: number): ApiProblem {
+  return new ApiProblem("forbidden", message, {
+    reason: OUTSIDE_INTERVIEW,
+    ...(index === undefined ? {} : { index }),
+  });
+}
+/** Whether `error` is an operation the interview may not plan ({@link outside}). */
+export function outsideInterview(error: unknown): error is ApiProblem {
+  return (
+    error instanceof ApiProblem &&
+    error.code === "forbidden" &&
+    typeof error.details === "object" &&
+    error.details !== null &&
+    Reflect.get(error.details, "reason") === OUTSIDE_INTERVIEW
+  );
+}
+/** A diagram path the interview's own process may name: a `.bpmn` in the department's folder. */
+const ownDiagram = (path: string, department: OrgKey) =>
+  ownDraftPath(path, department) && path.endsWith(".bpmn");
 export function overlayDraft(base: FileSet, applied: AppliedOperations): FileSet {
   const files = new Map([...base, ...applied.files]);
   for (const path of applied.deleted) files.delete(path);
@@ -245,9 +272,10 @@ function scopedOperation(
   operation: InterviewOperation,
   model: CompanyModel,
   department: OrgKey,
+  index: number,
 ): void {
   if (operation.op === "promoteLocal" || operation.op === "mapLocal")
-    throw new ApiProblem("forbidden", "Catalog promotion and mapping belong to Expert review");
+    throw outside("Catalog promotion and mapping belong to Expert review", index);
   // A KPI's data links are the Expert's modelling (ADR-0017, 2026-11-28): the interview drafts
   // only the business statements, on the manual route and a replayed intent alike.
   if (
@@ -256,15 +284,14 @@ function scopedOperation(
       (key) => (operation as unknown as Record<string, unknown>)[key] !== undefined,
     )
   )
-    throw new ApiProblem("forbidden", "A KPI's data links belong to Experts");
+    throw outside("A KPI's data links belong to Experts", index);
   if (isCatalogOperationKind(operation.op)) {
     // ADR-0041: the one catalog change an interview plans beside `setMaintainedBy` is a
     // key user's field operation on the department's data; its planned path is checked again.
     const field = keyUserFieldOperation(operation);
-    if (field === undefined)
-      throw new ApiProblem("forbidden", "Catalog operations belong to Experts");
+    if (field === undefined) throw outside("Catalog operations belong to Experts", index);
     if (!interviewFieldTarget(model, field, department))
-      throw new ApiProblem("forbidden", "The field's data is outside this interview");
+      throw outside("The field's data is outside this interview", index);
     return;
   }
   const visit = (value: unknown, field: string) => {
@@ -274,7 +301,7 @@ function scopedOperation(
     }
     if (typeof value === "string" && REFERENCE_FIELDS.has(field) && isElementKey(value)) {
       if (field === "department" && value !== department)
-        throw new ApiProblem("forbidden", "Mutation department is outside this interview");
+        throw outside("Mutation department is outside this interview", index);
       const element = model.elements[value];
       if (element === undefined) return; // Real sequential planning resolves same-draft creates.
       // Another department's existing role may perform a step or lane or receive a report, the
@@ -299,7 +326,7 @@ function scopedOperation(
         (!own && !catalog) ||
         (target && !own && !(operation.op === "setMaintainedBy" && field === "group" && catalog))
       )
-        throw new ApiProblem("forbidden", "Operation target/reference is outside this interview");
+        throw outside("Operation target/reference is outside this interview", index);
       return;
     }
     if (typeof value === "object" && value !== null)
@@ -387,7 +414,7 @@ export class InterviewDraftPlanner {
           op.op === "writeDepartmentText" &&
           (!ownDraftPath(op.path, department) || !op.path.endsWith(".c4v"))
         )
-          throw new ApiProblem("forbidden", "Fallback path is outside this interview");
+          throw outside("Fallback path is outside this interview", index);
         if (op.op === "writeDepartmentText" && op.mode === "create" && original.has(op.path))
           throw new ApiProblem("invalid_edit", "Original base files cannot be replaced", {
             index,
@@ -395,13 +422,12 @@ export class InterviewDraftPlanner {
             params: { file: op.path },
           });
         if (op.op === "setMaintainedBy" && op.department !== department)
-          throw new ApiProblem("forbidden", "Only this department's maintenance may change");
+          throw outside("Only this department's maintenance may change", index);
         if (
-          op.op === "setProcessBpmn" &&
-          op.bpmn !== null &&
-          (!ownDraftPath(op.bpmn, department) || !op.bpmn.endsWith(".bpmn"))
+          (op.op === "setProcessBpmn" && op.bpmn !== null && !ownDiagram(op.bpmn, department)) ||
+          (op.op === "addProcess" && op.bpmn !== undefined && !ownDiagram(op.bpmn, department))
         )
-          throw new ApiProblem("forbidden", "Process diagram is outside this interview");
+          throw outside("Process diagram is outside this interview", index);
       }
     };
     if (input.singleTask && input.change !== undefined)
@@ -431,15 +457,15 @@ export class InterviewDraftPlanner {
       throw refuse("department_missing");
     const verifyOperations = () => {
       verifyIntent();
-      for (const operation of operations)
-        scopedOperation(operation, baseCompiled.model, department);
+      for (const [index, operation] of operations.entries())
+        scopedOperation(operation, baseCompiled.model, department, index);
     };
     verifyOperations();
     if (input.change && "operations" in input.change) operations.push(...input.change.operations);
     if (input.change && "description" in input.change) {
       const description = ProcessDescriptionSchema.parse(input.change.description);
       if (description.department !== department)
-        throw new ApiProblem("forbidden", "Process belongs to another department");
+        throw outside("Process belongs to another department");
       const existing = bindings.find((binding) => binding.process === `process:${description.id}`);
       const start = existing?.start ?? operations.length;
       const prefix = operations.slice(0, start);
@@ -610,7 +636,24 @@ export class InterviewDraftPlanner {
         !ownDraftPath(path, department) &&
         !maintenance.some((item) => item.path === path && exceptionAllows(item, own))
       )
-        throw new ApiProblem("forbidden", "Planned path is outside this interview");
+        throw outside("Planned path is outside this interview");
+    // An own process names only a diagram of the department's own folder, whichever operation
+    // or free text made it name one: another department's diagram would reach the preview and
+    // the provider through its steps. A diagram the base already gave the process stays.
+    const named = new Map(
+      allElements(baseCompiled.model).flatMap((element) =>
+        element.kind === "process" ? [[element.key, element.bpmnFile] as const] : [],
+      ),
+    );
+    for (const element of allElements(applied.result.model))
+      if (
+        element.kind === "process" &&
+        (element.department === department || ownDraftPath(element.provenance.file, department)) &&
+        element.bpmnFile !== undefined &&
+        !ownDiagram(element.bpmnFile, department) &&
+        named.get(element.key) !== element.bpmnFile
+      )
+        throw outside("Process diagram is outside this interview");
     if ("verifyStored" in input) await input.verifyStored();
     else {
       const principal = await input.check();
@@ -771,9 +814,21 @@ export function compiledDraftPreview(
   findings?: InterviewDraftPreview["findings"],
   previousNames?: InterviewDraftPreview["previousNames"],
 ): InterviewDraftPreview {
-  const elements = allElements(compiled.model).filter(
-    (element) => element.key === department || ownDraftPath(element.provenance.file, department),
-  );
+  // A process whose diagram lies outside the department (one the base already had) shows no
+  // step names and no step sequence: both may come from that diagram.
+  const foreignDiagram = (element: ModelElement) =>
+    element.kind === "process" &&
+    element.bpmnFile !== undefined &&
+    !ownDiagram(element.bpmnFile, department);
+  const elements = allElements(compiled.model)
+    .filter(
+      (element) => element.key === department || ownDraftPath(element.provenance.file, department),
+    )
+    .map((element) =>
+      element.kind === "process" && foreignDiagram(element)
+        ? { ...element, steps: element.steps.map(({ name: _name, ...step }) => step) }
+        : element,
+    );
   const keys = new Set(elements.map((element) => element.key));
   // The catalog's fields only of the data the department maintains or writes (ADR-0041).
   const catalog = allElements(compiled.model)
@@ -835,7 +890,7 @@ export function compiledDraftPreview(
   const stepSequences: StepSequences = Object.fromEntries(
     processes.flatMap((process) => {
       const sequence = compiled.stepSequences[process.key];
-      return sequence === undefined ? [] : [[process.key, sequence]];
+      return sequence === undefined || foreignDiagram(process) ? [] : [[process.key, sequence]];
     }),
   );
   const bpmn = processes.flatMap((process) => {

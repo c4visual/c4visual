@@ -14,8 +14,11 @@ import { streamInterviewTurn } from "./turn-client";
 
 type Attempt = Readonly<Omit<InterviewTurnRequest, "writer">>;
 type Terminal = Extract<InterviewStreamEvent, { type: "complete" | "error" }>;
-/** How the turn-start draft check stopped an unpublished answer: InterviewStates F or G. */
-export type DraftStop = "queueFull" | "waitEnded";
+/**
+ * How an unpublished answer stopped: the turn-start draft check (InterviewStates F or G), or the
+ * provider declined the answer at once (`notTaken`: the server kept nothing of it).
+ */
+export type DraftStop = "queueFull" | "waitEnded" | "notTaken";
 type Refusal =
   | "revision_changed"
   | "writer_lost"
@@ -276,6 +279,20 @@ export function useInterviewAnswer(input: {
               attemptRef.current = null;
               setAttempt(null);
               setDraftStop(result.reason === "draft_queue_timeout" ? "waitEnded" : "queueFull");
+            } else if (
+              saved === false &&
+              result?.type === "complete" &&
+              result.outcome === "stopped" &&
+              result.reason === "refusal"
+            ) {
+              // The provider declined the answer before replying, and the server took it out of
+              // the conversation: the text stays in the field to change and send as a new answer.
+              // Only a read that confirms the answer is not saved says so: after a failed read
+              // (`null`) a tool may already have changed the draft, so the generic recovery reads
+              // the state again before anything is offered for sending.
+              attemptRef.current = null;
+              setAttempt(null);
+              setDraftStop("notTaken");
             } else if (
               !saved &&
               result?.type === "complete" &&
