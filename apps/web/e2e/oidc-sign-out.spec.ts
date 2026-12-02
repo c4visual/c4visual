@@ -39,7 +39,6 @@ for (const [username, path] of [
     await page
       .getByRole("button", {
         name: t("shell.account.signedInAs", { name: OIDC_USERS[username].name }),
-        exact: true,
       })
       .click();
     const [ended, returned] = await Promise.all([

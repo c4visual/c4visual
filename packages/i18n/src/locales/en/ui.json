@@ -2658,7 +2658,7 @@
       }
     },
     "quickOpen": {
-      "close": "Close the file search",
+      "close": "{{key}} – Close the file search",
       "closeHint": "Esc",
       "description": "Open a file of the working copy by its path",
       "empty": "No file matches.",
@@ -6380,6 +6380,7 @@
     "account": {
       "administration": "Administration",
       "apiTokens": "API tokens",
+      "avatar": "{{initials}} – Signed in as {{name}}",
       "notifications": "Notifications",
       "password": "Change password",
       "signOut": "Sign out",
@@ -6413,7 +6414,7 @@
         "de": "DE",
         "en": "EN"
       },
-      "switchTo": "Switch language: {{language}}"
+      "switchTo": "{{current}} / {{next}} – Switch language: {{language}}"
     },
     "mode": {
       "label": "View mode"
@@ -6481,7 +6482,7 @@
       "apiTokensHint": "Tokens for MCP clients and git",
       "audit": "Audit log",
       "auditHint": "Who changed what, through which channel",
-      "close": "Close command palette",
+      "close": "{{key}} – Close command palette",
       "closeHint": "Esc",
       "description": "Find elements, open views, switch view mode, theme and language",
       "diagnosticAliases": {

@@ -454,7 +454,7 @@ describe("sign-in with local accounts", () => {
     expect(server.requests.map((request) => request.body)).toEqual([
       { username: "kai.berg", password: ONE_TIME, newPassword: NEW_PASSWORD },
     ]);
-    expect(screen.getByRole("button", { name: "Angemeldet als Kai Berg" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "KB – Angemeldet als Kai Berg" })).toBeTruthy();
   });
 
   test.each(["busy", "cookie-dropped"] as const)(
@@ -549,7 +549,7 @@ describe("Konto · Passwort ändern", () => {
 
   test("the account menu links to it for a local account only", async () => {
     const app = await renderApp({ session: ME });
-    const trigger = await screen.findByRole("button", { name: /^Angemeldet als/ });
+    const trigger = await screen.findByRole("button", { name: /^\S+ – Angemeldet als / });
     trigger.focus();
     await app.user.keyboard("{Enter}");
     const menu = within(await screen.findByRole("menu"));
@@ -562,7 +562,7 @@ describe("Konto · Passwort ändern", () => {
     const app = await renderApp({ url: "/account/password", session: session({ role: "expert" }) });
     expect(await screen.findByText(/wird nicht in C4visual verwaltet/)).toBeTruthy();
     expect(screen.queryByLabelText("Aktuelles Passwort")).toBeNull();
-    const trigger = await screen.findByRole("button", { name: /^Angemeldet als/ });
+    const trigger = await screen.findByRole("button", { name: /^\S+ – Angemeldet als / });
     trigger.focus();
     await app.user.keyboard("{Enter}");
     expect(

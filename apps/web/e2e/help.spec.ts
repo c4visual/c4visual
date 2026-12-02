@@ -19,7 +19,6 @@ for (const locale of ["de", "en"] as const) {
       await page
         .getByRole("button", {
           name: tr("shell.account.signedInAs", { name: OIDC_USERS.viewer.name }),
-          exact: true,
         })
         .click();
       const [reader] = await Promise.all([

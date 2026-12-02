@@ -2658,7 +2658,7 @@
       }
     },
     "quickOpen": {
-      "close": "Dateisuche schließen",
+      "close": "{{key}} – Dateisuche schließen",
       "closeHint": "Esc",
       "description": "Eine Datei der Arbeitskopie über ihren Pfad öffnen",
       "empty": "Keine Datei passt.",
@@ -6380,6 +6380,7 @@
     "account": {
       "administration": "Administration",
       "apiTokens": "API-Tokens",
+      "avatar": "{{initials}} – Angemeldet als {{name}}",
       "notifications": "Benachrichtigungen",
       "password": "Passwort ändern",
       "signOut": "Abmelden",
@@ -6413,7 +6414,7 @@
         "de": "DE",
         "en": "EN"
       },
-      "switchTo": "Sprache wechseln: {{language}}"
+      "switchTo": "{{current}} / {{next}} – Sprache wechseln: {{language}}"
     },
     "mode": {
       "label": "Ansichtsmodus"
@@ -6481,7 +6482,7 @@
       "apiTokensHint": "Tokens für MCP-Clients und git",
       "audit": "Protokoll",
       "auditHint": "Wer was über welchen Weg geändert hat",
-      "close": "Befehlspalette schließen",
+      "close": "{{key}} – Befehlspalette schließen",
       "closeHint": "Esc",
       "description": "Elemente finden, Ansichten öffnen, Ansichtsmodus, Design und Sprache wechseln",
       "diagnosticAliases": {

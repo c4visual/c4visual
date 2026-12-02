@@ -47,7 +47,7 @@ test.each([false, true])(
     await screen.findByRole("heading", { level: 1, name: "Meine Interviews" });
     if (granted) await screen.findByRole("cell", { name: "Vertrieb" });
     else await screen.findByText(app.i18n.t("shell.noAccess.description"));
-    const trigger = await screen.findByRole("button", { name: /^Angemeldet als/ });
+    const trigger = await screen.findByRole("button", { name: /^\S+ – Angemeldet als / });
     trigger.focus();
     await app.user.keyboard("{Enter}");
     const link = within(await screen.findByRole("menu")).getByRole("menuitem", {
@@ -98,7 +98,7 @@ test.each([false, undefined])(
     });
     await screen.findByText(/wird nicht in C4visual verwaltet/);
     expect(screen.queryByLabelText("Aktuelles Passwort")).toBeNull();
-    const trigger = await screen.findByRole("button", { name: /^Angemeldet als/ });
+    const trigger = await screen.findByRole("button", { name: /^\S+ – Angemeldet als / });
     trigger.focus();
     await app.user.keyboard("{Enter}");
     expect(

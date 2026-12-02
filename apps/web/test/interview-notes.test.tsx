@@ -6,6 +6,7 @@ import type {
 } from "@c4visual/api-contract";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { expect, test } from "vitest";
+import { initials } from "../src/components/shell/user-avatar";
 import { participantKey } from "../src/features/interviews/participant-queries";
 import { currentPath, json, renderApp, session } from "./helpers";
 import { INTERVIEW_NOTICE, INTERVIEW_STARTED } from "./interview-fixtures";
@@ -382,7 +383,9 @@ test.each([
     const you = displayName ?? board.unnamed;
     const app = await setup({ locale, mode: "silent", displayName });
     // The shell avatar names the same person.
-    expect(await screen.findByRole("button", { name: `${board.signedInAs} ${you}` })).toBeTruthy();
+    expect(
+      await screen.findByRole("button", { name: `${initials(you)} – ${board.signedInAs} ${you}` }),
+    ).toBeTruthy();
     const field = await app.begin();
     await answer(app, field, NOTES);
     await app.user.click(screen.getByRole("button", { name: board.send }));

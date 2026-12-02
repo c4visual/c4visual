@@ -28,7 +28,7 @@ export function CommandDialog({
 }: ComponentProps<typeof Dialog> & {
   readonly title: string;
   readonly description: string;
-  /** Accessible name of the close button. */
+  /** Accessible name of the close button; it starts with `closeHint` (WCAG 2.5.3, label in name). */
   readonly closeLabel: string;
   /** Visible text of the close button, the key that also closes the dialog. */
   readonly closeHint: string;

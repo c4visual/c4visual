@@ -53,8 +53,8 @@ describe("a visitor of a public demo", () => {
   });
 
   test.each([
-    ["de", "Angemeldet als Gast", "Über C4visual", "C4visual 0.0.0-dev+1234567890ab"],
-    ["en", "Signed in as Guest", "About C4visual", "C4visual 0.0.0-dev+1234567890ab"],
+    ["de", "GA – Angemeldet als Gast", "Über C4visual", "C4visual 0.0.0-dev+1234567890ab"],
+    ["en", "GU – Signed in as Guest", "About C4visual", "C4visual 0.0.0-dev+1234567890ab"],
   ] as const)(
     "is „Gast“ (%s) with About alone: version, licence, notices; no API tokens, no sign-out",
     async (locale, name, about, footer) => {
@@ -91,7 +91,7 @@ describe("a visitor of a public demo", () => {
 
   test("finds no account entry in the command palette while public Help remains available", async () => {
     const app = await renderApp({ session: null, methods: PUBLIC_DEMO });
-    await screen.findByRole("button", { name: "Angemeldet als Gast" });
+    await screen.findByRole("button", { name: "GA – Angemeldet als Gast" });
 
     await app.user.keyboard("{Control>}k{/Control}");
 
@@ -131,7 +131,7 @@ describe("a visitor of a public demo", () => {
 
     const note = screen.getByRole("complementary", { name: "Public demo notice" });
     expect(note.textContent).toBe("Public demo: sample company, read-onlyC4visual on GitHub");
-    expect(await screen.findByRole("button", { name: "Signed in as Guest" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "GU – Signed in as Guest" })).toBeTruthy();
   });
 
   test("gets a new session when the old one ends while the page is open", async () => {
@@ -210,7 +210,7 @@ describe("the banner", () => {
     });
 
     expect(banner()).toBeTruthy();
-    expect(await screen.findByRole("button", { name: "Angemeldet als Admin" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "AD – Angemeldet als Admin" })).toBeTruthy();
   });
 
   test("leaves the admin of a public demo the palette's account entry", async () => {
@@ -218,7 +218,7 @@ describe("the banner", () => {
       session: { ...ADMIN_SESSION, publicDemo: true },
       methods: { ...LOCAL_ONLY, publicDemo: true },
     });
-    await screen.findByRole("button", { name: "Angemeldet als Admin" });
+    await screen.findByRole("button", { name: "AD – Angemeldet als Admin" });
 
     await app.user.keyboard("{Control>}k{/Control}");
 

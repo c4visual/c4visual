@@ -542,7 +542,7 @@ describe("API token page: entries and guards", () => {
       routes: tokenServer().routes,
     });
 
-    await user.click(screen.getByRole("button", { name: "Angemeldet als Dirk Mertens" }));
+    await user.click(screen.getByRole("button", { name: "DM – Angemeldet als Dirk Mertens" }));
     await user.click(await screen.findByRole("menuitem", { name: "API-Tokens" }));
     expect(await screen.findByRole("heading", { level: 1, name: "API-Tokens" })).toBeTruthy();
     expect(currentPath(router)).toBe(URL);

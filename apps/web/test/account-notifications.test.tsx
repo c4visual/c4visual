@@ -162,7 +162,7 @@ describe("Konto · Benachrichtigungen", () => {
 describe("the account menu", () => {
   test("offers Benachrichtigungen only while the server sends mails", async () => {
     const on = await openPage();
-    await on.user.click(screen.getByRole("button", { name: "Angemeldet als Dirk Mertens" }));
+    await on.user.click(screen.getByRole("button", { name: "DM – Angemeldet als Dirk Mertens" }));
     expect(
       (await screen.findByRole("menuitem", { name: "Benachrichtigungen" })).getAttribute("href"),
     ).toBe("/account/notifications");
@@ -171,7 +171,7 @@ describe("the account menu", () => {
     const off = await openPage({
       mail: { configured: false, address: null, interviewConsent: false },
     });
-    await off.user.click(screen.getByRole("button", { name: "Angemeldet als Dirk Mertens" }));
+    await off.user.click(screen.getByRole("button", { name: "DM – Angemeldet als Dirk Mertens" }));
     await screen.findByRole("menuitem", { name: "API-Tokens" });
     expect(screen.queryByRole("menuitem", { name: "Benachrichtigungen" })).toBeNull();
   });
