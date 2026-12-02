@@ -5,7 +5,7 @@ import {
   type MailState,
 } from "@c4visual/api-contract";
 import type { Locale } from "@c4visual/i18n";
-import { and, asc, eq, gt, inArray, isNull, lt, or, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNull, lt, lte, notExists, or, sql } from "drizzle-orm";
 import type { MailConfig } from "../config.ts";
 import type { Database } from "../db/client.ts";
 import {
@@ -13,6 +13,7 @@ import {
   interviews,
   mailCursor,
   mailOutbox,
+  mailScannedEvents,
   proposalComments,
   proposalEvents,
   proposals,
@@ -33,10 +34,7 @@ export const MAIL_DROP_AFTER_MS = 24 * 60 * 60_000;
 /** The wait after a first failed delivery; it doubles per failure, up to {@link MAIL_RETRY_MAX_MS}. */
 export const MAIL_RETRY_MS = 60_000;
 export const MAIL_RETRY_MAX_MS = 60 * 60_000;
-/**
- * An event younger than this is left for the next read: its transaction's neighbours (an event
- * with a smaller id that commits a moment later) are then in as well, so the cursor skips none.
- */
+/** An event younger than this is left for a later round, with the rest of its transaction. */
 export const MAIL_SETTLE_MS = 2_000;
 /** How long a delivery holds its rows; a crashed delivery's rows are due again after it. */
 const CLAIM_MS = 2 * 60_000;
@@ -101,9 +99,11 @@ const NOTIFYING_EVENTS = ["created", "commented", "merged", "declined", "refresh
  * set.
  *
  * - **Reads the timeline, changes no write path:** every channel (the app, MCP, git pushes, the
- *   interview) writes its `proposal_events`; `scan` reads the events after a stored cursor and
- *   writes one outbox row per recipient, the cursor and a `mail-queue` audit event in one
- *   transaction. A failing SMTP server never fails or slows the action that caused the mail.
+ *   interview) writes its `proposal_events`; `scan` reads the events it has not read yet and
+ *   writes one outbox row per recipient, the event's `mail_scanned_events` row and a `mail-queue`
+ *   audit event in one transaction. Read per event, not after one position: an event that
+ *   commits after one with a higher id was read is still read. A failing SMTP server never fails
+ *   or slows the action that caused the mail.
  * - **Digest:** `deliver` sends the rows of one person and proposal as one mail once the oldest
  *   is `digestMs` old, and not before the last mail to them about it is that old too: at most one
  *   mail per recipient and proposal per window.
@@ -196,9 +196,10 @@ export class MailService {
   }
 
   /**
-   * Reads the timeline after the cursor and queues one notification per recipient; answers how
-   * many it queued. The first run only sets the cursor to the newest event: nothing from before
-   * mail was configured is sent. An event older than the drop limit is skipped.
+   * Reads the events after the cursor not read yet and queues one notification per recipient;
+   * answers how many it queued. The first run only sets the cursor to the newest event: nothing
+   * from before mail was configured is sent. An event older than the drop limit is skipped, and
+   * the cursor moves up to the newest such event: the events at or below it are never mailed.
    */
   async scan(): Promise<number> {
     const now = this.now();
@@ -225,14 +226,23 @@ export class MailService {
         })
         .from(proposalEvents)
         .innerJoin(proposals, eq(proposals.number, proposalEvents.number))
-        .where(gt(proposalEvents.id, cursor.lastEventId))
+        .where(
+          and(
+            gt(proposalEvents.id, cursor.lastEventId),
+            notExists(
+              tx
+                .select({ one: sql`1` })
+                .from(mailScannedEvents)
+                .where(eq(mailScannedEvents.eventId, proposalEvents.id)),
+            ),
+          ),
+        )
         .orderBy(asc(proposalEvents.id))
         .limit(BATCH);
-      let last = cursor.lastEventId;
       let queued = 0;
       for (const event of events) {
-        if (now.getTime() - event.at.getTime() < this.settleMs) break;
-        last = event.id;
+        if (now.getTime() - event.at.getTime() < this.settleMs) continue;
+        await tx.insert(mailScannedEvents).values({ eventId: event.id });
         if (!(NOTIFYING_EVENTS as readonly string[]).includes(event.type)) continue;
         if (now.getTime() - event.at.getTime() > this.dropAfterMs) continue;
         for (const candidate of await candidatesOf(tx, event, event.proposal)) {
@@ -269,8 +279,22 @@ export class MailService {
           );
         }
       }
-      if (last !== cursor.lastEventId) {
+      // The cursor moves up to the newest event past the drop limit, and the read rows at or
+      // below it go. An event that commits later with an id at or below it is past the limit
+      // too, unless its transaction or that event's ran about as long as the limit.
+      const [past] = await tx
+        .select({ id: sql<number | null>`max(${proposalEvents.id})`.mapWith(Number) })
+        .from(proposalEvents)
+        .where(
+          and(
+            gt(proposalEvents.id, cursor.lastEventId),
+            lt(proposalEvents.at, new Date(now.getTime() - this.dropAfterMs)),
+          ),
+        );
+      const last = past?.id ?? null;
+      if (last !== null && last > cursor.lastEventId) {
         await tx.update(mailCursor).set({ lastEventId: last });
+        await tx.delete(mailScannedEvents).where(lte(mailScannedEvents.eventId, last));
       }
       return queued;
     });

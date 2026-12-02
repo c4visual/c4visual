@@ -1,5 +1,5 @@
 import type { MailKind } from "@c4visual/api-contract";
-import { eq, isNull } from "drizzle-orm";
+import { eq, isNull, sql } from "drizzle-orm";
 import { describe, expect, test } from "vitest";
 import { upsertOidcUser } from "../src/auth/oidc-users.ts";
 import { endUserSessions } from "../src/auth/sessions.ts";
@@ -10,6 +10,7 @@ import {
   interviews,
   mailCursor,
   mailOutbox,
+  mailScannedEvents,
   proposalComments,
   proposals,
   roleAssignments,
@@ -50,6 +51,8 @@ interface Harness {
   readonly logs: { level: string; object: object; message: string }[];
   /** Moves the clock. */
   advance(ms: number): void;
+  /** The clock. */
+  now(): number;
   /** The transport refuses mails while set. */
   fail: string | null;
   /** Runs as the transport takes a mail, before it is recorded. */
@@ -114,6 +117,7 @@ async function harness(
     advance: (ms) => {
       now += ms;
     },
+    now: () => now,
     get fail() {
       return state.fail;
     },
@@ -310,9 +314,8 @@ describe("who gets what (ADR-0036)", () => {
     await h.event(number, "committed", expert, { commit: COMMIT });
     await h.event(number, "withdrawn", author);
     expect(await h.queued()).toEqual([]);
-    // The cursor moved on: the next round does not read them again.
-    const [cursor] = await h.db.select().from(mailCursor);
-    expect(cursor?.lastEventId).toBeGreaterThan(0);
+    // Both are read: the next round does not read them again.
+    expect(await h.db.select().from(mailScannedEvents)).toHaveLength(2);
   });
 
   test("no address from sign-in, no mail", async () => {
@@ -623,6 +626,53 @@ describe("interview participants", () => {
     const { participant, number } = await interviewProposal(h, false);
     await h.event(number, "created", participant, { commit: COMMIT });
     expect(await h.queued()).toEqual([{ userId: expert, kind: "review-requested" }]);
+  });
+});
+
+describe("reading the timeline", () => {
+  test("an event that commits after a newer one was read is still mailed, once", async () => {
+    const h = await harness();
+    const author = await h.person({ role: "keyuser", department: "vertrieb" });
+    const expert = await h.person({ role: "expert" });
+    const first = await h.proposal(author);
+    const second = await h.proposal(author);
+    // A transaction takes its id first and commits after a later one: the later one is read.
+    const reserved = await h.db.execute<{ id: string }>(
+      sql`select nextval(pg_get_serial_sequence('proposal_events', 'id')) as id`,
+    );
+    const id = Number(reserved.rows[0]?.id);
+    await h.event(second, "merged", expert, { commit: COMMIT });
+    expect(await h.queued()).toEqual([{ userId: author, kind: "merged" }]);
+    await h.db.execute(
+      sql`insert into proposal_events (id, number, type, actor, data, at) overriding system value
+          values (${id}, ${first}, 'declined', ${expert}, '{}'::json, ${new Date(h.now())})`,
+    );
+    expect(await h.queued()).toEqual([
+      { userId: author, kind: "merged" },
+      { userId: author, kind: "declined" },
+    ]);
+    // Read once: a further round queues nothing more.
+    expect(await h.queued()).toHaveLength(2);
+  });
+
+  test("the cursor moves past events beyond the drop limit, and their read rows go", async () => {
+    const h = await harness();
+    const author = await h.person({ role: "keyuser", department: "vertrieb" });
+    const expert = await h.person({ role: "expert" });
+    const number = await h.proposal(author);
+    await h.event(number, "merged", expert, { commit: COMMIT });
+    await h.event(number, "declined", expert, { reason: "" });
+    await h.mail.tick();
+    expect(await h.db.select().from(mailScannedEvents)).toHaveLength(2);
+    h.advance(MAIL_DROP_AFTER_MS + MINUTE);
+    await h.event(number, "refreshed", expert, { commit: COMMIT, targetHead: COMMIT });
+    await h.mail.tick();
+    const [cursor] = await h.db.select().from(mailCursor);
+    const ids = (await h.db.select({ id: mailScannedEvents.eventId }).from(mailScannedEvents)).map(
+      (row) => row.id,
+    );
+    expect(ids).toHaveLength(1);
+    expect(cursor?.lastEventId).toBe((ids[0] ?? 0) - 1);
   });
 });
 

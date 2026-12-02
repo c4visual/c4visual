@@ -4,15 +4,20 @@
 `parseSmtpUrl`) and `from` (`C4V_MAIL_FROM`); with both, `C4V_PUBLIC_URL` is required (a startup
 error names the variable, never a value). nodemailer 10 (MIT-0), a server dependency only.
 
-- **Reads the timeline, changes no write path.** `MailService.scan` reads `proposal_events`
-  after the cursor (`mail_cursor`, one row, locked `for update`), asks `candidatesOf` who an
-  event concerns and `recipientOf` whether a mail may go to them, and writes one `mail_outbox`
-  row per recipient, the cursor and a `mail-queue` audit event (kind, proposal, recipient's user
-  id; `actor` `null`) in one transaction. `ProposalService`, the git hook and the interview
+- **Reads the timeline, changes no write path.** `MailService.scan` reads the
+  `proposal_events` after the cursor (`mail_cursor`, one row, locked `for update`) that have no
+  `mail_scanned_events` row yet, asks `candidatesOf` who an event concerns and `recipientOf`
+  whether a mail may go to them, and writes the event's `mail_scanned_events` row, one
+  `mail_outbox` row per recipient and a `mail-queue` audit event (kind, proposal, recipient's
+  user id; `actor` `null`) in one transaction. `ProposalService`, the git hook and the interview
   submit know nothing of mail: a new channel that writes the timeline is covered at once. The
-  first run only sets the cursor to the newest event. An event younger than `MAIL_SETTLE_MS`
-  (2 s) is left for the next round, so an event with a smaller id that commits a moment later is
-  not skipped; an event older than 24 hours is never mailed.
+  first run only sets the cursor to the newest event.
+- **Per event, not one position:** ids are taken when an event is written and become visible at
+  commit, so an event can commit after one with a higher id was read; it is still read in a later
+  round. The cursor moves only up to the newest event older than 24 hours (never mailed), and the
+  `mail_scanned_events` rows at or below it are deleted: an event that commits later below it
+  would need a transaction about as long. An event younger than `MAIL_SETTLE_MS` (2 s) is left
+  for a later round, with the rest of its transaction.
 - **Who** (`mail/recipients.ts`): `created` → the accounts whose effective role is Expert or
   admin, without the actor; `commented` by someone else → the author (`changes-requested` or
   `commented`); `commented` by the author → everyone with a standing Rückfrage comment

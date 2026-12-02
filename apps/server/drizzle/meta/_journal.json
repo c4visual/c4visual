@@ -281,6 +281,13 @@
       "when": 1795890448837,
       "tag": "0039_interview_kpi_focus",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1796238224113,
+      "tag": "0040_mail_scanned_events",
+      "breakpoints": true
     }
   ]
 }
