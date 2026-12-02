@@ -115,7 +115,9 @@ export async function requireNoGitHubRelease(
         }
         if (
           target.origin !== "https://api.github.com" ||
-          target.pathname !== `/repos/${repo}/releases` ||
+          // GitHub writes its links with the repository's numeric id (`/repositories/<id>/…`).
+          (target.pathname !== `/repos/${repo}/releases` &&
+            !/^\/repositories\/[1-9][0-9]*\/releases$/.test(target.pathname)) ||
           target.searchParams.get("per_page") !== "100" ||
           !/^[1-9][0-9]*$/.test(target.searchParams.get("page") ?? "") ||
           (match[2] === "next" &&

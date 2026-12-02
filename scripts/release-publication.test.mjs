@@ -289,6 +289,34 @@ test("publisher refuses uncertain pagination without following remote links", as
   ).resolves.toEqual({ githubReleaseAbsent: true, draftsChecked: true });
 });
 
+test("publisher accepts GitHub's pagination links by repository id", async () => {
+  // GitHub's own form: one release on page 1, then an empty page that links back.
+  const byId = (page, rel) =>
+    `<https://api.github.com/repositories/1123581321/releases?per_page=100&page=${page}>; rel="${rel}"`;
+  const mock = sequence(
+    missingRelease,
+    { status: 200, body: [released(1)] },
+    { status: 200, body: [], link: `${byId(1, "prev")}, ${byId(1, "last")}, ${byId(1, "first")}` },
+  );
+  await expect(
+    requireNoGitHubRelease("fixture/repo", "v1.2.3", token, mock.fetcher, { includeDrafts: true }),
+  ).resolves.toEqual({ githubReleaseAbsent: true, draftsChecked: true });
+  for (const path of [
+    "/repositories/0/releases",
+    "/repositories/12/tags",
+    "/repositories/x/releases",
+  ]) {
+    const bad = sequence(missingRelease, {
+      status: 200,
+      body: [],
+      link: `<https://api.github.com${path}?per_page=100&page=1>; rel="prev"`,
+    });
+    await expect(
+      requireNoGitHubRelease("fixture/repo", "v1.2.3", token, bad.fetcher, { includeDrafts: true }),
+    ).rejects.toThrow(/pagination/);
+  }
+});
+
 test("publisher also refuses an exact pending prerelease tag", async () => {
   const mock = sequence(missingRelease, {
     status: 200,
