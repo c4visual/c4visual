@@ -23,6 +23,7 @@ import {
   capabilityColumnCount,
   capabilityColumnPlan,
   flowColumns,
+  tallestColumns,
 } from "../src/layout/capability-columns";
 import {
   CAPABILITY_INSET,
@@ -240,6 +241,32 @@ describe("the flow of the domains into columns", () => {
       expect(columns.flat()).toEqual(heights.map((_, i) => i));
       for (const column of columns) expect(column.length).toBeGreaterThan(0);
     }
+  });
+
+  test("the tallest column for every count, from one table: as each count's flow, in n³/6 steps", () => {
+    // 60 domains of 60 to 700 px, the same every run
+    let seed = 7;
+    const heights = Array.from({ length: 60 }, () => {
+      seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648;
+      return 60 + (seed % 641);
+    });
+    const { tallest, steps } = tallestColumns(heights, 32);
+    expect(tallest).toHaveLength(heights.length);
+    for (let count = 1; count <= heights.length; count++) {
+      const columns = flowColumns(heights, count, 32);
+      const flowed = Math.max(
+        ...columns.map(
+          (column) =>
+            column.reduce((sum, position) => sum + (heights[position] ?? 0), 0) +
+            (column.length - 1) * 32,
+        ),
+      );
+      expect(tallest[count - 1], `${count} columns`).toBe(flowed);
+    }
+    // One table for every count: about n³/6 steps, where a flow per count took about n⁴/8.
+    const n = heights.length;
+    expect(steps).toBeLessThanOrEqual(n ** 3 / 6 + n ** 2);
+    expect(tallestColumns([], 32)).toEqual({ tallest: [], steps: 0 });
   });
 
   test("the column count: at least one, at most one per domain", () => {

@@ -58,8 +58,10 @@ export const LINEAGE_COLLAPSED_HEIGHT = 68;
 const GAP_MARGIN = 12;
 /** Between two channels. */
 const CHANNEL_STEP = 8;
-/** Between two label rows of one card. */
+/** Between two label rows of one card, and at least between two label rows of a gap. */
 const LABEL_ROW_STEP = 36;
+/** At least between the label boxes of two rows. */
+const LABEL_ROW_GAP = 8;
 
 export interface LineageLayoutOptions {
   readonly labelText?: LabelText;
@@ -324,7 +326,10 @@ function place(cards: readonly Card[], top: number, wish: (card: Card) => number
  * The lines from lane `gap` into lane `gap + 1`, grouped: loads by their DWH table and label (the
  * label on the line into the table), every other line by its source and label (on the line out
  * of it). A card with several groups gets as many label rows, `LABEL_ROW_STEP` apart around its
- * middle. Sorted by the anchor's height, then the label.
+ * middle. The rows of the gap then keep apart from the top down, those of neighbouring cards too
+ * (the cards stand only `LINEAGE_CARD_GAP` apart, whatever number of rows they need): each at
+ * least `LABEL_ROW_STEP` below the one above it, and its label box clear of that one's. Sorted by
+ * the anchor's height, then the label.
  */
 function lineGroups(
   edges: readonly ViewEdge[],
@@ -358,12 +363,26 @@ function lineGroups(
   const byAnchor = new Map<string, LineGroup[]>();
   for (const [, group] of [...groups].sort(([a], [b]) => compareStrings(a, b)))
     byAnchor.set(group.anchor, [...(byAnchor.get(group.anchor) ?? []), group]);
+  const placed: LineGroup[] = [];
   for (const [anchor, list] of byAnchor) {
     const card = cards.get(anchor);
     if (card === undefined) continue;
     const middle = mid(card);
-    for (const [index, group] of list.entries())
+    for (const [index, group] of list.entries()) {
       group.row = Math.round(middle + (index - (list.length - 1) / 2) * LABEL_ROW_STEP);
+      placed.push(group);
+    }
+  }
+  // From the top down (`placed` is in key order, so equal rows keep a stable order).
+  const sorted = placed
+    .map((group, index) => ({ group, index }))
+    .sort((a, b) => a.group.row - b.group.row || a.index - b.index)
+    .map(({ group }) => group);
+  for (const [index, group] of sorted.entries()) {
+    const above = sorted[index - 1];
+    if (above === undefined) continue;
+    const boxes = Math.ceil(((above.size?.height ?? 0) + (group.size?.height ?? 0)) / 2);
+    group.row = Math.max(group.row, above.row + Math.max(LABEL_ROW_STEP, boxes + LABEL_ROW_GAP));
   }
   return [...groups.values()].sort((a, b) => a.row - b.row || compareStrings(a.anchor, b.anchor));
 }
