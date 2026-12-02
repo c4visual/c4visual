@@ -553,6 +553,7 @@ test("the package exports exactly the documented runtime API", () => {
     "ValidationIssue",
     "WorkspaceFile",
     "WorkspaceResponse",
+    "WorkspaceSettingChangeSchema",
     "WritableRef",
     "WriteDepartmentTextSchema",
     "allowedTokenScopes",

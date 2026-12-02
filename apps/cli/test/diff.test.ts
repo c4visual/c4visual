@@ -32,7 +32,8 @@ let ids: Record<
   | "nestedBase"
   | "nestedRenamed"
   | "scales"
-  | "rescaled",
+  | "rescaled"
+  | "settings",
   string
 >;
 
@@ -93,6 +94,14 @@ beforeAll(async () => {
       message: renamedMessage(["element:erp -> element:sap"]),
     },
     scales: { branch: "topic/scales", parent: "base", upsert: { "catalog/scales.c4v": SCALES } },
+    settings: {
+      branch: "topic/settings",
+      parent: "base",
+      upsert: {
+        "c4visual.json":
+          '{ "dslVersion": "0", "defaultLocale": "en", "currency": "USD", "fiscalYearStart": 4 }\n',
+      },
+    },
     rescaled: {
       branch: "topic/scales",
       parent: "scales",
@@ -258,6 +267,27 @@ describe("diff", () => {
         { property: "lifecycle", change: "removed", before: ["plan", "active"] },
         { property: "t-shirt", change: "added", after: ["S", "M"] },
       ],
+    });
+  });
+
+  test("a workspace-only diff names and counts both changed settings", async () => {
+    const args = ["diff", ids.base, ids.settings, "company.git"];
+    const { stdout, code } = await cli(args);
+    expect(code).toBe(0);
+    expect(stdout.trimEnd().split("\n").slice(2)).toEqual([
+      '~ c4visual.json.currency: "EUR" → "USD"',
+      "~ c4visual.json.fiscalYearStart: 1 → 4",
+      "",
+      "Changes to the model: 0 added, 0 removed, 2 changed.",
+    ]);
+    expect(await diffJson(args)).toMatchObject({
+      changeCount: 2,
+      diff: {
+        workspaceSettings: [
+          { setting: "currency", before: "EUR", after: "USD" },
+          { setting: "fiscalYearStart", before: 1, after: 4 },
+        ],
+      },
     });
   });
 

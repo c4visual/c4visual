@@ -220,7 +220,7 @@ export {
   type SuccessStatus,
   ValidationIssue,
 } from "./descriptor";
-export { DiffSummarySchema } from "./edit-summaries";
+export { DiffSummarySchema, WorkspaceSettingChangeSchema } from "./edit-summaries";
 export {
   CommitEditsRequest,
   CommitEditsResponse,

@@ -99,6 +99,12 @@ export function diffSummaryText(line: DiffSummary, options: Pick<EditTextOptions
   if ("property" in line) {
     return options.t(`edit.diffSummary.${line.change}`, { property: line.property });
   }
+  if (line.change === "workspaceSettingChanged") {
+    return options.t(`edit.diffSummary.workspaceSettingChanged.${line.setting}`, {
+      before: line.before,
+      after: line.after,
+    });
+  }
   const kind = options.t(`elementKind.${kindKeyword(line.kind)}`, {
     ns: "enums",
     defaultValue: line.kind,

@@ -120,7 +120,7 @@ export type CompareResponse = z.infer<typeof CompareResponse>;
 
 /**
  * How many changes a diff holds: every added, removed and changed element (a rename once) and
- * every value scale that differs, so a diff with only a scale change counts 1.
+ * each changed value scale and each changed workspace setting.
  * Counts model changes only; CompareResponse adds structural diagram processes not already counted.
  */
 export function diffChangeCount(diff: {
@@ -128,11 +128,13 @@ export function diffChangeCount(diff: {
   readonly removed: readonly unknown[];
   readonly changed: readonly unknown[];
   readonly propertyScales?: readonly unknown[] | undefined;
+  readonly workspaceSettings?: readonly unknown[] | undefined;
 }): number {
   return (
     diff.added.length +
     diff.removed.length +
     diff.changed.length +
-    (diff.propertyScales?.length ?? 0)
+    (diff.propertyScales?.length ?? 0) +
+    (diff.workspaceSettings?.length ?? 0)
   );
 }

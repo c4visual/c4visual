@@ -1,6 +1,8 @@
 import type { RenamedKeys } from "./diagnostics-delta";
 import { compareElementKeys, compareStrings, type ElementKey, type OrgKey } from "./keys";
+import { fiscalYearStartOf } from "./measure-data";
 import type { CompanyModel, ElementKind, ModelElement } from "./model";
+import { currencyOf } from "./portfolio";
 
 /**
  * A model value as the diff reports it: plain JSON with object keys sorted and every provenance
@@ -98,6 +100,11 @@ export interface PropertyScaleChange {
   readonly after?: readonly string[];
 }
 
+/** An effective workspace setting that differs between the models. */
+export type WorkspaceSettingChange =
+  | { readonly setting: "currency"; readonly before: string; readonly after: string }
+  | { readonly setting: "fiscalYearStart"; readonly before: number; readonly after: number };
+
 /** The semantic diff of two models, by element key: each list sorted with `compareElementKeys`. */
 export interface ModelDiff {
   /** Keys only in `after` (not a renamed element's new key). */
@@ -112,6 +119,8 @@ export interface ModelDiff {
    * `@c4visual/api-contract`): a diff with only a scale change is not empty.
    */
   readonly propertyScales?: readonly PropertyScaleChange[];
+  /** Effective settings that differ, after resolving defaults. Absent when all agree. */
+  readonly workspaceSettings?: readonly WorkspaceSettingChange[];
 }
 
 export interface DiffOptions {
@@ -304,9 +313,28 @@ export function diff(
     if (next[key] === undefined) removed.push(entryOf(element));
   }
   const propertyScales = diffScales(before.propertyScales, after.propertyScales);
-  return propertyScales.length === 0
-    ? { added, removed, changed }
-    : { added, removed, changed, propertyScales };
+  const workspaceSettings: WorkspaceSettingChange[] = [];
+  const beforeCurrency = currencyOf(before);
+  const afterCurrency = currencyOf(after);
+  if (beforeCurrency !== afterCurrency) {
+    workspaceSettings.push({ setting: "currency", before: beforeCurrency, after: afterCurrency });
+  }
+  const beforeFiscal = fiscalYearStartOf(before);
+  const afterFiscal = fiscalYearStartOf(after);
+  if (beforeFiscal !== afterFiscal) {
+    workspaceSettings.push({
+      setting: "fiscalYearStart",
+      before: beforeFiscal,
+      after: afterFiscal,
+    });
+  }
+  return {
+    added,
+    removed,
+    changed,
+    ...(propertyScales.length === 0 ? {} : { propertyScales }),
+    ...(workspaceSettings.length === 0 ? {} : { workspaceSettings }),
+  };
 }
 
 /**

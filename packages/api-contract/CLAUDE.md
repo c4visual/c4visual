@@ -36,7 +36,7 @@ also holds the MCP draft tools' schemas (ADR-0022). It depends only on zod (4.x)
   `queryList` (`?x=a` and `?x=a&x=b` both parse to arrays).
 - **Don't re-model model types in zod.** Model payloads and value types are `z.custom<T>()` with
   a shallow check (`CompanyModelSchema`, `ModelElementSchema`, `DiagnosticSchema`,
-  `ModelDiffSchema`, `ElementKeySchema`, `OrgKeySchema`, `SeveritySchema`,
+  `ModelDiffSchema`, `WorkspaceSettingChangeSchema`, `ElementKeySchema`, `OrgKeySchema`, `SeveritySchema`,
   `DiagnosticCodeSchema`). Exception: authored inputs (`EditOperationSchema`,
   `ProcessDescriptionSchema`) are full strict schemas whose output type is tested equal to the
   model's with `expectTypeOf`; a new model edit variant fails `test/edits.test.ts` until added.

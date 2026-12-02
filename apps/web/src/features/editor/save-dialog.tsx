@@ -12,7 +12,7 @@ import { cn } from "../../lib/utils";
 import { useAudience } from "../../preferences/audience-provider";
 import { DeltaTable, deltaRows, MAX_DELTA_ROWS } from "../diagnostics/delta-table";
 import { type DiagnosticLabels, diagnosticLabels, diagnosticMessage } from "../diagnostics/render";
-import { FieldLine, ScaleLine } from "../proposals/field-row";
+import { FieldLine, ScaleLine, WorkspaceSettingsChanges } from "../proposals/field-row";
 import { fieldChangeKey, scaleChanges } from "../proposals/proposal-review";
 import { PROPOSALS_QUERY_KEY } from "../proposals/queries";
 import { findElement } from "../views/names";
@@ -444,7 +444,7 @@ function ModelChanges(props: {
   const { diff } = props.check;
   const groups = CHANGE_GROUPS.filter(([group]) => diff[group].length > 0);
   const scales = scaleChanges(diff);
-  if (groups.length === 0 && scales.length === 0) {
+  if (groups.length === 0 && scales.length === 0 && !diff.workspaceSettings?.length) {
     return <p className="text-[13px] text-text-3">{t("editor.save.elementsNone")}</p>;
   }
   return (
@@ -473,6 +473,7 @@ function ModelChanges(props: {
           </div>
         );
       })}
+      <WorkspaceSettingsChanges changes={diff.workspaceSettings} />
       {scales.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5" data-changes="propertyScales">
           <span className="mr-1 font-medium text-[13px]">

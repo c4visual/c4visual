@@ -151,6 +151,30 @@ describe("the element change list (scenario side list, upload preview, edit pane
     );
   }
 
+  test.each([
+    ["de", "Arbeitsbereichseinstellungen", "Januar → April"],
+    ["en", "Workspace settings", "January → April"],
+  ] as const)("a settings-only diff in %s lists old and new values", (locale, title, months) => {
+    const root = list(
+      {
+        added: [],
+        removed: [],
+        changed: [],
+        workspaceSettings: [
+          { setting: "currency", before: "EUR", after: "USD" },
+          { setting: "fiscalYearStart", before: 1, after: 4 },
+        ],
+      },
+      "keyuser",
+      locale,
+    );
+    const settings = root.querySelector("[data-workspace-settings]");
+    expect(settings?.textContent).toContain(title);
+    expect(settings?.textContent).toContain("EUR → USD");
+    expect(settings?.textContent).toContain(months);
+    expect(root.textContent).toBe(settings?.textContent);
+  });
+
   test("a diff with only a scale change is not “Keine Elemente geändert”: it names the property", () => {
     const root = list(SCALES_ONLY, "keyuser", "de");
     expect(root.textContent).not.toContain("Keine Elemente geändert.");

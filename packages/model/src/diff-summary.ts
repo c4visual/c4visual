@@ -5,6 +5,7 @@ import type {
   FieldChange,
   ModelDiff,
   PropertyScaleChange,
+  WorkspaceSettingChange,
 } from "./diff";
 import type { ElementKey } from "./keys";
 import type { CompanyModel, ElementKind, ModelElement } from "./model";
@@ -34,6 +35,7 @@ export const DIFF_SUMMARY_SCALE_CHANGES = ["scaleAdded", "scaleRemoved", "scaleC
 export const DIFF_SUMMARY_CHANGES = [
   ...DIFF_SUMMARY_ELEMENT_CHANGES,
   ...DIFF_SUMMARY_SCALE_CHANGES,
+  "workspaceSettingChanged",
 ] as const;
 
 export type DiffSummaryChange = (typeof DIFF_SUMMARY_CHANGES)[number];
@@ -74,7 +76,10 @@ export interface ScaleDiffSummary {
  * reader's locale. Of an element (`ElementDiffSummary`) or of a value scale (`ScaleDiffSummary`,
  * the lines with a `property`).
  */
-export type DiffSummary = ElementDiffSummary | ScaleDiffSummary;
+export type DiffSummary =
+  | ElementDiffSummary
+  | ScaleDiffSummary
+  | (WorkspaceSettingChange & { readonly change: "workspaceSettingChanged" });
 
 /**
  * A model diff in summary lines, in a fixed order: the added elements, the removed ones, then
@@ -136,6 +141,9 @@ export function summarizeDiff(
   }
   for (const scale of changes.propertyScales ?? []) {
     out.push({ change: SCALE_CHANGE[scale.change], property: scale.property });
+  }
+  for (const setting of changes.workspaceSettings ?? []) {
+    out.push({ change: "workspaceSettingChanged", ...setting });
   }
   return out;
 }

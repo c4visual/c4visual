@@ -8,9 +8,11 @@ import {
   fieldPathText,
   measureFilterText,
   type PropertyScaleChange,
+  type WorkspaceSettingChange,
 } from "@c4visual/model";
 import { Fragment, type ReactElement, type ReactNode } from "react";
 import { Trans, useTranslation } from "react-i18next";
+import { useLocale } from "../../i18n/use-locale";
 import { cn } from "../../lib/utils";
 import { useAudience } from "../../preferences/audience-provider";
 import type { DiagnosticLabels } from "../diagnostics/render";
@@ -623,4 +625,31 @@ function Value(props: {
         t("proposals.review.changes.value.complex")
       );
   }
+}
+
+/** Old and new effective settings, in every audience's comparison. */
+export function WorkspaceSettingsChanges(props: {
+  readonly changes: readonly WorkspaceSettingChange[] | undefined;
+}) {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
+  if (props.changes === undefined || props.changes.length === 0) return null;
+  const month = new Intl.DateTimeFormat(locale, { month: "long", timeZone: "UTC" });
+  const label = (value: string | number) =>
+    typeof value === "number" ? month.format(new Date(Date.UTC(2020, value - 1, 1))) : value;
+  return (
+    <div className="rounded-lg bg-surface-subtle px-3 py-2 text-[13px]" data-workspace-settings="">
+      <p className="mb-1 font-medium">{t("proposals.review.changes.workspaceSettings.title")}</p>
+      <dl className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-x-3 gap-y-1">
+        {props.changes.map(({ setting, before, after }) => (
+          <Fragment key={setting}>
+            <dt>{t(`proposals.review.changes.workspaceSettings.${setting}`)}</dt>
+            <dd className="text-text-2">
+              {label(before)} → {label(after)}
+            </dd>
+          </Fragment>
+        ))}
+      </dl>
+    </div>
+  );
 }

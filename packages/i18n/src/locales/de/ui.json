@@ -1623,6 +1623,10 @@
       "scaleAdded": "Werteskala „{{property}}“ hinzufügen",
       "scaleChanged": "Werteskala „{{property}}“ ändern",
       "scaleRemoved": "Werteskala „{{property}}“ entfernen",
+      "workspaceSettingChanged": {
+        "currency": "Währung des Arbeitsbereichs von {{before}} auf {{after}} ändern",
+        "fiscalYearStart": "Geschäftsjahresbeginn von Monat {{before}} auf Monat {{after}} verschieben"
+      },
       "stepAdded": "Schritt „{{step}}“ in {{name}} hinzufügen",
       "stepRemoved": "Schritt „{{step}}“ aus {{name}} entfernen",
       "stepRenamed": "Schritt „{{from}}“ in {{name}} in „{{step}}“ umbenennen"
@@ -5725,6 +5729,11 @@
         "none": "Keine Änderungen am Modell.",
         "order": "neue Reihenfolge",
         "propertyScale": "Werteskala",
+        "workspaceSettings": {
+          "currency": "Währung",
+          "fiscalYearStart": "Geschäftsjahresbeginn",
+          "title": "Arbeitsbereichseinstellungen"
+        },
         "removed": "Entfernt",
         "title": "Änderungen am Modell",
         "titleKeyUser": "Was sich ändert",

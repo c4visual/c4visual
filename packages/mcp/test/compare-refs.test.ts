@@ -35,7 +35,7 @@ const BEFORE = new Map([
 // MES added, ERP renamed, a second leading system for `material` (C4V-MD-002, an error), and a
 // value scale (no element: `diff.propertyScales`).
 const AFTER = new Map([
-  ["c4visual.json", CONFIG],
+  ["c4visual.json", '{ "dslVersion": "0", "currency": "USD" }\n'],
   ["catalog/scales.c4v", 'propertyScale criticality "niedrig", "hoch"\n'],
   ["catalog/systems.c4v", `${system("erp", "SAP ERP")}${system("mes", "MES")}`],
   ["catalog/material.c4v", 'masterData material "Material" {\n  leading erp\n  leading mes\n}\n'],
@@ -183,8 +183,11 @@ describe("compare_refs", () => {
     expect(fork.json.diff.propertyScales).toEqual([
       { property: "criticality", change: "added", after: ["niedrig", "hoch"] },
     ]);
+    expect(fork.json.diff.workspaceSettings).toEqual([
+      { setting: "currency", before: "EUR", after: "USD" },
+    ]);
     expect(fork.json.changeCount).toBe(
-      fork.json.diff.added.length + fork.json.diff.changed.length + 1,
+      fork.json.diff.added.length + fork.json.diff.changed.length + 2,
     );
     // Nothing empty: no `steps`.
     expect(fork.json).not.toHaveProperty("steps");
