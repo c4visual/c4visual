@@ -593,14 +593,18 @@ export class InterviewDraftService {
           continue;
         }
         // A lane of a drawn diagram is the lane of its steps' performer: every step the lane's
-        // performer performs gets the new one.
+        // performer performs gets the new one. A lane the DSL declares itself (`lane` with its
+        // performer, authored before the diagram was drawn) takes the new performer as well, so
+        // the redrawn diagram keeps that one lane instead of adding a second.
         const lane = drawn.description.lanes.find((item) => item.id === operation.lane);
         const process = (await model()).elements[operation.process];
+        const authored =
+          process?.kind === "process" && process.lanes.some((item) => item.id === operation.lane);
         const steps =
           lane === undefined || process?.kind !== "process"
             ? []
             : process.steps.filter((step) => step.performer === lane.performer);
-        if (steps.length === 0)
+        if (lane === undefined || (steps.length === 0 && !authored))
           throw new DraftRefusalError(
             {
               field: "operation.lane",
@@ -610,12 +614,17 @@ export class InterviewDraftService {
           );
         try {
           planned = await run({
-            operations: steps.map((step) => ({
-              op: "linkStep",
-              process: operation.process,
-              step: step.id,
-              performer: operation.performer,
-            })),
+            operations: [
+              ...(authored ? [operation] : []),
+              ...steps.map(
+                (step): InterviewOperation => ({
+                  op: "linkStep",
+                  process: operation.process,
+                  step: step.id,
+                  performer: operation.performer,
+                }),
+              ),
+            ],
           });
         } catch (error) {
           throw atBatchIndex(error, index);

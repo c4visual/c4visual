@@ -170,3 +170,67 @@ test("a lane the drawn diagram does not have is refused as that operation", asyn
   });
   expect(JSON.stringify(row.content.operations)).not.toContain("element:crm");
 });
+
+test("reassigning a lane the DSL declares keeps that one lane in the redrawn diagram", async () => {
+  const turns: unknown[][] = [
+    scriptedEvents([
+      {
+        name: "draft_operations",
+        input: {
+          operations: [
+            {
+              op: "addProcess",
+              department: "org:sales",
+              id: "quote",
+              name: "Quote",
+              steps: [{ id: "Send_quote", name: "Send quote" }],
+            },
+            { op: "linkStep", process: QUOTE, step: "Send_quote", performer: "role:sales.clerk" },
+            // An authored lane, before the diagram is drawn.
+            {
+              op: "setLanePerformer",
+              process: QUOTE,
+              lane: "Lane_desk",
+              performer: "role:sales.clerk",
+            },
+          ],
+        },
+      },
+      { name: "draw_process_diagram", input: { process: QUOTE } },
+    ]),
+    anthropicEvents(),
+    scriptedEvents([
+      {
+        name: "draft_operations",
+        input: {
+          operations: [
+            { op: "setLanePerformer", process: QUOTE, lane: "Lane_desk", performer: "org:sales" },
+          ],
+        },
+      },
+    ]),
+    anthropicEvents(),
+  ];
+  script = (index) => turns[index] ?? anthropicEvents();
+  expect((await s.turn({ text: "The clerk's desk sends each quote." })).kind).toBe("complete");
+  expect(toolResults(1)).toEqual([
+    { ok: true, data: { accepted: true, operations: 3 } },
+    { ok: true, data: { accepted: true, kind: "process" } },
+  ]);
+  const lanes = (xml: string | undefined) =>
+    [...(xml ?? "").matchAll(/<bpmn:lane id="([^"]+)"/g)].map((m) => m[1]);
+  expect(lanes((await s.current()).content.generatedBpmn[0]?.content)).toEqual(["Lane_desk"]);
+
+  expect((await s.turn({ text: "The whole department sends it." })).kind).toBe("complete");
+  expect(toolResults(3)).toEqual([{ ok: true, data: { accepted: true, operations: 1 } }]);
+  const row = await s.current();
+  const xml = row.content.generatedBpmn[0]?.content;
+  expect(lanes(xml)).toEqual(["Lane_desk"]);
+  expect(xml).toContain('name="Sales"');
+  const process = row.content.draft?.preview.elements.find((element) => element.key === QUOTE) as
+    | { lanes: { id: string; performer: string }[] }
+    | undefined;
+  expect(process?.lanes).toEqual([
+    expect.objectContaining({ id: "Lane_desk", performer: "org:sales" }),
+  ]);
+});

@@ -44,7 +44,7 @@ a binding cannot be drawn again; `draft_process` for a drawn process refuses ato
 its `addProcess` is earlier intent). An edit of a drawn process in a batch (`linkStep`,
 `removeStep`, `renameProcess`, `setLanePerformer`, a role rename its lanes show) never describes it
 again (that would declare it twice): its drawn segment goes, the operation changes the DSL process
-(`setLanePerformer` becomes a `linkStep` performer of each step its lane's performer performs) and
+(`setLanePerformer` becomes a `linkStep` performer of each step its lane's performer performs, and a lane the DSL declares itself takes the new performer too, so the redrawn diagram keeps that one lane) and
 the diagram is drawn anew, appended, once the batch's operations are planned; a refusal names the
 batch operation that asked (`batchIndex`, also for a described process). Refinement verifies the old binding,
 regenerates from its original-base prefix, replaces that segment and reindexes later segments.
