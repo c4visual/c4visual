@@ -5606,6 +5606,13 @@
         "checkedAgainst": "Ergebnis geprüft gegen {{target}}, Stand <commit>{{commit}}</commit>",
         "checking": "Wird geprüft …",
         "description": "{{target}} wird in den Vorschlag übernommen: ein Merge-Commit auf <mono>{{ref}}</mono>, kein Rebase.",
+        "discard": {
+          "description": "Ihre gewählten Fassungen und Bearbeitungen in diesem Dialog gehen verloren. Beim nächsten Öffnen beginnt er wieder bei den Konflikten, wie git sie zusammengeführt hat.",
+          "discard": "Verwerfen",
+          "keep": "Weiter bearbeiten",
+          "reloadDescription": "Ihre gewählten Fassungen und Bearbeitungen gehen verloren; der Dialog lädt die Konflikte des neuen Stands.",
+          "title": "Entscheidungen verwerfen?"
+        },
         "editLabel": "Zusammengeführte Fassung von {{path}}",
         "files": "Dateien",
         "gate": "Das Ergebnis wird beim Aktualisieren gegen {{target}}, Stand <commit>{{commit}}</commit> geprüft; neue Fehler verhindern es.",
@@ -5631,6 +5638,11 @@
         "markers": "Der Text enthält noch Konfliktmarker (Zeilen mit <<<<<<<, ||||||| oder >>>>>>>). So wird er nicht gespeichert.",
         "markersLeft_one": "In {{count}} Datei stehen noch Konfliktmarker: Aktualisieren geht erst, wenn sie entfernt sind.",
         "markersLeft_other": "In {{count}} Dateien stehen noch Konfliktmarker: Aktualisieren geht erst, wenn sie entfernt sind.",
+        "moved": {
+          "discard": "Verwerfen und neu laden",
+          "keep": "Meine Entscheidungen behalten",
+          "text": "<b>Der Stand hat sich geändert.</b> Seit Sie den Dialog geöffnet haben, hat sich {{ref}} oder {{target}} geändert. Ihre Entscheidungen beziehen sich noch auf den alten Stand; geprüft und aktualisiert wird erst, wenn Sie sie behalten oder verwerfen."
+        },
         "noConflicts": "Keine Konflikte mehr: „Aktualisieren“ übernimmt {{target}} ohne weitere Fragen.",
         "notUnicode": "{{path}} enthält Zeichen, die kein gültiger Unicode-Text sind, und lässt sich so nicht als UTF-8 speichern.",
         "notUnicodeLeft_one": "In {{count}} Datei stehen Zeichen, die kein gültiger Unicode-Text sind: Aktualisieren geht erst, wenn sie entfernt sind.",
@@ -5643,6 +5655,7 @@
           "target": "wird übernommen"
         },
         "reload": "Konflikte neu laden",
+        "reloadError": "<b>Die Konflikte ließen sich nicht neu laden.</b> Ihre Entscheidungen bleiben im Dialog; versuchen Sie es noch einmal.",
         "resolution": {
           "edit": "Im Vergleich bearbeiten",
           "merged": "Ergebnis der Zusammenführung",
@@ -5650,6 +5663,7 @@
           "target": "Fassung aus {{target}}"
         },
         "resolutionGroup": "Fassung für {{path}}",
+        "retry": "Erneut versuchen",
         "title": "Vorschlag #{{number}} aktualisieren",
         "unresolved": "Wählen Sie für jede Datei, die auf beiden Seiten geändert wurde, eine Fassung."
       },
@@ -5664,6 +5678,9 @@
         "notText": "<b><mono>{{path}}</mono> hat keinen Text zum Zusammenführen.</b> Eine Fassung ist eine Binärdatei oder ein symbolischer Link: Wählen Sie eine Fassung.",
         "notUnicode": "<b><mono>{{path}}</mono> enthält Zeichen, die kein gültiger Unicode-Text sind.</b> So lässt sich die Datei nicht als UTF-8 speichern.",
         "resolutionsStale": "<b>Die Konflikte haben sich geändert.</b> Laden Sie sie neu und entscheiden Sie noch einmal.",
+        "tooLarge": "<b>Die Fassungen sind zu groß für eine Aktualisierung.</b> Ein neuer Versuch ändert daran nichts: Bearbeiten Sie weniger im Vergleich.",
+        "tooLargeBytes": "<b>Die Fassungen sind zu groß für eine Aktualisierung (höchstens {{max}} MB).</b> Ein neuer Versuch ändert daran nichts: Bearbeiten Sie weniger im Vergleich, oder die Administration hebt die Grenze an.",
+        "tooManyFiles": "<b>Zu viele bearbeitete Dateien für eine Aktualisierung (höchstens {{max}}).</b> Ein neuer Versuch ändert daran nichts: Bearbeiten Sie weniger Dateien im Vergleich, oder die Administration hebt die Grenze an.",
         "unrelatedHistories": "<b>Keine gemeinsame Geschichte mit {{target}}.</b> Der Vorschlag lässt sich nicht aktualisieren.",
         "upToDate": "<b>Schon aktuell.</b> Der Vorschlag enthält den Stand von {{target}} bereits; die Seite zeigt jetzt die aktuelle Prüfung.",
         "wholeFile": "<b><mono>{{path}}</mono> ist ein Diagramm.</b> Es wird nicht als Text zusammengeführt: Wählen Sie eine Fassung."

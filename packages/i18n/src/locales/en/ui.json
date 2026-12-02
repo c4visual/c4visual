@@ -5606,6 +5606,13 @@
         "checkedAgainst": "Result checked against {{target}}, commit <commit>{{commit}}</commit>",
         "checking": "Checking …",
         "description": "{{target}} is merged into the proposal: one merge commit on <mono>{{ref}}</mono>, no rebase.",
+        "discard": {
+          "description": "The versions you chose and your edits in this dialog will be lost. When it opens again, it starts from the conflicts as git merged them.",
+          "discard": "Discard",
+          "keep": "Keep editing",
+          "reloadDescription": "The versions you chose and your edits will be lost; the dialog loads the conflicts of the new state.",
+          "title": "Discard your choices?"
+        },
         "editLabel": "Merged version of {{path}}",
         "files": "Files",
         "gate": "The update checks the result against {{target}} at <commit>{{commit}}</commit>; new errors prevent it.",
@@ -5631,6 +5638,11 @@
         "markers": "The text still holds conflict markers (lines with <<<<<<<, ||||||| or >>>>>>>). It is not saved like this.",
         "markersLeft_one": "{{count}} file still holds conflict markers: the update waits until they are removed.",
         "markersLeft_other": "{{count}} files still hold conflict markers: the update waits until they are removed.",
+        "moved": {
+          "discard": "Discard and reload",
+          "keep": "Keep my choices",
+          "text": "<b>The state has changed.</b> Since you opened the dialog, {{ref}} or {{target}} has changed. Your choices still refer to the old state; nothing is checked or updated until you keep or discard them."
+        },
         "noConflicts": "No conflicts any more: “Update” merges {{target}} without further questions.",
         "notUnicode": "{{path}} contains characters that are not valid Unicode text, so it cannot be saved as UTF-8.",
         "notUnicodeLeft_one": "{{count}} file holds characters that are not valid Unicode text: the update waits until they are removed.",
@@ -5643,6 +5655,7 @@
           "target": "taken over"
         },
         "reload": "Reload the conflicts",
+        "reloadError": "<b>The conflicts could not be reloaded.</b> Your choices stay in the dialog; try again.",
         "resolution": {
           "edit": "Edit side by side",
           "merged": "Merged result",
@@ -5650,6 +5663,7 @@
           "target": "Version from {{target}}"
         },
         "resolutionGroup": "Version for {{path}}",
+        "retry": "Try again",
         "title": "Update proposal #{{number}}",
         "unresolved": "Choose a version for every file that was changed on both sides."
       },
@@ -5664,6 +5678,9 @@
         "notText": "<b><mono>{{path}}</mono> has no text to merge.</b> One version is a binary file or a symbolic link: choose a version.",
         "notUnicode": "<b><mono>{{path}}</mono> contains characters that are not valid Unicode text.</b> It cannot be saved as UTF-8 like this.",
         "resolutionsStale": "<b>The conflicts have changed.</b> Reload them and decide again.",
+        "tooLarge": "<b>The versions are too large for an update.</b> Trying again changes nothing: edit less in the comparison.",
+        "tooLargeBytes": "<b>The versions are too large for an update (at most {{max}} MB).</b> Trying again changes nothing: edit less in the comparison, or an administrator raises the limit.",
+        "tooManyFiles": "<b>Too many edited files for an update (at most {{max}}).</b> Trying again changes nothing: edit fewer files in the comparison, or an administrator raises the limit.",
         "unrelatedHistories": "<b>No shared history with {{target}}.</b> The proposal cannot be updated.",
         "upToDate": "<b>Already up to date.</b> The proposal already contains the state of {{target}}; the page now shows the current check.",
         "wholeFile": "<b><mono>{{path}}</mono> is a diagram.</b> It is not merged as text: choose a version."
