@@ -114,6 +114,35 @@ describe("planOperation", () => {
     ).toEqual({ reason: "file_has_errors", params: { file: SYSTEMS } });
   });
 
+  test("fails with file_has_errors on a statement the parser recovered without its value", async () => {
+    const SALES = "departments/vertrieb/vertrieb.c4v";
+    const linked = await link({
+      [SALES]: [
+        'department vertrieb "Vertrieb" {',
+        '  measure m "M" {',
+        "    unit",
+        "    direction",
+        "    description",
+        "  }",
+        "}",
+        "",
+      ].join("\n"),
+    });
+    expect(linked.diagnostics.map(({ code }) => code)).toContain("C4V-SYN-001");
+    const operations: EditOperation[] = [
+      { op: "setMeasureField", measure: "measure:m", unit: "EUR" },
+      { op: "setMeasureField", measure: "measure:m", direction: "up" },
+      { op: "setMeasureField", measure: "measure:m", description: "Neu" },
+      { op: "setDescription", element: "measure:m", description: "Neu" },
+    ];
+    for (const operation of operations) {
+      expect(planOperation(linked, operation), operation.op).toEqual({
+        reason: "file_has_errors",
+        params: { file: SALES },
+      });
+    }
+  });
+
   test("setMeasureField plans every field of its closed list, the data links too", async () => {
     const linked = await link({
       "catalog/data.c4v":

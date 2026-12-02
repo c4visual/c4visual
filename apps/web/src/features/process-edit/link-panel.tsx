@@ -34,6 +34,7 @@ import type { Compiled } from "../views/compiled";
 import { dslPath, qualifiedName, type Translate } from "../views/names";
 import { usePlainT } from "../views/text";
 import { Chip, FINDING_CARD, Label, SEVERITY_TEXT } from "../views/ui/panel";
+import { unnamedLane } from "./diagram-names";
 import type { DrawingLane, DrawingTask } from "./drawing";
 import { mappedLane } from "./lane-roles";
 import type { LinkOptions, StepLinkValue } from "./link-options";
@@ -93,7 +94,9 @@ export function TaskLinks(props: {
         {technical && name !== undefined && <span className={PATH}>{id}</span>}
         {task?.lane !== undefined && (
           <p className="text-[13px] text-text-3">
-            {t("processEdit.link.lane", { name: task.lane.name ?? task.lane.id })}
+            {task.lane.name === undefined
+              ? unnamedLane(t, false)
+              : t("processEdit.link.lane", { name: task.lane.name })}
             {technical && <span className={cn("ml-2", PATH)}>{task.lane.id}</span>}
           </p>
         )}
@@ -344,7 +347,9 @@ export function LaneLinks(props: {
     <>
       <div className="flex flex-col gap-1">
         <Label>{t(lane.pool ? "processEdit.lane.pool" : "processEdit.lane.lane")}</Label>
-        <p className="font-semibold text-lg leading-6">{lane.name ?? lane.id}</p>
+        <p className="font-semibold text-lg leading-6">
+          {lane.name ?? (technical ? lane.id : unnamedLane(t, lane.pool))}
+        </p>
         {technical && lane.name !== undefined && <span className={PATH}>{lane.id}</span>}
       </div>
       <div className="flex flex-col gap-1.5">

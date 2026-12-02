@@ -29,10 +29,10 @@ import type { LinkedWorkspace } from "../../link.js";
 import { formulaOf } from "../../model-builder.js";
 import { referenceKey } from "../../names.js";
 import { REPORT_SYSTEM, statementPosition } from "../../reference-positions.js";
-import { statementsOf } from "../declarations.js";
+import { childrenOf, statementsOf } from "../declarations.js";
 import { editFailure, isEditFailure, type PlanResult } from "../failure.js";
 import { stringLiteral } from "../literals.js";
-import { type InsertAnchor, insertStatement, removeNodes } from "../primitives.js";
+import { type InsertAnchor, insertStatement, removeNodes, replaceNodes } from "../primitives.js";
 import type { ReferenceType } from "../reference-text.js";
 import { createWorkspaceEdit, type TextEdit } from "../text-edit.js";
 import { pathReferenceText, samePath, writtenPath } from "./field-path.js";
@@ -342,7 +342,9 @@ function dataLinkEdits(
  * One line per item (`by`, `where`): a line whose identity the items hold stays as written (the
  * first one per identity), every other line goes, and each missing item becomes a new line after
  * the last kept one, else at `anchor`, in the items' order. A line that does not resolve has no
- * identity (`undefined`) and is never kept.
+ * identity (`undefined`) and is never kept. Where a line goes right after the last kept one, or
+ * no line is kept, the new lines take the place of the first line that goes (`replaceNodes`), so
+ * an insertion never lands inside a removal (a one-line block `{ by a  by b }`).
  */
 export function lineEdits<S extends AstNode, T>(
   node: AstNode,
@@ -373,13 +375,16 @@ export function lineEdits<S extends AstNode, T>(
     if (isEditFailure(line)) return line;
     lines.push(line);
   }
-  const edits = removeNodes(removed);
-  if (lines.length > 0) {
-    const snippet =
-      lines.length === 1 ? (lines[0] ?? "") : lines.map((text) => ({ depth: 0, text }));
-    edits.push(...insertStatement(node, snippet, last === undefined ? anchor : { after: last }));
-  }
-  return edits;
+  if (lines.length === 0) return removeNodes(removed);
+  // The line that goes where the new lines belong: the first one, or the one after the last kept.
+  const children = childrenOf(node);
+  const next = last === undefined ? removed[0] : children[children.indexOf(last) + 1];
+  if (next !== undefined && removed.includes(next as S)) return replaceNodes(removed, lines, next);
+  const snippet = lines.length === 1 ? (lines[0] ?? "") : lines.map((text) => ({ depth: 0, text }));
+  return [
+    ...removeNodes(removed),
+    ...insertStatement(node, snippet, last === undefined ? anchor : { after: last }),
+  ];
 }
 
 /** A path's identity in a list (each path once). */

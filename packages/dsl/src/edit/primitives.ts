@@ -40,6 +40,14 @@ export function statementAnchor(
   return anchor === undefined ? "start" : { after: anchor };
 }
 
+/** Options of `insertStatement`. */
+export interface InsertOptions {
+  /** Open a one-line block for the new text (nested-declaration planners). */
+  readonly multilineBlock?: boolean;
+  /** The text between a one-line snippet and its neighbour on a shared line (default " "). */
+  readonly separator?: string;
+}
+
 /**
  * Inserts a statement (or a nested declaration) into `block` at `anchor` (default:
  * `statementAnchor(block)`). On its own line in a multi-line block, with the indentation of the
@@ -49,12 +57,14 @@ export function statementAnchor(
  * comments above a child stay above it. `multilineBlock` opts nested-declaration planners into
  * opening a one-line block: its children and closing brace get separate lines, without changing
  * existing child text or the anchoring rule. Ordinary statement insertion stays inline.
+ * `separator` is the text between a one-line snippet and its neighbour on a shared line (default
+ * one space; a one-line column's two spaces, as the example writes it).
  */
 export function insertStatement(
   block: AstNode,
   snippet: Snippet,
   anchor: InsertAnchor = statementAnchor(block),
-  options: { readonly multilineBlock?: boolean } = {},
+  options: InsertOptions = {},
 ): TextEdit[] {
   const braces = bracesOf(block);
   if (braces === undefined) return expandDeclaration(block, snippet);
@@ -81,6 +91,7 @@ export function insertStatement(
   const text = snippetLines(snippet)
     .map((line) => line.text)
     .join("");
+  const separator = options.separator ?? " ";
 
   if (
     options.multilineBlock &&
@@ -127,7 +138,7 @@ export function insertStatement(
         ? [insert(source, at, source.eol + rendered)]
         : [insert(source, at, rendered + source.eol)];
     }
-    if (!isMultiline(snippet)) return [insert(source, span.end, ` ${text}`)];
+    if (!isMultiline(snippet)) return [insert(source, span.end, `${separator}${text}`)];
     const next = source.skipSpaces(span.end);
     const nextIndent = next === braces.close.offset ? blockIndent : layout.indent;
     return [replace(source, span.end, next, source.eol + rendered + source.eol + nextIndent)];
@@ -139,7 +150,7 @@ export function insertStatement(
   if (source.startsLine(start)) {
     return [insert(source, source.lineStart(source.lineAt(start)), rendered + source.eol)];
   }
-  if (!isMultiline(snippet)) return [insert(source, start, `${text} `)];
+  if (!isMultiline(snippet)) return [insert(source, start, `${text}${separator}`)];
   const previous = source.skipSpacesBack(start);
   return [replace(source, previous, start, source.eol + rendered + source.eol + layout.indent)];
 }
@@ -240,6 +251,14 @@ export interface RemoveOptions {
    * or missing; else the blank line below goes if the line above is a `{` line or missing.
    */
   readonly blankLines?: "collapse";
+  /**
+   * `removeNodes` in a one-line block (`{ key  datatype "X" }`): the separators between the
+   * children that stay stay as written (a removed child takes the spaces after it, a run up to
+   * the closing brace the spaces before it), and a block left without children loses its braces
+   * with the spaces before `{` (`column a "A" { key }` → `column a "A"`), unless a comment stays
+   * in it. Without effect for nodes of another block.
+   */
+  readonly oneLineBlock?: "compact";
 }
 
 /**
@@ -269,6 +288,10 @@ export function removeNode(node: AstNode, options: RemoveOptions = {}): TextEdit
 export function removeNodes(nodes: readonly AstNode[], options: RemoveOptions = {}): TextEdit[] {
   const [first] = nodes;
   if (first === undefined) return [];
+  if (options.oneLineBlock === "compact") {
+    const compact = compactRemoval(nodes);
+    if (compact !== undefined) return compact;
+  }
   const source = sourceTextOf(first);
   const spans = nodes.map(spanOf).sort((a, b) => a.start - b.start || a.end - b.end);
   const runs: { readonly span: Span; readonly removed: Span }[] = [];
@@ -286,6 +309,42 @@ export function removeNodes(nodes: readonly AstNode[], options: RemoveOptions = 
     runs.push({ span: run, removed });
   }
   return runs.map(({ removed }) => replace(source, removed.start, removed.end, ""));
+}
+
+/**
+ * `removeNodes` with `oneLineBlock: "compact"` when every node is a child of one one-line block;
+ * `undefined` otherwise (the ordinary removal applies).
+ */
+function compactRemoval(nodes: readonly AstNode[]): TextEdit[] | undefined {
+  const block = nodes[0]?.$container;
+  if (block === undefined || nodes.some((node) => node.$container !== block)) return undefined;
+  const braces = bracesOf(block);
+  if (braces === undefined) return undefined;
+  const source = sourceTextOf(block);
+  if (source.lineAt(braces.open.offset) !== source.lineAt(braces.close.offset)) return undefined;
+  const gone = new Set<AstNode>(nodes);
+  const children = childrenOf(block)
+    .map((child) => ({ child, span: spanOf(child) }))
+    .sort((a, b) => a.span.start - b.span.start);
+  if (children.every(({ child }) => gone.has(child))) {
+    if (source.commentsIn(braces.open.end, braces.close.offset).length > 0) return undefined;
+    return [replace(source, source.skipSpacesBack(braces.open.offset), braces.close.end, "")];
+  }
+  // The run of removed children up to the closing brace takes the spaces before it.
+  let trailing = children.length;
+  while (trailing > 0 && gone.has((children[trailing - 1] as { child: AstNode }).child)) {
+    trailing -= 1;
+  }
+  const edits = children
+    .slice(0, trailing)
+    .filter(({ child }) => gone.has(child))
+    .map(({ span }) => replace(source, span.start, source.skipSpaces(span.end), ""));
+  const runStart = children[trailing]?.span;
+  const runEnd = children.at(-1)?.span;
+  if (runStart !== undefined && runEnd !== undefined) {
+    edits.push(replace(source, source.skipSpacesBack(runStart.start), runEnd.end, ""));
+  }
+  return edits;
 }
 
 /** The text that removing `span` (one node or a run of them) removes, see `removeNode`. */
@@ -317,8 +376,11 @@ function removal(source: SourceText, span: Span, options: RemoveOptions): Span {
  * fields where the `attributes` statement stood.
  */
 export function replaceNode(node: AstNode, snippet: Snippet): TextEdit[] {
-  const source = sourceTextOf(node);
-  const span = spanOf(node);
+  return replaceSpan(sourceTextOf(node), spanOf(node), snippet);
+}
+
+/** `replaceNode` for the text of one node or a run of them (`span`). */
+function replaceSpan(source: SourceText, span: Span, snippet: Snippet): TextEdit[] {
   if (source.startsLine(span.start)) {
     const indent = source.indentationAt(span.start);
     const layout = { indent, unit: source.unit, eol: source.eol };
@@ -334,11 +396,61 @@ export function replaceNode(node: AstNode, snippet: Snippet): TextEdit[] {
 }
 
 /**
+ * Replaces several statements of one block with new lines (`lines.length >= 1`): the lines take
+ * the place of `at` (one of `nodes`, default the first in the text) and the other nodes go. In
+ * a one-line block several lines open the block (`openOneLineBlock`); otherwise `at`, with the
+ * nodes beside it that only spaces separate from it (`manual reads a`), is replaced as
+ * `replaceNode` replaces a node, and the others go as `removeNodes` removes them, so the edits
+ * never overlap. A planner that writes a field's new statements where its old ones stood uses it
+ * (`attributesToFields`, a measure's `by` and `where`, a step's statements).
+ */
+export function replaceNodes(
+  nodes: readonly AstNode[],
+  lines: readonly string[],
+  at?: AstNode,
+): TextEdit[] {
+  const sorted = [...nodes].sort((a, b) => spanOf(a).start - spanOf(b).start);
+  const place = at ?? sorted[0];
+  if (place === undefined || !sorted.includes(place)) {
+    throw new Error("replaceNodes needs the node to replace among the nodes");
+  }
+  if (lines.length === 0) throw new RangeError("replaceNodes needs at least one line");
+  if (lines.length > 1 && place.$container !== undefined) {
+    const rest = sorted.filter((node) => node !== place);
+    const opened = openOneLineBlock(
+      place.$container,
+      new Map<AstNode, readonly string[]>([
+        [place, lines],
+        ...rest.map((node): [AstNode, readonly string[]] => [node, []]),
+      ]),
+    );
+    if (opened !== undefined) return opened;
+  }
+  const snippet: Snippet =
+    lines.length === 1 ? (lines[0] ?? "") : lines.map((text) => ({ depth: 0, text }));
+  // The run around `at`: neighbours on its line that only spaces separate from it.
+  const source = sourceTextOf(place);
+  const spans = sorted.map(spanOf);
+  let first = sorted.indexOf(place);
+  let last = first;
+  const touching = (a: Span | undefined, b: Span | undefined) =>
+    a !== undefined && b !== undefined && source.skipSpaces(a.end) === b.start;
+  while (touching(spans[first - 1], spans[first])) first -= 1;
+  while (touching(spans[last], spans[last + 1])) last += 1;
+  const run = { start: (spans[first] as Span).start, end: (spans[last] as Span).end };
+  const others = sorted.filter((_, index) => index < first || index > last);
+  return [...replaceSpan(source, run, snippet), ...removeNodes(others)];
+}
+
+/**
  * Rewrites a one-line block (`{ a b c }`) as a multi-line one in a single edit: every child on its
  * own line one unit deeper than the block's line, the closing brace on its own line. A child in
  * `replacements` is replaced by those lines (none: it goes), the others keep their text.
- * `undefined` when the block is not a one-line block with braces (the caller falls back to
- * `replaceNode`, `removeNodes`).
+ * Comments between the braces stay
+ * (one-line blocks hold only block comments): one in front of the first child stays in front of
+ * the first line, any other stays at the end of the line before it, as `insertStatement` keeps
+ * them when it opens a block. `undefined` when the block is not a one-line block with braces
+ * (the caller falls back to `replaceNode`, `removeNodes`).
  */
 export function openOneLineBlock(
   block: AstNode,
@@ -350,10 +462,36 @@ export function openOneLineBlock(
   if (source.lineAt(braces.open.offset) !== source.lineAt(braces.close.offset)) return undefined;
   const blockIndent = source.indentationAt(spanOf(block).start);
   const indent = blockIndent + source.unit;
-  const lines = childrenOf(block).flatMap((child) => {
+  const lines: string[] = [];
+  // A comment waiting for the first line (written before the first line there is).
+  let opening = "";
+  /** The comments of the text between two offsets, as written between them, or "". */
+  const commentsBetween = (start: number, end: number) => {
+    const comments = source.commentsIn(start, end);
+    const first = comments[0];
+    const last = comments.at(-1);
+    return first === undefined || last === undefined
+      ? ""
+      : source.text.slice(first.start, last.end);
+  };
+  const keep = (comment: string) => {
+    if (comment === "") return;
+    if (lines.length === 0) opening = opening === "" ? comment : `${opening} ${comment}`;
+    else lines[lines.length - 1] += ` ${comment}`;
+  };
+  let previous = braces.open.end;
+  for (const child of childrenOf(block)) {
     const span = spanOf(child);
-    return replacements.get(child) ?? [source.text.slice(span.start, span.end)];
-  });
+    keep(commentsBetween(previous, span.start));
+    previous = span.end;
+    const own = source.text.slice(span.start, span.end);
+    for (const line of replacements.get(child) ?? [own]) {
+      lines.push(opening === "" ? line : `${opening} ${line}`);
+      opening = "";
+    }
+  }
+  keep(commentsBetween(previous, braces.close.offset));
+  if (opening !== "") lines.push(opening);
   const body = lines.map((line) => indent + line + source.eol).join("");
   return [replace(source, braces.open.end, braces.close.offset, source.eol + body + blockIndent)];
 }
@@ -477,10 +615,31 @@ export function replaceListItems(
     if (before !== undefined) return [insert(source, before.end, separator + added)];
     return [insert(source, head.offset, added + separator)];
   }
-  if (added !== "") return [replace(source, first.offset, last.end, added)];
-  // Only removed items (others stay): as `removeListItems` removes them.
   const indices = removed.map((_, offset) => prefix + offset);
-  return removeListItems(statement, property, indices);
+  if (added === "") {
+    // Only removed items (others stay): as `removeListItems` removes them.
+    return removeListItems(statement, property, indices);
+  }
+  if (source.commentsIn(first.offset, last.end).length === 0) {
+    return [replace(source, first.offset, last.end, added)];
+  }
+  // Comments between the items stay: item by item, the separators and comments as written;
+  // surplus old items go as `removeListItems` removes them, surplus new ones follow the last.
+  const texts = items.slice(prefix, items.length - suffix);
+  const paired = Math.min(removed.length, texts.length);
+  const edits: TextEdit[] = [];
+  for (let index = 0; index < paired; index++) {
+    const node = removed[index] as CstNode;
+    const text = texts[index] as string;
+    if (node.text !== text) edits.push(replace(source, node.offset, node.end, text));
+  }
+  if (removed.length > paired) {
+    edits.push(...removeListItems(statement, property, indices.slice(paired)));
+  } else if (texts.length > paired) {
+    const end = (removed[paired - 1] as CstNode).end;
+    edits.push(insert(source, end, separator + texts.slice(paired).join(separator)));
+  }
+  return edits;
 }
 
 /**

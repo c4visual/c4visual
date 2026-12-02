@@ -31,7 +31,7 @@ import { PROPOSALS_QUERY_KEY } from "../proposals/queries";
 import { nameOf, qualifiedName } from "../views/names";
 import { usePlainT } from "../views/text";
 import { Chip } from "../views/ui/panel";
-import { flowsSentence, messageFlowsSentence, nodeName } from "./diagram-names";
+import { flowsSentence, messageFlowsSentence, typeName, unnamedLane } from "./diagram-names";
 import { idMarks } from "./diagram-sentence";
 import {
   diagramChanges,
@@ -449,8 +449,10 @@ function GateNote(props: { readonly preparation: Preparation; readonly labels: D
 }
 
 /**
- * A flow node's name as drawn, else its step's, else the id (Expert) or, for a task, "ohne Namen";
- * an unnamed event or gateway is its type ("Endereignis"), as the flow sentence names it.
+ * A flow node's, lane's or pool's name as drawn, else its step's, else the id (Expert) or what it
+ * is: a task "Aufgabe ohne Namen", an event or gateway its type ("Endereignis", as the flow
+ * sentence names it), a lane "Unbenannte Lane", a pool "Unbenannter Pool". `unnamed` is the
+ * latter for an id whatever its name (a side of a rename); `laneChip` a lane as "Lane <name>".
  */
 function useNodeName(ready: PreparedProcessSave, technical: boolean) {
   const { t } = useTranslation();
@@ -458,26 +460,35 @@ function useNodeName(ready: PreparedProcessSave, technical: boolean) {
   const nodes = new Map<string, BpmnFlowNode>();
   for (const node of ready.before.document?.flowNodes ?? []) nodes.set(node.id, node);
   for (const node of ready.after.document?.flowNodes ?? []) nodes.set(node.id, node);
-  const lanes = new Map<string, string | undefined>();
+  const lanes = new Map<string, { readonly name?: string; readonly pool: boolean }>();
   for (const document of [ready.before.document, ready.after.document]) {
-    for (const pool of document?.participants ?? []) lanes.set(pool.id, pool.name);
-    for (const lane of document?.lanes ?? []) lanes.set(lane.id, lane.name);
+    for (const { id, name } of document?.participants ?? []) {
+      lanes.set(id, { ...(name === undefined ? {} : { name }), pool: true });
+    }
+    for (const { id, name } of document?.lanes ?? []) {
+      lanes.set(id, { ...(name === undefined ? {} : { name }), pool: false });
+    }
   }
   const steps = new Map<string, ProcessStep>();
   for (const step of ready.orphaned.process?.steps ?? []) steps.set(step.id, step);
   for (const step of ready.before.process?.steps ?? []) steps.set(step.id, step);
   for (const step of ready.after.process?.steps ?? []) steps.set(step.id, step);
+  const unnamed = (id: string): string => {
+    if (technical) return id;
+    const node = nodes.get(id);
+    if (node !== undefined && !node.task) return typeName(plain, node.type);
+    const lane = node === undefined ? lanes.get(id) : undefined;
+    return lane === undefined ? t("processEdit.link.unnamed") : unnamedLane(plain, lane.pool);
+  };
+  const lane = (id: string) => lanes.get(id)?.name ?? unnamed(id);
   return {
-    node: (id: string) => {
-      const node = nodes.get(id);
-      const name = node?.name ?? steps.get(id)?.name ?? lanes.get(id);
-      if (name !== undefined) return name;
-      if (technical) return id;
-      return node !== undefined && !node.task
-        ? nodeName(plain, node)
-        : t("processEdit.link.unnamed");
-    },
-    lane: (id: string) => lanes.get(id) ?? (technical ? id : t("processEdit.link.unnamed")),
+    node: (id: string) => nodes.get(id)?.name ?? steps.get(id)?.name ?? lane(id),
+    lane,
+    unnamed,
+    laneChip: (id: string) =>
+      lanes.get(id)?.name === undefined && !technical
+        ? unnamed(id)
+        : t("processEdit.link.lane", { name: lane(id) }),
   };
 }
 
@@ -508,7 +519,8 @@ function DiagramGroupRow(props: {
  * geändert (the review's change kinds), Verschoben, from the loaded `.bpmn` to the
  * drawing, then a sentence when sequence flows changed that names each by its ends,
  * in Expert mode each end with its BPMN id, and the same sentence for the
- * message flows between pools; only the layout changed says so.
+ * message flows between pools; a sentence when a flow's label, an event's attachment or a
+ * sub-process membership changed (`unlisted`); only the layout changed says so.
  * A new diagram compares with its template, and says so when nothing was drawn.
  */
 function DiagramList(props: { readonly ready: PreparedProcessSave; readonly technical: boolean }) {
@@ -554,8 +566,8 @@ function DiagramList(props: { readonly ready: PreparedProcessSave; readonly tech
           {changes.renamed.map((rename, index) => (
             <span key={rename.id} className="text-[13px] text-text-2">
               {index > 0 && "; "}
-              {rename.before ?? t("processEdit.link.unnamed")} →{" "}
-              {rename.after ?? t("processEdit.link.unnamed")}
+              {rename.before ?? names.unnamed(rename.id)} →{" "}
+              {rename.after ?? names.unnamed(rename.id)}
             </span>
           ))}
         </div>
@@ -572,6 +584,11 @@ function DiagramList(props: { readonly ready: PreparedProcessSave; readonly tech
           {messageMarks.render(
             messageFlowsSentence(plain, changes.messageFlows, messageMarks.write),
           )}
+        </p>
+      )}
+      {changes.unlisted && (
+        <p className="text-[13px] text-text-2" data-changes="unlisted">
+          {t("processEdit.saveDialog.diagramUnlisted")}
         </p>
       )}
     </div>
@@ -691,9 +708,7 @@ function LinkList(props: { readonly ready: PreparedProcessSave; readonly technic
       ))}
       {lanes.map((change) => (
         <li key={`lane:${change.id}`} className="flex flex-wrap items-center gap-1.5">
-          <Chip className={cn(props.technical && "font-mono")}>
-            {t("processEdit.link.lane", { name: names.lane(change.id) })}
-          </Chip>
+          <Chip className={cn(props.technical && "font-mono")}>{names.laneChip(change.id)}</Chip>
           <span className="text-[13px] text-text-2">
             {change.after === undefined
               ? t("processEdit.saveDialog.laneRoleNone")

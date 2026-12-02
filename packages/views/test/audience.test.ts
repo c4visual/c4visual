@@ -5,6 +5,7 @@ import {
   type LandscapeRequest,
 } from "@c4visual/views";
 import { describe, expect, test } from "vitest";
+import { asset, model, site, system, zone } from "./builders";
 import { exampleDiagnostics, exampleModel, exampleStepSequences } from "./example";
 import { journey, landscape } from "./request";
 
@@ -122,6 +123,27 @@ describe("audience presets", () => {
     expect(view("keyUser").nodes.filter((node) => node.kind === "asset")).toHaveLength(5);
   });
 
+  test("Management counts every asset that passes a filter its zone fails, and draws none", () => {
+    // Tags are judged per element: the zone fails the tag filter, its assets pass it.
+    const data = model(
+      site("werk"),
+      zone("halle", { site: "werk" }),
+      asset("presse", { zone: "halle", tags: ["ot"] }),
+      asset("roboter", { zone: "halle", tags: ["ot"] }),
+      asset("waage", { zone: "halle", tags: ["ot"] }),
+    );
+    const graph = deriveView(
+      data,
+      landscape({ audience: "management", filters: { tags: ["ot"] } }),
+      [],
+    );
+    expect(graph.nodes.filter((node) => node.kind === "asset")).toEqual([]);
+    expect(graph.nodes.map((node) => node.id)).toContain("element:halle");
+    expect(
+      graph.badges.filter((badge) => badge.kind === "collapsed").map((badge) => badge.count),
+    ).toEqual([3]);
+  });
+
   test("Experts also see the transaction data a system creates", () => {
     const origins = (audience: Audience) =>
       view(audience, erpContext)
@@ -180,6 +202,20 @@ describe("audience presets", () => {
       ["finding", "badge:edge:interface:einkauf.erp_bewertung:C4V-IF-002"],
       ["finding", "badge:edge:interface:einkauf.erp_bewertung:C4V-LOC-001"],
     ]);
+  });
+
+  test("a partial model never folds an asset into a system mistaken for a zone", () => {
+    const erp = system("erp");
+    const press = asset("press", { zone: "erp", tags: ["ot"] });
+    const graph = deriveView(
+      model(erp, press),
+      landscape({ audience: "management", filters: { tags: ["ot"] } }),
+      [],
+    );
+    expect(graph.nodes.some((node) => node.element === press.key)).toBe(true);
+    expect(
+      graph.badges.some((badge) => badge.kind === "collapsed" && badge.target === erp.key),
+    ).toBe(false);
   });
 
   test("Experts see technical details: ids, levels, protocols, formats, triggers, middleware", () => {

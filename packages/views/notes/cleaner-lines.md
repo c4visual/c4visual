@@ -31,8 +31,9 @@ Runs in `deriveView` on every view type after the change overlay and collapsed g
 `labelOnDemand`. Edges whose drawn ends are the same two items, in either direction, with the same
 look (`lookOf`: kind, finding tone error / warning, manual status, comparison `change`) become one
 edge, as a collapsed group's bundle: `elements` the union, `label` `{ text: count }`,
-`bundle.count` (the interfaces of an interface bundle, else the edges; a collapsed group's bundle
-counts its own count), `bundle.edges` (the ids of the edges it stands for, sorted), the direction
+`bundle.count` (`bundleCount`: the live interfaces of an interface bundle, else, and when all are
+ghosts of removed interfaces, the edges; a collapsed group's bundle counts its own count; one
+builder, `bundleOf`, for both), `bundle.edges` (the ids of the edges it stands for, sorted), the direction
 most of its edges take, `bidirectional` when they go both ways, the status every interface has
 (`bundleStatus`), the highest severity, one `findings` badge (`findingsBadge`), the common change
 (`bundleChange`), no details. It keeps the id of its first edge (by id): a selection of or link to

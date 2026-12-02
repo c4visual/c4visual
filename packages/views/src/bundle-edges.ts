@@ -1,7 +1,7 @@
-import { type CompanyModel, compareElementKeys } from "@c4visual/model";
+import type { CompanyModel } from "@c4visual/model";
 import { compareStrings } from "./compare";
-import { compact, legendOf, maxSeverity } from "./graph-builder";
-import { bundleChange, bundleStatus, findingsBadge } from "./landscape/collapse";
+import { legendOf } from "./graph-builder";
+import { bundleOf } from "./landscape/collapse";
 import type { ViewBadge, ViewEdge, ViewGraph, ViewNode } from "./types";
 
 /**
@@ -70,11 +70,12 @@ function lookOf(edge: ViewEdge): string {
 /**
  * The graph with the edges between the same two drawn boxes of the same look bundled into one
  * (`drawnEnds` above). A bundle keeps the id of the first of its edges (by id) and names them all
- * (`bundle.edges`); its `bundle.count` is the interfaces of an
- * `interface` bundle, else the edges (a bundle of collapsed groups counts as its count). It points
- * from the end most of its edges start at, is `bidirectional` when they run both ways, has a status
- * only when every interface (edge) behind it has it, the highest severity and one `findings` badge
- * of its edges, their common change, and no details. A single edge stays as it is.
+ * (`bundle.edges`) and is built as collapsed groups build theirs (`bundleOf`): its `bundle.count`
+ * is the live interfaces of an `interface` bundle, else the edges (a bundle of collapsed groups
+ * counts as its count; `bundleCount`). It points from the end most of its edges start at, is
+ * `bidirectional` when they run both ways, has a status only when every interface (edge) behind it
+ * has it, the highest severity and one `findings` badge of its edges, their common change, and no
+ * details. A single edge stays as it is.
  */
 export function bundleEdges(graph: ViewGraph, model: CompanyModel): ViewGraph {
   if (graph.edges.length < 2) return graph;
@@ -101,44 +102,15 @@ export function bundleEdges(graph: ViewGraph, model: CompanyModel): ViewGraph {
   const badges: ViewBadge[] = graph.badges.filter((badge) => !replaced.has(badge.target));
   const bundled: ViewEdge[] = [];
   for (const { first, second, edges } of bundles) {
-    const sample = edges[0] as ViewEdge;
     // The first of its edges (by id) lends the line its id: a selection of that edge, or a link
     // to it, finds the line; the others find it through `bundle.edges` (`drawnItem`).
-    const id = sample.id;
-    const forward = edges.filter((edge) => ends(edge).source === first).length;
-    const [source, target] = forward * 2 >= edges.length ? [first, second] : [second, first];
-    const elements = [...new Set(edges.flatMap((edge) => edge.elements))].sort(compareElementKeys);
-    const count =
-      sample.kind === "interface"
-        ? elements.filter((key) => model.elements[key]?.kind === "interface").length || edges.length
-        : edges.reduce((sum, edge) => sum + (edge.bundle?.count ?? 1), 0);
-    const findings = findingsBadge(
-      id,
-      edges.flatMap((edge) => badgesOf.get(edge.id) ?? []),
-    );
+    const { edge, findings } = bundleOf(model, (edges[0] as ViewEdge).id, [first, second], edges, {
+      sourceOf: (edge) => ends(edge).source,
+      badgesOf,
+      listEdges: true,
+    });
     if (findings !== undefined) badges.push(findings);
-    bundled.push(
-      compact({
-        id,
-        kind: sample.kind,
-        source,
-        target,
-        elements,
-        label: { text: String(count) },
-        bidirectional:
-          edges.some((edge) => edge.bidirectional) || (forward > 0 && forward < edges.length),
-        status: bundleStatus(model, sample.kind, edges, elements),
-        severity: maxSeverity(
-          edges.flatMap((edge) => (edge.severity === undefined ? [] : [edge.severity])),
-        ),
-        change: bundleChange(edges),
-        details: {},
-        bundle: {
-          count,
-          edges: edges.flatMap((edge) => edge.bundle?.edges ?? [edge.id]).sort(compareStrings),
-        },
-      }),
-    );
+    bundled.push(edge);
   }
   const edges = [...graph.edges.filter((edge) => !replaced.has(edge.id)), ...bundled].sort(byId);
   return {

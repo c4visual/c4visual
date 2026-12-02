@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, test } from "vitest";
 import { type LinkedWorkspace, planOperation } from "../src/index.js";
 import { roundTrip } from "./edit-helpers.js";
 import { fieldOf, findings, planned } from "./field-edit-helpers.js";
+import { measureOf } from "./kpi-edit-helpers.js";
 import { link } from "./link-helpers.js";
 
 // Promote and map of local data carry its fields (ADR-0022 update 2026-11-28): a promoted
@@ -175,5 +176,231 @@ describe("promote and map of local data with fields", () => {
       reason: "depends_on_local",
       params: { element: "field:besuch.liste", local: "data:vertrieb.liste" },
     });
+  });
+});
+
+// A department's KPI on its local data names the local's fields with the object's path (`from`,
+// a path's start) and the local as a line's header (`<line>.<header>`). A map writes the
+// target's paths there; a promotion keeps them; a field that only moves cannot be checked yet.
+
+const EINKAUF = "departments/einkauf/einkauf.c4v";
+const KPI_FILES: Readonly<Record<string, string>> = {
+  [SYSTEMS]: 'system erp "ERP" {}\n',
+  [DATA]: [
+    'masterData lieferant "Lieferantenstamm" {',
+    "  leading erp",
+    '  field nummer "Lieferantennummer" { key }',
+    "}",
+    "",
+    'transactionData bestellung "Bestellung" {',
+    "  origin erp",
+    '  field lieferant "Lieferant" { references lieferant }',
+    '  field datum "Bestelldatum" { type date }',
+    "}",
+    "",
+  ].join("\n"),
+  [EINKAUF]: [
+    'department einkauf "Einkauf" {',
+    '  local transactionData liste "Bestellliste" {',
+    '    field lieferant "Lieferant" { references lieferant }',
+    '    field datum "Datum" { type date }',
+    '    field neu "Neu" { type date }',
+    "  }",
+    '  local transactionData zeile "Bestellzeile" {',
+    "    partOf liste",
+    '    field menge "Menge" { type quantity }',
+    "  }",
+    '  measure aktive "Aktive Lieferanten" {',
+    "    from liste.lieferant",
+    "    aggregation distinct",
+    "    time liste.datum",
+    "    by zeile.liste -> lieferant",
+    "  }",
+    "}",
+    "",
+  ].join("\n"),
+};
+
+describe("map and promote of local data that a KPI names", () => {
+  let before: LinkedWorkspace;
+  beforeAll(async () => {
+    before = await link(KPI_FILES);
+  });
+
+  test("mapLocal writes the target's paths at from, a path's start and the header form", async () => {
+    const result = await roundTrip(
+      KPI_FILES,
+      planned({ op: "mapLocal", local: "data:einkauf.liste", target: "data:bestellung" }),
+      { linked: before, idempotent: false },
+    );
+    expect(result.files[EINKAUF]).toBe(
+      [
+        'department einkauf "Einkauf" {',
+        '  local transactionData zeile "Bestellzeile" {',
+        "    partOf bestellung",
+        '    field menge "Menge" { type quantity }',
+        "  }",
+        '  measure aktive "Aktive Lieferanten" {',
+        "    from bestellung.lieferant",
+        "    aggregation distinct",
+        "    time bestellung.datum",
+        "    by zeile.bestellung -> lieferant",
+        "  }",
+        "}",
+        "",
+      ].join("\n"),
+    );
+    // Still the suppliers on orders, not the supplier master data of the same id.
+    expect(measureOf(result.linked, "measure:aktive")).toMatchObject({
+      from: "field:bestellung.lieferant",
+      time: ["field:bestellung.datum"],
+      by: [["field:bestellung.lieferant"]],
+    });
+    expect(findings(result.linked).filter((finding) => /^C4V-(SYN|REF)-/.test(finding))).toEqual(
+      [],
+    );
+  });
+
+  test("promoteLocal keeps the department's paths, the header form included", async () => {
+    const result = await roundTrip(
+      KPI_FILES,
+      planned({ op: "promoteLocal", local: "data:einkauf.liste" }),
+      { linked: before, idempotent: false },
+    );
+    expect(result.files[EINKAUF]).toContain(
+      [
+        "    from liste.lieferant",
+        "    aggregation distinct",
+        "    time liste.datum",
+        "    by zeile.liste -> lieferant",
+      ].join("\n"),
+    );
+    expect(measureOf(result.linked, "measure:aktive")).toMatchObject({
+      from: "field:liste.lieferant",
+      time: ["field:liste.datum"],
+      by: [["field:liste.lieferant"]],
+    });
+  });
+
+  test("mapLocal refuses a path to a field that only moves, and a line's field of the target's id", async () => {
+    const moved = await link({
+      ...KPI_FILES,
+      [EINKAUF]: (KPI_FILES[EINKAUF] ?? "").replace("time liste.datum", "time liste.neu"),
+    });
+    expect(
+      planOperation(moved, {
+        op: "mapLocal",
+        local: "data:einkauf.liste",
+        target: "data:bestellung",
+      }),
+    ).toEqual({
+      reason: "part_references",
+      params: { element: "data:einkauf.liste", part: "field:einkauf.liste.neu", file: EINKAUF },
+    });
+    const shadowed = await link({
+      ...KPI_FILES,
+      [EINKAUF]: (KPI_FILES[EINKAUF] ?? "").replace(
+        '    field menge "Menge" { type quantity }',
+        '    field menge "Menge" { type quantity }\n    field bestellung "Bestellnummer" { type code }',
+      ),
+    });
+    expect(
+      planOperation(shadowed, {
+        op: "mapLocal",
+        local: "data:einkauf.liste",
+        target: "data:bestellung",
+      }),
+    ).toEqual({ reason: "shadowed_reference", params: { element: "data:bestellung" } });
+  });
+});
+
+// An id that a hop or a `unit` looks up through a record's headers must name the same field after
+// a map: the target takes the local's place in every chain, with its own headers behind it.
+
+const CHAIN_FILES: Readonly<Record<string, string>> = {
+  [SYSTEMS]: 'system erp "ERP" {}\n',
+  [DATA]: [
+    'transactionData auftrag "Auftrag" {',
+    "  origin erp",
+    '  field datum "Auftragsdatum" { type date }',
+    "}",
+    'transactionData archiv "Archiv" {',
+    "  origin erp",
+    '  field datum "Archivdatum" { type date }',
+    '  field einheit "Einheit" { type code }',
+    "}",
+    'transactionData bestellung "Bestellung" {',
+    "  origin erp",
+    "  partOf archiv",
+    '  field nr "Nummer" { key }',
+    "}",
+    "",
+  ].join("\n"),
+  [EINKAUF]: [
+    'department einkauf "Einkauf" {',
+    '  local transactionData liste "Liste" {',
+    "    partOf auftrag",
+    '    field nr "Nummer" { key }',
+    "  }",
+    '  local transactionData zeile "Zeile" {',
+    "    partOf liste",
+    '    field menge "Menge" { type quantity }',
+    "  }",
+    '  measure m "Bestellmenge" {',
+    "    from zeile.menge",
+    "    aggregation sum",
+    "    time zeile.liste -> datum",
+    "  }",
+    "}",
+    "",
+  ].join("\n"),
+};
+
+describe("mapLocal keeps every id looked up through a header on its field", () => {
+  const map = { op: "mapLocal", local: "data:einkauf.liste", target: "data:bestellung" } as const;
+
+  test("refuses a map after which a KPI's hop would name the target's header's namesake", async () => {
+    const linked = await link(CHAIN_FILES);
+    // The order date of the local's header; after the map `datum` would be the archive date.
+    expect(measureOf(linked, "measure:m").time).toEqual(["field:auftrag.datum"]);
+    expect(planOperation(linked, map)).toEqual({
+      reason: "shadowed_reference",
+      params: { element: "field:auftrag.datum" },
+    });
+  });
+
+  test("refuses a map that moves a field in front of a line's unit field", async () => {
+    const linked = await link({
+      ...CHAIN_FILES,
+      [DATA]: `${CHAIN_FILES[DATA]}transactionData posten "Posten" {\n  partOf bestellung\n  field menge "Menge" {\n    type quantity\n    unit einheit\n  }\n}\n`,
+      [EINKAUF]: (CHAIN_FILES[EINKAUF] ?? "").replace(
+        '    field nr "Nummer" { key }\n  }\n  local transactionData zeile',
+        '    field nr "Nummer" { key }\n    field einheit "Einheit" { type code }\n  }\n  local transactionData zeile',
+      ),
+    });
+    expect(planOperation(linked, map)).toEqual({
+      reason: "shadowed_reference",
+      params: { element: "field:archiv.einheit" },
+    });
+  });
+
+  test("a hop to a field that moves with the map keeps naming it after compiling", async () => {
+    const files = {
+      ...CHAIN_FILES,
+      [EINKAUF]: (CHAIN_FILES[EINKAUF] ?? "").replace(
+        '    field nr "Nummer" { key }\n  }\n  local transactionData zeile',
+        '    field nr "Nummer" { key }\n    field datum "Bestelldatum" { type date }\n  }\n  local transactionData zeile',
+      ),
+    };
+    const before = await link(files);
+    expect(measureOf(before, "measure:m").time).toEqual(["field:einkauf.liste.datum"]);
+    const result = await roundTrip(files, planned(map), { linked: before, idempotent: false });
+    expect(result.files[EINKAUF]).toContain("    time zeile.bestellung -> datum\n");
+    // The order date, now the target's field, not the archive date of its header.
+    expect(measureOf(result.linked, "measure:m").time).toEqual(["field:bestellung.datum"]);
+    expect(result.edit.renamedKeys["field:einkauf.liste.datum"]).toBe("field:bestellung.datum");
+    expect(findings(result.linked).filter((finding) => /^C4V-(SYN|REF)-/.test(finding))).toEqual(
+      [],
+    );
   });
 });
