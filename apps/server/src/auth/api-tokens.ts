@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { and, asc, eq, gt, isNull, lt, or } from "drizzle-orm";
 import type { Database } from "../db/client.ts";
-import { apiTokens, users } from "../db/schema.ts";
+import { apiTokens, oauthCodes, users } from "../db/schema.ts";
 import { type AuthContext, loadAuthContext } from "./grants.ts";
 import { TOKEN_SCOPES, type TokenScope } from "./permissions.ts";
 import { hashToken } from "./sessions.ts";
@@ -156,6 +156,8 @@ export interface RevokedUserToken {
 /**
  * Deletes every token of one user in one statement (an admin offboarding a leaver): the
  * deleted tokens by id, or `null` if there is no such user. Each answers 401 from its next request.
+ * The user's unredeemed MCP authorization codes (ADR-0034) go first: each would still give a new
+ * connection, and a redemption that raced this delete finds its code gone and ends its connection.
  */
 export async function revokeUserApiTokens(
   db: Database,
@@ -163,6 +165,7 @@ export async function revokeUserApiTokens(
 ): Promise<RevokedUserToken[] | null> {
   const [user] = await db.select({ id: users.id }).from(users).where(eq(users.id, userId));
   if (user === undefined) return null;
+  await db.delete(oauthCodes).where(eq(oauthCodes.userId, userId));
   const deleted = await db
     .delete(apiTokens)
     .where(eq(apiTokens.userId, userId))

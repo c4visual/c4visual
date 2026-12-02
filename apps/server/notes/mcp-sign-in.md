@@ -14,16 +14,23 @@ registered, `/mcp`'s 401s carry no `resource_metadata` and access control refuse
   `checkAuthorization` (an unknown client or an unregistered redirect URI is `invalid`, never
   redirected to; `redirectUriRegistered` lets a loopback http URI change its port, RFC 8252; then
   `response_type=code`, PKCE S256 only, a `resource` naming `<issuer>` or `<issuer>/mcp`, else an
-  error for the redirect URI); `requestedScopes` / `grantableScopes` (`read`, `propose` of the
+  error for the redirect URI; `resource` loses trailing slashes by a loop, linear in its length); `requestedScopes` / `grantableScopes` (`read`, `propose` of the
   contract's `OAUTH_SCOPES`; unknown scopes ignored, none known → `read`; viewer `read`, keyuser
-  and up both); `issueCode` (5 minutes, once; marks the client approved); `redeemCode` (client,
-  redirect URI, PKCE; a second redemption deletes the connection the first created; replaces the
-  user's earlier connection to the client); `refreshConnection` (rotation; the previous refresh
+  and up both); `issueCode` (5 minutes, once; marks the client approved before it prunes, so the
+  prune never deletes the client being approved; `null` for a client gone since the check, which
+  the consent route answers `invalid_client`; the route checks the approving login again after
+  the insert and discards the code with 401 when it ended meanwhile, `discardCode`); `redeemCode`
+  (client, redirect URI, PKCE; a second redemption deletes the connection the first created;
+  replaces the user's earlier connection to the client; a code deleted while it was redeemed,
+  by `endUserSessions` or `revokeUserApiTokens`, which delete the user's codes before tokens,
+  ends the new connection with `invalid_grant`); `refreshConnection` (rotation; the previous refresh
   token again deletes the connection); `revokeConnectionToken` (RFC 7009);
   `resolveOAuthAccessToken` (the owner's current grants, the connection's scopes, `via: "token"`,
   `last_used_at` as for API tokens); `pruneOAuth` (expired codes and connections, clients never
-  approved within 24 hours, clients without a connection 30 days after their last approval; on
-  every registration and approval).
+  approved within 24 hours, clients without a connection 30 days after their last connection
+  could have ended, that is 120 days after their last approval, so a client whose 90-day
+  connection ended is still there when its user approves it again; on every registration and
+  approval).
 - **A connection is a row of `api_tokens`** with `oauth_client_id`: `token_hash` is the current
   access token (`c4va_`, valid until `access_expires_at`, 1 hour), `refresh_token_hash` the
   current refresh token (`c4vr_`), `previous_refresh_token_hash` the one before, `expires_at` the
@@ -46,7 +53,8 @@ registered, `/mcp`'s 401s carry no `resource_metadata` and access control refuse
   `redirectWith` is called only for the code and `access_denied`. Clients register anonymously,
   so an error redirect was an open redirect to any registered URL. `POST /oauth/token` and `POST /oauth/revoke` (form bodies,
   through a content-type parser registered in their own plugin scope only, so no other route
-  parses a form; a repeated parameter is `invalid_request`; `client_id` from the form or a Basic
+  parses a form; a repeated parameter is `invalid_request`, and so is any value that is not text,
+  as a JSON body of the app's default parser can carry; `client_id` from the form or a Basic
   header; answers `no-store`). OAuth errors are `{ error, error_description }` (RFC 6749 §5.2),
   not `ApiError`.
 - **Audit:** a new connection is `token-create` (actor the user, transport `rest`); a replaced

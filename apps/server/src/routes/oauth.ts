@@ -6,11 +6,12 @@ import {
   type OAuthRefusedDetails,
 } from "@c4visual/api-contract";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { requireAuth } from "../auth/access.ts";
+import { livePrincipalOf, requireAuth } from "../auth/access.ts";
 import {
   type AuthorizationParams,
   type ConnectionEvent,
   checkAuthorization,
+  discardCode,
   grantableScopes,
   issueCode,
   OAuthError,
@@ -200,11 +201,11 @@ export function registerOAuthRoutes(
 
   // The consent page (the web app's `/oauth/consent`) with the user's session. A refused request
   // is `bad_request` with its reason, which the page shows; only a decision redirects.
+  const refused = (reason: OAuthRefusal) => {
+    const details: OAuthRefusedDetails = { reason };
+    return new ApiProblem("bad_request", "Invalid authorization request", details);
+  };
   const check = async (params: AuthorizationParams, request: FastifyRequest) => {
-    const refused = (reason: OAuthRefusal) => {
-      const details: OAuthRefusedDetails = { reason };
-      return new ApiProblem("bad_request", "Invalid authorization request", details);
-    };
     const checked = await checkAuthorization(db, params, server);
     if (checked.kind === "invalid") throw refused(checked.reason);
     const scopes = grantableScopes(checked.requested, requireAuth(request).role);
@@ -252,6 +253,16 @@ export function registerOAuthRoutes(
       },
       now(),
     );
+    // Pruned or deleted since the check above.
+    if (code === null) throw refused("invalid_client");
+    // The approving login, checked again after the code is stored: a sign-out, "Sitzungen
+    // beenden" or a disable that ended it meanwhile deletes the user's codes after their
+    // sessions, so a code stored before that is deleted with them, and one stored after is
+    // discarded here (ADR-0034).
+    if ((await livePrincipalOf(request, db, undefined, now)) === null) {
+      await discardCode(db, code);
+      throw new ApiProblem("unauthenticated", "Login session ended");
+    }
     request.log.info(
       { clientId: checked.client.id, scopes: checked.scopes },
       "oauth authorization approved",
@@ -288,16 +299,21 @@ export function registerOAuthRoutes(
       },
     );
 
-    /** The form of a token or revocation request, or the OAuth error it gets. */
+    /**
+     * The form of a token or revocation request, or the OAuth error it gets. Every value is text:
+     * a body of another type (JSON, which the app's default parser reads) with a list, a number
+     * or an object as a value is refused before any handler reads it.
+     */
     const formOf = (request: FastifyRequest): Record<string, string> => {
-      const form = request.body;
-      if (typeof form !== "object" || form === null || Array.isArray(form)) {
-        throw new OAuthError(
-          "invalid_request",
-          "The body must be application/x-www-form-urlencoded",
-        );
+      const form: unknown = request.body;
+      const notForm = () =>
+        new OAuthError("invalid_request", "The body must be application/x-www-form-urlencoded");
+      if (typeof form !== "object" || form === null || Array.isArray(form)) throw notForm();
+      const fields: Record<string, string> = {};
+      for (const [name, value] of Object.entries(form)) {
+        if (typeof value !== "string") throw notForm();
+        fields[name] = value;
       }
-      const fields = form as Record<string, string>;
       if (fields.__repeated !== undefined) {
         throw new OAuthError("invalid_request", "A parameter is repeated");
       }
