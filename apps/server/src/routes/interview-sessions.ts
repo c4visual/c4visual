@@ -69,7 +69,15 @@ export function registerInterviewSessionRoutes(
       deps.defaultModel,
       deps.now?.(),
     );
-    // Last disclosure read follows the availability await. A cancelled/expired snapshot is never
+    // The budget needs only the identity and the settings: read before the disclosure read, and
+    // dropped below when that read returns no session.
+    const budgetState = await interviewBudgetState(
+      deps.db,
+      snapshot.interview.id,
+      availability.settings,
+      deps.now?.(),
+    );
+    // Last disclosure read follows every other await. A cancelled/expired snapshot is never
     // made readable by an unrelated architecture role or another invitation's grant.
     const current = await deps.sessions.readForAuthenticatedParticipant(
       snapshot.interview.id,
@@ -77,15 +85,7 @@ export function registerInterviewSessionRoutes(
       loginSessionHash(request),
     );
     const row = current.session;
-    const budget =
-      row === null
-        ? undefined
-        : await interviewBudgetState(
-            deps.db,
-            snapshot.interview.id,
-            availability.settings,
-            deps.now?.(),
-          );
+    const budget = row === null ? undefined : budgetState;
     return {
       invitation: invitationOut(current.interview),
       aiAvailable: availability.aiAvailable,

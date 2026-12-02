@@ -10,6 +10,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { expect, test, vi } from "vitest";
 import { defaultAiSettings } from "../src/ai/defaults.ts";
 import { invitationGrantSource } from "../src/ai/invitations.ts";
+import { InterviewSessionStore } from "../src/ai/session-store.ts";
 import type { AppDependencies } from "../src/app.ts";
 import { createApiToken } from "../src/auth/api-tokens.ts";
 import { authorizeChange, principalFromAuth, TOKEN_SCOPES } from "../src/auth/permissions.ts";
@@ -557,6 +558,44 @@ test("a failed notice query rolls back admission; retry creates one audited invi
     headers: { cookie: admin },
   });
   expect(audit.json().events).toHaveLength(1);
+});
+
+test("the session response reads its budget before the final disclosure read, which no SQL follows", async () => {
+  const { server, admin } = await setup();
+  const invitee = await person(server);
+  const id = (await invite(server, admin, invitee.userId)).json().invitation.id;
+  const begin = await server.app.inject({
+    method: "POST",
+    url: `/api/v1/interviews/${id}/begin`,
+    headers: { cookie: invitee.cookie },
+    payload: { noticeVersion: "5" },
+  });
+  expect(begin.statusCode, begin.body).toBe(200);
+  // Calls through: only counts the statements started after the disclosure read.
+  const selects = vi.spyOn(server.db, "select");
+  let atDisclosure: number | undefined;
+  const read = InterviewSessionStore.prototype.readForAuthenticatedParticipant;
+  const disclosure = vi
+    .spyOn(InterviewSessionStore.prototype, "readForAuthenticatedParticipant")
+    .mockImplementation(async function (this: InterviewSessionStore, ...args) {
+      const result = await read.apply(this, args);
+      atDisclosure = selects.mock.calls.length;
+      return result;
+    });
+  try {
+    const response = await server.app.inject({
+      method: "GET",
+      url: `/api/v1/interviews/${id}`,
+      headers: { cookie: invitee.cookie },
+    });
+    expect(response.statusCode, response.body).toBe(200);
+    expect(atDisclosure).toBeDefined();
+    expect(selects.mock.calls.length).toBe(atDisclosure);
+    expect(InterviewSessionResponse.parse(response.json()).session?.budget).toBeDefined();
+  } finally {
+    disclosure.mockRestore();
+    selects.mockRestore();
+  }
 });
 
 test("session lifecycle exposes the notice before start and never exposes a writer secret or provider history on read", async () => {
