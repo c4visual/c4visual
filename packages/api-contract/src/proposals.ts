@@ -760,6 +760,24 @@ export const ProposalDivergedDetails = z.strictObject({
 export type ProposalDivergedDetails = z.infer<typeof ProposalDivergedDetails>;
 
 /**
+ * `details` of the 409 `conflict` of a withdraw, decline or merge: the proposal's archive ref
+ * (`refs/archive/proposal/<n>`) already holds another commit than its head (left by a failed close
+ * of an earlier version), so no close can finish. Nothing was written and both commits stay; an
+ * admin compares the archived commit with the head before removing anything.
+ */
+export const ProposalArchiveConflictDetails = z.strictObject({
+  reason: z.literal("archive-taken"),
+  /** The archive ref's full name. */
+  ref: z.string(),
+  /** The commit the archive ref holds. */
+  archived: CommitId,
+  /** The proposal's head (its branch). */
+  head: CommitId,
+});
+
+export type ProposalArchiveConflictDetails = z.infer<typeof ProposalArchiveConflictDetails>;
+
+/**
  * Answer of `GET /api/v1/scenarios/:slug/proposal` (`scenarioProposal`): the scenario and
  * the newest proposal made from it (`ScenarioProposal`), `null` while there is none. The note
  * under the fork notice shows it while it is open or merged.

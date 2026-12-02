@@ -5204,6 +5204,7 @@
         "noReview": "Waiting for the check"
       },
       "problem": {
+        "archiveTaken": "<b>The proposal cannot be closed.</b> Its archive ref {{ref}} already points to another commit ({{archived}}) than its current head ({{head}}). Both are kept; an admin must look at them and resolve it.",
         "caseTwin": "Windows and macOS treat {{path}} and {{twin}} as the same file or folder name. Rename one of them before merging or saving.",
         "compileErrors_one": "<b>New errors on {{target}}.</b> The merge would now bring {{count}} new error; the page now shows the current check.",
         "compileErrors_other": "<b>New errors on {{target}}.</b> The merge would now bring {{count}} new errors; the page now shows the current check.",

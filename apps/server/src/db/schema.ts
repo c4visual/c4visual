@@ -519,6 +519,47 @@ export const proposalEvents = pgTable(
   ],
 );
 
+/** The proposal writes that move a branch before their records: {@link proposalWriteIntents}. */
+export const PROPOSAL_WRITE_KINDS = ["append", "refresh", "follow"] as const;
+
+/**
+ * A proposal write's intent (ADR-0023 update 2026-12-02), as a close records its `close_intent`:
+ * written before the branch moves from `parent` to `commit` (an append's or a refresh's commit
+ * once its object exists, a follow's scenario head), removed in the one transaction that stores
+ * the write's records (operations, row, event). One left behind (the transaction failed after the
+ * ref moved, or the process stopped) is finished from it by the next read or write of the
+ * proposal and by the startup reconcile, or dropped when the branch never reached `commit`.
+ * `actor` and `data` (origin, token id, transport, the review-state reset, an append's
+ * operations, a refresh's target head, a follow's base) are what the records need. Never shown
+ * by the API.
+ */
+export const proposalWriteIntents = pgTable(
+  "proposal_write_intents",
+  {
+    id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    number: bigint("number", { mode: "number" })
+      .notNull()
+      .references(() => proposals.number, { onDelete: "cascade" }),
+    kind: text("kind", { enum: PROPOSAL_WRITE_KINDS }).notNull(),
+    /** The branch head the write started from. */
+    parent: text("parent").notNull(),
+    /** The head the write moves the branch to. */
+    commit: text("commit").notNull(),
+    actor: uuid("actor")
+      .notNull()
+      .references(() => users.id),
+    data: json("data").$type<Record<string, unknown>>().notNull().default({}),
+    createdAt: timestamptz("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    index("proposal_write_intents_number_idx").on(table.number, table.id),
+    check(
+      "proposal_write_intents_kind_check",
+      sql`${table.kind} in (${sqlList(PROPOSAL_WRITE_KINDS)})`,
+    ),
+  ],
+);
+
 /**
  * Comments on proposals (ADR-0023): one thread per proposal, oldest first by `id`. Plain text,
  * never rendered as HTML and never logged. `element_key` anchors a comment to an element

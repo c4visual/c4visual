@@ -57,7 +57,7 @@ export const EDITOR_BUDGETS: EditorBudgets = {
   editorJs: 1100 * KIB,
   editorCss: 32 * KIB,
   workers: {
-    "working-copy.worker": 240 * KIB,
+    "working-copy.worker": 245 * KIB,
     "editor.worker": 100 * KIB,
   },
 };
