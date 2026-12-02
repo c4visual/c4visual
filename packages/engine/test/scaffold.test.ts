@@ -1,5 +1,4 @@
 import { stringLiteral } from "@c4visual/dsl";
-import { suggestId } from "@c4visual/model";
 import { expect, test } from "vitest";
 import { compile, identifierOf, type ScaffoldTexts, scaffoldFiles } from "../src/index";
 
@@ -76,15 +75,16 @@ test("a company name with a line break or quotes is written as a literal that co
   expect(model.elements["org:die_firma_und_soehne_co"]?.name).toBe('Die "Firma"\nund Söhne \\ Co');
 });
 
-test("identifierOf transliterates as suggestId does", () => {
+// The scaffold's ids only; that the spreadsheet import (`suggestId`) gives the same ids for the
+// same raw names is tested with the model's transliterate (#130).
+test("identifierOf writes letters, ligatures and full-width forms in ASCII", () => {
   expect(identifierOf("Größe & Übermaß AG")).toBe("groesse_uebermass_ag");
   expect(identifierOf("3D Druck")).toBeUndefined();
   // Letters Unicode does not decompose, and compatibility forms (a ligature, full-width letters).
-  for (const name of ["Ørsted Æble Łódź", "Œuvre Đorđe Þór", "ﬁnanz ＡＧ", "Café Crème"]) {
-    expect(identifierOf(name), name).toBe(suggestId(name.normalize("NFKC"), new Set(), "company"));
-  }
   expect(identifierOf("Ørsted Æble Łódź")).toBe("orsted_aeble_lodz");
+  expect(identifierOf("Œuvre Đorđe Þór")).toBe("oeuvre_dorde_thor");
   expect(identifierOf("ﬁnanz ＡＧ")).toBe("finanz_ag");
+  expect(identifierOf("Café Crème")).toBe("cafe_creme");
 });
 
 test("identifierOf gives a decomposed name the id of the composed one", () => {
@@ -94,4 +94,5 @@ test("identifierOf gives a decomposed name the id of the composed one", () => {
     expect(identifierOf(decomposed), name).toBe(identifierOf(name.normalize("NFC")));
   }
   expect(identifierOf("Müller".normalize("NFD"))).toBe("mueller");
+  expect(identifierOf("Müller")).toBe("mueller");
 });
