@@ -163,22 +163,30 @@ describe("what a table holds", () => {
     ]);
   });
 
-  test("beside a surrogate key, the one plain column is the org code, never the surrogate", () => {
+  test("a surrogate key is never the org code: beside it only a single plain key column is", () => {
     const m = model(
       ...DATA,
+      // A surrogate and a non-surrogate key column that maps nothing: that one is the code.
       table("bi.werk", { name: "DIM_PLANT", holdsOrg: ["site"] }),
       column("bi.werk.sk", { name: "PLANT_KEY", key: true, surrogate: true, datatype: "INT" }),
-      column("bi.werk.code", { name: "PLANT_CODE", datatype: "NCHAR(4)" }),
+      column("bi.werk.code", { name: "PLANT_CODE", key: true, datatype: "NCHAR(4)" }),
       column("bi.werk.von", { name: "VALID_FROM", history: "from" }),
+      // Only a surrogate key: no code.
       table("bi.nur", { name: "DIM_PLANT_SK", holdsOrg: ["site"] }),
       column("bi.nur.sk", { name: "PLANT_KEY", key: true, surrogate: true }),
+      // A surrogate key and a plain column that is no key: no code, never picked by elimination.
+      table("bi.frei", { name: "DIM_PLANT_FREE", holdsOrg: ["site"] }),
+      column("bi.frei.sk", { name: "PLANT_KEY", key: true, surrogate: true }),
+      column("bi.frei.code", { name: "PLANT_CODE" }),
+      // Two non-surrogate key columns beside the surrogate: no code.
       table("bi.zwei", { name: "DIM_PLANT_2", holdsOrg: ["site"] }),
       column("bi.zwei.sk", { name: "PLANT_KEY", key: true, surrogate: true }),
-      column("bi.zwei.code", { name: "PLANT_CODE" }),
-      column("bi.zwei.name", { name: "PLANT_NAME" }),
+      column("bi.zwei.code", { name: "PLANT_CODE", key: true }),
+      column("bi.zwei.name", { name: "PLANT_NAME", key: true }),
     );
     expect(orgCodeColumn(m, tableOf(m, "schema:bi.werk"))?.key).toBe("schema:bi.werk.code");
     expect(orgCodeColumn(m, tableOf(m, "schema:bi.nur"))).toBeUndefined();
+    expect(orgCodeColumn(m, tableOf(m, "schema:bi.frei"))).toBeUndefined();
     expect(orgCodeColumn(m, tableOf(m, "schema:bi.zwei"))).toBeUndefined();
   });
 });

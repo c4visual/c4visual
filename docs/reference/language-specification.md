@@ -786,10 +786,9 @@ schema crm_dbo "dbo" {
   line it holds is C4V-SRC-002 (warning; a table without `holds` starts nowhere); two columns of
   one table with the same mapping identity are C4V-SRC-013 (warning, at the later one).
 - **Org dimension tables:** in a table that `holds site` or `holds legalEntity` the single `key`
-  column is the **org code**: it maps nothing, and its values are the codes the org elements carry
-  as the well-known property **`code`** (§5, `properties { code "1000" }` on a site). With a
-  `surrogate` key the org code is the one column that is no key and has no `maps`, `references` or
-  `history`; a surrogate never stands for the code.
+  column that is not `surrogate` is the **org code**: it maps nothing, and its values are the codes
+  the org elements carry as the well-known property **`code`** (§5, `properties { code "1000" }` on
+  a site).
 
 **How a DWH table is keyed and versioned (spec 1.2,
 [ADR-0042](../adr/0042-physical-sources-and-dwh.md) §2, §4, §6).**

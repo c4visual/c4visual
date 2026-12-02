@@ -649,30 +649,34 @@ describe("joinPaths: queries, determinism and limits", () => {
 });
 
 describe("joinPaths: org codes and days, never a surrogate or a timestamp", () => {
-  test("beside a surrogate key the org dimension joins its plain code column, never the surrogate", () => {
+  test("beside a surrogate key the org dimension joins its plain key column, never the surrogate", () => {
     const elements = invoiceElements().filter(
       (element) => element.key !== "schema:bi_mart.dim_werk.code",
     );
+    const surrogate = column("bi_mart.dim_werk.sk", {
+      name: "PLANT_KEY",
+      key: true,
+      surrogate: true,
+    });
     const withCode = joinPaths(
       model(
         ...elements,
-        column("bi_mart.dim_werk.sk", { name: "PLANT_KEY", key: true, surrogate: true }),
-        column("bi_mart.dim_werk.code", { name: "PLANT_CODE", datatype: "NCHAR(4)" }),
+        surrogate,
+        column("bi_mart.dim_werk.code", { name: "PLANT_CODE", key: true, datatype: "NCHAR(4)" }),
       ),
     );
     const plant = joinOf(withCode.joins, "bi_mart.fact_sales", ["rechnung.werk"], "site");
     expect(plant.steps.map((s) => [s.kind, s.fragment])).toEqual([
       ["org", "ON f.PLANT = d.PLANT_CODE"],
     ]);
-    const surrogateOnly = joinPaths(
-      model(
-        ...elements,
-        column("bi_mart.dim_werk.sk", { name: "PLANT_KEY", key: true, surrogate: true }),
-      ),
-    );
-    expect(
-      joinOf(surrogateOnly.joins, "bi_mart.fact_sales", ["rechnung.werk"], "site"),
-    ).toMatchObject({ derivable: false, blocked: "noKey" });
+    // A code column that is no key is never picked by elimination: not derivable.
+    for (const extra of [[], [column("bi_mart.dim_werk.code", { name: "PLANT_CODE" })]]) {
+      const result = joinPaths(model(...elements, surrogate, ...extra));
+      expect(joinOf(result.joins, "bi_mart.fact_sales", ["rechnung.werk"], "site")).toMatchObject({
+        derivable: false,
+        blocked: "noKey",
+      });
+    }
   });
 
   const timed = (fieldType: "date" | "datetime", datatype?: string, dialect?: SqlDialect) =>
