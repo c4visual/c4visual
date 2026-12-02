@@ -528,7 +528,7 @@ function useLoadedWorkspace(
 
 /** A query's error while it has no data (its first load failed); `null` otherwise. */
 function firstLoadError(query: { readonly data?: unknown; readonly error: unknown }): unknown {
-  return query.data === undefined && query.error !== undefined ? query.error : null;
+  return query.data === undefined ? (query.error ?? null) : null;
 }
 
 const NO_PATHS: ReadonlySet<string> = new Set();
@@ -539,8 +539,8 @@ type SetStore = (
 
 /**
  * The working copy of `ref`: created from the loaded files (`data`) plus the work `user` stashed
- * before a language reload, else the draft's (`restore`, only when the working copy of the ref is first
- * made; `undefined` while the drafts are looked up), and following a newer commit of the ref
+ * before a language reload, else the draft's (`restore`, only when the working copy of the ref is
+ * first made; `undefined` while the drafts are looked up), and following a newer commit of the ref
  * (`head`) only while nothing is unsaved. With unsaved work, a newer commit is `upstream`, for the
  * "Stand geändert" dialog. `data` is `head` except for a stale draft, whose working
  * copy starts on its own commit and has the head as upstream right away. A commit the

@@ -104,8 +104,9 @@ the DSL path), as the designs' breadcrumb does.
     the store becomes `committedStore` (the saved files are the loaded ones at the new commit;
     later edits stay unsaved, and so do the moves and renamed keys recorded after the submit,
     against the new commit: a later move from the file's saved path, a later rename of a saved
-    key from its new key, a move or rename back as one from the saved path or key), the dialog closes, a polite status says
-    "Gespeichert: … steht jetzt auf …", and `refQueryKey(ref)` and `refsQuery` are invalidated.
+    key from its new key, a move or rename back as one from the saved path or key), the dialog
+    closes, a polite status says "Gespeichert: … steht jetzt auf …", and `refQueryKey(ref)` and
+    `refsQuery` are invalidated.
     On a proposal ref (`proposalCommitRequest`): `commitToProposal` with `expectedHead` = the
     loaded head, `fileChanges`, origin `editor`, `renamedKeys` when any, the message when any; on
     200 the same, at the answer's `head`, plus `PROPOSALS_QUERY_KEY`.
