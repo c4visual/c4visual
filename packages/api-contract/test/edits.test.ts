@@ -34,11 +34,13 @@ import {
   ELEMENT_FIELDS,
   type ElementField,
   type ElementFieldKind,
+  elementFieldKind,
   KNOWN_SYSTEM_CATEGORIES,
   MEASURE_DATA_LINK_FIELDS,
   MEASURE_FIELDS,
   type MeasureField,
   type OperationSummary,
+  propertyTargetKind,
   REPORT_FIELDS,
   type ReportField,
   SCHEMA_FIELDS,
@@ -1336,6 +1338,9 @@ describe("EditOperationSchema", () => {
       "element:erp.pps",
       "capability:vertrieb",
       "org:werk_a",
+      // A field of a catalog object or of a department's local object (ADR-0040).
+      "field:kunde.nummer",
+      "field:vertrieb.kunde.nummer",
     ]) {
       expect(accepts({ element }), element).toBe(true);
     }
@@ -1347,6 +1352,8 @@ describe("EditOperationSchema", () => {
       "org:it.leitung",
       "role:it.admin",
       "process:o2c",
+      "field:kunde",
+      "field:a.b.c.d",
     ]) {
       expect(accepts({ element }), element).toBe(false);
     }
@@ -1358,6 +1365,26 @@ describe("EditOperationSchema", () => {
     expect(accepts({ value: null })).toBe(true);
     expect(accepts({ value: "" })).toBe(false);
     expect(accepts({ properties: { lifecycle: "active" } })).toBe(false);
+  });
+
+  test("the target keys follow the model's kind functions", () => {
+    const keys = [
+      ...["element", "interface", "data", "capability", "org", "field", "role", "process"].flatMap(
+        (namespace) => ["a", "a.b", "a.b.c", "a.b.c.d"].map((path) => `${namespace}:${path}`),
+      ),
+      "",
+      "erp",
+    ];
+    for (const element of keys) {
+      const setProperty = { op: "setProperty", element, key: "lifecycle", value: "x" };
+      expect(EditOperationSchema.safeParse(setProperty).success, element).toBe(
+        propertyTargetKind(element) !== undefined,
+      );
+      const setName = { op: "setElementField", element, name: "X" };
+      expect(EditOperationSchema.safeParse(setName).success, element).toBe(
+        elementFieldKind(element) !== undefined,
+      );
+    }
   });
 
   test("freezes parsed operations", () => {

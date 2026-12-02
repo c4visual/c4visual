@@ -64,8 +64,11 @@ operations, never text edits; the server plans them on the ref's head.
   (`key` and `value` one-line `EDIT_LIMITS.text`). (ADR-0022 update 2026-11-14)
   every scalar field of `setElementField` but `name` and `external` is nullable and a list
   field may be empty (both clear it), `setProperty.value` is nullable (removes the entry) and
-  its `element` is a `PropertyTarget`: the keys of `setElementField` plus `element:<a>.<b>`
-  (modules), `capability:<id>` and `org:<id>`. Transaction data (ADR-0032 update 2026-11-14):
+  its `element` is a `PropertyTarget`: the keys of `setElementField` (fields
+  `field:<object>.<field>` and `field:<department>.<object>.<field>` included) plus
+  `element:<a>.<b>` (modules), `capability:<id>` and `org:<id>`. Both target schemas call the
+  model's `elementFieldKind` and `propertyTargetKind` themselves, so the contract takes exactly
+  the keys the model and the planner do (`test/edits.test.ts` compares them key by key). Transaction data (ADR-0032 update 2026-11-14):
   `addTransactionData` (`name`, `id?`, `origin?` an `element:` key) and `setOrigin` (`data` a
   `data:<id>` of depth one, `origin` an `element:` key). An inventory from zero (ADR-0032 update 2026-11-14):
   `addSite` (`name`, `id?`, `city?`), `addCapability` (`name`, `id?`, `parent?` a
