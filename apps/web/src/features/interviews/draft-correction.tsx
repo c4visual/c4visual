@@ -243,9 +243,15 @@ export function DraftCorrection(props: {
       setUnchanged(true);
       return;
     }
-    // A step of a process without a diagram needs a name (C4V-PR-006): marked here, not refused
-    // by the server's compile.
-    if (frozen.current === null && selection.kind === "step" && !drawn && name.trim() === "") {
+    // A step of a process without a diagram needs a name (C4V-PR-006): a cleared one is marked
+    // here, not refused by the server's compile.
+    if (
+      frozen.current === null &&
+      selection.kind === "step" &&
+      !drawn &&
+      name.trim() === "" &&
+      name !== (selection.step.name ?? "")
+    ) {
       setInvalid(["name"]);
       return;
     }
