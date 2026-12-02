@@ -242,6 +242,26 @@ describe("capabilities page", () => {
     await waitFor(() => expect(document.querySelector('[data-legend^="local:"]')).not.toBeNull());
   });
 
+  test("an invalid colour-by in the URL falls back to coverage", async () => {
+    // The router lays the validated search over the raw one: a dropped key would keep its value.
+    for (const url of [
+      "/r/main/capabilities?colorBy=property",
+      "/r/main/capabilities?colorBy=systemProperty",
+      "/r/main/capabilities?colorBy=red&property=criticality",
+    ]) {
+      const { router, unmount } = await renderApp({ url, workspace: await workspace() });
+      await screen.findByRole("region", { name: "Abdeckung" });
+      const search: Record<string, unknown> = router.state.location.search;
+      expect(search.colorBy, url).toBeUndefined();
+      expect(search.property, url).toBeUndefined();
+      expect(
+        (screen.getByRole("combobox", { name: "Einfärben nach" }) as HTMLSelectElement).value,
+        url,
+      ).toBe("coverage");
+      unmount();
+    }
+  });
+
   test("colours by the systems' lifecycle through the URL, named as on the design", async () => {
     const { user, router } = await renderApp({
       url: "/r/main/capabilities",

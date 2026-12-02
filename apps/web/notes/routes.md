@@ -49,6 +49,11 @@
 | `/interviews/password` | The same own-password page in the identity-only participant shell; no role or interview grant required |
 | `/admin/people` | Administration · Personen: one person's access for offboarding (`?user=`), admins only |
 
+A route's `validateSearch` returns every key it knows, `undefined` when the value is invalid (a
+zod object with `.optional().catch(undefined)` per key, as `kpis-search.ts`): the router lays the
+validated search over the raw one, so a key left out keeps its raw value
+(`test/capabilities.test.tsx`, `test/lineage-demo.test.tsx` open such URLs).
+
 The sidebar and the palette list `NAV_ENTRIES` (`components/shell/navigation.ts`): the six entries
 of the designs (Landschaft, Mein Bereich, Prozesse, Stammdaten, Fähigkeiten, Architektur) with
 „Kennzahlen“ between Stammdaten and Fähigkeiten (its tab „Berichte“,

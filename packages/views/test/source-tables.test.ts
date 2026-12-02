@@ -757,6 +757,49 @@ test("the downloads guard a text that starts like a formula (=, +, -, @)", () =>
   ).toContain(";'=ERP · =HYPERLINK(1).@NR;");
 });
 
+test("a data `holds` names twice is one entry of „Bildet ab“", () => {
+  // List statements add up, duplicates included (spec §5): `holds kunde, kunde`.
+  const twice = model(
+    system("erp", { name: "ERP" }),
+    masterData("kunde", { name: "Kunde", leading: "erp" }),
+    schema("dbo", { name: "dbo", system: "erp" }),
+    table("dbo.kunde", { name: "KUNDE", holds: ["kunde", "kunde"] }),
+  );
+  const sources = deriveDataSources(twice);
+  expect(sources.rows[0]?.holds).toEqual(["data:kunde"]);
+  expect(tableTexts(dataSourcesLabels(sources, "source"), translator("de"))[1]?.[3]).toBe("Kunde");
+});
+
+test("a repeated `holds site` stays „Werk“, never „Werk, Gesellschaft“", () => {
+  const twice = model(
+    system("erp", { name: "ERP" }),
+    schema("dbo", { name: "dbo", system: "erp" }),
+    table("dbo.werk", { name: "WERK", holdsOrg: ["site", "site"] }),
+    table("dbo.beides", { name: "BEIDES", holdsOrg: ["site", "legalEntity", "site"] }),
+  );
+  const sources = deriveDataSources(twice);
+  const row = (key: string) => sources.rows.find((entry) => entry.table === key);
+  expect(row("schema:dbo.werk")?.holdsOrg).toEqual(["site"]);
+  expect(row("schema:dbo.werk")?.role).toBe(
+    deriveDataSources(
+      model(
+        system("erp", { name: "ERP" }),
+        schema("dbo", { name: "dbo", system: "erp" }),
+        table("dbo.werk", { name: "WERK", holdsOrg: ["site"] }),
+      ),
+    ).rows[0]?.role,
+  );
+  expect(row("schema:dbo.beides")?.holdsOrg).toEqual(["site", "legalEntity"]);
+  const t = translator("de");
+  const texts = tableTexts(dataSourcesLabels(sources, "source"), t);
+  expect(texts.find((cells) => cells[0] === "WERK")?.[3]).toBe(
+    t({ key: "views.table.sources.holds.site" }),
+  );
+  expect(texts.find((cells) => cells[0] === "BEIDES")?.[3]).toBe(
+    t({ key: "views.table.sources.holds.siteAndLegalEntity" }),
+  );
+});
+
 test("the tables are deterministic and independent of the element order", () => {
   const derive = (built: CompanyModel) => {
     const semantic = semanticModel(built);

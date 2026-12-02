@@ -1122,8 +1122,10 @@ them; DSL paths, source links, keys and codes only in Expert mode.
   of the element page's look whose uppercase label is the kind („Kennzahl“, „Bericht“), then the
   definition list with the 152px label column. Definition, Einheit, Richtung, Ziel,
   Verantwortlich (the owning department) and Berichte always show, an unset one reads „nicht
-  angegeben“ in `text-muted`, no report „in keinem Bericht“; Hinweise and Beispielfragen show when
-  set, one item per line. Zeitbezug, Aufgliederung and Filter and
+  angegeben“ in `text-muted`, no report „in keinem Bericht“; a unit given row by row by a field
+  (`unit <field path>`) reads as that path, as Zeitbezug does (in the KPI catalogue and its
+  download the field the path ends at; Experts the path as written); Hinweise and
+  Beispielfragen show when set, one item per line. Zeitbezug, Aufgliederung and Filter and
   Formel show when the KPI has one (the formula as written, each operand a link to its KPI page); „Woher kommt die Zahl?“ follows the list. Then „Befunde“ as
   the element page lists them; Experts get the key beside the title, the source line and „Im
   Editor öffnen“.
@@ -1232,7 +1234,8 @@ palette lists „Datenmodell“ after „Bewegungsdaten“ in KeyUser and Expert
   for a KPI that counts whole records), „Entsteht in“ (the system that creates the records) or
   „Führendes System“ (the attribute group's leading systems), „Erfasst in“ (each writing step, one
   per line: the step's name · its process, a link to the journey · the process's department; „·
-  schreibt Ausgangsrechnung“ when the step writes the record's header) and „Gezeigt in“ (the
+  schreibt Ausgangsrechnung“ when the step writes the record's header but not the record; a step
+  that writes both is one line) and „Gezeigt in“ (the
   reports). A row without a value reads „kein führendes System angegeben“ (for „Entsteht in“: „kein Ursprungssystem angegeben“), „kein Prozessschritt
   schreibt diese Daten“ or „in keinem Bericht“ in `text-muted`. A formula reads „Berechnet aus“ (its
   KPIs, each with its own chain on its page), a KPI without data „Diese Kennzahl ist noch mit keinen
