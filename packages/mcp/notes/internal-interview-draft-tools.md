@@ -73,10 +73,12 @@ here.
   `addLocalSystem`, `addLocalInterface`, `addMeasure`, `addReport`) declares what its planner
   allocates. The tool never predicts that id: when the check refuses an operation after such a
   one, it asks the engine's `plannedDeclarations` (the planners `applyOperations` runs, on the
-  snapshot's files) for the keys the operations before it add and checks again; a planner refusal
-  there is the answer (`planner_refused` at its index, nothing applied). Tests:
+  snapshot's files) once for the whole batch and checks again with those keys: at most one
+  planning run per call, whatever the number of declarations and references (the server runs it
+  on its main thread). A planner refusal before the refused reference, or with no refused
+  reference left, is the answer (`planner_refused` at its index, nothing applied). Tests:
   `test/interview-batch-declarations.test.ts` (one case per id-less planner, `role:d.sales` beside
-  an unused catalog system `sales`). A host may refuse with
+  an unused catalog system `sales`, the planning runs counted). A host may refuse with
   its own fixed words (`{ refused: { field, reason } }`, mapped to `planner_refused`): a drawn
   diagram, a role still referred to, an unknown open point. `note_open_point {statement, reason?}`
   (default `clarification`) and `resolve_open_point {statement}` call the host's `noteOpenPoint`

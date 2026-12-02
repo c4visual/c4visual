@@ -1,4 +1,4 @@
-import { applyOperations, compile } from "@c4visual/engine";
+import { applyOperations, compile, plannedDeclarations } from "@c4visual/engine";
 import {
   createInterviewDraftTools,
   type InterviewDraftHost,
@@ -7,6 +7,12 @@ import {
 } from "@c4visual/mcp";
 import type { InterviewOperation } from "@c4visual/model";
 import { beforeAll, expect, test, vi } from "vitest";
+
+// The planning runs are counted: at most one per draft_operations call.
+vi.mock("@c4visual/engine", async (importOriginal) => {
+  const engine = await importOriginal<typeof import("@c4visual/engine")>();
+  return { ...engine, plannedDeclarations: vi.fn(engine.plannedDeclarations) };
+});
 
 // draft_operations: a later operation names what an earlier one of the call declares without an
 // `id` by the key its planner allocates (engine `plannedDeclarations`, the planners of the host's
@@ -160,4 +166,29 @@ test("a planner refusal before the reference answers the planner's refusal, noth
     ),
   ).toMatchObject({ code: "planner_refused", issues: [{ field: "operations.1.id" }] });
   expect(applyBatch).not.toHaveBeenCalled();
+});
+
+test("a batch of creations each referenced later plans its declarations once", async () => {
+  const roles = Array.from({ length: 6 }, (_, at) => `Role ${at}`);
+  const add = (name: string) => ({ op: "addRole", department: "org:d", name });
+  const describe = (at: number) => ({
+    op: "setDescription",
+    element: `role:d.role_${at}`,
+    description: "x",
+  });
+  for (const operations of [
+    // Interleaved: every reference is refused until its role is planned.
+    roles.flatMap((name, at) => [add(name), describe(at)]),
+    // Grouped: all creations, then every reference twice.
+    [
+      ...roles.map(add),
+      ...roles.map((_, at) => describe(at)),
+      ...roles.map((_, at) => describe(at)),
+    ],
+  ]) {
+    const { batch } = await setup();
+    vi.mocked(plannedDeclarations).mockClear();
+    expect(await batch.run({ operations })).toEqual(accepted(operations.length));
+    expect(vi.mocked(plannedDeclarations)).toHaveBeenCalledTimes(1);
+  }
 });

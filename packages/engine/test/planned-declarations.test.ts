@@ -64,7 +64,13 @@ test("an operation that declares nothing declares no key; a refusal names its in
     ],
     OPTIONS,
   );
-  expect(planned).toMatchObject({ ok: false, index: 1, failure: { reason: "id_taken" } });
+  expect(planned).toMatchObject({
+    ok: false,
+    index: 1,
+    failure: { reason: "id_taken" },
+    // The keys of the operations before the refused one.
+    declared: [[]],
+  });
   const described = await plannedDeclarations(
     BASE,
     [{ op: "setDescription", element: "role:d.staff", description: "x" }],

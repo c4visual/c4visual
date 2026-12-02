@@ -1141,17 +1141,17 @@ export function createInterviewDraftTools(host: InterviewDraftHost): readonly In
           });
         };
         let index = firstRefused();
-        while (index !== -1 && operations.slice(planned.length, index).some(derivesId)) {
-          const declarations = await plannedDeclarations(
-            current.draftFiles,
-            operations.slice(0, index),
-            { interview: { department } },
-          );
-          // The planner refuses an earlier operation: nothing of the call applies, so that is
-          // the answer (the host's planners would refuse it the same way).
-          if (!declarations.ok) return plannerResult(declarations, undefined, ownPath, true);
+        if (index !== -1 && operations.slice(0, index).some(derivesId)) {
+          // One planning run per call: the whole batch, reused for the recheck.
+          const declarations = await plannedDeclarations(current.draftFiles, operations, {
+            interview: { department },
+          });
           planned = declarations.declared;
           index = firstRefused();
+          // The planner refuses an operation before the refused reference: nothing of the call
+          // applies, so that is the answer (the host's planners would refuse it the same way).
+          if (!declarations.ok && (index === -1 || declarations.index < index))
+            return plannerResult(declarations, undefined, ownPath, true);
         }
         if (index !== -1)
           return refused(

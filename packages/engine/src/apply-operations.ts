@@ -174,9 +174,10 @@ export async function applyOperations(
 }
 
 /**
- * The keys each operation of a batch declares, as the planners allocate them, or the first
- * refusal. Without an `id`, a planner derives one from the name over the ids taken in the
- * workspace as the operations before left it (`suggestId`); this answers the keys it chose.
+ * The keys each operation of a batch declares, as the planners allocate them, and the first
+ * refusal if there is one. Without an `id`, a planner derives one from the name over the ids
+ * taken in the workspace as the operations before left it (`suggestId`); this answers the keys it
+ * chose.
  */
 export type PlannedDeclarations =
   | {
@@ -184,7 +185,10 @@ export type PlannedDeclarations =
       /** Per operation, in operation order: the element keys it adds, sorted. */
       readonly declared: readonly (readonly string[])[];
     }
-  | RefusedOperation;
+  | (RefusedOperation & {
+      /** Per operation before the refused one (`index` entries), as for a planned batch. */
+      readonly declared: readonly (readonly string[])[];
+    });
 
 /**
  * Plans `operations` in order exactly as `applyOperations` does (the same planners, hints and
@@ -216,7 +220,7 @@ export async function plannedDeclarations(
         keys = next;
       },
     );
-    return planned.ok ? { ok: true, declared } : planned;
+    return planned.ok ? { ok: true, declared } : { ...planned, declared };
   } finally {
     pipeline.retireHints();
     session.dispose();

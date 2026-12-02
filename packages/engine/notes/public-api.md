@@ -40,7 +40,8 @@ the shared `@c4visual/dsl/source-files` folder rule; do not import the DSL root 
 - **`plannedDeclarations(files, operations, options?) → Promise<PlannedDeclarations>`**: plans the
   batch in order exactly as `applyOperations` does (same planners, hints and `interview` scope,
   one shared loop `planInOrder`), without compiling, and answers per operation the element keys it
-  adds (sorted; a rename adds its new key), or the first refusal (`RefusedOperation`). The ids a
+  adds (sorted; a rename adds its new key), with a refusal the first one (`RefusedOperation`) and
+  the keys of the operations before it. The ids a
   planner derives without an `id` (`suggestId` over its taken ids) come from the planner itself, so
   the interview's scope check (`packages/mcp`) names what an earlier operation of a call creates
   exactly as the host's `applyOperations` will (`test/planned-declarations.test.ts`).
