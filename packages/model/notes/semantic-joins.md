@@ -36,7 +36,9 @@ applied). Pure, plain JSON, every list sorted.
 - **Not derivable** (`derivable: false`, `blocked`): `noDimensionTable` (no table of the system
   and layer holds the dimension), `missingPair` (`missing` names the key fields without a column
   on either side; the pairs found are kept), `noKey` (master data without key fields, an org table
-  without a single code column, a date table without a date column), `factDate`, `history`. A
+  without a single code column, a date table without a date column), `factDate`, `history`.
+  C4V-SRC-012 reads the same `orgCodeColumn`: a surrogate-keyed org dimension is reported exactly
+  when its org join is `noKey`. A
   path that is not derivable keeps the steps derived so far and has no `fragment`.
 - **Two columns for one field** (C4V-SRC-013): the first by key is taken; the rule reports them.
 - **The date dimension** is only joined where the system and layer have a `kind date` table or

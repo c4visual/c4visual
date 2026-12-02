@@ -2,7 +2,12 @@ import { compareDiagnostics } from "../../diagnostic";
 import { fieldPathReach } from "../../field-paths";
 import type { DataKey } from "../../keys";
 import { type CompanyModel, elementsOfKind } from "../../model";
-import { canonicalMapping, tableColumns, tableHeldObjects } from "../../schema-mappings";
+import {
+  canonicalMapping,
+  orgCodeColumn,
+  tableColumns,
+  tableHeldObjects,
+} from "../../schema-mappings";
 import { tableRole } from "../../table-roles";
 import type { PhysicalColumn, PhysicalTable } from "../../types/schema";
 import { finding, type Rule } from "../rule";
@@ -20,8 +25,9 @@ import { finding, type Rule } from "../rule";
  * checked, nor is a source table. Its surrogate key is a `key`
  * column with `surrogate`. A business-key column is one without `surrogate` and `references`
  * whose `maps` ends (canonically, `canonicalMapping`) at a key field of an object the table holds,
- * or, in an org dimension, one that maps nothing and has no `history`: the org code. Reported at
- * the table.
+ * or, in an org dimension, its org code (`orgCodeColumn`, ADR-0042 §5: the single non-surrogate
+ * `key` column that maps nothing). So an org dimension is reported exactly when its org join is not
+ * derivable; a plain column that is no key (a name) is no org code. Reported at the table.
  *
  * Params: `table`.
  */
@@ -34,8 +40,9 @@ export const src012: Rule = {
         if (table.tableKind === "date" || !isDimension(model, table)) return [];
         const columns = tableColumns(model, table);
         if (!columns.some((column) => column.keyColumn && column.surrogate)) return [];
+        if (orgCodeColumn(model, table) !== undefined) return [];
         const held = tableHeldObjects(model, table);
-        if (columns.some((column) => isBusinessKeyColumn(model, table, held, column))) return [];
+        if (columns.some((column) => isBusinessKeyColumn(model, held, column))) return [];
         return [finding(src012, table, { table: table.key })];
       })
       .sort(compareDiagnostics);
@@ -52,15 +59,15 @@ function isDimension(model: CompanyModel, table: PhysicalTable): boolean {
   return table.holds.length > 0 || table.holdsOrg.length > 0;
 }
 
-/** `true` if `column` holds the business key of what its dimension `table` holds. */
+/** `true` if `column` maps the key field of an object its dimension holds (`held`). */
 function isBusinessKeyColumn(
   model: CompanyModel,
-  table: PhysicalTable,
   held: readonly DataKey[],
   column: PhysicalColumn,
 ): boolean {
-  if (column.surrogate || column.references !== undefined) return false;
-  if (column.maps === undefined) return table.holdsOrg.length > 0 && column.history === undefined;
+  if (column.surrogate || column.references !== undefined || column.maps === undefined) {
+    return false;
+  }
   if (fieldPathReach(model, column.maps) === undefined) return false;
   const end = canonicalMapping(model, column.maps).at(-1);
   const field = end === undefined ? undefined : model.elements[end];
