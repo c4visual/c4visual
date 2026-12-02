@@ -80,7 +80,8 @@ of three scopes:
   code or tests name in a quoted string (`apps/vscode/README.md`, which the extension packs), and
   the help pages that `apps/web/e2e`, `scripts/docker-smoke.mjs` and
   `scripts/quick-start-smoke.mjs` open (`/help/operate/accessibility` →
-  `docs/operate/accessibility.md`).
+  `docs/operate/accessibility.md`, `${prefix}use/faq` → both FAQ pages). A file counts when the
+  checkout or the PR's base has it, so deleting or renaming one is not docs only either.
 - **Skipped steps report success.** Every job (`verify`, `server`, `docker`, `e2e`) computes the
   scope in its own first step `Scope`, so no job waits for another one in the runner queue. On a
   docs-only PR, server, docker and e2e skip their other steps and end green after a few seconds;
