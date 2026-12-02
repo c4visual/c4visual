@@ -11,7 +11,12 @@ import { findDeclaration } from "../declarations.js";
 import { editFailure, isEditFailure, type PlanResult } from "../failure.js";
 import { movedDeclaration } from "../move.js";
 import { insertStatement, removeNode, replaceValue } from "../primitives.js";
-import { namedDeclaration, namingReferenceText, referenceText } from "../reference-text.js";
+import {
+  namedDeclaration,
+  namingReferenceText,
+  type ReferenceSite,
+  referenceText,
+} from "../reference-text.js";
 import type { SnippetLine } from "../snippet.js";
 import { sourceTextOf } from "../source-text.js";
 import { createWorkspaceEdit, type FileEdits, type TextEdit } from "../text-edit.js";
@@ -42,10 +47,13 @@ import { rewriteReferences } from "./rewrite-references.js";
  *   target's group of the same id, else into a target without groups (its implicit group, or
  *   transaction data), after the holder's last field. A field without such a place (the target has
  *   groups, none of the field's group id) goes with the local, as its other parts do. A reference
- *   to a carried field keeps its text (a field is named by its id within its record, so a line's
- *   `unit waehrung` reaches the target's field once its `partOf` names the target); inside a moved
- *   field, `references` to the local becomes the target, other references are written from the
- *   target, and one to another department-scoped element is `depends_on_local`.
+ *   to a carried field keeps the field's id where a field is named within its record (a line's
+ *   `unit waehrung`, a `->` hop: it reaches the target's field once the `partOf` names the
+ *   target), and gets the target field's reference text where a field is written with its
+ *   object's path (`from liste.lieferant` → `from bestellung.lieferant`, a path's start, a
+ *   column's `maps`; `carriedFieldText`); inside a moved field, `references` to the local becomes
+ *   the target, other references are written from the target, and one to another
+ *   department-scoped element is `depends_on_local`.
  * - `renamedKeys` is `{ local → target }` and every carried field's key
  *   (`field:<department>.<local>.<id>` → `field:<target>.<id>`), so the gate compares findings
  *   across the map.
@@ -56,7 +64,8 @@ import { rewriteReferences } from "./rewrite-references.js";
  * `file` holds the second copy, which would take over the key), `wrong_kind` (`element`: the target is not a top-level catalog declaration of the local's kind),
  * `part_references` (`element`, `part`, `file`: a reference outside the local points to one of
  * its parts, which would be dropped, or names one in another namespace than its position
- * accepts), `shadowed_reference` (`element`: at some reference no text resolves to the target, as
+ * accepts, or names a field that only moves into the target by its object's path, which no text
+ * can be checked for before the move), `shadowed_reference` (`element`: at some reference no text resolves to the target, as
  * a department-local id of the same path hides it; or no text names it where a wrong-kind
  * reference stands, as a declaration its position accepts has the target's path). What the rewrite
  * means for the model (C4V-REF-002 at a position that rejects the target, C4V-IF-003 for an
@@ -92,10 +101,9 @@ export function planMapLocal(
     targets: new Map<AstNode, ElementKey>([[local, operation.target], ...fields.keys]),
     skip: local,
     onceInLists: true,
-    // A field is named by its id within its record: its references keep their text.
     textAt: (site, key) =>
       key.startsWith("field:")
-        ? key.slice(key.lastIndexOf(".") + 1)
+        ? carriedFieldText(linked, operation, site, key as FieldKey, fields, deleted)
         : namingReferenceText(linked, site, key, { without: deleted }),
   });
   if (isEditFailure(rewritten)) return rewritten;
@@ -112,6 +120,33 @@ export function planMapLocal(
     ]),
     renamedKeys,
   });
+}
+
+/**
+ * The text of a reference to a carried field at `site`, which names the target's field `key`: its
+ * id where a field is named within its record (`unit <field>`, a `->` hop: `DataField`), else the
+ * reference text of the target's field there (a measure's `from`, a path's start, a column's
+ * `maps`: `<object>.<field>`, the object's path changes). A field that moves into the target is
+ * not declared there yet, so no text for it can be checked: `part_references` (`element`, `part`
+ * = its key now, `file` of the reference).
+ */
+function carriedFieldText(
+  linked: Pick<LinkedWorkspace, "files">,
+  operation: MapLocal,
+  site: Required<ReferenceSite>,
+  key: FieldKey,
+  fields: CarriedFields,
+  deleted: ReadonlySet<AstNode>,
+): string | EditFailure {
+  if (site.type === "DataField") return key.slice(key.lastIndexOf(".") + 1);
+  for (const moved of fields.moves.values()) {
+    const field = moved.find((candidate) => fields.keys.get(candidate) === key);
+    const part = field === undefined ? undefined : elementKeyOf(field);
+    if (part === undefined) continue;
+    const file = linked.files.find((candidate) => candidate.ast === rootOf(site.node))?.file;
+    return editFailure("part_references", { element: operation.local, part, file: file ?? "" });
+  }
+  return namingReferenceText(linked, site, key, { without: deleted });
 }
 
 /** The local's fields the map carries, by their new keys, and the ones that move into the target. */

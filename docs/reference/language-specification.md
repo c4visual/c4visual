@@ -1528,8 +1528,12 @@ several writers; new drafts carry none, because these cases are exact.
    its parts and the comments directly above it. The local's fields (of a `masterData` or
    `transactionData`) are carried first: a field goes to the target's field of the same id; one
    the target lacks moves into the target's group of the same id, or into a target without
-   groups, after the holder's last field; one without such a place goes with the local. References
-   to carried fields keep their text. Each reference gets the shortest text that
+   groups, after the holder's last field; one without such a place goes with the local. A
+   reference to a carried field by its id within a record (a line's `unit`, a `->` hop) keeps its
+   text; one by its object's path (a measure's `from`, a field path's start, a column's `maps`)
+   gets the target's field (`from liste.lieferant` becomes `from bestellung.lieferant`), and a
+   field path's start in the header form keeps its line (`zeile.liste` becomes
+   `zeile.bestellung`). Each other reference gets the shortest text that
    resolves to the catalog element at its place once the local is gone (§4), so a local `dms`
    that hid the catalog's `dms` leaves its bare references unchanged. A list that would then name
    the catalog element twice keeps it once (`uses erp.einkauf, dms, lieferantenbewertung` →
@@ -1539,6 +1543,8 @@ several writers; new drafts carry none, because these cases are exact.
    history, and so is the key of every carried field (`field:einkauf.liste.nr` →
    `field:kunde.nr`). The map is refused if a part of the local (a module, container, component,
    attribute group, or a field the map does not carry) is referenced from outside it, also by a reference of the wrong kind, if a
+   field that only moves into the target is named by its object's path (it is not declared there
+   before the map), if a
    department-local id hides the catalog
    element at a reference (for a reference of the wrong kind: if an element its position accepts
    has the catalog element's path), or if the local is declared more than once (C4V-ID-001). Whether the catalog element fits every position (C4V-REF-002) is left

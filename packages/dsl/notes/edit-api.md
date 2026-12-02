@@ -375,7 +375,11 @@ byte-identical.
     to `textAt(site, key)`, here `namingReferenceText` of the target with the local and its
     parts in `without`; with `onceInLists` (the map) per list property the target stays once (an
     item that names it already wins, else the first rewritten one; the others go with their
-    separators), with the primitives `replaceValue` and `removeListItems`. A reference is one to
+    separators), with the primitives `replaceValue` and `removeListItems`. A field path's start
+    in the header form (`zeile.liste -> datum`, the line's `partOf`, which names the header) keeps
+    its line and gets the header's new id (`zeile.bestellung`; `shadowed_reference` when the line
+    has a field of that id), as the line's `partOf` names the new key afterwards; the same id is
+    no edit (`promoteLocal`). A reference is one to
     the declaration it names (`namedDeclaration`), so a reference of another namespace than its
     position accepts (C4V-REF-002, `uses liste` or another department's `uses einkauf.liste`, a
     local masterData) is rewritten too and stays C4V-REF-002 (`uses kunde`); it used to
@@ -392,9 +396,14 @@ byte-identical.
     (`movedDeclaration`, comments and all) when it has a place there: the target's group of the
     field's group id, else a target without groups (its implicit group, or transaction data),
     after the holder's last field. A field without a place goes with the local like its other
-    parts (`part_references` when referenced from outside). References to carried fields keep
-    their text (a field is named by its id within its record: a line's `unit einheit` reaches the
-    target's field once its `partOf` names the target); inside a moved field `references` to the
+    parts (`part_references` when referenced from outside). A reference to a carried field
+    (`carriedFieldText`) keeps the field's id where a field is named within its record (a line's
+    `unit einheit`, a `->` hop: site type `DataField`), which reaches the target's field once the
+    `partOf` names the target; where a field is written with its object's path (a measure's
+    `from`, a path's start, a column's `maps`) it gets the reference text of the target's field
+    (`from liste.lieferant` → `from bestellung.lieferant`, never the bare id, which would name a
+    namesake object or nothing); a field that only moves into the target is not declared there
+    yet, so such a reference to it is `part_references`. Inside a moved field `references` to the
     local becomes the target, other references are written from the target holder, one to
     another department-scoped element is `depends_on_local`. `renamedKeys` holds every carried
     field (`field:<department>.<local>.<id>` → `field:<target>.<id>`). `promoteLocal` moves the
