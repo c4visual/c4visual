@@ -82,6 +82,7 @@ export function xlString(text: string): number[] {
 export const XLS = {
   bof: 0x0809,
   eof: 0x000a,
+  date1904: 0x0022,
   boundSheet: 0x0085,
   sst: 0x00fc,
   continue: 0x003c,

@@ -57,10 +57,9 @@ export interface WorkbookSheets {
    */
   readonly hiddenSheets: readonly string[];
   /**
-   * The workbook counts its date serials from 1904-01-01 (`.xlsx` `workbookPr date1904`), not
-   * from 1899-12-30; left out for the 1900 date system and for `.ods`, which stores dates as
-   * dates. `wellKnownCell` reads a date serial by it. (`readXls` does not read the DATEMODE
-   * record yet.)
+   * The workbook counts its date serials from 1904-01-01. Read from `workbookPr date1904`
+   * in `.xlsx` or the Date1904 record in `.xls`. Left out for the 1900 date system and for
+   * `.ods`, which stores dates as dates.
    */
   readonly date1904?: true;
 }
