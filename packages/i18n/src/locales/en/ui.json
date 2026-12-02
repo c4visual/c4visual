@@ -1276,6 +1276,7 @@
       "fileName": "Unsupported file name: “{{path}}”.",
       "import": "Could not import “{{path}}”: {{reason}}",
       "importChanged": "“{{path}}” has changed since the import was planned. Nothing was written: run the import again.",
+      "importChangedPartial": "“{{path}}” changed while the import was being written, and the import could not be undone completely: check {{files}}.",
       "importExists": "“{{path}}” exists already, but the import planned it as a new file (created in the meantime, or a name that differs from it only in upper and lower case, which Windows and macOS treat as the same file). Nothing was written.",
       "importFile": "import reads a spreadsheet: c4visual import <file> [folder].",
       "importPartial": "Could not write “{{path}}”: {{reason}}. The import could not be undone completely: check {{files}}.",

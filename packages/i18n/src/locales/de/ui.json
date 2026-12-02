@@ -1276,6 +1276,7 @@
       "fileName": "Nicht unterstützter Dateiname: „{{path}}“.",
       "import": "„{{path}}“ konnte nicht importiert werden: {{reason}}",
       "importChanged": "„{{path}}“ hat sich geändert, seit der Import geplant wurde. Es wurde nichts geschrieben: Führen Sie den Import erneut aus.",
+      "importChangedPartial": "„{{path}}“ hat sich geändert, während der Import geschrieben wurde, und der Import ließ sich nicht vollständig rückgängig machen: Prüfen Sie {{files}}.",
       "importExists": "„{{path}}“ gibt es schon, der Import hat die Datei aber als neue geplant (inzwischen angelegt, oder ein Name, der sich nur in Groß- und Kleinschreibung unterscheidet und den Windows und macOS als dieselbe Datei behandeln). Es wurde nichts geschrieben.",
       "importFile": "import liest eine Tabelle: c4visual import <Datei> [Ordner].",
       "importPartial": "„{{path}}“ konnte nicht geschrieben werden: {{reason}}. Der Import ließ sich nicht vollständig rückgängig machen: Prüfen Sie {{files}}.",

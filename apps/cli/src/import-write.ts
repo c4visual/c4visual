@@ -1,4 +1,17 @@
-import { lstat, mkdir, readFile, rename, rm, rmdir, writeFile } from "node:fs/promises";
+import { constants } from "node:fs";
+import {
+  chmod,
+  copyFile,
+  link,
+  lstat,
+  mkdir,
+  readFile,
+  rename,
+  rm,
+  rmdir,
+  stat,
+  writeFile,
+} from "node:fs/promises";
 import { dirname } from "node:path";
 import { checkFileChanges, type FileChanges } from "@c4visual/api-contract";
 import { type CaseTwin, findCaseTwin } from "@c4visual/model";
@@ -113,6 +126,35 @@ async function missingFolders(dir: string): Promise<string[]> {
   return missing;
 }
 
+/** Hooks of {@link writePlannedFiles} for tests: a `writeFile` that fails or edits a file meanwhile. */
+export interface WriteOptions {
+  readonly writeFile?: typeof writeFile;
+}
+
+/** A file of the plan that existed when it was planned: its bytes and permission bits then. */
+interface Original {
+  readonly bytes: Buffer;
+  readonly mode: number;
+}
+
+/** A planned file written to its temporary file beside it, not yet in place. */
+interface Staged {
+  readonly file: string;
+  readonly temp: string;
+  /** `undefined` for a new file. */
+  readonly original: Original | undefined;
+}
+
+/** A file changed or appeared since the check; the apply step stops and undoes what it did. */
+class Moved extends Error {
+  constructor(
+    readonly file: string,
+    readonly appeared: boolean,
+  ) {
+    super(file);
+  }
+}
+
 /**
  * Writes a plan into the folder `root`, all or nothing as far as a folder allows:
  *
@@ -120,130 +162,216 @@ async function missingFolders(dir: string): Promise<string[]> {
  *    was made (`snapshot`, the folder's files as read), and no file the plan adds exists (a file
  *    created since, or one whose name differs only in letter case on Windows and macOS). Else
  *    `cli.error.importChanged` or `cli.error.importExists`, and nothing is written.
- * 2. **Stage:** each changed file into a temporary file beside it (`<file>.import-<pid>.tmp`, no
- *    workspace file), each new file created only if it does not exist (`wx`), folders made as
- *    needed. A failure removes what was staged: `cli.error.importWrite`, nothing written.
- * 3. **Apply:** rename each temporary file over its file, then delete the deleted files. A
- *    failure writes the files already replaced or deleted back with their old bytes and removes
- *    the new ones (`cli.error.importWrite`); a file that cannot be restored is named
- *    (`cli.error.importPartial`).
+ * 2. **Stage:** every planned file into a temporary file beside it
+ *    (`<file>.import-<pid>-<n>.tmp`, no workspace file; recorded before it is written, so a
+ *    partial one is removed too), a changed file with the permission bits of the file it
+ *    replaces, a new one with the process's defaults; folders made as needed. A failure removes
+ *    what was staged: `cli.error.importWrite`, nothing written.
+ * 3. **Apply**, file by file and as late as possible: compare a changed or deleted file with its
+ *    bytes of step 1 right before replacing it (`rename`) or deleting it, and put a new file in
+ *    place only if its name is still free (`link`, else an exclusive `copyFile`). A file that
+ *    changed or appeared meanwhile stops the import (`cli.error.importChanged`,
+ *    `cli.error.importExists`), any other failure too (`cli.error.importWrite`): the files already
+ *    replaced or deleted get their old bytes back and the new ones are removed.
  *
- * A changed file keeps its line endings and byte order mark (`FolderWorkspace` reads CRLF as LF
- * and drops a BOM; the planner works on LF), a new file has LF. Failures are exit code 2.
+ * Whatever the undo cannot remove or restore is named (`cli.error.importPartial`,
+ * `cli.error.importChangedPartial`), never dropped silently. A changed file keeps its line endings
+ * and byte order mark (`FolderWorkspace` reads CRLF as LF and drops a BOM; the planner works on
+ * LF), a new file has LF. Failures are exit code 2.
  */
 export async function writePlannedFiles(
   root: string,
   snapshot: FileSet,
   plan: PlannedFiles,
   show: (absolute: string) => string,
+  options: WriteOptions = {},
 ): Promise<void> {
+  const write = options.writeFile ?? writeFile;
   const target = (path: string) => workspaceFilePath(root, path);
-  const failure = (key: "cli.error.write" | "cli.error.importWrite", error: unknown, at: string) =>
-    new CliError(key, ioErrorParams(error, at, show), { cause: error });
   const upserts = changeSetOf(plan).upsert;
 
   // 1. Check against the plan's snapshot.
-  const originals = new Map<string, Uint8Array>();
+  const originals = new Map<string, Original>();
   for (const path of [...upserts.map((file) => file.path), ...plan.deleted]) {
     const file = target(path);
     const planned = snapshot.get(path);
-    if (planned === undefined) {
-      const exists = await lstat(file).then(
-        () => true,
-        (error: unknown) => {
-          if (isMissing(error)) return false;
-          throw failure("cli.error.write", error, file);
-        },
-      );
-      if (exists) throw new CliError("cli.error.importExists", { path: show(file) });
-      continue;
-    }
-    let bytes: Uint8Array | undefined;
     try {
-      bytes = await readFile(file);
+      if (planned === undefined) {
+        if (await exists(file)) throw new CliError("cli.error.importExists", { path: show(file) });
+        continue;
+      }
+      const bytes = await readFile(file).catch((error: unknown) => {
+        if (isMissing(error)) return undefined;
+        throw error;
+      });
+      if (bytes === undefined || workspaceText(bytes) !== planned) {
+        throw new CliError("cli.error.importChanged", { path: show(file) });
+      }
+      originals.set(path, { bytes, mode: (await stat(file)).mode & 0o7777 });
     } catch (error) {
-      if (!isMissing(error)) throw failure("cli.error.write", error, file);
+      if (error instanceof CliError) throw error;
+      throw new CliError("cli.error.write", ioErrorParams(error, file, show), { cause: error });
     }
-    if (bytes === undefined || workspaceText(bytes) !== planned) {
-      throw new CliError("cli.error.importChanged", { path: show(file) });
-    }
-    originals.set(path, bytes);
   }
 
-  // 2. Stage.
   const folders: string[] = [];
+  /** Temporary files that may exist: removed by the undo, and on success. */
+  const temps = new Set<string>();
+  /** Done in step 3, in order: undone in reverse. */
+  const replaced: { readonly file: string; readonly original: Original }[] = [];
+  const deleted: { readonly file: string; readonly original: Original }[] = [];
   const created: string[] = [];
-  const staged: { readonly path: string; readonly file: string; readonly temp: string }[] = [];
-  const discardStaged = async (): Promise<string[]> => {
+  /** Undoes what was done; returns the files it could not restore or remove. */
+  const undo = async (): Promise<string[]> => {
     const left: string[] = [];
-    for (const { temp } of staged) await rm(temp, { force: true }).catch(() => undefined);
-    for (const file of created) {
-      await rm(file, { force: true }).catch(() => left.push(file));
+    const attempt = async (file: string, action: () => Promise<unknown>) => {
+      try {
+        await action();
+      } catch {
+        left.push(show(file));
+      }
+    };
+    for (const file of created) await attempt(file, () => rm(file, { force: true }));
+    for (const { file, original } of [...replaced, ...deleted]) {
+      await attempt(file, async () => {
+        await write(file, original.bytes);
+        await chmod(file, original.mode);
+      });
     }
+    for (const temp of temps) await attempt(temp, () => rm(temp, { force: true }));
     for (const folder of [...folders].reverse()) await rmdir(folder).catch(() => undefined);
     return left;
   };
+
+  // 2. Stage.
+  const staged: Staged[] = [];
   for (const [index, { path, content }] of upserts.entries()) {
     const file = target(path);
-    const existing = originals.get(path);
-    const text = textToWrite(content, existing);
-    /** A new file that exists now (created since the check): `wx` refused to open it. */
-    let exists = false;
+    const original = originals.get(path);
+    const temp = `${file}.import-${process.pid}-${index}.tmp`;
     try {
-      if (existing === undefined) {
+      if (original === undefined) {
         folders.push(...(await missingFolders(dirname(file))));
         await mkdir(dirname(file), { recursive: true });
-        await writeFile(file, text, { encoding: "utf8", flag: "wx" }).catch((error: unknown) => {
-          exists = (error as NodeJS.ErrnoException).code === "EEXIST";
-          throw error;
-        });
-        created.push(file);
-      } else {
-        const temp = `${file}.import-${process.pid}-${index}.tmp`;
-        await writeFile(temp, text, { encoding: "utf8", flag: "wx" });
-        staged.push({ path, file, temp });
       }
+      temps.add(temp);
+      await write(temp, textToWrite(content, original?.bytes), {
+        encoding: "utf8",
+        flag: "wx",
+      }).catch((error: unknown) => {
+        // Not ours to remove: a file of that name was there already.
+        if ((error as NodeJS.ErrnoException).code === "EEXIST") temps.delete(temp);
+        throw error;
+      });
+      if (original !== undefined) await chmod(temp, original.mode);
+      staged.push({ file, temp, original });
     } catch (error) {
-      await discardStaged();
-      if (exists) {
-        throw new CliError("cli.error.importExists", { path: show(file) }, { cause: error });
-      }
-      throw failure("cli.error.importWrite", error, file);
+      const left = await undo();
+      throw writeError(error, file, left, show);
     }
   }
 
   // 3. Apply.
-  const done: string[] = [];
   try {
-    for (const { path, file, temp } of staged) {
-      await rename(temp, file);
-      done.push(path);
+    for (const { file, temp, original } of staged) {
+      if (original === undefined) {
+        await placeNew(temp, file, created);
+      } else {
+        await requireUnchanged(file, original);
+        await rename(temp, file);
+        replaced.push({ file, original });
+      }
+      if (original === undefined) {
+        // After a link the temporary name is a second name of the new file; it stays listed for
+        // the undo until it is gone.
+        await rm(temp, { force: true }).then(
+          () => temps.delete(temp),
+          () => undefined,
+        );
+      } else {
+        temps.delete(temp);
+      }
     }
     for (const path of plan.deleted) {
       const file = target(path);
-      await rm(file).catch((error: unknown) => {
-        if (!isMissing(error)) throw error;
-      });
-      done.push(path);
+      const original = originals.get(path) as Original;
+      await requireUnchanged(file, original);
+      await rm(file);
+      deleted.push({ file, original });
     }
   } catch (error) {
-    const failed: string[] = [];
-    for (const path of done) {
-      await writeFile(target(path), originals.get(path) as Uint8Array).catch(() =>
-        failed.push(show(target(path))),
-      );
+    const left = await undo();
+    if (error instanceof Moved) {
+      if (left.length > 0) {
+        throw new CliError(
+          "cli.error.importChangedPartial",
+          { path: show(error.file), files: left.join(", ") },
+          { cause: error },
+        );
+      }
+      const key = error.appeared ? "cli.error.importExists" : "cli.error.importChanged";
+      throw new CliError(key, { path: show(error.file) }, { cause: error });
     }
-    failed.push(...(await discardStaged()).map(show));
-    const at = ioErrorParams(error, root, show);
-    if (failed.length > 0) {
-      throw new CliError(
-        "cli.error.importPartial",
-        { ...at, files: failed.join(", ") },
-        {
-          cause: error,
-        },
-      );
+    throw writeError(error, root, left, show);
+  }
+  // A temporary name still in `temps` now is a second name of a new file whose removal failed:
+  // no workspace file, and the import is complete, so it does not fail the command.
+}
+
+/** `cli.error.importWrite` for `error` at `file`, or `importPartial` with what was `left`. */
+function writeError(
+  error: unknown,
+  file: string,
+  left: readonly string[],
+  show: (absolute: string) => string,
+): CliError {
+  const at = ioErrorParams(error, file, show);
+  return left.length > 0
+    ? new CliError("cli.error.importPartial", { ...at, files: left.join(", ") }, { cause: error })
+    : new CliError("cli.error.importWrite", at, { cause: error });
+}
+
+async function exists(file: string): Promise<boolean> {
+  return lstat(file).then(
+    () => true,
+    (error: unknown) => {
+      if (isMissing(error)) return false;
+      throw error;
+    },
+  );
+}
+
+/** Throws {@link Moved} unless `file` still has the bytes of `original`. */
+async function requireUnchanged(file: string, original: Original): Promise<void> {
+  const bytes = await readFile(file).catch((error: unknown) => {
+    if (isMissing(error)) return undefined;
+    throw error;
+  });
+  if (bytes === undefined || !bytes.equals(original.bytes)) throw new Moved(file, false);
+}
+
+/**
+ * Puts the staged `temp` in place as the new `file`, only if no file has that name (on Windows and
+ * macOS also none that differs only in letter case): a hard link, which fails when the name is
+ * taken; where the file system has none, an exclusive copy. `file` joins `created` once it may
+ * exist. Throws {@link Moved} when the name is taken.
+ */
+async function placeNew(temp: string, file: string, created: string[]): Promise<void> {
+  try {
+    await link(temp, file);
+    created.push(file);
+    return;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "EEXIST") throw new Moved(file, true);
+  }
+  created.push(file);
+  try {
+    await copyFile(temp, file, constants.COPYFILE_EXCL);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "EEXIST") {
+      created.pop();
+      throw new Moved(file, true);
     }
-    throw new CliError("cli.error.importWrite", at, { cause: error });
+    throw error;
   }
 }

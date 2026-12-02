@@ -1,4 +1,4 @@
-import { readdir, readFile, writeFile } from "node:fs/promises";
+import { chmod, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { FolderWorkspace } from "@c4visual/workspace";
 import { describe, expect, test } from "vitest";
@@ -196,4 +196,94 @@ describe("writePlannedFiles", () => {
       "catalog/systems.c4v": 'system crm "CRM" {\n}\n',
     });
   });
+
+  test("an edit saved while the import writes stops it; what was replaced gets its old text", async () => {
+    const root = await tempWorkspace(FILES);
+    const snapshot = await new FolderWorkspace(root).readFiles();
+    const systems = join(root, "catalog", "systems.c4v");
+    const edited = 'system erp "ERP (saved meanwhile)" {\n}\n';
+    // An editor saves catalog/systems.c4v while the import stages catalog/organization.c4v.
+    const saveMeanwhile: typeof writeFile = async (file, data, options) => {
+      await writeFile(file, data, options);
+      if (String(file).includes("organization.c4v.import-")) await writeFile(systems, edited);
+    };
+    const error = await refusal(
+      writePlannedFiles(
+        root,
+        snapshot,
+        {
+          files: new Map([
+            ["catalog/organization.c4v", 'company acme "Acme AG" {\n}\n'],
+            ["catalog/systems.c4v", 'system erp "ERP" {\n}\nsystem crm "CRM" {\n}\n'],
+          ]),
+          deleted: [],
+        },
+        show,
+        { writeFile: saveMeanwhile },
+      ),
+    );
+    expect([error.key, error.params]).toEqual(["cli.error.importChanged", { path: systems }]);
+    expect(await tree(root)).toEqual({
+      "c4visual.json": expect.any(String),
+      ...FILES,
+      "catalog/systems.c4v": edited,
+    });
+  });
+
+  test("a write that fails halfway leaves no partial file and no new folder", async () => {
+    const root = await tempWorkspace(FILES);
+    const snapshot = await new FolderWorkspace(root).readFiles();
+    const before = await tree(root);
+    const diskFull: typeof writeFile = async (file, data, options) => {
+      if (!String(file).includes("a.c4v.import-")) return writeFile(file, data, options);
+      await writeFile(file, String(data).slice(0, 3), options);
+      throw Object.assign(new Error("ENOSPC: no space left on device"), { code: "ENOSPC" });
+    };
+    const error = await refusal(
+      writePlannedFiles(
+        root,
+        snapshot,
+        {
+          files: new Map([
+            ["catalog/new/a.c4v", "// a new file\n"],
+            ["catalog/systems.c4v", 'system crm "CRM" {\n}\n'],
+          ]),
+          deleted: [],
+        },
+        show,
+        { writeFile: diskFull },
+      ),
+    );
+    expect([error.key, error.params.reason]).toEqual(["cli.error.importWrite", "ENOSPC"]);
+    expect(await tree(root)).toEqual(before);
+    expect(await readdir(join(root, "catalog"))).toEqual(["organization.c4v", "systems.c4v"]);
+  });
+
+  test.skipIf(process.platform === "win32")(
+    "a replaced file keeps its permission bits; a new one gets the process's defaults",
+    async () => {
+      const root = await tempWorkspace(FILES);
+      const systems = join(root, "catalog", "systems.c4v");
+      await chmod(systems, 0o600);
+      const snapshot = await new FolderWorkspace(root).readFiles();
+      await writePlannedFiles(
+        root,
+        snapshot,
+        {
+          files: new Map([
+            ["catalog/new.c4v", "// new\n"],
+            ["catalog/systems.c4v", 'system crm "CRM" {\n}\n'],
+          ]),
+          deleted: [],
+        },
+        show,
+      );
+      expect((await stat(systems)).mode & 0o777).toBe(0o600);
+      const fresh = join(root, "fresh.txt");
+      await writeFile(fresh, "");
+      expect((await stat(join(root, "catalog", "new.c4v"))).mode & 0o777).toBe(
+        (await stat(fresh)).mode & 0o777,
+      );
+    },
+  );
 });

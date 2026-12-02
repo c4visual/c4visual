@@ -117,10 +117,16 @@ the web dialog's text (`import.errors.caseTwin` or `import.errors.unsafePath`) i
 `cli.import.unsafePath` and `pathProblem` in the JSON. `writePlannedFiles`
 (`src/import-write.ts`) writes all or nothing as far as a folder allows: it first checks that every
 changed or deleted file still has the text of the plan's snapshot (`cli.error.importChanged`) and
-that no new file exists (`cli.error.importExists`), then stages changed files into temporary
-`<file>.import-<pid>-<n>.tmp` files beside them and creates new ones with `wx`, then renames and
-deletes; a failure removes what was staged or writes the old bytes back (`cli.error.importWrite`,
-or `cli.error.importPartial` naming a file it could not restore), exit code 2. Files are written
+that no new file exists (`cli.error.importExists`). Then it stages every file into a temporary
+`<file>.import-<pid>-<n>.tmp` beside it (recorded before it is written, so a partial one is removed
+too; a replacement with the permission bits of the file it replaces, a new file with the process's
+defaults). Last, file by file, it compares each changed or deleted file with its checked bytes
+right before `rename` or `rm`, and puts a new file in place only while its name is free (`link`,
+else an exclusive `copyFile`). A file changed or appeared meanwhile, or any failure, undoes what
+was done (old bytes back, new files and temporary files removed): `cli.error.importChanged`,
+`importExists` or `importWrite`; what the undo cannot restore or remove is named
+(`cli.error.importPartial`, `importChangedPartial`), never dropped; exit code 2. Tests inject
+`writeFile` (`WriteOptions`) to save an edit or fail a write meanwhile. Files are written
 with the line endings and byte order mark they had on disk (`FolderWorkspace` reads CRLF as LF
 and drops a BOM; the planner works on LF), new files with LF; nothing is committed, and there is no role check
 (the local user, as `init`). The language is `--lang`, else the folder's `defaultLocale`, else the
