@@ -8,13 +8,55 @@ import { Chip } from "../views/ui/panel";
 import { AssistantMarkdown } from "./assistant-markdown";
 import type { InterviewAnswerState } from "./use-answer";
 
+const WHITESPACE = /\s/;
+/**
+ * Where `saved` ends when it continues `stream` at `from`, comparing all but whitespace (the
+ * server joins a call's text blocks with a line break the stream does not carry, and the live
+ * text separates the calls with a blank line); `null` when it does not continue there.
+ */
+function continues(stream: string, from: number, saved: string): number | null {
+  let position = from;
+  for (const char of saved) {
+    if (WHITESPACE.test(char)) continue;
+    while (position < stream.length && WHITESPACE.test(stream[position] ?? "")) position++;
+    if (!stream.startsWith(char, position)) return null;
+    position += char.length;
+  }
+  return position;
+}
+
+/**
+ * The part of the streamed text the saved conversation does not hold yet. The server saves each
+ * provider call's text as an assistant entry as soon as the call ends, while the stream carries
+ * every call of the turn: the entries after this turn's user entry (after none for the opening,
+ * whose conversation was empty) are cut from the front of the stream, in order.
+ */
+export function unsavedStreamText(
+  streamText: string,
+  transcript: readonly { readonly id: string; readonly role: string; readonly text: string }[],
+  turnId: string | undefined,
+  opening: boolean,
+): string {
+  const user = transcript.findIndex((entry) => entry.role === "user" && entry.id === turnId);
+  if (user === -1 && !opening) return streamText;
+  let position = 0;
+  for (const entry of transcript.slice(user + 1)) {
+    if (entry.role !== "assistant") continue;
+    const end = continues(streamText, position, entry.text);
+    if (end === null) break;
+    position = end;
+  }
+  return position === 0 ? streamText : streamText.slice(position).trimStart();
+}
+
 /**
  * The answer in flight in the conversation log. While it runs it is drawn as InterviewStates A
  * ("Aktive Antwort"): the sent text as the user's row (`userLabel`, the participant's name as
  * the Interview designs draw the log's user rows), until the saved conversation holds it, and at
  * once the assistant row with the "Antwort wird erstellt" chip, the streamed text and the
  * incomplete line. When the turn ends the user row goes; a text the server recorded comes back as
- * its transcript entry, and an F/H recovery puts it back in the field.
+ * its transcript entry, and an F/H recovery puts it back in the field. Assistant text the turn
+ * has already saved shows as its transcript entry only (`unsavedStreamText`).
  */
 export function LiveAnswer({
   answer,
@@ -22,17 +64,22 @@ export function LiveAnswer({
   userLabel,
 }: {
   readonly answer: InterviewAnswerState;
-  readonly transcript: readonly { readonly id: string; readonly role: "user" | "assistant" }[];
+  readonly transcript: readonly {
+    readonly id: string;
+    readonly role: "user" | "assistant";
+    readonly text: string;
+  }[];
   /** The log's user label; the saved user rows carry the same one. */
   readonly userLabel: string;
 }) {
   const { t } = useTranslation();
   if (!answer.attempt) return null;
+  const live = unsavedStreamText(answer.streamText, transcript, answer.turnId, answer.opening);
   if (!answer.pending)
-    return answer.streamText ? (
+    return live ? (
       <article className="space-y-1">
         <h3 className="font-semibold text-[13px]">{t("interview.participant.assistant")}</h3>
-        <AssistantMarkdown text={answer.streamText} />
+        <AssistantMarkdown text={live} />
         <p className="text-text-3 text-xs">{t("interview.answer.provisional")}</p>
       </article>
     ) : null;
@@ -50,7 +97,7 @@ export function LiveAnswer({
           <h3 className="font-semibold text-[13px]">{t("interview.participant.assistant")}</h3>
           <Chip>{t("interview.answer.preparingChip")}</Chip>
         </div>
-        {answer.streamText && <AssistantMarkdown text={answer.streamText} />}
+        {live && <AssistantMarkdown text={live} />}
         <p className="text-text-3 text-xs">{t("interview.answer.notComplete")}</p>
       </article>
     </>
