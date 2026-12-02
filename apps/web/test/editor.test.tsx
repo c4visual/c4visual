@@ -564,6 +564,28 @@ describe("language", () => {
     expect(sessionStorage.length).toBe(0);
   });
 
+  test("after the reload, another account signed in in this tab does not get the stashed work", async () => {
+    vi.spyOn(browserNavigation, "reload").mockImplementation(() => {});
+    const { user } = await openEditor({ url: "/r/main/editor?file=catalog%2Fsystems.c4v" });
+    act(() => editorProps().onChange("catalog/systems.c4v", "// draft\n"));
+    await user.click(screen.getByRole("button", { name: "Sprache wechseln: English" }));
+    await user.click(screen.getByRole("button", { name: "Reload" }));
+    expect(sessionStorage.length).toBe(1);
+
+    cleanup();
+    surface.props = undefined;
+    await renderApp({
+      workspace: WORKSPACE,
+      url: "/r/main/editor?file=catalog%2Fsystems.c4v",
+      session: session({ role: "expert", user: { id: "u-eva", displayName: "Eva Kranz" } }),
+      locale: "en",
+    });
+    await editorSettled();
+    expect(editorProps().files.get("catalog/systems.c4v")).not.toBe("// draft\n");
+    expect(subtitle()).toBe("Working copy of main, loaded at 4f2c9a1");
+    expect(sessionStorage.length).toBe(0);
+  });
+
   test("a reload without unsaved texts stashes nothing", async () => {
     const reload = vi.spyOn(browserNavigation, "reload").mockImplementation(() => {});
     const { user } = await openEditor({ locale: "en" });

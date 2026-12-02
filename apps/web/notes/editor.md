@@ -352,8 +352,9 @@ the DSL path), as the designs' breadcrumb does.
 - **Language:** Monaco keeps the language of its first load for the page. After a UI language
   switch a note offers "Neu laden": `stashForReload` keeps the unsaved work (`storeChanges`: texts,
   new and deleted files, moves, renamed keys) in `sessionStorage` for exactly one reload
-  (`takeStash` reads it once, for the same ref and commit; `withChanges` drops what no longer
-  fits, an unsafe path included), then
+  (`takeStash` reads it once, for the same user, ref and commit: the reload may end on the
+  sign-in page, and the work goes back only to the account that stashed it; `withChanges` drops
+  what no longer fits, an unsafe path included), then
   `browserNavigation.reload()` (the leave guard's `allowUnload` first, so the browser does not
   ask). The stash wins over a draft for that one reload.
 - **Drafts** (`lib/drafts.ts`, `editor-drafts.ts` pure, `use-editor-drafts.ts`,

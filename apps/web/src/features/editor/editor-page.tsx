@@ -171,6 +171,7 @@ export function EditorPage(props: { readonly currentRef: string; readonly search
   const loaded = useLoadedWorkspace(mode, workspace);
   const [store, setStore, upstream] = useWorkingCopyStore(
     currentRef,
+    user,
     loaded.data,
     restoreOf(mode),
     workspace.data,
@@ -513,8 +514,8 @@ type SetStore = (
 ) => void;
 
 /**
- * The working copy of `ref`: created from the loaded files (`data`) plus the work stashed before
- * a language reload, else the draft's (`restore`, only when the working copy of the ref is first
+ * The working copy of `ref`: created from the loaded files (`data`) plus the work `user` stashed
+ * before a language reload, else the draft's (`restore`, only when the working copy of the ref is first
  * made; `undefined` while the drafts are looked up), and following a newer commit of the ref
  * (`head`) only while nothing is unsaved. With unsaved work, a newer commit is `upstream`, for the
  * "Stand geändert" dialog. `data` is `head` except for a stale draft, whose working
@@ -524,6 +525,7 @@ type SetStore = (
  */
 function useWorkingCopyStore(
   ref: string,
+  user: string | undefined,
   data: WorkspaceResponse | undefined,
   restore: StoreChanges | undefined,
   head: WorkspaceResponse | undefined,
@@ -552,7 +554,12 @@ function useWorkingCopyStore(
     if (left.current.has(key)) return;
     void clean;
     const taken =
-      stash.current?.key === key ? stash.current : { key, changes: takeStash(ref, source.commit) };
+      stash.current?.key === key
+        ? stash.current
+        : {
+            key,
+            changes: user === undefined ? NO_CHANGES : takeStash(ref, source.commit, user),
+          };
     stash.current = taken;
     setStore((current) => {
       const first = current === undefined || current.ref !== ref;
@@ -564,7 +571,7 @@ function useWorkingCopyStore(
         : taken.changes;
       return withChanges(createWorkingCopyStore(ref, source), changes);
     });
-  }, [ref, source, restore, clean, setStore]);
+  }, [ref, user, source, restore, clean, setStore]);
   const current = store?.ref === ref ? store : undefined;
   const upstream =
     current !== undefined &&
@@ -812,9 +819,16 @@ function LanguageNote(props: {
   readonly allowUnload: () => void;
 }) {
   const { t } = useTranslation();
+  const user = useSession().data?.user.id;
   const reload = () => {
     const { store } = props;
-    if (store !== undefined && hasChanges(store) && !stashForReload(store)) return;
+    if (
+      store !== undefined &&
+      hasChanges(store) &&
+      (user === undefined || !stashForReload(store, user))
+    ) {
+      return;
+    }
     // The work is stashed: the browser does not ask "leave the page?" for this reload.
     props.allowUnload();
     browserNavigation.reload();
