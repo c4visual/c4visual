@@ -1,7 +1,7 @@
 import { type BpmnParseResult, parseBpmn } from "@c4visual/bpmn";
 import { describe, expect, test } from "vitest";
 import { pr002 } from "../../src/rules/pr-002";
-import { fixture, process } from "../helpers";
+import { bpmnXml, fixture, process } from "../helpers";
 
 const FILE = "departments/vertrieb/processes/order-to-cash.bpmn";
 
@@ -88,6 +88,19 @@ describe("C4V-PR-002: step or lane id not in the BPMN file", () => {
     expect(diagnostics.map((d) => d.params.bpmnId)).toEqual([
       "sid-B2C3D4E5-0000-4B8C-9DAE-1F2A3B4C5D6E",
     ]);
+  });
+
+  test("a lane of a sub-process is a lane of the file", async () => {
+    const p = process("o2c", { bpmnFile: FILE, lanes: ["Lane_Sub", "Lane_Gone"], steps: ["T"] });
+    const bpmn = await parseBpmn(
+      bpmnXml(`
+        <bpmn:subProcess id="Sub">
+          <bpmn:laneSet id="LS"><bpmn:lane id="Lane_Sub"><bpmn:flowNodeRef>T</bpmn:flowNodeRef></bpmn:lane></bpmn:laneSet>
+          <bpmn:task id="T" />
+        </bpmn:subProcess>`),
+    );
+    const diagnostics = pr002.check({ process: p, file: FILE, bpmn });
+    expect(diagnostics.map((d) => d.params.bpmnId)).toEqual(["Lane_Gone"]);
   });
 
   test("is silent when the file is missing or does not parse", () => {

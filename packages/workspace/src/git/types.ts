@@ -319,7 +319,9 @@ export interface MergeStage {
  * the same file). `add-add`: both sides added the file with different content. `modify-delete`: one side changed the file, the other deleted
  * it (the changed version is left in the merged tree). `file-directory`: a file where the other
  * side has a directory (git moves the file aside, e.g. to `d~<ours>`). `rename`: a rename on one
- * side collides with a change on the other. `other`: anything else (e.g. a file vs. a symlink).
+ * side collides with a change on the other, also a directory rename git could not apply to a
+ * file the other side added (left where that side put it) and, for a `wholeFile` path, a file
+ * moved and changed on one side and changed in place on the other (at the new path). `other`: anything else (e.g. a file vs. a symlink).
  */
 export type MergeConflictKind =
   | "content"
@@ -362,7 +364,8 @@ export interface MergeTreeOptions {
   /**
    * Paths that are never merged line by line (ADR-0025: `(path) => path.endsWith(".bpmn")`). A
    * matching path that both sides changed since the merge base, to different versions, is a
-   * conflict even when git merged it cleanly; resolve it with `{ take: "ours" | "theirs" }`.
+   * conflict even when git merged it cleanly, also when one side moved it (a `rename` conflict at
+   * the new path); resolve it with `{ take: "ours" | "theirs" }`.
    */
   readonly wholeFile?: (path: string) => boolean;
 }

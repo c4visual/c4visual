@@ -40,6 +40,7 @@ import {
   tableHeldGroups,
 } from "@c4visual/model";
 import { type MetricFlowSkipReason, metricFlowEntries } from "./metricflow";
+import { sqlStringLiteral } from "./sql";
 import {
   type YamlEntry,
   type YamlMapping,
@@ -629,7 +630,15 @@ function columnEntry(
   if ((column.keyColumn && singleKey) || column.surrogate) tests.push(dataTest("unique"));
   tests.push(...(context.relationships.get(column.key) ?? []));
   if (column.references === undefined && field !== undefined && field.values.length > 0) {
-    tests.push(dataTest("accepted_values", [["values", field.values.map((value) => value.code)]]));
+    tests.push(
+      dataTest(
+        "accepted_values",
+        acceptedValues(
+          field.values.map((value) => value.code),
+          dialect,
+        ),
+      ),
+    );
   }
   const data = field === undefined ? undefined : model.elements[field.parent];
   const owner = data === undefined ? undefined : ownerOf(model, data.key);
@@ -641,6 +650,23 @@ function columnEntry(
     ["config", metaConfig(column.key, field && leadingOfField(model, field), owner)],
     ["data_tests", tests.length === 0 ? undefined : tests],
   ]);
+}
+
+/**
+ * The arguments of `accepted_values`: dbt's macro writes each value as `'{{ value }}'` without
+ * escaping, so codes it would misread (a `'`, or a `\` or line break where the dialect reads
+ * backslash escapes) are written as the dialect's literals with `quote: false`; codes it writes
+ * correctly keep dbt's own quoting.
+ */
+function acceptedValues(codes: readonly string[], dialect: SqlDialect | undefined): YamlEntry[] {
+  const literals = codes.map((code) => sqlStringLiteral(code, dialect));
+  if (literals.every((literal, index) => literal === `'${codes[index]}'`)) {
+    return [["values", codes]];
+  }
+  return [
+    ["values", literals],
+    ["quote", false],
+  ];
 }
 
 /** A generic test with its `arguments:` (when any) and `config: {severity: warn}`. */

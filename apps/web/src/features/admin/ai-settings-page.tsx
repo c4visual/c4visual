@@ -4,6 +4,7 @@ import {
   type AiSettingsResponse,
   type UpdateAiSettingsRequest,
 } from "@c4visual/api-contract";
+import type { Locale } from "@c4visual/i18n";
 import { useQuery } from "@tanstack/react-query";
 import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -18,17 +19,28 @@ import { Chip, Panel } from "../views/ui/panel";
 import { AdminPage, useIsAdmin, useReloadSessionWhenForbidden } from "./admin-page";
 import {
   type FieldErrors,
+  rebaseSettingsDraft,
   type SettingsDraft,
   settingsDraft,
   settingsRequest,
 } from "./ai-settings";
 import { aiSettingsQuery, useCheckAiConnection, useUpdateAiSettings } from "./ai-settings-query";
 import { InterviewBriefingSection } from "./interview-briefing-section";
+import { lookUpDepartment } from "./role-mappings";
+import { useMainDepartments } from "./role-mappings-page";
 
-// The installed admin guide: key setup and what is sent, with literals so that
-// scripts/docs.test.mjs checks each literal path/anchor against the guide.
-const KEY_GUIDE = docsUrl("operate/ai-assistant#set-it-up");
-const DATA_GUIDE = docsUrl("operate/ai-assistant#what-is-sent-to-anthropic");
+// The installed admin guide in the reader's language: key setup and what is sent, with literals
+// so that scripts/docs.test.mjs checks each literal path/anchor against the guide.
+const keyGuide = (locale: Locale) =>
+  docsUrl(
+    locale === "de" ? "de/operate/ai-assistant#einrichten" : "operate/ai-assistant#set-it-up",
+  );
+const dataGuide = (locale: Locale) =>
+  docsUrl(
+    locale === "de"
+      ? "de/operate/ai-assistant#was-an-anthropic-gesendet-wird"
+      : "operate/ai-assistant#what-is-sent-to-anthropic",
+  );
 const FIXED_RETENTION = [
   "activeInactivityDays",
   "pausedInactivityDays",
@@ -52,15 +64,24 @@ export function AiSettingsPage() {
       subtitle={t("admin.aiSettings.subtitle")}
       forbidden={forbidden}
     >
-      {query.isPending ? (
-        <p role="status">{t("admin.aiSettings.loading")}</p>
+      {/* Once loaded, the form stays: a failed background reload keeps the draft and says so. */}
+      {query.data !== undefined ? (
+        <>
+          {query.isError && (
+            <div className="flex flex-col items-start gap-3">
+              <p role="alert">{t("admin.aiSettings.reloadError")}</p>
+              <Button onClick={() => void query.refetch()}>{t("admin.aiSettings.retry")}</Button>
+            </div>
+          )}
+          <SettingsForm data={query.data} onForbidden={() => setSaveForbidden(true)} />
+        </>
       ) : query.isError ? (
         <div className="flex flex-col items-start gap-3">
           <p role="alert">{t("admin.aiSettings.loadError")}</p>
           <Button onClick={() => void query.refetch()}>{t("admin.aiSettings.retry")}</Button>
         </div>
       ) : (
-        <SettingsForm data={query.data} onForbidden={() => setSaveForbidden(true)} />
+        <p role="status">{t("admin.aiSettings.loading")}</p>
       )}
       <InterviewBriefingSection onForbidden={markForbidden} />
     </AdminPage>
@@ -75,9 +96,18 @@ function SettingsForm({
 }) {
   const { t, i18n } = useTranslation();
   const [draft, setDraft] = useState(() => settingsDraft(data.settings));
+  // The saved settings the draft starts from. When they change (a reload, a retry after a failed
+  // one, another admin's save), untouched fields follow, so a save never writes old values back.
+  const [loaded, setLoaded] = useState(data.settings);
+  if (loaded !== data.settings) {
+    setLoaded(data.settings);
+    setDraft((old) => rebaseSettingsDraft(old, loaded, data.settings));
+  }
   const [errors, setErrors] = useState<FieldErrors>({});
   const [saved, setSaved] = useState(false);
-  const [confirmation, setConfirmation] = useState<UpdateAiSettingsRequest>();
+  // „KI-Assistent deaktivieren?“ is open. It holds no copy of the request: confirming builds it
+  // from the draft then, which a reload meanwhile may have brought up to date.
+  const [confirming, setConfirming] = useState(false);
   const mutation = useUpdateAiSettings();
   // "Verbindung prüfen": the last answer for the model it checked, or that the check
   // itself did not run. Shown until the next check; nothing of it is saved.
@@ -87,6 +117,13 @@ function SettingsForm({
     | { readonly answer?: never }
   >();
   const { locale } = useLocale();
+  // The near-limit table names each department as `main` does, else by its id.
+  const departments = useMainDepartments((data.interviewsNearLimit?.length ?? 0) > 0);
+  const departmentName = (key: string) => {
+    const id = key.replace(/^org:/, "");
+    const found = lookUpDepartment(departments, id);
+    return found.kind === "known" ? found.name : id;
+  };
   const prefix = useId();
   const saveButton = useRef<HTMLButtonElement>(null);
   const form = useRef<HTMLFormElement>(null);
@@ -108,7 +145,7 @@ function SettingsForm({
       const result = await mutation.mutateAsync(body);
       setDraft(settingsDraft(result.settings));
       setSaved(true);
-      setConfirmation(undefined);
+      setConfirming(false);
     } catch (error) {
       if (isForbidden(error)) onForbidden();
     }
@@ -132,7 +169,7 @@ function SettingsForm({
   }
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (mutation.isPending || confirmation !== undefined) return;
+    if (mutation.isPending || confirming) return;
     const result = settingsRequest(data.settings, draft);
     if (result.errors) {
       focusErrors.current = true;
@@ -140,8 +177,19 @@ function SettingsForm({
       setSaved(false);
       return;
     }
-    if (data.settings.enabled && !result.settings.enabled) setConfirmation(result.settings);
+    if (data.settings.enabled && !result.settings.enabled) setConfirming(true);
     else void save(result.settings);
+  }
+  /** „Deaktivieren“: the request from the draft and the saved settings as they are now. */
+  function confirmDisable() {
+    const result = settingsRequest(data.settings, draft);
+    if (result.errors) {
+      setConfirming(false);
+      focusErrors.current = true;
+      setErrors(result.errors);
+      return;
+    }
+    void save(result.settings);
   }
   function field(key: Exclude<keyof SettingsDraft, "enabled">) {
     const error = errors[key];
@@ -232,7 +280,7 @@ function SettingsForm({
                 {saved ? t("admin.aiSettings.saved") : ""}
               </span>
             </div>
-            {mutation.isError && confirmation === undefined && (
+            {mutation.isError && !confirming && (
               <p role="alert" className="text-sm text-error-text">
                 {t("admin.aiSettings.saveError")}
               </p>
@@ -251,9 +299,8 @@ function SettingsForm({
             <div className="flex flex-col items-start">
               <div className="flex flex-wrap items-center gap-3">
                 <Button asChild>
-                  <a href={KEY_GUIDE} hrefLang="en" target="_blank" rel="noopener noreferrer">
+                  <a href={keyGuide(locale)} target="_blank" rel="noopener noreferrer">
                     {t("admin.aiSettings.guide")}
-                    {locale === "de" ? ` (${t("shell.help.english")})` : ""}
                   </a>
                 </Button>
                 <Button disabled={check.isPending} onClick={() => void checkConnection()}>
@@ -342,7 +389,7 @@ function SettingsForm({
                 <tbody>
                   {data.interviewsNearLimit?.map((row) => (
                     <tr key={row.interviewId} className="border-border border-t">
-                      <td className="py-1.5 pr-3">{row.department.replace(/^org:/, "")}</td>
+                      <td className="py-1.5 pr-3">{departmentName(row.department)}</td>
                       <td className="py-1.5 pr-3">
                         {row.participant ?? t("admin.aiSettings.nearLimit.unknown")}
                       </td>
@@ -380,14 +427,12 @@ function SettingsForm({
               ))}
             </ul>
             <a
-              href={DATA_GUIDE}
-              hrefLang="en"
+              href={dataGuide(locale)}
               target="_blank"
               rel="noopener noreferrer"
               className="text-accent underline"
             >
               {t("admin.aiSettings.dataGuide")}
-              {locale === "de" ? ` (${t("shell.help.english")})` : ""}
             </a>
           </Panel>
           <Panel
@@ -420,9 +465,9 @@ function SettingsForm({
         </Panel>
       </form>
       <Dialog
-        open={confirmation !== undefined}
+        open={confirming}
         onOpenChange={(open) => {
-          if (!open && !mutation.isPending) setConfirmation(undefined);
+          if (!open && !mutation.isPending) setConfirming(false);
         }}
       >
         <DialogContent
@@ -448,16 +493,10 @@ function SettingsForm({
             </p>
           )}
           <div className="mt-5 flex justify-end gap-2">
-            <Button disabled={mutation.isPending} onClick={() => setConfirmation(undefined)}>
+            <Button disabled={mutation.isPending} onClick={() => setConfirming(false)}>
               {t("admin.aiSettings.back")}
             </Button>
-            <Button
-              variant="primary"
-              disabled={mutation.isPending}
-              onClick={() => {
-                if (confirmation) void save(confirmation);
-              }}
-            >
+            <Button variant="primary" disabled={mutation.isPending} onClick={confirmDisable}>
               {t(mutation.isPending ? "admin.aiSettings.saving" : "admin.aiSettings.disable")}
             </Button>
           </div>

@@ -55,6 +55,8 @@ async function setup(
     otherWriter?: boolean;
     heartbeatError?: boolean;
     writerFailure?: "writer_lost";
+    /** The first resume is refused while a reply runs, after the acquire renewed the lease. */
+    resumeBusy?: boolean;
     displayName?: string | null;
     /** The server sends notification mails (the session's `mail`, ADR-0036). */
     mail?: boolean;
@@ -65,6 +67,7 @@ async function setup(
     ? { ...STARTED, ...(options.outdatedNotice && { noticeAccepted: false }) }
     : null;
   let blocked = !!options.blocked;
+  let resumeBusy = !!options.resumeBusy;
   let metadataOverride: InterviewInvitation | undefined;
   let delayedSession:
     | { promise: Promise<Response>; release: () => void; entered: boolean }
@@ -138,6 +141,14 @@ async function setup(
             session: saved,
             aiAvailable: true,
             dataNotice: NOTICE,
+          });
+        }
+        if (path.endsWith("/resume") && resumeBusy) {
+          resumeBusy = false;
+          return json(409, {
+            code: "conflict",
+            message: "private server reason",
+            details: { reason: "turn_running" },
           });
         }
         if (path.endsWith("/resume")) {
@@ -812,4 +823,38 @@ test("without a focus the start screen shows none", async () => {
   await setup();
   await screen.findByRole("button", { name: "Interview beginnen" });
   expect(screen.queryByRole("heading", { name: "Heute geht es vor allem um …" })).toBeNull();
+});
+
+test("a resume refused while a reply runs keeps this tab's token for the next Fortsetzen", async () => {
+  const app = await setup({ started: true, row: { ...ROW, status: "paused" }, resumeBusy: true });
+  await app.user.click(await screen.findByRole("button", { name: "Fortsetzen" }));
+  await screen.findByRole("alert");
+  expect(screen.queryByText(/Ein anderes Fenster bearbeitet/)).toBeNull();
+  await app.user.click(screen.getByRole("button", { name: "Fortsetzen" }));
+  await screen.findByRole("button", { name: "Pausieren" });
+  const writers = app.actions.filter((call) => call.url.endsWith("/writer"));
+  expect(writers).toHaveLength(2);
+  expect(writers[1]?.body).toMatchObject({
+    takeover: false,
+    writer: { token: "a".repeat(43), generation: 2 },
+  });
+  expect(screen.queryByText(/Ein anderes Fenster bearbeitet/)).toBeNull();
+});
+
+test("a session that has begun is live while the slower metadata still says invited", async () => {
+  const app = await setup({ started: true, row: { ...ROW, status: "active" } });
+  await screen.findByRole("button", { name: "Fortsetzen" });
+  app.metadataStatus("invited");
+  await act(() =>
+    app.queryClient.invalidateQueries({ queryKey: [...participantKey(USER, ID), "metadata"] }),
+  );
+  await waitFor(() =>
+    expect(
+      app.queryClient.getQueryData<InterviewInvitation>([...participantKey(USER, ID), "metadata"])
+        ?.status,
+    ).toBe("invited"),
+  );
+  expect(screen.queryByText(/Dieses Interview ist beendet/)).toBeNull();
+  expect(screen.getByRole("button", { name: "Fortsetzen" })).toBeTruthy();
+  expect(screen.getByText("Nur meine gespeicherten Antworten")).toBeTruthy();
 });

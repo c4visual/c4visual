@@ -33,8 +33,9 @@ export interface BpmnFlowNode {
   /** The innermost enclosing sub-process, for nodes nested in one. */
   readonly subProcess?: string;
   /**
-   * The innermost lane listing the node. Nodes inside a sub-process inherit the sub-process's
-   * lane, because lanes list only the top-level nodes of a process.
+   * The innermost lane listing the node. Nodes inside a sub-process are listed by the lanes of
+   * that sub-process, if it has any; a node no lane lists inherits the sub-process's lane, because
+   * the lanes of a process list only its top-level nodes.
    */
   readonly lane?: string;
   /** Boundary events: the activity the event is attached to. */
@@ -91,7 +92,10 @@ export interface BpmnLane {
   readonly id: string;
   readonly name?: string;
   readonly process: string;
-  /** The enclosing lane, for nested lanes (`childLaneSet`). */
+  /**
+   * The enclosing lane: for nested lanes (`childLaneSet`) the lane around them, for the top lanes
+   * of a sub-process the lane of the sub-process.
+   */
   readonly parent?: string;
   /** Ids of the flow nodes the lane lists itself (`flowNodeRef`), sorted. */
   readonly flowNodes: readonly string[];
@@ -129,10 +133,11 @@ export interface BpmnParseError {
   /**
    * `doctype`: refused because the file declares a document type, which BPMN never needs and
    * which could declare entities (XXE). `invalid`: not well-formed XML (also an empty file).
-   * `notBpmn`: well-formed XML whose root is not BPMN 2.0 `definitions`. C4V-PR-007 carries it as
-   * its `reason` param.
+   * `notBpmn`: well-formed XML whose root is not BPMN 2.0 `definitions`. `tooDeep`: elements
+   * nested more than 100 levels deep, refused before parsing. C4V-PR-007 carries it as its
+   * `reason` param.
    */
-  readonly reason: "doctype" | "invalid" | "notBpmn";
+  readonly reason: "doctype" | "invalid" | "notBpmn" | "tooDeep";
   /** Technical detail from the parser, in English. Not meant for end users. */
   readonly message: string;
 }

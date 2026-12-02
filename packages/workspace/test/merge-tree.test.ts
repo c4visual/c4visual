@@ -729,7 +729,7 @@ describe("parseMergeTree", () => {
   const oid = (digit: string): string => digit.repeat(40);
 
   test("a clean merge is the tree id alone", () => {
-    expect(parseMergeTree(record(tree))).toEqual({ tree, conflicts: [] });
+    expect(parseMergeTree(record(tree))).toEqual({ tree, conflicts: [], unstaged: [] });
   });
 
   test("message types refine the kind: file/directory and rename", () => {

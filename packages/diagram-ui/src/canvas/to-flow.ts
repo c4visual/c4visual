@@ -61,6 +61,8 @@ export type CanvasEdgeData = {
   readonly badges: readonly ViewBadge[];
   /** The pointer is on the edge; set by `ViewCanvas` on edges with `labelOnDemand` only. */
   readonly hovered?: boolean;
+  /** The edge has the keyboard focus (`edgesFocusable`): a focus halo, the label on demand. */
+  readonly focused?: boolean;
 };
 
 export type ElementFlowNode = Node<ElementNodeData>;

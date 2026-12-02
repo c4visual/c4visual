@@ -6,7 +6,7 @@ import {
   type InterviewListQuery,
   OPEN_INTERVIEW_STATUSES,
 } from "@c4visual/api-contract";
-import { and, asc, count, eq, gt, inArray, isNotNull, lte, ne, or } from "drizzle-orm";
+import { and, asc, count, eq, gt, inArray, isNotNull, ne, or } from "drizzle-orm";
 import type { GrantSource } from "../auth/access.ts";
 import type { Database } from "../db/client.ts";
 import { aiSettings, interviewSessions, interviews, users } from "../db/schema.ts";
@@ -23,10 +23,14 @@ export function focusOf(
   const note = row.focusNote?.trim() ?? "";
   return areas.length || note ? { areas, note } : null;
 }
+/** The contract's fields only, named one by one: a column added to `interviews` (such as the
+ * participant's own mail consent) never reaches an invitation response by itself. */
 export function invitationOut(row: typeof interviews.$inferSelect): InterviewInvitation {
-  const { focusAreas: _areas, focusNote: _note, ...identity } = row;
   return {
-    ...identity,
+    id: row.id,
+    userId: row.userId,
+    status: row.status,
+    invitedBy: row.invitedBy,
     focus: focusOf(row),
     department: `org:${row.department}`,
     createdAt: row.createdAt.toISOString(),
@@ -73,16 +77,6 @@ function cancelExpired(ids: readonly string[], cancelLocal?: (id: string) => voi
       /* SQL generation fence is authoritative; cancellation is best-effort. */
     }
   }
-}
-/**
- * Expiry is enforced at read time even before this materialization; the session lifecycle cleans up
- * started sessions.
- */
-export async function expireUnstartedInvitations(db: Database, now: Date): Promise<void> {
-  await db
-    .update(interviews)
-    .set({ status: "expired", updatedAt: now })
-    .where(and(eq(interviews.status, "invited"), lte(interviews.expiresAt, now)));
 }
 /** Production source: only live invitation grants, bound to interview and the exact originating identity. */
 export function invitationGrantSource(

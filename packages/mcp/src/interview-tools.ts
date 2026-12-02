@@ -10,7 +10,7 @@ import {
   ProcessDescriptionSchema,
   WriteDepartmentTextSchema,
 } from "@c4visual/api-contract";
-import { closestAllowedValue } from "@c4visual/engine";
+import { closestAllowedValue, type PlannedDeclarations } from "@c4visual/engine";
 import type { Locale } from "@c4visual/i18n";
 import {
   allElements,
@@ -124,6 +124,16 @@ export interface InterviewDraftHost {
   drawProcessDiagram(process: ProcessKey): Promise<InterviewDraftOutcome>;
   /** One answer's operations, planned in order and accepted together or not at all. */
   applyOperations(operations: readonly InterviewOperation[]): Promise<InterviewDraftOutcome>;
+  /**
+   * The keys each operation adds when planned in order on the draft the last `snapshot`
+   * returned, as the planners allocate them (the engine's `plannedDeclarations`; the server runs
+   * it in its compile pool). Nothing is applied. `draft_operations` asks it at most once per call.
+   * Without planning capacity (an overloaded or closed pool) it answers `service_unavailable`,
+   * like the other draft methods: the draft stays as it was and the call may be retried.
+   */
+  plannedDeclarations(
+    operations: readonly InterviewOperation[],
+  ): Promise<PlannedDeclarations | { readonly ok: false; readonly code: "service_unavailable" }>;
   /** Records an open point of the draft for the review. */
   noteOpenPoint(point: ProcessOpenPoint): Promise<InterviewDraftOutcome>;
   /** Removes the open point with exactly this statement (a process's or a noted one). */
@@ -410,18 +420,25 @@ const OPEN_VALUE_SETS: Readonly<Record<string, Readonly<Record<string, readonly 
 };
 /** The shortest open-set value checked: shorter ones are the domain's own words (`ftp`, `cpq`). */
 const MIN_CHECKED_OPEN_VALUE = 4;
+/** A refused open-set value and its memo (`<op>.<field>=<value>`). */
+interface OpenValueIssue {
+  readonly issue: z.infer<typeof Issue>;
+  readonly memo: string;
+}
 /**
  * The refusal of an open-set value that is no known value but close to one, such as
  * `protocol manuell` for `manual`, which would lose its Medienbruch. Close is the compiler's rule for C4V-VAL-002 (`closestAllowedValue`), here also a value
  * that differs from a known one only in case (`Manual`); a value close to none (`hausintern`) or
- * shorter than four characters passes, the set stays open.
+ * shorter than four characters passes, the set stays open. `refused` is read only: every
+ * operation of a call is checked against the values refused before the call, and the caller
+ * records the memos of the issues it returns (`refusedOnce`).
  */
 function openValueIssues(
   operation: InterviewOperation,
   prefix: string,
-  refused: Set<string>,
-): z.infer<typeof Issue>[] {
-  const found: z.infer<typeof Issue>[] = [];
+  refused: ReadonlySet<string>,
+): OpenValueIssue[] {
+  const found: OpenValueIssue[] = [];
   const sets = OPEN_VALUE_SETS[operation.op];
   if (sets === undefined) return found;
   for (const [name, known] of Object.entries(sets)) {
@@ -433,21 +450,33 @@ function openValueIssues(
     // Refused once: the same value sent again unchanged is the company's own word (spec §2).
     const memo = `${operation.op}.${name}=${value}`;
     if (refused.has(memo)) continue;
-    refused.add(memo);
     const field = `${prefix}.${name}`;
     found.push({
-      field,
-      reason: renderMcpMessage(
-        {
-          key: "interview.valueNotKnown",
-          params: { field, value: receivedText(value), suggestion, values: known },
-        },
-        "en",
-      ).slice(0, 500),
-      allowedValues: [...known],
+      memo,
+      issue: {
+        field,
+        reason: renderMcpMessage(
+          {
+            key: "interview.valueNotKnown",
+            params: { field, value: receivedText(value), suggestion, values: known },
+          },
+          "en",
+        ).slice(0, 500),
+        allowedValues: [...known],
+      },
     });
   }
   return found;
+}
+/**
+ * The issues a call answers, at most `INTERVIEW_TOOL_LIMITS.issues`, with their memos recorded in
+ * `refused`: only a value the call named counts as refused once, so a copy of it in another
+ * operation of the call, or a near miss past the limit, is named again on the next call.
+ */
+function refusedOnce(found: readonly OpenValueIssue[], refused: Set<string>) {
+  const answered = found.slice(0, INTERVIEW_TOOL_LIMITS.issues);
+  for (const { memo } of answered) refused.add(memo);
+  return answered.map(({ issue }) => issue);
 }
 function schemaIssues(
   error: z.ZodError,
@@ -622,6 +651,20 @@ function declaredKey(operation: InterviewOperation, department: OrgKey): Element
       return undefined;
   }
 }
+/** The operations whose planner derives the new id from the name when `id` is absent. */
+const ID_FROM_NAME = new Set<string>([
+  "addRole",
+  "addProcess",
+  "addLocalSystem",
+  "addLocalInterface",
+  "addMeasure",
+  "addReport",
+]);
+/** An operation that declares an element without an explicit `id`: only its planner knows the key. */
+function derivesId(operation: InterviewOperation): boolean {
+  const id = "id" in operation ? operation.id : undefined;
+  return ID_FROM_NAME.has(operation.op) && typeof id !== "string";
+}
 export function createInterviewDraftTools(host: InterviewDraftHost): readonly InterviewDraftTool[] {
   if (
     !/^org:[A-Za-z_][A-Za-z0-9_]*$/.test(host.department) ||
@@ -670,6 +713,9 @@ export function createInterviewDraftTools(host: InterviewDraftHost): readonly In
           element.provenance.file.startsWith("catalog/") &&
           element.provenance.file.endsWith(".c4v") &&
           element.provenance.department === undefined &&
+          // No physical layer (ADR-0042): no `schema:` key or physical name leaves through the
+          // interview, as in the host's catalog summary (ADR-0022 update 2026-11-29).
+          !element.key.startsWith("schema:") &&
           // A catalog field only of the data the department maintains or writes (ADR-0041).
           (element.kind !== "field" ||
             fieldHolderDepartments(full, element.group ?? element.parent).includes(departmentId))),
@@ -979,7 +1025,10 @@ export function createInterviewDraftTools(host: InterviewDraftHost): readonly In
             "operation",
             "Mutation targets and references must belong to this department or the catalog summary; a performer or report recipient may also be another department's existing role, a report recipient another department and a report's measures another department's KPI; fields only of data this department maintains or writes; catalog promotion/mapping belongs to Expert review",
           );
-        const value = openValueIssues(operation, "operation", refusedValues);
+        const value = refusedOnce(
+          openValueIssues(operation, "operation", refusedValues),
+          refusedValues,
+        );
         if (value.length) return { ok: false, error: { code: "invalid_input", issues: value } };
         return plannerResult(await host.applyOperation(operation), operation, ownPath);
       },
@@ -1076,27 +1125,55 @@ export function createInterviewDraftTools(host: InterviewDraftHost): readonly In
       "Record everything one answer says in one call: the operations of the shared vocabulary, applied in order and accepted together or not at all. Use them for every fact they cover, except a described process: draft each described process with draft_process so it gets a generated diagram; addProcess alone yields no BPMN. Targets are this department's; references are its own or catalog elements, and a performer or report recipient may also be another department's existing role, a report recipient another department (org:<id>) and a report's measures another department's KPI, all found by search_elements or in currentDepartment.catalog (read-only). KPIs and reports: addMeasure, addReport, setMeasureField and setReportField in this department; fields: addField and setElementField on a field (meaning, code list, aliases, caveats) only for data this department maintains or writes; a refusal names the operation (operations.<index>) and nothing of the call is applied. Prefer this to several draft_operation calls: every tool round sends the whole conversation again. On a process whose diagram this interview generated, linkStep (name, performer, links), setLanePerformer and removeStep redraw its diagram. On a process whose diagram was drawn before the interview, only links and performers of existing steps and lanes change; renaming, adding or removing its steps is refused: record it with note_open_point (reason drawn_diagram). A role is removed only after its steps and lanes are reassigned; a refusal says what still refers to it. Never submits or commits. Example: {operations:[{op:'addRole',department:'org:vertrieb',name:'Sales'},{op:'linkStep',process:'process:order',step:'check',performer:'role:vertrieb.sales'}]}.",
       BatchInput,
       async ({ operations }, current) => {
-        // A later operation may change what an earlier one of the same call declares.
-        const own = new Set(current.own);
-        const keys = new Set(current.keys);
-        const index = operations.findIndex((operation) => {
-          const allowed = operationAllowed(operation, { ...current, own, keys });
-          const created = declaredKey(operation, department);
-          if (allowed && created !== undefined) {
-            own.add(created);
-            keys.add(created);
-          }
-          return !allowed;
-        });
+        // A later operation may change what an earlier one of the same call declares: with an
+        // explicit id its key; without one the key its planner allocates (the host's
+        // `plannedDeclarations`, run once per call and only when a refusal follows such an
+        // operation).
+        let planned: readonly (readonly string[])[] = [];
+        const firstRefused = () => {
+          const own = new Set(current.own);
+          const keys = new Set(current.keys);
+          return operations.findIndex((operation, at) => {
+            const allowed = operationAllowed(operation, { ...current, own, keys });
+            if (allowed) {
+              const explicit = declaredKey(operation, department);
+              for (const created of at < planned.length
+                ? (planned[at] ?? [])
+                : explicit === undefined
+                  ? []
+                  : [explicit]) {
+                own.add(created);
+                keys.add(created as ElementKey);
+              }
+            }
+            return !allowed;
+          });
+        };
+        let index = firstRefused();
+        if (index !== -1 && operations.slice(0, index).some(derivesId)) {
+          // One planning run per call: the whole batch, reused for the recheck.
+          const declarations = await host.plannedDeclarations(operations);
+          // No planning capacity: the retryable refusal of the other draft methods.
+          if ("code" in declarations) return plannerResult(declarations, undefined, ownPath, true);
+          planned = declarations.declared;
+          index = firstRefused();
+          // The planner refuses an operation before the refused reference: nothing of the call
+          // applies, so that is the answer (the host's planners would refuse it the same way).
+          if (!declarations.ok && (index === -1 || declarations.index < index))
+            return plannerResult(declarations, undefined, ownPath, true);
+        }
         if (index !== -1)
           return refused(
             "forbidden",
             `operations.${index}`,
             "Mutation targets and references must belong to this department or the catalog summary; a performer or report recipient may also be another department's existing role, a report recipient another department and a report's measures another department's KPI; fields only of data this department maintains or writes; catalog promotion/mapping belongs to Expert review",
           );
-        const values = operations
-          .flatMap((operation, at) => openValueIssues(operation, `operations.${at}`, refusedValues))
-          .slice(0, INTERVIEW_TOOL_LIMITS.issues);
+        const values = refusedOnce(
+          operations.flatMap((operation, at) =>
+            openValueIssues(operation, `operations.${at}`, refusedValues),
+          ),
+          refusedValues,
+        );
         if (values.length) return { ok: false, error: { code: "invalid_input", issues: values } };
         const result = await host.applyOperations(operations);
         return result.ok

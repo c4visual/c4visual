@@ -211,7 +211,8 @@ englische oder deutsche Bezeichnung oder der Schlüssel der Eigenschaft.
 | `Strategy` | `Strategie` | `disposition` | `keep`, `invest`, `migrate` oder `retire`, oder das Wort („Ablösen“, „Stilllegen“) |
 
 - **Datumswerte** schreiben Sie `2028-12-31` oder `31.12.2028`; eine Datumszelle einer Arbeitsmappe
-  funktioniert ebenfalls.
+  funktioniert ebenfalls, auch in einer `.xlsx` im Datumssystem 1904 (Excel für Mac 2008 und
+  älter).
 - **Zahlen** schreiben Sie ohne Tausendertrennzeichen: `184000`, nicht `184.000`. Eine als Text
   eingegebene Zahl mit Punkten vor Dreiergruppen von Ziffern (`184.000`, `1.250.000`) könnte
   Tausender oder Dezimalstellen bedeuten, daher wird ihre Zeile als ungültiger Wert übersprungen.

@@ -3,6 +3,9 @@
 // files outside them select.
 
 import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
 import { filterOf, readersOf, scopeOf, testReads } from "./ci-scope.mjs";
@@ -59,6 +62,64 @@ test("a doc a test in scripts/ pins is not docs only, but needs no full run", ()
   expect(scope("docs/operate/install.md")).toBe("affected");
   // The guides' screenshots, which the e2e job compares (e2e.test.mjs names the folder).
   expect(scope("docs/img/landscape-de.png")).toBe("affected");
+});
+
+test("Markdown a package reads, and help pages the docker and e2e jobs open, are not docs only", () => {
+  // The VS Code extension packs its README (apps/vscode/packaging); its own tests check the .vsix.
+  expect(reads.pinned).toContain("apps/vscode/README.md");
+  expect(scope("apps/vscode/README.md")).toBe("affected");
+  // A package's CLAUDE.md and notes/ are read by no code.
+  expect(scope("apps/vscode/CLAUDE.md", "packages/model/notes/fixture.md")).toBe("docs");
+  // apps/web/e2e opens /help/operate/accessibility; docker-smoke reads both read-the-architecture pages.
+  for (const page of [
+    "docs/operate/accessibility.md",
+    "docs/operate/ai-assistant.md",
+    "docs/use/read-the-architecture.md",
+    "docs/de/use/read-the-architecture.md",
+    // help.spec.ts follows the sidebar to `${prefix}use/faq` in both languages.
+    "docs/use/faq.md",
+    "docs/de/use/faq.md",
+  ]) {
+    expect(reads.pinned).toContain(page);
+    expect(scope(page)).toBe("affected");
+  }
+});
+
+test("deleting or renaming a file a package or the stack jobs read is not docs only", () => {
+  // A checkout in which the pull request deleted the README and the help page: only its base has them.
+  const fixture = mkdtempSync(path.join(tmpdir(), "c4v-ci-scope-"));
+  try {
+    const write = (file, text) => {
+      mkdirSync(path.dirname(path.join(fixture, file)), { recursive: true });
+      writeFileSync(path.join(fixture, file), text);
+    };
+    write("turbo.json", "{}\n");
+    write("scripts/.keep", "");
+    write("packages/x/package.json", '{ "name": "x" }\n');
+    write("packages/x/src/pack.ts", 'export const README = "README.md";\n');
+    write("apps/web/package.json", '{ "name": "web" }\n');
+    write(
+      "apps/web/e2e/help.spec.ts",
+      // help.spec.ts's template literal `${prefix}use/faq$`, spelled without a placeholder here.
+      [
+        'await page.goto("/help/operate/accessibility");',
+        ["expect(new RegExp(`$", "{prefix}use/faq$`));"].join(""),
+        "",
+      ].join("\n"),
+    );
+    const deleted = ["packages/x/README.md", "docs/operate/accessibility.md", "docs/de/use/faq.md"];
+    const before = testReads(fixture, { baseFiles: deleted });
+    for (const file of deleted) {
+      expect(before.pinned).toContain(file);
+      // `--no-renames`: a rename lists the old path as deleted.
+      expect(scopeOf([file], before)).toBe("affected");
+    }
+    // Without the base, a name that is no file stays unpinned: no false positives from fixtures.
+    expect(testReads(fixture).pinned).not.toContain("packages/x/README.md");
+    expect(testReads(fixture).pinned).not.toContain("docs/operate/accessibility.md");
+  } finally {
+    rmSync(fixture, { recursive: true, force: true });
+  }
 });
 
 test("changes in packages, apps, scripts/ and .github/ test the affected packages", () => {

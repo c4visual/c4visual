@@ -38,12 +38,16 @@ const TRANSLITERATIONS: Readonly<Record<string, string>> = {
 
 /**
  * `text` with its letters written in ASCII where Unicode or German spelling allows: umlauts and
- * `ß` transliterated (`Stückliste` → `Stueckliste`, `Maß` → `Mass`), other accents dropped
- * (`Café` → `Cafe`). Case and every other character stay as written, so a letter without an
- * ASCII form (`日`) stays too. C4V-SYN-003 (`dsl`) suggests an id from it, `suggestId` builds on it.
+ * `ß` transliterated, composed or decomposed (`Stückliste` → `Stueckliste`, `Maß` → `Mass`),
+ * compatibility forms written plainly (NFKC: the ligature `ﬁ` → `fi`, fullwidth `ＡＧ` → `AG`),
+ * other accents dropped (`Café` → `Cafe`). Case and the other characters stay as written, so a
+ * letter without an ASCII form (`日`) stays too. C4V-SYN-003 (`dsl`) suggests an id from it,
+ * `suggestId` builds on it.
  */
 export function transliterate(text: string): string {
-  return [...text]
+  // Composed first: the table holds `ü`, not `u` with a combining diaeresis; compatibility forms
+  // (ligatures, fullwidth letters) become their plain letters (NFKC), as in the engine's scaffold.
+  return [...text.normalize("NFKC")]
     .map((char) => TRANSLITERATIONS[char] ?? char)
     .join("")
     .normalize("NFD")

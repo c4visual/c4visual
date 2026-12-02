@@ -2,7 +2,9 @@
  * The edge component: a line along the layout's orthogonal route, styled by its kind
  * (`edge-styles.ts`), status and findings, with label, journey step numbers and badges. A label
  * the audience shows on demand (`edge.labelOnDemand`, Management) appears only while the
- * pointer is on the edge or the edge is selected, at the route's midpoint. The ghost
+ * pointer is on the edge, it has the keyboard focus or it is selected, at the route's midpoint.
+ * A line with the keyboard focus (`edgesFocusable`) gets a focus ring (`EDGE_FOCUS_RING`; React
+ * Flow's own focus styles need selectable edges, the canvas's are not). The ghost
  * of a removed edge (`edge.change`, the change overlay) is a dashed `connector` line with a
  * `text-3` label, as neutral as the ghost cards it may connect. A bundled edge (`edge.bundle`,
  * The edges between a collapsed group and another item; since 2026-11-16 also several
@@ -36,6 +38,21 @@ const LABEL_TEXT: Readonly<Record<EdgeTone, string>> = {
   warning: "font-semibold text-warning-text",
   error: "font-semibold text-error-text",
 };
+
+/**
+ * The focus ring of a line with the keyboard focus, as cards have theirs (a 2px `accent` outline
+ * 3px off the card): two solid 2px `accent` bands along the line, a `surface` gap between them
+ * and the line. `test/canvas-edge-keyboard.test.tsx` checks `accent` against every background a
+ * line crosses, in both themes, at 3:1 at least (WCAG 1.4.11).
+ */
+export const EDGE_FOCUS_RING = {
+  ring: "accent",
+  gap: "surface",
+  /** The whole ring's width: 2px band, 2px gap, the line, 2px gap, 2px band. */
+  width: 10,
+  /** The gap's width, the line drawn on it. */
+  gapWidth: 6,
+} as const;
 
 /** Prefix of the arrowhead marker ids, unique per canvas. */
 export const MarkerPrefix = createContext("c4v");
@@ -102,7 +119,7 @@ export const CanvasEdge = memo(function CanvasEdge({
   const prefix = useContext(MarkerPrefix);
   const t = useTranslate();
   if (!data) return null;
-  const { edge, badges, hovered } = data;
+  const { edge, badges, hovered, focused } = data;
   const kindStyle = edgeKindStyle(edge.kind);
   const routed = edge.layout && edge.layout.points.length >= 2 ? edge.layout.points : undefined;
   const points = routed ?? [
@@ -110,12 +127,14 @@ export const CanvasEdge = memo(function CanvasEdge({
     { x: targetX, y: targetY },
   ];
   const path = pathOf(points);
-  const tone = edgeTone(edge, kindStyle);
   const ghost = edge.change === "removed";
+  // A ghost is neutral whatever its kind: a removed handover (a fixed Medienbruch) is no risk.
+  const tone: EdgeTone = ghost ? "connector" : edgeTone(edge, kindStyle);
   const stroke: Stroke = selected ? "selected" : tone;
   const arrows = edgeArrows(edge, kindStyle);
-  // A label on demand has no room in the layout: it shows on hover or selection only.
-  const shown = edge.labelOnDemand !== true || selected === true || hovered === true;
+  // A label on demand has no room in the layout: it shows on hover, focus or selection only.
+  const shown =
+    edge.labelOnDemand !== true || selected === true || hovered === true || focused === true;
   const label = edge.label && shown ? labelText(edge.label, t) : undefined;
   const steps = edgeSteps(edge);
   // The row fits into the box the layout reserved for it (text, chips, badges; @c4visual/views
@@ -128,6 +147,32 @@ export const CanvasEdge = memo(function CanvasEdge({
   const at = box ? { x: box.x + box.width / 2, y: box.y + box.height / 2 } : midpoint(points);
   return (
     <>
+      {focused === true && (
+        <g data-edge-focus="" style={{ pointerEvents: "none" }}>
+          <path
+            d={path}
+            fill="none"
+            data-focus-ring=""
+            style={{
+              stroke: `var(--c4v-${EDGE_FOCUS_RING.ring})`,
+              strokeWidth: EDGE_FOCUS_RING.width,
+              strokeLinejoin: "round",
+              strokeLinecap: "round",
+            }}
+          />
+          <path
+            d={path}
+            fill="none"
+            data-focus-gap=""
+            style={{
+              stroke: `var(--c4v-${EDGE_FOCUS_RING.gap})`,
+              strokeWidth: EDGE_FOCUS_RING.gapWidth,
+              strokeLinejoin: "round",
+              strokeLinecap: "round",
+            }}
+          />
+        </g>
+      )}
       <path
         d={path}
         fill="none"

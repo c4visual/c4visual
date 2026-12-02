@@ -43,6 +43,10 @@ summary under the same checks. Its step links stay in the earlier DSL operations
 a binding cannot be drawn again; `draft_process` for a drawn process refuses atomically (`id_taken`,
 its `addProcess` is earlier intent). Refinement verifies the old binding,
 regenerates from its original-base prefix, replaces that segment and reindexes later segments.
+The host's `plannedDeclarations` (the `draft_operations` scope check: the keys an id-less
+declaration gets) plans the batch on the files of the last snapshot's plan in the compile pool
+(`planInterviewDeclarations`, kind `interviewDeclarations`, the engine's `plannedDeclarations`
+in the worker), at most once per call; nothing is applied or published.
 Every unrelated/later manual operation and raw fallback text stays in active history. Superseded
 server-generated segments are replaced active intent, not an append-only audit log. An incompatible
 later operation refuses refinement atomically. Overlay file existence is never ownership proof.

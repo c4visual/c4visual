@@ -77,6 +77,7 @@ src/
   schema-mappings.ts    what a table holds, a column mapping's identity, the date dimension
   table-roles.ts        a table's loads (transitive) and its derived role, a table's system
   rules/                rule.ts (Rule, RuleContext, finding), index.ts (RULES, runRules),
+                        cycles.ts (the capped cycle helpers),
                         <area>/ one file per code (cap, if, kpi, loc, md, org, ot, pr, src, sys, val)
   analysis/             system-of, lineage, journey, coverage, ot-boundary,
                         department-findings, process-join-approximations,

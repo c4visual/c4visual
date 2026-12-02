@@ -17,7 +17,7 @@ const valueSets: Record<string, readonly string[]> = {
     "other",
   ],
   // §15: the `reason` of C4V-PR-007 (an enum param of the diagnostic, not a DSL value)
-  bpmnParseError: ["doctype", "invalid", "notBpmn"],
+  bpmnParseError: ["doctype", "invalid", "notBpmn", "tooDeep"],
   // §5: well-known property `criticality`
   criticality: ["low", "medium", "high", "critical"],
   // §15: the `dbtProblem` of C4V-SRC-018 (an enum param of the diagnostic, not a DSL value)

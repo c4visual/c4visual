@@ -6,10 +6,11 @@ import {
   InterviewSessionResponse,
   ROUTES,
 } from "@c4visual/api-contract";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, getTableName, sql, type Table } from "drizzle-orm";
 import { expect, test, vi } from "vitest";
 import { defaultAiSettings } from "../src/ai/defaults.ts";
 import { invitationGrantSource } from "../src/ai/invitations.ts";
+import { InterviewSessionStore } from "../src/ai/session-store.ts";
 import type { AppDependencies } from "../src/app.ts";
 import { createApiToken } from "../src/auth/api-tokens.ts";
 import { authorizeChange, principalFromAuth, TOKEN_SCOPES } from "../src/auth/permissions.ts";
@@ -282,6 +283,53 @@ test("expiry is live at its exact boundary; listing materializes it and a new in
   expect((await mine(server, owner.cookie)).statusCode).toBe(401);
 });
 
+test("cancel materializes only its own expiry: the refusal commits it and another invitation stays untouched", async () => {
+  let clock = NOW;
+  const { server, admin } = await setup(() => clock);
+  const owner = await person(server);
+  const other = await person(server);
+  const first = (await invite(server, admin, owner.userId)).json().invitation;
+  const second = (await invite(server, admin, other.userId)).json().invitation;
+  await server.db
+    .update(sessions)
+    .set({ expiresAt: new Date(new Date(first.expiresAt).getTime() + 60 * 60 * 1000) });
+  clock = new Date(first.expiresAt);
+  const response = await cancel(server, admin, first.id);
+  expect(response.statusCode, response.body).toBe(409);
+  const status = async (id: string) =>
+    (await server.db.select().from(interviews).where(eq(interviews.id, id)))[0]?.status;
+  expect(await status(first.id)).toBe("expired");
+  // No global update: another person's lapsed invitation waits for an access of its own.
+  expect(await status(second.id)).toBe("invited");
+  expect(
+    await server.db.select().from(auditEvents).where(eq(auditEvents.type, "interview-cancel")),
+  ).toHaveLength(0);
+});
+
+test("invitation responses carry the contract's fields only, never the participant's mail consent", async () => {
+  const { server, admin } = await setup();
+  const owner = await person(server);
+  const created = (await invite(server, admin, owner.userId)).json().invitation;
+  await server.db
+    .update(interviews)
+    .set({ mailNotifications: true })
+    .where(eq(interviews.id, created.id));
+  const listed = await server.app.inject({
+    method: "GET",
+    url: ROUTES.listInterviewInvitations.path,
+    headers: { cookie: admin },
+  });
+  expect(listed.statusCode, listed.body).toBe(200);
+  const cancelled = await cancel(server, admin, created.id);
+  expect(cancelled.statusCode, cancelled.body).toBe(200);
+  for (const item of [listed.json().items[0], cancelled.json()]) {
+    expect(item.id).toBe(created.id);
+    expect(item).not.toHaveProperty("mailNotifications");
+    expect(item).not.toHaveProperty("focusAreas");
+    expect(item).not.toHaveProperty("focusNote");
+  }
+});
+
 test("API tokens never use invite, own-start, listing or cancellation even with an admin cookie", async () => {
   const { server, admin } = await setup();
   const expert = await person(server, [{ role: "expert" }]);
@@ -510,6 +558,102 @@ test("a failed notice query rolls back admission; retry creates one audited invi
     headers: { cookie: admin },
   });
   expect(audit.json().events).toHaveLength(1);
+});
+
+test("the session response reads its budget before the final disclosure read, which no SQL follows", async () => {
+  const { server, admin } = await setup();
+  const invitee = await person(server);
+  const id = (await invite(server, admin, invitee.userId)).json().invitation.id;
+  const begin = await server.app.inject({
+    method: "POST",
+    url: `/api/v1/interviews/${id}/begin`,
+    headers: { cookie: invitee.cookie },
+    payload: { noticeVersion: "5" },
+  });
+  expect(begin.statusCode, begin.body).toBe(200);
+  // Calls through: only counts the statements started after the disclosure read.
+  const selects = vi.spyOn(server.db, "select");
+  let atDisclosure: number | undefined;
+  const read = InterviewSessionStore.prototype.readForAuthenticatedParticipant;
+  const disclosure = vi
+    .spyOn(InterviewSessionStore.prototype, "readForAuthenticatedParticipant")
+    .mockImplementation(async function (this: InterviewSessionStore, ...args) {
+      const result = await read.apply(this, args);
+      atDisclosure = selects.mock.calls.length;
+      return result;
+    });
+  try {
+    const response = await server.app.inject({
+      method: "GET",
+      url: `/api/v1/interviews/${id}`,
+      headers: { cookie: invitee.cookie },
+    });
+    expect(response.statusCode, response.body).toBe(200);
+    expect(atDisclosure).toBeDefined();
+    expect(selects.mock.calls.length).toBe(atDisclosure);
+    expect(InterviewSessionResponse.parse(response.json()).session?.budget).toBeDefined();
+  } finally {
+    disclosure.mockRestore();
+    selects.mockRestore();
+  }
+});
+
+test("a poll before the start and after the end runs no budget query; a started one does", async () => {
+  const { server, admin } = await setup();
+  const invitee = await person(server);
+  const id = (await invite(server, admin, invitee.userId)).json().invitation.id;
+  // The tables each `db.select(...).from(table)` reads; the session store's own transactions
+  // read through their `tx`, never through `db.select`.
+  const tables: string[] = [];
+  const select = server.db.select;
+  const selects = vi.spyOn(server.db, "select").mockImplementation(function (
+    this: typeof server.db,
+    ...args: Parameters<typeof server.db.select>
+  ) {
+    const builder = select.apply(this, args);
+    const from = builder.from.bind(builder);
+    Object.assign(builder, {
+      from: (table: Parameters<typeof from>[0]) => {
+        tables.push(getTableName(table as Table));
+        return from(table);
+      },
+    });
+    return builder;
+  } as typeof server.db.select);
+  // The budget's own queries; the month's usage is read by the availability too, so it counts
+  // one more read with the budget.
+  const BUDGET = ["ai_budget_calls", "ai_interview_usage"];
+  const poll = async () => {
+    tables.length = 0;
+    const response = await server.app.inject({
+      method: "GET",
+      url: `/api/v1/interviews/${id}`,
+      headers: { cookie: invitee.cookie },
+    });
+    expect(response.statusCode, response.body).toBe(200);
+    return {
+      budget: InterviewSessionResponse.parse(response.json()).session?.budget,
+      queried: tables.filter((table) => BUDGET.includes(table)).sort(),
+      months: tables.filter((table) => table === "ai_monthly_usage").length,
+    };
+  };
+  try {
+    expect(await poll()).toEqual({ budget: undefined, queried: [], months: 1 });
+    const begin = await server.app.inject({
+      method: "POST",
+      url: `/api/v1/interviews/${id}/begin`,
+      headers: { cookie: invitee.cookie },
+      payload: { noticeVersion: "5" },
+    });
+    expect(begin.statusCode, begin.body).toBe(200);
+    const started = await poll();
+    expect(started.budget).toBeDefined();
+    expect(started).toMatchObject({ queried: BUDGET, months: 2 });
+    expect((await cancel(server, admin, id)).statusCode).toBe(200);
+    expect(await poll()).toEqual({ budget: undefined, queried: [], months: 1 });
+  } finally {
+    selects.mockRestore();
+  }
 });
 
 test("session lifecycle exposes the notice before start and never exposes a writer secret or provider history on read", async () => {

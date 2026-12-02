@@ -4,11 +4,16 @@ import {
   type Measure,
   type ModelElement,
   measureAdditivity,
+  measureFacts,
   type SemanticModel,
   semanticModel,
 } from "@c4visual/model";
-import { describe, expect, test } from "vitest";
-import { MAX_ROLE_PATH, MAX_ROLES_PER_FACT } from "../../src/analysis/semantic-model";
+import { describe, expect, test, vi } from "vitest";
+import {
+  MAX_FACT_HEADERS,
+  MAX_ROLE_PATH,
+  MAX_ROLES_PER_FACT,
+} from "../../src/analysis/semantic-model";
 import {
   MAX_COLUMNS_PER_TABLE,
   MAX_LINEAGE_DEPTH,
@@ -851,5 +856,286 @@ describe("semanticModel: physical caps against hostile files", () => {
     expect(result.tables.find((t) => t.table === "schema:wide.all")?.sources).toHaveLength(
       MAX_LINEAGE_TABLES,
     );
+  });
+});
+
+describe("semanticModel: column lineage per mapping (ADR-0042 §2)", () => {
+  // Two roles of the invoice end at the customer's industry: the client and the recipient.
+  const roles = (dwhColumns: readonly ModelElement[]) =>
+    semanticModel(
+      model(
+        system("erp"),
+        system("bi"),
+        masterData("kunde", { leading: "erp" }),
+        field("kunde.nummer", { key: true }),
+        field("kunde.branche", { type: "code" }),
+        transactionData("rechnung", { origin: "erp" }),
+        field("rechnung.nummer", { key: true }),
+        field("rechnung.auftraggeber", { references: "kunde" }),
+        field("rechnung.empfaenger", { references: "kunde" }),
+        schema("erp_dbo", { system: "erp" }),
+        table("erp_dbo.kopf", { holds: ["rechnung"] }),
+        column("erp_dbo.kopf.ag", { maps: ["rechnung.auftraggeber", "kunde.branche"] }),
+        column("erp_dbo.kopf.re", { maps: ["rechnung.empfaenger", "kunde.branche"] }),
+        table("erp_dbo.kunde", { holds: ["kunde"] }),
+        column("erp_dbo.kunde.branche", { maps: "kunde.branche" }),
+        schema("mart", { system: "bi" }),
+        table("mart.fakt", { holds: ["rechnung"], loadsFrom: ["erp_dbo.kopf"] }),
+        table("mart.kunde", { holds: ["kunde"], loadsFrom: ["erp_dbo.kunde", "erp_dbo.kopf"] }),
+        ...dwhColumns,
+      ),
+    ).physical;
+
+  test("a column loads from the column of its own role, never the other role's", () => {
+    const result = roles([
+      column("mart.fakt.ag", { maps: ["rechnung.auftraggeber", "kunde.branche"] }),
+      column("mart.fakt.re", { maps: ["rechnung.empfaenger", "kunde.branche"] }),
+    ]);
+    expect(lineageOf(result, "schema:mart.fakt.ag")).toMatchObject({
+      field: "field:kunde.branche",
+      sources: ["schema:erp_dbo.kopf.ag"],
+      ambiguous: false,
+      origins: ["schema:erp_dbo.kopf.ag"],
+    });
+    expect(lineageOf(result, "schema:mart.fakt.re")).toMatchObject({
+      sources: ["schema:erp_dbo.kopf.re"],
+      ambiguous: false,
+    });
+    expect(result.columns.filter((c) => c.ambiguous)).toEqual([]);
+  });
+
+  test("one role mapped in the DWH still picks its own role's column", () => {
+    const result = roles([
+      column("mart.fakt.re", { maps: ["rechnung.empfaenger", "kunde.branche"] }),
+    ]);
+    expect(lineageOf(result, "schema:mart.fakt.re").sources).toEqual(["schema:erp_dbo.kopf.re"]);
+  });
+
+  test("without a column of the same mapping, the columns storing the field stay candidates", () => {
+    // The customer's own industry: the role columns and the customer table's column all store it;
+    // the customer table holds the customer and wins as before.
+    const result = roles([column("mart.kunde.branche", { maps: "kunde.branche" })]);
+    expect(lineageOf(result, "schema:mart.kunde.branche").sources).toEqual([
+      "schema:erp_dbo.kunde.branche",
+    ]);
+  });
+});
+
+describe("semanticModel: shared per model, blank texts and long chains", () => {
+  test("computed once per model: the same result for the same model", () => {
+    expect(semanticModel(base)).toBe(derived);
+  });
+
+  test("a blank description is no definition, as C4V-KPI-001 reads it", () => {
+    const result = semanticModel(
+      model(
+        transactionData("t", { origin: "erp" }),
+        field("t.a", { description: "  " }),
+        field("t.b", { description: "Belegnummer" }),
+        field("t.c", { description: "" }),
+        measure("leer", { department: "controlling", description: " \n " }),
+        measure("voll", { department: "controlling", description: "Anzahl" }),
+      ),
+    );
+    expect(result.coverage.defined).toEqual(["measure:voll"]);
+    expect(result.coverage.facts).toEqual([{ fact: "data:t", fields: 3, described: 1 }]);
+  });
+
+  const pad = (at: number) => String(at).padStart(5, "0");
+
+  test("a long partOf chain: the whole chain up to MAX_FACT_HEADERS headers, marked beyond; the origin the top's", () => {
+    // Long enough to pass the bound many times over; each chain is resolved once from its header's.
+    const length = 3_000;
+    const result = semanticModel(
+      model(
+        system("erp"),
+        ...Array.from({ length }, (_, at) => [
+          transactionData(`t${pad(at)}`, {
+            ...(at === 0 ? { origin: "erp" } : { partOf: `t${pad(at - 1)}` }),
+          }),
+          field(`t${pad(at)}.nr`, { key: true }),
+        ]).flat(),
+      ),
+    );
+    const last = factOf(result, `data:t${pad(length - 1)}`);
+    expect(last.origin).toBe("element:erp");
+    expect(last.keyFields).toHaveLength(1 + MAX_FACT_HEADERS);
+    expect(last.header).toBe(`data:t${pad(length - 2)}`);
+    expect(last.headersTruncated).toBe(true);
+    expect(factOf(result, "data:t00000").keyFields).toEqual(["field:t00000.nr"]);
+    // A chain within the bound inherits the whole grain, unmarked.
+    const deep = factOf(result, `data:t${pad(MAX_FACT_HEADERS)}`);
+    expect(deep.keyFields).toHaveLength(1 + MAX_FACT_HEADERS);
+    expect(deep.keyFields).toContain("field:t00000.nr");
+    expect(deep).not.toHaveProperty("headersTruncated");
+    expect(factOf(result, `data:t${pad(MAX_FACT_HEADERS + 1)}`).headersTruncated).toBe(true);
+    expect(result.facts.every((fact) => fact.origin === "element:erp")).toBe(true);
+  });
+
+  test("a partOf cycle: each record takes the nearest origin along it", () => {
+    const result = semanticModel(
+      model(
+        system("a"),
+        system("b"),
+        transactionData("x", { partOf: "y" }),
+        transactionData("y", { partOf: "z", origin: "a" }),
+        transactionData("z", { partOf: "w" }),
+        transactionData("w", { partOf: "y", origin: "b" }),
+        transactionData("v", { partOf: "z" }),
+        ...["v", "w", "x", "y", "z"].map((data) => field(`${data}.nr`, { key: true })),
+      ),
+    );
+    expect(result.facts.map((fact) => [fact.fact, fact.origin])).toEqual([
+      ["data:v", "element:b"],
+      ["data:w", "element:b"],
+      ["data:x", "element:a"],
+      ["data:y", "element:a"],
+      ["data:z", "element:b"],
+    ]);
+  });
+
+  // A chain of formulas: each measure the next one plus one, the last one a sum over `t` with a
+  // time field and a source column; once in key order, once against it.
+  const formulas = (length: number, forwards: boolean) => {
+    const id = (at: number) => `m${pad(forwards ? at : length - 1 - at)}`;
+    return model(
+      system("erp"),
+      transactionData("t", { origin: "erp" }),
+      field("t.datum", { type: "date" }),
+      field("t.wert", { type: "amount" }),
+      schema("s", { system: "erp" }),
+      table("s.t", { holds: ["t"] }),
+      column("s.t.wert", { maps: "t.wert" }),
+      ...Array.from({ length }, (_, at) =>
+        at === length - 1
+          ? measure(id(at), {
+              department: "controlling",
+              from: "field:t.wert",
+              aggregation: "sum",
+              time: "t.datum",
+            })
+          : measure(id(at), {
+              department: "controlling",
+              formula: {
+                operands: [{ measure: `measure:${id(at + 1)}` }, { number: "1" }],
+                operators: ["+"],
+              },
+            }),
+      ),
+    );
+  };
+
+  test("a long formula chain: every measure reaches the fact, is timed and sourced", () => {
+    const length = 10_000;
+    for (const forwards of [true, false]) {
+      const result = semanticModel(formulas(length, forwards));
+      expect(result.measures.every((m) => m.facts.length === 1 && m.facts[0] === "data:t")).toBe(
+        true,
+      );
+      expect(result.coverage.timed).toHaveLength(length);
+      expect(result.physical.coverage.sourced).toHaveLength(length);
+      // One list, shared by every measure of the chain: nothing copied per measure.
+      const [first] = result.measures;
+      expect(result.measures.every((m) => m.facts === first?.facts)).toBe(true);
+    }
+  });
+
+  // A cumulative KPI: each measure the next one plus a KPI over a fact of its own, so the facts
+  // accumulate down the chain.
+  const cumulative = (length: number) =>
+    model(
+      ...Array.from({ length }, (_, at) => [
+        transactionData(`t${pad(at)}`, { origin: "erp" }),
+        field(`t${pad(at)}.wert`, { type: "amount" }),
+        measure(`x${pad(at)}`, {
+          department: "controlling",
+          from: `field:t${pad(at)}.wert`,
+          aggregation: "sum",
+        }),
+        measure(`m${pad(at)}`, {
+          department: "controlling",
+          formula:
+            at === length - 1
+              ? { operands: [{ measure: `measure:x${pad(at)}` }], operators: [] }
+              : {
+                  operands: [
+                    { measure: `measure:m${pad(at + 1)}` },
+                    { measure: `measure:x${pad(at)}` },
+                  ],
+                  operators: ["+"],
+                },
+        }),
+      ]).flat(),
+    );
+
+  test("one cumulative KPI is one walk: work linear in the measures it reaches, not quadratic", () => {
+    const length = 2_000;
+    const m = cumulative(length);
+    const top = m.elements["measure:m00000"];
+    if (top?.kind !== "measure") throw new Error("no measure");
+    const adds = vi.spyOn(Set.prototype, "add");
+    const sorts = vi.spyOn(Array.prototype, "sort");
+    let facts: readonly string[];
+    let added: number;
+    let sorted: number;
+    try {
+      facts = measureFacts(m, top);
+      added = adds.mock.calls.length;
+      sorted = sorts.mock.calls.length;
+    } finally {
+      adds.mockRestore();
+      sorts.mockRestore();
+    }
+    expect(facts).toHaveLength(length);
+    // The measures reached (2 per step) and their facts, each added a few times at most: about
+    // 5 × length; copying each intermediate list would be about length² / 2 = 2,000,000.
+    expect(added).toBeGreaterThan(0);
+    expect(added).toBeLessThanOrEqual(6 * length);
+    expect(sorted).toBe(1);
+    // The derived model still lists every measure's own accumulated facts.
+    const all = semanticModel(m).measures;
+    expect(all.find((x) => x.measure === "measure:m01990")?.facts).toHaveLength(10);
+  });
+
+  test("a formula cycle shares its facts, and is neither timed nor sourced", () => {
+    const result = semanticModel(
+      model(
+        transactionData("t", { origin: "erp" }),
+        field("t.datum", { type: "date" }),
+        field("t.wert", { type: "amount" }),
+        transactionData("u", { origin: "erp" }),
+        field("u.wert", { type: "amount" }),
+        measure("summe", {
+          department: "controlling",
+          from: "field:t.wert",
+          aggregation: "sum",
+          time: "t.datum",
+        }),
+        measure("anders", { department: "controlling", from: "field:u.wert", aggregation: "sum" }),
+        measure("a", {
+          department: "controlling",
+          formula: {
+            operands: [{ measure: "measure:b" }, { measure: "measure:summe" }],
+            operators: ["+"],
+          },
+        }),
+        measure("b", {
+          department: "controlling",
+          formula: {
+            operands: [{ measure: "measure:a" }, { measure: "measure:anders" }],
+            operators: ["+"],
+          },
+        }),
+        measure("c", {
+          department: "controlling",
+          formula: { operands: [{ measure: "measure:a" }, { number: "2" }], operators: ["*"] },
+        }),
+      ),
+    );
+    const factsOf = (key: string) => result.measures.find((m) => m.measure === key)?.facts;
+    expect(factsOf("measure:a")).toEqual(["data:t", "data:u"]);
+    expect(factsOf("measure:b")).toEqual(["data:t", "data:u"]);
+    expect(factsOf("measure:c")).toEqual(["data:t", "data:u"]);
+    expect(result.coverage.timed).toEqual(["measure:summe"]);
   });
 });

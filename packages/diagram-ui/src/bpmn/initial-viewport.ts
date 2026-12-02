@@ -91,7 +91,7 @@ export function initialViewport(
   if (room !== undefined && plainScale(inner, width, height) >= minimum * (1 - FIT_TOLERANCE)) {
     return true;
   }
-  const first = firstTask(instance.get<ElementRegistryService>("elementRegistry"));
+  const first = firstTask(instance.get<ElementRegistryService>("elementRegistry"), canvas);
   // Centre an axis the complete diagram fits. Otherwise show the first task near the leading
   // edge, rather than zooming into the mostly empty centre of a large pool. The top inset leaves
   // room for the task's overlays. Without tasks, start at the drawn content's leading edge.

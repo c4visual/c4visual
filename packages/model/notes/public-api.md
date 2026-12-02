@@ -132,8 +132,9 @@ change there is deliberate and updates this section.
   dropped), `tableColumns(model, table)`, `tableHeldObjects(model, table)` (the objects a `maps`
   path may start at: each `holds` target's object and the `partOf` ancestors of held transaction
   data; C4V-SRC-001 and C4V-SRC-002), `tableHeldGroups(model, table)` (an object's key group, a group itself, the
-  group of each mapped field's canonical end) and `orgCodeColumn(model, table)` (the single key
-  column, mapping nothing, of a table that `holds site | legalEntity`); `isDateDatatype(datatype)`
+  group of each mapped field's canonical end) and `orgCodeColumn(model, table)` (the single column
+  that is a key, not `surrogate` and maps nothing, of a table that `holds site | legalEntity`; a
+  mapped key column does not compete; none for no or several such columns, ADR-0042 §5); `isDateDatatype(datatype)`
   (a type name, before `(` or a blank and ignoring case, `date`, `smalldatetime` or starting with
   `datetime` or `timestamp`) and `dateDimensionColumn(model, table)` (in a `kind date` table its
   dated key column, or beside a surrogate key the one dated column that maps and references
@@ -161,8 +162,8 @@ change there is deliberate and updates this section.
   C4V-KPI-004 and `semanticModel`. `fieldPathReach(model, path)` (`FieldPathReach`: the path's `fields`,
   `start` (the start field's object), `end` (the last field) and the `objects` it reaches, each
   field's object and its `references` target, each once; `undefined` when a segment names no
-  field or the path is empty), `ancestorsOf(model, object)` (the object, then its `partOf`
-  headers; a cycle ends the chain), `pathStartsAt(model, path, object)` (starts at the object or
+  field or the path is empty), `ancestorsOf(model, object, limit?)` (the object, then its
+  `partOf` headers; a cycle ends the chain, `limit` caps its length), `pathStartsAt(model, path, object)` (starts at the object or
   an ancestor), `measurePaths(measure)` (`MeasurePath[]`: every path with its `keyword`, `time`,
   `by`, `where`, `unit`, in statement order), `fieldPathText(path)` and
   `measureFilterText(filter)` (a path and a filter as the DSL writes them, the header form as
@@ -212,7 +213,10 @@ change there is deliberate and updates this section.
   key of the declaration a wrong-kind reference names), `prefix` (C4V-REF-001: the
   key the longest resolving prefix of an unknown dot path names, which an added or removed
   element shifts) and `suggestion` (which a rename or an added element shifts); messages never
-  interpolate a hint param. The `before`
+  interpolate a hint param. The cycle findings (C4V-ORG-001, C4V-MD-007, C4V-KPI-005,
+  C4V-SRC-006, `CYCLE_CODES`, not exported) are compared without their `cycle`: the path shown
+  changes with the rest of the component and with renames, the finding stays (ADR-0021 update
+  2026-12-02). The `before`
   findings are first mapped through `RenamedKeys` (old → new key, every renamed key listed, parts
   included; one step, so swaps work) on the target and on every param value or list item that
   is a renamed key (a sorted list is sorted again; the hint param `named` too), on the
@@ -260,10 +264,19 @@ change there is deliberate and updates this section.
   values, planned }`) from the model `input` to the model `output`: `a -> b` then `b -> c` is
   `a -> c`, a key renamed back is left out, and a chain with a commit that was not `planned`
   (a client named its renamed keys) counts only when `renamedKeysProblem` accepts it; a planned
-  chain maps when `from` is gone and `to` declared after (a `mapLocal`).
-  `composeRenames(backward, forward, before, after)`: the renames between two diverged sides of a
-  merge base (each `before` key back to its merge-base key, then forward), only the pairs `diff`
-  applies (old key in `before`, new key only in `after`), sorted by the old key.
+  chain maps when `from` is gone and `to` declared after. A map (a planned pair onto a key some
+  element has at that commit: a `mapLocal`) renames nothing: its target keeps its own chain (a
+  later rename of the target still counts), and the map is neither owner context nor a competitor
+  in the injectivity check; the mapped chain then moves with its target and maps when only planned
+  commits moved it or the target's own chain maps onto the same key.
+  `composeRenames(backward, forward, before, after, mergeBase)`: the renames between two diverged
+  sides of a merge base (each `before` key back to its merge-base key, then forward), only the
+  pairs `diff` applies (old key in `before`, new key in `after`, as `diff` applies them below),
+  sorted by the old key. A backward pair whose `before` key `mergeBase` declares is a map and is
+  never undone, and of several backward pairs onto one `before` key (a local mapped onto `erp`,
+  then `erp` renamed to `sap`) only the one whose merge-base element is as `local` as the `before`
+  one is undone (none when that singles out none). Histories that converge on one key (one side `a → x`, the other `b → x`, or chains
+  that meet) give `x → a` and `b → x` in both directions, so neither element reads as added.
 - **Models** (`model.ts`): `CompanyModel { elements }` indexes elements by key, typed per
   namespace (`elements["data:x"]` is `DataElement | undefined`). Keys may dangle after REF
   errors, so handle `undefined`. Iterate with `allElements` or `elementsOfKind(model, ...kinds)`
@@ -288,12 +301,16 @@ change there is deliberate and updates this section.
   `lpt1`-`lpt9`, `conin$`, `conout$` in any letter case, alone or before spaces and a `.`:
   `aux.c4v`, `COM1.bpmn`; `auxiliary`, `aux-2.bpmn` and `com10` are ordinary names), none of
   `< > " | ? *`, no dot or space at its end: what Git for Windows refuses at checkout
-  (`error: invalid path`, which empties the working tree of every clone there).
+  (`error: invalid path`, which empties the working tree of every clone there); and at most
+  `MAX_PATH_SEGMENT_BYTES` (255) UTF-8 bytes per name, the limit of ext4, XFS, APFS and (in UTF-16
+  units) NTFS, past which no clone checks the file out.
   `findCaseTwin(written, tree)` = the first written path that equals another path of the
-  resulting tree, or one of its folders, but for letter case (Unicode lower case of the NFC form),
+  resulting tree, or one of its folders, but for letter case (the NFC form with `ẞ` lowered to
+  `ß`, upper-cased, then lower-cased: `ſ`/`s`, `ı`/`i`, `µ`/`μ`, `ς`/`σ` are one name on NTFS and
+  APFS, and `Straße`, `STRAẞE`, `STRASSE` one name as APFS folds them),
   with that twin: `catalog/Actors.c4v` beside `catalog/actors.c4v`, `departments/Sales/…` beside
-  `departments/sales/…`; Windows and macOS check out one of the two. `caseFoldedPath(path)` (NFC +
-  lower case) is that comparison, exported for callers that derive a new path (the web app's
+  `departments/sales/…`; Windows and macOS check out one of the two. `caseFoldedPath(path)` is that
+  comparison, exported for callers that derive a new path (the web app's
   `newDiagramPath`, the engine's `draftDiagramPath`). Both judge only what a change
   **writes** (the upserts of `checkFileChanges`, an upload's workspace files, the added and
   modified paths of a push, the editor's new path, the server's commits): reads, deletes and the
@@ -321,8 +338,9 @@ change there is deliberate and updates this section.
   `TakenIds`: the id a planner gives a new declaration without one (the rules: `packages/dsl`
   CLAUDE.md, which re-exports it for its planners). Here, on `DSL_RESERVED_WORDS`, so the
   server's spreadsheet import (ADR-0032) suggests the same ids without the compiler.
-  `transliterate(text)` is its first step on its own (umlauts → `ae`, `ß` → `ss`, other accents
-  dropped, case and other characters kept): `dsl`'s C4V-SYN-003 suggestion.
+  `transliterate(text)` is its first step on its own (NFKC first, so decomposed umlauts, ligatures
+  such as `ﬁ` and fullwidth letters read as their plain letters; umlauts → `ae`, `ß` → `ss`, other
+  accents dropped, case and other characters kept): `dsl`'s C4V-SYN-003 suggestion.
   `suggestionCandidates(name, taken?, prefix?)` is the sequence `suggestId` tries, without the
   reserved words (the taken ids, then the free one it returns: `["key_2", "key_3"]` for `Key`
   with `key_2` taken), so an idempotent planner (`addField`, `addMeasure`) finds the id an
@@ -444,8 +462,12 @@ change there is deliberate and updates this section.
   `consumerManual` · `consumerMissing`.
 - **Derived business model** (`analysis/semantic-model.ts`, spec §14 step 8, ADR-0040 §7): `semanticModel(model)` on a compiled model (`withMeasureTimes` applied) →
   `SemanticModel { facts, dimensions, busMatrix, measures, coverage }`, every list sorted, plain
-  JSON. `SemanticFact` (transaction data with fields of its own): `grain?`, `keyFields` (own and
-  the headers'), `degenerateDimensions` (key fields without `references` that are no date and no org dimension),
+  JSON, computed once per model (a `WeakMap`; callers share it and never change it, `joinPaths`
+  reads its facts). `SemanticFact` (transaction data with fields of its own; its grain, roles,
+  time roles and writing steps inherit along its whole `partOf` chain, `factChain`, resolved once
+  per record from its header's; only a hostile chain is cut after `MAX_FACT_HEADERS` = 64 headers,
+  and the fact then says `headersTruncated: true`; C4V-SRC-007 and -010 read the same chain):
+  `grain?`, `keyFields` (own and the headers'), `degenerateDimensions` (key fields without `references` that are no date and no org dimension),
   `header?`, `lines`, `snapshot?`, `origin?` (own, else the nearest header's: `factOrigin`),
   `fields`, `roles` (`DimensionRole { dimension, path }`: breadth first through the fact's and its
   headers' fields and on through each referenced master data's fields; a path never enters an
@@ -463,9 +485,13 @@ change there is deliberate and updates this section.
   (`measureAdditivity(measure)`, `Additivity` `additive` · `semiAdditive` · `nonAdditive`,
   ADR-0040 §6; absent without data or without `aggregation`), `fact?`, `time?` (the time path's
   end field), `breakdowns` (`MeasureBreakdown { path, dimension? }`), `operands`, `facts`
-  (`measureFacts(model, measure)`: own and, through formulas, the operands' facts), `origin`
+  (`measureFacts(model, measure)`: own and, through formulas, the operands' facts, one walk into
+  one set, no intermediate list copied; the derived model resolves every measure at once, each
+  formula component once, a component that adds no fact sharing its operand's list), `origin`
   (`MeasureOrigin { field?, data?, group?, leading, origin?, writtenBy, reports }`: "Woher kommt
-  die Zahl?"). `SemanticCoverage { measures, defined, linked, timed, facts: FactCoverage[] }`.
+  die Zahl?"). `SemanticCoverage { measures, defined, linked, timed, facts: FactCoverage[] }`
+  (`defined` and `FactCoverage.described`: a description that is not blank, as C4V-KPI-001
+  reads it).
   `semanticIndex`, `factOrigin`, `keyGroupsOf` and `groupAvailableIn` (and `factAvailableIn`) are shared with C4V-KPI-011,
   C4V-KPI-012, C4V-SRC-001 and C4V-SRC-009 and not exported, nor are `factRoles` (C4V-SRC-010) and
   `physicalColumnLineage` (`semantic-physical.ts`, C4V-SRC-016). `test/fixtures/muster-kpis.ts`
@@ -555,7 +581,9 @@ change there is deliberate and updates this section.
     modelled as two interfaces; breadth-first over the interfaces in key order), so the hub
     shows in `elements`. With `medienbruch` every interface listed is manual and direct.
     `StepSequence { order, lanes?, flow? }` is the BPMN order plus the flow graph
-    (`StepFlow { successors, pools, unreached }`, both computed by `bpmn`); without a sequence the
+    (`StepFlow { successors, pools, unreached }`, both computed by `bpmn`; a `successors` key that
+    is no flow node, not in `pools`, is a connector standing for many edges, which every walk
+    passes through and which never writes); without a sequence the
     written order is used, without a `flow` every earlier step reaches. `flowReaches(flow)` is the
     reachability check of spec §13 (ADR-0030): a path of `successors` (across pools along message
     flows), or the same node, an `unreached` or unknown reader. Memoized per reader; build it
@@ -572,9 +600,11 @@ change there is deliberate and updates this section.
     `system` yet) is passed through, so the last system that wrote the data hands over and data
     written only by hand has no writer. With `related` (`relatedData(model)`, internal: a
     key plus its master-data object or its groups, never a sibling group) and no step writing
-    exactly `data`, the same search runs again for a step writing the object of a read group or a
-    group of a read object; `Handover.data` stays the key as read, and an interface then has to
-    carry what was written or read. `sequenceOf(context, process)` looks a
+    exactly `data` that reaches the reader (one on another branch does not count), the same search
+    runs again for a step writing the object of a read group or a group of a read object;
+    `Handover.data` stays the key as read, and an interface then has to carry what was written or
+    read. The interface routes and `relatedData` are built once per model object (a `WeakMap`), so
+    a journey per process (C4V-PR-003, C4V-PR-005, the views) does not rescan the model. `sequenceOf(context, process)` looks a
     process's sequence up in a `ProcessRuleContext` (= views' `ViewContext`, which an engine
     `CompileResult` is): the one lookup for the process rules and the journey view.
   - `capabilityCoverage(model)` → `CapabilityCoverage[]`: direct `supportedBy`/`processes`, the
@@ -598,8 +628,11 @@ change there is deliberate and updates this section.
   into one `ChangedElement` under the new key whose fields hold a `ValueChange` at `["key"]`
   (`before` the old key, `after` the new one) and its other field changes; the `id` (the key's last
   segment) is not reported again. A pair applies when its old key is in `before` and its new key
-  only in `after`; of pairs with one new key the first by old key counts. So a `mapLocal` onto an
-  existing element and a swap stay removals and changes. The old element is consumed: an element
+  only in `after`, or in `before` too when an applied pair renames that key away (its old element
+  is consumed: converging histories, applied until none is added); of pairs with one new key (a
+  map onto an element renamed too) the one whose old element is as `local` as the new one counts,
+  else the first by old key. So a `mapLocal`
+  onto an existing element and a swap stay removals and changes. The old element is consumed: an element
   `after` declares under the old key again is added. A reference that only follows an applied
   rename is no change: a typed reference field whose `before` value, each renamed old key
   replaced by its new key, equals its `after` value. The fields it covers (`ELEMENT_REFERENCES`,

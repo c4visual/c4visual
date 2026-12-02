@@ -59,3 +59,16 @@ test("transliterate writes letters in ASCII and keeps case and other characters"
   expect(transliterate("ERP-System (alt)")).toBe("ERP-System (alt)");
   expect(transliterate("日本")).toBe("日本");
 });
+
+test("decomposed umlauts (NFD) are transliterated as composed ones", () => {
+  const decomposed = "Stückliste Einkäufer/in".normalize("NFD");
+  expect(decomposed).not.toBe("Stückliste Einkäufer/in");
+  expect(transliterate(decomposed)).toBe("Stueckliste Einkaeufer/in");
+  expect(suggestId("Einkäufer/in".normalize("NFD"))).toBe("einkaeufer_in");
+});
+
+test("compatibility forms (ligatures, fullwidth letters) are written plainly (NFKC)", () => {
+  expect(transliterate("ﬁnanz ＡＧ")).toBe("finanz AG");
+  expect(suggestId("ﬁnanz ＡＧ")).toBe("finanz_ag");
+  expect(suggestId("Ｍüller")).toBe("mueller");
+});
