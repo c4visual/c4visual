@@ -157,9 +157,7 @@ export function orgCodeColumn(
   table: PhysicalTable,
 ): PhysicalColumn | undefined {
   if (table.holdsOrg.length === 0) return undefined;
-  const keys = tableColumns(model, table).filter(
-    (column) => column.keyColumn && !column.surrogate,
-  );
+  const keys = tableColumns(model, table).filter((column) => column.keyColumn && !column.surrogate);
   const [only] = keys;
   return keys.length === 1 && only?.maps === undefined ? only : undefined;
 }
