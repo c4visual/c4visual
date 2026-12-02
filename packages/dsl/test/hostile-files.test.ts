@@ -1,8 +1,10 @@
-import { afterEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, test, vi } from "vitest";
 import {
+  buildPartialModels,
   convertTextBlock,
   type Diagnostic,
   isSyntaxError,
+  type LinkedWorkspace,
   NESTED_TOO_DEEP,
   SYNTAX_ERROR,
   UNKNOWN_CHARACTER,
@@ -11,6 +13,7 @@ import {
 import { MAX_BLOCK_DEPTH, stringLiteral } from "../src/lexer.js";
 import { MAX_SYNTAX_DIAGNOSTICS } from "../src/syntax-errors.js";
 import { parse, services } from "./helpers.js";
+import { link } from "./link-helpers.js";
 
 // Files built to stop or slow down the compile: each gives diagnostics, never a thrown
 // error, and the same ones in every runtime (none depends on the stack size).
@@ -265,5 +268,28 @@ describe("a text block of 150,000 lines", () => {
 
   test("parses without a diagnostic", () => {
     expect(parse(`actor a "A" { description """\n${body}  """ }`).diagnostics).toEqual([]);
+  });
+});
+
+describe("many declarations beside many lexer and parser errors", () => {
+  // `recoveredNames` looks each identifier up in the file's errors once (sets, a binary search),
+  // not by a scan of every error per identifier.
+  const COUNT = 500;
+  const lines = Array.from(
+    { length: COUNT },
+    (_, index) => `actor a${index} "A" §\nactor 2b${index} "B"\nactor c${index}§x "C"`,
+  );
+  let linked: LinkedWorkspace;
+  beforeAll(async () => {
+    linked = await link({ "catalog/actors.c4v": lines.join("\n") });
+  });
+
+  test("ids beside an unknown character that ends them stay; recovered ids are left out", () => {
+    const keys = buildPartialModels(linked).flatMap((model) =>
+      model.elements.map((element) => element.key),
+    );
+    expect(keys).toHaveLength(COUNT);
+    expect(keys.slice(0, 2)).toEqual(["element:a0", "element:a1"]);
+    expect(linked.diagnostics).toHaveLength(MAX_SYNTAX_DIAGNOSTICS);
   });
 });
