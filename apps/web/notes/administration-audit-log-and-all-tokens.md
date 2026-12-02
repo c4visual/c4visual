@@ -2,7 +2,8 @@
 
 `interview-proposal-revoke` reuses the identity/person/department interview audit carrier;
 `auditWhat` and `whatValues` render its separate DE/EN revocation sentence without transcript,
-proposal body or login-session data. This does not add a participant conversation screen.
+proposal body or login-session data. The interview sentences name the department as `main` does
+(`useMainDepartments`, read when such a row is listed, `lookUpDepartment`), else by its id. This does not add a participant conversation screen.
 
 `/admin/audit` (`features/admin/audit-page.tsx`) and `/admin/api-tokens`
 (`features/admin/all-tokens-page.tsx`); docs/design/README.md "Administration · Protokoll" and
@@ -28,7 +29,9 @@ proposal body or login-session data. This does not add a participant conversatio
   sich mit einem lokalen Passwort angemeldet" or "hat sich mit Single Sign-on
   angemeldet", failed local password sign-ins "C4visual (Server) hat 37 fehlgeschlagene Anmeldungen
   mit einem lokalen Passwort innerhalb einer Minute abgewiesen", both under the Art "Sitzungen"),
-  STAND (the ref linked to its landscape while it exists, and
+  STAND (the ref linked to its landscape while it exists: listed by `useRefs` now, so a closed
+  proposal's or a deleted scenario's earlier events are not linked; without the list, unless the
+  event deleted it; and
   `old → new` short commits linked to `/r/<commit>/landscape`, "neu" / "gelöscht"). The subtitle
   adds the server's `retentionDays` (0: "Einträge werden nicht gelöscht.").
 - **API-Tokens (alle):** every user's tokens sorted by person, then name (`sortAllTokens`), the
