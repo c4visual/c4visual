@@ -694,7 +694,8 @@ test("an incompatible later manual task operation refuses refinement without dis
   expect(
     (
       await s.correction(
-        [{ op: "linkStep", process: "process:flow", step: "Next", name: "Manually retained task" }],
+        // A link the diagram does not show stays a later manual operation.
+        [{ op: "linkStep", process: "process:flow", step: "Next", system: "element:erp" }],
         1,
       )
     ).statusCode,
@@ -704,6 +705,29 @@ test("an incompatible later manual task operation refuses refinement without dis
   expect([409, 422]).toContain(rejected.statusCode);
   expect((await s.current()).content).toEqual(before.content);
   expect((await s.current()).revision).toBe(2);
+});
+
+test("a correction renaming a step of a generated diagram generates the diagram again", async () => {
+  const s = await setup();
+  expect((await s.process(graph("flow", true), 0)).statusCode).toBe(200);
+  const drawn = (await s.current()).content.generatedBpmn[0]?.content ?? "";
+  expect(drawn).toContain('name="Next"');
+  const renamed = await s.correction(
+    [{ op: "linkStep", process: "process:flow", step: "Next", name: "Check the order" }],
+    1,
+  );
+  expect(renamed.statusCode, renamed.body).toBe(200);
+  const row = await s.current();
+  const [bpmn] = row.content.generatedBpmn;
+  expect(bpmn?.content).toContain('<bpmn:task id="Next" name="Check the order"');
+  expect(bpmn?.content).not.toContain('name="Next"');
+  // The rename is part of the process's description, not a later operation beside it.
+  expect(row.content.draft?.processes).toEqual([
+    expect.objectContaining({ process: "process:flow", start: 0 }),
+  ]);
+  expect(
+    row.content.draft?.processes[0]?.description.nodes.find((node) => node.id === "Next"),
+  ).toMatchObject({ name: "Check the order" });
 });
 
 test("the actual host cursor advances across successful tools, provider-history publish and a later refused tool", async () => {

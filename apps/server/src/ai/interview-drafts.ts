@@ -158,6 +158,28 @@ function drawnStepNames(
       );
   }
 }
+/**
+ * Whether a correction changes what a diagram this interview generated shows: a step's name or
+ * performer, a lane's performer, a removed step or the process's name. Links the diagram does
+ * not show (systems, data, `manual`) and a performer taken off (`null`) stay plain DSL operations.
+ */
+function redrawsGenerated(
+  operations: readonly InterviewOperation[],
+  snapshot: SessionSnapshot,
+): boolean {
+  const generated = new Set(
+    requireSession(snapshot).content.draft?.processes.map((binding) => binding.process),
+  );
+  return operations.some((operation) => {
+    const target = diagramTarget(operation);
+    if (target === undefined || !generated.has(target)) return false;
+    if (operation.op === "linkStep")
+      return operation.name !== undefined || (operation.performer ?? null) !== null;
+    // A performer taken off a lane leaves the drawing as it is (the lane stays drawn).
+    if (operation.op === "setLanePerformer") return operation.performer !== null;
+    return true;
+  });
+}
 /** Whether `binding` is a drawn segment (`draw_process_diagram`), not a described process. */
 const drawnBinding = (content: InterviewSessionContent, binding: InterviewProcessBinding) =>
   content.operations[binding.start]?.op === "setProcessBpmn";
@@ -496,7 +518,9 @@ export class InterviewDraftService {
         ? await this.planBatch(snapshot, check, change.batch, department, signal, base)
         : "notePoint" in change || "resolvePoint" in change
           ? await this.planOpenPoints(snapshot, check, change, signal)
-          : await this.plan(snapshot, check, change, signal);
+          : "operations" in change && redrawsGenerated(change.operations, snapshot)
+            ? await this.planCorrection(snapshot, check, change.operations, department, signal)
+            : await this.plan(snapshot, check, change, signal);
     if ("operations" in change)
       drawnStepNames(change.operations, planned, requireSession(snapshot).content);
     await check();
@@ -506,6 +530,32 @@ export class InterviewDraftService {
       planned.content,
       actor.loginSessionHash,
     );
+  }
+  /**
+   * A participant's correction that changes what a diagram the interview generated shows: planned
+   * as the agent's batches are (`planBatch`), so the diagram is generated again and its saved BPMN
+   * matches the DSL (ADR-0025: only diagrams the interview generated). A refusal of the batch
+   * path is the correction's `invalid_edit` of that operation.
+   */
+  private async planCorrection(
+    snapshot: SessionSnapshot,
+    check: () => Promise<Principal>,
+    operations: readonly InterviewOperation[],
+    department: OrgKey,
+    signal: AbortSignal | undefined,
+  ): Promise<PlannedInterviewDraft> {
+    const stored = requireSession(snapshot).content.operations.length;
+    try {
+      return await this.planBatch(snapshot, check, operations, department, signal);
+    } catch (error) {
+      if (!(error instanceof DraftRefusalError)) throw error;
+      const index = error.index ?? 0;
+      throw new ApiProblem("invalid_edit", error.refusal.reason, {
+        index: stored + index,
+        reason: "unsupported_operation",
+        params: { op: operations[index]?.op ?? "linkStep" },
+      });
+    }
   }
   /**
    * One answer's operations, planned in order on the session's content and published once by the
