@@ -5,7 +5,7 @@ import {
   type LandscapeRequest,
 } from "@c4visual/views";
 import { describe, expect, test } from "vitest";
-import { asset, model, site, zone } from "./builders";
+import { asset, model, site, system, zone } from "./builders";
 import { exampleDiagnostics, exampleModel, exampleStepSequences } from "./example";
 import { journey, landscape } from "./request";
 
@@ -202,6 +202,20 @@ describe("audience presets", () => {
       ["finding", "badge:edge:interface:einkauf.erp_bewertung:C4V-IF-002"],
       ["finding", "badge:edge:interface:einkauf.erp_bewertung:C4V-LOC-001"],
     ]);
+  });
+
+  test("a partial model never folds an asset into a system mistaken for a zone", () => {
+    const erp = system("erp");
+    const press = asset("press", { zone: "erp", tags: ["ot"] });
+    const graph = deriveView(
+      model(erp, press),
+      landscape({ audience: "management", filters: { tags: ["ot"] } }),
+      [],
+    );
+    expect(graph.nodes.some((node) => node.element === press.key)).toBe(true);
+    expect(
+      graph.badges.some((badge) => badge.kind === "collapsed" && badge.target === erp.key),
+    ).toBe(false);
   });
 
   test("Experts see technical details: ids, levels, protocols, formats, triggers, middleware", () => {

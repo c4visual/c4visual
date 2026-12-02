@@ -461,6 +461,27 @@ describe("with a comparison", () => {
     expect(gone.edges.find((edge) => edge.bundle !== undefined)?.bundle?.count).toBe(2);
   });
 
+  test("a moved interface does not count at its previous endpoints", () => {
+    const elements = [
+      department("it"),
+      department("produktion"),
+      system("erp", { owner: "it" }),
+      system("mes", { owner: "produktion" }),
+      system("billing", { owner: "produktion" }),
+      iface("retained", "erp", "mes"),
+    ];
+    const base = model(...elements, iface("moved", "erp", "mes"));
+    const head = model(...elements, iface("moved", "erp", "billing"));
+    const graph = deriveView(
+      head,
+      landscape({ audience: "management", grouping: "department", collapsed: ["group:org:it"] }),
+      [],
+      { changes: { base, diff: diff(base, head) } },
+    );
+    const old = graph.edges.find((edge) => edge.elements.includes("interface:retained"));
+    expect(old?.bundle?.count).toBe(1);
+  });
+
   test("a bundle takes its edges' common change, `changed` when they differ", () => {
     const graph = overlay({ collapsed: "all" });
     const changeOf = (id: string) => graph.edges.find((edge) => edge.id === id)?.change;

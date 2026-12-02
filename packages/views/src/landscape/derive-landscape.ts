@@ -395,7 +395,12 @@ class Landscape {
       const zone = asset.zone;
       // Collapsed zones never draw an asset: a passing asset draws its zone (as it would as the
       // asset's container) and is counted there, whether the zone itself passed or not.
-      if (zone !== undefined && this.preset.collapseZones && this.add(zone) !== undefined) {
+      if (
+        zone !== undefined &&
+        this.model.elements[zone]?.kind === "zone" &&
+        this.preset.collapseZones &&
+        this.add(zone) !== undefined
+      ) {
         this.collapsed.set(zone, (this.collapsed.get(zone) ?? 0) + 1);
       } else {
         this.add(asset.key);

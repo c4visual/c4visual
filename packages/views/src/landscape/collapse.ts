@@ -370,7 +370,7 @@ export function bundleOf(
   const [source, target] = forward * 2 >= edges.length ? [first, second] : [second, first];
   const elements = [...new Set(edges.flatMap((edge) => edge.elements))].sort(compareElementKeys);
   const kind = (edges[0] as ViewEdge).kind;
-  const count = bundleCount(model, kind, edges, elements);
+  const count = bundleCount(model, kind, edges);
   const findings = findingsBadge(
     id,
     edges.flatMap((edge) => options.badgesOf.get(edge.id) ?? []),
@@ -408,11 +408,15 @@ export function bundleCount(
   model: CompanyModel,
   kind: ViewEdge["kind"],
   edges: readonly ViewEdge[],
-  elements: readonly ElementKey[],
 ): number {
   const lines = edges.reduce((sum, edge) => sum + (edge.bundle?.count ?? 1), 0);
   if (kind !== "interface") return lines;
-  const live = elements.filter((key) => model.elements[key]?.kind === "interface").length;
+  const live = new Set(
+    edges
+      .filter((edge) => edge.change !== "removed")
+      .flatMap((edge) => edge.elements)
+      .filter((key) => model.elements[key]?.kind === "interface"),
+  ).size;
   return live > 0 ? live : lines;
 }
 
