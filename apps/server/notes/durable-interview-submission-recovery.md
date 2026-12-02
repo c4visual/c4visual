@@ -50,6 +50,12 @@ and prunes raw input. A live recovery keeps its consent/input. Eligibility uses 
 claim, not an assumed counter value, so the first recovery of a migrated 0018/version 0 attempt
 works too. No new propose/proposal-only grant is created by cleanup.
 
+Recovery runs once in `onReady` (before the proposal reconcile), then every
+`SUBMISSION_RECOVERY_INTERVAL_MS` (a minute; `AppDependencies.submissionRecoveryIntervalMs` for
+tests). The interval starts in `onReady` after that first run, like every other schedule, never in
+`buildApp`: `main.ts` builds the app before it waits for and migrates the database
+(`test/submission-recovery-schedule.test.ts`).
+
 Recovery has its own preClose abort controller. Closing stops new pages/attempt admission and
 aborts bounded worker verification before HTTP/worker drain; onClose awaits only the already
 started run. The actual-ready app test holds its first real replay, starts close, then proves the
