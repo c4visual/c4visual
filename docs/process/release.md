@@ -185,7 +185,9 @@ No signing service is contacted during a manual rehearsal.
 
 ## Failed or withdrawn release
 
-A failed preparation/pre-publication gate starts no external publication. The publishing job's
+A failed preparation/pre-publication gate starts no external publication. When a fault in the
+tagged commit itself stops it (a rerun runs the same code), fix it on `main` and release the next
+patch version; the tag stays where it is, without a release. The publishing job's
 log shows the last stage it reached; an external registry/release operation cannot be an atomic
 transaction, so stop, inspect the exact digest and report what was written before retrying:
 

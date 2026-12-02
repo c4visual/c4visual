@@ -24,7 +24,7 @@ existing files.
 
 ## Unreleased
 
-## [0.1.0] - 2026-12-02
+## [0.1.1] - 2026-12-02
 
 ### Added
 
@@ -66,6 +66,11 @@ existing files.
   the command line, and every diagnostic code with its message; a guided introduction to the
   `.c4v` language; backup and restore on a page of their own.
 
+### Fixed
+
+- The release workflow accepts GitHub's pagination links, which name the repository by its id.
+  The tag `v0.1.0` stopped there before anything was published, so 0.1.1 is the first release.
+
 ## [0.1.0-rc.1] - 2026-12-02
 
 ### Added
@@ -90,5 +95,5 @@ Template for a release, copied above the previous one when the release is tagged
 [x.y.z]: https://github.com/c4visual/c4visual/releases/tag/vx.y.z
 -->
 
-[0.1.0]: https://github.com/c4visual/c4visual/releases/tag/v0.1.0
+[0.1.1]: https://github.com/c4visual/c4visual/releases/tag/v0.1.1
 [0.1.0-rc.1]: https://github.com/c4visual/c4visual/releases/tag/v0.1.0-rc.1
