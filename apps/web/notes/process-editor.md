@@ -118,7 +118,10 @@ below) are in; the save with "Speichern" and `Strg S` builds on them.
   instead of the canvas, never bpmn-js's import error, and below it the list "Aufgaben" (its tasks
   in step order with their link chip; a button selects the task, `aria-pressed`), then the list
   "Lanes und Pools" (`Drawing.lanes`: pools, then lanes, in file order; the same rows with a
-  neutral chip "Pool" or "Lane"). A lane or
+  neutral chip "Pool" or "Lane"). An unnamed task, lane or pool is named by its kind
+  ("Aufgabe ohne Namen", "Unbenannte Lane", "Unbenannter Pool", `unnamedLane` in
+  `diagram-names.ts`) here, in the linking panel (the task's lane line, the lane panel's heading)
+  and in "Neues Werkzeug"'s sentence; its BPMN id only in Expert mode. A lane or
   pool row opens the lane panel. Its tasks and lanes link through the same operations
   (`linkStep`, `setLanePerformer`); its save never writes the `.bpmn` (no modeler, no drawing
   change).
