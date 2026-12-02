@@ -449,7 +449,7 @@ Alles, was hereinkommt, ist in der Größe begrenzt und wird geparst, nie ausgef
 
 | Eingabe | Grenzen | Einzelheiten |
 |---|---|---|
-| Upload (Ordner oder Zip) | `C4V_UPLOAD_MAX_MB` (20 MB Arbeitsbereichsdateien, unkomprimiert) und `C4V_UPLOAD_MAX_FILES` (2000 Einträge). Pfade müssen im Arbeitsbereich bleiben; nur `.c4v`, `.bpmn` und `c4visual.json` werden behalten, als UTF-8-Text | [Uploads](customization.md#uploads) |
+| Upload (Ordner oder Zip) | `C4V_UPLOAD_MAX_MB` (20 MB Arbeitsbereichsdateien, unkomprimiert; höchstens 200) und `C4V_UPLOAD_MAX_FILES` (2000 Einträge). Pfade müssen im Arbeitsbereich bleiben; nur `.c4v`, `.bpmn` und `c4visual.json` werden behalten, als UTF-8-Text | [Uploads](customization.md#uploads) |
 | BPMN-Dateien | Als XML ohne Dokumenttyp geparst: Eine Datei, die einen deklariert, wird abgewiesen, und Entitäten werden nie aufgelöst | [Sicherheitshinweise](../../architecture/overview.md#10-security-notes) |
 | Tabellenimport | Die Datei innerhalb von `C4V_UPLOAD_MAX_MB`, auch nach dem Entpacken; 1000 Zeilen je Blatt; 500 Änderungen je Import. Formeln werden nie ausgewertet, und nichts in der Datei wird ausgeführt; ein Import ergänzt und ändert nur, er löscht nie | [Import-Leitfaden](../model/import.md#6-was-ein-import-nie-tut), [ADR-0032](../../adr/0032-spreadsheet-import.md) |
 | Formulare und Interviews | 50 Änderungen je Absenden eines Formulars, 200 je Interview; eine Interviewantwort nimmt bis zu 16.000 Bytes eingefügter Notizen und keine Dateien | [ADR-0022](../../adr/0022-semantic-edit-operations.md) |

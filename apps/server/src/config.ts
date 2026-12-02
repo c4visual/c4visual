@@ -364,6 +364,14 @@ const DEFAULT_DEMO_DIR = fileURLToPath(
 );
 const MEGABYTE = 1024 * 1024;
 
+/**
+ * The largest `C4V_UPLOAD_MAX_MB`. The write routes accept request bodies of twice the upload
+ * size plus 1 MiB (`BODY_OVERHEAD`), which Fastify buffers and decodes into one string before it
+ * parses the JSON: the cap keeps that body well below the longest string Node can hold
+ * (about 512 MiB) and the memory one request holds bounded.
+ */
+export const UPLOAD_MAX_MB_LIMIT = 200;
+
 /** Error message for a required variable: "is required" if unset, else `invalid`. */
 const required = (invalid?: string) => ({
   error: (issue: { input?: unknown }) => (issue.input === undefined ? "is required" : invalid),
@@ -535,8 +543,8 @@ const envSchema = z
     C4V_UPLOAD_MAX_MB: z.coerce
       .number()
       .int("must be a whole number")
-      .min(1, "must be between 1 and 1024")
-      .max(1024, "must be between 1 and 1024")
+      .min(1, `must be between 1 and ${UPLOAD_MAX_MB_LIMIT}`)
+      .max(UPLOAD_MAX_MB_LIMIT, `must be between 1 and ${UPLOAD_MAX_MB_LIMIT}`)
       .default(20),
     C4V_UPLOAD_MAX_FILES: z.coerce
       .number()
