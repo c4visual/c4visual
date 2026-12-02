@@ -741,7 +741,8 @@ work while no Monaco surface is mounted). No new view types.
   object's map, transaction data the map of all objects, a capability the capability map. The
   selection is the declaration's item when the graph draws it (`drawnItem` of `@c4visual/views`,
   shared with the VS Code preview); a click on the canvas selects another until the preview moves
-  on. `nextPreview` keeps the last target together with the compile it was resolved against
+  on. "Auswahl" lists `itemElement(graph, selection, target.key)`: an interface drawn inside
+  another's line (`bundleEdges`) still lists its own facts. `nextPreview` keeps the last target together with the compile it was resolved against
   (`ShownPreview { target, source }`) while the newest model lacks the key (an id being typed or
   renamed, a deleted declaration, a file that does not parse), so the request still derives (its
   focus is in that model; against the newest one it would fail with `focusNotFound`), and returns
