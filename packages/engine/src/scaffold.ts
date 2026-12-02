@@ -22,8 +22,9 @@ const SNAKE_CASE = /^[a-z][a-z0-9_]*$/;
  * `orsted`), accents dropped, compatibility forms such as ligatures and full-width letters
  * unfolded first (`ﬁ` → `fi`), everything else but letters and digits turned into `_`. NFKC also
  * composes, so a decomposed name (`u` and a combining diaeresis) gives the id of the composed one
- * (`Müller` → `mueller` both ways); the model's `transliterate` is to compose itself (PR #130),
- * and the two then agree on decomposed names too.
+ * (`Müller` → `mueller` both ways). The model's `transliterate` is to unfold and compose itself
+ * (PR #130, which tests that `suggestId` and this agree on the same raw names); until then the
+ * spreadsheet import gives such names other ids (`ﬁnanz` → `nanz`).
  * `undefined` when nothing usable is left (or it would start with a digit).
  */
 export function identifierOf(name: string): string | undefined {
