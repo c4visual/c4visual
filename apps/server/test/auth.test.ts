@@ -693,6 +693,21 @@ describe("sign-ins in the audit log", () => {
     expect(events).toEqual([{ type: "login-failed", actor: null, method: "local", count: 2 }]);
   });
 
+  test("the database closes after the app's close hooks have recorded the failures", async () => {
+    const order: string[] = [];
+    const server = await startServer({
+      signInAudit: true,
+      deps: {
+        recordAudit: async (event) => void order.push(event.type),
+        afterClose: async () => void order.push("database closed"),
+      },
+    });
+    await loginFrom(server.app, "203.0.113.7", "wrong-password");
+    expect(order).toEqual([]);
+    await server.app.close();
+    expect(order).toEqual(["login-failed", "database closed"]);
+  });
+
   test("the audit page lists them under sessions: who signed in how, how many failed, no address", async () => {
     const clock = loginAuditClock();
     const server = await startServer({

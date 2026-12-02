@@ -46,9 +46,14 @@ await requireSupportedGit(workspace).catch((error: unknown) => {
 // Slow answers are logged with the event loop's lag and the pool's waits.
 const loadMonitor = new LoadMonitor();
 const database = connectDatabase(config.databaseUrl, loadMonitor);
-const app = await buildApp(config, { db: database.db, workspace, loadMonitor });
+// The pool closes after every close hook of the app, which may still write to the database.
+const app = await buildApp(config, {
+  db: database.db,
+  workspace,
+  loadMonitor,
+  afterClose: () => database.close(),
+});
 database.onError((error) => app.log.error({ err: error }, "database connection error"));
-app.addHook("onClose", () => database.close());
 
 try {
   // A git process killed inside a ref update leaves its lock file; nothing else writes

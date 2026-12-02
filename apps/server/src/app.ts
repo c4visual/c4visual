@@ -136,6 +136,12 @@ export interface AppDependencies {
   /** A migrated database (see db/migrate.ts). */
   readonly db: Database;
   /**
+   * Runs once the app's own close hooks have finished: main.ts closes the database pool here, so
+   * the hooks that finish database work at shutdown (the failed-login audit flush, a running
+   * mail round, the submission recovery, the prunes) still reach the database.
+   */
+  readonly afterClose?: () => Promise<void>;
+  /**
    * Logs every answer slower than 1 s (`SLOW_REQUEST_MS`) with what it waited for; main.ts
    * passes the one that watches the database pool. Default: none.
    */
@@ -366,6 +372,9 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     // C4V_TRUST_PROXY: the proxies whose X-Forwarded-For names the client (`request.ip`).
     trustProxy: config.trustProxy.length === 0 ? false : [...config.trustProxy],
   });
+  // Close hooks run in reverse order of registration: registered first, this one runs last.
+  const { afterClose } = deps;
+  if (afterClose !== undefined) app.addHook("onClose", () => afterClose());
   const { db } = deps;
   const secure = new URL(config.publicUrl).protocol === "https:";
   const cookie = sessionCookie(secure);
