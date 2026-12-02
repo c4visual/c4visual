@@ -44,8 +44,9 @@ details *following invariant 8*.
   layer's paths (`changedPaths(null, head)`, so a file that is no workspace file counts) with
   their contents, each history has the load's number of commits (`commitCount`), and each
   commit of it, followed from the head, has one parent (the root none) and exactly the files the
-  load wrote at that step (`DemoRef.history`; else "the history of <ref> differs"). The answer
-  names the verified commits (`kind: "demo"`, `commits`). An empty
+  load wrote at that step (`DemoRef.history`; else "the history of <ref> differs"), and a step
+  that refs share (a snapshot or scenario from another ref) is the same commit in each. The
+  answer names the verified commits and their roots (`kind: "demo"`, `commits`, `roots`). An empty
   repository passes only with `adminLogin`. A demo of an older image whose layer differs is
   refused: a public demo is upgraded by loading it again into empty volumes. Then
   `requireNoProposals(db)`: any row in `proposals` refuses the start too. The visitor reads
@@ -54,10 +55,11 @@ details *following invariant 8*.
 - **Reads by commit id.** `ModelService` runs with `verifiedCommits` in the mode (app.ts, a
   `PublicDemoCommits` set in `onReady` from the content check and again after a demo load by
   `routes/demo.ts`): `resolve` answers a full commit id only when it is one of the verified
-  commits, before the compile cache is asked. While none are verified (the repository was empty
+  commits, or a ref reaches it and it descends from a verified root (what the app wrote on the
+  demo since, such as the local admin's saves), before the compile cache is asked. While none are verified (the repository was empty
   at startup), only a commit a ref reaches resolves (`listAllRefs`, then `isAncestor` per head),
   so the local admin's load works. A commit left in git without a ref (a reused volume), an
-  ancestor the check did not verify, or a commit written after the check is `ref_not_found` on
+  ancestor the check did not verify, or a commit on a root of its own is `ref_not_found` on
   every read route, the compare and MCP; reads by ref name are unchanged.
 - **What the app is told.** `AuthMethods.publicDemo` and `Session.publicDemo` (every session of
   the install), `Session.visitor` (the visitor's). The branding answer has no field for it.

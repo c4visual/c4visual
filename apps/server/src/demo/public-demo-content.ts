@@ -14,6 +14,13 @@ import { readDemoLayer } from "./demo-layer.ts";
 // checked beside it: a visitor also reads change proposals, whose titles, comments and authors are
 // rows in PostgreSQL (ADR-0023), and the load creates none.
 
+/** One commit the demo load writes: the commit step that writes it and the files it holds. */
+export interface DemoCommit {
+  /** The index of the commit step in the layer's steps: the commit's identity across refs. */
+  readonly step: number;
+  readonly files: FileSet;
+}
+
 /** One ref the demo layer builds: its files and its history. */
 export interface DemoRef {
   /** The full ref name: `refs/heads/main`, `refs/heads/scenario/<name>`, `refs/tags/snapshot/<name>`. */
@@ -22,10 +29,10 @@ export interface DemoRef {
   /** Commits reachable from the ref after the load. */
   readonly commits: number;
   /**
-   * The files of each commit of the ref's history, root first and the head last (`files`): the
-   * load writes a chain, each commit with one parent but the root.
+   * The commits of the ref's history, root first and the head last (`files`): the load writes a
+   * chain, each commit with one parent but the root. Refs that share a step share the commit.
    */
-  readonly history: readonly FileSet[];
+  readonly history: readonly DemoCommit[];
 }
 
 /**
@@ -36,13 +43,13 @@ export interface DemoRef {
  * @throws Error for steps that do not chain (a broken layer)
  */
 export function demoRefsOf(steps: readonly DemoStep[]): DemoRef[] {
-  const heads = new Map<string, { files: FileSet; commits: number; history: FileSet[] }>();
+  const heads = new Map<string, { files: FileSet; commits: number; history: DemoCommit[] }>();
   const source = (ref: string) => {
     const head = heads.get(ref);
     if (head === undefined) throw new Error(`The demo layer reads ${ref} before it has a commit`);
     return head;
   };
-  for (const step of steps) {
+  for (const [index, step] of steps.entries()) {
     if (step.kind === "snapshot") heads.set(`snapshot/${step.name}`, source(step.ref));
     else if (step.kind === "scenario") heads.set(`scenario/${step.name}`, source(step.from));
     else {
@@ -51,7 +58,7 @@ export function demoRefsOf(steps: readonly DemoStep[]): DemoRef[] {
       heads.set(step.ref, {
         files,
         commits: (base?.commits ?? 0) + 1,
-        history: [...(base?.history ?? []), files],
+        history: [...(base?.history ?? []), { step: index, files }],
       });
     }
   }
@@ -71,7 +78,12 @@ export type PublicDemoContent =
    * The demo company as this image's demo layer builds it, and nothing else; `commits` are the
    * verified commits of every demo ref's history.
    */
-  | { readonly kind: "demo"; readonly commits: ReadonlySet<string> }
+  | {
+      readonly kind: "demo";
+      readonly commits: ReadonlySet<string>;
+      /** The verified roots (commits without a parent), sorted. */
+      readonly roots: readonly string[];
+    }
   /** Anything else; `reason` is one English sentence for the startup refusal, without contents. */
   | { readonly kind: "other"; readonly reason: string };
 
@@ -96,7 +108,9 @@ async function holdsExactly(
  * one's tree must hold exactly the demo's files, with their contents (every path counts, also a
  * file that is no workspace file); each one's history must have exactly the load's commits; and
  * each commit of that history, followed parent by parent from the head, must have exactly one
- * parent (the root none) and hold exactly the files the load wrote at that step. So nothing an
+ * parent (the root none) and hold exactly the files the load wrote at that step; and a step the
+ * layer's refs share (a snapshot or scenario taken from another ref) must be the same commit in
+ * each, so their histories are one history, as the comparison of refs expects. So nothing an
  * earlier commit held stays readable, and the answer names every commit it verified.
  *
  * @throws Error for a missing or broken demo layer (a broken install)
@@ -120,6 +134,9 @@ export async function publicDemoContent(
   }
   const found = new Map(refs.map((ref) => [ref.ref, ref.commit]));
   const verified = new Set<string>();
+  const roots = new Set<string>();
+  /** The commit each commit step was found to be, by step index. */
+  const byStep = new Map<number, string>();
   for (const demo of expected) {
     const commit = found.get(demo.ref);
     if (commit === undefined || commit === null) {
@@ -135,39 +152,55 @@ export async function publicDemoContent(
       kind: "other",
       reason: `the history of ${demo.ref} differs from the demo company of this version`,
     } as const;
-    // From the head to the root: one parent each, the root none, each tree the load's step.
+    // From the head to the root: one parent each, the root none, each tree the load's step, and
+    // each step the same commit in every ref that has it.
     let current: string | undefined = commit;
     for (let index = demo.history.length - 1; index >= 0; index--) {
-      const files = demo.history[index] as FileSet;
+      const { step, files } = demo.history[index] as DemoCommit;
       const info: CommitInfo | null =
         current === undefined ? null : await workspace.readCommit(current);
       if (info === null || info.parents.length !== (index === 0 ? 0 : 1)) return differs;
-      if (!(await holdsExactly(workspace, info.id, files))) return differs;
+      const known = byStep.get(step);
+      if (known !== undefined && known !== info.id) return differs;
+      if (known === undefined && !(await holdsExactly(workspace, info.id, files))) return differs;
+      byStep.set(step, info.id);
       verified.add(info.id);
+      if (index === 0) roots.add(info.id);
       current = info.parents[0];
     }
   }
-  return { kind: "demo", commits: verified };
+  return { kind: "demo", commits: verified, roots: [...roots].sort() };
+}
+
+/** What a public demo's content check verified: its commits and their roots. */
+export interface VerifiedDemo {
+  readonly commits: ReadonlySet<string>;
+  readonly roots: readonly string[];
 }
 
 /**
  * The commits a public demo serves by commit id (`ModelService`'s `verifiedCommits`): those of
- * the demo company `publicDemoContent` verified, set at startup and again after a demo load.
- * `null` while the repository holds no demo yet (it was empty at startup): then only a commit a
- * ref reaches is read, which before a load is none.
+ * the demo company `publicDemoContent` verified, set at startup and again after a demo load (and
+ * what the app writes on top of them later, which `ModelService` finds from the roots). `null`
+ * while the repository holds no demo yet (it was empty at startup): then only a commit a ref
+ * reaches is read, which before a load is none.
  */
 export class PublicDemoCommits {
-  private commits: ReadonlySet<string> | null = null;
+  private demo: VerifiedDemo | null = null;
 
-  /** The verified commits, or `null` before the demo company is loaded. */
-  verified(): ReadonlySet<string> | null {
-    return this.commits;
+  /** The verified commits and roots, or `null` before the demo company is loaded. */
+  verified(): VerifiedDemo | null {
+    return this.demo;
   }
 
   /** Takes a content check's answer: the demo's commits; none for anything but an empty one. */
   update(content: PublicDemoContent): void {
-    this.commits =
-      content.kind === "demo" ? content.commits : content.kind === "empty" ? null : new Set();
+    this.demo =
+      content.kind === "demo"
+        ? { commits: content.commits, roots: content.roots }
+        : content.kind === "empty"
+          ? null
+          : { commits: new Set(), roots: [] };
   }
 }
 

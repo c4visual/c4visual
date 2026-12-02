@@ -188,9 +188,9 @@ describe("the content rule", () => {
       {
         ref: null,
         parent: null,
-        files: { ...Object.fromEntries(first ?? []), [file]: "// x\n" },
+        files: { ...Object.fromEntries(first?.files ?? []), [file]: "// x\n" },
       },
-      { ref: null, parent: 0, files: Object.fromEntries(head ?? []) },
+      { ref: null, parent: 0, files: Object.fromEntries(head?.files ?? []) },
     ]);
     // No fast-forward, which fast-import refuses: main is set by hand.
     await processGitRunner.run("git", rewritten.repoPath, [
@@ -202,11 +202,31 @@ describe("the content rule", () => {
     expect(same.kind === "other" ? same.reason : same.kind).toBe(
       "the history of refs/heads/main differs from the demo company of this version",
     );
-    // The verified commits: every commit of the demo's refs.
+    // A scenario whose history has the same trees but commits of its own, on another root: the
+    // scenario and main would share no history, so it differs too.
+    const layerScenario = demoRefsOf(await readDemoLayer(DEMO_DIR)).find((ref) =>
+      ref.ref.startsWith("refs/heads/scenario/"),
+    );
+    const scenarioRef = layerScenario?.ref as string;
+    const twin = await demo().copy();
+    const chain = (layerScenario?.history ?? []).map((commit, index) => ({
+      ref: null,
+      parent: index === 0 ? null : index - 1,
+      files: Object.fromEntries(commit.files),
+      message: "Zwilling",
+    }));
+    const twinTip = (await writeCommits(twin.repoPath, chain)).at(-1) as string;
+    await processGitRunner.run("git", twin.repoPath, ["update-ref", scenarioRef, twinTip]);
+    const separate = await publicDemoContent(twin.workspace, DEMO_DIR);
+    expect(separate.kind === "other" ? separate.reason : separate.kind).toBe(
+      `the history of ${scenarioRef} differs from the demo company of this version`,
+    );
+    // The verified commits: every commit of the demo's refs, on the one root.
     const content = await publicDemoContent(demo().shared.workspace, DEMO_DIR);
     expect(content.kind === "demo" ? [...content.commits].sort() : []).toEqual(
       [...new Set(demo().commits)].filter((id) => /^[0-9a-f]{40}$/.test(id)).sort(),
     );
+    expect(content.kind === "demo" ? content.roots : []).toEqual([demo().commits[0]]);
   });
 });
 
@@ -641,12 +661,41 @@ describe("what the visitor may call", () => {
     // The verified commits read: a ref's head and a commit in its history.
     expect((await read(`/api/v1/refs/${predecessor}/workspace`)).statusCode).toBe(200);
     expect((await read(`/api/v1/refs/${mainHead}/workspace`)).statusCode).toBe(200);
-    // A commit written after the start was never verified: not read by id, though main reaches it.
-    const [later] = await writeCommits(repoPath, [
+    // Written after the start: a commit on the demo reads (main reaches it and it descends from
+    // the verified root); one on a root of its own does not, though a ref reaches it.
+    const [later, elsewhere] = await writeCommits(repoPath, [
       { ref: "main", parent: mainHead, files: { "NOTES.md": "x\n" } },
+      { ref: "refs/archive/scenario/alt", parent: null, files: { "c4visual.json": "{}\n" } },
     ]);
-    expect((await read(`/api/v1/refs/${later}/workspace`)).statusCode).toBe(404);
-    expect((await read(`/api/v1/refs/${mainHead}/workspace`)).statusCode).toBe(200);
+    expect((await read(`/api/v1/refs/${later}/workspace`)).statusCode).toBe(200);
+    expect((await read(`/api/v1/refs/${elsewhere}/workspace`)).statusCode).toBe(404);
+    expect((await read(`/api/v1/refs/${kept}/workspace`)).statusCode).toBe(404);
+  });
+
+  test("the local admin's saves chain on the demo: the next save names the commit the last one made", async () => {
+    const { repoPath, workspace } = await demo().copy();
+    const server = await startServer({
+      config: { publicDemo: WITH_ADMIN, repoPath },
+      deps: { workspace },
+    });
+    await server.app.ready();
+    const admin = await login(server.app);
+    const save = (expectedParent: string, content: string) =>
+      server.app.inject({
+        method: "POST",
+        url: "/api/v1/refs/main/commits",
+        headers: { cookie: admin },
+        payload: {
+          expectedParent,
+          changes: { upsert: [{ path: "catalog/notiz.c4v", content }], delete: [] },
+          origin: "editor",
+        },
+      });
+    const first = await save(demo().commits[2] as string, "// eins\n");
+    expect(first.statusCode).toBe(201);
+    const second = await save(first.json().commit, "// zwei\n");
+    expect(second.statusCode, second.body).toBe(201);
+    expect(await workspace.resolve("main")).toBe(second.json().commit);
   });
 
   test("after the local admin loads the demo into an empty repository, visitors read its commits", {
