@@ -370,6 +370,10 @@ the process editor page.
   enabled field (System, or "ohne IT" for a manual step). The picks become one `linkStep` with
   only the changed fields (`stepLinkOperations`; lists whole, `null` removes system or role, a
   reordered list is unchanged) through `useSectionEdit` (`features/edit/section-edit.tsx`).
+  The base is the step as the form opened on it: a model refetched meanwhile moves neither the
+  base nor the picks, so another user's change to the step is never sent back as this user's.
+  Another ref or process starts afresh (`Journey` is keyed by both): the open form, its picks
+  and the sent line stay behind, as on Mein Bereich.
 - **Footer:** the sections' `SectionEditFooter`: "Vorschau wird berechnet …", or the change line
   (`sectionChangeLine`, `data-changes-line`), the delta chips and one line
   (`sectionDeltaLine`), then "Abbrechen" and "Vorschlag senden" (Experts: "Als
@@ -387,7 +391,8 @@ the process editor page.
   field the process editor's `processEdit.lane.choose` and `processEdit.lane.none`.
 - Tests: `test/edit-step-links.test.tsx` (project `web-mocking`, `BpmnView` stubbed): the entry
   per role, ref and mode, the operation, the delta line in de and en, the deep link, the
-  Key-User's proposal, "Abbrechen", the gate, the Expert's commit and no hard-coded strings.
+  Key-User's proposal, "Abbrechen", the gate, the Expert's commit, a ref switch with the form
+  open, a model refetched under it and no hard-coded strings.
 
 ### "Neuer Prozess"
 
