@@ -379,7 +379,8 @@
 - **Comments** (ADR-0023, one thread per proposal): `comments(number, reader)` (also closed
   ones; deleted comments in place with an empty body), `addComment`, `editComment` and
   `deleteComment` (`Acting` plus number, the API's comment id, body). Writes run under the
-  proposal's lock and check, in order: `requireReadable` (404, 403), open (`proposal_not_open`:
+  proposal's lock and check, in order: `requireReadable` (404, 403; a token's scopes do not cap
+  this read, `readingToWrite`, as the routes' scope is `propose` alone), open (`proposal_not_open`:
   a closed proposal is read-only, for admins too, except an admin's delete), the `propose` scope
   (`forbidden` `token-scope`), and for a grant-only principal a `propose` grant of the transport
   naming the proposal's `originRef` (`forbidden` `role`). Comments are app data, not workspace

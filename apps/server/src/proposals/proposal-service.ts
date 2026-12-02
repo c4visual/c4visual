@@ -596,6 +596,18 @@ function requireCounterChangeRights({ principal, transport }: Acting): void {
   }
 }
 
+/**
+ * `acting` for the read check of a write whose route scope is `propose` (a comment, a
+ * counter-change): the token's scopes do not cap that read, since scopes do not imply each other
+ * (ADR-0024) and the write checks its own `propose` scope. Role, grants and transport still
+ * decide what may be read.
+ */
+function readingToWrite(acting: Acting): Acting {
+  const { principal } = acting;
+  if (principal.scopes.includes("read")) return acting;
+  return { ...acting, principal: { ...principal, scopes: [...principal.scopes, "read"] } };
+}
+
 function forbidden(reason: RefusalReason, message: string): ApiProblem {
   const details: ForbiddenDetails = { reason };
   return new ApiProblem("forbidden", message, details);
@@ -2451,7 +2463,9 @@ export class ProposalService {
     );
     const { number } = input;
     return this.lock.run(`counter-change:${number}`, async () => {
-      const { row } = await this.finishMergeOnRead(await this.requireReadable(number, input));
+      const { row } = await this.finishMergeOnRead(
+        await this.requireReadable(number, readingToWrite(input)),
+      );
       const workspace = await this.workspace();
       const heads = await this.counterChangeHeads(workspace, row);
       if (heads.targetHead !== input.expectedTargetHead) {
@@ -3928,7 +3942,8 @@ export class ProposalService {
    * ({@link requireReadable}: `proposal_not_found`, `forbidden`), then open (`proposal_not_open`:
    * a closed proposal is read-only; with `adminOnClosed`, the delete's exception, an admin passes
    * on a closed one too), then the `propose` scope (`forbidden` `token-scope`; viewer
-   * tokens carry `read` only, so viewers comment through a session). A principal with a role
+   * tokens carry `read` only, so viewers comment through a session). The read check asks no
+   * `read` scope of a token ({@link readingToWrite}): the route's scope is `propose` alone. A principal with a role
    * comments on every proposal it reads; a grant-only principal only with a `propose` grant of the
    * transport that names the proposal's `originRef` (`forbidden` `role`). Comments change no
    * workspace content, so this is not an `authorizeChange` question beyond the read. Under the
@@ -3940,7 +3955,7 @@ export class ProposalService {
     acting: Acting,
     options: { readonly adminOnClosed?: boolean } = {},
   ): Promise<ProposalRecord> {
-    const readable = await this.requireReadable(number, acting);
+    const readable = await this.requireReadable(number, readingToWrite(acting));
     // ADR-0017's reference read-only access grants a reply only; it does not revive the department propose scope.
     if (acting.proposalAccess) return readable;
     const current =

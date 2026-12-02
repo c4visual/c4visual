@@ -337,6 +337,15 @@ describe("roles", () => {
     const proposeToken = await fixture.token(author.userId, ["read", "propose"]);
     const byToken = await post(fixture, proposeToken, { body: "Per Token" });
     expect(byToken.author.id).toBe(author.userId);
+    // The writes' scope is propose alone: a propose-only token posts, edits and deletes.
+    const proposeOnly = await fixture.token(author.userId, ["propose"]);
+    const byProposeOnly = await post(fixture, proposeOnly, { body: "Nur propose" });
+    const edited = await call(app, "PATCH", `${COMMENTS}/${byProposeOnly.id}`, proposeOnly, {
+      body: "Nur propose, bearbeitet",
+    });
+    expect(edited.status, JSON.stringify(edited.body)).toBe(200);
+    const deleted = await call(app, "DELETE", `${COMMENTS}/${byProposeOnly.id}`, proposeOnly);
+    expect(deleted.status, JSON.stringify(deleted.body)).toBe(204);
 
     // No comment text in the logs.
     expect(server.logs.join("\n")).not.toContain("geheim-4711");

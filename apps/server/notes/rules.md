@@ -940,7 +940,8 @@
   update 2026-11-15): `GET /api/v1/proposals/:number/counter-change` (expert, scope `read`) and
   `POST` (expert, scope `propose`, 201 `ProposalSummary`). Both refuse every transport but `rest`
   and every principal below Expert in the service (`forbidden` `transport` / `role`), then read the
-  proposal (`requireReadable`, a half-done merge finished first) and its heads
+  proposal (`requireReadable`, a half-done merge finished first; for the `POST` a token's scopes
+  do not cap this read, `readingToWrite`: its scope is `propose` alone) and its heads
   (`counterChangeHeads`): open is 409 `proposal_open` `{ proposal }`, declined or withdrawn 422
   `invalid_changes` `no-changes`, the target gone 404 `ref_not_found` `{ ref }`, the merge commit
   (the row's, else the `C4visual-Proposal` trailer on the target) missing 404
