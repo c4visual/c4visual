@@ -12,6 +12,7 @@ import {
   COLUMN_LIST_COLUMNS,
   columnListLabels,
   DATA_SOURCE_COLUMNS,
+  dataSourceHoldsLabel,
   dataSourcesLabels,
   dataSourcesLine,
   deriveColumnList,
@@ -236,6 +237,26 @@ describe("the Datenquellen table", () => {
     const wms = row("schema:wms_dbo.kunde");
     expect(wms).toMatchObject({ owner: "element:wms", system: "element:wms" });
     expect(wms).not.toHaveProperty("database");
+  });
+
+  test("a repeated `holds` adds nothing: „Bildet ab“ names each org dimension and data once", () => {
+    // Repeated `holds` statements add (spec 1.2): the builder keeps every one.
+    const built = model(
+      system("erp", { name: "ERP" }),
+      masterData("kunde", { name: "Kundenstamm", leading: "erp" }),
+      schema("erp_dbo", { name: "dbo", system: "erp" }),
+      table("erp_dbo.werk", { name: "WERK", holdsOrg: ["site", "site"] }),
+      table("erp_dbo.kunde", { name: "KUNDE", holds: ["kunde", "kunde"] }),
+    );
+    const sources = deriveDataSources(built, [], semanticModel(built));
+    const entry = (key: string) =>
+      defined(sources.rows.find((candidate) => candidate.table === key));
+    expect(entry("schema:erp_dbo.werk").holdsOrg).toEqual(["site"]);
+    expect(entry("schema:erp_dbo.kunde").holds).toEqual(["data:kunde"]);
+    expect(de(dataSourceHoldsLabel(sources.refs, entry("schema:erp_dbo.werk")))).toBe("Werk");
+    expect(de(dataSourceHoldsLabel(sources.refs, entry("schema:erp_dbo.kunde")))).toBe(
+      "Kundenstamm",
+    );
   });
 
   test("Befunde counts the findings of the table and of its columns", () => {
