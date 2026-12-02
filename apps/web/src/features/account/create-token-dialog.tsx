@@ -33,7 +33,8 @@ import { useCreateApiToken } from "./queries";
  * "API-Token anlegen" (520px, docs/design/README.md): name, validity and the scopes the role
  * allows (`allowedTokenScopes`), then, in the same dialog, the new token shown once with its setup
  * lines. While the token shows, only × and "Fertig" close the dialog (not Esc, not a click
- * outside), and closing drops the secret: nothing keeps it.
+ * outside), and closing drops the secret: nothing keeps it. While it is created nothing closes
+ * the dialog ("Abbrechen" disabled), so the answer always reaches the shown-once view.
  */
 export function CreateTokenDialog(props: {
   readonly open: boolean;
@@ -49,11 +50,14 @@ export function CreateTokenDialog(props: {
     create.reset();
     props.onClose();
   };
+  // While the token is created, too: its answer holds the one copy of the secret, and a closed
+  // dialog would drop it while the server keeps the token.
+  const holdsToken = create.isPending || created !== undefined;
   const keepOpen = (event: Event) => {
-    if (created !== undefined) event.preventDefault();
+    if (holdsToken) event.preventDefault();
   };
   return (
-    <Dialog open={props.open} onOpenChange={(open) => !open && close()}>
+    <Dialog open={props.open} onOpenChange={(open) => !open && !create.isPending && close()}>
       <DialogContent
         className="max-h-[calc(100vh-108px)] w-[520px] overflow-y-auto"
         onEscapeKeyDown={keepOpen}
@@ -277,7 +281,9 @@ function TokenForm(props: {
         {note !== undefined && <DialogNote role="alert">{note}</DialogNote>}
       </div>
       <div className="flex flex-wrap justify-end gap-2 border-border border-t px-[18px] py-3">
-        <Button onClick={props.onCancel}>{t("account.create.cancel")}</Button>
+        <Button disabled={create.isPending} onClick={props.onCancel}>
+          {t("account.create.cancel")}
+        </Button>
         <Button type="submit" variant="primary" disabled={create.isPending}>
           {t("account.create.submit")}
         </Button>

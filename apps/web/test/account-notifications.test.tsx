@@ -88,6 +88,27 @@ describe("Konto · Benachrichtigungen", () => {
     expect(box("Aktivität zu meinen Vorschlägen").checked).toBe(true);
   });
 
+  test("a switch turned after another tab changed the preferences keeps that change", async () => {
+    const { user, storedPreferences } = await openPage({
+      preferences: { audience: "expert", mailReview: true },
+    });
+    // Another tab turns the review mails off; this page's read is younger than its staleTime.
+    await fetch("/api/v1/me/preferences", {
+      method: "PUT",
+      body: JSON.stringify({ audience: "expert", mailReview: false }),
+    });
+
+    await user.click(box("Aktivität zu meinen Vorschlägen"));
+
+    await waitFor(() =>
+      expect(storedPreferences()).toEqual({
+        audience: "expert",
+        mailReview: false,
+        mailActivity: false,
+      }),
+    );
+  });
+
   test("a stored opt-out shows as off", async () => {
     await openPage({ preferences: { mailReview: false } });
     expect(box("Prüfanfragen").checked).toBe(false);
@@ -106,6 +127,34 @@ describe("Konto · Benachrichtigungen", () => {
       expect(box("Aktivität zu meinen Vorschlägen").checked).toBe(true);
     },
   );
+
+  test.each([
+    [
+      "de",
+      "Aktivität zu meinen Vorschlägen",
+      "Eine Rückfrage zu Ihrem Vorschlag aus dem Interview.",
+    ],
+    ["en", "Activity on my proposals", "Requested changes on your proposal from the interview."],
+  ] as const)(
+    "a participant without a role (%s) is promised only the mail the server sends: the Rückfrage",
+    async (locale, name, hint) => {
+      await openPage({
+        role: null,
+        locale,
+        mail: { configured: true, address: ADDRESS, interviewConsent: true },
+      });
+      const describedBy = box(name).getAttribute("aria-describedby") ?? "";
+      expect(document.getElementById(describedBy)?.textContent).toBe(hint);
+    },
+  );
+
+  test("an account with a role reads every kind of activity mail", async () => {
+    await openPage({ role: "keyuser" });
+    const describedBy = box("Aktivität zu meinen Vorschlägen").getAttribute("aria-describedby");
+    expect(document.getElementById(describedBy ?? "")?.textContent).toBe(
+      "Eine Rückfrage, ein Kommentar, die Übernahme, die Ablehnung oder eine Aktualisierung Ihres Vorschlags.",
+    );
+  });
 
   test("a participant without a role who agreed to no mail: the page says so, no switch", async () => {
     await openPage({ role: null });
@@ -162,7 +211,7 @@ describe("Konto · Benachrichtigungen", () => {
 describe("the account menu", () => {
   test("offers Benachrichtigungen only while the server sends mails", async () => {
     const on = await openPage();
-    await on.user.click(screen.getByRole("button", { name: "Angemeldet als Dirk Mertens" }));
+    await on.user.click(screen.getByRole("button", { name: "DM – Angemeldet als Dirk Mertens" }));
     expect(
       (await screen.findByRole("menuitem", { name: "Benachrichtigungen" })).getAttribute("href"),
     ).toBe("/account/notifications");
@@ -171,7 +220,7 @@ describe("the account menu", () => {
     const off = await openPage({
       mail: { configured: false, address: null, interviewConsent: false },
     });
-    await off.user.click(screen.getByRole("button", { name: "Angemeldet als Dirk Mertens" }));
+    await off.user.click(screen.getByRole("button", { name: "DM – Angemeldet als Dirk Mertens" }));
     await screen.findByRole("menuitem", { name: "API-Tokens" });
     expect(screen.queryByRole("menuitem", { name: "Benachrichtigungen" })).toBeNull();
   });

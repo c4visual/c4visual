@@ -29,6 +29,12 @@
   in [Permissions](#permissions))
 - **Updated:** 2026-11-16, edits of non-conflicted files of a refresh's merge result after the gate
   refused it for new errors (see [Update 2026-11-16](#update-2026-11-16))
+- **Updated:** 2026-12-02, writes a failure can leave halfway: the archive ref and the branch
+  deletion in one ref transaction, each write's database records in one transaction, a write
+  intent before an append, refresh or follow moves the branch, a push never moves a half-merged
+  proposal, and a reconcile
+  that repairs each row on its own (a clarification of the write order; see
+  [Update 2026-12-02](#update-2026-12-02))
 
 ## Context
 
@@ -738,3 +744,60 @@ Alternatives:
   change of its own and belongs to a proposal or a commit, not to a merge.
 - Edits without the gate (an override): ADR-0021 has none, and the refresh must not bring errors
   that neither head has.
+
+## Update 2026-12-02
+
+The write order above stays; this update closes the gaps a failure in the middle of a write left
+(found in a code review; `test/proposal-recoverable-writes.test.ts`).
+
+- **Archive and deletion together:** a close and a merge archive the head under
+  `refs/archive/proposal/<n>` (create-only) and delete the branch with CAS in **one ref
+  transaction** (`GitWorkspace.archiveBranch`, as a scenario's archive), so a failed close leaves
+  no archive ref behind. An archive ref already at the head (left by a close of an earlier
+  version) is kept and only the branch deleted; one at another commit, which no write can replace,
+  refuses a close or a merge **before its intent** (409 `conflict` naming the archive ref, the
+  commit it holds and the proposal head), so the target never moves for a proposal whose close
+  could not finish; both commits stay for an admin to compare before removing anything (the
+  owner's decision). Case (d) of the startup reconcile stays for such leftovers; for a
+  merge's intent it finishes as (f) does, and an intent is never applied as merged without its
+  merge commit on the target.
+- **One transaction per set of records:** a close's status and closing event, an append's stored
+  operations, row and `committed` event, a refresh's row and `refreshed` event, and a follow's
+  row and event (its audit event right after the ref moved, before them). A failed close leaves
+  the row open with its intent, which the existing repairs finish.
+- **Write intents:** an append, a refresh and a follow record a **write intent** before the
+  branch moves (`proposal_write_intents`: the head it starts from and the head it moves to, the
+  actor, origin, token and transport, the review-state reset, an append's operations, a
+  refresh's target head, a follow's base), as a close records its close intent; an append's and a
+  refresh's once the commit object exists (`beforeRefUpdate`). Their records then delete it in
+  the same transaction. One left behind is finished from it by the next read or write of the
+  proposal, a push's `pre-receive` or the startup reconcile: the records exactly as the write would
+  have stored them (who made it, the operations, the review-state reset, so the ADR-0026/0041
+  replay and the reviewers' queue stay right), the commit's `app_commits` row (so its renames
+  count in the review and the compare), and the audit when the log misses it. One whose head
+  never reached the branch is removed. Every change of the proposal (a commit, refresh, follow,
+  close, merge, comment, Rückfrage, text edit, push) finishes them first and is refused while that
+  fails, so no newer state is recorded over a pending write and no proposal closes with a saved
+  edit missing. Finishing never rewinds: the intent sets the head only while the branch is at its
+  commit and the row still names its parent, and its review-state reset only while the row did not
+  change after it; else it adds only its own event, operations and `app_commits` row. Nothing is guessed from a commit's shape or
+  trailers.
+- **Pushes:** a push onto a proposal whose newest close intent is a merge's finishes that close
+  first, as an app write does, and is refused as onto a closed proposal when it finished or
+  cannot finish now: moving the branch would make the close impossible.
+- **Reconcile per row:** one proposal whose repair fails is logged for an admin and left as it
+  is; the others are still repaired. A close reason with U+0000, which no text column holds, is
+  stored without it, so an intent written before the contract refused it can still be applied.
+
+Why: each of these was a state no later write or startup repaired (a proposal that could never
+close, a merge on `main` that never closed, a commit without its event, a startup repair that
+stopped at the first failure).
+
+Alternatives:
+
+- Replacing an archive ref left at another commit: archive refs are create-only, and which head
+  a closed proposal keeps must not depend on a repair's guess; the leftover stays for an admin.
+- Recording a lost head from its shape (one app commit on the stored head, a head on the
+  scenario's history) after the fact: it cannot know who wrote it or the operations it was planned
+  from, so a KeyUser's replay and the review state would be lost. The intent costs a table and
+  a migration, as the close intent's guarantee did.

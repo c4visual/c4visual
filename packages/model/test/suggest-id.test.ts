@@ -3,6 +3,7 @@ import {
   SOFT_KEYWORDS,
   SUGGESTED_ID_MAX_LENGTH,
   suggestId,
+  suggestionCandidates,
   transliterate,
 } from "@c4visual/model";
 import { expect, test } from "vitest";
@@ -27,6 +28,16 @@ test("taken ids and the reserved words get a suffix", () => {
     expect(suggestId(word)).toBe(`${word}_2`);
   }
   expect(() => suggestId("x", new Set(), "3d")).toThrow();
+});
+
+test("suggestionCandidates are the ids suggestId tries, reserved words left out", () => {
+  expect(suggestionCandidates("ERP")).toEqual(["erp"]);
+  expect(suggestionCandidates("ERP", new Set(["erp", "erp_2"]))).toEqual(["erp", "erp_2", "erp_3"]);
+  // `key` is a reserved word: the sequence starts at `key_2` and goes on from the plain base.
+  expect(suggestionCandidates("Key")).toEqual(["key_2"]);
+  expect(suggestionCandidates("Key", new Set(["key_2"]), "field")).toEqual(["key_2", "key_3"]);
+  expect(suggestId("Key", new Set(["key_2"]), "field")).toBe("key_3");
+  expect(() => suggestionCandidates("x", new Set(), "3d")).toThrow();
 });
 
 test("a soft keyword is an id as it is: no reserved word (spec §2)", () => {

@@ -320,6 +320,38 @@ describe("the Gespräch of a proposal", () => {
     expect(await within(panel).findByText("· 1")).toBeTruthy();
   });
 
+  test("the focus follows the inline edit and delete steps, never falling to the page", async () => {
+    const { user } = await open({ session: EXPERT });
+    const own = await entry("c2");
+    const focused = () => document.activeElement;
+    const named = (name: string) => within(own).getByRole("button", { name });
+
+    await user.click(named("Bearbeiten"));
+    await waitFor(() => expect(focused()).toBe(within(own).getByLabelText("Kommentar bearbeiten")));
+    await user.click(named("Abbrechen"));
+    await waitFor(() => expect(focused()).toBe(named("Bearbeiten")));
+
+    await user.click(named("Bearbeiten"));
+    await user.click(named("Speichern"));
+    await waitFor(() => expect(focused()).toBe(named("Bearbeiten")));
+
+    await user.click(named("Löschen"));
+    // The question's "Abbrechen": deleting takes a deliberate move to "Löschen".
+    await waitFor(() => expect(focused()).toBe(named("Abbrechen")));
+    expect(within(own).getByText(/Kommentar löschen\?/)).toBeTruthy();
+    await user.click(named("Abbrechen"));
+    await waitFor(() => expect(focused()).toBe(named("Löschen")));
+    expect(within(own).queryByText(/Kommentar löschen\?/)).toBeNull();
+
+    await user.click(named("Löschen"));
+    await user.click(named("Löschen"));
+    await waitFor(() =>
+      expect(within(own).getByText("Dieser Kommentar wurde gelöscht.")).toBeTruthy(),
+    );
+    // The comment itself: its buttons are gone.
+    expect(focused()).toBe(own);
+  });
+
   test("an admin deletes anyone's comment but edits only their own", async () => {
     const { user, server } = await open({ session: ADMIN });
     const foreign = await entry("c1");

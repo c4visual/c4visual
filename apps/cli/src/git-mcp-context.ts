@@ -37,7 +37,9 @@ const CACHED_COMMITS = 16;
  *   server runs as the local user, who can read the repository anyway (ADR-0008).
  * - **Refs:** `listRefs` lists the managed refs of ADR-0004, as the server does: the branches
  *   `main`, `scenario/<slug>` and `proposal/<id>` and the tags `snapshot/<slug>` (`refKind` of
- *   `@c4visual/api-contract`), each with its commit and committer date, sorted with `compareRefs`.
+ *   `@c4visual/api-contract`), each with its commit and committer date, sorted with `compareRefs`:
+ *   one `for-each-ref` (and one `cat-file --batch` for the annotated tags) per call, never a git
+ *   process per commit (`listManagedRefs` over `GitWorkspace.listRefHeads`).
  *   A snapshot carries `snapshot { createdAt, createdBy, note? }` from its annotated tag:
  *   the tagger's date and name and the note of the tag message; a lightweight tag has none.
  *   A clone's remote-tracking `main`, `scenario/*` and `proposal/*` are listed under their short
@@ -59,17 +61,6 @@ export function gitMcpContext(options: GitMcpContextOptions): McpContext {
   const { workspace } = options;
   const folder = options.folder ?? "";
   const commits = new CommitCache(workspace, folder);
-  const dates = new Map<string, Promise<string | undefined>>();
-
-  const committedAt = (commit: string): Promise<string | undefined> => {
-    let date = dates.get(commit);
-    if (date === undefined) {
-      date = workspace.readCommit(commit).then((info) => info?.committer.date);
-      dates.set(commit, date);
-      date.catch(() => dates.delete(commit));
-    }
-    return date;
-  };
 
   /** The commit `ref` points to now, or `undefined` if there is none. */
   const resolve = async (ref: string): Promise<string | undefined> =>
@@ -80,12 +71,7 @@ export function gitMcpContext(options: GitMcpContextOptions): McpContext {
     defaultRef: options.defaultRef,
     authorize: () => true,
     async listRefs(): Promise<readonly McpRef[]> {
-      const refs = await Promise.all(
-        (await listManagedRefs(workspace)).map(async (ref): Promise<McpRef> => {
-          const date = await committedAt(ref.commit);
-          return { ...ref, ...(date === undefined ? {} : { committedAt: date }) };
-        }),
-      );
+      const refs: McpRef[] = await listManagedRefs(workspace);
       return refs.sort(compareRefs);
     },
     async compiled(ref): Promise<McpCompiled | undefined> {

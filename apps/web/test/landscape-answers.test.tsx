@@ -156,6 +156,29 @@ describe("landscape answers", () => {
     await viewsSettled(queryClient);
   });
 
+  test("„Kontext | Module“ keeps the colouring and drops the neighbourhood", async () => {
+    // A neighbourhood of the ERP's context, centred on a card the modules view does not draw.
+    const { router, queryClient } = await renderApp({
+      url: `${ERP_CONTEXT}&colorBy=property&property=lifecycle&around=element%3Acrm&steps=2`,
+      workspace: await workspace(),
+    });
+    await viewsSettled(queryClient);
+    const level = screen.getByRole("group", { name: "Ebene" });
+    fireEvent.click(within(level).getByRole("button", { name: "Module" }));
+    await waitFor(() =>
+      expect(router.state.location.search).toMatchObject({
+        level: "L3",
+        focus: "element:erp",
+        parts: "functional",
+        colorBy: "property",
+        property: "lifecycle",
+      }),
+    );
+    expect(router.state.location.search.around).toBeUndefined();
+    expect(router.state.location.search.steps).toBeUndefined();
+    await viewsSettled(queryClient);
+  });
+
   test("Einfärben nach: the select, the legend and Standard in the URL", async () => {
     // Without `colorBy` the landscape starts coloured by Lebenszyklus.
     const { router, queryClient } = await renderApp({

@@ -58,7 +58,7 @@ docs/product/views.md ("Tables on Architektur").*
   2px accent border), the first of them is the step shown, and the journey pane selects the
   system's card. Choosing a step (also the one shown) or an item ends it. The step list now also
   marks the steps of a system or interface chosen in the journey pane, as the BPMN pane does.
-- **CSV** (`downloadText`, `lib/download.ts`): `tableCsv` of `@c4visual/views` over the rows of
+- **CSV** (the Export menu's `downloadBlob`, `features/export/browser-export.ts`): `tableCsv` of `@c4visual/views` over the rows of
   `interfaceCsvRows` / `processMatrixCsvRows`: exactly the shown rows and columns in the page's
   language (Expert: plus DSL path and source, or the paths after the names), saved as
   `schnittstellen-<ref>.csv` / `prozesse-systeme-<ref>.csv` (`interfaces-`, `processes-systems-`

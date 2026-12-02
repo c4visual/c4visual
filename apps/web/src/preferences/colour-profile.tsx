@@ -23,7 +23,12 @@ import {
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createContext, type ReactNode, useCallback, useContext, useMemo, useState } from "react";
 import { callApi, useSession } from "../lib/api";
-import { ANONYMOUS_USER, saveUserPreferences, userPreferencesQuery } from "./audience";
+import {
+  ANONYMOUS_USER,
+  readUserPreferencesForWrite,
+  saveUserPreferences,
+  userPreferencesQuery,
+} from "./audience";
 import { readPreference, removePreference, writePreference } from "./storage";
 
 /** The saved profiles and the company default (`listColourProfiles`). */
@@ -129,7 +134,7 @@ export function ColourProfileChoiceProvider({ children }: { readonly children: R
   // the preferences as stored, in the same queue as the mode's writes.
   const { mutate } = useMutation({
     mutationFn: async ({ user, profile }: ProfileWrite) => {
-      const current = await queryClient.query(userPreferencesQuery(user));
+      const current = await readUserPreferencesForWrite(queryClient, user);
       return saveUserPreferences(withColourProfile(current, profile));
     },
     scope: { id: "user-preferences" },

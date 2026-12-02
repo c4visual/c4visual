@@ -100,7 +100,11 @@ test("an anonymous visitor reads the demo company and can change nothing", async
       })
       .click();
     await expect(diagram.locator('.react-flow__node[data-id="element:erp"]')).toBeVisible();
-    const english = t("shell.language.switchTo", { language: t("shell.language.names.en") });
+    const english = t("shell.language.switchTo", {
+      current: t("shell.language.short.de"),
+      next: t("shell.language.short.en"),
+      language: t("shell.language.names.en"),
+    });
     await page.getByRole("button", { name: english, exact: true }).click();
     await expect(
       page.getByRole("complementary", { name: tEn("shell.publicDemo.label") }),

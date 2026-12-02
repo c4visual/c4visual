@@ -317,7 +317,6 @@ async function changePasswordInParticipantShell(page: Page): Promise<void> {
   await page
     .getByRole("button", {
       name: t("shell.account.signedInAs", { name: ACCOUNT.name }),
-      exact: true,
     })
     .click();
   await page.getByRole("menuitem", { name: t("shell.account.password"), exact: true }).click();

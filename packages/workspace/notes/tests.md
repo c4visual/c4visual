@@ -27,6 +27,14 @@
   `blobSizes` (stored bytes, a tree and a missing id absent).
   `git-too-old` uses a runner that fakes `git version`; the
   `-z` parser's rename and file/directory kinds are unit-tested.
+- `test/merge-tree-renames.test.ts` builds one repository per file (`beforeAll`) with directory
+  renames and a moved `.bpmn`: a directory split and a collision (exit 1 without stages) become
+  `rename` conflicts on the files left behind, resolved by taking a side, in both merge
+  directions; a `.bpmn` moved and changed on one side, changed in place on the other is one
+  whole-file conflict at the new path (either side taken gives one whole version there), a
+  pure move against an in-place change merges cleanly, and of a `.bpmn` both sides moved to the
+  same path, one side's change merges cleanly while changes on both are a whole-file conflict;
+  the stage-less message and `diff-tree -M` parsers are unit-tested.
 - `test/git-transport.test.ts`: the config and environment allow-lists as unit tests; one
   repository per file (`beforeAll`) served by a minimal `node:http` relay
   (`test/git-http-relay.ts`) for a real clone over v0 and v2 (hidden refs not advertised), a push
@@ -39,6 +47,9 @@
   line that is no trailer and a longer value (`70` for `7`); `trailersBetween` over a range
   (oldest first, several values on one commit, none outside the range); `commitCount` over the
   same history (a range, the whole history, unrelated histories).
+- `test/git-dates.test.ts`: raw commit objects (`hash-object --literally`) with author and
+  committer seconds past year 9999 and past what a `Date` holds read as the epoch in
+  `listRefHeads` and `readCommit`; a date in a four-digit year stays exact.
 - `test/local-repository.test.ts`: one bare repository and a `git clone` of it per file;
   `open` with `nonBare` on the bare repository, the clone's `.git` and its top level (an
   uncommitted file stays out; a recording runner pins the explicit `--git-dir`, also for a folder

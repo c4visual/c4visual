@@ -153,14 +153,26 @@ function uploadFiles(files: readonly OverlayFile[]): { path: string; change: Fil
  * A changed file whose path differs only in letter case from another file of the upload or of the
  * branch, in its name or a folder, is `invalid_upload` (`unsafe-path`).
  *
+ * `expectedBase`, when given, is the head the caller requires the branch to have (`null`: the
+ * branch must not exist yet): another head is 409 `ref_changed` (`{ ref, expected, actual }`),
+ * before anything is staged. The demo load stages each commit on the head its previous step left
+ * (`loadDemo`), so it never lays its files over a commit another write made meanwhile; the commit
+ * then swaps on that same head ({@link commitUpload}).
+ *
  * @throws ApiProblem `invalid_upload`, `payload_too_large`, `forbidden` (`authorizeChange`),
- *   `ref_not_found`, `proposal_not_found`, `proposal_not_open`, `proposal_changed` (the proposal
- *   branch went away while its rights were checked), `proposal_head_missing` (its branch and its
- *   head commit are gone after a partial restore)
+ *   `ref_not_found`, `ref_changed` (only with `expectedBase`), `proposal_not_found`,
+ *   `proposal_not_open`, `proposal_changed` (the proposal branch went away while its rights were
+ *   checked), `proposal_head_missing` (its branch and its head commit are gone after a partial
+ *   restore)
  */
 export async function stageUpload(
   deps: UploadDependencies,
-  input: { readonly uploader: Uploader; readonly ref: string; readonly request: UploadRequest },
+  input: {
+    readonly uploader: Uploader;
+    readonly ref: string;
+    readonly request: UploadRequest;
+    readonly expectedBase?: string | null;
+  },
 ): Promise<UploadPreview> {
   const { uploader, ref } = input;
   const extracted = extractUpload(input.request, deps.limits);
@@ -175,6 +187,13 @@ export async function stageUpload(
   const baseCommit = await deps.models.resolve(ref);
   if (baseCommit === null && ref !== "main") {
     throw new ApiProblem("ref_not_found", `No branch ${ref}`);
+  }
+  if (input.expectedBase !== undefined && baseCommit !== input.expectedBase) {
+    throw new ApiProblem("ref_changed", `${ref} moved meanwhile`, {
+      ref,
+      expected: input.expectedBase,
+      actual: baseCommit,
+    });
   }
   const upload: FileChanges = {
     upsert: [...extracted.files].map(([path, content]) => ({ path, content })),

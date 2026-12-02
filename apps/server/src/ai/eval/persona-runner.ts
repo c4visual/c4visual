@@ -198,16 +198,8 @@ export async function runPersonaBatch(input: PersonaBatchInput): Promise<Persona
       throw new Error("Golden fixture changed during evaluation");
     await input.progress?.(batchSnapshot(input, runs, controls, goldenHash));
   };
-  await progress();
-  for (const persona of input.personas) {
-    if (input.signal.aborted) {
-      for (let i = 0; i < runs.length; i++) {
-        const r = runs[i];
-        if (r?.state === "not_run" && r.reason === "pending")
-          runs[i] = { ...r, reason: "batch_cancelled" };
-      }
-      break;
-    }
+  // The installed base and the compiles of the golden and the base, once per persona.
+  const preparePersona = async (persona: DepartmentPersona) => {
     const controlled = controlledPersonaBase(golden, persona),
       baseCommit = await input.runtime.installBase(controlled.files);
     const gitBase = await input.runtime.workspace.readFiles(baseCommit);
@@ -247,6 +239,27 @@ export async function runPersonaBatch(input: PersonaBatchInput): Promise<Persona
       preexistingTargetFacts: baselineScoring,
       expectedDiagnostics: expected.diagnostics,
     });
+    return baseCommit;
+  };
+  await progress();
+  for (const persona of input.personas) {
+    if (input.signal.aborted) {
+      for (let i = 0; i < runs.length; i++) {
+        const r = runs[i];
+        if (r?.state === "not_run" && r.reason === "pending")
+          runs[i] = { ...r, reason: "batch_cancelled" };
+      }
+      break;
+    }
+    let baseCommit: Awaited<ReturnType<typeof preparePersona>>;
+    try {
+      baseCommit = await preparePersona(persona);
+    } catch (error) {
+      // An abort (the time limit, SIGINT) while the persona is prepared cancels the batch as one
+      // before it does: its remaining runs are batch_cancelled and the final report is written.
+      if (input.signal.aborted) break;
+      throw error;
+    }
     for (let repetition = 1; repetition <= PERSONA_REPETITIONS; repetition++) {
       const index = runs.findIndex(
         (r) => r.department === persona.department && r.repetition === repetition,

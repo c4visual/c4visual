@@ -2,12 +2,14 @@
 // the Object | Matrix switch. The check result's links into the editor in Expert mode
 // are tested on their own, in master-data-check-result.test.tsx.
 
+import { compile } from "@c4visual/engine";
 import { deriveMasterDataMatrix, leadingCounts } from "@c4visual/views";
-import { screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, test } from "vitest";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, test, vi } from "vitest";
+import { viewWorker } from "../src/features/views/worker/client";
 import { compiledExample, EXAMPLE_COMMIT, EXAMPLE_FILES } from "./example";
 import { currentPath, renderApp } from "./helpers";
-import { viewsSettled } from "./settle";
+import { shown, viewsSettled } from "./settle";
 
 async function workspace() {
   return { result: await compiledExample(), files: EXAMPLE_FILES, commit: EXAMPLE_COMMIT };
@@ -141,6 +143,31 @@ describe("Datenhoheitsmatrix", () => {
     await screen.findByRole("button", { name: "Object", pressed: true });
     await viewsSettled(queryClient);
   });
+
+  test.each([
+    ["de", "Datenhoheitsmatrix", "Dieser Stand beschreibt noch keine Stammdaten."],
+    ["en", "Data ownership matrix", "This version describes no master data yet."],
+  ] as const)(
+    "a model without Stammdaten says so (%s); there is no object to switch to",
+    async (locale, title, empty) => {
+      const files = new Map([
+        ["c4visual.json", '{ "dslVersion": "0" }\n'],
+        ["catalog/organization.c4v", 'company acme "Acme" {\n}\n'],
+        ["catalog/systems.c4v", 'system erp "ERP" {}\n'],
+      ]);
+      await renderApp({
+        url: "/r/main/masterdata/data-ownership",
+        workspace: { result: await compile(files), files, commit: EXAMPLE_COMMIT },
+        locale,
+      });
+      const matrix = await screen.findByRole("region", { name: title });
+      expect(matrix.textContent).toContain(empty);
+      expect(within(matrix).queryByRole("table")).toBeNull();
+      expect(
+        screen.queryByRole("button", { name: locale === "de" ? "Objekt" : "Object" }),
+      ).toBeNull();
+    },
+  );
 });
 
 /** The system columns of the matrix, in their order: every header after the first two. */
@@ -329,6 +356,53 @@ describe("object view", () => {
   test("an unknown object is not found", async () => {
     await renderApp({ url: "/r/main/masterdata/nope", workspace: await workspace() });
     expect(await screen.findByText("Dieses Element gibt es in diesem Stand nicht.")).toBeTruthy();
+  });
+
+  test("a card selected in one object's data flow stays there: another object shows its Befunde", async () => {
+    const { queryClient, router } = await renderApp({
+      url: "/r/main/masterdata/kunde",
+      workspace: await workspace(),
+    });
+    await viewsSettled(queryClient);
+    // The ERP, in Kundenstamm's flow and in Materialstamm's: its details take the rail's place.
+    const erp = await shown(() =>
+      document.querySelector<HTMLElement>('.react-flow__node[data-id="element:erp"]'),
+    );
+    fireEvent.click(erp);
+    expect(await screen.findByRole("complementary", { name: "Details: ERP" })).toBeTruthy();
+    const worker = viewWorker();
+    const derive = worker.derive.bind(worker);
+    const gate = Promise.withResolvers<void>();
+    const spy = vi.spyOn(worker, "derive").mockImplementation(async (...args) => {
+      await gate.promise;
+      return derive(...args);
+    });
+    try {
+      await act(() =>
+        router.navigate({
+          to: "/r/$ref/masterdata/$id",
+          params: { ref: "main", id: "material" },
+        }),
+      );
+      await waitFor(() =>
+        expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Materialstamm"),
+      );
+      fireEvent.click(
+        await shown(() =>
+          document.querySelector<HTMLElement>('.react-flow__node[data-id="element:erp"]'),
+        ),
+      );
+      expect(screen.queryByRole("complementary", { name: "Details: ERP" })).toBeNull();
+    } finally {
+      gate.resolve();
+      spy.mockRestore();
+    }
+    await viewsSettled(queryClient);
+    await shown(() =>
+      document.querySelector<HTMLElement>('.react-flow__node[data-id="data:material"]'),
+    );
+    expect(screen.queryByRole("complementary", { name: "Details: ERP" })).toBeNull();
+    expect(screen.getByRole("complementary", { name: "Befunde" })).toBeTruthy();
   });
 });
 

@@ -81,6 +81,26 @@ test(
 );
 
 test(
+  "an id-less role renamed later in the draft keeps its free-text target",
+  async () => {
+    const changed = await s.correct([
+      { op: "addRole", department: "org:sales", name: "Einkäufer" },
+      { op: "updateRole", role: "role:sales.einkaeufer", name: "Einkäufer/in" },
+    ]);
+    expect(changed.statusCode, changed.body).toBe(200);
+    await s.submit();
+    const report = await s.evaluate();
+    expect(report.status).toBe("measured");
+    expect(report.scoring?.freeText).toMatchObject({
+      complete: true,
+      unresolved: [],
+      units: [{ kind: "structured", target: '["element","role:sales.einkaeufer"]' }],
+    });
+  },
+  UPLOAD_TIMEOUT,
+);
+
+test(
   "foreign owner or department and missing completed proof are unavailable, not passing",
   async () => {
     const before = await s.evaluate();

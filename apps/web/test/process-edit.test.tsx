@@ -682,6 +682,8 @@ describe("read-only", () => {
       within(note() as HTMLElement).getByRole("button", { name: "Zu main wechseln" }),
     );
     await waitFor(() => expect(currentPath(router)).toBe("/r/main/process/o2c/edit"));
+    // The deep-linked task stays selected at the other ref.
+    expect(router.state.location.search).toEqual({ task: "Task_Auftrag" });
     await modelerMounted();
   });
 

@@ -148,7 +148,7 @@ const gateOf = (gates: readonly { id: string }[], id: string) => {
   return found;
 };
 
-describe("applyD4 (interview-d4/9)", () => {
+describe("applyD4 (interview-d4/10)", () => {
   test("the scripted partial result (roles recall 0.5) fails the gates although every run was measured", () => {
     const d4 = applyD4({
       runs: three(() => workflow(golden, partial)),
@@ -417,8 +417,12 @@ describe("applyD4 (interview-d4/9)", () => {
   });
 
   test("the CLI notice is current and the help states what each exit code means", () => {
-    expect(PERSONA_COST_NOTICE).toContain("Quality gates in force; live quality not measured.");
+    // The live quality evidence was measured (notes/interview-quality-evidence.md).
+    expect(PERSONA_COST_NOTICE).toContain(
+      "Quality gates in force; this run measures its own live quality.",
+    );
     expect(PERSONA_COST_NOTICE).not.toContain("pending");
+    expect(PERSONA_COST_NOTICE).not.toContain("not measured");
     expect(PERSONA_HELP).toContain("0 = every requested measurement finished and every automated");
     expect(PERSONA_HELP).toContain(
       "1 = measurements finished but a quality gate failed or is not_run",

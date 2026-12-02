@@ -71,7 +71,9 @@ test.each(CASES)(
           ? json(200, { items: [], nextCursor: null })
           : undefined,
     });
-    await app.user.click(screen.getByRole("button", { name: /^Angemeldet als|^Signed in as/ }));
+    await app.user.click(
+      screen.getByRole("button", { name: /^\S+ – (Angemeldet als|Signed in as) / }),
+    );
     const menu = await screen.findByRole("menu");
     const help = within(menu).getByRole("menuitem", { name: locale === "de" ? /^Hilfe/ : /^Help/ });
     expect(help.getAttribute("href")).toBe(`/help/${guide}`);

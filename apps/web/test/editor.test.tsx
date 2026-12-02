@@ -601,7 +601,7 @@ describe("language", () => {
     expect(screen.queryByRole("button", { name: "Neu laden" })).toBeNull();
     act(() => editorProps().onChange("catalog/systems.c4v", "// draft\n"));
 
-    await user.click(screen.getByRole("button", { name: "Sprache wechseln: English" }));
+    await user.click(screen.getByRole("button", { name: "DE / EN – Sprache wechseln: English" }));
 
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Editor");
     expect(
@@ -632,7 +632,7 @@ describe("language", () => {
     vi.spyOn(browserNavigation, "reload").mockImplementation(() => {});
     const { user } = await openEditor({ url: "/r/main/editor?file=catalog%2Fsystems.c4v" });
     act(() => editorProps().onChange("catalog/systems.c4v", "// draft\n"));
-    await user.click(screen.getByRole("button", { name: "Sprache wechseln: English" }));
+    await user.click(screen.getByRole("button", { name: "DE / EN – Sprache wechseln: English" }));
     await user.click(screen.getByRole("button", { name: "Reload" }));
     expect(sessionStorage.length).toBe(1);
 
@@ -654,7 +654,7 @@ describe("language", () => {
     const reload = vi.spyOn(browserNavigation, "reload").mockImplementation(() => {});
     const { user } = await openEditor({ locale: "en" });
 
-    await user.click(screen.getByRole("button", { name: "Switch language: Deutsch" }));
+    await user.click(screen.getByRole("button", { name: "EN / DE – Switch language: Deutsch" }));
     await user.click(screen.getByRole("button", { name: "Neu laden" }));
 
     expect(reload).toHaveBeenCalledOnce();

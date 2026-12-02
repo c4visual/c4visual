@@ -21,7 +21,8 @@
 - **Shared workers.** Test files share a few workers (at most 6) and their modules
   (`isolate: false`, project `web`); files with a `vi.mock` go into the isolated project
   `web-mocking` (`MOCKING` in `vitest.config.ts`), because a module mock only applies to modules
-  evaluated after it. So module state survives from file to file: reset what a test changes
+  evaluated after it; `test/shared-workers.test.ts` fails on a test file with a `vi.mock` or
+  `vi.doMock` that `MOCKING` does not list. So module state survives from file to file: reset what a test changes
   globally in `test/setup.ts`, restore spies (`vi.restoreAllMocks`), never mutate the shared
   compile result. Once per worker, while the first file that needs them loads, `test/example.ts`
   compiles the example and lays out one view (ELK's first layout runs cold), and

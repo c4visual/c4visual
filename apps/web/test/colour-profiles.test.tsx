@@ -11,6 +11,7 @@ import type {
   UserPreferences,
 } from "@c4visual/api-contract";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, test } from "vitest";
 import { compiledExample, EXAMPLE_COMMIT, EXAMPLE_FILES } from "./example";
 import {
@@ -338,6 +339,51 @@ describe("Administration · Farben", () => {
     ).toBeTruthy();
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(radio("on_premises", "Standard").checked).toBe(true);
+  });
+
+  test("renaming another profile keeps the selection and the draft", async () => {
+    const phase = profile({ id: PHASE_ID, name: "Auslauf", colours: {} });
+    await openAdmin({ defaultProfile: "standard", profiles: [profile(), phase] });
+    const row = (name: string) => {
+      const found = document.querySelector<HTMLElement>(`[data-profile="${name}"]`);
+      if (found === null) throw new Error(`no profile ${name}`);
+      return found;
+    };
+    fireEvent.click(within(row("Cloud-Strategie")).getByRole("button", { name: "Bearbeiten" }));
+    fireEvent.click(radio("on_premises", "Grün"));
+
+    fireEvent.click(within(row("Auslauf")).getByRole("button", { name: "Umbenennen" }));
+    const dialog = await screen.findByRole("dialog", { name: "Profil umbenennen" });
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Name" }), {
+      target: { value: "Auslauf neu" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Umbenennen" }));
+    expect(await screen.findByText("Das Profil heißt jetzt „Auslauf neu“.")).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    // „Cloud-Strategie“ stays open with its draft, which still guards opening another profile.
+    expect(screen.getByRole("heading", { name: "Farben von „Cloud-Strategie“" })).toBeTruthy();
+    expect(radio("on_premises", "Grün").checked).toBe(true);
+    fireEvent.click(within(row("Auslauf neu")).getByRole("button", { name: "Bearbeiten" }));
+    expect(await screen.findByRole("dialog", { name: "Änderungen verwerfen?" })).toBeTruthy();
+  });
+
+  test("the name dialog returns the focus to the control that opened it", async () => {
+    const user = userEvent.setup();
+    await openAdmin({ defaultProfile: "standard", profiles: [profile()] });
+    const row = document.querySelector<HTMLElement>('[data-profile="Cloud-Strategie"]');
+    if (row === null) throw new Error("no profile Cloud-Strategie");
+    const rename = within(row).getByRole("button", { name: "Umbenennen" });
+    rename.focus();
+    await user.keyboard("{Enter}");
+    const dialog = await screen.findByRole("dialog", { name: "Profil umbenennen" });
+    // Radix focuses the dialog's first field itself.
+    await waitFor(() =>
+      expect(document.activeElement).toBe(within(dialog).getByRole("textbox", { name: "Name" })),
+    );
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(document.activeElement).toBe(rename);
   });
 
   test("an admin who pinned another profile is told so, and can follow the default", async () => {

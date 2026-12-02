@@ -6,7 +6,10 @@
  * on the main thread, loaded on demand.
  *
  * The client keeps its own copy of the working-copy files, so a crashed worker is replaced by a
- * new one that loads them again; nothing typed is lost.
+ * new one that loads them again; nothing typed is lost. A worker that keeps crashing (more than
+ * `MAX_RESTARTS` times within `RESTART_WINDOW_MS`, say its script cannot be fetched) is not
+ * started again until the next `load`: every later change and apply is answered `error`
+ * `failed`, so the page shows the check as unavailable instead of waiting for it.
  *
  * The worker's language server speaks JSON-RPC on the same channel: `languageServer(listener)`
  * hands the editor's language client a port to it (`jsonRpcPort`), a new one for every new worker.
@@ -25,6 +28,14 @@ import {
 
 /** Creates the worker; `undefined` where Web Workers are not available. */
 export type WorkerFactory = () => Worker | undefined;
+
+/** How often a crashed worker is replaced within `RESTART_WINDOW_MS` before the client gives up. */
+export const MAX_RESTARTS = 3;
+/** The window, in ms, in which `MAX_RESTARTS` crashes are counted. */
+export const RESTART_WINDOW_MS = 60_000;
+
+const FAILED = "working-copy worker failed";
+const UNAVAILABLE = "working-copy worker unavailable";
 
 function defaultWorker(): Worker | undefined {
   if (typeof Worker === "undefined") return undefined;
@@ -57,8 +68,8 @@ export interface WorkingCopyClient {
   update(change: WorkingCopyChange): number;
   /**
    * Applies edit operations in the worker (`apply`), after everything sent before; `change` is
-   * written first, in the same step. Before the first `load` it waits for it. Listeners also
-   * receive the answer.
+   * written first, in the same step. Before the first `load` it waits for it (settings from
+   * `setRender` alone do not start the working copy). Listeners also receive the answer.
    */
   apply(
     operations: readonly EditOperation[],
@@ -66,7 +77,10 @@ export interface WorkingCopyClient {
   ): Promise<WorkingCopyApplyAnswer>;
   /** New locale or audience: the last result comes again with re-rendered messages. */
   setRender(render: RenderSettings): void;
-  /** The working-copy files as of the last version sent (load plus accepted changes). */
+  /**
+   * The working-copy files as of the last version sent (load plus accepted changes and applied
+   * batches; a late `applied` answer never overwrites a path a newer change wrote).
+   */
   files(): FileSet;
   /**
    * Answers from now on, oldest first. Answers to versions before the last `load` are dropped:
@@ -131,7 +145,11 @@ function inProcessChannel(receive: WorkingCopyListener): Channel {
   };
 }
 
-export function createWorkingCopyClient(factory: WorkerFactory = defaultWorker): WorkingCopyClient {
+export function createWorkingCopyClient(
+  factory: WorkerFactory = defaultWorker,
+  options: { readonly now?: () => number } = {},
+): WorkingCopyClient {
+  const now = options.now ?? Date.now;
   const listeners = new Set<WorkingCopyListener>();
   const servers = new Set<LanguageServerListener>();
   let channel: Channel | undefined;
@@ -140,6 +158,14 @@ export function createWorkingCopyClient(factory: WorkerFactory = defaultWorker):
   let version = 0;
   /** The version of the last load: older answers are dropped. */
   let loaded = 0;
+  /** A `load` came: the working copy exists, applies and restarts may go to a worker. */
+  let started = false;
+  /** The version of the last `update` that wrote each path since the last load. */
+  let written = new Map<string, number>();
+  /** When the workers since the last load crashed (within `RESTART_WINDOW_MS`). */
+  let crashes: number[] = [];
+  /** The worker crashed too often: no new one until the next load. */
+  let stopped = false;
   /** Applies sent and not answered yet, by version. */
   const applying = new Map<number, (answer: WorkingCopyApplyAnswer) => void>();
   /** Applies asked for before the first load: sent right after it. */
@@ -155,11 +181,20 @@ export function createWorkingCopyClient(factory: WorkerFactory = defaultWorker):
     applying.clear();
   }
 
+  /** A change sent after the apply of `answered` wrote `path`: its text stays. */
+  function newer(path: string, answered: number): boolean {
+    return (written.get(path) ?? 0) > answered;
+  }
+
   function receive(response: WorkingCopyResponse): void {
     if (response.version < loaded) return;
     if (response.type === "applied") {
-      for (const path of response.deleted) files.delete(path);
-      for (const [path, content] of response.files) files.set(path, content);
+      for (const path of response.deleted) {
+        if (!newer(path, response.version)) files.delete(path);
+      }
+      for (const [path, content] of response.files) {
+        if (!newer(path, response.version)) files.set(path, content);
+      }
     }
     for (const listener of [...listeners]) listener(response);
     if (response.type === "applied" || response.type === "refused" || response.type === "error") {
@@ -192,19 +227,43 @@ export function createWorkingCopyClient(factory: WorkerFactory = defaultWorker):
         ? inProcessChannel(receive)
         : workerChannel(worker, receive, () => {
             if (channel !== opened) return;
-            // A crashed worker: report it and start a new one on the files as typed.
             close();
-            receive({
-              type: "error",
-              version,
-              code: "failed",
-              message: "working-copy worker failed",
-            });
-            if (render !== undefined) send({ type: "load", ...nextLoad(render) });
+            crashed();
           });
     channel = opened;
     if (opened.port !== undefined) announce(opened.port);
     return opened;
+  }
+
+  /**
+   * A crashed worker: report it and start a new one on the files as typed, unless it crashed
+   * more than `MAX_RESTARTS` times within `RESTART_WINDOW_MS`; then stay without one until the
+   * next load.
+   */
+  function crashed(): void {
+    const at = now();
+    crashes = [...crashes.filter((time) => at - time < RESTART_WINDOW_MS), at];
+    receive({ type: "error", version, code: "failed", message: FAILED });
+    if (!started || render === undefined) return;
+    if (crashes.length > MAX_RESTARTS) {
+      stopped = true;
+      for (const [sent, resolve] of [...applying]) resolve(failure(sent));
+      applying.clear();
+      return;
+    }
+    send({ type: "load", ...nextLoad(render) });
+  }
+
+  function failure(answered: number): Extract<WorkingCopyResponse, { type: "error" }> {
+    return { type: "error", version: answered, code: "failed", message: UNAVAILABLE };
+  }
+
+  /** Without a worker (`stopped`): the next version, answered `error` `failed` at once. */
+  function refuse(): Extract<WorkingCopyResponse, { type: "error" }> {
+    version += 1;
+    const answer = failure(version);
+    receive(answer);
+    return answer;
   }
 
   function announce(port: MessagePort | undefined): void {
@@ -222,6 +281,20 @@ export function createWorkingCopyClient(factory: WorkerFactory = defaultWorker):
     open().send(message);
   }
 
+  /** Sends an accepted or refused change; returns its version. */
+  function sendUpdate(change: WorkingCopyChange, accepted: boolean): number {
+    if (stopped) return refuse().version;
+    if (channel === undefined && started && render !== undefined && accepted) {
+      // No worker since `terminate`: a new one loads the files, this change included.
+      const message = nextLoad(render);
+      send({ type: "load", ...message });
+      return message.version;
+    }
+    version += 1;
+    send({ type: "update", version, change });
+    return version;
+  }
+
   function nextLoad(settings: RenderSettings): {
     version: number;
     files: FileSet;
@@ -237,7 +310,12 @@ export function createWorkingCopyClient(factory: WorkerFactory = defaultWorker):
   return {
     load(next, settings) {
       files = new Map(next);
+      written = new Map();
       render = settings;
+      started = true;
+      // A new working copy: a worker that kept crashing gets another chance.
+      stopped = false;
+      crashes = [];
       const message = nextLoad(settings);
       send({ type: "load", ...message });
       for (const { operations, change, resolve } of waiting.splice(0)) {
@@ -252,20 +330,21 @@ export function createWorkingCopyClient(factory: WorkerFactory = defaultWorker):
         for (const path of change.delete ?? []) files.delete(path);
         for (const [path, content] of change.upsert ?? []) files.set(path, content);
       }
-      if (channel === undefined && render !== undefined && accepted) {
-        // No worker since `terminate`: a new one loads the files, this change included.
-        const message = nextLoad(render);
-        send({ type: "load", ...message });
-        return message.version;
+      const sent = sendUpdate(change, accepted);
+      if (accepted) {
+        for (const path of change.delete ?? []) written.set(path, sent);
+        for (const [path] of change.upsert ?? []) written.set(path, sent);
       }
-      version += 1;
-      send({ type: "update", version, change });
-      return version;
+      return sent;
     },
     apply(operations, change) {
       return new Promise((resolve) => {
-        if (render === undefined) {
+        if (!started || render === undefined) {
           waiting.push({ operations, change, resolve });
+          return;
+        }
+        if (stopped) {
+          resolve(refuse());
           return;
         }
         if (channel === undefined) {

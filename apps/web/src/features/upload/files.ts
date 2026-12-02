@@ -85,7 +85,36 @@ export function toBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
-/** Reads the picked files into the stage body. `folder` must be normalized. */
+/** A picked workspace file whose bytes are not UTF-8 text: nothing is sent. */
+export class NotUtf8Error extends Error {
+  /** The file's planned workspace path. */
+  readonly path: string;
+  constructor(path: string) {
+    super(`${path} is not valid UTF-8`);
+    this.name = "NotUtf8Error";
+    this.path = path;
+  }
+}
+
+/**
+ * A workspace file's text, decoded strictly as the server decodes a zip's entries: bytes that are
+ * not UTF-8 are refused (`Blob.text()` would replace them with U+FFFD, which the server cannot
+ * tell from typed text). A UTF-8 byte order mark is dropped.
+ */
+async function workspaceText(file: File, path: string): Promise<string> {
+  const bytes = await file.arrayBuffer();
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    throw new NotUtf8Error(path);
+  }
+}
+
+/**
+ * Reads the picked files into the stage body. `folder` must be normalized. A workspace file
+ * (`isWorkspaceFilePath`) that is not UTF-8 text throws `NotUtf8Error`; the server ignores the
+ * others, so their text goes as read.
+ */
 export async function readUploadRequest(
   selection: UploadSelection,
   folder: string,
@@ -96,10 +125,13 @@ export async function readUploadRequest(
   }
   if (selection.kind !== "files") throw new TypeError(`Nothing to upload: ${selection.kind}`);
   const files = await Promise.all(
-    selection.files.map(async (file) => ({
-      path: uploadPath(folder, file.name),
-      content: await file.text(),
-    })),
+    selection.files.map(async (file) => {
+      const path = uploadPath(folder, file.name);
+      const content = isWorkspaceFilePath(path)
+        ? await workspaceText(file, path)
+        : await file.text();
+      return { path, content };
+    }),
   );
   return { kind: "files", files };
 }

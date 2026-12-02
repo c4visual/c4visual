@@ -125,7 +125,7 @@ const BLOCKED_PREVIEW_REQUEST = PreviewEditsRequest.parse({
   operations: REMOVE_INNENDIENST,
 }).operations;
 
-type Routes = (request: ApiRequest) => Response | undefined;
+type Routes = (request: ApiRequest) => Response | Promise<Response> | undefined;
 
 async function renderSection(options: {
   readonly routes: Routes;
@@ -470,6 +470,49 @@ describe("'Wer nutzt was' in edit mode", () => {
         }) as HTMLInputElement
       ).value,
     ).toBe("7");
+  });
+
+  test("while the proposal is sent, the whole form is frozen: chips, the menu and 'Rückgängig'", async () => {
+    let release: (response: Response) => void = () => {};
+    const pending = new Promise<Response>((resolve) => {
+      release = resolve;
+    });
+    const { section, user } = await renderSection({
+      routes: (request) => {
+        if (request.method !== "POST") return undefined;
+        if (request.url === PREVIEW_URL) {
+          return json(200, previewOf(request.body as PreviewEditsRequest));
+        }
+        return request.url === PROPOSALS_URL ? pending : undefined;
+      },
+    });
+    await user.click(within(section).getByRole("button", { name: "Bearbeiten" }));
+    await user.click(
+      within(roleBox(usageForm(), "Außendienst")).getByRole("button", { name: "Rolle entfernen" }),
+    );
+    const send = () =>
+      within(usageForm()).getByRole("button", { name: "Vorschlag senden" }) as HTMLButtonElement;
+    await previewSettled();
+    await holds(() => !send().disabled);
+
+    await user.click(send());
+    const innendienst = roleBox(usageForm(), "Vertriebsinnendienst");
+    await waitFor(() =>
+      expect(
+        (within(innendienst).getByRole("textbox", { name: "Name" }) as HTMLInputElement).disabled,
+      ).toBe(true),
+    );
+    const buttons = (container: HTMLElement, name: string | RegExp) =>
+      within(container)
+        .getAllByRole("button", { name })
+        .map((button) => (button as HTMLButtonElement).disabled);
+    expect(buttons(innendienst, /^Entfernen: /)).not.toContain(false);
+    expect(buttons(innendienst, "System hinzufügen")).toEqual([true]);
+    const removed = usageForm().querySelector<HTMLElement>(`[data-role='${AUSSENDIENST}']`);
+    expect(buttons(removed as HTMLElement, "Rückgängig")).toEqual([true]);
+
+    release(json(201, proposal(17, { title: "Außendienst entfernen", origin: "form" })));
+    expect(await within(section).findByRole("status")).toBeTruthy();
   });
 
   test("removing a role Order-to-Cash still uses: what would break, then 'Rückgängig'", async () => {

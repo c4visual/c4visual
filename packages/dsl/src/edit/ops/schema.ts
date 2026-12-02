@@ -39,7 +39,13 @@ import {
 import { type DeclarationMatch, findDeclaration, statementsOf } from "../declarations.js";
 import { editFailure, isEditFailure, type PlanResult } from "../failure.js";
 import { stringLiteral } from "../literals.js";
-import { type InsertAnchor, insertStatement, removeNodes, replaceValue } from "../primitives.js";
+import {
+  type InsertAnchor,
+  type InsertOptions,
+  insertStatement,
+  removeNodes,
+  replaceValue,
+} from "../primitives.js";
 import type { ReferenceType } from "../reference-text.js";
 import { reservedWords } from "../rename.js";
 import { blockSnippet, type Snippet } from "../snippet.js";
@@ -537,14 +543,18 @@ export function planSetColumnField(linked: Workspace, operation: SetColumnField)
   if (isEditFailure(field)) return field;
   const node = match.node;
   const anchor = (guard: Guard) => anchorIn(node, COLUMN_ORDER, guard);
+  // A one-line column keeps the example's spacing: two spaces between its statements.
+  const inline = isOneLine(node) ? { separator: ONE_LINE_SEPARATOR } : {};
   let edits: TextEdit[] | EditFailure;
   switch (field) {
     case "key":
     case "surrogate": {
       const guard = field === "key" ? ast.isColumnKeyStatement : ast.isSurrogateStatement;
       const statements = statementsOf<ast.ColumnKeyStatement | ast.SurrogateStatement>(node, guard);
-      if (operation[field] === false) edits = removeColumnStatements(node, statements);
-      else edits = statements.length > 0 ? [] : insertStatement(node, field, anchor(guard));
+      if (operation[field] === false) edits = removeNodes(statements, COMPACT);
+      else {
+        edits = statements.length > 0 ? [] : insertStatement(node, field, anchor(guard), inline);
+      }
       break;
     }
     case "datatype": {
@@ -552,7 +562,7 @@ export function planSetColumnField(linked: Workspace, operation: SetColumnField)
       const value = operation.datatype ?? null;
       edits =
         value === null
-          ? removeColumnStatements(node, statements)
+          ? removeNodes(statements, COMPACT)
           : scalar(
               node,
               statements,
@@ -561,6 +571,7 @@ export function planSetColumnField(linked: Workspace, operation: SetColumnField)
               "datatype",
               statements[0]?.value === value,
               anchor(ast.isDatatypeStatement),
+              inline,
             );
       break;
     }
@@ -568,7 +579,7 @@ export function planSetColumnField(linked: Workspace, operation: SetColumnField)
       const statements = statementsOf(node, ast.isMapsStatement);
       const path = operation.maps ?? null;
       if (path === null) {
-        edits = removeColumnStatements(node, statements);
+        edits = removeNodes(statements, COMPACT);
         break;
       }
       const text = mapsText(linked, node, path, operation.column);
@@ -581,6 +592,7 @@ export function planSetColumnField(linked: Workspace, operation: SetColumnField)
         "maps",
         samePath(writtenPath(statements[0]?.path), path),
         anchor(ast.isMapsStatement),
+        inline,
       );
       break;
     }
@@ -588,7 +600,7 @@ export function planSetColumnField(linked: Workspace, operation: SetColumnField)
       const statements = statementsOf(node, ast.isColumnReferencesStatement);
       const key = operation.references ?? null;
       if (key === null) {
-        edits = removeColumnStatements(node, statements);
+        edits = removeNodes(statements, COMPACT);
         break;
       }
       const text = catalogReference(
@@ -608,6 +620,7 @@ export function planSetColumnField(linked: Workspace, operation: SetColumnField)
         "references",
         current !== undefined && referenceKey(current) === key,
         anchor(ast.isColumnReferencesStatement),
+        inline,
       );
       break;
     }
@@ -618,7 +631,7 @@ export function planSetColumnField(linked: Workspace, operation: SetColumnField)
       const statements = statementsOf(node, ast.isHistoryStatement);
       edits =
         checked === null
-          ? removeColumnStatements(node, statements)
+          ? removeNodes(statements, COMPACT)
           : scalar(
               node,
               statements,
@@ -627,78 +640,33 @@ export function planSetColumnField(linked: Workspace, operation: SetColumnField)
               "history",
               statements[0]?.value === value,
               anchor(ast.isHistoryStatement),
+              inline,
             );
       break;
     }
     case "caveats":
-      edits = caveatEdits(node, operation.caveats, anchor(ast.isCaveatStatement), true);
+      edits = caveatEdits(node, operation.caveats, anchor(ast.isCaveatStatement), {
+        multilineBlock: true,
+        ...inline,
+      });
       break;
   }
-  return edited(match, isEditFailure(edits) ? edits : oneLineInsert(node, edits));
+  return edited(match, edits);
 }
 
 // ── One-line columns ────────────────────────────────────────────────────────────────────────
 
 /**
- * Keeps a one-line column (`column a "A" { key  datatype "X" }`) in the example's spacing when a
- * setter edits it: a statement goes in with `ONE_LINE_SEPARATOR` to its neighbour (the shared
- * `insertStatement` writes one space). Any other column is untouched.
+ * A column's statements go without a double space or an empty `{ }` left in a one-line column
+ * (`RemoveOptions.oneLineBlock`).
  */
-function oneLineInsert(node: AstNode, edits: TextEdit[]): TextEdit[] {
+const COMPACT = { oneLineBlock: "compact" } as const;
+
+/** `true` for a declaration written on one line (`column a "A" { key  datatype "X" }`). */
+function isOneLine(node: AstNode): boolean {
   const source = sourceTextOf(node);
   const span = spanOf(node);
-  if (source.lineAt(span.start) !== source.lineAt(span.end)) return edits;
-  return edits.map((edit) => {
-    const { start, end } = edit.range;
-    if (start.line !== end.line || start.character !== end.character) return edit;
-    if (/^ \S.*\S$/.test(edit.newText)) {
-      return { ...edit, newText: ONE_LINE_SEPARATOR + edit.newText.slice(1) };
-    }
-    if (/^\S.* $/.test(edit.newText)) {
-      return { ...edit, newText: edit.newText.slice(0, -1) + ONE_LINE_SEPARATOR };
-    }
-    return edit;
-  });
-}
-
-/** `removeNodes` for statements of a column, without a double space or an empty `{ }` left. */
-function removeColumnStatements(column: ast.Column, removed: readonly AstNode[]): TextEdit[] {
-  if (removed.length === 0) return [];
-  const source = sourceTextOf(column);
-  const span = spanOf(column);
-  const all = [...column.statements].sort((a, b) => spanOf(a).start - spanOf(b).start);
-  if (source.lineAt(span.start) !== source.lineAt(span.end)) return removeNodes(removed);
-  const gone = new Set<AstNode>(removed);
-  const open = source.text.lastIndexOf("{", spanOf(all[0] as AstNode).start);
-  if (open < 0) return removeNodes(removed);
-  if (all.every((statement) => gone.has(statement))) {
-    // Only statements sit between the braces: the column is written without them.
-    let rest = source.text.slice(open + 1, span.end - 1);
-    for (const statement of [...all].reverse()) {
-      const { start, end } = spanOf(statement);
-      rest = rest.slice(0, start - open - 1) + rest.slice(end - open - 1);
-    }
-    if (rest.trim() !== "") return removeNodes(removed);
-    return [{ range: source.rangeOf(source.skipSpacesBack(open), span.end), newText: "" }];
-  }
-  // A trailing run of removed statements takes the spaces before it, any other the ones after.
-  let trailing = all.length;
-  while (trailing > 0 && gone.has(all[trailing - 1] as AstNode)) trailing -= 1;
-  const edits: TextEdit[] = [];
-  all.forEach((statement, index) => {
-    if (!gone.has(statement) || index >= trailing) return;
-    const { start, end } = spanOf(statement);
-    edits.push({ range: source.rangeOf(start, source.skipSpaces(end)), newText: "" });
-  });
-  if (trailing < all.length) {
-    const first = spanOf(all[trailing] as AstNode);
-    const last = spanOf(all[all.length - 1] as AstNode);
-    edits.push({
-      range: source.rangeOf(source.skipSpacesBack(first.start), last.end),
-      newText: "",
-    });
-  }
-  return edits;
+  return source.lineAt(span.start) === source.lineAt(span.end);
 }
 
 // ── Shared ──────────────────────────────────────────────────────────────────────────────────
@@ -840,7 +808,7 @@ function caveatEdits(
   node: AstNode,
   caveats: readonly string[] | undefined,
   anchor: InsertAnchor,
-  multilineBlock = false,
+  options: InsertOptions = {},
 ): TextEdit[] {
   return repeatedEdits(
     node,
@@ -848,7 +816,7 @@ function caveatEdits(
     "caveat",
     unique(caveats),
     anchor,
-    { multilineBlock },
+    options,
   );
 }
 

@@ -22,6 +22,7 @@ import {
   type ProcessStep,
   portfolioFields,
   schemaDialect,
+  systemOf,
   systemUsers,
   type Trigger,
   tableDirectLoadSources,
@@ -320,12 +321,25 @@ function kindDetails(model: CompanyModel, element: ModelElement): Fact[] {
         fact("supports", elements(element.supports)),
       ]);
     case "container":
-    case "component":
       return present([
         fact("system", one(element.parent)),
         fact("technology", optionalText(element.technology), { technical: true }),
         fact("parts", elements(childrenOf(model, element.key, ["component"]))),
       ]);
+    case "component": {
+      // A component's parent is its container; its system is the container's parent.
+      const system = systemOf(model, element.key);
+      return present([
+        fact(
+          "system",
+          one(
+            system !== element.key && findElement(model, system) !== undefined ? system : undefined,
+          ),
+        ),
+        fact("parent", one(element.parent)),
+        fact("technology", optionalText(element.technology), { technical: true }),
+      ]);
+    }
     case "zone":
       return present([
         fact("site", one(element.site)),

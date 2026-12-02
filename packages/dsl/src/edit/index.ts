@@ -19,6 +19,7 @@ export {
   bracesOf,
   expandDeclaration,
   type InsertAnchor,
+  type InsertOptions,
   insertAfterValue,
   insertStatement,
   type RemoveOptions,

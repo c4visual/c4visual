@@ -4,6 +4,7 @@ import { uploadProblem } from "../src/features/upload/errors";
 import {
   classifySelection,
   duplicatePath,
+  NotUtf8Error,
   normalizeFolder,
   plannedFiles,
   readUploadRequest,
@@ -68,6 +69,35 @@ describe("picked files", () => {
       data: "AQID+g==",
     });
     await expect(readUploadRequest({ kind: "mixed" }, "")).rejects.toThrow(TypeError);
+  });
+
+  test("workspace files are decoded strictly as UTF-8; a byte order mark is dropped", async () => {
+    const bom = new File([new Uint8Array([0xef, 0xbb, 0xbf, 0x61, 0xc3, 0xbc])], "a.c4v");
+    expect(await readUploadRequest(classifySelection([bom]), "catalog")).toEqual({
+      kind: "files",
+      files: [{ path: "catalog/a.c4v", content: "aü" }],
+    });
+    // Windows-1252 „ü“ and UTF-16: refused, not turned into U+FFFD.
+    for (const bytes of [
+      [0x73, 0xfc, 0x64],
+      [0xff, 0xfe, 0x61, 0x00],
+    ]) {
+      const picked = new File([new Uint8Array(bytes)], "b.c4v");
+      const read = readUploadRequest(classifySelection([file("a.c4v"), picked]), "catalog");
+      await expect(read).rejects.toBeInstanceOf(NotUtf8Error);
+      await expect(read).rejects.toMatchObject({ path: "catalog/b.c4v" });
+    }
+    // A file outside the workspace layout is ignored by the server: no refusal for it.
+    const ignored = new File([new Uint8Array([0xfc])], "notes.txt");
+    const request = await readUploadRequest(classifySelection([ignored]), "catalog");
+    expect(request.kind === "files" && request.files.map((entry) => entry.path)).toEqual([
+      "catalog/notes.txt",
+    ]);
+    expect(uploadProblem(new NotUtf8Error("catalog/b.c4v"), "main")).toEqual({
+      key: "review.upload.errors.notUtf8",
+      params: { ref: "main", path: "catalog/b.c4v" },
+      restage: false,
+    });
   });
 
   test("base64 of large inputs, across chunk boundaries", () => {

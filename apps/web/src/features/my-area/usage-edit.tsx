@@ -200,6 +200,7 @@ export function UsageEdit(props: UsageEditProps) {
             <RemovedRole
               key={draft.id}
               draft={initial.find((entry) => entry.id === draft.id) ?? draft}
+              disabled={edit.submitting !== undefined}
               onUndo={() => {
                 change(draft.id, { removed: false });
                 setFocus(draft.id);
@@ -398,6 +399,7 @@ function RoleBox(props: {
           add={t("edit.forms.roles.addSystem")}
           search={t("edit.forms.roles.searchSystems")}
           none={t("edit.forms.roles.noMoreSystems")}
+          disabled={props.disabled}
           onChange={(keys) => props.onChange({ uses: keys as LandscapeKey[] })}
         />
         <FieldError id={`${id}-systems-error`} text={systemsError} />
@@ -411,8 +413,15 @@ function RoleBox(props: {
   );
 }
 
-/** A removed role: one `text-3` line with its name and head count, "wird entfernt", "Rückgängig". */
-function RemovedRole(props: { readonly draft: RoleDraft; readonly onUndo: () => void }) {
+/**
+ * A removed role: one `text-3` line with its name and head count, "wird entfernt", "Rückgängig"
+ * (disabled while the form is sent, as every other control of the form).
+ */
+function RemovedRole(props: {
+  readonly draft: RoleDraft;
+  readonly disabled: boolean;
+  readonly onUndo: () => void;
+}) {
   const { t } = useTranslation();
   const { draft } = props;
   return (
@@ -427,8 +436,9 @@ function RemovedRole(props: { readonly draft: RoleDraft; readonly onUndo: () => 
       <span className="flex-1" />
       <button
         type="button"
+        disabled={props.disabled}
         onClick={props.onUndo}
-        className="cursor-pointer border-0 bg-transparent p-0 font-semibold text-[13px] text-accent hover:text-accent-hover"
+        className="cursor-pointer border-0 bg-transparent p-0 font-semibold text-[13px] text-accent hover:text-accent-hover disabled:cursor-default disabled:opacity-50"
       >
         {t("edit.forms.roles.undo")}
       </button>

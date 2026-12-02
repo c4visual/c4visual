@@ -107,7 +107,12 @@ export function NotificationsPage() {
           )}
           <Switch
             label={t("account.notifications.activity")}
-            hint={t("account.notifications.activityHint")}
+            // Without a role the server sends only the Rückfrage on the interview's proposal.
+            hint={
+              roleless
+                ? t("account.notifications.activityHintInterview")
+                : t("account.notifications.activityHint")
+            }
             checked={mailSwitchOn(preferences.data, "mailActivity")}
             disabled={save.isPending}
             onChange={(on) => change("mailActivity", on)}

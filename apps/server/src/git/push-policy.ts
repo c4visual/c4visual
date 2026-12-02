@@ -162,7 +162,13 @@ export type PushVerdict =
  */
 export type PushReader = Pick<
   QuarantineReader,
-  "resolve" | "readCommit" | "readFiles" | "changedEntries" | "mergeBase" | "isAncestor"
+  | "resolve"
+  | "readCommit"
+  | "readFiles"
+  | "blobSizes"
+  | "changedEntries"
+  | "mergeBase"
+  | "isAncestor"
 >;
 
 /** What the push rules ask `ProposalService` about a pushed proposal branch. */
@@ -446,6 +452,11 @@ function authorize(
  * every added or modified path one Windows can check out (`checkFileChanges`) and without a case
  * twin among the tip's workspace files (`caseTwinOf`), both `unsafe-path`.
  * An empty change set passes (a new scenario at main's commit, an empty commit).
+ *
+ * The size limits come first, before any file is read ({@link sizeProblem}): more changed paths
+ * than `maxFiles`, or added and modified blobs whose sizes (`blobSizes`, without reading them)
+ * add up to more than `maxBytes`, are `too-large`. The tip's files are read only then; its other
+ * files are the base's, which the repository holds already.
  */
 async function changeOf(
   entries: readonly ChangedEntry[],
@@ -456,6 +467,8 @@ async function changeOf(
     if (entry.to?.mode === SYMLINK_MODE) return refuse("symlink", { path: entry.path });
     if (entry.to?.mode === GITLINK_MODE) return refuse("submodule", { path: entry.path });
   }
+  const limit = await sizeProblem(entries, context);
+  if (limit !== undefined) return tooLarge(limit, context.limits);
   let files: FileSet;
   try {
     files = await context.reader.readFiles(tip);
@@ -479,9 +492,9 @@ async function changeOf(
     return twin === undefined ? { changes, files } : refuse("unsafe-path", { path: twin.path });
   }
   if (problem.code === "payload_too_large") {
-    return refuse("too-large", {
-      limit: problem.details.limit,
-      limits: { maxBytes: problem.details.maxBytes, maxFiles: problem.details.maxFiles },
+    return tooLarge(problem.details.limit, {
+      maxBytes: problem.details.maxBytes,
+      maxFiles: problem.details.maxFiles,
     });
   }
   const { reason, path } = problem.details;
@@ -492,6 +505,52 @@ async function changeOf(
         ? "not-workspace-file"
         : "unreadable";
   return refuse(rule, path === undefined ? {} : { path });
+}
+
+/** The `too-large` refusal of a change over `limit`, naming both limits. */
+function tooLarge(limit: "maxBytes" | "maxFiles", limits: FileChangesLimits): Refused {
+  return refuse("too-large", {
+    limit,
+    limits: { maxBytes: limits.maxBytes, maxFiles: limits.maxFiles },
+  });
+}
+
+/**
+ * The size limit a change base → tip certainly exceeds, judged before any file is read: more
+ * paths than `maxFiles`, or added and modified blobs whose texts sum to more than `maxBytes` UTF-8
+ * bytes (each path counts, also one that shares its blob with another, as `checkFileChanges`
+ * counts the contents). A blob's size bounds its text from below ({@link minTextBytes}), so a
+ * change `checkFileChanges` would pass is never refused here, and what is read stays within about
+ * twice `maxBytes`. `undefined` within both.
+ */
+async function sizeProblem(
+  entries: readonly ChangedEntry[],
+  context: PushContext,
+): Promise<"maxBytes" | "maxFiles" | undefined> {
+  const { limits } = context;
+  if (entries.length > limits.maxFiles) return "maxFiles";
+  const blobs = entries.flatMap((entry) =>
+    entry.status === "D" || entry.to === undefined ? [] : [entry.to.oid],
+  );
+  if (blobs.length === 0) return undefined;
+  const sizes = await context.reader.blobSizes(blobs);
+  let bytes = 0;
+  for (const blob of blobs) {
+    bytes += minTextBytes(sizes.get(blob) ?? 0);
+    if (bytes > limits.maxBytes) return "maxBytes";
+  }
+  return undefined;
+}
+
+/** The UTF-8 byte-order mark's length, which reading a file drops (`decodeText`). */
+const BOM_BYTES = 3;
+
+/**
+ * The fewest UTF-8 bytes the text of a blob of `size` bytes can have once read: reading drops a
+ * byte-order mark and turns each CRLF into LF (`decodeText`), so at least half of the rest stays.
+ */
+function minTextBytes(size: number): number {
+  return Math.max(0, Math.ceil((size - BOM_BYTES) / 2));
 }
 
 /** A proposal title is one line of at most this many UTF-16 code units (`ProposalTitle`). */

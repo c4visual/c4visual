@@ -1,7 +1,11 @@
 import { ROUTES, type UserPreferences } from "@c4visual/api-contract";
 import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
 import { callApi } from "../../lib/api";
-import { saveUserPreferences, userPreferencesQuery } from "../../preferences/audience";
+import {
+  readUserPreferencesForWrite,
+  saveUserPreferences,
+  userPreferencesQuery,
+} from "../../preferences/audience";
 
 /** Whether the server sends mails, and the caller's own address from sign-in (`myMail`). */
 export const myMailQuery = queryOptions({
@@ -26,7 +30,7 @@ export function useSetMailSwitch(userId: string) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async ({ key, on }: { readonly key: MailSwitch; readonly on: boolean }) => {
-      const stored = await client.query(userPreferencesQuery(userId));
+      const stored = await readUserPreferencesForWrite(client, userId);
       const { [key]: _dropped, ...rest } = stored;
       return saveUserPreferences(on ? rest : { ...rest, [key]: false });
     },

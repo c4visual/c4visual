@@ -21,7 +21,7 @@ import {
   type SnippetLine,
   snippetLines,
 } from "../snippet.js";
-import { suggestId } from "../suggest-id.js";
+import { suggestId, suggestionCandidates } from "../suggest-id.js";
 import { createWorkspaceEdit } from "../text-edit.js";
 import { type DepartmentDeclarationKind, separatedDeclarationPlace } from "./declaration-place.js";
 import { departmentBlocks, isDepartmentFile } from "./department.js";
@@ -161,7 +161,7 @@ function newId(
   if (department.declaration === undefined) {
     return editFailure("not_found", { element: operation.department });
   }
-  const taken = takenIds(linked, guard);
+  const taken = takenIds(linked, prefix);
   const applied = (id: string) => {
     const existing = findDeclarations(linked, `${prefix}:${id}`)[0];
     return (
@@ -176,9 +176,10 @@ function newId(
   };
   // The ids a plan of this operation would have taken: the given one, else the suggestions up
   // to the first free one (`name`, `name_2`, …).
-  const base = suggestId(operation.name, new Set(), prefix);
   const candidates =
-    operation.id === undefined ? [base, ...takenSuffixes(base, taken)] : [operation.id];
+    operation.id === undefined
+      ? suggestionCandidates(operation.name, taken, prefix)
+      : [operation.id];
   if (candidates.some(applied)) return undefined;
   const id = operation.id ?? suggestId(operation.name, taken, prefix);
   if (taken.has(id) || reservedWords().has(id) || !isIdentifier(id)) {
@@ -188,13 +189,6 @@ function newId(
     });
   }
   return { id };
-}
-
-/** `<base>_2`, `<base>_3`, … while taken, as `suggestId` counts. */
-function takenSuffixes(base: string, taken: ReadonlySet<string>): string[] {
-  const ids: string[] = [];
-  for (let suffix = 2; taken.has(`${base}_${suffix}`); suffix++) ids.push(`${base}_${suffix}`);
-  return ids;
 }
 
 /** Inserts `<kind> <id> "<name>"` with the body `bodyAt(site)` at its place in the department. */

@@ -42,12 +42,25 @@ details *following invariant 8*.
   `publicDemoContent` compares the repository with `demoRefsOf(readDemoLayer(C4V_DEMO_DIR))`:
   every ref of `GitWorkspace.listAllRefs()` is one the load creates, each tree has exactly the
   layer's paths (`changedPaths(null, head)`, so a file that is no workspace file counts) with
-  their contents, and each history has the load's number of commits (`commitCount`). An empty
+  their contents, each history has the load's number of commits (`commitCount`), and each
+  commit of it, followed from the head, has one parent (the root none) and exactly the files the
+  load wrote at that step (`DemoRef.history`; else "the history of <ref> differs"), and a step
+  that refs share (a snapshot or scenario from another ref) is the same commit in each. The
+  answer names the verified commits and their roots (`kind: "demo"`, `commits`, `roots`). An empty
   repository passes only with `adminLogin`. A demo of an older image whose layer differs is
   refused: a public demo is upgraded by loading it again into empty volumes. Then
   `requireNoProposals(db)`: any row in `proposals` refuses the start too. The visitor reads
   proposals, comments and authors from PostgreSQL, the load creates none, and the reconcile
   that follows keeps closed rows of another install's database (only the repository replaced).
+- **Reads by commit id.** `ModelService` runs with `verifiedCommits` in the mode (app.ts, a
+  `PublicDemoCommits` set in `onReady` from the content check and again after a demo load by
+  `routes/demo.ts`): `resolve` answers a full commit id only when it is one of the verified
+  commits, or a ref reaches it and it descends from a verified root (what the app wrote on the
+  demo since, such as the local admin's saves), before the compile cache is asked. While none are verified (the repository was empty
+  at startup), only a commit a ref reaches resolves (`listAllRefs`, then `isAncestor` per head),
+  so the local admin's load works. A commit left in git without a ref (a reused volume), an
+  ancestor the check did not verify, or a commit on a root of its own is `ref_not_found` on
+  every read route, the compare and MCP; reads by ref name are unchanged.
 - **What the app is told.** `AuthMethods.publicDemo` and `Session.publicDemo` (every session of
   the install), `Session.visitor` (the visitor's). The branding answer has no field for it.
   With `noindex`, `registerSpa` reads `index.html` once and answers the app shell from memory
@@ -56,6 +69,8 @@ details *following invariant 8*.
   refusals, also of a database with a proposal; the session, its lifetime and its limits; `visitorMayCall` over every descriptor of
   the contract and of `routes/descriptors.ts`, then the same routes on a running demo with a
   visitor's cookie: `VISITOR_READS` names the reads, everything else must answer 403, git 401,
-  and the public routes are named, so a new route fails the test until it is classified; the
+  and the public routes are named, so a new route fails the test until it is classified; reads
+  by commit id of unverified commits, a same-length history with other trees, the reads after
+  the local admin's load; the
   admin's flag; the robots meta), `test/config.test.ts` (the refusals). E2E:
   `apps/web/e2e/public-demo/` on a stack of its own (`pnpm e2e --public-demo`).

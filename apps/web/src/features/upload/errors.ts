@@ -12,6 +12,7 @@ import { z } from "zod";
 import { ApiRequestError } from "../../lib/api";
 import { refusalOf } from "../../lib/refusal";
 import { HEAD_MISSING_KEY } from "../proposals/proposal-text";
+import { NotUtf8Error } from "./files";
 
 /** Why an upload failed, as the dialog shows it: an i18n key with its params. */
 export interface UploadProblem {
@@ -96,6 +97,11 @@ export function uploadProblem(
   ref: string,
   target: UploadTarget = {},
 ): UploadProblem {
+  // A picked file that is not UTF-8 text, refused before anything is sent (as the server
+  // refuses one in a zip).
+  if (error instanceof NotUtf8Error) {
+    return problem("review.upload.errors.notUtf8", { ref, path: error.path });
+  }
   if (!(error instanceof ApiRequestError)) return problem("review.upload.errors.readFailed");
   switch (error.code) {
     case "forbidden":

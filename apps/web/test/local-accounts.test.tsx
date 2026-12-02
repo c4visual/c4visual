@@ -167,7 +167,7 @@ describe("Administration · Lokale Konten", () => {
       "Passwort zurücksetzen",
       "Deaktivieren",
     ]);
-    expect(anna.getByRole("button", { name: "Passwort von Anna Weber zurücksetzen" })).toBeTruthy();
+    expect(anna.getByRole("button", { name: "Passwort zurücksetzen: Anna Weber" })).toBeTruthy();
     // No fixed minimum width that hides the row's buttons off a 1024px card: the table
     // fits its card, the buttons wrap, and their column stays at the scroller's right edge.
     expect(screen.getByRole("table").className).not.toMatch(/min-w-/);
@@ -262,7 +262,7 @@ describe("Administration · Lokale Konten", () => {
     const app = await openPage();
     await app.user.click(
       within(await rowOf("Anna Weber")).getByRole("button", {
-        name: "Passwort von Anna Weber zurücksetzen",
+        name: "Passwort zurücksetzen: Anna Weber",
       }),
     );
     const dialog = within(await screen.findByRole("dialog"));
@@ -283,6 +283,53 @@ describe("Administration · Lokale Konten", () => {
       ),
     ).toBeTruthy();
     expect(within(await rowOf("Anna Weber")).getByText("Einmalpasswort offen")).toBeTruthy();
+  });
+
+  test("while a reset or a create runs, nothing closes the dialog and loses its password", async () => {
+    const server = accountServer();
+    // Each POST waits until the test lets it answer.
+    let release = () => {};
+    const app = await renderApp({
+      url: "/admin/local-accounts",
+      session: session({ role: "admin" }),
+      workspace: { result: await compiledExample(), files: EXAMPLE_FILES, commit: EXAMPLE_COMMIT },
+      routes: async (request) => {
+        if (request.method === "POST")
+          await new Promise<void>((resolve) => {
+            release = resolve;
+          });
+        return server.routes(request);
+      },
+    });
+    const triesToClose = async (dialog: HTMLElement) => {
+      expect(
+        (within(dialog).getByRole("button", { name: "Abbrechen" }) as HTMLButtonElement).disabled,
+      ).toBe(true);
+      await app.user.keyboard("{Escape}");
+      expect(screen.getByRole("dialog")).toBe(dialog);
+    };
+
+    await app.user.click(
+      within(await rowOf("Anna Weber")).getByRole("button", {
+        name: "Passwort zurücksetzen: Anna Weber",
+      }),
+    );
+    let dialog = await screen.findByRole("dialog");
+    await app.user.click(within(dialog).getByRole("button", { name: "Passwort zurücksetzen" }));
+    await triesToClose(dialog);
+    release();
+    expect(await within(dialog).findByText("n3wpw-n3wpw-n3wpw-n3wpw")).toBeTruthy();
+    await app.user.click(within(dialog).getByRole("button", { name: "Fertig" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    await app.user.click(screen.getByRole("button", { name: "Konto anlegen" }));
+    dialog = await screen.findByRole("dialog");
+    await app.user.type(within(dialog).getByLabelText("Benutzername"), "kai.berg");
+    await app.user.type(within(dialog).getByLabelText("Name"), "Kai Berg");
+    await app.user.click(within(dialog).getByRole("button", { name: "Konto anlegen" }));
+    await triesToClose(dialog);
+    release();
+    expect(await within(dialog).findByText(ONE_TIME)).toBeTruthy();
   });
 
   test("Deaktivieren and Aktivieren ask first and change the row", async () => {
@@ -454,7 +501,7 @@ describe("sign-in with local accounts", () => {
     expect(server.requests.map((request) => request.body)).toEqual([
       { username: "kai.berg", password: ONE_TIME, newPassword: NEW_PASSWORD },
     ]);
-    expect(screen.getByRole("button", { name: "Angemeldet als Kai Berg" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "KB – Angemeldet als Kai Berg" })).toBeTruthy();
   });
 
   test.each(["busy", "cookie-dropped"] as const)(
@@ -549,7 +596,7 @@ describe("Konto · Passwort ändern", () => {
 
   test("the account menu links to it for a local account only", async () => {
     const app = await renderApp({ session: ME });
-    const trigger = await screen.findByRole("button", { name: /^Angemeldet als/ });
+    const trigger = await screen.findByRole("button", { name: /^\S+ – Angemeldet als / });
     trigger.focus();
     await app.user.keyboard("{Enter}");
     const menu = within(await screen.findByRole("menu"));
@@ -562,7 +609,7 @@ describe("Konto · Passwort ändern", () => {
     const app = await renderApp({ url: "/account/password", session: session({ role: "expert" }) });
     expect(await screen.findByText(/wird nicht in C4visual verwaltet/)).toBeTruthy();
     expect(screen.queryByLabelText("Aktuelles Passwort")).toBeNull();
-    const trigger = await screen.findByRole("button", { name: /^Angemeldet als/ });
+    const trigger = await screen.findByRole("button", { name: /^\S+ – Angemeldet als / });
     trigger.focus();
     await app.user.keyboard("{Enter}");
     expect(
@@ -626,4 +673,41 @@ describe("Konto · Passwort ändern", () => {
     await app.user.click(screen.getByRole("button", { name: "Change password" }));
     expect(await screen.findByText("The password must not be the username.")).toBeTruthy();
   });
+
+  test.each([
+    ["de", 600, "Zu viele Versuche. Versuchen Sie es in 10 Minuten erneut."],
+    ["de", 30, "Zu viele Versuche. Versuchen Sie es in 1 Minute erneut."],
+    ["en", 61, "Too many attempts. Try again in 2 minutes."],
+  ] as const)(
+    "a throttled check (%s, %i s) says how long to wait",
+    async (locale, seconds, text) => {
+      const server = passwordServer(() =>
+        apiErrorResponse(429, "too_many_attempts", { retryAfterSeconds: seconds }),
+      );
+      const app = await renderApp({
+        url: "/account/password",
+        session: ME,
+        routes: server.routes,
+        locale,
+      });
+      const de = locale === "de";
+      await app.user.type(
+        await screen.findByLabelText(de ? "Aktuelles Passwort" : "Current password"),
+        "mein altes passwort",
+      );
+      await app.user.type(
+        screen.getByLabelText(de ? "Neues Passwort" : "New password"),
+        NEW_PASSWORD,
+      );
+      await app.user.type(
+        screen.getByLabelText(de ? "Neues Passwort wiederholen" : "Repeat new password"),
+        NEW_PASSWORD,
+      );
+      await app.user.click(
+        screen.getByRole("button", { name: de ? "Passwort ändern" : "Change password" }),
+      );
+      expect(await screen.findByText(text)).toBeTruthy();
+      expect(screen.queryByText(/Versuchen Sie es erneut\.|Please try again\./)).toBeNull();
+    },
+  );
 });

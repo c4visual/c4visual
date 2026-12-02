@@ -13,6 +13,7 @@ import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { callApi, refsQuery } from "../../lib/api";
 import { DialogNote } from "../account/dialog-parts";
+import { useOtherRefSearch } from "../scenarios/ref-search";
 import { DEMO_MAIN, demoRefsProblem } from "./demo-refs-load";
 
 /**
@@ -28,12 +29,18 @@ export function DemoRefsLoadDialog(props: {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  // A comparison names the ref it was picked on: another ref opens without it.
+  const otherRefSearch = useOtherRefSearch();
   const load = useMutation({
     mutationFn: () => callApi(ROUTES.loadDemoRefs),
     onSuccess: async (answer) => {
       queryClient.setQueryData(refsQuery.queryKey, answer);
       props.onOpenChange(false);
-      await navigate({ to: "/r/$ref/landscape", params: { ref: DEMO_MAIN } });
+      await navigate({
+        to: "/r/$ref/landscape",
+        params: { ref: DEMO_MAIN },
+        search: otherRefSearch(DEMO_MAIN),
+      });
     },
     onError: () => {
       void queryClient.invalidateQueries({ queryKey: refsQuery.queryKey });
