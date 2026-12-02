@@ -133,7 +133,9 @@ change there is deliberate and updates this section.
   path may start at: each `holds` target's object and the `partOf` ancestors of held transaction
   data; C4V-SRC-001 and C4V-SRC-002), `tableHeldGroups(model, table)` (an object's key group, a group itself, the
   group of each mapped field's canonical end) and `orgCodeColumn(model, table)` (the single key
-  column, mapping nothing, of a table that `holds site | legalEntity`); `isDateDatatype(datatype)`
+  column, mapping nothing and not `surrogate`, of a table that `holds site | legalEntity`; beside a
+  surrogate key the one column that is no key and has no `maps`, `references` or `history`, else
+  none); `isDateDatatype(datatype)`
   (a type name, before `(` or a blank and ignoring case, `date`, `smalldatetime` or starting with
   `datetime` or `timestamp`) and `dateDimensionColumn(model, table)` (in a `kind date` table its
   dated key column, or beside a surrogate key the one dated column that maps and references

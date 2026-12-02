@@ -162,6 +162,25 @@ describe("what a table holds", () => {
       "nummer",
     ]);
   });
+
+  test("beside a surrogate key, the one plain column is the org code, never the surrogate", () => {
+    const m = model(
+      ...DATA,
+      table("bi.werk", { name: "DIM_PLANT", holdsOrg: ["site"] }),
+      column("bi.werk.sk", { name: "PLANT_KEY", key: true, surrogate: true, datatype: "INT" }),
+      column("bi.werk.code", { name: "PLANT_CODE", datatype: "NCHAR(4)" }),
+      column("bi.werk.von", { name: "VALID_FROM", history: "from" }),
+      table("bi.nur", { name: "DIM_PLANT_SK", holdsOrg: ["site"] }),
+      column("bi.nur.sk", { name: "PLANT_KEY", key: true, surrogate: true }),
+      table("bi.zwei", { name: "DIM_PLANT_2", holdsOrg: ["site"] }),
+      column("bi.zwei.sk", { name: "PLANT_KEY", key: true, surrogate: true }),
+      column("bi.zwei.code", { name: "PLANT_CODE" }),
+      column("bi.zwei.name", { name: "PLANT_NAME" }),
+    );
+    expect(orgCodeColumn(m, tableOf(m, "schema:bi.werk"))?.key).toBe("schema:bi.werk.code");
+    expect(orgCodeColumn(m, tableOf(m, "schema:bi.nur"))).toBeUndefined();
+    expect(orgCodeColumn(m, tableOf(m, "schema:bi.zwei"))).toBeUndefined();
+  });
 });
 
 describe("the date dimension (ADR-0042 §6)", () => {

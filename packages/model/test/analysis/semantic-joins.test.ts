@@ -647,3 +647,81 @@ describe("joinPaths: queries, determinism and limits", () => {
     expect(JSON.stringify(dated[0]?.steps[0]?.pairs)).toContain("s.f.z");
   });
 });
+
+describe("joinPaths: org codes and days, never a surrogate or a timestamp", () => {
+  test("beside a surrogate key the org dimension joins its plain code column, never the surrogate", () => {
+    const elements = invoiceElements().filter(
+      (element) => element.key !== "schema:bi_mart.dim_werk.code",
+    );
+    const withCode = joinPaths(
+      model(
+        ...elements,
+        column("bi_mart.dim_werk.sk", { name: "PLANT_KEY", key: true, surrogate: true }),
+        column("bi_mart.dim_werk.code", { name: "PLANT_CODE", datatype: "NCHAR(4)" }),
+      ),
+    );
+    const plant = joinOf(withCode.joins, "bi_mart.fact_sales", ["rechnung.werk"], "site");
+    expect(plant.steps.map((s) => [s.kind, s.fragment])).toEqual([
+      ["org", "ON f.PLANT = d.PLANT_CODE"],
+    ]);
+    const surrogateOnly = joinPaths(
+      model(
+        ...elements,
+        column("bi_mart.dim_werk.sk", { name: "PLANT_KEY", key: true, surrogate: true }),
+      ),
+    );
+    expect(
+      joinOf(surrogateOnly.joins, "bi_mart.fact_sales", ["rechnung.werk"], "site"),
+    ).toMatchObject({ derivable: false, blocked: "noKey" });
+  });
+
+  const timed = (fieldType: "date" | "datetime", datatype?: string, dialect?: SqlDialect) =>
+    joinPaths(
+      model(
+        system("erp"),
+        transactionData("t", { origin: "erp" }),
+        field("t.nr", { key: true }),
+        field("t.zeit", { type: fieldType }),
+        schema("s", { system: "erp", ...(dialect === undefined ? {} : { dialect }) }),
+        table("s.f", { holds: ["t"] }),
+        column("s.f.nr", { name: "NR", key: true, maps: "t.nr" }),
+        column("s.f.zeit", {
+          name: "CREATED_AT",
+          ...(datatype === undefined ? {} : { datatype }),
+          maps: "t.zeit",
+        }),
+        table("s.d", { kind: "date" }),
+        column("s.d.d", { name: "CALENDAR_DATE", datatype: "DATE", key: true }),
+      ),
+    ).joins.filter((join) => join.target === "date");
+
+  test("a datetime or timestamp column never joins the date dimension by value", () => {
+    for (const [type, datatype, dialect] of [
+      ["datetime", "DATETIME2", "tsql"],
+      ["datetime", "TIMESTAMP", "postgres"],
+      ["date", "TIMESTAMP_NTZ", "snowflake"],
+      ["datetime", undefined, "tsql"],
+      ["datetime", "DATE", "oracle"],
+    ] as const) {
+      expect(timed(type, datatype, dialect)).toMatchObject([
+        { derivable: false, blocked: "missingPair", missing: ["field:t.zeit"] },
+      ]);
+    }
+  });
+
+  test("a column holding days joins the date dimension by value", () => {
+    for (const [type, datatype, dialect] of [
+      ["date", "DATE", "tsql"],
+      ["datetime", "date", "postgres"],
+      ["date", undefined, "tsql"],
+      ["date", "DATE", "oracle"],
+    ] as const) {
+      const [join, ...rest] = timed(type, datatype, dialect);
+      expect(rest).toEqual([]);
+      expect(join?.derivable).toBe(true);
+      expect(join?.steps.map((s) => [s.kind, s.pairs])).toEqual([
+        ["date", [{ from: "schema:s.f.zeit", to: "schema:s.d.d" }]],
+      ]);
+    }
+  });
+});

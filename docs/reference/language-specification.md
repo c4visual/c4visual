@@ -787,7 +787,9 @@ schema crm_dbo "dbo" {
   one table with the same mapping identity are C4V-SRC-013 (warning, at the later one).
 - **Org dimension tables:** in a table that `holds site` or `holds legalEntity` the single `key`
   column is the **org code**: it maps nothing, and its values are the codes the org elements carry
-  as the well-known property **`code`** (§5, `properties { code "1000" }` on a site).
+  as the well-known property **`code`** (§5, `properties { code "1000" }` on a site). With a
+  `surrogate` key the org code is the one column that is no key and has no `maps`, `references` or
+  `history`; a surrogate never stands for the code.
 
 **How a DWH table is keyed and versioned (spec 1.2,
 [ADR-0042](../adr/0042-physical-sources-and-dwh.md) §2, §4, §6).**
@@ -849,7 +851,9 @@ schema bi_mart "mart" {
   datatype or, with a `surrogate` key, the one column that maps nothing, references nothing and
   has a date datatype. A datatype is a date type when its type name, before any `(` or blank and
   ignoring case, is `date`, `smalldatetime` or starts with `datetime` or `timestamp`. A fact's
-  date column joins the date dimension by value; a fact's `DATE_KEY` only through an explicit
+  date column joins the date dimension by value when it holds days (a datatype named `date`, on
+  Oracle only for a `date` field; or no datatype and a `date` field): a `datetime` or `timestamp`
+  column's join is reported as not derivable. A fact's `DATE_KEY` joins only through an explicit
   `references`. Roles (source, fact, dimension) are derived, never a `kind` (below).
 
 **What a DWH table loads from and which dbt model it is (spec 1.2,

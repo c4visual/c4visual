@@ -146,16 +146,31 @@ export function tableHeldGroups(model: CompanyModel, table: PhysicalTable): Data
 
 /**
  * The org code column of an org dimension table (ADR-0042 §5): in a table that `holds site` or
- * `holds legalEntity`, its single `key` column, which maps nothing (the code is the org element's
- * well-known property `code`, ADR-0009). `undefined` for any other table, for a table with no or
- * several key columns, and when that column has `maps`.
+ * `holds legalEntity`, its single `key` column, which maps nothing and is not `surrogate` (the
+ * code is the org element's well-known property `code`, ADR-0009); with a `surrogate` key, the one
+ * column that is no key and not `surrogate` and has no `maps`, `references` or `history` (the org
+ * code C4V-SRC-012 looks for). `undefined` for any other table, for a table with no or several
+ * key columns, when that column has `maps`, and beside a surrogate key when no such column, or
+ * more than one, exists: a surrogate never stands for the code.
  */
 export function orgCodeColumn(
   model: CompanyModel,
   table: PhysicalTable,
 ): PhysicalColumn | undefined {
   if (table.holdsOrg.length === 0) return undefined;
-  const keys = tableColumns(model, table).filter((column) => column.keyColumn);
+  const columns = tableColumns(model, table);
+  const keys = columns.filter((column) => column.keyColumn);
+  if (keys.some((column) => column.surrogate)) {
+    const codes = columns.filter(
+      (column) =>
+        !column.keyColumn &&
+        !column.surrogate &&
+        column.maps === undefined &&
+        column.references === undefined &&
+        column.history === undefined,
+    );
+    return codes.length === 1 ? codes[0] : undefined;
+  }
   const [only] = keys;
   return keys.length === 1 && only?.maps === undefined ? only : undefined;
 }
