@@ -12,7 +12,7 @@ import type {
   RefreshPreview,
 } from "@c4visual/api-contract";
 import type { Diagnostic } from "@c4visual/model";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { useEffect, useRef } from "react";
 import { describe, expect, test, vi } from "vitest";
 import type { ConflictCompareEditorProps } from "../src/features/proposals/conflict-compare-editor";
@@ -38,6 +38,7 @@ import {
   TARGET_HEAD,
 } from "./proposal-review-fixtures";
 import { REF_ERROR } from "./review-fixtures";
+import { queriesSettled } from "./settle";
 
 // Monaco does not run in jsdom: the lazy surface is a stub that either reports Monaco missing (the
 // dialog falls back to the textarea) or stands in for the diff editor.
@@ -268,6 +269,18 @@ async function openDialog(user: { click: (element: Element) => Promise<void> }) 
   return dialog;
 }
 
+/** A head the conflicts answer after someone else's commit (a reconnect, a reload). */
+const MOVED_HEAD = "0123456789abcdef0123456789abcdef01234567";
+
+/** The dialog's note that the heads moved while it holds work. */
+async function movedNotice(dialog: HTMLElement): Promise<HTMLElement> {
+  return waitFor(() => {
+    const found = dialog.querySelector("[data-heads-moved]");
+    if (!(found instanceof HTMLElement)) throw new Error("no note that the heads moved");
+    return found;
+  });
+}
+
 function updateButton(dialog: HTMLElement): HTMLButtonElement {
   const buttons = within(dialog).getAllByRole("button", { name: "Aktualisieren" });
   return buttons[buttons.length - 1] as HTMLButtonElement;
@@ -465,6 +478,60 @@ describe("the conflict dialog (Experts)", () => {
     });
   });
 
+  test("a successful refresh asks for no conflicts again: no false 'Schon aktuell', no second reload", async () => {
+    compare.mode = "unavailable";
+    const server = refreshServer({ review: conflicted() });
+    // After the refresh the server answers the new head: the conflicts are gone, a preview of
+    // the new heads is refused as up to date. The review is the slowest to answer.
+    let release: () => void = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let lateConflicts = 0;
+    let latePreviews = 0;
+    const routes = (request: ApiRequest): Response | Promise<Response | undefined> | undefined => {
+      const path = new URL(request.url, "http://localhost").pathname;
+      if (server.refreshes.length > 0) {
+        if (request.method === "GET" && path === "/api/v1/proposals/10/conflicts") {
+          lateConflicts++;
+          return json(200, { ...conflictsOf([]), head: NEW_HEAD, mergeBase: TARGET_HEAD });
+        }
+        if (request.method === "POST" && path === "/api/v1/proposals/10/refresh/preview") {
+          latePreviews++;
+          return json(422, {
+            code: "invalid_changes",
+            message: "up to date",
+            details: { reason: "up-to-date" },
+          });
+        }
+        if (request.method === "GET" && path === "/api/v1/proposals/10/review") {
+          return held.then(() => server.routes(request));
+        }
+      }
+      return server.routes(request);
+    };
+    const { user, fetchMock } = await open(EXPERT, { ...server, routes });
+    const dialog = await openDialog(user);
+    const box = dialog.querySelector(`[data-conflict-file="${INTERFACES}"]`) as HTMLElement;
+    await user.click(within(box).getByRole("button", { name: "Fassung des Vorschlags" }));
+    const before = apiCalls(fetchMock).length;
+    await user.click(updateButton(dialog));
+
+    // The proposal's queries reload; the open dialog's conflicts are not among them.
+    await waitFor(() =>
+      expect(count(apiCalls(fetchMock).slice(before), "GET /api/v1/proposals/10")).toBe(1),
+    );
+    expect(lateConflicts).toBe(0);
+    release();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() =>
+      expect(within(mergePanel()).queryByRole("button", { name: "Aktualisieren" })).toBeNull(),
+    );
+    expect([lateConflicts, latePreviews]).toEqual([0, 0]);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(count(apiCalls(fetchMock).slice(before), "GET /api/v1/proposals/10")).toBe(1);
+  });
+
   test("a binary file or a symlink only takes a side, waits for it, and a taken one is kept", async () => {
     compare.mode = "unavailable";
     const server = refreshServer({
@@ -527,6 +594,565 @@ describe("the conflict dialog (Experts)", () => {
         { path: LOGO, take: "proposal" },
       ],
     });
+  });
+
+  test("Escape in the comparison stays there; with a changed choice Escape and a click outside ask first", async () => {
+    compare.mode = "unavailable";
+    const server = refreshServer({ review: conflicted() });
+    const { user } = await open(EXPERT, server);
+    const dialog = await openDialog(user);
+    const text = (await within(dialog).findByRole("textbox", {
+      name: `Zusammengeführte Fassung von ${INTERFACES}`,
+    })) as HTMLTextAreaElement;
+
+    // Escape in the textarea (Monaco's find or suggest list in the browser) keeps the dialog.
+    await user.click(text);
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("dialog", { name: "Vorschlag #10 aktualisieren" })).toBe(dialog);
+
+    await user.clear(text);
+    await user.type(text, RESOLVED.replaceAll("{", "{{"));
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog", { name: "Entscheidungen verwerfen?" })).toBeNull();
+
+    // Elsewhere in the dialog Escape asks: "Weiter bearbeiten" keeps the edit.
+    await user.click(within(dialog).getByRole("button", { name: "Fassung aus main" }));
+    await user.click(within(dialog).getByRole("button", { name: "Im Vergleich bearbeiten" }));
+    const again = within(dialog).getByRole("button", { name: "Fassung des Vorschlags" });
+    again.focus();
+    await user.keyboard("{Escape}");
+    const ask = await screen.findByRole("dialog", { name: "Entscheidungen verwerfen?" });
+    expect(document.activeElement).toBe(
+      within(ask).getByRole("button", { name: "Weiter bearbeiten" }),
+    );
+    await user.click(within(ask).getByRole("button", { name: "Weiter bearbeiten" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Entscheidungen verwerfen?" })).toBeNull(),
+    );
+    expect(
+      (
+        within(dialog).getByRole("textbox", {
+          name: `Zusammengeführte Fassung von ${INTERFACES}`,
+        }) as HTMLTextAreaElement
+      ).value,
+    ).toBe(RESOLVED);
+
+    // A click outside asks too.
+    const overlay = document.querySelector('[data-slot="dialog-overlay"]') as HTMLElement;
+    fireEvent.pointerDown(overlay);
+    fireEvent.pointerUp(overlay);
+    fireEvent.click(overlay);
+    const outside = await screen.findByRole("dialog", { name: "Entscheidungen verwerfen?" });
+    await user.click(within(outside).getByRole("button", { name: "Weiter bearbeiten" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Entscheidungen verwerfen?" })).toBeNull(),
+    );
+    expect(screen.getByRole("dialog", { name: "Vorschlag #10 aktualisieren" })).toBe(dialog);
+
+    // "Abbrechen" asks too; "Verwerfen" closes, and nothing was sent.
+    await user.click(within(dialog).getByRole("button", { name: "Abbrechen" }));
+    const discard = await screen.findByRole("dialog", { name: "Entscheidungen verwerfen?" });
+    await user.click(within(discard).getByRole("button", { name: "Verwerfen" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect([server.refreshes, server.writes]).toEqual([[], []]);
+  });
+
+  test("new heads while a text is edited: the text stays, the dialog says so, the choices carry over", async () => {
+    compare.mode = "unavailable";
+    const server = refreshServer({ review: conflicted() });
+    // The conflicts answer the heads of `moved`: after a reconnect someone else's commit is there.
+    let moved = false;
+    const previews: unknown[] = [];
+    const routes = (request: ApiRequest) => {
+      const path = new URL(request.url, "http://localhost").pathname;
+      if (moved && request.method === "GET" && path === "/api/v1/proposals/10/conflicts") {
+        return json(200, { ...conflictsOf([textConflict()]), head: MOVED_HEAD });
+      }
+      if (request.method === "POST" && path === "/api/v1/proposals/10/refresh/preview") {
+        previews.push(request.body);
+      }
+      return server.routes(request);
+    };
+    const { user, queryClient } = await open(EXPERT, { ...server, routes });
+    const dialog = await openDialog(user);
+    const field = async () =>
+      (await within(dialog).findByRole("textbox", {
+        name: `Zusammengeführte Fassung von ${INTERFACES}`,
+      })) as HTMLTextAreaElement;
+    await user.clear(await field());
+    await user.type(await field(), RESOLVED.replaceAll("{", "{{"));
+
+    moved = true;
+    await queryClient.refetchQueries({ queryKey: ["proposals", 10, "conflicts"] });
+    const notice = await movedNotice(dialog);
+    expect(notice.textContent).toContain("Der Stand hat sich geändert.");
+    expect(notice.textContent).toContain("proposal/10 oder main geändert");
+    // The text stays; nothing is checked or sent on the old heads meanwhile.
+    expect((await field()).value).toBe(RESOLVED);
+    expect(updateButton(dialog).disabled).toBe(true);
+    const asked = previews.length;
+    await user.type(await field(), " ");
+    await user.type(await field(), "{Backspace}");
+    expect(previews).toHaveLength(asked);
+
+    // "Meine Entscheidungen behalten": the text on the new heads, checked and sent with them.
+    await user.click(within(notice).getByRole("button", { name: "Meine Entscheidungen behalten" }));
+    await waitFor(() => expect(dialog.querySelector("[data-heads-moved]")).toBeNull());
+    expect((await field()).value).toBe(RESOLVED);
+    await waitFor(() => expect(updateButton(dialog).disabled).toBe(false));
+    await user.click(updateButton(dialog));
+    await waitFor(() => expect(server.refreshes).toHaveLength(1));
+    expect(server.refreshes[0]).toEqual({
+      expectedHead: MOVED_HEAD,
+      expectedTargetHead: TARGET_HEAD,
+      resolutions: [{ path: INTERFACES, content: RESOLVED }],
+    });
+  });
+
+  test("new heads with work: 'Verwerfen und neu laden' asks, then starts on the new heads", async () => {
+    compare.mode = "unavailable";
+    const server = refreshServer({ review: conflicted() });
+    let moved = false;
+    const routes = (request: ApiRequest) => {
+      const path = new URL(request.url, "http://localhost").pathname;
+      if (moved && request.method === "GET" && path === "/api/v1/proposals/10/conflicts") {
+        return json(200, { ...conflictsOf([textConflict()]), head: MOVED_HEAD });
+      }
+      return server.routes(request);
+    };
+    const { user, queryClient } = await open(EXPERT, { ...server, routes });
+    const dialog = await openDialog(user);
+    const field = async () =>
+      (await within(dialog).findByRole("textbox", {
+        name: `Zusammengeführte Fassung von ${INTERFACES}`,
+      })) as HTMLTextAreaElement;
+    await user.clear(await field());
+    await user.type(await field(), RESOLVED.replaceAll("{", "{{"));
+    moved = true;
+    await queryClient.refetchQueries({ queryKey: ["proposals", 10, "conflicts"] });
+    const notice = await movedNotice(dialog);
+
+    // "Weiter bearbeiten" keeps everything as it was.
+    await user.click(within(notice).getByRole("button", { name: "Verwerfen und neu laden" }));
+    let ask = await screen.findByRole("dialog", { name: "Entscheidungen verwerfen?" });
+    expect(ask.textContent).toContain("der Dialog lädt die Konflikte des neuen Stands");
+    await user.click(within(ask).getByRole("button", { name: "Weiter bearbeiten" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Entscheidungen verwerfen?" })).toBeNull(),
+    );
+    expect((await field()).value).toBe(RESOLVED);
+    expect(dialog.querySelector("[data-heads-moved]")).not.toBeNull();
+
+    // "Verwerfen": the new heads' conflicts from the start.
+    await user.click(within(notice).getByRole("button", { name: "Verwerfen und neu laden" }));
+    ask = await screen.findByRole("dialog", { name: "Entscheidungen verwerfen?" });
+    await user.click(within(ask).getByRole("button", { name: "Verwerfen" }));
+    await waitFor(() => expect(dialog.querySelector("[data-heads-moved]")).toBeNull());
+    expect((await field()).value).toBe(MARKED);
+    expect(screen.getByRole("dialog", { name: "Vorschlag #10 aktualisieren" })).toBe(dialog);
+  });
+
+  test("new heads without work replace the conflicts at once; a preview refused for a moved head keeps the work", async () => {
+    compare.mode = "unavailable";
+    let moved = false;
+    const server = refreshServer({ review: conflicted() });
+    const routes = (request: ApiRequest) => {
+      const path = new URL(request.url, "http://localhost").pathname;
+      if (moved && request.method === "GET" && path === "/api/v1/proposals/10/conflicts") {
+        return json(200, { ...conflictsOf([textConflict()]), head: MOVED_HEAD });
+      }
+      if (
+        moved &&
+        request.method === "POST" &&
+        path === "/api/v1/proposals/10/refresh/preview" &&
+        (request.body as { expectedHead: string }).expectedHead !== MOVED_HEAD
+      ) {
+        return json(409, { code: "proposal_changed", message: "moved" });
+      }
+      return server.routes(request);
+    };
+    const { user, queryClient } = await open(EXPERT, { ...server, routes });
+    let dialog = await openDialog(user);
+    const field = async () =>
+      (await within(dialog).findByRole("textbox", {
+        name: `Zusammengeführte Fassung von ${INTERFACES}`,
+      })) as HTMLTextAreaElement;
+
+    // Untouched: the new heads simply take over.
+    moved = true;
+    await queryClient.refetchQueries({ queryKey: ["proposals", 10, "conflicts"] });
+    await waitFor(() => expect(dialog.textContent).toContain(`Gemeinsamer Stand`));
+    expect(dialog.querySelector("[data-heads-moved]")).toBeNull();
+    expect((await field()).value).toBe(MARKED);
+    await user.click(within(dialog).getByRole("button", { name: "Abbrechen" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    // Opened on the old heads; the head moves while a text is edited, found by the preview: the
+    // dialog stays with the text and loads the new heads beside it.
+    moved = false;
+    dialog = await openDialog(user);
+    await user.clear(await field());
+    moved = true;
+    await user.type(await field(), RESOLVED.replaceAll("{", "{{"));
+    await movedNotice(dialog);
+    expect(screen.getByRole("dialog", { name: "Vorschlag #10 aktualisieren" })).toBe(dialog);
+    expect((await field()).value).toBe(RESOLVED);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  test("kept choices send only what was changed: never a file's old text the user left alone", async () => {
+    compare.mode = "unavailable";
+    // Both sides added the systems file: its edit starts from the proposal's text, no markers.
+    const added: ProposalConflict = {
+      path: SYSTEMS,
+      kind: "add-add",
+      wholeFile: false,
+      base: null,
+      proposal: "system crm\n",
+      target: "system erp\n",
+      files: { base: "none", proposal: "text", target: "text" },
+      marked: null,
+    };
+    const server = refreshServer({ review: conflicted(), conflicts: [textConflict(), added] });
+    let moved = false;
+    const routes = (request: ApiRequest) => {
+      const path = new URL(request.url, "http://localhost").pathname;
+      // A colleague's commit merged the systems file cleanly: only the interfaces conflict.
+      if (moved && request.method === "GET" && path === "/api/v1/proposals/10/conflicts") {
+        return json(200, { ...conflictsOf([textConflict()]), head: MOVED_HEAD });
+      }
+      return server.routes(request);
+    };
+    const { user, queryClient } = await open(EXPERT, { ...server, routes });
+    const dialog = await openDialog(user);
+    const interfaces = (await within(dialog).findByRole("textbox", {
+      name: `Zusammengeführte Fassung von ${INTERFACES}`,
+    })) as HTMLTextAreaElement;
+    fireEvent.change(interfaces, { target: { value: RESOLVED } });
+
+    moved = true;
+    await queryClient.refetchQueries({ queryKey: ["proposals", 10, "conflicts"] });
+    const notice = await movedNotice(dialog);
+    await user.click(within(notice).getByRole("button", { name: "Meine Entscheidungen behalten" }));
+    await waitFor(() => expect(updateButton(dialog).disabled).toBe(false));
+    expect(dialog.querySelector(`[data-merged-file="${SYSTEMS}"]`)).toBeNull();
+    await user.click(updateButton(dialog));
+    await waitFor(() => expect(server.refreshes).toHaveLength(1));
+    expect(server.refreshes[0]).toEqual({
+      expectedHead: MOVED_HEAD,
+      expectedTargetHead: TARGET_HEAD,
+      resolutions: [{ path: INTERFACES, content: RESOLVED }],
+    });
+  });
+
+  test("an edited merged file that now conflicts is sent once, as its conflict's edit", async () => {
+    compare.mode = "unavailable";
+    const MERGED = 'department vertrieb "Vertrieb" {\n  uses crm\n}\n';
+    const FIXED = 'department vertrieb "Vertrieb und Service" {\n  uses erp\n}\n';
+    const server = refreshServer({
+      review: conflicted(),
+      bothChanged: [VERTRIEB],
+      // The gate offers Vertrieb to edit, also on the new heads.
+      preview: () => ({
+        ...previewOf(),
+        editable: [{ path: VERTRIEB, merged: MERGED, target: "department vertrieb {}\n" }],
+      }),
+    });
+    let moved = false;
+    const routes = (request: ApiRequest) => {
+      const path = new URL(request.url, "http://localhost").pathname;
+      if (moved && request.method === "GET" && path === "/api/v1/proposals/10/conflicts") {
+        const vertrieb: ProposalConflict = { ...textConflict(), path: VERTRIEB };
+        return json(200, { ...conflictsOf([textConflict(), vertrieb]), head: MOVED_HEAD });
+      }
+      return server.routes(request);
+    };
+    const { user, queryClient } = await open(EXPERT, { ...server, routes });
+    const dialog = await openDialog(user);
+    fireEvent.change(
+      await within(dialog).findByRole("textbox", {
+        name: `Zusammengeführte Fassung von ${INTERFACES}`,
+      }),
+      { target: { value: RESOLVED } },
+    );
+    const box = await waitFor(() => {
+      const found = dialog.querySelector(`[data-merged-file="${VERTRIEB}"]`);
+      if (!(found instanceof HTMLElement)) throw new Error("no merged file yet");
+      return found;
+    });
+    await user.click(within(box).getByRole("button", { name: "Im Vergleich bearbeiten" }));
+    fireEvent.change(
+      await within(box).findByRole("textbox", {
+        name: `Zusammengeführte Fassung von ${VERTRIEB}`,
+      }),
+      { target: { value: FIXED } },
+    );
+
+    moved = true;
+    await queryClient.refetchQueries({ queryKey: ["proposals", 10, "conflicts"] });
+    const notice = await movedNotice(dialog);
+    await user.click(within(notice).getByRole("button", { name: "Meine Entscheidungen behalten" }));
+    // The edit is now the conflict's: one box, one text.
+    const conflictBox = await waitFor(() => {
+      const found = dialog.querySelector(`[data-conflict-file="${VERTRIEB}"]`);
+      if (!(found instanceof HTMLElement)) throw new Error("no conflict box yet");
+      return found;
+    });
+    expect(
+      (
+        (await within(conflictBox).findByRole("textbox", {
+          name: `Zusammengeführte Fassung von ${VERTRIEB}`,
+        })) as HTMLTextAreaElement
+      ).value,
+    ).toBe(FIXED);
+    await waitFor(() => expect(updateButton(dialog).disabled).toBe(false));
+    await user.click(updateButton(dialog));
+    await waitFor(() => expect(server.refreshes).toHaveLength(1));
+    const sent = server.refreshes[0] as { resolutions: { path: string }[] };
+    expect(sent).toEqual({
+      expectedHead: MOVED_HEAD,
+      expectedTargetHead: TARGET_HEAD,
+      resolutions: [
+        { path: INTERFACES, content: RESOLVED },
+        { path: VERTRIEB, content: FIXED },
+      ],
+    });
+    expect(sent.resolutions.filter((each) => each.path === VERTRIEB)).toHaveLength(1);
+  });
+
+  test("a failed reload of the conflicts keeps the dialog and the work, with the error and a retry", async () => {
+    compare.mode = "unavailable";
+    const server = refreshServer({ review: conflicted() });
+    let failure: Refusal | undefined;
+    let moved = false;
+    let conflictRequests = 0;
+    const routes = (request: ApiRequest) => {
+      const path = new URL(request.url, "http://localhost").pathname;
+      if (request.method === "GET" && path === "/api/v1/proposals/10/conflicts") {
+        conflictRequests++;
+        if (failure !== undefined) {
+          return json(failure.status, { code: failure.code, message: failure.code });
+        }
+        if (moved) return json(200, { ...conflictsOf([textConflict()]), head: MOVED_HEAD });
+      }
+      if (
+        moved &&
+        request.method === "POST" &&
+        path === "/api/v1/proposals/10/refresh/preview" &&
+        (request.body as { expectedHead: string }).expectedHead !== MOVED_HEAD
+      ) {
+        return json(409, { code: "proposal_changed", message: "moved" });
+      }
+      return server.routes(request);
+    };
+    const { user, queryClient } = await open(EXPERT, { ...server, routes });
+    const dialog = await openDialog(user);
+    const field = async () =>
+      (await within(dialog).findByRole("textbox", {
+        name: `Zusammengeführte Fassung von ${INTERFACES}`,
+      })) as HTMLTextAreaElement;
+    fireEvent.change(await field(), { target: { value: RESOLVED } });
+
+    // A reconnect's reload refused in a way that would reload the page: the dialog stays.
+    failure = { status: 409, code: "proposal_not_open" };
+    await queryClient.refetchQueries({ queryKey: ["proposals", 10, "conflicts"] });
+    const failed = await waitFor(() => {
+      const found = dialog.querySelector("[data-reload-failed]");
+      if (!(found instanceof HTMLElement)) throw new Error("no error yet");
+      return found;
+    });
+    expect(failed.getAttribute("role")).toBe("alert");
+    expect(failed.textContent).toContain("Die Konflikte ließen sich nicht neu laden.");
+    expect(screen.getByRole("dialog", { name: "Vorschlag #10 aktualisieren" })).toBe(dialog);
+    expect((await field()).value).toBe(RESOLVED);
+
+    // The head moved and the reload the preview's refusal starts fails too (no connection).
+    failure = { status: 503, code: "internal_error" };
+    moved = true;
+    const asked = conflictRequests;
+    fireEvent.change(await field(), { target: { value: `${RESOLVED}\n` } });
+    await waitFor(() => expect(conflictRequests).toBe(asked + 1));
+    await queriesSettled(queryClient);
+    expect(screen.getByRole("dialog", { name: "Vorschlag #10 aktualisieren" })).toBe(dialog);
+    expect((await field()).value).toBe(`${RESOLVED}\n`);
+
+    // "Erneut versuchen" loads the new heads: the work stays beside the note that they moved.
+    failure = undefined;
+    await user.click(within(dialog).getByRole("button", { name: "Erneut versuchen" }));
+    await movedNotice(dialog);
+    await waitFor(() => expect(dialog.querySelector("[data-reload-failed]")).toBeNull());
+    expect((await field()).value).toBe(`${RESOLVED}\n`);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  test("an emptied file stays work across head changes: closing asks, a second change keeps it", async () => {
+    compare.mode = "unavailable";
+    const systems: ProposalConflict = { ...textConflict(), path: SYSTEMS };
+    const server = refreshServer({ review: conflicted(), conflicts: [textConflict(), systems] });
+    let head = HEAD;
+    const routes = (request: ApiRequest) => {
+      const path = new URL(request.url, "http://localhost").pathname;
+      // After each colleague's commit the systems file merges cleanly: only the interfaces conflict.
+      if (head !== HEAD && request.method === "GET" && path === "/api/v1/proposals/10/conflicts") {
+        return json(200, { ...conflictsOf([textConflict()]), head });
+      }
+      return server.routes(request);
+    };
+    const { user, queryClient } = await open(EXPERT, { ...server, routes });
+    const dialog = await openDialog(user);
+    const textOf = async (path: string) =>
+      (await within(dialog).findByRole("textbox", {
+        name: `Zusammengeführte Fassung von ${path}`,
+      })) as HTMLTextAreaElement;
+    // The systems file emptied on purpose; the interfaces stay untouched.
+    fireEvent.change(await textOf(SYSTEMS), { target: { value: "" } });
+
+    const moveTo = async (next: string) => {
+      head = next;
+      await queryClient.refetchQueries({ queryKey: ["proposals", 10, "conflicts"] });
+      const notice = await movedNotice(dialog);
+      await user.click(
+        within(notice).getByRole("button", { name: "Meine Entscheidungen behalten" }),
+      );
+      await waitFor(() => expect(dialog.querySelector("[data-heads-moved]")).toBeNull());
+    };
+    await moveTo(MOVED_HEAD);
+    expect(dialog.querySelector(`[data-merged-file="${SYSTEMS}"]`)).not.toBeNull();
+    expect((await textOf(SYSTEMS)).value).toBe("");
+
+    // Still work: "Abbrechen" asks; "Weiter bearbeiten" stays.
+    await user.click(within(dialog).getByRole("button", { name: "Abbrechen" }));
+    const ask = await screen.findByRole("dialog", { name: "Entscheidungen verwerfen?" });
+    await user.click(within(ask).getByRole("button", { name: "Weiter bearbeiten" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Entscheidungen verwerfen?" })).toBeNull(),
+    );
+
+    // A second change of heads asks again and keeps the emptied file.
+    await moveTo("89abcdef0123456789abcdef0123456789abcdef");
+    expect((await textOf(SYSTEMS)).value).toBe("");
+    fireEvent.change(await textOf(INTERFACES), { target: { value: RESOLVED } });
+    await waitFor(() => expect(updateButton(dialog).disabled).toBe(false));
+    await user.click(updateButton(dialog));
+    await waitFor(() => expect(server.refreshes).toHaveLength(1));
+    expect(server.refreshes[0]).toEqual({
+      expectedHead: "89abcdef0123456789abcdef0123456789abcdef",
+      expectedTargetHead: TARGET_HEAD,
+      resolutions: [
+        { path: INTERFACES, content: RESOLVED },
+        { path: SYSTEMS, content: "" },
+      ],
+    });
+  });
+
+  test("an edit put back to its start (an undo) never overwrites a colleague's clean merge", async () => {
+    compare.mode = "unavailable";
+    const systems: ProposalConflict = { ...textConflict(), path: SYSTEMS };
+    const server = refreshServer({ review: conflicted(), conflicts: [textConflict(), systems] });
+    let moved = false;
+    const routes = (request: ApiRequest) => {
+      const path = new URL(request.url, "http://localhost").pathname;
+      // A colleague's commit merged the systems file cleanly: only the interfaces conflict.
+      if (moved && request.method === "GET" && path === "/api/v1/proposals/10/conflicts") {
+        return json(200, { ...conflictsOf([textConflict()]), head: MOVED_HEAD });
+      }
+      return server.routes(request);
+    };
+    const { user, queryClient } = await open(EXPERT, { ...server, routes });
+    const dialog = await openDialog(user);
+    const textOf = async (path: string) =>
+      (await within(dialog).findByRole("textbox", {
+        name: `Zusammengeführte Fassung von ${path}`,
+      })) as HTMLTextAreaElement;
+    // Systems edited, then put back to its text (an undo); the interfaces really edited.
+    fireEvent.change(await textOf(SYSTEMS), { target: { value: "system crm\n" } });
+    fireEvent.change(await textOf(SYSTEMS), { target: { value: MARKED } });
+    fireEvent.change(await textOf(INTERFACES), { target: { value: RESOLVED } });
+
+    moved = true;
+    await queryClient.refetchQueries({ queryKey: ["proposals", 10, "conflicts"] });
+    const notice = await movedNotice(dialog);
+    await user.click(within(notice).getByRole("button", { name: "Meine Entscheidungen behalten" }));
+    await waitFor(() => expect(updateButton(dialog).disabled).toBe(false));
+    expect(dialog.querySelector(`[data-merged-file="${SYSTEMS}"]`)).toBeNull();
+    await user.click(updateButton(dialog));
+    await waitFor(() => expect(server.refreshes).toHaveLength(1));
+    expect(server.refreshes[0]).toEqual({
+      expectedHead: MOVED_HEAD,
+      expectedTargetHead: TARGET_HEAD,
+      resolutions: [{ path: INTERFACES, content: RESOLVED }],
+    });
+  });
+
+  test("an edited conflict that merges cleanly on new heads keeps a target to compare with", async () => {
+    compare.mode = "monaco";
+    const NEW_TARGET = 'interface crm_erp {\n  protocol "SOAP 1.2"\n}\n';
+    let moved = false;
+    const preview = Promise.withResolvers<Response>();
+    const server = refreshServer({ review: conflicted() });
+    const routes = (request: ApiRequest) => {
+      const path = new URL(request.url, "http://localhost").pathname;
+      // The interfaces merge cleanly on the new heads: no conflict is left.
+      if (moved && request.method === "GET" && path === "/api/v1/proposals/10/conflicts") {
+        return json(200, { ...conflictsOf([], { bothChanged: [INTERFACES] }), head: MOVED_HEAD });
+      }
+      if (
+        request.method === "POST" &&
+        path === "/api/v1/proposals/10/refresh/preview" &&
+        (request.body as { expectedHead: string }).expectedHead === MOVED_HEAD
+      ) {
+        return preview.promise;
+      }
+      return server.routes(request);
+    };
+    const { user, queryClient } = await open(EXPERT, { ...server, routes });
+    const dialog = await openDialog(user);
+    await within(dialog).findByTestId("monaco-stub");
+    act(() => compare.props?.onChange(RESOLVED));
+
+    moved = true;
+    await queryClient.refetchQueries({ queryKey: ["proposals", 10, "conflicts"] });
+    const notice = await movedNotice(dialog);
+    await user.click(within(notice).getByRole("button", { name: "Meine Entscheidungen behalten" }));
+    const box = await waitFor(() => {
+      const found = dialog.querySelector(`[data-merged-file="${INTERFACES}"]`);
+      if (!(found instanceof HTMLElement)) throw new Error("no merged file yet");
+      return found;
+    });
+    await within(box).findByTestId("monaco-stub");
+    // Until a preview names it, the old conflict's target text; never a blank side.
+    expect(compare.props?.path).toBe(INTERFACES);
+    expect(compare.props?.value).toBe(RESOLVED);
+    expect(compare.props?.original).toBe(TARGET_SIDE);
+    // The preview of the new heads names the target head's text: the comparison takes it.
+    preview.resolve(
+      json(200, {
+        ...previewOf(),
+        head: MOVED_HEAD,
+        editable: [{ path: INTERFACES, merged: PROPOSAL_SIDE, target: NEW_TARGET }],
+      }),
+    );
+    await waitFor(() => expect(compare.props?.original).toBe(NEW_TARGET));
+    expect(compare.props?.value).toBe(RESOLVED);
+  });
+
+  test("Escape without a changed choice closes at once; inside Monaco it stays", async () => {
+    compare.mode = "monaco";
+    const { user } = await open(EXPERT, refreshServer({ review: conflicted() }));
+    let dialog = await openDialog(user);
+    const stub = await within(dialog).findByTestId("monaco-stub");
+    fireEvent.keyDown(stub, { key: "Escape" });
+    expect(screen.getByRole("dialog", { name: "Vorschlag #10 aktualisieren" })).toBe(dialog);
+
+    within(dialog).getByRole("button", { name: "Abbrechen" }).focus();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    // Reopened: the same, Escape outside the comparison closes it.
+    dialog = await openDialog(user);
+    within(dialog).getByRole("button", { name: "Fassung aus main" }).focus();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
   test("a `.bpmn` only takes a side and waits for the choice (ADR-0025)", async () => {

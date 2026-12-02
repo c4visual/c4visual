@@ -450,7 +450,10 @@ describe("C4V-SYN-003 (spec §15)", () => {
   });
 
   test("letters outside the BMP count as one character of the word", () => {
-    expect(unknown(`actor a𝒜ü "A"`)).toEqual([[UNKNOWN_CHARACTER, "0:7", "𝒜ü", undefined]]);
+    // Deseret 𐐀 has no ASCII form, so there is no suggestion.
+    expect(unknown(`actor a𐐀ü "A"`)).toEqual([[UNKNOWN_CHARACTER, "0:7", "𐐀ü", undefined]]);
+    // A compatibility form outside the BMP reads as its plain letter (NFKC): 𝒜 is A.
+    expect(unknown(`actor a𝒜ü "A"`)).toEqual([[UNKNOWN_CHARACTER, "0:7", "𝒜ü", "aAue"]]);
   });
 
   test("unknown characters inside strings and comments are fine", () => {
@@ -703,6 +706,28 @@ actor a "A" { uses ${word} }`;
   test("a reserved keyword where an ID fits stays C4V-SYN-004", () => {
     expect(parse(`system vendor "V" {}`).diagnostics.map(({ code }) => code)).toEqual([
       RESERVED_WORD_AS_ID,
+    ]);
+  });
+});
+
+describe("a relationship without a target: C4V-SYN-001, never a thrown error", () => {
+  // Error recovery keeps the relationship with its source alone; a source that is another
+  // system's part (C4V-REF-003) reads the other endpoint to suggest one of the system's own.
+  const FILES = {
+    "catalog/systems.c4v":
+      'system crm "CRM" {\n  container app "App"\n}\nsystem erp "ERP" {\n  crm.app ->\n}\n',
+    "departments/einkauf/einkauf.c4v":
+      'department einkauf "Einkauf" {\n  local system x "X" { crm.app -> }\n}\n',
+  };
+  let linked: LinkedWorkspace;
+  beforeAll(async () => {
+    linked = await link(FILES);
+  });
+
+  test.each(Object.keys(FILES))("%s: the foreign part, then the syntax error", (file) => {
+    expect(fileOf(linked, file).diagnostics.map(({ code }) => code)).toEqual([
+      "C4V-REF-003",
+      SYNTAX_ERROR,
     ]);
   });
 });

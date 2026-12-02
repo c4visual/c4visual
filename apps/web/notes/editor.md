@@ -22,11 +22,22 @@ the DSL path), as the designs' breadcrumb does.
   `readOnly.snapshot`, a commit id `readOnly.commit` ("fester Stand (Commit)": tags are snapshots,
   ADR-0004). The server decides anyway.
 - **Data:** `workspaceQuery(ref)` (`GET …/workspace`, under `refQueryKey`) loads the files. An
-  empty `main` (`commit: null`) shows "noch keine Dateien".
+  empty `main` (`commit: null`) shows "noch keine Dateien". Only a first load that fails replaces
+  the panel ("Die Dateien konnten nicht geladen werden.", or the ref's `notFound`): a refetch that
+  fails (offline after a sleep, a server restart during a save's refetch) keeps the loaded files,
+  the working copy and Monaco's models, and a note (`RefetchNote`, `editor.state.refetchFailed`)
+  offers "Erneut versuchen" (the query's `refetch`). The base side of the save gate and the
+  diagnostics panel (`useBaseSide`) counts as failed only without data, too. The page stays
+  mounted across a ref switch: the save dialog's working copy, the comparisons
+  („Im Vergleich bearbeiten“) and the last status are the ref left's and end with the switch.
 - **Working-copy store** (`working-copy-store.ts`, pure): the one place of unsaved work.
-  `WorkingCopyStore { ref, base, baseFiles, files, moves, renamedKeys }`: the loaded commit and
-  its files, every current file (sorted by path), the moves (loaded path → current path) and the
-  keys a rename refactoring renamed. `createWorkingCopyStore`, `editFile`, `createFile` and
+  `WorkingCopyStore { ref, base, baseFiles, files, moves, renamedKeys, newFiles? }`: the loaded
+  commit and its files, every current file (sorted by path), the moves (loaded path → current
+  path), the keys a rename refactoring renamed, and the new files by an id of their own
+  (`newFiles`: `<created path>#<n>` → current path, `""` once deleted, an id never given twice; set
+  by `createFile`, and by `withNewFileIds` for the new files of a restored draft or reload stash
+  (`withChanges`) and of an update (`rebaseStore`), so before any save starts; for
+  `committedStore` only, no save sends them). `createWorkingCopyStore`, `editFile`, `createFile` and
   `moveFile` (`StoreEdit`: the new store or a `PathProblem`), `deleteFile`; for a folder
   `folderFiles`, `checkFolderPath` (every file's new path `to/…` through `checkPath` against the
   working copy without the folder's files; the first problem with its file, `FolderProblem`),
@@ -94,9 +105,14 @@ the DSL path), as the designs' breadcrumb does.
     compile or the working copy's compile failed) a neutral note says so and the server decides.
   - **Commit** (`saveRequest`): `commitChanges` with `expectedParent` = the loaded commit,
     `fileChanges`, origin `editor`, `renamedKeys` when any, the trimmed message when any. On 201
-    the store becomes `committedStore` (the saved files are the loaded ones at the new commit, no
-    moves or renamed keys; later edits stay unsaved), the dialog closes, a polite status says
-    "Gespeichert: … steht jetzt auf …", and `refQueryKey(ref)` and `refsQuery` are invalidated.
+    the store becomes `committedStore` (the saved files are the loaded ones at the new commit;
+    later edits stay unsaved, and so do the moves and renamed keys recorded after the submit,
+    against the new commit: a later move from the file's saved path, also of a new file the save
+    added (found by its id in `newFiles`, so a file created, deleted or moved at the same path
+    before or after does not count for it), a later rename of a saved key from its new key, a
+    move or rename back as one from the saved path or key), the dialog
+    closes, a polite status says "Gespeichert: … steht jetzt auf …", and `refQueryKey(ref)` and
+    `refsQuery` are invalidated.
     On a proposal ref (`proposalCommitRequest`): `commitToProposal` with `expectedHead` = the
     loaded head, `fileChanges`, origin `editor`, `renamedKeys` when any, the message when any; on
     200 the same, at the answer's `head`, plus `PROPOSALS_QUERY_KEY`.
@@ -222,7 +238,11 @@ the DSL path), as the designs' breadcrumb does.
   panel holds path row, Monaco and status row. Closing the last tab shows "Keine Datei geöffnet".
   × is mouse only (no button inside a tab); keyboard users press Delete on the tab.
 - **Surface:** `monaco/code-editor.tsx` is `React.lazy`, so Monaco loads when the editor first
-  shows. `loadMonaco(locale)` loads once per page; `editor-session.ts` owns the editor and one model
+  shows. `loadMonaco(locale)` loads once per page and keeps no failed load (a chunk that did not
+  download): `CodeEditor` reports it (`onUnavailable`), the panel says
+  "Der Editor konnte nicht geladen werden." (`editor.panel.failed`, `role="alert"`) with
+  "Neu laden" (the language note's reload, which stashes the unsaved work), and a later mount
+  tries again; `editor-session.ts` owns the editor and one model
   per file (`syncFiles`: an outside change, such as Verwerfen, is one undoable edit; `open` keeps
   each file's view state and reveals `line`/`column`; with an `end` after it, it selects the range
   up to there and the cursor ends at the end, as VS Code's problems panel does; a new
@@ -350,8 +370,9 @@ the DSL path), as the designs' breadcrumb does.
 - **Language:** Monaco keeps the language of its first load for the page. After a UI language
   switch a note offers "Neu laden": `stashForReload` keeps the unsaved work (`storeChanges`: texts,
   new and deleted files, moves, renamed keys) in `sessionStorage` for exactly one reload
-  (`takeStash` reads it once, for the same ref and commit; `withChanges` drops what no longer
-  fits, an unsafe path included), then
+  (`takeStash` reads it once, for the same user, ref and commit: the reload may end on the
+  sign-in page, and the work goes back only to the account that stashed it; `withChanges` drops
+  what no longer fits, an unsafe path included), then
   `browserNavigation.reload()` (the leave guard's `allowUnload` first, so the browser does not
   ask). The stash wins over a draft for that one reload.
 - **Drafts** (`lib/drafts.ts`, `editor-drafts.ts` pure, `use-editor-drafts.ts`,
@@ -382,8 +403,9 @@ the DSL path), as the designs' breadcrumb does.
     separately, so the head is the "Stand geändert" dialog's `upstream` at once, and
     "Aktualisieren" (`rebaseStore`) carries the draft over. Autosave keeps writing it, on its base
     until then and on the head after, which `drafts.replace` re-keys. When the base cannot be
-    loaded, the header's "Verwerfen" (`dropStale`) removes the draft and opens the ref's
-    commit). While the drafts are looked up the panel shows "lädt".
+    loaded, the panel says so with the draft's commit (`editor.drafts.unloadable`: the ref
+    itself exists, so not its `notFound`), and the header's "Verwerfen" (`dropStale`) removes
+    the draft and opens the ref's commit). While the drafts are looked up the panel shows "lädt".
   - **Leave guards** (`useLeaveGuard`, while the writable working copy has unsaved work): a
     `beforeunload` listener of its own (also under the memory history of the tests), and
     `useBlocker` for navigation inside the app that leaves this ref's editor (`leavesEditor`:
@@ -658,8 +680,12 @@ port that ends disposes its client; the next one opens every `.c4v` model again.
 
 - **Definition and references:** Monaco's `LocationLink`s (origin = the segment under the
   cursor). A target in another file goes through `registerEditorOpener` to `onOpenFile(path,
-  position)`: the page opens the tab and navigates to `?file=&line=&column=`. The shown file is
-  Monaco's own (the opener returns `false`).
+  position)`: the page opens the tab and navigates to `?file=&line=&column=`. Before that the
+  surface shows the file at the place itself (`EditorSession.open`), because Monaco goes on in the
+  editor it opened from at once: F8 and Umschalt+F8 into another file look for the marker at that
+  editor's cursor, so a file shown only after the page's render took the marker before or after
+  the right one (or wrapped on to another file). The shown file is Monaco's own (the opener
+  returns `false`).
 - **Document highlights and the outline**: `registerDocumentHighlightProvider` asks the
   server's `textDocument/documentHighlight` (`C4visualReferences`: per dot-path segment, so `erp`
   in `erp.vertrieb` marks the system's uses and the last segment the whole path's), so Monaco's
@@ -741,7 +767,8 @@ work while no Monaco surface is mounted). No new view types.
   object's map, transaction data the map of all objects, a capability the capability map. The
   selection is the declaration's item when the graph draws it (`drawnItem` of `@c4visual/views`,
   shared with the VS Code preview); a click on the canvas selects another until the preview moves
-  on. `nextPreview` keeps the last target together with the compile it was resolved against
+  on. "Auswahl" lists `itemElement(graph, selection, target.key)`: an interface drawn inside
+  another's line (`bundleEdges`) still lists its own facts. `nextPreview` keeps the last target together with the compile it was resolved against
   (`ShownPreview { target, source }`) while the newest model lacks the key (an id being typed or
   renamed, a deleted declaration, a file that does not parse), so the request still derives (its
   focus is in that model; against the newest one it would fail with `focusNotFound`), and returns
@@ -895,7 +922,7 @@ ADR-0010's monaco-languageclient).
     |---|---|---|
     | Editor JS: every lazy chunk holding a module of `monaco-editor`, `vscode-languageserver-protocol`, `vscode-jsonrpc` or `src/features/editor/`, together | 1,100 KiB | 1,040 KiB |
     | Editor CSS: the stylesheets those chunks import | 32 KiB | 28 KiB |
-    | `working-copy.worker`: the engine's `createCompiler` (web-working-copy-worker) and `applyOperations` plus the language server (editor-language-worker) | 240 KiB (the semantic token provider and the DSL's physical statements and rules are part of it) | 235.3 KiB (with the semantic tokens); 207 KiB (plus `applyOperations` and the planners, from 193 KiB before it); 189 KiB (`createCompiler`, the renderer, `@c4visual/dsl/lsp` and `vscode-languageserver/browser`); 205 KiB (`compile` + `langium/lsp` + `vscode-languageserver/browser`; `compile` alone 156 KiB); 141 KiB (`createCompiler` + the renderer, no i18next, no language server yet) |
+    | `working-copy.worker`: the engine's `createCompiler` (web-working-copy-worker) and `applyOperations` plus the language server (editor-language-worker) | 245 KiB (241.0 KiB on the combined main branch, including the updated compiler and language server) | 241.0 KiB (combined release fixes); 235.3 KiB (with the semantic tokens); 207 KiB (plus `applyOperations` and the planners, from 193 KiB before it); 189 KiB (`createCompiler`, the renderer, `@c4visual/dsl/lsp` and `vscode-languageserver/browser`); 205 KiB (`compile` + `langium/lsp` + `vscode-languageserver/browser`; `compile` alone 156 KiB); 141 KiB (`createCompiler` + the renderer, no i18next, no language server yet) |
     | `editor.worker` (Monaco's) | 100 KiB (Monaco 0.58 bundles the `@vscode/diff` backend into its editor worker) | 97.1 KiB (Monaco 0.58.0); 90.6 KiB (Monaco 0.57.0); 91 KiB |
 
     The spike's language-server worker (151 KiB) held only the dsl and Langium's LSP services, no

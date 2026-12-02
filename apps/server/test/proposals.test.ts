@@ -1016,7 +1016,9 @@ describe("withdraw and decline", () => {
     let fixture: Fixture | undefined;
     const runner: GitRunner = {
       run: async (binary, gitDir, args, options) => {
-        if (fixture && args[0] === "update-ref" && args.some((arg) => arg.includes("proposal/1"))) {
+        const input = typeof options?.input === "string" ? options.input : "";
+        const named = [...args, input].some((arg) => arg.includes("proposal/1"));
+        if (fixture && args[0] === "update-ref" && named) {
           seen.push(await storedEventTypes(fixture, 1));
         }
         return processGitRunner.run(binary, gitDir, args, options);
@@ -1045,10 +1047,8 @@ describe("withdraw and decline", () => {
 
     const withdrawn = await service.withdraw({ principal: author, transport: "rest", number: 1 });
     expect([withdrawn.status, withdrawn.head]).toEqual(["withdrawn", first.head]);
-    expect(seen).toEqual([
-      ["created", "close_intent"],
-      ["created", "close_intent"],
-    ]);
+    // The archive ref and the branch deletion: one ref transaction, after the intent.
+    expect(seen).toEqual([["created", "close_intent"]]);
     const refs = await refsOf(fixture.server.repoPath);
     expect([...refs.keys()].filter((ref) => ref.startsWith("refs/heads/"))).toEqual([
       "refs/heads/main",

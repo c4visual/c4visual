@@ -385,7 +385,10 @@ reports, no update check, no licence check. How that is kept:
   `POST`, `PUT`, `PATCH` or `DELETE`. Another origin of the same site (a sibling subdomain of
   the company domain, another port of the host) is refused by the server: a change with a
   session cookie whose `Origin` is neither `C4V_PUBLIC_URL`'s nor the host the request came to
-  answers 403 before anything runs. There is no separate CSRF token. `/git` ignores cookies
+  answers 403 before anything runs. The sign-in routes (sign-in, sign-out, the public demo's
+  visitor session) get the same check also without a cookie, since they set or clear it; a
+  sign-out clears only a cookie the request carried. Only the OAuth endpoints MCP clients post
+  to (`/oauth/register`, `/oauth/token`, `/oauth/revoke`) take other origins. There is no separate CSRF token. `/git` ignores cookies
   altogether, and `/mcp` refuses a request whose `Origin` is not the install's own.
 - **Headers on every answer:** a Content-Security-Policy, `X-Content-Type-Options: nosniff` and
   `Referrer-Policy: same-origin`, so the app's addresses, which name systems and processes, never
@@ -491,7 +494,7 @@ The main risks, what C4visual does about each, and what stays with you.
 | MCP sign-in | A rogue client tricks a person into connecting it | Consent on every connection, naming the client and where the browser goes next; the browser goes to a client's address only after the person's allow or deny; PKCE; exact redirect addresses; read and propose at most; rotating refresh tokens | [ADR-0034](../adr/0034-mcp-oauth.md#threat-model) |
 | The map | It leaves through the mirror, the AI provider or mail | All off by default; the mirror's target and token, the AI key and the mail server with its login come from the server's environment only (the AI provider's address is fixed), so no admin session can point them at another host; the mirror sends no proposals and goes to one `https` repository; the AI gets one department and a catalog summary, after a data notice; a mail carries a proposal's title and the start of a comment, never model content, and goes only to people who may open the proposal | [Before you turn it on](git-and-mirror.md#before-you-turn-it-on), [AI assistant](ai-assistant.md), [Email notifications](email-notifications.md) |
 | The repository | A lost or damaged git volume | A daily `git bundle` of every ref, off the host. The database cannot rebuild it; the mirror holds `main`, scenarios and snapshots only | [Backup and restore](backup.md) |
-| Availability and the local admin | A huge model, many requests, a flood of sign-in attempts or password guessing | Compiles run in workers with time limits and an optional memory cap and never block the health check; request bodies are limited. Local password checks and hashing run one operation at a time with a short queue, and 10 failed password checks in 10 minutes per client address refuse further checks from that address (429) without locking the account; sign-ins and failed attempts are in the audit log. No other request rate limit | [Compiling](running.md#compiling), [The local admin](sign-in.md#the-local-admin) |
+| Availability and the local admin | A huge model, many requests, a flood of sign-in attempts or password guessing | Compiles run in workers with time limits and an optional memory cap and never block the health check; request bodies are limited, and so is their validation: a request part with more than 500 000 values is refused before it is checked (a limit of its own: an edit batch within every other limit can still exceed it, while every change set and upload within the file limit fits), lists of files are bounded, and an answer names at most 100 problems. Local password checks and hashing run one operation at a time with a short queue, and 10 failed password checks in 10 minutes per client address refuse further checks from that address (429) without locking the account; sign-ins and failed attempts are in the audit log. No other request rate limit | [Compiling](running.md#compiling), [The local admin](sign-in.md#the-local-admin) |
 
 ## Hardening checklist
 

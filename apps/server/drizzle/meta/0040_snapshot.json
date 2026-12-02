@@ -1,5 +1,5 @@
 {
-  "id": "90b89953-ced2-4766-9f44-fa61107fbf05",
+  "id": "16563a27-7e2e-4c18-8123-1c62ba53ffe0",
   "prevId": "a13794a8-7018-47f4-8dfc-a496f95a45d6",
   "version": "7",
   "dialect": "postgresql",
@@ -120,6 +120,27 @@
             },
             {
               "expression": "expires_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ai_budget_calls_interview_input": {
+          "name": "ai_budget_calls_interview_input",
+          "columns": [
+            {
+              "expression": "interview_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "estimated_input_tokens",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -1935,41 +1956,6 @@
           "value": "\"mail_outbox\".\"kind\" in ('review-requested', 'changes-requested', 'commented', 'author-replied', 'merged', 'declined', 'refreshed')"
         }
       },
-      "isRLSEnabled": false
-    },
-    "public.mail_scanned_events": {
-      "name": "mail_scanned_events",
-      "schema": "",
-      "columns": {
-        "event_id": {
-          "name": "event_id",
-          "type": "bigint",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "read_at": {
-          "name": "read_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "mail_scanned_events_event_id_proposal_events_id_fk": {
-          "name": "mail_scanned_events_event_id_proposal_events_id_fk",
-          "tableFrom": "mail_scanned_events",
-          "tableTo": "proposal_events",
-          "columnsFrom": ["event_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.oauth_clients": {

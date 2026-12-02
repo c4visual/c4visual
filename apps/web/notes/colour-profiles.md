@@ -23,14 +23,15 @@ gespeichert“ or "Keine ungespeicherten Änderungen", „Verwerfen“, „Speic
 panel, whose `overflow-hidden` would stop `sticky`) sticks to the bottom of the window while the
 draft differs from the saved colours; the router's `useBlocker` (`enableBeforeUnload` for the
 browser) and the shared `LeaveDialog` „Änderungen verwerfen?“ ask before leaving the page, opening
-another profile, „Neues Profil“ / „Duplizieren“ (which open the new one) and the bar's own „Verwerfen“ (as in the process editor, nothing brings 440 choices back; its text does not speak of leaving); renaming keeps the
-draft. A save puts the stored profile into the list query at once (`useUpdateColourProfile`), so
+another profile, „Neues Profil“ / „Duplizieren“ (which open the new one) and the bar's own „Verwerfen“ (as in the process editor, nothing brings 440 choices back; its text does not speak of leaving); renaming (any profile) keeps
+the open profile and its draft. A save puts the stored profile into the list query at once (`useUpdateColourProfile`), so
 the saved draft is no draft while the list reloads. The editor remounts per profile (`key`) for a
 fresh save state. When the admin's own active profile is not the company default, an `AdminNote`
 says which one they see, with „Dem Unternehmensstandard folgen“ (`choose(undefined)`). Dialogs
 (`colour-profile-dialogs.tsx`): "Neues Profil", "Profil duplizieren" ("<Name> (Kopie)" made
 unique by `copyName`), "Profil umbenennen" (409 → "Ein Profil mit diesem Namen gibt es schon."
-under the field) and the delete confirmation.
+under the field) and the delete confirmation; the name field gets the focus from Radix (no
+`autoFocus`, which would keep `DialogContent` from recording the opener it returns the focus to).
 
 The user's choice lives only in `preferences/colour-profile.tsx` (`ColourProfileChoiceProvider`
 in the app's provider stack, `useColourProfile()`): the preference `colourProfile` on the server
@@ -52,7 +53,8 @@ legend and the presentation's legend read them for `colouredProperty(graph)`, an
 capability map shows `ColourProfileSelect` after its „Einfärben nach“ for `property` and
 `systemProperty` only. Tests: `colour-profiles.test.tsx`
 (admin tab, read-only Standard, a colour per value, both resets, create, default, taken name,
-the save bar, the leave guard on leaving and on another profile, the note and „Dem
+the save bar, the leave guard on leaving and on another profile, a rename that keeps the
+draft, the name dialog's focus return, the note and „Dem
 Unternehmensstandard folgen“; the landscape's cards, legend, select and stored preference, the
 default entry that stores no choice and a later default; Standard's defaults on the landscape and
 in the editor; the capability map's tiles, legend and picker), `colour-palette.test.ts` (the

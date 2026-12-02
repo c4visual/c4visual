@@ -285,8 +285,22 @@
     {
       "idx": 40,
       "version": "7",
-      "when": 1796243593237,
-      "tag": "0040_mail_scanned_events",
+      "when": 1796234375460,
+      "tag": "0040_ai_budget_calls_interview_input",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1796244803697,
+      "tag": "0041_proposal_write_intents",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1796246567829,
+      "tag": "0042_mail_scanned_events",
       "breakpoints": true
     }
   ]

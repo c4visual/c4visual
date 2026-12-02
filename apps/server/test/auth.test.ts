@@ -789,8 +789,10 @@ describe("a login over plain http beside an https public URL", () => {
 
   test("warns in the log when the page's origin is plain http on another host", async () => {
     const server = await startServer({ config: { publicUrl: "https://c4visual.example.com" } });
+    // The page and the request go to the same host, over plain http.
     const response = await loginFrom(server.app, "192.168.1.20", ADMIN.password, {
       origin: "http://c4visual.lan:3000",
+      host: "c4visual.lan:3000",
     });
     expect(response.statusCode).toBe(200);
     expect(logged(server, WARNING)).toHaveLength(1);
@@ -812,7 +814,8 @@ describe("a login over plain http beside an https public URL", () => {
       server.app,
       "192.168.1.20",
       ADMIN.password,
-      origin === undefined ? {} : { origin },
+      // The request goes to the host of the page that sends it.
+      origin === undefined ? {} : { origin, host: new URL(origin).host },
     );
     expect(response.statusCode).toBe(200);
     expect(logged(server, WARNING)).toEqual([]);

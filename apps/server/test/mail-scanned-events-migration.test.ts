@@ -18,7 +18,7 @@ import { databaseBefore, type TestDatabase } from "./helpers.ts";
 
 let database: TestDatabase;
 beforeAll(async () => {
-  database = await databaseBefore("0040_mail_scanned_events");
+  database = await databaseBefore("0040_ai_budget_calls_interview_input");
 });
 afterAll(async () => {
   await database?.client.close();

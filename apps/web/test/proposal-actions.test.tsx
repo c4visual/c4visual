@@ -433,6 +433,36 @@ describe("Ablehnen", () => {
     expect(server.writes).toEqual([]);
   });
 
+  test("Escape and Abbrechen while the decline is sent keep the dialog and its reason", async () => {
+    const server = proposalServer({});
+    let release: () => void = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const { user } = await open(EXPERT, {
+      ...server,
+      routes: (request) =>
+        request.method === "POST" && request.url.endsWith("/decline")
+          ? held.then(() => server.routes(request))
+          : server.routes(request),
+    });
+
+    await user.click(button("Ablehnen") as HTMLButtonElement);
+    const dialog = await screen.findByRole("dialog");
+    const reason = within(dialog).getByLabelText("Grund") as HTMLTextAreaElement;
+    await user.type(reason, "Doppelt");
+    await user.click(within(dialog).getByRole("button", { name: "Ablehnen" }));
+    await within(dialog).findByRole("button", { name: "Wird abgelehnt …" });
+
+    await user.keyboard("{Escape}");
+    await user.click(within(dialog).getByRole("button", { name: "Abbrechen" }));
+    expect(screen.getByRole("dialog")).toBe(dialog);
+    expect(reason.value).toBe("Doppelt");
+
+    release();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
   test("closed meanwhile (409): the dialog closes, the note shows, the page reloads", async () => {
     const server = proposalServer({
       refuse: { decline: { status: 409, code: "proposal_not_open" } },

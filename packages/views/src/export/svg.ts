@@ -322,15 +322,19 @@ function edgeSvg(
 ): string {
   if (edge.layout === undefined || edge.layout.points.length < 2)
     throw new Error("Export requires every edge to be laid out");
+  // As on the canvas, a removed comparison line (a ghost) is a neutral connector whatever its
+  // kind: a removed handover is a fixed Medienbruch, not a risk. Otherwise comparison membership
+  // never changes connector severity/direction styling.
   const tone =
-    edge.severity === "error"
-      ? "error-line"
-      : edge.kind === "handover" || edge.severity === "warning"
-        ? "warning-line"
-        : edge.status.includes("manual")
-          ? "info-line"
-          : "connector";
-  // As on the canvas, comparison membership never changes connector severity/direction styling.
+    edge.change === "removed"
+      ? "connector"
+      : edge.severity === "error"
+        ? "error-line"
+        : edge.kind === "handover" || edge.severity === "warning"
+          ? "warning-line"
+          : edge.status.includes("manual")
+            ? "info-line"
+            : "connector";
   const color = p[tone];
   const flow =
     [

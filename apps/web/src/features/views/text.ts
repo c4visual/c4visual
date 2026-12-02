@@ -17,7 +17,12 @@ export function usePlainT(): Translate {
   return useCallback<Translate>((key, options) => String(plain(key, { ...options })), [plain]);
 }
 
-/** The label of a DSL value (`enums:<set>.<value>`); unknown values show as written. */
+/**
+ * The label of a DSL value (`enums:<set>.<value>`); unknown values show as written.
+ * `enums:elementKind` is keyed by DSL keyword, so a model kind reads as its keyword there (an
+ * attribute group, model kind `attributeGroup`, is a DSL `group`).
+ */
 export function enumLabel(t: Translate, set: string, value: string | number): string {
-  return t(`${set}.${value}`, { ns: "enums", defaultValue: String(value) });
+  const key = set === "elementKind" && value === "attributeGroup" ? "group" : value;
+  return t(`${set}.${key}`, { ns: "enums", defaultValue: String(value) });
 }

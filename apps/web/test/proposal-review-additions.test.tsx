@@ -101,7 +101,12 @@ describe("new element contents on proposal review", () => {
       expect(blocks[3]?.textContent).toContain("Lieferadresse");
       expect(blocks[3]?.textContent).toContain("ERP");
       expect(blocks[3]?.textContent).toContain("Vertrieb");
+      // An attribute group (model kind `attributeGroup`) reads as the DSL `group`'s label.
+      expect(blocks[3]?.querySelector("p")?.textContent).toBe(
+        locale === "de" ? "Datengruppe" : "Attribute group",
+      );
       for (const block of blocks) {
+        expect(block.textContent).not.toContain("attributeGroup");
         expect(block.textContent).not.toMatch(/element:|data:|org:|\.c4v|\{"/);
         expect(block.querySelector(".font-mono")).toBeNull();
       }

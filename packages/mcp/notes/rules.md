@@ -4,7 +4,8 @@
   compiler entry. The host supplies `compiled`/`compileOverlay`; the server runs them in workers.
 - Every tool checks permissions through `ctx.authorize` before it reads anything, exactly like
   the REST API: viewer for reads, keyuser/expert for proposals within their scope. A denied call
-  answers `forbidden` and calls no other `ctx` method.
+  (anything but `true`) answers `forbidden`; a throwing `authorize` denies as `internal_error`,
+  the error going to `onError` like every host failure. Neither calls another `ctx` method.
 - Validate tool inputs with zod (raw shapes; the SDK validates them and lists them as JSON
   Schema). Outputs are compact JSON with element keys (for follow-up calls) and a `names` map
   from key to display name; diagnostic messages and kind labels in the `ctx` locale. Keep outputs

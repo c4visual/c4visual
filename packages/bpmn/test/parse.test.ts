@@ -286,6 +286,76 @@ describe("parseBpmn", () => {
     expect(!result.ok && result.error.reason).toBe(reason);
     expect(!result.ok && result.error.message).not.toBe("");
   });
+
+  test("a sub-process's own lanes list its nodes, inside the lane it sits in", async () => {
+    const document = documentOf(
+      await parseBpmn(
+        bpmnXml(`
+          <bpmn:laneSet id="LS"><bpmn:lane id="Lane_Outer">
+            <bpmn:flowNodeRef>S</bpmn:flowNodeRef><bpmn:flowNodeRef>Sub</bpmn:flowNodeRef>
+          </bpmn:lane></bpmn:laneSet>
+          <bpmn:startEvent id="S" />
+          <bpmn:subProcess id="Sub">
+            <bpmn:laneSet id="LS_Sub">
+              <bpmn:lane id="Lane_Pruefung"><bpmn:flowNodeRef>Check</bpmn:flowNodeRef></bpmn:lane>
+              <bpmn:lane id="Lane_Freigabe"><bpmn:flowNodeRef>Approve</bpmn:flowNodeRef></bpmn:lane>
+            </bpmn:laneSet>
+            <bpmn:task id="Check" /><bpmn:task id="Approve" /><bpmn:task id="Note" />
+            <bpmn:subProcess id="Inner"><bpmn:task id="Deep" /></bpmn:subProcess>
+          </bpmn:subProcess>`),
+      ),
+    );
+    expect(document.lanes.map(({ id, parent, flowNodes }) => [id, parent, flowNodes])).toEqual([
+      ["Lane_Freigabe", "Lane_Outer", ["Approve"]],
+      ["Lane_Outer", undefined, ["S", "Sub"]],
+      ["Lane_Pruefung", "Lane_Outer", ["Check"]],
+    ]);
+    expect(
+      ["Check", "Approve", "Note", "Inner", "Deep"].map((id) => node(document.flowNodes, id)?.lane),
+    ).toEqual(["Lane_Pruefung", "Lane_Freigabe", "Lane_Outer", "Lane_Outer", "Lane_Outer"]);
+  });
+
+  test("elements nested more than 100 levels deep are refused before parsing", async () => {
+    // Root, process and 98 sub-processes: 100 levels, the task inside the last is the 101st.
+    const nested = (subProcesses: number) => {
+      const open = Array.from({ length: subProcesses }, (_, i) => `<bpmn:subProcess id="S${i}">`);
+      const close = "</bpmn:subProcess>".repeat(subProcesses);
+      return `<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="D"><bpmn:process id="P">${open.join("")}<bpmn:task id="T"></bpmn:task>${close}</bpmn:process></bpmn:definitions>`;
+    };
+    const deepest = documentOf(await parseBpmn(nested(97)));
+    expect(node(deepest.flowNodes, "T")?.subProcess).toBe("S96");
+    const refused = await parseBpmn(nested(98));
+    expect(refused.ok).toBe(false);
+    expect(!refused.ok && refused.error.reason).toBe("tooDeep");
+    // Far deeper than any parser stack: the same refusal, at once.
+    const hostile = await parseBpmn(nested(20_000));
+    expect(!hostile.ok && hostile.error.reason).toBe("tooDeep");
+  });
+
+  test("the depth counts elements only: not comments, CDATA or a quoted '/>'", async () => {
+    // `levels` elements deep: the root, the process and sub-processes named with a quoted "/>".
+    const xml = (levels: number, inside: string) => {
+      const open = Array.from(
+        { length: levels - 2 },
+        (_, i) => `<bpmn:subProcess id="S${i}" name="a/>b">`,
+      ).join("");
+      const close = "</bpmn:subProcess>".repeat(levels - 2);
+      return `<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="D"><bpmn:process id="P">${open}${inside}${close}</bpmn:process></bpmn:definitions>`;
+    };
+    const noise = `<!-- <a><b><c> --><![CDATA[<a><b>]]><?pi <a>?>`;
+    expect((await parseBpmn(xml(100, noise))).ok).toBe(true);
+    const refused = await parseBpmn(xml(101, ""));
+    expect(!refused.ok && refused.error.reason).toBe("tooDeep");
+    // An empty element is as deep written `<x/>` as `<x></x>`: both fit at level 100, neither at 101.
+    const empty = `<bpmn:task id="T" />`;
+    const openClose = `<bpmn:task id="T"></bpmn:task>`;
+    expect((await parseBpmn(xml(99, empty))).ok).toBe(true);
+    expect((await parseBpmn(xml(99, openClose))).ok).toBe(true);
+    for (const inside of [empty, openClose]) {
+      const result = await parseBpmn(xml(100, inside));
+      expect(!result.ok && result.error.reason, inside).toBe("tooDeep");
+    }
+  });
 });
 
 describe("parseBpmnFiles", () => {

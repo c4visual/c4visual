@@ -22,12 +22,17 @@ export interface Message {
 /** The CLI texts of one language. */
 export interface Messages {
   readonly locale: Locale;
+  /**
+   * A CLI text. With a numeric `count` param, as i18next resolves plurals: `<key>_one` for 1,
+   * `<key>_other` otherwise, where the key has it, else `<key>` itself.
+   */
   text(key: CliMessageKey, params?: MessageParams): string;
   /** `<key>_one` for 1, `<key>_other` otherwise (enough for German and English), with `count`. */
   count(key: CliCountKey, count: number): string;
   /**
    * Any text of the `ui` namespace, for the texts the CLI shares with the web app (the import's
    * row actions, issues and notes, `import.*`; a planner's refusal, `edit.errors.invalid.*`).
+   * Plurals as `text`: the web app passes the same params to i18next.
    */
   ui(key: ResourceKey<"ui">, params?: MessageParams): string;
   /** The severity label (`ui:diagnostics.severity.*`): Fehler / Warnung / Hinweis. */
@@ -38,8 +43,8 @@ export function messagesFor(locale: Locale): Messages {
   const ui = getResources(locale, "ui");
   return {
     locale,
-    text: (key, params = {}) => interpolate(lookup(ui, key), params),
-    ui: (key, params = {}) => interpolate(lookup(ui, key), params),
+    text: (key, params = {}) => interpolate(pluralLookup(ui, key, params), params),
+    ui: (key, params = {}) => interpolate(pluralLookup(ui, key, params), params),
     count: (key, count) =>
       interpolate(lookup(ui, `${key}_${count === 1 ? "one" : "other"}`), { count }),
     severity: (severity) => ui.diagnostics.severity[severity],
@@ -53,7 +58,24 @@ export function interpolate(template: string, params: MessageParams): string {
   );
 }
 
+/**
+ * i18next's lookup order for German and English: with a numeric `count`, `<key>_one` (1) or
+ * `<key>_other` first, then `<key>`; a key with no text reads as itself.
+ */
+function pluralLookup(tree: unknown, key: string, params: MessageParams): string {
+  const { count } = params;
+  if (typeof count === "number") {
+    const plural = find(tree, `${key}_${count === 1 ? "one" : "other"}`);
+    if (plural !== undefined) return plural;
+  }
+  return lookup(tree, key);
+}
+
 function lookup(tree: unknown, key: string): string {
+  return find(tree, key) ?? key;
+}
+
+function find(tree: unknown, key: string): string | undefined {
   let node = tree;
   for (const segment of key.split(".")) {
     node =
@@ -61,5 +83,5 @@ function lookup(tree: unknown, key: string): string {
         ? (node as Record<string, unknown>)[segment]
         : undefined;
   }
-  return typeof node === "string" ? node : key;
+  return typeof node === "string" ? node : undefined;
 }

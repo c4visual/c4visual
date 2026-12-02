@@ -15,3 +15,7 @@ shapes and the department rule;
 operation per variant; `test/scenarios.test.ts` the scenario routes, slug, sources, archive ref and answers;
 `test/compare.test.ts` the compare query (the `fork` default), answer and route;
 `test/index.test.ts` pins the exports.
+`test/request-limits.test.ts` pins the request bounds: a part over `REQUEST_VALUES_MAX` values is
+one root issue, the largest configurable upload fits, at most `REQUEST_ISSUES_MAX` issues with
+`issueCount`, and one issue (none per item) for a list over `FILE_CHANGES_MAX` and a record over
+its bound.

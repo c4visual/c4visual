@@ -1,5 +1,6 @@
 import {
   CLIENT_ORIGINS,
+  CommentBody,
   CommentParams,
   CommitToProposalRequest,
   CreateCommentRequest,
@@ -22,6 +23,7 @@ import {
   ProposalActivity,
   ProposalComment,
   ProposalCommentsResponse,
+  ProposalDescription,
   ProposalDetail,
   ProposalEvent,
   ProposalListItem,
@@ -706,4 +708,28 @@ test("proposal details retain strict summary-only operation batches and old file
     ProposalDetail.safeParse({ ...detail, operations: [{ ...batch, extraPaths: ["../secret"] }] })
       .success,
   ).toBe(false);
+});
+
+describe("texts stored in PostgreSQL and git refuse NUL", () => {
+  // PostgreSQL text columns and git messages hold no NUL: refused before anything is written,
+  // as `SnapshotNote` and the interview briefing do.
+  const nul = "Doppelt\u0000";
+  const heads = { expectedHead: "a".repeat(40), expectedTargetHead: "b".repeat(40) };
+
+  test("title, description, comment, decline reason and commit message", () => {
+    expect(ProposalTitle.safeParse(nul).success).toBe(false);
+    expect(ProposalDescription.safeParse(nul).success).toBe(false);
+    expect(CommentBody.safeParse(nul).success).toBe(false);
+    expect(DeclineProposalRequest.safeParse({ reason: nul }).success).toBe(false);
+    expect(MergeProposalRequest.safeParse({ ...heads, message: nul }).success).toBe(false);
+    expect(MergeProposalRequest.safeParse({ ...heads, message: "Doppelt" }).success).toBe(true);
+  });
+
+  test("line breaks and tabs stay as written", () => {
+    expect(ProposalDescription.parse("Zeile 1\r\nZeile 2\t")).toBe("Zeile 1\r\nZeile 2\t");
+    expect(CommentBody.parse("Siehe\nunten")).toBe("Siehe\nunten");
+    expect(DeclineProposalRequest.parse({ reason: "Doppelt\nsiehe #6" }).reason).toBe(
+      "Doppelt\nsiehe #6",
+    );
+  });
 });

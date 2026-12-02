@@ -4,6 +4,7 @@ import {
   elementsOfKind,
   type Process,
   type ProcessKey,
+  type StepFlow,
   type StepSequence,
   type StepSequences,
 } from "@c4visual/model";
@@ -15,22 +16,32 @@ import {
  */
 export function stepSequencesOf(model: CompanyModel, files: BpmnFiles): StepSequences {
   const sequences: Record<ProcessKey, StepSequence> = {};
+  // Order and flow graph once per file, shared by every process that names it.
+  const graphs = new Map<string, { order: readonly string[]; flow: StepFlow }>();
   for (const process of elementsOfKind(model, "process")) {
     if (process.bpmnFile === undefined) continue;
     const parsed = files.get(process.bpmnFile);
-    if (parsed?.ok) sequences[process.key] = stepSequence(process, parsed.document);
+    if (!parsed?.ok) continue;
+    let graph = graphs.get(process.bpmnFile);
+    if (graph === undefined) {
+      graph = { order: stepOrder(parsed.document), flow: flowGraph(parsed.document) };
+      graphs.set(process.bpmnFile, graph);
+    }
+    const lanes = lanesOf(process, parsed.document);
+    sequences[process.key] = { order: graph.order, lanes, flow: graph.flow };
   }
   return sequences;
 }
 
 /**
- * `order`: every flow node of the file, in `stepOrder` (all pools), the display order. `flow`: the
- * file's `flowGraph`, which the handovers follow (spec §13, ADR-0030). `lanes`: per flow node, the
- * closest lane the process maps with a `lane` statement, looking at the node's innermost lane,
- * then its enclosing lanes, then its pool (participant). A node in no mapped lane gets its
- * innermost lane, else its pool; a node in neither has no entry. Keys in flow-node id order.
+ * A process's sequence: `order`, every flow node of the file in `stepOrder` (all pools), the
+ * display order; `flow`, the file's `flowGraph`, which the handovers follow (spec §13, ADR-0030);
+ * both computed once per file and shared. `lanes` (this function): per flow node, the closest lane
+ * the process maps with a `lane` statement, looking at the node's innermost lane, then its
+ * enclosing lanes, then its pool (participant). A node in no mapped lane gets its innermost lane,
+ * else its pool; a node in neither has no entry. Keys in flow-node id order.
  */
-function stepSequence(process: Process, document: BpmnDocument): StepSequence {
+function lanesOf(process: Process, document: BpmnDocument): Record<string, string> {
   const mapped = new Set(process.lanes.map((lane) => lane.id));
   const parentLane = new Map(document.lanes.map((lane) => [lane.id, lane.parent]));
   const pool = new Map(document.processes.map((bpmnProcess) => [bpmnProcess.id, bpmnProcess]));
@@ -47,5 +58,5 @@ function stepSequence(process: Process, document: BpmnDocument): StepSequence {
     const lane = candidates.find((id) => mapped.has(id)) ?? candidates[0];
     if (lane !== undefined) lanes[node.id] = lane;
   }
-  return { order: stepOrder(document), lanes, flow: flowGraph(document) };
+  return lanes;
 }

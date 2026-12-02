@@ -2,6 +2,7 @@ import {
   ROUTES as API,
   INTERVIEW_NOTICE_VERSION,
   type InterviewSessionResponse,
+  type InterviewStatus,
 } from "@c4visual/api-contract";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyRequest } from "fastify";
@@ -20,6 +21,9 @@ import { interviews } from "../db/schema.ts";
 import { ApiProblem } from "../errors.ts";
 import type { ModelService } from "../model/model-service.ts";
 import { addContractRoute } from "./descriptors.ts";
+
+/** The statuses whose disclosure read can return a session, the only ones that show a budget. */
+const STARTED: readonly InterviewStatus[] = ["active", "paused", "confirmed", "submitting"];
 
 export function registerInterviewSessionRoutes(
   app: FastifyInstance,
@@ -69,7 +73,18 @@ export function registerInterviewSessionRoutes(
       deps.defaultModel,
       deps.now?.(),
     );
-    // Last disclosure read follows the availability await. A cancelled/expired snapshot is never
+    // The budget needs only the identity and the settings: read before the disclosure read, and
+    // dropped below when that read returns no session. A not yet started or ended interview
+    // (an idle tab polls those too) shows no budget, so it runs no budget query.
+    const budgetState = STARTED.includes(snapshot.interview.status)
+      ? await interviewBudgetState(
+          deps.db,
+          snapshot.interview.id,
+          availability.settings,
+          deps.now?.(),
+        )
+      : undefined;
+    // Last disclosure read follows every other await. A cancelled/expired snapshot is never
     // made readable by an unrelated architecture role or another invitation's grant.
     const current = await deps.sessions.readForAuthenticatedParticipant(
       snapshot.interview.id,
@@ -77,15 +92,7 @@ export function registerInterviewSessionRoutes(
       loginSessionHash(request),
     );
     const row = current.session;
-    const budget =
-      row === null
-        ? undefined
-        : await interviewBudgetState(
-            deps.db,
-            snapshot.interview.id,
-            availability.settings,
-            deps.now?.(),
-          );
+    const budget = row === null ? undefined : budgetState;
     return {
       invitation: invitationOut(current.interview),
       aiAvailable: availability.aiAvailable,

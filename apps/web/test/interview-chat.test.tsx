@@ -12,6 +12,7 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import { expect, test } from "vitest";
 import { retryPreviewOnce } from "../src/features/interviews/chat-workspace";
 import { participantKey } from "../src/features/interviews/participant-queries";
+import { interviewReviewProblem } from "../src/features/interviews/use-review";
 import { ApiRequestError } from "../src/lib/api";
 import { json, renderApp, session } from "./helpers";
 import {
@@ -48,12 +49,14 @@ async function setup(
     locale?: "de" | "en";
     initiallyPending?: boolean;
     workerProblem?: "overloaded" | "execution_timeout";
-    correctionProblem?: "refused" | "lost";
+    correctionProblem?: "refused" | "lost" | "compile";
     /** Answers of the first preview reads, before the real preview. */
     previewFailures?: readonly ("retryable" | "forbidden")[];
     /** An empty conversation the assistant may open. */
     opening?: boolean;
     budget?: InterviewBudgetState;
+    /** The turn is refused at admission by the budget, before its text is saved. */
+    admissionBudget?: boolean;
   } = {},
 ) {
   const requests: { path: string; method: string; body: unknown }[] = [];
@@ -179,6 +182,12 @@ async function setup(
         const body = CorrectInterviewDraftRequest.parse(request.body);
         const prior = corrections.get(body.requestId);
         if (prior) return json(200, prior);
+        if (options.correctionProblem === "compile")
+          return json(422, {
+            code: "compile_errors",
+            message: "PRIVATE_COMPILE_CANARY",
+            details: { introduced: [] },
+          });
         if (options.correctionProblem === "refused")
           return json(422, {
             code: "invalid_edit",
@@ -247,6 +256,34 @@ data: ${JSON.stringify(event)}
               revision: state.revision,
               turnRevision: state.revision,
               outcome: "complete",
+            }),
+          { headers: { "content-type": "text/event-stream" } },
+        );
+      }
+      if (path === `${PREFIX}/turn` && options.admissionBudget) {
+        const body = request.body as InterviewTurnRequest;
+        const identity = {
+          interviewId: ID,
+          requestId: body.requestId,
+          turnId: "00000000-0000-4000-8000-000000000019",
+        };
+        const frame = (event: InterviewStreamEvent) =>
+          `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`;
+        state = {
+          ...state,
+          budget: { usedTokens: 990, limitTokens: 1000, nextCallTokens: 100, blocked: "interview" },
+        };
+        return new Response(
+          frame({ ...identity, type: "started", sequence: 0, revision: body.revision }) +
+            frame({
+              ...identity,
+              type: "complete",
+              sequence: 1,
+              revision: state.revision,
+              turnRevision: state.revision,
+              outcome: "stopped",
+              reason: "budget_exhausted",
+              budgetScope: "interview",
             }),
           { headers: { "content-type": "text/event-stream" } },
         );
@@ -497,6 +534,15 @@ data: ${JSON.stringify(event)}
     generation: () => {
       state = { ...state, generation: state.generation + 1 };
     },
+    /** An administrator raised the limit: the session's budget no longer blocks. */
+    raiseBudget: () => {
+      state = {
+        ...state,
+        budget: { usedTokens: 990, limitTokens: 5000, nextCallTokens: 100, blocked: null },
+      };
+    },
+    corrections: () =>
+      requests.filter((request) => request.path === `${PREFIX}/draft` && request.method === "POST"),
   };
 }
 
@@ -769,16 +815,17 @@ test("unsent local answers must be resolved before reviewing the frozen summary"
 test("a planner refusal stays beside the actual system field without replacing the accepted preview", async () => {
   const app = await setup({ correctionProblem: "refused" });
   await app.own();
-  await app.user.click(screen.getByRole("button", { name: "Edit Capture order" }));
+  // A usage: the refusal names its system, and only a changed field is sent.
+  await app.user.click(screen.getByRole("button", { name: "Edit Clerk · ERP" }));
   const dialog = await screen.findByRole("dialog", { name: "Correct draft entry" });
-  const field = within(dialog).getByRole("textbox", { name: "Name" });
   const system = within(dialog).getByRole("combobox", { name: "System" });
-  await app.user.clear(field);
-  await app.user.type(field, "Proposed name");
+  const purpose = within(dialog).getByRole("textbox", { name: "What is it used for?" });
+  await app.user.clear(purpose);
+  await app.user.type(purpose, "Proposed purpose");
   await app.user.click(within(dialog).getByRole("button", { name: "Check and apply correction" }));
   await within(dialog).findByRole("alert");
   expect(system.getAttribute("aria-invalid")).toBe("true");
-  expect((field as HTMLInputElement).value).toBe("Proposed name");
+  expect((purpose as HTMLInputElement).value).toBe("Proposed purpose");
   expect(screen.getByRole("heading", { name: "Clerk", hidden: true })).toBeTruthy();
   expect(document.body.textContent).not.toContain("PRIVATE_REFUSAL_CANARY");
 });
@@ -910,4 +957,156 @@ test("a budget that refuses the next answer says so and sends nothing", async ()
   await app.user.keyboard("{Control>}{Enter}{/Control}");
   expect(app.requests.filter((request) => request.path.endsWith("/turn"))).toHaveLength(0);
   expect(screen.queryByText("Budget almost used up.")).toBeNull();
+});
+
+test("a step of a process with a diagram sends only the changed system, never its drawn label", async () => {
+  const app = await setup();
+  await app.own();
+  await app.user.click(screen.getByRole("button", { name: "Edit Capture order" }));
+  const dialog = await screen.findByRole("dialog", { name: "Correct draft entry" });
+  const name = within(dialog).getByRole("textbox", { name: "Name" }) as HTMLInputElement;
+  expect(name.value).toBe("Capture order");
+  expect(name.readOnly).toBe(true);
+  expect(name.getAttribute("aria-describedby")).toBeTruthy();
+  expect(within(dialog).getByText(/name comes from the process diagram/)).toBeTruthy();
+  await app.user.selectOptions(within(dialog).getByRole("combobox", { name: "System" }), "");
+  await app.user.click(within(dialog).getByRole("button", { name: "Check and apply correction" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(app.corrections().map((request) => request.body)).toMatchObject([
+    {
+      operations: [{ op: "linkStep", process: "process:fulfil", step: "Capture", system: null }],
+    },
+  ]);
+  const [operation] =
+    (app.corrections()[0]?.body as { operations: object[] } | undefined)?.operations ?? [];
+  expect(Object.keys(operation ?? {}).sort()).toEqual(["op", "process", "step", "system"]);
+});
+
+test("a step without a diagram sends its new name alone; a cleared name is marked, not sent", async () => {
+  const app = await setup();
+  await app.own();
+  await app.user.click(screen.getByRole("button", { name: "Edit Capture" }));
+  const dialog = await screen.findByRole("dialog", { name: "Correct draft entry" });
+  const name = within(dialog).getByRole("textbox", { name: "Name" }) as HTMLInputElement;
+  expect(name.readOnly).toBe(false);
+  await app.user.clear(name);
+  await app.user.click(within(dialog).getByRole("button", { name: "Check and apply correction" }));
+  expect((await within(dialog).findByRole("alert")).textContent).toBe(
+    "Check the highlighted fields.",
+  );
+  expect(name.getAttribute("aria-invalid")).toBe("true");
+  expect(app.corrections()).toHaveLength(0);
+  await app.user.type(name, "Capture items");
+  await app.user.click(within(dialog).getByRole("button", { name: "Check and apply correction" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(app.corrections().map((request) => request.body)).toMatchObject([
+    {
+      operations: [
+        { op: "linkStep", process: "process:check", step: "capture", name: "Capture items" },
+      ],
+    },
+  ]);
+  const [operation] =
+    (app.corrections()[0]?.body as { operations: object[] } | undefined)?.operations ?? [];
+  expect(Object.keys(operation ?? {}).sort()).toEqual(["name", "op", "process", "step"]);
+});
+
+test("Check and apply without a change says so and marks no field", async () => {
+  const app = await setup();
+  await app.own();
+  for (const entry of ["Edit Clerk", "Edit Capture order"]) {
+    await app.user.click(screen.getByRole("button", { name: entry }));
+    const dialog = await screen.findByRole("dialog", { name: "Correct draft entry" });
+    await app.user.click(
+      within(dialog).getByRole("button", { name: "Check and apply correction" }),
+    );
+    expect((await within(dialog).findByRole("status")).textContent).toBe(
+      "You have not changed anything. Change a field or close the form.",
+    );
+    expect(within(dialog).queryByRole("alert")).toBeNull();
+    expect(dialog.querySelector('[aria-invalid="true"]')).toBeNull();
+    await app.user.click(within(dialog).getByRole("button", { name: "Back" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  }
+  expect(app.corrections()).toHaveLength(0);
+});
+
+test("a correction refused for new errors says so instead of a generic failure", async () => {
+  const app = await setup({ correctionProblem: "compile" });
+  await app.own();
+  await app.user.click(screen.getByRole("button", { name: "Edit Capture order" }));
+  const dialog = await screen.findByRole("dialog", { name: "Correct draft entry" });
+  await app.user.selectOptions(within(dialog).getByRole("combobox", { name: "System" }), "");
+  await app.user.click(within(dialog).getByRole("button", { name: "Check and apply correction" }));
+  expect((await within(dialog).findByRole("alert")).textContent).toBe(
+    "The change brings new errors and is not accepted like this.",
+  );
+  expect(document.body.textContent).not.toContain("PRIVATE_COMPILE_CANARY");
+});
+
+test("with AI off the draft offers no corrections and says why", async () => {
+  const app = await setup({ ai: false });
+  await app.own();
+  await screen.findByRole("heading", { name: "Clerk" });
+  expect(screen.queryByRole("button", { name: "Edit Clerk" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Edit Capture order" })).toBeNull();
+  expect(
+    screen.getByText(
+      "Corrections to the draft are possible only in a running interview while the AI assistant is available.",
+    ),
+  ).toBeTruthy();
+});
+
+test("a correction refused because the assistant is off names that", () => {
+  for (const reason of ["disabled", "missing_key"])
+    expect(
+      interviewReviewProblem(
+        new ApiRequestError("service_unavailable", 503, "unavailable", { reason }),
+      ),
+    ).toBe("interview.participant.unavailable");
+  expect(
+    interviewReviewProblem(
+      new ApiRequestError("service_unavailable", 503, "unavailable", { reason: "overloaded" }),
+    ),
+  ).toBe("interview.confirmation.overloaded");
+});
+
+test("another writer during a reconfirmation returns to the conversation", async () => {
+  const app = await setup({ mode: "changed" });
+  await app.user.click(await app.review());
+  await app.user.click(screen.getByRole("button", { name: "Send proposal" }));
+  await screen.findByText(/proposed result was recalculated/);
+  app.generation();
+  await act(() =>
+    app.queryClient.invalidateQueries({ queryKey: [...participantKey(USER, ID), "session"] }),
+  );
+  await waitFor(() => expect(screen.queryByRole("checkbox")).toBeNull());
+  expect(screen.getByText("Historische Antwort auf Deutsch")).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Clerk" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Review summary" })).toBeTruthy();
+  expect(app.submissions()).toBe(1);
+});
+
+test("a budget stop before the text was saved ends once a later read finds the limit raised", async () => {
+  const app = await setup({ admissionBudget: true });
+  await app.own();
+  const field = screen.getByRole("textbox", { name: "Your answer" }) as HTMLTextAreaElement;
+  await app.user.type(field, "One more answer.");
+  await app.user.click(screen.getByRole("button", { name: /^Send$/ }));
+  await screen.findByRole("heading", { name: "This interview has reached its usage limit" });
+  await waitFor(() => expect(field.value).toBe("One more answer."));
+  expect((screen.getByRole("button", { name: /^Send$/ }) as HTMLButtonElement).disabled).toBe(true);
+  app.raiseBudget();
+  await act(() =>
+    app.queryClient.invalidateQueries({ queryKey: [...participantKey(USER, ID), "session"] }),
+  );
+  await waitFor(() =>
+    expect(
+      screen.queryByRole("heading", { name: "This interview has reached its usage limit" }),
+    ).toBeNull(),
+  );
+  expect((screen.getByRole("button", { name: /^Send$/ }) as HTMLButtonElement).disabled).toBe(
+    false,
+  );
+  expect(field.value).toBe("One more answer.");
 });

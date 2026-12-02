@@ -1,6 +1,6 @@
 import { is } from "bpmn-js/lib/util/ModelUtil";
 import type { BpmnDiagramNode, BpmnElementKind } from "./overlay-model";
-import type { ElementRegistryService, ViewerElement } from "./viewer-services";
+import type { CanvasService, ElementRegistryService, ViewerElement } from "./viewer-services";
 
 /** Business object fields read here (bpmn-moddle elements are untyped). */
 interface FlowNodeObject {
@@ -36,30 +36,48 @@ export function diagramNodes(
 }
 
 /**
- * The first task of the diagram, where a start below the readable minimum begins (BpmnView and
- * the modeler): the leftmost, then the topmost, then the smallest id. `undefined` without
- * tasks.
+ * The first task of the plane shown now, where a start below the readable minimum begins
+ * (BpmnView and the modeler): the leftmost, then the topmost, then the smallest id. Tasks of
+ * other planes (inside a collapsed sub-process) have coordinates of their own and are left out.
+ * `undefined` without tasks on the shown plane.
  */
-export function firstTask(registry: ElementRegistryService): BpmnDiagramNode | undefined {
+export function firstTask(
+  registry: ElementRegistryService,
+  canvas: Pick<CanvasService, "findRoot" | "getRootElement">,
+): BpmnDiagramNode | undefined {
+  const shown = canvas.getRootElement();
   return diagramNodes(registry)
-    .filter((node) => node.task)
+    .filter((node) => node.task && canvas.findRoot(node.id) === shown)
     .sort((a, b) => a.x - b.x || a.y - b.y || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))[0];
 }
 
 /** Participants and lanes: drawn on the lane background. */
 export function isLaneShape(element: ViewerElement): boolean {
-  return element.type !== "label" && (is(element, "bpmn:Participant") || is(element, "bpmn:Lane"));
-}
-
-/** Shapes of flow nodes (tasks, events, gateways, sub-processes), not their external labels. */
-export function isFlowNodeShape(element: ViewerElement): boolean {
-  // External labels share the business object of their flow node.
   return (
     element.type !== "label" &&
+    !isRoot(element) &&
+    (is(element, "bpmn:Participant") || is(element, "bpmn:Lane"))
+  );
+}
+
+/**
+ * Shapes of flow nodes (tasks, events, gateways, sub-processes), not their external labels and
+ * not the invisible root (`<id>_plane`) of a collapsed sub-process's plane.
+ */
+export function isFlowNodeShape(element: ViewerElement): boolean {
+  // External labels share the business object of their flow node, and so does a plane's root.
+  return (
+    element.type !== "label" &&
+    !isRoot(element) &&
     element.waypoints === undefined &&
     element.businessObject !== undefined &&
     is(element, "bpmn:FlowNode")
   );
+}
+
+/** A root (plane): diagram-js's own test, an element without a parent. */
+function isRoot(element: ViewerElement): boolean {
+  return element.parent === undefined || element.parent === null;
 }
 
 function kindOf(element: ViewerElement): BpmnElementKind {

@@ -200,7 +200,7 @@ test("publisher traverses short pages until an empty page and rejects a later dr
     requireNoGitHubRelease("fixture/repo", "v1.2.3", token, mock.fetcher, { includeDrafts: true }),
   ).rejects.toThrow(/already exists/);
   expect(mock.calls[2].url).toBe(
-    "https://api.github.com/repos/fixture/repo/releases?per_page=100&page=2",
+    "https://api.github.com/repos/fixture/repo/releases?per_page=10&page=2",
   );
 });
 
@@ -225,7 +225,7 @@ test("publisher refuses malformed, unauthorized, repeated or incomplete release 
     { status: 200, body: {} },
     { status: 200, body: [{ id: 1, tag_name: "v1.2.2" }] },
     { status: 200, body: [released(0)] },
-    { status: 200, body: Array.from({ length: 101 }, (_, n) => released(n + 1)) },
+    { status: 200, body: Array.from({ length: 11 }, (_, n) => released(n + 1)) },
     new Error("fictional offline"),
   ]) {
     const mock = sequence(missingRelease, response);
@@ -248,7 +248,7 @@ test("publisher refuses malformed, unauthorized, repeated or incomplete release 
   ).rejects.toThrow(/pagination/);
   const incomplete = sequence(
     missingRelease,
-    ...Array.from({ length: 100 }, (_, n) => ({ status: 200, body: [released(n + 1)] })),
+    ...Array.from({ length: 1000 }, (_, n) => ({ status: 200, body: [released(n + 1)] })),
   );
   await expect(
     requireNoGitHubRelease("fixture/repo", "v1.2.3", token, incomplete.fetcher, {
@@ -259,8 +259,8 @@ test("publisher refuses malformed, unauthorized, repeated or incomplete release 
 
 test("publisher refuses uncertain pagination without following remote links", async () => {
   for (const link of [
-    '<https://api.github.com/repos/fixture/repo/releases?per_page=100&page=2>; rel="next"',
-    '<https://untrusted.invalid/releases?per_page=100&page=2>; rel="next"',
+    '<https://api.github.com/repos/fixture/repo/releases?per_page=10&page=2>; rel="next"',
+    '<https://untrusted.invalid/releases?per_page=10&page=2>; rel="next"',
     "malformed",
   ]) {
     const mock = sequence(missingRelease, { status: 200, body: [], link });
@@ -276,12 +276,12 @@ test("publisher refuses uncertain pagination without following remote links", as
     {
       status: 200,
       body: [released(1)],
-      link: '<https://api.github.com/repos/fixture/repo/releases?per_page=100&page=2>; rel="next"',
+      link: '<https://api.github.com/repos/fixture/repo/releases?per_page=10&page=2>; rel="next"',
     },
     {
       status: 200,
       body: [],
-      link: '<https://api.github.com/repos/fixture/repo/releases?per_page=100&page=1>; rel="prev"',
+      link: '<https://api.github.com/repos/fixture/repo/releases?per_page=10&page=1>; rel="prev"',
     },
   );
   await expect(
@@ -292,7 +292,7 @@ test("publisher refuses uncertain pagination without following remote links", as
 test("publisher accepts GitHub's pagination links by repository id", async () => {
   // GitHub's own form: one release on page 1, then an empty page that links back.
   const byId = (page, rel) =>
-    `<https://api.github.com/repositories/1123581321/releases?per_page=100&page=${page}>; rel="${rel}"`;
+    `<https://api.github.com/repositories/1123581321/releases?per_page=10&page=${page}>; rel="${rel}"`;
   const mock = sequence(
     missingRelease,
     { status: 200, body: [released(1)] },
@@ -309,7 +309,7 @@ test("publisher accepts GitHub's pagination links by repository id", async () =>
     const bad = sequence(missingRelease, {
       status: 200,
       body: [],
-      link: `<https://api.github.com${path}?per_page=100&page=1>; rel="prev"`,
+      link: `<https://api.github.com${path}?per_page=10&page=1>; rel="prev"`,
     });
     await expect(
       requireNoGitHubRelease("fixture/repo", "v1.2.3", token, bad.fetcher, { includeDrafts: true }),
@@ -327,4 +327,37 @@ test("publisher also refuses an exact pending prerelease tag", async () => {
       includeDrafts: true,
     }),
   ).rejects.toThrow(/already exists/);
+});
+
+test("publisher reads a history of full-size releases page by page", async () => {
+  // GitHub's list repeats notes and assets per entry; a full page must still be read.
+  const full = (id) => ({
+    ...released(id),
+    body: "n".repeat(20_000),
+    assets: Array.from({ length: 14 }, (_, n) => ({
+      id: n + 1,
+      uploader: { login: "x".repeat(900) },
+    })),
+  });
+  const mock = sequence(
+    missingRelease,
+    { status: 200, body: Array.from({ length: 10 }, (_, n) => full(n + 1)) },
+    { status: 200, body: Array.from({ length: 10 }, (_, n) => full(n + 11)) },
+    { status: 200, body: [] },
+  );
+  await expect(
+    requireNoGitHubRelease("fixture/repo", "v1.2.3", token, mock.fetcher, { includeDrafts: true }),
+  ).resolves.toEqual({ githubReleaseAbsent: true, draftsChecked: true });
+  expect(mock.calls.slice(1).map((call) => new URL(call.url).searchParams.get("per_page"))).toEqual(
+    ["10", "10", "10"],
+  );
+  const oversized = sequence(missingRelease, {
+    status: 200,
+    raw: JSON.stringify([{ ...released(1), body: "n".repeat(5 * 1024 * 1024) }]),
+  });
+  await expect(
+    requireNoGitHubRelease("fixture/repo", "v1.2.3", token, oversized.fetcher, {
+      includeDrafts: true,
+    }),
+  ).rejects.toThrow(/larger than/);
 });

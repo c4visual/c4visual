@@ -1,4 +1,5 @@
 import { MAIL_VARIABLES, type MailState, type MailStatusResponse } from "@c4visual/api-contract";
+import type { Locale } from "@c4visual/i18n";
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { Trans, useTranslation } from "react-i18next";
@@ -6,12 +7,15 @@ import { Button } from "../../components/ui/button";
 import { useLocale } from "../../i18n/use-locale";
 import { ApiRequestError } from "../../lib/api";
 import { isForbidden } from "../../lib/auth";
+import { docsUrl } from "../../lib/help";
 import { formatDateTime } from "../account/api-tokens";
 import { Chip, Panel, PanelMessage } from "../views/ui/panel";
 import { AdminNote, AdminPage, useIsAdmin, useReloadSessionWhenForbidden } from "./admin-page";
 import { mailStatusQuery, useSendTestMail } from "./mail-query";
 
-const GUIDE = "https://github.com/c4visual/c4visual/blob/main/docs/operate/email-notifications.md";
+// The installed guide in the reader's language, as a literal that scripts/docs.test.mjs checks.
+const guide = (locale: Locale) =>
+  docsUrl(locale === "de" ? "de/operate/email-notifications" : "operate/email-notifications");
 const MONO = "break-all font-mono text-xs";
 
 const STATE_LABELS = {
@@ -139,6 +143,7 @@ function MailStatusPanel({ status }: { readonly status: MailStatusResponse }) {
 /** "E-Mail ist aus." with the variables still to set, and the guide link. */
 function OffNote({ status }: { readonly status: MailStatusResponse }) {
   const { t } = useTranslation();
+  const { locale } = useLocale();
   const urlMissing = status.missing.includes(MAIL_VARIABLES.url);
   const fromMissing = status.missing.includes(MAIL_VARIABLES.from);
   const key =
@@ -152,7 +157,9 @@ function OffNote({ status }: { readonly status: MailStatusResponse }) {
       role="status"
       action={
         <Button asChild>
-          <a href={GUIDE}>{t("admin.mail.guide")}</a>
+          <a href={guide(locale)} target="_blank" rel="noopener noreferrer">
+            {t("admin.mail.guide")}
+          </a>
         </Button>
       }
     >

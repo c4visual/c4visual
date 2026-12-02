@@ -421,7 +421,10 @@ function refWhat(entry: AuditEntry): AuditWhat {
 
 /**
  * STAND of a ref update: the ref (linked while it exists), the commit before (`null`: the ref was
- * created, "neu") and after (`null`: deleted). `undefined` for the other events ("–").
+ * created, "neu") and after (`null`: deleted). `undefined` for the other events ("–"). The ref
+ * exists while `refs`, the names of the refs there are now, lists it: a proposal's branch is gone
+ * once the proposal is closed, a scenario once deleted, though the events before still name it.
+ * Without the list (loading, failed) the event alone decides: not after it deleted the ref.
  */
 export interface AuditCommits {
   readonly ref: string;
@@ -430,9 +433,13 @@ export interface AuditCommits {
   readonly new: string | null;
 }
 
-export function auditCommits(entry: AuditEntry): AuditCommits | undefined {
+export function auditCommits(
+  entry: AuditEntry,
+  refs?: ReadonlySet<string>,
+): AuditCommits | undefined {
   if (entry.type !== "ref-update" || entry.ref === null) return undefined;
-  return { ref: entry.ref, exists: entry.new !== null, old: entry.old, new: entry.new };
+  const exists = entry.new !== null && (refs === undefined || refs.has(entry.ref));
+  return { ref: entry.ref, exists, old: entry.old, new: entry.new };
 }
 
 /** The changed paths of a ref update ("3 Dateien") and how many were not stored ("und 14 weitere"). */

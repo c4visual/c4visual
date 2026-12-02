@@ -32,7 +32,7 @@ import {
 import { type AstNode, GrammarUtils } from "langium";
 import type { Diagnostic, SourceRange } from "./diagnostic.js";
 import * as ast from "./generated/ast.js";
-import { closestCandidate, editDistance } from "./suggestions.js";
+import { boundedEditDistance, closestCandidate } from "./suggestions.js";
 
 const UNKNOWN_VALUE = "C4V-VAL-001";
 const UNKNOWN_SYSTEM_CATEGORY = "C4V-VAL-002";
@@ -230,7 +230,9 @@ export function closestAllowedValue(
 ): string | undefined {
   const suggestion = closestCandidate(written, values);
   return suggestion !== undefined &&
-    editDistance(written.toLowerCase(), suggestion.toLowerCase()) < written.length
+    // Bounded: only whether it stays below the written length matters.
+    boundedEditDistance(written.toLowerCase(), suggestion.toLowerCase(), written.length - 1) <
+      written.length
     ? suggestion
     : undefined;
 }

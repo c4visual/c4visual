@@ -1,7 +1,7 @@
-import { factAvailableIn, measureFacts } from "../../analysis/semantic-model";
+import { factAvailableIn, factsOfMeasures } from "../../analysis/semantic-model";
 import { systemOf } from "../../analysis/system-of";
 import { compareDiagnostics, type Diagnostic } from "../../diagnostic";
-import { compareElementKeys, type DataKey, type LandscapeKey } from "../../keys";
+import type { DataKey, LandscapeKey } from "../../keys";
 import { type CompanyModel, elementsOfKind } from "../../model";
 import { tableRole, tableSystem } from "../../table-roles";
 import { finding, type Rule } from "../rule";
@@ -33,13 +33,12 @@ export const kpi012: Rule = {
       const tool = report.system;
       if (tool === undefined || model.elements[tool] === undefined) continue;
       const system = systemOf(model, tool);
-      const facts = new Set<DataKey>();
-      for (const key of report.measures) {
+      // The report's KPIs' facts in one walk over the measures they reach.
+      const measures = report.measures.flatMap((key) => {
         const measure = model.elements[key];
-        if (measure?.kind === "measure")
-          for (const fact of measureFacts(model, measure)) facts.add(fact);
-      }
-      for (const fact of [...facts].sort(compareElementKeys)) {
+        return measure?.kind === "measure" ? [measure] : [];
+      });
+      for (const fact of factsOfMeasures(model, measures)) {
         if (covered.get(system)?.has(fact) === true) continue;
         if (factAvailableIn(model, interfaces, fact, system)) continue;
         found.push(finding(kpi012, report, { report: report.key, system: tool, data: fact }));

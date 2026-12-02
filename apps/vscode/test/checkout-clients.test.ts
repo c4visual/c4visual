@@ -6,7 +6,10 @@ import * as vscode from "vscode";
 import {
   type CheckoutClientHost,
   CheckoutClients,
+  clientAt,
   FOLDER_CREATE_DEBOUNCE_MS,
+  type StoppableClient,
+  stopLanguageClient,
   watchCheckoutRoots,
 } from "../src/checkout-clients";
 import { checkoutClientOptions } from "../src/client-options";
@@ -46,11 +49,14 @@ interface FakeClient {
 function fakeHost(roots: string[]) {
   const log: string[] = [];
   const failing = new Set<string>();
+  const stopFailing = new Set<string>();
   let next = 0;
   const host: CheckoutClientHost<FakeClient> & {
     roots: string[];
     log: string[];
     failing: Set<string>;
+    /** Clients whose stop rejects (a server that took too long to stop). */
+    stopFailing: Set<string>;
     lookups: number;
     /** While set, a lookup waits for it. */
     gate: Promise<void> | undefined;
@@ -58,6 +64,7 @@ function fakeHost(roots: string[]) {
     roots,
     log,
     failing,
+    stopFailing,
     lookups: 0,
     gate: undefined,
     async findRoots() {
@@ -75,6 +82,7 @@ function fakeHost(roots: string[]) {
     },
     async stop(client) {
       log.push(`stop ${name(client)}`);
+      if (stopFailing.has(name(client))) throw new Error("Stopping the server timed out");
     },
   };
   return host;
@@ -203,6 +211,34 @@ describe("checkout clients", () => {
     expect(host.log).toEqual(["start a", "start b", "stop b"]);
   });
 
+  test("a stop that fails holds up neither a restart nor the other clients", async () => {
+    const host = fakeHost(["a", "b"]);
+    const clients = new CheckoutClients(host);
+    await clients.refresh();
+    const before = clients.running.map(({ client }) => client);
+    host.log.length = 0;
+    host.stopFailing.add("a");
+
+    await clients.restart();
+    expect(host.log).toEqual(["stop a", "stop b", "start a", "start b"]);
+    expect(runningNames(clients)).toEqual(["a", "b"]);
+    // Every root has a new client: none of the stopped ones stays listed.
+    for (const { client } of clients.running) expect(before).not.toContain(client);
+  });
+
+  test("a stop that fails does not keep a refresh from starting the new clients", async () => {
+    const host = fakeHost([""]);
+    const clients = new CheckoutClients(host);
+    await clients.refresh();
+    host.log.length = 0;
+    host.stopFailing.add("outer");
+
+    host.roots = ["", "examples/zweite"];
+    await clients.refresh();
+    expect(host.log).toEqual(["stop outer", "start outer", "start examples/zweite"]);
+    expect(runningNames(clients)).toEqual(["outer", "examples/zweite"]);
+  });
+
   test("stop every client for good on stopAll", async () => {
     const host = fakeHost(["a", "b"]);
     const clients = new CheckoutClients(host);
@@ -214,6 +250,114 @@ describe("checkout clients", () => {
     await clients.restart();
     expect(host.log).toEqual(["start a", "start b", "stop a", "stop b"]);
     expect(clients.running).toEqual([]);
+  });
+});
+
+/**
+ * A language client as `vscode-languageclient` 11 stops one: `stop()` throws unless it runs
+ * ("Client is not running and can't be stopped"), and `start()` of a client that is starting or
+ * did not start answers that start.
+ */
+function fakeLanguageClient(state: "starting" | "running" | "startFailed" | "stopped") {
+  const calls: string[] = [];
+  let finishStart: (ok: boolean) => void = () => {};
+  const starting = new Promise<void>((resolve, reject) => {
+    finishStart = (ok) => {
+      client.state = ok ? "running" : "startFailed";
+      if (ok) resolve();
+      else reject(new Error("couldn't create connection to server"));
+    };
+  });
+  starting.catch(() => undefined);
+  const client: StoppableClient<string> & { state: string } = {
+    state,
+    async start() {
+      calls.push("start");
+      if (client.state === "starting" || client.state === "startFailed") return starting;
+      throw new Error("not expected");
+    },
+    async stop() {
+      calls.push("stop");
+      if (client.state !== "running") {
+        throw new Error(
+          `Client is not running and can't be stopped. It's current state is: ${client.state}`,
+        );
+      }
+      client.state = "stopped";
+    },
+  };
+  if (state === "startFailed") finishStart(false);
+  return { client, calls, finishStart: (ok: boolean) => finishStart(ok) };
+}
+
+describe("stopping a language client", () => {
+  const states = { starting: "starting", running: "running" };
+
+  test("stop a running client", async () => {
+    const { client, calls } = fakeLanguageClient("running");
+    await stopLanguageClient(client, states);
+    expect(calls).toEqual(["stop"]);
+    expect(client.state).toBe("stopped");
+  });
+
+  test("leave a client whose server did not start, and one already stopped", async () => {
+    for (const state of ["startFailed", "stopped"] as const) {
+      const { client, calls } = fakeLanguageClient(state);
+      await stopLanguageClient(client, states);
+      expect(calls).toEqual([]);
+    }
+  });
+
+  test("wait for a client that is starting, then stop it if it runs", async () => {
+    const started = fakeLanguageClient("starting");
+    const stopping = stopLanguageClient(started.client, states);
+    started.finishStart(true);
+    await stopping;
+    expect(started.calls).toEqual(["start", "stop"]);
+    expect(started.client.state).toBe("stopped");
+
+    const failed = fakeLanguageClient("starting");
+    const giving = stopLanguageClient(failed.client, states);
+    failed.finishStart(false);
+    await giving;
+    expect(failed.calls).toEqual(["start"]);
+  });
+
+  test("a stop that times out resolves", async () => {
+    const { client } = fakeLanguageClient("running");
+    client.stop = () => Promise.reject(new Error("Stopping the server timed out"));
+    await expect(stopLanguageClient(client, states)).resolves.toBeUndefined();
+  });
+});
+
+describe("the client of a document", () => {
+  const running = (paths: readonly string[]) =>
+    paths.map((path) => ({ root: uri(path), client: path === "" ? "outer" : path }));
+
+  test("take the innermost root that holds the document", () => {
+    const clients = running(["", "examples/zweite"]);
+    expect(clientAt(clients, uri("systems.c4v"), false)).toBe("outer");
+    expect(clientAt(clients, uri("examples/zweite/a.c4v"), false)).toBe("examples/zweite");
+    expect(clientAt(clients, uri("examples/zweiter/a.c4v"), false)).toBe("outer");
+    // The root folder itself and a file outside every root belong to no client.
+    expect(clientAt(clients, uri(), false)).toBeUndefined();
+    expect(
+      clientAt(clients, vscode.Uri.parse("file:///c%3A/anderswo/a.c4v"), false),
+    ).toBeUndefined();
+  });
+
+  test("compare as the URI converters do: a drive letter in any case, folders without case", () => {
+    const clients = running(["", "examples/zweite"]);
+    // `Uri.file` writes the drive letter in upper case, `findFiles` in lower case (forward
+    // slashes here, which `Uri.file` keeps on every platform).
+    const upper = vscode.Uri.file("C:/Users/Anna Weber/Firma Repo/examples/zweite/a.c4v");
+    expect(clientAt(clients, upper, false)).toBe("examples/zweite");
+    // A path in another case is served by the nested root's client where paths ignore case.
+    const otherCase = vscode.Uri.parse(
+      `${ROOT.replace("Firma%20Repo", "firma%20repo")}/Examples/Zweite/a.c4v`,
+    );
+    expect(clientAt(clients, otherCase, true)).toBe("examples/zweite");
+    expect(clientAt(clients, otherCase, false)).toBeUndefined();
   });
 });
 

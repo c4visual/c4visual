@@ -13,7 +13,7 @@ import {
   SOFT_KEYWORDS,
   TRIGGER_KINDS,
 } from "@c4visual/model";
-import { beforeAll, describe, expect, test } from "vitest";
+import { beforeAll, describe, expect, test, vi } from "vitest";
 import {
   DECLARATION_TEMPLATES,
   declarationPlaceAt,
@@ -195,6 +195,18 @@ describe("a reference position offers only its accepted kinds", () => {
     ];
     expect(await namesAt(`interface i <|>`, CATALOG_PROBE)).toEqual(endpoints);
     expect(await namesAt(`interface i erp -> <|>`, CATALOG_PROBE)).toEqual(endpoints);
+  });
+
+  test("an interface whose target did not parse: its body offers no endpoints", async () => {
+    // Error recovery leaves `target` out of `erp -> "Name"`; the cursor is in the block.
+    for (const body of ["protocol <|>", "<|>", "consumers <|>"]) {
+      const text = `interface i erp -> "Aufträge" {\n  ${body}\n}`;
+      const items = await itemsAt(text, CATALOG_PROBE);
+      expect(
+        items.filter((item) => item.label === "kunde" || item.label === "erp.app.api"),
+        body,
+      ).toEqual([]);
+    }
   });
 
   test("relationship ->: parts, the system's own first", async () => {
@@ -380,6 +392,17 @@ describe("display names", () => {
     expect(erp?.documentation).toEqual({
       kind: "markdown",
       value: "**SAP S/4HANA** `system`\n\n`element:erp`  \nIT `org:it`  \ncatalog/systems\\.c4v",
+    });
+  });
+
+  test("a candidate with a lone `owner` (no reference parsed) is offered with its hover", async () => {
+    const items = await itemsAt(
+      `system lone "Einsam" {\n  owner\n}\nmasterData m "M" { leading <|> }`,
+      CATALOG_PROBE,
+    );
+    expect(items.find((item) => item.label === "lone")?.documentation).toEqual({
+      kind: "markdown",
+      value: "**Einsam** `system`\n\n`element:lone`  \ncatalog/probe\\.c4v",
     });
   });
 
@@ -763,6 +786,21 @@ describe("snippets for a client with snippet support", () => {
     expect(schedule?.textEdit?.newText).toBe('schedule "$1"');
     expect(schedule?.insertTextFormat).toBe(2);
     expect(items.find((item) => item.label === "event")?.insertTextFormat).toBeUndefined();
+  });
+
+  test("the place and the token before are found once per request, not once per keyword", async () => {
+    // A department block offers many keywords and nine templates; each lexing of the whole text
+    // is one `tokenize`: Langium's own and one per completion context, never one per keyword
+    // (15 before).
+    await snippets.write(PROBE, "department einkauf {\n<|>\n}");
+    const tokenize = vi.spyOn(snippets.services.C4visual.parser.Lexer, "tokenize");
+    try {
+      const items = await snippets.completion(PROBE);
+      expect(templatesOf(items)).toHaveLength(9);
+      expect(tokenize.mock.calls.length).toBeLessThanOrEqual(4);
+    } finally {
+      tokenize.mockRestore();
+    }
   });
 
   test("a client without snippet support gets no snippets", async () => {

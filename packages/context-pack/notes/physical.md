@@ -47,8 +47,10 @@ them, invariant 2 and the pack's rules ([format](format.md)).
   the SQL: `SUM(…)`, `AVG(…)`, `MIN(…)`, `MAX(…)`, `COUNT(…)` or `COUNT(*)` for a record count,
   `COUNT(DISTINCT …)` (`COUNT(*)` over the whole object: its records are the table's rows), and
   per filter `col IN (…)` or, NULL-safe, `(col IS NULL OR col NOT IN (…))` (a filter drops only
-  the codes it names); codes are string literals with `'` doubled, `true`/`false` of a `boolean`
-  field the dialect's literals (`trueLiteral`, `0`/`FALSE`).
+  the codes it names); codes are the dialect's string literals (`sqlStringLiteral` in `src/sql.ts`:
+  `'` doubled in standard SQL, `\` doubled too in Snowflake, `\`, `'` and line breaks
+  backslash-escaped in BigQuery and Databricks, `N'…'` on SQL Server for a code outside ASCII),
+  `true`/`false` of a `boolean` field the dialect's literals (`trueLiteral`, `0`/`FALSE`).
 - **Not derivable** (`blocked`, no expression): `aggregation` (no aggregation), `field` (no
   column for the `from` field, or a sum over a whole object), `time` (no date-typed column for the
   `time` path: the dbt export's skip case), `where` (a filter path without a column on the table,
@@ -70,7 +72,8 @@ them, invariant 2 and the pack's rules ([format](format.md)).
   the validity condition in words.
 - The Markdown: an `sql` block (`FROM <table> f`, then `LEFT JOIN <table> <alias> ON …` per step,
   the role as a `--` comment at the line's end, a line that is not derivable as a comment with
-  its reason; code spans taken out of comments, the fence longer than any backtick run), a caveat
+  its reason; comments set keys and column names without code spans and names as written, the
+  fence longer than any backtick run, both counted in linear time), a caveat
   line for LEFT JOIN, then the columns per alias, the date columns and the KPIs. Table aliases go
   without `AS`, which Oracle refuses for tables.
 

@@ -1,0 +1,1 @@
+CREATE INDEX "ai_budget_calls_interview_input" ON "ai_budget_calls" USING btree ("interview_id","estimated_input_tokens");
