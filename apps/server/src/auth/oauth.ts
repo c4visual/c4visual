@@ -7,7 +7,7 @@
 
 import { createHash, randomBytes } from "node:crypto";
 import { OAUTH_SCOPES, type OAuthRefusal, type OAuthScope } from "@c4visual/api-contract";
-import { and, count, eq, gt, isNotNull, isNull, lt, lte, notInArray, or } from "drizzle-orm";
+import { and, count, eq, gt, isNotNull, isNull, lt, lte, notInArray, or, sql } from "drizzle-orm";
 import type { Database } from "../db/client.ts";
 import { apiTokens, oauthClients, oauthCodes } from "../db/schema.ts";
 import { type AuthContext, loadAuthContext } from "./grants.ts";
@@ -611,6 +611,12 @@ export async function redeemCode(
   // changes (the existing connection stays), or waits for this to commit and then finds the code
   // linked to the new connection, which the revoke that follows it ends.
   const connected = await db.transaction(async (tx) => {
+    // Before that, one exchange at a time per user and client (a transaction-scoped advisory
+    // lock): two codes of the same approval redeemed at once lock different code rows, and with
+    // no connection yet neither would see the other's; the second now replaces the first's.
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtextextended(${`oauth-connection:${code.userId}:${code.clientId}`}, 0))`,
+    );
     const [held] = await tx
       .select({ codeHash: oauthCodes.codeHash })
       .from(oauthCodes)

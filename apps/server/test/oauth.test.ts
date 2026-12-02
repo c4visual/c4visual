@@ -972,4 +972,59 @@ describe("revocation", () => {
     expect((await mcp(server.app, first.accessToken)).statusCode).toBe(401);
     expect((await mcp(server.app, second.json().access_token)).statusCode).toBe(200);
   });
+
+  // Two approvals of the same client by the same user, their codes exchanged one after the other
+  // and at the same time: one connection stays, and the one it replaced is audited.
+  test.each(["in sequence", "at once"] as const)(
+    "two codes of one user and client exchanged %s leave one connection",
+    async (order) => {
+      const server = await oauthServer();
+      const { cookie, userId } = await sessionFor(server, [{ role: "viewer" }]);
+      const client = await clientId(server.app);
+      const approvals = [];
+      for (let index = 0; index < 2; index += 1) {
+        const { verifier, challenge } = pkce();
+        const code = await approve(server.app, cookie, authorization(client, challenge));
+        approvals.push({ code, verifier });
+      }
+      const exchange = ({ code, verifier }: { code: string; verifier: string }) =>
+        tokenRequest(server.app, {
+          grant_type: "authorization_code",
+          code,
+          client_id: client,
+          redirect_uri: CLAUDE_REDIRECT,
+          code_verifier: verifier,
+        });
+      const answers =
+        order === "at once"
+          ? await Promise.all(approvals.map(exchange))
+          : await approvals.reduce(
+              async (done, approval) => [...(await done), await exchange(approval)],
+              Promise.resolve([] as Awaited<ReturnType<typeof exchange>>[]),
+            );
+      for (const answer of answers) expect(answer.statusCode, answer.body).toBe(200);
+      const live = await server.db
+        .select({ id: apiTokens.id })
+        .from(apiTokens)
+        .where(eq(apiTokens.userId, userId));
+      expect(live).toHaveLength(1);
+      const created = server.events.filter((event) => event.type === "token-create");
+      const revoked = server.events.filter((event) => event.type === "token-revoke");
+      expect(created).toHaveLength(2);
+      expect(revoked).toHaveLength(1);
+      // The one revoked is the one not left, with the user as the actor.
+      const ids = created.map((event) => ("tokenId" in event ? event.tokenId : null));
+      expect(ids).toContain(live[0]?.id);
+      expect(revoked[0]).toMatchObject({
+        tokenId: ids.find((id) => id !== live[0]?.id),
+        actor: { userId, tokenId: null, transport: "rest" },
+      });
+      const statuses = await Promise.all(
+        answers.map(
+          async (answer) => (await mcp(server.app, answer.json().access_token)).statusCode,
+        ),
+      );
+      expect(statuses.sort()).toEqual([200, 401]);
+    },
+  );
 });

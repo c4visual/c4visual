@@ -22,7 +22,9 @@ registered, `/mcp`'s 401s carry no `resource_metadata` and access control refuse
   the insert and discards the code with 401 when it ended meanwhile, `discardCode`); `redeemCode`
   (client, redirect URI, PKCE; a second redemption deletes the connection the first created;
   replaces the user's earlier connection to the client; the replacement, the new connection
-  and the code's link to it are one transaction that locks the code's row first, so a code
+  and the code's link to it are one transaction, serialized per user and client by a
+  transaction-scoped advisory lock (`pg_advisory_xact_lock`, so of two codes exchanged at once
+  the second replaces the first's connection), that then locks the code's row, so a code
   deleted while it was redeemed, by `endUserSessions` or `revokeUserApiTokens`, which delete the
   user's codes not linked to a connection (`deleteUnlinkedOAuthCodes`, in `auth/sessions.ts`)
   before tokens, answers `invalid_grant` and leaves the existing connection as it was; a linked code stays, so a second redemption after an
