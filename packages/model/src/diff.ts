@@ -342,7 +342,10 @@ function sameList(a: readonly string[], b: readonly string[]): boolean {
 
 /**
  * The renames that apply, new key → old key: the pairs whose old key is in `before` and new key
- * only in `after`, for each new key the first by old key.
+ * only in `after`, for each new key the first by old key. Several old keys share a new key only
+ * when a `mapLocal` maps a local onto an element that is renamed too (`renamedKeysOf`,
+ * `composeRenames`): then the pair whose old element is as `local` as the new one counts (the
+ * rename of the target, not the map of the local onto it).
  */
 function renamesOf(
   before: Readonly<Record<string, ModelElement | undefined>>,
@@ -350,10 +353,15 @@ function renamesOf(
   renamedKeys: RenamedKeys,
 ): Map<string, string> {
   const renames = new Map<string, string>();
+  const keepsLocal = (from: string, to: string) =>
+    before[from]?.provenance.local === after[to]?.provenance.local;
   const pairs = Object.entries(renamedKeys).sort(([a], [b]) => compareStrings(a, b));
   for (const [from, to] of pairs) {
-    if (renames.has(to) || !declared(before, from) || !declared(after, to)) continue;
-    if (!declared(before, to)) renames.set(to, from);
+    if (!declared(before, from) || !declared(after, to) || declared(before, to)) continue;
+    const chosen = renames.get(to);
+    if (chosen === undefined || (!keepsLocal(chosen, to) && keepsLocal(from, to))) {
+      renames.set(to, from);
+    }
   }
   return renames;
 }

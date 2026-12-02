@@ -861,6 +861,28 @@ function o2c(): ProcessOptions & { readonly steps: readonly StepSpec[] } {
 describe("renamed keys", () => {
   const RENAME = { renamedKeys: { "element:erp": "element:sap" } } as const;
 
+  test("of a map and a rename onto one key, the rename of the target applies", () => {
+    // A local mapped onto erp, and erp renamed to sap: both old keys end on sap.
+    const before = model(
+      department("einkauf"),
+      system("einkauf.tool", { name: "Access-Tool", local: true }),
+      system("erp", { name: "ERP" }),
+    );
+    const after = model(department("einkauf"), system("sap", { name: "ERP" }));
+    const result = diff(before, after, {
+      renamedKeys: { "element:einkauf.tool": "element:sap", "element:erp": "element:sap" },
+    });
+    expect(result.added).toEqual([]);
+    expect(result.removed.map((entry) => entry.key)).toEqual(["element:einkauf.tool"]);
+    expect(result.changed).toEqual([
+      {
+        key: "element:sap",
+        kind: "system",
+        fields: [{ type: "value", path: ["key"], before: "element:erp", after: "element:sap" }],
+      },
+    ]);
+  });
+
   test("a rename alone is one changed element with a key change", () => {
     const before = model(system("erp", { name: "ERP" }), system("mes"));
     const after = model(system("sap", { name: "ERP" }), system("mes"));

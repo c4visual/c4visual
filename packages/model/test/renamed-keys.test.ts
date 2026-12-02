@@ -361,6 +361,37 @@ describe("renamedKeysOf", () => {
     ).toEqual({ "element:erp": "element:sap", "element:erp.pps": "element:sap.planung" });
   });
 
+  test("a map keeps its target's own rename, in either commit order", () => {
+    // A planned mapLocal of plm onto erp and a client's F2 rename of erp to sap: both end on sap.
+    const map = { values: ["element:plm -> element:erp"], planned: true };
+    const rename = {
+      values: ["element:erp -> element:sap", "element:erp.pps -> element:sap.pps"],
+      planned: false,
+    };
+    const output = after(
+      ["element:plm", "element:erp", "element:erp.pps"],
+      ["element:sap", "element:sap.pps"],
+    );
+    const expected = {
+      "element:erp": "element:sap",
+      "element:erp.pps": "element:sap.pps",
+      "element:plm": "element:sap",
+    };
+    expect(renamedKeysOf([map, rename], input, output)).toEqual(expected);
+    expect(
+      renamedKeysOf([rename, { ...map, values: ["element:plm -> element:sap"] }], input, output),
+    ).toEqual(expected);
+    // A client's rename of the target that is no rename (onto crm, declared before) maps nothing,
+    // and the map that moved with it neither.
+    expect(
+      renamedKeysOf(
+        [map, { values: ["element:erp -> element:crm"], planned: false }],
+        input,
+        after(["element:plm", "element:erp"], []),
+      ),
+    ).toEqual({});
+  });
+
   test("skips malformed values and sorts by the key before", () => {
     expect(
       keysOf(
@@ -398,6 +429,7 @@ describe("composeRenames", () => {
         { "element:crm": "element:salesforce", "element:erp": "element:s4" },
         before,
         after,
+        modelOf("element:erp", "element:crm"),
       ),
     ).toEqual({ "element:crm": "element:salesforce", "element:sap": "element:s4" });
   });
@@ -410,6 +442,7 @@ describe("composeRenames", () => {
         { "element:erp": "element:sap" },
         modelOf("element:sap"),
         modelOf("element:sap"),
+        modelOf("element:erp"),
       ),
     ).toEqual({});
     expect(
@@ -418,7 +451,33 @@ describe("composeRenames", () => {
         { "element:erp": "element:plm" },
         modelOf("element:erp", "element:plm"),
         modelOf("element:plm"),
+        modelOf("element:erp", "element:plm"),
       ),
     ).toEqual({});
+  });
+
+  test("never undoes a map: the merge base declared its target already", () => {
+    // Merge base: erp and the local einkauf.tool. `before` (main) mapped the local onto erp;
+    // `after` (the scenario) still declares it. The local is added, erp is no rename of it.
+    const mergeBase = modelOf("element:erp", "element:einkauf.tool");
+    expect(
+      composeRenames(
+        { "element:einkauf.tool": "element:erp" },
+        {},
+        modelOf("element:erp"),
+        mergeBase,
+        mergeBase,
+      ),
+    ).toEqual({});
+    // `after` renamed the map's target: that rename still applies.
+    expect(
+      composeRenames(
+        { "element:einkauf.tool": "element:erp" },
+        { "element:erp": "element:sap" },
+        modelOf("element:erp"),
+        modelOf("element:sap", "element:einkauf.tool"),
+        mergeBase,
+      ),
+    ).toEqual({ "element:erp": "element:sap" });
   });
 });

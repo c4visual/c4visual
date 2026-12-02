@@ -260,10 +260,15 @@ change there is deliberate and updates this section.
   values, planned }`) from the model `input` to the model `output`: `a -> b` then `b -> c` is
   `a -> c`, a key renamed back is left out, and a chain with a commit that was not `planned`
   (a client named its renamed keys) counts only when `renamedKeysProblem` accepts it; a planned
-  chain maps when `from` is gone and `to` declared after (a `mapLocal`).
-  `composeRenames(backward, forward, before, after)`: the renames between two diverged sides of a
-  merge base (each `before` key back to its merge-base key, then forward), only the pairs `diff`
-  applies (old key in `before`, new key only in `after`), sorted by the old key.
+  chain maps when `from` is gone and `to` declared after. A map (a planned pair onto a key some
+  element has at that commit: a `mapLocal`) renames nothing: its target keeps its own chain (a
+  later rename of the target still counts), and the map is neither owner context nor a competitor
+  in the injectivity check; the mapped chain then moves with its target and maps when only planned
+  commits moved it or the target's own chain maps onto the same key.
+  `composeRenames(backward, forward, before, after, mergeBase)`: the renames between two diverged
+  sides of a merge base (each `before` key back to its merge-base key, then forward), only the
+  pairs `diff` applies (old key in `before`, new key only in `after`), sorted by the old key. A
+  backward pair whose `before` key `mergeBase` declares is a map and is never undone.
 - **Models** (`model.ts`): `CompanyModel { elements }` indexes elements by key, typed per
   namespace (`elements["data:x"]` is `DataElement | undefined`). Keys may dangle after REF
   errors, so handle `undefined`. Iterate with `allElements` or `elementsOfKind(model, ...kinds)`
@@ -594,8 +599,9 @@ change there is deliberate and updates this section.
   into one `ChangedElement` under the new key whose fields hold a `ValueChange` at `["key"]`
   (`before` the old key, `after` the new one) and its other field changes; the `id` (the key's last
   segment) is not reported again. A pair applies when its old key is in `before` and its new key
-  only in `after`; of pairs with one new key the first by old key counts. So a `mapLocal` onto an
-  existing element and a swap stay removals and changes. The old element is consumed: an element
+  only in `after`; of pairs with one new key (a map onto an element renamed too) the one whose
+  old element is as `local` as the new one counts, else the first by old key. So a `mapLocal`
+  onto an existing element and a swap stay removals and changes. The old element is consumed: an element
   `after` declares under the old key again is added. A reference that only follows an applied
   rename is no change: a typed reference field whose `before` value, each renamed old key
   replaced by its new key, equals its `after` value. The fields it covers (`ELEMENT_REFERENCES`,

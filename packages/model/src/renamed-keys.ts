@@ -155,8 +155,15 @@ export interface RenameCommit {
  * findings on it count as introduced, and the other pairs still map. Every pair sharing the `to`
  * of a pair refused as `not-injective` is refused with it (none of them is a rename of `to`). A
  * chain planned from operations only keeps its own exception: it maps when `from` is gone and
- * `to` declared after, `to` may exist already (a `mapLocal` maps onto an existing element, which
- * rule 2 of the checker refuses).
+ * `to` declared after.
+ *
+ * A map (a planned pair onto a key some element has at that commit: a `mapLocal`, which rule 2
+ * of the checker refuses) renames nothing: its target keeps its own chain, so a later rename of
+ * the target is still a rename of the input key, and the map is neither context nor a competitor
+ * in the injectivity check of the client's pairs. From the map on, the mapped chain moves with its
+ * target; it maps when `from` is gone and `to` declared after, and either only planned commits
+ * moved it or the target's own chain maps onto the same `to`. So a map and a rename of its target
+ * both end on the target's new key (`diff` applies the rename, `renamesOf`).
  */
 export function renamedKeysOf(
   commits: readonly RenameCommit[],
@@ -165,8 +172,14 @@ export function renamedKeysOf(
 ): RenamedKeys {
   const declaredBefore = (key: string) => Object.hasOwn(input.elements, key);
   const declaredAfter = (key: string) => Object.hasOwn(output.elements, key);
-  /** Key before → key after, and whether every commit that renamed it was planned. */
-  const composed = new Map<string, { readonly to: string; readonly planned: boolean }>();
+  /**
+   * Key before → key after, whether every commit that renamed it was planned, and whether a
+   * planned commit mapped it onto a key that was live at that commit (a `mapLocal`).
+   */
+  const composed = new Map<
+    string,
+    { readonly to: string; readonly planned: boolean; readonly mapped: boolean }
+  >();
   for (const { values, planned } of commits) {
     const step = new Map<string, string>();
     for (const value of values) {
@@ -174,29 +187,57 @@ export function renamedKeysOf(
       if (match !== null) step.set(match[1] as string, match[2] as string);
     }
     if (step.size === 0) continue;
-    const produced = new Set([...composed.values()].map((entry) => entry.to));
+    const current = new Set([...composed.values()].map((entry) => entry.to));
+    /** A key an element has before this commit: an input key not renamed away, or a produced one. */
+    const live = (key: string) => current.has(key) || (declaredBefore(key) && !composed.has(key));
+    /** A planned pair onto a key that stays live through this commit maps; it renames nothing. */
+    const maps = (to: string) => planned && live(to) && !step.has(to);
+    // A map's target keeps its own element, so a later commit may still rename it.
+    const produced = new Set(
+      [...composed.values()].filter((entry) => !entry.mapped).map((entry) => entry.to),
+    );
     for (const [from, entry] of composed) {
       const to = step.get(entry.to);
-      if (to !== undefined) composed.set(from, { to, planned: entry.planned && planned });
+      if (to !== undefined) {
+        composed.set(from, {
+          to,
+          planned: entry.planned && planned,
+          mapped: entry.mapped || maps(to),
+        });
+      }
     }
     for (const [from, to] of step) {
       if (declaredBefore(from) && !composed.has(from) && !produced.has(from)) {
-        composed.set(from, { to, planned });
+        composed.set(from, { to, planned, mapped: maps(to) });
       }
     }
   }
 
-  /** The planned chains: their own endpoint rule. */
+  /** The planned chains that rename: their own endpoint rule. */
   const planned = new Map<string, string>();
   /** The chains with a client's commit: `renamedKeysProblem`. */
   const named = new Map<string, string>();
+  /** The chains a planned commit mapped onto another element. */
+  const mapped = new Map<string, { readonly to: string; readonly planned: boolean }>();
   for (const [from, entry] of composed) {
     if (from === entry.to) continue;
-    if (!entry.planned) named.set(from, entry.to);
+    if (entry.mapped) mapped.set(from, entry);
+    else if (!entry.planned) named.set(from, entry.to);
     else if (!declaredAfter(from) && declaredAfter(entry.to)) planned.set(from, entry.to);
   }
   const accepted = genuineRenames(input, output, named, planned);
-  const entries = [...planned, ...accepted].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  // After its map a chain moves with its target: it holds when only planned commits moved it, or
+  // when the target's own chain is a rename that holds and ends on the same key.
+  const renamedTo = new Set([...planned.values(), ...accepted.values()]);
+  const maps: [string, string][] = [];
+  for (const [from, { to, planned: allPlanned }] of mapped) {
+    if (!declaredAfter(from) && declaredAfter(to) && (allPlanned || renamedTo.has(to))) {
+      maps.push([from, to]);
+    }
+  }
+  const entries = [...planned, ...accepted, ...maps].sort(([a], [b]) =>
+    a < b ? -1 : a > b ? 1 : 0,
+  );
   return Object.fromEntries(entries) as RenamedKeys;
 }
 
@@ -237,18 +278,24 @@ function genuineRenames(
  * `forward` renamed merge-base keys into `after`: each `before` key back to its merge-base key,
  * then forward. A pair counts only when its old key is declared in `before` and its new key only
  * in `after` (as `diff` applies them). Sorted by the old key.
+ *
+ * A backward pair whose `before` key the merge base declared already is a map (`mapLocal`) and
+ * cannot be undone: it is no rename of that key, so it is left out (else the catalog element it
+ * maps onto would read as renamed back into the local).
  */
 export function composeRenames(
   backward: RenamedKeys,
   forward: RenamedKeys,
   before: CompanyModel,
   after: CompanyModel,
+  mergeBase: CompanyModel,
 ): RenamedKeys {
   const declared = (model: CompanyModel, key: string) => Object.hasOwn(model.elements, key);
   const pairs = new Map<string, string>();
   const renamedBack = new Set<string>();
   for (const [origin, inBefore] of Object.entries(backward) as [string, string][]) {
     renamedBack.add(origin);
+    if (declared(mergeBase, inBefore)) continue;
     pairs.set(inBefore, (forward as Record<string, string>)[origin] ?? origin);
   }
   for (const [origin, inAfter] of Object.entries(forward) as [string, string][]) {
