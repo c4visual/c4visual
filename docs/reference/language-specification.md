@@ -1637,8 +1637,13 @@ department's items, Management sees aggregated counts, Experts see everything.
 
 The `cycle` of C4V-ORG-001, C4V-MD-007, C4V-KPI-005 and C4V-SRC-006 holds at most 64 keys: a
 cycle of up to 64 keys (from the element back to it) is given whole, a longer one by its first 64
-keys, which then do not end with the element (for C4V-KPI-005 and C4V-SRC-006 the keys of a closed
-walk through the element, not necessarily the shortest).
+keys, which then do not end with the element. For C4V-KPI-005 and C4V-SRC-006 it is the element
+itself twice when the element names itself, else its shortest cycle (of several, the first in key
+order) when that has up to 64 keys and the search for it stays within a fixed number of steps,
+else the keys every cycle through the element starts with (as long as each has only one next key
+on the cycle; at least the element itself). It depends only on the cycles through the element and
+the keys it lists, never on the rest of the cycle's component, so fixing one cycle leaves the
+findings of the others as they are.
 
 | Code | Severity | Rule |
 |---|---|---|

@@ -68,33 +68,44 @@ export function cyclicComponents<K extends ElementKey>(graph: CycleGraph<K>): K[
 }
 
 /**
+ * The most steps one member's search may take (a node taken from the queue or a successor read),
+ * so a component of n members costs at most n times this, whatever its shape.
+ */
+export const MAX_CYCLE_SEARCH_STEPS = MAX_CYCLE_KEYS * 16;
+
+/**
  * The cycle through each member of a cyclic `component` (sorted by key), from the member back to
- * it, at most `MAX_CYCLE_KEYS` keys. A member whose shortest cycle has at most `MAX_CYCLE_KEYS`
- * keys gets it, the first in key order of the shortest (a breadth-first search, successors by
- * key). The searches of one component share a budget of `MAX_CYCLE_KEYS` steps per member and
- * successor, and no search goes deeper than the cap; a member whose search ends without a cycle
- * gets the first `MAX_CYCLE_KEYS` keys of a closed walk through it instead (`closedWalks`). So the
- * work is linear in the component, whatever its shape.
+ * it, at most `MAX_CYCLE_KEYS` keys. Each member's cycle depends only on the cycles through it, never
+ * on the rest of the component, so fixing one cycle leaves the findings of every other cycle as
+ * they are (the "no new errors" gate compares the `cycle` param):
+ *
+ * - a member that names itself: `[member, member]`;
+ * - else, when its shortest cycle has at most `MAX_CYCLE_KEYS` keys: that cycle, the first in key
+ *   order of the shortest (a breadth-first search, successors by key, at most
+ *   `MAX_CYCLE_SEARCH_STEPS` steps and no deeper than the cap);
+ * - else (a longer cycle, or a search that ends without one): as far as every cycle through it
+ *   agrees (`forcedPath`), so at least the member itself; a pure ring is given by its first
+ *   `MAX_CYCLE_KEYS` keys.
  */
 export function componentCycles<K extends ElementKey>(
   graph: CycleGraph<K>,
   component: readonly K[],
 ): ReadonlyMap<K, readonly K[]> {
   const members = new Set(component);
-  const budget = {
-    left:
-      MAX_CYCLE_KEYS * component.reduce((sum, key) => sum + 1 + successors(graph, key).length, 0),
-  };
   const cycles = new Map<K, readonly K[]>();
-  let walk: ((key: K) => readonly K[]) | undefined;
+  let only: ReadonlyMap<K, K | undefined> | undefined;
   for (const key of component) {
-    const cycle = shortestCycle(graph, members, key, budget);
+    if (successors(graph, key).includes(key)) {
+      cycles.set(key, [key, key]);
+      continue;
+    }
+    const cycle = shortestCycle(graph, members, key);
     if (cycle !== undefined) {
       cycles.set(key, cycle);
       continue;
     }
-    walk ??= closedWalks(graph, component, members);
-    cycles.set(key, walk(key));
+    only ??= onlySuccessors(graph, component, members);
+    cycles.set(key, forcedPath(only, key));
   }
   return cycles;
 }
@@ -145,16 +156,16 @@ function successors<K extends ElementKey>(graph: CycleGraph<K>, key: K): readonl
 
 /**
  * A shortest cycle from `start` back to it inside `members`, as keys from `start` to `start`;
- * `undefined` when none has at most `MAX_CYCLE_KEYS` keys or the budget runs out first. Breadth
- * first, successors by key: of the shortest cycles the first in key order. Each node taken from the
- * queue and each successor read costs one step of `budget`.
+ * `undefined` when none has at most `MAX_CYCLE_KEYS` keys or the search takes more than
+ * `MAX_CYCLE_SEARCH_STEPS` steps first (each node taken from the queue and each successor read is
+ * one). Breadth first, successors by key: of the shortest cycles the first in key order.
  */
 function shortestCycle<K extends ElementKey>(
   graph: CycleGraph<K>,
   members: ReadonlySet<K>,
   start: K,
-  budget: { left: number },
 ): K[] | undefined {
+  let left = MAX_CYCLE_SEARCH_STEPS;
   const previous = new Map<K, K>();
   const depth = new Map<K, number>([[start, 0]]);
   const queue: K[] = [start];
@@ -163,9 +174,9 @@ function shortestCycle<K extends ElementKey>(
     const steps = depth.get(key) ?? 0;
     // A cycle through `key` has at least `steps + 2` keys.
     if (steps + 2 > MAX_CYCLE_KEYS) return undefined;
-    if (--budget.left < 0) return undefined;
+    if (--left < 0) return undefined;
     for (const next of successors(graph, key)) {
-      if (--budget.left < 0) return undefined;
+      if (--left < 0) return undefined;
       if (!members.has(next)) continue;
       if (next === start) {
         const back: K[] = [start];
@@ -186,77 +197,33 @@ function shortestCycle<K extends ElementKey>(
 }
 
 /**
- * For each member of a cyclic `component`, the first `MAX_CYCLE_KEYS` keys of a closed walk
- * through it: from the member along a shortest path to the component's first key `root` (from
- * `root` itself first to its first successor in the component), then along a shortest path from
- * `root` back to the member. Two breadth-first searches from `root`, forward and against the
- * edges, both in key order; each walk then costs at most `MAX_CYCLE_KEYS` steps.
+ * Each member's only successor in the component, or `undefined` for a member with several (every
+ * member of a cycle has at least one).
  */
-function closedWalks<K extends ElementKey>(
+function onlySuccessors<K extends ElementKey>(
   graph: CycleGraph<K>,
   component: readonly K[],
   members: ReadonlySet<K>,
-): (key: K) => readonly K[] {
-  const root = component[0] as K;
-  const inside = (key: K): readonly K[] =>
-    successors(graph, key).filter((next) => members.has(next));
-  const predecessors = new Map<K, K[]>();
+): ReadonlyMap<K, K | undefined> {
+  const only = new Map<K, K | undefined>();
   for (const key of component) {
-    for (const next of inside(key)) {
-      const list = predecessors.get(next);
-      if (list === undefined) predecessors.set(next, [key]);
-      else list.push(key);
-    }
+    const inside = successors(graph, key).filter((successor) => members.has(successor));
+    only.set(key, inside.length === 1 ? inside[0] : undefined);
   }
-  // Against the edges: the next key on a shortest path from a member to `root`.
-  const toward = new Map<K, K>();
-  const reached = new Set<K>([root]);
-  const backQueue: K[] = [root];
-  for (let at = 0; at < backQueue.length; at++) {
-    const key = backQueue[at] as K;
-    for (const before of predecessors.get(key) ?? []) {
-      if (reached.has(before)) continue;
-      reached.add(before);
-      toward.set(before, key);
-      backQueue.push(before);
-    }
+  return only;
+}
+
+/**
+ * The forced start of every cycle through `start`: from it along each member's only successor in
+ * the component, until it is back at `start`, reaches a member with several, or holds
+ * `MAX_CYCLE_KEYS` keys. Every cycle through `start` begins so, its shortest included.
+ */
+function forcedPath<K extends ElementKey>(only: ReadonlyMap<K, K | undefined>, start: K): K[] {
+  const path: K[] = [start];
+  for (let at = only.get(start); at !== undefined && path.length < MAX_CYCLE_KEYS; ) {
+    path.push(at);
+    if (at === start) break;
+    at = only.get(at);
   }
-  // Forward: each member's parent and depth on a shortest path from `root`, and its ancestor at
-  // depth `MAX_CYCLE_KEYS - 1` (the member itself when it lies no deeper).
-  const parent = new Map<K, K>();
-  const depth = new Map<K, number>([[root, 0]]);
-  const ancestor = new Map<K, K>([[root, root]]);
-  const queue: K[] = [root];
-  for (let at = 0; at < queue.length; at++) {
-    const key = queue[at] as K;
-    const steps = (depth.get(key) ?? 0) + 1;
-    for (const next of inside(key)) {
-      if (depth.has(next)) continue;
-      depth.set(next, steps);
-      parent.set(next, key);
-      ancestor.set(next, steps < MAX_CYCLE_KEYS ? next : (ancestor.get(key) ?? key));
-      queue.push(next);
-    }
-  }
-  return (key) => {
-    const walk: K[] = [key];
-    let at: K | undefined = key === root ? inside(root)[0] : toward.get(key);
-    while (at !== undefined && walk.length < MAX_CYCLE_KEYS) {
-      walk.push(at);
-      if (at === root) break;
-      at = toward.get(at);
-    }
-    if (key === root || walk.length >= MAX_CYCLE_KEYS) return walk;
-    // From `root` to the member: the path to its ancestor, which holds every key that still fits.
-    const down: K[] = [];
-    for (
-      let step = ancestor.get(key);
-      step !== undefined && step !== root;
-      step = parent.get(step)
-    ) {
-      down.push(step);
-    }
-    down.reverse();
-    return [...walk, ...down.slice(0, MAX_CYCLE_KEYS - walk.length)];
-  };
+  return path;
 }

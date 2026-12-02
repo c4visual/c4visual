@@ -75,9 +75,9 @@ describe("the cycle helpers of the rules", () => {
     }
   });
 
-  test("dense components share one bounded budget; every member still gets a walk", () => {
+  test("a dense component: each search is bounded; every member still gets a path", () => {
     // Each node leads to the next ten: the shortest way back is beyond the cap for every node,
-    // and the searches use up the component's budget before the last members.
+    // and each search stops at its step limit.
     const length = 2000;
     const graph = graphOf(length, (i) =>
       Array.from({ length: 10 }, (_, s) => (i + s + 1) % length),
@@ -90,6 +90,47 @@ describe("the cycle helpers of the rules", () => {
       expect(cycle.at(-1) === member || cycle.length === MAX_CYCLE_KEYS).toBe(true);
       expect(followsEdges(graph, cycle)).toBe(true);
     }
+  });
+
+  test("a member's cycle depends only on the cycles through it, not on the rest of the component", () => {
+    // A dense ring of 400 whose last node also names itself, and node 0 on a 2-cycle with an
+    // extra node of the smallest key (`n00000` itself is node 0; the extra one is node 400 here,
+    // keyed below every other through the prefix).
+    const extra: MeasureKey = "measure:a";
+    const ring = (withExtra: boolean): Graph => {
+      const graph = graphOf(400, (i) => [
+        ...Array.from({ length: 3 }, (_, s) => (i + s + 1) % 400),
+        ...(i === 399 ? [399] : []),
+      ]);
+      if (withExtra) {
+        graph.set(key(0), [...(graph.get(key(0)) ?? []), extra].sort());
+        graph.set(extra, [key(0)]);
+      }
+      return graph;
+    };
+    const before = allCycles(ring(true));
+    const after = allCycles(ring(false));
+    expect(before.get(key(399))).toEqual([key(399), key(399)]);
+    expect(before.get(extra)).toEqual([extra, key(0), extra]);
+    expect(after.has(extra)).toBe(false);
+    // Only the members on the fixed cycle (the extra node and node 0) may change.
+    for (const [member, cycle] of after) {
+      if (member === key(0)) continue;
+      expect(cycle, member).toEqual(before.get(member));
+    }
+  });
+
+  test("past the cap, as far as every cycle through the member agrees", () => {
+    // A ring of 200 whose node 160 also leads to 162: every way back from any node has more keys
+    // than the cap. From 150 every cycle runs to 160, where they part.
+    const graph = graphOf(200, (i) => (i === 160 ? [161, 162] : [(i + 1) % 200]));
+    expect(allCycles(graph).get(key(150))).toEqual(
+      Array.from({ length: 11 }, (_, i) => key(150 + i)),
+    );
+    expect(allCycles(graph).get(key(160))).toEqual([key(160)]);
+    expect(allCycles(graph).get(key(0))).toEqual(
+      Array.from({ length: MAX_CYCLE_KEYS }, (_, i) => key(i)),
+    );
   });
 
   test("a ring of 16000 costs linear time and output", () => {

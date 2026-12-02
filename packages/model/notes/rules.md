@@ -24,6 +24,11 @@
 - **Cycles** (C4V-ORG-001, C4V-MD-007, C4V-KPI-005, C4V-SRC-006) share `rules/cycles.ts`: Tarjan's
   components and the bounded shortest-cycle search for graphs (`cyclicComponents`,
   `componentCycles`), one walk per chain for `partOf` (`chainCycles`, `rotation`). A `cycle` param
-  holds at most `MAX_CYCLE_KEYS` (64) keys (spec §15); the searches of a component share a budget
-  of 64 steps per member and edge and fall back to a closed walk, so work and output stay linear
-  in the file whatever the shape of the cycle (`test/rules/cycles.test.ts`).
+  holds at most `MAX_CYCLE_KEYS` (64) keys (spec §15); each member's search takes at most
+  `MAX_CYCLE_SEARCH_STEPS` (1024) steps and falls back to the forced start of every cycle through
+  the member (`forcedPath`: along members with one successor in the component), so work and output
+  stay linear in the file whatever the shape of the cycle. A
+  member's `cycle` must depend only on the cycles through it, never on the rest of its component
+  (no budget shared between members, no walk rooted elsewhere): the "no new errors" gate compares
+  the param, and fixing one cycle must leave the others' findings unchanged
+  (`test/rules/cycles.test.ts`, the gate case in `test/rules/kpi/kpi-005.test.ts`).

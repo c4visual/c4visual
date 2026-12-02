@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { diagnosticsDelta, introducesErrors } from "../../../src/diagnostics-delta";
 import { MAX_CYCLE_KEYS } from "../../../src/rules/cycles";
 import { kpi005 } from "../../../src/rules/kpi/kpi-005";
 import type { MeasureFormula } from "../../../src/types/measure";
@@ -163,5 +164,34 @@ describe("C4V-KPI-005: formula cycle", () => {
     expect(kpi005.check(model(...elements))).toEqual(
       kpi005.check(model(...[...elements].reverse())),
     );
+  });
+
+  test("fixing one cycle changes no other cycle: the change introduces no error", () => {
+    // A dense ring of 300 (each measure computes from the next three), a measure `zz` on it that
+    // also names itself, and a measure `a_y` on a cycle with `zz` only: `a_y` is the smallest key
+    // of the whole component. Fixing `a_y` (no longer computed from `zz`) leaves every other cycle
+    // as it is, so each other measure keeps its finding.
+    const id = (index: number) => `r${String(index % 300).padStart(3, "0")}`;
+    const ring = Array.from({ length: 300 }, (_, index) =>
+      computed(id(index), sum(id(index + 1), id(index + 2), id(index + 3)), index + 1),
+    );
+    const last = computed("r299", sum("r000", "r001", "r002", "zz"), 300);
+    const zz = computed("zz", sum("zz", "r000", "a_y"), 301);
+    const before = kpi005.check(
+      model(...ring.slice(0, 299), last, zz, computed("a_y", sum("zz"), 302)),
+    );
+    const after = kpi005.check(
+      model(...ring.slice(0, 299), last, zz, computed("a_y", undefined, 302)),
+    );
+    expect(before).toHaveLength(302);
+    expect(after).toHaveLength(301);
+    expect(after.find((d) => d.target === "measure:zz")?.params.cycle).toEqual([
+      "measure:zz",
+      "measure:zz",
+    ]);
+    const delta = diagnosticsDelta(before, after);
+    expect(delta.resolved.map((d) => d.target)).toEqual(["measure:a_y"]);
+    expect(delta.introduced).toEqual([]);
+    expect(introducesErrors(delta)).toBe(false);
   });
 });
