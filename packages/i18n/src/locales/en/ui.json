@@ -5634,6 +5634,9 @@
         "notText": "<b><mono>{{path}}</mono> has no text to merge.</b> One version is a binary file or a symbolic link: choose a version.",
         "notUnicode": "<b><mono>{{path}}</mono> contains characters that are not valid Unicode text.</b> It cannot be saved as UTF-8 like this.",
         "resolutionsStale": "<b>The conflicts have changed.</b> Reload them and decide again.",
+        "tooLarge": "<b>The versions are too large for an update.</b> Trying again changes nothing: edit less in the comparison.",
+        "tooLargeBytes": "<b>The versions are too large for an update (at most {{max}} MB).</b> Trying again changes nothing: edit less in the comparison, or an administrator raises the limit.",
+        "tooManyFiles": "<b>Too many edited files for an update (at most {{max}}).</b> Trying again changes nothing: edit fewer files in the comparison, or an administrator raises the limit.",
         "unrelatedHistories": "<b>No shared history with {{target}}.</b> The proposal cannot be updated.",
         "upToDate": "<b>Already up to date.</b> The proposal already contains the state of {{target}}; the page now shows the current check.",
         "wholeFile": "<b><mono>{{path}}</mono> is a diagram.</b> It is not merged as text: choose a version."

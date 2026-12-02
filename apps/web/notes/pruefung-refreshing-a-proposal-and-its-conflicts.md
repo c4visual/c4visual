@@ -95,7 +95,10 @@ ProposalKeyUser designs, docs/design/README.md "Prüfung". Texts: `proposals.ref
   (`invalid_changes`) close the dialog, show their note under the header (the actions' notice,
   `useActionNotice`) and reload the proposal; new errors (`compile_errors`, with the error chip in
   the dialog's gate line), unusable resolutions (`invalid_resolution`: markers, `.bpmn`, text that
-  is not valid Unicode (`not-unicode`), a text for a binary file or a symlink (`not-text`), or conflicts that changed, with "Konflikte neu laden")
+  is not valid Unicode (`not-unicode`), a text for a binary file or a symlink (`not-text`), or conflicts that changed, with "Konflikte neu laden"),
+  resolutions past the server's limits (`payload_too_large`: `tooLargeBytes` with the MB of
+  `C4V_UPLOAD_MAX_MB`, `tooManyFiles` with `C4V_UPLOAD_MAX_FILES`, `tooLarge` without details;
+  no retry helps, so a refused preview reads as refused, not as "checked on Aktualisieren")
   and the rest stay in the dialog, or under the header for a direct refresh. New errors are
   named: `refreshProblem` keeps the 422's `details.introduced` errors
   (`RefreshProblem.errors`, `introducedErrorsOf`), and every place that shows the note lists them

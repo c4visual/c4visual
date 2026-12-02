@@ -380,6 +380,36 @@ describe("refreshProblem", () => {
     expect(refreshProblem(new Error("boom"), "main").key).toBe("proposals.actions.problem.failed");
   });
 
+  test("resolutions past the server's limits: which limit, no reload, never 'try again'", () => {
+    const limits = { maxBytes: 20 * 1024 * 1024, maxFiles: 2000 };
+    expect(
+      refreshProblem(error(413, "payload_too_large", { limit: "maxBytes", ...limits }), "main"),
+    ).toEqual({
+      key: "proposals.refresh.problem.tooLargeBytes",
+      params: { target: "main", max: 20 },
+      reload: false,
+    });
+    expect(
+      refreshProblem(error(413, "payload_too_large", { limit: "maxFiles", ...limits }), "main"),
+    ).toEqual({
+      key: "proposals.refresh.problem.tooManyFiles",
+      params: { target: "main", max: 2000 },
+      reload: false,
+    });
+    const unknown = refreshProblem(error(413, "payload_too_large"), "main");
+    expect(unknown).toEqual({
+      key: "proposals.refresh.problem.tooLarge",
+      params: { target: "main" },
+      reload: false,
+    });
+    // The preview refused the same way reads as refused, not as "checked on Aktualisieren".
+    const settled = { ready: true, settled: true, preview: undefined };
+    expect(refreshVerdict({ ...settled, error: error(413, "payload_too_large") }, "main")).toEqual({
+      kind: "refused",
+      problem: unknown,
+    });
+  });
+
   test("a head commit gone after a partial restore stays where it happened, with its own text", () => {
     const gone = refreshProblem(error(404, "proposal_head_missing"), "main");
     expect(gone).toEqual({

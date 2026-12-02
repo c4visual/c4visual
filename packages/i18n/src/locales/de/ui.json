@@ -5634,6 +5634,9 @@
         "notText": "<b><mono>{{path}}</mono> hat keinen Text zum Zusammenführen.</b> Eine Fassung ist eine Binärdatei oder ein symbolischer Link: Wählen Sie eine Fassung.",
         "notUnicode": "<b><mono>{{path}}</mono> enthält Zeichen, die kein gültiger Unicode-Text sind.</b> So lässt sich die Datei nicht als UTF-8 speichern.",
         "resolutionsStale": "<b>Die Konflikte haben sich geändert.</b> Laden Sie sie neu und entscheiden Sie noch einmal.",
+        "tooLarge": "<b>Die Fassungen sind zu groß für eine Aktualisierung.</b> Ein neuer Versuch ändert daran nichts: Bearbeiten Sie weniger im Vergleich.",
+        "tooLargeBytes": "<b>Die Fassungen sind zu groß für eine Aktualisierung (höchstens {{max}} MB).</b> Ein neuer Versuch ändert daran nichts: Bearbeiten Sie weniger im Vergleich, oder die Administration hebt die Grenze an.",
+        "tooManyFiles": "<b>Zu viele bearbeitete Dateien für eine Aktualisierung (höchstens {{max}}).</b> Ein neuer Versuch ändert daran nichts: Bearbeiten Sie weniger Dateien im Vergleich, oder die Administration hebt die Grenze an.",
         "unrelatedHistories": "<b>Keine gemeinsame Geschichte mit {{target}}.</b> Der Vorschlag lässt sich nicht aktualisieren.",
         "upToDate": "<b>Schon aktuell.</b> Der Vorschlag enthält den Stand von {{target}} bereits; die Seite zeigt jetzt die aktuelle Prüfung.",
         "wholeFile": "<b><mono>{{path}}</mono> ist ein Diagramm.</b> Es wird nicht als Text zusammengeführt: Wählen Sie eine Fassung."

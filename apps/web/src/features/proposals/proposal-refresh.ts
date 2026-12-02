@@ -16,6 +16,7 @@ import {
   InvalidChangesDetails,
   InvalidResolutionDetails,
   MergeConflictDetails,
+  PayloadTooLargeDetails,
   type ProposalConflict,
   type ProposalReview,
   type ProposalSummary,
@@ -365,7 +366,10 @@ export type RefreshProblemKey =
   | "markers"
   | "notUnicode"
   | "notText"
-  | "notInMerge";
+  | "notInMerge"
+  | "tooLarge"
+  | "tooLargeBytes"
+  | "tooManyFiles";
 
 /**
  * The refusal texts of a scenario's refresh that name the scenario (`scenarios.refresh.problem`;
@@ -419,6 +423,8 @@ export interface RefreshProblem {
     readonly twin?: string;
     /** `forbiddenTokenScope`: the missing scope, named by its label (`problemValues`). */
     readonly scope?: TokenScope;
+    /** `tooLargeBytes` (in MB) and `tooManyFiles`: the server's limit. */
+    readonly max?: number;
   };
   readonly reload: boolean;
   /** `compileErrors`: the new errors the server names, in its order (`compareDiagnostics`). */
@@ -453,6 +459,25 @@ function own(
   reload: boolean,
 ): RefreshProblem {
   return { key: `proposals.refresh.problem.${key}`, params, reload };
+}
+
+const MIB = 1024 * 1024;
+
+/**
+ * A refresh whose resolutions pass the server's limits (`payload_too_large`, 413: their bytes past
+ * `C4V_UPLOAD_MAX_MB`, or more edited non-conflicted files than `C4V_UPLOAD_MAX_FILES`): no retry
+ * helps, so the text says which limit and stays where it happened.
+ */
+function tooLarge(details: unknown, target: string): RefreshProblem {
+  const parsed = PayloadTooLargeDetails.safeParse(details);
+  if (!parsed.success) return own("tooLarge", { target }, false);
+  return parsed.data.limit === "maxBytes"
+    ? own(
+        "tooLargeBytes",
+        { target, max: Math.max(1, Math.floor(parsed.data.maxBytes / MIB)) },
+        false,
+      )
+    : own("tooManyFiles", { target, max: parsed.data.maxFiles }, false);
 }
 
 /** How a refused refresh of a proposal into `target` reads. */
@@ -505,6 +530,8 @@ export function refreshProblem(error: unknown, target: string): RefreshProblem {
       return shared("targetGone", target, true);
     case "proposal_head_missing":
       return { key: HEAD_MISSING_KEY, params: { target }, reload: false };
+    case "payload_too_large":
+      return tooLarge(error.details, target);
     case "forbidden": {
       const { key, scope } = forbiddenProblem(error.details);
       const refused = shared(key, target, false);
