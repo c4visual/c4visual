@@ -88,8 +88,8 @@ const FACES = [
   { family: "IBM Plex Mono", weight: "400", style: "italic" },
 ];
 
-/** IBM's split subsets that are bundled: Western, and Central and Eastern European Latin. */
-const SUBSETS = ["Latin1", "Latin2"];
+/** IBM's bundled split subsets: Latin and Pi symbols. */
+const SUBSETS = ["Latin1", "Latin2", "Pi"];
 
 /**
  * Where fonts.css points its `url()`s: a relative path into diagram-ui's node_modules, which a
@@ -130,7 +130,7 @@ describe("the fonts main.tsx loads", () => {
     );
   });
 
-  test("are IBM Plex Sans 400–700 and Plex Mono 400, 600 and 400 italic, subsets Latin1 and Latin2", () => {
+  test("are IBM Plex Sans 400–700 and Plex Mono 400, 600 and 400 italic, subsets Latin1, Latin2 and Pi", () => {
     expect(FONT_FACES.map((face) => `${face.family} ${face.style} ${face.weight}`)).toEqual(
       FACES.flatMap((face) => SUBSETS.map(() => `${face.family} ${face.style} ${face.weight}`)),
     );
@@ -168,20 +168,23 @@ describe("the fonts main.tsx loads", () => {
     },
   );
 
-  test.each(FACES)("$family $weight $style covers German, Polish and Czech", (face) => {
-    const ranges = FONT_FACES.filter(
-      (rule) =>
-        rule.family === face.family && rule.weight === face.weight && rule.style === face.style,
-    ).flatMap((rule) => rule.ranges);
-    const covers = (point: number) =>
-      ranges.some((range) => {
-        const [from = "", to = from] = range.replace(/^U\+/, "").split("-");
-        return point >= Number.parseInt(from, 16) && point <= Number.parseInt(to, 16);
-      });
-    for (const char of "Müller Größe „Łódź Wrocław“ – Řehoř Přibyslav · 5 € …") {
-      expect(covers(char.codePointAt(0) ?? -1), char).toBe(true);
-    }
-  });
+  test.each(FACES)(
+    "$family $weight $style covers German, Polish and Czech text and arrows",
+    (face) => {
+      const ranges = FONT_FACES.filter(
+        (rule) =>
+          rule.family === face.family && rule.weight === face.weight && rule.style === face.style,
+      ).flatMap((rule) => rule.ranges);
+      const covers = (point: number) =>
+        ranges.some((range) => {
+          const [from = "", to = from] = range.replace(/^U\+/, "").split("-");
+          return point >= Number.parseInt(from, 16) && point <= Number.parseInt(to, 16);
+        });
+      for (const char of "Müller Größe „Łódź Wrocław“ – Řehoř Přibyslav · 5 € … → ↔") {
+        expect(covers(char.codePointAt(0) ?? -1), char).toBe(true);
+      }
+    },
+  );
 
   test("ship IBM's licence next to the split files", () => {
     for (const pkg of ["@ibm/plex-sans", "@ibm/plex-mono"]) {

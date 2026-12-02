@@ -338,7 +338,7 @@
   tags, and
   reads `src/**/*.css` from disk (Vitest empties a `?raw` stylesheet outside a `src/theme`
   folder, this app's or diagram-ui's). `test/fonts.test.ts` checks diagram-ui's
-  `theme/fonts.css` (faces and weights, only IBM's split woff2 files, Latin1 and Latin2 with
+  `theme/fonts.css` (faces and weights, only IBM's split woff2 files, Latin1, Latin2 and Pi with
   IBM's `unicode-range` per file, no `@fontsource` left) and the rules of the same-origin font
   guard. `test/font-license-guard.test.ts` checks the font license guard on fixture bundles (a
   fake unknown font, one without a source, the fonts the app ships) and with one real Vite build of

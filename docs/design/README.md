@@ -58,8 +58,8 @@ bug; it was reviewed and kept.
 Both fonts are bundled with the app: IBM's own split woff2 files from `@ibm/plex-sans` and
 `@ibm/plex-mono` (Sans 400/500/600/700, Mono 400, and for the DSL editor's colouring Mono 600 and
 Mono 400 italic, the only italic), served from its own origin, never
-from a CDN. The subsets are Latin1 and Latin2, so German, Polish and Czech names render in Plex;
-characters outside them, such as the arrow →, fall back to `system-ui`, as in the designs. IBM Plex
+from a CDN. IBM's Latin1 and Latin2 subsets cover German, Polish and Czech names. The Pi subset
+also covers interface symbols such as the arrow →. IBM Plex
 is OFL-1.1, allowed for unmodified font files by [ADR-0019](../adr/0019-ofl-font-files.md).
 
 ## Colour tokens

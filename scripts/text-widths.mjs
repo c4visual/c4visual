@@ -57,7 +57,8 @@ const range = (from, to) =>
  * The glyphs of the table: printable ASCII, Latin-1's letters and signs, the typographic marks
  * the example and the translations use, and the further signs and letters of the faces the canvas
  * bundles (packages/diagram-ui/src/theme/fonts.css: the rest of the Latin1 subset's signs, the
- * Latin2 subset's Latin Extended-A letters and the capital sharp s). Others fall back to their
+ * Latin2 subset's Latin Extended-A letters and the capital sharp s, and the Pi subset's UI
+ * arrows). Others fall back to their
  * base letter, else 1 em. New glyphs go at the end: the tables keep their order.
  */
 export const GLYPHS = [
@@ -77,6 +78,8 @@ export const GLYPHS = [
   ...range(0x132, 0x151),
   ...range(0x154, 0x17f),
   "\u1e9e",
+  "\u2192",
+  "\u2194",
 ].join("");
 
 // --- WOFF ------------------------------------------------------------------------------------

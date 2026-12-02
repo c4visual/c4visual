@@ -78,7 +78,9 @@ describe("bundles", () => {
     expect(css).toMatch(/\.dark\s*\{[^}]*--c4v-surface/);
     expect(css).not.toContain("@import");
     const urls = [...css.matchAll(/url\(\s*["']?([^"')]+)["']?\s*\)/g)].map(([, url]) => url ?? "");
-    expect(urls.filter((url) => url.endsWith(".woff2"))).toHaveLength(14);
+    const fonts = urls.filter((url) => url.endsWith(".woff2"));
+    expect(fonts).toHaveLength(21);
+    expect(fonts.filter((url) => url.endsWith("-Pi.woff2"))).toHaveLength(7);
     const shipped = new Set(readdirSync(file(BUNDLE_PATHS.webview)));
     for (const url of urls) {
       // `data:` only for small inline images of the style sheets (`img-src … data:`).

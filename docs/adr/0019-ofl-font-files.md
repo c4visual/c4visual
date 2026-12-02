@@ -142,3 +142,9 @@ found a second typeface the SPA already shipped, the BPMN icon font of the proce
 - The rest of this ADR stands: font files only, never code; the exception in
   `scripts/check-licenses.mjs` still names exactly IBM's two packages; another typeface needs a
   reviewed entry. The guard fails the web build on any other font file.
+
+## Update 2026-12-02
+
+The web app and the VS Code preview also ship IBM's unmodified Pi woff2 subsets
+with IBM's declared Unicode ranges. Pi covers the arrows used in the interface,
+so their glyphs come from the same font across platforms.
