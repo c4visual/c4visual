@@ -445,8 +445,11 @@ Change both sides together, and the tests in `test/layout-room.test.ts`.
   keep their room. Weight `"regular"` (400) for the meta line, the change chip and the names on a
   tile line; `"semibold"` (the default, the wider of 600 and 400 per glyph and pair) for titles,
   badges, step chips, lane labels, headings and text drawn in either weight (edge labels are 600 in
-  a warning or error tone, bucket text with some looks). Other letters count as their base letter
-  (é → e), anything else (the `system-ui` fallback, e.g. "→") as 1 em. Ids: IBM Plex Mono, 0.6 em a
+  a warning or error tone, bucket text with some looks). The table holds every glyph of the faces
+  the canvas bundles (the Latin1 and Latin2 subsets: ASCII, Latin-1, Latin Extended-A, „‰“, „™“,
+  the typographic marks; a glyph wider than an em, „‰“ at 1.31–1.36 em, has its own advance).
+  Other letters count as their base letter (é → e), anything else (the `system-ui` fallback,
+  e.g. "→") as 1 em. Ids: IBM Plex Mono, 0.6 em a
   glyph (`monoWidth`). `test/layout-room.test.ts` checks both against the example's de/en texts
   measured in Chromium (`test/fixtures/plex-widths.json`, `node scripts/text-widths.mjs measure`;
   re-run it after an IBM Plex upgrade or when the example's texts change): never below them, at
