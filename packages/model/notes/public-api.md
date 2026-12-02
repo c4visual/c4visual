@@ -443,8 +443,10 @@ change there is deliberate and updates this section.
   `SemanticModel { facts, dimensions, busMatrix, measures, coverage }`, every list sorted, plain
   JSON, computed once per model (a `WeakMap`; callers share it and never change it, `joinPaths`
   reads its facts). `SemanticFact` (transaction data with fields of its own; its grain, roles,
-  time roles and writing steps take the fact and its nearest `MAX_FACT_HEADERS` = 16 `partOf`
-  headers, `factChain`): `grain?`, `keyFields` (own and the headers'), `degenerateDimensions` (key fields without `references` that are no date and no org dimension),
+  time roles and writing steps inherit along its whole `partOf` chain, `factChain`, resolved once
+  per record from its header's; only a hostile chain is cut after `MAX_FACT_HEADERS` = 64 headers,
+  and the fact then says `headersTruncated: true`; C4V-SRC-007 and -010 read the same chain):
+  `grain?`, `keyFields` (own and the headers'), `degenerateDimensions` (key fields without `references` that are no date and no org dimension),
   `header?`, `lines`, `snapshot?`, `origin?` (own, else the nearest header's: `factOrigin`),
   `fields`, `roles` (`DimensionRole { dimension, path }`: breadth first through the fact's and its
   headers' fields and on through each referenced master data's fields; a path never enters an

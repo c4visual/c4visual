@@ -942,7 +942,7 @@ describe("semanticModel: shared per model, blank texts and long chains", () => {
 
   const pad = (at: number) => String(at).padStart(5, "0");
 
-  test("a long partOf chain: each fact reaches its nearest MAX_FACT_HEADERS headers, the origin the top's", () => {
+  test("a long partOf chain: the whole chain up to MAX_FACT_HEADERS headers, marked beyond; the origin the top's", () => {
     const length = 20_000;
     const result = semanticModel(
       model(
@@ -959,7 +959,14 @@ describe("semanticModel: shared per model, blank texts and long chains", () => {
     expect(last.origin).toBe("element:erp");
     expect(last.keyFields).toHaveLength(1 + MAX_FACT_HEADERS);
     expect(last.header).toBe(`data:t${pad(length - 2)}`);
+    expect(last.headersTruncated).toBe(true);
     expect(factOf(result, "data:t00000").keyFields).toEqual(["field:t00000.nr"]);
+    // A chain within the bound inherits the whole grain, unmarked.
+    const deep = factOf(result, `data:t${pad(MAX_FACT_HEADERS)}`);
+    expect(deep.keyFields).toHaveLength(1 + MAX_FACT_HEADERS);
+    expect(deep.keyFields).toContain("field:t00000.nr");
+    expect(deep).not.toHaveProperty("headersTruncated");
+    expect(factOf(result, `data:t${pad(MAX_FACT_HEADERS + 1)}`).headersTruncated).toBe(true);
     expect(result.facts.every((fact) => fact.origin === "element:erp")).toBe(true);
   });
 

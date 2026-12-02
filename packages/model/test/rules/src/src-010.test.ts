@@ -133,4 +133,22 @@ describe("C4V-SRC-010 a fact table has no column for a role of its fact", () => 
     );
     expect(src010.check(m)).toHaveLength(MAX_ROLES_PER_FACT);
   });
+
+  test("a 17-deep chain: the root's site is a role of the leaf's fact table", () => {
+    const id = (at: number) => `t${String(at).padStart(2, "0")}`;
+    const m = model(
+      system("erp"),
+      system("bi"),
+      ...Array.from({ length: 18 }, (_, at) => [
+        transactionData(id(at), at === 0 ? { origin: "erp" } : { partOf: id(at - 1) }),
+        field(`${id(at)}.nr`, { key: true }),
+      ]).flat(),
+      field("t00.werk", { type: "site" }),
+      schema("erp_dbo", { name: "dbo", system: "erp" }),
+      table("erp_dbo.quelle", { name: "QUELLE", holds: ["t17"] }),
+      schema("bi_mart", { name: "mart", system: "bi" }),
+      table("bi_mart.fakt", { name: "FAKT", holds: ["t17"], loadsFrom: ["erp_dbo.quelle"] }),
+    );
+    expect(roles(m)).toEqual(["t00.werk"]);
+  });
 });

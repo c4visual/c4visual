@@ -38,7 +38,7 @@ import {
   type ReportKey,
 } from "../keys";
 import { measureFact, measureField, measureObject } from "../measure-data";
-import { type CompanyModel, elementsOfKind } from "../model";
+import { type CompanyModel, elementsOfKind, type ModelElement } from "../model";
 import type { DataField, MasterData, TransactionData } from "../types/data";
 import type { Interface } from "../types/interface";
 import type { DataPath, Measure } from "../types/measure";
@@ -135,6 +135,11 @@ export interface SemanticFact {
   readonly writtenBy: readonly WritingStep[];
   /** The measures over it (`measureFact`), by key. */
   readonly measures: readonly MeasureKey[];
+  /**
+   * Its `partOf` chain is longer than `MAX_FACT_HEADERS` headers (a hostile depth): its grain,
+   * roles, time roles and writing steps take only its nearest `MAX_FACT_HEADERS` headers.
+   */
+  readonly headersTruncated?: true;
 }
 
 /** A level of a dimension's hierarchy: a reference out of it, or the org hierarchy above a site. */
@@ -326,15 +331,100 @@ export const MAX_ROLES_PER_FACT = 500;
 const MAX_VISITS_PER_FACT = MAX_ROLES_PER_FACT * 8;
 
 /**
- * The most `partOf` headers a fact reaches: its grain, roles, time roles and writing steps take
- * the fields of the fact and its nearest `MAX_FACT_HEADERS` headers (a hostile chain cannot make
- * every fact copy it).
+ * The most `partOf` headers a fact inherits from: a bound for hostile depth only (real chains are
+ * two or three deep). A fact inherits its grain, roles, time roles and writing steps along its
+ * whole chain up to there; a longer chain is cut there and the fact says so
+ * (`SemanticFact.headersTruncated`), and the rules that read the chain (C4V-SRC-007, -010) read
+ * the same `factChain`.
  */
-export const MAX_FACT_HEADERS = 16;
+export const MAX_FACT_HEADERS = 64;
 
-/** A fact and its nearest headers (`MAX_FACT_HEADERS`), the fact first. */
-export function factChain(model: CompanyModel, fact: DataKey): DataKey[] {
-  return ancestorsOf(model, fact, 1 + MAX_FACT_HEADERS);
+/** A record's chain as the derived model reads it (`factChain`). */
+interface RecordChain {
+  /** The record and its headers, the record first, at most `1 + MAX_FACT_HEADERS`. */
+  readonly chain: readonly DataKey[];
+  /** The length of the whole chain (`ancestorsOf`), the record included. */
+  readonly length: number;
+}
+
+const CHAINS = new WeakMap<CompanyModel, Map<DataKey, RecordChain>>();
+
+/**
+ * A record's chain, resolved once per record and model and built from its header's (the record,
+ * then its header's chain), so the chains of a long `partOf` chain cost one walk; the records of
+ * a `partOf` cycle (C4V-MD-007) each walk the cycle once, as `ancestorsOf` does.
+ */
+function recordChain(model: CompanyModel, object: DataKey): RecordChain {
+  let memo = CHAINS.get(model);
+  if (memo === undefined) {
+    memo = new Map();
+    CHAINS.set(model, memo);
+  }
+  const known = memo.get(object);
+  if (known !== undefined) return known;
+  const limit = 1 + MAX_FACT_HEADERS;
+  // The chain up to a record already resolved, its end or a record seen again.
+  const pending: DataKey[] = [];
+  const position = new Map<DataKey, number>();
+  let tail: RecordChain | undefined;
+  let cycleStart: number | undefined;
+  for (let key: DataKey | undefined = object; key !== undefined; ) {
+    const done = memo.get(key);
+    if (done !== undefined) {
+      tail = done;
+      break;
+    }
+    const seen = position.get(key);
+    if (seen !== undefined) {
+      cycleStart = seen;
+      break;
+    }
+    position.set(key, pending.length);
+    pending.push(key);
+    key = headerOf(model, key);
+  }
+  let end = pending.length;
+  if (cycleStart !== undefined) {
+    const cycle = pending.slice(cycleStart);
+    for (const key of cycle) {
+      memo.set(key, { chain: ancestorsOf(model, key, limit), length: cycle.length });
+    }
+    tail = memo.get(cycle[0] as DataKey);
+    end = cycleStart;
+  }
+  for (let at = end - 1; at >= 0; at--) {
+    const key = pending[at] as DataKey;
+    const resolved: RecordChain =
+      tail === undefined
+        ? { chain: [key], length: 1 }
+        : { chain: [key, ...tail.chain.slice(0, limit - 1)], length: 1 + tail.length };
+    memo.set(key, resolved);
+    tail = resolved;
+  }
+  return memo.get(object) as RecordChain;
+}
+
+/** The header of transaction data (`partOf`) when it is transaction data. */
+function headerOf(model: CompanyModel, object: DataKey): DataKey | undefined {
+  const element: ModelElement | undefined = model.elements[object];
+  if (element?.kind !== "transactionData" || element.partOf === undefined) return undefined;
+  const header: ModelElement | undefined = model.elements[element.partOf];
+  return header?.kind === "transactionData" ? header.key : undefined;
+}
+
+/**
+ * A fact and its headers, the fact first, as the derived model and its rules read them: the
+ * whole `partOf` chain, cut after `MAX_FACT_HEADERS` headers only for a hostile depth
+ * (`factChainTruncated`).
+ */
+export function factChain(model: CompanyModel, fact: DataKey): readonly DataKey[] {
+  return recordChain(model, fact).chain;
+}
+
+/** `true` if the fact's `partOf` chain is longer than `factChain` reads (`MAX_FACT_HEADERS`). */
+export function factChainTruncated(model: CompanyModel, fact: DataKey): boolean {
+  const resolved = recordChain(model, fact);
+  return resolved.length > resolved.chain.length;
 }
 
 const ORG_DIMENSIONS: readonly OrgDimension[] = ["legalEntity", "site"];
@@ -557,6 +647,7 @@ function semanticFact(index: SemanticIndex, fact: TransactionData): SemanticFact
     relatedFacts: related,
     writtenBy: writersOf(index, chain),
     measures: index.measuresByFact.get(fact.key) ?? [],
+    ...(factChainTruncated(model, fact.key) ? { headersTruncated: true as const } : {}),
   };
 }
 
