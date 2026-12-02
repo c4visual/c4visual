@@ -22,8 +22,10 @@ registered, `/mcp`'s 401s carry no `resource_metadata` and access control refuse
   the insert and discards the code with 401 when it ended meanwhile, `discardCode`); `redeemCode`
   (client, redirect URI, PKCE; a second redemption deletes the connection the first created;
   replaces the user's earlier connection to the client; a code deleted while it was redeemed,
-  by `endUserSessions` or `revokeUserApiTokens`, which delete the user's codes before tokens,
-  ends the new connection with `invalid_grant`); `refreshConnection` (rotation; the previous refresh
+  by `endUserSessions` or `revokeUserApiTokens`, which delete the user's codes not linked to a
+  connection (`deleteUnlinkedOAuthCodes`, in `auth/sessions.ts`) before tokens, ends the new
+  connection with `invalid_grant`; a linked code stays, so a second redemption after an
+  offboarding still ends its connection); `refreshConnection` (rotation; the previous refresh
   token again deletes the connection); `revokeConnectionToken` (RFC 7009);
   `resolveOAuthAccessToken` (the owner's current grants, the connection's scopes, `via: "token"`,
   `last_used_at` as for API tokens); `pruneOAuth` (expired codes and connections, clients never

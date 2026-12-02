@@ -59,7 +59,8 @@
   while it still has the verified hash and is enabled (see notes/rules.md, "Sign-in").
   Credentials a live session mints (an API token, an MCP authorization code) are checked against
   the session again after their insert, and `endUserSessions` / `revokeUserApiTokens` delete the
-  person's MCP codes, so an offboarding or a disable that overlaps them leaves nothing usable.
+  person's MCP codes that no connection is linked to (linked ones stay for the second-redemption
+  rule), so an offboarding or a disable that overlaps them leaves nothing usable.
 - **Sign-ins in the audit log:** `beginSession(request, reply, deps, userId, method, idToken?)`
   records `login` (local and OIDC) through `recordAuditSafely`; a failed record never fails
   the sign-in. `method` `null` is no sign-in and records nothing: the public demo's anonymous

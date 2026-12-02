@@ -639,8 +639,8 @@ export async function redeemCode(
     .returning({ codeHash: oauthCodes.codeHash });
   if (linked.length === 0) {
     // The code was deleted after it was redeemed above: the user's sessions ended or their
-    // tokens were revoked meanwhile (`endUserSessions`, `revokeUserApiTokens`, which delete
-    // codes before tokens). The connection would outlive that revoke, so it ends here.
+    // tokens were revoked meanwhile (`endUserSessions`, `revokeUserApiTokens`, which delete the
+    // codes not yet linked to a connection, before tokens). The connection would outlive that revoke, so it ends here.
     await db.delete(apiTokens).where(eq(apiTokens.id, row.id));
     throw invalidGrant("Unknown, expired or already used authorization code");
   }

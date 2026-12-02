@@ -349,7 +349,7 @@
     alphabet without look-alikes, about 99 bits, in the answer only), reset (new one-time
     password, `endUserSessions`; the admin's own account 409 `conflict`, because the reset would
     end the session that asks before the password is read), disable (in this order: the flag,
-    sessions ended with their OAuth codes by `endUserSessions`, API tokens revoked with one
+    sessions ended with their unlinked OAuth codes by `endUserSessions`, API tokens revoked with one
     `token-revoke` event each; the admin's own account
     409), enable, delete
     (only with `last_login_at` null, else 409; the admin's own 409). Every write answers 409
@@ -456,8 +456,9 @@
 - **Offboarding a leaver** (admin, `tokenScope: none`,
   both from the Administration pages):
   - `revokeUserApiTokens` (`DELETE /api/v1/admin/users/:id/api-tokens`, `routes/api-tokens.ts`,
-    `revokeUserApiTokens` in `auth/api-tokens.ts`): deletes the user's unredeemed MCP
-    authorization codes (`oauth_codes`, ADR-0034), then every token of one user in one
+    `revokeUserApiTokens` in `auth/api-tokens.ts`): deletes the user's MCP authorization codes
+    that no connection is linked to (`oauth_codes.token_id` null, ADR-0034:
+    `deleteUnlinkedOAuthCodes`), then every token of one user in one
     statement, and answers `{ revoked }` (0 when there were none); an unknown or non-UUID user is
     404 `not_found`. One `token-revoke` event per token (sorted by id), as revoking them one at a
     time would record; info log `all api tokens of a user revoked by an admin` (owner id, count).
@@ -473,8 +474,9 @@
     admin's assignment comes back at its next sign-in (`upsertLocalAdmin`).
   - `endUserSessions` (`DELETE /api/v1/admin/users/:id/sessions`,
     `routes/role-assignments.ts`, `endUserSessions` in `auth/sessions.ts`): deletes every login
-    session of one user in one statement, then the user's unredeemed MCP authorization codes
-    (a code would still give a connection), and answers `{ ended }` (0 when none was open); each
+    session of one user in one statement, then the user's MCP authorization codes that no
+    connection is linked to (`deleteUnlinkedOAuthCodes`: a pending code would still give a
+    connection; a linked one stays, so presenting it again still ends its connection), and answers `{ ended }` (0 when none was open); each
     cookie answers 401 from its next request, so the IdP groups of the last sign-in stop counting
     at once. An unknown or non-UUID user is 404 `not_found`. One `sessions-end` event with the
     count, also for 0; info log `all sessions of a user ended by an admin`. API tokens stay (their

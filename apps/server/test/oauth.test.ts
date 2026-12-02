@@ -825,6 +825,37 @@ describe("revocation", () => {
     expect(server.events.at(-1)).toMatchObject({ type: "token-revoke", ownerId: connected.userId });
   });
 
+  test("after an admin ends the person's sessions, a redeemed code presented again still ends its connection", async () => {
+    const server = await oauthServer();
+    const admin = await sessionFor(server, [{ role: "admin" }]);
+    const { cookie, userId } = await sessionFor(server, [{ role: "viewer" }]);
+    const client = await clientId(server.app);
+    const { verifier, challenge } = pkce();
+    const code = await approve(server.app, cookie, authorization(client, challenge));
+    const redeem = () =>
+      tokenRequest(server.app, {
+        grant_type: "authorization_code",
+        code,
+        client_id: client,
+        redirect_uri: CLAUDE_REDIRECT,
+        code_verifier: verifier,
+      });
+    const first = await redeem();
+    expect(first.statusCode, first.body).toBe(200);
+    const ended = await server.app.inject({
+      method: "DELETE",
+      url: `/api/v1/admin/users/${userId}/sessions`,
+      headers: { cookie: admin.cookie },
+    });
+    expect(ended.statusCode).toBe(200);
+    // The connection outlives the sessions (its own step revokes it), and so does its code.
+    expect((await mcp(server.app, first.json().access_token)).statusCode).toBe(200);
+    const second = await redeem();
+    expect([second.statusCode, second.json().error]).toEqual([400, "invalid_grant"]);
+    expect((await mcp(server.app, first.json().access_token)).statusCode).toBe(401);
+    expect(server.events.at(-1)).toMatchObject({ type: "token-revoke", actor: null });
+  });
+
   test("a pending code is void once an admin revokes the person's tokens or ends their sessions", async () => {
     const server = await oauthServer();
     const admin = await sessionFor(server, [{ role: "admin" }]);
