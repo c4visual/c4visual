@@ -650,13 +650,14 @@ function orderChange(
 function canonical(value: unknown): DiffValue {
   if (Array.isArray(value)) return value.map(canonical);
   if (isPlain(value)) {
-    const result: Record<string, DiffValue> = {};
+    // Own data properties also for free-text keys such as `__proto__` (`properties`).
+    const entries: [string, DiffValue][] = [];
     for (const key of Object.keys(value).sort(compareStrings)) {
       const nested = value[key];
       if (nested === undefined || isProvenance(key, nested)) continue;
-      result[key] = canonical(nested);
+      entries.push([key, canonical(nested)]);
     }
-    return result;
+    return Object.fromEntries(entries);
   }
   return value as DiffValue;
 }

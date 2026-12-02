@@ -1265,6 +1265,25 @@ describe("value scales", () => {
     ]);
   });
 
+  test("a property named `__proto__` is compared like any other", () => {
+    const properties = (value: string) => Object.fromEntries([["__proto__", value]]);
+    const withProto = (value: string) => model(system("erp", { properties: properties(value) }));
+    expect(diff(withProto("a"), withProto("b")).changed).toEqual([
+      {
+        key: "element:erp",
+        kind: "system",
+        fields: [{ type: "value", path: ["properties", "__proto__"], before: "a", after: "b" }],
+      },
+    ]);
+    // A whole record as one value keeps the key as its own entry.
+    const { properties: _, ...bare } = system("erp");
+    const change = diff({ elements: { "element:erp": bare as System } }, withProto("b")).changed;
+    expect(change[0]?.fields).toEqual([
+      { type: "value", path: ["properties"], before: undefined, after: properties("b") },
+    ]);
+    expect(Object.keys((change[0]?.fields[0] as { after: object }).after)).toEqual(["__proto__"]);
+  });
+
   test("equal scales are no change, also when the declaration moved; no entry then", () => {
     const before = scaled(scale("criticality", ["niedrig", "hoch"]));
     const moved = scaled(scale("criticality", ["niedrig", "hoch"], 12));
