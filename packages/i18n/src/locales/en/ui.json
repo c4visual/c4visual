@@ -1680,6 +1680,7 @@
       "refChanged": "{{ref}} has changed in the meantime. Check the new preview and confirm again.",
       "refNotFound": "The version {{ref}} does not exist.",
       "tooLarge": "The change is too large.",
+      "tooMany": "At most {{max}} changes at once. Send part of them, then the rest.",
       "unsafePath": "The path {{path}} is not allowed: no leading /, no \\, no :, no empty, . or .. parts and no .git. Windows must also be able to check out every name: no device name (con, prn, aux, nul, com1–9, lpt1–9), none of < > \" | ? *, no dot or space at the end, and no name that differs from another only in upper and lower case."
     },
     "forms": {
@@ -1737,6 +1738,7 @@
         "name": "Name",
         "nameMissing": "Please enter a name.",
         "noFields": "This data has no fields yet.",
+        "notEditable": "This list holds entries the form cannot show unchanged (such as an “=” in a code or an empty label). IT changes it in the editor.",
         "origin": "Created in",
         "perLine": "One entry per line.",
         "references": "References",

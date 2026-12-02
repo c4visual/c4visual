@@ -172,6 +172,7 @@ import {
   deleteEvent,
   deleteProposal,
   deleteWriteIntent,
+  findProposalRequest,
   hasProposalChangeSummary,
   insertEvent,
   insertProposal,
@@ -262,7 +263,13 @@ export interface ConflictHeads extends RefreshHeads {
   readonly number: number;
 }
 
+export interface ProposalRequest {
+  readonly id: string;
+  readonly hash: string;
+}
+
 export interface CreateProposalInput extends Acting {
+  readonly request?: ProposalRequest | undefined;
   /** The commit author: the user (or, the AI on the user's behalf). */
   readonly author: Signature;
   /** `main` or `scenario/<slug>`. */
@@ -1767,6 +1774,38 @@ export class ProposalService {
     });
   }
 
+  /** Let requests with the same author and ID share the first completed creation. */
+  withProposalRequest(
+    userId: string,
+    request: ProposalRequest,
+    create: () => Promise<ProposalSummary>,
+  ): Promise<ProposalSummary> {
+    return this.lock.run(`proposal-request:${userId}:${request.id}`, async () => {
+      const existing = await this.proposalForRequest(userId, request);
+      return existing ?? create();
+    });
+  }
+
+  /** Resolves a retry before planning. The reserved row wins before a branch can be created. */
+  private async proposalForRequest(
+    userId: string,
+    request: ProposalRequest,
+  ): Promise<ProposalSummary | undefined> {
+    const match = await findProposalRequest(this.db, userId, request.id);
+    if (match === undefined) return undefined;
+    if (match.hash !== request.hash)
+      throw new ApiProblem("conflict", "This request ID belongs to another proposal request");
+    if (!match.created)
+      throw new ApiProblem("conflict", "The proposal request is still in progress", {
+        reason: "proposal_request_pending",
+      });
+    const record = await this.requireRecord(match.number);
+    return summaryOf(record, {
+      head: record.row.headCommit,
+      targetHead: await this.models.resolve(record.row.targetRef),
+    });
+  }
+
   private async createInternal(
     input: CreateProposalInput,
     interview?: {
@@ -1833,44 +1872,56 @@ export class ProposalService {
         this.log.warn({ number }, "proposal number skipped: git already knows it");
         continue;
       }
-      await this.insertWhileTargetExists(workspace, { target, targetHead, base }, async () => {
-        if (interview !== undefined) {
-          const reserved = await this.db
-            .update(interviewSubmissionAttempts)
-            .set({ proposalNumber: number, updatedAt: this.now() })
-            .where(
-              and(
-                eq(interviewSubmissionAttempts.id, interview.id),
-                eq(interviewSubmissionAttempts.state, "pending"),
-                eq(interviewSubmissionAttempts.executionVersion, interview.execution.version),
-                eq(
-                  interviewSubmissionAttempts.executionTokenHash,
-                  hashToken(interview.execution.token),
+      const inserted = await this.insertWhileTargetExists(
+        workspace,
+        { target, targetHead, base },
+        async () => {
+          if (interview !== undefined) {
+            const reserved = await this.db
+              .update(interviewSubmissionAttempts)
+              .set({ proposalNumber: number, updatedAt: this.now() })
+              .where(
+                and(
+                  eq(interviewSubmissionAttempts.id, interview.id),
+                  eq(interviewSubmissionAttempts.state, "pending"),
+                  eq(interviewSubmissionAttempts.executionVersion, interview.execution.version),
+                  eq(
+                    interviewSubmissionAttempts.executionTokenHash,
+                    hashToken(interview.execution.token),
+                  ),
+                  isNull(interviewSubmissionAttempts.proposalNumber),
                 ),
-                isNull(interviewSubmissionAttempts.proposalNumber),
-              ),
-            )
-            .returning({ id: interviewSubmissionAttempts.id });
-          if (reserved.length !== 1)
-            throw new ApiProblem("conflict", "Interview submission requires recovery", {
-              reason: "submission_in_progress",
-            });
-        }
-        await insertProposal(this.db, {
-          number,
-          title,
-          description,
-          targetRef: target,
-          ref,
-          baseCommit: base,
-          headCommit: base,
-          origin: input.origin,
-          originRef: input.originRef ?? null,
-          departments: scope.departments,
-          touchesCatalog: scope.touchesCatalog,
-          createdBy: principal.userId,
-        });
-      });
+              )
+              .returning({ id: interviewSubmissionAttempts.id });
+            if (reserved.length !== 1)
+              throw new ApiProblem("conflict", "Interview submission requires recovery", {
+                reason: "submission_in_progress",
+              });
+          }
+          return insertProposal(this.db, {
+            number,
+            title,
+            description,
+            requestId: input.request?.id,
+            requestHash: input.request?.hash,
+            targetRef: target,
+            ref,
+            baseCommit: base,
+            headCommit: base,
+            origin: input.origin,
+            originRef: input.originRef ?? null,
+            departments: scope.departments,
+            touchesCatalog: scope.touchesCatalog,
+            createdBy: principal.userId,
+          });
+        },
+      );
+      if (!inserted && input.request !== undefined) {
+        const existing = await this.proposalForRequest(principal.userId, input.request);
+        if (existing !== undefined) return existing;
+        // A failed creator can remove its reservation before this lookup. Try to reserve again.
+        continue;
+      }
       const branch = await workspace.createBranch(ref, base).catch(async (error: unknown) => {
         if (interview === undefined) await deleteProposal(this.db, number);
         throw error;
@@ -1913,16 +1964,18 @@ export class ProposalService {
           owner: principal.userId,
         });
       } else {
-        if (input.operations !== undefined)
-          await insertProposalOperations(this.db, number, commit, input.operations);
-        const now = new Date();
-        await updateProposal(this.db, number, { headCommit: commit, updatedAt: now });
-        await insertEvent(this.db, {
-          number,
-          type: "created",
-          actor: principal.userId,
-          data: { commit },
-          at: now,
+        await this.db.transaction(async (tx) => {
+          if (input.operations !== undefined)
+            await insertProposalOperations(tx, number, commit, input.operations);
+          const now = new Date();
+          await updateProposal(tx, number, { headCommit: commit, updatedAt: now });
+          await insertEvent(tx, {
+            number,
+            type: "created",
+            actor: principal.userId,
+            data: { commit },
+            at: now,
+          });
         });
       }
       this.log.info({ number, commit }, "proposal created");
@@ -3810,18 +3863,18 @@ export class ProposalService {
    * archived one is `invalid_changes` (`base-not-on-target`). `main` is never archived and takes
    * no key.
    */
-  private async insertWhileTargetExists(
+  private async insertWhileTargetExists<T>(
     workspace: GitWorkspace,
     resolved: { readonly target: string; readonly targetHead: string; readonly base: string },
-    insert: () => Promise<void>,
-  ): Promise<void> {
+    insert: () => Promise<T>,
+  ): Promise<T> {
     const { target, targetHead, base } = resolved;
     if (refKind(target) !== "scenario") return insert();
-    await this.holdTarget(target, async () => {
+    return this.holdTarget(target, async () => {
       const head = await this.models.resolve(target);
       if (head === null) throw new ApiProblem("ref_not_found", `No branch ${target}`);
       if (head !== targetHead) await this.requireOnTarget(workspace, base, head);
-      await insert();
+      return insert();
     });
   }
 

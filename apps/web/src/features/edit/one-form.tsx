@@ -9,7 +9,8 @@
  * into two forms at once. A form whose fields can hold input that is no operation yet (the panel,
  * "Wer nutzt was") counts every changed field as input (`InputWatch`); the others ("Pflege
  * ändern", the step-link form) have input while they have an operation, as each of their picks
- * is a whole change.
+ * is a whole change. While a form's submit runs (`busy`) nothing else opens: the write happens
+ * on the server either way, and closing the form would hide what it wrote.
  */
 import {
   createContext,
@@ -35,6 +36,11 @@ export interface OpenFormEntry {
   readonly close: () => void;
   /** Puts the focus into it ("Weiter bearbeiten" after another form's first input). */
   readonly focus?: () => void;
+  /**
+   * Its submit is running: it can be neither closed nor discarded until the answer is there (the
+   * write happens either way), so another form does not open meanwhile.
+   */
+  readonly busy?: boolean;
 }
 
 /** The page's "only one form is open". */
@@ -44,14 +50,15 @@ export interface OneForm {
   /**
    * Opens the form `id` by running `open`: at once when no other open form has input (the others
    * close silently), else after "Verwerfen" (the other one closes first); "Weiter bearbeiten"
-   * keeps everything as it was and the focus returns to where it was.
+   * keeps everything as it was and the focus returns to where it was. Nothing happens while
+   * another form's submit runs (`OpenFormEntry.busy`).
    */
   readonly claim: (id: string, open: () => void) => void;
   /**
    * The form `id` got its first input (`useOpenForm`): its first input opens it, as `claim` does.
    * Other open forms without input close silently; another one with input asks. "Verwerfen" closes
    * the others; "Weiter bearbeiten" closes `id` (its new input goes) and puts the focus back into
-   * the other one.
+   * the other one. While another form's submit runs, it stays open beside it.
    */
   readonly claimInput: (id: string) => void;
 }
@@ -111,8 +118,14 @@ export function useOneFormHost(): { readonly oneForm: OneForm; readonly dialog: 
     if (entry === undefined) entries.current.delete(id);
     else entries.current.set(id, entry);
   }, []);
+  // A form whose submit runs is neither closed nor asked about: its answer must show.
+  const sending = useCallback(
+    (id: string) => others(id).some((entry) => entry.busy === true),
+    [others],
+  );
   const claim = useCallback(
     (id: string, open: () => void) => {
+      if (sending(id)) return;
       const busy = others(id).find((entry) => entry.hasInput);
       const switchTo = () => {
         for (const entry of others(id)) entry.close();
@@ -127,10 +140,11 @@ export function useOneFormHost(): { readonly oneForm: OneForm; readonly dialog: 
           byInput: false,
         });
     },
-    [others],
+    [others, sending],
   );
   const claimInput = useCallback(
     (id: string) => {
+      if (sending(id)) return;
       const busy = others(id).find((entry) => entry.hasInput);
       const closeOthers = () => {
         for (const entry of others(id)) entry.close();
@@ -147,7 +161,7 @@ export function useOneFormHost(): { readonly oneForm: OneForm; readonly dialog: 
         byInput: true,
       });
     },
-    [others],
+    [others, sending],
   );
   const oneForm = useMemo(() => ({ report, claim, claimInput }), [report, claim, claimInput]);
 

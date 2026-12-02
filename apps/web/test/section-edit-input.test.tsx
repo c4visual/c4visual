@@ -89,7 +89,7 @@ async function editUsage(rendered: MyArea) {
   return {
     box,
     name: within(box).getByRole("textbox", { name: "Name" }) as HTMLInputElement,
-    count: within(box).getByRole("spinbutton", { name: "Personen" }) as HTMLInputElement,
+    count: within(box).getByRole("textbox", { name: "Personen" }) as HTMLInputElement,
   };
 }
 

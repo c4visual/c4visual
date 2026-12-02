@@ -452,7 +452,7 @@ export const ROUTES = {
     status: 201,
     request: { body: CreateProposalBody },
     response: ProposalSummary,
-    errors: ["ref_not_found", "invalid_changes", "compile_errors", "invalid_edit"],
+    errors: ["ref_not_found", "invalid_changes", "compile_errors", "invalid_edit", "conflict"],
   },
   /**
    * Adds a commit to an open proposal: its author within scope, or an Expert or admin. CAS on

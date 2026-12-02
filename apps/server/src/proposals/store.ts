@@ -73,8 +73,34 @@ export async function nextProposalNumber(db: Database): Promise<number> {
   return value;
 }
 
-export async function insertProposal(db: Database, row: NewProposalRow): Promise<void> {
-  await db.insert(proposals).values(row);
+export async function insertProposal(db: Database, row: NewProposalRow): Promise<boolean> {
+  const insert = db.insert(proposals).values(row);
+  if (row.requestId == null) {
+    await insert;
+    return true;
+  }
+  const created = await insert
+    .onConflictDoNothing({
+      target: [proposals.createdBy, proposals.requestId],
+      where: sql`${proposals.requestId} is not null`,
+    })
+    .returning({ number: proposals.number });
+  return created.length === 1;
+}
+
+export async function findProposalRequest(db: Database, userId: string, requestId: string) {
+  const [match] = await db
+    .select({
+      number: proposals.number,
+      hash: proposals.requestHash,
+      created: sql<boolean>`exists (
+      select 1 from ${proposalEvents} where ${proposalEvents.number} = ${proposals.number}
+        and ${proposalEvents.type} = 'created'
+    )`,
+    })
+    .from(proposals)
+    .where(and(eq(proposals.createdBy, userId), eq(proposals.requestId, requestId)));
+  return match;
 }
 
 /** Deletes a row and (cascade) its events: a create that did not reach git. */

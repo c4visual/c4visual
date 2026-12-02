@@ -38,7 +38,11 @@ import { ApiProblem } from "../errors.ts";
 import type { ModelService, OverlayFile } from "../model/model-service.ts";
 import { elementChanges, previewNames } from "../model/preview-names.ts";
 import { scopeOf } from "../proposals/paths.ts";
-import type { ProposalService, StagedCompile } from "../proposals/proposal-service.ts";
+import type {
+  ProposalRequest,
+  ProposalService,
+  StagedCompile,
+} from "../proposals/proposal-service.ts";
 import { requireGate, type WriteGate, writeGate } from "./gate.ts";
 import {
   chosenFieldDepartment,
@@ -91,6 +95,7 @@ export interface CommitEditsInput extends PreviewEditsInput {
 }
 
 export interface ProposeOperationsInput extends EditActing {
+  readonly request?: ProposalRequest | undefined;
   /** The commit author: the user (or, the AI on the user's behalf). */
   readonly author: Signature;
   /** `main` or `scenario/<slug>`: the proposal's target. */
@@ -569,7 +574,17 @@ export async function commitEdits(
  * @throws ApiProblem `ref_not_found`, `invalid_changes`, `payload_too_large`, `invalid_edit`,
  *   `forbidden`, `compile_errors`, and the refusals of `ProposalService.create`
  */
-export async function proposeOperations(
+export function proposeOperations(
+  deps: EditDependencies,
+  input: ProposeOperationsInput,
+): Promise<ProposalSummary> {
+  const create = () => planOperationsProposal(deps, input);
+  return input.request === undefined
+    ? create()
+    : deps.proposals.withProposalRequest(input.principal.userId, input.request, create);
+}
+
+async function planOperationsProposal(
   deps: EditDependencies,
   input: ProposeOperationsInput,
 ): Promise<ProposalSummary> {
@@ -603,6 +618,7 @@ export async function proposeOperations(
     author: input.author,
     target,
     baseCommit: head,
+    request: input.request,
     title: input.title,
     description: input.note,
     origin: input.origin,

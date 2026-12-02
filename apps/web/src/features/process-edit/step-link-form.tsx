@@ -385,6 +385,10 @@ export function ChipsField(props: {
   /** While the form is sent: no chip can be removed and the menu does not open. */
   readonly disabled?: boolean;
   readonly onChange: (keys: readonly string[]) => void;
+  /** The field is refused: `aria-invalid` on the group, the line under it by `describedBy`. */
+  readonly invalid?: boolean;
+  /** The id of the field's error line. */
+  readonly describedBy?: string | undefined;
 }) {
   const { keys, t } = props;
   const disabled = props.disabled === true;
@@ -404,7 +408,13 @@ export function ChipsField(props: {
   });
   return (
     // biome-ignore lint/a11y/useSemanticElements: a group of chips and a menu button, not a form fieldset
-    <div role="group" aria-labelledby={`${id}-label`} className="flex flex-col gap-1.5">
+    <div
+      role="group"
+      aria-labelledby={`${id}-label`}
+      aria-invalid={props.invalid === true ? true : undefined}
+      aria-describedby={props.describedBy}
+      className="flex flex-col gap-1.5"
+    >
       <span id={`${id}-label`} className={FIELD_LABEL}>
         {props.title}
       </span>
@@ -448,7 +458,9 @@ export function ChipsField(props: {
               ref={add}
               type="button"
               disabled={disabled}
-              aria-describedby={`${id}-label`}
+              aria-describedby={
+                props.describedBy === undefined ? `${id}-label` : `${id}-label ${props.describedBy}`
+              }
               className="inline-flex min-h-7 cursor-pointer items-center gap-1.5 rounded-lg border border-border-control bg-surface px-2 text-[13px] text-text hover:bg-surface-subtle disabled:cursor-default disabled:opacity-50"
             >
               <PlusIcon aria-hidden="true" className="size-3.5" strokeWidth={1.8} />

@@ -438,6 +438,9 @@ export const proposals = pgTable(
     origin: text("origin", { enum: PROPOSAL_ORIGINS }).notNull(),
     /** What the origin refers to, e.g. the interview; `null` if nothing. */
     originRef: text("origin_ref"),
+    /** Operation proposal retries are scoped to the creator and the original parsed body. */
+    requestId: uuid("request_id"),
+    requestHash: text("request_hash"),
     /**
      * The scenario a proposal of origin `scenario` was made from (`scenario/<slug>`, ADR-0023
      * update 2026-11-12), and its head then (`sourceHead`), where `proposal/<n>` started; both
@@ -479,6 +482,13 @@ export const proposals = pgTable(
     index("proposals_status_idx").on(table.status, table.number),
     index("proposals_target_ref_idx").on(table.targetRef),
     index("proposals_created_by_idx").on(table.createdBy),
+    uniqueIndex("proposals_created_by_request_id_unique")
+      .on(table.createdBy, table.requestId)
+      .where(sql`${table.requestId} is not null`),
+    check(
+      "proposals_request_check",
+      sql`(${table.requestId} is null) = (${table.requestHash} is null)`,
+    ),
     check("proposals_status_check", sql`${table.status} in (${sqlList(PROPOSAL_STATUSES)})`),
     check(
       "proposals_review_state_check",

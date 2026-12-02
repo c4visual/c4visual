@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { parseSmtpUrl } from "../src/config.ts";
@@ -10,10 +11,10 @@ import {
   users,
 } from "../src/db/schema.ts";
 import { MailService } from "../src/mail/mail-service.ts";
-import { insertEvent, insertProposal } from "../src/proposals/store.ts";
+import { insertEvent } from "../src/proposals/store.ts";
 import { databaseBefore, type TestDatabase } from "./helpers.ts";
 
-// Migration 0040 (`mail_scanned_events`): an install upgraded with a cursor keeps it. The events
+// Migration 0042 (`mail_scanned_events`): an install upgraded with a cursor keeps it. The events
 // at or below it stay read; the ones above it are mailed once, as before the upgrade.
 
 let database: TestDatabase;
@@ -41,16 +42,12 @@ test("the cursor of an upgraded install still marks what was read", async () => 
   await db.insert(roleAssignments).values({ userId: expert, role: "expert" });
   const events: number[] = [];
   for (const number of [1, 2]) {
-    await insertProposal(db, {
-      number,
-      title: `Vorschlag ${number}`,
-      targetRef: "main",
-      ref: `proposal/${number}`,
-      baseCommit: "a".repeat(40),
-      headCommit: "a".repeat(40),
-      origin: "form",
-      createdBy: author,
-    });
+    // Seed only the columns already present before these migrations.
+    const commit = "a".repeat(40);
+    await db.execute(sql`
+      insert into proposals (number, title, target_ref, ref, base_commit, head_commit, origin, created_by)
+      values (${number}, ${`Vorschlag ${number}`}, 'main', ${`proposal/${number}`}, ${commit}, ${commit}, 'form', ${author})
+    `);
     events.push(await insertEvent(db, { number, type: "created", actor: author, at }));
   }
   // Read up to the first event before the upgrade.

@@ -112,12 +112,15 @@ what the words leave open is in
   the kind's ids, as the planner).
 - `edit/forms/measure-form.tsx` (`MEASURE_FORM`, also `TextField`) and `report-form.tsx`
   (`REPORT_FORM`; the lists are `ChipsField` of `process-edit/step-link-form.tsx` with
-  `data-field="measures|recipients"`): the panel's segments after „Beschreibung korrigieren“. A form
+  `data-field="measures|recipients"`, disabled while a submit runs, a refusal their group's
+  `aria-invalid` and `aria-describedby` and the add button's description): the panel's segments
+  after „Beschreibung korrigieren“. A form
   reports operations from its first input on, so an empty name is marked at once (`nameMissing`).
 - Texts: `explore.myArea.kpis.*`, `edit.forms.measure.*`, `edit.forms.report.*`; the summaries
   `edit.summary.addMeasure|addReport`. Tests: `test/edit-kpis.test.tsx` (the pure
   operations and options, the card for a viewer in de and en, both forms to one proposal, the
-  required name and a name clash in de and en, the Expert's id, no hard-coded strings).
+  required name and a name clash in de and en, the Expert's id, no hard-coded strings);
+  `test/edit-form-states.test.tsx` (the report's lists during a submit and with a refusal).
 
 ## The new kinds everywhere
 

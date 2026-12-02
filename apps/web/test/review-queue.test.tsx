@@ -829,6 +829,7 @@ describe("promote dialog", () => {
     expect(api.proposals).toEqual([
       {
         source: "operations",
+        requestId: expect.any(String),
         title: "Lieferantenbewertung in den Katalog",
         target: "main",
         base: EXAMPLE_COMMIT,
@@ -1289,6 +1290,7 @@ describe("map dialog", () => {
     expect(api.proposals).toEqual([
       {
         source: "operations",
+        requestId: expect.any(String),
         title: "Schichtplan.xlsx dem vorhandenen Element MES zuordnen",
         target: "scenario/erp-2027",
         base: EXAMPLE_COMMIT,

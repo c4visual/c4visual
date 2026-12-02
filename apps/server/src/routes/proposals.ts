@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { ROUTES as API, type FileChangesLimits } from "@c4visual/api-contract";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { principalOf, requireTokenScope, transportOf } from "../auth/access.ts";
@@ -142,6 +143,14 @@ export function registerProposalRoutes(
     async ({ body }, request) => {
       const acting = actingOf(request);
       if (body.source === "operations") {
+        const { requestId, ...content } = body;
+        const proposalRequest =
+          requestId === undefined
+            ? undefined
+            : {
+                id: requestId,
+                hash: createHash("sha256").update(JSON.stringify(content)).digest("hex"),
+              };
         const origin = editOrigin(body.operations);
         const created = await proposeOperations(deps, {
           ...acting,
@@ -149,6 +158,7 @@ export function registerProposalRoutes(
           target: body.target,
           base: body.base,
           title: body.title,
+          request: proposalRequest,
           note: body.note,
           operations: body.operations,
           extraChanges: body.extraChanges,

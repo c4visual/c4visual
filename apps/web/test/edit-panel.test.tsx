@@ -340,6 +340,7 @@ describe("the description form", () => {
     expect(proposals).toEqual([
       {
         source: "operations",
+        requestId: expect.any(String),
         title: "Beschreibung von Außendienst ändern",
         target: "main",
         base: BASE_COMMIT,

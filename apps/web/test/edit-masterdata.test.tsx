@@ -431,6 +431,7 @@ describe("the Key-User flow", () => {
     expect(recorded.proposals).toEqual([
       {
         source: "operations",
+        requestId: expect.any(String),
         title,
         target: "main",
         base: BASE_COMMIT,
@@ -502,6 +503,7 @@ describe("the Key-User flow", () => {
     expect(recorded.proposals).toEqual([
       {
         source: "operations",
+        requestId: expect.any(String),
         title:
           "Vertrieb pflegt Kaufmännische Daten (Kundenstamm) nicht mehr und 1 weitere Änderung",
         target: "main",
