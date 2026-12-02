@@ -220,7 +220,11 @@ the DSL path), as the designs' breadcrumb does.
   the URL's `?file=` (the tree, a tab and a link navigate with `replace`). Renaming moves a tab,
   deleting closes it, Verwerfen moves a moved file's tab back and closes a new file's tab. The tab
   panel holds path row, Monaco and status row. Closing the last tab shows "Keine Datei geöffnet".
-  × is mouse only (no button inside a tab); keyboard users press Delete on the tab.
+  × is mouse only (no button inside a tab); keyboard users press Delete on the tab, and the focus
+  moves to a neighbour tab, after the last one to the file list's row (`onFocusLost`, as the file
+  dialogs: the narrow layout's "Dateien" button when the list is closed). A tab's id is
+  `fileTabId` (the path percent-encoded: a path may hold spaces, which would split the panel's
+  `aria-labelledby`).
 - **Surface:** `monaco/code-editor.tsx` is `React.lazy`, so Monaco loads when the editor first
   shows. `loadMonaco(locale)` loads once per page; `editor-session.ts` owns the editor and one model
   per file (`syncFiles`: an outside change, such as Verwerfen, is one undoable edit; `open` keeps

@@ -74,7 +74,7 @@ import {
   retainTabs,
 } from "./editor-tabs";
 import { FileDialog, type FileDialogState } from "./file-dialogs";
-import { FileTabs } from "./file-tabs";
+import { FileTabs, fileTabId } from "./file-tabs";
 import { FileTree } from "./file-tree";
 import { findingCounts, type SeverityCounts, totalCounts } from "./file-tree-model";
 import { FullScreenButton, FullScreenHeader, useFullScreen } from "./full-screen";
@@ -1048,6 +1048,14 @@ function EditorWorkspace(props: {
     setTabs(next);
     if (next.active !== undefined && next.active !== tabs.active) show(next.active);
   };
+  // The focus left with what had it (a closed dialog's file, the last tab): the file list's row
+  // takes it.
+  const focusFiles = () => {
+    const item = container.current?.querySelector<HTMLElement>('[role="treeitem"][tabindex="0"]');
+    item?.focus();
+    // In the narrow layout the closed list cannot take the focus: its button does.
+    if (document.activeElement !== item) filesButton.current?.focus();
+  };
 
   // A file picked in the list the narrow layout's "Dateien" button opened closes the list and
   // puts the focus in the editor, as the file search does. Elsewhere the list stays.
@@ -1136,6 +1144,7 @@ function EditorWorkspace(props: {
           error={props.error}
           onSelect={open}
           onClose={onClose}
+          onTabsFocusLost={focusFiles}
           onEdit={(path, text) => setStore((current) => current && editFile(current, path, text))}
           languageServer={props.workingCopy.languageServer}
           onOpenFile={open}
@@ -1207,14 +1216,7 @@ function EditorWorkspace(props: {
         onMoveFolder={onMoveFolder}
         onDeleteFolder={onDeleteFolder}
         onClose={() => setDialog(undefined)}
-        onFocusLost={() => {
-          const item = container.current?.querySelector<HTMLElement>(
-            '[role="treeitem"][tabindex="0"]',
-          );
-          item?.focus();
-          // In the narrow layout the closed list cannot take the focus: its button does.
-          if (document.activeElement !== item) filesButton.current?.focus();
-        }}
+        onFocusLost={focusFiles}
       />
     </div>
   );
@@ -1235,6 +1237,8 @@ function EditorPanel(props: {
   readonly error: unknown;
   readonly onSelect: (path: string) => void;
   readonly onClose: (path: string) => void;
+  /** Delete closed the last tab: the file list takes the focus. */
+  readonly onTabsFocusLost: () => void;
   readonly onEdit: (path: string, text: string) => void;
   readonly languageServer: WorkingCopy["languageServer"];
   readonly onOpenFile: (path: string, at: CursorPosition) => void;
@@ -1272,7 +1276,7 @@ function EditorPanel(props: {
   const revealFocus = useRevealFocus();
   const ref = refDisplayName(props.currentRef);
   const unsaved = useMemo(() => new Set(props.unsaved), [props.unsaved]);
-  const tabId = (path: string) => `${id}-tab-${path}`;
+  const tabId = (path: string) => fileTabId(id, path);
   const panelId = `${id}-panel`;
   // Monaco's marker navigation once the surface is shown: the status line's ↑ and ↓.
   const problems = useRef<ProblemNavigation>(undefined);
@@ -1334,6 +1338,7 @@ function EditorPanel(props: {
           tabId={tabId}
           onSelect={props.onSelect}
           onClose={props.onClose}
+          onFocusLost={props.onTabsFocusLost}
         />
         <div
           id={panelId}
