@@ -81,3 +81,35 @@ test.skipIf(!adminUrl)("migrates a real PostgreSQL and logs in", async () => {
   const after = await app.inject({ method: "GET", url: "/api/v1/session", headers: { cookie } });
   expect(after.statusCode).toBe(401);
 });
+
+test.skipIf(!adminUrl)("admins setting different default colour profiles at once", async () => {
+  if (!app) throw new Error("no app");
+  const server = app;
+  const cookie = await login(server);
+  const send = (method: "POST" | "PUT", url: string, payload: unknown) =>
+    server.inject({
+      method,
+      url,
+      headers: { cookie, "content-type": "application/json" },
+      payload: JSON.stringify(payload),
+    });
+  const ids: string[] = [];
+  for (const name of ["Erste", "Zweite", "Dritte", "Vierte"]) {
+    const created = await send("POST", "/api/v1/admin/colour-profiles", { name, colours: {} });
+    expect(created.statusCode, created.body).toBe(201);
+    ids.push(created.json().id);
+  }
+  // Each round: every profile at once, on the pool's own connections.
+  for (let round = 0; round < 5; round++) {
+    const answers = await Promise.all(
+      ids.map((profile) => send("PUT", "/api/v1/admin/colour-profile-default", { profile })),
+    );
+    for (const answer of answers) expect(answer.statusCode, answer.body).toBe(200);
+    const list = await server.inject({
+      method: "GET",
+      url: "/api/v1/colour-profiles",
+      headers: { cookie },
+    });
+    expect(ids).toContain(list.json().defaultProfile);
+  }
+});
