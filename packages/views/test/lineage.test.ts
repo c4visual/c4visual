@@ -652,6 +652,27 @@ describe("the lineage diagram of the demo's Nettoumsatz (8c and 8d)", () => {
     expect(line.elements).not.toContain(`${DIM_CUSTOMER}.kunde_key`);
   });
 
+  test("a customer breakdown on a table of customers and plants reads the customer join, not PLANT_CODE", async () => {
+    // As above, with a plant code column of its own and the surrogate join kept: the compiled
+    // join is FACT_SALES.CUSTOMER_KEY = DIM_CUSTOMER.CUSTOMER_KEY, whatever the org code column.
+    const { model, diagnostics } = await demoCompanyFiles([
+      [KPIS, byRecipient],
+      [
+        BI,
+        (text) =>
+          text.replace(
+            "    holds kunde\n",
+            '    holds kunde\n    holds site\n    column werk "PLANT_CODE" { key  datatype "NCHAR(4)" }\n',
+          ),
+      ],
+    ]);
+    const graph = deriveView(model, lineage({ focus: "measure:nettoumsatz" }), diagnostics);
+    const line = edge(graph, `edge:basisFor:${DIM_CUSTOMER}|measure:nettoumsatz`);
+    expect(line.label).toEqual({ text: "CUSTOMER_KEY" });
+    expect(line.elements).toContain(`${DIM_CUSTOMER}.kunde_key`);
+    expect(line.elements).not.toContain(`${DIM_CUSTOMER}.werk`);
+  });
+
   test("colours the tables and the report by system with the data model's property", async () => {
     const { model, diagnostics } = await demoCompany();
     const graph = deriveView(
