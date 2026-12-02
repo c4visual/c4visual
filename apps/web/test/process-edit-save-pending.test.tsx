@@ -498,6 +498,46 @@ describe("a process save answered after the dialog was closed", () => {
     expect(screen.queryByText("Änderung wird übernommen …")).toBeNull();
   });
 
+  test("an Expert's commit answered after a later link change, the ref's refetch still on the old head: the page stays on its own commit, the change kept", async () => {
+    const pending = deferred();
+    const commits: CommitChangesRequest[] = [];
+    const { router, queryClient } = await openEditor({
+      session: EXPERT,
+      save: (request) => {
+        if (request.url !== "/api/v1/refs/main/commits") return undefined;
+        commits.push(request.body as CommitChangesRequest);
+        return pending.answer;
+      },
+    });
+    await unlinkAngebot();
+    const dialog = await openDialog("Änderungen speichern");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Speichern" }));
+    await holds(() => commits.length === 1);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Abbrechen" }));
+    await dialogClosed();
+    // A second link change, applied before the answer: links only, the drawing as loaded.
+    fireEvent.click(within(panel()).getByRole("button", { name: "Entfernen: Kundenstamm" }));
+    await workingCopySettled();
+    await saveBarSays("1 Verknüpfung geändert");
+
+    // The commit holds the first change; the ref's refetch still names the old head.
+    const sent = commits[0]?.changes.upsert[0];
+    if (sent === undefined) throw new Error("nothing was sent");
+    served.commits.set(OWN_COMMIT, new Map(EXAMPLE_FILES).set(sent.path, sent.content));
+    pending.release(json(201, { ref: "main", commit: OWN_COMMIT, files: [] }));
+    await headerSays("geladen auf Stand aaaaaaa");
+    await pageSettled(queryClient);
+    await settle();
+
+    // The page stays on its own commit, the later change applied there and still unsaved.
+    expect(currentPath(router)).toBe(EDIT_PATH);
+    expect(document.querySelector("h1")?.parentElement?.textContent).toContain("aaaaaaa");
+    expect(saveBar().textContent).toContain("1 Verknüpfung geändert");
+    expect(within(panel()).queryByRole("button", { name: "Entfernen: Kundenstamm" })).toBeNull();
+    const save = within(saveBar()).getByRole("button", { name: "Speichern" }) as HTMLButtonElement;
+    expect(save.disabled).toBe(false);
+  });
+
   test("an Expert's commit without later changes: the late answer opens the journey", async () => {
     const pending = deferred();
     const commits: CommitChangesRequest[] = [];

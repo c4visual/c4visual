@@ -7,7 +7,10 @@
 // (`commitChanges`), all with origin `bpmn`; compile_errors, 403, a gone proposal head (the
 // restore note in de and en, no reload), a session that ends under unsaved work (401: the
 // editor stays, "Sitzung beendet" in de and en, the save after a sign-in in another tab, another
-// user's session or changed grants not taken over until the work is saved or discarded)
+// user's session or changed grants not taken over until the work is saved or discarded, also
+// when the session query reads it by another way, and a selection kept out of the URL meanwhile),
+// a sign-out that asks first, Ctrl+S that leaves an open dialog alone, a head that lost the
+// process (the work stays)
 // and ref_changed (the link changes applied again on
 // the new head, a `.bpmn` changed on both sides picked by the user, the save bar counting against
 // the new head after "Meine Fassung", and the orphans, the 'neu' chips and "Verwerfen" using the
@@ -252,6 +255,12 @@ const TAKEN = ORIGINAL.replace(
 /** The drawing with Kommissionieren renamed by someone else meanwhile. */
 const THEIRS_RENAMED = XML.replace('name="Kommissionieren"', 'name="Ware kommissionieren"');
 
+/** main once someone else gave the process another id meanwhile (F2): `o2c` is gone there. */
+const RENAMED_ID_FILES: ReadonlyMap<string, string> = new Map(EXAMPLE_FILES).set(
+  VERTRIEB,
+  ORIGINAL.replace('process o2c "Order-to-Cash"', 'process o2c_neu "Order-to-Cash"'),
+);
+
 // --- the server ---------------------------------------------------------------------------------
 
 interface Server {
@@ -299,6 +308,7 @@ for (const tree of [
   NOTED_FILES,
   new Map(EXAMPLE_FILES).set(VERTRIEB, TAKEN),
   new Map(EXAMPLE_FILES).set(BPMN_FILE, THEIRS_RENAMED),
+  RENAMED_ID_FILES,
 ]) {
   await compiledTree(tree);
 }
@@ -585,6 +595,22 @@ function dialogTitled(title: string): HTMLElement | null {
 /** A dialog's description (`aria-describedby`). */
 function describedBy(dialog: HTMLElement): string {
   return document.getElementById(dialog.getAttribute("aria-describedby") ?? "")?.textContent ?? "";
+}
+
+/** "Abmelden" in the account menu (which stays open after the user chose to stay). */
+async function signOutFromMenu(app: Awaited<ReturnType<typeof renderApp>>): Promise<void> {
+  const open = () => document.querySelector<HTMLElement>('[role="menu"][data-state="open"]');
+  if (open() === null) {
+    selected('button[aria-label^="Angemeldet als"]').focus();
+    await app.user.keyboard("{Enter}");
+  }
+  const menu = await shown(open);
+  await clickWhenReady(app.user, within(menu).getByRole("menuitem", { name: "Abmelden" }));
+}
+
+/** The task `?task=` names now. */
+function urlTask(router: Awaited<ReturnType<typeof renderApp>>["router"]): string | undefined {
+  return (router.state.location.search as { readonly task?: string }).task;
 }
 
 /** The page's note that starts with `lead` ("Sitzung beendet."). */
@@ -1690,6 +1716,127 @@ describe("errors", () => {
     expect(saveBar().textContent).toBe(unsaved);
   });
 
+  test("after 'Weiter bearbeiten' a selection keeps the work: the URL waits for the session, and another session the query reads meanwhile is not taken over", async () => {
+    const app = await openEditor({ session: EXPERT });
+    const { user, router, queryClient, fetchMock } = app;
+    const asksWho = () =>
+      apiCalls(fetchMock).filter((call) => call === "GET /api/v1/identity").length;
+    draw(RENAMED);
+    await unlinkAngebot(user);
+    const unsaved = saveBar().textContent;
+    const mounts = surfaces.mounts;
+    app.endSession();
+    await act(() => queryClient.invalidateQueries({ queryKey: ["refs"] }));
+    const asked = await shown(() => dialogTitled("Sitzung beendet"));
+    await clickWhenReady(user, dialogButton(asked, "Weiter bearbeiten"));
+    await shown(() => (dialogTitled("Sitzung beendet") === null ? true : null));
+
+    // Another task on the canvas: the selection changes, the URL waits. A route change would ask
+    // the `/r/$ref` guard for the session, whose sign-in passes the leave question.
+    const before = asksWho();
+    act(() => modeler().onSelect?.("Task_Versand"));
+    await idle();
+    expect(currentPath(router)).toBe("/r/main/process/o2c/edit");
+    expect(urlTask(router)).toBe("Task_Auftrag");
+    expect(asksWho()).toBe(before);
+    expect(surfaces.mounts).toBe(mounts);
+    expect(saveBar().textContent).toBe(unsaved);
+    expect(sessionNote("Sitzung beendet.")).toBeDefined();
+
+    // A viewer signed in in another tab, and the session query reads that session another way
+    // than the page's check (a refetch once the network is back): the page holds its own.
+    const viewer = session({ user: { id: "u-vera", displayName: "Vera Brandt" }, role: "viewer" });
+    app.startSession(viewer);
+    await act(() => queryClient.refetchQueries({ queryKey: ["session"], exact: true }));
+    await idle();
+    expect(queryClient.getQueryData(["session"])).toEqual(viewer);
+    expect(document.querySelectorAll('[data-testid="bpmn-modeler"]')).toHaveLength(1);
+    expect(surfaces.mounts).toBe(mounts);
+    expect(saveBar().textContent).toBe(unsaved);
+    expect(document.body.textContent).not.toContain("Nur lesen");
+    expect(sessionNote("Sitzung beendet.")).toBeDefined();
+    expect(urlTask(router)).toBe("Task_Auftrag");
+
+    // The page's own user signed in again: the session is back, and the selection goes to the URL.
+    app.startSession(EXPERT);
+    act(() => {
+      globalThis.dispatchEvent(new Event("focus"));
+    });
+    await shown(() => (urlTask(router) === "Task_Versand" ? true : null));
+    await idle();
+    expect(currentPath(router)).toBe("/r/main/process/o2c/edit");
+    expect(sessionNote("Sitzung beendet.")).toBeUndefined();
+    expect(surfaces.mounts).toBe(mounts);
+    expect(saveBar().textContent).toBe(unsaved);
+  });
+
+  test("signing out under unsaved work asks first: staying keeps the session and the work, 'Verwerfen und abmelden' signs out", async () => {
+    const app = await openEditor({ session: EXPERT });
+    const { user, router, fetchMock } = app;
+    draw(RENAMED);
+    await drawn();
+    const unsaved = saveBar().textContent;
+    const mounts = surfaces.mounts;
+
+    await signOutFromMenu(app);
+    const asked = await shown(() => dialogTitled("Änderungen verwerfen?"));
+    expect(describedBy(asked)).toBe(
+      "Ungespeicherte Änderungen an Order-to-Cash gehen verloren, wenn Sie sich abmelden.",
+    );
+    expect([...asked.querySelectorAll("button")].map((button) => button.textContent)).toEqual([
+      "Verwerfen und abmelden",
+      "Weiter bearbeiten",
+    ]);
+    expect(apiCalls(fetchMock)).not.toContain("POST /api/v1/auth/logout");
+    await clickWhenReady(user, dialogButton(asked, "Weiter bearbeiten"));
+    await dialogsClosed();
+    await idle();
+    expect(currentPath(router)).toBe("/r/main/process/o2c/edit");
+    expect(surfaces.mounts).toBe(mounts);
+    expect(saveBar().textContent).toBe(unsaved);
+    expect(apiCalls(fetchMock)).not.toContain("POST /api/v1/auth/logout");
+
+    await signOutFromMenu(app);
+    const again = await shown(() => dialogTitled("Änderungen verwerfen?"));
+    await clickWhenReady(user, dialogButton(again, "Verwerfen und abmelden"));
+    await atPath(router, /^\/login$/);
+    expect(apiCalls(fetchMock)).toContain("POST /api/v1/auth/logout");
+  });
+
+  test("Ctrl+S while a dialog is open saves nothing more: the typed title stays, nothing is prepared again; a held key opens nothing", async () => {
+    const { user } = await openEditor({ session: KEYUSER });
+    await unlinkAngebot(user);
+    const dialog = await openDialog("Als Vorschlag speichern");
+    const title = within(dialog).getByRole("textbox", {
+      name: "Titel des Vorschlags",
+    }) as HTMLInputElement;
+    await typeInto(user, title, "Angebot entfällt");
+    const prepares = busy.prepares;
+    fireEvent.keyDown(document.body, { key: "s", ctrlKey: true });
+    fireEvent.keyDown(document.body, { key: "s", ctrlKey: true, repeat: true });
+    await idle();
+    expect(busy.prepares).toBe(prepares);
+    expect(openDialogs()).toBe(1);
+    expect(title.isConnected).toBe(true);
+    expect(title.value).toBe("Angebot entfällt");
+
+    await clickInDialog(user, dialog, "Abbrechen");
+    await dialogsClosed();
+    // A held key's repeats are not presses of their own.
+    fireEvent.keyDown(document.body, { key: "s", ctrlKey: true, repeat: true });
+    await idle();
+    expect(busy.prepares).toBe(prepares);
+    expect(openDialogs()).toBe(0);
+    // The save bar's "Verwerfen" asks: Ctrl+S opens no save over the question.
+    fireEvent.click(within(saveBar()).getByRole("button", { name: "Verwerfen" }));
+    discardDialog();
+    fireEvent.keyDown(document.body, { key: "s", ctrlKey: true });
+    await idle();
+    expect(busy.prepares).toBe(prepares);
+    expect(openDialogs()).toBe(1);
+    discardDialog();
+  });
+
   test("the session ends while drawing: 'Session ended' in English; 'Discard and sign in' opens the sign-in, which comes back here", async () => {
     const app = await openEditor({ session: EXPERT, i18n: createI18n("en") });
     const { user, router, queryClient } = app;
@@ -2264,6 +2411,40 @@ describe("the ref moves under unsaved work", () => {
     expect(screen.queryByRole("dialog", { name: "Änderungen speichern" })).toBeNull();
     expect(rebase.textContent).toContain("auf beiden Seiten geändert");
     expect(writes(app)).toEqual([]);
+  });
+
+  test("the head lost the process (its id renamed) under unsaved work: the editor and the work stay with a note, no rebase; after Verwerfen the page says so", async () => {
+    const { user, server, queryClient } = await openEditor({ session: EXPERT });
+    draw(RENAMED);
+    await unlinkAngebot(user);
+    const unsaved = saveBar().textContent;
+    const mounts = surfaces.mounts;
+
+    server.trees.set(NEXT, RENAMED_ID_FILES);
+    server.head = NEXT;
+    await act(() => queryClient.invalidateQueries({ queryKey: refQueryKey("main") }));
+    await settled();
+    expect(document.querySelectorAll('[data-testid="bpmn-modeler"]')).toHaveLength(1);
+    expect(surfaces.mounts).toBe(mounts);
+    expect(saveBar().textContent).toBe(unsaved);
+    expect(sessionNote("Prozess nicht mehr vorhanden.")?.textContent).toBe(
+      "Prozess nicht mehr vorhanden. In main hat jemand Order-to-Cash inzwischen umbenannt oder gelöscht. Ihre Änderungen bleiben auf dieser Seite, bis Sie sie verwerfen oder die Seite verlassen.",
+    );
+    expect(document.body.textContent).not.toContain(
+      "Dieses Element gibt es in diesem Stand nicht.",
+    );
+    expect(openDialogs()).toBe(0);
+
+    // Discarded: nothing is left to keep, and the page shows what the head has.
+    discardConfirmed(within(saveBar()).getByRole("button", { name: "Verwerfen" }));
+    await shown(() =>
+      document.body.textContent?.includes("Dieses Element gibt es in diesem Stand nicht.")
+        ? true
+        : null,
+    );
+    await idle();
+    expect(document.querySelectorAll('[data-testid="bpmn-modeler"]')).toHaveLength(0);
+    expect(sessionNote("Prozess nicht mehr vorhanden.")).toBeUndefined();
   });
 
   test("without unsaved work the editor follows the new head, no dialog", async () => {
