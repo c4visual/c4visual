@@ -58,9 +58,14 @@ tool's answer against the route's, both modes; the contract in
   comparison unavailable; bounds/XML/property/collection order alone do not count. The same
   holds for XML outside the diagram interchange that the parsed document leaves out (a timer
   value, a condition, a default flow, documentation, extensions): `nonDiXml` digests each file
-  without its `BPMNDiagram`, comments, prolog, namespace declarations, formatting, attribute and
-  sibling order (linear, hand-written scanner), and a difference there is unavailable too, never
-  a false layout-only zero. A file it cannot read counts as changed. Safe fetchable
+  without its `BPMNDiagram` (linear, hand-written scanner). Elements and attributes count by
+  namespace URI and local name (a prefix does not, a URI does; an `xsi:type` QName too);
+  attribute values and text count as written after XML's own normalization (line breaks, a tab
+  or line break in an attribute value), so whitespace inside a condition counts. Comments,
+  prolog, namespace declarations, whitespace-only text between elements, attribute and sibling
+  order do not. A difference there is unavailable too, never a false layout-only zero; a file
+  it cannot read counts as changed. Pinned on XML pairs alone in
+  `test/compare-diagram-pairs.test.ts` (no repository or compile). Safe fetchable
   paths only are returned. Each drawing process counts once unless already in the element diff.
   Focused tests: `test/compare-diagrams.test.ts`, `test/compare-diagrams-worker.test.ts` (including
   a real production worker operation and controlled queue/deadline/heap failures).

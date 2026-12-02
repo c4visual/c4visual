@@ -68,21 +68,21 @@ function decodeXml(text: string): string {
     at = end + 1;
   }
 }
-const isSpace = (char: string | undefined) =>
-  char === " " || char === "\t" || char === "\n" || char === "\r";
+const isSpace = (char: string | undefined) => char === " " || char === "\t" || char === "\n";
 /**
- * The attributes of a start tag's text from `at` on, as sorted `name="value"` entries without the
- * namespace declarations; `null` when they do not read as attributes. Linear in the input.
+ * The attributes of a start tag's text from `at` on, as `[name, value]` with the values
+ * normalized as an XML parser does (a literal tab or line break is a space, then references are
+ * decoded; nothing else changes); `null` when they do not read as attributes. Linear in the input.
  */
-function attributesOf(body: string, at: number): string[] | null {
-  const attributes: string[] = [];
+function attributesOf(body: string, at: number): [string, string][] | null {
+  const attributes: [string, string][] = [];
   let index = at;
   const skipSpace = () => {
     while (isSpace(body[index])) index += 1;
   };
   for (;;) {
     skipSpace();
-    if (index >= body.length) return attributes.sort();
+    if (index >= body.length) return attributes;
     const keyStart = index;
     while (index < body.length && !isSpace(body[index]) && body[index] !== "=") index += 1;
     const key = body.slice(keyStart, index);
@@ -94,15 +94,29 @@ function attributesOf(body: string, at: number): string[] | null {
     if (quote !== '"' && quote !== "'") return null;
     const end = body.indexOf(quote, index + 1);
     if (end === -1) return null;
-    const value = decodeXml(body.slice(index + 1, end)).replace(/[\t\n\r]/g, " ");
+    attributes.push([key, decodeXml(body.slice(index + 1, end).replace(/[\t\n]/g, " "))]);
     index = end + 1;
-    if (key !== "xmlns" && !key.startsWith("xmlns:")) {
-      attributes.push(`${key}=${JSON.stringify(value)}`);
-    }
   }
+}
+const XML_NAMESPACE = "http://www.w3.org/XML/1998/namespace";
+const XSI_TYPE = "{http://www.w3.org/2001/XMLSchema-instance}type";
+const BPMN_DIAGRAM = "{http://www.omg.org/spec/BPMN/20100524/DI}BPMNDiagram";
+/** Prefix → namespace URI in scope (`""`: the default namespace). */
+type Scope = ReadonlyMap<string, string>;
+/**
+ * `{uri}local` of a qualified name; an unprefixed attribute (`element: false`) is in no
+ * namespace. `null` for an undeclared prefix.
+ */
+function resolve(name: string, scope: Scope, element: boolean): string | null {
+  const colon = name.indexOf(":");
+  if (colon === -1) return `{${element ? (scope.get("") ?? "") : ""}}${name}`;
+  const prefix = name.slice(0, colon);
+  const uri = prefix === "xml" ? XML_NAMESPACE : scope.get(prefix);
+  return uri === undefined ? null : `{${uri}}${name.slice(colon + 1)}`;
 }
 interface XmlElement {
   readonly start: string;
+  readonly scope: Scope;
   /** The digests of its child elements and text, in any order. */
   readonly parts: string[];
 }
@@ -113,24 +127,29 @@ const digestOf = (element: XmlElement) =>
   sha256(`element ${element.start}\n${element.parts.sort().join("\n")}`);
 /**
  * The XML outside the BPMN diagram interchange (`BPMNDiagram`) as one digest, or `null` when it
- * does not read as elements: everything the parsed `BpmnDocument` leaves out but a modeler keeps
- * (event definitions and their timers, conditions, default flows, documentation, extensions),
- * without comments, the prolog, namespace declarations, formatting, attribute order and the
- * order of sibling elements, which do not count. Linear in the input (each element is hashed
- * once, over its children's fixed-size digests).
+ * does not read as namespace-well-formed elements: everything the parsed `BpmnDocument` leaves
+ * out but a modeler keeps (event definitions and their timers, conditions, default flows,
+ * documentation, extensions). Elements and attributes count by namespace URI and local name, so
+ * a namespace's URI counts and its prefix does not; attribute values and text count as written
+ * (after XML's own line-break and attribute-value normalization). Comments, the prolog,
+ * namespace declarations, whitespace-only text between elements, attribute order and the order
+ * of sibling elements do not count. Linear in the input (each element is hashed once, over its
+ * children's fixed-size digests).
  */
-function nonDiXml(xml: string): string | null {
-  const root: XmlElement = { start: "", parts: [] };
+function nonDiXml(source: string): string | null {
+  // XML's end-of-line handling: a parser reads CRLF and a lone CR as LF.
+  const xml = source.replace(/\r\n?/g, "\n");
+  const root: XmlElement = { start: "", scope: new Map(), parts: [] };
   const open: XmlElement[] = [root];
   let skipped = 0; // depth inside a BPMNDiagram
   let at = 0;
-  const text = (value: string) => {
-    const content = value.replace(/\s+/g, " ").trim();
-    if (content !== "" && skipped === 0) open[open.length - 1]?.parts.push(textDigest(content));
+  const text = (value: string, cdata: boolean) => {
+    if (skipped > 0 || value === "" || (!cdata && value.trim() === "")) return;
+    open[open.length - 1]?.parts.push(textDigest(value));
   };
   while (at < xml.length) {
     const lt = xml.indexOf("<", at);
-    text(decodeXml(xml.slice(at, lt === -1 ? xml.length : lt)));
+    text(decodeXml(xml.slice(at, lt === -1 ? xml.length : lt)), false);
     if (lt === -1) break;
     const close = (marker: string, from: number) => {
       const end = xml.indexOf(marker, from);
@@ -144,7 +163,7 @@ function nonDiXml(xml: string): string | null {
     if (xml.startsWith("<![CDATA[", lt)) {
       at = close("]]>", lt + 9);
       if (at === -1) return null;
-      text(xml.slice(lt + 9, at - 3));
+      text(xml.slice(lt + 9, at - 3), true);
       continue;
     }
     if (xml.startsWith("<!", lt)) return null;
@@ -173,15 +192,42 @@ function nonDiXml(xml: string): string | null {
     }
     const empty = body.endsWith("/");
     if (empty) body = body.slice(0, -1);
-    const name = body.match(/^[^\s]+/)?.[0] ?? "";
-    if (skipped > 0 || name === "BPMNDiagram" || name.endsWith(":BPMNDiagram")) {
+    if (skipped > 0) {
       if (!empty) skipped += 1;
       continue;
     }
+    const name = body.match(/^[^\s]+/)?.[0] ?? "";
     const attributes = attributesOf(body, name.length);
-    if (attributes === null) return null;
-    const element: XmlElement = { start: `${name} ${attributes.join(" ")}`, parts: [] };
-    if (empty) open[open.length - 1]?.parts.push(digestOf(element));
+    const parent = open[open.length - 1];
+    if (attributes === null || parent === undefined) return null;
+    let own: Map<string, string> | undefined;
+    for (const [key, value] of attributes) {
+      if (key !== "xmlns" && !key.startsWith("xmlns:")) continue;
+      own ??= new Map(parent.scope);
+      own.set(key === "xmlns" ? "" : key.slice("xmlns:".length), value);
+    }
+    const scope: Scope = own ?? parent.scope;
+    const identity = resolve(name, scope, true);
+    if (identity === null) return null;
+    if (identity === BPMN_DIAGRAM) {
+      if (!empty) skipped = 1;
+      continue;
+    }
+    const entries: string[] = [];
+    for (const [key, raw] of attributes) {
+      if (key === "xmlns" || key.startsWith("xmlns:")) continue;
+      const attribute = resolve(key, scope, false);
+      // A QName in xsi:type counts by its namespace too.
+      const value = attribute === XSI_TYPE ? resolve(raw, scope, true) : raw;
+      if (attribute === null || value === null) return null;
+      entries.push(`${attribute}=${JSON.stringify(value)}`);
+    }
+    const element: XmlElement = {
+      start: `${identity} ${entries.sort().join(" ")}`,
+      scope,
+      parts: [],
+    };
+    if (empty) parent.parts.push(digestOf(element));
     else open.push(element);
   }
   return open.length === 1 && skipped === 0 ? digestOf(root) : null;
