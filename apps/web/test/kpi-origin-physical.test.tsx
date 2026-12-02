@@ -163,6 +163,36 @@ async function stagedPlace(files: ReadonlyMap<string, string>) {
 }
 
 describe("originChain: a DWH column two loads from its source", () => {
+  test("at the 256-source limit the two-step load still shows its missing interface", async () => {
+    const schema = "catalog/schemas.c4v";
+    const original = STAGED.get(schema);
+    if (original === undefined) throw new Error("Missing schema fixture");
+    const others = Array.from({ length: 254 }, (_, index) => `extra_${index}`);
+    const files = new Map(STAGED);
+    files.set(
+      schema,
+      original
+        .replace(
+          "  table fakt",
+          `${others
+            .map(
+              (id) => `  table ${id} "${id}" { column id "ID" { key } }
+`,
+            )
+            .join("")}  table fakt`,
+        )
+        .replace(
+          "loadsFrom bi_stage.rechnung",
+          `loadsFrom bi_stage.rechnung, ${others.map((id) => `bi_mart.${id}`).join(", ")}`,
+        ),
+    );
+    const places = await stagedPlace(files);
+    expect(places[0]?.from.map((place) => place.column)).toContain(
+      "schema:erp_dbo.rechnung.betrag",
+    );
+    expect(places[0]?.withoutInterface).toBe(true);
+  });
+
   test("the interface that carries the staging load is on the way", async () => {
     const places = await stagedPlace(
       new Map([

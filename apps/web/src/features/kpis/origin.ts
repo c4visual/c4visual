@@ -260,7 +260,8 @@ function loadsBetween(
   for (let table = queue.shift(); table !== undefined; table = queue.shift()) {
     if (table === source) break;
     for (const from of [...(tables.get(table)?.loadsFrom ?? [])].sort(compareElementKeys)) {
-      if (via.has(from) || via.size >= MAX_WAY) continue;
+      // The starting table is not a source and is outside the search budget.
+      if (via.has(from) || via.size > MAX_WAY) continue;
       via.set(from, table);
       queue.push(from);
     }
