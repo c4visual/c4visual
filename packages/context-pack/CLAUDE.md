@@ -79,7 +79,8 @@ src/
                 (relationships from the joins), exposures from the reports
   metricflow.ts the dbt export's semantic models and metrics, the skip list (metricFlowShape)
 test/           index, isomorphic, pack (determinism, de/en, no records, Markdown safety), physical
-                (the join paths' fragments, history, no dialect, skip cases, caps), yaml
+                (the join paths' fragments, history, no dialect, skip cases, caps), physical-markdown
+                (the SQL block's comments and fence, linear time), render, yaml
                 (the hazard table, read back with a YAML 1.1 reader), dbt (golden bytes, the
                 fixture's quoting, tests, relationships and exposures, the demo's), metricflow (semantic
                 models, metrics, the skip reasons, the resolution and parity tests), dbt-fixture

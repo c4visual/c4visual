@@ -72,7 +72,8 @@ them, invariant 2 and the pack's rules ([format](format.md)).
   the validity condition in words.
 - The Markdown: an `sql` block (`FROM <table> f`, then `LEFT JOIN <table> <alias> ON …` per step,
   the role as a `--` comment at the line's end, a line that is not derivable as a comment with
-  its reason; code spans taken out of comments, the fence longer than any backtick run), a caveat
+  its reason; comments set keys and column names without code spans and names as written, the
+  fence longer than any backtick run, both counted in linear time), a caveat
   line for LEFT JOIN, then the columns per alias, the date columns and the KPIs. Table aliases go
   without `AS`, which Oracle refuses for tables.
 

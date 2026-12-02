@@ -154,7 +154,7 @@ describe("the codes of a KPI filter and a code list in each dialect", () => {
   test.each(SQL_DIALECTS)("%s: the physical chunk's WHERE", (dialect) => {
     const pack = contextPack(modelOf(dialect), { locale: "en" });
     const chunk = pack.chunks.find((entry) => entry.kind === "physical");
-    const table = (chunk?.data as PhysicalData).tables.find(
+    const table = (chunk?.data as PhysicalData | undefined)?.tables.find(
       (entry) => entry.table === "schema:mart.fakt",
     );
     const [quote, backslash] = EXPECTED[dialect];
