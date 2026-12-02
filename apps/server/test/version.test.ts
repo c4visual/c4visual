@@ -5,15 +5,15 @@ import { readBuildInfo } from "../src/version.ts";
 const COMMIT = "1234567890abcdef1234567890abcdef12345678";
 
 test("an untagged build names the canonical version and exact stamped commit", () => {
-  expect(readBuildInfo({ C4V_VERSION: "demo", C4V_COMMIT: COMMIT })).toEqual({
-    version: `${packageJson.version}-dev+1234567890ab`,
+  expect(readBuildInfo({ C4V_VERSION: "demo", C4V_COMMIT: COMMIT }, "1.2.3")).toEqual({
+    version: "1.2.3-dev+1234567890ab",
     commit: COMMIT,
   });
 });
 
 test("an unstamped development checkout is explicit about its unknown commit", () => {
-  expect(readBuildInfo({})).toEqual({
-    version: `${packageJson.version}-dev+unknown`,
+  expect(readBuildInfo({}, "1.2.3")).toEqual({
+    version: "1.2.3-dev+unknown",
     commit: null,
   });
   expect(() => readBuildInfo({ C4V_COMMIT: "not-a-commit" })).toThrow(/C4V_COMMIT/);
