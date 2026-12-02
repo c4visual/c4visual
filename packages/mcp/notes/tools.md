@@ -70,7 +70,9 @@ expected, a bare id is accepted when it is unique across the allowed namespaces 
   the change introduces (`diagnosticsDelta` from `model` against the ref's findings: without
   ranges and `suggestion`, as multisets); `resolved` = the ref's findings that no longer occur; `ignored` = paths
   outside the layout (`classifyFile`); a `.c4v` or `.bpmn` one among them is also a C4V-FILE-006
-  warning in `diagnostics` (the engine's).
+  warning in `diagnostics` (the engine's). The ref's compile and the overlay's resolve the ref
+  each on their own; when they saw different commits the answer is `ref_changed`
+  (`refMovedWhileValidating`), never a comparison of two versions.
 - **Files:** `list_files` sorts by path (also when the host does not) and keeps the paths that
   start with `prefix` (a plain string prefix; a folder ends with `/`). `size` is in bytes: the
   blob's for a commit (see "`size`" above).

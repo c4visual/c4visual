@@ -4871,6 +4871,7 @@
       "proposalOtherRef": "Proposal #{{number}} is on \"{{ref}}\" and targets \"{{target}}\"; leave out `ref` with `proposal`.",
       "refMissing": "Ref \"{{ref}}\" does not exist; call list_refs.",
       "refMoved": "The ref moved while the change was checked; nothing was proposed. Call propose_change again.",
+      "refMovedWhileValidating": "The ref moved while the files were checked; call validate_dsl again.",
       "unknownBase": "Base {{base}} is not a commit of this workspace; nothing was proposed. Pass the `commit` get_file or list_files answered.",
       "unknownRef": "Unknown ref \"{{ref}}\". Call list_refs for the refs.",
       "unrelatedHistories": "\"{{base}}\" and \"{{head}}\" share no history, so there is no branch point; compare them with mode \"direct\".",
