@@ -6932,6 +6932,7 @@
         "maintainedBy": "maintained by",
         "system": "System"
       },
+      "empty": "This version describes no master data yet.",
       "filter": {
         "empty": "No row matches these filters.",
         "leadingOnly": "Only leading systems",

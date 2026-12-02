@@ -168,10 +168,26 @@ export function MasterDataPage(props: {
   );
   const graph = view.data;
   const flow = object !== undefined && graph !== undefined && view.error === null;
-  const [selection, setSelection] = useState<string | null>(null);
+  // The selection belongs to the data flow it was made in: another object or ref shows its own
+  // „Befunde“, not the card chosen before (the route keeps this page across both).
+  const [selected, setSelected] = useState<{
+    readonly ref: string;
+    readonly object: DataKey;
+    readonly id: string;
+  }>();
+  const selection =
+    selected !== undefined && selected.ref === currentRef && selected.object === object?.key
+      ? selected.id
+      : null;
+  const setSelection = (id: string | null) =>
+    setSelected(
+      id === null || object === undefined ? undefined : { ref: currentRef, object: object.key, id },
+    );
   // A ghost of the change overlay is only in the base: it opens no panel and leads nowhere.
-  const selectItem = (id: string | null) =>
+  const selectItem = (id: string | null) => {
+    if (view.isPlaceholderData) return;
     setSelection(id !== null && graph !== undefined && isGhost(graph, id) ? null : id);
+  };
   const selectedKey =
     graph !== undefined && selection !== null ? itemElement(graph, selection) : undefined;
 
@@ -241,7 +257,9 @@ export function MasterDataPage(props: {
         }
       />
     ) : undefined;
-  const modeSwitch = (
+  // Without Stammdaten there is no object to show: the matrix says so and leaves out the switch.
+  const noObjects = mode === "matrix" && compiled.data !== undefined && objects.length === 0;
+  const modeSwitch = noObjects ? undefined : (
     <Segmented
       label={t("explore.masterData.mode.label")}
       options={[
@@ -331,7 +349,7 @@ export function MasterDataPage(props: {
                 selection={selection}
                 onSelect={selectItem}
                 onOpen={(id) => {
-                  if (isGhost(graph, id)) return;
+                  if (view.isPlaceholderData || isGhost(graph, id)) return;
                   const target = itemElement(graph, id);
                   if (target !== undefined) void openView({ view: "element", key: target });
                 }}
@@ -374,7 +392,11 @@ export function MasterDataPage(props: {
                 </span>
               }
             >
-              {foldedMatrix.rows.length === 0 && matrix.rows.length > 0 ? (
+              {matrix.rows.length === 0 ? (
+                <PanelMessage>
+                  <span role="status">{t("views.matrix.empty")}</span>
+                </PanelMessage>
+              ) : foldedMatrix.rows.length === 0 ? (
                 <PanelMessage
                   action={
                     <Button onClick={() => setMatrixFilter({})}>
@@ -446,14 +468,17 @@ function ObjectHeader(props: {
 }
 
 /**
- * The findings about an object: on the object, on its attribute groups, and on the interfaces
- * that carry its data (a manual interface, C4V-IF-002, as on the Stammdaten design).
+ * The findings about an object: on the object, on its attribute groups and its fields, and on the
+ * interfaces that carry its data (a manual interface, C4V-IF-002, as on the Stammdaten design).
  */
 export function objectFindings(compiled: Compiled, object: MasterData): Diagnostic[] {
   const own = (key: string) => {
     if (key === object.key) return true;
     const element = findElement(compiled.model, key);
-    return element?.kind === "attributeGroup" && element.parent === object.key;
+    return (
+      (element?.kind === "attributeGroup" || element?.kind === "field") &&
+      element.parent === object.key
+    );
   };
   return compiled.diagnostics.filter((diagnostic) => {
     if (diagnostic.target === undefined) return false;

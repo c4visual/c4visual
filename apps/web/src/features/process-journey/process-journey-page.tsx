@@ -118,7 +118,17 @@ export function ProcessJourneyPage(props: {
     process === undefined ? undefined : request,
     overlay.changes === undefined ? {} : { changes: overlay.changes },
   );
-  const graph = view.data?.journey?.process === key ? view.data : undefined;
+  // The previous graph stands in while the next is derived (`keepPreviousData`): kept for a new
+  // commit, language or overlay of this ref and process, but another process's or another ref's
+  // graph is not this journey, so the page shows "Ansicht wird berechnet …" until its own is there.
+  const [answeredRef, setAnsweredRef] = useState(currentRef);
+  if (view.data !== undefined && !view.isPlaceholderData && answeredRef !== currentRef) {
+    setAnsweredRef(currentRef);
+  }
+  const graph =
+    view.data?.journey?.process === key && (!view.isPlaceholderData || answeredRef === currentRef)
+      ? view.data
+      : undefined;
   const toggle =
     overlay.comparison === undefined ? undefined : (
       <ShowChangesButton
@@ -169,9 +179,12 @@ export function ProcessJourneyPage(props: {
       )}
       {compiled.data !== undefined && process !== undefined && (
         <>
-          <StateMessage loading={view.isPending} error={view.error} step="view" />
+          {/* A graph that stands in for another process or ref counts as still computing. */}
+          <StateMessage loading={graph === undefined} error={view.error} step="view" />
           {graph?.journey !== undefined && (
             <Journey
+              // Another ref or process starts afresh: its step, form and sent line stay behind.
+              key={`${currentRef}\n${key}`}
               compiled={compiled.data}
               graph={graph}
               journey={graph.journey}
