@@ -19,7 +19,11 @@ export type SessionTurnState = (typeof SESSION_TURN_STATES)[number];
  * queue wait running out (InterviewStates G); `draft_unavailable` every other pool refusal
  * (state F).
  */
-export const SESSION_TURN_STOP_REASONS = ["draft_unavailable", "draft_queue_timeout"] as const;
+export const SESSION_TURN_STOP_REASONS = [
+  "draft_unavailable",
+  "draft_queue_timeout",
+  "refusal",
+] as const;
 export type SessionTurnStopReason = (typeof SESSION_TURN_STOP_REASONS)[number];
 export interface InterviewSessionMessage {
   readonly id: string;

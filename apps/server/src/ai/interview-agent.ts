@@ -290,7 +290,7 @@ export class InterviewAgent {
         ...(claimed.turn.status === "complete"
           ? {}
           : {
-              // A repeat of a turn stopped before its text was published answers with that stop,
+              // A repeat names the stop if the text was never published or was removed,
               // so a lost first response still lets the participant send the text again.
               reason:
                 claimed.turn.status === "claimed"
@@ -601,6 +601,8 @@ export class InterviewAgent {
               (entry) => entry.role !== "user" || entry.id !== cursor.fence.turnId,
             );
           await publish();
+          // Only a first-call refusal rolls back the answer, making a fresh submission safe.
+          if (ordinal === 0 && text !== undefined) durableStop = "refusal";
         };
         if (outcome.kind !== "completed") {
           const reason: InterviewAgentStop =
@@ -746,7 +748,7 @@ export class InterviewAgent {
       throw new ApiProblem("service_unavailable", "Interview turn is unavailable");
     } finally {
       if (poll) clearInterval(poll);
-      if (signal.aborted) finish = "aborted";
+      if (signal.aborted && durableStop === null) finish = "aborted";
       controller.abort();
       release();
       try {

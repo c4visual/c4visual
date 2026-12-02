@@ -309,6 +309,13 @@
       "when": 1796248261184,
       "tag": "0043_proposal_request_id",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1796251969599,
+      "tag": "0044_interview_turn_refusal",
+      "breakpoints": true
     }
   ]
 }
