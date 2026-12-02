@@ -38,6 +38,7 @@ import {
   TARGET_HEAD,
 } from "./proposal-review-fixtures";
 import { REF_ERROR } from "./review-fixtures";
+import { queriesSettled } from "./settle";
 
 // Monaco does not run in jsdom: the lazy surface is a stub that either reports Monaco missing (the
 // dialog falls back to the textarea) or stands in for the diff editor.
@@ -796,6 +797,191 @@ describe("the conflict dialog (Experts)", () => {
     await movedNotice(dialog);
     expect(screen.getByRole("dialog", { name: "Vorschlag #10 aktualisieren" })).toBe(dialog);
     expect((await field()).value).toBe(RESOLVED);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  test("kept choices send only what was changed: never a file's old text the user left alone", async () => {
+    compare.mode = "unavailable";
+    // Both sides added the systems file: its edit starts from the proposal's text, no markers.
+    const added: ProposalConflict = {
+      path: SYSTEMS,
+      kind: "add-add",
+      wholeFile: false,
+      base: null,
+      proposal: "system crm\n",
+      target: "system erp\n",
+      files: { base: "none", proposal: "text", target: "text" },
+      marked: null,
+    };
+    const server = refreshServer({ review: conflicted(), conflicts: [textConflict(), added] });
+    let moved = false;
+    const routes = (request: ApiRequest) => {
+      const path = new URL(request.url, "http://localhost").pathname;
+      // A colleague's commit merged the systems file cleanly: only the interfaces conflict.
+      if (moved && request.method === "GET" && path === "/api/v1/proposals/10/conflicts") {
+        return json(200, { ...conflictsOf([textConflict()]), head: MOVED_HEAD });
+      }
+      return server.routes(request);
+    };
+    const { user, queryClient } = await open(EXPERT, { ...server, routes });
+    const dialog = await openDialog(user);
+    const interfaces = (await within(dialog).findByRole("textbox", {
+      name: `Zusammengeführte Fassung von ${INTERFACES}`,
+    })) as HTMLTextAreaElement;
+    fireEvent.change(interfaces, { target: { value: RESOLVED } });
+
+    moved = true;
+    await queryClient.refetchQueries({ queryKey: ["proposals", 10, "conflicts"] });
+    const notice = await movedNotice(dialog);
+    await user.click(within(notice).getByRole("button", { name: "Meine Entscheidungen behalten" }));
+    await waitFor(() => expect(updateButton(dialog).disabled).toBe(false));
+    expect(dialog.querySelector(`[data-merged-file="${SYSTEMS}"]`)).toBeNull();
+    await user.click(updateButton(dialog));
+    await waitFor(() => expect(server.refreshes).toHaveLength(1));
+    expect(server.refreshes[0]).toEqual({
+      expectedHead: MOVED_HEAD,
+      expectedTargetHead: TARGET_HEAD,
+      resolutions: [{ path: INTERFACES, content: RESOLVED }],
+    });
+  });
+
+  test("an edited merged file that now conflicts is sent once, as its conflict's edit", async () => {
+    compare.mode = "unavailable";
+    const MERGED = 'department vertrieb "Vertrieb" {\n  uses crm\n}\n';
+    const FIXED = 'department vertrieb "Vertrieb und Service" {\n  uses erp\n}\n';
+    const server = refreshServer({
+      review: conflicted(),
+      bothChanged: [VERTRIEB],
+      // The gate offers Vertrieb to edit, also on the new heads.
+      preview: () => ({
+        ...previewOf(),
+        editable: [{ path: VERTRIEB, merged: MERGED, target: "department vertrieb {}\n" }],
+      }),
+    });
+    let moved = false;
+    const routes = (request: ApiRequest) => {
+      const path = new URL(request.url, "http://localhost").pathname;
+      if (moved && request.method === "GET" && path === "/api/v1/proposals/10/conflicts") {
+        const vertrieb: ProposalConflict = { ...textConflict(), path: VERTRIEB };
+        return json(200, { ...conflictsOf([textConflict(), vertrieb]), head: MOVED_HEAD });
+      }
+      return server.routes(request);
+    };
+    const { user, queryClient } = await open(EXPERT, { ...server, routes });
+    const dialog = await openDialog(user);
+    fireEvent.change(
+      await within(dialog).findByRole("textbox", {
+        name: `Zusammengeführte Fassung von ${INTERFACES}`,
+      }),
+      { target: { value: RESOLVED } },
+    );
+    const box = await waitFor(() => {
+      const found = dialog.querySelector(`[data-merged-file="${VERTRIEB}"]`);
+      if (!(found instanceof HTMLElement)) throw new Error("no merged file yet");
+      return found;
+    });
+    await user.click(within(box).getByRole("button", { name: "Im Vergleich bearbeiten" }));
+    fireEvent.change(
+      await within(box).findByRole("textbox", {
+        name: `Zusammengeführte Fassung von ${VERTRIEB}`,
+      }),
+      { target: { value: FIXED } },
+    );
+
+    moved = true;
+    await queryClient.refetchQueries({ queryKey: ["proposals", 10, "conflicts"] });
+    const notice = await movedNotice(dialog);
+    await user.click(within(notice).getByRole("button", { name: "Meine Entscheidungen behalten" }));
+    // The edit is now the conflict's: one box, one text.
+    const conflictBox = await waitFor(() => {
+      const found = dialog.querySelector(`[data-conflict-file="${VERTRIEB}"]`);
+      if (!(found instanceof HTMLElement)) throw new Error("no conflict box yet");
+      return found;
+    });
+    expect(
+      (
+        (await within(conflictBox).findByRole("textbox", {
+          name: `Zusammengeführte Fassung von ${VERTRIEB}`,
+        })) as HTMLTextAreaElement
+      ).value,
+    ).toBe(FIXED);
+    await waitFor(() => expect(updateButton(dialog).disabled).toBe(false));
+    await user.click(updateButton(dialog));
+    await waitFor(() => expect(server.refreshes).toHaveLength(1));
+    const sent = server.refreshes[0] as { resolutions: { path: string }[] };
+    expect(sent).toEqual({
+      expectedHead: MOVED_HEAD,
+      expectedTargetHead: TARGET_HEAD,
+      resolutions: [
+        { path: INTERFACES, content: RESOLVED },
+        { path: VERTRIEB, content: FIXED },
+      ],
+    });
+    expect(sent.resolutions.filter((each) => each.path === VERTRIEB)).toHaveLength(1);
+  });
+
+  test("a failed reload of the conflicts keeps the dialog and the work, with the error and a retry", async () => {
+    compare.mode = "unavailable";
+    const server = refreshServer({ review: conflicted() });
+    let failure: Refusal | undefined;
+    let moved = false;
+    let conflictRequests = 0;
+    const routes = (request: ApiRequest) => {
+      const path = new URL(request.url, "http://localhost").pathname;
+      if (request.method === "GET" && path === "/api/v1/proposals/10/conflicts") {
+        conflictRequests++;
+        if (failure !== undefined) {
+          return json(failure.status, { code: failure.code, message: failure.code });
+        }
+        if (moved) return json(200, { ...conflictsOf([textConflict()]), head: MOVED_HEAD });
+      }
+      if (
+        moved &&
+        request.method === "POST" &&
+        path === "/api/v1/proposals/10/refresh/preview" &&
+        (request.body as { expectedHead: string }).expectedHead !== MOVED_HEAD
+      ) {
+        return json(409, { code: "proposal_changed", message: "moved" });
+      }
+      return server.routes(request);
+    };
+    const { user, queryClient } = await open(EXPERT, { ...server, routes });
+    const dialog = await openDialog(user);
+    const field = async () =>
+      (await within(dialog).findByRole("textbox", {
+        name: `Zusammengeführte Fassung von ${INTERFACES}`,
+      })) as HTMLTextAreaElement;
+    fireEvent.change(await field(), { target: { value: RESOLVED } });
+
+    // A reconnect's reload refused in a way that would reload the page: the dialog stays.
+    failure = { status: 409, code: "proposal_not_open" };
+    await queryClient.refetchQueries({ queryKey: ["proposals", 10, "conflicts"] });
+    const failed = await waitFor(() => {
+      const found = dialog.querySelector("[data-reload-failed]");
+      if (!(found instanceof HTMLElement)) throw new Error("no error yet");
+      return found;
+    });
+    expect(failed.getAttribute("role")).toBe("alert");
+    expect(failed.textContent).toContain("Die Konflikte ließen sich nicht neu laden.");
+    expect(screen.getByRole("dialog", { name: "Vorschlag #10 aktualisieren" })).toBe(dialog);
+    expect((await field()).value).toBe(RESOLVED);
+
+    // The head moved and the reload the preview's refusal starts fails too (no connection).
+    failure = { status: 503, code: "internal_error" };
+    moved = true;
+    const asked = conflictRequests;
+    fireEvent.change(await field(), { target: { value: `${RESOLVED}\n` } });
+    await waitFor(() => expect(conflictRequests).toBe(asked + 1));
+    await queriesSettled(queryClient);
+    expect(screen.getByRole("dialog", { name: "Vorschlag #10 aktualisieren" })).toBe(dialog);
+    expect((await field()).value).toBe(`${RESOLVED}\n`);
+
+    // "Erneut versuchen" loads the new heads: the work stays beside the note that they moved.
+    failure = undefined;
+    await user.click(within(dialog).getByRole("button", { name: "Erneut versuchen" }));
+    await movedNotice(dialog);
+    await waitFor(() => expect(dialog.querySelector("[data-reload-failed]")).toBeNull());
+    expect((await field()).value).toBe(`${RESOLVED}\n`);
     expect(screen.queryByRole("alert")).toBeNull();
   });
 

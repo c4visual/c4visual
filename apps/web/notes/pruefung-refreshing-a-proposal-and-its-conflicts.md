@@ -98,12 +98,17 @@ ProposalKeyUser designs, docs/design/README.md "Prüfung". Texts: `proposals.ref
   with `useRefresh.run(…, keepMoved)` returning such a refusal to the dialog) does not remount
   `ResolveFlow`. The note `data-heads-moved` (`proposals.refresh.dialog.moved.*`) says the state
   changed; meanwhile nothing is checked or sent (`outdated`). "Meine Entscheidungen behalten"
-  carries the work to the new heads (`carryOverWork`: a path still in conflict keeps its choice
-  and text when the new conflict offers that choice, an edit of a path no longer in conflict
-  becomes an edit of the merge result, the merged files' edits stay); "Verwerfen und neu laden"
+  carries the work to the new heads (`carryOverWork`, against `RefreshWork.initial`: only what
+  the user changed, never an old head's text left as it was; a path still in conflict keeps a
+  changed choice the new conflict offers and a changed text, an edited text of a path no longer
+  in conflict becomes an edit of the merge result, an edited merged file stays one or, where it
+  now conflicts, becomes that conflict's edit; one resolution per path, which `ResolveFlow` also
+  holds by sending no merged-file edit for a conflicted path); "Verwerfen und neu laden"
   asks with the `LeaveDialog` (`discard.reloadDescription`) and starts on the new heads. Without
   work new heads take over at once; a moved-head refusal whose refetch names the same heads
-  closes and reloads as before.
+  closes and reloads as before. A reload that fails under work (a refusal that would reload the
+  page included) keeps the dialog and the work: the note `data-reload-failed`
+  (`dialog.reloadError`, role alert) with "Erneut versuchen" (`dialog.retry`).
 - **Monaco when present, else a textarea** (`ConflictTextEditor`): the edit lazy-loads
   `conflict-compare-editor.tsx` (Monaco's diff editor: the target's version read-only on the
   left, the edited text on the right, always side by side, with the revert arrows of the hunk

@@ -5625,6 +5625,7 @@
           "target": "taken over"
         },
         "reload": "Reload the conflicts",
+        "reloadError": "<b>The conflicts could not be reloaded.</b> Your choices stay in the dialog; try again.",
         "resolution": {
           "edit": "Edit side by side",
           "merged": "Merged result",
@@ -5632,6 +5633,7 @@
           "target": "Version from {{target}}"
         },
         "resolutionGroup": "Version for {{path}}",
+        "retry": "Try again",
         "title": "Update proposal #{{number}}",
         "unresolved": "Choose a version for every file that was changed on both sides."
       },

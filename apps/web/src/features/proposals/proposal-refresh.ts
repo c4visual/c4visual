@@ -575,18 +575,28 @@ export function reloadsConflicts(problem: RefreshProblem): boolean {
   return problem.key === "proposals.refresh.problem.resolutionsStale";
 }
 
-/** The conflict dialog's work: the choice and text per conflict, the edits of merged files. */
+/**
+ * The conflict dialog's work: the choice and text per conflict as the dialog opened them
+ * (`initial`) and now (`states`), the edits of merged files.
+ */
 export interface RefreshWork {
+  readonly initial: ConflictStates;
   readonly states: ConflictStates;
   readonly mergedFiles: MergedFileStates;
 }
 
 /**
- * The work of earlier heads on the conflicts of new heads ("Meine Entscheidungen behalten"): a
- * path that still conflicts keeps its choice and text where the new conflict offers that choice
- * (else it starts at `initial`); an edited text of a path that no longer conflicts becomes an
- * edit of the merge result (with no first text, so it counts as work); the merged files' edits
- * stay. The gate checks all of it again on the new heads.
+ * The work of earlier heads on the conflicts of new heads ("Meine Entscheidungen behalten"). Only
+ * what the user changed in the dialog carries over, never a text of the old heads they left as
+ * it was (it would overwrite what the new merge brings):
+ * - a path that still conflicts keeps a changed choice (where the new conflict offers it) and a
+ *   changed text; an unchanged one starts at the new `initial`;
+ * - an edited text of a path that no longer conflicts becomes an edit of the merge result (with
+ *   no first text, so it counts as work);
+ * - an edited merged file stays an edit, or, where it now conflicts, becomes that conflict's edit
+ *   (one resolution per path; a conflict without an edit, a diagram or a binary file, starts at
+ *   `initial`).
+ * The gate checks all of it again on the new heads.
  */
 export function carryOverWork(
   work: RefreshWork,
@@ -595,18 +605,32 @@ export function carryOverWork(
 ): RefreshWork {
   const byPath = new Map(conflicts.map((conflict) => [conflict.path, conflict]));
   const states: Record<string, ConflictState> = { ...initial };
-  const mergedFiles: Record<string, MergedFileState> = { ...work.mergedFiles };
+  const mergedFiles: Record<string, MergedFileState> = {};
+  for (const [path, file] of Object.entries(work.mergedFiles)) {
+    if (file.choice !== "edit" || file.text === file.merged) continue;
+    const conflict = byPath.get(path);
+    if (conflict === undefined) mergedFiles[path] = file;
+    else if (conflictChoices(conflict).includes("edit")) {
+      states[path] = { choice: "edit", text: file.text };
+    }
+  }
   for (const [path, state] of Object.entries(work.states)) {
+    const before = work.initial[path];
+    const choiceChanged = state.choice !== before?.choice;
+    const textChanged = state.text !== before?.text;
+    if (!choiceChanged && !textChanged) continue;
     const conflict = byPath.get(path);
     if (conflict !== undefined) {
-      if (state.choice !== undefined && conflictChoices(conflict).includes(state.choice)) {
-        states[path] = state;
-      }
-    } else if (state.choice === "edit" && mergedFiles[path] === undefined) {
+      if (state.choice === undefined || !conflictChoices(conflict).includes(state.choice)) continue;
+      states[path] = {
+        choice: state.choice,
+        text: textChanged ? state.text : (initial[path]?.text ?? state.text),
+      };
+    } else if (state.choice === "edit" && textChanged && mergedFiles[path] === undefined) {
       mergedFiles[path] = { choice: "edit", merged: "", target: null, text: state.text };
     }
   }
-  return { states, mergedFiles };
+  return { initial, states, mergedFiles };
 }
 
 // --- The gate's verdict before sending -----------------------------------------------

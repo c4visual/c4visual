@@ -5625,6 +5625,7 @@
           "target": "wird übernommen"
         },
         "reload": "Konflikte neu laden",
+        "reloadError": "<b>Die Konflikte ließen sich nicht neu laden.</b> Ihre Entscheidungen bleiben im Dialog; versuchen Sie es noch einmal.",
         "resolution": {
           "edit": "Im Vergleich bearbeiten",
           "merged": "Ergebnis der Zusammenführung",
@@ -5632,6 +5633,7 @@
           "target": "Fassung aus {{target}}"
         },
         "resolutionGroup": "Fassung für {{path}}",
+        "retry": "Erneut versuchen",
         "title": "Vorschlag #{{number}} aktualisieren",
         "unresolved": "Wählen Sie für jede Datei, die auf beiden Seiten geändert wurde, eine Fassung."
       },

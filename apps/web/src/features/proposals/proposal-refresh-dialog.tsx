@@ -242,6 +242,16 @@ interface BodyProps extends RefreshDialogProps {
   readonly onChanged: (changed: boolean) => void;
 }
 
+/** `files` without the conflicted paths: a conflict's own choice resolves those. */
+function withoutPaths(
+  files: MergedFileStates,
+  conflicts: readonly ProposalConflict[],
+): MergedFileStates {
+  const conflicted = new Set(conflicts.map((conflict) => conflict.path));
+  if (!Object.keys(files).some((path) => conflicted.has(path))) return files;
+  return Object.fromEntries(Object.entries(files).filter(([path]) => !conflicted.has(path)));
+}
+
 /** The heads a conflicts answer is for: a new pair is a new merge. */
 function headsOf(conflicts: RefreshConflicts): string {
   return `${conflicts.head}:${conflicts.targetHead}`;
@@ -271,16 +281,19 @@ function RefreshDialogBody(props: BodyProps) {
   // A refusal of the conflicts themselves (`proposal_not_open`, `proposal_changed` when the
   // branch is gone, `ref_not_found`): a retry cannot succeed, so the page reloads with its note.
   // Network and unknown errors keep "Bitte versuchen Sie es noch einmal"; a head commit that is
-  // gone (`proposal_head_missing`) says so and that an admin must restore the backup.
+  // gone (`proposal_head_missing`) says so and that an admin must restore the backup. A failed
+  // reload under work never closes the dialog: the work stays, with the error and a retry.
   const onLoadProblem = useRef(props.onLoadProblem);
   onLoadProblem.current = props.onLoadProblem;
   const error = conflicts.error;
   const problemOf = useRef(subject.problem);
   problemOf.current = subject.problem;
+  const keepsWork = useRef(false);
+  keepsWork.current = props.changed && shown !== undefined;
   useEffect(() => {
     if (!(error instanceof ApiRequestError)) return;
     const problem = problemOf.current(error);
-    if (problem.reload) onLoadProblem.current(problem);
+    if (problem.reload && !keepsWork.current) onLoadProblem.current(problem);
   }, [error]);
   const title = (
     <div className="border-border border-b px-[18px] py-3.5">
@@ -337,6 +350,23 @@ function RefreshDialogBody(props: BodyProps) {
           </Button>
         </div>
       )}
+      {conflicts.isError && (
+        <div
+          role="alert"
+          data-reload-failed
+          className="mx-[18px] mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-surface-subtle px-3 py-2.5"
+        >
+          <p className="min-w-0 flex-[1_1_360px] text-[13px] text-text-2 leading-[19px]">
+            <Trans
+              i18nKey="proposals.refresh.dialog.reloadError"
+              components={{ b: <b className="font-semibold text-text" /> }}
+            />
+          </p>
+          <Button disabled={conflicts.isFetching} onClick={() => void conflicts.refetch()}>
+            {t("proposals.refresh.dialog.retry")}
+          </Button>
+        </div>
+      )}
       <ResolveFlow
         key={headsOf(shown)}
         {...props}
@@ -345,7 +375,10 @@ function RefreshDialogBody(props: BodyProps) {
         seed={seed}
         work={work}
         reloadConflicts={() => void conflicts.refetch()}
-        loadNewHeads={async () => (await conflicts.refetch()).data}
+        loadNewHeads={async () => {
+          const answer = await conflicts.refetch();
+          return answer.isError ? "failed" : answer.data;
+        }}
       />
       <LeaveDialog
         open={asking}
@@ -408,8 +441,8 @@ function ResolveFlow(
     /** Where the flow keeps its current work for a carry-over. */
     readonly work: { current: RefreshWork | undefined };
     readonly reloadConflicts: () => void;
-    /** Asks for the conflicts again; their answer, if any. */
-    readonly loadNewHeads: () => Promise<RefreshConflicts | undefined>;
+    /** Asks for the conflicts again: their answer, or `failed` (the dialog says so, with a retry). */
+    readonly loadNewHeads: () => Promise<RefreshConflicts | "failed" | undefined>;
   },
 ) {
   const { t } = useTranslation();
@@ -424,11 +457,12 @@ function ResolveFlow(
   // The non-conflicted files the blocking errors point to, and the paths the latest
   // preview offered.
   const [mergedFiles, setMergedFiles] = useState<MergedFileStates>(carried?.mergedFiles ?? {});
-  props.work.current = { states, mergedFiles };
+  props.work.current = { initial, states, mergedFiles };
   const [offered, setOffered] = useState<readonly string[]>([]);
   const [problem, setProblem] = useState<RefreshProblem | undefined>(undefined);
   const check = conflictResolutions(conflicts.conflicts, states);
-  const edits = mergedFileEdits(mergedFiles);
+  // A conflicted path is resolved by its conflict's choice alone, never also as a merged file.
+  const edits = mergedFileEdits(withoutPaths(mergedFiles, conflicts.conflicts));
   const markers = check.markers.length + edits.markers.length;
   const notUnicode = check.notUnicode.length + edits.notUnicode.length;
   const blocked = check.unresolved.length > 0 || markers > 0 || notUnicode > 0;
@@ -492,6 +526,8 @@ function ResolveFlow(
   const movedOrReload = useRef(async (refused: RefreshProblem) => {
     if (headsMoved(refused) && changedNow.current) {
       const next = await loadNewHeads.current();
+      // A failed reload keeps the dialog and the work; the dialog shows the error and a retry.
+      if (next === "failed") return;
       if (next !== undefined && headsOf(next) !== ownHeads) return;
     }
     onLoadProblem.current(refused);
