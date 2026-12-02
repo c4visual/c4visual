@@ -443,3 +443,23 @@ test("run: a child that exits before reading its input rejects with its exit, ne
     }),
   ).rejects.toThrow(/exited with 3[\s\S]*gone early/);
 });
+
+test("run: a child that exits 0 without reading its input still rejects", async () => {
+  const input = Buffer.alloc(16 * 1024 * 1024, 120);
+  await expect(
+    run(process.execPath, ["-e", "process.stdin.destroy(); process.exit(0)"], {
+      input,
+      env: process.env,
+    }),
+  ).rejects.toThrow(/exited with 0 \(its input not read/);
+  // A child that reads all of its input and exits 0 succeeds.
+  const read = await run(
+    process.execPath,
+    [
+      "-e",
+      "let n = 0; process.stdin.on('data', (c) => { n += c.length; }); process.stdin.on('end', () => process.stdout.write(String(n)));",
+    ],
+    { input, env: process.env },
+  );
+  expect(read.stdout.toString()).toBe(String(input.length));
+});
