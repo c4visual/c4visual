@@ -269,7 +269,9 @@ change there is deliberate and updates this section.
   sides of a merge base (each `before` key back to its merge-base key, then forward), only the
   pairs `diff` applies (old key in `before`, new key in `after`, as `diff` applies them below),
   sorted by the old key. A backward pair whose `before` key `mergeBase` declares is a map and is
-  never undone. Histories that converge on one key (one side `a → x`, the other `b → x`, or chains
+  never undone, and of several backward pairs onto one `before` key (a local mapped onto `erp`,
+  then `erp` renamed to `sap`) only the one whose merge-base element is as `local` as the `before`
+  one is undone (none when that singles out none). Histories that converge on one key (one side `a → x`, the other `b → x`, or chains
   that meet) give `x → a` and `b → x` in both directions, so neither element reads as added.
 - **Models** (`model.ts`): `CompanyModel { elements }` indexes elements by key, typed per
   namespace (`elements["data:x"]` is `DataElement | undefined`). Keys may dangle after REF

@@ -1,6 +1,7 @@
 import {
   type CompanyModel,
   composeRenames,
+  diff,
   type RenamedKeys,
   renamedKeysOf,
   renamedKeysProblem,
@@ -454,6 +455,63 @@ describe("composeRenames", () => {
         modelOf("element:erp", "element:plm"),
       ),
     ).toEqual({});
+  });
+
+  test("a local mapped onto erp, then erp renamed to sap: composes in both directions", () => {
+    // Merge base: Vertrieb's local Excel and erp. Main maps the Excel onto erp (planned), then a
+    // client renames erp to sap. The scenario adds crm, so both sides moved on.
+    const base = model(
+      department("vertrieb"),
+      system("vertrieb.excel", { name: "Excel", local: true }),
+      system("erp", { name: "ERP" }),
+    );
+    const main = model(department("vertrieb"), system("sap", { name: "ERP" }));
+    const scenario = model(...Object.values(base.elements), system("crm"));
+    const towardMain = renamedKeysOf(
+      [
+        { values: ["element:vertrieb.excel -> element:erp"], planned: true },
+        { values: ["element:erp -> element:sap"], planned: false },
+      ],
+      base,
+      main,
+    );
+    expect(towardMain).toEqual({
+      "element:erp": "element:sap",
+      "element:vertrieb.excel": "element:sap",
+    });
+    const keysOfDiff = (result: ReturnType<typeof diff>) => ({
+      added: result.added.map((entry) => entry.key),
+      removed: result.removed.map((entry) => entry.key),
+      changed: result.changed.map((entry) => [entry.key, entry.fields[0]?.path, entry.fields[0]]),
+    });
+
+    // Scenario → main: erp renamed to sap, the Excel gone (mapped), crm gone.
+    const forward = composeRenames({}, towardMain, scenario, main, base);
+    expect(keysOfDiff(diff(scenario, main, { renamedKeys: forward }))).toEqual({
+      added: [],
+      removed: ["element:crm", "element:vertrieb.excel"],
+      changed: [
+        [
+          "element:sap",
+          ["key"],
+          { type: "value", path: ["key"], before: "element:erp", after: "element:sap" },
+        ],
+      ],
+    });
+    // Main → scenario: sap back to erp only; the map is not undone, so the Excel is added.
+    const backward = composeRenames(towardMain, {}, main, scenario, base);
+    expect(backward).toEqual({ "element:sap": "element:erp" });
+    expect(keysOfDiff(diff(main, scenario, { renamedKeys: backward }))).toEqual({
+      added: ["element:crm", "element:vertrieb.excel"],
+      removed: [],
+      changed: [
+        [
+          "element:erp",
+          ["key"],
+          { type: "value", path: ["key"], before: "element:sap", after: "element:erp" },
+        ],
+      ],
+    });
   });
 
   test("histories that converge on one key map each element back to its own original", () => {

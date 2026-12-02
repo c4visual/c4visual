@@ -1,6 +1,6 @@
 import type { RenamedKeys } from "./diagnostics-delta";
 import { compareStrings, type ElementKey, parseElementKey } from "./keys";
-import type { CompanyModel } from "./model";
+import type { CompanyModel, ModelElement } from "./model";
 
 /**
  * Why a `renamedKeys` pair is no genuine rename (`renamedKeysProblem`), in the order the checks
@@ -282,7 +282,10 @@ function genuineRenames(
  *
  * A backward pair whose `before` key the merge base declared already is a map (`mapLocal`) and
  * cannot be undone: it is no rename of that key, so it is left out (else the catalog element it
- * maps onto would read as renamed back into the local).
+ * maps onto would read as renamed back into the local). Several backward pairs onto one `before`
+ * key are a map onto an element renamed too (a local mapped onto `erp`, then `erp` renamed to
+ * `sap`): only the rename is undone, the pair whose merge-base element is as `local` as the
+ * `before` one (`diff`'s rule for one new key); when that does not single one out, none is.
  */
 export function composeRenames(
   backward: RenamedKeys,
@@ -294,9 +297,24 @@ export function composeRenames(
   const declared = (model: CompanyModel, key: string) => Object.hasOwn(model.elements, key);
   const pairs = new Map<string, string>();
   const renamedBack = new Set<string>();
+  /** `before` key → the merge-base keys renamed or mapped into it. */
+  const origins = new Map<string, string[]>();
   for (const [origin, inBefore] of Object.entries(backward) as [string, string][]) {
     renamedBack.add(origin);
     if (declared(mergeBase, inBefore)) continue;
+    const list = origins.get(inBefore);
+    if (list === undefined) origins.set(inBefore, [origin]);
+    else list.push(origin);
+  }
+  const local = (model: CompanyModel, key: string) =>
+    (model.elements as Readonly<Record<string, ModelElement | undefined>>)[key]?.provenance.local;
+  for (const [inBefore, list] of origins) {
+    const renamed =
+      list.length === 1
+        ? list
+        : list.filter((origin) => local(mergeBase, origin) === local(before, inBefore));
+    if (renamed.length !== 1) continue;
+    const origin = renamed[0] as string;
     pairs.set(inBefore, (forward as Record<string, string>)[origin] ?? origin);
   }
   for (const [origin, inAfter] of Object.entries(forward) as [string, string][]) {
