@@ -184,7 +184,10 @@ byte-identical.
   variant, `OperationPlanner<K>`); a variant without a planner is `unsupported_operation`
   (`{ op }`), and a plan that would edit or delete a file with a syntax error (`isSyntaxError`:
   C4V-SYN-001, -003, -004, -005 or -006) is `file_has_errors` (`{ file }`), checked once in the dispatcher
-  for every planner. `PlanHints` carries what `dsl` cannot read itself (`stepOrder`: BPMN
+  for every planner. A planner that throws while a file has a syntax error (it met a statement
+  the parser recovered without its value, a lone `unit`, which `replaceValue` refuses) is
+  `file_has_errors` too, naming the first such file in path order; without one the error is a
+  planner bug and propagates. `PlanHints` carries what `dsl` cannot read itself (`stepOrder`: BPMN
   flow-node ids per process, passed by `engine`). A planner reads the hints only during its call;
   `engine` computes `stepOrder` on first read and a later read may throw. Failure params
   are keys, paths and plain values (`element`, `op`, `file`).
