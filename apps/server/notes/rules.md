@@ -981,7 +981,7 @@
   (conflict: row deleted, next number; failure: row deleted), one audit event origin `scenario`,
   no paths. A crash between row and branch is reconcile case (c). The review's renamed keys and
   moves (`appCommits`) add the scenario's app-written commits of `base..sourceHead`
-  (`scenarioAppCommits`: the commits with trailers, then `appCommitsAmong` in
+  (`scenarioAppCommits`: the commits with trailers, kept, then on every review `appCommitsAmong` in
   `proposals/store.ts`, shared with the compare route); `appCommitsOf` skips the `created` commit
   of a `scenario` proposal, the scenario's head, which may be a pushed commit, and every
   `committed` event of origin `scenario` (the head "Vorschlag nachziehen" moved to): only

@@ -447,9 +447,12 @@
   `ReviewCache` (`proposals/review-cache.ts`; 64 reviews, least recently used first,
   concurrent requests share one, a failed review is not kept) under `reviewCacheKey`: the number,
   the stored base, the `reviewEtag` and a digest of the app's commits (`appCommits`: two queries,
-  and for a proposal from a scenario its `scenarioAppCommits`, kept by number, base and source
-  head). The app's commits are in the key because `append` moves the branch before it stores the
-  `committed` event: a review read in between must not stand for that head afterwards. So a
+  and for a proposal from a scenario its `scenarioAppCommits`: the scenario's commits with
+  trailers kept by base and source head, `app_commits` asked on every review). The app's commits
+  are in the key because `append` moves the branch before it stores the `committed` event, and a
+  scenario write moves its ref before it records the commit in `app_commits`: a review read in
+  between must not stand for that head afterwards (`test/scenario-proposals.test.ts` holds the
+  record back). So a
   review without a matching ETag (another reader, a cleared browser cache) of unchanged heads runs
   no git process but the heads' ref reads; `reviewCacheStats` counts hits and reviews:
   - open with a target: `mergeTree(targetHead, head, { wholeFile: isWholeFile })` (`.bpmn` files

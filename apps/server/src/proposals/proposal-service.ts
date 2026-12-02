@@ -855,10 +855,11 @@ export class ProposalService {
   /** The reviews, cached by both heads, the status and the app's commits. */
   private readonly reviews = new ReviewCache();
   /**
-   * The scenario's app commits of a proposal made from a scenario ({@link scenarioAppCommits}),
-   * by `<number>.<base>.<source head>`.
+   * The scenario's commits with a renamed-key or moved-path trailer of a proposal made from a
+   * scenario ({@link scenarioAppCommits}), by `<base>.<source head>`: what git holds of fixed
+   * commits, never which of them the app wrote.
    */
-  private readonly scenarioCommits = new LruCache<string, AppCommits>(REVIEW_CACHE_MAX);
+  private readonly scenarioCommits = new LruCache<string, readonly string[]>(REVIEW_CACHE_MAX);
 
   constructor(options: ProposalServiceOptions) {
     this.db = options.db;
@@ -2173,34 +2174,34 @@ export class ProposalService {
    * compare route's rule). A commit pushed to the scenario is the client's, whatever its message
    * says (ADR-0024). None for any other proposal, or when the source head is gone from the
    * repository (a partial restore): then the scenario's renames count as removals and additions.
+   *
+   * Only the commits with trailers are kept (by base and source head: git's answer for fixed
+   * commits), so a repeated review runs no `git log`; `app_commits` is asked on every call. Git
+   * moves a scenario's ref before its write records the commit there, so a review in between
+   * sees a commit of the app as none, and the next review, after the record, as the app's.
    */
   private async scenarioAppCommits(row: ProposalRow): Promise<AppCommits> {
     const { sourceHead, baseCommit } = row;
     if (row.origin !== "scenario" || sourceHead === null || sourceHead === baseCommit) {
       return new Map();
     }
-    // All three fixed when the proposal is made, and the audit log wrote the scenario's commits
-    // before: kept, so a repeated review runs no `git log`. Not the answer without them.
-    const key = `${row.number}.${baseCommit}.${sourceHead}`;
-    const kept = this.scenarioCommits.get(key);
-    if (kept !== undefined) return kept;
-    const workspace = await this.workspace();
-    let trailers: { readonly commit: string }[];
-    try {
-      const [renames, moves] = await Promise.all([
-        workspace.trailersBetween(baseCommit, sourceHead, RENAMED_KEY_TRAILER),
-        workspace.trailersBetween(baseCommit, sourceHead, MOVED_PATH_TRAILER),
-      ]);
-      trailers = [...renames, ...moves];
-    } catch (error) {
-      if (error instanceof WorkspaceError && error.code === "not-found") return new Map();
-      throw error;
+    const key = `${baseCommit}.${sourceHead}`;
+    let commits = this.scenarioCommits.get(key);
+    if (commits === undefined) {
+      const workspace = await this.workspace();
+      try {
+        const [renames, moves] = await Promise.all([
+          workspace.trailersBetween(baseCommit, sourceHead, RENAMED_KEY_TRAILER),
+          workspace.trailersBetween(baseCommit, sourceHead, MOVED_PATH_TRAILER),
+        ]);
+        commits = [...new Set([...renames, ...moves].map((entry) => entry.commit))];
+      } catch (error) {
+        if (error instanceof WorkspaceError && error.code === "not-found") return new Map();
+        throw error;
+      }
+      this.scenarioCommits.set(key, commits);
     }
-    const commits = await appCommitsAmong(this.db, [
-      ...new Set(trailers.map((entry) => entry.commit)),
-    ]);
-    this.scenarioCommits.set(key, commits);
-    return commits;
+    return appCommitsAmong(this.db, commits);
   }
 
   /**
