@@ -501,6 +501,48 @@ describe("commitChanges", () => {
   );
 
   test(
+    "compares, compiles and commits a change set as git stores it: no leading BOM, LF",
+    async () => {
+      const { server, base } = await serverOn(based);
+      const { cookie } = await sessionFor(server, [{ role: "expert" }]);
+      const save = (files: Readonly<Record<string, string>>) =>
+        post(server.app, cookie, "main", {
+          expectedParent: base,
+          changes: { upsert: upserts(files) },
+          origin: "editor",
+        });
+      const windows = (text: string) => `﻿${text.replaceAll("\n", "\r\n")}`;
+
+      // The head's text with a BOM and CRLF line endings is the head's text: nothing changes.
+      expect(await save({ "catalog/systems.c4v": windows(SYSTEMS()) })).toMatchObject({
+        status: 422,
+        body: { code: "invalid_changes", details: { reason: "no-changes" } },
+      });
+
+      // A new file is written without the BOM and with LF, and the compile cached for the commit
+      // is the one of the text git returns.
+      const saved = await save({
+        "catalog/systems.c4v": windows(SYSTEMS()),
+        "catalog/crm.c4v": windows(CRM),
+      });
+      expect(saved).toMatchObject({
+        status: 201,
+        body: { files: [{ path: "catalog/crm.c4v", change: "added" }] },
+      });
+      const commit = saved.body.commit as string;
+      const models = server.app.models;
+      expect(await models.listFiles(commit)).toContainEqual({
+        path: "catalog/crm.c4v",
+        size: Buffer.byteLength(CRM, "utf8"),
+      });
+      expect(await models.compiledCommit(commit)).toEqual(
+        await models.compileFiles(await models.readFiles(commit)),
+      );
+    },
+    UPLOAD_TIMEOUT,
+  );
+
+  test(
     "refuses a path Windows cannot check out and a case twin; such a file can be moved away",
     async () => {
       const { server, repository, base } = await serverOn(based);

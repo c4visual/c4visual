@@ -4,7 +4,7 @@ import {
   type UploadRequest,
 } from "@c4visual/api-contract";
 import { isPortableWorkspacePath, isSafeRelativePath, isSafeWorkspacePath } from "@c4visual/model";
-import type { FileSet } from "@c4visual/workspace";
+import { type FileSet, toStoredText } from "@c4visual/workspace";
 import { unzipSync } from "fflate";
 import type { UploadConfig } from "../config.ts";
 import { ApiProblem } from "../errors.ts";
@@ -53,11 +53,6 @@ export function tooLarge(limits: UploadConfig, limit: "maxBytes" | "maxFiles"): 
     maxFiles: limits.maxFiles,
   };
   return new ApiProblem("payload_too_large", `The upload exceeds ${what}`, details);
-}
-
-/** Text as git stores it: without a leading BOM (git reads drop it) and with LF line endings. */
-function normalizeText(text: string): string {
-  return (text.startsWith("\uFEFF") ? text.slice(1) : text).replaceAll("\r\n", "\n");
 }
 
 function byPath(a: string, b: string): number {
@@ -133,7 +128,7 @@ function fromFiles(
     }
     bytes += Buffer.byteLength(file.content, "utf8");
     if (bytes > limits.maxBytes) throw tooLarge(limits, "maxBytes");
-    return [file.path, normalizeText(file.content)] as const;
+    return [file.path, toStoredText(file.content)] as const;
   });
 }
 
@@ -191,7 +186,7 @@ function fromZip(base64: string, limits: UploadConfig): Entries {
     const content = Object.hasOwn(inflated, name) ? inflated[name] : undefined;
     if (content === undefined) throw invalid("invalid-zip", `Unreadable zip entry: ${name}`, path);
     try {
-      entries.push([path, normalizeText(utf8.decode(content))]);
+      entries.push([path, toStoredText(utf8.decode(content))]);
     } catch {
       throw invalid("not-utf8", `${path} is not valid UTF-8`, path);
     }

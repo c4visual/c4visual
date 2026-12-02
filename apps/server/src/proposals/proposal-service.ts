@@ -607,6 +607,20 @@ function requireValidChanges(changes: FileChanges, limits: FileChangesLimits): v
   if (problem !== undefined) throw new ApiProblem(problem.code, problem.message, problem.details);
 }
 
+/**
+ * The change set with the texts its compile read: a staged compile's as sent (the caller's plan
+ * or checked upload), an overlay's `stored` ones (`compileOverlay`: no leading BOM, LF, as git
+ * stores them and reads return them), so the commit's blob, its reads and its cached compile
+ * agree.
+ */
+function compiledTexts(
+  sent: FileChanges,
+  staged: StagedCompile | undefined,
+  overlay: StagedCompile | OverlayCompile,
+): FileChanges {
+  return staged === undefined && "stored" in overlay ? overlay.stored : sent;
+}
+
 /** Every path a change set names, sorted. */
 function namedPaths(changes: FileChanges): string[] {
   return [...changes.upsert.map((file) => file.path), ...changes.delete].sort();
@@ -1719,15 +1733,15 @@ export class ProposalService {
     const targetHead = await this.models.resolve(target);
     if (targetHead === null) throw new ApiProblem("ref_not_found", `No branch ${target}`);
     const base = await this.requireOnTarget(workspace, input.baseCommit, targetHead);
+    const staged = input.staged?.baseCommit === base ? input.staged : undefined;
     const overlay =
-      input.staged?.baseCommit === base
-        ? input.staged
-        : await this.models.compileOverlay(base, input.changes, {
-            renamedKeys: input.renamedKeys,
-            movedPaths: input.movedPaths,
-          });
+      staged ??
+      (await this.models.compileOverlay(base, input.changes, {
+        renamedKeys: input.renamedKeys,
+        movedPaths: input.movedPaths,
+      }));
     if (overlay === null) throw invalidChanges("base-not-on-target", "The base commit is missing");
-    const changes = effectiveChanges(input.changes, overlay);
+    const changes = effectiveChanges(compiledTexts(input.changes, staged, overlay), overlay);
     await this.requireNoCaseTwin(base, changes);
     await this.requireClientRenames(input, base, overlay);
     requireGate(overlay.gate);
@@ -1910,15 +1924,15 @@ export class ProposalService {
           changes: input.maintainedBy ?? [],
         },
       );
+      const staged = input.staged?.baseCommit === head ? input.staged : undefined;
       const overlay =
-        input.staged?.baseCommit === head
-          ? input.staged
-          : await this.models.compileOverlay(head, input.changes, {
-              renamedKeys: input.renamedKeys,
-              movedPaths: input.movedPaths,
-            });
+        staged ??
+        (await this.models.compileOverlay(head, input.changes, {
+          renamedKeys: input.renamedKeys,
+          movedPaths: input.movedPaths,
+        }));
       if (overlay === null) throw new ApiProblem("proposal_changed", `#${row.number} moved`);
-      const changes = effectiveChanges(input.changes, overlay);
+      const changes = effectiveChanges(compiledTexts(input.changes, staged, overlay), overlay);
       await this.requireNoCaseTwin(head, changes);
       await this.requireClientRenames(input, head, overlay);
       requireGate(overlay.gate);

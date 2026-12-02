@@ -30,6 +30,7 @@ import {
   type RefConflict,
   type RefHead,
   type Signature,
+  toStoredText,
   type WorkspaceFileInfo,
 } from "@c4visual/workspace";
 import { ApiProblem } from "../errors.ts";
@@ -88,6 +89,12 @@ export interface OverlayCompile {
   readonly files: FileSet;
   /** The change set's paths, sorted, against the base. */
   readonly changes: readonly OverlayFile[];
+  /**
+   * The change set as git stores it and its reads return it: every upsert's text without a
+   * leading BOM and with LF line endings (`toStoredText`), in the change set's order. What was
+   * compared with the base and compiled, so what a caller commits.
+   */
+  readonly stored: FileChanges;
   /**
    * The files the change set moves: `movedPathsOf` against the base, merged with the client's
    * recorded moves (`OverlayOptions.movedPaths`, `withMovedPaths`).
@@ -589,8 +596,11 @@ export class ModelService {
    * Lays a change set over the tree of `base` (a ref name or commit id; `null` = the empty tree)
    * and compiles the result; computes the moved paths (`movedPathsOf` merged with the checked
    * `options.movedPaths`) and the write gate (base → result, mapped through `options.renamedKeys`
-   * and the moves). Nothing is written or cached. `null` if `base` does not exist. Callers check
-   * `changes` first (`checkFileChanges`).
+   * and the moves). Every upsert is taken as git stores it and reads return it (`toStoredText`:
+   * no leading BOM, LF), so an upsert that differs from the base's file in those alone is
+   * `unchanged`, the compile is the one of the commit's files, and callers commit `stored`.
+   * Nothing is written or cached. `null` if `base` does not exist. Callers check `changes` first
+   * (`checkFileChanges`).
    *
    * @throws ApiProblem `invalid_changes` (`missing-delete`) if a deleted path is not in the base,
    *   (`invalid-moved-path`) if an entry of `options.movedPaths` is no move of the change set
@@ -613,7 +623,11 @@ export class ModelService {
     }
     const merged = new Map(baseFiles);
     const overlay: OverlayFile[] = [];
-    for (const { path, content } of changes.upsert) {
+    const stored: FileChanges = {
+      upsert: changes.upsert.map(({ path, content }) => ({ path, content: toStoredText(content) })),
+      delete: changes.delete,
+    };
+    for (const { path, content } of stored.upsert) {
       const before = baseFiles.get(path);
       overlay.push({
         path,
@@ -643,6 +657,7 @@ export class ModelService {
       base: compiledBase,
       files: sorted,
       changes: overlay,
+      stored,
       movedPaths,
       gate: writeGate(compiledBase, result, { renamedKeys: options.renamedKeys, movedPaths }),
       result,
