@@ -66,7 +66,8 @@ const target = previewTarget(model, key, { audience: "expert", ref });    // syn
 - `elementFacts(model, diagnostics, key) → ElementFacts | undefined` (`src/element-facts.ts`):
   what the web app's element panel shows: `details` and `usage` (`Fact { name, property?,
   values, technical? }`, labels `explore.element.fact.<name>`, values text, enum or element key)
-  and the element's `diagnostics`. Spec 1.1: a KPI lists `department`, `unit` (text, or
+  and the element's `diagnostics`. A container lists its `system`; a component its `system`
+  (resolved through its container, `systemOf`) and its container as `parent`. Spec 1.1: a KPI lists `department`, `unit` (text, or
   the field a `unit` path ends at), `direction`, `targetValue`, `from`, `aggregation`, `timeField`
   and `breakdowns` (the field each path ends at), `overTime`, `formula` (its KPIs) and `aliases`,
   its usage the `reports` that show it and the `measures` computed from it; a report
