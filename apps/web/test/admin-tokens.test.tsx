@@ -249,9 +249,9 @@ describe("all API tokens page", () => {
     await screen.findByRole("table");
     // Ben has one token: its own "Widerrufen" does it.
     expect(
-      screen.queryByRole("button", { name: "Alle Tokens von Ben Krause widerrufen" }),
+      screen.queryByRole("button", { name: "Alle Tokens widerrufen: Ben Krause" }),
     ).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Alle Tokens von Anna Weber widerrufen" }));
+    await user.click(screen.getByRole("button", { name: "Alle Tokens widerrufen: Anna Weber" }));
     const dialog = screen.getByRole("dialog", { name: "Alle Tokens von Anna Weber widerrufen?" });
     expect(
       within(dialog).getByText(
@@ -284,7 +284,7 @@ describe("all API tokens page", () => {
     let answer: Response | undefined = apiErrorResponse(500, "internal_error");
     const { user } = await openPage({ server: tokenServer(tokens(), { revokeAll: () => answer }) });
     await screen.findByRole("table");
-    await user.click(screen.getByRole("button", { name: "Alle Tokens von Anna Weber widerrufen" }));
+    await user.click(screen.getByRole("button", { name: "Alle Tokens widerrufen: Anna Weber" }));
     const dialog = screen.getByRole("dialog");
     await user.click(within(dialog).getByRole("button", { name: "Alle widerrufen" }));
     expect(

@@ -684,7 +684,7 @@
         "enable": "Enable",
         "enableNamed": "Enable the account of {{person}}",
         "reset": "Reset password",
-        "resetNamed": "Reset the password of {{person}}"
+        "resetNamed": "Reset password for {{person}}"
       },
       "add": "Create account",
       "column": {

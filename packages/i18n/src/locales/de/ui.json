@@ -421,7 +421,7 @@
         "roles": "Direkt zugewiesene Rollen der Person entfernen und ihre Sitzungen beenden Sie unter <a>Direkte Rollen</a>.",
         "title": "Alle Tokens von {{owner}} widerrufen?"
       },
-      "revokeAllNamed": "Alle Tokens von {{owner}} widerrufen",
+      "revokeAllNamed": "Alle Tokens widerrufen: {{owner}}",
       "revokeNamed": "Token „{{name}}“ von {{owner}} widerrufen",
       "revoked": "Token „{{name}}“ von {{owner}} widerrufen.",
       "revokedAll_one": "{{count}} Token von {{owner}} widerrufen.",
@@ -684,7 +684,7 @@
         "enable": "Aktivieren",
         "enableNamed": "Konto von {{person}} aktivieren",
         "reset": "Passwort zurücksetzen",
-        "resetNamed": "Passwort von {{person}} zurücksetzen"
+        "resetNamed": "Passwort zurücksetzen: {{person}}"
       },
       "add": "Konto anlegen",
       "column": {
