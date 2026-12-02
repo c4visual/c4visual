@@ -4,6 +4,7 @@ import {
   type AiSettingsResponse,
   type UpdateAiSettingsRequest,
 } from "@c4visual/api-contract";
+import type { Locale } from "@c4visual/i18n";
 import { useQuery } from "@tanstack/react-query";
 import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -24,11 +25,21 @@ import {
 } from "./ai-settings";
 import { aiSettingsQuery, useCheckAiConnection, useUpdateAiSettings } from "./ai-settings-query";
 import { InterviewBriefingSection } from "./interview-briefing-section";
+import { lookUpDepartment } from "./role-mappings";
+import { useMainDepartments } from "./role-mappings-page";
 
-// The installed admin guide: key setup and what is sent, with literals so that
-// scripts/docs.test.mjs checks each literal path/anchor against the guide.
-const KEY_GUIDE = docsUrl("operate/ai-assistant#set-it-up");
-const DATA_GUIDE = docsUrl("operate/ai-assistant#what-is-sent-to-anthropic");
+// The installed admin guide in the reader's language: key setup and what is sent, with literals
+// so that scripts/docs.test.mjs checks each literal path/anchor against the guide.
+const keyGuide = (locale: Locale) =>
+  docsUrl(
+    locale === "de" ? "de/operate/ai-assistant#einrichten" : "operate/ai-assistant#set-it-up",
+  );
+const dataGuide = (locale: Locale) =>
+  docsUrl(
+    locale === "de"
+      ? "de/operate/ai-assistant#was-an-anthropic-gesendet-wird"
+      : "operate/ai-assistant#what-is-sent-to-anthropic",
+  );
 const FIXED_RETENTION = [
   "activeInactivityDays",
   "pausedInactivityDays",
@@ -52,15 +63,24 @@ export function AiSettingsPage() {
       subtitle={t("admin.aiSettings.subtitle")}
       forbidden={forbidden}
     >
-      {query.isPending ? (
-        <p role="status">{t("admin.aiSettings.loading")}</p>
+      {/* Once loaded, the form stays: a failed background reload keeps the draft and says so. */}
+      {query.data !== undefined ? (
+        <>
+          {query.isError && (
+            <div className="flex flex-col items-start gap-3">
+              <p role="alert">{t("admin.aiSettings.reloadError")}</p>
+              <Button onClick={() => void query.refetch()}>{t("admin.aiSettings.retry")}</Button>
+            </div>
+          )}
+          <SettingsForm data={query.data} onForbidden={() => setSaveForbidden(true)} />
+        </>
       ) : query.isError ? (
         <div className="flex flex-col items-start gap-3">
           <p role="alert">{t("admin.aiSettings.loadError")}</p>
           <Button onClick={() => void query.refetch()}>{t("admin.aiSettings.retry")}</Button>
         </div>
       ) : (
-        <SettingsForm data={query.data} onForbidden={() => setSaveForbidden(true)} />
+        <p role="status">{t("admin.aiSettings.loading")}</p>
       )}
       <InterviewBriefingSection onForbidden={markForbidden} />
     </AdminPage>
@@ -87,6 +107,13 @@ function SettingsForm({
     | { readonly answer?: never }
   >();
   const { locale } = useLocale();
+  // The near-limit table names each department as `main` does, else by its id.
+  const departments = useMainDepartments((data.interviewsNearLimit?.length ?? 0) > 0);
+  const departmentName = (key: string) => {
+    const id = key.replace(/^org:/, "");
+    const found = lookUpDepartment(departments, id);
+    return found.kind === "known" ? found.name : id;
+  };
   const prefix = useId();
   const saveButton = useRef<HTMLButtonElement>(null);
   const form = useRef<HTMLFormElement>(null);
@@ -251,9 +278,8 @@ function SettingsForm({
             <div className="flex flex-col items-start">
               <div className="flex flex-wrap items-center gap-3">
                 <Button asChild>
-                  <a href={KEY_GUIDE} hrefLang="en" target="_blank" rel="noopener noreferrer">
+                  <a href={keyGuide(locale)} target="_blank" rel="noopener noreferrer">
                     {t("admin.aiSettings.guide")}
-                    {locale === "de" ? ` (${t("shell.help.english")})` : ""}
                   </a>
                 </Button>
                 <Button disabled={check.isPending} onClick={() => void checkConnection()}>
@@ -342,7 +368,7 @@ function SettingsForm({
                 <tbody>
                   {data.interviewsNearLimit?.map((row) => (
                     <tr key={row.interviewId} className="border-border border-t">
-                      <td className="py-1.5 pr-3">{row.department.replace(/^org:/, "")}</td>
+                      <td className="py-1.5 pr-3">{departmentName(row.department)}</td>
                       <td className="py-1.5 pr-3">
                         {row.participant ?? t("admin.aiSettings.nearLimit.unknown")}
                       </td>
@@ -380,14 +406,12 @@ function SettingsForm({
               ))}
             </ul>
             <a
-              href={DATA_GUIDE}
-              hrefLang="en"
+              href={dataGuide(locale)}
               target="_blank"
               rel="noopener noreferrer"
               className="text-accent underline"
             >
               {t("admin.aiSettings.dataGuide")}
-              {locale === "de" ? ` (${t("shell.help.english")})` : ""}
             </a>
           </Panel>
           <Panel

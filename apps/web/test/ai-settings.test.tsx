@@ -1,7 +1,9 @@
 import type { AiSettingsResponse, UpdateAiSettingsRequest } from "@c4visual/api-contract";
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { expect, test } from "vitest";
+import { aiSettingsQuery } from "../src/features/admin/ai-settings-query";
 import { sessionQuery } from "../src/lib/api";
+import { compiledExample, EXAMPLE_COMMIT, EXAMPLE_FILES } from "./example";
 import { type ApiRequest, apiErrorResponse, json, renderApp, session } from "./helpers";
 import { holdRequest } from "./hold-request";
 import { queriesSettled } from "./settle";
@@ -104,20 +106,25 @@ test("AI-off/key-missing administration stays reachable and renders actual nonse
   }) as HTMLInputElement;
   expect(readonly.value).toBe("8");
   expect(readonly.readOnly).toBe(true);
-  expect(screen.getByRole("link", { name: "Anleitung (Englisch)" }).getAttribute("href")).toContain(
-    "/help/operate/ai-assistant#set-it-up",
+  // The German guide, since there is one.
+  expect(screen.getByRole("link", { name: "Anleitung" }).getAttribute("href")).toBe(
+    "/help/de/operate/ai-assistant#einrichten",
   );
-  for (const help of document.querySelectorAll('a[href^="/help/operate/"]')) {
-    expect(help.getAttribute("hreflang")).toBe("en");
+  const guides = [
+    screen.getByRole("link", { name: "Anleitung" }),
+    screen.getByRole("link", { name: "Konfiguration und Umgang mit Interviewdaten" }),
+  ];
+  for (const help of guides) {
+    expect(help.getAttribute("href")).toMatch(/^\/help\/de\/operate\//);
     expect(help.getAttribute("target")).toBe("_blank");
     expect(help.getAttribute("rel")).toContain("noopener");
     expect(help.getAttribute("rel")).toContain("noreferrer");
   }
   expect(
     screen
-      .getByRole("link", { name: "Konfiguration und Umgang mit Interviewdaten (Englisch)" })
+      .getByRole("link", { name: "Konfiguration und Umgang mit Interviewdaten" })
       .getAttribute("href"),
-  ).toContain("/help/operate/ai-assistant#what-is-sent-to-anthropic");
+  ).toBe("/help/de/operate/ai-assistant#was-an-anthropic-gesendet-wird");
   expect(screen.queryByLabelText(/^API-Schlüssel$/)).toBeNull();
   expect(
     screen.getByText("Bei einem Interview werden die folgenden Daten an Anthropic übermittelt:"),
@@ -267,9 +274,14 @@ test("English settings show the actual usage and disclosure without German fallb
   expect(screen.getByText("Your conversation answers")).not.toBeNull();
   expect(screen.queryByText("Notes you paste")).toBeNull();
   expect(screen.getByText(/do not guarantee provider billing/)).not.toBeNull();
-  expect(screen.getByRole("link", { name: "Guide" }).getAttribute("href")).toContain(
+  expect(screen.getByRole("link", { name: "Guide" }).getAttribute("href")).toBe(
     "/help/operate/ai-assistant#set-it-up",
   );
+  expect(
+    screen
+      .getByRole("link", { name: "Configuration and handling of interview data" })
+      .getAttribute("href"),
+  ).toBe("/help/operate/ai-assistant#what-is-sent-to-anthropic");
 });
 
 test("invalid fields block PUT, link messages and focus the first refused control", async () => {
@@ -454,9 +466,23 @@ test("open interviews near their limit are listed with who and how much, a refus
         usedTokens: 36000,
         blocked: false,
       },
+      {
+        interviewId: "00000000-0000-4000-8000-000000000033",
+        department: "org:alt",
+        participant: "Kim Beispiel",
+        status: "active",
+        usedTokens: 35000,
+        blocked: false,
+      },
     ],
   });
-  await renderApp({ url: URL, session: api.auth, routes: api.routes });
+  const app = await renderApp({
+    url: URL,
+    session: api.auth,
+    routes: api.routes,
+    workspace: { result: await compiledExample(), files: EXAMPLE_FILES, commit: EXAMPLE_COMMIT },
+  });
+  await queriesSettled(app.queryClient);
   const panel = (await screen.findByRole("heading", { name: "Interviews nahe am Limit" })).closest(
     "section",
   );
@@ -465,14 +491,46 @@ test("open interviews near their limit are listed with who and how much, a refus
   expect(
     rows.map((row) => [...row.querySelectorAll("td")].map((cell) => cell.textContent)),
   ).toEqual([
-    ["einkauf", "Alex Beispiel", expect.any(String), "Limit erreicht"],
-    ["vertrieb", "Unbekannte Person", expect.any(String), "83 %"],
+    // By the name on main; a department main no longer declares by its id.
+    ["Einkauf", "Alex Beispiel", expect.any(String), "Limit erreicht"],
+    ["Vertrieb", "Unbekannte Person", expect.any(String), "83 %"],
+    ["alt", "Kim Beispiel", expect.any(String), "80 %"],
   ]);
   expect(
     screen.getByText(
       /ein Interview mit 40 Antworten einer mittelgroßen Abteilung braucht etwa 8 Millionen Tokens/,
     ),
   ).toBeTruthy();
+});
+
+test("a failed background reload keeps the form and the draft and offers another try", async () => {
+  const api = server(settings({ key: true }));
+  let failReads = false;
+  const { user, queryClient } = await renderApp({
+    url: URL,
+    session: api.auth,
+    routes: (request) =>
+      failReads && request.url === API && request.method === "GET"
+        ? apiErrorResponse(500, "internal_error")
+        : api.routes(request),
+  });
+  const model = (await screen.findByRole("textbox", { name: "Modell" })) as HTMLInputElement;
+  await user.clear(model);
+  await user.type(model, "claude-draft-model");
+  failReads = true;
+  await queryClient.refetchQueries({ queryKey: aiSettingsQuery.queryKey, exact: true });
+  await screen.findByText(
+    "Die Einstellungen konnten nicht neu geladen werden. Ihre Eingaben bleiben erhalten.",
+  );
+  expect((screen.getByRole("textbox", { name: "Modell" }) as HTMLInputElement).value).toBe(
+    "claude-draft-model",
+  );
+  failReads = false;
+  await user.click(screen.getAllByRole("button", { name: "Erneut versuchen" })[0] as HTMLElement);
+  await waitFor(() => expect(screen.queryByText(/konnten nicht neu geladen werden/)).toBeNull());
+  expect((screen.getByRole("textbox", { name: "Modell" }) as HTMLInputElement).value).toBe(
+    "claude-draft-model",
+  );
 });
 
 test("without interviews near their limit no such panel shows", async () => {
