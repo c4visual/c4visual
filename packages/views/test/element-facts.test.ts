@@ -194,6 +194,18 @@ function factLines(key: string, part: "details" | "usage" = "details"): string[]
   );
 }
 
+describe("parts of a system", () => {
+  test("a container names its system; a component names its system and its container", () => {
+    expect(factLines("element:erp.app")).toContain("system: element:erp");
+    // A component's parent is its container: the System fact still names the system.
+    expect(factLines("element:erp.app.api")).toEqual([
+      "system: element:erp",
+      "parent: element:erp.app",
+      "technology (technical): JSON über HTTPS",
+    ]);
+  });
+});
+
 // Spec 1.2: what the element panel and the live previews list about a physical schema, a
 // table and a column, against the hand-built example (catalog/schemas/erp.c4v).
 describe("schemas, tables and columns", () => {

@@ -36,6 +36,10 @@ Grouping applies to systems, actors, zones and top-level assets: **department** 
 `external`. Departments that are users or the L1 focus are groups too (the same group as the
 owner group when grouping by department). Data and process nodes have no grouping.
 
+Management collapses zones (`collapseZones`): an asset that passes the filters is never a card;
+it draws its zone (as its container would be drawn for the other audiences, whether the zone
+itself passes or not) and counts in the zone's `collapsed` badge (`badge:<zone>:collapsed`).
+
 ### Collapsed groups (`landscape/collapse.ts`)
 
 Decided by the maintainer ("Full click-through"): a large landscape starts as an overview
@@ -61,15 +65,18 @@ landscape, after the change overlay (the base of a comparison is never collapsed
   gets `collapsed.counts` (`ViewGroupCount { kind, count, label }`, the cards it held by kind in
   `GROUP_COUNT_KINDS` order: system, actor, zone, asset, role, process, masterData,
   transactionData; modules, containers, components and attribute groups are parts of a counted
-  card; ghosts are not counted), `severity` = the highest inside, one `findings` badge
+  card; ghosts are not counted; the assets of Management's collapsed zones, which the expanded
+  view shows only as the zone's `collapsed` badge, are counted from that badge), `severity` = the highest inside, one `findings` badge
   (`badge:<group>:findings`) with the counts and codes of the finding badges of the group, its
   members and the edges inside it, and with a comparison one `changes` badge
   (`badge:<group>:changes`: the members and the edges inside it with a `change`; an interface
   between two of its systems is marked on its edge only).
 - **Bundled edges:** an edge with both ends in one collapsed group is not drawn. Every other edge
   with an end in a collapsed group is in one bundle per kind and pair of drawn ends, id
-  `edge:<kind>:<first>|<second>` (ends sorted): `elements` the union, `bundle.count` the
-  interfaces of an `interface` bundle (else the bundled edges), `label` `{ text: "<count>" }`
+  `edge:<kind>:<first>|<second>` (ends sorted), built by `bundleOf` (one builder with
+  `bundleEdges`): `elements` the union, `bundle.count` the live interfaces of an `interface`
+  bundle (`bundleCount`: a removed interface's ghost is not counted; when all are ghosts, and for
+  any other kind, the bundled edges), `label` `{ text: "<count>" }`
   (never `labelOnDemand`: the overview shows the counts), `bidirectional` when the edges run both
   ways, `status` only what every interface behind it has (from the model, since an aggregated
   edge's status is a union; so `manual` only when all are manual), the highest `severity` and one

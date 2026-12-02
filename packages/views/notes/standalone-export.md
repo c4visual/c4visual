@@ -44,6 +44,14 @@ the 16px the layout reserves (cards: under the meta and ID lines; groups: only w
 the count line); the legend continues after the entries with the property's name (semibold, the
 canvas legend's "Legende · <property>") and one full tile sample (border and fill) per drawn bucket.
 
+The capability map's tiles and legend samples take diagram-ui's `TILE_SURFACE`: a graded bucket
+its `propertyLook` with border and width (grade 1 and 2 `info-card-border` 1px, grade 3
+`info-line` 1.5px), the gap and unsupported, local and overlap looks a 1.5px border. An edge's
+`<title>` (its tooltip) is its label, else its kind's translated name (`views.legend.edge.<kind>`),
+never the internal kind. An edge label longer than two 132px lines keeps its first wrapped line
+and, as its second, the rest of the text with its spaces, cut with an ellipsis (the canvas's
+`line-clamp-2`).
+
 `test/export.test.ts` has example golden SVG files for all four graph types/both themes and the
 property-coloured landscape (expanded and collapsed, every look), plus direct graph
 counts/routes/badges, collapsed/bundled paths, comparison, deterministic nonmutation,
