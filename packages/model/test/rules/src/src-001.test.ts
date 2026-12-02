@@ -173,4 +173,18 @@ describe("C4V-SRC-001 a source table holds a group its system has no right to", 
     );
     expect(src001.check(m)).toEqual([]);
   });
+
+  test("an origin or leading system that does not resolve (C4V-REF-001) names no one", () => {
+    const m = model(
+      ...DATA,
+      masterData("artikel"),
+      group("artikel.basis", { leading: "erpp" }),
+      transactionData("protokoll", { origin: "erpp" }),
+      transactionData("protokollzeile", { partOf: "protokoll" }),
+      schema("mes_dbo", { name: "dbo", system: "mes" }),
+      table("mes_dbo.artikel", { name: "ARTIKEL", holds: ["artikel.basis"] }),
+      table("mes_dbo.protokoll", { name: "PROTOKOLL", holds: ["protokoll", "protokollzeile"] }),
+    );
+    expect(src001.check(m)).toEqual([]);
+  });
 });
