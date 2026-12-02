@@ -11,7 +11,10 @@
   `sameOriginRequest`, see "Sign-in hardening"), 403 `session_required` (a token on a
   `none` route), 403 `forbidden` (role too low), 403 `forbidden` with `details.scope` (the token
   lacks the route's scope; sessions carry every scope). Public routes declare `none` and authenticate
-  nobody. A route whose scope depends on the body (a proposal refresh: `propose` without
+  nobody; a public request other than GET, HEAD or OPTIONS gets the `Origin` check too, with or
+  without a cookie (the sign-in routes set or clear it; the request's own host passes over either
+  scheme), unless its descriptor says `crossOrigin` (the OAuth token, registration and revocation
+  endpoints). A route whose scope depends on the body (a proposal refresh: `propose` without
   conflicts, `commit` with resolutions) declares the lowest scope it needs, and its handler
   refuses the higher case with `requireTokenScope(request, scope)` (`auth/access.ts`): 403
   `forbidden` with `MissingScopeDetails { scope }`, the same answer as the hook. `commitEdits`
@@ -326,6 +329,12 @@
     `loginWithNewPassword` (`POST /api/v1/auth/login/password`) verifies the same way, applies
     `passwordProblem` (422 `invalid_password`), replaces the hash by compare-and-swap on the hash
     it verified (`replacePassword`), ends the person's other sessions and starts the session;
+    both routes start an account's session only through `signInLocalAccount`: one transaction
+    that holds the account's row (`FOR SHARE`, after the user's row) while the account still has
+    the verified hash (the new one after a change) and is enabled, records the sign-in and inserts
+    the session. A disable, reset or change that came in during the scrypt check updates that row
+    first, so it either waits and then ends the new session, or the sign-in finds the row changed
+    and answers 401 `invalid_credentials` ("local login refused: the account changed", warn);
     the admin's credentials are refused there like wrong ones. A wrong password, an unknown user
     and a disabled account answer the same 401 `invalid_credentials` ("local login failed" at
     warn). `Session.localAccount` and `AuthMethods.localAccounts` are sent only when `true`. In a
@@ -340,8 +349,9 @@
     one-time password from `generateOneTimePassword`: four groups of five characters from an
     alphabet without look-alikes, about 99 bits, in the answer only), reset (new one-time
     password, `endUserSessions`; the admin's own account 409 `conflict`, because the reset would
-    end the session that asks before the password is read), disable (sessions ended, OAuth codes
-    deleted, API tokens revoked with one `token-revoke` event each; the admin's own account
+    end the session that asks before the password is read), disable (in this order: the flag,
+    sessions ended with their unlinked OAuth codes by `endUserSessions`, API tokens revoked with one
+    `token-revoke` event each; the admin's own account
     409), enable, delete
     (only with `last_login_at` null, else 409; the admin's own 409). Every write answers 409
     `local_accounts_disabled` while the setting is off.
@@ -404,7 +414,9 @@
   bits, SHA-256 stored like sessions): every role manages its own from a login session
   (contract routes `listApiTokens`, `createApiToken`, `revokeApiToken`: role `viewer`,
   `tokenScope: none`, so a token never creates, lists or revokes tokens; an unknown id, also one
-  that is not a UUID, is 404 `not_found`). `POST /api/v1/api-tokens` `{ name,
+  that is not a UUID, is 404 `not_found`). A create checks its login again after the insert
+  (`livePrincipalOf`) and withdraws the token with 401 `unauthenticated` when it ended meanwhile:
+  an offboarding or a disable ends sessions before it revokes tokens, so no token outlives it. `POST /api/v1/api-tokens` `{ name,
   expiresInDays? (1-365, default 90), scopes? }`: `scopes` a non-empty list of distinct
   `TokenScope`s, default `[read]`, at most `ROLE_TOKEN_SCOPES` of the caller's role (viewer
   `read`; keyuser `read`, `propose`; expert and admin all), else 400 `bad_request` with
@@ -445,8 +457,10 @@
 - **Offboarding a leaver** (admin, `tokenScope: none`,
   both from the Administration pages):
   - `revokeUserApiTokens` (`DELETE /api/v1/admin/users/:id/api-tokens`, `routes/api-tokens.ts`,
-    `revokeUserApiTokens` in `auth/api-tokens.ts`): deletes every token of one user in one
-    statement and answers `{ revoked }` (0 when there were none); an unknown or non-UUID user is
+    `revokeUserApiTokens` in `auth/api-tokens.ts`): deletes the user's MCP authorization codes
+    that no connection is linked to (`oauth_codes.token_id` null, ADR-0034:
+    `deleteUnlinkedOAuthCodes`), then every token of one user in one
+    statement, and answers `{ revoked }` (0 when there were none); an unknown or non-UUID user is
     404 `not_found`. One `token-revoke` event per token (sorted by id), as revoking them one at a
     time would record; info log `all api tokens of a user revoked by an admin` (owner id, count).
   - Direct role assignments (`routes/role-assignments.ts`; `listRoleAssignments`,
@@ -461,7 +475,9 @@
     admin's assignment comes back at its next sign-in (`upsertLocalAdmin`).
   - `endUserSessions` (`DELETE /api/v1/admin/users/:id/sessions`,
     `routes/role-assignments.ts`, `endUserSessions` in `auth/sessions.ts`): deletes every login
-    session of one user in one statement and answers `{ ended }` (0 when none was open); each
+    session of one user in one statement, then the user's MCP authorization codes that no
+    connection is linked to (`deleteUnlinkedOAuthCodes`: a pending code would still give a
+    connection; a linked one stays, so presenting it again still ends its connection), and answers `{ ended }` (0 when none was open); each
     cookie answers 401 from its next request, so the IdP groups of the last sign-in stop counting
     at once. An unknown or non-UUID user is 404 `not_found`. One `sessions-end` event with the
     count, also for 0; info log `all sessions of a user ended by an admin`. API tokens stay (their
