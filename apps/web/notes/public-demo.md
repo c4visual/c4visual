@@ -8,8 +8,10 @@ in `lib/api.ts`, re-exported by `lib/auth.ts`), and when they say `publicDemo` i
 goes the same way (any 401 resets the session query, `lib/query-client.ts`); the queries that
 failed for it are invalidated. At most `VISITOR_SESSIONS_PER_WINDOW` (3) sessions a minute are
 asked for, then the 401 stands (a browser that keeps no cookie would loop). A burst of 401s asks
-once: `sessionEnded` leaves a session query that is fetching or already failed with a 401 alone,
-and concurrent callers of `visitorSession` share the request under way
+once: `sessionEnded` resets the session only for a request sent with the session the cache holds
+(notes/sign-in.md), and a page request sent before a renewal whose 401 arrives after it loads
+again with the new session (`sessionConfirmed` moves when the visitor session starts); concurrent
+callers of `visitorSession` share the request under way
 (`pendingVisitorSession`), also session fetches that TanStack cancelled but that still finish
 (`sessionQuery` takes no abort signal). In every other
 install the only change is that the methods are read before the sign-in page opens, which reads

@@ -3,11 +3,12 @@
 // no account pages, no sign-out and no preferences on the server; its menu has „Über C4visual“
 // alone.
 
+import { ROUTES } from "@c4visual/api-contract";
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { REPOSITORY_URL } from "../src/components/shell/public-demo";
 import {
-  ApiRequestError,
+  callApi,
   resetVisitorSessions,
   sessionQuery,
   VISITOR_SESSIONS_PER_WINDOW,
@@ -154,12 +155,11 @@ describe("a visitor of a public demo", () => {
 
     // Several queries of a page answer 401 within one round trip: each would reset the session
     // query, and every reset fetch (also the ones TanStack cancelled) asked for a session.
-    const unauthenticated = new ApiRequestError("unauthenticated", 401, "unauthenticated");
     await Promise.allSettled(
       Array.from({ length: VISITOR_SESSIONS_PER_WINDOW + 2 }, (_, index) =>
         app.queryClient.fetchQuery({
           queryKey: ["burst", index],
-          queryFn: () => Promise.reject(unauthenticated),
+          queryFn: () => callApi(ROUTES.refs),
         }),
       ),
     );
