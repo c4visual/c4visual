@@ -35,8 +35,8 @@
   failure of that read keeps the login (the session query is invalidated instead).
 - **`returnTo`** is always passed through the contract's `safeReturnTo` (app-relative, no `//`,
   backslashes or control characters, never `/login`; else `/`), the one the server uses.
-- **Sign-out** (avatar menu, no-access page): a page with unsaved work (the editor's
-  `SignOutGuard`) asks first, before the session ends; staying changes nothing. Then
+- **Sign-out** (avatar menu, no-access page): a page with unsaved work (the editor's and the
+  process editor's `SignOutGuard`, the interview answer's) asks first, before the session ends; staying changes nothing. Then
   `POST /api/v1/auth/logout`; after success the guard is released (no draft write or second
   question) and **both** local and OIDC sign-out await replacement of the guarded route with
   `/login?signedOut=true`. Only then are this user's editor drafts removed, cached

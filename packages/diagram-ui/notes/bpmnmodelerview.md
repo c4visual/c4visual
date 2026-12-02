@@ -46,7 +46,9 @@ The bpmn-js `Modeler` with BpmnView's badges, findings, markers and legend (the 
 - **Language switch:** bpmn-js reads its texts when it renders, so the view creates one Modeler
   per language (`i18n.getFixedT(language, "ui")`). On a switch the old one hands over its drawing
   (an open label edit completed; `saveXML()` only when it is dirty, else the `xml` prop is
-  imported again), viewbox and selection, and is destroyed; the new one imports it. **The undo
+  imported again), the plane shown (a drilled-in collapsed sub-process), its viewbox and the
+  selection, and is destroyed; the new one imports it and shows that plane again before it applies
+  the viewbox and the selection. **The undo
   history is lost**, so `dirty` stays `true` for carried changes until the next `xml` import
   (their commands left with the old Modeler). Applying the carried selection calls no
   `onSelect`. Unmounting destroys the Modeler without serialising anything.
@@ -121,7 +123,10 @@ The bpmn-js `Modeler` with BpmnView's badges, findings, markers and legend (the 
   verify the API report equals the matrix rounded to 3 decimals. These are controlled jsdom/SVG
   contracts, never evidence of native font geometry or appearance.
 - **Re-import only when `xml` changes;** the first import fits the diagram, later ones (the saved
-  XML coming back) keep the viewbox. `tasks`, `highlighted` and `selection` update in place.
+  XML coming back) keep the plane shown and its viewbox: every bpmn-js import shows the main plane,
+  so the view sets the carried root (`<id>_plane`) again first, when the diagram still has it.
+  An import without that plane (the sub-process expanded or removed) gets the main plane's first
+  fit instead of the old plane's pan and zoom. `tasks`, `highlighted` and `selection` update in place.
 - **First fit beside the palette (`modeler-fit.ts`):** the first import (or the first size
   of a view mounted hidden, after `canvas.resized()` so the palette has its columns) fits with
   `fitBesidePalette`, not diagram-js's `fit-viewport`: the whole diagram, centred, at most scale 1,
@@ -143,7 +148,7 @@ The bpmn-js `Modeler` with BpmnView's badges, findings, markers and legend (the 
   `READABLE_ZOOM` (0.8: 12px task text at 9.6px). When the whole fit beside the palette is smaller,
   `startViewbox` starts at the minimum in a free area: along each axis centred where the diagram
   fits, else at its leading edge (the pool's border, so the titles show) when the first task
-  (`firstTask`: leftmost, topmost, smallest id) is then whole in the area, else at the first task
+  (`firstTask`: leftmost, topmost, smallest id, on the plane shown) is then whole in the area, else at the first task
   (32px / 48px before it, at most a quarter of the area). Fallbacks: the leading edge at the
   area's start, and across a start that is not centred the titles just left of the canvas. The
   titles (the leftmost 2 × 30px of the diagram, its whole height) are always clear of the palette:

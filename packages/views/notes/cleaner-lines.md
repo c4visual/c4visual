@@ -133,7 +133,8 @@ them left-aligned in a filled box, so a label beside its line looked up to 30 px
 After `clearHeaders`, before the labels. Route ends on a box's top or bottom (a vertical end run)
 are grouped by box and side; within a side, neighbours (sorted by x) with the same key and at
 most `STRAND_GAP` (24 px) apart form a group. The key is the drawn look (`trunkEnds` in
-`layout-view.ts`: the tone as the canvas maps it, a removed comparison line) and whether the line
+`layout-view.ts`: the tone as the canvas maps it, neutral for a removed comparison line whatever
+its kind, and a removed comparison line's dashes) and whether the line
 has a head at that end (kind, steps, `bidirectional`, none on a bundle; turned edges swapped). A
 group joins at the farthest height (on the 8 px grid from the box, at most `HEIGHTS` tried) where
 every member still comes steadily towards the box, the crossing points lie within the box's width

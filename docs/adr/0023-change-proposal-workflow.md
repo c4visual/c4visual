@@ -229,9 +229,12 @@ in their own ADR (see [Refresh and scope](#refresh-and-scope)).
 | Delete any comment | | | admin | | propose |
 
 - **Grant-based principals** have no role, only a transport-bound grant (ADR-0017 invitations: read
-  and propose on one department over the interview transport). The proposal routes are
-  `grantAware` (ADR-0021); such a principal sees only proposals whose `originRef` belongs to its
-  grant.
+  and propose on one department over the interview transport). Such a principal sees only
+  proposals whose `originRef` belongs to a grant of the transport it calls over. An invitee's
+  grants are bound to `interview`, so it reads and comments on its proposal through the
+  session-only interview routes (`/api/v1/interviews/:id/proposal`, its review and comments). The
+  REST proposal routes are `grantAware` (ADR-0021) too, which admits only a grant bound to `rest`;
+  no grant source issues one yet (clarified 2026-12-02).
 - A **[read, propose] token never merges, declines or resolves**, also for an Expert. Viewer tokens
   carry only `read` (ADR-0024), so viewers comment through a session.
 - A creator whose role or departments no longer cover the change can no longer add commits or

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { FILE_CHANGES_MAX } from "./changes";
 import { DiagnosticSchema } from "./payloads";
 import { CommitId, SafeRelativePath } from "./primitives";
 import { MergeConflictKind } from "./proposal-review";
@@ -45,7 +46,7 @@ export type ConflictResolution = z.infer<typeof ConflictResolution>;
 export const RefreshProposalRequest = z.strictObject({
   expectedHead: CommitId,
   expectedTargetHead: CommitId,
-  resolutions: z.array(ConflictResolution).min(1).optional(),
+  resolutions: z.array(ConflictResolution).max(FILE_CHANGES_MAX).min(1).optional(),
 });
 
 export type RefreshProposalRequest = z.infer<typeof RefreshProposalRequest>;

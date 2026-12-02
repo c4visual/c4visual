@@ -1,12 +1,46 @@
 import { GetFactOutputSchema } from "@c4visual/mcp";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { compiledExample, connect, exampleContext } from "./helpers";
+import { compiledExample, compiledModel, connect, exampleContext } from "./helpers";
 
 // get_fact: one fact of the derived business model (ADR-0040 §7). The example is
 // compiled once for the file before the first test: no test gets a higher timeout.
 beforeAll(async () => {
-  await compiledExample();
+  await Promise.all([compiledExample(), compiledModel(DEEP)]);
 });
+
+// A record 17 `partOf` links below its root: the root has the company's number, the plant and
+// the step that writes it; every record below adds its own line number.
+const id = (at: number) => `t${String(at).padStart(2, "0")}`;
+const DEEP = new Map([
+  ["c4visual.json", '{ "dslVersion": "0" }\n'],
+  ["catalog/systems.c4v", 'system erp "ERP" {\n  category erp\n}\n'],
+  [
+    "catalog/data.c4v",
+    `${Array.from({ length: 18 }, (_, at) =>
+      [
+        `transactionData ${id(at)} "Ebene ${at}" {`,
+        at === 0 ? "  origin erp" : `  partOf ${id(at - 1)}`,
+        `  field nr "Nummer ${at}" { key }`,
+        ...(at === 0 ? ['  field werk "Werk" { type site }'] : []),
+        "}",
+      ].join("\n"),
+    ).join("\n")}\n`,
+  ],
+  [
+    "departments/vertrieb/vertrieb.c4v",
+    [
+      'department vertrieb "Vertrieb" {',
+      '  process anlegen "Anlegen" {',
+      '    step buchen "Buchen" {',
+      "      system erp",
+      "      writes t00",
+      "    }",
+      "  }",
+      "}",
+      "",
+    ].join("\n"),
+  ],
+]);
 
 const session = await connect();
 afterAll(() => session.close());
@@ -112,5 +146,25 @@ describe("get_fact", () => {
     expect(stock.json.physical.tables.map((table: { table: string }) => table.table)).toEqual([
       "schema:erp_report.bestand",
     ]);
+  });
+
+  test("a record 17 links deep keeps the root's key, its site role and the step that writes it", async () => {
+    const deep = await connect(exampleContext({ model: DEEP }));
+    try {
+      const outcome = await deep.call("get_fact", { fact: id(17) });
+      expect(outcome.isError, outcome.text).toBe(false);
+      const json = GetFactOutputSchema.parse(outcome.json);
+      expect(json.keyFields).toHaveLength(18);
+      expect(json.keyFields).toContain("field:t00.nr");
+      expect(json.dimensions).toEqual([
+        { dimension: "site", roles: [["field:t00.werk"]], conformed: true },
+      ]);
+      expect(json.writtenBy?.map((step) => [step.process, step.data])).toEqual([
+        ["process:anlegen", "data:t00"],
+      ]);
+      expect(json).not.toHaveProperty("headersTruncated");
+    } finally {
+      await deep.close();
+    }
   });
 });

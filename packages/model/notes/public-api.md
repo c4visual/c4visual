@@ -132,8 +132,9 @@ change there is deliberate and updates this section.
   dropped), `tableColumns(model, table)`, `tableHeldObjects(model, table)` (the objects a `maps`
   path may start at: each `holds` target's object and the `partOf` ancestors of held transaction
   data; C4V-SRC-001 and C4V-SRC-002), `tableHeldGroups(model, table)` (an object's key group, a group itself, the
-  group of each mapped field's canonical end) and `orgCodeColumn(model, table)` (the single key
-  column, mapping nothing, of a table that `holds site | legalEntity`); `isDateDatatype(datatype)`
+  group of each mapped field's canonical end) and `orgCodeColumn(model, table)` (the single column
+  that is a key, not `surrogate` and maps nothing, of a table that `holds site | legalEntity`; a
+  mapped key column does not compete; none for no or several such columns, ADR-0042 §5); `isDateDatatype(datatype)`
   (a type name, before `(` or a blank and ignoring case, `date`, `smalldatetime` or starting with
   `datetime` or `timestamp`) and `dateDimensionColumn(model, table)` (in a `kind date` table its
   dated key column, or beside a surrogate key the one dated column that maps and references
@@ -161,8 +162,8 @@ change there is deliberate and updates this section.
   C4V-KPI-004 and `semanticModel`. `fieldPathReach(model, path)` (`FieldPathReach`: the path's `fields`,
   `start` (the start field's object), `end` (the last field) and the `objects` it reaches, each
   field's object and its `references` target, each once; `undefined` when a segment names no
-  field or the path is empty), `ancestorsOf(model, object)` (the object, then its `partOf`
-  headers; a cycle ends the chain), `pathStartsAt(model, path, object)` (starts at the object or
+  field or the path is empty), `ancestorsOf(model, object, limit?)` (the object, then its
+  `partOf` headers; a cycle ends the chain, `limit` caps its length), `pathStartsAt(model, path, object)` (starts at the object or
   an ancestor), `measurePaths(measure)` (`MeasurePath[]`: every path with its `keyword`, `time`,
   `by`, `where`, `unit`, in statement order), `fieldPathText(path)` and
   `measureFilterText(filter)` (a path and a filter as the DSL writes them, the header form as
@@ -457,8 +458,12 @@ change there is deliberate and updates this section.
   `consumerManual` · `consumerMissing`.
 - **Derived business model** (`analysis/semantic-model.ts`, spec §14 step 8, ADR-0040 §7): `semanticModel(model)` on a compiled model (`withMeasureTimes` applied) →
   `SemanticModel { facts, dimensions, busMatrix, measures, coverage }`, every list sorted, plain
-  JSON. `SemanticFact` (transaction data with fields of its own): `grain?`, `keyFields` (own and
-  the headers'), `degenerateDimensions` (key fields without `references` that are no date and no org dimension),
+  JSON, computed once per model (a `WeakMap`; callers share it and never change it, `joinPaths`
+  reads its facts). `SemanticFact` (transaction data with fields of its own; its grain, roles,
+  time roles and writing steps inherit along its whole `partOf` chain, `factChain`, resolved once
+  per record from its header's; only a hostile chain is cut after `MAX_FACT_HEADERS` = 64 headers,
+  and the fact then says `headersTruncated: true`; C4V-SRC-007 and -010 read the same chain):
+  `grain?`, `keyFields` (own and the headers'), `degenerateDimensions` (key fields without `references` that are no date and no org dimension),
   `header?`, `lines`, `snapshot?`, `origin?` (own, else the nearest header's: `factOrigin`),
   `fields`, `roles` (`DimensionRole { dimension, path }`: breadth first through the fact's and its
   headers' fields and on through each referenced master data's fields; a path never enters an
@@ -476,9 +481,13 @@ change there is deliberate and updates this section.
   (`measureAdditivity(measure)`, `Additivity` `additive` · `semiAdditive` · `nonAdditive`,
   ADR-0040 §6; absent without data or without `aggregation`), `fact?`, `time?` (the time path's
   end field), `breakdowns` (`MeasureBreakdown { path, dimension? }`), `operands`, `facts`
-  (`measureFacts(model, measure)`: own and, through formulas, the operands' facts), `origin`
+  (`measureFacts(model, measure)`: own and, through formulas, the operands' facts, one walk into
+  one set, no intermediate list copied; the derived model resolves every measure at once, each
+  formula component once, a component that adds no fact sharing its operand's list), `origin`
   (`MeasureOrigin { field?, data?, group?, leading, origin?, writtenBy, reports }`: "Woher kommt
-  die Zahl?"). `SemanticCoverage { measures, defined, linked, timed, facts: FactCoverage[] }`.
+  die Zahl?"). `SemanticCoverage { measures, defined, linked, timed, facts: FactCoverage[] }`
+  (`defined` and `FactCoverage.described`: a description that is not blank, as C4V-KPI-001
+  reads it).
   `semanticIndex`, `factOrigin`, `keyGroupsOf` and `groupAvailableIn` (and `factAvailableIn`) are shared with C4V-KPI-011,
   C4V-KPI-012, C4V-SRC-001 and C4V-SRC-009 and not exported, nor are `factRoles` (C4V-SRC-010) and
   `physicalColumnLineage` (`semantic-physical.ts`, C4V-SRC-016). `test/fixtures/muster-kpis.ts`

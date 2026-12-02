@@ -7,7 +7,7 @@
 
 import { createHash, randomBytes } from "node:crypto";
 import { OAUTH_SCOPES, type OAuthRefusal, type OAuthScope } from "@c4visual/api-contract";
-import { and, count, eq, gt, isNotNull, isNull, lt, lte, notInArray, or } from "drizzle-orm";
+import { and, count, eq, gt, isNotNull, isNull, lt, lte, notInArray, or, sql } from "drizzle-orm";
 import type { Database } from "../db/client.ts";
 import { apiTokens, oauthClients, oauthCodes } from "../db/schema.ts";
 import { type AuthContext, loadAuthContext } from "./grants.ts";
@@ -22,7 +22,11 @@ export const CONNECTION_TTL_DAYS = 90;
 export const CODE_TTL_MS = 5 * 60 * 1000;
 /** A registered client that was never approved is deleted after this. */
 export const UNUSED_CLIENT_TTL_MS = 24 * 60 * 60 * 1000;
-/** A client without a connection is deleted this long after its last approval. */
+/**
+ * A client without a connection is deleted this long after its last connection could have ended
+ * ({@link CONNECTION_TTL_DAYS} after its last approval), so a client whose connection just ended
+ * is still known when its user approves it again.
+ */
 export const IDLE_CLIENT_TTL_DAYS = 30;
 /** Registrations that were never approved, at most; more answer 503 until some are pruned. */
 export const MAX_UNUSED_CLIENTS = 1000;
@@ -331,10 +335,18 @@ export interface OAuthServer {
   readonly resource: string;
 }
 
-/** Whether `resource` (RFC 8707), when given, names this server or its MCP endpoint. */
+const SLASH = 0x2f;
+
+/**
+ * Whether `resource` (RFC 8707), when given, names this server or its MCP endpoint, trailing
+ * slashes aside. The slashes are trimmed by a loop: the value is the request's own, and its time
+ * stays linear in its length.
+ */
 function resourceMatches(resource: string | undefined, server: OAuthServer): boolean {
   if (resource === undefined || resource === "") return true;
-  const named = resource.replace(/\/+$/, "");
+  let end = resource.length;
+  while (end > 0 && resource.charCodeAt(end - 1) === SLASH) end -= 1;
+  const named = resource.slice(0, end);
   return named === server.resource || named === server.issuer;
 }
 
@@ -394,8 +406,10 @@ export async function checkAuthorization(
 }
 
 /**
- * Stores an authorization code for an approved request and returns it; marks the client as used.
- * The code is redeemable once, for {@link CODE_TTL_MS}.
+ * Stores an authorization code for an approved request and returns it; marks the client as used
+ * first, so the prune that runs here never deletes the client being approved. `null` when the
+ * client is gone by now (pruned or deleted since the request was checked). The code is
+ * redeemable once, for {@link CODE_TTL_MS}.
  */
 export async function issueCode(
   db: Database,
@@ -407,7 +421,13 @@ export async function issueCode(
     readonly scopes: readonly OAuthScope[];
   },
   now = new Date(),
-): Promise<string> {
+): Promise<string | null> {
+  const [client] = await db
+    .update(oauthClients)
+    .set({ lastAuthorizedAt: now })
+    .where(eq(oauthClients.id, grant.clientId))
+    .returning({ id: oauthClients.id });
+  if (client === undefined) return null;
   await pruneOAuth(db, now);
   const code = random(32);
   await db.insert(oauthCodes).values({
@@ -420,11 +440,15 @@ export async function issueCode(
     createdAt: now,
     expiresAt: new Date(now.getTime() + CODE_TTL_MS),
   });
-  await db
-    .update(oauthClients)
-    .set({ lastAuthorizedAt: now })
-    .where(eq(oauthClients.id, grant.clientId));
   return code;
+}
+
+/**
+ * Deletes an authorization code {@link issueCode} just stored: the approving login ended before
+ * the code was answered, so nothing it issued stays redeemable.
+ */
+export async function discardCode(db: Database, code: string): Promise<void> {
+  await db.delete(oauthCodes).where(eq(oauthCodes.codeHash, hashToken(code)));
 }
 
 /** A token endpoint answer (RFC 6749 §5.1). */
@@ -582,33 +606,56 @@ export async function redeemCode(
   const tokens = newTokens(now);
   const expiresAt = new Date(now.getTime() + CONNECTION_TTL_DAYS * DAY_MS);
   const name = connectionName(client?.name ?? null);
-  // One connection per user and client: approving the client again replaces the earlier one.
-  const replaced = await db
-    .delete(apiTokens)
-    .where(and(eq(apiTokens.userId, code.userId), eq(apiTokens.oauthClientId, code.clientId)))
-    .returning({
-      tokenId: apiTokens.id,
-      userId: apiTokens.userId,
-      name: apiTokens.name,
-      scopes: apiTokens.scopes,
-      expiresAt: apiTokens.expiresAt,
-    });
-  const [row] = await db
-    .insert(apiTokens)
-    .values({
-      userId: code.userId,
-      name,
-      tokenHash: hashToken(tokens.accessToken),
-      scopes,
-      createdAt: now,
-      expiresAt,
-      oauthClientId: code.clientId,
-      accessExpiresAt: tokens.accessExpiresAt,
-      refreshTokenHash: hashToken(tokens.refreshToken),
-    })
-    .returning({ id: apiTokens.id });
-  if (!row) throw new Error("insert returned no OAuth connection");
-  await db.update(oauthCodes).set({ tokenId: row.id }).where(eq(oauthCodes.codeHash, codeHash));
+  // One transaction, the code's row first: an offboarding that deletes the code
+  // (`deleteUnlinkedOAuthCodes`, ahead of its token revoke) either came first, and nothing here
+  // changes (the existing connection stays), or waits for this to commit and then finds the code
+  // linked to the new connection, which the revoke that follows it ends.
+  const connected = await db.transaction(async (tx) => {
+    // Before that, one exchange at a time per user and client (a transaction-scoped advisory
+    // lock): two codes of the same approval redeemed at once lock different code rows, and with
+    // no connection yet neither would see the other's; the second now replaces the first's.
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtextextended(${connectionLockKey(code.userId, code.clientId)}, 0))`,
+    );
+    const [held] = await tx
+      .select({ codeHash: oauthCodes.codeHash })
+      .from(oauthCodes)
+      .where(and(eq(oauthCodes.codeHash, codeHash), isNull(oauthCodes.tokenId)))
+      .for("update");
+    if (held === undefined) return null;
+    // One connection per user and client: approving the client again replaces the earlier one.
+    const replaced = await tx
+      .delete(apiTokens)
+      .where(and(eq(apiTokens.userId, code.userId), eq(apiTokens.oauthClientId, code.clientId)))
+      .returning({
+        tokenId: apiTokens.id,
+        userId: apiTokens.userId,
+        name: apiTokens.name,
+        scopes: apiTokens.scopes,
+        expiresAt: apiTokens.expiresAt,
+      });
+    const [row] = await tx
+      .insert(apiTokens)
+      .values({
+        userId: code.userId,
+        name,
+        tokenHash: hashToken(tokens.accessToken),
+        scopes,
+        createdAt: now,
+        expiresAt,
+        oauthClientId: code.clientId,
+        accessExpiresAt: tokens.accessExpiresAt,
+        refreshTokenHash: hashToken(tokens.refreshToken),
+      })
+      .returning({ id: apiTokens.id });
+    if (!row) throw new Error("insert returned no OAuth connection");
+    await tx.update(oauthCodes).set({ tokenId: row.id }).where(eq(oauthCodes.codeHash, codeHash));
+    return { row, replaced };
+  });
+  // The code was deleted after it was redeemed above: the user's sessions ended or their tokens
+  // were revoked meanwhile. No connection was made or replaced.
+  if (connected === null) throw invalidGrant("Unknown, expired or already used authorization code");
+  const { row, replaced } = connected;
   return {
     tokens: tokenResponse(tokens, scopes, now, expiresAt),
     created: { tokenId: row.id, userId: code.userId, name, scopes, expiresAt },
@@ -618,6 +665,14 @@ export async function redeemCode(
       expiresAt: event.expiresAt ?? expiresAt,
     })),
   };
+}
+
+/**
+ * The key of the advisory lock (`hashtextextended(key, 0)`) that a code exchange holds for its
+ * transaction: one exchange at a time per user and client.
+ */
+export function connectionLockKey(userId: string, clientId: string): string {
+  return `oauth-connection:${userId}:${clientId}`;
 }
 
 /**
@@ -781,7 +836,9 @@ export function isOAuthAccessToken(token: string): boolean {
 /**
  * Deletes what no longer counts: expired codes, ended connections, clients never approved within
  * {@link UNUSED_CLIENT_TTL_MS} and clients without a connection {@link IDLE_CLIENT_TTL_DAYS} after
- * their last approval. Runs on every registration and approval.
+ * their last connection could have ended ({@link CONNECTION_TTL_DAYS} plus
+ * {@link IDLE_CLIENT_TTL_DAYS} after their last approval). Runs on every registration and
+ * approval.
  */
 export async function pruneOAuth(db: Database, now = new Date()): Promise<void> {
   await db.delete(oauthCodes).where(lte(oauthCodes.expiresAt, now));
@@ -804,7 +861,7 @@ export async function pruneOAuth(db: Database, now = new Date()): Promise<void> 
           ),
           lte(
             oauthClients.lastAuthorizedAt,
-            new Date(now.getTime() - IDLE_CLIENT_TTL_DAYS * DAY_MS),
+            new Date(now.getTime() - (CONNECTION_TTL_DAYS + IDLE_CLIENT_TTL_DAYS) * DAY_MS),
           ),
         ),
       ),

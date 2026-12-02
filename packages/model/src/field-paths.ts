@@ -2,9 +2,9 @@
 // starts and which objects it reaches, many-to-one, hop by hop. The reachability helper of the
 // measure rules (C4V-KPI-004) and of the derived business model. Pure.
 
-import type { DataKey, FieldKey } from "./keys";
-import type { CompanyModel } from "./model";
-import type { DataField } from "./types/data";
+import type { DataKey, FieldKey, LandscapeKey } from "./keys";
+import type { CompanyModel, ModelElement } from "./model";
+import type { DataField, TransactionData } from "./types/data";
 import type { DataPath, Measure, MeasureFilter } from "./types/measure";
 
 /** What a field path reaches in a model (`fieldPathReach`). */
@@ -57,20 +57,88 @@ export function fieldPathReach(model: CompanyModel, path: DataPath): FieldPathRe
  * `object` and its `partOf` ancestors (spec 1.1), the object first, then its header, the
  * header's header, …: the objects a path of a measure over `object` may start at. A `partOf`
  * cycle (C4V-MD-007) or a header that is no transaction data ends the chain; the walk is a loop.
- *
+ * With `limit`, the chain ends after that many objects (the object and its nearest headers), so
+ * a caller that needs only a prefix does not walk a long chain.
  */
-export function ancestorsOf(model: CompanyModel, object: DataKey): DataKey[] {
+export function ancestorsOf(
+  model: CompanyModel,
+  object: DataKey,
+  limit: number = Number.POSITIVE_INFINITY,
+): DataKey[] {
   const chain: DataKey[] = [];
   const seen = new Set<DataKey>();
   for (
     let current: DataKey | undefined = object;
-    current !== undefined && !seen.has(current);
+    current !== undefined && !seen.has(current) && chain.length < limit;
     current = headerOf(model, current)
   ) {
     seen.add(current);
     chain.push(current);
   }
   return chain;
+}
+
+/** The resolved `recordOrigin` of each transaction data, per model (`null`: none). */
+const ORIGINS = new WeakMap<CompanyModel, Map<DataKey, LandscapeKey | null>>();
+
+/**
+ * Where the records of transaction data are created: its `origin`, else the nearest `partOf`
+ * header's (a line is created with its header), as declared; `undefined` for anything else.
+ * Each record is resolved once per model, its header's answer reused, so asking for every record
+ * of a long chain walks it once; around a `partOf` cycle (C4V-MD-007) each record takes the
+ * nearest origin along the cycle.
+ */
+export function recordOrigin(model: CompanyModel, object: DataKey): LandscapeKey | undefined {
+  let memo = ORIGINS.get(model);
+  if (memo === undefined) {
+    memo = new Map();
+    ORIGINS.set(model, memo);
+  }
+  const known = memo.get(object);
+  if (known !== undefined) return known ?? undefined;
+  // The chain up to a record already resolved, its end or a record seen again.
+  const chain: TransactionData[] = [];
+  const position = new Map<DataKey, number>();
+  let tail: LandscapeKey | null = null;
+  let cycleStart: number | undefined;
+  for (let key: DataKey | undefined = object; key !== undefined; ) {
+    const done = memo.get(key);
+    if (done !== undefined) {
+      tail = done;
+      break;
+    }
+    const seen = position.get(key);
+    if (seen !== undefined) {
+      cycleStart = seen;
+      break;
+    }
+    const element: ModelElement | undefined = model.elements[key];
+    if (element?.kind !== "transactionData") break;
+    position.set(key, chain.length);
+    chain.push(element);
+    key = element.partOf;
+  }
+  let end = chain.length;
+  if (cycleStart !== undefined) {
+    // Around the cycle: the first origin at or after each record, walking it twice backwards.
+    const cycle = chain.slice(cycleStart);
+    const resolved: (LandscapeKey | null)[] = [];
+    let next: LandscapeKey | null = null;
+    for (let at = 2 * cycle.length - 1; at >= 0; at--) {
+      next = (cycle[at % cycle.length] as TransactionData).origin ?? next;
+      if (at < cycle.length) resolved[at] = next;
+    }
+    for (const [at, record] of cycle.entries()) memo.set(record.key, resolved[at] ?? null);
+    tail = resolved[0] ?? null;
+    end = cycleStart;
+  }
+  for (let at = end - 1; at >= 0; at--) {
+    const record = chain[at] as TransactionData;
+    tail = record.origin ?? tail;
+    memo.set(record.key, tail);
+  }
+  if (!memo.has(object)) memo.set(object, null);
+  return memo.get(object) ?? undefined;
 }
 
 function headerOf(model: CompanyModel, object: DataKey): DataKey | undefined {

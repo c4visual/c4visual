@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { MAX_FACT_HEADERS, semanticModel } from "../../../src/analysis/semantic-model";
 import { src007 } from "../../../src/rules/src/src-007";
 import {
   column,
@@ -34,6 +35,18 @@ const DATA = [
   table("bi_mart.dim_datum", { name: "DIM_DATUM", kind: "date" }),
   column("bi_mart.dim_datum.key", { name: "KEY", key: true, surrogate: true }),
 ];
+
+/** A chain of `length` records, `t00` the root (origin erp, a site), each `partOf` the one before. */
+function deepChain(length: number) {
+  const id = (at: number) => `t${String(at).padStart(2, "0")}`;
+  return {
+    id,
+    elements: Array.from({ length }, (_, at) => [
+      transactionData(id(at), at === 0 ? { origin: "erp" } : { partOf: id(at - 1) }),
+      field(`${id(at)}.nr`, { key: true }),
+    ]).flat(),
+  };
+}
 
 const params = (m: ReturnType<typeof model>) => src007.check(m).map((d) => d.params);
 
@@ -116,5 +129,43 @@ describe("C4V-SRC-007 a fact table carries fewer key fields than its data", () =
         fields: ["field:bestand.material", "field:bestand.stichtag"],
       },
     ]);
+  });
+
+  test("a 17-deep chain: the fact table needs every header's key, the root's included", () => {
+    const { id, elements } = deepChain(18);
+    const leaf = id(17);
+    const m = model(
+      system("erp"),
+      system("bi"),
+      ...elements,
+      schema("erp_dbo", { name: "dbo", system: "erp" }),
+      table("erp_dbo.quelle", { name: "QUELLE", holds: [leaf] }),
+      schema("bi_mart", { name: "mart", system: "bi" }),
+      table("bi_mart.fakt", { name: "FAKT", holds: [leaf], loadsFrom: ["erp_dbo.quelle"] }),
+      column("bi_mart.fakt.nr", { name: "NR", maps: `${leaf}.nr` }),
+    );
+    const [found] = params(m);
+    expect(found?.fields).toHaveLength(17);
+    expect(found?.fields).toContain("field:t00.nr");
+  });
+
+  test("a chain deeper than MAX_FACT_HEADERS: the grain the derived model reads, no deeper", () => {
+    const { id, elements } = deepChain(MAX_FACT_HEADERS + 5);
+    const leaf = id(MAX_FACT_HEADERS + 4);
+    const m = model(
+      system("erp"),
+      system("bi"),
+      ...elements,
+      schema("erp_dbo", { name: "dbo", system: "erp" }),
+      table("erp_dbo.quelle", { name: "QUELLE", holds: [leaf] }),
+      schema("bi_mart", { name: "mart", system: "bi" }),
+      table("bi_mart.fakt", { name: "FAKT", holds: [leaf], loadsFrom: ["erp_dbo.quelle"] }),
+      column("bi_mart.fakt.nr", { name: "NR", maps: `${leaf}.nr` }),
+    );
+    const derived = semanticModel(m).facts.find((f) => f.fact === `data:${leaf}`);
+    expect(derived?.headersTruncated).toBe(true);
+    const missing = (params(m)[0]?.fields ?? []) as readonly string[];
+    expect(missing).toHaveLength(MAX_FACT_HEADERS);
+    expect([...missing, `field:${leaf}.nr`].sort()).toEqual([...(derived?.keyFields ?? [])].sort());
   });
 });

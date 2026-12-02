@@ -26,7 +26,11 @@ token page's shown-once dialog, no look of its own.
   the sign-in page's address, each a `CodeBlock` with `CopyButton`; while it shows, only × and
   "Fertig" close, as "Token angelegt") and `LocalAccountActionDialog` (one confirmation for
   reset, disable, enable and delete; after a reset it shows `OneTimePassword`; a 404 closes and
-  the page says the account was gone; a delete refused with 409 says to disable instead).
+  the page says the account was gone; a delete refused with 409 says to disable instead). While
+  either request runs, nothing closes the dialog („Abbrechen“ disabled, Esc and a click outside
+  prevented): a close would drop the answer and its one-time password, though the server acted.
+  A row button's accessible name starts with its visible label (WCAG 2.5.3): „Passwort
+  zurücksetzen: Anna Weber“.
 - **Sign-in** (`components/auth/sign-in-page.tsx`): `signInPlan` reads `AuthMethods.localAccounts`
   (`accounts`): the form then always shows, beside the OIDC button when there is one, and nothing
   redirects to the IdP. `LocalLoginForm` turns a `password_change_required` answer into

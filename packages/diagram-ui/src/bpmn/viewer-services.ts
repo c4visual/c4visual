@@ -19,6 +19,11 @@ export interface ViewerElement {
   readonly height?: number;
   readonly waypoints?: readonly unknown[];
   readonly labelTarget?: unknown;
+  /**
+   * The element it is drawn in; only a root (plane) has none, among them the invisible
+   * `<id>_plane` root bpmn-js adds for every collapsed sub-process.
+   */
+  readonly parent?: unknown;
   /** The bpmn-moddle element (untyped in bpmn-js); test it with `is` from bpmn-js. */
   readonly businessObject?: unknown;
 }
