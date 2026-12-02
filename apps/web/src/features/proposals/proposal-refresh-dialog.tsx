@@ -459,7 +459,12 @@ function ResolveFlow(
   // The non-conflicted files the blocking errors point to, and the paths the latest
   // preview offered.
   const [mergedFiles, setMergedFiles] = useState<MergedFileStates>(carried?.mergedFiles ?? {});
-  props.work.current = { initial, states, mergedFiles };
+  props.work.current = {
+    initial,
+    states,
+    mergedFiles,
+    targets: Object.fromEntries(conflicts.conflicts.map((each) => [each.path, each.target])),
+  };
   const [offered, setOffered] = useState<readonly string[]>([]);
   const [problem, setProblem] = useState<RefreshProblem | undefined>(undefined);
   const check = conflictResolutions(conflicts.conflicts, states);
@@ -485,7 +490,7 @@ function ResolveFlow(
     setOffered(editable.map((file) => file.path));
   }, [previewed]);
   // Whether closing would drop work: a choice or a text that differs from how the dialog opened.
-  // An edit counts whatever its text, an emptied file included (`edited`).
+  // An edit is a text other than its start: an emptied file is one, an undo back to it is none.
   const changed =
     Object.entries(states).some(
       ([path, state]) =>
@@ -593,7 +598,7 @@ function ResolveFlow(
                 target={target}
                 state={states[conflict.path]}
                 onChoose={(choice) => update(conflict.path, { choice })}
-                onEdit={(text) => update(conflict.path, { text, edited: true })}
+                onEdit={(text) => update(conflict.path, { text })}
               />
             ))}
             {shownFiles.map((path) => {
@@ -608,7 +613,7 @@ function ResolveFlow(
                   target={target}
                   state={state}
                   onChoose={(choice) => updateMerged(path, { choice })}
-                  onEdit={(text) => updateMerged(path, { text, edited: true })}
+                  onEdit={(text) => updateMerged(path, { text })}
                 />
               );
             })}

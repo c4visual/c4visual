@@ -12,7 +12,7 @@ import type {
   RefreshPreview,
 } from "@c4visual/api-contract";
 import type { Diagnostic } from "@c4visual/model";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { useEffect, useRef } from "react";
 import { describe, expect, test, vi } from "vitest";
 import type { ConflictCompareEditorProps } from "../src/features/proposals/conflict-compare-editor";
@@ -1043,6 +1043,93 @@ describe("the conflict dialog (Experts)", () => {
         { path: SYSTEMS, content: "" },
       ],
     });
+  });
+
+  test("an edit put back to its start (an undo) never overwrites a colleague's clean merge", async () => {
+    compare.mode = "unavailable";
+    const systems: ProposalConflict = { ...textConflict(), path: SYSTEMS };
+    const server = refreshServer({ review: conflicted(), conflicts: [textConflict(), systems] });
+    let moved = false;
+    const routes = (request: ApiRequest) => {
+      const path = new URL(request.url, "http://localhost").pathname;
+      // A colleague's commit merged the systems file cleanly: only the interfaces conflict.
+      if (moved && request.method === "GET" && path === "/api/v1/proposals/10/conflicts") {
+        return json(200, { ...conflictsOf([textConflict()]), head: MOVED_HEAD });
+      }
+      return server.routes(request);
+    };
+    const { user, queryClient } = await open(EXPERT, { ...server, routes });
+    const dialog = await openDialog(user);
+    const textOf = async (path: string) =>
+      (await within(dialog).findByRole("textbox", {
+        name: `Zusammengeführte Fassung von ${path}`,
+      })) as HTMLTextAreaElement;
+    // Systems edited, then put back to its text (an undo); the interfaces really edited.
+    fireEvent.change(await textOf(SYSTEMS), { target: { value: "system crm\n" } });
+    fireEvent.change(await textOf(SYSTEMS), { target: { value: MARKED } });
+    fireEvent.change(await textOf(INTERFACES), { target: { value: RESOLVED } });
+
+    moved = true;
+    await queryClient.refetchQueries({ queryKey: ["proposals", 10, "conflicts"] });
+    const notice = await movedNotice(dialog);
+    await user.click(within(notice).getByRole("button", { name: "Meine Entscheidungen behalten" }));
+    await waitFor(() => expect(updateButton(dialog).disabled).toBe(false));
+    expect(dialog.querySelector(`[data-merged-file="${SYSTEMS}"]`)).toBeNull();
+    await user.click(updateButton(dialog));
+    await waitFor(() => expect(server.refreshes).toHaveLength(1));
+    expect(server.refreshes[0]).toEqual({
+      expectedHead: MOVED_HEAD,
+      expectedTargetHead: TARGET_HEAD,
+      resolutions: [{ path: INTERFACES, content: RESOLVED }],
+    });
+  });
+
+  test("an edited conflict that merges cleanly on new heads keeps a target to compare with", async () => {
+    compare.mode = "monaco";
+    const NEW_TARGET = 'interface crm_erp {\n  protocol "SOAP 1.2"\n}\n';
+    let moved = false;
+    const server = refreshServer({
+      review: conflicted(),
+      // On the new heads the gate offers the edited file with the target head's text.
+      preview: (body) =>
+        moved && (body as { expectedHead: string }).expectedHead === MOVED_HEAD
+          ? {
+              ...previewOf(),
+              head: MOVED_HEAD,
+              editable: [{ path: INTERFACES, merged: PROPOSAL_SIDE, target: NEW_TARGET }],
+            }
+          : previewOf(),
+    });
+    const routes = (request: ApiRequest) => {
+      const path = new URL(request.url, "http://localhost").pathname;
+      // The interfaces merge cleanly on the new heads: no conflict is left.
+      if (moved && request.method === "GET" && path === "/api/v1/proposals/10/conflicts") {
+        return json(200, { ...conflictsOf([], { bothChanged: [INTERFACES] }), head: MOVED_HEAD });
+      }
+      return server.routes(request);
+    };
+    const { user, queryClient } = await open(EXPERT, { ...server, routes });
+    const dialog = await openDialog(user);
+    await within(dialog).findByTestId("monaco-stub");
+    act(() => compare.props?.onChange(RESOLVED));
+
+    moved = true;
+    await queryClient.refetchQueries({ queryKey: ["proposals", 10, "conflicts"] });
+    const notice = await movedNotice(dialog);
+    await user.click(within(notice).getByRole("button", { name: "Meine Entscheidungen behalten" }));
+    const box = await waitFor(() => {
+      const found = dialog.querySelector(`[data-merged-file="${INTERFACES}"]`);
+      if (!(found instanceof HTMLElement)) throw new Error("no merged file yet");
+      return found;
+    });
+    await within(box).findByTestId("monaco-stub");
+    // Until a preview names it, the old conflict's target text; never a blank side.
+    expect(compare.props?.path).toBe(INTERFACES);
+    expect(compare.props?.value).toBe(RESOLVED);
+    expect(compare.props?.original).toBe(TARGET_SIDE);
+    // The preview of the new heads names the target head's text: the comparison takes it.
+    await waitFor(() => expect(compare.props?.original).toBe(NEW_TARGET));
+    expect(compare.props?.value).toBe(RESOLVED);
   });
 
   test("Escape without a changed choice closes at once; inside Monaco it stays", async () => {

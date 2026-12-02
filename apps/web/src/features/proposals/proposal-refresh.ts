@@ -210,10 +210,12 @@ export interface ConflictState {
   readonly choice: ConflictChoice | undefined;
   readonly text: string;
   /**
-   * The user edited the text in the dialog (or the edit was carried over to new heads): work,
-   * whatever the text is, an emptied file included (`isEditedConflict`).
+   * The text the edit started from on the heads where the user began it, kept when the edit is
+   * carried over to new heads (whose own start differs); without it, the heads' `initial` text.
+   * A text other than its start is an edit, an emptied one included; one put back to its start
+   * is none (`isEditedConflict`).
    */
-  readonly edited?: boolean;
+  readonly start?: string;
 }
 
 export type ConflictStates = Readonly<Record<string, ConflictState>>;
@@ -284,21 +286,23 @@ export interface MergedFileState {
   readonly target: string | null;
   /** The edited text. */
   readonly text: string;
-  /**
-   * The user edited the text in the dialog (or the edit was carried over to new heads): work,
-   * whatever the text is, an emptied file included (`isEditedMergedFile`).
-   */
-  readonly edited?: boolean;
 }
 
-/** Whether a merged file holds the user's edit: marked edited, or a text other than `merged`. */
+/**
+ * Whether a merged file holds the user's edit: a text other than the one the edit started from
+ * (`merged`). An emptied file is an edit; one put back to its start (an undo) is none.
+ */
 export function isEditedMergedFile(file: MergedFileState): boolean {
-  return file.edited === true || file.text !== file.merged;
+  return file.text !== file.merged;
 }
 
-/** Whether a conflict's text holds the user's edit: marked edited, or other than `before`'s. */
+/**
+ * Whether a conflict's text holds the user's edit: a text other than the one the edit started
+ * from (`start`, else `before`'s, the heads' `initial`). An emptied text is an edit; one put back
+ * to its start (an undo) is none.
+ */
 export function isEditedConflict(state: ConflictState, before: ConflictState | undefined): boolean {
-  return state.edited === true || state.text !== before?.text;
+  return state.text !== (state.start ?? before?.text);
 }
 
 export type MergedFileStates = Readonly<Record<string, MergedFileState>>;
@@ -306,21 +310,33 @@ export type MergedFileStates = Readonly<Record<string, MergedFileState>>;
 /**
  * The states with the files a preview offers (`RefreshVerdict.editable`) that the dialog does not
  * know yet, at "Ergebnis der Zusammenführung"; a known file keeps its state and its first texts
- * (a later preview's merged text already holds the edit).
+ * (a later preview's merged text already holds the edit) but takes the preview's target text, the
+ * comparison's other side on the current heads (an edit carried over from a conflict starts with
+ * the old conflict's).
  */
 export function offerMergedFiles(
   states: MergedFileStates,
   editable: readonly RefreshEditableFile[],
 ): MergedFileStates {
-  const added = editable.filter((file) => states[file.path] === undefined);
-  if (added.length === 0) return states;
+  const changed = editable.filter((file) => {
+    const known = states[file.path];
+    return known === undefined || known.target !== file.target;
+  });
+  if (changed.length === 0) return states;
   return {
     ...states,
     ...Object.fromEntries(
-      added.map((file) => [
-        file.path,
-        { choice: "merged", merged: file.merged, target: file.target, text: file.merged },
-      ]),
+      changed.map((file) => {
+        const known = states[file.path];
+        // A known file keeps its texts (a later merged text holds the edit) and takes the
+        // target's text the preview names: the comparison's other side on these heads.
+        return [
+          file.path,
+          known === undefined
+            ? { choice: "merged", merged: file.merged, target: file.target, text: file.merged }
+            : { ...known, target: file.target },
+        ];
+      }),
     ),
   };
 }
@@ -597,22 +613,26 @@ export function reloadsConflicts(problem: RefreshProblem): boolean {
 
 /**
  * The conflict dialog's work: the choice and text per conflict as the dialog opened them
- * (`initial`) and now (`states`), the edits of merged files.
+ * (`initial`) and now (`states`), the edits of merged files, and each conflict's target text
+ * (`targets`, the comparison's other side when a conflict merges cleanly on new heads).
  */
 export interface RefreshWork {
   readonly initial: ConflictStates;
   readonly states: ConflictStates;
   readonly mergedFiles: MergedFileStates;
+  readonly targets: Readonly<Record<string, string | null>>;
 }
 
 /**
  * The work of earlier heads on the conflicts of new heads ("Meine Entscheidungen behalten"). Only
  * what the user changed in the dialog carries over, never a text of the old heads they left as
  * it was (it would overwrite what the new merge brings):
+ * - an edit is a text other than the one it started from (an emptied file is one, a file put
+ *   back to its start is none), and its start goes with it (`start`, `merged`);
  * - a path that still conflicts keeps a changed choice (where the new conflict offers it) and an
- *   edited text (`edited`, also an emptied one); an unchanged one starts at the new `initial`;
- * - an edited text of a path that no longer conflicts becomes an edit of the merge result (with
- *   no first text, so it counts as work);
+ *   edited text; an unchanged one starts at the new `initial`;
+ * - an edited text of a path that no longer conflicts becomes an edit of the merge result,
+ *   compared with the old conflict's target text until a preview offers the new one;
  * - an edited merged file stays an edit, or, where it now conflicts, becomes that conflict's edit
  *   (one resolution per path; a conflict without an edit, a diagram or a binary file, starts at
  *   `initial`).
@@ -626,12 +646,13 @@ export function carryOverWork(
   const byPath = new Map(conflicts.map((conflict) => [conflict.path, conflict]));
   const states: Record<string, ConflictState> = { ...initial };
   const mergedFiles: Record<string, MergedFileState> = {};
+  const targets = Object.fromEntries(conflicts.map((conflict) => [conflict.path, conflict.target]));
   for (const [path, file] of Object.entries(work.mergedFiles)) {
     if (file.choice !== "edit" || !isEditedMergedFile(file)) continue;
     const conflict = byPath.get(path);
-    if (conflict === undefined) mergedFiles[path] = { ...file, edited: true };
+    if (conflict === undefined) mergedFiles[path] = file;
     else if (conflictChoices(conflict).includes("edit")) {
-      states[path] = { choice: "edit", text: file.text, edited: true };
+      states[path] = { choice: "edit", text: file.text, start: file.merged };
     }
   }
   for (const [path, state] of Object.entries(work.states)) {
@@ -639,23 +660,23 @@ export function carryOverWork(
     const choiceChanged = state.choice !== before?.choice;
     const textChanged = isEditedConflict(state, before);
     if (!choiceChanged && !textChanged) continue;
+    const start = state.start ?? before?.text ?? "";
     const conflict = byPath.get(path);
     if (conflict !== undefined) {
       if (state.choice === undefined || !conflictChoices(conflict).includes(state.choice)) continue;
       states[path] = textChanged
-        ? { choice: state.choice, text: state.text, edited: true }
+        ? { choice: state.choice, text: state.text, start }
         : { choice: state.choice, text: initial[path]?.text ?? state.text };
     } else if (state.choice === "edit" && textChanged && mergedFiles[path] === undefined) {
       mergedFiles[path] = {
         choice: "edit",
-        merged: "",
-        target: null,
+        merged: start,
+        target: work.targets[path] ?? null,
         text: state.text,
-        edited: true,
       };
     }
   }
-  return { initial, states, mergedFiles };
+  return { initial, states, mergedFiles, targets };
 }
 
 // --- The gate's verdict before sending -----------------------------------------------
