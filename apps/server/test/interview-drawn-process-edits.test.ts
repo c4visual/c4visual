@@ -234,3 +234,69 @@ test("reassigning a lane the DSL declares keeps that one lane in the redrawn dia
     expect.objectContaining({ id: "Lane_desk", performer: "org:sales" }),
   ]);
 });
+
+test("a declared lane reassigned twice in one batch ends with the last performer", async () => {
+  const turns: unknown[][] = [
+    scriptedEvents([
+      {
+        name: "draft_operations",
+        input: {
+          operations: [
+            { op: "addRole", department: "org:sales", id: "buyer", name: "Buyer" },
+            {
+              op: "addProcess",
+              department: "org:sales",
+              id: "quote",
+              name: "Quote",
+              steps: [{ id: "Send_quote", name: "Send quote" }],
+            },
+            { op: "linkStep", process: QUOTE, step: "Send_quote", performer: "role:sales.clerk" },
+            {
+              op: "setLanePerformer",
+              process: QUOTE,
+              lane: "Lane_desk",
+              performer: "role:sales.clerk",
+            },
+          ],
+        },
+      },
+      { name: "draw_process_diagram", input: { process: QUOTE } },
+    ]),
+    anthropicEvents(),
+    scriptedEvents([
+      {
+        name: "draft_operations",
+        input: {
+          operations: [
+            { op: "setLanePerformer", process: QUOTE, lane: "Lane_desk", performer: "org:sales" },
+            {
+              op: "setLanePerformer",
+              process: QUOTE,
+              lane: "Lane_desk",
+              performer: "role:sales.buyer",
+            },
+          ],
+        },
+      },
+    ]),
+    anthropicEvents(),
+  ];
+  script = (index) => turns[index] ?? anthropicEvents();
+  expect((await s.turn({ text: "The clerk's desk sends each quote." })).kind).toBe("complete");
+  expect((await s.turn({ text: "First the department, then the buyer." })).kind).toBe("complete");
+  expect(toolResults(3)).toEqual([{ ok: true, data: { accepted: true, operations: 2 } }]);
+  const row = await s.current();
+  const process = row.content.draft?.preview.elements.find((element) => element.key === QUOTE) as
+    | { lanes: { id: string; performer: string }[]; steps: { id: string; performer?: string }[] }
+    | undefined;
+  expect(process?.lanes).toEqual([
+    expect.objectContaining({ id: "Lane_desk", performer: "role:sales.buyer" }),
+  ]);
+  expect(process?.steps).toEqual([
+    expect.objectContaining({ id: "Send_quote", performer: "role:sales.buyer" }),
+  ]);
+  const xml = row.content.generatedBpmn[0]?.content ?? "";
+  expect([...xml.matchAll(/<bpmn:lane id="([^"]+)"/g)].map((match) => match[1])).toEqual([
+    "Lane_desk",
+  ]);
+});

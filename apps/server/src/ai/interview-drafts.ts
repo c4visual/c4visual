@@ -564,6 +564,12 @@ export class InterviewDraftService {
     const redraws = new Map<ProcessKey, number>();
     /** The drawn bindings of the batch's undrawn processes: their lanes, for `setLanePerformer`. */
     const undrawn = new Map<ProcessKey, InterviewProcessBinding>();
+    /**
+     * The performer each lane of an undrawn process has after the batch's reassignments so far
+     * (`<process> <lane>`), so a lane reassigned twice moves its steps from the performer it has
+     * now, not from the one it was drawn with.
+     */
+    const lanePerformers = new Map<string, string | null>();
     const undraw = async (binding: InterviewProcessBinding, index: number) => {
       if (undrawn.has(binding.process)) return;
       await flush();
@@ -598,12 +604,19 @@ export class InterviewDraftService {
         // the redrawn diagram keeps that one lane instead of adding a second.
         const lane = drawn.description.lanes.find((item) => item.id === operation.lane);
         const process = (await model()).elements[operation.process];
-        const authored =
-          process?.kind === "process" && process.lanes.some((item) => item.id === operation.lane);
+        const declared =
+          process?.kind === "process"
+            ? process.lanes.find((item) => item.id === operation.lane)
+            : undefined;
+        const authored = declared !== undefined;
+        const laneKey = `${operation.process} ${operation.lane}`;
+        const current =
+          declared?.performer ??
+          (lanePerformers.has(laneKey) ? lanePerformers.get(laneKey) : lane?.performer);
         const steps =
-          lane === undefined || process?.kind !== "process"
+          lane === undefined || process?.kind !== "process" || current == null
             ? []
-            : process.steps.filter((step) => step.performer === lane.performer);
+            : process.steps.filter((step) => step.performer === current);
         if (lane === undefined || (steps.length === 0 && !authored))
           throw new DraftRefusalError(
             {
@@ -630,6 +643,7 @@ export class InterviewDraftService {
           throw atBatchIndex(error, index);
         }
         content = planned.content;
+        lanePerformers.set(laneKey, operation.performer);
         continue;
       }
       if (binding !== undefined) {
