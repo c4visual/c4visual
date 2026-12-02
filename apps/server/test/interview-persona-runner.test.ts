@@ -632,9 +632,10 @@ test(
     expect(runs.map((r) => [r.state, r.reason])).toEqual(
       Array(3).fill(["not_run", "batch_cancelled"]),
     );
-    // The first and the final progress report; the final one is the returned report.
+    // The first and the final progress report; the final one is the returned report (each
+    // snapshot has its own creation time).
     expect(reports).toHaveLength(2);
-    expect(reports.at(-1)).toEqual(report);
+    expect(reports.at(-1)).toEqual({ ...report, createdAt: expect.any(String) });
     expect(await runtime.db.select().from(interviews)).toHaveLength(0);
     expect(generations).toBe(0);
   },
