@@ -1,8 +1,9 @@
 import type { AdminApiToken, UserRole } from "@c4visual/api-contract";
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
 import { formatDate } from "../src/features/account/api-tokens";
 import { type ApiRequest, apiErrorResponse, json, renderApp, session } from "./helpers";
+import { holds } from "./settle";
 
 const URL = "/admin/api-tokens";
 const ROUTE = "/api/v1/admin/api-tokens";
@@ -306,6 +307,17 @@ describe("all API tokens page", () => {
     expect(document.activeElement).toBe(status);
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(server.requests.some((request) => request.url === `${ROUTE}/${UUID(3)}`)).toBe(true);
+  });
+
+  test("removing an expired token leaves the focus in the filter where it was", async () => {
+    await openPage();
+    await screen.findByRole("table");
+    const filter = screen.getByRole("searchbox");
+    filter.focus();
+    // A click that gives the button no focus (as in Safari): the focus stays in the filter.
+    fireEvent.click(screen.getByRole("button", { name: "Token „Alt“ von Anna Weber entfernen" }));
+    expect(await within(panel()).findByText("Token „Alt“ von Anna Weber entfernt.")).toBeTruthy();
+    await holds(() => document.activeElement === filter);
   });
 
   test("empty, and the load error with a retry", async () => {

@@ -64,21 +64,17 @@ export function AllTokensPage(props: {
   const named = (token: AdminApiToken) => ({ name: token.name, owner: ownerName(token.owner) });
 
   // As on the own page: the mutation lives here, so its promise settles after the row is gone.
-  const removeExpired = (token: AdminApiToken) => {
-    // The row's „Entfernen“, which had the focus: it leaves with the row, as the revoke dialogs'
-    // openers do, so the status line takes the focus then (`onFocusLost`). Focus the admin moved
-    // elsewhere meanwhile stays where it is.
-    const from = document.activeElement;
+  const removeExpired = (token: AdminApiToken, control: HTMLElement) => {
+    // Only when the row's „Entfernen“ had the focus: it leaves with the row (or lost the focus
+    // while disabled), as the revoke dialogs' openers do, so the status line takes the focus then
+    // (`onFocusLost`). Focus elsewhere (the filter, a click without focus) stays where it is.
+    const had = document.activeElement === control;
     const settled = (text: string, rowGone: boolean) => {
       setStatus(text);
+      if (!had) return;
       const active = document.activeElement;
-      if (
-        active === null ||
-        active === document.body ||
-        !active.isConnected ||
-        (rowGone && active === from)
-      )
-        statusLine.current?.focus();
+      const lost = active === null || active === document.body || !active.isConnected;
+      if (active === control ? rowGone : lost) statusLine.current?.focus();
     };
     return remove.mutateAsync(token.id).then(
       () => settled(t("admin.allTokens.removed", named(token)), true),
@@ -122,7 +118,7 @@ export function AllTokensPage(props: {
           removing={remove.isPending ? remove.variables : undefined}
           onRevoke={setRevoking}
           onRevokeAll={setRevokingAll}
-          onRemove={(token) => void removeExpired(token)}
+          onRemove={(token, control) => void removeExpired(token, control)}
         />
       );
   }
@@ -221,7 +217,7 @@ export function TokenTable(props: {
   readonly removing: string | undefined;
   readonly onRevoke: (token: AdminApiToken) => void;
   readonly onRevokeAll: (target: RevokeAllTarget) => void;
-  readonly onRemove: (token: AdminApiToken) => void;
+  readonly onRemove: (token: AdminApiToken, control: HTMLElement) => void;
 }) {
   const { t } = useTranslation();
   return (
@@ -283,7 +279,7 @@ function TokenRow(props: {
   readonly removing: boolean;
   readonly onRevoke: (token: AdminApiToken) => void;
   readonly onRevokeAll: (target: RevokeAllTarget) => void;
-  readonly onRemove: (token: AdminApiToken) => void;
+  readonly onRemove: (token: AdminApiToken, control: HTMLElement) => void;
 }) {
   const { t } = useTranslation();
   const { locale } = useLocale();
@@ -371,7 +367,7 @@ function TokenRow(props: {
             className="min-h-9"
             aria-label={t("admin.allTokens.removeNamed", named)}
             disabled={props.removing}
-            onClick={() => props.onRemove(token)}
+            onClick={(event) => props.onRemove(token, event.currentTarget)}
           >
             {t("account.apiTokens.remove")}
           </Button>
