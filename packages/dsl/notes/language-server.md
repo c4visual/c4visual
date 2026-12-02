@@ -30,6 +30,9 @@ Isomorphic like the rest: `EmptyFileSystem` by default, no Node APIs.
   in its system, a role or local system in its department block, a step or lane gives its
   process; `kind` is the declaration keyword, `range` the whole declaration. `undefined` between
   top-level declarations and for declarations without an identifier after a syntax error.
+  Its `reference` (`referenceAt`) is the reference position at the offset: of an interface or
+  relationship only its header, up to the target, or up to the block's `{` when error recovery
+  left the target out; inside the block each statement has its own position or none.
   A cancelled or failed request reaches the client as a JSON-RPC error, never as a result:
  Langium's `createRequestHandler` returns its `ResponseError` instead of throwing it, and
   the connection sends a returned value as an error only when it is a `ResponseError` of its own

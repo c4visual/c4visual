@@ -197,6 +197,18 @@ describe("a reference position offers only its accepted kinds", () => {
     expect(await namesAt(`interface i erp -> <|>`, CATALOG_PROBE)).toEqual(endpoints);
   });
 
+  test("an interface whose target did not parse: its body offers no endpoints", async () => {
+    // Error recovery leaves `target` out of `erp -> "Name"`; the cursor is in the block.
+    for (const body of ["protocol <|>", "<|>", "consumers <|>"]) {
+      const text = `interface i erp -> "Aufträge" {\n  ${body}\n}`;
+      const items = await itemsAt(text, CATALOG_PROBE);
+      expect(
+        items.filter((item) => item.label === "kunde" || item.label === "erp.app.api"),
+        body,
+      ).toEqual([]);
+    }
+  });
+
   test("relationship ->: parts, the system's own first", async () => {
     const system = `system s "S" { container a "A" container b "B" a -> <|> }`;
     expect(await namesAt(system, CATALOG_PROBE)).toEqual([
