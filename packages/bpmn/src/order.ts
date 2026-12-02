@@ -1,5 +1,5 @@
 import { compareIds } from "./compare";
-import { linkEdges } from "./link-events";
+import { connectLinks, connectorPrefix } from "./link-events";
 import type { BpmnDocument, BpmnFlowNode, BpmnProcess } from "./types";
 
 /**
@@ -42,11 +42,24 @@ export function stepOrder(document: BpmnDocument, processId?: string): readonly 
   for (const node of document.flowNodes) {
     if (node.attachedTo !== undefined) addEdge(node.attachedTo, node.id);
   }
-  for (const [source, target] of linkEdges(document.flowNodes)) addEdge(source, target);
+  const internal = new Set<string>();
+  const prefix = connectorPrefix(document.flowNodes);
+  connectLinks(document.flowNodes, addEdge, (node) => {
+    const id = `${prefix}link:${node.id}`;
+    internal.add(id);
+    containers.get(containerKey(node.process, node.subProcess))?.push({
+      ...node,
+      id,
+      type: "linkConnector",
+      task: false,
+    });
+    return id;
+  });
 
   const order: string[] = [];
   const appendContainer = (key: string) => {
-    for (const node of orderContainer(containers.get(key) ?? [], successorIds)) {
+    for (const node of orderContainer(containers.get(key) ?? [], successorIds, internal)) {
+      if (internal.has(node.id)) continue;
       order.push(node.id);
       if (node.category === "activity" && containers.has(containerKey(node.process, node.id))) {
         appendContainer(containerKey(node.process, node.id));
@@ -105,7 +118,12 @@ function compareNodes(a: BpmnFlowNode, b: BpmnFlowNode): number {
 function orderContainer(
   nodes: readonly BpmnFlowNode[],
   successorIds: ReadonlyMap<string, readonly string[]>,
+  internal: ReadonlySet<string>,
 ): BpmnFlowNode[] {
+  // Process a ready connector before choosing the next visible node. Its catches then
+  // participate in the usual layout-based tie-break.
+  const compare = (a: BpmnFlowNode, b: BpmnFlowNode) =>
+    Number(internal.has(b.id)) - Number(internal.has(a.id)) || compareNodes(a, b);
   // The parser never yields duplicate ids; guard anyway, the loop below relies on it.
   const byId = new Map<string, BpmnFlowNode>();
   for (const node of nodes) if (!byId.has(node.id)) byId.set(node.id, node);
@@ -117,7 +135,7 @@ function orderContainer(
     const targets = [...new Set(successorIds.get(node.id) ?? [])]
       .map((id) => byId.get(id))
       .filter((target) => target !== undefined)
-      .sort(compareNodes);
+      .sort(compare);
     successors.set(node.id, targets);
     for (const target of targets) {
       const list = predecessors.get(target.id);
@@ -126,7 +144,7 @@ function orderContainer(
     }
   }
 
-  const sorted = unique.sort(compareNodes);
+  const sorted = unique.sort(compare);
   const visited = new Set<string>();
   const order: BpmnFlowNode[] = [];
 
@@ -177,7 +195,7 @@ function orderContainer(
         if (!isEdge(node.id, target.id)) continue;
         const count = (waiting.get(target.id) ?? 0) - 1;
         waiting.set(target.id, count);
-        if (count === 0) insertSorted(ready, target);
+        if (count === 0) insertSorted(ready, target, compare);
       }
     }
   };
@@ -204,8 +222,12 @@ function edgeKey(source: string, target: string): string {
   return `${source}\u0000${target}`;
 }
 
-function insertSorted(list: BpmnFlowNode[], node: BpmnFlowNode): void {
+function insertSorted(
+  list: BpmnFlowNode[],
+  node: BpmnFlowNode,
+  compare: (a: BpmnFlowNode, b: BpmnFlowNode) => number,
+): void {
   let i = 0;
-  while (i < list.length && compareNodes(list[i] as BpmnFlowNode, node) <= 0) i++;
+  while (i < list.length && compare(list[i] as BpmnFlowNode, node) <= 0) i++;
   list.splice(i, 0, node);
 }

@@ -65,7 +65,7 @@ Everything is exported from `src/index.ts`; `test/index.test.ts` pins the runtim
   (sorted ids; nodes without an edge have no entry), `pools` (the BPMN process of every node) and
   `unreached` (sorted). The edges: sequence flows (loop flows included), an activity to its
   boundary events, a throwing link event to every catching link event of the same link name in
-  its process or sub-process (`linkEdges` in `link-events.ts`, shared with `stepOrder`; never
+  its process or sub-process (`connectLinks` in `link-events.ts`, shared with `stepOrder`; never
   across a pool or sub-process border), an expanded sub-process to the nodes directly
   inside it that nothing leads to (start events and other nodes without an incoming flow; every
   node directly inside when there are none), every node inside one (at any depth) to its boundary
@@ -80,11 +80,12 @@ Everything is exported from `src/index.ts`; `test/index.test.ts` pins the runtim
   message flow inside one process add no edge. No self edges, no edges to unknown ids. Not read:
   the association from a compensation boundary event to its handler, so the handler is a
   fragment (spec §13).
-  **Connectors** keep the graph linear in the file, except for link events with several catching
-  events of one name (not valid BPMN; `linkEdges` pairs every throw with every catch, open in
-  #148): a set that stands for its members is one
-  `successors` key that is no flow node (not in `pools`), id `#<kind>:<process or sub-process
-  id>` with as many `#` as needed so no flow-node id starts with them. Kinds: `all` (every node
+  **Connectors** keep the graph linear in the file, including link names with multiple throws
+  and catches. A set that stands for its members is one
+  `successors` key that is absent from `pools`. Its id starts with as many `#` as needed to
+  distinguish it from every flow node, then its kind and a node or process id. Kinds include
+  `link` (from matching throws to matching catches, keyed by the first throw id in sorted order),
+  `all` (every node
   inside a sub-process: its children and the `all` of each child sub-process; leads to its
   boundary events, its border's message targets, the event sub-processes around it), `done`
   (where a sub-process completes; a child sub-process relays through its own), `upTo`/`downFrom`

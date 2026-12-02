@@ -1,6 +1,6 @@
 import type { StepFlow } from "@c4visual/model";
 import { compareIds } from "./compare";
-import { linkEdges } from "./link-events";
+import { connectLinks, connectorPrefix } from "./link-events";
 import type { BpmnDocument, BpmnFlowNode } from "./types";
 
 /**
@@ -10,7 +10,7 @@ import type { BpmnDocument, BpmnFlowNode } from "./types";
  *
  * - **`successors`**, the edges: the sequence flows (loop flows included), an activity to its
  *   boundary events, a throwing link event to the catching link events of the same name in its
- *   process or sub-process (`linkEdges`), an expanded sub-process to the nodes directly
+ *   process or sub-process (`connectLinks`), an expanded sub-process to the nodes directly
  *   inside it that nothing leads to (its start events and other nodes without an incoming flow;
  *   every node directly inside when there are none), every node inside it (at any depth) to its boundary events, the nodes where it completes
  *   (those directly inside that lead on by no flow, a sub-process inside through where that one
@@ -27,12 +27,12 @@ import type { BpmnDocument, BpmnFlowNode } from "./types";
  *   sub-process, where a sub-process completes, the event sub-processes of one process or
  *   sub-process) and both the set and what it leads to have more than one member, the edges pass
  *   through a connector instead of being written out pairwise, so the graph grows with the file,
- *   not with the product of two node sets or with the nesting depth. The one exception, still
- *   open (#148): link events, whose throws each lead to every catch of their name (`linkEdges`),
- *   so several catches of one name (not valid BPMN) add throws × catches edges. A connector is a
+ *   not with the product of two node sets or with the nesting depth. Link events with several
+ *   throws and catches of the same name also use a connector. A connector is a
  *   `successors` key that is no flow node (not in `pools`); its id starts with `#` (repeated until
- *   no flow-node id starts with it), then its kind and the id of its pool's process or
- *   sub-process. It never writes or reads, so every path and every reaching definition is the
+ *   no flow-node id starts with it), then its kind and a node or process id. A link connector
+ *   uses the first throw event's id in sorted order. It never writes or reads, so every path
+ *   and every reaching definition is the
  *   same as with the edges written out pairwise.
  * - **`pools`**: the BPMN process of every flow node.
  * - **`unreached`**: the nodes that no start event at the top level of their process reaches along
@@ -47,8 +47,7 @@ export function flowGraph(document: BpmnDocument): StepFlow {
   for (const node of document.flowNodes) if (!byId.has(node.id)) byId.set(node.id, node);
   const nodes = [...byId.values()].sort((a, b) => compareIds(a.id, b.id));
   // Connectors are keyed apart from every flow node: no flow-node id starts with `mark`.
-  let mark = "#";
-  while (nodes.some((node) => node.id.startsWith(mark))) mark += "#";
+  const mark = connectorPrefix(nodes);
   const connector = (kind: string, id: string) => `${mark}${kind}:${id}`;
 
   const edges = new Map<string, Set<string>>();
@@ -67,7 +66,7 @@ export function flowGraph(document: BpmnDocument): StepFlow {
   for (const node of nodes) {
     if (node.attachedTo !== undefined) addEdge(node.attachedTo, node.id);
   }
-  for (const [source, target] of linkEdges(nodes)) addEdge(source, target);
+  connectLinks(nodes, link, ({ id }) => connector("link", id));
   // Which nodes something leads into, and which lead on by a flow (not to a boundary event).
   const entered = new Set<string>();
   const leadsOn = new Set<string>();

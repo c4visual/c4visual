@@ -1,6 +1,6 @@
 import type { BpmnDocument, BpmnFlowNode } from "@c4visual/bpmn";
 import type { StepFlow } from "@c4visual/model";
-import { linkEdges } from "../src/link-events";
+import { linkGroups } from "../src/link-events";
 
 const compareIds = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
@@ -27,7 +27,11 @@ export function pairwiseFlowGraph(document: BpmnDocument): StepFlow {
   for (const node of nodes) {
     if (node.attachedTo !== undefined) addEdge(node.attachedTo, node.id);
   }
-  for (const [source, target] of linkEdges(nodes)) addEdge(source, target);
+  for (const { throw: throws, catch: catches } of linkGroups(nodes)) {
+    for (const source of throws) {
+      for (const target of catches) addEdge(source.id, target.id);
+    }
+  }
   // Which nodes something leads into, and which lead on by a flow (not to a boundary event).
   const entered = new Set<string>();
   const leadsOn = new Set<string>();

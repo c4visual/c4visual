@@ -28,7 +28,7 @@ supported structured description. Rendering and editing happen in `diagram-ui`
   writers of a step no start event reaches); whether a writer reaches a step is `flowGraph`'s part
   ([ADR-0030](../../docs/adr/0030-handovers-follow-sequence-flow-reachability.md)). `flowGraph`
   never reads DI, so moving shapes never changes it; message flows never affect `stepOrder`.
-- Link events (`linkEdges` in `link-events.ts`) are shared by `stepOrder` and `flowGraph` and never
+- Link events (`connectLinks` in `link-events.ts`) are shared by `stepOrder` and `flowGraph` and never
   cross a pool or sub-process border.
 - Diagnostic params follow `packages/i18n` `diagnostic-params.ts` (`process`, `file`, `bpmnId`,
   PR-004 `unmapped`/`total`); PR-001/004/007 point at the process id, PR-002 at the step or lane id.
@@ -58,7 +58,7 @@ src/
   parse.ts           parseBpmn, parseBpmnFiles, bpmnFilePaths, DOCTYPE guard
   order.ts           stepOrder
   flow.ts            flowGraph (successors, pools, unreached; ADR-0030)
-  link-events.ts     linkEdges: throwing → catching link events of one name and process level
+  link-events.ts     connectLinks: throwing → catching link events of one name and process level
   coverage.ts        processCoverage
   rules/             BpmnLinkRule and one module per code (PR-001, -002, -004, -007)
   unknown-link-ids.ts unknownLinkIds (used by PR-002 and the step-linking panel)

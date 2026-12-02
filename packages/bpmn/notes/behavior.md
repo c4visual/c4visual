@@ -15,7 +15,7 @@
   lower id; nodes without a shape follow those with one, so without DI the id decides. Flows back
   into the current path (found by a depth-first walk in the same tie-break order) close a loop
   and are ignored. Boundary events follow their activity, and a catching link event follows the
-  throwing link events of its link name in the same process or sub-process (`linkEdges`).
+  throwing link events of its link name in the same process or sub-process (`connectLinks`).
   An expanded sub-process is followed directly by its contents. Unreachable nodes (event sub-processes, fragments) come last, each
   round starting at the leftmost remaining node without remaining predecessors. Without a start
   event, the walk starts at the nodes nothing leads to.

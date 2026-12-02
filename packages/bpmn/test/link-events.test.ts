@@ -107,6 +107,26 @@ describe("link events", () => {
     expect(graph.successors).toEqual({ Start: ["T1", "T2", "T3"], T1: ["C"], T2: ["C"] });
   });
 
+  test("ambiguous link targets share an internal connector", async () => {
+    const document = await parsed(
+      bpmnXml(`
+        <bpmn:startEvent id="Start" />
+        ${throws("T1", "L")}${throws("T2", "L")}${catches("C1", "L")}${catches("C2", "L")}
+        <bpmn:sequenceFlow id="F1" sourceRef="Start" targetRef="T1" />
+        <bpmn:sequenceFlow id="F2" sourceRef="Start" targetRef="T2" />`),
+    );
+    const graph = flowGraph(document);
+    const relay = graph.successors.T1?.[0] ?? "";
+    expect(graph.pools[relay]).toBeUndefined();
+    expect(graph.successors.T2).toEqual([relay]);
+    expect(graph.successors[relay]).toEqual(["C1", "C2"]);
+    const reaches = flowReaches(graph);
+    expect(reaches("T1", "C2")).toBe(true);
+    expect(reaches("T2", "C1")).toBe(true);
+    expect(graph.unreached).toEqual([]);
+    expect(stepOrder(document)).toEqual(["Start", "T1", "T2", "C1", "C2"]);
+  });
+
   test("a link stays inside its process level: not into a sub-process, not into another pool", async () => {
     const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="Definitions" targetNamespace="urn:c4visual:test">
