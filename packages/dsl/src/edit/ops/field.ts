@@ -43,7 +43,7 @@ import {
   type SnippetLine,
   snippetLines,
 } from "../snippet.js";
-import { suggestId } from "../suggest-id.js";
+import { suggestId, suggestionCandidates } from "../suggest-id.js";
 import { createWorkspaceEdit, type TextEdit } from "../text-edit.js";
 import { aliasesOf, type Guard, repeatedValues, sameList } from "./kpi.js";
 import { checkedReference } from "./reference.js";
@@ -338,9 +338,10 @@ function newFieldId(
       holdsField(existing, operation)
     );
   };
-  const base = suggestId(operation.name, new Set(), "field");
   const candidates =
-    operation.id === undefined ? [base, ...takenSuffixes(base, taken)] : [operation.id];
+    operation.id === undefined
+      ? suggestionCandidates(operation.name, taken, "field")
+      : [operation.id];
   if (candidates.some(applied)) return undefined;
   const id = operation.id ?? suggestId(operation.name, taken, "field");
   const invalid = !isIdentifier(id) || reservedWords().has(id);
@@ -350,13 +351,6 @@ function newFieldId(
     ...(invalid ? {} : { element: `${prefix}.${id}` }),
     suggestion: suggestId(id, taken, "field"),
   });
-}
-
-/** `<base>_2`, `<base>_3`, … while taken, as `suggestId` counts. */
-function takenSuffixes(base: string, taken: ReadonlySet<string>): string[] {
-  const ids: string[] = [];
-  for (let suffix = 2; taken.has(`${base}_${suffix}`); suffix++) ids.push(`${base}_${suffix}`);
-  return ids;
 }
 
 /** `true` if the field already holds every attribute the operation gives. */

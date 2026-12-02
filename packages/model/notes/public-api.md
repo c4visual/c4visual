@@ -323,6 +323,10 @@ change there is deliberate and updates this section.
   server's spreadsheet import (ADR-0032) suggests the same ids without the compiler.
   `transliterate(text)` is its first step on its own (umlauts → `ae`, `ß` → `ss`, other accents
   dropped, case and other characters kept): `dsl`'s C4V-SYN-003 suggestion.
+  `suggestionCandidates(name, taken?, prefix?)` is the sequence `suggestId` tries, without the
+  reserved words (the taken ids, then the free one it returns: `["key_2", "key_3"]` for `Key`
+  with `key_2` taken), so an idempotent planner (`addField`, `addMeasure`) finds the id an
+  earlier plan suggested.
 - **Edit operations** (`edit.ts`, ADR-0022): `EditOperation`, a closed union of plain JSON objects
   discriminated by `op`, one interface per variant (`SetDescription`, `EnsureDepartment`,
   `AddRole`, `UpdateRole`, `AddUsage`, `RemoveUsage`, `AddLocalSystem`, `AddLocalInterface`,

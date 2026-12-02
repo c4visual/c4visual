@@ -66,7 +66,7 @@ src/
   paths.ts              safe and portable workspace paths, case twins
   edit.ts               edit operation types, summaries and failures (ADR-0022)
   dsl-keywords.ts       DSL_RESERVED_WORDS
-  suggest-id.ts         suggestId, transliterate
+  suggest-id.ts         suggestId, suggestionCandidates, transliterate
   portfolio.ts          well-known property keys, portfolio values, date findings
   process-description.ts, validate-process-description.ts   interview process descriptions
   process-draft-summary.ts  process draft open points and summary types

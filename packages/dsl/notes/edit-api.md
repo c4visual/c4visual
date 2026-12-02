@@ -141,6 +141,9 @@ byte-identical.
   `role_3d_druck`), a name without letters or digits is `prefix`; at most 64 characters, cut at a
   `_` in the second half. Taken ids (`TakenIds`: a set or a test) and the 57 reserved words get
   `_2`, `_3`, … Planners pass the ids of the namespace and scope the new id lands in.
+  `suggestionCandidates(name, taken, prefix)` is the sequence it tries without the reserved
+  words (`Key` with `key_2` taken: `key_2`, `key_3`): an idempotent planner (`addField`,
+  `addMeasure`, `addReport`) looks for its earlier result among them.
 - **Reference text** (`reference-text.ts`): `referenceText(linked, site, key)` is what a planner
   writes for a reference to `key` at `site` (`ReferenceSite { node, type? }`: the statement, or
   the block a new statement goes into, and the grammar's cross-reference type, by default the one
