@@ -300,3 +300,69 @@ test("a declared lane reassigned twice in one batch ends with the last performer
     "Lane_desk",
   ]);
 });
+
+test("a correction never names a step of a process with a diagram; its other links pass", async () => {
+  script = (index) =>
+    index === 0
+      ? scriptedEvents([
+          {
+            name: "draft_operations",
+            input: {
+              operations: [
+                {
+                  op: "addProcess",
+                  department: "org:sales",
+                  id: "quote",
+                  name: "Quote",
+                  steps: [{ id: "Send_quote", name: "Send quote" }],
+                },
+                {
+                  op: "linkStep",
+                  process: QUOTE,
+                  step: "Send_quote",
+                  performer: "role:sales.clerk",
+                },
+              ],
+            },
+          },
+          { name: "draw_process_diagram", input: { process: QUOTE } },
+        ])
+      : anthropicEvents();
+  expect((await s.turn({ text: "The clerk sends each quote." })).kind).toBe("complete");
+  const correction = async (operation: object) => {
+    const row = await s.current();
+    return s.server.app.inject({
+      method: "POST",
+      url: `/api/v1/interviews/${s.id}/draft`,
+      headers: { cookie: s.owner.cookie },
+      payload: {
+        writer: s.writer,
+        revision: row.revision,
+        requestId: crypto.randomUUID(),
+        operations: [operation],
+      },
+    });
+  };
+  const before = await s.current();
+  // The same label as the drawing: in the DSL it would still win over every later redrawing.
+  for (const name of ["Send quote", "Send the quote"]) {
+    const named = await correction({ op: "linkStep", process: QUOTE, step: "Send_quote", name });
+    expect(named.statusCode, named.body).toBe(422);
+    expect(named.json()).toMatchObject({
+      code: "invalid_edit",
+      details: {
+        index: before.content.operations.length,
+        reason: "unsupported_operation",
+        params: { op: "linkStep" },
+      },
+    });
+    expect((await s.current()).content.operations).toEqual(before.content.operations);
+  }
+  const linked = await correction({
+    op: "linkStep",
+    process: QUOTE,
+    step: "Send_quote",
+    system: "element:crm",
+  });
+  expect(linked.statusCode, linked.body).toBe(200);
+});

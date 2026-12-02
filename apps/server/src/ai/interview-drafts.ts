@@ -128,6 +128,28 @@ function atBatchIndex(error: unknown, index: number): unknown {
     });
   return error;
 }
+/**
+ * A participant's correction (`correct`) never names a step of a process with a diagram: its step
+ * names are the diagram's labels, and a name in the DSL would win over the drawing from then on
+ * (the agent's batches refuse the same through `drawnDiagramRefusal`). `stored`: the operations
+ * before the correction, so the refusal's `index` is the operation's place in the intent.
+ */
+function drawnStepNames(
+  operations: readonly InterviewOperation[],
+  planned: PlannedInterviewDraft,
+  stored: number,
+): void {
+  for (const [index, operation] of operations.entries()) {
+    if (operation.op !== "linkStep" || operation.name === undefined) continue;
+    const process = planned.compiled.model.elements[operation.process];
+    if (process?.kind === "process" && process.bpmnFile !== undefined)
+      throw new ApiProblem(
+        "invalid_edit",
+        "The step names of a process with a diagram are its diagram's labels",
+        { index: stored + index, reason: "unsupported_operation", params: { op: "linkStep" } },
+      );
+  }
+}
 /** Whether `binding` is a drawn segment (`draw_process_diagram`), not a described process. */
 const drawnBinding = (content: InterviewSessionContent, binding: InterviewProcessBinding) =>
   content.operations[binding.start]?.op === "setProcessBpmn";
@@ -467,6 +489,12 @@ export class InterviewDraftService {
         : "notePoint" in change || "resolvePoint" in change
           ? await this.planOpenPoints(snapshot, check, change, signal)
           : await this.plan(snapshot, check, change, signal);
+    if ("operations" in change)
+      drawnStepNames(
+        change.operations,
+        planned,
+        requireSession(snapshot).content.operations.length,
+      );
     await check();
     if (signal?.aborted) throw conflict("interrupted");
     cursor.fence = await this.options.sessions.publishTurn(
