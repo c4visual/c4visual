@@ -73,7 +73,10 @@ export interface DataSourceRow extends TableFindings {
   readonly role: TableRole;
   /** `kind date`: the date dimension (the role „Datum“). */
   readonly kind?: TableKind;
-  /** What the table `holds` (Bildet ab), the targets that resolve, in source order. */
+  /**
+   * What the table `holds` (Bildet ab), the targets that resolve, in source order, each once
+   * (list statements add up, duplicates included).
+   */
   readonly holds: readonly DataKey[];
   /** The org dimensions it holds (`holds site | legalEntity`), in source order. */
   readonly holdsOrg: readonly OrgDimension[];
@@ -160,7 +163,7 @@ export function deriveDataSources(
           side: lineage.role === "source" ? "source" : "dwh",
           role: lineage.role,
           kind: table.tableKind,
-          holds: table.holds.filter((data) => model.elements[data] !== undefined),
+          holds: [...new Set(table.holds)].filter((data) => model.elements[data] !== undefined),
           holdsOrg: table.holdsOrg,
           stores: [...(stores.get(table.key) ?? [])].sort(compareElementKeys),
           columns: columns.length,

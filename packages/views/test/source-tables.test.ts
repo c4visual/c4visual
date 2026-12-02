@@ -736,6 +736,19 @@ test("the downloads guard a text that starts like a formula (=, +, -, @)", () =>
   ).toContain(";'=ERP · =HYPERLINK(1).@NR;");
 });
 
+test("a data `holds` names twice is one entry of „Bildet ab“", () => {
+  // List statements add up, duplicates included (spec §5): `holds kunde, kunde`.
+  const twice = model(
+    system("erp", { name: "ERP" }),
+    masterData("kunde", { name: "Kunde", leading: "erp" }),
+    schema("dbo", { name: "dbo", system: "erp" }),
+    table("dbo.kunde", { name: "KUNDE", holds: ["kunde", "kunde"] }),
+  );
+  const sources = deriveDataSources(twice);
+  expect(sources.rows[0]?.holds).toEqual(["data:kunde"]);
+  expect(tableTexts(dataSourcesLabels(sources, "source"), translator("de"))[1]?.[3]).toBe("Kunde");
+});
+
 test("the tables are deterministic and independent of the element order", () => {
   const derive = (built: CompanyModel) => {
     const semantic = semanticModel(built);

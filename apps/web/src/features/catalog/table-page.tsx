@@ -277,18 +277,27 @@ function TableDetails(props: {
     owner !== undefined && "technology" in owner && typeof owner.technology === "string"
       ? owner.technology
       : undefined;
-  const header = row.holds.flatMap((data) => {
-    const element = model.elements[data];
-    return element?.kind === "transactionData" && element.partOf !== undefined
-      ? [element.partOf]
-      : [];
-  });
-  const grains = row.holds.flatMap((data) => {
-    const element = model.elements[data];
-    return element?.kind === "transactionData" && element.grain !== undefined
-      ? [element.grain]
-      : [];
-  });
+  // Two lines of one header name it once (it keys the header's links).
+  const header = [
+    ...new Set(
+      row.holds.flatMap((data) => {
+        const element = model.elements[data];
+        return element?.kind === "transactionData" && element.partOf !== undefined
+          ? [element.partOf]
+          : [];
+      }),
+    ),
+  ];
+  const grains = [
+    ...new Set(
+      row.holds.flatMap((data) => {
+        const element = model.elements[data];
+        return element?.kind === "transactionData" && element.grain !== undefined
+          ? [element.grain]
+          : [];
+      }),
+    ),
+  ];
   const roleNote =
     row.role === "fact" || (row.role === "dimension" && row.kind !== "date")
       ? t(`explore.dataSources.page.roleNote.${row.role}`)

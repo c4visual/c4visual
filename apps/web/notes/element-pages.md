@@ -19,6 +19,10 @@
   object's, its groups' and its carrying interfaces' (`objectFindings`; `CheckResult` is that
   rail). On the Stammdaten map a selected element's `ElementPanel` takes the rail's place
   (`flex-[1_1_360px]`).
+- **Facts** (`element-panel.tsx`, `FactList`): an element value links its element page, a key
+  the model lacks (an unresolved reference, C4V-REF-001/002) is plain text, as `ElementLink` in
+  `catalog/data-sources-page.tsx` does. Values are keyed by position and value: list statements
+  add up duplicates included (two equal tags).
 - **Header buttons:** `PageHeader`'s `actions`, `Button` secondary (`asChild` over the `Link`),
   `HeaderButtonIcon` (16px, stroke 1.8) with the sidebar icon of the section it opens:
   `ElementHeaderActions` (`element-links.tsx`: the element's view link, Landschaft's, Prozesse's,
