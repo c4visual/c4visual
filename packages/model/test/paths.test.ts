@@ -1,4 +1,5 @@
 import {
+  caseFoldedPath,
   findCaseTwin,
   findMergeCaseTwin,
   isPortablePathSegment,
@@ -289,6 +290,17 @@ describe("findCaseTwin", () => {
         a,
       ).toBeDefined();
     }
+  });
+
+  test("ß, ẞ and ss fold alike: Straße, STRAẞE and STRASSE are one name", () => {
+    const names = ["Straße.c4v", "STRAẞE.c4v", "STRASSE.c4v", "strasse.c4v", "straẞe.c4v"];
+    for (const a of names) {
+      expect(caseFoldedPath(a), a).toBe("strasse.c4v");
+      for (const b of names) {
+        if (a !== b) expect(twin([`catalog/${a}`], [`catalog/${b}`]), `${a} ${b}`).toBeDefined();
+      }
+    }
+    expect(twin(["catalog/Straße.c4v"], ["catalog/Strase.c4v"])).toBeUndefined();
   });
 
   test("a path is no twin of itself, and other names are none either", () => {

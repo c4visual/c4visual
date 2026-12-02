@@ -134,10 +134,13 @@ export function isPortableWorkspacePath(path: string): boolean {
  * keeps letters apart that share one upper case, which NTFS (comparing upper case) and APFS (case
  * folding) treat as one: `ſ` and `s`, `ı` and `i`, `µ` and `μ`, `ς` and `σ`. Two paths with the
  * same folded form are one file on Windows or macOS; a path derived for a new file compares with
- * it. Folding a pair that only one of them joins (`ß` and `ss`) is the safe direction.
+ * it. The capital `ẞ` is lowered to `ß` first, because upper case leaves it as it is while `ß`
+ * becomes `SS`: so `Straße`, `STRAẞE` and `STRASSE` fold alike, as APFS's full case folding has
+ * them (NTFS keeps `ß` apart from `ss`). Folding a pair that only one file system joins is the
+ * safe direction.
  */
 export function caseFoldedPath(name: string): string {
-  return name.normalize("NFC").toUpperCase().toLowerCase().normalize("NFC");
+  return name.normalize("NFC").replaceAll("ẞ", "ß").toUpperCase().toLowerCase().normalize("NFC");
 }
 
 const foldedName = caseFoldedPath;

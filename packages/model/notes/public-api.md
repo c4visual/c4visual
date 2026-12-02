@@ -301,8 +301,9 @@ change there is deliberate and updates this section.
   `MAX_PATH_SEGMENT_BYTES` (255) UTF-8 bytes per name, the limit of ext4, XFS, APFS and (in UTF-16
   units) NTFS, past which no clone checks the file out.
   `findCaseTwin(written, tree)` = the first written path that equals another path of the
-  resulting tree, or one of its folders, but for letter case (the NFC form upper-cased, then
-  lower-cased: `ſ`/`s`, `ı`/`i`, `µ`/`μ`, `ς`/`σ` are one name on NTFS and APFS),
+  resulting tree, or one of its folders, but for letter case (the NFC form with `ẞ` lowered to
+  `ß`, upper-cased, then lower-cased: `ſ`/`s`, `ı`/`i`, `µ`/`μ`, `ς`/`σ` are one name on NTFS and
+  APFS, and `Straße`, `STRAẞE`, `STRASSE` one name as APFS folds them),
   with that twin: `catalog/Actors.c4v` beside `catalog/actors.c4v`, `departments/Sales/…` beside
   `departments/sales/…`; Windows and macOS check out one of the two. `caseFoldedPath(path)` is that
   comparison, exported for callers that derive a new path (the web app's
