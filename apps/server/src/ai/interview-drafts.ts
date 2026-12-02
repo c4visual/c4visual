@@ -37,6 +37,8 @@ import {
 import {
   draftIntentHash,
   InterviewDraftPlanner,
+  OUTSIDE_INTERVIEW,
+  outsideInterview,
   type PlannedInterviewDraft,
 } from "./interview-draft-plan.ts";
 import type {
@@ -687,6 +689,16 @@ export class InterviewDraftService {
               ? { index: error.index }
               : {}),
           };
+        if (outsideInterview(error)) {
+          // An operation the interview may not plan, in the server's fixed words: the agent
+          // corrects or drops it. Only a bare `forbidden` is the live permission's.
+          const index = Reflect.get(error.details as object, "batchIndex");
+          return {
+            ok: false,
+            refused: { field: "operation", reason: error.message },
+            ...("batch" in change && !change.single && typeof index === "number" ? { index } : {}),
+          };
+        }
         if (error instanceof ApiProblem) {
           if (error.code === "invalid_edit") {
             const details = error.details;
@@ -795,7 +807,16 @@ export class InterviewDraftService {
         return { ok: true, content: planned.content };
       } catch (error) {
         const issues: InterviewSessionOpenPoint[] = [];
-        if (
+        if (outsideInterview(error)) {
+          const index = Reflect.get(error.details as object, "index");
+          issues.push({
+            kind: "planner",
+            reason: OUTSIDE_INTERVIEW,
+            ...(typeof index === "number" && Number.isSafeInteger(index) && index >= 0
+              ? { operationIndex: index }
+              : {}),
+          });
+        } else if (
           error instanceof ApiProblem &&
           error.code === "invalid_edit" &&
           typeof error.details === "object" &&
