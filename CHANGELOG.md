@@ -1,8 +1,9 @@
 # Changelog
 
 All notable changes to C4visual are recorded in this file, newest release first. The format
-follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). C4visual has no release yet: the
-version scheme is fixed with the first release tag, and until then every build is version `0.0.0`.
+follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow
+[Semantic Versioning](https://semver.org/); a version with a suffix such as `-rc.1` is a release
+candidate, published as a prerelease.
 The [roadmap](docs/product/roadmap.md) says what C4visual covers and where it may go next.
 
 Each release lists its changes under these headings, leaving out the empty ones:
@@ -22,6 +23,8 @@ version of the [language reference](docs/reference/language-specification.md)) t
 existing files.
 
 ## Unreleased
+
+## [0.1.0-rc.1] - 2026-12-02
 
 ### Added
 
@@ -51,7 +54,8 @@ existing files.
   fact tables and its customer, material, supplier, company, plant and date dimensions; four KPIs
   stay untraced on purpose, so „Herkunft der Kennzahlen“ shows its gaps.
 - One documentation site in five parts (Getting started, Use, Model, Operate, Reference), with
-  search, German pages for the guides outside IT and the app's light and dark look. The image
+  search, every guide in German and English (the reference pages in English) and the app's light
+  and dark look. The image
   ships it as the help under `/help`: it opens in the app's theme and language, and every help
   link in the app opens its page and section. The same site is published on GitHub Pages.
 - Getting started and Use as guides for their readers, in German and English: what C4visual is,
@@ -79,3 +83,5 @@ Template for a release, copied above the previous one when the release is tagged
 
 [x.y.z]: https://github.com/c4visual/c4visual/releases/tag/vx.y.z
 -->
+
+[0.1.0-rc.1]: https://github.com/c4visual/c4visual/releases/tag/v0.1.0-rc.1
