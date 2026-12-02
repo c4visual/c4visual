@@ -10,7 +10,7 @@ import {
   ProcessDescriptionSchema,
   WriteDepartmentTextSchema,
 } from "@c4visual/api-contract";
-import { closestAllowedValue, plannedDeclarations } from "@c4visual/engine";
+import { closestAllowedValue, type PlannedDeclarations } from "@c4visual/engine";
 import type { Locale } from "@c4visual/i18n";
 import {
   allElements,
@@ -124,6 +124,12 @@ export interface InterviewDraftHost {
   drawProcessDiagram(process: ProcessKey): Promise<InterviewDraftOutcome>;
   /** One answer's operations, planned in order and accepted together or not at all. */
   applyOperations(operations: readonly InterviewOperation[]): Promise<InterviewDraftOutcome>;
+  /**
+   * The keys each operation adds when planned in order on the draft the last `snapshot`
+   * returned, as the planners allocate them (the engine's `plannedDeclarations`; the server runs
+   * it in its compile pool). Nothing is applied. `draft_operations` asks it at most once per call.
+   */
+  plannedDeclarations(operations: readonly InterviewOperation[]): Promise<PlannedDeclarations>;
   /** Records an open point of the draft for the review. */
   noteOpenPoint(point: ProcessOpenPoint): Promise<InterviewDraftOutcome>;
   /** Removes the open point with exactly this statement (a process's or a noted one). */
@@ -824,8 +830,6 @@ export function createInterviewDraftTools(host: InterviewDraftHost): readonly In
       compiled,
       own,
       keys: new Set(elements.map((e) => e.key)),
-      /** The whole draft's files: only for planning a batch's declarations, never answered. */
-      draftFiles: snapshot.files,
       foreignRoles: new Set<string>(roles.map((role) => role.key)),
       foreignMeasures: new Set<string>(measures.map((measure) => measure.key)),
       foreignDepartments: new Set<string>(departments.map((other) => other.key)),
@@ -1118,8 +1122,9 @@ export function createInterviewDraftTools(host: InterviewDraftHost): readonly In
       BatchInput,
       async ({ operations }, current) => {
         // A later operation may change what an earlier one of the same call declares: with an
-        // explicit id its key; without one the key its planner allocates (`plannedDeclarations`,
-        // the planners `applyOperations` runs), asked only when a refusal follows such an operation.
+        // explicit id its key; without one the key its planner allocates (the host's
+        // `plannedDeclarations`, run once per call and only when a refusal follows such an
+        // operation).
         let planned: readonly (readonly string[])[] = [];
         const firstRefused = () => {
           const own = new Set(current.own);
@@ -1143,9 +1148,7 @@ export function createInterviewDraftTools(host: InterviewDraftHost): readonly In
         let index = firstRefused();
         if (index !== -1 && operations.slice(0, index).some(derivesId)) {
           // One planning run per call: the whole batch, reused for the recheck.
-          const declarations = await plannedDeclarations(current.draftFiles, operations, {
-            interview: { department },
-          });
+          const declarations = await host.plannedDeclarations(operations);
           planned = declarations.declared;
           index = firstRefused();
           // The planner refuses an operation before the refused reference: nothing of the call

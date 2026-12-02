@@ -1,4 +1,4 @@
-import { applyOperations, compile } from "@c4visual/engine";
+import { applyOperations, compile, plannedDeclarations } from "@c4visual/engine";
 import {
   createInterviewDraftTools,
   type InterviewDraftHost,
@@ -78,6 +78,8 @@ async function setup() {
     snapshot: async () => ({ compiled: { ref: "main", result: current }, files }),
     applyOperation: async (operation) => apply([operation]),
     applyOperations: applyBatch,
+    plannedDeclarations: (operations) =>
+      plannedDeclarations(files, operations, { interview: { department: "org:d" } }),
     setProcess: async () => ({ ok: true }),
     drawProcessDiagram: async () => ({ ok: true }),
     noteOpenPoint: async () => ({ ok: true }),

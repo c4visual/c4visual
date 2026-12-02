@@ -55,6 +55,7 @@ async function searchTool() {
     snapshot: async () => ({ compiled: { ref: "main", result: current }, files: BASE }),
     applyOperation: async () => ({ ok: true }),
     applyOperations: async () => ({ ok: true }),
+    plannedDeclarations: async (operations) => ({ ok: true, declared: operations.map(() => []) }),
     setProcess: async () => ({ ok: true }),
     drawProcessDiagram: async () => ({ ok: true }),
     noteOpenPoint: async () => ({ ok: true }),

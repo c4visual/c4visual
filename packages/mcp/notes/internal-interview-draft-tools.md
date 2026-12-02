@@ -72,10 +72,13 @@ here.
   `id`'s (`declaredKey`); an operation that declares without an `id` (`addRole`, `addProcess`,
   `addLocalSystem`, `addLocalInterface`, `addMeasure`, `addReport`) declares what its planner
   allocates. The tool never predicts that id: when the check refuses an operation after such a
-  one, it asks the engine's `plannedDeclarations` (the planners `applyOperations` runs, on the
-  snapshot's files) once for the whole batch and checks again with those keys: at most one
-  planning run per call, whatever the number of declarations and references (the server runs it
-  on its main thread). A planner refusal before the refused reference, or with no refused
+  one, it asks the host's `plannedDeclarations(operations)` once for the whole batch and checks
+  again with those keys: at most one planning run per call, whatever the number of declarations
+  and references. The host plans on the draft its last `snapshot` returned with the engine's
+  `plannedDeclarations` (the planners `applyOperations` runs); the server runs it in its compile
+  pool (`CompilePool.planInterviewDeclarations`, a worker task under the session's key), so
+  neither the engine runtime nor a planning run reaches the server's main thread, and this
+  package imports only the engine's types for it. A planner refusal before the refused reference, or with no refused
   reference left, is the answer (`planner_refused` at its index, nothing applied). Tests:
   `test/interview-batch-declarations.test.ts` (one case per id-less planner, `role:d.sales` beside
   an unused catalog system `sales`, the planning runs counted). A host may refuse with

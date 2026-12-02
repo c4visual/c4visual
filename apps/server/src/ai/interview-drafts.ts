@@ -739,6 +739,17 @@ export class InterviewDraftService {
         known = { fence, planned };
         return { files: planned.files, compiled: { ref: "interview", result: planned.compiled } };
       },
+      // The draft the last snapshot returned: the tool's scope check planned on its files.
+      plannedDeclarations: async (operations) => {
+        if (known === undefined) throw new Error("plannedDeclarations needs a snapshot first");
+        return this.options.pool.planInterviewDeclarations(
+          first.interview.id,
+          known.planned.files,
+          operations,
+          department,
+          signal,
+        );
+      },
       // A single operation takes the batch's path too, so diagrams stay consistent.
       applyOperation: (operation) => outcome({ batch: [operation], single: true }),
       applyOperations: (operations) => outcome({ batch: operations }),

@@ -8,14 +8,8 @@ import {
 import type { InterviewOperation } from "@c4visual/model";
 import { beforeAll, expect, test, vi } from "vitest";
 
-// The planning runs are counted: at most one per draft_operations call.
-vi.mock("@c4visual/engine", async (importOriginal) => {
-  const engine = await importOriginal<typeof import("@c4visual/engine")>();
-  return { ...engine, plannedDeclarations: vi.fn(engine.plannedDeclarations) };
-});
-
 // draft_operations: a later operation names what an earlier one of the call declares without an
-// `id` by the key its planner allocates (engine `plannedDeclarations`, the planners of the host's
+// `id` by the key its planner allocates (the host's `plannedDeclarations`: the engine's, the planners of the host's
 // `applyOperations`), never by a prediction of the tool's own. One case per id-less planner.
 // A tiny fictional fixture, compiled once per file.
 
@@ -56,6 +50,10 @@ async function setup() {
     return { ok: true };
   };
   const applyBatch = vi.fn(apply);
+  // The host plans on the draft its last snapshot returned, as the server's compile pool does.
+  const declarations = vi.fn((operations: readonly InterviewOperation[]) =>
+    plannedDeclarations(files, operations, { interview: { department: "org:d" } }),
+  );
   const host: InterviewDraftHost = {
     department: "org:d",
     locale: "en",
@@ -63,6 +61,7 @@ async function setup() {
     snapshot: async () => ({ compiled: { ref: "main", result: current }, files }),
     applyOperation: async (operation) => apply([operation]),
     applyOperations: applyBatch,
+    plannedDeclarations: declarations,
     setProcess: async () => ({ ok: true }),
     drawProcessDiagram: async () => ({ ok: true }),
     noteOpenPoint: async () => ({ ok: true }),
@@ -70,7 +69,7 @@ async function setup() {
   };
   const batch = createInterviewDraftTools(host).find((tool) => tool.name === "draft_operations");
   if (!batch) throw new Error("No draft_operations");
-  return { batch, applyBatch, files: () => files };
+  return { batch, applyBatch, declarations, files: () => files };
 }
 
 const accepted = (operations: number) => ({ ok: true, data: { accepted: true, operations } });
@@ -186,9 +185,8 @@ test("a batch of creations each referenced later plans its declarations once", a
       ...roles.map((_, at) => describe(at)),
     ],
   ]) {
-    const { batch } = await setup();
-    vi.mocked(plannedDeclarations).mockClear();
+    const { batch, declarations } = await setup();
     expect(await batch.run({ operations })).toEqual(accepted(operations.length));
-    expect(vi.mocked(plannedDeclarations)).toHaveBeenCalledTimes(1);
+    expect(declarations).toHaveBeenCalledTimes(1);
   }
 });

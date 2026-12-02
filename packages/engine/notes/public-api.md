@@ -44,7 +44,8 @@ the shared `@c4visual/dsl/source-files` folder rule; do not import the DSL root 
   the keys of the operations before it. The ids a
   planner derives without an `id` (`suggestId` over its taken ids) come from the planner itself, so
   the interview's scope check (`packages/mcp`) names what an earlier operation of a call creates
-  exactly as the host's `applyOperations` will (`test/planned-declarations.test.ts`).
+  exactly as the host's `applyOperations` will (`test/planned-declarations.test.ts`). The server
+  calls it only in its compile worker (`planInterviewDeclarations`).
 - **`applyOperations(files, operations, options?) → Promise<ApplyResult>`** (ADR-0022): the server's
   `previewEdits`/`commitEdits`/`proposeOperations`, the browser's working copy and the interview get
   the edited files, the compile and the findings delta in one pure call. All or nothing; no limit on

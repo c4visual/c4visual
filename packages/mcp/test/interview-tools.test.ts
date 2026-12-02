@@ -10,7 +10,7 @@ import {
   ProcessDescriptionSchema,
   WriteDepartmentTextSchema,
 } from "@c4visual/api-contract";
-import { applyOperations, compile } from "@c4visual/engine";
+import { applyOperations, compile, plannedDeclarations } from "@c4visual/engine";
 import {
   createInterviewDraftTools,
   INTERVIEW_DRAFT_TOOL_NAMES,
@@ -115,6 +115,8 @@ async function setup() {
     snapshot,
     applyOperation,
     applyOperations: applyBatch,
+    plannedDeclarations: (operations) =>
+      plannedDeclarations(files, operations, { interview: { department: "org:d" } }),
     setProcess,
     drawProcessDiagram,
     noteOpenPoint,
@@ -764,6 +766,7 @@ test("draw_process_diagram draws a lane for another department's existing role",
     setProcess: async () => ({ ok: true as const }),
     drawProcessDiagram,
     applyOperations: async () => ({ ok: true as const }),
+    plannedDeclarations: async (operations) => ({ ok: true, declared: operations.map(() => []) }),
     noteOpenPoint: async () => ({ ok: true as const }),
     resolveOpenPoint: async () => ({ ok: true as const }),
   });

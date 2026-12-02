@@ -78,6 +78,19 @@ test("real worker refuses fallback without context, foreign paths and original r
       { ok: false, index: 0, failure: { reason } },
     );
 });
+test("the real worker answers the keys an id-less batch declares, as its planners allocate them", async () => {
+  expect(
+    await pool.planInterviewDeclarations(
+      "declarations",
+      base(),
+      [
+        { op: "addRole", department: "org:sales", name: "Clerk" },
+        { op: "addRole", department: "org:sales", name: "Buyer" },
+      ],
+      "org:sales",
+    ),
+  ).toEqual({ ok: true, declared: [["role:sales.clerk_2"], ["role:sales.buyer"]] });
+});
 test("structured generation and DSL-only derivation execute in the real bounded worker", async () => {
   const generated = await pool.planInterviewProcess("process", base(), graph, {
     department: "org:sales",
