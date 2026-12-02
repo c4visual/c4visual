@@ -420,6 +420,131 @@ test("a close waits for a saved edit's repair: refused while it fails, nothing c
   expect(refs.get(archiveRefOf(1))).toBe(lost);
 });
 
+test("a Rückfrage after a failed append is refused while the repair fails, then finishes the append first and stays", async () => {
+  const fixture = await setup();
+  const { server } = fixture;
+  const author = await fixture.person([{ role: "keyuser", department: "vertrieb" }]);
+  const expert = await fixture.person([{ role: "expert" }]);
+  const head = await fixture.seed(1, author.userId);
+  const rueckfrage = () =>
+    server.app.proposals.addComment({
+      principal: expert,
+      transport: "rest",
+      number: 1,
+      body: "Wer pflegt das?",
+      requestsChanges: true,
+    });
+  const allow = await refuseEvents(server, "committed");
+  try {
+    await expect(
+      server.app.proposals.append({
+        principal: author,
+        transport: "rest",
+        author: AUTHOR,
+        number: 1,
+        expectedHead: head,
+        origin: "editor",
+        changes: upsert({ [VERTRIEB_FILE]: VERTRIEB("Vertrieb und Service") }),
+      }),
+    ).rejects.toThrow(/proposal_events/);
+    // The append's repair still fails: the Rückfrage is refused, nothing of it written.
+    await expect(rueckfrage()).rejects.toThrow(/proposal_events/);
+  } finally {
+    await allow();
+  }
+  const lost = (await refsOf(server.repoPath)).get("refs/heads/proposal/1") as string;
+  expect(await rowOf(server, 1)).toMatchObject({ headCommit: head, reviewState: null });
+  expect((await storedEvents(server, 1)).map((event) => event.type)).toEqual(["created"]);
+
+  // Then the Rückfrage finishes the author's append first (its reset), and the Rückfrage stays.
+  await rueckfrage();
+  expect(await rowOf(server, 1)).toMatchObject({
+    headCommit: lost,
+    reviewState: "changes_requested",
+  });
+  expect((await storedEvents(server, 1)).map(({ type, actor }) => [type, actor])).toEqual([
+    ["created", author.userId],
+    ["committed", author.userId],
+    ["commented", expert.userId],
+  ]);
+  await server.app.proposals.list();
+  expect((await rowOf(server, 1))?.reviewState).toBe("changes_requested");
+});
+
+test("a write finished late never rewinds a newer head or undoes a newer Rückfrage; it adds only its own records", async () => {
+  const fixture = await setup();
+  const { server } = fixture;
+  const author = await fixture.person([{ role: "keyuser", department: "vertrieb" }]);
+  const expert = await fixture.person([{ role: "expert" }]);
+  const heads = [await fixture.seed(1, author.userId), await fixture.seed(2, author.userId)];
+  const allow = await refuseEvents(server, "committed");
+  try {
+    for (const number of [1, 2]) {
+      await expect(
+        server.app.proposals.append({
+          principal: author,
+          transport: "rest",
+          author: AUTHOR,
+          number,
+          expectedHead: heads[number - 1] as string,
+          origin: "editor",
+          changes: upsert({ [VERTRIEB_FILE]: VERTRIEB(`Vertrieb ${number} neu`) }),
+        }),
+      ).rejects.toThrow(/proposal_events/);
+    }
+  } finally {
+    await allow();
+  }
+  const refs = await refsOf(server.repoPath);
+  const lost1 = refs.get("refs/heads/proposal/1") as string;
+  const lost2 = refs.get("refs/heads/proposal/2") as string;
+  // Newer state recorded meanwhile (as an older version could): on #1 a newer commit on the
+  // branch, recorded, and a Rückfrage; on #2 only a Rückfrage, the branch at the lost commit.
+  const later = new Date(Date.now() + 60_000);
+  const [newer] = (await writeCommits(server.repoPath, [
+    {
+      ref: "proposal/1",
+      parent: lost1,
+      files: { "departments/vertrieb/neu.c4v": "// neu\n" },
+    },
+  ])) as [string];
+  await server.db
+    .update(proposals)
+    .set({ headCommit: newer, reviewState: "changes_requested", updatedAt: later })
+    .where(eq(proposals.number, 1));
+  await insertEvent(server.db, {
+    number: 1,
+    type: "committed",
+    actor: expert.userId,
+    data: { commit: newer, origin: "git" },
+  });
+  await server.db
+    .update(proposals)
+    .set({ reviewState: "changes_requested", updatedAt: later })
+    .where(eq(proposals.number, 2));
+
+  await server.app.proposals.list();
+  // #1: the lost commit's event is recorded, the newer head and the Rückfrage stay.
+  expect(await rowOf(server, 1)).toMatchObject({
+    headCommit: newer,
+    reviewState: "changes_requested",
+  });
+  expect(
+    (await storedEvents(server, 1))
+      .filter((event) => event.type === "committed")
+      .map(({ actor, data }) => [actor, data.commit]),
+  ).toEqual([
+    [expert.userId, newer],
+    [author.userId, lost1],
+  ]);
+  // #2: the head is the lost commit's (nothing newer), the later Rückfrage stays.
+  expect(await rowOf(server, 2)).toMatchObject({
+    headCommit: lost2,
+    reviewState: "changes_requested",
+  });
+  expect(await server.db.select().from(proposalWriteIntents)).toEqual([]);
+});
+
 test("a refresh whose records fail is finished from its intent by the startup reconcile: its author's event and the new base", async () => {
   const fixture = await setup();
   const { server, main } = fixture;

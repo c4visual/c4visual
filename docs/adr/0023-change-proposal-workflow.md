@@ -772,8 +772,12 @@ The write order above stays; this update closes the gaps a failure in the middle
   have stored them (who made it, the operations, the review-state reset, so the ADR-0026/0041
   replay and the reviewers' queue stay right), the commit's `app_commits` row (so its renames
   count in the review and the compare), and the audit when the log misses it. One whose head
-  never reached the branch is removed. A close (withdraw, decline, merge) finishes them first and
-  is refused when that fails: no proposal closes with a saved edit missing from its timeline. Nothing is guessed from a commit's shape or
+  never reached the branch is removed. Every change of the proposal (a commit, refresh, follow,
+  close, merge, comment, Rückfrage, text edit, push) finishes them first and is refused while that
+  fails, so no newer state is recorded over a pending write and no proposal closes with a saved
+  edit missing. Finishing never rewinds: the intent sets the head only while the branch is at its
+  commit and the row still names its parent, and its review-state reset only while the row did not
+  change after it; else it adds only its own event, operations and `app_commits` row. Nothing is guessed from a commit's shape or
   trailers.
 - **Pushes:** a push onto a proposal whose newest close intent is a merge's finishes that close
   first, as an app write does, and is refused as onto a closed proposal when it finished or

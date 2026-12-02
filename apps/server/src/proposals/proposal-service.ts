@@ -2632,7 +2632,7 @@ export class ProposalService {
    */
   async withdraw(input: WithdrawProposalInput): Promise<ProposalSummary> {
     return this.lock.run(String(input.number), async () => {
-      const record = await this.requireOpen(input.number, { closing: true });
+      const record = await this.requireOpen(input.number);
       const { principal, transport } = input;
       if (record.row.origin === "interview") {
         throw forbidden("role", "Only a reviewer closes an interview proposal, by declining it");
@@ -2659,7 +2659,7 @@ export class ProposalService {
     if (reason === "" || reason.length > 4000)
       throw new ApiProblem("bad_request", "Invalid reason");
     return this.lock.run(String(input.number), async () => {
-      const record = await this.requireOpen(input.number, { closing: true });
+      const record = await this.requireOpen(input.number);
       this.authorize(input.principal, {
         action: "merge",
         target: record.row.targetRef,
@@ -2698,7 +2698,7 @@ export class ProposalService {
    */
   async merge(input: MergeProposalInput): Promise<MergedProposal> {
     return this.lock.run(String(input.number), async () => {
-      const { row } = await this.requireOpen(input.number, { closing: true });
+      const { row } = await this.requireOpen(input.number);
       const { principal, transport } = input;
       this.authorize(principal, {
         action: "merge",
@@ -3612,8 +3612,9 @@ export class ProposalService {
     if (row.status !== "open") return row.status;
     const event = await loadLatestCloseIntent(this.db, row.number);
     if (event === null || closeIntentOf(event).status !== "merged") {
-      // A write whose records failed is finished before the push is judged and recorded.
-      await this.finishWriteIntentsSafely(row);
+      // A write whose records failed is finished before the push is judged and recorded; while
+      // that fails the push is refused (`requireWritesFinished` throws).
+      await this.requireWritesFinished(row);
       return row.status;
     }
     try {
@@ -4096,13 +4097,15 @@ export class ProposalService {
     acting: Acting,
     options: { readonly adminOnClosed?: boolean } = {},
   ): Promise<ProposalRecord> {
-    const readable = await this.requireReadable(number, acting);
+    const read = await this.requireReadable(number, acting);
+    // A comment changes the row (its time, a Rückfrage): pending writes are finished first.
+    const readable = (await this.requireWritesFinished(read.row))
+      ? await this.requireReadable(number, acting)
+      : read;
     // ADR-0017's reference read-only access grants a reply only; it does not revive the department propose scope.
     if (acting.proposalAccess) return readable;
     const current =
-      readable.row.status === "open" &&
-      ((await this.finishMergedClose(readable.row)) ||
-        (await this.finishWriteIntentsSafely(readable.row)))
+      readable.row.status === "open" && (await this.finishMergedClose(readable.row))
         ? await this.requireRecord(number)
         : readable;
     const closedAdmitted = options.adminOnClosed === true && acting.principal.role === "admin";
@@ -4838,34 +4841,42 @@ export class ProposalService {
    * proposal answers as merged: never declined, withdrawn, merged again or changed. A merge on the
    * target whose close cannot be finished now (a git error, a moved branch) is refused the same way
    * and left for a later write, the startup reconcile or an admin. Then the writes whose records
-   * failed after the branch moved are finished ({@link finishWriteIntents}). A failure there is
-   * logged and the write goes on, except for a close (`closing`: a withdraw, decline or merge):
-   * a proposal never closes with a saved edit missing from its timeline and its intent left behind,
-   * so the close is refused with the repair's error (503 `service_unavailable` while the database
-   * is down) and nothing of it is written.
+   * failed after the branch moved are finished ({@link requireWritesFinished}); while that fails,
+   * the write is refused, so no newer state is recorded over an older pending write.
    *
    * @throws ApiProblem `proposal_not_found`, `proposal_not_open`
    */
-  private async requireOpen(
-    number: number,
-    options: { readonly closing?: boolean } = {},
-  ): Promise<ProposalRecord> {
+  private async requireOpen(number: number): Promise<ProposalRecord> {
     const record = await this.requireRecord(number);
     if (record.row.status !== "open") return requireStatusOpen(record);
     if (await this.finishMergedClose(record.row)) {
       return requireStatusOpen(await this.requireRecord(number));
     }
-    const finished =
-      options.closing === true
-        ? await this.finishWriteIntents(record.row).catch((error: unknown) => {
-            this.log.error(
-              { number, err: error },
-              "could not finish a proposal write; the close is refused",
-            );
-            throw error;
-          })
-        : await this.finishWriteIntentsSafely(record.row);
-    return finished ? requireStatusOpen(await this.requireRecord(number)) : record;
+    return (await this.requireWritesFinished(record.row))
+      ? requireStatusOpen(await this.requireRecord(number))
+      : record;
+  }
+
+  /**
+   * Before any change of an open proposal under its lock (a commit, refresh, follow, close or
+   * merge, a comment or Rückfrage, its texts, a push): the writes whose records failed after the
+   * branch moved are finished ({@link finishWriteIntents}). While that fails, the change is
+   * refused with the repair's error (503 `service_unavailable` while the database is down) and
+   * nothing of it is written: no newer state (a head, a review state, a close) is ever recorded
+   * while an older write is pending, so finishing it later never meets one. Returns whether it
+   * finished one.
+   */
+  private async requireWritesFinished(row: ProposalRow): Promise<boolean> {
+    if (row.status !== "open") return false;
+    try {
+      return await this.finishWriteIntents(row);
+    } catch (error) {
+      this.log.error(
+        { number: row.number, err: error },
+        "could not finish a proposal write; the change is refused",
+      );
+      throw error;
+    }
   }
 
   /**
@@ -4913,13 +4924,16 @@ export class ProposalService {
 
   /**
    * The records of a write whose branch moved, in one transaction that also removes its intent:
-   * an append's operations, the row (head, scope, the review-state reset; a refresh's base, a
-   * follow's base and source head) and the event (`committed` with the origin, or `refreshed`),
-   * as the intent's actor at the intent's time.
+   * an append's operations, the event (`committed` with the origin, or `refreshed`) as the
+   * intent's actor at the intent's time, and what `owns` grants: with `head`, the row's head, scope,
+   * a refresh's base, a follow's base and source head; with `review` too, the review-state reset
+   * and the time. A finished intent owns less when newer state was recorded since
+   * ({@link finishWriteIntents}): it never rewinds the head or undoes a later Rückfrage.
    */
   private async storeWrite(
     intent: WriteIntent,
     scope: ProposalScope,
+    owns: { readonly head: boolean; readonly review: boolean } = { head: true, review: true },
     /** A finished write's `app_commits` row (an append's or refresh's commit), restored with it. */
     appCommit?: AppCommit,
   ): Promise<void> {
@@ -4929,19 +4943,22 @@ export class ProposalService {
       if (intent.kind === "append" && data.operations !== undefined) {
         await insertProposalOperations(tx, number, commit, data.operations);
       }
-      await updateProposal(tx, number, {
-        headCommit: commit,
-        departments: scope.departments,
-        touchesCatalog: scope.touchesCatalog,
-        updatedAt: intent.at,
-        ...(data.resetReview ? { reviewState: null } : {}),
-        ...(intent.kind === "refresh" && data.targetHead !== undefined
-          ? { baseCommit: data.targetHead }
-          : {}),
-        ...(intent.kind === "follow" && data.base !== undefined
-          ? { baseCommit: data.base, sourceHead: commit }
-          : {}),
-      });
+      if (owns.head) {
+        await updateProposal(tx, number, {
+          headCommit: commit,
+          departments: scope.departments,
+          touchesCatalog: scope.touchesCatalog,
+          ...(owns.review
+            ? { updatedAt: intent.at, ...(data.resetReview ? { reviewState: null } : {}) }
+            : {}),
+          ...(intent.kind === "refresh" && data.targetHead !== undefined
+            ? { baseCommit: data.targetHead }
+            : {}),
+          ...(intent.kind === "follow" && data.base !== undefined
+            ? { baseCommit: data.base, sourceHead: commit }
+            : {}),
+        });
+      }
       await insertEvent(tx, {
         number,
         type: intent.kind === "refresh" ? "refreshed" : "committed",
@@ -5011,7 +5028,26 @@ export class ProposalService {
               ref: current.ref,
               pathCount: (await workspace.changedPaths(intent.parent, intent.commit)).length,
             };
-      await this.storeWrite(intent, await this.intentScope(workspace, current, intent), appCommit);
+      // What the intent owns: the head only while the branch is at its commit and the row still
+      // names the head it started from (no newer head is ever rewound), the review state and the
+      // time only while nothing changed the row after it (a later Rückfrage stays).
+      const head = tip === intent.commit && current.headCommit === intent.parent;
+      const owns = {
+        head,
+        review: head && current.updatedAt.getTime() <= intent.at.getTime(),
+      };
+      if (!owns.head || !owns.review) {
+        this.log.warn(
+          { number: row.number, commit: intent.commit, tip, recorded: current.headCommit },
+          "a proposal write finished late: newer state kept",
+        );
+      }
+      await this.storeWrite(
+        intent,
+        await this.intentScope(workspace, current, intent),
+        owns,
+        appCommit,
+      );
       await this.auditWriteIntent(workspace, current, intent);
       this.log.warn(
         { number: row.number, commit: intent.commit, kind: intent.kind },

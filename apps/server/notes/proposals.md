@@ -122,8 +122,11 @@
   (head, scope, the reset; a refresh's base, a follow's base and source head) and the event as
   the intent's actor, and deletes the intent, in one transaction. A lost compare-and-swap drops the
   intent. One left behind (that transaction failed, the process stopped) is finished from it by
-  `finishWriteIntents` under the proposal's lock: every write (`requireOpen`, `requireCommenter`),
-  every read and listing that finds one (`finishMergeOnRead`, `finishMergesOnList`, one query
+  `finishWriteIntents` under the proposal's lock: every change of the proposal
+  (`requireWritesFinished` in `requireOpen` and `requireCommenter`, so appends, refreshes,
+  follows, closes, merges, texts, comments and Rückfragen, and `pushedStatus` for a push: while
+  the repair fails the change is refused with its error and nothing of it is written, so no newer
+  head or review state is ever recorded over a pending write), every read and listing that finds one (`finishMergeOnRead`, `finishMergesOnList`, one query
   each, and `finishMergeLocked`, which shares the listings' backoff), a push's `pre-receive`
   (`pushedStatus`) and the startup reconcile (before an open row's other cases). Its commit on
   the branch: the records exactly as the write would have stored them (actor, operations,
@@ -131,8 +134,10 @@
   `refUpdateRecorded` misses it, an append's or refresh's `app_commits` row in the same
   transaction (`commitFiles`/`commitMerge` write it after the ref moved, so a stop there left it
   out, and the review and the compare read renames only from app commits), the change summary
-  as the write stores it. A close (withdraw, decline, merge) requires the repair: when it fails,
-  the close is refused with its error and nothing of the close is written. Its commit not on the
+  as the write stores it. It never rewinds (rows an older version recorded): the head, scope and
+  bases only while the branch is at the intent's commit and the row still names its parent, the
+  review-state reset and `updatedAt` only while the row did not change after the intent (a later
+  Rückfrage stays); else only the event, the operations and `app_commits`. Its commit not on the
   branch (never reached git): the intent is removed. The scope is computed again from the
   commits and the intent's operations. `test/proposal-recoverable-writes.test.ts`,
   `test/append-operations.test.ts` (a KeyUser's `setMaintainedBy` append finished by a read, and
@@ -205,7 +210,7 @@
   before its intent (`requireArchiveFree`: 409 `conflict` with `ProposalArchiveConflictDetails`
   `{ reason: "archive-taken", ref, archived, head }`, the same in the log; both commits stay,
   for an admin to compare before removing anything). A close first finishes the proposal's
-  write intents (`requireOpen` with `closing`, "Write intents") and is refused with the repair's
+  write intents (`requireWritesFinished`, "Write intents") and is refused with the repair's
   error when that fails, so no proposal closes with a saved edit missing. A branch that is gone (a crash, before the startup reconcile) or moved meanwhile answers
   `proposal_changed`, which both routes declare; the proposal stays open. The head comes
   through `branchHead`: with the stored head commit gone too there is nothing to archive,
