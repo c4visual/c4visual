@@ -98,7 +98,9 @@
 - **Prompt growth**: `interviewUserMessage` sends each part of `currentDepartment`
   against what the history holds (`sentInterviewContext` replays its full copies, `"unchanged"`
   markers and change sets in order): `"unchanged"`, for elements and step sequences a change set
-  `{changed, removed}` by key when it is at most half the full copy, else the full value. Parts are
+  `{changed, removed}` by key when it is at most half the full copy, else the full value (the
+  replay recognises a change set by its exactly two keys before it reads a value as a full copy:
+  a step-sequence record is an object too, keyed by process keys). Parts are
   compared as canonical JSON (sorted keys: the stored draft comes back from JSONB reordered) and
   elements go without their provenance line ranges (an edit moves every later range). Measured on
   a 16-answer demo replay: 12.0 MB of requests before, 3.4 MB after (ADR-0017 update

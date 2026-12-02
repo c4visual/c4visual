@@ -159,6 +159,16 @@ function keyedRecord(value: unknown): Keyed | null {
   if (value === null || typeof value !== "object" || Array.isArray(value)) return null;
   return new Map(Object.entries(value).map(([key, item]) => [key, canonical(item)]));
 }
+/**
+ * Whether a sent value is a change set `{changed, removed}` (`keyedContext`). Checked before the
+ * value is read as a full copy: a full step-sequence record is an object too, but its keys are
+ * process keys (`process:…`), never exactly these two.
+ */
+function isChangeSet(value: unknown): value is { changed: unknown; removed: unknown } {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return false;
+  const keys = Object.keys(value).sort();
+  return keys.length === 2 && keys[0] === "changed" && keys[1] === "removed";
+}
 /** The state after one sent value: a full copy, `"unchanged"`, or a change set on `known`. */
 function advance(
   known: Keyed | null,
@@ -167,10 +177,9 @@ function advance(
   changedOf: (value: unknown) => Keyed | null,
 ): Keyed | null {
   if (value === undefined || value === UNCHANGED_CONTEXT) return known;
-  const copy = full(value);
-  if (copy !== null) return copy;
-  if (known === null || value === null || typeof value !== "object") return known;
-  const { changed, removed } = value as { changed?: unknown; removed?: unknown };
+  if (!isChangeSet(value)) return full(value) ?? known;
+  if (known === null) return known;
+  const { changed, removed } = value;
   const next = new Map(known);
   for (const key of Array.isArray(removed) ? removed : [])
     if (typeof key === "string") next.delete(key);
