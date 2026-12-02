@@ -1095,11 +1095,16 @@ export const mailCursor = pgTable(
 /**
  * The events above `mail_cursor` whose recipients are in the outbox (ADR-0036), written with
  * those outbox rows in one transaction, so no event is queued twice. Per event, not one
- * position: an event can commit after one with a higher id was read (its transaction began
- * earlier), and it is still read then. Rows at or below the cursor are deleted.
+ * position: an event can commit after one with a higher id was read (its transaction took its
+ * id earlier), and it is still read then. Rows at or below the cursor are deleted.
  */
 export const mailScannedEvents = pgTable("mail_scanned_events", {
   eventId: bigint("event_id", { mode: "number" })
     .primaryKey()
     .references(() => proposalEvents.id, { onDelete: "cascade" }),
+  /**
+   * When the scan read it (the mail clock): a gap in the ids before it is passed a drop limit
+   * later.
+   */
+  readAt: timestamptz("read_at").notNull(),
 });

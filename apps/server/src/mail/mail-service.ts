@@ -199,7 +199,7 @@ export class MailService {
    * Reads the events after the cursor not read yet and queues one notification per recipient;
    * answers how many it queued. The first run only sets the cursor to the newest event: nothing
    * from before mail was configured is sent. An event older than the drop limit is skipped; the
-   * cursor moves over the read events past that limit at its front.
+   * cursor moves over the read events at its front, never over an id not yet visible.
    */
   async scan(): Promise<number> {
     const now = this.now();
@@ -242,7 +242,7 @@ export class MailService {
       let queued = 0;
       for (const event of events) {
         if (now.getTime() - event.at.getTime() < this.settleMs) continue;
-        await tx.insert(mailScannedEvents).values({ eventId: event.id });
+        await tx.insert(mailScannedEvents).values({ eventId: event.id, readAt: now });
         if (!(NOTIFYING_EVENTS as readonly string[]).includes(event.type)) continue;
         if (now.getTime() - event.at.getTime() > this.dropAfterMs) continue;
         for (const candidate of await candidatesOf(tx, event, event.proposal)) {
@@ -279,25 +279,23 @@ export class MailService {
           );
         }
       }
-      // The cursor moves over the read events past the drop limit at its front, in id order, and
-      // their read rows go. It stops at the first event that is unread (a later batch, or still
-      // in its settling time) or not yet past the limit, whatever comes after it. An event that
-      // commits later with an id below the new cursor is past the limit too, unless its
-      // transaction or that of the event after it ran about as long as the limit.
+      // The cursor moves over the read events at its front, in id order, and their read rows go.
+      // It stops at the first unread event (a later batch, or still settling) and at a gap in
+      // the ids: an id taken by a transaction that has not committed yet is invisible here, and
+      // its event must still be read. A gap is passed once the event after it was read a drop
+      // limit ago: an event committed after that began before it, and is past the limit itself.
       const cutoff = now.getTime() - this.dropAfterMs;
       const front = await tx
-        .select({
-          id: proposalEvents.id,
-          at: proposalEvents.at,
-          read: sql<boolean>`exists (select 1 from ${mailScannedEvents} where ${mailScannedEvents.eventId} = ${proposalEvents.id})`,
-        })
+        .select({ id: proposalEvents.id, readAt: mailScannedEvents.readAt })
         .from(proposalEvents)
+        .leftJoin(mailScannedEvents, eq(mailScannedEvents.eventId, proposalEvents.id))
         .where(gt(proposalEvents.id, cursor.lastEventId))
         .orderBy(asc(proposalEvents.id))
         .limit(BATCH);
       let last = cursor.lastEventId;
       for (const event of front) {
-        if (!event.read || event.at.getTime() >= cutoff) break;
+        if (event.readAt === null) break;
+        if (event.id !== last + 1 && event.readAt.getTime() >= cutoff) break;
         last = event.id;
       }
       if (last > cursor.lastEventId) {

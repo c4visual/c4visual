@@ -1,5 +1,5 @@
 {
-  "id": "0507afb2-8de3-4485-a811-400622f1eed8",
+  "id": "90b89953-ced2-4766-9f44-fa61107fbf05",
   "prevId": "a13794a8-7018-47f4-8dfc-a496f95a45d6",
   "version": "7",
   "dialect": "postgresql",
@@ -1945,6 +1945,12 @@
           "name": "event_id",
           "type": "bigint",
           "primaryKey": true,
+          "notNull": true
+        },
+        "read_at": {
+          "name": "read_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
           "notNull": true
         }
       },
