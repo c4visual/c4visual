@@ -282,7 +282,7 @@ pnpm --filter @c4visual/<pkg> <script>   # run a script in one package
 - CI runs `pnpm test` on four self-hosted runners that share one machine
   ([docs/process/ci-runner.md](docs/process/ci-runner.md), ADR-0020), for pull requests and `main`
   only: the server's tests in the job `server`, the rest in `verify`, each test step
-  capped at one runner's share of the machine (8 Vitest workers). A pull request tests only
+  capped at one runner's share of the machine (4 Vitest workers on GitHub-hosted runners). A pull request tests only
   the affected packages (`turbo --affected`) and skips server, docker and e2e when it changes only
   docs; `main` runs everything. Every test must finish well inside its timeout also when
   other jobs run beside it. A slow test does less work (lay out or boot once per file, one case per

@@ -219,7 +219,7 @@ jobs:
 
       - name: Test the server
         if: steps.scope.outputs.scope != 'affected' && steps.scope.outputs.scope != 'docs'
-        run: pnpm turbo run test --filter=@c4visual/server -- --maxWorkers=8
+        run: pnpm turbo run test --filter=@c4visual/server -- --maxWorkers=4
 
       # Scope `affected`: only when the PR changes the server or a package it depends on; otherwise
       # turbo finds no task to run and the step ends green. When the PR changes a file outside the
@@ -229,11 +229,11 @@ jobs:
         if: steps.scope.outputs.scope == 'affected' && !contains(steps.scope.outputs.filter, '--filter=@c4visual/server')
         env:
           TURBO_SCM_BASE: ${{ steps.scope.outputs.base }}
-        run: pnpm turbo run test --affected --filter=@c4visual/server -- --maxWorkers=8
+        run: pnpm turbo run test --affected --filter=@c4visual/server -- --maxWorkers=4
 
       - name: Test the server if the pull request changes a file its tests read
         if: steps.scope.outputs.scope == 'affected' && contains(steps.scope.outputs.filter, '--filter=@c4visual/server')
-        run: pnpm turbo run test --filter=@c4visual/server -- --maxWorkers=8
+        run: pnpm turbo run test --filter=@c4visual/server -- --maxWorkers=4
 
   # The deployment (ADR-0001): builds the image from the Dockerfile (the runner's Docker daemon
   # keeps the layer cache), starts compose.yaml and checks health, the web app, login, upload, MCP,
