@@ -129,20 +129,28 @@ function atBatchIndex(error: unknown, index: number): unknown {
   return error;
 }
 /**
- * A participant's correction (`correct`) never names a step of a process with a diagram: its step
- * names are the diagram's labels, and a name in the DSL would win over the drawing from then on
- * (the agent's batches refuse the same through `drawnDiagramRefusal`). `stored`: the operations
- * before the correction, so the refusal's `index` is the operation's place in the intent.
+ * A participant's correction (`correct`) never names a step of a process whose diagram was drawn
+ * before the interview: its step names are the diagram's labels, and a name in the DSL would win
+ * over the drawing from then on (the agent's batches refuse a differing one through
+ * `drawnDiagramRefusal`). A diagram this interview generated follows its DSL steps. `before`: the
+ * content the correction was planned on, so the refusal's `index` is the operation's place in the
+ * intent.
  */
 function drawnStepNames(
   operations: readonly InterviewOperation[],
   planned: PlannedInterviewDraft,
-  stored: number,
+  before: InterviewSessionContent,
 ): void {
+  const stored = before.operations.length;
+  const generated = new Set(planned.content.draft?.processes.map((binding) => binding.process));
   for (const [index, operation] of operations.entries()) {
     if (operation.op !== "linkStep" || operation.name === undefined) continue;
     const process = planned.compiled.model.elements[operation.process];
-    if (process?.kind === "process" && process.bpmnFile !== undefined)
+    if (
+      process?.kind === "process" &&
+      process.bpmnFile !== undefined &&
+      !generated.has(process.key)
+    )
       throw new ApiProblem(
         "invalid_edit",
         "The step names of a process with a diagram are its diagram's labels",
@@ -490,11 +498,7 @@ export class InterviewDraftService {
           ? await this.planOpenPoints(snapshot, check, change, signal)
           : await this.plan(snapshot, check, change, signal);
     if ("operations" in change)
-      drawnStepNames(
-        change.operations,
-        planned,
-        requireSession(snapshot).content.operations.length,
-      );
+      drawnStepNames(change.operations, planned, requireSession(snapshot).content);
     await check();
     if (signal?.aborted) throw conflict("interrupted");
     cursor.fence = await this.options.sessions.publishTurn(

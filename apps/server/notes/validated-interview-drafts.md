@@ -46,7 +46,7 @@ its `addProcess` is earlier intent). An edit of a drawn process in a batch (`lin
 again (that would declare it twice): its drawn segment goes, the operation changes the DSL process
 (`setLanePerformer` becomes a `linkStep` performer of each step its lane's performer performs, and a lane the DSL declares itself takes the new performer too, so the redrawn diagram keeps that one lane; a lane reassigned again in the same batch moves the steps of the performer it has by then) and
 the diagram is drawn anew, appended, once the batch's operations are planned; a refusal names the
-batch operation that asked (`batchIndex`, also for a described process). A participant's correction (`correct`) never names a step of a process with a diagram (422 `invalid_edit`, `unsupported_operation`, the operation's intent `index`): its step names are the diagram's labels, and a DSL name would win over the drawing. Refinement verifies the old binding,
+batch operation that asked (`batchIndex`, also for a described process). A participant's correction (`correct`) never names a step of a process whose diagram was drawn before the interview (422 `invalid_edit`, `unsupported_operation`, the operation's intent `index`), not even with the drawn label: its step names are the diagram's labels, and a DSL name would win over the drawing; a diagram the interview generated follows its DSL steps. Refinement verifies the old binding,
 regenerates from its original-base prefix, replaces that segment and reindexes later segments.
 Every unrelated/later manual operation and raw fallback text stays in active history. Superseded
 server-generated segments are replaced active intent, not an append-only audit log. An incompatible

@@ -19,6 +19,21 @@ withAgentFiles({
   }
 }
 `,
+  // A process of the department drawn before the interview, its step named by the diagram only.
+  "departments/sales/drawn.c4v": `department sales {
+  process drawn "Drawn" {
+    bpmn "drawn.bpmn"
+    step drawn_task {}
+  }
+}
+`,
+  "departments/sales/drawn.bpmn": `<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="drawn_defs" targetNamespace="https://example.invalid/bpmn">
+  <bpmn:process id="drawn_process" isExecutable="false">
+    <bpmn:task id="drawn_task" name="Drawn label" />
+  </bpmn:process>
+</bpmn:definitions>
+`,
   [SECRET]: `<?xml version="1.0" encoding="UTF-8"?>
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="defs" targetNamespace="https://example.invalid/bpmn">
   <bpmn:process id="secret_process" isExecutable="false">
@@ -154,4 +169,24 @@ test("a process whose diagram main already takes from another department shows n
   expect(preview.stepSequences["process:legacy"]).toBeUndefined();
   expect(response.body).not.toContain("OTHER_SECRET_TASK");
   expect(response.body).not.toContain("secret_flow");
+});
+
+test("a correction never names a step of a process drawn before the interview", async () => {
+  const before = await s.current();
+  // The drawn label itself too: in the DSL it would win over every later change of the drawing.
+  for (const name of ["Drawn label", "Another name"]) {
+    const named = await correction([
+      { op: "linkStep", process: "process:drawn", step: "drawn_task", name },
+    ]);
+    expect(named.statusCode, named.body).toBe(422);
+    expect(named.json()).toMatchObject({
+      code: "invalid_edit",
+      details: { index: 0, reason: "unsupported_operation", params: { op: "linkStep" } },
+    });
+    expect((await s.current()).content.operations).toEqual(before.content.operations);
+  }
+  const linked = await correction([
+    { op: "linkStep", process: "process:drawn", step: "drawn_task", system: "element:crm" },
+  ]);
+  expect(linked.statusCode, linked.body).toBe(200);
 });
