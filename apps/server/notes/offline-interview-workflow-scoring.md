@@ -20,7 +20,13 @@ builds that check. `checks.ownership` replays `setMaintainedBy` and the key-user
 on the base model (`replayMaintainedBy` with `baseModel`) and accepts a catalog path whose
 change is the department's own `maintainedBy` or ADR-0041 field change alone; it asks the server's own
 department check (`pathsOutsideDepartments` in `auth/permissions.ts`), never a copy of
-its rule, and `test/interview-ownership.test.ts` pins both to the same cases. The report version
+its rule, and `test/interview-ownership.test.ts` pins both to the same cases. The free-text
+share resolves a declaration without an explicit `id` (and an `addProcess` step without one) by the
+key the planner gave it: `replayDeclaredTargets` (`ai/eval/declared-targets.ts`) plans the batch's
+prefixes before and after it on the base, with the batch's generated diagrams, and passes the one
+added key to the scorer as `declaredTargets`, so a later rename or removal in the same draft never
+makes it unresolved; only without that key does the scorer match by name in the final model
+(`test/interview-declared-targets.test.ts`). The report version
 (`interview-workflow/5`, in `workflow-version.ts` so the CLI
 and the evaluator need no DB imports) changes with any check semantics. Later review commits do not
 replace the initial AI result. `ProposalService.verifyCompletedInterviewSubmission` exposes

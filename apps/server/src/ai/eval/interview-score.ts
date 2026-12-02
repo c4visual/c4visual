@@ -24,7 +24,7 @@ import {
   scoreFacts,
   stableOrder,
 } from "./score-matching.ts";
-import { scoreOperationShare } from "./score-operations.ts";
+import { type DeclaredTargets, scoreOperationShare } from "./score-operations.ts";
 
 /**
  * /6: the department's KPIs (`measures`) and reports (`reports`) with their business
@@ -147,6 +147,12 @@ export interface InterviewScoringInput {
   readonly actual: ScoringPopulation;
   /** Complete active intent AFTER replacements, never concatenated historical tool calls. */
   readonly activeOperations: readonly InterviewOperation[];
+  /**
+   * The keys of the id-less declarations among `activeOperations`, read where they were planned
+   * (`replayDeclaredTargets`). Without one, such a declaration is matched by name in the actual
+   * model.
+   */
+  readonly declaredTargets?: DeclaredTargets;
   /** Raw caller-provided measurements only; no provider/currency inference. */
   readonly measurements?: Readonly<
     Partial<
@@ -667,6 +673,7 @@ export function scoreInterview(input: InterviewScoringInput) {
       input.activeOperations,
       input.actual.compiled.model,
       input.department,
+      input.declaredTargets,
     ),
     evidence: { expected: orderedEvidence(input.expected), actual: orderedEvidence(input.actual) },
     measurements: Object.fromEntries(
