@@ -51,6 +51,43 @@ function highBits(value: number): number {
   return view.getUint32(4, true) & 0xfffffffc;
 }
 
+/** The array methods that call back once per element. */
+const ITERATING = [
+  "every",
+  "filter",
+  "find",
+  "findIndex",
+  "flatMap",
+  "forEach",
+  "map",
+  "reduce",
+  "some",
+];
+
+/** `run`'s result and how many callbacks of `ITERATING` array methods it ran. */
+function countingCallbacks<T>(run: () => T): { readonly result: T; readonly calls: number } {
+  const methods = Array.prototype as unknown as Record<string, (...args: unknown[]) => unknown>;
+  const originals = new Map(ITERATING.map((name) => [name, methods[name]]));
+  let calls = 0;
+  for (const [name, original] of originals) {
+    methods[name] = function (this: unknown, callback: unknown, ...rest: unknown[]) {
+      const counted = function (this: unknown, ...args: unknown[]) {
+        calls++;
+        return (callback as (...args: unknown[]) => unknown).apply(this, args);
+      };
+      return original?.call(this, counted, ...rest);
+    };
+  }
+  try {
+    const result = run();
+    return { result, calls };
+  } finally {
+    for (const [name, original] of originals) {
+      if (original !== undefined) methods[name] = original;
+    }
+  }
+}
+
 describe("readXls", () => {
   test("reads every cell record kind into the texts an .xlsx gives", () => {
     const records = [
@@ -274,6 +311,16 @@ describe("readXls", () => {
     const workbook = readXls(compoundFile("Workbook", apart));
     expect(workbook.sheets.map((entry) => entry.rows.length)).toEqual([300, 300]);
     expect(workbook.hiddenSheets).toEqual(["H"]);
+  });
+
+  test("the substream bounds of many sheets cost work in proportion to the sheets", () => {
+    // 1000 empty worksheets: looking up each one's next start in the whole list was 500 000
+    // comparisons; once sorted, it is one map lookup per sheet.
+    const sheets = Array.from({ length: 1000 }, (_, index) => ({ name: `S${index}`, records: [] }));
+    const data = xls(sheets);
+    const { result, calls } = countingCallbacks(() => readXls(data));
+    expect(result.sheets).toHaveLength(1000);
+    expect(calls).toBeLessThan(20 * 1000);
   });
 
   test("a password, Excel 5.0/95, a foreign compound file and damage are refused", () => {

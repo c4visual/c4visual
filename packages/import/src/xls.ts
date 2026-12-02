@@ -193,8 +193,11 @@ interface Globals {
   readonly sharedStrings: readonly string[];
   /** Where the globals substream ends: the sheets' substreams follow it. */
   readonly end: number;
-  /** Where every sheet's substream starts (any kind, hidden too), ascending. */
-  readonly starts: readonly number[];
+  /**
+   * Each sheet's substream start (any kind, hidden too) → the next sheet's start after it, where
+   * its substream must end (the last one's: none, the stream's end).
+   */
+  readonly nextStart: ReadonlyMap<number, number | undefined>;
 }
 
 /** The workbook globals substream: the worksheets (chart and macro sheets left out) and the SST. */
@@ -254,8 +257,14 @@ function readGlobals(stream: Uint8Array): Globals {
     hiddenSheets,
     sharedStrings,
     end,
-    starts: [...starts].sort((a, b) => a - b),
+    nextStart: nextStarts(starts),
   };
+}
+
+/** Each start → the next larger start (the largest: `undefined`), sorted once. */
+function nextStarts(starts: ReadonlySet<number>): Map<number, number | undefined> {
+  const sorted = [...starts].sort((a, b) => a - b);
+  return new Map(sorted.map((start, index) => [start, sorted[index + 1]]));
 }
 
 /** The SST: its unique strings, in order. The count is bounded by the bytes that hold them. */
@@ -285,7 +294,7 @@ const BIFF8_COLUMNS = 256;
  * One worksheet substream: its cell records by row and column, the rows in order (blank rows
  * dropped, as in `.xlsx`). Cells of embedded substreams (a chart's BOF … EOF) are not read.
  * The substream lies after the globals (`globals.end`) and ends before the next sheet's starts
- * (`globals.starts`), else the sheets overlap and the file is `unsupported_format`: each byte of
+ * (`globals.nextStart`), else the sheets overlap and the file is `unsupported_format`: each byte of
  * the stream is read for one sheet at most.
  */
 function readWorksheet(
@@ -295,7 +304,7 @@ function readWorksheet(
   budget: CellBudget,
 ): ImportSheet {
   const { sharedStrings } = globals;
-  const limit = globals.starts.find((start) => start > sheet.offset) ?? stream.byteLength;
+  const limit = globals.nextStart.get(sheet.offset) ?? stream.byteLength;
   const overlap = () => damaged("The sheets of the .xls file overlap");
   if (sheet.offset < globals.end) throw overlap();
   const bof = recordAt(stream, sheet.offset);
