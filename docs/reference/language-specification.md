@@ -187,7 +187,7 @@ departments/<id>/**/*.bpmn       BPMN 2.0 files of that department's processes
 - **File and folder names** must be ones every checkout can create, Windows and macOS included:
   no Windows device name (`con`, `prn`, `aux`, `nul`, `com1`–`com9`, `lpt1`–`lpt9`, in any
   letter case, also before an extension: `aux.c4v`), none of `< > " | ? *`, no dot or space at
-  the end of a name, and no two paths that differ only in upper and lower case
+  the end of a name, no name longer than 255 bytes in UTF-8, and no two paths that differ only in upper and lower case
   (`catalog/Actors.c4v` beside `catalog/actors.c4v`). Git for Windows refuses to check out a
   tree with such a name, and a case-insensitive file system keeps one file of two. A department
   folder is named after its id, so a department cannot be called `con` or `aux`. This is a rule
@@ -1407,8 +1407,9 @@ the message and `S` overwrites it. The drawn order only numbers the steps, so a 
 from a step with a higher number. A step without a system (by hand: `manual`, or no `system` yet)
 that writes `d` is passed through: it is never a writer, so the last system that wrote `d` before
 it hands over, and printing from one system, signing on paper and retyping into another is a
-handover between the two systems. When no step writes exactly `d`, a step that writes `d` at the
-other granularity counts in the same way: the master-data object of a group `d`, or a group of an
+handover between the two systems. When no step that writes exactly `d` reaches `S` (one on
+another branch does not count), a step that writes `d` at the other granularity counts in the same
+way: the master-data object of a group `d`, or a group of an
 object `d` (never a sibling group). Such a handover is approximate, and its interface must carry
 what was written or read (a group written and its object read: that group or the object). A step
 that no start event of its process reaches (see Reachability) and a process without BPMN follow

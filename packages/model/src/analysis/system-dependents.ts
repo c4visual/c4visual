@@ -392,13 +392,22 @@ export function compareDependents(
   const mark = (was: Iterable<LandscapeKey>, now: ReadonlySet<LandscapeKey> | undefined) =>
     scenarioMove(target, new Set(was), now, []);
 
-  const reports = dependents.reports.map((dependent) => {
-    const report = reportIn(after, dependent.report);
-    return {
-      ...dependent,
-      scenario: mark([target], report === undefined ? undefined : reportAnchors(after, report)),
-    };
-  });
+  /**
+   * A report's anchors in either kind, so a report that switches between a local tool and a
+   * system keeps the system it depends on: its tool's system and, off a local tool, its feeders.
+   */
+  const reportMark = (key: ReportKey) => {
+    const was = reportIn(before, key);
+    const now = reportIn(after, key);
+    return mark(
+      was === undefined ? [target] : anyReportAnchors(before, was),
+      now === undefined ? undefined : anyReportAnchors(after, now),
+    );
+  };
+  const reports = dependents.reports.map((dependent) => ({
+    ...dependent,
+    scenario: reportMark(dependent.report),
+  }));
   const measures = dependents.measures.map((dependent) => ({
     ...dependent,
     scenario: mark(
@@ -435,16 +444,10 @@ export function compareDependents(
     ...dependent,
     scenario: tableMove(before, after, target, dependent.table),
   }));
-  const localReports = dependents.localReports.map((dependent) => {
-    const report = reportIn(after, dependent.report);
-    return {
-      ...dependent,
-      scenario: mark(
-        localReportAnchors(before, reportIn(before, dependent.report) as Report).keys(),
-        report === undefined ? undefined : new Set(localReportAnchors(after, report).keys()),
-      ),
-    };
-  });
+  const localReports = dependents.localReports.map((dependent) => ({
+    ...dependent,
+    scenario: reportMark(dependent.report),
+  }));
 
   return {
     system: target,
@@ -787,6 +790,11 @@ function tableSignature(
 
 function reportAnchors(ctx: Context, report: Report): ReadonlySet<LandscapeKey> {
   return new Set(report.system === undefined ? [] : [systemOf(ctx.model, report.system)]);
+}
+
+/** Every system a report depends on: its tool's system and the systems feeding a local tool. */
+function anyReportAnchors(ctx: Context, report: Report): ReadonlySet<LandscapeKey> {
+  return new Set([...reportAnchors(ctx, report), ...localReportAnchors(ctx, report).keys()]);
 }
 
 /** The systems feeding a report's local tool and the interfaces that do (none off a local tool). */

@@ -450,7 +450,10 @@ describe("C4V-SYN-003 (spec §15)", () => {
   });
 
   test("letters outside the BMP count as one character of the word", () => {
-    expect(unknown(`actor a𝒜ü "A"`)).toEqual([[UNKNOWN_CHARACTER, "0:7", "𝒜ü", undefined]]);
+    // Deseret 𐐀 has no ASCII form, so there is no suggestion.
+    expect(unknown(`actor a𐐀ü "A"`)).toEqual([[UNKNOWN_CHARACTER, "0:7", "𐐀ü", undefined]]);
+    // A compatibility form outside the BMP reads as its plain letter (NFKC): 𝒜 is A.
+    expect(unknown(`actor a𝒜ü "A"`)).toEqual([[UNKNOWN_CHARACTER, "0:7", "𝒜ü", "aAue"]]);
   });
 
   test("unknown characters inside strings and comments are fine", () => {

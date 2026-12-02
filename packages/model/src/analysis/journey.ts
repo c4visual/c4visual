@@ -190,8 +190,8 @@ export interface JourneyStep {
  */
 export interface Handover {
   /**
-   * The data as `toStep` reads it. `fromStep` writes exactly this key, or, when no step does, its
-   * master-data object or one of its groups.
+   * The data as `toStep` reads it. `fromStep` writes exactly this key, or, when no step that
+   * writes exactly this key reaches `toStep`, its master-data object or one of its groups.
    */
   readonly data: DataKey;
   /** Position of the writing step in `ProcessJourney.steps`; after `toIndex` over a loop or pool. */
@@ -246,9 +246,9 @@ export interface ProcessJourney {
  * `manual`, or a chain of such interfaces through intermediate systems, carries the data
  * (`carryingInterfaces`). Steps without a system (by hand) neither hand over nor receive data: as
  * writers they are passed through, so the last system that wrote `d` before them hands over.
- * `W` writes exactly `d`, else, when no step does, the object of a read group or a group of
- * a read object (`reachingWriters`); an interface then has to carry what was written or read, not
- * a sibling group. Reads without such a writer are not handovers (see C4V-PR-005). The steps keep
+ * `W` writes exactly `d`, else, when no step that does reaches `S`, the object of a read group or
+ * a group of a read object (`reachingWriters`); an interface then has to carry what was written or
+ * read, not a sibling group. Reads without such a writer are not handovers (see C4V-PR-005). The steps keep
  * the order of `sequence` (the drawn order).
  */
 export function processJourney(
@@ -331,9 +331,10 @@ export function sequenceOf(
  *
  * - **A step without a system is passed through** (by hand: print, sign, carry over): it
  *   never is a writer, so the last step with a system that wrote the data before it hands over.
- * - **Another granularity, only when no step writes exactly `data`** (`related`, from
- *   `relatedData(model)`): the same search again for a step that writes the object of a read
- *   group or a group of a read object. Without `related` only exact writers count.
+ * - **Another granularity, only when no step that writes exactly `data` reaches the step**
+ *   (`related`, from `relatedData(model)`; an exact writer on another branch does not count): the
+ *   same search again for a step that writes the object of a read group or a group of a read
+ *   object. Without `related` only exact writers count.
  */
 export function reachingWriters(
   steps: readonly JourneyStep[],
@@ -442,6 +443,8 @@ interface Route {
 }
 
 function interfaceRoutes(model: CompanyModel): ReadonlyMap<InterfaceKey, Route> {
+  const cached = ROUTES.get(model);
+  if (cached !== undefined) return cached;
   const routes = new Map<InterfaceKey, Route>();
   for (const element of elementsOfKind(model, "interface")) {
     const ends = [element.source, element.middleware, element.target].filter(
@@ -449,8 +452,19 @@ function interfaceRoutes(model: CompanyModel): ReadonlyMap<InterfaceKey, Route> 
     );
     routes.set(element.key, { interface: element, path: ends.map((key) => systemOf(model, key)) });
   }
+  ROUTES.set(model, routes);
   return routes;
 }
+
+/**
+ * The interface routes per model object, built on the first journey of a model: the process
+ * rules (C4V-PR-003, C4V-PR-005) ask for one journey per process, so a compile builds them once,
+ * not once per process. A model is never changed after its merge, so the cache cannot go stale.
+ */
+const ROUTES = new WeakMap<CompanyModel, ReadonlyMap<InterfaceKey, Route>>();
+
+/** `relatedData` per model object, for the same reason as {@link ROUTES}. */
+const RELATED = new WeakMap<CompanyModel, (data: DataKey) => readonly DataKey[]>();
 
 /**
  * The interfaces that carry one of the keys `carried` from system `from` to system `to` (spec
@@ -552,11 +566,14 @@ function interfaceChain(
  * Per data key, the key plus what stands for it at the other granularity (spec §13): the
  * master-data object of a group, or the groups of an object, never a sibling group. An interface
  * may carry any of them, and a step writing one of the others hands the data over when no step
- * writes exactly the key (`reachingWriters`). The groups are indexed once per model on first use.
+ * that writes exactly the key reaches the reader (`reachingWriters`). The groups are indexed once per model on first use,
+ * and every call for the same model object answers the same function.
  */
 export function relatedData(model: CompanyModel): (data: DataKey) => readonly DataKey[] {
+  const cached = RELATED.get(model);
+  if (cached !== undefined) return cached;
   let groupsOf: Map<DataKey, DataKey[]> | undefined;
-  return (data) => {
+  const related = (data: DataKey): readonly DataKey[] => {
     const element = model.elements[data];
     if (element?.kind === "attributeGroup") return [data, element.parent];
     if (element?.kind !== "masterData") return [data];
@@ -570,6 +587,8 @@ export function relatedData(model: CompanyModel): (data: DataKey) => readonly Da
     }
     return [data, ...(groupsOf.get(data) ?? [])];
   };
+  RELATED.set(model, related);
+  return related;
 }
 
 function uniqueSorted<K extends DataKey | InterfaceKey | LandscapeKey>(keys: readonly K[]): K[] {

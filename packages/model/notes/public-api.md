@@ -263,10 +263,19 @@ change there is deliberate and updates this section.
   values, planned }`) from the model `input` to the model `output`: `a -> b` then `b -> c` is
   `a -> c`, a key renamed back is left out, and a chain with a commit that was not `planned`
   (a client named its renamed keys) counts only when `renamedKeysProblem` accepts it; a planned
-  chain maps when `from` is gone and `to` declared after (a `mapLocal`).
-  `composeRenames(backward, forward, before, after)`: the renames between two diverged sides of a
-  merge base (each `before` key back to its merge-base key, then forward), only the pairs `diff`
-  applies (old key in `before`, new key only in `after`), sorted by the old key.
+  chain maps when `from` is gone and `to` declared after. A map (a planned pair onto a key some
+  element has at that commit: a `mapLocal`) renames nothing: its target keeps its own chain (a
+  later rename of the target still counts), and the map is neither owner context nor a competitor
+  in the injectivity check; the mapped chain then moves with its target and maps when only planned
+  commits moved it or the target's own chain maps onto the same key.
+  `composeRenames(backward, forward, before, after, mergeBase)`: the renames between two diverged
+  sides of a merge base (each `before` key back to its merge-base key, then forward), only the
+  pairs `diff` applies (old key in `before`, new key in `after`, as `diff` applies them below),
+  sorted by the old key. A backward pair whose `before` key `mergeBase` declares is a map and is
+  never undone, and of several backward pairs onto one `before` key (a local mapped onto `erp`,
+  then `erp` renamed to `sap`) only the one whose merge-base element is as `local` as the `before`
+  one is undone (none when that singles out none). Histories that converge on one key (one side `a → x`, the other `b → x`, or chains
+  that meet) give `x → a` and `b → x` in both directions, so neither element reads as added.
 - **Models** (`model.ts`): `CompanyModel { elements }` indexes elements by key, typed per
   namespace (`elements["data:x"]` is `DataElement | undefined`). Keys may dangle after REF
   errors, so handle `undefined`. Iterate with `allElements` or `elementsOfKind(model, ...kinds)`
@@ -291,12 +300,16 @@ change there is deliberate and updates this section.
   `lpt1`-`lpt9`, `conin$`, `conout$` in any letter case, alone or before spaces and a `.`:
   `aux.c4v`, `COM1.bpmn`; `auxiliary`, `aux-2.bpmn` and `com10` are ordinary names), none of
   `< > " | ? *`, no dot or space at its end: what Git for Windows refuses at checkout
-  (`error: invalid path`, which empties the working tree of every clone there).
+  (`error: invalid path`, which empties the working tree of every clone there); and at most
+  `MAX_PATH_SEGMENT_BYTES` (255) UTF-8 bytes per name, the limit of ext4, XFS, APFS and (in UTF-16
+  units) NTFS, past which no clone checks the file out.
   `findCaseTwin(written, tree)` = the first written path that equals another path of the
-  resulting tree, or one of its folders, but for letter case (Unicode lower case of the NFC form),
+  resulting tree, or one of its folders, but for letter case (the NFC form with `ẞ` lowered to
+  `ß`, upper-cased, then lower-cased: `ſ`/`s`, `ı`/`i`, `µ`/`μ`, `ς`/`σ` are one name on NTFS and
+  APFS, and `Straße`, `STRAẞE`, `STRASSE` one name as APFS folds them),
   with that twin: `catalog/Actors.c4v` beside `catalog/actors.c4v`, `departments/Sales/…` beside
-  `departments/sales/…`; Windows and macOS check out one of the two. `caseFoldedPath(path)` (NFC +
-  lower case) is that comparison, exported for callers that derive a new path (the web app's
+  `departments/sales/…`; Windows and macOS check out one of the two. `caseFoldedPath(path)` is that
+  comparison, exported for callers that derive a new path (the web app's
   `newDiagramPath`, the engine's `draftDiagramPath`). Both judge only what a change
   **writes** (the upserts of `checkFileChanges`, an upload's workspace files, the added and
   modified paths of a push, the editor's new path, the server's commits): reads, deletes and the
@@ -324,8 +337,9 @@ change there is deliberate and updates this section.
   `TakenIds`: the id a planner gives a new declaration without one (the rules: `packages/dsl`
   CLAUDE.md, which re-exports it for its planners). Here, on `DSL_RESERVED_WORDS`, so the
   server's spreadsheet import (ADR-0032) suggests the same ids without the compiler.
-  `transliterate(text)` is its first step on its own (umlauts → `ae`, `ß` → `ss`, other accents
-  dropped, case and other characters kept): `dsl`'s C4V-SYN-003 suggestion.
+  `transliterate(text)` is its first step on its own (NFKC first, so decomposed umlauts, ligatures
+  such as `ﬁ` and fullwidth letters read as their plain letters; umlauts → `ae`, `ß` → `ss`, other
+  accents dropped, case and other characters kept): `dsl`'s C4V-SYN-003 suggestion.
 - **Edit operations** (`edit.ts`, ADR-0022): `EditOperation`, a closed union of plain JSON objects
   discriminated by `op`, one interface per variant (`SetDescription`, `EnsureDepartment`,
   `AddRole`, `UpdateRole`, `AddUsage`, `RemoveUsage`, `AddLocalSystem`, `AddLocalInterface`,
@@ -571,9 +585,11 @@ change there is deliberate and updates this section.
     `system` yet) is passed through, so the last system that wrote the data hands over and data
     written only by hand has no writer. With `related` (`relatedData(model)`, internal: a
     key plus its master-data object or its groups, never a sibling group) and no step writing
-    exactly `data`, the same search runs again for a step writing the object of a read group or a
-    group of a read object; `Handover.data` stays the key as read, and an interface then has to
-    carry what was written or read. `sequenceOf(context, process)` looks a
+    exactly `data` that reaches the reader (one on another branch does not count), the same search
+    runs again for a step writing the object of a read group or a group of a read object;
+    `Handover.data` stays the key as read, and an interface then has to carry what was written or
+    read. The interface routes and `relatedData` are built once per model object (a `WeakMap`), so
+    a journey per process (C4V-PR-003, C4V-PR-005, the views) does not rescan the model. `sequenceOf(context, process)` looks a
     process's sequence up in a `ProcessRuleContext` (= views' `ViewContext`, which an engine
     `CompileResult` is): the one lookup for the process rules and the journey view.
   - `capabilityCoverage(model)` → `CapabilityCoverage[]`: direct `supportedBy`/`processes`, the
@@ -597,8 +613,11 @@ change there is deliberate and updates this section.
   into one `ChangedElement` under the new key whose fields hold a `ValueChange` at `["key"]`
   (`before` the old key, `after` the new one) and its other field changes; the `id` (the key's last
   segment) is not reported again. A pair applies when its old key is in `before` and its new key
-  only in `after`; of pairs with one new key the first by old key counts. So a `mapLocal` onto an
-  existing element and a swap stay removals and changes. The old element is consumed: an element
+  only in `after`, or in `before` too when an applied pair renames that key away (its old element
+  is consumed: converging histories, applied until none is added); of pairs with one new key (a
+  map onto an element renamed too) the one whose old element is as `local` as the new one counts,
+  else the first by old key. So a `mapLocal`
+  onto an existing element and a swap stay removals and changes. The old element is consumed: an element
   `after` declares under the old key again is added. A reference that only follows an applied
   rename is no change: a typed reference field whose `before` value, each renamed old key
   replaced by its new key, equals its `after` value. The fields it covers (`ELEMENT_REFERENCES`,
