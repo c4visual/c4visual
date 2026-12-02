@@ -66,7 +66,9 @@
   `tileMinWidth`: a name in two lines with every word whole, a bucket line, a line's label, plus
   12 px insets per level); every card fills its parent's content. Fewer columns than domains:
   `flowColumns` splits the domains in order into the columns, the tallest as low as it can be
-  (a linear partition, the earlier columns taking as many as that allows). Spacing: 24 px padding,
+  (a linear partition, the earlier columns taking as many as that allows); the plan weighs every
+  count by its tallest column from one partition table (`tallestColumns`, about n³/6 steps for n
+  domains, not a flow per count). Spacing: 24 px padding,
   32 px between columns and between domains in a column, 12 px between cards, the compound
   insets of `CAPABILITY_INSET`. Heights from `tileHeight` (a two-line name 18 px more). There are no
   heatmap rows. `test/capability-columns.test.ts` (hand-built maps and
