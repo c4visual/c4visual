@@ -367,6 +367,7 @@ describe("the dialog", () => {
     expect(sent.proposals).toEqual([
       {
         source: "operations",
+        requestId: expect.any(String),
         title: "Prozess „Reklamation“ in Vertrieb anlegen und 1 weitere Änderung",
         target: "main",
         base: BASE_COMMIT,
@@ -451,6 +452,7 @@ describe("the dialog", () => {
     expect(sent.proposals).toEqual([
       {
         source: "operations",
+        requestId: expect.any(String),
         title:
           "Prozess „Reklamation“ in Vertrieb anlegen, mit den Schritten Reklamation erfassen, Ware prüfen",
         target: "main",

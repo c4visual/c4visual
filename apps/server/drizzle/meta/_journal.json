@@ -281,6 +281,13 @@
       "when": 1795890448837,
       "tag": "0039_interview_kpi_focus",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1796244425782,
+      "tag": "0040_proposal_request_id",
+      "breakpoints": true
     }
   ]
 }

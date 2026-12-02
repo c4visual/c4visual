@@ -456,3 +456,6 @@ adds the ID (made from the name, editable) and the files in Plex Mono. The texts
   Expert's commits of both paths on main and a scenario, who sees the button, the author's
   "Zum Vorschlag hinzufügen" and the Expert's commit on a proposal ref) and
   `test/edit-i18n.test.tsx`.
+
+Each new operation proposal submission gets a UUID `requestId`. **Erneut versuchen** sends the
+original request with the same ID, even if a preview has since refreshed.

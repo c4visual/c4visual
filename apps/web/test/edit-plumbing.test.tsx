@@ -213,6 +213,7 @@ describe("useEditSubmit", () => {
     expect(bodies).toEqual([
       {
         source: "operations",
+        requestId: expect.any(String),
         title: "Beschreibung von CRM ändern",
         target: "main",
         base: BASE_COMMIT,
@@ -409,6 +410,37 @@ describe("refusals at submit and lost answers", () => {
     );
     // The server planned on a head that moved: the preview shows that plan, not the older one.
     expect(calls(PREVIEW_URL)).toBe(2);
+  });
+
+  test("a lost response retries the same proposal request ID and body", async () => {
+    const sent: unknown[] = [];
+    const { result } = renderEdit((request) => {
+      if (request.url === PREVIEW_URL) return json(200, preview());
+      if (request.method === "POST" && request.url === PROPOSALS_URL) {
+        sent.push(request.body);
+        return sent.length === 1
+          ? json(502, { code: "internal_error", message: "lost response" })
+          : json(201, proposal(21));
+      }
+      return undefined;
+    });
+    await waitFor(() => expect(result.current.preview.state.status).toBe("ready"));
+    const state = ready(result.current.preview.state);
+    act(() =>
+      result.current.submit.submit({
+        kind: "propose",
+        operations: state.operations,
+        preview: state.preview,
+        title: "CRM",
+        suggested: "x",
+      }),
+    );
+    await waitFor(() => expect(result.current.submit.problem?.retry).toBe(true));
+    act(() => result.current.submit.retryProposal());
+    await waitFor(() => expect(result.current.submit.submitted?.kind).toBe("proposal"));
+    expect(sent).toHaveLength(2);
+    expect(sent[0]).toMatchObject({ requestId: expect.stringMatching(/^[0-9a-f-]{36}$/u) });
+    expect(sent[1]).toEqual(sent[0]);
   });
 
   test("a failed propose never shows another proposal with the same title as sent", async () => {

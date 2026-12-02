@@ -218,6 +218,7 @@ export type EditSubmitRequest =
   /** "Vorschlag senden", "Als Vorschlag speichern": `createProposal` from operations. */
   | {
       readonly kind: "propose";
+      readonly requestId?: string;
       readonly operations: readonly EditOperation[];
       readonly preview: EditPreview;
       /** The typed title; blank: `suggested`. */
@@ -272,6 +273,7 @@ async function send(
  */
 export function useEditSubmit(input: { readonly ref: string; readonly context: EditContext }): {
   readonly submit: (request: EditSubmitRequest) => void;
+  readonly retryProposal: () => void;
   readonly submitting: boolean;
   readonly submitted: EditSubmitted | undefined;
   readonly problem: EditProblem | undefined;
@@ -311,7 +313,14 @@ export function useEditSubmit(input: { readonly ref: string; readonly context: E
     [mutation.error, mutation.variables, context, ref],
   );
   return {
-    submit: mutation.mutate,
+    submit: (request) =>
+      mutation.mutate(
+        request.kind === "propose" ? { ...request, requestId: crypto.randomUUID() } : request,
+      ),
+    retryProposal: () => {
+      if (!mutation.isPending && mutation.variables?.kind === "propose")
+        mutation.mutate(mutation.variables);
+    },
     submitting: mutation.isPending,
     submitted: mutation.data,
     problem,

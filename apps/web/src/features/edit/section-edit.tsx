@@ -176,7 +176,11 @@ export function useSectionEdit(input: SectionEditInput): SectionEditState {
     submitting: submit.submitting ? sending : undefined,
     options,
     send,
-    retry: () => (submitProblem === undefined ? preview.retry() : send(sending)),
+    retry: () => {
+      if (submitProblem === undefined) preview.retry();
+      else if (sending === "propose") submit.retryProposal();
+      else send(sending);
+    },
     reset,
   };
 }

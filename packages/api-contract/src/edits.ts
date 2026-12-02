@@ -1483,6 +1483,7 @@ export type EditsChangedDetails = z.infer<typeof EditsChangedDetails>;
  */
 export const CreateOperationsProposalRequest = z.strictObject({
   source: z.literal("operations"),
+  requestId: z.uuid().optional(),
   title: ProposalTitle,
   target: WritableRef,
   base: CommitId,

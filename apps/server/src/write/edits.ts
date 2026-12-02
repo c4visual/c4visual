@@ -38,7 +38,11 @@ import { ApiProblem } from "../errors.ts";
 import type { ModelService, OverlayFile } from "../model/model-service.ts";
 import { elementChanges, previewNames } from "../model/preview-names.ts";
 import { scopeOf } from "../proposals/paths.ts";
-import type { ProposalService, StagedCompile } from "../proposals/proposal-service.ts";
+import type {
+  ProposalRequest,
+  ProposalService,
+  StagedCompile,
+} from "../proposals/proposal-service.ts";
 import { requireGate, type WriteGate, writeGate } from "./gate.ts";
 import {
   chosenFieldDepartment,
@@ -89,6 +93,7 @@ export interface CommitEditsInput extends PreviewEditsInput {
 }
 
 export interface ProposeOperationsInput extends EditActing {
+  readonly request?: ProposalRequest | undefined;
   /** The commit author: the user (or, the AI on the user's behalf). */
   readonly author: Signature;
   /** `main` or `scenario/<slug>`: the proposal's target. */
@@ -555,6 +560,10 @@ export async function proposeOperations(
   input: ProposeOperationsInput,
 ): Promise<ProposalSummary> {
   const { principal, transport, target } = input;
+  if (input.request !== undefined) {
+    const existing = await deps.proposals.proposalForRequest(principal.userId, input.request);
+    if (existing !== undefined) return existing;
+  }
   const extra = checkedExtras(input.extraChanges, deps.limits);
   const head = await deps.proposals.targetHeadFor(target, input.base);
   const plan = await planEdits(deps.models, head, input.operations, extra?.changes);
@@ -584,6 +593,7 @@ export async function proposeOperations(
     author: input.author,
     target,
     baseCommit: head,
+    request: input.request,
     title: input.title,
     description: input.note,
     origin: input.origin,

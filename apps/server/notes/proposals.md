@@ -611,3 +611,8 @@
   (a test pins both), and its review answers 404 `proposal_head_missing` until a bundle with the
   commit is restored. ADR-0023's startup reconcile names this closed-row case and the
   open-row cases with a branch, lettered (a) to (g) as in `reconcile()`'s doc comment.
+
+An operation proposal can reserve a request ID for its author before Git creates the proposal
+branch. A matching retry returns its summary after the creation event is stored. A different
+body or a request still being recorded returns a conflict. The reservation and body hash live
+on the proposal row. The operations, head and creation event are stored in one transaction.

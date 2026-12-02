@@ -293,7 +293,8 @@ function NewProcessBody(
     submit.submit(request);
   };
   const retry = () => {
-    if (submitProblem !== undefined && sent !== undefined) send(sent.kind);
+    if (submitProblem !== undefined && sent?.kind === "propose") submit.retryProposal();
+    else if (submitProblem !== undefined && sent !== undefined) send(sent.kind);
     else if (problem !== undefined && problem === filesProblem) void baseFiles.refetch();
     else preview.retry();
   };

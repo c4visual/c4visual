@@ -286,7 +286,11 @@ export function EditPanel(props: EditPanelProps) {
     setSending(kind);
     submit.submit(request);
   };
-  const retry = () => (submitProblem === undefined ? preview.retry() : send(sending));
+  const retry = () => {
+    if (submitProblem === undefined) preview.retry();
+    else if (sending === "propose") submit.retryProposal();
+    else send(sending);
+  };
 
   return (
     <section
