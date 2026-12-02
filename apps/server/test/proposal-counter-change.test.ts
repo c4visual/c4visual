@@ -263,5 +263,19 @@ describe("counter-change of a merged proposal", () => {
     const open = await preview(fixture, { cookie: fixture.expert.cookie }, 2);
     expect(open.status).toBe(409);
     expect(open.body).toMatchObject({ code: "proposal_open", details: { proposal: 2 } });
+
+    // The route's scope is propose alone; reading the merged proposal needs no read scope too.
+    const proposeOnly = await createApiToken(server.db, {
+      userId: fixture.expert.userId,
+      name: "propose",
+      scopes: ["propose"],
+      expiresInDays: 1,
+    });
+    const byProposeToken = await create(
+      fixture,
+      { title: "Per Token", expectedTargetHead: head },
+      { authorization: `Bearer ${proposeOnly.token}` },
+    );
+    expect(byProposeToken.status, JSON.stringify(byProposeToken.body)).toBe(201);
   });
 });

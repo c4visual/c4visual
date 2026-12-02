@@ -38,6 +38,15 @@ const LINE_BREAK = /[\r\n]/;
 /** The separator of a `C4visual-Renamed-Key` and a `C4visual-Moved-Path` value. */
 const ARROW = " -> ";
 
+/**
+ * A line git reads as the end of a commit message (its "scissors" line: the comment character,
+ * a space, then `------------------------ >8 ------------------------`): git's trailer parser,
+ * which `%(trailers)` uses, ignores everything from it on. Matched whatever comes before the
+ * space, so a configured comment character is covered too; a line that starts with whitespace
+ * never is one.
+ */
+const CUT_LINE = /^(?=\S).* -{24} >8 -{24}$/gm;
+
 function sortedPairs(pairs: Readonly<Record<string, string>>): [string, string][] {
   return Object.entries(pairs).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
 }
@@ -49,7 +58,9 @@ function sortedPairs(pairs: Readonly<Record<string, string>>): [string, string][
  * `C4visual-Moved-Path: <from> -> <to>` per recorded move, sorted by the path before. A
  * move whose path contains ` -> ` is left out, as its value could not be split again (it then
  * pairs by identical content only, as a push's move does). Trailing blank lines of `message` are
- * dropped first.
+ * dropped first, then a line of it that git would read as the end of the message (a cut line,
+ * {@link CUT_LINE}) is indented by one space: otherwise git would read the paragraph before it
+ * as the commit's trailers and never the app's.
  *
  * @throws Error if a renamed key or a moved path contains a line break (keys and checked paths
  * never do), or the proposal number is no positive integer.
@@ -84,7 +95,8 @@ export function withTrailers(message: string, trailers: CommitTrailers): string 
     if (from.includes(ARROW) || to.includes(ARROW)) continue;
     lines.push(`${MOVED_PATH_TRAILER}: ${from}${ARROW}${to}`);
   }
-  return `${message.replace(/\s+$/, "")}\n\n${lines.join("\n")}\n`;
+  const body = message.replace(/\s+$/, "").replace(CUT_LINE, " $&");
+  return `${body}\n\n${lines.join("\n")}\n`;
 }
 
 /** One commit's `C4visual-Moved-Path` values for {@link recordedMovesOf}, in message order. */

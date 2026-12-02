@@ -54,7 +54,7 @@ import { serializeError } from "./logging.ts";
 import { MailService } from "./mail/mail-service.ts";
 import type { MailTransport } from "./mail/transport.ts";
 import { type MirrorPush, MirrorService, mirroredAudit } from "./mirror/mirror-service.ts";
-import { databaseAppCommits } from "./model/app-commits.ts";
+import { databaseAppCommits, type RecordAppCommit } from "./model/app-commits.ts";
 import { COMPILE_CACHE_PRUNE_INTERVAL_MS, scheduleCachePrune } from "./model/cache-prune.ts";
 import type { CompareDiagramsFunction } from "./model/compare-diagrams.ts";
 import { CompileCache } from "./model/compile-cache.ts";
@@ -240,6 +240,11 @@ export interface AppDependencies {
    * events or make the record fail.
    */
   readonly recordAudit?: RecordAudit;
+  /**
+   * The port that records a commit the app wrote (`app_commits`). Default: the table
+   * (`databaseAppCommits`). Tests pass their own to hold the record back.
+   */
+  readonly recordAppCommit?: RecordAppCommit;
   /**
    * How often the audit log is pruned after the prune at startup. Default:
    * {@link AUDIT_PRUNE_INTERVAL_MS} (daily).
@@ -496,7 +501,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     applyOperations,
     compareDiagrams: deps.compareDiagrams ?? (compilePool ?? interviewPool).compareDiagrams,
     recordAudit,
-    recordAppCommit: databaseAppCommits(db),
+    recordAppCommit: deps.recordAppCommit ?? databaseAppCommits(db),
     log: app.log,
     // A public demo serves by id only the commits its content check verified (ADR-0037).
     ...(publicDemoCommits === null ? {} : { verifiedCommits: publicDemoCommits }),
