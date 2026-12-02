@@ -166,6 +166,9 @@ describe("fileListsTooLarge", () => {
       [ROUTES.previewEdits, { operations: [], changes: many }],
       [ROUTES.createProposal, { changes: one, extraChanges: many }],
       [ROUTES.createProposal, { source: "operations", changes: many }],
+      // An unknown body type counts nothing: the schema refuses it first (400).
+      [ROUTES.createProposal, { source: "bogus", changes: many, extraChanges: many }],
+      [ROUTES.commitToProposal, { source: 1, changes: many }],
       [ROUTES.stageUpload, { kind: "zip", data: "", files: unread(FILE_CHANGES_MAX + 1) }],
     ] as const) {
       expect(fileListsTooLarge(route, body, limits), route.path).toBeUndefined();

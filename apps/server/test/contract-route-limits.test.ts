@@ -40,6 +40,7 @@ beforeAll(async () => {
   );
   addContractRoute(app, API.previewEdits, never);
   addContractRoute(app, API.stageUpload, never, { fileLimits: limits });
+  addContractRoute(app, API.createProposal, never, { fileLimits: limits });
   addContractRoute(app, API.commitChanges, async () => ({ reached: true }) as never, {
     fileLimits: limits,
   });
@@ -155,6 +156,18 @@ describe("file entries over the configured limit", () => {
       files: new Array(FILE_CHANGES_MAX + 1).fill(0),
     });
     expect([response.statusCode, response.json().code]).toEqual([400, "bad_request"]);
+  });
+
+  test("an unknown proposal source is bad_request, whatever its lists hold", async () => {
+    const spy = vi.spyOn(API.createProposal.request.body, "safeParse");
+    const many = new Array(FILE_CHANGES_MAX + 1).fill("x");
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/v1/proposals",
+      payload: { source: "bogus", changes: { delete: many }, extraChanges: { delete: many } },
+    });
+    expect([response.statusCode, response.json().code]).toEqual([400, "bad_request"]);
+    expect(spy).toHaveBeenCalledOnce();
   });
 
   test("fileLimits on a route without file lists is refused when it is registered", () => {

@@ -20,11 +20,16 @@ function changeSetEntries(changes: unknown): number {
   return lengthOf(at(changes, "upsert")) + lengthOf(at(changes, "delete"));
 }
 
-/** `changes` of a change-set body, or `extraChanges` of an operations body (`source`). */
+/**
+ * `changes` of a change-set body (`source` left out or `"changes"`), or `extraChanges` of an
+ * operations body (`source: "operations"`). Another `source` is no body type of the route: it
+ * counts nothing, so the schema refuses it as `bad_request` before any size limit applies.
+ */
 function changesOrExtraChanges(body: unknown): number {
-  return changeSetEntries(
-    at(body, at(body, "source") === "operations" ? "extraChanges" : "changes"),
-  );
+  const source = at(body, "source");
+  if (source === "operations") return changeSetEntries(at(body, "extraChanges"));
+  if (source === undefined || source === "changes") return changeSetEntries(at(body, "changes"));
+  return 0;
 }
 
 function extraChanges(body: unknown): number {
