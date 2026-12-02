@@ -52,6 +52,7 @@ export const TEST_DATABASE = {
     "0018_interview_submissions",
     "0019_interview_submission_recovery",
     "0030_app_commits",
+    "0040_mail_scanned_events",
   ],
 } as const;
 
