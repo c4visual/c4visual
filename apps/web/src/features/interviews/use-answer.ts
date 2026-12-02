@@ -250,13 +250,16 @@ export function useInterviewAnswer(input: {
               setAttempt(null);
               setDraftStop(result.reason === "draft_queue_timeout" ? "waitEnded" : "queueFull");
             } else if (
-              !saved &&
+              saved === false &&
               result?.type === "complete" &&
               result.outcome === "stopped" &&
               result.reason === "refusal"
             ) {
               // The provider declined the answer before replying, and the server took it out of
               // the conversation: the text stays in the field to change and send as a new answer.
+              // Only a read that confirms the answer is not saved says so: after a failed read
+              // (`null`) a tool may already have changed the draft, so the generic recovery reads
+              // the state again before anything is offered for sending.
               attemptRef.current = null;
               setAttempt(null);
               setDraftStop("notTaken");

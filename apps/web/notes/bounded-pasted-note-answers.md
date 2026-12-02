@@ -34,7 +34,9 @@ preview's queue wait ran out) ends alike but shows state G (`draftStop: "waitEnd
 A `refusal` stop whose text the saved conversation does not hold (the provider declined the
 answer at once, and the server took it out of the conversation and the transcript) ends alike
 with `draftStop: "notTaken"` (`answerNotTaken*` texts): the text stays in the field to change and
-send as a new answer, with no discard dialog. A refusal whose answer was saved keeps state B.
+send as a new answer, with no discard dialog. Only a read that confirms the text is not saved
+leads there: a refusal whose answer was saved, or whose state read failed (a tool may already
+have changed the draft), keeps state B, which reads the state again first.
 Other stops before publication
 (`turn_limit`, `invalid_history`) keep the generic path. A known accepted stopped answer requires an
 explicit different-answer action; it is not blindly appended again. Token limits identify the
