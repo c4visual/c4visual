@@ -5576,6 +5576,12 @@
         "checkedAgainst": "Result checked against {{target}}, commit <commit>{{commit}}</commit>",
         "checking": "Checking …",
         "description": "{{target}} is merged into the proposal: one merge commit on <mono>{{ref}}</mono>, no rebase.",
+        "discard": {
+          "description": "The versions you chose and your edits in this dialog will be lost. When it opens again, it starts from the conflicts as git merged them.",
+          "discard": "Discard",
+          "keep": "Keep editing",
+          "title": "Discard your choices?"
+        },
         "editLabel": "Merged version of {{path}}",
         "files": "Files",
         "gate": "The update checks the result against {{target}} at <commit>{{commit}}</commit>; new errors prevent it.",

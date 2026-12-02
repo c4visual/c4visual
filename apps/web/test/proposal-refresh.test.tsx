@@ -583,6 +583,86 @@ describe("the conflict dialog (Experts)", () => {
     });
   });
 
+  test("Escape in the comparison stays there; with a changed choice Escape and a click outside ask first", async () => {
+    compare.mode = "unavailable";
+    const server = refreshServer({ review: conflicted() });
+    const { user } = await open(EXPERT, server);
+    const dialog = await openDialog(user);
+    const text = (await within(dialog).findByRole("textbox", {
+      name: `Zusammengeführte Fassung von ${INTERFACES}`,
+    })) as HTMLTextAreaElement;
+
+    // Escape in the textarea (Monaco's find or suggest list in the browser) keeps the dialog.
+    await user.click(text);
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("dialog", { name: "Vorschlag #10 aktualisieren" })).toBe(dialog);
+
+    await user.clear(text);
+    await user.type(text, RESOLVED.replaceAll("{", "{{"));
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog", { name: "Entscheidungen verwerfen?" })).toBeNull();
+
+    // Elsewhere in the dialog Escape asks: "Weiter bearbeiten" keeps the edit.
+    await user.click(within(dialog).getByRole("button", { name: "Fassung aus main" }));
+    await user.click(within(dialog).getByRole("button", { name: "Im Vergleich bearbeiten" }));
+    const again = within(dialog).getByRole("button", { name: "Fassung des Vorschlags" });
+    again.focus();
+    await user.keyboard("{Escape}");
+    const ask = await screen.findByRole("dialog", { name: "Entscheidungen verwerfen?" });
+    expect(document.activeElement).toBe(
+      within(ask).getByRole("button", { name: "Weiter bearbeiten" }),
+    );
+    await user.click(within(ask).getByRole("button", { name: "Weiter bearbeiten" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Entscheidungen verwerfen?" })).toBeNull(),
+    );
+    expect(
+      (
+        within(dialog).getByRole("textbox", {
+          name: `Zusammengeführte Fassung von ${INTERFACES}`,
+        }) as HTMLTextAreaElement
+      ).value,
+    ).toBe(RESOLVED);
+
+    // A click outside asks too.
+    const overlay = document.querySelector('[data-slot="dialog-overlay"]') as HTMLElement;
+    fireEvent.pointerDown(overlay);
+    fireEvent.pointerUp(overlay);
+    fireEvent.click(overlay);
+    const outside = await screen.findByRole("dialog", { name: "Entscheidungen verwerfen?" });
+    await user.click(within(outside).getByRole("button", { name: "Weiter bearbeiten" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Entscheidungen verwerfen?" })).toBeNull(),
+    );
+    expect(screen.getByRole("dialog", { name: "Vorschlag #10 aktualisieren" })).toBe(dialog);
+
+    // "Abbrechen" asks too; "Verwerfen" closes, and nothing was sent.
+    await user.click(within(dialog).getByRole("button", { name: "Abbrechen" }));
+    const discard = await screen.findByRole("dialog", { name: "Entscheidungen verwerfen?" });
+    await user.click(within(discard).getByRole("button", { name: "Verwerfen" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect([server.refreshes, server.writes]).toEqual([[], []]);
+  });
+
+  test("Escape without a changed choice closes at once; inside Monaco it stays", async () => {
+    compare.mode = "monaco";
+    const { user } = await open(EXPERT, refreshServer({ review: conflicted() }));
+    let dialog = await openDialog(user);
+    const stub = await within(dialog).findByTestId("monaco-stub");
+    fireEvent.keyDown(stub, { key: "Escape" });
+    expect(screen.getByRole("dialog", { name: "Vorschlag #10 aktualisieren" })).toBe(dialog);
+
+    within(dialog).getByRole("button", { name: "Abbrechen" }).focus();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    // Reopened: the same, Escape outside the comparison closes it.
+    dialog = await openDialog(user);
+    within(dialog).getByRole("button", { name: "Fassung aus main" }).focus();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
   test("a `.bpmn` only takes a side and waits for the choice (ADR-0025)", async () => {
     compare.mode = "unavailable";
     const server = refreshServer({

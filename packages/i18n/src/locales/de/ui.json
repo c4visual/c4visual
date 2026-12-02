@@ -5576,6 +5576,12 @@
         "checkedAgainst": "Ergebnis geprüft gegen {{target}}, Stand <commit>{{commit}}</commit>",
         "checking": "Wird geprüft …",
         "description": "{{target}} wird in den Vorschlag übernommen: ein Merge-Commit auf <mono>{{ref}}</mono>, kein Rebase.",
+        "discard": {
+          "description": "Ihre gewählten Fassungen und Bearbeitungen in diesem Dialog gehen verloren. Beim nächsten Öffnen beginnt er wieder bei den Konflikten, wie git sie zusammengeführt hat.",
+          "discard": "Verwerfen",
+          "keep": "Weiter bearbeiten",
+          "title": "Entscheidungen verwerfen?"
+        },
         "editLabel": "Zusammengeführte Fassung von {{path}}",
         "files": "Dateien",
         "gate": "Das Ergebnis wird beim Aktualisieren gegen {{target}}, Stand <commit>{{commit}}</commit> geprüft; neue Fehler verhindern es.",

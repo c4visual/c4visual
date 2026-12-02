@@ -83,6 +83,15 @@ ProposalKeyUser designs, docs/design/README.md "Prüfung". Texts: `proposals.ref
   mode (`editsInDialog`; `useActionNotice().setNotice(problem, onEdit)` for a proposal, whose
   `RefreshMergeAction` then also holds the dialog; `useScenarioRefresh().openDialog` in the fork
   notice and "Aktualisieren aus …"). `not-in-merge` reads as `proposals.refresh.problem.notInMerge`.
+- **Closing** (`RefreshDialog`): Escape whose target is in the comparison (`data-surface`,
+  `.monaco-editor`, Monaco's quick input and context views: `inEditor`) belongs to Monaco's find,
+  suggest, command and multi-cursor widgets or the textarea and never closes the dialog
+  (`onEscapeKeyDown`, `onInteractOutside` prevented there). Once a choice or a text differs from
+  how the dialog opened (`ResolveFlow`'s `initialStates`, a merged file's text against its
+  `merged`), "Abbrechen", Escape and a click outside ask first with the shared `LeaveDialog`
+  ("Entscheidungen verwerfen?", `proposals.refresh.dialog.discard.*`, "Weiter bearbeiten"
+  focused); without a change they close at once. A success or a refusal that reloads closes
+  without asking.
 - **Monaco when present, else a textarea** (`ConflictTextEditor`): the edit lazy-loads
   `conflict-compare-editor.tsx` (Monaco's diff editor: the target's version read-only on the
   left, the edited text on the right, always side by side, with the revert arrows of the hunk

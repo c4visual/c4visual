@@ -8,6 +8,7 @@ import type { Diagnostic } from "@c4visual/model";
 import { type QueryKey, type UseQueryOptions, useQuery } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
+import { LeaveDialog } from "../../components/leave-dialog";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { ApiRequestError } from "../../lib/api";
@@ -118,7 +119,10 @@ export interface RefreshSubject {
 export interface RefreshDialogProps {
   readonly subject: RefreshSubject;
   readonly open: boolean;
-  /** "Abbrechen", Esc, or a refusal that reloads the page. */
+  /**
+   * "Abbrechen", Esc or a click outside (after "Verwerfen" when a choice changed), or a refusal
+   * that reloads the page.
+   */
   readonly onClose: () => void;
   /** Sends the refresh; resolves with the refusal that stays in the dialog, if any. */
   readonly onRefresh: (send: RefreshSend) => Promise<RefreshProblem | undefined>;
@@ -155,18 +159,72 @@ export interface RefreshDialogProps {
  * "Ergebnis der Zusammenführung | Im Vergleich bearbeiten"; an edit is sent as a resolution of
  * that path and the gate checks the edited result again. Such a file stays in the list while it
  * is edited, also after its error is gone, and leaves its row among the other files.
+ *
+ * Escape inside the comparison belongs to Monaco (its find, suggest, command and multi-cursor
+ * widgets) or the textarea and never closes the dialog (`inEditor`). Once a choice or a text
+ * differs from how the dialog opened, "Abbrechen", Escape and a click outside ask first
+ * ("Entscheidungen verwerfen?", the shared `LeaveDialog`): closing drops them.
  */
 export function RefreshDialog(props: RefreshDialogProps) {
+  const { t } = useTranslation();
+  const [changed, setChanged] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const cancel = () => {
+    if (props.pending) return;
+    if (changed) setAsking(true);
+    else props.onClose();
+  };
   return (
-    <Dialog open={props.open} onOpenChange={(next) => !next && !props.pending && props.onClose()}>
-      <DialogContent className="flex max-h-[calc(100dvh-108px)] w-[1100px] flex-col">
-        {props.open && <RefreshDialogBody {...props} />}
-      </DialogContent>
-    </Dialog>
+    <>
+      <Dialog open={props.open} onOpenChange={(next) => !next && cancel()}>
+        <DialogContent
+          className="flex max-h-[calc(100dvh-108px)] w-[1100px] flex-col"
+          onEscapeKeyDown={(event) => {
+            if (inEditor(event.target)) event.preventDefault();
+          }}
+          onInteractOutside={(event) => {
+            if (inEditor(event.target)) event.preventDefault();
+          }}
+        >
+          {props.open && <RefreshDialogBody {...props} onCancel={cancel} onChanged={setChanged} />}
+        </DialogContent>
+      </Dialog>
+      <LeaveDialog
+        open={asking}
+        title={t("proposals.refresh.dialog.discard.title")}
+        description={t("proposals.refresh.dialog.discard.description")}
+        leaveLabel={t("proposals.refresh.dialog.discard.discard")}
+        keepLabel={t("proposals.refresh.dialog.discard.keep")}
+        keepFirst
+        onLeave={() => {
+          setAsking(false);
+          props.onClose();
+        }}
+        onKeep={() => setAsking(false)}
+      />
+    </>
   );
 }
 
-function RefreshDialogBody(props: RefreshDialogProps) {
+/**
+ * Where Escape and a pointer belong to the comparison, not to the dialog: the edit's box (Monaco
+ * or the textarea, `data-surface`) and Monaco's widgets.
+ */
+const EDITOR = "[data-surface], .monaco-editor, .quick-input-widget, .context-view";
+
+function inEditor(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest(EDITOR) !== null;
+}
+
+/** What the body adds to the dialog's props: its "Abbrechen" and whether a choice changed. */
+interface BodyProps extends RefreshDialogProps {
+  /** "Abbrechen": asks first when a choice or a text changed. */
+  readonly onCancel: () => void;
+  /** Whether a choice or a text differs from how the dialog opened. */
+  readonly onChanged: (changed: boolean) => void;
+}
+
+function RefreshDialogBody(props: BodyProps) {
   const { t } = useTranslation();
   const { subject } = props;
   const conflicts = useQuery(subject.conflicts);
@@ -205,7 +263,7 @@ function RefreshDialogBody(props: RefreshDialogProps) {
             : t("proposals.refresh.dialog.loading")}
         </p>
         <div className="flex flex-wrap justify-end gap-2 border-border border-t px-[18px] py-3">
-          <Button onClick={props.onClose}>{t("proposals.actions.cancel")}</Button>
+          <Button onClick={props.onCancel}>{t("proposals.actions.cancel")}</Button>
         </div>
       </>
     );
@@ -258,7 +316,7 @@ function DialogText(props: {
 }
 
 function ResolveFlow(
-  props: RefreshDialogProps & {
+  props: BodyProps & {
     readonly conflicts: RefreshConflicts;
     readonly reloadConflicts: () => void;
   },
@@ -267,7 +325,8 @@ function ResolveFlow(
   const { subject, conflicts } = props;
   const { target } = subject;
   const texts = SUBJECT_TEXTS[subject.kind];
-  const [states, setStates] = useState<ConflictStates>(() => initialStates(conflicts.conflicts));
+  const [initial] = useState<ConflictStates>(() => initialStates(conflicts.conflicts));
+  const [states, setStates] = useState<ConflictStates>(initial);
   // The non-conflicted files the blocking errors point to, and the paths the latest
   // preview offered.
   const [mergedFiles, setMergedFiles] = useState<MergedFileStates>({});
@@ -294,6 +353,18 @@ function ResolveFlow(
     setMergedFiles((current) => offerMergedFiles(current, editable));
     setOffered(editable.map((file) => file.path));
   }, [previewed]);
+  // Whether closing would drop work: a choice or a text that differs from how the dialog opened.
+  const changed =
+    Object.entries(states).some(
+      ([path, state]) =>
+        state.choice !== initial[path]?.choice || state.text !== initial[path]?.text,
+    ) || Object.values(mergedFiles).some((file) => file.text !== file.merged);
+  const onChanged = useRef(props.onChanged);
+  onChanged.current = props.onChanged;
+  useEffect(() => {
+    onChanged.current(changed);
+  }, [changed]);
+  useEffect(() => () => onChanged.current(false), []);
   const shownFiles = shownMergedFiles(mergedFiles, offered);
   const shownPaths = new Set(shownFiles);
   const sideOf = (path: string): MergedFileSide | undefined =>
@@ -488,7 +559,7 @@ function ResolveFlow(
         )}
       </div>
       <div className="flex flex-wrap justify-end gap-2 border-border border-t px-[18px] py-3">
-        <Button disabled={props.pending} onClick={props.onClose}>
+        <Button disabled={props.pending} onClick={props.onCancel}>
           {t("proposals.actions.cancel")}
         </Button>
         <Button
