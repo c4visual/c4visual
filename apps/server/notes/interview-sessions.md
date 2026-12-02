@@ -53,7 +53,10 @@ provider loop.
   issues. They exclude complete provider blocks, raw generated XML, operations, plan hash, lease
   hash and plaintext writer token. Only the writer acquisition response carries its token.
   Lifecycle responses use `Cache-Control: no-store`, including the token-bearing acquisition.
-  A final disclosure read follows availability and budget loading (no SQL follows it); ended states return `session:null` even
+  A final disclosure read follows availability and budget loading (no SQL follows it); the
+  budget is read only for a started status (`active`, `paused`, `confirmed`, `submitting`), so an
+  idle tab polling a not yet started or ended interview runs no budget query, and its largest
+  counted input is one lookup on the index `ai_budget_calls_interview_input`; ended states return `session:null` even
   when the owner has an ordinary architecture role or another invitation's read grant.
   `readForParticipant` also hides contents once a submitting lifetime ends, without changing
   that pending submission's recovery state or completed association. Internal `read` (without the

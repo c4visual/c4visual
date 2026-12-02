@@ -773,6 +773,8 @@ export const aiBudgetCalls = pgTable(
   },
   (table) => [
     index("ai_budget_calls_expiry").on(table.state, table.expiresAt),
+    // An interview's largest counted input (the budget state) is one index lookup, no scan.
+    index("ai_budget_calls_interview_input").on(table.interviewId, table.estimatedInputTokens),
     check("ai_budget_calls_state", sql`${table.state} in ('reserved', 'unknown', 'settled')`),
     check("ai_budget_calls_hash", sql`${table.requestHash} ~ '^[0-9a-f]{64}$'`),
     check(

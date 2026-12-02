@@ -6,7 +6,7 @@ import {
   InterviewSessionResponse,
   ROUTES,
 } from "@c4visual/api-contract";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, getTableName, sql, type Table } from "drizzle-orm";
 import { expect, test, vi } from "vitest";
 import { defaultAiSettings } from "../src/ai/defaults.ts";
 import { invitationGrantSource } from "../src/ai/invitations.ts";
@@ -594,6 +594,64 @@ test("the session response reads its budget before the final disclosure read, wh
     expect(InterviewSessionResponse.parse(response.json()).session?.budget).toBeDefined();
   } finally {
     disclosure.mockRestore();
+    selects.mockRestore();
+  }
+});
+
+test("a poll before the start and after the end runs no budget query; a started one does", async () => {
+  const { server, admin } = await setup();
+  const invitee = await person(server);
+  const id = (await invite(server, admin, invitee.userId)).json().invitation.id;
+  // The tables each `db.select(...).from(table)` reads; the session store's own transactions
+  // read through their `tx`, never through `db.select`.
+  const tables: string[] = [];
+  const select = server.db.select;
+  const selects = vi.spyOn(server.db, "select").mockImplementation(function (
+    this: typeof server.db,
+    ...args: Parameters<typeof server.db.select>
+  ) {
+    const builder = select.apply(this, args);
+    const from = builder.from.bind(builder);
+    Object.assign(builder, {
+      from: (table: Parameters<typeof from>[0]) => {
+        tables.push(getTableName(table as Table));
+        return from(table);
+      },
+    });
+    return builder;
+  } as typeof server.db.select);
+  // The budget's own queries; the month's usage is read by the availability too, so it counts
+  // one more read with the budget.
+  const BUDGET = ["ai_budget_calls", "ai_interview_usage"];
+  const poll = async () => {
+    tables.length = 0;
+    const response = await server.app.inject({
+      method: "GET",
+      url: `/api/v1/interviews/${id}`,
+      headers: { cookie: invitee.cookie },
+    });
+    expect(response.statusCode, response.body).toBe(200);
+    return {
+      budget: InterviewSessionResponse.parse(response.json()).session?.budget,
+      queried: tables.filter((table) => BUDGET.includes(table)).sort(),
+      months: tables.filter((table) => table === "ai_monthly_usage").length,
+    };
+  };
+  try {
+    expect(await poll()).toEqual({ budget: undefined, queried: [], months: 1 });
+    const begin = await server.app.inject({
+      method: "POST",
+      url: `/api/v1/interviews/${id}/begin`,
+      headers: { cookie: invitee.cookie },
+      payload: { noticeVersion: "5" },
+    });
+    expect(begin.statusCode, begin.body).toBe(200);
+    const started = await poll();
+    expect(started.budget).toBeDefined();
+    expect(started).toMatchObject({ queried: BUDGET, months: 2 });
+    expect((await cancel(server, admin, id)).statusCode).toBe(200);
+    expect(await poll()).toEqual({ budget: undefined, queried: [], months: 1 });
+  } finally {
     selects.mockRestore();
   }
 });
