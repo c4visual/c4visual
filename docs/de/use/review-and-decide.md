@@ -171,6 +171,12 @@ Meldet der Dialog **Die Konflikte haben sich geändert.**, hat inzwischen jemand
 **Konflikte neu laden** und erneut entscheiden. **Schon aktuell.** heißt, es gibt nichts mehr zu
 holen.
 
+Haben Sie im Dialog schon etwas entschieden oder bearbeitet, fragen **Abbrechen**, Esc und ein Klick
+neben den Dialog zuerst **Entscheidungen verwerfen?**; **Weiter bearbeiten** bleibt im Dialog. Esc im
+Vergleich selbst schließt nur dessen Suche oder Vorschlagsliste, nie den Dialog. Sind die
+bearbeiteten Fassungen größer, als der Server annimmt, nennt der Dialog die Grenze; ein neuer
+Versuch ändert daran nichts.
+
 ::: tip Zwei Vorschläge in derselben Datei
 Zwei Vorschläge, die an derselben Stelle einer Abteilungsdatei etwas ergänzen, geraten in Konflikt,
 sobald der erste übernommen ist. Das ist erwartet: Übernehmen Sie den ersten, aktualisieren Sie den

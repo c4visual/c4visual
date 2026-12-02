@@ -162,6 +162,11 @@ To resolve:
 When the dialog reports **The conflicts have changed.**, someone else updated meanwhile: **Reload
 the conflicts** and decide again. **Already up to date.** means there is nothing to bring in.
 
+Once you have chosen or edited something in the dialog, **Cancel**, Esc and a click beside the
+dialog ask **Discard your choices?** first; **Keep editing** stays in the dialog. Esc inside the
+comparison only closes its search or suggestion list, never the dialog. When the edited versions
+are larger than the server accepts, the dialog names the limit; trying again changes nothing.
+
 ::: tip Two proposals on the same file
 Two proposals that add to the same place of one department file conflict as soon as the first is
 merged. That is expected: merge the first, update the second, keep both additions.
