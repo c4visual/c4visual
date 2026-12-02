@@ -456,6 +456,56 @@ describe("composeRenames", () => {
     ).toEqual({});
   });
 
+  test("histories that converge on one key map each element back to its own original", () => {
+    const base = modelOf("element:a", "element:b");
+    // `before` renamed a to x, `after` renamed b to x: before's x is a, after's x is b.
+    const ab: RenamedKeys = { "element:a": "element:x" };
+    const bx: RenamedKeys = { "element:b": "element:x" };
+    expect(
+      composeRenames(
+        ab,
+        bx,
+        modelOf("element:x", "element:b"),
+        modelOf("element:a", "element:x"),
+        base,
+      ),
+    ).toEqual({ "element:b": "element:x", "element:x": "element:a" });
+    // The other direction.
+    expect(
+      composeRenames(
+        bx,
+        ab,
+        modelOf("element:a", "element:x"),
+        modelOf("element:x", "element:b"),
+        base,
+      ),
+    ).toEqual({ "element:a": "element:x", "element:x": "element:b" });
+    // Chains that meet: `before` a → x; `after` a → y and b → x.
+    const meeting: RenamedKeys = { "element:a": "element:y", "element:b": "element:x" };
+    expect(
+      composeRenames(
+        ab,
+        meeting,
+        modelOf("element:x", "element:b"),
+        modelOf("element:y", "element:x"),
+        base,
+      ),
+    ).toEqual({ "element:b": "element:x", "element:x": "element:y" });
+    expect(
+      composeRenames(
+        meeting,
+        ab,
+        modelOf("element:y", "element:x"),
+        modelOf("element:x", "element:b"),
+        base,
+      ),
+    ).toEqual({ "element:x": "element:b", "element:y": "element:x" });
+    // A swap without an anchor stays none.
+    expect(
+      composeRenames({}, { "element:a": "element:b", "element:b": "element:a" }, base, base, base),
+    ).toEqual({});
+  });
+
   test("never undoes a map: the merge base declared its target already", () => {
     // Merge base: erp and the local einkauf.tool. `before` (main) mapped the local onto erp;
     // `after` (the scenario) still declares it. The local is added, erp is no rename of it.

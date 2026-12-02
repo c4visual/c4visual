@@ -342,28 +342,42 @@ function sameList(a: readonly string[], b: readonly string[]): boolean {
 
 /**
  * The renames that apply, new key → old key: the pairs whose old key is in `before` and new key
- * only in `after`, for each new key the first by old key. Several old keys share a new key only
- * when a `mapLocal` maps a local onto an element that is renamed too (`renamedKeysOf`,
+ * only in `after`, then, until none is added, those whose new key `before` declares but an
+ * applied pair renames away (its old element is consumed: two histories that converge on one key,
+ * `composeRenames`). For each new key the first by old key counts. Several old keys share a new
+ * key when a `mapLocal` maps a local onto an element that is renamed too (`renamedKeysOf`,
  * `composeRenames`): then the pair whose old element is as `local` as the new one counts (the
- * rename of the target, not the map of the local onto it).
+ * rename of the target, not the map of the local onto it). A swap without such an anchor applies
+ * nothing.
  */
 function renamesOf(
   before: Readonly<Record<string, ModelElement | undefined>>,
   after: Readonly<Record<string, ModelElement | undefined>>,
   renamedKeys: RenamedKeys,
 ): Map<string, string> {
-  const renames = new Map<string, string>();
   const keepsLocal = (from: string, to: string) =>
     before[from]?.provenance.local === after[to]?.provenance.local;
-  const pairs = Object.entries(renamedKeys).sort(([a], [b]) => compareStrings(a, b));
-  for (const [from, to] of pairs) {
-    if (!declared(before, from) || !declared(after, to) || declared(before, to)) continue;
-    const chosen = renames.get(to);
-    if (chosen === undefined || (!keepsLocal(chosen, to) && keepsLocal(from, to))) {
+  const pairs = Object.entries(renamedKeys)
+    .sort(([a], [b]) => compareStrings(a, b))
+    .filter(([from, to]) => declared(before, from) && declared(after, to));
+  const renames = new Map<string, string>();
+  const consumed = new Set<string>();
+  for (;;) {
+    const eligible = new Map<string, string>();
+    for (const [from, to] of pairs) {
+      if (renames.has(to) || consumed.has(from)) continue;
+      if (declared(before, to) && !consumed.has(to)) continue;
+      const best = eligible.get(to);
+      if (best === undefined || (!keepsLocal(best, to) && keepsLocal(from, to))) {
+        eligible.set(to, from);
+      }
+    }
+    if (eligible.size === 0) return renames;
+    for (const [to, from] of eligible) {
       renames.set(to, from);
+      consumed.add(from);
     }
   }
-  return renames;
 }
 
 function declared(elements: Readonly<Record<string, ModelElement | undefined>>, key: string) {

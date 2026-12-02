@@ -861,6 +861,40 @@ function o2c(): ProcessOptions & { readonly steps: readonly StepSpec[] } {
 describe("renamed keys", () => {
   const RENAME = { renamedKeys: { "element:erp": "element:sap" } } as const;
 
+  test("histories converging on one key: both renames apply, nothing is added or removed", () => {
+    // before's x is the element after has under a; before's b is after's x.
+    const before = model(system("x", { name: "A" }), system("b", { name: "B" }));
+    const after = model(system("a", { name: "A" }), system("x", { name: "B" }));
+    const keyChange = (from: string, to: string) => ({
+      type: "value",
+      path: ["key"],
+      before: from,
+      after: to,
+    });
+    for (const [one, other] of [
+      [before, after],
+      [after, before],
+    ] as const) {
+      const renamedKeys: RenamedKeys =
+        one === before
+          ? { "element:b": "element:x", "element:x": "element:a" }
+          : { "element:a": "element:x", "element:x": "element:b" };
+      const result = diff(one, other, { renamedKeys });
+      expect(result.added).toEqual([]);
+      expect(result.removed).toEqual([]);
+      expect(result.changed.map((entry) => entry.fields)).toEqual(
+        one === before
+          ? [[keyChange("element:x", "element:a")], [keyChange("element:b", "element:x")]]
+          : [[keyChange("element:x", "element:b")], [keyChange("element:a", "element:x")]],
+      );
+    }
+    // A swap without an anchor applies nothing.
+    const swapped = diff(before, before, {
+      renamedKeys: { "element:b": "element:x", "element:x": "element:b" },
+    });
+    expect(swapped).toEqual({ added: [], removed: [], changed: [] });
+  });
+
   test("of a map and a rename onto one key, the rename of the target applies", () => {
     // A local mapped onto erp, and erp renamed to sap: both old keys end on sap.
     const before = model(

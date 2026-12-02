@@ -276,8 +276,9 @@ function genuineRenames(
 /**
  * The renames from `before` to `after` when `backward` renamed merge-base keys into `before` and
  * `forward` renamed merge-base keys into `after`: each `before` key back to its merge-base key,
- * then forward. A pair counts only when its old key is declared in `before` and its new key only
- * in `after` (as `diff` applies them). Sorted by the old key.
+ * then forward. A pair counts only when it applies as `diff` applies it (`applyingRenames`): its
+ * old key declared in `before`, its new key in `after` and not in `before`, unless an applying
+ * pair renames that key away. Sorted by the old key.
  *
  * A backward pair whose `before` key the merge base declared already is a map (`mapLocal`) and
  * cannot be undone: it is no rename of that key, so it is left out (else the catalog element it
@@ -301,11 +302,39 @@ export function composeRenames(
   for (const [origin, inAfter] of Object.entries(forward) as [string, string][]) {
     if (!renamedBack.has(origin) && !pairs.has(origin)) pairs.set(origin, inAfter);
   }
-  const applying = [...pairs]
-    .filter(
-      ([old, next]) =>
-        old !== next && declared(before, old) && declared(after, next) && !declared(before, next),
-    )
-    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-  return Object.fromEntries(applying) as RenamedKeys;
+  const candidates = [...pairs].filter(
+    ([old, next]) => old !== next && declared(before, old) && declared(after, next),
+  );
+  const applying = applyingRenames(candidates, (key) => declared(before, key));
+  return Object.fromEntries(
+    [...applying].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+  ) as RenamedKeys;
+}
+
+/**
+ * The pairs of `candidates` that apply as renames: those whose new key `before` lacks, then, until
+ * none is added, those whose new key `before` declares but an applying pair renames away (its old
+ * key is consumed). So two histories that converge on one key both apply: `a → x` on one side and
+ * `b → x` on the other compose to `x → a` and `b → x`, and the element `after` has under `x` is
+ * the one `before` has under `b`, not a new one. A swap without such an anchor (`a → b`, `b → a`)
+ * applies nothing. `diff` applies renames by the same rule (`renamesOf`).
+ */
+function applyingRenames(
+  candidates: Iterable<readonly [string, string]>,
+  declaredBefore: (key: string) => boolean,
+): Map<string, string> {
+  const pending = [...candidates];
+  const applying = new Map<string, string>();
+  const consumed = new Set<string>();
+  let added = true;
+  while (added) {
+    added = false;
+    for (const [old, next] of pending) {
+      if (applying.has(old) || (declaredBefore(next) && !consumed.has(next))) continue;
+      applying.set(old, next);
+      consumed.add(old);
+      added = true;
+    }
+  }
+  return applying;
 }

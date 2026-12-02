@@ -267,8 +267,10 @@ change there is deliberate and updates this section.
   commits moved it or the target's own chain maps onto the same key.
   `composeRenames(backward, forward, before, after, mergeBase)`: the renames between two diverged
   sides of a merge base (each `before` key back to its merge-base key, then forward), only the
-  pairs `diff` applies (old key in `before`, new key only in `after`), sorted by the old key. A
-  backward pair whose `before` key `mergeBase` declares is a map and is never undone.
+  pairs `diff` applies (old key in `before`, new key in `after`, as `diff` applies them below),
+  sorted by the old key. A backward pair whose `before` key `mergeBase` declares is a map and is
+  never undone. Histories that converge on one key (one side `a → x`, the other `b → x`, or chains
+  that meet) give `x → a` and `b → x` in both directions, so neither element reads as added.
 - **Models** (`model.ts`): `CompanyModel { elements }` indexes elements by key, typed per
   namespace (`elements["data:x"]` is `DataElement | undefined`). Keys may dangle after REF
   errors, so handle `undefined`. Iterate with `allElements` or `elementsOfKind(model, ...kinds)`
@@ -604,8 +606,10 @@ change there is deliberate and updates this section.
   into one `ChangedElement` under the new key whose fields hold a `ValueChange` at `["key"]`
   (`before` the old key, `after` the new one) and its other field changes; the `id` (the key's last
   segment) is not reported again. A pair applies when its old key is in `before` and its new key
-  only in `after`; of pairs with one new key (a map onto an element renamed too) the one whose
-  old element is as `local` as the new one counts, else the first by old key. So a `mapLocal`
+  only in `after`, or in `before` too when an applied pair renames that key away (its old element
+  is consumed: converging histories, applied until none is added); of pairs with one new key (a
+  map onto an element renamed too) the one whose old element is as `local` as the new one counts,
+  else the first by old key. So a `mapLocal`
   onto an existing element and a swap stay removals and changes. The old element is consumed: an element
   `after` declares under the old key again is added. A reference that only follows an applied
   rename is no change: a typed reference field whose `before` value, each renamed old key
