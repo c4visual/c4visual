@@ -196,10 +196,12 @@ export async function proposalMoves(
  * The commits the app wrote on a proposal branch, from its stored events: the `created` commit of
  * a proposal the app created (not one registered from a push, origin `git`, nor one made from a
  * scenario, origin `scenario`: its `created` commit is the scenario's head, whose commits the
- * `app_commits` tells apart, `appCommitsAmong`) and every `committed` commit whose origin is not
- * `git` (a push records its tip as `committed` with origin `git`). `plannedCommits` (the
- * `proposal_operations` rows) are the ones planned from edit operations. What
- * {@link proposalRenamedKeys} reads trailers from.
+ * `app_commits` tells apart, `appCommitsAmong`) and every `committed` commit whose origin is
+ * neither `git` (a push records its tip as `committed` with origin `git`) nor `scenario` (the
+ * scenario head "Vorschlag nachziehen" moved the proposal to: as for the `created` commit, the
+ * scenario's `app_commits` classifies it, a pushed commit as none, one planned from operations as
+ * planned). `plannedCommits` (the `proposal_operations` rows) are the ones planned from edit
+ * operations. What {@link proposalRenamedKeys} reads trailers from.
  */
 export function appCommitsOf(
   proposalOrigin: string,
@@ -214,7 +216,7 @@ export function appCommitsOf(
     const byApp =
       type === "created"
         ? proposalOrigin !== "git" && proposalOrigin !== "scenario"
-        : type === "committed" && data.origin !== "git";
+        : type === "committed" && data.origin !== "git" && data.origin !== "scenario";
     if (byApp) commits.set(commit, planned.has(commit));
   }
   return commits;

@@ -979,7 +979,10 @@
   moves (`appCommits`) add the scenario's app-written commits of `base..sourceHead`
   (`scenarioAppCommits`: the commits with trailers, then `appCommitsAmong` in
   `proposals/store.ts`, shared with the compare route); `appCommitsOf` skips the `created` commit
-  of a `scenario` proposal, the scenario's head, which may be a pushed commit. Tests:
+  of a `scenario` proposal, the scenario's head, which may be a pushed commit, and every
+  `committed` event of origin `scenario` (the head "Vorschlag nachziehen" moved to): only
+  `app_commits` classifies the scenario's commits, so a pushed one carries no renamed keys and a
+  planned one stays planned after a follow. Tests:
   `test/scenario-proposals.test.ts` (merge commit with the scenario kept, 409/422/404, re-created
   slug, 403s, rename counted once, crash then restart).
   `GET /api/v1/scenarios/:slug/proposal` (`scenarioProposal`, viewer, scope `read`, not

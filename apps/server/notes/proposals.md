@@ -489,7 +489,8 @@
     three checks keep it from hiding a new error:
     - Only the app's commits count (`appCommitsOf` of the `created` and `committed` events,
       `loadCommitEvents`, and of the operation batches, `loadOperationCommits`): a proposal
-      registered from a push (origin `git`) and a push's `committed` tip are no app commits. A push carries no renamed keys (ADR-0021, ADR-0024),
+      registered from a push (origin `git`), a push's `committed` tip and the scenario head a
+      follow moved to (origin `scenario`, classified by `app_commits` only) are no app commits. A push carries no renamed keys (ADR-0021, ADR-0024),
       whatever its commit messages say; findings on an element renamed by a push count as
       introduced.
     - An app commit carries a client's `renamedKeys` only after `renamedKeysProblem` of

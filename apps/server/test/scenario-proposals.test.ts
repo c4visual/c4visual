@@ -573,6 +573,57 @@ describe("POST /api/v1/scenarios/:slug/proposals", () => {
     UPLOAD_TIMEOUT,
   );
 
+  test(
+    "after 'Vorschlag nachziehen' a commit pushed to the scenario still carries no renamed keys",
+    async () => {
+      const { server, workspace } = await serverOn();
+      const { cookie } = await sessionFor(server, [{ role: "expert" }]);
+      const headers = { cookie };
+      const { main } = commits();
+      await createScenario(server.app, headers, "nachziehen", "main");
+      const added = await post(
+        server.app,
+        `/api/v1/refs/${encodeURIComponent("scenario/nachziehen")}/commits`,
+        headers,
+        {
+          expectedParent: main,
+          changes: { upsert: [{ path: "catalog/mes.c4v", content: system("mes", "MES") }] },
+          origin: "editor",
+        },
+      );
+      expect(added.status, JSON.stringify(added.body)).toBe(201);
+      const first = await headOf(server.app, "nachziehen");
+      const created = await propose(server.app, headers, "nachziehen");
+      expect(created.status, JSON.stringify(created.body)).toBe(201);
+      // A commit the app did not write (no `app_commits` row), its message naming a rename.
+      const pushed = await workspace.commit({
+        ref: "scenario/nachziehen",
+        expectedParent: first,
+        changes: { upsert: new Map([[SYSTEMS, system("sap", "SAP")]]) },
+        author: { name: "Fictional pusher", email: "pusher@example.invalid" },
+        message: RENAMED_BY_PUSH,
+      });
+      expect(pushed.status).toBe("committed");
+      const followed = await post(
+        server.app,
+        "/api/v1/scenarios/nachziehen/proposal/follow",
+        headers,
+        {
+          expectedHead: await headOf(server.app, "nachziehen"),
+          expectedProposalHead: first,
+        },
+      );
+      expect(followed.status, JSON.stringify(followed.body)).toBe(200);
+      const review = await reviewOf(server.app, cookie, created.body.number as number);
+      expect([keys(review.diff.added), keys(review.diff.removed)]).toEqual([
+        ["element:mes", "element:sap"],
+        ["element:erp"],
+      ]);
+      expect(review.diff.changed).toEqual([]);
+    },
+    UPLOAD_TIMEOUT,
+  );
+
   test("a crash between the row and the branch: the next start declines it and archives the scenario head", async () => {
     // The first server stops for good where git would create proposal/<n>.
     const { server, repoPath, workspace } = await serverOn(stoppingAtProposalBranch);

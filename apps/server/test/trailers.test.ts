@@ -195,6 +195,15 @@ describe("appCommitsOf", () => {
       ["f", false],
     ]);
   });
+
+  test("never the scenario head a follow moved to: app_commits classifies it (ADR-0023)", () => {
+    const events = [
+      { type: "created", data: { commit: "a" } },
+      { type: "committed", data: { commit: "b", origin: "scenario" } },
+      { type: "committed", data: { commit: "c", origin: "form" } },
+    ];
+    expect([...appCommitsOf("scenario", events, ["b", "c"])]).toEqual([["c", true]]);
+  });
 });
 
 describe("recordedMovesOf", () => {
