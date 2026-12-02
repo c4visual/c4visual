@@ -165,6 +165,8 @@ function readContent(xml: string, budget: CellBudget): WorkbookSheets {
   let rowNumber = 0;
   let rowRepeat = 1;
   let cells: string[] | undefined;
+  /** The row has a filled cell (also one not kept, past the row limit). */
+  let filled = false;
   let numeric = new Set<number>();
   let column = 0;
   let cell: CellState | undefined;
@@ -210,6 +212,7 @@ function readContent(xml: string, budget: CellBudget): WorkbookSheets {
           if (repeat === undefined) fail("invalid table:number-rows-repeated");
           rowRepeat = repeat ?? 1;
           cells = [];
+          filled = false;
           numeric = new Set();
           column = 0;
           return;
@@ -272,6 +275,9 @@ function readContent(xml: string, budget: CellBudget): WorkbookSheets {
           cell = undefined;
           if (text === "") return;
           if (column > MAX_COLUMN) fail("a filled cell lies right of column XFD");
+          filled = true;
+          // Past the row limit no row is kept: its repeated cells are not filled in.
+          if (rows === undefined || rows.full) return;
           while (cells.length < start) cells.push("");
           for (let at = start; at < column; at++) {
             cells[at] = text;
@@ -283,7 +289,7 @@ function readContent(xml: string, budget: CellBudget): WorkbookSheets {
           if (cells === undefined || rows === undefined) return;
           const first = rowNumber + 1;
           rowNumber += rowRepeat;
-          if (cells.length > 0) {
+          if (filled) {
             if (rowNumber > MAX_ROW) fail("a filled row lies below row 1048576");
             for (let number = first; number <= rowNumber && !rows.full; number++) {
               rows.add(number, [...cells], numeric);

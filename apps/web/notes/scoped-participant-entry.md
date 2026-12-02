@@ -20,7 +20,9 @@ instead of the conversation while AI is on; Begin sends `INTERVIEW_NOTICE_VERSIO
 (writer, resume). Continue first asks for a writer lease, paused sessions invoke
 resume, a busy lease stays read-only, takeover requires confirmation, and pause navigates back
 only after server acceptance. Tokens remain tab-local memory; heartbeat extends the lease only.
-Polling the server generation detects takeover. A failed/withdrawn read masks cached contents.
+Polling the server generation detects takeover. A non-terminal status comes from the session
+read (polled every 5 s, and the one that decides what the page draws), the metadata (every 10 s)
+only when the session has none; a terminal status from either masks the content. A failed/withdrawn read masks cached contents.
 The stored transcript is plain text. Bounded pasted-note answers use the real transport
 (below).
 
@@ -54,7 +56,9 @@ comment rendering/validation, offers no file/anchor/review actions, and removes 
 and reply text on closure/revocation. A reply does not reopen an interview.
 
 Unclassified heartbeat/network failures mean generic read-only/lost ownership, not another tab.
-The known private tab token may be explicitly reacquired without takeover; only a server-declined
+A failed lifecycle action (Continue, takeover, pause) drops the tab's token only when the server
+refused it (403, 409 `writer_lost`/`not_active`); a network error or a resume refused with
+`turn_running`/`replan_running` keeps it. The known private tab token may be explicitly reacquired without takeover; only a server-declined
 acquisition or newer generation establishes a different owner. If a focused writer action is
 removed, focus moves to the explanation; ordinary polling never steals focus while reading.
 Final session-read integration requires the exact-login/lifetime guard before merge.

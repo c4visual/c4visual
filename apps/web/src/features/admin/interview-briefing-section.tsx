@@ -27,8 +27,10 @@ import {
   briefingRequest,
   briefingUnchanged,
   readBriefingFile,
+  rebaseBriefingDraft,
 } from "./interview-briefing";
 import {
+  type BriefingWrite,
   interviewBriefingQuery,
   interviewBriefingVersionQuery,
   useWriteInterviewBriefing,
@@ -55,11 +57,17 @@ export function InterviewBriefingSection(props: { readonly onForbidden: () => vo
   useEffect(() => {
     if (forbidden) onForbidden();
   }, [forbidden, onForbidden]);
-  if (query.isPending)
+  // Once loaded, the form stays: a failed background reload (TanStack keeps the data) must not
+  // unmount it and drop the draft, which lives only in the form.
+  if (query.data !== undefined)
     return (
-      <Panel title={t("admin.aiSettings.briefing.title")} bodyClassName="p-[18px] text-sm">
-        <p role="status">{t("admin.aiSettings.briefing.loading")}</p>
-      </Panel>
+      <BriefingForm
+        data={query.data}
+        departments={departments}
+        onForbidden={props.onForbidden}
+        reloadFailed={query.isError}
+        onRetry={() => void query.refetch()}
+      />
     );
   if (query.isError)
     return (
@@ -72,7 +80,9 @@ export function InterviewBriefingSection(props: { readonly onForbidden: () => vo
       </Panel>
     );
   return (
-    <BriefingForm data={query.data} departments={departments} onForbidden={props.onForbidden} />
+    <Panel title={t("admin.aiSettings.briefing.title")} bodyClassName="p-[18px] text-sm">
+      <p role="status">{t("admin.aiSettings.briefing.loading")}</p>
+    </Panel>
   );
 }
 
@@ -82,10 +92,20 @@ function BriefingForm(props: {
   readonly data: InterviewBriefingResponse;
   readonly departments: readonly DepartmentChoice[] | undefined;
   readonly onForbidden: () => void;
+  /** A background reload failed; the form keeps the draft and offers another try. */
+  readonly reloadFailed: boolean;
+  readonly onRetry: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const { data } = props;
   const [draft, setDraft] = useState<BriefingDraft>(() => briefingDraft(data.current));
+  // The saved version the draft starts from. When it changes (a reload, a retry after a failed
+  // one, another admin's save), the untouched texts follow, so a save never writes old ones back.
+  const [loaded, setLoaded] = useState(data.current);
+  if (loaded !== data.current) {
+    setLoaded(data.current);
+    setDraft((old) => rebaseBriefingDraft(old, loaded, data.current));
+  }
   const [errors, setErrors] = useState<BriefingErrors>({ notes: {} });
   const [done, setDone] = useState<Done>();
   const [fileError, setFileError] = useState<BriefingFileError>();
@@ -95,8 +115,11 @@ function BriefingForm(props: {
   const id = useId();
   const file = useRef<HTMLInputElement>(null);
   const resetButton = useRef<HTMLButtonElement>(null);
+  const statusLine = useRef<HTMLSpanElement>(null);
   const number = new Intl.NumberFormat(i18n.resolvedLanguage);
   const pending = write.isPending;
+  /** Whether the last write failed and was a `kind` one: each action shows only its own error. */
+  const failed = (kind: BriefingWrite["kind"]) => write.isError && write.variables?.kind === kind;
   const errorText = (error: BriefingFieldError | undefined, max: number) =>
     error === undefined
       ? undefined
@@ -202,6 +225,12 @@ function BriefingForm(props: {
         }
         bodyClassName="flex flex-col gap-4 p-[18px]"
       >
+        {props.reloadFailed && (
+          <div className="flex flex-col items-start gap-3 text-sm">
+            <p role="alert">{t("admin.aiSettings.briefing.reloadError")}</p>
+            <Button onClick={props.onRetry}>{t("admin.aiSettings.retry")}</Button>
+          </div>
+        )}
         <div className="flex flex-col gap-2 text-sm text-text-2">
           <p>{t("admin.aiSettings.briefing.intro")}</p>
           <p>{t("admin.aiSettings.briefing.participants")}</p>
@@ -313,13 +342,20 @@ function BriefingForm(props: {
             ref={resetButton}
             disabled={pending || empty}
             onClick={() => {
-              write.reset();
+              // An earlier failed reset is not this one's; a failed save stays shown.
+              if (failed("reset")) write.reset();
               setConfirmReset(true);
             }}
           >
             {t("admin.aiSettings.briefing.reset")}
           </Button>
-          <span role="status" className="text-sm text-text-2">
+          {/* Takes the focus after a reset, when „Zurücksetzen“ has nothing left to reset. */}
+          <span
+            ref={statusLine}
+            role="status"
+            tabIndex={-1}
+            className="text-sm text-text-2 outline-none"
+          >
             {done === undefined
               ? ""
               : done === "saved"
@@ -329,7 +365,7 @@ function BriefingForm(props: {
                   : t("admin.aiSettings.briefing.restored", { version: done.restored })}
           </span>
         </div>
-        {write.isError && !confirmReset && viewing === undefined && (
+        {failed("save") && (
           <p role="alert" className="text-error-text text-sm">
             {t("admin.aiSettings.briefing.saveError")}
           </p>
@@ -359,7 +395,11 @@ function BriefingForm(props: {
           className="w-[520px]"
           onCloseAutoFocus={(event) => {
             event.preventDefault();
-            resetButton.current?.focus();
+            // After a reset the button is disabled (nothing left to reset): the status says what
+            // happened and takes the focus instead.
+            const button = resetButton.current;
+            if (button !== null && !button.disabled) button.focus();
+            else statusLine.current?.focus();
           }}
           onEscapeKeyDown={(event) => {
             if (pending) event.preventDefault();
@@ -374,7 +414,7 @@ function BriefingForm(props: {
               {t("admin.aiSettings.briefing.resetDescription")}
             </DialogDescription>
           </div>
-          {write.isError && (
+          {failed("reset") && (
             <div className="px-[18px] py-4">
               <DialogNote role="alert">{t("admin.aiSettings.briefing.saveError")}</DialogNote>
             </div>
@@ -404,10 +444,10 @@ function BriefingForm(props: {
         summary={data.versions.find((version) => version.version === viewing)}
         current={data.current?.version === viewing}
         pending={pending}
-        failed={write.isError}
+        failed={failed("restore")}
         onClose={() => {
           if (!pending) {
-            write.reset();
+            if (failed("restore")) write.reset();
             setViewing(undefined);
           }
         }}

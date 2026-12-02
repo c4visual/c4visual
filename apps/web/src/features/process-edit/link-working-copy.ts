@@ -138,7 +138,10 @@ export interface LinkWorkingCopy {
   readonly changedSteps: readonly string[];
   /** BPMN ids of the lanes whose performer differs from the loaded commit, sorted. */
   readonly changedLanes: readonly string[];
-  /** True while a change is applying. */
+  /**
+   * True while a change is applying, also while changes kept by `carry` wait for the next loaded
+   * commit's files: until they apply, they are unsaved work the links do not show yet.
+   */
   readonly applying: boolean;
   /**
    * The refused changes by step (the BPMN id of the step or lane, or the process key: the
@@ -180,7 +183,10 @@ export interface LinkWorkingCopy {
    * debounced like every update.
    */
   readonly drawing: (drawing: DrawingState) => void;
-  /** Back to the loaded commit ("Verwerfen"): drops every change, also those still applying. */
+  /**
+   * Back to the loaded commit ("Verwerfen"): drops every change, also those still applying or
+   * kept by `carry`.
+   */
   readonly reset: () => void;
   /** The loaded commit's files; `undefined` until they are there (and on a read-only page). */
   readonly loaded: FileSet | undefined;
@@ -423,7 +429,6 @@ export function useLinkWorkingCopy(options: UseLinkWorkingCopyOptions): LinkWork
     },
     [update],
   );
-  const reset = useCallback(() => clear(true), [clear]);
 
   // Another loaded commit starts a new working copy, of its files, with the drawing as it is: the
   // (re)load effect above sends it onto them.
@@ -616,14 +621,25 @@ export function useLinkWorkingCopy(options: UseLinkWorkingCopyOptions): LinkWork
     | undefined
   >(undefined);
   const carriedFrom = useRef<string | undefined>(undefined);
+  // Kept changes wait for the next commit's files: the page counts them as applying meanwhile, so
+  // it neither shows "nothing unsaved" nor follows the ref back while they are out of view.
+  const [carrying, setCarrying] = useState(false);
   const carry = useCallback(
     (bpmn: () => Promise<string | undefined>, saved: readonly EditOperation[] = []) => {
       const { batches } = current.current;
-      carried.current = { batches: batches.slice(savedBatches(batches, saved)), bpmn };
+      const rest = batches.slice(savedBatches(batches, saved));
+      carried.current = { batches: rest, bpmn };
       carriedFrom.current = commit;
+      setCarrying(rest.length > 0);
     },
     [commit],
   );
+  const reset = useCallback(() => {
+    carried.current = undefined;
+    carriedFrom.current = undefined;
+    setCarrying(false);
+    clear(true);
+  }, [clear]);
   useEffect(() => {
     const waiting = carried.current;
     if (waiting === undefined || workingFiles === undefined || carriedFrom.current === commit) {
@@ -631,6 +647,7 @@ export function useLinkWorkingCopy(options: UseLinkWorkingCopyOptions): LinkWork
     }
     carried.current = undefined;
     carriedFrom.current = undefined;
+    setCarrying(false);
     // Batch by batch, so a new tool and its link stay one apply, and an id the next commit has
     // taken meanwhile gets the planner's suggestion as on the first apply. One replay for all of
     // them: the batches after a new tool name it by the key it got (`ToolReplay`).
@@ -715,7 +732,7 @@ export function useLinkWorkingCopy(options: UseLinkWorkingCopyOptions): LinkWork
     changes,
     changedSteps,
     changedLanes,
-    applying: state.queued > 0,
+    applying: state.queued > 0 || carrying,
     refusals: state.refusals,
     pending: state.pending,
     pendingLanes: state.pendingLanes,

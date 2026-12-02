@@ -1403,7 +1403,8 @@ function readLayout(
 
 /**
  * How every edge looks at its two ends for `joinTrunks`, as the canvas and the export draw it:
- * its tone (error, risk or warning, manual, neutral), a removed comparison line's dashes, and its
+ * its tone (error, risk or warning, manual, neutral; a removed comparison line is neutral
+ * whatever its kind), a removed comparison line's dashes, and its
  * heads (a flow's kind, journey steps, both on a bidirectional flow, none on a bundle), turned to
  * the order of the route's points (`turned` edges run from their target).
  */
@@ -1411,13 +1412,15 @@ function trunkEnds(graph: ViewGraph, turned: ReadonlySet<string>): Map<string, T
   const ends = new Map<string, TrunkEnds>();
   for (const edge of graph.edges) {
     const tone =
-      edge.severity === "error"
-        ? "error"
-        : edge.kind === "handover" || edge.severity === "warning"
-          ? "warning"
-          : edge.status.includes("manual")
-            ? "info"
-            : "connector";
+      edge.change === "removed"
+        ? "connector"
+        : edge.severity === "error"
+          ? "error"
+          : edge.kind === "handover" || edge.severity === "warning"
+            ? "warning"
+            : edge.status.includes("manual")
+              ? "info"
+              : "connector";
     const look = `${tone}|${edge.change === "removed" ? "removed" : ""}`;
     const steps = (edge.details.steps?.length ?? 0) > 0;
     const arrow =

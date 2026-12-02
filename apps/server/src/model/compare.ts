@@ -228,5 +228,11 @@ async function comparedRenames(
   const base = mergeBase === to ? toSide : await deps.models.readCompiled(mergeBase);
   const forward = renamedKeysOf(toCommits, base.result.model, toSide.result.model);
   const backward = renamedKeysOf(fromCommits, base.result.model, fromSide.result.model);
-  return composeRenames(backward, forward, fromSide.result.model, toSide.result.model);
+  return composeRenames(
+    backward,
+    forward,
+    fromSide.result.model,
+    toSide.result.model,
+    base.result.model,
+  );
 }

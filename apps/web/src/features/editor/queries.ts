@@ -20,7 +20,8 @@ export function workspaceQuery(ref: string) {
 /**
  * The loaded commit's compile, from the server (`compiledQuery(<commit id>)`, immutable), as the
  * save dialog's gate and the diagnostics panel compare the working copy against it: `EMPTY_SIDE`
- * on an empty `main`, `undefined` while it loads, `failed` when it cannot be loaded.
+ * on an empty `main`, `undefined` while it loads, `failed` when it cannot be loaded (its first
+ * load failed; a failed refetch keeps the loaded side).
  */
 export function useBaseSide(base: string | null): {
   readonly side: CompiledSide | undefined;
@@ -28,5 +29,6 @@ export function useBaseSide(base: string | null): {
 } {
   const query = useQuery({ ...compiledQuery(base ?? ""), enabled: base !== null });
   if (base === null) return { side: EMPTY_SIDE, failed: false };
-  return { side: query.data, failed: query.isError };
+  // A refetch that fails keeps the side it had: only a first load counts as failed.
+  return { side: query.data, failed: query.isError && query.data === undefined };
 }

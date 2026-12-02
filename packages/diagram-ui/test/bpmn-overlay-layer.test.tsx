@@ -22,6 +22,9 @@ const TYPES = {
 
 type Kind = keyof typeof TYPES;
 
+/** The plane every fake element is drawn on. */
+const PLANE = { id: "Process_1" };
+
 function element(
   kind: Kind,
   id: string,
@@ -34,6 +37,8 @@ function element(
     type: types[types.length - 1] ?? "",
     ...box,
     ...(kind === "flow" ? { waypoints: [] } : {}),
+    // Drawn on a plane: only a plane's root has no parent.
+    parent: PLANE,
     businessObject: { name, $instanceOf: (type: string) => types.includes(type) },
   };
 }

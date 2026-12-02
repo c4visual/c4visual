@@ -27,6 +27,14 @@
   `blobSizes` (stored bytes, a tree and a missing id absent).
   `git-too-old` uses a runner that fakes `git version`; the
   `-z` parser's rename and file/directory kinds are unit-tested.
+- `test/merge-tree-renames.test.ts` builds one repository per file (`beforeAll`) with directory
+  renames and a moved `.bpmn`: a directory split and a collision (exit 1 without stages) become
+  `rename` conflicts on the files left behind, resolved by taking a side, in both merge
+  directions; a `.bpmn` moved and changed on one side, changed in place on the other is one
+  whole-file conflict at the new path (either side taken gives one whole version there), a
+  pure move against an in-place change merges cleanly, and of a `.bpmn` both sides moved to the
+  same path, one side's change merges cleanly while changes on both are a whole-file conflict;
+  the stage-less message and `diff-tree -M` parsers are unit-tested.
 - `test/git-transport.test.ts`: the config and environment allow-lists as unit tests; one
   repository per file (`beforeAll`) served by a minimal `node:http` relay
   (`test/git-http-relay.ts`) for a real clone over v0 and v2 (hidden refs not advertised), a push

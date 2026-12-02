@@ -9,6 +9,26 @@ function fromZip(entries: ReadonlyArray<readonly [string, string | Uint8Array]>,
   return extractUpload(UploadRequest.parse({ kind: "zip", data: zipBase64(entries) }), limits);
 }
 
+/**
+ * A zip (base64) with each central directory record changed by `patch`, which also gets the
+ * first record as it was.
+ */
+function patchDirectory(
+  base64: string,
+  patch: (record: DataView, index: number, first: DataView) => void,
+): string {
+  const bytes = Buffer.from(base64, "base64");
+  const original = Buffer.from(bytes);
+  let first: DataView | undefined;
+  let index = 0;
+  for (let offset = 0; offset + 46 <= bytes.length; offset++) {
+    if (bytes.readUInt32LE(offset) !== 0x02014b50) continue;
+    first ??= new DataView(original.buffer, original.byteOffset + offset, 46);
+    patch(new DataView(bytes.buffer, bytes.byteOffset + offset, 46), index++, first);
+  }
+  return bytes.toString("base64");
+}
+
 describe("extractUpload", () => {
   test("keeps workspace files and lists the rest as ignored, both sorted", () => {
     const extracted = fromZip([
@@ -60,6 +80,54 @@ describe("extractUpload", () => {
     expect(() => extractUpload(UploadRequest.parse({ kind: "zip", data }), LIMITS)).toThrow(
       expect.objectContaining({ code: "payload_too_large" }),
     );
+  });
+
+  test("refuses an entry larger than it declares instead of cutting it short", () => {
+    const text = "x".repeat(5000);
+    const data = patchDirectory(zipBase64([["catalog/a.c4v", text]]), (record) =>
+      record.setUint32(24, 10, true),
+    );
+    expect(() => extractUpload(UploadRequest.parse({ kind: "zip", data }), LIMITS)).toThrow(
+      expect.objectContaining({
+        code: "invalid_upload",
+        details: { reason: "invalid-zip", path: "catalog/a.c4v" },
+      }),
+    );
+  });
+
+  test("refuses records that share one entry's data, each declaring a small size", () => {
+    const honest = zipBase64([
+      ["catalog/a.c4v", new Uint8Array(1_000_000)],
+      ["catalog/b.c4v", "x"],
+    ]);
+    // Every record points at the first entry and declares 1 byte: within the limit as declared.
+    const data = patchDirectory(honest, (record, _index, first) => {
+      record.setUint32(42, 0, true);
+      record.setUint32(20, first.getUint32(20, true), true);
+      record.setUint32(24, 1, true);
+    });
+    expect(() => extractUpload(UploadRequest.parse({ kind: "zip", data }), LIMITS)).toThrow(
+      expect.objectContaining({ code: "invalid_upload", details: { reason: "invalid-zip" } }),
+    );
+  });
+
+  test("stops reading the zip's directory at the first file past the file count", () => {
+    const files = Array.from({ length: 12 }, (_, index) => [`docs/${index}.md`, "x"] as const);
+    // The last record points at the first entry's data: read to its end, the zip is unreadable.
+    const data = patchDirectory(zipBase64(files), (record, index, first) => {
+      if (index !== 11) return;
+      record.setUint32(42, first.getUint32(42, true), true);
+    });
+    expect(() => extractUpload(UploadRequest.parse({ kind: "zip", data }), LIMITS)).toThrow(
+      expect.objectContaining({
+        code: "payload_too_large",
+        details: expect.objectContaining({ limit: "maxFiles" }),
+      }),
+    );
+    // Folders do not count.
+    const folders = Array.from({ length: 12 }, (_, index) => [`docs/${index}/`, ""] as const);
+    const extracted = fromZip([["c4visual.json", WORKSPACE_CONFIG], ...folders]);
+    expect([...extracted.files.keys()]).toEqual(["c4visual.json"]);
   });
 
   test("does not count ignored files against the size limit, but against the file count", () => {

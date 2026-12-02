@@ -96,6 +96,20 @@ describe("C4V-PR-005 data read in a system that neither leads nor consumes it", 
     expect(reported(m)).toEqual(["s4 data:auftrag element:dms"]);
   });
 
+  test("a line (partOf): its header's origin creates it, an interface carrying the header carries it", () => {
+    const m = model(
+      ...["erp", "bi", "esb", "dms"].map((id) => system(id)),
+      transactionData("rechnung", { origin: "erp" }),
+      transactionData("rechnungsposition", { partOf: "rechnung" }),
+      iface("erp_bi", "erp", "bi", { carries: ["rechnung"], middleware: "esb" }),
+      process("p", {
+        department: "x",
+        steps: reading("rechnungsposition", "erp", "bi", "esb", "dms"),
+      }),
+    );
+    expect(reported(m)).toEqual(["s3 data:rechnungsposition element:dms"]);
+  });
+
   test("only reads without a preceding writer are checked", () => {
     const m = model(
       system("a"),

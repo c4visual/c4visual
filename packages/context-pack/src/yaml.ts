@@ -8,6 +8,9 @@
  * The same value gives the same bytes (invariant 2).
  */
 
+import type { SqlDialect } from "@c4visual/model";
+import { sqlStringLiteral } from "./sql";
+
 /** A value the writer writes: workspace text, a number, a flag, a token, a template or a node. */
 export type YamlValue =
   | string
@@ -60,12 +63,15 @@ export class YamlTemplate {
   }
 }
 
-/** A workspace code inside a template: `'…'` with `'` doubled and the Jinja openers escaped. */
+/**
+ * A workspace code inside a template: the dialect's string literal (`sqlStringLiteral`; `'`
+ * doubled in standard SQL) with the Jinja openers escaped.
+ */
 export class SqlLiteral {
   readonly text: string;
 
-  constructor(value: string) {
-    this.text = `'${escapeJinja(value.replaceAll("'", "''"))}'`;
+  constructor(value: string, dialect?: SqlDialect) {
+    this.text = escapeJinja(sqlStringLiteral(value, dialect));
   }
 }
 
@@ -97,9 +103,9 @@ export function yamlPlain(token: string): YamlPlain {
   return new YamlPlain(token);
 }
 
-/** A workspace code literal for `yamlTemplate`. */
-export function sqlLiteral(value: string): SqlLiteral {
-  return new SqlLiteral(value);
+/** A workspace code literal for `yamlTemplate`, in `dialect` (standard SQL when unknown). */
+export function sqlLiteral(value: string, dialect?: SqlDialect): SqlLiteral {
+  return new SqlLiteral(value, dialect);
 }
 
 /** A generated identifier for `yamlTemplate` (`[A-Za-z_][A-Za-z0-9_]*`); anything else throws. */

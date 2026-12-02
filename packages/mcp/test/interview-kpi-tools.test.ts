@@ -1,4 +1,4 @@
-import { applyOperations, compile } from "@c4visual/engine";
+import { applyOperations, compile, plannedDeclarations } from "@c4visual/engine";
 import {
   createInterviewDraftTools,
   type InterviewDraftHost,
@@ -78,6 +78,8 @@ async function setup() {
     snapshot: async () => ({ compiled: { ref: "main", result: current }, files }),
     applyOperation: async (operation) => apply([operation]),
     applyOperations: applyBatch,
+    plannedDeclarations: (operations) =>
+      plannedDeclarations(files, operations, { interview: { department: "org:d" } }),
     setProcess: async () => ({ ok: true }),
     drawProcessDiagram: async () => ({ ok: true }),
     noteOpenPoint: async () => ({ ok: true }),
@@ -161,6 +163,23 @@ test("one answer drafts an own KPI, a report listing another department's KPI an
   expect(data).toContain('aliases "Auftrags-Nr."');
   // Nothing of the other department's files changes.
   expect(files().get("departments/other/other.c4v")).toBe(BASE.get("departments/other/other.c4v"));
+});
+
+test("a report of the same answer lists a KPI drafted without an id by the id its name gives", async () => {
+  const { tool, files } = await setup();
+  const result = await tool("draft_operations").run({
+    operations: [
+      { op: "addMeasure", department: "org:d", name: "Liefertreue" },
+      {
+        op: "addReport",
+        department: "org:d",
+        name: "Wochenbericht",
+        measures: ["measure:liefertreue"],
+      },
+    ],
+  });
+  expect(result).toEqual({ ok: true, data: { accepted: true, operations: 2 } });
+  expect(files().get(OWN)).toContain('measure liefertreue "Liefertreue"');
 });
 
 test("another department's KPI is read as key, name and aliases only and never a target", async () => {

@@ -11,7 +11,7 @@ import {
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import type { TFunction } from "i18next";
-import { type ReactNode, useId, useState } from "react";
+import { type ReactNode, useCallback, useId, useMemo, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { useLocale } from "../../i18n/use-locale";
@@ -40,6 +40,7 @@ import {
   isAuditFiltered,
 } from "./audit";
 import { auditEventsQuery, auditUsersQuery } from "./queries";
+import { lookUpDepartment } from "./role-mappings";
 import { useMainDepartments, useMappingRole } from "./role-mappings-page";
 
 const HEAD =
@@ -290,14 +291,34 @@ function personText(t: TFunction, person: AuditPerson): string {
 }
 
 type RoleOf = (mapping: Pick<RoleMapping, "role" | "department">) => string;
+/** A department's name on `main`, else its id. */
+type DepartmentOf = (department: string) => string;
 
 function AuditTable(props: { readonly entries: readonly AuditEntry[] }) {
   const { t } = useTranslation();
-  // `main`'s departments name a KeyUser grant ("Key-User (Vertrieb)"); read only when needed.
+  // `main`'s departments name a KeyUser grant ("Key-User (Vertrieb)") and an interview's
+  // department; read only when needed.
   const departments = useMainDepartments(
-    props.entries.some((entry) => entry.roleMapping !== null || entry.roleAssignment !== null),
+    props.entries.some(
+      (entry) =>
+        entry.roleMapping !== null || entry.roleAssignment !== null || entry.interview != null,
+    ),
   );
   const roleOf = useMappingRole(departments);
+  const departmentOf = useCallback<DepartmentOf>(
+    (department) => {
+      const id = department.replace(/^org:/, "");
+      const found = lookUpDepartment(departments, id);
+      return found.kind === "known" ? found.name : id;
+    },
+    [departments],
+  );
+  // STAND links a ref only while it exists now.
+  const listed = useRefs().data?.refs;
+  const refs = useMemo(
+    () => (listed === undefined ? undefined : new Set(listed.map((ref) => ref.name))),
+    [listed],
+  );
   return (
     <div className="relative overflow-x-auto overflow-y-hidden">
       <table className="w-full min-w-[880px] border-collapse text-[13px]">
@@ -322,7 +343,13 @@ function AuditTable(props: { readonly entries: readonly AuditEntry[] }) {
         </thead>
         <tbody>
           {props.entries.map((entry) => (
-            <AuditRow key={entry.id} entry={entry} roleOf={roleOf} />
+            <AuditRow
+              key={entry.id}
+              entry={entry}
+              roleOf={roleOf}
+              departmentOf={departmentOf}
+              refs={refs}
+            />
           ))}
         </tbody>
       </table>
@@ -330,7 +357,12 @@ function AuditTable(props: { readonly entries: readonly AuditEntry[] }) {
   );
 }
 
-function AuditRow(props: { readonly entry: AuditEntry; readonly roleOf: RoleOf }) {
+function AuditRow(props: {
+  readonly entry: AuditEntry;
+  readonly roleOf: RoleOf;
+  readonly departmentOf: DepartmentOf;
+  readonly refs: ReadonlySet<string> | undefined;
+}) {
   const { t } = useTranslation();
   const { locale } = useLocale();
   const { entry } = props;
@@ -352,20 +384,24 @@ function AuditRow(props: { readonly entry: AuditEntry; readonly roleOf: RoleOf }
         </span>
       </td>
       <td className={cn(CELL, "px-2")}>
-        <WhatCell entry={entry} roleOf={props.roleOf} />
+        <WhatCell entry={entry} roleOf={props.roleOf} departmentOf={props.departmentOf} />
       </td>
       <td className={cn(CELL, "px-2")}>
         {entry.origin === null ? "–" : <Chip>{t(ORIGIN_LABELS[entry.origin])}</Chip>}
       </td>
       <td className={cn(CELL, "px-[18px]")}>
-        <CommitCell commits={auditCommits(entry)} />
+        <CommitCell commits={auditCommits(entry, props.refs)} />
       </td>
     </tr>
   );
 }
 
 /** WAS: one sentence, and for a ref update the disclosure of its changed paths. */
-function WhatCell(props: { readonly entry: AuditEntry; readonly roleOf: RoleOf }) {
+function WhatCell(props: {
+  readonly entry: AuditEntry;
+  readonly roleOf: RoleOf;
+  readonly departmentOf: DepartmentOf;
+}) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const listId = useId();
@@ -376,7 +412,7 @@ function WhatCell(props: { readonly entry: AuditEntry; readonly roleOf: RoleOf }
       <span>
         <Trans
           i18nKey={`admin.audit.what.${whatKey(what)}`}
-          values={whatValues(t, what, props.roleOf)}
+          values={whatValues(t, what, props.roleOf, props.departmentOf)}
           components={{ code: <code className="break-all font-mono text-xs" /> }}
           tOptions={ESCAPED}
         />
@@ -439,6 +475,7 @@ function whatValues(
   t: TFunction,
   what: AuditWhat,
   roleOf: RoleOf,
+  departmentOf: DepartmentOf,
 ): Record<string, string | number> {
   switch (what.key) {
     case "refChanged":
@@ -489,7 +526,7 @@ function whatValues(
     case "interviewInvited":
     case "interviewCancelled":
     case "interviewProposalRevoked":
-      return { person: personText(t, what.person), department: what.department };
+      return { person: personText(t, what.person), department: departmentOf(what.department) };
     case "aiConnectionChecked":
       // The outcome in the words of the AI settings page's chip.
       return { outcome: t(`admin.aiSettings.check.outcome.${what.outcome}.chip`) };
