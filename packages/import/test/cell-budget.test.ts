@@ -118,6 +118,31 @@ function oneTableOds(rows: string): Uint8Array {
   });
 }
 
+/**
+ * `run`'s result and how often it called the prototype method `name` (an `Array` or `Set`
+ * method), counted by a wrapper that is removed again afterwards.
+ */
+function counting<T>(
+  prototype: object,
+  name: string,
+  run: () => T,
+): { readonly result: T; readonly calls: number } {
+  const methods = prototype as Record<string, (...args: unknown[]) => unknown>;
+  const original = methods[name];
+  if (original === undefined) throw new Error(`No method ${name}`);
+  let calls = 0;
+  methods[name] = function (this: unknown, ...args: unknown[]) {
+    calls++;
+    return original.apply(this, args);
+  };
+  try {
+    const result = run();
+    return { result, calls };
+  } finally {
+    methods[name] = original;
+  }
+}
+
 /** The header and `IMPORT_LIMITS.maxRows` data rows, one small cell each: the sheet is full. */
 const KEPT = IMPORT_LIMITS.maxRows + 1;
 
@@ -182,15 +207,17 @@ describe("the cell budget of one imported file", () => {
       DEFAULT_IMPORT_READ_LIMITS,
     ).sheets;
     expect(sheet?.rows).toHaveLength(KEPT);
-    // 20000 rows with one cell in column XFD after the limit: padded, they took seconds.
-    const wide = Array.from({ length: 20_000 }, (_, index) => {
+    // 200 rows with one cell in column XFD after the limit: padded, each was 16383 pushes.
+    const wide = Array.from({ length: 200 }, (_, index) => {
       const number = KEPT + 3 + index;
       return `<row r="${number}"><c r="XFD${number}"><v>1</v></c></row>`;
     }).join("");
     const data = oneSheetXlsx(kept + missing + wide);
-    const started = performance.now();
-    const [full] = readImportFile({ name: "wide.xlsx", data }, DEFAULT_IMPORT_READ_LIMITS).sheets;
-    expect(performance.now() - started).toBeLessThan(1000);
+    const { result, calls } = counting(Array.prototype, "push", () =>
+      readImportFile({ name: "wide.xlsx", data }, DEFAULT_IMPORT_READ_LIMITS),
+    );
+    expect(calls).toBeLessThan(200_000);
+    const [full] = result.sheets;
     expect(full?.overLimit).toBe(true);
     expect(full?.rows).toHaveLength(KEPT);
   });
@@ -204,10 +231,13 @@ describe("the cell budget of one imported file", () => {
       "<table:table-row>" +
       '<table:table-cell table:number-columns-repeated="16384" office:value-type="float" office:value="1"/>' +
       "</table:table-row>";
-    const data = oneTableOds(kept + wide.repeat(4000));
-    const started = performance.now();
-    const [sheet] = readImportFile({ name: "wide.ods", data }, DEFAULT_IMPORT_READ_LIMITS).sheets;
-    expect(performance.now() - started).toBeLessThan(1000);
+    // 200 rows after the limit: filled in, each was 16384 numbers added to the row's set.
+    const data = oneTableOds(kept + wide.repeat(200));
+    const { result, calls } = counting(Set.prototype, "add", () =>
+      readImportFile({ name: "wide.ods", data }, DEFAULT_IMPORT_READ_LIMITS),
+    );
+    expect(calls).toBeLessThan(200_000);
+    const [sheet] = result.sheets;
     expect(sheet?.overLimit).toBe(true);
     expect(sheet?.rows).toHaveLength(KEPT);
   });
