@@ -403,6 +403,7 @@ test("the package exports exactly the documented runtime API", () => {
     "ProfileColours",
     "PropertyColours",
     "ProposalActivity",
+    "ProposalArchiveConflictDetails",
     "ProposalChangeLine",
     "ProposalChangeSummary",
     "ProposalChangesRequest",
