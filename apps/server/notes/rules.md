@@ -737,7 +737,9 @@
     `unsupported_format`; CRLF inside quotes becomes LF.
   - Limits: the file within `C4V_UPLOAD_MAX_MB`, and the declared uncompressed sizes of the zip
     entries it inflates (only the parts above) within it before anything is inflated (zip bombs;
-    fflate never writes past a declared size, and a part cut short is malformed XML) → 413
+    `inflateZipEntry` of `packages/import/src/zip.ts` decodes an entry no further than its
+    declared size, and one larger or smaller than declared, a name listed twice and records that
+    share or overlap their data are `unsupported_format`) → 413
     `payload_too_large` (`PayloadTooLargeDetails`, `tooLarge` of `upload/extract.ts`); more than
     `IMPORT_LIMITS.maxRows` (1000) non-blank rows after a sheet's first one: `SheetRows` keeps no
     further row and marks the sheet `overLimit`; a CSV file is then `too_many_rows` (`sheet`,
@@ -747,12 +749,19 @@
     row's cells (column A to its last filled one) count, and past `IMPORT_LIMITS.maxCells`
     (5 million) the file is `unsupported_format`. The bytes do not bound the cells: a repeated
     `.ods` cell in repeated rows, or an `.xlsx` row with one cell in column XFD, is 16384 cells
-    per row, which read as gigabytes of rows on the server's own thread before.
+    per row, which read as gigabytes of rows on the server's own thread before. Past the row
+    limit a sheet's later rows are skipped, their cells neither read nor padded nor filled in.
+    Each part or substream is read once: an `.xlsx` sheet list naming one part twice, two `.xls`
+    BoundSheet8 records of one offset and `.xls` substreams that overlap (the worksheets walk at
+    most the stream after the globals, `StreamWalk`) are `unsupported_format`.
   - saxen reads no DTD, so entities never expand; character references and the five predefined
     entities are decoded by the reader (saxen's own decoder truncates code points above U+FFFF).
-- **Uploads** (`upload/`, overview §7): `files` or `zip` (fflate).
+- **Uploads** (`upload/`, overview §7): `files` or `zip` (`readZipDirectory` and
+  `inflateZipEntry` of `packages/import`, as the import reads a workbook).
   - Limits: `C4V_UPLOAD_MAX_MB` (uncompressed bytes of the workspace files; zip entries are
-    checked by their declared size before anything is inflated, and fflate never writes past it)
+    checked by their declared size before anything is inflated, and each is decoded no further
+    than it; records that share or overlap their data, and an entry larger or smaller than
+    declared, are `invalid-zip`)
     and `C4V_UPLOAD_MAX_FILES` (all entries) → 413 `payload_too_large` with `details.limit`. The
     stage route's body limit is twice the size limit plus 1 MiB.
   - Checks → 422 `invalid_upload` with `details.reason` (`InvalidUploadReason`) and `path`:

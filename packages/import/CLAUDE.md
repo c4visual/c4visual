@@ -61,6 +61,12 @@ browser sends the file and shows the server's preview.
   codes and statuses (`invalidImport`, `tooLarge`). The server answers one as the `ApiProblem` of
   the same code and details (`asProblem` in `apps/server/src/write/imports.ts`); the CLI prints
   the web app's text for it (`import.errors.*`).
+- `readZipDirectory(data) → ZipEntry[]` and `inflateZipEntry(data, entry)` (`zip.ts`, on
+  `node:zlib`): the zip reader of `ZipPackage` and of the server's uploads
+  (`apps/server/src/upload/extract.ts`). The directory's records must not share or overlap their
+  data, and an entry is decoded no further than its declared size (one larger or smaller is
+  refused), so reading a zip costs its bytes plus the declared sizes a caller counts; both throw
+  `ZipFormatError`, which each caller answers with its own refusal.
 - The building blocks the tests use: `columns` (`SHEET_COLUMNS`, `columnOf`, `detectKind`),
   `values` (`cellValue`, the formula guard, `directionValue`, `listItems` and its inverse `listCell`: a list item
   that holds `,` or `;` in double quotes), `csv` (`decodeCsv`, `detectDelimiter`, `parseCsv`),
@@ -71,7 +77,8 @@ browser sends the file and shows the server's preview.
 ```
 src/
   read.ts         readImportFile: by content to xlsx, xls, ods or csv, the size limit
-  zip-xml.ts      the zip package within the limit (zip bomb bound by declared sizes), saxen parsing
+  zip.ts          readZipDirectory (no shared or overlapping records), inflateZipEntry (stops at the declared size); also the server's uploads
+  zip-xml.ts      the zip package within the limit (zip bomb bound by declared sizes, no name twice), saxen parsing
   xlsx.ts         the .xlsx reader
   ods.ts          the .ods reader (content.xml)
   xls.ts          the .xls reader (BIFF8)
@@ -101,7 +108,9 @@ capability map.
 `test/list-cells.test.ts` covers `listItems`, `listCell` and the template round trip of tags and
 attributes that hold `,` or `;`, and the `invalid_value` row of an item with a line break;
 `test/cell-budget.test.ts` covers the cell budget (the 16-sheet `.ods` of repeated cells
-and the `.xlsx` of cells in column XFD, each refused without being expanded). The reader's, rows' and template's tests stay in `apps/server/test/import-*.test.ts`, because they exercise the server's import route; they import this package. `apps/cli/test/import.test.ts`
+and the `.xlsx` of cells in column XFD, each refused without being expanded) and the rows past
+the row limit, which are skipped unread; `test/zip.test.ts` the zip reader and `ZipPackage`
+(shared and overlapping records, sizes other than declared, zip64, a name twice). The reader's, rows' and template's tests stay in `apps/server/test/import-*.test.ts`, because they exercise the server's import route; they import this package. `apps/cli/test/import.test.ts`
 runs the demo company's samples through `c4visual import`.
 
 ## Well-known property columns (ADR-0032 update 2026-11-14)

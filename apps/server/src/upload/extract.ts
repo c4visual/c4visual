@@ -3,9 +3,9 @@ import {
   type PayloadTooLargeDetails,
   type UploadRequest,
 } from "@c4visual/api-contract";
+import { inflateZipEntry, readZipDirectory, type ZipEntry, ZipFormatError } from "@c4visual/import";
 import { isPortableWorkspacePath, isSafeRelativePath, isSafeWorkspacePath } from "@c4visual/model";
 import type { FileSet } from "@c4visual/workspace";
-import { unzipSync } from "fflate";
 import type { UploadConfig } from "../config.ts";
 import { ApiProblem } from "../errors.ts";
 
@@ -137,22 +137,21 @@ function fromFiles(
   });
 }
 
-interface ZipEntry {
-  readonly name: string;
-  readonly originalSize: number;
-}
-
 function fromZip(base64: string, limits: UploadConfig): Entries {
   const data = Buffer.from(base64, "base64");
-  // Pass 1: the central directory only (nothing is inflated).
-  const listed: ZipEntry[] = [];
-  unzip(data, (entry) => {
-    if (!entry.name.endsWith("/")) {
-      listed.push({ name: entry.name, originalSize: entry.originalSize });
-      if (listed.length > limits.maxFiles) throw tooLarge(limits, "maxFiles");
+  // Pass 1: the central directory only (nothing is inflated). Its records must not share or
+  // overlap their data, so each byte of the zip is inflated at most once.
+  let directory: ZipEntry[];
+  try {
+    directory = readZipDirectory(data);
+  } catch (error) {
+    if (error instanceof ZipFormatError) {
+      throw invalid("invalid-zip", "The zip archive is unreadable");
     }
-    return false;
-  });
+    throw error;
+  }
+  const listed = directory.filter((entry) => !entry.name.endsWith("/"));
+  if (listed.length > limits.maxFiles) throw tooLarge(limits, "maxFiles");
 
   const names = new Set<string>();
   for (const { name } of listed) {
@@ -164,12 +163,13 @@ function fromZip(base64: string, limits: UploadConfig): Entries {
   }
 
   const prefix = wrapperFolder(listed.map((entry) => entry.name));
-  /** Zip entry name → workspace path, for the entries to inflate. */
-  const selected = new Map<string, string>();
+  /** The entries to inflate, with their workspace paths. */
+  const selected: Array<readonly [ZipEntry, string]> = [];
   const entries: Array<readonly [string, string | null]> = [];
   const paths = new Set<string>();
   let bytes = 0;
-  for (const { name, originalSize } of listed) {
+  for (const entry of listed) {
+    const { name } = entry;
     const path = name.startsWith(prefix) ? name.slice(prefix.length) : name;
     if (paths.has(path)) {
       throw invalid("duplicate-path", `Duplicate path in the zip: ${path}`, path);
@@ -179,17 +179,24 @@ function fromZip(base64: string, limits: UploadConfig): Entries {
       entries.push([path, null]);
       continue;
     }
-    bytes += originalSize;
+    bytes += entry.size;
     if (bytes > limits.maxBytes) throw tooLarge(limits, "maxBytes");
-    selected.set(name, path);
+    selected.push([entry, path]);
   }
 
-  // Pass 2: inflate the workspace files. Their declared sizes are within the limit, and fflate
-  // never writes past a declared size, so a zip that lies about them can't exhaust memory.
-  const inflated = unzip(data, (entry) => selected.has(entry.name));
-  for (const [name, path] of selected) {
-    const content = Object.hasOwn(inflated, name) ? inflated[name] : undefined;
-    if (content === undefined) throw invalid("invalid-zip", `Unreadable zip entry: ${name}`, path);
+  // Pass 2: inflate the workspace files. Their declared sizes are within the limit, and each is
+  // inflated no further than its declared size (one that is larger or smaller is refused), so a
+  // zip that lies about them costs neither memory nor time beyond the limit.
+  for (const [entry, path] of selected) {
+    let content: Uint8Array;
+    try {
+      content = inflateZipEntry(data, entry);
+    } catch (error) {
+      if (error instanceof ZipFormatError) {
+        throw invalid("invalid-zip", `Unreadable zip entry: ${entry.name}`, path);
+      }
+      throw error;
+    }
     try {
       entries.push([path, normalizeText(utf8.decode(content))]);
     } catch {
@@ -211,15 +218,4 @@ function wrapperFolder(names: readonly string[]): string {
   if (!relevant.every((name) => name.startsWith(prefix))) return "";
   if (relevant.some((name) => isWorkspaceFilePath(name))) return "";
   return prefix;
-}
-
-type Filter = (entry: { name: string; originalSize: number }) => boolean;
-
-function unzip(data: Uint8Array, filter: Filter): Record<string, Uint8Array> {
-  try {
-    return unzipSync(data, { filter });
-  } catch (error) {
-    if (error instanceof ApiProblem) throw error;
-    throw invalid("invalid-zip", "The zip archive is unreadable");
-  }
 }
