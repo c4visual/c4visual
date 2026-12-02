@@ -20,7 +20,8 @@ has no UI of its own; the forms render its state.
 - **Seeds.** A form filled from the model ("Beschreibung korrigieren", „Feld beschreiben“,
   "Pflege ändern") keeps what it was filled from and compares its input with that, never with a
   newer model: a refetch or a commit elsewhere while it is open turns no untouched field into a
-  change back.
+  change back. When what it shows went away with a newer model (a field, an element, the data),
+  it starts afresh on what it shows then, so it never shows one and sends an edit of another.
 - **Preview.** `useEditPreview({ ref, operations, context, enabled?, delay? })` waits until the
   input rests (`EDIT_PREVIEW_DELAY_MS`, 300 ms; no button) and calls `previewEdits`
   (`editPreviewQuery`, key `["edit-preview", ref, operations]`, outside `refQueryKey` so a
@@ -62,11 +63,8 @@ has no UI of its own; the forms render its state.
   queries and, after a commit or an append, the ref's queries. A moved proposal
   (`proposal_changed`) plans the preview again, and so does a refusal of the plan the server made
   at submit on the target's head (`replansPreview`: 422 `compile_errors`, `invalid_edit`, nothing
-  to change): the preview shows that plan, and the button follows it. A propose whose answer got
-  lost (a network or server failure, `retry`) may have made the proposal, as `createProposal` has
-  no compare-and-swap: `useEditSubmit` looks for it among the user's open proposals at the target
-  (same title, created since the click, 5 minutes of clock skew allowed) and shows it as sent;
-  else "Erneut versuchen" looks again before it sends, so a lost answer makes no second proposal.
+  to change): the preview shows that plan, and the button follows it. A proposal is never
+  recognised by its title or target: a failed submit shows its failure.
   `submitBlocker` gives the 12px reason of a disabled button ("Erst nach der Vorschau", "Erst
   den Fehler beheben"); `submittedText` the sent chip and line.
 - **Errors** (`editProblem`, `editProblemText`): 403 `forbidden` per `details.reason` (in

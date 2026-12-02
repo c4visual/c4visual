@@ -411,27 +411,23 @@ describe("refusals at submit and lost answers", () => {
     expect(calls(PREVIEW_URL)).toBe(2);
   });
 
-  test("a propose whose answer got lost shows the proposal the server made; no second one", async () => {
-    let created = false;
-    const posts: unknown[] = [];
-    const queries: string[] = [];
-    const { result, calls } = renderEdit((request) => {
+  test("a failed propose never shows another proposal with the same title as sent", async () => {
+    const lists: string[] = [];
+    const { result } = renderEdit((request) => {
       if (request.url === PREVIEW_URL) return json(200, preview());
       if (request.method === "POST" && request.url === PROPOSALS_URL) {
-        posts.push(request.body);
-        created = true;
-        // The proposal is made; the answer does not reach the browser (a proxy's 502).
         return json(502, { code: "internal_error", message: "bad gateway" });
       }
       if (request.method === "GET" && request.url.startsWith(`${PROPOSALS_URL}?`)) {
-        queries.push(request.url);
-        const own = proposal(21, {
-          title: "Beschreibung von CRM ändern",
+        lists.push(request.url);
+        // An earlier proposal of the same user, title and target.
+        const earlier = proposal(21, {
+          title: "CRM",
           origin: "form",
           createdBy: { id: "u-dirk", displayName: "Dirk Mertens" },
           createdAt: new Date().toISOString(),
         });
-        return json(200, page(created ? [own] : []));
+        return json(200, page([earlier]));
       }
       return undefined;
     });
@@ -442,59 +438,13 @@ describe("refusals at submit and lost answers", () => {
         kind: "propose",
         operations: state.operations,
         preview: state.preview,
-        title: "",
-        suggested: "Beschreibung von CRM ändern",
-      }),
-    );
-    await waitFor(() => expect(result.current.submit.submitted?.kind).toBe("proposal"));
-    const submitted = result.current.submit.submitted;
-    expect(submitted?.kind === "proposal" ? submitted.proposal.number : undefined).toBe(21);
-    expect(posts).toHaveLength(1);
-    expect(calls(PROPOSALS_URL)).toBe(1);
-    expect(queries).toHaveLength(1);
-    expect(new URL(queries[0] ?? "", "http://x").searchParams.get("createdBy")).toBe("u-dirk");
-  });
-
-  test("a retry after a lost answer looks for the proposal again before it sends", async () => {
-    let made = false;
-    let posts = 0;
-    const { result } = renderEdit((request) => {
-      if (request.url === PREVIEW_URL) return json(200, preview());
-      if (request.method === "POST" && request.url === PROPOSALS_URL) {
-        posts += 1;
-        return json(503, { code: "internal_error", message: "unavailable" });
-      }
-      if (request.method === "GET" && request.url.startsWith(`${PROPOSALS_URL}?`)) {
-        // The server finished the proposal only after the first lookup.
-        const own = proposal(22, {
-          title: "CRM",
-          origin: "form",
-          createdBy: { id: "u-dirk", displayName: "Dirk Mertens" },
-          createdAt: new Date().toISOString(),
-        });
-        const answer = page(made ? [own] : []);
-        made = true;
-        return json(200, answer);
-      }
-      return undefined;
-    });
-    await waitFor(() => expect(result.current.preview.state.status).toBe("ready"));
-    const state = ready(result.current.preview.state);
-    const send = () =>
-      result.current.submit.submit({
-        kind: "propose",
-        operations: state.operations,
-        preview: state.preview,
         title: "CRM",
         suggested: "x",
-      });
-    act(send);
+      }),
+    );
     await waitFor(() => expect(result.current.submit.problem?.retry).toBe(true));
-    expect(posts).toBe(1);
-    // "Erneut versuchen": the proposal is there now; nothing is sent twice.
-    act(send);
-    await waitFor(() => expect(result.current.submit.submitted?.kind).toBe("proposal"));
-    expect(posts).toBe(1);
+    expect(result.current.submit.submitted).toBeUndefined();
+    expect(lists).toEqual([]);
   });
 });
 

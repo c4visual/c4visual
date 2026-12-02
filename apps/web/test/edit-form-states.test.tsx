@@ -127,6 +127,54 @@ describe("a newer model is no input", () => {
   });
 });
 
+describe("a selection that went away with a newer model", () => {
+  test("„Feld beschreiben“: the form starts afresh on the field it shows, never sends the other", async () => {
+    const { model } = await exampleCompiled();
+    const form = renderForm(DataFieldForm, model, {
+      dataField: { holder: "data:kunde.kontakt", describe: true },
+    });
+    const fields = [...select("Feld").options].map((option) => option.value);
+    const second = fields[1];
+    if (second === undefined) throw new Error("one field only");
+    fireEvent.change(select("Feld"), { target: { value: second } });
+    fireEvent.change(textbox("Bedeutung"), { target: { value: "Getippt." } });
+    expect(form.last()).toEqual([
+      { op: "setElementField", element: second, description: "Getippt." },
+    ]);
+
+    // A refresh: the field is gone.
+    const elements = { ...(model.elements as Readonly<Record<string, ModelElement>>) };
+    delete elements[second];
+    form.rerender({ ...model, elements } as CompanyModel);
+    const shown = select("Feld").value;
+    expect(shown).not.toBe(second);
+    expect(form.last()).toEqual([]);
+    fireEvent.change(textbox("Bedeutung"), { target: { value: "Neu getippt." } });
+    expect(form.last()).toEqual([
+      { op: "setElementField", element: shown, description: "Neu getippt." },
+    ]);
+  });
+
+  test("„Beschreibung korrigieren“: the form starts afresh on the first element", async () => {
+    const { model } = await exampleCompiled();
+    const form = renderForm(DescriptionForm, model);
+    const options = [...select("Was beschreiben Sie?").options].map((option) => option.value);
+    const other = options[1] as ElementKey | undefined;
+    if (other === undefined) throw new Error("one element only");
+    fireEvent.change(select("Was beschreiben Sie?"), { target: { value: other } });
+    fireEvent.change(textbox("Beschreibung"), { target: { value: "Getippt." } });
+    expect(form.last()).toEqual([
+      { op: "setDescription", element: other, description: "Getippt." },
+    ]);
+
+    const elements = { ...(model.elements as Readonly<Record<string, ModelElement>>) };
+    delete elements[other];
+    form.rerender({ ...model, elements } as CompanyModel);
+    expect(select("Was beschreiben Sie?").value).toBe(options[0]);
+    expect(form.last()).toEqual([]);
+  });
+});
+
 describe("„Feld beschreiben“: a stored list the form cannot show unchanged", () => {
   test("is read-only with why, and an untouched field sends nothing", async () => {
     const { model } = await exampleCompiled();

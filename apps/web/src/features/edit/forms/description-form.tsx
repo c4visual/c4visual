@@ -32,6 +32,18 @@ export function DescriptionForm(props: EditFormProps) {
     element === undefined ? undefined : findElement(model, element)?.description,
   );
   const [text, setText] = useState(seed ?? "");
+  // The element went away with a newer model (a refresh): the form starts afresh on the first one,
+  // so it never shows one element and sends an edit of another.
+  if (
+    element !== undefined &&
+    !groups.some((group) => group.elements.some((option) => option.key === element))
+  ) {
+    const first = groups[0]?.elements[0]?.key;
+    const description = first === undefined ? undefined : findElement(model, first)?.description;
+    setElement(first);
+    setSeed(description);
+    setText(description ?? "");
+  }
   const operations = useMemo(
     () => (element === undefined ? [] : descriptionOperations(element, seed, text)),
     [element, seed, text],

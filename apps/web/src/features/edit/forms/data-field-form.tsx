@@ -66,14 +66,24 @@ export function DataFieldForm(props: EditFormProps) {
       : undefined) ??
     holders[0];
   const [holderKey, setHolderKey] = useState<DataKey | undefined>(start?.key);
-  const holder = holders.find((entry) => entry.key === holderKey);
+  // Data that went away with a newer model (a refresh): the form shows the first, afresh.
+  const holder = holders.find((entry) => entry.key === holderKey) ?? holders[0];
   const [describe, setDescribe] = useState(
     props.dataField?.describe === true && (start?.fields.length ?? 0) > 0,
   );
+  // No data left: nothing to send either.
+  const { onOperations } = props;
+  const none = holder === undefined;
+  useEffect(() => {
+    if (none) onOperations([]);
+  }, [none, onOperations]);
   if (holder === undefined) {
     return <p className="m-0 text-[13px] text-text-3">{t("edit.forms.field.empty")}</p>;
   }
-  const holderError = describe ? undefined : props.fieldError(0, "data");
+  const holderError =
+    describe && holder.fields.length > 0 ? undefined : props.fieldError(0, "data");
+  // „Vorhandenes Feld beschreiben“ only while the data has fields.
+  const describing = describe && holder.fields.length > 0;
   const choose = (next: DataKey) => {
     setHolderKey(next);
     if ((holders.find((entry) => entry.key === next)?.fields.length ?? 0) === 0) setDescribe(false);
@@ -121,14 +131,14 @@ export function DataFieldForm(props: EditFormProps) {
           return (
             <label
               key={String(value)}
-              className={choiceClass(describe === value)}
+              className={choiceClass(describing === value)}
               aria-disabled={unavailable ? true : undefined}
             >
               <input
                 type="radio"
                 name={`${id}-mode`}
                 value={value ? "describe" : "new"}
-                checked={describe === value}
+                checked={describing === value}
                 disabled={props.disabled || unavailable}
                 onChange={() => setDescribe(value)}
                 className="sr-only"
@@ -143,7 +153,7 @@ export function DataFieldForm(props: EditFormProps) {
           {t("edit.forms.field.noFields")}
         </p>
       )}
-      {describe ? (
+      {describing ? (
         <DescribeField key={holder.key} {...props} holder={holder} />
       ) : (
         <NewField key={holder.key} {...props} holder={holder} />
@@ -246,6 +256,8 @@ function NewField(props: HolderProps) {
   );
 }
 
+const NO_TEXTS = { meaning: "", values: "", aliases: "", caveats: "" };
+
 /**
  * „Vorhandenes Feld beschreiben“: the field (select), then its texts as it holds them; each changed
  * attribute is one `setElementField`.
@@ -260,10 +272,15 @@ function DescribeField(props: HolderProps) {
   // model (a commit elsewhere, a refetch) never turns the texts into a change back.
   const [seed, setSeed] = useState(row);
   const [texts, setTexts] = useState(() =>
-    row === undefined
-      ? { meaning: "", values: "", aliases: "", caveats: "" }
-      : describeFieldStart(row),
+    row === undefined ? NO_TEXTS : describeFieldStart(row),
   );
+  // The field the texts belong to went away with a newer model (a refresh): the form starts
+  // afresh on the field it shows, so it never shows one field and sends an edit of another.
+  if (seed?.field !== row?.field) {
+    setFieldKey(row?.field);
+    setSeed(row);
+    setTexts(row === undefined ? NO_TEXTS : describeFieldStart(row));
+  }
   const described = useMemo(
     () => (seed === undefined ? [] : describeFieldOperations({ field: seed, ...texts })),
     [seed, texts],
