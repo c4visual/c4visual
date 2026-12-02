@@ -1,4 +1,4 @@
-import { deriveView, layoutView, propertyFacetParts } from "@c4visual/views";
+import { deriveView, EDGE_KINDS, layoutView, propertyFacetParts } from "@c4visual/views";
 import {
   EXPORT_THEMES,
   type ExportMetadata,
@@ -8,7 +8,7 @@ import {
 } from "@c4visual/views/export";
 import { beforeAll, describe, expect, test } from "vitest";
 import { monoWidth, textWidth } from "../src/layout/sizes";
-import { capability, model, system, withScales } from "./builders";
+import { capability, iface, model, system, withScales } from "./builders";
 import { scenarioChanges, scenarioHead } from "./changes-fixture";
 import { exampleDiagnostics, exampleElements, exampleModel, exampleStepSequences } from "./example";
 import { exportLabelText } from "./export-text";
@@ -392,6 +392,119 @@ test("a nested compound capability keeps its tile bucket and header, while only 
     expect(bucket?.[2]).toBe("medium");
     expect(Number(bucket?.[1])).toBeLessThan(leaf?.layout?.y ?? 0);
     expect((svg.match(/data-node=/gu) ?? []).length).toBe(graph.nodes.length);
+  }
+});
+
+test("graded tiles and their legend samples take the canvas's borders (TILE_SURFACE)", async () => {
+  const source = withScales(
+    model(
+      capability("domain", { name: "Domain" }),
+      capability("low", { name: "Low", parent: "domain", properties: { risk: "low" } }),
+      capability("medium", { name: "Medium", parent: "domain", properties: { risk: "medium" } }),
+      capability("high", { name: "High", parent: "domain", properties: { risk: "high" } }),
+    ),
+    { risk: ["low", "medium", "high"] },
+  );
+  const graph = await layoutView(
+    deriveView(source, heatmap({ colorBy: "property", property: "risk" })),
+    { labelText },
+  );
+  for (const theme of ["light", "dark"] as const) {
+    const p = EXPORT_THEMES[theme];
+    const svg = renderViewSvg(graph, { metadata, labelText, theme }).svg;
+    const tile = (id: string) =>
+      /<rect[^>]+>/u.exec(svg.split(`data-node="capability:${id}"`)[1] ?? "")?.[0] ?? "";
+    const legend = [...svg.matchAll(/<g data-legend="">(<rect[^>]+>)/gu)].map((m) => m[1] ?? "");
+    for (const [id, fill, stroke, width] of [
+      ["low", p["info-card"], p["info-card-border"], 1],
+      ["medium", p["info-bg"], p["info-card-border"], 1],
+      ["high", p["info-card-border"], p["info-line"], 1.5],
+    ] as const) {
+      const look = `fill="${fill}" stroke="${stroke}" stroke-width="${width}"`;
+      expect(tile(id), `${theme} ${id}`).toContain(look);
+      expect(
+        legend.some((sample) => sample.includes(look)),
+        `${theme} legend ${id}`,
+      ).toBe(true);
+    }
+  }
+});
+
+test("the coverage gap and overlap tiles and samples take the canvas's 1.5px border", async () => {
+  const graph = await layoutView(
+    deriveView(exampleModel(), heatmap({ colorBy: "coverage" }), exampleDiagnostics()),
+    { labelText },
+  );
+  const p = EXPORT_THEMES.light;
+  const svg = renderViewSvg(graph, { metadata, labelText }).svg;
+  const legend = [...svg.matchAll(/<g data-legend="">(<rect[^>]+>)/gu)].map((m) => m[1] ?? "");
+  for (const value of ["gap", "overlap"]) {
+    const bucket = graph.heatmap?.buckets.find((b) => b.value === value);
+    const stroke = value === "gap" ? p["info-line"] : p["card-overlap-border"];
+    expect(legend.some((sample) => sample.includes(`stroke="${stroke}" stroke-width="1.5"`))).toBe(
+      true,
+    );
+    for (const key of bucket?.capabilities ?? []) {
+      const node = graph.nodes.find((n) => n.element === key);
+      if (node === undefined || node.severity === "warning" || node.severity === "error") continue;
+      if (graph.nodes.some((other) => other.parent === node.id) && node.parent === undefined)
+        continue;
+      const rectOf = /<rect[^>]+>/u.exec(svg.split(`data-node="${node.id}"`)[1] ?? "")?.[0];
+      expect(rectOf, `${value} ${node.id}`).toContain(`stroke-width="1.5"`);
+    }
+  }
+});
+
+test("an edge label too long for two lines keeps its spaces on the second line", async () => {
+  // Four lines when wrapped at 132 px: "Rückmeldungen der", "Fertigung an", "Fertigungssteuerungen", …
+  const name = "Rückmeldungen der Fertigung an Fertigungssteuerungen und Controlling";
+  const source = model(
+    system("erp", { name: "ERP" }),
+    system("mes", { name: "MES" }),
+    iface("mes_erp", "mes", "erp", { name }),
+  );
+  const graph = await layoutView(deriveView(source, landscape({ audience: "expert" })), {
+    labelText,
+  });
+  const edge = graph.edges.find((e) => e.elements.includes("interface:mes_erp"));
+  if (edge === undefined) throw new Error("Missing edge");
+  // Shown on the line, as the canvas shows a selected edge's label.
+  const shown = {
+    ...graph,
+    edges: graph.edges.map((e) =>
+      e.id === edge.id ? { ...e, label: { text: name }, labelOnDemand: false } : e,
+    ),
+  };
+  const svg = renderViewSvg(shown, { metadata, labelText }).svg;
+  const segment = svg.split(`data-edge="${edge.id}"`)[1]?.split("</g>")[0] ?? "";
+  const lines = [...segment.matchAll(/<text[^>]*>([^<]*)<\/text>/gu)].map((m) => m[1] ?? "");
+  expect(lines).toHaveLength(2);
+  const [first = "", second = ""] = lines;
+  expect(name.startsWith(first)).toBe(true);
+  expect(second.endsWith("…")).toBe(true);
+  // The rest of the name after the first line, cut: never two words glued together.
+  expect(name.slice(first.length).trimStart().startsWith(second.slice(0, -1))).toBe(true);
+});
+
+test("an edge without a label has its kind's translated name as its tooltip", async () => {
+  const kinds = new Set<string>(EDGE_KINDS);
+  for (const request of requests) {
+    const graph = await layoutView(
+      deriveView(exampleModel(), request, exampleDiagnostics(), {
+        stepSequences: exampleStepSequences(),
+      }),
+      { labelText },
+    );
+    const svg = renderViewSvg(graph, { metadata, labelText }).svg;
+    const titles = [...svg.matchAll(/<g data-edge="[^"]*"><title>([^<]*)<\/title>/gu)].map(
+      (m) => m[1] ?? "",
+    );
+    expect(titles).toHaveLength(graph.edges.length);
+    for (const title of titles) expect(kinds.has(title), title).toBe(false);
+    for (const edge of graph.edges.filter((e) => e.label === undefined))
+      expect(svg).toContain(
+        `data-edge="${edge.id.replaceAll("&", "&amp;")}"><title>${labelText({ key: `views.legend.edge.${edge.kind}` })}</title>`,
+      );
   }
 });
 
