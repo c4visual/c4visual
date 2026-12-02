@@ -332,7 +332,7 @@ describe("parseBpmn", () => {
     expect(!hostile.ok && hostile.error.reason).toBe("tooDeep");
   });
 
-  test("the depth counts elements only: not comments, CDATA, empty elements or quoted '/>'", async () => {
+  test("the depth counts elements only: not comments, CDATA or a quoted '/>'", async () => {
     // `levels` elements deep: the root, the process and sub-processes named with a quoted "/>".
     const xml = (levels: number, inside: string) => {
       const open = Array.from(
@@ -342,10 +342,19 @@ describe("parseBpmn", () => {
       const close = "</bpmn:subProcess>".repeat(levels - 2);
       return `<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="D"><bpmn:process id="P">${open}${inside}${close}</bpmn:process></bpmn:definitions>`;
     };
-    const noise = `<!-- <a><b><c> --><![CDATA[<a><b>]]><?pi <a>?><bpmn:task id="Empty" />`;
+    const noise = `<!-- <a><b><c> --><![CDATA[<a><b>]]><?pi <a>?>`;
     expect((await parseBpmn(xml(100, noise))).ok).toBe(true);
     const refused = await parseBpmn(xml(101, ""));
     expect(!refused.ok && refused.error.reason).toBe("tooDeep");
+    // An empty element is as deep written `<x/>` as `<x></x>`: both fit at level 100, neither at 101.
+    const empty = `<bpmn:task id="T" />`;
+    const openClose = `<bpmn:task id="T"></bpmn:task>`;
+    expect((await parseBpmn(xml(99, empty))).ok).toBe(true);
+    expect((await parseBpmn(xml(99, openClose))).ok).toBe(true);
+    for (const inside of [empty, openClose]) {
+      const result = await parseBpmn(xml(100, inside));
+      expect(!result.ok && result.error.reason, inside).toBe("tooDeep");
+    }
   });
 });
 

@@ -99,7 +99,8 @@ function nestedDeeperThan(xml: string, max: number): boolean {
       i += 2;
       continue;
     }
-    // A start tag: up to its `>` outside quoted attribute values; `/>` closes it at once.
+    // A start tag: up to its `>` outside quoted attribute values. An empty element (`<x/>`) is
+    // as deep as `<x></x>`; `/>` only closes it at once.
     let quote = 0;
     let j = i + 1;
     for (; j < xml.length; j++) {
@@ -113,7 +114,8 @@ function nestedDeeperThan(xml: string, max: number): boolean {
       }
     }
     if (j >= xml.length) return false;
-    if (xml.charCodeAt(j - 1) !== 0x2f /* / */ && ++depth > max) return true;
+    if (depth + 1 > max) return true;
+    if (xml.charCodeAt(j - 1) !== 0x2f /* / */) depth++;
     i = j + 1;
   }
   return false;

@@ -35,7 +35,8 @@ Everything is exported from `src/index.ts`; `test/index.test.ts` pins the runtim
   `{ ok: false, error: { reason: "doctype" | "invalid" | "notBpmn" | "tooDeep", message }, warnings }`;
   never throws. `tooDeep`: an element nested more than 100 levels deep (`MAX_ELEMENT_DEPTH`),
   found by a linear scan of the tags before parsing (comments, CDATA, processing instructions,
-  declarations and quoted attribute values skipped), so every runtime refuses the same files and
+  declarations and quoted attribute values skipped; an empty element `<x/>` counts as deep as
+  `<x></x>`), so every runtime refuses the same files and
   no pass over the tree reaches the call stack. `invalid`: not well-formed XML (also an empty file or one without a root element);
   `notBpmn`: well-formed XML whose root is not BPMN 2.0 `definitions` (moddle-xml's `failed to
   parse document as <…>` after a start tag, pinned in `test/parse.test.ts`). Async only because

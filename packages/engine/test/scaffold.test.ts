@@ -86,3 +86,12 @@ test("identifierOf transliterates as suggestId does", () => {
   expect(identifierOf("Ørsted Æble Łódź")).toBe("orsted_aeble_lodz");
   expect(identifierOf("ﬁnanz ＡＧ")).toBe("finanz_ag");
 });
+
+test("identifierOf gives a decomposed name the id of the composed one", () => {
+  for (const name of ["Müller & Söhne", "Größe Übermaß", "Café Crème"]) {
+    const decomposed = name.normalize("NFD");
+    expect(decomposed, name).not.toBe(name.normalize("NFC"));
+    expect(identifierOf(decomposed), name).toBe(identifierOf(name.normalize("NFC")));
+  }
+  expect(identifierOf("Müller".normalize("NFD"))).toBe("mueller");
+});

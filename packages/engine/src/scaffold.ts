@@ -20,7 +20,10 @@ const SNAKE_CASE = /^[a-z][a-z0-9_]*$/;
  * The DSL identifier for a display name, with the model's `transliterate` (as `suggestId`):
  * umlauts and letters such as `ø`, `ł`, `æ` written in ASCII (`Müller` → `mueller`, `Ørsted` →
  * `orsted`), accents dropped, compatibility forms such as ligatures and full-width letters
- * unfolded first (`ﬁ` → `fi`), everything else but letters and digits turned into `_`.
+ * unfolded first (`ﬁ` → `fi`), everything else but letters and digits turned into `_`. NFKC also
+ * composes, so a decomposed name (`u` and a combining diaeresis) gives the id of the composed one
+ * (`Müller` → `mueller` both ways); the model's `transliterate` is to compose itself (PR #130),
+ * and the two then agree on decomposed names too.
  * `undefined` when nothing usable is left (or it would start with a digit).
  */
 export function identifierOf(name: string): string | undefined {
