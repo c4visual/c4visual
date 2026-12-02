@@ -3,6 +3,7 @@
 // these services; a language server built on the same shared services gets the same behaviour.
 
 import {
+  type AstNode,
   type AstNodeDescription,
   AstUtils,
   type BuildOptions,
@@ -28,8 +29,21 @@ import type { C4visualDescription } from "./scope-computation.js";
 /** One exported symbol for comparing a document's exports before and after a change. */
 interface ExportSignature {
   readonly name: string;
+  /** Master data or transaction data: an object whose record a field path walks (spec §4). */
+  readonly record: boolean;
   /** Everything about the symbol that resolution and the linking checks look at. */
   readonly signature: string;
+}
+
+/** How the exports changed since the last build (`C4visualIndexManager.takeChangedNames`). */
+export interface ChangedNames {
+  /** The names (full dot paths) whose exported symbols were added, removed or changed. */
+  readonly names: ReadonlySet<string>;
+  /**
+   * `true` if one of them is master data or transaction data (also one whose `partOf` header
+   * changed): a record level or a `->` hop may now walk other objects (spec §4).
+   */
+  readonly records: boolean;
 }
 
 /**
@@ -65,31 +79,42 @@ export class C4visualIndexManager extends DefaultIndexManager {
 
   /**
    * The names (full dot paths) whose exported symbols were added, removed or changed since the
-   * last call, in any document; resets the record. A moved or renamed file changes all its names.
+   * last call, in any document, and whether one is an object with a record; resets the record. A
+   * moved or renamed file changes all its names.
    */
-  takeChangedNames(): Set<string> {
+  takeChangedNames(): ChangedNames {
     const names = new Set<string>();
+    let records = false;
     for (const [key, before] of this.#previous) {
-      for (const name of changedNames(before, this.#signatures.get(key) ?? [])) names.add(name);
+      for (const changed of changedSignatures(before, this.#signatures.get(key) ?? [])) {
+        names.add(changed.name);
+        records ||= changed.record;
+      }
     }
     this.#previous.clear();
-    return names;
+    return { names, records };
   }
 
   /**
    * Whether a linked document has to be relinked because the exports of `names` changed: a
    * reference that may resolve to one of them now (by its text, or relative to its department), a
    * department whose id is one of them (C4V-ID-002/003 go to its first block and look for top-level
-   * elements of that id), a field path's hop whose id ends one of them (spec 1.1), or a reference finding whose suggestion depends on every visible name
-   * (C4V-REF-001, C4V-REF-002). Anything that is not a `.c4v` source file is not affected.
+   * elements of that id), a field path's hop whose id ends one of them (spec 1.1), or a reference
+   * finding whose suggestion depends on every visible name (C4V-REF-001, C4V-REF-002). When an
+   * object with a record changed (`records`: added, removed, or another `partOf` header), also
+   * every `->` hop and every field's `unit`: they resolve among the fields of an object
+   * and of its header chain (`recordFields`), which may lie in files the document holds no
+   * reference into. Anything that is not a `.c4v` source file is not affected.
    */
-  isAffectedByNames(document: LangiumDocument, names: ReadonlySet<string>): boolean {
+  isAffectedByNames(document: LangiumDocument, changed: ChangedNames): boolean {
+    const { names, records } = changed;
     const root = document.parseResult.value;
     if (names.size === 0 || !ast.isSourceFile(root)) return false;
     for (const declaration of root.declarations) {
       if (ast.isDepartment(declaration) && names.has(declaration.name)) return true;
     }
     for (const node of AstUtils.streamAst(root)) {
+      if (records && walksRecords(node)) return true;
       for (const { reference, container } of AstUtils.streamReferences(node)) {
         if (!isReference(reference)) continue;
         const text = reference.$refText;
@@ -119,32 +144,44 @@ function endsWithSegment(names: ReadonlySet<string>, id: string): boolean {
   return false;
 }
 
+/**
+ * `true` for a node whose reference resolves among the fields of an object and its `partOf` chain
+ * (`recordFields`): a `->` hop (`path` level) and a field's `unit` (`record` level).
+ */
+function walksRecords(node: AstNode): boolean {
+  return ast.isPathHop(node) || ast.isFieldUnitStatement(node);
+}
+
 function signatureOf(description: AstNodeDescription): ExportSignature {
   const department = (description as C4visualDescription).department ?? "";
   // Findings about a department id go to its first block with a display name (C4V-ID-002/003).
   const node = description.node;
   const declared = ast.isDepartment(node) && node.displayName !== undefined ? "declared" : "";
+  // A line's header (its first `partOf`, the one resolution reads) decides which fields a hop
+  // through the line reaches, without changing a name.
+  const header = ast.isTransactionData(node)
+    ? (node.statements.find(ast.isHeaderStatement)?.target?.$refText ?? "")
+    : "";
   return {
     name: description.name,
-    signature: [description.name, description.type, department, declared].join("\u0000"),
+    record: ast.isMasterData(node) || ast.isTransactionData(node),
+    signature: [description.name, description.type, department, declared, header].join("\u0000"),
   };
 }
 
-/** The names of the signatures that `before` and `after` do not have equally often. */
-function changedNames(
+/** The signatures that `before` and `after` do not have equally often. */
+function changedSignatures(
   before: readonly ExportSignature[],
   after: readonly ExportSignature[],
-): Set<string> {
-  const counts = new Map<string, { name: string; count: number }>();
+): ExportSignature[] {
+  const counts = new Map<string, { entry: ExportSignature; count: number }>();
   const count = (entry: ExportSignature, delta: number): void => {
-    const current = counts.get(entry.signature) ?? { name: entry.name, count: 0 };
-    counts.set(entry.signature, { name: current.name, count: current.count + delta });
+    const current = counts.get(entry.signature) ?? { entry, count: 0 };
+    counts.set(entry.signature, { entry: current.entry, count: current.count + delta });
   };
   for (const entry of before) count(entry, 1);
   for (const entry of after) count(entry, -1);
-  const names = new Set<string>();
-  for (const { name, count } of counts.values()) if (count !== 0) names.add(name);
-  return names;
+  return [...counts.values()].filter(({ count }) => count !== 0).map(({ entry }) => entry);
 }
 
 /**
@@ -234,15 +271,15 @@ export class C4visualDocumentBuilder extends DefaultDocumentBuilder {
   /** Resets the linked documents that the changed exports affect and adds them to `building`. */
   protected relinkAffected(building: LangiumDocument[], options: BuildOptions): void {
     const index = this.indexManager;
-    const names = index instanceof C4visualIndexManager ? index.takeChangedNames() : undefined;
-    if (names?.size === 0) return;
+    const changed = index instanceof C4visualIndexManager ? index.takeChangedNames() : undefined;
+    if (changed?.names.size === 0) return;
     const inBuild = new Set(building);
     const reset = this.langiumDocuments.all
       .filter((document) => document.state >= DocumentState.Linked)
       .filter(
         (document) =>
-          names === undefined ||
-          (index instanceof C4visualIndexManager && index.isAffectedByNames(document, names)),
+          changed === undefined ||
+          (index instanceof C4visualIndexManager && index.isAffectedByNames(document, changed)),
       )
       .toArray();
     for (const document of reset) this.resetToState(document, DocumentState.ComputedScopes);

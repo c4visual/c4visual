@@ -57,11 +57,17 @@
   more: an earlier duplicate takes over references (spec §4), a department-local declaration
   shadows a global one, and ID-002/003 and the REF suggestions look at names of other files. So
   `C4visualIndexManager` records each document's exports (name, type, department, department with
-  display name) and `takeChangedNames()` returns the names that changed; `C4visualDocumentBuilder`
+  display name, a line's `partOf` text) and `takeChangedNames()` returns the names that changed
+  and whether one is master or transaction data; `C4visualDocumentBuilder`
   (Langium 4.4's `buildDocuments` plus one step) then resets and links, in the same build, every
   linked document that `isAffectedByNames` selects: a reference whose text or
-  `<department>.<text>` is a changed name, a department whose id is one, or any unresolved or
-  wrong-kind reference. Without a `C4visualIndexManager` it relinks everything (invariant 2).
+  `<department>.<text>` is a changed name, a hop whose id ends one, a department whose id is one,
+  or any unresolved or wrong-kind reference; and when an object with a record changed (added,
+  removed, another header), every document with a `->` hop or a field's `unit`: they walk the
+  header chain (`recordFields`), whose files the document may not refer into (a line's `partOf`
+  changed while a hop elsewhere reaches its header's field: incremental equals a fresh link,
+  `test/workspace-session.test.ts`). Without a `C4visualIndexManager` it relinks everything
+  (invariant 2).
   `C4visualDocumentFactory` holds the session's texts (`holdText`), so updates need no file
   system: open text document, then held text, then the file system. Check a Langium upgrade
   against `buildDocuments` of `DefaultDocumentBuilder`; `test/workspace-session.test.ts` fails

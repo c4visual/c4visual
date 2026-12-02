@@ -375,6 +375,100 @@ describe("files that the new names affect, without referring into the changed fi
   });
 });
 
+describe("a changed `partOf` header that a field path's hop in another file goes through", () => {
+  // A hop resolves among the fields of an object and of its `partOf` chain (spec §4). The hop's
+  // file holds no reference into the file whose header changed, and no exported name changes.
+  const A = "catalog/a.c4v";
+  const C = "catalog/c.c4v";
+  const VERTRIEB = "departments/vertrieb/vertrieb.c4v";
+  const AUFTRAG = 'transactionData auftrag "A" {\n';
+  const before: Record<string, string> = {
+    [A]:
+      `${AUFTRAG}  field nummer "N" { key }\n  field waehrung "W" { type code }\n}\n` +
+      'transactionData bestellung "B" {\n  field nummer "N" { key }\n}\n',
+    "catalog/b.c4v":
+      'transactionData lieferposition "L" {\n  field pos "P" { key }\n' +
+      '  field auftragspos "AP" { references auftragsposition }\n' +
+      '  field menge "M" { type quantity }\n}\n',
+    [C]: 'transactionData auftragsposition "AP" {\n  partOf auftrag\n  field pos "P" { key }\n}\n',
+    "catalog/d.c4v":
+      'transactionData kopf "K" {\n  field nummer "N" { key }\n  field waehrung "W" { type code }\n}\n',
+    [VERTRIEB]:
+      'department vertrieb "Vertrieb" {\n  measure menge "Menge" {\n' +
+      "    from lieferposition.menge\n    aggregation sum\n" +
+      "    by lieferposition.auftragspos -> waehrung\n  }\n}\n",
+  };
+
+  function edited(files: Record<string, string>, file: string, search: string, by: string) {
+    const content = files[file] ?? "";
+    expect(content).toContain(search);
+    return content.replace(search, by);
+  }
+
+  /** Loads `start`, applies `upsert`, and checks the result against a full link. */
+  async function relinkAfter(
+    upsert: Record<string, string>,
+    start: Record<string, string> = before,
+  ): Promise<WorkspaceLinkResult> {
+    const session = createWorkspaceSession();
+    const loaded = await session.load(Object.entries(start));
+    expect(only(loaded.linked, "C4V-REF-001")).toEqual([]);
+    const result = await session.update({ upsert: Object.entries(upsert) });
+    await expectLinked(result, new Map(Object.entries({ ...start, ...upsert })), loaded);
+    expect(result.relinked).toContain(VERTRIEB);
+    return result;
+  }
+
+  test("another header: the hop no longer reaches the old header's field (C4V-REF-001)", async () => {
+    const result = await relinkAfter({
+      [C]: edited(before, C, "partOf auftrag", "partOf bestellung"),
+    });
+    expect(only(result.linked, "C4V-REF-001")).toEqual([
+      expect.objectContaining({ at: `${VERTRIEB}:4:37`, params: { reference: "waehrung" } }),
+    ]);
+  });
+
+  test("the header removed", async () => {
+    const result = await relinkAfter({ [C]: edited(before, C, "  partOf auftrag\n", "") });
+    expect(only(result.linked, "C4V-REF-001")).toHaveLength(1);
+  });
+
+  test("an earlier duplicate of the hop's object with another header takes over", async () => {
+    const earlier = "catalog/0.c4v";
+    const result = await relinkAfter({
+      [earlier]:
+        'transactionData auftragsposition "AP" {\n  partOf bestellung\n  field pos "P" { key }\n}\n',
+    });
+    expect(only(result.linked, "C4V-REF-001")).toEqual([
+      expect.objectContaining({ at: `${VERTRIEB}:4:37` }),
+    ]);
+  });
+
+  test("the header's header removed in a third file: the hop and a field's `unit`", async () => {
+    // `teil` → `auftragsposition` → `auftrag` → `kopf`: the unit reaches `kopf.waehrung`, and
+    // `teil`'s file refers only into `c.c4v` (its header) and `d.c4v` (the unit's field).
+    const TEIL = "catalog/e.c4v";
+    const chained = {
+      ...before,
+      [A]: edited(
+        before,
+        A,
+        `${AUFTRAG}  field nummer "N" { key }\n  field waehrung "W" { type code }\n`,
+        `${AUFTRAG}  partOf kopf\n  field nummer "N" { key }\n`,
+      ),
+      [TEIL]:
+        'transactionData teil "T" {\n  partOf auftragsposition\n  field nr "N" { key }\n' +
+        '  field betrag "B" { type amount  unit waehrung }\n}\n',
+    };
+    const result = await relinkAfter({ [A]: edited(chained, A, "  partOf kopf\n", "") }, chained);
+    expect(result.relinked).toContain(TEIL);
+    expect(only(result.linked, "C4V-REF-001")).toEqual([
+      expect.objectContaining({ at: `${TEIL}:3:39` }),
+      expect.objectContaining({ at: `${VERTRIEB}:4:37` }),
+    ]);
+  });
+});
+
 describe("createWorkspaceSession", () => {
   test("rejects shared services without the C4visual language", () => {
     const shared = inject(createDefaultSharedCoreModule(EmptyFileSystem));
