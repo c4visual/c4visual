@@ -383,16 +383,22 @@ export async function invalidateEditedProposal(queryClient: QueryClient): Promis
 }
 
 /**
- * What a refresh makes stale: every proposal query (its detail, review and conflicts, the lists:
- * no longer "veraltet"), the ref list and what is compiled at the branch, which has a new head.
- * The target did not move.
+ * What a refresh makes stale: every proposal query (its detail and review, the lists: no longer
+ * "veraltet"), the ref list and what is compiled at the branch, which has a new head. The target
+ * did not move. Not its conflicts: only the open conflict dialog reads them, the refresh closes
+ * it, and asked again for the new head they would remount the dialog, whose preview the server
+ * refuses as up to date (the dialog asks each time it opens anyway, `proposalConflictsQuery`).
  */
 export async function invalidateRefreshedProposal(
   queryClient: QueryClient,
-  proposal: Pick<ProposalSummary, "ref">,
+  proposal: Pick<ProposalSummary, "number" | "ref">,
 ): Promise<void> {
   await Promise.all([
-    queryClient.invalidateQueries({ queryKey: PROPOSALS_QUERY_KEY }),
+    queryClient.invalidateQueries({
+      queryKey: PROPOSALS_QUERY_KEY,
+      predicate: (query) =>
+        !(query.queryKey[1] === proposal.number && query.queryKey[2] === "conflicts"),
+    }),
     queryClient.invalidateQueries({ queryKey: refsQuery.queryKey }),
     queryClient.invalidateQueries({ queryKey: refQueryKey(proposal.ref) }),
   ]);

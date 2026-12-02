@@ -465,6 +465,60 @@ describe("the conflict dialog (Experts)", () => {
     });
   });
 
+  test("a successful refresh asks for no conflicts again: no false 'Schon aktuell', no second reload", async () => {
+    compare.mode = "unavailable";
+    const server = refreshServer({ review: conflicted() });
+    // After the refresh the server answers the new head: the conflicts are gone, a preview of
+    // the new heads is refused as up to date. The review is the slowest to answer.
+    let release: () => void = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let lateConflicts = 0;
+    let latePreviews = 0;
+    const routes = (request: ApiRequest): Response | Promise<Response | undefined> | undefined => {
+      const path = new URL(request.url, "http://localhost").pathname;
+      if (server.refreshes.length > 0) {
+        if (request.method === "GET" && path === "/api/v1/proposals/10/conflicts") {
+          lateConflicts++;
+          return json(200, { ...conflictsOf([]), head: NEW_HEAD, mergeBase: TARGET_HEAD });
+        }
+        if (request.method === "POST" && path === "/api/v1/proposals/10/refresh/preview") {
+          latePreviews++;
+          return json(422, {
+            code: "invalid_changes",
+            message: "up to date",
+            details: { reason: "up-to-date" },
+          });
+        }
+        if (request.method === "GET" && path === "/api/v1/proposals/10/review") {
+          return held.then(() => server.routes(request));
+        }
+      }
+      return server.routes(request);
+    };
+    const { user, fetchMock } = await open(EXPERT, { ...server, routes });
+    const dialog = await openDialog(user);
+    const box = dialog.querySelector(`[data-conflict-file="${INTERFACES}"]`) as HTMLElement;
+    await user.click(within(box).getByRole("button", { name: "Fassung des Vorschlags" }));
+    const before = apiCalls(fetchMock).length;
+    await user.click(updateButton(dialog));
+
+    // The proposal's queries reload; the open dialog's conflicts are not among them.
+    await waitFor(() =>
+      expect(count(apiCalls(fetchMock).slice(before), "GET /api/v1/proposals/10")).toBe(1),
+    );
+    expect(lateConflicts).toBe(0);
+    release();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() =>
+      expect(within(mergePanel()).queryByRole("button", { name: "Aktualisieren" })).toBeNull(),
+    );
+    expect([lateConflicts, latePreviews]).toEqual([0, 0]);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(count(apiCalls(fetchMock).slice(before), "GET /api/v1/proposals/10")).toBe(1);
+  });
+
   test("a binary file or a symlink only takes a side, waits for it, and a taken one is kept", async () => {
     compare.mode = "unavailable";
     const server = refreshServer({

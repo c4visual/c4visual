@@ -116,7 +116,9 @@ ProposalKeyUser designs, docs/design/README.md "Prüfung". Texts: `proposals.ref
   brings it back: its text (`HEAD_MISSING_KEY`; `conflictsLoadKey` for the conflicts) stays in the
   dialog, or under the header for a direct refresh. A success invalidates
   `invalidateRefreshedProposal`: the proposal queries, the ref list and the branch's compile (the
-  target did not move).
+  target did not move), but not the proposal's conflicts: asked again while the dialog still
+  waits for the reload, they would answer the new head, remount the dialog and send a preview
+  the server refuses as up to date ("Schon aktuell" under the header after a refresh that worked).
 - **Key-User and Management** see the plain notice "**Dieser Vorschlag muss aktualisiert
   werden.** … Sie müssen nichts tun." instead of the Übernahme panel when the merge conflicts
   (`proposal-review-page.tsx`).
