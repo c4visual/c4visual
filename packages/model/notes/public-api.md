@@ -576,9 +576,11 @@ change there is deliberate and updates this section.
     `system` yet) is passed through, so the last system that wrote the data hands over and data
     written only by hand has no writer. With `related` (`relatedData(model)`, internal: a
     key plus its master-data object or its groups, never a sibling group) and no step writing
-    exactly `data`, the same search runs again for a step writing the object of a read group or a
-    group of a read object; `Handover.data` stays the key as read, and an interface then has to
-    carry what was written or read. `sequenceOf(context, process)` looks a
+    exactly `data` that reaches the reader (one on another branch does not count), the same search
+    runs again for a step writing the object of a read group or a group of a read object;
+    `Handover.data` stays the key as read, and an interface then has to carry what was written or
+    read. The interface routes and `relatedData` are built once per model object (a `WeakMap`), so
+    a journey per process (C4V-PR-003, C4V-PR-005, the views) does not rescan the model. `sequenceOf(context, process)` looks a
     process's sequence up in a `ProcessRuleContext` (= views' `ViewContext`, which an engine
     `CompileResult` is): the one lookup for the process rules and the journey view.
   - `capabilityCoverage(model)` → `CapabilityCoverage[]`: direct `supportedBy`/`processes`, the

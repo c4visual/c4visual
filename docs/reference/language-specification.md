@@ -1406,8 +1406,9 @@ the message and `S` overwrites it. The drawn order only numbers the steps, so a 
 from a step with a higher number. A step without a system (by hand: `manual`, or no `system` yet)
 that writes `d` is passed through: it is never a writer, so the last system that wrote `d` before
 it hands over, and printing from one system, signing on paper and retyping into another is a
-handover between the two systems. When no step writes exactly `d`, a step that writes `d` at the
-other granularity counts in the same way: the master-data object of a group `d`, or a group of an
+handover between the two systems. When no step that writes exactly `d` reaches `S` (one on
+another branch does not count), a step that writes `d` at the other granularity counts in the same
+way: the master-data object of a group `d`, or a group of an
 object `d` (never a sibling group). Such a handover is approximate, and its interface must carry
 what was written or read (a group written and its object read: that group or the object). A step
 that no start event of its process reaches (see Reachability) and a process without BPMN follow
