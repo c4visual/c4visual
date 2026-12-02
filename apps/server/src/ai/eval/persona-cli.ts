@@ -30,6 +30,25 @@ export const PERSONA_HELP = `pnpm eval-interview --ack-api-cost --key-env EXPLIC
 ${PERSONA_COST_NOTICE}
 
 Default fixture/personas: examples/muster-fertigung (fictional, seven departments). Each selected persona runs exactly three times. --focus (repeatable: ${INTERVIEW_FOCUS_AREAS.join(", ")}) sets that focus on every invitation; without it the general interview runs. No endpoint override or automatic key search. Reports retain scores and ledger evidence, never credentials, cookies, transcripts, native thinking or signatures. Exit codes: 0 = every requested measurement finished and every automated ${INTERVIEW_D4_VERSION} gate passed (the Freitext padding review stays manual; this is no acceptance of the interview); 1 = measurements finished but a quality gate failed or is not_run; a --department subset is always blocked and exits 1 (all seven personas are required); 2 = preflight error or incomplete execution.`;
+/** A `--max-turns` below a selected persona's answer count: the batch needs `required` turns. */
+export class PersonaTurnCapError extends Error {
+  readonly required: number;
+  constructor(cap: number, required: number, persona: string) {
+    super(
+      `--max-turns ${cap} is below the ${required} answers of persona ${persona}: the selected personas need --max-turns ${required} or more`,
+    );
+    this.required = required;
+  }
+}
+/**
+ * The CLI's line for a failed evaluation: a too low turn cap names the required count, anything
+ * else only the generic hint (no secret or upstream error).
+ */
+export function personaFailureMessage(error: unknown): string {
+  return error instanceof PersonaTurnCapError
+    ? `Interview evaluation did not start. ${error.message}.`
+    : "Interview evaluation did not complete. Use --help; check explicit acknowledgement/bounds, fixture/output access and the named key variable. No secret or upstream error is printed.";
+}
 export interface PersonaCliDependencies {
   /** In-process test seam still constructs the real runtime with concrete SDK/local HTTP. */
   readonly runtime?: (settings: PersonaOptions, key: string) => Promise<PersonaRuntime>;
@@ -116,11 +135,17 @@ export async function executePersonaCli(
   for (const persona of personas) controlledPersonaBase(fixture, persona);
   // Each persona gives its fixed answers, one participant turn each: a lower turn cap stops every
   // run of that persona before submission, after its turns were paid, so it is refused here.
-  for (const persona of personas)
-    if (persona.answers.length > options.settings.maxTurns)
-      throw new Error(
-        `--max-turns ${options.settings.maxTurns} is below the ${persona.answers.length} answers of persona ${persona.department.slice(4)}`,
-      );
+  const longest = personas.reduce<DepartmentPersona | undefined>(
+    (most, persona) =>
+      most === undefined || persona.answers.length > most.answers.length ? persona : most,
+    undefined,
+  );
+  if (longest !== undefined && longest.answers.length > options.settings.maxTurns)
+    throw new PersonaTurnCapError(
+      options.settings.maxTurns,
+      longest.answers.length,
+      longest.department.slice(4),
+    );
   const baselinePath = options.baseline;
   const baseline = baselinePath
     ? await (async () => {
@@ -205,10 +230,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     .then((result) => {
       process.exitCode = result.exitCode;
     })
-    .catch(() => {
-      console.error(
-        "Interview evaluation did not complete. Use --help; check explicit acknowledgement/bounds, fixture/output access and the named key variable. No secret or upstream error is printed.",
-      );
+    .catch((error: unknown) => {
+      console.error(personaFailureMessage(error));
       process.exitCode = 2;
     });
 }

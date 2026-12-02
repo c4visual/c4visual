@@ -1,3 +1,4 @@
+import type { AppliedOperations } from "@c4visual/engine";
 import {
   allElements,
   type CompanyModel,
@@ -7,8 +8,7 @@ import {
   type OrgKey,
 } from "@c4visual/model";
 import type { InterviewApplyOperationsFunction } from "../../model/compile-pool.ts";
-import { normalizedName } from "./score-matching.ts";
-import type { DeclaredTarget } from "./score-operations.ts";
+import { type DeclaredTarget, plannedStepIds } from "./score-operations.ts";
 
 type Declaration = Extract<
   InterviewOperation,
@@ -90,14 +90,25 @@ export interface DeclaredTargetsReplay {
   readonly between?: () => Promise<void>;
 }
 
+/** `files` as `applied` leaves them. */
+function overlay(files: FileSet, applied: AppliedOperations): FileSet {
+  const next = new Map([...files, ...applied.files]);
+  for (const path of applied.deleted) next.delete(path);
+  return next;
+}
+
 /**
  * The keys the planner gave the batch's declarations without an explicit `id` (and the ids of an
- * `addProcess`'s steps without one), by operation index: the batch's prefixes before and after
- * the declaration are planned on `base` with the batch's own options, and the one key of the
- * declaration's kind that the operation added is its key. A later rename (`updateRole`,
- * `renameProcess`, `linkStep`) or removal in the same batch does not change it,
- * where a name looked up in the final model would no longer match. An index whose prefix is
- * refused or whose added key is not unique is left out (the scorer then matches by name).
+ * `addProcess`'s steps without one), by operation index. The batch is planned once, in chunks
+ * that end before and after each such declaration, each chunk on the files the chunks before
+ * left (the batch's generated diagrams laid over `base` first); the one key of the
+ * declaration's kind that its chunk added is its key, and a step's id is the one the planner
+ * gives it (`plannedStepIds`) when the new process has it. A later rename (`updateRole`,
+ * `renameProcess`, `linkStep`) or removal in the same batch does not change them, where a name
+ * looked up in the final model would no longer match. A chunk the planner refuses on the files
+ * before it (a `writeDepartmentText` `create` of a file an earlier chunk created, which the
+ * batch allows) is planned once more as the whole prefix from the start. An index whose chunk
+ * stays refused, or whose added key is not unique, is left out (the scorer then matches by name).
  */
 export async function replayDeclaredTargets(
   input: DeclaredTargetsReplay,
@@ -110,15 +121,26 @@ export async function replayDeclaredTargets(
     ...new Set(wanted.flatMap(({ index }) => [index, index + 1]).filter((length) => length > 0)),
   ].sort((a, b) => a - b);
   const models = new Map<number, CompanyModel>([[0, input.baseModel]]);
-  for (const length of lengths) {
+  const start = new Map(input.base);
+  for (const { path, content } of input.extraChanges?.upsert ?? []) start.set(path, content);
+  for (const path of input.extraChanges?.delete ?? []) start.delete(path);
+  const plan = async (files: FileSet, from: number, to: number) => {
     await input.between?.();
-    const applied = await input.apply(input.base, input.operations.slice(0, length), {
+    const applied = await input.apply(files, input.operations.slice(from, to), {
       interview: { department: input.department },
       // The input's findings are not needed: an empty `base` skips compiling it.
       base: { diagnostics: [] },
-      ...(input.extraChanges === undefined ? {} : { extraChanges: input.extraChanges }),
     });
-    if (applied.ok) models.set(length, applied.result.model);
+    return applied.ok ? { files: overlay(files, applied), applied } : undefined;
+  };
+  let files: FileSet = start,
+    done = 0;
+  for (const length of lengths) {
+    const next = (await plan(files, done, length)) ?? (await plan(start, 0, length));
+    if (next === undefined) break;
+    files = next.files;
+    done = length;
+    models.set(length, next.applied.result.model);
   }
   const targets = new Map<number, DeclaredTarget>();
   for (const { declaration, index } of wanted) {
@@ -136,14 +158,8 @@ export async function replayDeclaredTargets(
       continue;
     }
     const process = after.elements[key as keyof typeof after.elements];
-    const steps = declaration.steps.map((step) => {
-      if (step.id !== undefined) return step.id;
-      if (process?.kind !== "process") return undefined;
-      const matches = process.steps.filter(
-        (s) => normalizedName(s.name ?? "") === normalizedName(step.name),
-      );
-      return matches.length === 1 ? matches[0]?.id : undefined;
-    });
+    const present = new Set(process?.kind === "process" ? process.steps.map((s) => s.id) : []);
+    const steps = plannedStepIds(declaration.steps).map((id) => (present.has(id) ? id : undefined));
     targets.set(index, { key, steps });
   }
   return targets;
