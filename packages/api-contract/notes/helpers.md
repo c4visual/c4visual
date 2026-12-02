@@ -18,7 +18,12 @@
 - `routeUrl(route, { params, query })`: encodes params (integers as decimal text), sorts query
   keys, repeats lists.
 - `parseRequest(route, { params, query, body })`: validates all parts and returns the data or one
-  `bad_request` `ApiError` with `details.issues: ValidationIssue[]`.
+  `bad_request` `ApiError` with `details.issues: ValidationIssue[]`. A validation's work stays
+  bounded: a part with more than `REQUEST_VALUES_MAX` (500 000) values, every array item and
+  object entry counted without recursion, is one issue at its root and its schema never runs (the
+  largest valid request, an upload of `FILE_CHANGES_MAX` files, holds about 300 000); the answer
+  carries at most `REQUEST_ISSUES_MAX` (100) issues, with `details.issueCount` the total when
+  there were more.
 - `apiError(code, message, details?)`, `API_ERROR_STATUS[code]`, `roleAllows(required, role)`,
   `hasRole`.
 - `routeErrorCodes(route)`: every code a route may answer, its `errors` and the ones its kind of

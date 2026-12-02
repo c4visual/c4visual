@@ -24,6 +24,12 @@ push, interview) changes the workspace with one shape and names itself from one 
   `not-utf8`); at most `maxBytes` of UTF-8 content → `payload_too_large`
   (`FILE_CHANGES_LIMITS`, the upload defaults: 2000 entries, 20 MiB). It returns the `ApiError`
   body (`FileChangesProblem`) or `undefined`.
+- `FILE_CHANGES_MAX` (100 000, the highest `C4V_UPLOAD_MAX_FILES`) bounds each list of
+  `FileChangesShape`, `UploadRequest.files`, the `resolutions` of both refreshes and the entries
+  of `RenamedKeysSchema` and `MovedPathsSchema` in the schema itself: zod refuses a longer array
+  with one issue before it reads the items, and `boundedRecord` (`src/primitives.ts`) counts a
+  record's entries before `z.record` reads them (also `ProfileColours` and `PropertyColours`).
+  Below it the configured limit is `checkFileChanges`'s 413.
 - `RenamedKeysSchema`: keys a change renames, element key → element key (the editor's rename
   refactoring), on `CommitChangesRequest`, `CreateProposalRequest` and `CommitToProposalRequest`.
   The server takes genuine renames only (`invalid_changes` `invalid-renamed-key`).

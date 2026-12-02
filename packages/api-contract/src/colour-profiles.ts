@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { IsoDateTime } from "./primitives";
+import { boundedRecord, IsoDateTime } from "./primitives";
 
 // Colour profiles (ADR-0039): which palette colour the landscape's "Einfärben nach" gives each
 // value of a property. App settings in PostgreSQL, never architecture facts (invariant 1) and
@@ -53,23 +53,27 @@ export const COLOUR_PROFILE_MAX_VALUES = 100;
 /** A property key or one of its values as the model spells them (`hosting`, `saas`, `hoch`). */
 const PropertyText = z.string().min(1).max(200);
 
-/** One property's colours: value → palette colour. A value left out keeps its Standard look. */
-export const PropertyColours = z
-  .record(PropertyText, PaletteColour)
-  .refine((colours) => Object.keys(colours).length <= COLOUR_PROFILE_MAX_VALUES, {
-    message: `At most ${COLOUR_PROFILE_MAX_VALUES} values per property`,
-  });
+/**
+ * One property's colours: value → palette colour. A value left out keeps its Standard look. The
+ * values are counted before they are read.
+ */
+export const PropertyColours = boundedRecord(
+  z.record(PropertyText, PaletteColour),
+  COLOUR_PROFILE_MAX_VALUES,
+  `At most ${COLOUR_PROFILE_MAX_VALUES} values per property`,
+);
 export type PropertyColours = z.infer<typeof PropertyColours>;
 
 /**
  * A profile's colours: property key → value → palette colour. A property or value left out keeps
- * the Standard look; "nicht angegeben" (no value) and "gemischt" never take a colour.
+ * the Standard look; "nicht angegeben" (no value) and "gemischt" never take a colour. The
+ * properties are counted before they are read.
  */
-export const ProfileColours = z
-  .record(PropertyText, PropertyColours)
-  .refine((colours) => Object.keys(colours).length <= COLOUR_PROFILE_MAX_PROPERTIES, {
-    message: `At most ${COLOUR_PROFILE_MAX_PROPERTIES} properties per profile`,
-  });
+export const ProfileColours = boundedRecord(
+  z.record(PropertyText, PropertyColours),
+  COLOUR_PROFILE_MAX_PROPERTIES,
+  `At most ${COLOUR_PROFILE_MAX_PROPERTIES} properties per profile`,
+);
 export type ProfileColours = z.infer<typeof ProfileColours>;
 
 /** A profile an admin saved. */

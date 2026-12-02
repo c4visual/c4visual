@@ -183,9 +183,43 @@ export type ParseResult<R extends RouteDescriptor> =
 const PARTS = ["params", "query", "body"] as const;
 
 /**
+ * At most this many values in one part of a request (the part itself, every array item and every
+ * object entry, nested ones included), counted before its schema runs: a schema reports one issue
+ * per invalid value, so the count bounds the work and memory of a refusal. The largest valid
+ * request, an upload of `FILE_CHANGES_MAX` files, holds about 300 000.
+ */
+export const REQUEST_VALUES_MAX = 500_000;
+
+/** At most this many issues in a `bad_request` answer; `issueCount` then gives the total. */
+export const REQUEST_ISSUES_MAX = 100;
+
+/** Whether `root` holds more than `max` values, counted without recursion; stops at `max`. */
+function valuesExceed(root: unknown, max: number): boolean {
+  let count = 1;
+  const pending: object[] = [];
+  if (typeof root === "object" && root !== null) pending.push(root);
+  for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
+    if (Array.isArray(next)) {
+      count += next.length;
+      if (count > max) return true;
+      for (const item of next) if (typeof item === "object" && item !== null) pending.push(item);
+      continue;
+    }
+    for (const key in next) {
+      if (++count > max) return true;
+      const item: unknown = Reflect.get(next, key);
+      if (typeof item === "object" && item !== null) pending.push(item);
+    }
+  }
+  return false;
+}
+
+/**
  * Validates a request against the route's schemas. On failure the error is the `bad_request`
- * body, with every issue of every part in `details.issues`. Parts without a schema are
- * `undefined` in the result, whatever was sent.
+ * body with the issues of every part in `details.issues`: at most `REQUEST_ISSUES_MAX`, and
+ * `details.issueCount` with the total when there were more. A part with more than
+ * `REQUEST_VALUES_MAX` values is one issue at its root, and its schema never runs. Parts without
+ * a schema are `undefined` in the result, whatever was sent.
  */
 export function parseRequest<R extends RouteDescriptor>(
   route: R,
@@ -193,10 +227,18 @@ export function parseRequest<R extends RouteDescriptor>(
 ): ParseResult<R> {
   const data: Record<string, unknown> = {};
   const issues: ValidationIssue[] = [];
+  let issueCount = 0;
   for (const part of PARTS) {
     const schema = route.request?.[part];
     if (schema === undefined) {
       data[part] = undefined;
+      continue;
+    }
+    if (valuesExceed(raw[part], REQUEST_VALUES_MAX)) {
+      issueCount += 1;
+      if (issues.length < REQUEST_ISSUES_MAX) {
+        issues.push({ part, path: [], message: `More than ${REQUEST_VALUES_MAX} values` });
+      }
       continue;
     }
     const result = schema.safeParse(raw[part]);
@@ -204,7 +246,8 @@ export function parseRequest<R extends RouteDescriptor>(
       data[part] = result.data;
       continue;
     }
-    for (const issue of result.error.issues) {
+    issueCount += result.error.issues.length;
+    for (const issue of result.error.issues.slice(0, REQUEST_ISSUES_MAX - issues.length)) {
       issues.push({
         part,
         path: issue.path.map((key) => (typeof key === "number" ? key : String(key))),
@@ -212,8 +255,9 @@ export function parseRequest<R extends RouteDescriptor>(
       });
     }
   }
-  if (issues.length > 0) {
-    return { success: false, error: apiError("bad_request", "Invalid request", { issues }) };
+  if (issueCount > 0) {
+    const details = issueCount > issues.length ? { issues, issueCount } : { issues };
+    return { success: false, error: apiError("bad_request", "Invalid request", details) };
   }
   return { success: true, data: data as unknown as ParsedRequest<R> };
 }
