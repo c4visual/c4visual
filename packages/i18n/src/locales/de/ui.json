@@ -132,6 +132,8 @@
       "submitting": "Passwort wird geändert …",
       "subtitle": "Das Passwort Ihres lokalen Kontos. Nach der Änderung sind Sie in allen anderen Browsern abgemeldet.",
       "title": "Passwort ändern",
+      "tooManyAttempts_one": "Zu viele Versuche. Versuchen Sie es in {{count}} Minute erneut.",
+      "tooManyAttempts_other": "Zu viele Versuche. Versuchen Sie es in {{count}} Minuten erneut.",
       "wrongCurrent": "Das aktuelle Passwort ist falsch."
     },
     "revoke": {

@@ -626,4 +626,41 @@ describe("Konto · Passwort ändern", () => {
     await app.user.click(screen.getByRole("button", { name: "Change password" }));
     expect(await screen.findByText("The password must not be the username.")).toBeTruthy();
   });
+
+  test.each([
+    ["de", 600, "Zu viele Versuche. Versuchen Sie es in 10 Minuten erneut."],
+    ["de", 30, "Zu viele Versuche. Versuchen Sie es in 1 Minute erneut."],
+    ["en", 61, "Too many attempts. Try again in 2 minutes."],
+  ] as const)(
+    "a throttled check (%s, %i s) says how long to wait",
+    async (locale, seconds, text) => {
+      const server = passwordServer(() =>
+        apiErrorResponse(429, "too_many_attempts", { retryAfterSeconds: seconds }),
+      );
+      const app = await renderApp({
+        url: "/account/password",
+        session: ME,
+        routes: server.routes,
+        locale,
+      });
+      const de = locale === "de";
+      await app.user.type(
+        await screen.findByLabelText(de ? "Aktuelles Passwort" : "Current password"),
+        "mein altes passwort",
+      );
+      await app.user.type(
+        screen.getByLabelText(de ? "Neues Passwort" : "New password"),
+        NEW_PASSWORD,
+      );
+      await app.user.type(
+        screen.getByLabelText(de ? "Neues Passwort wiederholen" : "Repeat new password"),
+        NEW_PASSWORD,
+      );
+      await app.user.click(
+        screen.getByRole("button", { name: de ? "Passwort ändern" : "Change password" }),
+      );
+      expect(await screen.findByText(text)).toBeTruthy();
+      expect(screen.queryByText(/Versuchen Sie es erneut\.|Please try again\./)).toBeNull();
+    },
+  );
 });

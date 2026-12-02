@@ -132,6 +132,8 @@
       "submitting": "Changing password …",
       "subtitle": "The password of your local account. After the change you are signed out in every other browser.",
       "title": "Change password",
+      "tooManyAttempts_one": "Too many attempts. Try again in {{count}} minute.",
+      "tooManyAttempts_other": "Too many attempts. Try again in {{count}} minutes.",
       "wrongCurrent": "The current password is wrong."
     },
     "revoke": {

@@ -39,7 +39,10 @@ token page's shown-once dialog, no look of its own.
   here. `features/account/password.ts` has the form rules (`newPasswordProblems`: the contract's
   `passwordProblem` plus `missing` and `mismatch`; `serverPasswordProblem`; `passwordProblemText`),
   `features/account/new-password-fields.tsx` the two fields both forms share. The session carries
-  no user name, so `is_username` is the server's to say. The account menu and the palette offer
+  no user name, so `is_username` is the server's to say. A throttled check (429
+  `too_many_attempts`: the login throttle or the full hashing queue) reads
+  `account.password.tooManyAttempts` with the wait in whole minutes from `retryAfterSeconds`, as
+  the sign-in does. The account menu and the palette offer
   "Passwort ändern" to a local account only. With a role the menu/palette keep `/account/password`;
   without one the menu uses `/interviews/password`, reusing the same page in `ParticipantShell`.
   The parent `requireIdentity` guard admits any signed-in identity, independent of interview grants;
