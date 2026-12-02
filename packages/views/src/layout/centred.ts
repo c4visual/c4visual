@@ -118,14 +118,22 @@ interface Arranged {
 
 type Gaps = Readonly<Record<Side | "mateLeft" | "mateRight" | "spacing", number>>;
 
+/** The centred pass's own work (`LayoutWork`): the ways' expansions and the label places weighed. */
+export interface CentredWork {
+  gridWork: number;
+  labelWork: number;
+}
+
 /**
  * The view laid out centred on its focus, or undefined when it has none or nothing around it
- * (then the layered layout stands). `layout` lays out one unit as the layered layout does.
+ * (then the layered layout stands). `layout` lays out one unit as the layered layout does (and
+ * counts its own work); the centred pass adds its own to `work`.
  */
 export async function centredLayout(
   graph: ViewGraph,
   layout: (part: ViewGraph) => Promise<ViewGraph>,
   labelText: LabelText | undefined,
+  work?: CentredWork,
 ): Promise<ViewGraph | undefined> {
   const groups = new Map(graph.groups.map((group) => [group.id, group]));
   const parents = new Map<string, string>();
@@ -396,6 +404,8 @@ export async function centredLayout(
 
   /** The expansions the ways have taken so far (`CENTRED_WORK` at most, then plain shapes). */
   let spent = 0;
+  /** The label places weighed so far, over every attempt. */
+  let labelWork = 0;
   let best: { graph: ViewGraph; problems: number } | undefined;
   for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
     const more = attempt * GROW;
@@ -405,6 +415,10 @@ export async function centredLayout(
     const result = arrange(gaps);
     if (best === undefined || result.problems < best.problems) best = result;
     if (result.problems === 0 || spent >= CENTRED_WORK) break;
+  }
+  if (work !== undefined) {
+    work.gridWork += spent;
+    work.labelWork += labelWork;
   }
   return best?.graph;
 
@@ -1220,6 +1234,7 @@ export async function centredLayout(
       clearance: LABEL_CLEARANCE,
       borders,
     });
+    labelWork += labelled.work;
     // A label that still touches a card, a lane's border or another label is a problem.
     const placedLabels = [...labelled.labels].sort(([a], [b]) => compareStrings(a, b));
     for (const [i, [id, box]] of placedLabels.entries()) {

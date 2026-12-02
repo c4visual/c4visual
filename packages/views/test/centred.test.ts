@@ -12,6 +12,7 @@ import {
   contextArrangement,
   deriveView,
   type LandscapeRequest,
+  type LayoutWork,
   layoutView,
   type ViewBadge,
   type ViewBox,
@@ -185,6 +186,33 @@ describe("the centred arrangement of a system's context", () => {
       .filter((end) => end?.y === box.y);
     expect(onTop.length).toBeGreaterThan(0);
     for (const end of onTop) expect(end?.x ?? 0).toBeLessThan(badges?.x ?? 0);
+  });
+
+  test("its work is reported once: the sub-layouts', the ways' expansions and the labels'", async () => {
+    const graph = star(5);
+    const works: LayoutWork[] = [];
+    const laidOut = await layoutView(graph, {
+      arrangement: "centred",
+      onWork: (work) => works.push(work),
+    });
+    expect(works).toHaveLength(1);
+    expect(works[0]?.gridWork).toBeGreaterThan(0);
+    expect(works[0]?.labelWork).toBeGreaterThan(0);
+    // The same input, the same work (a count, never time).
+    const again: LayoutWork[] = [];
+    expect(
+      await layoutView(graph, { arrangement: "centred", onWork: (done) => again.push(done) }),
+    ).toEqual(laidOut);
+    expect(again).toEqual(works);
+    // Falling back to the layered layout (a view without a focus): once too, no centred ways.
+    const layered: LayoutWork[] = [];
+    await layoutView(star(5, landscape({ level: "L0", grouping: "department" })), {
+      arrangement: "centred",
+      onWork: (done) => layered.push(done),
+    });
+    expect(layered).toHaveLength(1);
+    expect(layered[0]?.gridWork).toBe(0);
+    expect(layered[0]?.elkRuns).toBeGreaterThan(0);
   });
 
   test("a focus with more than 30 lines stays layered", async () => {

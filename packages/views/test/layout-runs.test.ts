@@ -167,7 +167,7 @@ describe("edges still pointing up after the last run", () => {
     });
     expect(results).toHaveLength(3);
     expect(works).toEqual([
-      { elkRuns: 3, detourWork: 0, shortcutWork: 0, labelWork: 0, trunkWork: 0 },
+      { elkRuns: 3, detourWork: 0, shortcutWork: 0, labelWork: 0, trunkWork: 0, gridWork: 0 },
     ]);
     for (const result of results) expect(result.layoutOptions).toEqual(LARGE_VIEW_OPTIONS);
     expect(LARGE_VIEW_OPTIONS).toEqual({
