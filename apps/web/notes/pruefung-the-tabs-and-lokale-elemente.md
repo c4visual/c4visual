@@ -56,19 +56,27 @@
   `declaresOwner` on the file's text, "Eigentümer bleibt …" otherwise); the related locals
   (`relatedLocals`): "Lokale Elemente, auf die es verweist" (transitively, the leading system of
   the master data an interface carries too; checked: the catalog must not refer to locals, else
-  `depends_on_local`) and "Lokale Elemente, die darauf verweisen" (unchecked:
-  "Sonst bleibt die Schnittstelle lokal und verweist auf das Katalog-System."); Dateien (the
+  `depends_on_local`), "Lokale Elemente, die darauf verweisen" (unchecked:
+  "Sonst bleibt die Schnittstelle lokal und verweist auf das Katalog-System.") and "Lokale
+  Elemente, die diese brauchen" (`needed`: what a dependent refers to besides the element, such
+  as the other local system of an interface, transitively; unchecked). Checking a box checks
+  every related local it refers to, unchecking one unchecks every checked local that refers to
+  it (`toggleAlong`), so a checked local never misses one it needs; Dateien (the
   plan's files); "Diagnosen · 1 behoben" (`DeltaTable`). The batch (`promoteOperations`): the
-  required locals, then the element with file and id, then the dependents (their own id, or a
-  free one; the planner's file); among the required and among the dependents each after the
+  required locals, then the element with file and id, then the dependents and the locals they
+  need (their own id, or a free one; the planner's file); among the required and among the others each after the
   ones it refers to (`relatedLocals(…).refersTo`), since the engine plans the batch one
   operation at a time on what the ones before left (else `depends_on_local`). Footer "Abbrechen" / "Übernehmen": `commitEdits` with the
   preview's `planHash` through `useEditSubmit` (origin `review` and one `C4visual-Renamed-Key`
   trailer per renamed key are the server's; on a proposal ref the commit is appended to the
   proposal); disabled with "Erst nach der Vorschau" / "Erst den Fehler beheben". Refusals of
   the preview or the commit as a neutral note (`editProblemText`, Expert labels); `ref_changed`
-  shows the new preview; "Erneut versuchen" sends a failed commit or proposal again, else
-  fetches the preview again (as the edit panel). Closing after the element left the list (its
+  shows the new preview; "Erneut versuchen" sends a failed commit again (its `expectedHead`
+  refuses a second commit after a lost answer), fetches a failed preview again, and for a
+  failed proposal first looks for the one a lost create may have made (`review-resend.ts`,
+  `useReviewRetry`: the user's open `review` proposals on the target with the same title, base
+  and operations, made after the first attempt): found, it shows it as sent; else it sends again;
+  the lookup failing, nothing is sent. Closing after the element left the list (its
   row and the button that opened it are gone) puts the focus on the heading "Lokale Elemente"
   (`LOCAL_HEADING`, `tabIndex={-1}`; `onCloseAutoFocus` from `useLocalReviewActions`), not on
   `<body>`; the map dialog does the same. On `main` and scenarios (`editSubmitModes`' alternative `propose`)

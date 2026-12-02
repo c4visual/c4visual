@@ -11,7 +11,7 @@
  * new proposal with origin `review` instead, under the VORSCHLAG title (`review-submit`). Disabled
  * while the change would add an error.
  */
-import type { EditPreview } from "@c4visual/api-contract";
+import { type EditPreview, WritableRef } from "@c4visual/api-contract";
 import type { CompanyModel, ElementKey } from "@c4visual/model";
 import { useId, useMemo, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
@@ -26,7 +26,7 @@ import { type EditProblem, editProblemText } from "../edit/errors";
 import type { EditTextOptions } from "../edit/labels";
 import type { EditFieldIssue } from "../edit/operations";
 import { type EditPreviewChip, editPreviewText } from "../edit/preview-text";
-import { editSubmitModes } from "../edit/submit";
+import { editSubmitModes, operationsProposalRequest } from "../edit/submit";
 import { type EditContext, useEditPreview, useEditSubmit } from "../edit/use-edit";
 import { useWorkspaceFile } from "../views/compiled";
 import { nameOf } from "../views/names";
@@ -47,7 +47,9 @@ import {
   promoteOperations,
   type RelatedLocals,
   relatedLocals,
+  toggleAlong,
 } from "./promote-local";
+import { useReviewRetry } from "./review-resend";
 import {
   ReviewFooter,
   ReviewProposalSection,
@@ -141,10 +143,7 @@ export function PromoteDialog(props: {
     setForm((current) => ({ ...current, ...next }));
   };
   const toggle = (key: ElementKey, checked: boolean) => {
-    const along = new Set(form.along);
-    if (checked) along.add(key);
-    else along.delete(key);
-    change({ along });
+    change({ along: toggleAlong(related, element.key, form.along, key, checked) });
   };
 
   const close = () => {
@@ -158,14 +157,35 @@ export function PromoteDialog(props: {
     if (state.status !== "ready") return;
     setSending(kind);
     const { operations, preview: planned } = state;
+    const target = WritableRef.safeParse(currentRef);
+    retrying.onSend(
+      kind === "propose" && target.success
+        ? operationsProposalRequest({
+            target: target.data,
+            operations,
+            preview: planned,
+            title: shownTitle,
+            suggested: suggestedTitle,
+          })
+        : undefined,
+    );
     submit.submit(
       kind === "commit"
         ? { kind, operations, preview: planned }
         : { kind, operations, preview: planned, title: shownTitle, suggested: suggestedTitle },
     );
   };
-  // "Erneut versuchen": a failed commit or proposal is sent again, a failed preview fetched again.
-  const retry = () => (submit.problem === undefined ? retryPreview() : send(sending));
+  // "Erneut versuchen": a failed commit is sent again, a failed proposal only when its lost
+  // create made none (`useReviewRetry`), a failed preview is fetched again.
+  const retrying = useReviewRetry({
+    author: session?.user.id,
+    problem: submit.problem,
+    sending,
+    resend: () => send(sending),
+    retryPreview,
+  });
+  const { retry } = retrying;
+  const submitted = submit.submitted ?? retrying.recovered;
   const department = element.provenance.department;
 
   return (
@@ -183,12 +203,8 @@ export function PromoteDialog(props: {
             })}
           </DialogDescription>
         </div>
-        {submit.submitted !== undefined ? (
-          <ReviewSent
-            submitted={submit.submitted}
-            currentRef={currentRef}
-            onClose={props.onClose}
-          />
+        {submitted !== undefined ? (
+          <ReviewSent submitted={submitted} currentRef={currentRef} onClose={props.onClose} />
         ) : (
           <>
             <div
@@ -475,7 +491,10 @@ function OwnerSentence(props: { readonly target: PromoteTarget }) {
   );
 }
 
-/** The related locals with their checkboxes: those it requires, then those that refer to it. */
+/**
+ * The related locals with their checkboxes: those it requires, those that refer to it, then
+ * those the latter need.
+ */
 function Related(props: {
   readonly kind: LocalElementKind;
   readonly name: string;
@@ -512,6 +531,19 @@ function Related(props: {
                 what: t(`proposals.local.promote.definite.${other.element.kind}`),
                 target: t(`proposals.local.promote.catalogTarget.${props.kind}`),
               })}
+            />
+          ))}
+        </Section>
+      )}
+      {related.needed.length > 0 && (
+        <Section title={t("proposals.local.promote.needed.heading")}>
+          {related.needed.map((other) => (
+            <AlongBox
+              key={other.element.key}
+              item={other}
+              checked={props.along.has(other.element.key)}
+              onToggle={props.onToggle}
+              hint={t("proposals.local.promote.needed.hint")}
             />
           ))}
         </Section>

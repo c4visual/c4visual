@@ -162,8 +162,16 @@ export interface RelatedLocals {
    */
   readonly dependents: readonly LocalReviewItem[];
   /**
+   * Locals a dependent refers to (also through another local) that are neither required nor
+   * dependents themselves (the other local system of an interface): a dependent comes along only
+   * with them, as the planner refuses a catalog element that refers to a local one. In the
+   * queue's order.
+   */
+  readonly needed: readonly LocalReviewItem[];
+  /**
    * For the element and each related local, the related locals (and the element) it refers to:
-   * the batch promotes each one after them (`promoteOperations`).
+   * the batch promotes each one after them (`promoteOperations`), and checking one checks what
+   * it refers to (`toggleAlong`).
    */
   readonly refersTo: ReadonlyMap<ElementKey, ReadonlySet<ElementKey>>;
 }
@@ -177,6 +185,28 @@ function refers(from: LocalReviewItem, to: LocalReviewItem): boolean {
   return to.references.some((reference) => within(ownerOf(reference), key));
 }
 
+/**
+ * The keys of the locals of `others` that `from` refers to, also through another local: what the
+ * planner's `depends_on_local` asks to reach the catalog first (any department-scoped element the
+ * declaration or one of its parts and fields names).
+ */
+function reachable(
+  from: readonly LocalReviewItem[],
+  others: readonly LocalReviewItem[],
+): Set<ElementKey> {
+  const found = new Set<ElementKey>();
+  const open = [...from];
+  for (let current = open.pop(); current !== undefined; current = open.pop()) {
+    for (const other of others) {
+      if (!found.has(other.element.key) && refers(current, other)) {
+        found.add(other.element.key);
+        open.push(other);
+      }
+    }
+  }
+  return found;
+}
+
 /** The locals of the queue related to `item`, each once, in the queue's order. */
 export function relatedLocals(queue: LocalReviewQueue, item: LocalReviewItem): RelatedLocals {
   const key = item.element.key;
@@ -184,28 +214,71 @@ export function relatedLocals(queue: LocalReviewQueue, item: LocalReviewItem): R
     .flatMap((group) => group.items)
     .filter((other) => other.element.key !== key);
   // Everything the element needs in the catalog first, also through another local.
-  const required = new Set<string>();
-  const open = [item];
-  for (let current = open.pop(); current !== undefined; current = open.pop()) {
-    for (const other of others) {
-      if (!required.has(other.element.key) && refers(current, other)) {
-        required.add(other.element.key);
-        open.push(other);
-      }
-    }
-  }
+  const required = reachable([item], others);
   const requires = others.filter((other) => required.has(other.element.key));
   const dependents = others.filter(
     (other) => !required.has(other.element.key) && refers(other, item),
   );
-  const related = [item, ...requires, ...dependents];
+  const dependentKeys = new Set(dependents.map((other) => other.element.key));
+  const forDependents = reachable(dependents, others);
+  const needed = others.filter(
+    (other) =>
+      forDependents.has(other.element.key) &&
+      !required.has(other.element.key) &&
+      !dependentKeys.has(other.element.key),
+  );
+  const related = [item, ...requires, ...dependents, ...needed];
   const refersTo = new Map<ElementKey, ReadonlySet<ElementKey>>(
     related.map((from) => [
       from.element.key,
       new Set(related.filter((to) => to !== from && refers(from, to)).map((to) => to.element.key)),
     ]),
   );
-  return { requires, dependents, refersTo };
+  return { requires, dependents, needed, refersTo };
+}
+
+/** `key` and every related local it refers to, also through another one, without the element. */
+function closure(
+  key: ElementKey,
+  edges: (key: ElementKey) => Iterable<ElementKey>,
+  element: ElementKey,
+): Set<ElementKey> {
+  const found = new Set<ElementKey>([key]);
+  const open = [key];
+  for (let current = open.pop(); current !== undefined; current = open.pop()) {
+    for (const next of edges(current)) {
+      if (next !== element && !found.has(next)) {
+        found.add(next);
+        open.push(next);
+      }
+    }
+  }
+  return found;
+}
+
+/**
+ * The locals to promote along after a checkbox changed, so that the batch can plan: checking one
+ * checks every related local it refers to (a dependent interface's other local system);
+ * unchecking one unchecks every checked local that refers to it.
+ */
+export function toggleAlong(
+  related: RelatedLocals,
+  element: ElementKey,
+  along: ReadonlySet<ElementKey>,
+  key: ElementKey,
+  checked: boolean,
+): ReadonlySet<ElementKey> {
+  const next = new Set(along);
+  if (checked) {
+    for (const other of closure(key, (from) => related.refersTo.get(from) ?? [], element)) {
+      next.add(other);
+    }
+    return next;
+  }
+  const referredBy = (to: ElementKey) =>
+    [...related.refersTo].filter(([, targets]) => targets.has(to)).map(([from]) => from);
+  for (const other of closure(key, referredBy, element)) next.delete(other);
+  return next;
 }
 
 /**
@@ -283,8 +356,9 @@ export function promoteIdState(model: CompanyModel, local: ElementKey, id: strin
 export interface PromoteBatch {
   /**
    * The required locals first (the element's own references must reach the catalog before it
-   * does), then the element with the form's file and id, then the dependents that come along;
-   * among the required and among the dependents, each after the ones it refers to, since the
+   * does), then the element with the form's file and id, then the dependents that come along
+   * and the locals they need; among the required and among the others, each after the ones it
+   * refers to, since the
    * planner plans each operation on what the ones before it left. The others keep their id
    * unless it is taken (then the free one), and the planner's file.
    */
@@ -330,7 +404,9 @@ export function promoteOperations(
     file: form.file,
     id: form.id,
   };
-  const after = chosen(related.dependents).map(along);
+  // A needed local does not refer to the element (it would be a dependent): it goes after the
+  // element, ordered with the dependents.
+  const after = chosen([...related.dependents, ...related.needed]).map(along);
   return { operations: [...before, own, ...after], index: before.length };
 }
 

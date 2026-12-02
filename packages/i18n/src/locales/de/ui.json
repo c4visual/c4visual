@@ -5472,6 +5472,10 @@
           "heading": "Schlüssel",
           "note": "Der Commit vermerkt die Änderung als C4visual-Renamed-Key; Kommentare und Verweise folgen dem neuen Schlüssel."
         },
+        "needed": {
+          "heading": "Lokale Elemente, die diese brauchen",
+          "hint": "Kommt mit, wenn ein Element darüber mitkommt, das darauf verweist: Im Katalog darf nichts auf lokale Elemente verweisen."
+        },
         "owner": {
           "added": "Eigentümer wird {{owner}} (fehlte bisher).",
           "kept": "Eigentümer bleibt {{owner}}."

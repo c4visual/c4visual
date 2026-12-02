@@ -5472,6 +5472,10 @@
           "heading": "Key",
           "note": "The commit records the change as C4visual-Renamed-Key; comments and references follow the new key."
         },
+        "needed": {
+          "heading": "Local elements these need",
+          "hint": "Comes along when an element above that refers to it comes along: nothing in the catalog may refer to local elements."
+        },
         "owner": {
           "added": "{{owner}} becomes the owner (it was missing).",
           "kept": "{{owner}} stays the owner."

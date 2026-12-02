@@ -6,6 +6,7 @@ import type {
   CreateOperationsProposalRequest,
   EditPreview,
   PreviewEditsRequest,
+  ProposalListItem,
 } from "@c4visual/api-contract";
 import type { CompileResult } from "@c4visual/engine";
 import { type LocaleResources, resources } from "@c4visual/i18n";
@@ -864,6 +865,58 @@ describe("promote dialog", () => {
     expect(api.commits).toHaveLength(2);
     expect(api.commits[1]?.body).toEqual(api.commits[0]?.body);
     expect(api.previews).toHaveLength(previews);
+  });
+
+  test.each([
+    ["the lost create made it: the retry shows it, nothing is sent again", true],
+    ["the lost create made none: the retry sends it once more", false],
+  ] as const)("a proposal whose answer was lost: %s", async (_name, stored) => {
+    // The server's proposals of the user: what each create stored.
+    const made: ProposalListItem[] = [];
+    let creates = 0;
+    const { dialog, user } = await openPromote({
+      name: "Lieferantenbewertung.xlsx",
+      extra: {
+        routes: (request) => {
+          const url = new URL(request.url, "http://localhost");
+          if (url.pathname !== "/api/v1/proposals") return undefined;
+          if (request.method === "GET") {
+            return url.searchParams.get("createdBy") === "u-dirk"
+              ? json(200, page(made))
+              : undefined;
+          }
+          creates += 1;
+          const body = request.body as CreateOperationsProposalRequest;
+          const created = proposal(13 + creates, {
+            title: body.title,
+            base: body.base,
+            target: body.target,
+            origin: "review",
+            createdBy: { id: "u-dirk", displayName: "Dirk Mertens" },
+            createdAt: new Date().toISOString(),
+            changeSummary: {
+              summaries: body.operations.slice(0, 2).map((operation) => ({
+                op: "promoteLocal" as const,
+                params: { local: (operation as PromoteLocal).local },
+              })),
+              count: body.operations.length,
+            },
+          });
+          if (creates > 1 || stored) made.unshift(created);
+          // The first answer is lost on its way back.
+          return creates === 1 ? apiErrorResponse(502, "internal_error") : json(201, created);
+        },
+      },
+    });
+    await previewSettled();
+    within(dialog).getByText("Keine neuen Fehler");
+    await user.click(submitButton(dialog, "Als Vorschlag senden"));
+    const alert = await within(dialog).findByRole("alert");
+    await user.click(within(alert).getByRole("button", { name: "Erneut versuchen" }));
+    await within(dialog).findByText("Vorschlag gesendet");
+    expect(made).toHaveLength(1);
+    expect(creates).toBe(stored ? 1 : 2);
+    expect(within(dialog).getByText(new RegExp(`^#${made[0]?.number} „`))).toBeTruthy();
   });
 
   test("closed after the commit took its row away: the focus goes to the heading", async () => {

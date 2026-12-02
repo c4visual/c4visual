@@ -13,6 +13,7 @@ import {
   initialPromoteForm,
   promoteOperations,
   relatedLocals,
+  toggleAlong,
 } from "../src/features/proposals/promote-local";
 
 const SERVICE = [
@@ -51,10 +52,30 @@ const EINKAUF = [
   "",
 ].join("\n");
 
+// An interface between two local systems: promoting either system, the interface comes along
+// only with the other one.
+const LAGER = [
+  'department lager "Lager" {',
+  '  local system lagerliste "Lagerliste.xlsx" {',
+  "    category spreadsheet",
+  "  }",
+  '  local system etiketten "Etiketten.accdb" {',
+  "    category database",
+  "  }",
+  '  local interface etiketten_export lagerliste -> etiketten "Etikettendaten" {',
+  "    protocol file",
+  "  }",
+  "}",
+  "",
+].join("\n");
+
+const SYSTEMS = 'system erp "ERP" {\n  category erp\n}\nsystem fsm "FSM" {\n  category other\n}\n';
+
 const FILES: ReadonlyMap<string, string> = new Map([
   ["c4visual.json", '{ "dslVersion": "0", "defaultLocale": "de" }\n'],
-  ["catalog/systems.c4v", 'system fsm "FSM" {\n  category other\n}\n'],
+  ["catalog/systems.c4v", SYSTEMS],
   ["departments/einkauf/einkauf.c4v", EINKAUF],
+  ["departments/lager/lager.c4v", LAGER],
   ["departments/service/service.c4v", SERVICE],
 ]);
 
@@ -64,6 +85,9 @@ const EXPORT = "interface:service.antriebe_fsm" as ElementKey;
 const TO_ERP = "interface:service.antriebe_erp" as ElementKey;
 const SUPPLIERS = "data:einkauf.lieferantenliste" as ElementKey;
 const CLAIMS = "data:einkauf.reklamation" as ElementKey;
+const STOCK = "element:lager.lagerliste" as ElementKey;
+const LABELS = "element:lager.etiketten" as ElementKey;
+const LABEL_EXPORT = "interface:lager.etiketten_export" as ElementKey;
 
 async function queue(): Promise<LocalReviewQueue> {
   const { model, diagnostics } = await compile(FILES);
@@ -162,5 +186,49 @@ describe("the promote batch runs each local after the locals it refers to", () =
     );
     expect(batch.operations.map((operation) => operation.local)).toEqual([SUPPLIERS, CLAIMS]);
     expect((await applyOperations(FILES, batch.operations)).ok).toBe(true);
+  });
+});
+
+describe("a dependent that needs another local", () => {
+  test("is offered with it; with every offered box checked the batch plans", async () => {
+    const { model } = await compile(FILES);
+    const reviewed = await queue();
+    for (const [promoted, other] of [
+      [STOCK, LABELS],
+      [LABELS, STOCK],
+    ] as const) {
+      const system = item(reviewed, promoted);
+      const related = relatedLocals(reviewed, system);
+      expect(related.requires).toEqual([]);
+      expect(keys(related.dependents)).toEqual([LABEL_EXPORT]);
+      expect(keys(related.needed)).toEqual([other]);
+      // Every offered box checked.
+      const all = new Set([...related.dependents, ...related.needed].map((o) => o.element.key));
+      const form = { ...initialPromoteForm(model, system, related), along: all };
+      const batch = promoteOperations(model, system, related, form);
+      expect(batch.operations.map((operation) => operation.local)).toEqual([
+        promoted,
+        other,
+        LABEL_EXPORT,
+      ]);
+      expect((await applyOperations(FILES, batch.operations)).ok).toBe(true);
+    }
+  });
+
+  test("checking the dependent checks what it needs; unchecking that unchecks the dependent", async () => {
+    const { model } = await compile(FILES);
+    const reviewed = await queue();
+    const stock = item(reviewed, STOCK);
+    const related = relatedLocals(reviewed, stock);
+    const checked = toggleAlong(related, STOCK, new Set(), LABEL_EXPORT, true);
+    expect([...checked].sort()).toEqual([LABEL_EXPORT, LABELS].sort());
+    const batch = promoteOperations(model, stock, related, {
+      ...initialPromoteForm(model, stock, related),
+      along: checked,
+    });
+    expect((await applyOperations(FILES, batch.operations)).ok).toBe(true);
+    expect([...toggleAlong(related, STOCK, checked, LABELS, false)]).toEqual([]);
+    // The element itself is never taken out or added.
+    expect([...toggleAlong(related, STOCK, checked, LABEL_EXPORT, false)]).toEqual([LABELS]);
   });
 });
