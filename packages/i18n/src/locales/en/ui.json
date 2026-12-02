@@ -1607,6 +1607,8 @@
   "diagnostics": {
     "didYouMean": "Did you mean “{{suggestion}}”?",
     "manualHandover": "The handover is documented as the manual interface “{{manualInterfaces}}”.",
+    "manualHandoverMany": "The handover is documented as the manual interfaces {{manualInterfaces}}.",
+    "manualHandoverName": "“{{manualInterface}}”",
     "severity": {
       "error": "Error",
       "info": "Info",
@@ -3533,7 +3535,7 @@
         "technical": "Technical"
       },
       "collapseAll": "Collapse all",
-      "colorBy": "Color by",
+      "colorBy": "Colour by",
       "colourProfile": "Colour profile",
       "colourProfileDefault": "{{name}} (company default)",
       "colourProfileStandard": "Standard",
@@ -4837,7 +4839,7 @@
       "commentElementNotChanged": "Proposal #{{number}} does not change \"{{element}}\"; nothing was posted. Anchor the comment to an element it changes, or leave out `element`.",
       "commentProposalClosed": "Proposal #{{number}} is closed (merged, declined or withdrawn) and takes no comments; nothing was posted.",
       "commentProposalMoved": "Proposal #{{number}} moved while the comment was checked; nothing was posted. Call get_proposal and comment again.",
-      "compileErrors_one": "The change introduces {{count}} error; nothing was proposed. Fix them (see diagnostics) and check the files with validate_dsl.",
+      "compileErrors_one": "The change introduces {{count}} error; nothing was proposed. Fix it (see diagnostics) and check the files with validate_dsl.",
       "compileErrors_other": "The change introduces {{count}} errors; nothing was proposed. Fix them (see diagnostics) and check the files with validate_dsl.",
       "contextPackNoChunk": "\"{{key}}\" has no chunk in the context pack: there are chunks for the header, master data, facts (transaction data with fields), KPIs and, per fact and system, the physical tables (physical:<fact>@<system>).",
       "editAmbiguous": "Edit {{edit}} of \"{{path}}\": the find text occurs {{occurrences}} times; add surrounding text until it occurs once.",
@@ -5353,7 +5355,7 @@
         "all": "No proposals",
         "closed": "No closed proposals",
         "filtered": "No proposal matches the filters.",
-        "hint": "Proposals come from uploads, from “Save as proposal” in the editor and from “Propose a change” in “My area”.",
+        "hint": "Proposals come from uploads, from “Save as proposal” in the editor and from “Propose change” in “My area”.",
         "open": "No open proposals"
       },
       "error": "Proposals could not be loaded.",

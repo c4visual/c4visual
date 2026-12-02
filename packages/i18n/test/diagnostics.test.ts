@@ -295,6 +295,13 @@ describe("diagnostic params", () => {
       expect(interpolationParams(resources[locale].ui.diagnostics.manualHandover)).toEqual([
         "manualInterfaces",
       ]);
+      // Several interfaces: the plural text over the names, each quoted by manualHandoverName.
+      expect(interpolationParams(resources[locale].ui.diagnostics.manualHandoverMany)).toEqual([
+        "manualInterfaces",
+      ]);
+      expect(interpolationParams(resources[locale].ui.diagnostics.manualHandoverName)).toEqual([
+        "manualInterface",
+      ]);
     }
     expect(resources.de.ui.diagnostics.manualHandover).toBe(
       "Die Übergabe ist als manuelle Schnittstelle „{{manualInterfaces}}“ dokumentiert.",

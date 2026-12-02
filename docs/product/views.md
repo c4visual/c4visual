@@ -445,7 +445,7 @@ beside them.
 - **Start zoom:** only a map whose single column is wider than its panel starts below
   the width's fit: then no smaller than 0.75, from its top and left edges, and is panned; the fit
   control shows all of it.
-- **Color by** number of supporting systems (gap, single, overlap), local/shadow share, any
+- **Colour by** number of supporting systems (gap, single, overlap), local/shadow share, any
   property of the capability (e.g. `criticality`), or any property of its supporting systems
   (e.g. `lifecycle`, `hosting`: `colorBy=systemProperty`). Colors always come with a pattern
   or label, never color alone. The well-known properties that hold a date, a number or an

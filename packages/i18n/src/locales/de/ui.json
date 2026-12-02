@@ -1607,6 +1607,8 @@
   "diagnostics": {
     "didYouMean": "Meinten Sie „{{suggestion}}“?",
     "manualHandover": "Die Übergabe ist als manuelle Schnittstelle „{{manualInterfaces}}“ dokumentiert.",
+    "manualHandoverMany": "Die Übergabe ist als manuelle Schnittstellen {{manualInterfaces}} dokumentiert.",
+    "manualHandoverName": "„{{manualInterface}}“",
     "severity": {
       "error": "Fehler",
       "info": "Hinweis",
@@ -5107,7 +5109,7 @@
       "checkedAgainst": "Geprüft gegen den aktuellen Stand von {{ref}}",
       "descriptionCommit": "Alle Änderungen werden als ein Commit auf {{ref}} gespeichert.",
       "descriptionLabel": "Beschreibung (optional)",
-      "descriptionPropose": "Ihre Änderungen an {{name}} gehen als ein Vorschlag an die IT. {{ref}} bleibt unverändert, bis ein Expert ihn übernimmt.",
+      "descriptionPropose": "Ihre Änderungen an {{name}} gehen als ein Vorschlag an die IT. {{ref}} bleibt unverändert, bis ein Experte ihn übernimmt.",
       "diagram": "Änderungen am Diagramm",
       "diagramAdded": "Neu",
       "diagramCreated": "Ein neues Diagramm aus der Vorlage: ein Pool und ein Startereignis.",
@@ -5871,7 +5873,7 @@
         "scaleValues": "Werte, niedrigster zuerst",
         "snapshot": "Stichtagsdaten",
         "step": "Schritt {{name}}",
-        "surrogate": "Ersatzschlüssel",
+        "surrogate": "Surrogatschlüssel",
         "tableKind": "Tabellenart",
         "targetValue": "Ziel",
         "time": "Zeitfeld",

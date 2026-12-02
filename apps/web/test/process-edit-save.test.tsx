@@ -1018,7 +1018,7 @@ describe("saving", () => {
     const dialog = screen.getByRole("dialog", { name: "Als Vorschlag speichern" });
     within(dialog).getByText("Keine neuen Fehler");
     expect(dialog.textContent).toContain(
-      "Ihre Änderungen an Order-to-Cash gehen als ein Vorschlag an die IT. main bleibt unverändert, bis ein Expert ihn übernimmt.",
+      "Ihre Änderungen an Order-to-Cash gehen als ein Vorschlag an die IT. main bleibt unverändert, bis ein Experte ihn übernimmt.",
     );
     expect(dialog.textContent).toContain("Geprüft gegen den aktuellen Stand von main");
     // No drawing change, no files (Key-User mode), nothing removed.

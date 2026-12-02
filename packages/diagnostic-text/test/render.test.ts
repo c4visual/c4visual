@@ -200,7 +200,7 @@ describe("renderDiagnostic", () => {
     );
   });
 
-  test("manualInterfaces (C4V-PR-003) appends ui:diagnostics.manualHandover, resolved and joined", () => {
+  test("manualInterfaces (C4V-PR-003) appends ui:diagnostics.manualHandover, or manualHandoverMany for several, resolved", () => {
     const documented: Diagnostic = {
       ...MEDIENBRUCH,
       params: { ...MEDIENBRUCH.params, manualInterfaces: ["interface:crm_erp_angebot"] },
@@ -216,8 +216,19 @@ describe("renderDiagnostic", () => {
         manualInterfaces: ["interface:crm_erp_angebot", "interface:crm_erp_fax"],
       },
     };
+    // Two or more: the plural text, each name in its own quotation marks.
     expect(renderDiagnostic(two, "en", dslPath)).toMatch(
-      / The handover is documented as the manual interface “crm_erp_angebot, crm_erp_fax”\.$/,
+      / The handover is documented as the manual interfaces “crm_erp_angebot”, “crm_erp_fax”\.$/,
+    );
+    expect(renderDiagnostic(two, "de", byName, { resolveStep: stepName })).toBe(
+      `${plain} Die Übergabe ist als manuelle Schnittstellen „Angebot per E-Mail“, „Angebot per Fax“ dokumentiert.`,
+    );
+    const one: Diagnostic = {
+      ...MEDIENBRUCH,
+      params: { ...MEDIENBRUCH.params, manualInterfaces: "interface:crm_erp_fax" },
+    };
+    expect(renderDiagnostic(one, "en", byName)).toMatch(
+      / The handover is documented as the manual interface “Angebot per Fax”\.$/,
     );
     const empty: Diagnostic = {
       ...MEDIENBRUCH,
@@ -270,8 +281,17 @@ describe("renderDiagnostic", () => {
       diagnostics: { "C4V-REF-001": "Missing {{reference}}.", "C4V-PR-007": "No: {{reason}}." },
       didYouMean: "Try {{suggestion}}.",
       manualHandover: "Manual: {{manualInterfaces}}.",
+      manualHandoverMany: "Manuals: {{manualInterfaces}}.",
+      manualHandoverName: "<{{manualInterface}}>",
       enums: { bpmnParseError: { invalid: "broken" } },
     };
+    expect(
+      renderDiagnosticWith(
+        { code: "C4V-REF-001", params: { reference: "erp.x", manualInterfaces: ["a", "b"] } },
+        texts,
+        dslPath,
+      ),
+    ).toBe("Missing erp.x. Manuals: <a>, <b>.");
     expect(
       renderDiagnosticWith(
         { code: "C4V-REF-001", params: { reference: "erp.x", suggestion: "erp.y" } },
