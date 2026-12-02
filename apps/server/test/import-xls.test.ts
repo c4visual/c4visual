@@ -28,6 +28,16 @@ const refusal = (reason: string) =>
 /** A cell record's row, column and (unused) format index. */
 const at = (row: number, column: number) => [...u16(row), ...u16(column), ...u16(15)];
 
+function concatBytes(parts: readonly Uint8Array[]): Uint8Array {
+  const out = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
+  let offset = 0;
+  for (const part of parts) {
+    out.set(part, offset);
+    offset += part.length;
+  }
+  return out;
+}
+
 /** An RK value: an integer (`int`) or the high 32 bits of a double, maybe × 100. */
 function rk(value: number, kind: "int" | "double", times100 = false): number {
   const bits = kind === "int" ? ((value << 2) | 0x02) >>> 0 : highBits(value);
@@ -163,6 +173,42 @@ describe("readXls", () => {
     const [sheet] = readXls(xls([{ name: "Viele", records }])).sheets;
     expect(sheet?.overLimit).toBe(true);
     expect(sheet?.rows).toHaveLength(IMPORT_LIMITS.maxRows + 1);
+  });
+
+  test("sheets that share or overlap a substream are refused, not read again for each sheet", () => {
+    const boundSheet = (name: string, offset: number) =>
+      record(XLS.boundSheet, [...u32(offset), 0, 0, name.length, 0, ...chars(name, false)]);
+    // More than a 4096-byte stream, so the compound file adds no padding after it.
+    const cells = Array.from({ length: 300 }, (_, row) =>
+      record(XLS.number, [...at(row, 0), ...f64(row)]),
+    );
+    const stream = (offsets: readonly [number, number], substream: readonly Uint8Array[]) => {
+      const globals = [
+        bof("globals"),
+        boundSheet("A", offsets[0]),
+        boundSheet("B", offsets[1]),
+        record(XLS.eof),
+      ];
+      return concatBytes([...globals, ...substream]);
+    };
+    const globalsLength = stream([0, 0], []).length;
+    const worksheetBof = bof("worksheet");
+    // One substream listed twice.
+    const one = [worksheetBof, ...cells, record(XLS.eof)];
+    const twice = stream([globalsLength, globalsLength], one);
+    expect(() => readXls(compoundFile("Workbook", twice))).toThrow(refusal("unsupported_format"));
+    // B starts inside A (a BOF nested in A's substream): A's records would be walked twice.
+    const nested = [worksheetBof, worksheetBof, ...cells, record(XLS.eof), record(XLS.eof)];
+    const inside = stream([globalsLength, globalsLength + worksheetBof.length], nested);
+    expect(() => readXls(compoundFile("Workbook", inside))).toThrow(refusal("unsupported_format"));
+    // Two substreams one after the other read as before.
+    const apart = stream(
+      [globalsLength, globalsLength + one.reduce((sum, part) => sum + part.length, 0)],
+      [...one, ...one],
+    );
+    expect(
+      readXls(compoundFile("Workbook", apart)).sheets.map((sheet) => sheet.rows.length),
+    ).toEqual([300, 300]);
   });
 
   test("a password, Excel 5.0/95, a foreign compound file and damage are refused", () => {

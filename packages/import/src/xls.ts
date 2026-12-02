@@ -191,6 +191,8 @@ interface Globals {
   readonly sheets: readonly SheetEntry[];
   readonly hiddenSheets: readonly string[];
   readonly sharedStrings: readonly string[];
+  /** Where the globals substream ends: the worksheets' substreams follow it. */
+  readonly end: number;
 }
 
 /** The workbook globals substream: the worksheets (chart and macro sheets left out) and the SST. */
@@ -211,8 +213,11 @@ function readGlobals(stream: Uint8Array): Globals {
   }
   const sheets: SheetEntry[] = [];
   const hiddenSheets: string[] = [];
+  const offsets = new Set<number>();
   let sharedStrings: string[] = [];
+  let end = bof.next;
   for (let record = recordAt(stream, bof.next); record !== undefined; ) {
+    end = record.next;
     switch (record.type) {
       case RECORD.filePass:
         throw invalidImport("encrypted", "The workbook is encrypted with a password");
@@ -224,6 +229,9 @@ function readGlobals(stream: Uint8Array): Globals {
         const kind = data.getUint8(5);
         const name = new SegmentReader([record.data], 6).string(1);
         if (kind !== 0) break;
+        // Excel never writes two sheets of one substream; each would read it again.
+        if (offsets.has(offset)) throw damaged("Two sheets of the .xls file share a substream");
+        offsets.add(offset);
         if (hidden) hiddenSheets.push(name);
         else sheets.push({ name, offset });
         break;
@@ -237,7 +245,7 @@ function readGlobals(stream: Uint8Array): Globals {
     if (record.type === RECORD.eof) break;
     record = recordAt(stream, record.next);
   }
-  return { sheets, hiddenSheets, sharedStrings };
+  return { sheets, hiddenSheets, sharedStrings, end };
 }
 
 /** The SST: its unique strings, in order. The count is bounded by the bytes that hold them. */
@@ -264,14 +272,35 @@ function numberText(value: number): string {
 const BIFF8_COLUMNS = 256;
 
 /**
+ * The bytes the worksheets may walk together: the stream after the globals, each substream once,
+ * so sheets whose substreams overlap (one starting inside another) cannot read the stream again
+ * for each sheet.
+ */
+class StreamWalk {
+  private remaining: number;
+
+  constructor(bytes: number) {
+    this.remaining = bytes;
+  }
+
+  /** Counts a record of `bytes` (header and data) walked. */
+  add(bytes: number): void {
+    this.remaining -= bytes;
+    if (this.remaining < 0) throw damaged("The sheets of the .xls file overlap");
+  }
+}
+
+/**
  * One worksheet substream: its cell records by row and column, the rows in order (blank rows
  * dropped, as in `.xlsx`). Cells of embedded substreams (a chart's BOF … EOF) are not read.
+ * Every record walked counts on `walk`.
  */
 function readWorksheet(
   stream: Uint8Array,
   sheet: SheetEntry,
   sharedStrings: readonly string[],
   budget: CellBudget,
+  walk: StreamWalk,
 ): ImportSheet {
   const bof = recordAt(stream, sheet.offset);
   if (bof === undefined || bof.type !== RECORD.bof || bof.data.byteLength < 4) {
@@ -309,8 +338,10 @@ function readWorksheet(
   let depth = 1;
   /** A formula with a string result: its text is the next String record. */
   let pending: { row: number; column: number } | undefined;
+  walk.add(bof.next - sheet.offset);
   for (let record = recordAt(stream, bof.next); record !== undefined; ) {
     const { type, data } = record;
+    walk.add(4 + data.byteLength);
     if (type === RECORD.bof) depth++;
     else if (type === RECORD.eof && --depth === 0) break;
     if (depth === 1) {
@@ -429,9 +460,10 @@ export function readXls(data: Uint8Array, budget: CellBudget = new CellBudget())
     );
   }
   const globals = readGlobals(stream);
+  const walk = new StreamWalk(stream.byteLength - globals.end);
   return {
     sheets: globals.sheets.map((sheet) =>
-      readWorksheet(stream, sheet, globals.sharedStrings, budget),
+      readWorksheet(stream, sheet, globals.sharedStrings, budget, walk),
     ),
     hiddenSheets: globals.hiddenSheets,
   };
