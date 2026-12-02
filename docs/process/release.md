@@ -160,7 +160,8 @@ partial result, suppress the finding or increase a budget to make it pass.
 
 ## Verify what was published
 
-Use the exact release tag and image digest from the release inputs. With the downloaded assets:
+Use the exact release tag and image digest from the release inputs, and cosign 3 (the release
+signs with it; cosign 2 cannot read its bundle format). With the downloaded assets:
 
 ```sh
 sha256sum --check SHA256SUMS
