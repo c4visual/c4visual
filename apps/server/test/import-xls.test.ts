@@ -28,6 +28,16 @@ const refusal = (reason: string) =>
 /** A cell record's row, column and (unused) format index. */
 const at = (row: number, column: number) => [...u16(row), ...u16(column), ...u16(15)];
 
+function concatBytes(parts: readonly Uint8Array[]): Uint8Array {
+  const out = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
+  let offset = 0;
+  for (const part of parts) {
+    out.set(part, offset);
+    offset += part.length;
+  }
+  return out;
+}
+
 /** An RK value: an integer (`int`) or the high 32 bits of a double, maybe × 100. */
 function rk(value: number, kind: "int" | "double", times100 = false): number {
   const bits = kind === "int" ? ((value << 2) | 0x02) >>> 0 : highBits(value);
@@ -39,6 +49,43 @@ function highBits(value: number): number {
   view.setFloat64(0, value, true);
   if (view.getUint32(0, true) !== 0) throw new Error(`${value} needs more than 30 bits`);
   return view.getUint32(4, true) & 0xfffffffc;
+}
+
+/** The array methods that call back once per element. */
+const ITERATING = [
+  "every",
+  "filter",
+  "find",
+  "findIndex",
+  "flatMap",
+  "forEach",
+  "map",
+  "reduce",
+  "some",
+];
+
+/** `run`'s result and how many callbacks of `ITERATING` array methods it ran. */
+function countingCallbacks<T>(run: () => T): { readonly result: T; readonly calls: number } {
+  const methods = Array.prototype as unknown as Record<string, (...args: unknown[]) => unknown>;
+  const originals = new Map(ITERATING.map((name) => [name, methods[name]]));
+  let calls = 0;
+  for (const [name, original] of originals) {
+    methods[name] = function (this: unknown, callback: unknown, ...rest: unknown[]) {
+      const counted = function (this: unknown, ...args: unknown[]) {
+        calls++;
+        return (callback as (...args: unknown[]) => unknown).apply(this, args);
+      };
+      return original?.call(this, counted, ...rest);
+    };
+  }
+  try {
+    const result = run();
+    return { result, calls };
+  } finally {
+    for (const [name, original] of originals) {
+      if (original !== undefined) methods[name] = original;
+    }
+  }
 }
 
 describe("readXls", () => {
@@ -163,6 +210,117 @@ describe("readXls", () => {
     const [sheet] = readXls(xls([{ name: "Viele", records }])).sheets;
     expect(sheet?.overLimit).toBe(true);
     expect(sheet?.rows).toHaveLength(IMPORT_LIMITS.maxRows + 1);
+  });
+
+  test("sheets that share or overlap a substream are refused, not read again for each sheet", () => {
+    /** A Workbook stream: globals with these sheets (name, offset, hidden), then `substreams`. */
+    const stream = (
+      sheets: ReadonlyArray<readonly [string, number, boolean?]>,
+      substreams: readonly Uint8Array[],
+    ) =>
+      concatBytes([
+        bof("globals"),
+        ...sheets.map(([name, offset, hidden]) =>
+          record(XLS.boundSheet, [
+            ...u32(offset),
+            hidden === true ? 1 : 0,
+            0,
+            name.length,
+            0,
+            ...chars(name, false),
+          ]),
+        ),
+        record(XLS.eof),
+        ...substreams,
+      ]);
+    const cells = (count: number) =>
+      Array.from({ length: count }, (_, row) => record(XLS.number, [...at(row, 0), ...f64(row)]));
+    const length = (parts: readonly Uint8Array[]) =>
+      parts.reduce((sum, part) => sum + part.length, 0);
+    const worksheetBof = bof("worksheet");
+    const sheet = (count: number) => [worksheetBof, ...cells(count), record(XLS.eof)];
+    // B's BOF is nested in A's substream: A's records would be read again for B.
+    const nested = (count: number) => [
+      worksheetBof,
+      worksheetBof,
+      ...cells(count),
+      record(XLS.eof),
+      record(XLS.eof),
+    ];
+    const read = (data: Uint8Array) => () => readXls(compoundFile("Workbook", data));
+
+    const two = stream(
+      [
+        ["A", 0],
+        ["B", 0],
+      ],
+      [],
+    ).length;
+    // One substream listed twice.
+    expect(
+      read(
+        stream(
+          [
+            ["A", two],
+            ["B", two],
+          ],
+          sheet(300),
+        ),
+      ),
+    ).toThrow(refusal("unsupported_format"));
+    // Nested, in a stream of more than 4096 bytes and in a small one the compound file pads.
+    for (const count of [300, 20]) {
+      const inside = stream(
+        [
+          ["A", two],
+          ["B", two + worksheetBof.length],
+        ],
+        nested(count),
+      );
+      expect(read(inside)).toThrow(refusal("unsupported_format"));
+    }
+    // Nested, with a hidden sheet whose large substream follows and is never read.
+    const three = stream(
+      [
+        ["A", 0],
+        ["B", 0],
+        ["H", 0, true],
+      ],
+      [],
+    ).length;
+    const overlapping = nested(20);
+    const withHidden = stream(
+      [
+        ["A", three],
+        ["B", three + worksheetBof.length],
+        ["H", three + length(overlapping), true],
+      ],
+      [...overlapping, ...sheet(600)],
+    );
+    expect(read(withHidden)).toThrow(refusal("unsupported_format"));
+    // Two substreams one after the other, and a hidden one after them, read as before.
+    const first = sheet(300);
+    const apart = stream(
+      [
+        ["A", three],
+        ["B", three + length(first)],
+        ["H", three + 2 * length(first), true],
+      ],
+      [...first, ...first, ...sheet(5)],
+    );
+    const workbook = readXls(compoundFile("Workbook", apart));
+    expect(workbook.sheets.map((entry) => entry.rows.length)).toEqual([300, 300]);
+    expect(workbook.hiddenSheets).toEqual(["H"]);
+  });
+
+  test("the substream bounds of many sheets cost work in proportion to the sheets", () => {
+    // 1000 empty worksheets: looking up each one's next start in the whole list was 500 000
+    // comparisons; once sorted, it is one map lookup per sheet.
+    const sheets = Array.from({ length: 1000 }, (_, index) => ({ name: `S${index}`, records: [] }));
+    const data = xls(sheets);
+    const { result, calls } = countingCallbacks(() => readXls(data));
+    expect(result.sheets).toHaveLength(1000);
+    expect(calls).toBeLessThan(20 * 1000);
   });
 
   test("a password, Excel 5.0/95, a foreign compound file and damage are refused", () => {

@@ -37,6 +37,14 @@ describe("merge: property scales", () => {
     expect(propertyScaleOf(model, "__proto__")).toBeUndefined();
   });
 
+  test("a scale of the property `__proto__` is an own entry like any other", () => {
+    const proto = scale("__proto__", ["a", "b"], "catalog/a.c4v");
+    const { model } = merge([withScales(partialModel("catalog/a.c4v"), proto)]);
+    expect(Object.keys(model.propertyScales ?? {})).toEqual(["__proto__"]);
+    expect(propertyScaleOf(model, "__proto__")).toEqual(proto);
+    expect(Object.getPrototypeOf(model.propertyScales)).toBe(Object.prototype);
+  });
+
   test("a property declared again: the first by file, then position, counts (C4V-VAL-004)", () => {
     const first = scale("criticality", ["niedrig", "hoch"], "catalog/a.c4v", 2);
     const sameFile = scale("criticality", ["x"], "catalog/a.c4v", 5);

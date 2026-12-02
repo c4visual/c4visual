@@ -144,7 +144,8 @@ Blocks (`{` … `}`) nest at most 32 levels deep. The `{` of a block nested deep
 the file is read up to that block and the rest of it is left out. The parentheses of a `formula`
 (spec 1.1, §12) nest at most 32 levels deep as well, counted apart from the blocks: the `(` nested
 deeper is C4V-SYN-007, and the file is read up to it. A file the parser cannot read at
-all (one text of several million characters) is C4V-SYN-006 at its start and counts as empty. A
+all because it runs out of stack is C4V-SYN-006 at its start and counts as empty: a guard for
+what the limits above do not catch, with no known file that reaches it (a long text does not). A
 file reports at most 100 syntax errors (C4V-SYN-001, -003, -004, -005, -006, -007): the first ones
 by position. These limits keep a damaged or hostile file from slowing down or stopping the compile,
 with the same result in the server, the CLI and the editors.
@@ -186,7 +187,7 @@ departments/<id>/**/*.bpmn       BPMN 2.0 files of that department's processes
 - **File and folder names** must be ones every checkout can create, Windows and macOS included:
   no Windows device name (`con`, `prn`, `aux`, `nul`, `com1`–`com9`, `lpt1`–`lpt9`, in any
   letter case, also before an extension: `aux.c4v`), none of `< > " | ? *`, no dot or space at
-  the end of a name, and no two paths that differ only in upper and lower case
+  the end of a name, no name longer than 255 bytes in UTF-8, and no two paths that differ only in upper and lower case
   (`catalog/Actors.c4v` beside `catalog/actors.c4v`). Git for Windows refuses to check out a
   tree with such a name, and a case-insensitive file system keeps one file of two. A department
   folder is named after its id, so a department cannot be called `con` or `aux`. This is a rule
@@ -1406,8 +1407,9 @@ the message and `S` overwrites it. The drawn order only numbers the steps, so a 
 from a step with a higher number. A step without a system (by hand: `manual`, or no `system` yet)
 that writes `d` is passed through: it is never a writer, so the last system that wrote `d` before
 it hands over, and printing from one system, signing on paper and retyping into another is a
-handover between the two systems. When no step writes exactly `d`, a step that writes `d` at the
-other granularity counts in the same way: the master-data object of a group `d`, or a group of an
+handover between the two systems. When no step that writes exactly `d` reaches `S` (one on
+another branch does not count), a step that writes `d` at the other granularity counts in the same
+way: the master-data object of a group `d`, or a group of an
 object `d` (never a sibling group). Such a handover is approximate, and its interface must carry
 what was written or read (a group written and its object read: that group or the object). A step
 that no start event of its process reaches (see Reachability) and a process without BPMN follow
@@ -1427,7 +1429,10 @@ documents the handover but does not resolve it: C4V-PR-003 is still reported and
 documenting interfaces as a hint (the optional param `manualInterfaces`, which a diagnostics delta
 ignores; a manual hop of a chain is not named), and C4V-IF-002 is raised on the interface as
 before. If the read has no writer (typically master data, data written only on another branch, or
-data written only by hand), `S`'s system must be a leading system or consumer of `d` (C4V-PR-005).
+data written only by hand), `S`'s system must be a leading system or consumer of `d` (C4V-PR-005;
+for transaction data, a system that creates it, its `origin` or its `partOf` header's, or receives
+it through an interface carrying it or one of its headers, as target, bidirectional source or
+middleware, as C4V-KPI-012 reads it).
 C4V-PR-005 means "no writer reaches `S` on any path": a path to `S` on which no step writes `d` is
 not reported while another path has a writer.
 
@@ -1632,6 +1637,17 @@ Every diagnostic has a stable code, severity, params and source range. Messages 
 `packages/i18n` (`diagnostics.<code>`). The audience mode filters what is shown: KeyUsers see their
 department's items, Management sees aggregated counts, Experts see everything.
 
+The `cycle` of C4V-ORG-001, C4V-MD-007, C4V-KPI-005 and C4V-SRC-006 holds at most 64 keys: a
+cycle of up to 64 keys (from the element back to it) is given whole, a longer one by its first 64
+keys. A cut path does not end with the element (or is the element alone); the message shows it
+with a final ellipsis (`a → b → c → …`, in German and English alike). For C4V-KPI-005 and C4V-SRC-006 it is
+the element itself twice when the element names itself, else its shortest cycle (of several, the first in key
+order) when that has up to 64 keys and the search for it stays within a fixed number of steps,
+else the keys every cycle through the element starts with (as long as each has only one next key
+on the cycle; at least the element itself). The path is an explanation: a change compares these
+findings by code and element, never by the path, so fixing one cycle or renaming a member leaves
+the findings of the other elements on a cycle as they are.
+
 | Code | Severity | Rule |
 |---|---|---|
 | C4V-SYN-001 | error | Syntax error (also an unclosed string or block comment, and an unfinished statement that took a soft keyword of the next line for its identifier, §2) |
@@ -1639,7 +1655,7 @@ department's items, Management sees aggregated counts, Experts see everything.
 | C4V-SYN-003 | error | Unknown character outside strings and comments (`ü`, `§`, `;`, a typographic quote); for letters inside a word, suggests the transliterated id (`stückliste` → `stueckliste`, §2) |
 | C4V-SYN-004 | error | Keyword written where only an identifier fits, on the line of the token before it: a declaration's id, a reference, a value, a `properties` key (`masterData vendor "…"`, §2) |
 | C4V-SYN-005 | error | Block nested more than 32 levels deep; the file is read up to that block (§2) |
-| C4V-SYN-006 | error | File the parser cannot read (one text of several million characters); it counts as empty (§2) |
+| C4V-SYN-006 | error | File the parser cannot read (it ran out of stack; a guard that no known file reaches); it counts as empty (§2) |
 | C4V-SYN-007 | error | Parentheses of a `formula` nested more than 32 levels deep; the file is read up to that parenthesis (§2, spec 1.1) |
 | C4V-REF-001 | error | Unknown reference (with "did you mean …?" suggestion) |
 | C4V-REF-002 | error | Reference to the wrong kind of element (e.g. `leading` must point to a system or module) |
@@ -1676,7 +1692,7 @@ department's items, Management sees aggregated counts, Experts see everything.
 | C4V-PR-004 | info | BPMN tasks without a step mapping (coverage below 100 %) |
 | C4V-PR-005 | warning | Step reads data in a system that is neither leading nor consumer of it |
 | C4V-PR-006 | error | Step of a process without BPMN has no name |
-| C4V-PR-007 | error | BPMN file cannot be read; the message names the reason (`invalid`: not well-formed XML, also an empty file or one without a root element; `notBpmn`: XML, but not BPMN 2.0; `doctype`: declares a `<!DOCTYPE`); the process uses its written step order |
+| C4V-PR-007 | error | BPMN file cannot be read; the message names the reason (`invalid`: not well-formed XML, also an empty file or one without a root element; `notBpmn`: XML, but not BPMN 2.0; `doctype`: declares a `<!DOCTYPE`; `tooDeep`: elements nested more than 100 levels deep, refused before parsing); the process uses its written step order |
 | C4V-PR-008 | info | BPMN file below `departments/<id>/` is not named by any process (§13) |
 | C4V-PR-009 | error | Step id or lane id used more than once in one process; reported at each copy after the first (§13) |
 | C4V-SYS-001 | warning | Internal system without `owner` |

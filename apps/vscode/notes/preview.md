@@ -10,14 +10,18 @@ the design's 216–360 px; the list under it keeps its height.
 
 - **Following** (`PreviewSession`, no `vscode`, tested on fakes): `DECLARATION_DELAY_MS` (50, the
   web editor's) after a selection change or a newly active `.c4v` editor, the extension asks the
-  language server of the document's checkout (`clientFor`: the innermost root) `c4v/declarationAt`
+  language server of the document's checkout (`clientFor`: the innermost root, `clientAt`, compared
+  as the URI converters compare with `checkoutPath`, so a path in another case on Windows and
+  macOS reaches the server that serves the document) `c4v/declarationAt`
   (`DECLARATION_AT_REQUEST`, the dsl's, spelled out; `declarationKey` drops anything that is no
   declaration: a cancelled request's error object can arrive as a result fixes the
   server, the guard stays). Only the newest answer counts. A declaration becomes the followed key;
   outside every declaration or checkout the last one stays. "Anheften" (`togglePin`) pins the
   shown declaration; pressed again, the preview follows the cursor's last declaration. After a
   restart (`forget`) the stopped server's view stays on screen untied from it: "Anheften" pins
-  nothing until the new server shows a view.
+  nothing until the new server shows a view. A view still on its way counts only while its
+  declaration is still the followed or pinned one: one that arrives after a pin or after its
+  server stopped is dropped.
 - **The view** (`c4v/view`, `VIEW_REQUEST`, `{ key, collapsed? }` → `PreviewGraph { version, target,
   focusName?, graph, facts }` or `null`): the server answers from its newest compile (`PreviewViews` in
   `preview-views.ts`): `previewTarget(model, key, { audience: "expert", ref: "checkout" })` of
@@ -67,7 +71,8 @@ the design's 216–360 px; the list under it keeps its height.
   (`dl`, 104px labels, `shrink-0`): "Auswahl" (`editor.preview.selection`) with the selection's
   DSL path, then its `facts` (`explore.element.fact.*` labels, a property by its key). The
   selection is `drawnItem(graph, target.selection)` of `@c4visual/views` until a click picks
-  another; the list is of `itemElement(graph, selection)`. Texts are `editor.preview.*` in German
+  another; the list is of `itemElement(graph, selection, target.key)` (the declaration, when the
+  selected line is drawn for it among other interfaces). Texts are `editor.preview.*` in German
   and English.
 - **Theme:** `isDarkTheme(vscode.window.activeColorTheme.kind)`: dark and high contrast take the
   dark tokens (`class="dark"` on `<html>`, in the page and on every `onDidChangeActiveColorTheme`);

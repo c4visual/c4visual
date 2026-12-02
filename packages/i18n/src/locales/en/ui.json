@@ -2473,6 +2473,10 @@
         "label": "Draft restored.",
         "text_one": "Unsaved changes to {{count}} file, kept in this browser (saved {{time}}).",
         "text_other": "Unsaved changes to {{count}} files, kept in this browser (saved {{time}})."
+      },
+      "unloadable": {
+        "label": "Draft cannot be opened.",
+        "text": "A draft in this browser is based on version <commit>{{commit}}</commit> of {{ref}}, which cannot be loaded. “Discard” removes the draft; {{ref}} then opens as usual."
       }
     },
     "fileDialog": {
@@ -2624,9 +2628,11 @@
       "open": "Open editor"
     },
     "panel": {
+      "failed": "The editor could not be loaded. “Reload” tries again; your changes are kept.",
       "label": "Editor",
       "loading": "Loading the editor …",
       "readOnlyMessage": "Read-only: this file cannot be edited here.",
+      "reload": "Reload",
       "source": "Source {{path}}"
     },
     "preview": {
@@ -2833,7 +2839,9 @@
       "failed": "The files could not be loaded.",
       "fileMissing": "There is no file <path>{{path}}</path> in {{ref}}.",
       "loading": "Loading files …",
-      "notFound": "Version {{ref}} does not exist."
+      "notFound": "Version {{ref}} does not exist.",
+      "refetchFailed": "The latest version of {{ref}} could not be loaded. The editor stays on the loaded version.",
+      "retry": "Try again"
     },
     "status": {
       "encoding": "UTF-8",
@@ -4426,7 +4434,9 @@
       "correctionNote": "The correction is checked before it replaces the accepted draft. It does not call the assistant or publish the model.",
       "correctionSaved": "Correction checked and saved in the draft.",
       "correctionTitle": "Correct draft entry",
+      "correctionUnchanged": "You have not changed anything. Change a field or close the form.",
       "correctionUnknown": "The correction response was interrupted. Retry the same correction to check its result; do not send it as a new change.",
+      "correctionsNeedAssistant": "Corrections to the draft are possible only in a running interview while the AI assistant is available.",
       "count": "Number of people",
       "definition": "Definition",
       "description": "Description",
@@ -4458,6 +4468,7 @@
       "manual": "Without IT",
       "measures": "KPIs",
       "name": "Name",
+      "nameFromDiagram": "The name comes from the process diagram and is not changed here.",
       "noLocal": "No local tools recorded yet.",
       "noProcesses": "No processes recorded yet.",
       "noRoles": "No roles recorded yet.",
@@ -4871,6 +4882,7 @@
       "proposalOtherRef": "Proposal #{{number}} is on \"{{ref}}\" and targets \"{{target}}\"; leave out `ref` with `proposal`.",
       "refMissing": "Ref \"{{ref}}\" does not exist; call list_refs.",
       "refMoved": "The ref moved while the change was checked; nothing was proposed. Call propose_change again.",
+      "refMovedWhileValidating": "The ref moved while the files were checked; call validate_dsl again.",
       "unknownBase": "Base {{base}} is not a commit of this workspace; nothing was proposed. Pass the `commit` get_file or list_files answered.",
       "unknownRef": "Unknown ref \"{{ref}}\". Call list_refs for the refs.",
       "unrelatedHistories": "\"{{base}}\" and \"{{head}}\" share no history, so there is no branch point; compare them with mode \"direct\".",

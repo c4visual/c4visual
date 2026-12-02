@@ -35,19 +35,52 @@ const DEMO_COMPANY = new URL("../../../examples/demo-company/", import.meta.url)
 
 let demo: Promise<CompileResult> | undefined;
 
+/** The demo company's files by path. */
+function demoFiles(): Map<string, string> {
+  return new Map(
+    readdirSync(DEMO_COMPANY, { recursive: true, encoding: "utf8" })
+      .map((name) => name.replaceAll("\\", "/"))
+      .filter((name) => statSync(new URL(name, DEMO_COMPANY)).isFile())
+      .sort()
+      .map((path) => [path, readFileSync(new URL(path, DEMO_COMPANY), "utf8")]),
+  );
+}
+
 /** The demo company compiled once per file. */
 function demoCompany(): Promise<CompileResult> {
-  demo ??= compile(
-    new Map(
-      readdirSync(DEMO_COMPANY, { recursive: true, encoding: "utf8" })
-        .map((name) => name.replaceAll("\\", "/"))
-        .filter((name) => statSync(new URL(name, DEMO_COMPANY)).isFile())
-        .sort()
-        .map((path) => [path, readFileSync(new URL(path, DEMO_COMPANY), "utf8")]),
-    ),
-  );
+  demo ??= compile(demoFiles());
   return demo;
 }
+
+/** The demo company with `edit` applied to the text of the file at `path`. */
+function demoCompanyWith(path: string, edit: (text: string) => string): Promise<CompileResult> {
+  return demoCompanyFiles([[path, edit]]);
+}
+
+/** The demo company with each edit applied to the text of its file; every edit changes it. */
+function demoCompanyFiles(
+  edits: readonly (readonly [path: string, edit: (text: string) => string])[],
+): Promise<CompileResult> {
+  const files = demoFiles();
+  for (const [path, edit] of edits) {
+    const text = files.get(path);
+    if (text === undefined) throw new Error(`no ${path} in the demo company`);
+    const edited = edit(text);
+    expect(edited, path).not.toBe(text);
+    files.set(path, edited);
+  }
+  return compile(files);
+}
+
+const KPIS = "departments/controlling/kennzahlen.c4v";
+const BI = "catalog/schemas/bi.c4v";
+
+/** Nettoumsatz broken down by the invoice's recipient itself, not by a customer attribute. */
+const byRecipient = (text: string) =>
+  text.replace(
+    "by rechnungsposition.rechnung -> rechnungsempfaenger -> kundengruppe",
+    "by rechnung.rechnungsempfaenger",
+  );
 
 function lineage(overrides: Partial<Omit<LineageRequest, "type">> = {}): LineageRequest {
   return {
@@ -510,6 +543,134 @@ describe("the lineage diagram of the demo's Nettoumsatz (8c and 8d)", () => {
     const kpi = node(graph, "measure:nettoumsatz").layout;
     expect(middle(kpi)).toBe((middle(tables[0]) + middle(tables[tables.length - 1])) / 2);
     expect(middle(node(graph, "report:monatsbericht").layout)).toBe(middle(kpi));
+  });
+
+  test("a breakdown by the dimension itself reads its dimension table through the join", async () => {
+    // Nettoumsatz by the material and the invoice's recipient themselves, not by an attribute.
+    // (The first match of each is Nettoumsatz's.)
+    const { model, diagnostics } = await demoCompanyWith(KPIS, (text) =>
+      text
+        .replace(
+          "by rechnungsposition.rechnung -> rechnungsempfaenger -> kundengruppe",
+          "by rechnung.rechnungsempfaenger",
+        )
+        .replace("by rechnungsposition.material -> sparte", "by rechnungsposition.material"),
+    );
+    for (const [audience, customer, material] of [
+      ["expert", "CUSTOMER_KEY", "MATERIAL_NO"],
+      ["management", "Rechnungsempfänger", "Material"],
+    ] as const) {
+      const graph = deriveView(
+        model,
+        lineage({ focus: "measure:nettoumsatz", audience }),
+        diagnostics,
+      );
+      expect(lane(graph, "dwh"), audience).toEqual([
+        FACT_SALES,
+        DIM_DATE,
+        DIM_CUSTOMER,
+        DIM_MATERIAL,
+        DIM_COMPANY,
+      ]);
+      // The dimension table's join column: the reference (DIM_CUSTOMER), the business key
+      // (DIM_MATERIAL).
+      expect(
+        edge(graph, `edge:basisFor:${DIM_CUSTOMER}|measure:nettoumsatz`),
+        audience,
+      ).toMatchObject({
+        label: { text: customer },
+        elements: expect.arrayContaining([`${DIM_CUSTOMER}.kunde_key`]),
+      });
+      expect(
+        edge(graph, `edge:basisFor:${DIM_MATERIAL}|measure:nettoumsatz`),
+        audience,
+      ).toMatchObject({
+        label: { text: material },
+        elements: expect.arrayContaining([`${DIM_MATERIAL}.nummer`]),
+      });
+      // Their loads are drawn too.
+      expect(lane(graph, "source"), audience).toEqual(expect.arrayContaining([ACCOUNT, MATERIAL]));
+    }
+  });
+
+  test("a breakdown by the dimension itself reads the join columns of every fact table", async () => {
+    // A second fact table of the invoice lines joins the customers by their business key
+    // (CUSTOMER_NO); FACT_SALES joins them through the surrogate key (CUSTOMER_KEY).
+    const files = await demoCompanyFiles([
+      [KPIS, byRecipient],
+      [
+        BI,
+        (text) =>
+          text.replace(
+            "  // The other facts,",
+            [
+              '  table fakt_umsatz_archiv "FACT_SALES_ARCHIVE" {',
+              "    holds rechnungsposition",
+              "    loadsFrom erp_dbo.rechnungsposition, erp_dbo.rechnungskopf",
+              '    column rechnung "INVOICE_NO" { key  datatype "NVARCHAR(10)"  maps rechnung.nummer }',
+              '    column position "LINE_NO" { key  datatype "INT"  maps rechnungsposition.position }',
+              '    column kunde "CUSTOMER_NO" { datatype "NVARCHAR(10)"  maps rechnung.rechnungsempfaenger }',
+              '    column datum "INVOICE_DATE" { datatype "DATE"  maps rechnung.rechnungsdatum }',
+              '    column nettowert "NET_AMOUNT" { datatype "DECIMAL(15,2)"  maps rechnungsposition.nettowert }',
+              "  }",
+              "",
+              "  // The other facts,",
+            ].join("\n"),
+          ),
+      ],
+    ]);
+    const { model, diagnostics } = await files;
+    const graph = deriveView(model, lineage({ focus: "measure:nettoumsatz" }), diagnostics);
+    expect(lane(graph, "dwh")).toEqual(
+      expect.arrayContaining([FACT_SALES, "schema:bi_mart.fakt_umsatz_archiv", DIM_CUSTOMER]),
+    );
+    expect(edge(graph, `edge:basisFor:${DIM_CUSTOMER}|measure:nettoumsatz`)).toMatchObject({
+      label: { text: "CUSTOMER_KEY, CUSTOMER_NO" },
+      elements: expect.arrayContaining([`${DIM_CUSTOMER}.kunde_key`, `${DIM_CUSTOMER}.nummer`]),
+    });
+  });
+
+  test("a customer breakdown reads the customer join's column, not a held org unit's code", async () => {
+    // DIM_CUSTOMER also holds the plants (its only key column would be their code column), and
+    // FACT_SALES joins it by the customer's business key (CUSTOMER_NO), not the surrogate.
+    const { model, diagnostics } = await demoCompanyFiles([
+      [KPIS, byRecipient],
+      [
+        BI,
+        (text) =>
+          text
+            .replace("      references bi_mart.dim_kunde.kunde_key\n", "")
+            .replace("    holds kunde\n", "    holds kunde\n    holds site\n"),
+      ],
+    ]);
+    const dimension = model.elements[DIM_CUSTOMER];
+    expect(dimension?.kind === "table" ? dimension.holdsOrg : undefined).toEqual(["site"]);
+    const graph = deriveView(model, lineage({ focus: "measure:nettoumsatz" }), diagnostics);
+    const line = edge(graph, `edge:basisFor:${DIM_CUSTOMER}|measure:nettoumsatz`);
+    expect(line.label).toEqual({ text: "CUSTOMER_NO" });
+    expect(line.elements).toContain(`${DIM_CUSTOMER}.nummer`);
+    expect(line.elements).not.toContain(`${DIM_CUSTOMER}.kunde_key`);
+  });
+
+  test("a customer breakdown on a table of customers and plants reads the customer join, not PLANT_CODE", async () => {
+    // As above, with a plant code column of its own and the surrogate join kept: the compiled
+    // join is FACT_SALES.CUSTOMER_KEY = DIM_CUSTOMER.CUSTOMER_KEY, whatever the org code column.
+    const { model, diagnostics } = await demoCompanyFiles([
+      [KPIS, byRecipient],
+      [
+        BI,
+        (text) =>
+          text.replace(
+            "    holds kunde\n",
+            '    holds kunde\n    holds site\n    column werk "PLANT_CODE" { key  datatype "NCHAR(4)" }\n',
+          ),
+      ],
+    ]);
+    const graph = deriveView(model, lineage({ focus: "measure:nettoumsatz" }), diagnostics);
+    const line = edge(graph, `edge:basisFor:${DIM_CUSTOMER}|measure:nettoumsatz`);
+    expect(line.label).toEqual({ text: "CUSTOMER_KEY" });
+    expect(line.elements).toContain(`${DIM_CUSTOMER}.kunde_key`);
+    expect(line.elements).not.toContain(`${DIM_CUSTOMER}.werk`);
   });
 
   test("colours the tables and the report by system with the data model's property", async () => {

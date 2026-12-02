@@ -232,10 +232,20 @@ function propertyLabel(
 /** "Mixed": the supporting systems do not agree on one value. */
 const MIXED = Symbol("mixed");
 
-/** An element's property value; `undefined` when it does not set it. */
+/**
+ * An element's property value; `undefined` when it does not set it. A well-known `value` key on
+ * the element's kind gives its built-in value (aliases resolved: `hoch` and `high` are one
+ * bucket and agree) while the workspace declares no scale of its own for the key, as
+ * `portfolioValue` and the landscape's colouring; else the text as written.
+ */
 function propertyOf(model: CompanyModel, key: ElementKey, property: string): string | undefined {
-  const properties = model.elements[key]?.properties ?? {};
-  return Object.hasOwn(properties, property) ? properties[property] : undefined;
+  const element = model.elements[key];
+  const properties = element?.properties ?? {};
+  if (!Object.hasOwn(properties, property)) return undefined;
+  const raw = properties[property] as string;
+  const known = element === undefined ? undefined : wellKnownProperty(property, element.kind);
+  if (known?.type !== "value" || propertyScaleOf(model, property) !== undefined) return raw;
+  return wellKnownValue(known, raw) ?? raw;
 }
 
 /**

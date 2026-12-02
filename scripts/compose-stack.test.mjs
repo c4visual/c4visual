@@ -11,6 +11,7 @@ import {
   envFileContents,
   parseStackArgs,
   removeImage,
+  run,
 } from "./compose-stack.mjs";
 
 const defaults = { port: 3990, project: "c4visual-test", image: "c4visual:test" };
@@ -430,4 +431,35 @@ test("an invalid source stamp refuses before the image build", async () => {
   } finally {
     stack.dispose();
   }
+});
+
+test("run: a child that exits before reading its input rejects with its exit, never throws", async () => {
+  // More than any pipe buffer holds, so writing it fails once the child is gone.
+  const input = Buffer.alloc(16 * 1024 * 1024, 120);
+  await expect(
+    run(process.execPath, ["-e", "process.stderr.write('gone early'); process.exit(3)"], {
+      input,
+      env: process.env,
+    }),
+  ).rejects.toThrow(/exited with 3[\s\S]*gone early/);
+});
+
+test("run: a child that exits 0 without reading its input still rejects", async () => {
+  const input = Buffer.alloc(16 * 1024 * 1024, 120);
+  await expect(
+    run(process.execPath, ["-e", "process.stdin.destroy(); process.exit(0)"], {
+      input,
+      env: process.env,
+    }),
+  ).rejects.toThrow(/exited with 0 \(its input not read/);
+  // A child that reads all of its input and exits 0 succeeds.
+  const read = await run(
+    process.execPath,
+    [
+      "-e",
+      "let n = 0; process.stdin.on('data', (c) => { n += c.length; }); process.stdin.on('end', () => process.stdout.write(String(n)));",
+    ],
+    { input, env: process.env },
+  );
+  expect(read.stdout.toString()).toBe(String(input.length));
 });

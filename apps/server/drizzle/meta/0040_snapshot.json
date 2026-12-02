@@ -1,5 +1,5 @@
 {
-  "id": "d3b4eebe-2c9a-4b54-9b5d-4e9ed0589de4",
+  "id": "16563a27-7e2e-4c18-8123-1c62ba53ffe0",
   "prevId": "a13794a8-7018-47f4-8dfc-a496f95a45d6",
   "version": "7",
   "dialect": "postgresql",
@@ -120,6 +120,27 @@
             },
             {
               "expression": "expires_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ai_budget_calls_interview_input": {
+          "name": "ai_budget_calls_interview_input",
+          "columns": [
+            {
+              "expression": "interview_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "estimated_input_tokens",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -2569,126 +2590,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.proposal_write_intents": {
-      "name": "proposal_write_intents",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "bigint",
-          "primaryKey": true,
-          "notNull": true,
-          "identity": {
-            "type": "always",
-            "name": "proposal_write_intents_id_seq",
-            "schema": "public",
-            "increment": "1",
-            "startWith": "1",
-            "minValue": "1",
-            "maxValue": "9223372036854775807",
-            "cache": "1",
-            "cycle": false
-          }
-        },
-        "number": {
-          "name": "number",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "parent": {
-          "name": "parent",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "commit": {
-          "name": "commit",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "actor": {
-          "name": "actor",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "data": {
-          "name": "data",
-          "type": "json",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::json"
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "proposal_write_intents_number_idx": {
-          "name": "proposal_write_intents_number_idx",
-          "columns": [
-            {
-              "expression": "number",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "proposal_write_intents_number_proposals_number_fk": {
-          "name": "proposal_write_intents_number_proposals_number_fk",
-          "tableFrom": "proposal_write_intents",
-          "tableTo": "proposals",
-          "columnsFrom": ["number"],
-          "columnsTo": ["number"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "proposal_write_intents_actor_users_id_fk": {
-          "name": "proposal_write_intents_actor_users_id_fk",
-          "tableFrom": "proposal_write_intents",
-          "tableTo": "users",
-          "columnsFrom": ["actor"],
-          "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "proposal_write_intents_kind_check": {
-          "name": "proposal_write_intents_kind_check",
-          "value": "\"proposal_write_intents\".\"kind\" in ('append', 'refresh', 'follow')"
-        }
-      },
       "isRLSEnabled": false
     },
     "public.proposals": {

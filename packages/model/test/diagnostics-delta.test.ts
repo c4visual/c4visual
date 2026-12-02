@@ -519,6 +519,28 @@ describe("diagnosticsDelta", () => {
     expect(HINT_PARAMS).toEqual(["manualInterfaces", "named", "prefix", "suggestion"]);
   });
 
+  test("a cycle finding is the same while its element is on a cycle, whatever path it shows", () => {
+    const cycle = (code: Diagnostic["code"], target: ElementKey, path: string[]): Diagnostic => ({
+      code,
+      severity: "error",
+      params: { cycle: path },
+      target,
+      source: { file: MASTERDATA, range: range(3, 2, 8) },
+    });
+    const codes = ["C4V-KPI-005", "C4V-MD-007", "C4V-ORG-001", "C4V-SRC-006"] as const;
+    const before = codes.map((code) => cycle(code, "data:a", ["data:a", "data:b", "data:a"]));
+    const after = codes.map((code) => cycle(code, "data:a", ["data:a", "data:c", "data:a"]));
+    expect(diagnosticsDelta(before, after)).toEqual({ introduced: [], resolved: [] });
+    // Another element on a cycle is another finding; renaming the element keeps it.
+    const moved = codes.map((code) => cycle(code, "data:x", ["data:x", "data:x"]));
+    expect(diagnosticsDelta(before, moved).introduced).toEqual(moved);
+    const renamed = codes.map((code) => cycle(code, "data:z", ["data:z", "data:c", "data:z"]));
+    expect(diagnosticsDelta(before, renamed, { renamedKeys: { "data:a": "data:z" } })).toEqual({
+      introduced: [],
+      resolved: [],
+    });
+  });
+
   test("compares multisets: duplicates count", () => {
     const two = [loc001(3), loc001(8)];
     expect(diagnosticsDelta(two, [loc001(3), loc001(8), loc001(12)])).toEqual({

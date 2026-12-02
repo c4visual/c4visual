@@ -43,18 +43,104 @@ const isCovered = (file) =>
   file.startsWith("scripts/") ||
   file.startsWith(".github/");
 
+/** The files below `dir` (repository relative, `/`-separated), without dependencies and build output. */
+function filesBelow(root, dir) {
+  const skip = new Set(["node_modules", "dist", "generated", ".turbo", "cache"]);
+  const files = [];
+  const walk = (relative) => {
+    for (const entry of readdirSync(path.join(root, relative), { withFileTypes: true })) {
+      const child = `${relative}/${entry.name}`;
+      if (entry.isDirectory()) {
+        if (!skip.has(entry.name)) walk(child);
+      } else files.push(child);
+    }
+  };
+  if (existsSync(path.join(root, dir))) walk(dir);
+  return files;
+}
+
+const CODE = /\.(?:[cm]?[jt]sx?|json)$/;
+
 /**
- * The files tests read from outside their package, relative to the repository root:
+ * Markdown inside a package or app that its own code or tests name in a quoted string, relative to
+ * the package (`"README.md"`) or to the repository root (`"apps/vscode/README.md"`): the VS Code
+ * extension packs its README. `turbo --affected` tests that package when such a file changes.
+ * Kept when the file exists in the checkout or at the pull request's base (`exists`), so deleting
+ * or renaming it (the diff runs with `--no-renames` and lists the old path) counts as an edit.
+ */
+function packageMarkdownReads(root, exists) {
+  const names = new Set();
+  for (const area of ["packages", "apps"]) {
+    if (!existsSync(path.join(root, area))) continue;
+    for (const dir of readdirSync(path.join(root, area))) {
+      const pkg = `${area}/${dir}`;
+      for (const file of filesBelow(root, pkg).filter((name) => CODE.test(name))) {
+        const source = readFileSync(path.join(root, file), "utf8");
+        // Quotes only: backticks name paths in comments as well.
+        for (const [, literal] of source.matchAll(/["']([^"'$\s]*\.md)["']/g)) {
+          for (const candidate of [`${pkg}/${literal}`, literal]) {
+            const normal = path.posix.normalize(candidate);
+            if (normal.startsWith(`${pkg}/`) && exists(normal)) names.add(normal);
+          }
+        }
+      }
+    }
+  }
+  return names;
+}
+
+/**
+ * The help pages (docs/) that the E2E specs and the smoke scripts open or assert on, by the
+ * address the image serves them at (`"/help/operate/accessibility"`, `"de/use/read-the-architecture"`,
+ * `` `${prefix}use/faq$` `` with the prefix of either language): the jobs `docker` and `e2e` read
+ * them, and the scope docs would skip both. A page without a language names both, the English
+ * page and the German one below `docs/de/`. Kept when the page exists in the checkout or at the
+ * pull request's base (`exists`), so deleting or renaming one is not docs only either.
+ */
+function stackDocReads(root, exists) {
+  const names = new Set();
+  const sources = [
+    ...filesBelow(root, "apps/web/e2e").filter((name) => CODE.test(name)),
+    "scripts/docker-smoke.mjs",
+    "scripts/quick-start-smoke.mjs",
+  ];
+  for (const file of sources) {
+    if (!existsSync(path.join(root, file))) continue;
+    const source = readFileSync(path.join(root, file), "utf8");
+    // A page path after a quote, after `/help/`, or after a template's `${prefix}`; it ends at a
+    // quote, an anchor, a query or a regular expression's `$`.
+    for (const [, page] of source.matchAll(
+      /(?:["'`]|\/help\/|\})([a-z0-9][a-z0-9-]*(?:\/[a-z0-9][a-z0-9-]*)+)(?=[#?"'`$])/g,
+    )) {
+      for (const doc of [
+        `docs/${page}.md`,
+        ...(page.startsWith("de/") ? [] : [`docs/de/${page}.md`]),
+      ])
+        if (exists(doc)) names.add(doc);
+    }
+  }
+  return names;
+}
+
+/**
+ * The files tests read from outside their package, relative to the repository root. `baseFiles`
+ * lists the files of the pull request's base: a file a test reads there and the pull request
+ * deletes or renames is still one a test reads.
  * - `pinned`: Markdown and docs/ paths the tests in scripts/ name (`"CLAUDE.md"`, `"docs/process/workflow.md"`, the
- *   folder `"../docs/adr/"`); a path ending in `/` stands for everything below it;
+ *   folder `"../docs/adr/"`); a path ending in `/` stands for everything below it; Markdown inside
+ *   a package that the package's code or tests name (`apps/vscode/README.md`); and the help pages
+ *   the E2E specs and the smoke scripts open (`docs/operate/accessibility.md`);
  * - `inputs`: the `$TURBO_ROOT$/...` globs of the root turbo.json, without the prefix;
  * - `readers`: the other `$TURBO_ROOT$/...` globs of the test tasks in the packages' own turbo.json
  *   files, without the prefix and without the globs a root input matches, each with the names of the
  *   packages that name it
  *   (`{ "docs/reference/glossary.md": ["@c4visual/i18n"], ... }`).
  */
-export function testReads(root) {
+export function testReads(root, { baseFiles = [] } = {}) {
   const scripts = path.join(root, "scripts");
+  const atBase = new Set(baseFiles);
+  /** A file of the checkout, or one the pull request's base has (a deleted or renamed one). */
+  const exists = (file) => atBase.has(file) || existsSync(path.join(root, file));
   const pinned = new Set();
   // ci-scope.test.mjs names example paths, not files it reads. docs.test.mjs reads every doc and
   // docs-labels.test.mjs every guide; like every test in scripts/, they run in the scope docs too,
@@ -71,6 +157,8 @@ export function testReads(root) {
       pinned.add(name);
     }
   }
+  for (const name of packageMarkdownReads(root, exists)) pinned.add(name);
+  for (const name of stackDocReads(root, exists)) pinned.add(name);
   /**
    * The `$TURBO_ROOT$/...` inputs of the tasks of one turbo.json (all of them, or only those named
    * in `only`), without the prefix.
@@ -152,12 +240,19 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     console.log("scope=full");
   } else {
     const root = fileURLToPath(new URL("..", import.meta.url));
-    const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
+    const git = (...args) =>
+      execFileSync("git", args, {
+        cwd: root,
+        encoding: "utf8",
+        maxBuffer: 64 * 1024 * 1024,
+      }).trim();
     const base = git("rev-parse", "HEAD^1");
     const files = git("diff", "--name-only", "--no-renames", base, "HEAD")
       .split("\n")
       .filter(Boolean);
-    const reads = testReads(root);
+    // The base's files, so that a deleted or renamed file a test reads still counts (-z: unquoted).
+    const baseFiles = git("ls-tree", "-r", "-z", "--name-only", base).split("\0").filter(Boolean);
+    const reads = testReads(root, { baseFiles });
     const scope = scopeOf(files, reads);
     const readers = scope === "affected" ? readersOf(files, reads) : [];
     console.error(`ci-scope: ${files.length} changed file(s) against ${base}: ${scope}`);

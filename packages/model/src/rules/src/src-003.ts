@@ -20,7 +20,8 @@ import { type CarriedData, carriedData, carriesGroup } from "./loads";
  * leading system: an **info**. Any other system neither leads nor receives it: a **warning**.
  * Everything compares at system level (`systemOf`). Not checked: a table whose schema names no
  * system that resolves, a group without a leading system (C4V-MD-001) and transaction data without
- * an origin (as C4V-SRC-001).
+ * an origin (as C4V-SRC-001); a `leading` or `origin` that does not resolve (C4V-REF-001) names
+ * no one.
  *
  * Params: `table` (the DWH table), `from` (the source table it loads from), `data` (the group: an
  * attribute group, the object of an object without groups, or transaction data) and `system` (the
@@ -69,11 +70,15 @@ function authority(
 ): "leads" | "receives" | "none" {
   if (model.elements[group]?.kind === "transactionData") {
     const origin = factOrigin(model, group);
-    if (origin === undefined || systemOf(model, origin) === system) return "leads";
+    if (origin === undefined || model.elements[origin] === undefined) return "leads";
+    if (systemOf(model, origin) === system) return "leads";
     return carriesGroup(model, carried.to.get(system), group) ? "receives" : "none";
   }
   const lineage = index.groups.get(group);
-  if (lineage === undefined || lineage.leading.length === 0) return "leads";
+  if (lineage === undefined) return "leads";
+  if (!lineage.leading.some((leading) => model.elements[leading.element] !== undefined)) {
+    return "leads";
+  }
   if (lineage.leading.some((l) => l.system === system)) return "leads";
   return lineage.receivers.some((r) => r.system === system) ? "receives" : "none";
 }

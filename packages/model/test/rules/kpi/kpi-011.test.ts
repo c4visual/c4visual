@@ -170,4 +170,19 @@ describe("C4V-KPI-011: the origin has no key of a referenced object", () => {
       "field:rechnung.a",
     ]);
   });
+
+  test("an origin that does not resolve (C4V-REF-001) is no origin: no finding", () => {
+    const found = kpi011.check(
+      model(
+        system("crm"),
+        system("erp"),
+        ...kunde,
+        transactionData("rechnung", { origin: "erpp" }),
+        field("rechnung.kunde", { references: "kunde" }),
+        transactionData("rechnungsposition", { partOf: "rechnung" }),
+        field("rechnungsposition.kunde", { references: "kunde" }),
+      ),
+    );
+    expect(found).toEqual([]);
+  });
 });

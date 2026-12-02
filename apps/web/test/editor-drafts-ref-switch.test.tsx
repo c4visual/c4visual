@@ -161,3 +161,21 @@ describe("switching the ref while a draft write is pending", () => {
     ]);
   });
 });
+
+describe("switching the ref with the save dialog open", () => {
+  test("the dialog of the ref left closes; the next ref's save starts from its own work", async () => {
+    const app = await openEditor();
+    edit(SYSTEMS, CRM);
+    const save = await waitFor(() => {
+      const button = screen.getByRole("button", { name: "Speichern" });
+      expect(button.hasAttribute("disabled")).toBe(false);
+      return button;
+    });
+    fireEvent.click(save);
+    await screen.findByRole("dialog", { name: "Änderungen speichern" });
+
+    await switchRef(app, SCENARIO);
+    await waitFor(() => expect(editorProps().files.get(SYSTEMS)).toBe(FILES.get(SYSTEMS)));
+    expect(screen.queryByRole("dialog", { name: "Änderungen speichern" })).toBeNull();
+  });
+});

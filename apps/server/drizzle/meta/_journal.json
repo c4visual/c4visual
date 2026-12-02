@@ -285,8 +285,15 @@
     {
       "idx": 40,
       "version": "7",
-      "when": 1796236971072,
-      "tag": "0040_proposal_write_intents",
+      "when": 1796234375460,
+      "tag": "0040_ai_budget_calls_interview_input",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1796244803697,
+      "tag": "0041_proposal_write_intents",
       "breakpoints": true
     }
   ]

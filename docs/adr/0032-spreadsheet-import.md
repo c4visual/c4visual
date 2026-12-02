@@ -215,9 +215,10 @@ The maintainer decided: up to 500 operations as one change, on the import routes
   First the central directory only; the declared uncompressed sizes of the needed entries
   (workbook, shared strings, the content sheets) together stay within `C4V_UPLOAD_MAX_MB`, else
   413 `payload_too_large` `limit: maxBytes` before anything is inflated. Then only those entries
-  are inflated, and inflation never writes past an entry's declared size, so a zip that lies
-  about its sizes cannot exceed the bound; an entry that does not inflate is `invalid_import`
-  `unsupported_format`.
+  are inflated, and inflation stops at an entry's declared size, so a zip that lies about its
+  sizes cannot exceed the bound in memory or in time; an entry that does not inflate to exactly
+  its declared size, a name listed twice and central directory records that share or overlap
+  their data are `invalid_import` `unsupported_format`.
 - At most 1000 data rows per sheet (`too_many_rows`); every cell within `EDIT_LIMITS`
   (`too_long`).
 - **Cell budget**: at most 5 million kept cells per file, over all its visible

@@ -990,6 +990,9 @@ async function main(options) {
       await stack.build({ echo: true, detailLines: 5 });
     }
     await stack.hashAdmin({ detailLines: 5 });
+    // Fresh volumes: a stack left over by --keep or an interrupted run keeps PostgreSQL
+    // initialised with that run's password, which this run's new env file no longer holds.
+    await stack.down();
     console.log(`Starting compose project ${stack.project} on ${stack.publicUrl} ...`);
     await waitHealthy();
     await checkWebApp();
@@ -1035,5 +1038,7 @@ async function main(options) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  // Ctrl+C reaches Docker directly; this process stays to tear the stack down.
+  process.on("SIGINT", () => console.error("\nInterrupted: stopping the stack ..."));
   process.exitCode = await main(parseArgs(process.argv.slice(2)));
 }

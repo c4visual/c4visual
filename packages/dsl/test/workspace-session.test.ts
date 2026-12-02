@@ -375,6 +375,310 @@ describe("files that the new names affect, without referring into the changed fi
   });
 });
 
+describe("a changed `partOf` header that a field path's hop in another file goes through", () => {
+  // A hop resolves among the fields of an object and of its `partOf` chain (spec §4). The hop's
+  // file holds no reference into the file whose header changed, and no exported name changes.
+  const A = "catalog/a.c4v";
+  const C = "catalog/c.c4v";
+  const VERTRIEB = "departments/vertrieb/vertrieb.c4v";
+  const AUFTRAG = 'transactionData auftrag "A" {\n';
+  const before: Record<string, string> = {
+    [A]:
+      `${AUFTRAG}  field nummer "N" { key }\n  field waehrung "W" { type code }\n}\n` +
+      'transactionData bestellung "B" {\n  field nummer "N" { key }\n}\n',
+    "catalog/b.c4v":
+      'transactionData lieferposition "L" {\n  field pos "P" { key }\n' +
+      '  field auftragspos "AP" { references auftragsposition }\n' +
+      '  field menge "M" { type quantity }\n}\n',
+    [C]: 'transactionData auftragsposition "AP" {\n  partOf auftrag\n  field pos "P" { key }\n}\n',
+    "catalog/d.c4v":
+      'transactionData kopf "K" {\n  field nummer "N" { key }\n  field waehrung "W" { type code }\n}\n',
+    [VERTRIEB]:
+      'department vertrieb "Vertrieb" {\n  measure menge "Menge" {\n' +
+      "    from lieferposition.menge\n    aggregation sum\n" +
+      "    by lieferposition.auftragspos -> waehrung\n  }\n}\n",
+  };
+
+  function edited(files: Record<string, string>, file: string, search: string, by: string) {
+    const content = files[file] ?? "";
+    expect(content).toContain(search);
+    return content.replace(search, by);
+  }
+
+  /** Loads `start`, applies `upsert`, and checks the result against a full link. */
+  async function relinkAfter(
+    upsert: Record<string, string>,
+    start: Record<string, string> = before,
+  ): Promise<WorkspaceLinkResult> {
+    const session = createWorkspaceSession();
+    const loaded = await session.load(Object.entries(start));
+    expect(only(loaded.linked, "C4V-REF-001")).toEqual([]);
+    const result = await session.update({ upsert: Object.entries(upsert) });
+    await expectLinked(result, new Map(Object.entries({ ...start, ...upsert })), loaded);
+    expect(result.relinked).toContain(VERTRIEB);
+    return result;
+  }
+
+  test("another header: the hop no longer reaches the old header's field (C4V-REF-001)", async () => {
+    const result = await relinkAfter({
+      [C]: edited(before, C, "partOf auftrag", "partOf bestellung"),
+    });
+    expect(only(result.linked, "C4V-REF-001")).toEqual([
+      expect.objectContaining({ at: `${VERTRIEB}:4:37`, params: { reference: "waehrung" } }),
+    ]);
+  });
+
+  test("the header removed", async () => {
+    const result = await relinkAfter({ [C]: edited(before, C, "  partOf auftrag\n", "") });
+    expect(only(result.linked, "C4V-REF-001")).toHaveLength(1);
+  });
+
+  test("an earlier duplicate of the hop's object with another header takes over", async () => {
+    const earlier = "catalog/0.c4v";
+    const result = await relinkAfter({
+      [earlier]:
+        'transactionData auftragsposition "AP" {\n  partOf bestellung\n  field pos "P" { key }\n}\n',
+    });
+    expect(only(result.linked, "C4V-REF-001")).toEqual([
+      expect.objectContaining({ at: `${VERTRIEB}:4:37` }),
+    ]);
+  });
+
+  test("the header's header removed in a third file: the hop and a field's `unit`", async () => {
+    // `teil` → `auftragsposition` → `auftrag` → `kopf`: the unit reaches `kopf.waehrung`, and
+    // `teil`'s file refers only into `c.c4v` (its header) and `d.c4v` (the unit's field).
+    const TEIL = "catalog/e.c4v";
+    const chained = {
+      ...before,
+      [A]: edited(
+        before,
+        A,
+        `${AUFTRAG}  field nummer "N" { key }\n  field waehrung "W" { type code }\n`,
+        `${AUFTRAG}  partOf kopf\n  field nummer "N" { key }\n`,
+      ),
+      [TEIL]:
+        'transactionData teil "T" {\n  partOf auftragsposition\n  field nr "N" { key }\n' +
+        '  field betrag "B" { type amount  unit waehrung }\n}\n',
+    };
+    const result = await relinkAfter({ [A]: edited(chained, A, "  partOf kopf\n", "") }, chained);
+    expect(result.relinked).toContain(TEIL);
+    expect(only(result.linked, "C4V-REF-001")).toEqual([
+      expect.objectContaining({ at: `${TEIL}:3:39` }),
+      expect.objectContaining({ at: `${VERTRIEB}:4:37` }),
+    ]);
+  });
+});
+
+describe("incremental equals a fresh link for edits to records, headers and duplicates", () => {
+  // A small workspace of transaction data whose texts follow from a state: headers, fields that
+  // a `->` hop and a field's `unit` may reach through the header chain, and a duplicate of the
+  // hop's object (C4V-ID-001: the first in the file is the one references resolve to). Beside
+  // them a line `position` whose header a field path's start names (`position.order`), and a
+  // department-local `position` in another file of the department that shadows it, with or
+  // without that header (`lokal`).
+  interface State {
+    readonly cHeader: string;
+    readonly aHeader: string;
+    readonly aField: string;
+    readonly cField: string;
+    readonly dup: string;
+    readonly dField: string;
+    readonly lokal: string;
+  }
+  const OPTIONS: { readonly [K in keyof State]: readonly string[] } = {
+    cHeader: ["auftrag", "bestellung", ""],
+    aHeader: ["kopf", ""],
+    aField: ["waehrung", ""],
+    cField: ["waehrung", ""],
+    dup: ["before", "after", ""],
+    dField: ["waehrung", ""],
+    lokal: ["", "plain", "header"],
+  };
+  const START: State = {
+    cHeader: "auftrag",
+    aHeader: "",
+    aField: "waehrung",
+    cField: "",
+    dup: "",
+    dField: "waehrung",
+    lokal: "",
+  };
+  const TEIL = "catalog/e.c4v";
+  const VERTRIEB = "departments/vertrieb/vertrieb.c4v";
+  const LOKAL = "departments/vertrieb/lokal.c4v";
+  /** The measure whose path starts at `position.order`, in a file without a hop. */
+  const ORDERS = "departments/vertrieb/orders.c4v";
+
+  const line = (text: string, on: boolean) => (on ? `  ${text}\n` : "");
+  function render(state: State): Map<string, string> {
+    const main =
+      'transactionData auftragsposition "AP" {\n' +
+      line(`partOf ${state.cHeader}`, state.cHeader !== "") +
+      '  field pos "P" { key }\n' +
+      line(`field ${state.cField} "W" { type code }`, state.cField !== "") +
+      "}\n";
+    const dup =
+      'transactionData auftragsposition "AP2" {\n  partOf bestellung\n  field pos "P" { key }\n' +
+      '  field waehrung "W" { type code }\n}\n';
+    return new Map([
+      [
+        "catalog/a.c4v",
+        'transactionData auftrag "A" {\n' +
+          line(`partOf ${state.aHeader}`, state.aHeader !== "") +
+          '  field nummer "N" { key }\n' +
+          line(`field ${state.aField} "W" { type code }`, state.aField !== "") +
+          '}\ntransactionData bestellung "B" {\n  field nummer "N" { key }\n}\n',
+      ],
+      [
+        "catalog/b.c4v",
+        'transactionData lieferposition "L" {\n  field pos "P" { key }\n' +
+          '  field auftragspos "AP" { references auftragsposition }\n' +
+          '  field menge "M" { type quantity }\n}\n',
+      ],
+      [
+        "catalog/c.c4v",
+        state.dup === "before" ? dup + main : state.dup === "after" ? main + dup : main,
+      ],
+      [
+        "catalog/d.c4v",
+        'transactionData kopf "K" {\n  field nummer "N" { key }\n' +
+          line(`field ${state.dField} "W" { type code }`, state.dField !== "") +
+          "}\n",
+      ],
+      [
+        TEIL,
+        'transactionData teil "T" {\n  partOf auftragsposition\n  field nr "N" { key }\n' +
+          '  field betrag "B" { type amount  unit waehrung }\n}\n',
+      ],
+      [
+        "catalog/f.c4v",
+        'transactionData order "O" {\n  field nr "N" { key }\n  field datum "D" { type date }\n}\n' +
+          'transactionData position "P" {\n  partOf order\n  field pos "P" { key }\n}\n',
+      ],
+      [
+        VERTRIEB,
+        'department vertrieb "Vertrieb" {\n  measure menge "Menge" {\n' +
+          "    from lieferposition.menge\n    aggregation sum\n" +
+          "    by lieferposition.auftragspos -> waehrung\n  }\n}\n",
+      ],
+      [
+        ORDERS,
+        'department vertrieb {\n  measure orders "Orders" {\n    from order.nr\n' +
+          "    aggregation count\n    by position.order\n  }\n}\n",
+      ],
+      [
+        LOKAL,
+        "department vertrieb {\n" +
+          (state.lokal === ""
+            ? ""
+            : '  local transactionData position "LP" {\n' +
+              line(`  partOf order`, state.lokal === "header") +
+              '    field pos "P" { key }\n  }\n') +
+          "}\n",
+      ],
+    ]);
+  }
+
+  /**
+   * Loads the first state, then updates the session to each next one (only the files whose text
+   * changed) and checks every result against a full link of the same texts.
+   */
+  async function walk(states: readonly State[]): Promise<WorkspaceLinkResult[]> {
+    const [first, ...rest] = states;
+    if (first === undefined) return [];
+    const session = createWorkspaceSession();
+    let files = render(first);
+    let previous = await session.load(files);
+    await expectLinked(previous, files);
+    const results = [previous];
+    for (const state of rest) {
+      const next = render(state);
+      const upsert = [...next].filter(([file, text]) => files.get(file) !== text);
+      const result = await session.update({ upsert });
+      await expectLinked(result, next, previous);
+      results.push(result);
+      files = next;
+      previous = result;
+    }
+    return results;
+  }
+
+  test("a field's `unit`: a nearer inherited field added, renamed and removed", async () => {
+    // `teil` → `auftragsposition` → `auftrag` → `kopf`: the unit reaches `kopf.waehrung` until
+    // `auftrag` (whose file `teil`'s file does not refer into) gets a `waehrung` of its own.
+    const far: State = { ...START, aHeader: "kopf", aField: "" };
+    const [, added, renamed] = await walk([
+      far,
+      { ...far, aField: "waehrung" },
+      { ...far, aField: "waehrungx" },
+      far,
+    ]);
+    expect(added?.relinked).toContain(TEIL);
+    expect(renamed?.relinked).toContain(TEIL);
+  });
+
+  test("duplicates of the hop's object swapped in their file", async () => {
+    const [, swapped, back] = await walk([
+      { ...START, dup: "after" },
+      { ...START, dup: "before" },
+      { ...START, dup: "after" },
+    ]);
+    expect(swapped?.relinked).toContain(VERTRIEB);
+    expect(back?.relinked).toContain(VERTRIEB);
+  });
+
+  test("a department-local line in another file shadows the one a path's start names", async () => {
+    // `by position.order` names the header of the catalog's `position` until a local `position`
+    // without that header shadows it (C4V-REF-001), and again once it is removed.
+    const [, added, , removed] = await walk([
+      START,
+      { ...START, lokal: "plain" },
+      { ...START, lokal: "header" },
+      START,
+    ]);
+    expect(added?.relinked).toContain(ORDERS);
+    expect(removed?.relinked).toContain(ORDERS);
+    expect(only(added?.linked ?? never(), "C4V-REF-001")).toEqual([
+      expect.objectContaining({ params: expect.objectContaining({ reference: "position.order" }) }),
+    ]);
+  });
+
+  test("every state, one change at a time (a mixed-radix Gray code)", async () => {
+    // No fuzzing: the reflected Gray code over the parts of the state visits every state once
+    // and changes one part per step, each part through all its values in every context of the
+    // slower parts. The faster parts come first; the others keep their value of `START`.
+    const keys: (keyof State)[] = ["lokal", "aField", "dup", "aHeader", "cHeader"];
+    const digits = keys.map(() => 0);
+    const directions = keys.map(() => 1);
+    const stateOf = (): State => {
+      const state: Record<string, string> = { ...START };
+      keys.forEach((key, at) => {
+        state[key] = OPTIONS[key][digits[at] ?? 0] ?? "";
+      });
+      return state as unknown as State;
+    };
+    const states: State[] = [stateOf()];
+    for (;;) {
+      // The fastest part that can still move in its direction moves; the faster ones turn.
+      let at = 0;
+      while (at < keys.length) {
+        const value = (digits[at] ?? 0) + (directions[at] ?? 1);
+        if (value >= 0 && value < OPTIONS[keys[at] as keyof State].length) {
+          digits[at] = value;
+          break;
+        }
+        directions[at] = -(directions[at] ?? 1);
+        at++;
+      }
+      if (at === keys.length) break;
+      states.push(stateOf());
+    }
+    const total = keys.reduce((product, key) => product * OPTIONS[key].length, 1);
+    expect(new Set(states.map((state) => JSON.stringify(state))).size).toBe(total);
+    expect(await walk(states)).toHaveLength(total);
+  });
+});
+
 describe("createWorkspaceSession", () => {
   test("rejects shared services without the C4visual language", () => {
     const shared = inject(createDefaultSharedCoreModule(EmptyFileSystem));

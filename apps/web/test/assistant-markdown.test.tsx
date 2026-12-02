@@ -2,7 +2,7 @@
 // markup from the text itself.
 import { render } from "@testing-library/react";
 import { expect, test } from "vitest";
-import { AssistantMarkdown } from "../src/features/interviews/assistant-markdown";
+import { AssistantMarkdown, parseBlocks } from "../src/features/interviews/assistant-markdown";
 
 const html = (text: string) => render(<AssistantMarkdown text={text} />).container.innerHTML;
 const view = (text: string) => render(<AssistantMarkdown text={text} />).container;
@@ -79,4 +79,35 @@ test("unclosed markers stay literal", () => {
   expect(view("2 * 3 = 6 und **offen und `code").textContent).toBe(
     "2 * 3 = 6 und **offen und `code",
   );
+});
+
+test("a heading's closing hashes go only after a space, the text in between stays", () => {
+  const heading = (line: string) => {
+    const [block] = parseBlocks(line);
+    return block?.kind === "heading" ? block.text : null;
+  };
+  expect(heading("## Zusammenfassung ##")).toBe("Zusammenfassung");
+  expect(heading("### Offene Punkte   #  ")).toBe("Offene Punkte");
+  expect(heading("## Sprache C#")).toBe("Sprache C#");
+  expect(heading("# ###")).toBe("");
+  expect(heading("#Kein Titel")).toBeNull();
+  expect(heading("####### Zu tief")).toBeNull();
+});
+
+test("a heading line with a long run of spaces parses in one pass", () => {
+  // Linear work: a backtracking match would take minutes on this line.
+  const line = `# A${" ".repeat(10_000)}B`;
+  expect(parseBlocks(line)).toEqual([{ kind: "heading", text: `A${" ".repeat(10_000)}B` }]);
+  expect(parseBlocks(`${line}${" ".repeat(10_000)}#`)).toEqual([
+    { kind: "heading", text: `A${" ".repeat(10_000)}B` },
+  ]);
+});
+
+test("many unclosed emphasis markers stay literal text", () => {
+  // Each search for a closing marker is shared with the openings before it: linear, not quadratic.
+  for (const text of ["*a ".repeat(20_000), "__a ".repeat(20_000)]) {
+    const root = view(text);
+    expect(root.textContent).toBe(text);
+    expect(root.querySelector("em, strong")).toBeNull();
+  }
 });

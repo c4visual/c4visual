@@ -38,7 +38,9 @@ export interface FileChangeSet {
 /**
  * Which findings a change introduces and which it resolves. Findings are compared as multisets by
  * code, severity, target, params (canonical JSON: params in key order) and file, ignoring ranges
- * (an edit moves lines) and the `HINT_PARAMS`. Before comparing, the findings of `before` are
+ * (an edit moves lines), the `HINT_PARAMS` and the `cycle` of a cycle finding (C4V-ORG-001,
+ * C4V-MD-007, C4V-KPI-005, C4V-SRC-006: the path it shows changes with the rest of the cycle's
+ * component, the element is still on a cycle). Before comparing, the findings of `before` are
  * mapped through `renamedKeys` (target, every param value or list item that is a renamed key,
  * the hint param `named` included, and the `reference` text of a finding whose hint param
  * `prefix` is renamed) and `movedPaths` (source file, and every param value or list item that is
@@ -217,8 +219,23 @@ export const HINT_PARAMS: readonly string[] = ["manualInterfaces", "named", "pre
 const HINTS: ReadonlySet<string> = new Set(HINT_PARAMS);
 
 /**
- * What makes two findings the same: everything but the range and the hint params, and but the file
- * for a finding that concerns one of `renamedTo` (the keys a change renames to). A finding whose
+ * The cycle findings (C4V-ORG-001, C4V-MD-007, C4V-KPI-005, C4V-SRC-006): one per element on a
+ * cycle, at that element. Their `cycle` param shows one path through it, which a change elsewhere
+ * on the cycle's component (another cycle fixed, a member renamed, a key order shifted) can make
+ * another path. The finding is the same one as long as the element is on a cycle, so it is
+ * compared by code, severity, target and file, without `cycle`.
+ */
+const CYCLE_CODES: ReadonlySet<string> = new Set([
+  "C4V-KPI-005",
+  "C4V-MD-007",
+  "C4V-ORG-001",
+  "C4V-SRC-006",
+]);
+
+/**
+ * What makes two findings the same: everything but the range, the hint params and a cycle
+ * finding's `cycle` (`CYCLE_CODES`), and but the file for a finding that concerns one of
+ * `renamedTo` (the keys a change renames to). A finding whose
  * hint param `named` is one of `renamedTo` (a C4V-REF-002 on the declaration a rename, promote or
  * map gives that key; the mapper has renamed `named` on the `before` side) has the key in place
  * of its `reference` text: the change rewrote the text (`erp.kopf` →
@@ -236,8 +253,9 @@ function identityOf(renamedTo: ReadonlySet<string>): (diagnostic: Diagnostic) =>
           : typeof value !== "number" && value.some((item) => renamedTo.has(item)),
       ));
   return (diagnostic) => {
+    const cycleFinding = CYCLE_CODES.has(diagnostic.code);
     const names = Object.keys(diagnostic.params)
-      .filter((name) => !HINTS.has(name))
+      .filter((name) => !HINTS.has(name) && !(cycleFinding && name === "cycle"))
       .sort(compareStrings);
     const values = names.map((name) => diagnostic.params[name] as DiagnosticParam);
     const file = concernsRenamed(diagnostic, values) ? null : (diagnostic.source?.file ?? null);
