@@ -23,7 +23,10 @@
   object entry counted without recursion, is one issue at its root and its schema never runs (the
   largest valid request, an upload of `FILE_CHANGES_MAX` files, holds about 300 000); the answer
   carries at most `REQUEST_ISSUES_MAX` (100) issues, with `details.issueCount` the total when
-  there were more.
+  there were more. A failure carries `oversized` (a part over the value budget), so a caller
+  skips any second look at the entries (the server's `writeDepartmentText` fallback in
+  `addContractRoute`, which also skips a list longer than `EDIT_LIMITS.operations`;
+  `apps/server/test/contract-route-limits.test.ts`).
 - `apiError(code, message, details?)`, `API_ERROR_STATUS[code]`, `roleAllows(required, role)`,
   `hasRole`.
 - `routeErrorCodes(route)`: every code a route may answer, its `errors` and the ones its kind of

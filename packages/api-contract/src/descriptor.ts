@@ -178,7 +178,15 @@ export type ValidationIssue = z.infer<typeof ValidationIssue>;
 
 export type ParseResult<R extends RouteDescriptor> =
   | { readonly success: true; readonly data: ParsedRequest<R> }
-  | { readonly success: false; readonly error: ApiError };
+  | {
+      readonly success: false;
+      readonly error: ApiError;
+      /**
+       * A part held more than `REQUEST_VALUES_MAX` values: refused by its size alone, so a caller
+       * looks at none of its entries either.
+       */
+      readonly oversized: boolean;
+    };
 
 const PARTS = ["params", "query", "body"] as const;
 
@@ -228,6 +236,7 @@ export function parseRequest<R extends RouteDescriptor>(
   const data: Record<string, unknown> = {};
   const issues: ValidationIssue[] = [];
   let issueCount = 0;
+  let oversized = false;
   for (const part of PARTS) {
     const schema = route.request?.[part];
     if (schema === undefined) {
@@ -235,6 +244,7 @@ export function parseRequest<R extends RouteDescriptor>(
       continue;
     }
     if (valuesExceed(raw[part], REQUEST_VALUES_MAX)) {
+      oversized = true;
       issueCount += 1;
       if (issues.length < REQUEST_ISSUES_MAX) {
         issues.push({ part, path: [], message: `More than ${REQUEST_VALUES_MAX} values` });
@@ -257,7 +267,11 @@ export function parseRequest<R extends RouteDescriptor>(
   }
   if (issueCount > 0) {
     const details = issueCount > issues.length ? { issues, issueCount } : { issues };
-    return { success: false, error: apiError("bad_request", "Invalid request", details) };
+    return {
+      success: false,
+      error: apiError("bad_request", "Invalid request", details),
+      oversized,
+    };
   }
   return { success: true, data: data as unknown as ParsedRequest<R> };
 }
