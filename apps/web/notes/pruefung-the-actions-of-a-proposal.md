@@ -22,7 +22,7 @@ designs; ADR-0023 "Permissions"). Texts: `proposals.actions.*` of `ui.json`.
 - **Übernehmen** asks once (`MergeDialog`, 520px, the withdraw dialog's look): "Vorschlag #n in <Ziel> übernehmen?" names `proposal.target` (a
   scenario too) and that the app cannot take the merge back; while a Rückfrage is open
   (`hasOpenChangesRequest`) a neutral note names who asked (`openChangesRequest` of the Gespräch's
-  query, loaded only then; no name once that comment is deleted), and it describes the confirming
+  query, loaded only then: the latest live Rückfrage, the one the server's list names), and it describes the confirming
   button (`aria-describedby`). "Abbrechen" takes the focus (`onOpenAutoFocus`), so Enter on the
   header's button never merges. The dialog's "Übernehmen" sends both reviewed heads
   (`mergeRequest`: `head`, `targetHead`; ADR-0023 compare-and-swap) as the page showed them when
