@@ -19,7 +19,9 @@ export type LoginRequest = z.infer<typeof LoginRequest>;
 /**
  * The local login's limits, per client address as the server sees it (`C4V_TRUST_PROXY`):
  * after `LOGIN_MAX_FAILURES` failed attempts within `LOGIN_FAILURE_WINDOW_SECONDS` the address is
- * refused with 429 `too_many_attempts` until the window ends. A successful login clears it.
+ * refused with 429 `too_many_attempts` until the window ends. The window is fixed from the first
+ * failure and a successful login does not reset it: the count is the address's, not one
+ * account's, so a correct password never clears the guesses at another account.
  */
 export const LOGIN_MAX_FAILURES = 10;
 

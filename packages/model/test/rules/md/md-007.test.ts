@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { MAX_CYCLE_KEYS } from "../../../src/rules/cycles";
 import { md007 } from "../../../src/rules/md/md-007";
 import { masterData, model, range, transactionData } from "../../builders";
 import { musterMasterData } from "../../fixtures/muster-master-data";
@@ -103,9 +104,14 @@ describe("C4V-MD-007 a partOf cycle between transaction data", () => {
     expect(findings.filter((d) => d.target === `data:t${length}`).map((d) => d.params)).toEqual([
       { cycle: [`data:t${length}`, `data:t${length}`] },
     ]);
-    const cycle = findings.find((d) => d.target === "data:ring000")?.params.cycle;
-    expect(cycle).toHaveLength(201);
-    expect((cycle as readonly string[] | undefined)?.at(-1)).toBe("data:ring000");
+    // The ring's cycle is longer than the cap: its first keys, from the transaction data on.
+    const cycle = findings.find((d) => d.target === "data:ring150")?.params.cycle;
+    expect(cycle).toEqual(
+      Array.from(
+        { length: MAX_CYCLE_KEYS },
+        (_, index) => `data:ring${String((150 + index) % 200).padStart(3, "0")}`,
+      ),
+    );
   });
 
   test("finds nothing in the example", () => {

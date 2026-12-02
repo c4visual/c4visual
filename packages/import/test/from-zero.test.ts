@@ -236,6 +236,24 @@ describe("the systems sheet creates the departments and sites it names", () => {
     });
   });
 
+  test("a department name in compatibility forms gets the id the scaffold gives it", () => {
+    // Raw cell text: the ligature ﬁ and fullwidth ＡＧ, as typed or pasted, not normalized.
+    const name = "ﬁnanz ＡＧ";
+    const rows = rowsOf(
+      base.model,
+      workbook({
+        Systeme: [
+          ["Name", "Verantwortlich"],
+          ["BI", name],
+        ],
+      }),
+    );
+    expect(rows.operations[0]).toMatchObject({
+      op: "ensureDepartment",
+      department: "org:finanz_ag",
+    });
+  });
+
   test("a system named like the new department of its own row imports in either row order", async () => {
     const header = ["Name", "Verantwortlich", "Genutzt von"];
     const same = ["Instandhaltung", "Instandhaltung", "Instandhaltung"];

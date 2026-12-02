@@ -570,7 +570,8 @@ An architecture map is a map for attackers too: it lists systems, interfaces and
   checks nothing. No account lockout.
 - A request that changes something with a session cookie must come from the app's own origin:
   `Origin` is the public URL's or the request's own host, else 403 before the handler
-  (`sameOriginRequest` in `apps/server/src/auth/access.ts`). `SameSite=Lax` alone lets sibling
+  (`sameOriginRequest` in `apps/server/src/auth/access.ts`). The public sign-in routes get the
+  check without a cookie too; only the OAuth endpoints (`crossOrigin`) skip it. `SameSite=Lax` alone lets sibling
   subdomains and other ports of the host post the routes without a JSON body.
 - MCP sign-in never redirects to a client's redirect URI before a signed-in user's allow or
   deny: clients register anonymously ([ADR-0034](../adr/0034-mcp-oauth.md)).

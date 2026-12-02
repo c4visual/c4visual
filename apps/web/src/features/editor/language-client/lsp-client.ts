@@ -473,11 +473,12 @@ export function createLanguageClient(connection: ProtocolConnection): LanguageCl
     },
     async declarationAt(uri, position, token) {
       await ready;
-      const result: unknown = await connection.sendRequest(
-        DECLARATION_AT_REQUEST,
-        { textDocument: textDocument(uri), position },
-        token,
-      );
+      const params = { textDocument: textDocument(uri), position };
+      // A method name counts every argument as a parameter: an `undefined` token would send
+      // `[params, null]`, so the token goes only when there is one.
+      const result: unknown = await (token === undefined
+        ? connection.sendRequest(DECLARATION_AT_REQUEST, params)
+        : connection.sendRequest(DECLARATION_AT_REQUEST, params, token));
       // A cancelled request's error object can arrive as the result: none.
       return isDeclarationAt(result) ? result : null;
     },

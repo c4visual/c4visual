@@ -509,3 +509,28 @@ test("a matching subject cannot hide another platform or an unbound duplicate st
     expect(() => inspectOci(index, blob, "1.2.3", sha)).toThrow(/subject.*amd64/i);
   }
 });
+
+test("the release's image notices come from the Dockerfile's inputs, the help's modules included", () => {
+  const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
+  /** The options of a `pnpm third-party-notices` call, without its output files. */
+  const inputs = (text) => {
+    // The call and its continuation lines (a backslash at the end of a line).
+    const call = /pnpm third-party-notices((?:[^\\\n]|\\\n)*)/.exec(text)?.[1] ?? "";
+    const words = call.replace(/\\\n/g, " ").trim().split(/\s+/);
+    const kept = [];
+    for (let i = 0; i < words.length; i++) {
+      if (words[i] === "--out" || words[i] === "--sbom") i++;
+      else kept.push(words[i]);
+    }
+    return kept;
+  };
+  const dockerfile = read("Dockerfile");
+  const workflow = read(".github/workflows/release.yml");
+  expect(inputs(dockerfile)).toEqual(["--modules", "apps/docs/dist/modules.json"]);
+  expect(inputs(workflow)).toEqual(inputs(dockerfile));
+  // The help is built the same way first, so its modules.json exists.
+  const docsBuild = "C4V_DOCS_BASE=/help/ pnpm --filter c4visual-docs build";
+  expect(dockerfile).toContain(docsBuild);
+  expect(workflow.indexOf(docsBuild)).toBeGreaterThan(-1);
+  expect(workflow.indexOf(docsBuild)).toBeLessThan(workflow.indexOf("pnpm third-party-notices"));
+});

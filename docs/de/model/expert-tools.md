@@ -334,9 +334,10 @@ Regel, wenn ein Zweig gegen eine Regel verstößt:
 - Nur Namen, die jede Kollegin und jeder Kollege auschecken kann. Eine Datei oder ein Ordner, die
   Sie hinzufügen oder ändern, darf kein Windows-Gerätename sein (`con`, `prn`, `aux`, `nul`,
   `com1`–`com9`, `lpt1`–`lpt9`, auch mit einer Endung wie `aux.c4v`), darf `< > " | ? *` nicht
-  enthalten, nicht auf einen Punkt oder ein Leerzeichen enden und sich von einem anderen Pfad nicht
-  nur in Groß- und Kleinschreibung unterscheiden. Unter Linux und macOS lässt Git Sie solche Namen
-  committen; unter Windows schlägt `git clone` dann mit `error: invalid path` fehl. Der Push wird
+  enthalten, nicht auf einen Punkt oder ein Leerzeichen enden, nicht länger als 255 Bytes (UTF-8)
+  sein und sich von einem anderen Pfad nicht nur in Groß- und Kleinschreibung unterscheiden. Unter
+  Linux und macOS lässt Git Sie solche Namen committen; unter Windows schlägt `git clone` dann mit
+  `error: invalid path` fehl, und einen Namen über 255 Bytes legt kein Dateisystem an. Der Push wird
   mit der Regel `unsafe-path` und dem Pfad abgelehnt. Eine solche Datei zu löschen oder
   wegzuverschieben ist immer erlaubt. Auch die Übernahme eines Vorschlags oder eine Aktualisierung
   aus einem anderen Stand lehnt eine neue Kollision der Schreibweise ab und nennt beide Pfade.

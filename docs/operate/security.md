@@ -385,7 +385,10 @@ reports, no update check, no licence check. How that is kept:
   `POST`, `PUT`, `PATCH` or `DELETE`. Another origin of the same site (a sibling subdomain of
   the company domain, another port of the host) is refused by the server: a change with a
   session cookie whose `Origin` is neither `C4V_PUBLIC_URL`'s nor the host the request came to
-  answers 403 before anything runs. There is no separate CSRF token. `/git` ignores cookies
+  answers 403 before anything runs. The sign-in routes (sign-in, sign-out, the public demo's
+  visitor session) get the same check also without a cookie, since they set or clear it; a
+  sign-out clears only a cookie the request carried. Only the OAuth endpoints MCP clients post
+  to (`/oauth/register`, `/oauth/token`, `/oauth/revoke`) take other origins. There is no separate CSRF token. `/git` ignores cookies
   altogether, and `/mcp` refuses a request whose `Origin` is not the install's own.
 - **Headers on every answer:** a Content-Security-Policy, `X-Content-Type-Options: nosniff` and
   `Referrer-Policy: same-origin`, so the app's addresses, which name systems and processes, never

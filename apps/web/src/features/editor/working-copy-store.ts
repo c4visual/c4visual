@@ -45,6 +45,16 @@ export interface WorkingCopyStore {
   readonly moves: MovedPaths;
   /** Keys the rename refactoring renamed, old → new (the save's `renamedKeys`). */
   readonly renamedKeys: RenamedKeys;
+  /**
+   * The new files (the loaded commit lacks them) by an id of their own: `<created path>#<n>`, `n`
+   * counting the files created at that path, → the file's path now, `""` once it is deleted (the
+   * id is never given again). A file gets its id when it is created (`createFile`), else at its
+   * first move (one restored from a draft). No save sends them (a new file is an upsert wherever
+   * it is); they let `committedStore` record a file the save added and that moved after the
+   * submit as a move of the new commit, also when another file had its path before. Absent when
+   * there are none.
+   */
+  readonly newFiles?: Readonly<Record<string, string>>;
 }
 
 /** Why a path cannot be created or be the target of a move. */
@@ -164,13 +174,54 @@ export function createFile(
 ): StoreEdit {
   const problem = checkPath(store, path);
   if (problem !== undefined) return { ok: false, problem };
-  return { ok: true, store: { ...store, files: sortedFiles([...store.files, [path, content]]) } };
+  const ids = new Map(Object.entries(store.newFiles ?? {}));
+  ids.set(freshId(ids, path), path);
+  const files = sortedFiles([...store.files, [path, content]]);
+  return { ok: true, store: withNewFiles({ ...store, files }, ids) };
 }
 
 /** The loaded path of the file now at `path`: itself, the origin of a move, or none (new). */
 function originOf(store: WorkingCopyStore, path: string): string | undefined {
   for (const [from, to] of Object.entries(store.moves)) if (to === path) return from;
   return store.baseFiles.has(path) && !Object.hasOwn(store.moves, path) ? path : undefined;
+}
+
+/** The id of the new file now at `path` (`newFiles`), if it has one. */
+function newFileId(ids: ReadonlyMap<string, string>, path: string): string | undefined {
+  for (const [id, at] of ids) if (at === path) return id;
+  return undefined;
+}
+
+/** An id for a new file created at `path` that no file of `ids` has had: `<path>#<n>`. */
+function freshId(ids: ReadonlyMap<string, string>, path: string): string {
+  for (let n = 0; ; n += 1) {
+    const id = `${path}#${n}`;
+    if (!ids.has(id)) return id;
+  }
+}
+
+/**
+ * The store with an id (`newFiles`) for every new file: one restored from a draft or the reload
+ * stash, or carried over by an update ("Stand geändert"), gets one now, before any save starts, so
+ * a move during that save is followed. An id whose file is gone, or is no new file any more, is
+ * kept as `""`.
+ */
+export function withNewFileIds(store: WorkingCopyStore): WorkingCopyStore {
+  const ids = new Map(Object.entries(store.newFiles ?? {}));
+  for (const [id, at] of ids) {
+    if (at !== "" && (!store.files.has(at) || originOf(store, at) !== undefined)) ids.set(id, "");
+  }
+  const known = new Set(ids.values());
+  for (const path of store.files.keys()) {
+    if (originOf(store, path) === undefined && !known.has(path)) ids.set(freshId(ids, path), path);
+  }
+  return withNewFiles(store, ids);
+}
+
+/** The store with `ids` as its `newFiles` (left out while there are none). */
+function withNewFiles(store: WorkingCopyStore, ids: ReadonlyMap<string, string>): WorkingCopyStore {
+  const { newFiles: _, ...rest } = store;
+  return ids.size === 0 ? rest : { ...rest, newFiles: sortedRecord(ids) };
 }
 
 function withoutMoveTo(moves: MovedPaths, path: string): Record<string, string> {
@@ -205,22 +256,35 @@ function relocate(
 ): WorkingCopyStore {
   const sources = new Set(pairs.map(([from]) => from));
   const moves = new Map(Object.entries(store.moves).filter(([, to]) => !sources.has(to)));
+  const known = new Map(Object.entries(store.newFiles ?? {}));
+  const ids = new Map(known);
   for (const [from, to] of pairs) {
     const origin = originOf(store, from);
-    if (origin !== undefined && origin !== to) moves.set(origin, to);
+    if (origin !== undefined) {
+      if (origin !== to) moves.set(origin, to);
+      continue;
+    }
+    // A new file follows its id; one without (restored from a draft) gets one now.
+    ids.set(newFileId(known, from) ?? freshId(ids, from), to);
   }
   const files = sortedFiles([
     ...[...store.files].filter(([path]) => !sources.has(path)),
     ...pairs.map(([from, to]) => [to, store.files.get(from) as string] as const),
   ]);
-  return { ...store, files, moves: sortedRecord(moves) };
+  return withNewFiles({ ...store, files, moves: sortedRecord(moves) }, ids);
 }
 
 /** Deletes the file `path`; a moved file is then a deletion of its loaded path. */
 export function deleteFile(store: WorkingCopyStore, path: string): WorkingCopyStore {
   if (!store.files.has(path)) return store;
   const files = new Map([...store.files].filter(([existing]) => existing !== path));
-  return { ...store, files, moves: withoutMoveTo(store.moves, path) };
+  const deleted = { ...store, files, moves: withoutMoveTo(store.moves, path) };
+  // A deleted new file keeps its id (`""`), so no later file gets it.
+  const ids = new Map(Object.entries(store.newFiles ?? {}));
+  const id = newFileId(ids, path);
+  if (id === undefined) return deleted;
+  ids.set(id, "");
+  return withNewFiles(deleted, ids);
 }
 
 /** The files of the working copy below the folder `folder` (at any depth), sorted by path. */
@@ -379,7 +443,11 @@ function ownerKey(key: string): string {
 export function discardChanges(store: WorkingCopyStore): WorkingCopyStore {
   return changedFiles(store).length === 0 && Object.keys(store.renamedKeys).length === 0
     ? store
-    : { ...store, files: store.baseFiles, moves: {}, renamedKeys: {} };
+    : withNewFiles(
+        { ...store, files: store.baseFiles, moves: {}, renamedKeys: {} },
+        // The new files are gone; their ids stay taken (a save in flight may name them).
+        new Map(Object.keys(store.newFiles ?? {}).map((id) => [id, ""])),
+      );
 }
 
 /**
@@ -474,7 +542,8 @@ export function storeChanges(store: WorkingCopyStore): StoreChanges {
 
 /**
  * Applies stashed changes onto a freshly loaded store (the same ref and commit). Entries that do
- * not fit (a path no longer safe, a move of a file that is not there) are left out.
+ * not fit (a path no longer safe, a move of a file that is not there) are left out. Each new file
+ * gets its id at once (`withNewFileIds`).
  */
 export function withChanges(store: WorkingCopyStore, changes: StoreChanges): WorkingCopyStore {
   const files = new Map(store.files);
@@ -492,7 +561,9 @@ export function withChanges(store: WorkingCopyStore, changes: StoreChanges): Wor
     files: sortedFiles(files),
     moves: sortedRecord(moves),
   };
-  return recordRenamedKeys(next, Object.fromEntries(changes.renamedKeys) as RenamedKeys);
+  return withNewFileIds(
+    recordRenamedKeys(next, Object.fromEntries(changes.renamedKeys) as RenamedKeys),
+  );
 }
 
 /** What changed from one file set to the next, as the working-copy worker takes it. */

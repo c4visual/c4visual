@@ -8,6 +8,7 @@ import {
   AstUtils,
   type Cancellation,
   DocumentState,
+  GrammarUtils,
   type LangiumDocument,
 } from "langium";
 import { createRequestHandler, type LangiumSharedServices } from "langium/lsp";
@@ -107,12 +108,19 @@ export function referenceAt(
 
 /**
  * Whether `offset` is in the part of `node` that holds references: an interface's or a
- * relationship's header (up to its target), every other node whole.
+ * relationship's header (up to its target), every other node whole. When the target did not
+ * parse (error recovery leaves `target` out: `app ->`, `crm -> "Name" {`), the header runs to
+ * the block's `{`, or to the node's end without one: the block's statements have positions of
+ * their own.
  */
 function inReferencePart(node: AstNode, offset: number): boolean {
   if (ast.isInterface(node) || ast.isRelationship(node)) {
-    const end = node.target.$refNode?.end;
-    return end !== undefined && offset <= end;
+    const end =
+      node.target?.$refNode?.end ??
+      (node.$cstNode === undefined
+        ? undefined
+        : GrammarUtils.findNodeForKeyword(node.$cstNode, "{")?.offset);
+    return end === undefined || offset <= end;
   }
   return true;
 }

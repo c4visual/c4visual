@@ -38,6 +38,11 @@ declare module "fastify" {
      * (ADR-0021); the handler then calls `authorizeChange` for the concrete action and target.
      */
     grantAware?: boolean;
+    /**
+     * A public route other sites call by design (the OAuth endpoints, ADR-0034): no `Origin`
+     * check on its writes. From its RouteDescriptor.
+     */
+    crossOrigin?: boolean;
   }
 
   interface FastifyRequest {
@@ -131,8 +136,16 @@ const LOOPBACK_HOSTS: ReadonlySet<string> = new Set(["localhost", "127.0.0.1", "
  *
  * No `Origin` header: not a browser's cross-origin request (curl, tests, a navigation never
  * posts JSON); admitted, as on `/mcp`. `Origin: null` (a sandboxed frame) is refused.
+ *
+ * `anyScheme`: the request's own host passes over either scheme. The public sign-in routes take
+ * it: a login from a plain-http page of the install's own host must reach the route, which warns
+ * that the browser drops the `Secure` cookie; there is no session yet for such a page to use.
  */
-export function sameOriginRequest(request: FastifyRequest, ownOrigin: string | null): boolean {
+export function sameOriginRequest(
+  request: FastifyRequest,
+  ownOrigin: string | null,
+  options: { readonly anyScheme?: boolean } = {},
+): boolean {
   const { origin } = request.headers;
   if (origin === undefined) return true;
   if (ownOrigin !== null && origin === ownOrigin) return true;
@@ -143,7 +156,7 @@ export function sameOriginRequest(request: FastifyRequest, ownOrigin: string | n
     return false;
   }
   if (url.origin === "null" || url.host !== request.host) return false;
-  if (ownOrigin === null) return true;
+  if (ownOrigin === null || options.anyScheme === true) return true;
   return url.protocol === new URL(ownOrigin).protocol || LOOPBACK_HOSTS.has(url.hostname);
 }
 
@@ -167,7 +180,10 @@ function unauthenticated(reply: FastifyReply, message: string) {
  *   its audience is the MCP endpoint); every other route answers it 401 `invalid_token`.
  * - 403 `forbidden` for a session cookie on a request other than GET, HEAD or OPTIONS whose
  *   `Origin` header names another origin than the app's ({@link sameOriginRequest}): the
- *   handler never runs. API tokens are not checked: a browser never adds one by itself.
+ *   handler never runs. API tokens are not checked: a browser never adds one by itself. Public
+ *   routes get the same check on such a request, with or without a cookie: the sign-in routes
+ *   (login, logout, the demo's visitor session) set or clear the session cookie. Only the
+ *   routes marked `crossOrigin` (the OAuth endpoints MCP clients post to) skip it.
  * - 403 `session_required` for an API token on a session-only route (`tokenScope: none`) or any
  *   interview route (ADR-0024), before grants are loaded or the handler runs.
  * - 403 `forbidden` if the caller's highest role is below the required one.
@@ -247,7 +263,20 @@ export function registerAccessControl(
   app.addHook("onRequest", async (request, reply) => {
     if (request.is404) return;
     const required = request.routeOptions.config.role;
-    if (required === "public") return;
+    if (required === "public") {
+      if (
+        !SAFE_METHODS.has(request.method) &&
+        request.routeOptions.config.crossOrigin !== true &&
+        !sameOriginRequest(request, ownOrigin, { anyScheme: true })
+      ) {
+        request.log.warn(
+          { origin: request.headers.origin?.slice(0, 200), host: request.host },
+          "cross-origin request refused",
+        );
+        return reply.code(403).send(apiError("forbidden", "Origin not allowed"));
+      }
+      return;
+    }
     const { tokenScope } = request.routeOptions.config;
     // Unreachable thanks to the onRoute checks; fail closed anyway.
     if (!isRouteRole(required)) throw new Error("route without a required role");

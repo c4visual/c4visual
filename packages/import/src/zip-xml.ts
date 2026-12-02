@@ -1,7 +1,7 @@
 /// <reference path="./saxen.d.ts" />
-import { unzipSync } from "fflate";
 import { Parser } from "saxen";
-import { ImportError, type ImportReadLimits, invalidImport, tooLarge } from "./errors";
+import { type ImportError, type ImportReadLimits, invalidImport, tooLarge } from "./errors";
+import { inflateZipEntry, readZipDirectory, type ZipEntry, ZipFormatError } from "./zip";
 
 // What the two zipped XML workbook formats share (`.xlsx` in xlsx.ts, `.ods` in ods.ts): the zip
 // package inflated within the size limit and the XML parts read with saxen.
@@ -96,58 +96,66 @@ export function parseXml(
 export class ZipPackage {
   private readonly data: Uint8Array;
   private readonly limits: ImportReadLimits;
-  private readonly declared = new Map<string, number>();
+  private readonly entries = new Map<string, ZipEntry>();
   private inflatedBytes = 0;
 
+  /**
+   * Reads the central directory only (nothing is inflated). A name listed twice, and entries
+   * that share or overlap their data, are `unsupported_format` (`readZipDirectory`).
+   */
   constructor(data: Uint8Array, limits: ImportReadLimits) {
     this.data = data;
     this.limits = limits;
-    // The central directory only: nothing is inflated.
-    this.unzip((entry) => {
-      if (!entry.name.endsWith("/")) this.declared.set(entry.name, entry.originalSize);
-      return false;
-    });
+    let entries: ZipEntry[];
+    try {
+      entries = readZipDirectory(data);
+    } catch (error) {
+      if (error instanceof ZipFormatError) throw damaged("The zip archive is unreadable");
+      throw error;
+    }
+    for (const entry of entries) {
+      if (entry.name.endsWith("/")) continue;
+      if (this.entries.has(entry.name)) throw damaged(`Duplicate zip entry: ${entry.name}`);
+      this.entries.set(entry.name, entry);
+    }
   }
 
   has(name: string): boolean {
-    return this.declared.has(name);
+    return this.entries.has(name);
   }
 
   /**
    * The texts of the named entries that exist. Their declared uncompressed sizes count against
-   * `maxBytes` (with everything inflated before) before any byte is inflated, and fflate never
-   * writes past a declared size, so a zip bomb cannot exhaust memory (413 `payload_too_large`).
+   * `maxBytes` (with everything inflated before) before any byte is inflated (413
+   * `payload_too_large`), and each entry is inflated no further than its declared size
+   * (`inflateZipEntry`; one that is larger or smaller is `unsupported_format`), so neither the
+   * memory nor the work of a zip bomb passes the bound.
    */
   read(names: readonly string[]): Map<string, string> {
-    const wanted = new Set(names.filter((name) => this.declared.has(name)));
-    for (const name of wanted) {
-      this.inflatedBytes += this.declared.get(name) ?? 0;
+    const wanted = [...new Set(names)].flatMap((name) => {
+      const entry = this.entries.get(name);
+      return entry === undefined ? [] : [entry];
+    });
+    for (const entry of wanted) {
+      this.inflatedBytes += entry.size;
       if (this.inflatedBytes > this.limits.maxBytes) throw tooLarge(this.limits);
     }
-    if (wanted.size === 0) return new Map();
-    const inflated = this.unzip((entry) => wanted.has(entry.name));
     const texts = new Map<string, string>();
-    for (const name of wanted) {
-      const bytes = Object.hasOwn(inflated, name) ? inflated[name] : undefined;
-      if (bytes === undefined) throw damaged(`Unreadable zip entry: ${name}`);
+    for (const entry of wanted) {
+      let bytes: Uint8Array;
+      try {
+        bytes = inflateZipEntry(this.data, entry);
+      } catch (error) {
+        if (error instanceof ZipFormatError) throw damaged(`Unreadable zip entry: ${entry.name}`);
+        throw error;
+      }
       try {
         const text = utf8.decode(bytes);
-        texts.set(name, text.startsWith("﻿") ? text.slice(1) : text);
+        texts.set(entry.name, text.startsWith("﻿") ? text.slice(1) : text);
       } catch {
-        throw damaged(`${name} is not UTF-8`);
+        throw damaged(`${entry.name} is not UTF-8`);
       }
     }
     return texts;
-  }
-
-  private unzip(
-    filter: (entry: { name: string; originalSize: number }) => boolean,
-  ): Record<string, Uint8Array> {
-    try {
-      return unzipSync(this.data, { filter });
-    } catch (error) {
-      if (error instanceof ImportError) throw error;
-      throw damaged("The zip archive is unreadable");
-    }
   }
 }

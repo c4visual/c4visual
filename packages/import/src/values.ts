@@ -99,12 +99,15 @@ const GERMAN_DATE = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/u;
 
 /**
  * A date cell of a workbook arrives as its serial number (the readers ignore styles, ADR-0032):
- * days since 1899-12-30 in the 1900 date system. Read from five digits on (1927-05-18), so a bare
- * year (`2028`) is no date, up to 9999-12-31.
+ * days since 1899-12-30 in the 1900 date system, since 1904-01-01 in the 1904 date system
+ * (`WorkbookSheets.date1904`, `DATE_1904_OFFSET` days later). Read from five digits on
+ * (1927-05-18), so a bare year (`2028`) is no date, up to 9999-12-31.
  */
 const SERIAL_EPOCH = Date.UTC(1899, 11, 30);
 const FIRST_SERIAL = 10_000;
 const LAST_SERIAL = 2_958_465;
+/** 1904-01-01 as a 1900-system serial: the days a 1904-system serial is behind. */
+const DATE_1904_OFFSET = 1462;
 
 /**
  * `184.000` or `1.250.000`: one to three digits, then groups of three after points. Typed as
@@ -121,7 +124,8 @@ const THOUSANDS_POINTS = /^\d{1,3}(\.\d{3})+$/u;
  *   value's de or en word, or the value in another case (`Aktiv`, `End of life`, `SaaS`; case and
  *   spaces do not count) as that value;
  * - a date takes `YYYY-MM-DD`, or `DD.MM.YYYY` or a workbook's date cell (its serial number,
- *   `47118`) as that date;
+ *   `47118`) as that date, counted from 1904-01-01 in a workbook of the 1904 date system
+ *   (`date1904`);
  * - a whole number takes digits (a spreadsheet's `12.0` as `12`), a number digits with decimals
  *   after a point or a comma (`1250,50` as `1250.50`); neither takes groups of three digits
  *   after points (`184.000`, `1.250.000`) typed as text: a German reader means thousands, the
@@ -138,6 +142,7 @@ export function wellKnownCell(
   text: string,
   ownScale: boolean,
   numberCell = false,
+  date1904 = false,
 ): string | undefined {
   if (ownScale || property.type === "text") return text;
   if (
@@ -153,8 +158,9 @@ export function wellKnownCell(
     case "value":
       return valueWords(property).get(wordKey(text));
     case "date": {
-      const serial = /^\d{5,7}$/u.test(text) ? Number(text) : 0;
-      if (serial >= FIRST_SERIAL && serial <= LAST_SERIAL) {
+      const cell = /^\d{5,7}$/u.test(text) ? Number(text) : 0;
+      const serial = date1904 ? cell + DATE_1904_OFFSET : cell;
+      if (cell >= FIRST_SERIAL && serial <= LAST_SERIAL) {
         return new Date(SERIAL_EPOCH + serial * 86_400_000).toISOString().slice(0, 10);
       }
       const match = GERMAN_DATE.exec(text);

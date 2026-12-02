@@ -1,8 +1,8 @@
-import { type CstNode, DefaultValueConverter, type GrammarAST, type ValueType } from "langium";
+import { AstUtils, type CstNode, DefaultValueConverter, GrammarAST, type ValueType } from "langium";
 
 /**
- * Converts terminal text to AST values: strings with the escapes of spec §2 and `"""` text blocks
- * with their common indentation stripped.
+ * Converts terminal text to AST values: strings with the escapes of spec §2, `"""` text blocks
+ * with their common indentation stripped, and an integer of a formula (`NumberText`) as written.
  */
 export class C4visualValueConverter extends DefaultValueConverter {
   protected override runConverter(
@@ -15,11 +15,23 @@ export class C4visualValueConverter extends DefaultValueConverter {
         return convertString(input);
       case "TEXT_BLOCK":
         return convertTextBlock(input);
+      case "INT":
+        // Langium reads `INT` with `parseInt` and a datatype rule takes the result's `toString()`:
+        // `007` would become `7` and a long integer would lose digits. A number stays as written.
+        return inNumberText(cstNode) ? input : super.runConverter(rule, input, cstNode);
       default:
         return super.runConverter(rule, input, cstNode);
     }
   }
 }
+
+/** Whether `cstNode` was parsed by the `NumberText` rule (a formula's number, spec 1.1). */
+function inNumberText(cstNode: CstNode): boolean {
+  const rule = AstUtils.getContainerOfType(cstNode.grammarSource, GrammarAST.isParserRule);
+  return rule?.name === NUMBER_TEXT;
+}
+
+const NUMBER_TEXT = "NumberText";
 
 /**
  * Unquotes a `"…"` literal. Escapes are `\"`, `\\` and `\n` (spec §2); any other backslash is kept

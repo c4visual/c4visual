@@ -1,14 +1,9 @@
-import { ROUTES as API, type InterviewFocus } from "@c4visual/api-contract";
+import { AiSettings, ROUTES as API, type InterviewFocus } from "@c4visual/api-contract";
 import { and, asc, eq, gt, isNotNull } from "drizzle-orm";
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import {
-  createInvitation,
-  expireUnstartedInvitations,
-  invitationOut,
-  listInvitations,
-} from "../ai/invitations.ts";
+import { createInvitation, invitationOut, listInvitations } from "../ai/invitations.ts";
 import { participationDepartmentNames, participationMetadata } from "../ai/participation.ts";
-import { fenceInterviewSession } from "../ai/session-fence.ts";
+import { fenceInterviewSession, materializeInterviewExpiry } from "../ai/session-fence.ts";
 import { describeAiSettings } from "../ai/settings.ts";
 import { livePrincipalOf, principalOf, requireAuth, transportOf } from "../auth/access.ts";
 import { LOCAL_ACCOUNT_PROVIDER } from "../auth/local-accounts.ts";
@@ -16,7 +11,7 @@ import { LOCAL_PROVIDER } from "../auth/local-admin.ts";
 import { authorizeChange } from "../auth/permissions.ts";
 import { hasRole } from "../auth/roles.ts";
 import type { Database } from "../db/client.ts";
-import { interviews, users } from "../db/schema.ts";
+import { aiSettings, interviews, users } from "../db/schema.ts";
 import { ApiProblem } from "../errors.ts";
 import type { ModelService } from "../model/model-service.ts";
 import { type RecordAudit, recordAuditSafely } from "../write/audit.ts";
@@ -231,24 +226,39 @@ export function registerInterviewRoutes(
     app,
     API.cancelInterview,
     async ({ params }, request) => {
-      await expireUnstartedInvitations(db, now());
       const auth = requireAuth(request);
       const result = await db.transaction(async (tx) => {
-        const [row] = await tx
+        const [locked] = await tx
           .select()
           .from(interviews)
           .where(eq(interviews.id, params.id))
           .for("update");
         if (
-          !row ||
-          (row.userId !== auth.userId && (auth.role === null || !hasRole(auth.role, "expert")))
+          !locked ||
+          (locked.userId !== auth.userId && (auth.role === null || !hasRole(auth.role, "expert")))
         )
           throw new ApiProblem("not_found", "No such interview");
-        if (row.status === "cancelled") return { row, changed: false };
+        if (locked.status === "cancelled")
+          return { row: locked, changed: false, refused: false, expired: false };
+        // Only this identity's expiry is materialized, under its own lock and then the policy
+        // FOR SHARE: the order of every session access, never a global update of other rows.
+        const [policy] = await tx
+          .select({ settings: aiSettings.settings })
+          .from(aiSettings)
+          .where(eq(aiSettings.id, 1))
+          .for("share");
+        const materialized = await materializeInterviewExpiry(
+          tx,
+          locked,
+          AiSettings.parse(policy?.settings ?? undefined),
+          now,
+          false,
+        );
+        const row = materialized.interview;
         // Submitting cancellation needs the durable attempt coordinator, never a blind status
-        // update.
+        // update. A refusal returns, so the materialized expiry commits.
         if (!["invited", "active", "paused", "confirmed"].includes(row.status))
-          throw new ApiProblem("conflict", "Interview cannot be cancelled in its current state");
+          return { row, changed: false, refused: true, expired: materialized.invalidated };
         const cancelledAt = now();
         await fenceInterviewSession(tx, row.id, cancelledAt, cancelledAt, false);
         const [cancelled] = await tx
@@ -257,8 +267,17 @@ export function registerInterviewRoutes(
           .where(eq(interviews.id, params.id))
           .returning();
         if (!cancelled) throw new Error("Interview cancellation returned no row");
-        return { row: cancelled, changed: true };
+        return { row: cancelled, changed: true, refused: false, expired: false };
       });
+      if (result.expired) {
+        try {
+          deps.cancelSession?.(result.row.id);
+        } catch {
+          /* The SQL generation fence is authoritative; local cancellation is best-effort. */
+        }
+      }
+      if (result.refused)
+        throw new ApiProblem("conflict", "Interview cannot be cancelled in its current state");
       if (result.changed) {
         try {
           deps.cancelSession?.(result.row.id);

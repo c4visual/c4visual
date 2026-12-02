@@ -219,6 +219,21 @@ describe("the view of a declaration", () => {
     expect(itemElement(graph, "edge:nothing")).toBeUndefined();
   });
 
+  test("an interface drawn inside another's line stands for itself when preferred", () => {
+    // erp_crm_kunde is bundled into crm_erp_kunde's line, whose first element is crm_erp_kunde.
+    const target = previewTarget(model, "interface:erp_crm_kunde", OPTIONS);
+    if (target === undefined) throw new Error("no target");
+    const graph = deriveView(model, target.request, exampleDiagnostics());
+    const selection = drawnItem(graph, target.selection);
+    expect(selection).toBe("edge:interface:crm_erp_kunde");
+    if (selection === null) throw new Error("not drawn");
+    expect(itemElement(graph, selection)).toBe("interface:crm_erp_kunde");
+    expect(itemElement(graph, selection, target.key)).toBe("interface:erp_crm_kunde");
+    // A preferred key the line does not stand for changes nothing.
+    expect(itemElement(graph, selection, "interface:mes_erp_rm")).toBe("interface:crm_erp_kunde");
+    expect(itemElement(graph, "element:erp", target.key)).toBe("element:erp");
+  });
+
   test("a module stands for its system; a group for its object", () => {
     expect(previewTarget(model, "element:erp.pps", OPTIONS)).toMatchObject({
       focus: "element:erp",

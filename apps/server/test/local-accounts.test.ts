@@ -1,7 +1,13 @@
 import { AuditEventsResponse, LocalAccountsResponse, ROUTES } from "@c4visual/api-contract";
 import { eq } from "drizzle-orm";
 import { describe, expect, test } from "vitest";
-import { generateOneTimePassword, LOCAL_ACCOUNT_PROVIDER } from "../src/auth/local-accounts.ts";
+import {
+  generateOneTimePassword,
+  LOCAL_ACCOUNT_PROVIDER,
+  signInLocalAccount,
+} from "../src/auth/local-accounts.ts";
+import { createSession } from "../src/auth/sessions.ts";
+import type { Database } from "../src/db/client.ts";
 import { apiTokens, localAccounts, roleAssignments, sessions, users } from "../src/db/schema.ts";
 import { buildInfo } from "../src/version.ts";
 import type { AuditEvent, RoleAssignmentEvent } from "../src/write/audit.ts";
@@ -450,6 +456,70 @@ describe("reset, disable, enable and delete", () => {
     const rows = JSON.stringify((await call(server, cookie, "GET", "/api/v1/admin/audit")).json());
     expect(rows).not.toContain(account.password);
     expect(rows).not.toContain(NEW_PASSWORD);
+  });
+
+  // A sign-in checks the password (scrypt) before it starts the session; a disable, a reset or
+  // the person's own change may come in between. The session then starts only while the account
+  // still has the checked hash and is enabled.
+  test("a sign-in whose account was disabled or reset after the password check starts no session", async () => {
+    const { server, cookie } = await asAdmin();
+    const account = await createAccount(server, cookie);
+    await firstSignIn(server, account);
+    const stored = async () => {
+      const [row] = await server.db
+        .select({ hash: localAccounts.passwordHash, lastLoginAt: users.lastLoginAt })
+        .from(localAccounts)
+        .innerJoin(users, eq(users.id, localAccounts.userId))
+        .where(eq(localAccounts.userId, account.id));
+      if (!row) throw new Error("no account row");
+      return row;
+    };
+    const sessionsOf = async () =>
+      (await server.db.select().from(sessions).where(eq(sessions.userId, account.id))).length;
+    const start = async (tx: Database) => {
+      await createSession(tx, { userId: account.id, ttlHours: 1 });
+      return "started";
+    };
+
+    // Unchanged: the session starts and the sign-in is recorded.
+    const checked = await stored();
+    const at = new Date(Date.now() + 60_000);
+    expect(
+      await signInLocalAccount(
+        server.db,
+        { userId: account.id, passwordHash: checked.hash },
+        at,
+        start,
+      ),
+    ).toBe("started");
+    expect((await stored()).lastLoginAt).toEqual(at);
+    const before = await sessionsOf();
+
+    for (const change of ["disable", "reset"] as const) {
+      const verified = await stored();
+      if (change === "disable") {
+        expect(
+          (await call(server, cookie, "POST", `${URL}/${account.id}/disable`)).statusCode,
+        ).toBe(200);
+      } else {
+        await call(server, cookie, "POST", `${URL}/${account.id}/enable`);
+        expect(
+          (await call(server, cookie, "POST", `${URL}/${account.id}/password`)).statusCode,
+        ).toBe(200);
+      }
+      const later = new Date(Date.now() + 120_000);
+      const refused = await signInLocalAccount(
+        server.db,
+        { userId: account.id, passwordHash: verified.hash },
+        later,
+        start,
+      );
+      expect(refused, change).toBeNull();
+      expect(await sessionsOf(), change).toBe(0);
+      expect((await stored()).lastLoginAt, change).not.toEqual(later);
+      expect(await mailPaused(server, account.id), change).toBe(true);
+    }
+    expect(before).toBeGreaterThan(0);
   });
 
   test("an admin does not reset, disable or delete their own account", async () => {

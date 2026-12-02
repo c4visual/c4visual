@@ -11,6 +11,8 @@ export {
   type ApplyOptions,
   type ApplyResult,
   applyOperations,
+  type PlannedDeclarations,
+  plannedDeclarations,
   type RefusedOperation,
 } from "./apply-operations";
 export {
@@ -42,7 +44,6 @@ export {
   validateProcessDraftResult,
 } from "./process-draft";
 export {
-  dslString,
   identifierOf,
   type ScaffoldInput,
   type ScaffoldTexts,

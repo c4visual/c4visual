@@ -128,6 +128,20 @@ describe("the injected formatter gets the declaration's facts", () => {
     await workspace.remove("catalog/probe.c4v");
   });
 
+  test("a lone `owner` (no reference parsed): the owner falls back as in the model", async () => {
+    await workspace.write("catalog/probe.c4v", `system <|>x "X" {\n  owner\n}`);
+    expect(await infoAt("catalog/probe.c4v")).toMatchObject({ key: "element:x" });
+    expect((await infoAt("catalog/probe.c4v"))?.owner).toBeUndefined();
+    await workspace.remove("catalog/probe.c4v");
+    const local = "departments/einkauf/probe.c4v";
+    await workspace.write(
+      local,
+      'department einkauf {\n  local system <|>y "Y" {\n    owner\n  }\n}',
+    );
+    expect((await infoAt(local))?.owner).toEqual({ key: "org:einkauf", name: "Einkauf" });
+    await workspace.remove(local);
+  });
+
   test("no hover on BPMN ids (lanes, steps)", async () => {
     expect(await workspace.hover("departments/einkauf/tools.c4v", 1)).toBeUndefined();
     expect(await workspace.hover("departments/einkauf/tools.c4v", 3)).toBeUndefined();
