@@ -11,7 +11,7 @@
  * new proposal with origin `review` instead, under the VORSCHLAG title (`review-submit`). Disabled
  * while the change would add an error.
  */
-import { type EditPreview, WritableRef } from "@c4visual/api-contract";
+import type { EditPreview } from "@c4visual/api-contract";
 import type { CompanyModel, ElementKey } from "@c4visual/model";
 import { useId, useMemo, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
@@ -26,7 +26,7 @@ import { type EditProblem, editProblemText } from "../edit/errors";
 import type { EditTextOptions } from "../edit/labels";
 import type { EditFieldIssue } from "../edit/operations";
 import { type EditPreviewChip, editPreviewText } from "../edit/preview-text";
-import { editSubmitModes, operationsProposalRequest } from "../edit/submit";
+import { editSubmitModes } from "../edit/submit";
 import { type EditContext, useEditPreview, useEditSubmit } from "../edit/use-edit";
 import { useWorkspaceFile } from "../views/compiled";
 import { nameOf } from "../views/names";
@@ -49,7 +49,6 @@ import {
   relatedLocals,
   toggleAlong,
 } from "./promote-local";
-import { useReviewRetry } from "./review-resend";
 import {
   ReviewFooter,
   ReviewProposalSection,
@@ -157,35 +156,18 @@ export function PromoteDialog(props: {
     if (state.status !== "ready") return;
     setSending(kind);
     const { operations, preview: planned } = state;
-    const target = WritableRef.safeParse(currentRef);
-    retrying.onSend(
-      kind === "propose" && target.success
-        ? operationsProposalRequest({
-            target: target.data,
-            operations,
-            preview: planned,
-            title: shownTitle,
-            suggested: suggestedTitle,
-          })
-        : undefined,
-    );
     submit.submit(
       kind === "commit"
         ? { kind, operations, preview: planned }
         : { kind, operations, preview: planned, title: shownTitle, suggested: suggestedTitle },
     );
   };
-  // "Erneut versuchen": a failed commit is sent again, a failed proposal only when its lost
-  // create made none (`useReviewRetry`), a failed preview is fetched again.
-  const retrying = useReviewRetry({
-    author: session?.user.id,
-    problem: submit.problem,
-    sending,
-    resend: () => send(sending),
-    retryPreview,
-  });
-  const { retry } = retrying;
-  const submitted = submit.submitted ?? retrying.recovered;
+  const retry = () => {
+    if (submit.problem === undefined) retryPreview();
+    else if (sending === "propose") submit.retryProposal();
+    else send(sending);
+  };
+  const { submitted } = submit;
   const department = element.provenance.department;
 
   return (

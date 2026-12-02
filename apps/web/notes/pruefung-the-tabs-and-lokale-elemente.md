@@ -73,10 +73,8 @@
   the preview or the commit as a neutral note (`editProblemText`, Expert labels); `ref_changed`
   shows the new preview; "Erneut versuchen" sends a failed commit again (its `expectedHead`
   refuses a second commit after a lost answer), fetches a failed preview again, and for a
-  failed proposal first looks for the one a lost create may have made (`review-resend.ts`,
-  `useReviewRetry`: the user's open `review` proposals on the target with the same title, base
-  and operations, made after the first attempt): found, it shows it as sent; else it sends again;
-  the lookup failing, nothing is sent. Closing after the element left the list (its
+  failed proposal repeats the original request with the same `requestId` so an already created
+  proposal is returned by the server. Closing after the element left the list (its
   row and the button that opened it are gone) puts the focus on the heading "Lokale Elemente"
   (`LOCAL_HEADING`, `tabIndex={-1}`; `onCloseAutoFocus` from `useLocalReviewActions`), not on
   `<body>`; the map dialog does the same. On `main` and scenarios (`editSubmitModes`' alternative `propose`)

@@ -868,56 +868,62 @@ describe("promote dialog", () => {
   });
 
   test.each([
-    ["the lost create made it: the retry shows it, nothing is sent again", true],
-    ["the lost create made none: the retry sends it once more", false],
-  ] as const)("a proposal whose answer was lost: %s", async (_name, stored) => {
-    // The server's proposals of the user: what each create stored.
-    const made: ProposalListItem[] = [];
-    let creates = 0;
-    const { dialog, user } = await openPromote({
-      name: "Lieferantenbewertung.xlsx",
-      extra: {
-        routes: (request) => {
-          const url = new URL(request.url, "http://localhost");
-          if (url.pathname !== "/api/v1/proposals") return undefined;
-          if (request.method === "GET") {
-            return url.searchParams.get("createdBy") === "u-dirk"
-              ? json(200, page(made))
-              : undefined;
-          }
-          creates += 1;
-          const body = request.body as CreateOperationsProposalRequest;
-          const created = proposal(13 + creates, {
-            title: body.title,
-            base: body.base,
-            target: body.target,
-            origin: "review",
-            createdBy: { id: "u-dirk", displayName: "Dirk Mertens" },
-            createdAt: new Date().toISOString(),
-            changeSummary: {
-              summaries: body.operations.slice(0, 2).map((operation) => ({
-                op: "promoteLocal" as const,
-                params: { local: (operation as PromoteLocal).local },
-              })),
-              count: body.operations.length,
-            },
-          });
-          if (creates > 1 || stored) made.unshift(created);
-          // The first answer is lost on its way back.
-          return creates === 1 ? apiErrorResponse(502, "internal_error") : json(201, created);
+    ["promote, the server stored it", openPromote, "Lieferantenbewertung.xlsx", true],
+    ["promote, the server never stored it", openPromote, "Lieferantenbewertung.xlsx", false],
+    ["map, the server stored it", openMap, "Schichtplan.xlsx", true],
+    ["map, the server never stored it", openMap, "Schichtplan.xlsx", false],
+  ] as const)(
+    "retries the same request after a lost proposal answer (%s)",
+    async (_case, open, name, stored) => {
+      const requests: CreateOperationsProposalRequest[] = [];
+      const made = new Map<string, ProposalListItem>();
+      let lookups = 0;
+      const { dialog, user } = await open({
+        name,
+        extra: {
+          routes: (request) => {
+            const url = new URL(request.url, "http://localhost");
+            if (url.pathname !== "/api/v1/proposals") return undefined;
+            if (request.method === "GET") {
+              if (url.searchParams.get("createdBy") !== "u-dirk") return undefined;
+              lookups++;
+              return json(200, page([proposal(13, { title: requests[0]?.title })]));
+            }
+            const body = request.body as CreateOperationsProposalRequest;
+            requests.push(body);
+            const id = body.requestId;
+            if (id === undefined) return apiErrorResponse(400, "bad_request");
+            const existing = made.get(id);
+            const created =
+              existing ??
+              proposal(14 + made.size, {
+                title: body.title,
+                base: body.base,
+                target: body.target,
+                origin: "review",
+              });
+            if (requests.length > 1 || stored) made.set(id, created);
+            return requests.length === 1
+              ? apiErrorResponse(502, "internal_error")
+              : json(201, created);
+          },
         },
-      },
-    });
-    await previewSettled();
-    within(dialog).getByText("Keine neuen Fehler");
-    await user.click(submitButton(dialog, "Als Vorschlag senden"));
-    const alert = await within(dialog).findByRole("alert");
-    await user.click(within(alert).getByRole("button", { name: "Erneut versuchen" }));
-    await within(dialog).findByText("Vorschlag gesendet");
-    expect(made).toHaveLength(1);
-    expect(creates).toBe(stored ? 1 : 2);
-    expect(within(dialog).getByText(new RegExp(`^#${made[0]?.number} „`))).toBeTruthy();
-  });
+      });
+      await previewSettled();
+      const submit = submitButton(dialog, "Als Vorschlag senden");
+      expect(submit).toHaveProperty("disabled", false);
+      await user.click(submit);
+      const alert = await within(dialog).findByRole("alert");
+      await user.click(within(alert).getByRole("button", { name: "Erneut versuchen" }));
+      await within(dialog).findByText("Vorschlag gesendet");
+      expect(requests).toHaveLength(2);
+      expect(requests[0]?.requestId).toEqual(expect.any(String));
+      expect(requests[1]).toEqual(requests[0]);
+      expect(made.size).toBe(1);
+      expect(lookups).toBe(0);
+      expect(within(dialog).getByText(/^#14 „/)).toBeTruthy();
+    },
+  );
 
   test("closed after the commit took its row away: the focus goes to the heading", async () => {
     const { diagnostics } = await exampleCompiled();
