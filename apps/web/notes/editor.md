@@ -236,7 +236,11 @@ the DSL path), as the designs' breadcrumb does.
   the URL's `?file=` (the tree, a tab and a link navigate with `replace`). Renaming moves a tab,
   deleting closes it, Verwerfen moves a moved file's tab back and closes a new file's tab. The tab
   panel holds path row, Monaco and status row. Closing the last tab shows "Keine Datei geöffnet".
-  × is mouse only (no button inside a tab); keyboard users press Delete on the tab.
+  × is mouse only (no button inside a tab); keyboard users press Delete on the tab, and the focus
+  moves to a neighbour tab, after the last one to the file list's row (`onFocusLost`, as the file
+  dialogs: the narrow layout's "Dateien" button when the list is closed). A tab's id is
+  `fileTabId` (the path percent-encoded: a path may hold spaces, which would split the panel's
+  `aria-labelledby`).
 - **Surface:** `monaco/code-editor.tsx` is `React.lazy`, so Monaco loads when the editor first
   shows. `loadMonaco(locale)` loads once per page and keeps no failed load (a chunk that did not
   download): `CodeEditor` reports it (`onUnavailable`), the panel says
@@ -588,8 +592,10 @@ the layouts in `editor-layout.ts`.
 - **State:** `c4v.editorBlocks` (`open` | `closed`, `readPreference`), set by the collapse button
   and the rail; without one the panel opens where the wide layout fits (content from 1452, read
   once from the workspace's width), else it starts as the rail (at 1280). A rail button opens the
-  panel on its tab and focuses that tab's input (a request counter; a page that loads with the
-  panel open keeps its focus).
+  panel on its tab and focuses that tab's input (a one-shot request the page holds and the
+  panel ends with `onFocusTaken`, as `CodeEditor`'s `focusRequest`: a page that loads with the
+  panel open keeps its focus, and a later mount of the panel or a tab (full screen left, a tab
+  switch, a ref switch) takes none).
 - **Header:** the tabs are `Segmented` („Bausteine | Elemente“, the diagnostics panel's), the
   collapse button (lucide `PanelLeftClose`, `aria-expanded`) at the right.
 - **Bausteine:** „Am Cursor: …“ (`editor.blocks.at.*`: the file's top level, „im Block
@@ -603,7 +609,10 @@ the layouts in `editor-layout.ts`.
   the schema) lives elsewhere. A filter shows only matching rows and no notes. cmdk gives
   ↑ ↓ and Enter; the row under the pointer or the keyboard (while the list is hovered or the
   input focused) shows the hover card (`role="tooltip"`, 440px, fixed beside the panel at the
-  row's height, inside the window): the name, the keyword, „fügt an der Cursorposition ein“, the
+  row's height, inside the window; WCAG 1.4.13: the filter's `aria-describedby` while it shows, Esc
+  in the filter hides it with the focus kept until another row, the focus or the pointer comes
+  back, and it stays `CARD_LEAVE_MS` (300 ms) after the pointer left the list or the card, so the
+  pointer can cross onto it): the name, the keyword, „fügt an der Cursorposition ein“, the
   template (`templateLine`: declaration keywords `code-keyword`, attribute keywords and operators
   `text-3`, values and strings `code-string`, placeholders in their role's colour: ids semibold,
   references teal, pink or indigo) with its tab stops on `accent-tint`, the first outlined in
@@ -632,7 +641,8 @@ the layouts in `editor-layout.ts`.
   hand-written palette put „Standort“ at the top level. Every declaration has a template, so „Anlage
   (OT)“ and „Bewertungsskala“ stand beside „Zone und Anlage (OT)“ under Systeme.
 - Tests: `test/editor-blocks.test.tsx` (rail and panel, remembered; the groups at a catalog top
-  level, in a system and a department block; the hover card; the insert requests; „Elemente“ with
+  level, in a system and a department block; the hover card, its description, Esc and the
+  pointer on it; a rail button's focus taken once; the insert requests; „Elemente“ with
   what fits first; readers and full screen without it), `test/editor-blocks-rules.test.ts` (the
   groups and notes, the filter, the element order, the offset, the placement, the state, the
   layouts' breakpoints, every template in Monaco's `SnippetParser` in both languages),
@@ -772,7 +782,11 @@ work while no Monaco surface is mounted). No new view types.
   (`ShownPreview { target, source }`) while the newest model lacks the key (an id being typed or
   renamed, a deleted declaration, a file that does not parse), so the request still derives (its
   focus is in that model; against the newest one it would fail with `focusNotFound`), and returns
-  the same target object for an equal target, so the request only changes when the view does. Header, meta line and facts come from the shown compile.
+  the same target object for an equal target, so the request only changes when the view does.
+  The last target is kept only on the ref it was shown for (`LivePreview` keeps the ref beside it),
+  and `useWorkingCopy` never returns a compile of other files, so after a ref switch whose new ref
+  lacks the key the preview is empty, not the old ref's view. Header, meta line and facts come from
+  the shown compile.
 - **Derivation** (`live-preview.tsx`): `useViewGraph` on the compile as a commit of its own
   (`workingCopyCommit(instance, version)` = `working-copy:<useId>:<version>`, never a git id, one
   per mounted preview), so every compile derives again in the view worker, and
@@ -793,10 +807,11 @@ work while no Monaco surface is mounted). No new view types.
   ("Anheften"; pressed `accent-tint`/`accent`, 600, "Angeheftet", `aria-pressed`; the region is
   then "Vorschau, angeheftet"); the 12px meta line "Systemkontext CRM · folgt dem Cursor", pinned
   "· angeheftet, der Cursor steht in <file>"; the canvas; a short list (`dl`, 104px labels):
-  "Auswahl" with the selection's DSL path, then its first six details (`elementFacts` of
-  `@c4visual/views`, the VS Code preview's list too; element
-  values as names, no links: the working copy is unsaved; a maintained `url` comes before the six
-  and is the one link, through the element panel's `ExternalUrl`). Before the first
+  "Auswahl" with the selection's DSL path, then its first six details (`elementDetails` of
+  `@c4visual/views`, memoized on the model and the key: no usage analyses; the VS Code preview's
+  list too; element values as names, no links: the working copy is unsaved; a maintained `url`
+  (the element's own) comes before the six and is the one link, through the element panel's
+  `ExternalUrl`). Before the first
   declaration: "Setzen Sie den Cursor in eine Deklaration …".
 - **Pin:** "Anheften" keeps the shown declaration's key wherever the cursor goes; the view still
   follows every compile. Pressed again, the preview follows the cursor's last declaration.
@@ -997,7 +1012,10 @@ ADR-0010's monaco-languageclient).
   - **Hook** (`use-working-copy.ts`): `useWorkingCopy({ files, audience, factory? })` →
     `{ compiled, version, pending, error, update, apply, files }` (`applied` is a compile,
     `refused` keeps the last one; `pending` does not wait for an apply); a new `files` set loads
-    again, the UI language (`useLocale`) and the audience re-render. One worker per mounted hook.
+    again, and until it is loaded (also while `files` is `undefined`) `compiled` and `error` are
+    `undefined`: the state remembers the files they belong to, so no render after a ref switch
+    sees the old ref's compile (preview, diagnostics panel, status line). The UI language
+    (`useLocale`) and the audience re-render. One worker per mounted hook.
     Every answer raises `version`, since the client sends the reload of a replaced worker itself.
   - **Language server** (`worker/language-server.ts`):
     `startWorkingCopyLanguageServer(connection, post, { debounceMs? })` →
