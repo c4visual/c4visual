@@ -160,6 +160,7 @@ test("the package exports exactly the documented runtime API", () => {
     "semanticModel",
     "sequenceOf",
     "suggestId",
+    "suggestionCandidates",
     "summarizeDiff",
     "systemOf",
     "systemUsers",
