@@ -191,8 +191,10 @@ interface Globals {
   readonly sheets: readonly SheetEntry[];
   readonly hiddenSheets: readonly string[];
   readonly sharedStrings: readonly string[];
-  /** Where the globals substream ends: the worksheets' substreams follow it. */
+  /** Where the globals substream ends: the sheets' substreams follow it. */
   readonly end: number;
+  /** Where every sheet's substream starts (any kind, hidden too), ascending. */
+  readonly starts: readonly number[];
 }
 
 /** The workbook globals substream: the worksheets (chart and macro sheets left out) and the SST. */
@@ -214,6 +216,7 @@ function readGlobals(stream: Uint8Array): Globals {
   const sheets: SheetEntry[] = [];
   const hiddenSheets: string[] = [];
   const offsets = new Set<number>();
+  const starts = new Set<number>();
   let sharedStrings: string[] = [];
   let end = bof.next;
   for (let record = recordAt(stream, bof.next); record !== undefined; ) {
@@ -228,6 +231,7 @@ function readGlobals(stream: Uint8Array): Globals {
         const hidden = (data.getUint8(4) & 0x03) !== 0;
         const kind = data.getUint8(5);
         const name = new SegmentReader([record.data], 6).string(1);
+        starts.add(offset);
         if (kind !== 0) break;
         // Excel never writes two sheets of one substream; each would read it again.
         if (offsets.has(offset)) throw damaged("Two sheets of the .xls file share a substream");
@@ -245,7 +249,13 @@ function readGlobals(stream: Uint8Array): Globals {
     if (record.type === RECORD.eof) break;
     record = recordAt(stream, record.next);
   }
-  return { sheets, hiddenSheets, sharedStrings, end };
+  return {
+    sheets,
+    hiddenSheets,
+    sharedStrings,
+    end,
+    starts: [...starts].sort((a, b) => a - b),
+  };
 }
 
 /** The SST: its unique strings, in order. The count is bounded by the bytes that hold them. */
@@ -272,36 +282,22 @@ function numberText(value: number): string {
 const BIFF8_COLUMNS = 256;
 
 /**
- * The bytes the worksheets may walk together: the stream after the globals, each substream once,
- * so sheets whose substreams overlap (one starting inside another) cannot read the stream again
- * for each sheet.
- */
-class StreamWalk {
-  private remaining: number;
-
-  constructor(bytes: number) {
-    this.remaining = bytes;
-  }
-
-  /** Counts a record of `bytes` (header and data) walked. */
-  add(bytes: number): void {
-    this.remaining -= bytes;
-    if (this.remaining < 0) throw damaged("The sheets of the .xls file overlap");
-  }
-}
-
-/**
  * One worksheet substream: its cell records by row and column, the rows in order (blank rows
  * dropped, as in `.xlsx`). Cells of embedded substreams (a chart's BOF … EOF) are not read.
- * Every record walked counts on `walk`.
+ * The substream lies after the globals (`globals.end`) and ends before the next sheet's starts
+ * (`globals.starts`), else the sheets overlap and the file is `unsupported_format`: each byte of
+ * the stream is read for one sheet at most.
  */
 function readWorksheet(
   stream: Uint8Array,
   sheet: SheetEntry,
-  sharedStrings: readonly string[],
+  globals: Globals,
   budget: CellBudget,
-  walk: StreamWalk,
 ): ImportSheet {
+  const { sharedStrings } = globals;
+  const limit = globals.starts.find((start) => start > sheet.offset) ?? stream.byteLength;
+  const overlap = () => damaged("The sheets of the .xls file overlap");
+  if (sheet.offset < globals.end) throw overlap();
   const bof = recordAt(stream, sheet.offset);
   if (bof === undefined || bof.type !== RECORD.bof || bof.data.byteLength < 4) {
     throw damaged(`Sheet ${JSON.stringify(sheet.name)} of the .xls file is missing`);
@@ -338,10 +334,10 @@ function readWorksheet(
   let depth = 1;
   /** A formula with a string result: its text is the next String record. */
   let pending: { row: number; column: number } | undefined;
-  walk.add(bof.next - sheet.offset);
+  if (bof.next > limit) throw overlap();
   for (let record = recordAt(stream, bof.next); record !== undefined; ) {
     const { type, data } = record;
-    walk.add(4 + data.byteLength);
+    if (record.next > limit) throw overlap();
     if (type === RECORD.bof) depth++;
     else if (type === RECORD.eof && --depth === 0) break;
     if (depth === 1) {
@@ -460,11 +456,8 @@ export function readXls(data: Uint8Array, budget: CellBudget = new CellBudget())
     );
   }
   const globals = readGlobals(stream);
-  const walk = new StreamWalk(stream.byteLength - globals.end);
   return {
-    sheets: globals.sheets.map((sheet) =>
-      readWorksheet(stream, sheet, globals.sharedStrings, budget, walk),
-    ),
+    sheets: globals.sheets.map((sheet) => readWorksheet(stream, sheet, globals, budget)),
     hiddenSheets: globals.hiddenSheets,
   };
 }

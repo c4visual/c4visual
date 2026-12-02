@@ -176,39 +176,104 @@ describe("readXls", () => {
   });
 
   test("sheets that share or overlap a substream are refused, not read again for each sheet", () => {
-    const boundSheet = (name: string, offset: number) =>
-      record(XLS.boundSheet, [...u32(offset), 0, 0, name.length, 0, ...chars(name, false)]);
-    // More than a 4096-byte stream, so the compound file adds no padding after it.
-    const cells = Array.from({ length: 300 }, (_, row) =>
-      record(XLS.number, [...at(row, 0), ...f64(row)]),
-    );
-    const stream = (offsets: readonly [number, number], substream: readonly Uint8Array[]) => {
-      const globals = [
+    /** A Workbook stream: globals with these sheets (name, offset, hidden), then `substreams`. */
+    const stream = (
+      sheets: ReadonlyArray<readonly [string, number, boolean?]>,
+      substreams: readonly Uint8Array[],
+    ) =>
+      concatBytes([
         bof("globals"),
-        boundSheet("A", offsets[0]),
-        boundSheet("B", offsets[1]),
+        ...sheets.map(([name, offset, hidden]) =>
+          record(XLS.boundSheet, [
+            ...u32(offset),
+            hidden === true ? 1 : 0,
+            0,
+            name.length,
+            0,
+            ...chars(name, false),
+          ]),
+        ),
         record(XLS.eof),
-      ];
-      return concatBytes([...globals, ...substream]);
-    };
-    const globalsLength = stream([0, 0], []).length;
+        ...substreams,
+      ]);
+    const cells = (count: number) =>
+      Array.from({ length: count }, (_, row) => record(XLS.number, [...at(row, 0), ...f64(row)]));
+    const length = (parts: readonly Uint8Array[]) =>
+      parts.reduce((sum, part) => sum + part.length, 0);
     const worksheetBof = bof("worksheet");
+    const sheet = (count: number) => [worksheetBof, ...cells(count), record(XLS.eof)];
+    // B's BOF is nested in A's substream: A's records would be read again for B.
+    const nested = (count: number) => [
+      worksheetBof,
+      worksheetBof,
+      ...cells(count),
+      record(XLS.eof),
+      record(XLS.eof),
+    ];
+    const read = (data: Uint8Array) => () => readXls(compoundFile("Workbook", data));
+
+    const two = stream(
+      [
+        ["A", 0],
+        ["B", 0],
+      ],
+      [],
+    ).length;
     // One substream listed twice.
-    const one = [worksheetBof, ...cells, record(XLS.eof)];
-    const twice = stream([globalsLength, globalsLength], one);
-    expect(() => readXls(compoundFile("Workbook", twice))).toThrow(refusal("unsupported_format"));
-    // B starts inside A (a BOF nested in A's substream): A's records would be walked twice.
-    const nested = [worksheetBof, worksheetBof, ...cells, record(XLS.eof), record(XLS.eof)];
-    const inside = stream([globalsLength, globalsLength + worksheetBof.length], nested);
-    expect(() => readXls(compoundFile("Workbook", inside))).toThrow(refusal("unsupported_format"));
-    // Two substreams one after the other read as before.
-    const apart = stream(
-      [globalsLength, globalsLength + one.reduce((sum, part) => sum + part.length, 0)],
-      [...one, ...one],
-    );
     expect(
-      readXls(compoundFile("Workbook", apart)).sheets.map((sheet) => sheet.rows.length),
-    ).toEqual([300, 300]);
+      read(
+        stream(
+          [
+            ["A", two],
+            ["B", two],
+          ],
+          sheet(300),
+        ),
+      ),
+    ).toThrow(refusal("unsupported_format"));
+    // Nested, in a stream of more than 4096 bytes and in a small one the compound file pads.
+    for (const count of [300, 20]) {
+      const inside = stream(
+        [
+          ["A", two],
+          ["B", two + worksheetBof.length],
+        ],
+        nested(count),
+      );
+      expect(read(inside)).toThrow(refusal("unsupported_format"));
+    }
+    // Nested, with a hidden sheet whose large substream follows and is never read.
+    const three = stream(
+      [
+        ["A", 0],
+        ["B", 0],
+        ["H", 0, true],
+      ],
+      [],
+    ).length;
+    const overlapping = nested(20);
+    const withHidden = stream(
+      [
+        ["A", three],
+        ["B", three + worksheetBof.length],
+        ["H", three + length(overlapping), true],
+      ],
+      [...overlapping, ...sheet(600)],
+    );
+    expect(read(withHidden)).toThrow(refusal("unsupported_format"));
+    // Two substreams one after the other, and a hidden one after them, read as before.
+    const first = sheet(300);
+    const apart = stream(
+      [
+        ["A", three],
+        ["B", three + length(first)],
+        ["H", three + 2 * length(first), true],
+      ],
+      [...first, ...first, ...sheet(5)],
+    );
+    const workbook = readXls(compoundFile("Workbook", apart));
+    expect(workbook.sheets.map((entry) => entry.rows.length)).toEqual([300, 300]);
+    expect(workbook.hiddenSheets).toEqual(["H"]);
   });
 
   test("a password, Excel 5.0/95, a foreign compound file and damage are refused", () => {

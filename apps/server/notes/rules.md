@@ -752,15 +752,17 @@
     per row, which read as gigabytes of rows on the server's own thread before. Past the row
     limit a sheet's later rows are skipped, their cells neither read nor padded nor filled in.
     Each part or substream is read once: an `.xlsx` sheet list naming one part twice, two `.xls`
-    BoundSheet8 records of one offset and `.xls` substreams that overlap (the worksheets walk at
-    most the stream after the globals, `StreamWalk`) are `unsupported_format`.
+    BoundSheet8 records of one offset and `.xls` substreams that overlap (a worksheet's records
+    lie after the globals and end before the next sheet's substream starts, hidden and chart
+    sheets included) are `unsupported_format`.
   - saxen reads no DTD, so entities never expand; character references and the five predefined
     entities are decoded by the reader (saxen's own decoder truncates code points above U+FFFF).
 - **Uploads** (`upload/`, overview §7): `files` or `zip` (`readZipDirectory` and
   `inflateZipEntry` of `packages/import`, as the import reads a workbook).
   - Limits: `C4V_UPLOAD_MAX_MB` (uncompressed bytes of the workspace files; zip entries are
     checked by their declared size before anything is inflated, and each is decoded no further
-    than it; records that share or overlap their data, and an entry larger or smaller than
+    than it; the directory is read no further than the first file past `C4V_UPLOAD_MAX_FILES`;
+    records that share or overlap their data, and an entry larger or smaller than
     declared, are `invalid-zip`)
     and `C4V_UPLOAD_MAX_FILES` (all entries) → 413 `payload_too_large` with `details.limit`. The
     stage route's body limit is twice the size limit plus 1 MiB.
