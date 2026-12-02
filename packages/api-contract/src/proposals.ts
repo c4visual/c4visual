@@ -487,12 +487,7 @@ export type ProposalActivity = z.infer<typeof ProposalActivity>;
  * that commits (`commitChanges`, proposals, uploads, edits, imports): the server writes a default
  * and adds the trailers. No route has a limit of its own.
  */
-export const CommitMessage = z
-  .string()
-  .trim()
-  .min(1)
-  .max(4000)
-  .regex(NO_NUL, "No NUL character");
+export const CommitMessage = z.string().trim().min(1).max(4000).regex(NO_NUL, "No NUL character");
 
 /**
  * Body of `POST /api/v1/proposals`: a change set on `baseCommit`, a commit on the head of
