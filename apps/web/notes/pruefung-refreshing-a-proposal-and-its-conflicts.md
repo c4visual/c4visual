@@ -69,8 +69,10 @@ ProposalKeyUser designs, docs/design/README.md "Prüfung". Texts: `proposals.ref
   (`refreshProblem`): one that reloads closes the dialog with its note, the others stay in it.
 - **Edits of the merge result** (ADR-0023 update 2026-11-16): the preview's `editable`
   (the non-conflicted files the blocking errors point to, with the merge result's and the
-  target's text) joins the dialog's `MergedFileStates` at "merged" (`offerMergedFiles`; a known
-  file keeps its first texts, since a later preview's merged text holds the edit).
+  target's text) joins the dialog's `MergedFileStates` at "merged". For a known file,
+  `offerMergedFiles` updates the target side of the comparison from the preview. It keeps the
+  user's edit and the text it started from because later previews already include the edit
+  in the merge result.
   `shownMergedFiles` lists those the latest preview offers and those being edited; each is a
   `MergedFileBox` (`data-merged-file`): the conflict's bordered box with the side's chip (from
   `bothChanged`, `proposalOnly`, `targetOnly`), "Ergebnis der Zusammenführung | Im Vergleich
@@ -98,14 +100,13 @@ ProposalKeyUser designs, docs/design/README.md "Prüfung". Texts: `proposals.ref
   with `useRefresh.run(…, keepMoved)` returning such a refusal to the dialog) does not remount
   `ResolveFlow`. The note `data-heads-moved` (`proposals.refresh.dialog.moved.*`) says the state
   changed; meanwhile nothing is checked or sent (`outdated`). "Meine Entscheidungen behalten"
-  carries the work to the new heads (`carryOverWork`, against `RefreshWork.initial`: only what
-  the user changed, never an old head's text left as it was; an edit is marked `edited` on the
-  state, so an emptied file stays work (the discard question, the next carry-over) whatever its
-  text (`isEditedConflict`, `isEditedMergedFile`); a path still in conflict keeps a
-  changed choice the new conflict offers and a changed text, an edited text of a path no longer
-  in conflict becomes an edit of the merge result, an edited merged file stays one or, where it
-  now conflicts, becomes that conflict's edit; one resolution per path, which `ResolveFlow` also
-  holds by sending no merged-file edit for a conflicted path); "Verwerfen und neu laden"
+  carries changed choices and edits to the new heads. A conflict's edit is measured against
+  `start` (initially its opening text), and a merged file's edit against `merged`. Clearing a
+  nonempty file counts as an edit. Restoring its starting text removes the edit. A path still in
+  conflict keeps any changed choice the new conflict offers. If an edited conflict merges
+  cleanly, `carryOverWork` uses `RefreshWork.targets` for the comparison until a new preview
+  supplies that path's current target text. If an edited merged file becomes a conflict, the
+  edit moves to that conflict. `ResolveFlow` sends one resolution per path. "Verwerfen und neu laden"
   asks with the `LeaveDialog` (`discard.reloadDescription`) and starts on the new heads. Without
   work new heads take over at once; a moved-head refusal whose refetch names the same heads
   closes and reloads as before. A reload that fails under work (a refusal that would reload the

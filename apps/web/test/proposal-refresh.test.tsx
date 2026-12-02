@@ -1088,23 +1088,20 @@ describe("the conflict dialog (Experts)", () => {
     compare.mode = "monaco";
     const NEW_TARGET = 'interface crm_erp {\n  protocol "SOAP 1.2"\n}\n';
     let moved = false;
-    const server = refreshServer({
-      review: conflicted(),
-      // On the new heads the gate offers the edited file with the target head's text.
-      preview: (body) =>
-        moved && (body as { expectedHead: string }).expectedHead === MOVED_HEAD
-          ? {
-              ...previewOf(),
-              head: MOVED_HEAD,
-              editable: [{ path: INTERFACES, merged: PROPOSAL_SIDE, target: NEW_TARGET }],
-            }
-          : previewOf(),
-    });
+    const preview = Promise.withResolvers<Response>();
+    const server = refreshServer({ review: conflicted() });
     const routes = (request: ApiRequest) => {
       const path = new URL(request.url, "http://localhost").pathname;
       // The interfaces merge cleanly on the new heads: no conflict is left.
       if (moved && request.method === "GET" && path === "/api/v1/proposals/10/conflicts") {
         return json(200, { ...conflictsOf([], { bothChanged: [INTERFACES] }), head: MOVED_HEAD });
+      }
+      if (
+        request.method === "POST" &&
+        path === "/api/v1/proposals/10/refresh/preview" &&
+        (request.body as { expectedHead: string }).expectedHead === MOVED_HEAD
+      ) {
+        return preview.promise;
       }
       return server.routes(request);
     };
@@ -1128,6 +1125,13 @@ describe("the conflict dialog (Experts)", () => {
     expect(compare.props?.value).toBe(RESOLVED);
     expect(compare.props?.original).toBe(TARGET_SIDE);
     // The preview of the new heads names the target head's text: the comparison takes it.
+    preview.resolve(
+      json(200, {
+        ...previewOf(),
+        head: MOVED_HEAD,
+        editable: [{ path: INTERFACES, merged: PROPOSAL_SIDE, target: NEW_TARGET }],
+      }),
+    );
     await waitFor(() => expect(compare.props?.original).toBe(NEW_TARGET));
     expect(compare.props?.value).toBe(RESOLVED);
   });
