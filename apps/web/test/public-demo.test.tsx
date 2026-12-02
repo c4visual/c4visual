@@ -181,7 +181,7 @@ describe("a visitor of a public demo", () => {
     // Fetches TanStack no longer tracks still finish; they share the one request.
     await Promise.all(
       Array.from({ length: VISITOR_SESSIONS_PER_WINDOW + 1 }, (_, index) =>
-        app.queryClient.fetchQuery({ ...sessionQuery, queryKey: ["session-copy", index] }),
+        app.queryClient.fetchQuery({ ...sessionQuery, queryKey: ["session-copy", String(index)] }),
       ),
     );
 
