@@ -63,6 +63,11 @@
   `<body>` and takes over the closing dialog's opener (the module's `handover`). A new dialog needs
   no focus code; one that sends the focus elsewhere calls `event.preventDefault()` in its
   `onCloseAutoFocus` (`test/dialog-focus.test.tsx`).
+- **Dialog height**: the `DialogContent` panel is at most `calc(100dvh-108px)` high and scrolls
+  itself (`overflow-y-auto`): Radix locks the page's scrolling and the panel is fixed, so a
+  taller one would hide its button row. A dialog that passes only a width needs nothing more; one
+  with its own flex layout and inner scrolling sets its own `max-h-*`/`h-*` and overflow classes,
+  which replace the base ones (`test/dialog-panel.test.tsx`).
 - **Page titles and the route announcement** (`theme/page-title.ts`): the browser tab
   reads "<page> · C4visual · <name>", with the ref before "C4visual" on a ref other than `main`
   (`refDisplayName`: "Order-to-Cash · scenario/erp-2027 · C4visual"). `PageHeader` and
