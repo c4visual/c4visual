@@ -182,7 +182,10 @@ the layers, so a later run downloads nothing.
 ## Commands
 
 Run from the repository root. Needs Docker Desktop (or Docker Engine) and the GitHub CLI, logged
-in with admin rights on the repository.
+in with admin rights on the repository. Every command but `prune` first reads the repository with
+`gh repo view` and stops unless it is private: the compose project `c4visual-ci` is the same in
+every checkout, so a command run in a checkout of the public repository would otherwise act on
+this machine's runners (and `up` would register them there).
 
 ```sh
 pnpm ci-runner up       # build the image, start the runners, register new ones, wait until online
@@ -383,7 +386,8 @@ Screenshot baselines). `gh variable set CI_RUNNER --body self-hosted` switches b
 - **Private repository only.** Self-hosted runners run the code of every PR on this machine.
   That is acceptable while only the project's own sessions and Dependabot open PRs. **The public
   repository runs on GitHub-hosted runners** (free and 4 vCPUs for public repositories): it has no
-  `CI_RUNNER` variable, and no self-hosted runner is registered there. Before the private
+  `CI_RUNNER` variable, and no self-hosted runner is registered there; `pnpm ci-runner` refuses
+  every command but `prune` on a repository that is not private. Before the private
   repository's visibility would ever change, its runners are removed (`pnpm ci-runner remove`),
   see ADR-0020.
 - The runners have passwordless sudo in their container, and the `docker:dind` containers are
