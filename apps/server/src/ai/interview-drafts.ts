@@ -48,6 +48,7 @@ import type {
   SessionWriter,
 } from "./session-store.ts";
 import type {
+  InterviewProcessBinding,
   InterviewReplan,
   InterviewSessionContent,
   InterviewSessionOpenPoint,
@@ -117,6 +118,46 @@ export type InterviewDraftCorrection =
   | { readonly description: ProcessDescription };
 const conflict = (reason: string) =>
   new ApiProblem("conflict", "Interview draft changed", { reason });
+/** `error` as the refusal of the batch's operation `index` (`batchIndex`, `DraftRefusalError`). */
+function atBatchIndex(error: unknown, index: number): unknown {
+  if (error instanceof DraftRefusalError) return new DraftRefusalError(error.refusal, index);
+  if (error instanceof ApiProblem)
+    return new ApiProblem(error.code, error.message, {
+      ...(typeof error.details === "object" && error.details !== null ? error.details : {}),
+      batchIndex: index,
+    });
+  return error;
+}
+/** Whether `binding` is a drawn segment (`draw_process_diagram`), not a described process. */
+const drawnBinding = (content: InterviewSessionContent, binding: InterviewProcessBinding) =>
+  content.operations[binding.start]?.op === "setProcessBpmn";
+/**
+ * `content` without the drawn segment of `binding` (its operations, diagram file and binding):
+ * the process is a DSL-only process again, until its diagram is drawn anew.
+ */
+function withoutDrawnSegment(
+  content: InterviewSessionContent,
+  binding: InterviewProcessBinding,
+): InterviewSessionContent {
+  const draft = content.draft;
+  if (draft === undefined) return content;
+  return {
+    ...content,
+    operations: [
+      ...content.operations.slice(0, binding.start),
+      ...content.operations.slice(binding.start + binding.count),
+    ],
+    generatedBpmn: content.generatedBpmn.filter((file) => file.path !== binding.path),
+    draft: {
+      ...draft,
+      processes: draft.processes
+        .filter((item) => item.process !== binding.process)
+        .map((item) =>
+          item.start > binding.start ? { ...item, start: item.start - binding.count } : item,
+        ),
+    },
+  };
+}
 /** The session row of a snapshot, with its content or without it (`checkWriter`). */
 function requireSession<R>(snapshot: { readonly session: R | null }): R {
   if (snapshot.session === null) throw conflict("session_unavailable");
@@ -506,9 +547,32 @@ export class InterviewDraftService {
       planned ??= await run(undefined);
       return planned.compiled.model;
     };
-    const describe = async (description: ProcessDescription) => {
-      planned = await run({ description });
+    const describe = async (description: ProcessDescription, index: number) => {
+      try {
+        planned = await run({ description });
+      } catch (error) {
+        throw atBatchIndex(error, index);
+      }
       content = planned.content;
+    };
+    /**
+     * A drawn diagram (`draw_process_diagram`) follows the DSL steps it was derived from: its
+     * segment goes, the operations change the DSL process, and its diagram is drawn again once
+     * the batch's operations are planned (`redraws`: process → the batch index that asked).
+     * Describing it again would declare the process a second time.
+     */
+    const redraws = new Map<ProcessKey, number>();
+    /** The drawn bindings of the batch's undrawn processes: their lanes, for `setLanePerformer`. */
+    const undrawn = new Map<ProcessKey, InterviewProcessBinding>();
+    const undraw = async (binding: InterviewProcessBinding, index: number) => {
+      if (undrawn.has(binding.process)) return;
+      await flush();
+      const current = content.draft?.processes.find((item) => item.process === binding.process);
+      if (current === undefined) return;
+      content = withoutDrawnSegment(content, current);
+      planned = undefined;
+      undrawn.set(current.process, current);
+      redraws.set(current.process, index);
     };
     for (const [index, operation] of operations.entries()) {
       const target = diagramTarget(operation);
@@ -516,10 +580,53 @@ export class InterviewDraftService {
         target === undefined
           ? undefined
           : content.draft?.processes.find((item) => item.process === target);
+      const drawn =
+        target === undefined
+          ? undefined
+          : (undrawn.get(target) ??
+            (binding !== undefined && drawnBinding(content, binding) ? binding : undefined));
+      if (drawn !== undefined) {
+        await undraw(drawn, index);
+        if (operation.op !== "setLanePerformer") {
+          if (pending === undefined) pending = { start: index, operations: [] };
+          pending.operations.push(operation);
+          continue;
+        }
+        // A lane of a drawn diagram is the lane of its steps' performer: every step the lane's
+        // performer performs gets the new one.
+        const lane = drawn.description.lanes.find((item) => item.id === operation.lane);
+        const process = (await model()).elements[operation.process];
+        const steps =
+          lane === undefined || process?.kind !== "process"
+            ? []
+            : process.steps.filter((step) => step.performer === lane.performer);
+        if (steps.length === 0)
+          throw new DraftRefusalError(
+            {
+              field: "operation.lane",
+              reason: `No lane with steps of this id in the process's diagram; its lanes: ${drawn.description.lanes.map((item) => item.id).join(", ")}`,
+            },
+            index,
+          );
+        try {
+          planned = await run({
+            operations: steps.map((step) => ({
+              op: "linkStep",
+              process: operation.process,
+              step: step.id,
+              performer: operation.performer,
+            })),
+          });
+        } catch (error) {
+          throw atBatchIndex(error, index);
+        }
+        content = planned.content;
+        continue;
+      }
       if (binding !== undefined) {
         const edited = editGeneratedDescription(binding.description, operation, await model());
         if ("field" in edited) throw new DraftRefusalError(edited, index);
-        await describe(edited);
+        await describe(edited, index);
         continue;
       }
       if (target !== undefined) {
@@ -540,7 +647,10 @@ export class InterviewDraftService {
             before === undefined
               ? undefined
               : renameLaneLabels(binding.description, operation.role, before, operation.name);
-          if (renamed) await describe(renamed);
+          if (renamed === undefined) continue;
+          // A drawn diagram's lanes take the role's new name when it is drawn again.
+          if (drawnBinding(content, binding)) await undraw(binding, index);
+          else await describe(renamed, index);
         }
         continue;
       }
@@ -548,6 +658,16 @@ export class InterviewDraftService {
       pending.operations.push(operation);
     }
     await flush();
+    for (const [process, index] of redraws) {
+      // A process the batch removed has no diagram to draw.
+      if ((await model()).elements[process]?.kind !== "process") continue;
+      try {
+        planned = await run({ diagram: process });
+      } catch (error) {
+        throw atBatchIndex(error, index);
+      }
+      content = planned.content;
+    }
     return planned ?? run(undefined);
   }
   /** `note_open_point` and `resolve_open_point`: the draft's own open points, nothing else. */
