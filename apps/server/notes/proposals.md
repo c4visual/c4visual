@@ -108,7 +108,24 @@
   `operations?` are stored with the new commit; `departments` and `touchesCatalog` are
   recomputed from `changedPaths(mergeBase, newHead)` and the stored operations
   (`proposalScope`); the author's commit resets the review state. `staged?` as on create, used
-  when its base is the head.
+  when its base is the head. The operations, the row and the `committed` event are one database
+  transaction, after the commit (see "Unrecorded heads").
+- **Unrecorded heads** (`recordUnrecordedHead`): an append, a refresh (row and `refreshed`
+  event, one transaction) or a follow whose transaction fails after git moved the branch leaves
+  the branch ahead of the row's `head_commit`, with no event. The next append, refresh, merge,
+  follow or close (`recordedRow`, under the lock, once it read the branch head: no git process
+  while the heads agree; a failure is logged and the write goes on) and the startup reconcile (open rows with a branch and a `created` event, no archive ref, no close
+  intent) record it: for a proposal made from a scenario, a head between the stored head and the
+  scenario's head is a follow (`committed`, origin `scenario`, `sourceHead`, base = merge base
+  with the target); one commit on the stored head that `app_commits` names as the app's is an
+  append (one parent: `committed` with its `C4visual-Origin`) or a refresh (two parents, origin
+  `merge`: `refreshed`, base = the second parent, `resolved` when the commit's tree is not the
+  clean `mergeTree` of its parents, `.bpmn` whole). Row (head, base, scope) and event in one
+  transaction, the event by nobody (`actor: null`), the review state unchanged; the ref update's
+  audit as the server's when `refUpdateRecorded` misses it; the change summary as an append
+  stores it. The append's operations were in the lost transaction and are not restored. Any
+  other head (a push whose `recordPush` failed: the next push records it, a pushed commit's
+  trailers are never trusted) is left alone. `test/proposal-recoverable-writes.test.ts`.
 - **`authorizeAppend({ principal, transport, number, paths })`** → `{ head, target }`: the rights
   checks of `append` alone (open, author or reviewer, the scope on what the proposal changes plus
   `paths`), for a channel that stages or plans a change before it appends it (uploads onto a
@@ -166,10 +183,15 @@
   `forbidden` `role` for everyone) and **`decline`** (reason
   1-4000; the rights of a merge: `authorizeChange` `merge`, expert or admin, REST, `commit`
   scope) close a proposal: a `close_intent` event first (status, reason, the token id and
-  transport for the audit of a reconcile that finishes it), then git (archive ref create-only, then
-  the branch deleted with CAS against the same head; on failure the intent is removed and it stays
-  open), then status, close fields and the event, then the audit port (`origin: review`, `new:
-  null`). A branch that is gone (a crash, before the startup reconcile) or moved meanwhile answers
+  transport for the audit of a reconcile that finishes it), then git (archive ref create-only and
+  the branch deleted with CAS against the same head, in one `update-ref --stdin` transaction,
+  `archiveBranch`: on failure the intent is removed, no archive ref stays and it stays open; an
+  archive ref already at the head, left by a close of an older version that wrote the two refs
+  one after the other, is kept and only the branch deleted), then status, close fields and the
+  event in one transaction (a failure leaves the row open with its intent, for the reconcile's
+  (b); a reason loses any U+0000), then the audit port (`origin: review`, `new: null`). An
+  archive ref at another commit (such a leftover after the head moved) refuses the close
+  before its intent (`requireArchiveFree`: an error, logged for an admin). A branch that is gone (a crash, before the startup reconcile) or moved meanwhile answers
   `proposal_changed`, which both routes declare; the proposal stays open. The head comes
   through `branchHead`: with the stored head commit gone too there is nothing to archive,
   and the answer is 404 `proposal_head_missing`, as for a merge, not a `proposal_changed`
@@ -196,9 +218,12 @@
   default `<title>` + `Merges proposal #<n> (<ref>) into <target>.`, trailers `C4visual-Origin:
   merge` and `C4visual-Proposal: <n>`, CAS on both heads: a race is `ref_changed` or
   `proposal_changed`, the merged compile cached, the target's audit with `proposal: <n>`
-  through `recordAuditSafely`); a refusal up to here removes the intent. Then the intent gains `commit` (the merge commit), the head is archived and
-  the branch deleted with CAS, the row merged (`mergedAt`, `mergedBy`, `mergeCommit`), the
-  `merged` event (`{ commit }`) and the branch deletion's audit (`origin: merge`). A failure
+  through `recordAuditSafely`); a refusal up to here removes the intent. Before the intent,
+  `requireArchiveFree` refuses a proposal whose archive ref holds another commit, so the target
+  never moves for a proposal whose close could not finish. Then the intent gains `commit` (the
+  merge commit), the head is archived and the branch deleted with CAS in one ref transaction,
+  the row merged (`mergedAt`, `mergedBy`, `mergeCommit`) with the `merged` event (`{ commit }`)
+  in one transaction, and the branch deletion's audit (`origin: merge`). A failure
   after the target moved (archive ref, branch deletion, a database write) is logged at error and
   leaves the merged intent. The merge retries the close once (`retryMergedClose`: the row read
   again, `finishMergedClose`, which audits the branch deletion itself) and answers 200 merged when
@@ -216,7 +241,12 @@
   whose close cannot finish now (`finishCrashedMerge` answers `stuck`: archiving or deleting
   failed, or the branch moved; or the archive ref is not the merge's) refuses the write with
   `proposal_not_open` (`#<n> is merged; its close did not finish`), so it is never declined or
-  withdrawn; the row stays open for a later write, the reconcile or an admin. `authorizeAppend`
+  withdrawn; the row stays open for a later write, the reconcile or an admin. A push does the
+  same: `pushedProposal` (asked in `pre-receive`, which holds the proposal's key through
+  `lockPush`, so it takes no lock) runs `closeMergedIntent` for an open row whose newest close
+  intent is a merge's and reports the proposal `merged` when that finished it or the close cannot
+  finish now (logged), so the push is refused (`proposal-closed`) and never moves a branch whose
+  merge must still close. `authorizeAppend`
   runs outside the lock and finishes nothing (the append does). Reads finish it too:
   `read` (the detail route, MCP's proposal read) and `reviewHeads` (the review route) pass the
   readable record through `finishMergeOnRead`, which reads the newest close intent outside the lock
@@ -555,7 +585,8 @@
   else); `mineWithNews` = the reader's own proposals, any status, that are unread for them. Both
   filtered by `readableOriginRefs` as the list is.
 - **`reconcile()`** runs in `onReady` (a failure is logged, the server starts) for every open
-  row. Without a branch: no archive ref and no `created` event → the row is deleted; a close
+  row, each on its own (`reconcileOpen`; a row whose repair throws is logged at error and left as
+  it is, and the next row is still repaired; the closed rows of (g) likewise). Without a branch: no archive ref and no `created` event → the row is deleted; a close
   intent and the archive ref → the intent is applied (and the branch deletion audited once, as
   the intent's actor over its transport, else as the server, `actor: null`); otherwise
   merged if the target's history carries `C4visual-Proposal: <n>`, else declined, with a
@@ -565,9 +596,14 @@
   and the timeline's commits (newest first), never the base (a commit of the target); with none
   the stored head stays, logged at error and unarchived (its review answers 404
   `proposal_head_missing`, as a merge, append, withdraw or decline of an open row without its
-  branch and head commit does: `branchHead`). With a branch: the archive ref at the
-  branch head and a `close_intent` (a close crashed between archive and delete) → the branch is
-  deleted with CAS and the intent applied; no archive ref and a `close_intent` (a close crashed
+  branch and head commit does: `branchHead`). An applied intent's reason loses any U+0000
+  (`finishClose`: an intent stored before the contract refused it stays finishable), and a merged
+  intent is never applied without its merge commit (`applyCloseIntent` throws: an error for an
+  admin). With a branch: the archive ref at the
+  branch head and a `close_intent` (a close of an older version crashed between archive and
+  delete; a close now writes both in one ref transaction) → a decline's or withdraw's branch is
+  deleted with CAS and the intent applied, a merge's intent is finished as below (applied only
+  when its merge commit is on the target, else removed); no archive ref and a `close_intent` (a close crashed
   before archiving) → a merge whose commit
   reached the target (the intent's `commit`, else the trailer) with the branch head as its second
   parent is finished (archive, CAS delete, intent applied), any other such intent is removed and
@@ -581,8 +617,9 @@
   added as the server's (none → head, the changed paths) when the log misses it; stored
   operations, the change summary and an `app_commits` row are not restored (the review shows the
   files; the commit's rename trailers stay unread); any other head without a `created` event is
-  an error for an admin, and an interview proposal is left to the submission recovery;
-  an archive ref that matches
+  an error for an admin, and an interview proposal is left to the submission recovery; a
+  `created` event, no archive ref, no close intent and the branch ahead of `head_commit` →
+  `recordUnrecordedHead` ("Unrecorded heads"); an archive ref that matches
   neither is logged as an error and left for an admin. Every case takes the newest
   `close_intent`, as `loadLatestCloseIntent` does, also when later events follow it (a comment
   may follow a half-done close). That is enough: a merge that reached the target

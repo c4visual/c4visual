@@ -1003,12 +1003,17 @@
   (`ProposalDivergedDetails`, nothing moves); `authorizeChange` (`propose` onto `main` on
   `changedPaths(mergeBase(main, scenario head), scenario head)`). No gate, as at creation (the
   new head is compiled once after the write, for the change summary, see "Change summary of
-  files"). Then
-  `GitWorkspace.fastForwardBranch` (CAS on the head read), and in one transaction the row's head,
+  files"). The scope is read first; then
+  `GitWorkspace.fastForwardBranch` (CAS on the head read), right after it the one audit event
+  (origin `scenario`, no paths), and in one transaction the row's head,
   base (the new merge base with `main`), `source_head` (so `scenarioAppCommits` counts the
   scenario's renames up to it), scope and, for the creator, the reset 'Rückfrage', with a
-  `committed` event (origin `scenario`, as a fast-forward push records one); one audit event
-  origin `scenario`, no paths. Tests: `test/scenario-proposal-follow.test.ts`.
+  `committed` event (origin `scenario`, as a fast-forward push records one). A follow whose
+  transaction failed is recorded by the next write (`recordedRow`) or the reconcile
+  (`recordUnrecordedHead`, [proposals.md](proposals.md) "Unrecorded heads"); the same follow sent
+  again (branch, row and `source_head` at the scenario head, `expectedProposalHead` an earlier
+  head) answers 200 with the summary and writes nothing. Tests:
+  `test/scenario-proposal-follow.test.ts`.
 - Config comes from environment variables, parsed and validated at startup. Secrets are never
   logged. The local bootstrap admin (`C4V_ADMIN_*`) and OIDC (`C4V_OIDC_*`, presets `entra-id`
   and `generic`; Entra ID caveats in `.env.example`) come from env; either can be disabled.
