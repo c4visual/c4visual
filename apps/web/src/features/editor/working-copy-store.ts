@@ -200,6 +200,24 @@ function freshId(ids: ReadonlyMap<string, string>, path: string): string {
   }
 }
 
+/**
+ * The store with an id (`newFiles`) for every new file: one restored from a draft or the reload
+ * stash, or carried over by an update ("Stand geändert"), gets one now, before any save starts, so
+ * a move during that save is followed. An id whose file is gone, or is no new file any more, is
+ * kept as `""`.
+ */
+export function withNewFileIds(store: WorkingCopyStore): WorkingCopyStore {
+  const ids = new Map(Object.entries(store.newFiles ?? {}));
+  for (const [id, at] of ids) {
+    if (at !== "" && (!store.files.has(at) || originOf(store, at) !== undefined)) ids.set(id, "");
+  }
+  const known = new Set(ids.values());
+  for (const path of store.files.keys()) {
+    if (originOf(store, path) === undefined && !known.has(path)) ids.set(freshId(ids, path), path);
+  }
+  return withNewFiles(store, ids);
+}
+
 /** The store with `ids` as its `newFiles` (left out while there are none). */
 function withNewFiles(store: WorkingCopyStore, ids: ReadonlyMap<string, string>): WorkingCopyStore {
   const { newFiles: _, ...rest } = store;
@@ -524,7 +542,8 @@ export function storeChanges(store: WorkingCopyStore): StoreChanges {
 
 /**
  * Applies stashed changes onto a freshly loaded store (the same ref and commit). Entries that do
- * not fit (a path no longer safe, a move of a file that is not there) are left out.
+ * not fit (a path no longer safe, a move of a file that is not there) are left out. Each new file
+ * gets its id at once (`withNewFileIds`).
  */
 export function withChanges(store: WorkingCopyStore, changes: StoreChanges): WorkingCopyStore {
   const files = new Map(store.files);
@@ -542,7 +561,9 @@ export function withChanges(store: WorkingCopyStore, changes: StoreChanges): Wor
     files: sortedFiles(files),
     moves: sortedRecord(moves),
   };
-  return recordRenamedKeys(next, Object.fromEntries(changes.renamedKeys) as RenamedKeys);
+  return withNewFileIds(
+    recordRenamedKeys(next, Object.fromEntries(changes.renamedKeys) as RenamedKeys),
+  );
 }
 
 /** What changed from one file set to the next, as the working-copy worker takes it. */

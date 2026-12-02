@@ -5,6 +5,7 @@ import { REFUSAL_REASONS, type RefInfo, type UserRole } from "@c4visual/api-cont
 import { compile } from "@c4visual/engine";
 import { type ElementKey, renamedKeysProblem } from "@c4visual/model";
 import { describe, expect, test } from "vitest";
+import { draftOf, readStoreChanges } from "../src/features/editor/editor-drafts";
 import {
   answersStore,
   canPropose,
@@ -33,6 +34,7 @@ import {
   moveFile,
   recordRenamedKeys,
   type WorkingCopyStore,
+  withChanges,
 } from "../src/features/editor/working-copy-store";
 import { HEAD_MISSING_KEY } from "../src/features/proposals/proposal-text";
 import { createI18n } from "../src/i18n";
@@ -586,6 +588,25 @@ describe("committedStore", () => {
       const moved = moveFile(created(broken(), ADDED, "// tmp\n"), ADDED, "catalog/tmp.c4v");
       if (!moved.ok) throw new Error(moved.problem);
       await nextSave(created(deleteFile(moved.store, "catalog/tmp.c4v"), ADDED, BROKEN));
+    });
+
+    test("also when it was restored from a browser draft before the save started", async () => {
+      const work = created(broken(), ADDED, BROKEN);
+      // The draft as the browser keeps it (plain data), opened on the same commit again.
+      const stored = JSON.parse(JSON.stringify(draftOf("u-dirk", work, new Date()))) as {
+        changes: unknown;
+      };
+      const changes = readStoreChanges(stored.changes);
+      if (changes === undefined) throw new Error("the draft's changes did not read");
+      const reopened = withChanges(
+        createWorkingCopyStore("main", {
+          commit: COMMIT,
+          files: [...work.baseFiles].map(([path, content]) => ({ path, content })),
+        }),
+        changes,
+      );
+      expect(reopened.files).toEqual(work.files);
+      await nextSave(reopened);
     });
   });
 

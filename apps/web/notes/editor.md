@@ -35,8 +35,9 @@ the DSL path), as the designs' breadcrumb does.
   commit and its files, every current file (sorted by path), the moves (loaded path → current
   path), the keys a rename refactoring renamed, and the new files by an id of their own
   (`newFiles`: `<created path>#<n>` → current path, `""` once deleted, an id never given twice; set
-  by `createFile`, else at a new file's first move; for `committedStore` only, no save sends
-  them). `createWorkingCopyStore`, `editFile`, `createFile` and
+  by `createFile`, and by `withNewFileIds` for the new files of a restored draft or reload stash
+  (`withChanges`) and of an update (`rebaseStore`), so before any save starts; for
+  `committedStore` only, no save sends them). `createWorkingCopyStore`, `editFile`, `createFile` and
   `moveFile` (`StoreEdit`: the new store or a `PathProblem`), `deleteFile`; for a folder
   `folderFiles`, `checkFolderPath` (every file's new path `to/…` through `checkPath` against the
   working copy without the folder's files; the first problem with its file, `FolderProblem`),
