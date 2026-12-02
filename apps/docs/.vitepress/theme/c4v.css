@@ -1,0 +1,535 @@
+/*
+ * C4visual’s look on VitePress’s default theme. The --c4v-* tokens come from the app
+ * (@c4visual/diagram-ui/theme/tokens.css, light on :root, dark on .dark); VitePress switches themes
+ * with a `dark` class on <html>, the same mechanism as the app.
+ */
+/* biome-ignore-all lint/style/noDescendingSpecificity: the rules follow VitePress’s own selectors in the approved order */
+
+/* ---- Tokens onto VitePress's variables ------------------------------------------------- */
+
+:root,
+.dark {
+  --vp-font-family-base: "IBM Plex Sans", system-ui, sans-serif;
+  --vp-font-family-mono: "IBM Plex Mono", ui-monospace, monospace;
+
+  --vp-c-bg: var(--c4v-surface);
+  --vp-c-bg-alt: var(--c4v-sidebar);
+  --vp-c-bg-elv: var(--c4v-surface);
+  --vp-c-bg-soft: var(--c4v-surface-subtle);
+
+  --vp-c-text-1: var(--c4v-text);
+  --vp-c-text-2: var(--c4v-text-3);
+  --vp-c-text-3: var(--c4v-text-muted);
+
+  --vp-c-border: var(--c4v-border-control);
+  --vp-c-divider: var(--c4v-border);
+  --vp-c-gutter: var(--c4v-border);
+
+  --vp-c-brand-1: var(--c4v-accent);
+  --vp-c-brand-2: var(--c4v-accent-hover);
+  --vp-c-brand-3: var(--c4v-accent-fill);
+  --vp-c-brand-soft: var(--c4v-accent-tint);
+
+  --vp-c-default-soft: var(--c4v-track);
+
+  --vp-nav-bg-color: var(--c4v-surface);
+  --vp-local-nav-bg-color: var(--c4v-surface);
+  --vp-sidebar-bg-color: var(--c4v-sidebar);
+
+  --vp-code-color: var(--c4v-text-2);
+  --vp-code-bg: var(--c4v-track);
+  --vp-code-block-bg: var(--c4v-surface-subtle);
+  --vp-code-copy-code-bg: var(--c4v-surface);
+
+  --vp-button-brand-bg: var(--c4v-accent-fill);
+  --vp-button-brand-hover-bg: var(--c4v-accent-hover);
+  --vp-button-brand-active-bg: var(--c4v-accent-hover);
+
+  /* Callouts: a calm tinted card with a coloured left rule, as the app's info and warning cards */
+  --vp-custom-block-font-size: 15px;
+  --vp-custom-block-tip-bg: var(--c4v-info-card);
+  --vp-custom-block-tip-border: var(--c4v-info-card-border);
+  --vp-custom-block-tip-text: var(--c4v-text);
+  --vp-custom-block-tip-code-bg: var(--c4v-surface);
+  --vp-custom-block-info-bg: var(--c4v-surface-subtle);
+  --vp-custom-block-info-border: var(--c4v-border);
+  --vp-custom-block-info-text: var(--c4v-text);
+  --vp-custom-block-info-code-bg: var(--c4v-track);
+  --vp-custom-block-warning-bg: var(--c4v-warning-card);
+  --vp-custom-block-warning-border: var(--c4v-warning-card-border);
+  --vp-custom-block-warning-text: var(--c4v-text);
+  --vp-custom-block-warning-code-bg: var(--c4v-surface);
+  --vp-custom-block-danger-bg: var(--c4v-error-bg);
+  --vp-custom-block-danger-border: var(--c4v-error-line);
+  --vp-custom-block-danger-text: var(--c4v-text);
+
+  --vp-local-search-bg: var(--c4v-page);
+  --vp-local-search-result-bg: var(--c4v-surface);
+  --vp-local-search-result-border: var(--c4v-border);
+  --vp-local-search-result-selected-bg: var(--c4v-accent-tint);
+  --vp-local-search-result-selected-border: var(--c4v-accent);
+  --vp-local-search-highlight-bg: var(--c4v-accent);
+  --vp-local-search-highlight-text: var(--c4v-surface);
+
+  --vp-backdrop-bg-color: var(--c4v-overlay);
+  --vp-shadow-3: 0 12px 32px var(--c4v-shadow), 0 2px 6px var(--c4v-shadow);
+}
+
+/* ---- Wordmark -------------------------------------------------------------------------- */
+
+.VPNavBarTitle .title {
+  gap: 0;
+}
+.c4v-wordmark {
+  font-weight: 700;
+  font-size: 21px;
+  letter-spacing: -0.015em;
+  color: var(--c4v-text);
+}
+.c4v-wordmark-c4 {
+  color: var(--c4v-brand-mark);
+}
+
+/* ---- Navigation ------------------------------------------------------------------------ */
+
+.VPNavBarMenuLink,
+.VPNavBarMenuGroup .button {
+  font-weight: 500;
+  font-size: 14px;
+}
+.VPNavBarMenuLink.active {
+  color: var(--c4v-accent);
+}
+
+.VPSidebarItem.level-0 > .item > .text,
+.VPSidebarItem.level-0 > .item > .link > .text {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--c4v-text-muted);
+}
+.VPSidebarItem.level-0 {
+  padding-bottom: 14px;
+}
+.VPSidebarItem.level-1 .text {
+  font-size: 14px;
+  color: var(--c4v-text-3);
+}
+/* Active page: the app's sidebar pattern, accent text on a tint */
+.VPSidebarItem.level-1.is-active > .item {
+  background: var(--c4v-accent-tint);
+  border-radius: 6px;
+  margin-left: -10px;
+  padding-left: 10px;
+}
+.VPSidebarItem.level-1.is-active > .item .text {
+  color: var(--c4v-accent);
+  font-weight: 500;
+}
+.VPSidebarItem.level-1 .indicator {
+  display: none;
+}
+
+/* Outline ("On this page"): calm, the active entry in the accent */
+.VPDocAsideOutline .outline-title {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--c4v-text-muted);
+}
+.VPDocAsideOutline .outline-link {
+  color: var(--c4v-text-3);
+}
+.VPDocAsideOutline .outline-link.active {
+  color: var(--c4v-accent);
+  font-weight: 500;
+}
+
+/* ---- Reading --------------------------------------------------------------------------- */
+
+.vp-doc {
+  color: var(--c4v-text-2);
+}
+.vp-doc h1,
+.vp-doc h2,
+.vp-doc h3 {
+  color: var(--c4v-text);
+  letter-spacing: -0.01em;
+}
+.vp-doc h1 {
+  font-size: 34px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.vp-doc h2 {
+  font-size: 23px;
+  font-weight: 600;
+  margin-top: 52px;
+  padding-top: 28px;
+}
+.vp-doc h3 {
+  font-size: 18px;
+  font-weight: 600;
+  margin-top: 32px;
+}
+.vp-doc p.lead {
+  font-size: 18px;
+  line-height: 1.6;
+  color: var(--c4v-text-3);
+}
+.vp-doc a {
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+.vp-doc kbd {
+  display: inline-block;
+  font-family: var(--vp-font-family-mono);
+  font-size: 0.8em;
+  line-height: 1;
+  padding: 3px 6px;
+  border: 1px solid var(--c4v-border-control);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: var(--c4v-surface);
+  color: var(--c4v-text);
+}
+.vp-doc :not(pre) > code {
+  font-size: 0.86em;
+}
+.vp-doc .ui {
+  /* A label as it appears in the app */
+  font-weight: 500;
+  color: var(--c4v-text);
+}
+
+.vp-doc table {
+  font-size: 14.5px;
+}
+/* A table fits the text column: words are hyphenated where the browser can, and inline code
+   wraps at its separators (markdown.ts breakableCode), so no column pushes another out of view. */
+.vp-doc td,
+.vp-doc th {
+  hyphens: auto;
+}
+.vp-doc tr:nth-child(2n) {
+  background-color: transparent;
+}
+.vp-doc th {
+  background: var(--c4v-surface-subtle);
+  color: var(--c4v-text);
+  font-weight: 600;
+}
+
+/* Callouts */
+.vp-doc .custom-block {
+  border-width: 1px;
+  border-left-width: 3px;
+  border-radius: 6px;
+  padding: 12px 16px 10px;
+  line-height: 1.6;
+}
+.vp-doc .custom-block.tip {
+  border-left-color: var(--c4v-info-line);
+}
+.vp-doc .custom-block.info {
+  border-left-color: var(--c4v-text-muted);
+}
+.vp-doc .custom-block.warning {
+  border-left-color: var(--c4v-warning-line);
+}
+.vp-doc .custom-block .custom-block-title {
+  font-weight: 600;
+  font-size: 14px;
+  margin-bottom: 2px;
+}
+.vp-doc .custom-block.tip .custom-block-title {
+  color: var(--c4v-accent);
+}
+.vp-doc .custom-block.warning .custom-block-title {
+  color: var(--c4v-warning-text);
+}
+
+/* Screenshots: a framed figure with a short caption */
+.vp-doc figure {
+  margin: 24px 0 28px;
+}
+.vp-doc figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--c4v-border);
+  border-radius: 8px;
+  box-shadow: 0 1px 2px var(--c4v-shadow);
+}
+.dark .vp-doc figure img {
+  /* The screenshots are of the light theme: dim them a little on the dark page */
+  filter: brightness(0.92);
+}
+.vp-doc figcaption {
+  margin-top: 10px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--c4v-text-muted);
+}
+
+/* Code blocks */
+.vp-doc div[class*="language-"] {
+  border: 1px solid var(--c4v-border);
+  border-radius: 8px;
+}
+.vp-doc div[class*="language-"] > span.lang {
+  font-family: var(--vp-font-family-mono);
+}
+
+/* ---- Home ------------------------------------------------------------------------------ */
+
+.c4v-home {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 56px 32px 80px;
+}
+.c4v-home .intro {
+  max-width: 760px;
+}
+.c4v-home h1 {
+  font-size: 40px;
+  line-height: 1.15;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--c4v-text);
+  margin: 0 0 16px;
+  border: 0;
+  padding: 0;
+}
+.c4v-home .value {
+  font-size: 19px;
+  line-height: 1.6;
+  color: var(--c4v-text-3);
+  margin: 0 0 28px;
+}
+.c4v-home .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 44px;
+}
+.c4v-home .actions a {
+  display: inline-flex;
+  align-items: center;
+  height: 40px;
+  padding: 0 18px;
+  border-radius: 6px;
+  font-size: 15px;
+  font-weight: 500;
+  text-decoration: none;
+  border: 1px solid var(--c4v-border-control);
+  color: var(--c4v-text);
+  background: var(--c4v-surface);
+}
+.c4v-home .actions a:hover {
+  border-color: var(--c4v-text-muted);
+}
+.c4v-home .actions a.primary {
+  background: var(--c4v-accent-fill);
+  border-color: var(--c4v-accent-fill);
+  color: #fff;
+}
+.c4v-home .actions a.primary:hover {
+  background: var(--c4v-accent-hover);
+}
+.dark .c4v-home .actions a.primary:hover {
+  background: #2f58c0;
+}
+.c4v-home .shot {
+  margin: 0 0 12px;
+  border: 1px solid var(--c4v-border);
+  border-radius: 10px;
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  box-shadow: 0 1px 3px var(--c4v-shadow);
+  background: var(--c4v-surface);
+}
+.c4v-home .shot img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top left;
+  display: block;
+}
+.dark .c4v-home .shot img {
+  filter: brightness(0.92);
+}
+.c4v-home .shot-caption {
+  font-size: 14px;
+  color: var(--c4v-text-muted);
+  margin: 0 0 64px;
+}
+.c4v-home h2 {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--c4v-text-muted);
+  margin: 0 0 20px;
+  border: 0;
+  padding: 0;
+}
+.c4v-home .paths {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 40px;
+}
+.c4v-home .path {
+  border-top: 2px solid var(--c4v-border);
+  padding-top: 18px;
+}
+.c4v-home .path h3 {
+  font-size: 19px;
+  font-weight: 600;
+  color: var(--c4v-text);
+  margin: 0 0 8px;
+}
+.c4v-home .path p {
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--c4v-text-3);
+  margin: 0 0 14px;
+}
+.c4v-home .path ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.c4v-home .path li {
+  margin: 0 0 6px;
+  font-size: 15px;
+}
+.c4v-home .path li a {
+  color: var(--c4v-accent);
+  text-decoration: none;
+  font-weight: 500;
+}
+.c4v-home .path li a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.c4v-home .path li a::after {
+  content: " →";
+}
+.c4v-home .facts {
+  margin-top: 64px;
+  padding-top: 20px;
+  border-top: 1px solid var(--c4v-border);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+  font-size: 14px;
+  color: var(--c4v-text-muted);
+}
+
+@media (max-width: 860px) {
+  .c4v-home {
+    padding: 32px 16px 56px;
+  }
+  .c4v-home h1 {
+    font-size: 30px;
+  }
+  .c4v-home .value {
+    font-size: 17px;
+  }
+  .c4v-home .paths {
+    grid-template-columns: 1fr;
+    gap: 28px;
+  }
+}
+
+/* ---- Density fixes after the first screenshots ------------------------------------------ */
+
+:root {
+  --vp-sidebar-width: 288px;
+}
+/* The whole structure fits a 900px-high window: tighter groups and items */
+.VPSidebar .group + .group {
+  padding-top: 14px;
+}
+.VPSidebar .group {
+  padding-bottom: 6px;
+}
+.VPSidebarItem.level-0 {
+  padding-bottom: 6px;
+}
+.VPSidebarItem.level-1 > .item {
+  padding-top: 0;
+  padding-bottom: 0;
+}
+.VPSidebarItem.level-1 > .item .text {
+  padding: 4px 0;
+  line-height: 20px;
+}
+.VPSidebarItem.level-0 > .item {
+  padding-bottom: 2px;
+}
+/* A quiet scrollbar that appears only when needed */
+.VPSidebar {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+.VPSidebar:hover {
+  scrollbar-color: var(--c4v-border-control) transparent;
+}
+
+/* Outline: wrap long headings instead of cutting them off */
+.VPDocAsideOutline .outline-link {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  line-height: 1.4;
+  padding: 4px 0;
+}
+
+.VPSidebar .VPSidebarItem.level-0 {
+  padding-bottom: 8px;
+}
+aside.VPSidebar.VPSidebar {
+  padding-bottom: 24px;
+}
+.VPSidebar .VPSidebarItem.level-0.collapsible > .item .caret {
+  color: var(--c4v-text-muted);
+}
+/* Pages without a sidebar (home): the nav bar shares the content's 1120px column */
+.VPNavBar:not(.has-sidebar) .container {
+  max-width: 1120px;
+}
+
+/* Home, second pass: the nav bar shares the content column, paths above the fold */
+.VPNavBar:not(.has-sidebar) .container {
+  max-width: 1056px;
+}
+.c4v-home {
+  padding-top: 48px;
+}
+.c4v-home .actions {
+  margin-bottom: 56px;
+}
+.c4v-home .paths {
+  margin-bottom: 64px;
+}
+.c4v-home .shot-caption {
+  margin-bottom: 0;
+}
+.c4v-home .facts {
+  margin-top: 48px;
+}
+
+/* Search: the hits in the accent, without heavy blocks */
+:root,
+.dark {
+  --vp-local-search-highlight-bg: transparent;
+  --vp-local-search-highlight-text: var(--c4v-accent);
+}
+.VPLocalSearchBox mark {
+  font-weight: 600;
+  padding: 0;
+}

@@ -1,0 +1,95 @@
+# Common questions
+
+<p class="lead">Short answers for everyone using C4visual: where to begin, what a view mode and a proposal change, whether you need AI, what you can import and export, and why a page is in English.</p>
+
+If an action fails, start with [When something does not work](troubleshooting.md).
+
+::: tip Where to find this page
+Open **Help** from the account menu or the command palette. In the help's navigation, this page is
+under *Use*.
+:::
+
+## Where do we start with our own company?
+
+Choose a useful question and one pilot department, then follow
+[From an empty install to your company model](../getting-started/rollout.md). An Expert can import a
+systems list directly into an empty install. A CLI upload is an alternative, not a required
+preliminary step.
+
+## Does a view mode give me more rights?
+
+No. The modes **Management**, **Key user** and **Expert** change how much detail the screen shows.
+Your role and department scope decide what the server permits: a viewer who switches to **Expert**
+mode still cannot save changes. See [view modes](read-the-architecture.md#choose-how-much-detail-you-see)
+and [roles](../operate/sign-in.md#the-four-roles).
+
+## Why can I see other departments but change only my own?
+
+| Who | Reads | Changes |
+|---|---|---|
+| A person with an app role | The company model | What the role allows |
+| A key user | The company model | Proposals for their own departments only |
+| A person invited to an interview, without a role | Only their own interview | Only the proposal of that interview, as far as it is permitted |
+
+See [the key user guide](keep-your-department-current.md) and [the interview guide](interview.md).
+
+## Does sending a proposal publish it?
+
+No. Sending creates or updates a proposal; an Expert reviews it before merging it into the shared
+model. A request for changes is answered in the proposal's conversation. An interview participant's
+reply does not reopen the submitted interview or restore file-editing rights. See
+[following proposals](keep-your-department-current.md#follow-your-proposals) and
+[after an interview](interview.md#after-sending).
+
+## Do we need AI to model the company?
+
+No. Forms, the process editor, spreadsheet imports and architecture files work without the
+assistant. Interviews require it to be enabled. Read the data notice before starting; it explains
+what is sent and the configured retention. IT handles the
+[assistant setup](../operate/ai-assistant.md), not the department contact.
+
+## Can we import Visio, draw.io or Structurizr diagrams?
+
+There is no direct import for those formats in this version. Use your diagrams as a discussion aid
+and transfer inventories through the Excel/CSV template or architecture files. C4visual constructs
+its views from the resulting model. See [spreadsheet import](../model/import.md).
+
+## Can we export PDF or PowerPoint?
+
+These views do not currently export PDF or PowerPoint. The architecture tables can download CSV; the
+spreadsheet import can download its template. Use the app's shared ref links to discuss the same
+model state. See [the tables](read-the-architecture.md#read-interfaces-and-processes-as-tables) and
+[the import guide](../model/import.md).
+
+## Can we remove the demo and start again?
+
+Loading the demo onto an empty install writes it into the repository history. There is no action
+that removes the demo. Ask IT to start over as the [installation guide](../operate/install.md#install)
+describes, with a backup first if there is anything to keep.
+
+The read-only demo loaded alongside your data does not replace your own model; it has no remove
+action either. For a team exercise, use a disposable [demo install](../operate/demo.md).
+
+## Why can I not send my proposal?
+
+Read the reason for the refusal. Missing references, a changed target or a scope restriction need
+different corrections; repeating the same request does not repair them. See
+[the proposal path](keep-your-department-current.md#how-a-change-becomes-a-proposal) or
+[reviewing and sending an interview](interview.md#review-and-send).
+
+## Why is a page in English?
+
+The guides are German and English; the reference pages (the language, the CLI, the configuration,
+the diagnostics and the glossary) are English only. Help opens the guide for your current view mode
+in your interface language, and its language switch changes to the other version of a page. The
+German help shows a reference page in its own German frame and says that the text is English.
+
+The help files and their pictures belong to this installation and work without internet; external
+reference links may still need it.
+
+## Where next
+
+- [When something does not work](troubleshooting.md): what to check when an action fails.
+- [From an empty install to your company model](../getting-started/rollout.md): the order of work
+  for a rollout.
+- [Read the company architecture](read-the-architecture.md): the views and how to read them.

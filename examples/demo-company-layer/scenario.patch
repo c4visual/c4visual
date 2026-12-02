@@ -1,0 +1,534 @@
+diff --git a/catalog/interfaces.c4v b/catalog/interfaces.c4v
+--- a/catalog/interfaces.c4v
++++ b/catalog/interfaces.c4v
+@@ -26,7 +26,7 @@ interface crm_ma_kontakte crm -> marketing_automation "Kontakte für Kampagnen"
+   owner it
+ }
+ 
+-interface ma_bi_lead marketing_automation -> bi "Kampagnenkennzahlen" {
++interface ma_bi_lead marketing_automation -> bi_eigen "Kampagnenkennzahlen" {
+   protocol rest
+   format json
+   trigger schedule "wöchentlich"
+@@ -84,10 +84,11 @@ interface erp_cpq_preise erp -> cpq "Preise und Vorkalkulation" {
+   owner it
+ }
+ 
+-interface crm_bi crm -> bi "Vertriebspipeline" {
++interface crm_bi_eigen crm -> bi_eigen "Vertriebspipeline und Kunden" {
++  description "Verkaufschancen und Kundenkonten für das eigene DWH; ersetzt die Lieferung an den gehosteten Berichtsdienst"
+   protocol db
+   trigger schedule "nächtlich"
+-  carries verkaufschance
++  carries verkaufschance, kunde.kontakt
+   owner controlling
+ }
+ 
+@@ -224,16 +225,6 @@ interface leitstand_erp_rm leitstand -> erp "Montagerückmeldungen" {
+   owner it
+ }
+ 
+-// The assembly plant's ERP receives the item master every night; its assembly orders do not
+-// arrive by any interface (see the processes o2c and montage).
+-interface erp_montage_material erp -> erp_montage "Materialstamm für das Montagewerk" {
+-  protocol file
+-  format csv
+-  trigger schedule "nächtlich"
+-  carries material
+-  owner it
+-}
+-
+ interface werkzeug_mes werkzeugverwaltung -> mes "Werkzeugdaten" {
+   protocol rest
+   format json
+@@ -439,7 +430,8 @@ interface banking_erp banking -> erp "Kontoauszüge zum Ausgleich" {
+   owner finanzen
+ }
+ 
+-interface erp_bi erp -> bi "Bewegungs- und Finanzdaten" {
++interface erp_bi_eigen erp -> bi_eigen "Bewegungs- und Finanzdaten" {
++  description "Bewegungs- und Finanzdaten beider Werke für das eigene DWH; ersetzt die Lieferung an den gehosteten Berichtsdienst"
+   protocol db
+   trigger schedule "nächtlich"
+   carries kundenauftrag, fertigungsauftrag, bestellung, rechnung, abschlussbuchung, kostenstelle, sachkonto
+diff --git a/catalog/masterdata.c4v b/catalog/masterdata.c4v
+--- a/catalog/masterdata.c4v
++++ b/catalog/masterdata.c4v
+@@ -68,7 +68,7 @@ masterData material "Materialstamm" {
+     attributes "Zolltarifnummer", "Ursprungsland", "Präferenzberechtigung"
+   }
+ 
+-  consumers mes, leitstand, erp_montage, wms, nc_cam, ersatzteilkatalog, webshop
++  consumers mes, leitstand, wms, nc_cam, ersatzteilkatalog, webshop
+ }
+ 
+ masterData stueckliste "Stückliste" {
+@@ -230,7 +230,7 @@ masterData kostenstelle "Kostenstelle" {
+   owner controlling
+   leading erp.kore
+   maintainedBy controlling
+-  consumers bi, hr
++  consumers bi_eigen, hr
+ }
+ 
+ masterData sachkonto "Sachkonto" {
+@@ -238,7 +238,7 @@ masterData sachkonto "Sachkonto" {
+   owner finanzen
+   leading erp.fibu
+   maintainedBy finanzen
+-  consumers bi
++  consumers bi_eigen
+ }
+ 
+ masterData werkzeug "Werkzeugstamm" {
+@@ -587,7 +587,7 @@ transactionData abschlussbuchung "Abschlussbuchung" {
+ }
+ 
+ transactionData bericht "Managementbericht" {
+-  origin bi
++  origin bi_eigen
+ }
+ 
+ transactionData zeitbuchung "Zeitbuchung" {
+diff --git a/catalog/ot.c4v b/catalog/ot.c4v
+--- a/catalog/ot.c4v
++++ b/catalog/ot.c4v
+@@ -194,12 +194,12 @@ interface kmg_qms_direkt kmg_01 -> qms "Messprotokolle (Direktzugriff)" {
+   owner qualitaet
+ }
+ 
+-// Legacy: the test bench's PLC writes serial numbers and results straight into the database of
+-// the assembly plant's ERP, past the test bench software and the zone boundary.
+-interface pruefstand_erp_direkt sps_pruefstand -> erp_montage "Prüfergebnisse (Direktzugriff)" {
+-  protocol db
++// The test bench software reports the result of each serial number to the central ERP.
++interface pruefstand_erp pruefstand -> erp "Prüfergebnisse je Seriennummer" {
++  protocol rest
++  format json
+   trigger event
+-  carries maschinendaten
++  carries pruefprotokoll
+   owner qualitaet
+ }
+ 
+diff --git a/catalog/schemas/bi.c4v b/catalog/schemas/bi.c4v
+--- a/catalog/schemas/bi.c4v
++++ b/catalog/schemas/bi.c4v
+@@ -6,10 +6,37 @@
+ // `history` the validity columns and `kind date` the date dimension.
+ 
+ schema bi_mart "mart" {
+-  description "Kennzahlenmodell der Berichtsplattform: Aufträge, Einkauf, Fertigung, Bestände, Lieferungen, Umsätze, Forderungen und ihre Dimensionen"
++  description "Kundenhistorie des gehosteten Berichtsdienstes bis zum Vertragsende"
+   system bi.dwh                     // its technology "Microsoft SQL Server" gives the dialect tsql
+   database "BIDW"
+ 
++  // Eigenes DWH: the facts and the other dimensions moved to bi_eigen_mart below. What stays on the
++  // hosted service is the customer dimension with its versions before the move, loaded from the
++  // CRM until the contract ends; still without an agreed interface (the demo's intended gap, C4V-SRC-005).
++  table dim_kunde "DIM_CUSTOMER" {
++    dbt "dim_customer"
++    holds kunde
++    loadsFrom crm_dbo.kunde
++    column kunde_key "CUSTOMER_KEY" { key  surrogate  datatype "INT" }
++    column nummer "CUSTOMER_NO" { datatype "NVARCHAR(10)"  maps kunde.nummer }
++    column name "CUSTOMER_NAME" { datatype "NVARCHAR(80)"  maps kunde.name }
++    column branche "INDUSTRY" { datatype "NCHAR(2)"  maps kunde.branche }
++    column kundengruppe "CUSTOMER_GROUP" { datatype "NCHAR(1)"  maps kunde.kundengruppe }
++    column land "COUNTRY" { datatype "NCHAR(2)"  maps kunde.land }
++    column gueltig_ab "VALID_FROM" { datatype "DATE"  history from }
++    column gueltig_bis "VALID_TO" { datatype "DATE"  history to }
++  }
++}
++
++// The company's own DWH (Eigenes DWH): the same dbt models on the container bi_eigen.dwh, loaded
++// from the same ERP and CRM tables, each through an agreed interface (erp_bi_eigen,
++// crm_bi_eigen). The database keeps its name, so the landing of the sources (raw_erp, raw_crm in
++// BIDW) and the dbt project stay as they are.
++schema bi_eigen_mart "mart" {
++  description "Kennzahlenmodell des eigenen DWH: Aufträge, Einkauf, Fertigung, Bestände, Lieferungen, Umsätze, Forderungen und ihre Dimensionen"
++  system bi_eigen.dwh               // its technology "Microsoft SQL Server" gives the dialect tsql
++  database "BIDW"
++
+   // The invoice lines at their grain (invoice and position), with a column for every role of the
+   // line and the date Nettoumsatz is reported by.
+   table fakt_umsatz "FACT_SALES" {
+@@ -22,7 +49,7 @@ schema bi_mart "mart" {
+     // Joined through the customer dimension's surrogate key: no validity condition.
+     column kunde_key "CUSTOMER_KEY" {
+       datatype "INT"
+-      references bi_mart.dim_kunde.kunde_key
++      references bi_eigen_mart.dim_kunde.kunde_key
+       maps rechnung.rechnungsempfaenger
+     }
+     // Joined by the business key, valid at the invoice date.
+@@ -30,7 +57,7 @@ schema bi_mart "mart" {
+     column gesellschaft "COMPANY_CODE" { datatype "NCHAR(4)"  maps rechnung.gesellschaft }
+     column datum_key "DATE_KEY" {
+       datatype "INT"
+-      references bi_mart.dim_datum.datum_key
++      references bi_eigen_mart.dim_datum.datum_key
+       maps rechnung.rechnungsdatum
+     }
+     column datum "INVOICE_DATE" { datatype "DATE"  maps rechnung.rechnungsdatum }
+@@ -45,7 +72,7 @@ schema bi_mart "mart" {
+   }
+ 
+   // The other facts, each at the grain of its records and loaded from the ERP's tables through
+-  // erp_bi (nightly). The customer's surrogate key is named inside this schema block
++  // erp_bi_eigen (nightly). The customer's surrogate key is named inside this schema block
+   // (dim_kunde.kunde_key); materials, suppliers, plants and dates join by their codes and values.
+   // The order lines: Auftragseingang.
+   table fakt_auftrag "FACT_ORDERS" {
+@@ -165,8 +192,7 @@ schema bi_mart "mart" {
+ 
+   // The customers, historized behind a surrogate key: each version of a customer has its own
+   // CUSTOMER_KEY, the business key is CUSTOMER_NO. It loads from the CRM, which leads the data,
+-  // but no interface brings customer data from the CRM to the platform: crm_bi carries the sales
+-  // pipeline only (the demo's intentional gap, C4V-SRC-005).
++  // and crm_bi_eigen brings the customer data to the own DWH.
+   table dim_kunde "DIM_CUSTOMER" {
+     dbt "dim_customer"
+     holds kunde
+diff --git a/catalog/systems.c4v b/catalog/systems.c4v
+--- a/catalog/systems.c4v
++++ b/catalog/systems.c4v
+@@ -7,7 +7,7 @@ system erp "ERP" {
+   vendor "Beispiel ERP AG"
+   owner it
+   level 4
+-  sites stammwerk
++  sites stammwerk, montagewerk
+   tags "geschäftskritisch"
+   url "https://erp.muster.example"
+   properties {
+@@ -57,27 +57,6 @@ system erp "ERP" {
+   app -> db "liest und schreibt"
+ }
+ 
+-// The assembly plant's own small ERP instance: its stock, missing parts and the books of the
+-// s.r.o. The scenario soll-2027 moves the plant onto the central ERP and retires it.
+-system erp_montage "ERP Montagewerk" {
+-  description "Eigene kleine ERP-Instanz des Montagewerks: Montagelager, Fehlteile, regionaler Versand und Buchhaltung der s.r.o."
+-  category erp
+-  vendor "Beispiel ERP AG"
+-  owner it
+-  level 4
+-  sites montagewerk
+-  properties {
+-    lifecycle "active"
+-    criticality "mittel"
+-    hosting "on_premises"
+-    business_owner "Leitung Montagewerk"
+-    it_owner "IT-Anwendungsbetreuung"
+-    cost_per_year "36000"
+-    users "45"
+-    disposition "migrate"
+-  }
+-}
+-
+ system crm "CRM" {
+   description "Leads, Kundenkontakte, Verkaufschancen und Besuchsberichte"
+   category crm
+@@ -577,7 +556,8 @@ system bi "Berichtsplattform (BI)" {
+   vendor "Beispiel Reporting Services GmbH"
+   owner controlling
+   properties {
+-    lifecycle "active"
++    lifecycle "phase_out"
++    lifecycle_until "2027-09-30"
+     contract_end "2027-09-30"
+     notice_period_months "12"
+     criticality "mittel"
+@@ -586,7 +566,7 @@ system bi "Berichtsplattform (BI)" {
+     it_owner "Dienstleister (Managed Service)"
+     cost_per_year "31000"
+     users "65"
+-    disposition "migrate"
++    disposition "retire"
+   }
+   supports berichtswesen
+ 
+@@ -597,6 +577,31 @@ system bi "Berichtsplattform (BI)" {
+   }
+ }
+ 
++// Eigenes DWH: the company's own reporting platform with its own data warehouse, operated by its
++// own IT. It takes over the reports of the hosted service and the plant's spreadsheet report.
++system bi_eigen "Eigene Berichtsplattform mit DWH" {
++  description "Kennzahlen, Werksberichte und Managementberichte beider Werke auf dem eigenen DWH; ersetzt den gehosteten Berichtsdienst und die Excel-Berichte"
++  category bi
++  vendor "Beispiel Analytics GmbH"
++  owner controlling
++  properties {
++    lifecycle "planned"
++    criticality "mittel"
++    hosting "private_cloud"
++    business_owner "Leitung Controlling"
++    it_owner "IT-Anwendungsbetreuung"
++    cost_per_year "27000"
++    users "80"
++    disposition "invest"
++  }
++  supports berichtswesen
++
++  // The company's own DWH: its tables are the schema bi_eigen_mart in catalog/schemas/bi.c4v.
++  container dwh "DWH" {
++    technology "Microsoft SQL Server"
++  }
++}
++
+ system banking "Zahlungsverkehrssoftware" {
+   description "Kontoauszüge abrufen, Zahlungsaufträge an die Hausbank senden"
+   category other
+diff --git a/departments/arbeitsvorbereitung/arbeitsvorbereitung.c4v b/departments/arbeitsvorbereitung/arbeitsvorbereitung.c4v
+--- a/departments/arbeitsvorbereitung/arbeitsvorbereitung.c4v
++++ b/departments/arbeitsvorbereitung/arbeitsvorbereitung.c4v
+@@ -274,9 +274,9 @@ department arbeitsvorbereitung "Arbeitsvorbereitung" {
+     capabilities produktionsplanung, projektmanagement
+ 
+     step rueckstand "Rückstandsliste auswerten" {
+-      system bi
++      system bi_eigen
+       reads fertigungsauftrag, kundenauftrag
+-      via erp_bi
++      via erp_bi_eigen
+       role disponent
+     }
+     step umterminieren "Fertigungsaufträge umterminieren" {
+diff --git a/departments/controlling/controlling.c4v b/departments/controlling/controlling.c4v
+--- a/departments/controlling/controlling.c4v
++++ b/departments/controlling/controlling.c4v
+@@ -5,7 +5,7 @@ department controlling "Controlling" {
+ 
+   role controller "Controller/in" {
+     count 3
+-    uses erp.kore, bi, budgetplanung
++    uses erp.kore, bi, bi_eigen, budgetplanung
+   }
+ 
+   // Shadow IT: the yearly budget is planned in a workbook.
+@@ -29,7 +29,7 @@ department controlling "Controlling" {
+     capabilities berichtswesen
+ 
+     step daten "Istkosten je Kostenstelle auswerten" {
+-      system bi
++      system bi_eigen
+       reads kostenstelle, abschlussbuchung
+       role controller
+     }
+@@ -54,9 +54,9 @@ department controlling "Controlling" {
+       role controller
+     }
+     step vergleichen "Mit der Vorkalkulation vergleichen" {
+-      system bi
++      system bi_eigen
+       reads kundenauftrag
+-      via erp_bi
++      via erp_bi_eigen
+       role controller
+     }
+     step besprechen "Ergebnis mit Vertrieb und Angebotswesen besprechen" {
+diff --git a/departments/controlling/kennzahlen.c4v b/departments/controlling/kennzahlen.c4v
+--- a/departments/controlling/kennzahlen.c4v
++++ b/departments/controlling/kennzahlen.c4v
+@@ -157,12 +157,11 @@ department controlling {
+   }
+ 
+   // A report (Bericht): the tool it runs on, the KPIs it shows, its recipients and its rhythm.
+-  // The BI platform is a hosted service of an external provider (catalog/systems.c4v); the
+-  // scenario soll-2027 moves the report to the company's own DWH.
++  // Eigenes DWH: the report runs on the company's own platform.
+   report monatsbericht "Monatsbericht Geschäftsführung" {
+     description "Die Steuerungskennzahlen des Vormonats von Auftragseingang bis Forderungen, kommentiert vom Controlling."
+     aliases "Monatsreport", "Management-Report"
+-    system bi
++    system bi_eigen
+     measures auftragseingang, nettoumsatz, deckungsbeitrag, liefertreue, dso, offene_forderungen
+     measures bestandswert, bestandsreichweite, ausschussquote, bestellvolumen, lieferverzug
+     measures kundenzufriedenheit
+diff --git a/departments/einkauf/einkauf.c4v b/departments/einkauf/einkauf.c4v
+--- a/departments/einkauf/einkauf.c4v
++++ b/departments/einkauf/einkauf.c4v
+@@ -192,9 +192,9 @@ department einkauf "Einkauf" {
+     capabilities beschaffung
+ 
+     step liste "Überfällige Bestellungen auswerten" {
+-      system bi
++      system bi_eigen
+       reads bestellung
+-      via erp_bi
++      via erp_bi_eigen
+       role einkaeufer
+     }
+     step mahnen "Lieferanten mahnen" {
+diff --git a/departments/finanzen/finanzen.c4v b/departments/finanzen/finanzen.c4v
+--- a/departments/finanzen/finanzen.c4v
++++ b/departments/finanzen/finanzen.c4v
+@@ -72,9 +72,9 @@ department finanzen "Finanzen" {
+       role finanzbuchhalter
+     }
+     step berichten "Abschlussberichte erstellen" {
+-      system bi
++      system bi_eigen
+       reads abschlussbuchung, sachkonto
+-      via erp_bi
++      via erp_bi_eigen
+       role controlling.controller
+     }
+     step freigeben "Monatsabschluss freigeben" {
+diff --git a/departments/geschaeftsfuehrung/geschaeftsfuehrung.c4v b/departments/geschaeftsfuehrung/geschaeftsfuehrung.c4v
+--- a/departments/geschaeftsfuehrung/geschaeftsfuehrung.c4v
++++ b/departments/geschaeftsfuehrung/geschaeftsfuehrung.c4v
+@@ -16,13 +16,13 @@ department geschaeftsfuehrung "Geschäftsführung" {
+     capabilities berichtswesen
+ 
+     step kennzahlen "Monatskennzahlen zusammenstellen" {
+-      system bi
++      system bi_eigen
+       reads abschlussbuchung, kundenauftrag
+       writes bericht
+       role controlling.controller
+     }
+     step kommentieren "Abweichungen kommentieren" {
+-      system bi
++      system bi_eigen
+       reads bericht
+       role controlling.controller
+     }
+diff --git a/departments/it/it.c4v b/departments/it/it.c4v
+--- a/departments/it/it.c4v
++++ b/departments/it/it.c4v
+@@ -13,7 +13,7 @@ department it "IT" {
+   }
+   role anwendungsbetreuer "Anwendungsbetreuer/in" {
+     count 5
+-    uses erp, erp_montage, itsm, plm, mes
++    uses erp, itsm, plm, mes
+   }
+ 
+   process berechtigungsantrag "Benutzer- und Berechtigungsantrag" {
+diff --git a/departments/marketing/marketing.c4v b/departments/marketing/marketing.c4v
+--- a/departments/marketing/marketing.c4v
++++ b/departments/marketing/marketing.c4v
+@@ -85,7 +85,7 @@ department marketing "Marketing" {
+       role onlinemarketing
+     }
+     step auswertung "Kampagnenerfolg auswerten" {
+-      system bi
++      system bi_eigen
+       reads lead
+       via ma_bi_lead
+       role marketingmanager
+diff --git a/departments/montage/montage.c4v b/departments/montage/montage.c4v
+--- a/departments/montage/montage.c4v
++++ b/departments/montage/montage.c4v
+@@ -5,7 +5,7 @@ department montage "Montage und Endprüfung" {
+ 
+   role montagemeister "Montagemeister/in" {
+     count 3
+-    uses leitstand, erp_montage, werksbericht
++    uses leitstand, erp.pps, bi_eigen
+   }
+   role monteur "Monteur/in" {
+     count 95
+@@ -13,14 +13,7 @@ department montage "Montage und Endprüfung" {
+   }
+   role endpruefer "Endprüfer/in" {
+     count 12
+-    uses pruefstand, pruef_scada, erp_montage
+-  }
+-
+-  // Shadow IT: the plant's monthly report is a workbook, filled by hand from the plant's ERP and
+-  // the assembly control station.
+-  local system werksbericht "Werksbericht.xlsx" {
+-    description "Stückzahlen, Ausschuss, Stunden und Bestände des Montagewerks je Monat"
+-    category spreadsheet
++    uses pruefstand, pruef_scada, erp.pps
+   }
+ 
+   process montage "Getriebemotoren montieren und prüfen" {
+@@ -42,10 +35,9 @@ department montage "Montage und Endprüfung" {
+       system wms
+       reads fertigungsauftrag
+     }
+-    // The plant's ERP reads the assembly order, but no interface brings it from the central
+-    // ERP: the order is typed again to check the missing parts.
++    // The missing parts are checked in the central ERP, where the assembly order is planned.
+     step Task_Fehlteile {
+-      system erp_montage
++      system erp.pps
+       reads fertigungsauftrag, material
+     }
+     step Task_Montieren {
+@@ -72,12 +64,12 @@ department montage "Montage und Endprüfung" {
+     category management
+     capabilities berichtswesen
+ 
+-    step zahlen "Stückzahlen, Ausschuss und Stunden des Monats in die Mappe übertragen" {
+-      system werksbericht
++    step zahlen "Stückzahlen, Ausschuss und Stunden des Monats im eigenen DWH auswerten" {
++      system bi_eigen
+       role montagemeister
+     }
+     step kommentieren "Abweichungen zum Vormonat kommentieren" {
+-      system werksbericht
++      system bi_eigen
+       role montagemeister
+     }
+     step senden "Werksbericht an Controlling und Geschäftsführung senden" {
+diff --git a/departments/service/service.c4v b/departments/service/service.c4v
+--- a/departments/service/service.c4v
++++ b/departments/service/service.c4v
+@@ -184,9 +184,9 @@ department service "Service und Ersatzteile" {
+     capabilities ersatzteilverkauf, berichtswesen
+ 
+     step auswerten "Liefertreue auswerten" {
+-      system bi
++      system bi_eigen
+       reads kundenauftrag
+-      via erp_bi
++      via erp_bi_eigen
+       role serviceleitung
+     }
+     step ursachen "Ursachen für Verzüge klären" {
+diff --git a/departments/vertrieb/kennzahlen.c4v b/departments/vertrieb/kennzahlen.c4v
+--- a/departments/vertrieb/kennzahlen.c4v
++++ b/departments/vertrieb/kennzahlen.c4v
+@@ -17,7 +17,7 @@ department vertrieb {
+ 
+   report wochenbericht "Wochenbericht Vertrieb" {
+     description "Auftragseingang und Umsatz der Woche je Land, für die Vertriebsrunde am Dienstag."
+-    system bi
++    system bi_eigen
+     measures auftragseingang, umsatz
+     recipients vertriebsleitung, aussendienst
+     trigger schedule "wöchentlich, dienstags"
+diff --git a/departments/vertrieb/vertrieb.c4v b/departments/vertrieb/vertrieb.c4v
+--- a/departments/vertrieb/vertrieb.c4v
++++ b/departments/vertrieb/vertrieb.c4v
+@@ -104,10 +104,9 @@ department vertrieb "Vertrieb" {
+       writes stueckliste.konstruktion
+       via erp_plm_auftrag
+     }
+-    // The assembly order is typed again into the assembly plant's own ERP.
+-    // Medienbruch: no interface carries the customer order from the central ERP to it.
++    // The assembly plant plans its assembly order in the central ERP.
+     step Task_Fertigung {
+-      system erp_montage
++      system erp.pps
+       reads kundenauftrag
+       writes fertigungsauftrag
+     }
+@@ -169,9 +168,9 @@ department vertrieb "Vertrieb" {
+       role aussendienst.gebietsverkaeufer
+     }
+     step auswerten "Pipeline auswerten" {
+-      system bi
++      system bi_eigen
+       reads verkaufschance
+-      via crm_bi
++      via crm_bi_eigen
+       role vertriebsleitung
+     }
+     step abstimmen "Prognose mit der Geschäftsführung abstimmen" {

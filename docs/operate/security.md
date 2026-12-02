@@ -1,0 +1,631 @@
+# Security and data-flow overview
+
+<p class="lead">For the security officer or IT lead who evaluates C4visual: how it is built, what it stores and where, what leaves the install, and how to harden it, on one page.</p>
+
+Each section names the admin page that has the detail and the decision record (ADR) behind it.
+
+C4visual holds a company's architecture map: its systems, interfaces, Stammdaten and shop-floor
+connections. That map is useful to attackers too, so protect it like the systems it describes.
+
+## In short
+
+- **Self-hosted, one install per company**, on your own infrastructure: one application
+  container, one PostgreSQL, two volumes. No service of the project is involved in running it
+  ([ADR-0001](../adr/0001-self-hosted-single-tenant.md)).
+- **No outbound connection by default.** The server can connect to four outside systems, each
+  only after you configure it: your identity provider, a git host for the push mirror, the AI
+  provider and your mail server ([Outbound connections](#outbound-connections)).
+- **No telemetry**, no update check, no usage statistics ([No telemetry](#no-telemetry)).
+- **No anonymous access to the model.** Reading needs a sign-in and a role (an interview
+  invitation opens the interview for one department, nothing else); what a person may change is
+  decided on the server, never in the browser
+  ([Sign-in and permissions](#sign-in-and-permissions)). The one exception is an install you
+  start as a [public demo](public-demo.md), which holds the sample company and nothing else.
+- **One write path.** Every change, from whatever channel, passes the same authorization, the
+  same check and the same audit log ([ADR-0021](../adr/0021-one-write-path.md)).
+- **AI is off after the install**, and when on it only drafts: its result is a change proposal
+  that a person confirms and an Expert reviews ([ADR-0017](../adr/0017-interview-assistant.md)).
+
+The help at `/help/` is the documentation site built into this image from the user docs, public
+and static like the app shell: it contains no installation model, interview answers, credentials or
+dynamic API data. Only the user docs and their pictures are built in, and the server serves only
+the files the build lists. Internal project records, agent instructions and arbitrary workspace
+files are excluded. Reading help needs no external connection; external reference links, and links
+to a project record on GitHub, are explicit user navigation.
+Unknown or unsafe help names get a real 404 rather than the SPA. The same security headers apply.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph clients["People and their tools"]
+    browser["Browser<br/>the web app"]
+    tools["git · MCP clients<br/>API token or MCP sign-in"]
+  end
+  proxy["Reverse proxy (yours)<br/>terminates TLS"]
+  subgraph install["C4visual install (your host, Docker)"]
+    app["c4visual container<br/>server · web app · /mcp · /git"]
+    db[("PostgreSQL<br/>app data")]
+    repo[("repo volume<br/>company git repository")]
+  end
+  idp["Identity provider (OIDC)<br/>optional, off until configured"]
+  mirror["Git host (push mirror)<br/>optional, off by default"]
+  ai["AI provider (Anthropic API)<br/>optional, off by default"]
+  mail["Mail server (SMTP)<br/>optional, off by default"]
+
+  browser -->|HTTPS| proxy
+  tools -->|HTTPS| proxy
+  proxy -->|"HTTP, 127.0.0.1:3000"| app
+  app --> db
+  app --> repo
+  app -.->|HTTPS| idp
+  app -.->|"HTTPS, push only"| mirror
+  app -.->|HTTPS| ai
+  app -.->|SMTP| mail
+```
+
+| Part | What it is | Detail |
+|---|---|---|
+| Browser | The web app, loaded from the install's own address; it talks only to that address | [Transport, cookies and headers](#transport-cookies-and-headers) |
+| git and MCP clients | An Expert's git client; AI assistants that read the model and propose changes through `/mcp` | [Git access](git-and-mirror.md#git-access), [MCP clients](running.md#mcp-clients) |
+| Reverse proxy | Yours (Caddy, Traefik, nginx, IIS): it terminates TLS and forwards to the container | [Reverse proxy](install.md#reverse-proxy) |
+| `c4visual` container | One image: the server, the web app's files, the MCP endpoint and the git endpoint. Runs as an unprivileged user with a read-only root file system | [Deployment](install.md) |
+| PostgreSQL | App data: people, roles, sessions, proposals, comments, the audit log, interviews, caches | [What is stored where](#what-is-stored-where) |
+| `repo` volume | The company's git repository: the only place that holds architecture content | [ADR-0004](../adr/0004-app-managed-git-repository.md) |
+| Identity provider | Your OIDC provider (Entra ID, Keycloak, AD FS or another) | [Sign-in and roles](sign-in.md) |
+| Git host | An optional copy of the repository in your GitHub, GitLab or Azure DevOps | [Push mirror](git-and-mirror.md#push-mirror) |
+| AI provider | Anthropic's API, for the optional interview assistant | [AI assistant](ai-assistant.md) |
+| Mail server | Your SMTP server, for the optional notification mails about change proposals | [Email notifications](email-notifications.md) |
+
+The command line (`c4visual`) and the VS Code extension are not in the picture: both work on
+files on the person's own machine and open no network connection. What they change reaches the
+install through git or an upload, like any other change.
+
+## Trust boundaries
+
+- **Internet or company network → reverse proxy.** TLS, its certificate and HSTS are the
+  proxy's, so they are yours. C4visual never terminates TLS itself.
+- **Reverse proxy → container.** Plain HTTP. `compose.yaml` publishes the port on `127.0.0.1`
+  only; with the proxy on another host, a firewall must restrict port 3000 to it
+  ([Install, step 6](install.md#install)). Network access restrictions belong to that firewall; client addresses also key the
+  local password throttle and the public demo limits, never a person's roles or rights.
+- **Container → PostgreSQL and the `repo` volume.** PostgreSQL is reachable only inside the
+  compose network and is not published. The connection is not encrypted and does not leave the
+  host. Whoever has the host (or its backups) has everything: the app does not encrypt data at
+  rest ([Known limits](#known-limits)).
+- **Server → outside.** Only the four optional connections of
+  [Outbound connections](#outbound-connections), each to a target from the server's environment.
+  No setting in the app and no request can point the server at another host: it fetches no
+  address that a user supplies.
+- **Inside the app.** Roles and the department scope are enforced on the server for every
+  route, MCP tool, git push and interview. The view modes (Management, Key user, Expert) are a
+  presentation and unlock nothing ([ADR-0008](../adr/0008-roles-department-scope-oidc.md)).
+  Public-demo visitors use the same checks with the shared viewer's read-only rights
+  ([Public demo mode](public-demo.md), [ADR-0037](../adr/0037-public-read-only-demo.md)).
+- **Saved views and tables.** A reader may save SVG/PNG/print-PDF pictures and current tables;
+  these are built in that person's browser, with no outbound export service. The browser reads
+  only existing same-origin fonts for raster/print. The existing read-scoped catalog-template
+  route also serves viewer-up catalog Excel/CSV exports; import write rights are unchanged.
+  Saved files live outside C4visual's role and retention controls, like a downloaded source file.
+- **The identity provider is trusted.** Whoever can sign in as a person at the IdP, or put a
+  person into a mapped group, gets that person's role in C4visual.
+- **What leaves with people.** A git clone, an MCP client, a downloaded AI context pack or dbt
+  file and the push mirror each hold the map, or part of it, outside C4visual's roles and audit log. A clone
+  holds `main`, the scenarios, the open proposals and the snapshots with their history; an MCP
+  client reads with its person's rights
+  (the model, its findings and files, the proposals, the KPI definitions, fields with their
+  code lists and the derived facts and dimensions, and the physical names of the company's
+  databases: schemas, tables and columns with their datatypes and keys, where each field is
+  stored and loaded from, and the join predicates C4visual derives (`get_join_path`,
+  `find_source`); never business records, samples or row counts)
+  and may pass what it reads to its own AI provider; the mirror exposes the map to everyone who
+  can read the external repository.
+
+## What is stored where
+
+| Where | What | How long |
+|---|---|---|
+| Git (`repo` volume) | The architecture files (`.c4v`, `.bpmn`, `c4visual.json`) with their full history: `main`, scenarios, open and closed proposals, snapshots. Commits carry the author's name and email address; new scenario archive annotations also keep the archiving user's signature and archive date | For good. History is never rewritten ([Git keeps its history](running.md#git-keeps-its-history)) |
+| PostgreSQL: people | For everyone who signed in once: the IdP's subject, display name, email address, the groups of the last sign-in and its time; role mappings and direct roles; each person's view mode, language, theme and colour profile. For a [local account](sign-in.md#without-a-company-login): its user name, name, optional email address and an scrypt hash of its password, never the password | Until removed in the database; the app has no action that deletes a person, except a local account that never signed in |
+| PostgreSQL: sessions | A hash of the session token, its expiry and, for an OIDC sign-in, the IdP's ID token (used to sign out at the IdP) | Until sign-out; an expired session (12 hours by default) is removed at a later sign-in |
+| PostgreSQL: API tokens and MCP connections | A hash of each token, its name, scopes, expiry and last use; the registered MCP clients | Deleted 90 days after expiry, or at once when revoked ([Lifetime](running.md#lifetime)) |
+| PostgreSQL: proposals | Title, description, timeline, comments, read markers, the stored edit operations and summaries. The content itself is in git | For good; an admin can redact texts and delete comments ([Personal data](running.md#personal-data)) |
+| PostgreSQL: audit log | Who changed what, when and through which channel. No IP addresses, no file content | 365 days by default ([Audit log](#audit-log)) |
+| PostgreSQL: interviews | Invitations with the inviter's focus, the conversation, the draft, the accepted data notice, token counts; the admins' project briefing with its department notes and its version history (the newest 50 versions, each with the admin who saved it) | The conversation and draft are always deleted after a set period, by default 90 days after the proposal is closed ([What is kept, and for how long](ai-assistant.md#what-is-kept-and-for-how-long)) |
+| PostgreSQL: mail outbox | With mail configured, per waiting notification: the person's user id, the proposal's number and the kind of event. No address and no text. Each person's two mail switches are with their preferences | A sent entry is deleted after a day; a waiting one is sent, or dropped 24 hours after it was due ([Email notifications](email-notifications.md#personal-data-and-the-audit-log)) |
+| PostgreSQL: colour profiles | The names and colours of the colour profiles an admin saved, and which one is the company default ([Colours](customization.md#colours)). No personal data | Until an admin deletes them |
+| PostgreSQL: caches | Compiled models per commit; rebuilt from git on demand | Pruned hourly ([Compiling](running.md#compiling)) |
+| Server memory | Uploads waiting for their confirmation, the mirror's and the mail's status | Until used, expired or the next restart |
+| `.env` and secret files on the host | The session secret, the database password, the local admin's password hash, the OIDC client secret, the mirror token, the AI key, the SMTP login | Yours to keep and rotate |
+| Server log (container output) | JSON lines with user ids and the connecting address (the proxy's, unless `C4V_TRUST_PROXY` is set); never names, passwords, tokens or model content ([Logs](running.md#logs)) | Your log rotation |
+
+Secrets are read from the environment (the mirror token, the AI key and the SMTP address with
+its login also from a file) and are never written to the database, sent to the browser or logged. Tokens that C4visual issues
+(sessions, API tokens, MCP connections) are stored as SHA-256 hashes only: a database dump holds
+no token that C4visual accepts.
+
+## Sign-in and permissions
+
+**Sign-in.** People sign in at your identity provider with OpenID Connect (Authorization Code
+with PKCE; state and nonce are checked, the ID token's signature is verified against the IdP's
+keys, and the issuer must be `https`; plain http only for a localhost IdP in development).
+C4visual stores no passwords of theirs and has no self-registration. The one exception is the
+**local admin** for the first setup and as break-glass access: one account from the server's
+environment, with a password of at least 12 characters, best given as an scrypt hash
+(`C4V_ADMIN_PASSWORD_HASH`) so that `.env` holds no plain password. You can disable it once
+OIDC works ([The local admin](sign-in.md#the-local-admin)).
+
+**Without a company login** an install has **local accounts**
+([ADR-0038](../adr/0038-local-accounts.md), `C4V_LOCAL_ACCOUNTS`: on by default only while no
+identity provider is configured). An admin creates them in the app; there is still no
+self-registration. Then C4visual does store password hashes: scrypt with a random salt per
+password, in PostgreSQL, never the password. The server generates the first password, shows it to
+the admin once, and takes it for one thing only, setting the person's own password: a one-time
+password starts no session. A new password needs at least 12 characters and must not be the user
+name or one of the most common passwords; there are no composition rules and no forced rotation.
+A wrong password, an unknown user name and a disabled account get the same answer, after the same
+amount of work. A disabled account loses its sessions, API tokens and MCP connections at once.
+There is no second factor and no reset by email (an admin resets): where a company login exists,
+use it ([Without a company login](sign-in.md#without-a-company-login)). The
+[quick start](../getting-started/quick-start.md), which is for trying C4visual on one machine and not an install,
+also has one ready login per role for the demo company's people: their random passwords sit in
+its Docker volume beside the admin's and are printed in its log. Only the quick start hands the
+server their list (`C4V_QUICKSTART_LOGINS`), and the server creates them, without a one-time
+password, only as the last step of loading the demo company, audited like an admin's „Create
+account“; a quick start that holds its own company has none. An install from `compose.yaml`, the
+image's own command and a public demo create no such account (a public demo refuses the
+variable).
+
+**Roles.** `viewer` reads, `keyuser` also proposes changes to their own departments, `expert`
+changes the whole model and reviews proposals, `admin` also runs Administration. Roles come from
+IdP groups that an admin maps in the app, or are given to one person directly; a person without a
+role can sign in but gets no access ([The four roles](sign-in.md#the-four-roles),
+[ADR-0008](../adr/0008-roles-department-scope-oidc.md)). The roles are resolved on every request,
+so a removed mapping or direct role applies at once.
+
+**Department scope** limits what a KeyUser may *change* (the files of their departments), not
+what they read: everyone with a role reads the whole model and every proposal.
+
+**Who writes where.** Experts and admins commit to `main` and scenarios directly. KeyUsers, MCP
+clients, the interview and the AI always produce a change proposal, which an Expert merges or
+declines ([ADR-0023](../adr/0023-change-proposal-workflow.md#permissions)). No write to `main` or
+a scenario may add new errors to the model, and there is no override.
+
+**API tokens** let git and MCP clients act for a person. Each has scopes (read, propose, commit,
+at most what the role allows), an expiry of at most 365 days and no more rights than its owner
+has at that moment. A token can never create or revoke tokens, change roles, read the audit log
+or change settings: those need a login session. Admins see and revoke every token
+([API tokens](running.md#api-tokens), [ADR-0024](../adr/0024-api-tokens-and-git-access.md)).
+
+**MCP sign-in.** MCP clients can connect with the company login instead of a pasted token:
+C4visual is the OAuth 2.1 authorization server of its own `/mcp` endpoint. A person approves each
+connection on a consent page; the connection reads and proposes at most, never commits, lasts 90
+days and is listed and revoked like a token ([MCP sign-in](install.md#mcp-sign-in),
+[ADR-0034](../adr/0034-mcp-oauth.md)).
+
+**Git over HTTPS** is for Experts and admins, with an API token as the password; browser
+sessions are ignored there
+([What git sees and refuses](git-and-mirror.md#what-git-sees-and-refuses)).
+
+**Interview invitations.** An Expert or admin can invite a person without a role (a department
+head) to one interview. The invitation lets them propose for that one department through the
+interview only, and ends with it ([ADR-0017](../adr/0017-interview-assistant.md)).
+
+**What needs no sign-in:** the web app's own files and the sign-in page, the health check
+(`/api/v1/health`: status, version, commit, repository readiness/access and aggregate compile counters; no model content),
+the company branding (name, logo, accent colour), and the
+endpoints of MCP sign-in (metadata, client registration, token exchange). `/mcp` and `/git`
+answer 401 without credentials.
+
+The public health build identity deliberately allows an unauthenticated caller to fingerprint
+an installed release. This trade-off lets operators
+verify an upgrade before signing in. It adds no machine, account or workspace information.
+The public `/LICENSE.txt` and `/THIRD-PARTY-NOTICES.txt` are software licence text only.
+
+**Public demo mode.** `C4V_PUBLIC_DEMO=true` is off by default and meant for an install of its
+own: anonymous visitors then read the model as one shared `viewer` with a one-hour session, and
+the server refuses them every change, token, MCP, git, interview and Administration route. The
+server does not start in the mode unless the repository holds the bundled sample company and
+nothing else and the database holds no change proposal, nor together with OIDC, a push mirror,
+an AI key, a mail server, git over HTTPS or MCP sign-in. Never turn it on in an install with company data
+([Public demo mode](public-demo.md), [ADR-0037](../adr/0037-public-read-only-demo.md)).
+
+## Outbound connections
+
+With the defaults of `.env.example`, the server connects to PostgreSQL and to nothing else.
+
+| Connection | Made when | What goes there | How to switch it off |
+|---|---|---|---|
+| Identity provider | `C4V_OIDC_PROVIDER` is set: the server reads the provider's configuration and keys, exchanges the code at each sign-in and, when the ID token carries no groups, asks the provider's userinfo endpoint | The client ID and secret and the sign-in's code. Nothing about the model | Leave `C4V_OIDC_PROVIDER` empty (the default); the local admin keeps working ([Sign-in and roles](sign-in.md)) |
+| Push mirror | `C4V_MIRROR_URL` and a token are set: after each change to a mirrored ref, at startup and every 10 minutes | `main`, the scenarios and the snapshots with their history, commit authors included. Never proposals, the archive or the demo | Leave `C4V_MIRROR_URL` empty (the default) ([Push mirror](git-and-mirror.md#push-mirror), [ADR-0031](../adr/0031-push-mirror.md)) |
+| Mail server | `C4V_SMTP_URL` (or `C4V_SMTP_URL_FILE`) and `C4V_MAIL_FROM` are set: when a proposal is created, commented, accepted, declined or refreshed, at most one mail per person and proposal in 10 minutes, and when an admin chooses „Send me a test email“ | To the address a person's sign-in brought along: who did what, the proposal's number and title, the first 200 characters of a comment and one link. No architecture content, no diff. Only to people who may open the proposal; an interview participant only after agreeing to it | Leave `C4V_SMTP_URL` and `C4V_MAIL_FROM` empty (the default); each person turns their mails off in the account menu ([Email notifications](email-notifications.md), [ADR-0036](../adr/0036-email-notifications.md)) |
+| AI provider | A key is configured, and either an admin enabled the assistant and a person who accepted the data notice chooses Begin (the assistant's opening reply) or sends an interview answer, or an admin chooses „Check connection“ (also while the assistant is off) | See [What the AI feature sends](#what-the-ai-feature-sends) | It is off after the install. Clear „Enable AI assistant“ to end the interviews' requests; without a key nothing is sent, the check included ([Switch it off](ai-assistant.md#switch-it-off)) |
+
+- **The targets come from the environment only.** The IdP's issuer and the mirror's URL are
+  `https` addresses in `.env`; the AI provider's address is fixed (`https://api.anthropic.com`);
+  the mail server is the one `smtp://` or `smtps://` address in `.env`, and no page or request
+  can name another server or a recipient address.
+  The mirror verifies TLS (there is no setting to turn that off), follows no redirects and never
+  fetches. Its optional outbound proxy is `C4V_MIRROR_PROXY`.
+- **Mail:** off by default. `smtps://` encrypts from the first byte; `smtp://` upgrades with
+  STARTTLS when the server offers it, and with a password in the address the server sends only
+  after STARTTLS, so the login never crosses the network in the clear (the exception is a mail
+  server on the same machine). The mails then lie in your mail system and the recipients'
+  mailboxes, outside C4visual's roles, redactions and retention
+  ([Encryption and the login](email-notifications.md#encryption-and-the-login)). The
+  notifications inside the app work with or without mail.
+- **At build time** the host that builds the image needs Docker Hub, `registry.npmjs.org` and
+  `deb.debian.org` ([Platforms](install.md#platforms)). The running server needs none of them.
+- **A company CA is extra trust.** Behind a proxy that inspects TLS, the server can be told to
+  trust your company's CA besides the public ones: `NODE_EXTRA_CA_CERTS` with a read-only
+  mounted file for its own connections (identity provider, AI provider, mail server), and
+  `C4V_MIRROR_CA_FILE` for the mirror's git, which then trusts that file in place of the public
+  CAs. Every certificate that CA signs is then accepted for those connections, and the
+  inspecting proxy sees what crosses them in the clear: the IdP's codes and tokens, interview
+  content and the AI key, the mail login, the mirror token and the map. Mount only the CA your
+  network team names, and keep its private key and the proxy as protected as the install. The
+  CA a build uses stays in its download step: the image does not contain it
+  ([Behind a TLS-inspecting proxy](install.md#behind-a-tls-inspecting-proxy)).
+- **Inbound from a cloud:** Claude Desktop and claude.ai reach a custom MCP connector from
+  Anthropic's cloud, so they work only when the install is reachable from the internet. Keep the
+  install inside the company network unless you want that
+  ([MCP sign-in](install.md#mcp-sign-in)).
+
+## What the AI feature sends
+
+The interview assistant is the only AI feature. It is off until an admin enables it and a
+provider key is configured, and nothing of an interview is sent before a person has accepted
+the data notice and chosen Begin: then the assistant opens the conversation (no answers yet), and
+later each answer goes out when the person explicitly sends it. The one other request is an admin's „Check
+connection“ on the assistant's admin page
+([After adding a key or changing the model](ai-assistant.md#after-adding-a-key-or-changing-the-model)):
+it asks the provider to count the tokens of a fixed sentence for the chosen model, carries
+nothing of your company and generates no answer. It needs a key but not the enabled assistant,
+so a key can be checked before the assistant is switched on.
+
+The full account, with costs and retention, is in
+[AI assistant](ai-assistant.md#what-is-sent-to-anthropic); in short, each request of an
+interview carries:
+
+- the person's answers and pasted notes so far (the whole conversation, plain text only, no
+  file uploads);
+- an excerpt of the department's own architecture, from the current `main`;
+- a short summary of the shared catalog: the keys, kinds and names of its elements (of its
+  fields only those of the department's data);
+- other departments' role names;
+- other departments' KPI names and their other names (aliases);
+- other departments' names;
+- the project briefing with the department's note, and the interview's focus, when an admin or
+  the inviter set them;
+- what the assistant looked up while answering: text from the department's own files and the
+  keys and names listed above;
+- C4visual's fixed instructions and the descriptions of the assistant's tools.
+
+**Never sent:** other departments' files, the API key (it authenticates the request and is in
+no content), user accounts, and anything outside the department and the catalog summary. A
+token count before each call is itself a request with the same content.
+
+**What the AI can do** is bounded on the server, not by the prompt: it looks up only the
+department's own files, drafts only into that one department's files (and, as a KeyUser of the
+department may, its maintenance of Stammdaten groups and the fields of its own data in the
+catalog, [ADR-0026](../adr/0026-keyuser-maintained-by.md) and
+[ADR-0041](../adr/0041-keyuser-fields-of-department-data.md)), has no network or shell tool,
+and its result is a draft that the person confirms and that becomes one change proposal for an
+Expert. It never commits ([ADR-0017](../adr/0017-interview-assistant.md),
+[ADR-0013](../adr/0013-mcp-server-and-ai-assistance.md)). Token limits per interview and per
+month cap the usage.
+
+**The AI context pack** is not an AI feature of the server: it sends nothing to an AI provider.
+It is the company's business data model as one text (Markdown or JSON) for an AI assistant of
+the person's own choosing, so that a report writer or an assistant reads the agreed meaning
+instead of guessing it. It holds a header (the company's name, currency, fiscal year start, the
+pack's language and, for a version of the repository, its commit) and one part per Stammdaten
+object, fact (transaction data with fields) and KPI: their names and other names, meanings,
+groups and leading systems, fields with their code lists, grain, dimensions, the steps that
+write them, KPI definitions and the reports that show them; and, per fact and system that stores
+it, the physical names of its tables and columns with datatypes and keys and the SQL C4visual
+derives from them (the `FROM`, the join predicates and each KPI's aggregate and filter), never a
+whole query. It holds **no data records**, no
+samples, counts or findings, and no user name, time or install address. It leaves the install
+only when a person downloads it (an Expert's „Export“ → „AI context pack“ in a view, built in the
+browser from the model that person already reads) or an MCP client the person connected asks
+for it (`get_context_pack`); `c4visual export context` writes it from a checkout, outside the
+install. Where the file goes then is that person's decision, as with any export
+([ADR-0013](../adr/0013-mcp-server-and-ai-assistance.md)).
+
+**The dbt file** is no AI feature either and sends nothing anywhere. It is the YAML file
+`models/_c4visual.yml` for the dbt project of one DWH system
+([ADR-0042](../adr/0042-physical-sources-and-dwh.md)): a header comment (generated by C4visual,
+the commit of a repository version, the target system's name and key, the supported dbt versions,
+the KPIs left out and why, where each source is read), the physical names of the company's
+databases, schemas, tables and columns with their business descriptions, keys, code lists as
+tests, the leading system and owner of each, the reports with their tools and owning
+departments, and the KPIs' definitions as semantic models and metrics with their filters. It holds
+**no data records**, no samples or counts, and no user name, time or install address. It leaves
+the install only when an Expert downloads it („Export“ → „dbt for the DWH system“, built in the
+browser from the model that person already reads); `c4visual export dbt` writes the same file
+from a checkout, outside the install.
+
+The provider's own handling of the data (contract, region, retention) is outside C4visual:
+decide it with your data protection officer and, where there is one, the works council
+([Before you switch it on](ai-assistant.md#before-you-switch-it-on)).
+
+## No telemetry
+
+C4visual reports nothing to the project or to anyone else: no usage statistics, no crash
+reports, no update check, no licence check. How that is kept:
+
+- **The server** has, beside its database connection, exactly the four outbound clients
+  above. The AI client is bound to one address and two request paths, sends only the headers
+  the request needs and has the SDK's tracing switched off.
+- **The web app** is served with a Content-Security-Policy that lets the browser connect to the
+  install's own address only, so a script could not call home even if one tried
+  ([below](#transport-cookies-and-headers)). Fonts are bundled and load from the install; the
+  build fails on a font address at another origin
+  ([ADR-0019](../adr/0019-ofl-font-files.md)).
+- **Dependencies:** the install-time telemetry of the bundled font packages is removed from the
+  dependency tree, and every dependency's licence is checked in CI
+  ([ADR-0014](../adr/0014-mit-license-dependency-policy.md)).
+- **Links** that leave the app are ordinary links a person clicks: the guides on GitHub from
+  two admin pages, and the bpmn.io mark on process diagrams (its licence requires it). The
+  browser sends no referrer with them.
+
+## Transport, cookies and headers
+
+- **TLS** ends at your reverse proxy; HSTS is set there
+  ([Security headers](install.md#security-headers)). `C4V_PUBLIC_URL` must be the `https`
+  address people use.
+- **The session cookie** holds a random 256-bit token, signed with `C4V_SESSION_SECRET`. It is
+  `HttpOnly` and `SameSite=Lax`, and with an `https` public URL also `Secure` with the `__Host-`
+  prefix. A session ends after a fixed time from the sign-in (`C4V_SESSION_TTL_HOURS`, 12 hours by
+  default), not after inactivity; every sign-in starts a new session
+  ([Sessions](customization.md#sessions)).
+- **Cross-site requests.** Browsers do not send a `SameSite=Lax` cookie with another site's
+  `POST`, `PUT`, `PATCH` or `DELETE`. Another origin of the same site (a sibling subdomain of
+  the company domain, another port of the host) is refused by the server: a change with a
+  session cookie whose `Origin` is neither `C4V_PUBLIC_URL`'s nor the host the request came to
+  answers 403 before anything runs. There is no separate CSRF token. `/git` ignores cookies
+  altogether, and `/mcp` refuses a request whose `Origin` is not the install's own.
+- **Headers on every answer:** a Content-Security-Policy, `X-Content-Type-Options: nosniff` and
+  `Referrer-Policy: same-origin`, so the app's addresses, which name systems and processes, never
+  reach another site. Do not add or replace them at the proxy
+  ([Check the headers](install.md#check-the-headers)).
+
+**The Content-Security-Policy in words:**
+
+| Directive | Meaning |
+|---|---|
+| `default-src 'self'` | Scripts and everything not named below load from the install's own address only. No inline script and no `eval` |
+| `connect-src 'self'` | The app calls only its own server |
+| `worker-src 'self'`, `font-src 'self'` | Workers and fonts are the app's own files |
+| `img-src 'self' data:` | Images from the install, plus small embedded icons of the process viewer |
+| `style-src 'self' 'unsafe-inline'` | Styles from the install; inline styles are allowed because dialogs and menus need them. Styles cannot run code |
+| `frame-ancestors 'none'` | No other page can frame the app (clickjacking) |
+| `script-src 'self' 'sha256-…'` | The help's pages (`/help/`) only: their scripts from the install, plus the two small inline scripts of the documentation site (the light or dark theme before the page draws, and a platform class), each allowed by its hash. Never `'unsafe-inline'` |
+| `base-uri 'self'`, `object-src 'none'`, `form-action 'self'` | No foreign base address, no plugins, forms post only to the install |
+
+The company logo is served under a stricter policy that allows an image nothing: no script, no
+loads, sandboxed ([The logo file](customization.md#the-logo-file)).
+
+## Limits on what comes in
+
+Everything that enters is size-limited and parsed, never executed.
+
+| Input | Limits | Detail |
+|---|---|---|
+| Upload (folder or zip) | `C4V_UPLOAD_MAX_MB` (20 MB of workspace files, uncompressed) and `C4V_UPLOAD_MAX_FILES` (2000 entries). Paths must stay inside the workspace; only `.c4v`, `.bpmn` and `c4visual.json` are kept, as UTF-8 text | [Uploads](customization.md#uploads) |
+| BPMN files | Parsed as XML without a document type: a file that declares one is refused, and entities are never resolved | [Security notes](../architecture/overview.md#10-security-notes) |
+| Spreadsheet import | The file within `C4V_UPLOAD_MAX_MB`, also after unpacking; 1000 rows per sheet; 500 changes per import. Formulas are never evaluated and nothing in the file is run; an import only adds and changes, it never deletes | [Import guide](../model/import.md#6-what-an-import-never-does), [ADR-0032](../adr/0032-spreadsheet-import.md) |
+| Forms and interviews | 50 changes per form submit, 200 per interview; an interview answer takes up to 16,000 bytes of pasted notes and no files | [ADR-0022](../adr/0022-semantic-edit-operations.md) |
+| Git push | `C4V_GIT_MAX_PUSH_MB` (100 MB); every object is checked; the workspace files in it within the upload limits | [Limits](git-and-mirror.md#limits-the-off-switch-and-the-reverse-proxy) |
+| Compiling | Runs in worker threads beside the server: at most 30 seconds waiting and 60 seconds running, with an optional memory cap per worker (`C4V_COMPILE_WORKER_MEMORY_MB`) | [Compiling](running.md#compiling) |
+| Company logo | SVG or PNG by content, at most 200 KB, from the server's environment only | [The logo file](customization.md#the-logo-file) |
+
+Local password sign-ins and current-password checks share one operation at a time and a
+limit of 10 failures in 10 minutes per client address. New-password hashing (first sign-in,
+own change, account creation and reset) shares the same eight-waiter queue ([The local admin](sign-in.md#the-local-admin)). There is no
+limit on the number of other requests per client: see [Known limits](#known-limits). Only the
+[public demo mode](public-demo.md#limits) counts requests, those of its visitors and every
+sign-in attempt of the local admin.
+
+## Audit log
+
+Every change of a ref (a commit, a merge, a push, a new scenario or snapshot), whatever channel
+made it, is one event: who, with which API token if any, through which transport (REST, MCP,
+git, interview), which ref, the commits before and after and the changed paths. So are token
+creations and revocations, role mappings and direct roles, sign-ins and failed local sign-ins
+(one count per minute, no attempted name or address), ended sessions, local accounts
+(created, password reset, disabled, enabled, deleted, password changed; never a password),
+interview invitations, changes of the AI settings and of the interview's project briefing (the
+action and version, never its text), each „Check connection“ of the AI provider with its
+answer, redactions, each „Sync now“ of the mirror, each notification mail queued for a person
+(its kind, the proposal and the recipient, never the address or the text), each test mail and
+each change of a colour profile (its name, never its colours)
+([What it records](running.md#what-it-records), [ADR-0021](../adr/0021-one-write-path.md)).
+
+- **Who reads it:** admins only, from a login session; an API token cannot.
+- **What it leaves out:** IP addresses, file content, comment and conversation texts.
+- **Retention:** `C4V_AUDIT_RETENTION_DAYS`, 365 days by default, `0` keeps events forever
+  ([Retention](running.md#retention)).
+- **Works council:** the log records the actions of named employees. In Germany, agree on it
+  with the works council before going live
+  ([Works council](running.md#works-council-betriebsrat)).
+
+The log is a record for traceability, not a tamper-proof ledger: see
+[Known limits](#known-limits).
+
+## Backup and restore
+
+Back up the two stores as a matching pair, daily, and keep the files off the host
+([Backup and restore](backup.md)):
+
+- **The repository** as a `git bundle` with every ref. Nothing can replace it: it is the
+  architecture content.
+- **The database** as a `pg_dump`. Without it the content survives, but people's roles,
+  proposals' discussions, the audit log and running interviews are gone.
+- **`.env` and secret files** in your password safe, apart from the data.
+
+Treat the dump as sensitive: it holds names, email addresses and interview conversations until
+they are pruned. Texts that were deleted or redacted in the app stay in older backups until those
+are rotated out. The push mirror is not a backup: it has no proposals and nothing of the
+database.
+
+## Threat model
+
+The main risks, what C4visual does about each, and what stays with you.
+
+| Asset | Threat | Mitigation | Where |
+|---|---|---|---|
+| A person's access | A stolen API token or session cookie, or the guessed or passed-on password of a local account | Tokens: stored as a hash; scopes (a read or propose token never changes `main`); expiry of at most 365 days; the owner or an admin revokes it at once; a token cannot manage tokens, roles or settings; the audit log names the token on every write. Not bound to an address, no inactivity pause. Sessions: the cookie is `HttpOnly`, and with `https` also `Secure` and `__Host-`; fixed lifetime; admins end a person's sessions; a new `C4V_SESSION_SECRET` ends all. Local accounts: passwords of 12 characters and more, checked against the user name and the most common passwords, stored as scrypt hashes; the first password is generated, shown once and good only for setting the person's own; the sign-in answers a wrong password, an unknown user name and a disabled account alike; an admin resets a password or disables the account, which ends its sessions, tokens and MCP connections. No second factor: who needs one uses the company login | [API tokens](running.md#api-tokens), [Sessions](customization.md#sessions), [ADR-0024](../adr/0024-api-tokens-and-git-access.md), [ADR-0038](../adr/0038-local-accounts.md) |
+| A person's access | A leaver keeps access | Sessions and tokens keep the groups of the last sign-in, so removal at the IdP alone is not enough: the leaver steps revoke tokens, direct roles and sessions, all audited. Ending the sessions also stops the person's notification mails until they sign in again | [Leavers](sign-in.md#leavers-offboarding) |
+| Roles | A wrong or hostile group mapping, or a compromised IdP group | Mappings and direct roles change only from an admin's login session, never with a token; each change is audited; removing the last admin mapping warns; „People“ shows where each role comes from. Who controls the IdP group controls the role | [Map groups to roles](sign-in.md#map-groups-to-roles) |
+| The model | An over-privileged or careless KeyUser | Path-based scope enforced on the server for every channel; a KeyUser's change is always a proposal that an Expert reviews; the exceptions outside their folder, for form and interview operation proposals only, are their own department in a Stammdaten group's `maintainedBy` and the name, meaning, code list, other names and caveats of the fields of their department's data (never type, key, references, unit or the leading system), decided by the server from the model, never from the request | [ADR-0008](../adr/0008-roles-department-scope-oidc.md), [ADR-0026](../adr/0026-keyuser-maintained-by.md), [ADR-0041](../adr/0041-keyuser-fields-of-department-data.md) |
+| The model | A channel that skips the checks | One write path: every channel calls the same authorization, the same *no new errors* check (no override) and the same audit port; the channel is set by the endpoint, never by the client | [ADR-0021](../adr/0021-one-write-path.md) |
+| The server | A malicious upload, zip or BPMN file | Size and count limits before unpacking; paths that climb out or name `.git` are refused; only workspace text files are kept; files are parsed, never run. BPMN: no document type, no entities, no external loads. A `.c4v` file built to stop the compile (blocks nested hundreds deep, megabytes of unclosed comments) is a finding, not a crash; compiles run in workers with a time limit, and one person's compiles never take the last worker | [Uploads](customization.md#uploads), [Security notes](../architecture/overview.md#10-security-notes) |
+| The server and Excel users | A malicious spreadsheet | Own reader that inflates only within declared sizes (zip bombs), row, cell and change limits (a small file that declares millions of cells is refused), formulas never evaluated; the exported template guards cells that Excel would run as formulas | [ADR-0032](../adr/0032-spreadsheet-import.md) |
+| The repository | A hostile git push | Token and role first; the push is checked before git moves a ref and refused as a whole: only `main`, `scenario/*` and `proposal/*` take pushes, no deletes, no tags, every object checked, size limit; `main` and scenarios fast-forward only and with no new errors (a proposal branch may be force-pushed, which restarts its review; its errors are refused at the merge). The hooks come from the image, not from the repository | [What git sees and refuses](git-and-mirror.md#what-git-sees-and-refuses), [ADR-0024](../adr/0024-api-tokens-and-git-access.md) |
+| The model, other departments | Prompt injection in an interview (in an answer, pasted notes or existing names) | All such text is treated as data; the assistant's tools are fixed and checked on the server: lookups in the department's own files, drafts into that one department only, no network or shell; the person confirms the result and an Expert reviews it; free text is marked for line-by-line review | [What the assistant drafts](ai-assistant.md#what-the-assistant-drafts), [ADR-0017](../adr/0017-interview-assistant.md) |
+| People's browsers | Script injection through names, descriptions or comments | They are shown as plain text, never as HTML or links; the Content-Security-Policy forbids inline scripts and `eval`; the logo is sandboxed | [Transport, cookies and headers](#transport-cookies-and-headers) |
+| People's browsers | Clickjacking, cross-site requests, leaked addresses | `frame-ancestors 'none'`; `SameSite=Lax` cookie and an `Origin` check on every change with a session, no cookies on `/git`, origin check on `/mcp`; `Referrer-Policy: same-origin` | [Security headers](install.md#security-headers) |
+| MCP sign-in | A rogue client tricks a person into connecting it | Consent on every connection, naming the client and where the browser goes next; the browser goes to a client's address only after the person's allow or deny; PKCE; exact redirect addresses; read and propose at most; rotating refresh tokens | [ADR-0034](../adr/0034-mcp-oauth.md#threat-model) |
+| The map | It leaves through the mirror, the AI provider or mail | All off by default; the mirror's target and token, the AI key and the mail server with its login come from the server's environment only (the AI provider's address is fixed), so no admin session can point them at another host; the mirror sends no proposals and goes to one `https` repository; the AI gets one department and a catalog summary, after a data notice; a mail carries a proposal's title and the start of a comment, never model content, and goes only to people who may open the proposal | [Before you turn it on](git-and-mirror.md#before-you-turn-it-on), [AI assistant](ai-assistant.md), [Email notifications](email-notifications.md) |
+| The repository | A lost or damaged git volume | A daily `git bundle` of every ref, off the host. The database cannot rebuild it; the mirror holds `main`, scenarios and snapshots only | [Backup and restore](backup.md) |
+| Availability and the local admin | A huge model, many requests, a flood of sign-in attempts or password guessing | Compiles run in workers with time limits and an optional memory cap and never block the health check; request bodies are limited. Local password checks and hashing run one operation at a time with a short queue, and 10 failed password checks in 10 minutes per client address refuse further checks from that address (429) without locking the account; sign-ins and failed attempts are in the audit log. No other request rate limit | [Compiling](running.md#compiling), [The local admin](sign-in.md#the-local-admin) |
+
+## Hardening checklist
+
+For a production install, beyond the defaults of `compose.yaml`.
+
+**Network and TLS**
+
+- [ ] `C4V_PUBLIC_URL` is the `https` address; TLS and HSTS at the reverse proxy
+  ([Reverse proxy](install.md#reverse-proxy)).
+- [ ] The container's port stays on `127.0.0.1`, or a firewall restricts it to the proxy.
+  PostgreSQL stays unpublished.
+- [ ] No second Content-Security-Policy and no other security header at the proxy; the result
+  checked with [Check the headers](install.md#check-the-headers).
+- [ ] The install is reachable from the company network only, unless cloud MCP clients are
+  wanted.
+- [ ] `C4V_TRUST_PROXY` names the reverse proxy, so the local sign-in's limit counts per
+  browser and not for the whole install ([Reverse proxy](install.md#reverse-proxy)).
+- [ ] A rate limit at the proxy for `/oauth/register`, where C4visual has none of its own, and
+  if wanted for the local sign-in (`/api/v1/auth/login`) on top of C4visual's.
+- [ ] A company CA only where a proxy inspects TLS and the hosts cannot be exempted, mounted
+  read-only ([Behind a TLS-inspecting proxy](install.md#behind-a-tls-inspecting-proxy)).
+
+**Secrets**
+
+- [ ] `.env` readable only by the account that runs the install; `C4V_SESSION_SECRET` and
+  `POSTGRES_PASSWORD` random and long ([Install, step 2](install.md#install)).
+- [ ] The local admin with `C4V_ADMIN_PASSWORD_HASH`, not the plain password, and a long random
+  password in the password safe; or disabled once an IdP group is mapped to `admin`
+  ([The local admin](sign-in.md#the-local-admin)).
+- [ ] The mirror token and the AI key as mounted files, not in `.env`; the mirror token with
+  write access to that one repository only ([Turn it on](git-and-mirror.md#turn-it-on),
+  [Set it up](ai-assistant.md#set-it-up)).
+- [ ] An SMTP address with a login as a mounted file (`C4V_SMTP_URL_FILE`), TLS to the mail
+  server (`smtps://` or STARTTLS), and a mailbox or relay permission that may send for the one
+  sender address only
+  ([Set it up](email-notifications.md#set-it-up)).
+
+**Access**
+
+- [ ] `C4V_PUBLIC_DEMO=false` on an install that holds company data. A public demo is a separate
+  install with the bundled sample company only ([Public demo mode](public-demo.md)).
+- [ ] Few admins and Experts; IdP groups for roles protected like the roles themselves; direct
+  roles only as noted exceptions ([Direct roles](sign-in.md#direct-roles)).
+- [ ] Multi-factor sign-in enforced at the IdP: C4visual has no second factor of its own.
+- [ ] With a company login, no local accounts beside it (`C4V_LOCAL_ACCOUNTS` left at `auto`),
+  or only the few that are needed on purpose; without one, an account per person, never a shared
+  one, and leavers disabled ([Without a company login](sign-in.md#without-a-company-login)).
+- [ ] C4visual on the company's leaver checklist ([Leavers](sign-in.md#leavers-offboarding)).
+- [ ] Tokens with „Commit“ only where a client must change `main` without review, and short
+  validities ([Create a token](running.md#create-a-token)).
+- [ ] What is not used is off: `C4V_GIT_HTTP=false`
+  ([Git access on or off](customization.md#git-access-on-or-off)), `C4V_MCP_OAUTH=false`
+  ([MCP sign-in on or off](customization.md#mcp-sign-in-on-or-off)); the mirror, the AI
+  assistant and mail stay off until decided.
+- [ ] A session lifetime that fits shared computers (`C4V_SESSION_TTL_HOURS`).
+
+**Host and container**
+
+- [ ] `compose.yaml`'s settings kept: unprivileged user, read-only root file system, all
+  capabilities dropped, `no-new-privileges` ([Hardening](running.md#hardening)).
+- [ ] Resource limits: `compose.yaml` sets none. Give both services a CPU and a memory limit in
+  an override, and fit `C4V_COMPILE_WORKERS` and `C4V_COMPILE_WORKER_MEMORY_MB` to them
+  ([Sizing](install.md#sizing)).
+- [ ] The database dedicated to C4visual. In the reference deployment its one user owns the
+  database and is the superuser of that PostgreSQL, which only the app container reaches. The
+  server itself needs no superuser right: it creates its own tables at startup and uses no
+  extension. An external PostgreSQL with a restricted user is untested.
+- [ ] Disk encryption on the host for the volumes and for the backups.
+
+**Operations**
+
+- [ ] Daily backups of the matching pair, outside the checkout/build context and off the host, access-restricted; a restore tried once
+  ([Backup and restore](backup.md)).
+- [ ] Upgrades at least monthly, within a week of a security fix, and a monthly rebuild without
+  the layer cache ([Upgrade](install.md#upgrade)). The project pins the base images by
+  digest, rebuilds the image every week and scans it for known vulnerabilities; a fixable high
+  or critical one fails that run.
+- [ ] Alerts on the log lines named in [Logs](running.md#logs) and a monitor on
+  [the health check](running.md#health).
+- [ ] The audit log's retention and purpose agreed with the works council
+  ([Works council](running.md#works-council-betriebsrat)).
+- [ ] Before the AI assistant: data protection and works council, and a spending limit at the
+  provider ([Before you switch it on](ai-assistant.md#before-you-switch-it-on)).
+- [ ] Before the mirror: the external repository restricted to people who may see the whole map
+  ([Before you turn it on](git-and-mirror.md#before-you-turn-it-on)).
+- [ ] Before mail: data protection and works council, and the leaver steps in use, because a
+  person with a role gets mails without signing in
+  ([Before you turn it on](email-notifications.md#before-you-turn-it-on)).
+
+## Reporting a vulnerability
+
+Report a vulnerability privately, never in a public issue: the
+[security policy](../../SECURITY.md#reporting-a-vulnerability) says how, what to include and
+which versions receive fixes.
+
+## Known limits
+
+What C4visual does not do today. Plan around these.
+
+- **One instance.** Exactly one application container per install; no clustering or failover.
+  Kubernetes, an external PostgreSQL and a native arm64 host are untested; arm64 was tried under
+  emulation only ([Platforms](install.md#platforms)).
+- **No read restriction by department, no field-level permissions.** Everyone with a role reads
+  the whole model, every scenario and every proposal. Who must not see the map gets no role.
+- **No second factor of its own.** Multi-factor sign-in comes from your IdP. The local admin
+  and local accounts are a password only.
+- **Local accounts are basic on purpose.** No self-registration (an admin creates them), no
+  second factor, no reset by email (an admin resets), no password expiry. They are for a company
+  without an identity provider; where one exists, use it.
+- **No rate limiting beyond the local sign-in.** Local password sign-in and current-password checks are limited (10
+  failed attempts in 10 minutes per client address, one password check at a time) and has no
+  account lockout. API requests and `/oauth/register` are not counted or slowed. Limit at the
+  proxy. Only the public demo mode has further limits of its own.
+- **No encryption at rest.** The repository, the database and the backups are as protected as
+  the host's disks and the files' access rights.
+- **No review rule for Experts.** An Expert or admin commits to `main` directly; a switch that
+  forces proposals for everyone does not exist.
+- **Groups refresh only at sign-in.** A change at the IdP reaches open sessions and tokens
+  after the next sign-in, or when an admin ends the sessions and revokes the tokens. There is no
+  SCIM and no back-channel logout. With mail configured, a person removed at the IdP also keeps
+  getting notification mails until an admin ends their sessions or removes their role.
+- **Mails cannot be taken back.** A redaction or a deleted comment does not reach a mail that
+  was already sent, and mail to a server without TLS (an `smtp://` address without a login,
+  when the server offers no STARTTLS) travels unencrypted.
+- **Tokens** have no inactivity pause and are not bound to an address.
+- **The audit log is not tamper-proof.** It lives in PostgreSQL: whoever administers the
+  database can change it. If an event cannot be stored, the change it records still stands and
+  the server logs an error. Deletes of comments on open proposals are not recorded.
+- **Git keeps everything.** History, commit messages and authors' names cannot be redacted
+  ([Git keeps its history](running.md#git-keeps-its-history)), and the app has no action that
+  deletes a person's record from the database.
+- **`/mcp` has no off switch.** `C4V_MCP_OAUTH=false` turns off MCP sign-in; API tokens keep
+  working there. To close the endpoint, refuse `/mcp` at the proxy.
+- **One AI provider.** The assistant talks to Anthropic's API with your key; a company cloud
+  contract (Amazon Bedrock, Microsoft Foundry) is not supported.
+- **No release artefacts yet.** There is no published or signed image and no software bill of
+  materials: the image is built from source ([Install](install.md#install)). Until the first
+  release tag, only `main` receives security fixes ([security policy](../../SECURITY.md)).

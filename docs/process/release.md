@@ -1,0 +1,208 @@
+# Preparing and publishing a release
+
+> **For contributors:** an internal project record. User docs start at the [docs index](../README.md).
+
+The source workflow is [release.yml](../../.github/workflows/release.yml). This page prepares a release; it does not select the first version/date, create a
+tag, publish anything, change repository visibility/settings or activate an identity trust.
+The owner makes those release-day decisions. Its jobs, like CI's, take their runners from the
+repository variable `CI_RUNNER` ([ADR-0020](../adr/0020-self-hosted-ci-runners.md), update
+2026-12-01): the self-hosted runners in the private repository, GitHub-hosted runners in the
+public repository `c4visual/c4visual`, which publishes `ghcr.io/c4visual/c4visual`.
+
+## Rehearse without publishing
+
+After this workflow is on `main`, and after its source review and normal CI, run **Release → Run
+workflow** on the release candidate commit. Manual dispatch is always a dry run, even with an
+existing `v*` tag selected. There is no publish input. It never runs registry login, a push,
+release creation, a signing command or an OIDC identity-token request.
+
+The workflow keeps `release-preparation` for seven days:
+
+- the actual multi-architecture OCI archive (`linux/amd64`, `linux/arm64`), with BuildKit's SBOM
+  and build provenance attestations; ordinary Docker `--load` would discard those attestations;
+- a checked image proof (both architectures, canonical version/full-commit OCI labels and both
+  attestations), plus the image index digest and OCI archive checksum. The OCI export receives
+  the same metadata-derived image reference as the future publisher: lowercase repository and
+  the existing encoded image tag. Naming the archive does not push an image or create a Git tag.
+  BuildKit uses this name to generate native in-toto subjects; the runtime inspector requires
+  every SPDX/SLSA statement's nonempty subject list to match its exact target-platform image
+  digest. Outer OCI annotations alone do not satisfy this portable-verification gate;
+- a CycloneDX image SBOM per architecture, with both Debian and bundled npm packages visible;
+  fixable HIGH/CRITICAL findings fail the rehearsal; the scanner is the pinned weekly Trivy.
+  A pinned Apache-2.0 Skopeo tool container materializes a single-platform Docker-save archive
+  for each scan. Its sole configuration hash and architecture must match the original OCI
+  platform descriptor before Trivy sees it: Trivy 0.76.1 cannot read the direct OCI tar, and its
+  OCI-directory reader would otherwise pick the first image. Tools use `docker cp` across DinD;
+  no runner package/service change or registry login occurs in this preparation;
+- `c4visual.mjs`, its notices and npm inventory; the `.vsix` and its inventory (also inside the
+  package), the image notices, MIT license, build metadata, notes and `SHA256SUMS`.
+
+Download and retain these inputs and the run URL/head for review before any real publication.
+The CLI and `.vsix` inventories use their actual bundled module sets. The image embeds
+`/app/c4visual.cdx.json` from the same production package records as its notices, so a customer's
+scanner can see inlined npm code. This npm inventory complements the scanner-generated full
+image inventories; it does not pretend to be a Debian package list or a transitive dependency graph.
+
+Every tool on this path is pinned: each action in `release.yml` by its commit SHA with a
+version comment (Dependabot's `github-actions` entry keeps both current), the privileged QEMU
+emulator image (`tonistiigi/binfmt`) and BuildKit (`moby/buildkit`, which writes the SBOM and
+provenance) by version and digest, bumped by hand since Dependabot does not read action inputs,
+and Skopeo and Trivy by the digests of their Dockerfiles (`scripts/base-images.test.mjs`).
+Skopeo uses its `-immutable` tag (`v<version>-immutable`): quay.io re-pushes the plain version tag
+and then drops the old digest, which broke the dry run once (`not found`). If a pinned digest
+vanishes anyway, repin by hand: `docker buildx imagetools inspect quay.io/skopeo/stable:<tag>`,
+copy the index digest into `.github/skopeo/Dockerfile` and run `scripts/base-images.test.mjs`.
+Dependabot's `docker` entry covers `/.github/skopeo` weekly.
+
+A passing focused test is source evidence. It does not replace a real green dry-run workflow,
+and the dry run does not replace the release-candidate rehearsal of step 5 below: no dry run
+reaches the publisher's write steps. If the dry run fails, fix the demonstrated failure and rehearse the new commit; do not publish a
+partial result, suppress the finding or increase a budget to make it pass.
+
+## Ordered release-day checklist
+
+1. **Owner decisions and public-repository prerequisites, before the first tag, release candidate
+   included.** Select the first release version and date. The supported-release policy is in
+   [SECURITY.md](../../SECURITY.md): the latest release only. Decide whether this
+   is a public release: keyless signing sends the repository/workflow identity and artifact
+   digest to Sigstore's public transparency infrastructure. Before making the repository public,
+   check that every workflow job, including Images and Release, has a green run on hosted runners
+   (they run there wherever `CI_RUNNER` is unset), and set up private vulnerability reporting,
+   fork-workflow approval and the owner's account privacy setting. These are owner actions, not
+   side effects of a rehearsal.
+2. **Version and notes.** The root `package.json` version is canonical. Use its version
+   consistently in package manifests and the `.vsix`; keep the version consistency tests green.
+   Add the real `## [x.y.z] - YYYY-MM-DD` section to [CHANGELOG.md](../../CHANGELOG.md), with upgrade
+   steps and language compatibility notes. A tag must be exactly `v<root-version>`; placeholder
+   `0.0.0`, mismatches and empty notes are refused. Numeric prerelease identifiers obey SemVer
+   (no leading zeroes). A valid `+build` suffix remains in the canonical version/Git tag/labels;
+   only the derived Docker tag encodes `+` as `_`, since registries do not permit `+` in tags.
+   GitHub prerelease status is derived only from a prerelease suffix in the owner-chosen version;
+   build metadata alone does not mark a release as a prerelease.
+   `C4V_VERSION` is the canonical version and
+   `C4V_COMMIT` is the full release commit SHA, supplied as image build arguments. Neither an
+   ad-hoc environment label nor a tag changes the source version independently.
+3. **Review the release commit.** Require all four normal CI jobs on that exact commit, including
+   Docker smoke and E2E; no missing check counts as success. Run the existing **Images** workflow
+   on that commit and require its actual Trivy scan job green. The no-cache image build applies
+   Debian security updates even when the Node base digest has not been refreshed. Review the
+   per-architecture rehearsal scan as well; it deliberately catches previously invisible npm CVEs.
+4. **Rehearse the final commit.** Complete the manual Release dry run above. Verify `SHA256SUMS`,
+   both architecture inventories, labels and image attestations. Keep the actual logs/artifacts.
+   The release preflight checks version/notes and the exact CI/Images run jobs before any write.
+5. **Rehearse publication once with a release candidate (before the first non-prerelease version
+   only).** The manual dry run cannot reach the publisher, so its write steps (GHCR token and
+   absence probe, Skopeo login and copy, Cosign keyless signing, `gh release create
+   --verify-tag`) first run against the real services here. Once step 1 is settled (the
+   public-release decision), run steps 2–4, 6 and 7 once with a prerelease
+   version, for example `0.9.0-rc.1`:
+   - set that version in the root `package.json` and give it its own
+     `## [0.9.0-rc.1] - YYYY-MM-DD` section in [CHANGELOG.md](../../CHANGELOG.md);
+   - push `v0.9.0-rc.1`, which publishes as a GitHub prerelease;
+   - check the GHCR image (both architectures, the remote index digest), `cosign verify`,
+     `cosign verify-blob` on `SHA256SUMS` and the release assets, as in
+     [Verify what was published](#verify-what-was-published), and the package's visibility and
+     anonymous pull of step 7.
+
+   Keep the rc tag, its image and its prerelease; never delete, move or reuse them. If the rc fails
+   after the copy, follow [Failed or withdrawn release](#failed-or-withdrawn-release) and try again
+   with `-rc.2`. Record the run URL. Only then pick the final version.
+6. **Owner creates the tag.** Only now create the agreed `v*` tag on that reviewed commit and push
+   it. This starts full CI and the release workflow. The release builds/validates its actual OCI
+   and assets again, then the isolated publishing job rechecks the gates and hashes before it
+   obtains registry credentials or requests a signature. A pre-existing GitHub release is refused
+   before publication. The final publisher's existing `contents: write` token also lists releases,
+   including pending drafts and prereleases, through every page to an explicit empty page. A
+   matching tag, malformed response, repeated entry or incomplete pagination stops publication;
+   the build job keeps read-only permissions and does not claim draft visibility. Immediately
+   before copying, the publisher also refuses an existing registry
+   version tag, including a previous publication that got as far as the tag. GitHub absence requires the authenticated
+   list to reach an empty page; registry absence requires a protocol-defined not-found response.
+   Authentication, network, redirect, malformed and unknown
+   responses fail closed. No clobber or replacement retry exists. Manual dispatch cannot reach
+   that job. Per-tag workflow concurrency serializes this workflow's writes; do not publish the
+   same version from another process or service. Absence follows the
+   [GitHub release endpoint](https://docs.github.com/en/rest/releases/releases#get-a-release-by-tag-name),
+   the publisher's authenticated [draft-aware listing](https://docs.github.com/en/rest/releases/releases#list-releases),
+   and [Registry V2 error codes](https://distribution.github.io/distribution/spec/api/#errors),
+   not a generic command failure.
+7. **Verify publication.** The publishing job works in this order: it copies the same
+   checked OCI archive with all manifests and preserved digests to
+   `ghcr.io/c4visual/c4visual@<IMAGE-DIGEST>`, by digest and without a tag, and compares the
+   remote index digest; it signs that digest and `SHA256SUMS`; only then it adds the version tag
+   (`ghcr.io/c4visual/c4visual:<version>`, a copy of the digest, compared again), and it creates
+   the GitHub release with the assets last. The signed assets stay in the run's
+   `release-publication` artifact for 30 days.
+   BuildKit image provenance is attached to the image; CLI/VSIX bytes and their inventories are
+   covered by the signed checksum manifest. `BUILD-METADATA.json` identifies the source commit;
+   it is metadata, not a separate SLSA attestation for those executable files. There is no
+   Marketplace/Open VSX/npm publication. The dry run exercises none of these external writes.
+
+   The first copy creates the `c4visual` container package on GHCR, and a package can start
+   private (for one first published while the repository is private, for example). Before any
+   doc points to the image, open the package settings on GitHub, check that the package is linked
+   to the repository and set its visibility to **Public**. Then check an anonymous pull on both
+   architectures:
+
+   ```sh
+   docker logout ghcr.io
+   docker pull --platform linux/amd64 ghcr.io/c4visual/c4visual:<version>
+   docker pull --platform linux/arm64 ghcr.io/c4visual/c4visual:<version>
+   ```
+8. **Rollout and announce.** Once the anonymous pull of step 7 works, check the running
+   version/commit, CLI `--version` and installed `.vsix`. Verify the signed checksums and image
+   identity as below. Only after an actual image exists, update the reference deployment,
+   quick-start and admin/Expert download instructions to pull/install the published version;
+  keep source-build instructions available. Update the support table. Change
+   [workflow.md](workflow.md) step 5, [CONTRIBUTING.md](../../CONTRIBUTING.md) and the root
+   `CLAUDE.md` to owner-reviewed merges **with the first release tag**, as already decided; the
+   preparation does not change today's merge policy. Then announce the tested release.
+
+## Verify what was published
+
+Use the exact release tag and image digest from the release inputs. With the downloaded assets:
+
+```sh
+sha256sum --check SHA256SUMS
+cosign verify-blob --bundle SHA256SUMS.sigstore.json \
+  --certificate-identity "https://github.com/c4visual/c4visual/.github/workflows/release.yml@refs/tags/v<VERSION>" \
+  --certificate-oidc-issuer "https://token.actions.githubusercontent.com" SHA256SUMS
+cosign verify \
+  --certificate-identity "https://github.com/c4visual/c4visual/.github/workflows/release.yml@refs/tags/v<VERSION>" \
+  --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+  ghcr.io/c4visual/c4visual@<IMAGE-DIGEST>
+```
+
+Do not substitute a broad identity regex or skip transparency verification. [GitHub's artifact
+attestations](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations)
+require an Enterprise Cloud plan for private repositories; this preparation uses
+BuildKit provenance and prepares tag-only Cosign signing rather than assuming that entitlement.
+The commands and limitations follow [Docker's attestation guide](https://docs.docker.com/build/ci/github-actions/attestations/),
+[Trivy's image SBOM documentation](https://trivy.dev/docs/latest/target/container_image/#sbom)
+and [Sigstore's blob signing guide](https://docs.sigstore.dev/cosign/signing/signing_with_blobs/).
+No signing service is contacted during a manual rehearsal.
+
+## Failed or withdrawn release
+
+A failed preparation/pre-publication gate starts no external publication. The publishing job's
+log shows the last stage it reached; an external registry/release operation cannot be an atomic
+transaction, so stop, inspect the exact digest and report what was written before retrying:
+
+- **Before the version tag** (the copy by digest, the remote digest check, `cosign sign` or
+  `cosign sign-blob` failed, for example during a Sigstore or OIDC outage): the registry holds at
+  most an untagged image under its digest, perhaps with a signature, and no version tag or
+  release. The absence checks still pass, so re-run the failed publishing job once the cause is
+  gone; it copies the same digest again (no change) and signs it again.
+- **After the version tag** (only `gh release create` failed): a rerun is refused, since the tag
+  now exists. Download the run's `release-publication` artifact. It holds the folder `assets/`
+  (the release assets, `SHA256SUMS`, its signature bundle and `RELEASE-NOTES.md`) and, beside it,
+  `remote-index-publication-copy.json` and `remote-index-publication-tag.json`, the publisher's
+  registry checks, which are not release assets. Run every command inside `assets/`: `cd assets`,
+  then `sha256sum --check SHA256SUMS` and `cosign verify-blob` as in
+  [Verify what was published](#verify-what-was-published), and create the release by hand from
+  those exact files: `gh release create v<VERSION> * --verify-tag --title "C4visual <VERSION>"
+  --notes-file RELEASE-NOTES.md` (add `--prerelease` for a prerelease version).
+
+Never overwrite a version tag. If a published version is bad, the owner withdraws its GitHub release, clearly warns
+users and publishes a new fixed patch version. Never move or reuse a release tag. Revoke a leaked
+credential separately; deleting a release does not undo an image pull or remove transparency logs.

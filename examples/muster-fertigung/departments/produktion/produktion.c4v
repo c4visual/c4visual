@@ -1,0 +1,55 @@
+department produktion "Produktion" {
+  description "Teilefertigung (Werk B) und Montage (Werk A)"
+  partOf geschaeftsfuehrung
+  sites werk_a, werk_b
+
+  role fertigungsplaner "Fertigungsplaner/in" {
+    count 3
+    uses erp.pps, mes, schichtplan
+  }
+  role maschinenbediener "Maschinenbediener/in" {
+    count 85
+    uses mes, bde_werk_a
+  }
+
+  // Expected finding C4V-LOC-001 (shadow IT).
+  local system schichtplan "Schichtplan.xlsx" {
+    description "Schichtplanung je Halle, gepflegt von der Fertigungsplanung"
+    category spreadsheet
+  }
+
+  process plan_to_produce "Plan-to-Produce" {
+    category core
+    capabilities produktionsplanung, fertigungssteuerung, bde_mde
+
+    step planen "Fertigungsauftrag einplanen" {
+      system erp.pps
+      reads material, arbeitsplan, stueckliste
+      writes fertigungsauftrag
+      role fertigungsplaner
+    }
+    step feinplanung "Feinplanung und Reihenfolge" {
+      system mes
+      reads fertigungsauftrag
+      role fertigungsplaner
+    }
+    step fertigen "Fertigen und Rückmelden" {
+      system mes
+      writes rueckmeldung
+      via edge_mes, bde_mes
+      role maschinenbediener
+    }
+    step abschliessen "Auftrag im ERP abschließen" {
+      system erp.pps
+      reads rueckmeldung
+      role fertigungsplaner
+    }
+  }
+
+  // A report built in Excel. Expected finding C4V-KPI-010: it runs on the local system above.
+  report schichtbericht "Schichtbericht" {
+    system schichtplan
+    recipients fertigungsplaner, geschaeftsfuehrung
+    trigger schedule "wöchentlich"
+  }
+}

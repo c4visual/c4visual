@@ -1,0 +1,65 @@
+// Business capability map (L1 → L2). Capability ids are global, without dot paths.
+
+capability markt_kunde "Markt & Kunde" {
+  capability leadmanagement "Lead-Management" { properties { criticality "mittel" } }
+  capability kampagnen "Kampagnen und Messen" { properties { criticality "niedrig" } }
+  capability kundenbetreuung "Kundenbetreuung"
+  capability angebotserstellung "Angebotserstellung" { properties { criticality "hoch" } }
+  capability produktkonfiguration "Produktkonfiguration und Kalkulation" { properties { criticality "hoch" } }
+  capability auftragsabwicklung "Auftragsabwicklung" { properties { criticality "hoch" } }
+  capability projektmanagement "Serienprojekte und Abrufplanung"
+}
+
+capability entwicklung "Entwicklung & Konstruktion" {
+  capability produktentwicklung "Mechanische Konstruktion"
+  capability elektrokonstruktion "Elektrokonstruktion"
+  capability aenderungswesen "Änderungswesen"
+  capability technische_dokumentation "Technische Dokumentation" { properties { criticality "niedrig" } }
+}
+
+capability supply_chain "Supply Chain" {
+  capability beschaffung "Beschaffung"
+  capability lieferantenmanagement "Lieferantenmanagement"
+  capability bestandsfuehrung "Bestandsführung" { properties { criticality "mittel" } }
+  capability versandabwicklung "Versandabwicklung"
+  capability exportabwicklung "Zoll und Export" { properties { criticality "mittel" } }
+}
+
+capability fertigung "Produktion" {
+  capability produktionsplanung "Produktionsplanung"
+  capability nc_programmierung "NC-Programmierung"
+  capability fertigungssteuerung "Fertigungssteuerung" { properties { criticality "hoch" } }
+  capability bde_mde "Betriebs- und Maschinendatenerfassung"
+  capability betriebsmittel "Werkzeuge und Betriebsmittel"
+  // A gap: maintenance is planned on paper, no system supports it.
+  capability instandhaltung "Instandhaltung" { properties { criticality "mittel" } }
+}
+
+capability qualitaet "Qualität" {
+  // A gap: inspections are documented on paper, no system supports them.
+  capability qualitaetspruefung "Qualitätsprüfung" { properties { criticality "hoch" } }
+  capability endpruefung "Endprüfung am Prüfstand"
+  capability reklamationsmanagement "Reklamationsmanagement" { properties { criticality "mittel" } }
+  capability auditmanagement "Audits und Maßnahmen"
+}
+
+capability service "Service" {
+  capability ersatzteilverkauf "Ersatzteilverkauf" { properties { criticality "mittel" } }
+  capability serviceeinsatz "Serviceeinsatz und Wartung" { properties { criticality "hoch" } }
+  capability fernservice "Fernservice"
+}
+
+capability finanzen_verwaltung "Finanzen & Verwaltung" {
+  capability finanzbuchhaltung "Finanzbuchhaltung"
+  capability forderungsmanagement "Forderungsmanagement"
+  capability zahlungsverkehr "Zahlungsverkehr"
+  capability berichtswesen "Controlling und Berichtswesen"
+  capability personalmanagement "Personalmanagement"
+  capability entgeltabrechnung "Entgeltabrechnung"
+  capability archivierung "Dokumentenarchivierung" { properties { criticality "niedrig" } }
+  capability it_betrieb "IT-Betrieb und Benutzerverwaltung"
+}
+
+// The values of `criticality` from lowest to highest: the heatmap grades its tiles by this order,
+// and a value outside it would be C4V-VAL-003.
+propertyScale criticality "niedrig", "mittel", "hoch"

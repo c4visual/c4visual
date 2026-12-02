@@ -1,0 +1,232 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Zahlungseingang überwachen und mahnen, Muster Antriebstechnik GmbH (fictional example).
+     Plain BPMN 2.0 without extensions. Systems and data are linked in ../finanzen.c4v
+     (process mahnwesen) by element id. -->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  id="Definitions_Mahnwesen"
+                  targetNamespace="urn:c4visual:example:demo-company">
+  <bpmn:collaboration id="Collaboration_Mahnwesen">
+    <bpmn:participant id="Participant_Mahnwesen" name="Zahlungseingang überwachen und mahnen" processRef="Process_Mahnwesen" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_Mahnwesen" name="Zahlungseingang überwachen und mahnen" isExecutable="false">
+    <bpmn:laneSet id="LaneSet_Mahnwesen">
+      <bpmn:lane id="Lane_Debitoren" name="Debitorenbuchhalter/in">
+        <bpmn:flowNodeRef>StartEvent_Taeglich</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Kontoauszug</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Ausgleichen</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_Ueberfaellig</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>EndEvent_Ausgeglichen</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Mahnvorschlag</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Mahnen</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>EndEvent_Gemahnt</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Innendienst" name="Vertriebsinnendienst">
+        <bpmn:flowNodeRef>Task_Klaeren</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_Zusage</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_Zusage_Ende</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Finanzleitung" name="Finanzleitung">
+        <bpmn:flowNodeRef>Task_Sperren</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="StartEvent_Taeglich" name="Täglich">
+      <bpmn:outgoing>Flow_1</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="StartEvent_Taeglich_Timer" />
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="Task_Kontoauszug" name="Kontoauszüge abrufen">
+      <bpmn:incoming>Flow_1</bpmn:incoming>
+      <bpmn:outgoing>Flow_2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="Task_Ausgleichen" name="Zahlungen den offenen Posten zuordnen">
+      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:outgoing>Flow_3</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Gateway_Ueberfaellig" name="Posten überfällig?">
+      <bpmn:incoming>Flow_3</bpmn:incoming>
+      <bpmn:outgoing>Flow_4</bpmn:outgoing>
+      <bpmn:outgoing>Flow_5</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="EndEvent_Ausgeglichen" name="Posten ausgeglichen">
+      <bpmn:incoming>Flow_4</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:userTask id="Task_Mahnvorschlag" name="Mahnvorschlag erstellen">
+      <bpmn:incoming>Flow_5</bpmn:incoming>
+      <bpmn:outgoing>Flow_6</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:manualTask id="Task_Klaeren" name="Überfällige Posten mit dem Kunden klären">
+      <bpmn:incoming>Flow_6</bpmn:incoming>
+      <bpmn:outgoing>Flow_7</bpmn:outgoing>
+    </bpmn:manualTask>
+    <bpmn:exclusiveGateway id="Gateway_Zusage" name="Zahlung zugesagt?">
+      <bpmn:incoming>Flow_7</bpmn:incoming>
+      <bpmn:outgoing>Flow_8</bpmn:outgoing>
+      <bpmn:outgoing>Flow_9</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="Task_Sperren" name="Kunden sperren und Inkasso prüfen">
+      <bpmn:incoming>Flow_8</bpmn:incoming>
+      <bpmn:outgoing>Flow_10</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Gateway_Zusage_Ende">
+      <bpmn:incoming>Flow_9</bpmn:incoming>
+      <bpmn:incoming>Flow_10</bpmn:incoming>
+      <bpmn:outgoing>Flow_11</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:sendTask id="Task_Mahnen" name="Mahnung versenden">
+      <bpmn:incoming>Flow_11</bpmn:incoming>
+      <bpmn:outgoing>Flow_12</bpmn:outgoing>
+    </bpmn:sendTask>
+    <bpmn:endEvent id="EndEvent_Gemahnt" name="Mahnung versendet">
+      <bpmn:incoming>Flow_12</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="StartEvent_Taeglich" targetRef="Task_Kontoauszug" />
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="Task_Kontoauszug" targetRef="Task_Ausgleichen" />
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Task_Ausgleichen" targetRef="Gateway_Ueberfaellig" />
+    <bpmn:sequenceFlow id="Flow_4" name="Nein" sourceRef="Gateway_Ueberfaellig" targetRef="EndEvent_Ausgeglichen" />
+    <bpmn:sequenceFlow id="Flow_5" name="Ja" sourceRef="Gateway_Ueberfaellig" targetRef="Task_Mahnvorschlag" />
+    <bpmn:sequenceFlow id="Flow_6" sourceRef="Task_Mahnvorschlag" targetRef="Task_Klaeren" />
+    <bpmn:sequenceFlow id="Flow_7" sourceRef="Task_Klaeren" targetRef="Gateway_Zusage" />
+    <bpmn:sequenceFlow id="Flow_8" name="Nein" sourceRef="Gateway_Zusage" targetRef="Task_Sperren" />
+    <bpmn:sequenceFlow id="Flow_9" name="Ja" sourceRef="Gateway_Zusage" targetRef="Gateway_Zusage_Ende" />
+    <bpmn:sequenceFlow id="Flow_10" sourceRef="Task_Sperren" targetRef="Gateway_Zusage_Ende" />
+    <bpmn:sequenceFlow id="Flow_11" sourceRef="Gateway_Zusage_Ende" targetRef="Task_Mahnen" />
+    <bpmn:sequenceFlow id="Flow_12" sourceRef="Task_Mahnen" targetRef="EndEvent_Gemahnt" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_Mahnwesen">
+    <bpmndi:BPMNPlane id="BPMNPlane_Mahnwesen" bpmnElement="Collaboration_Mahnwesen">
+      <bpmndi:BPMNShape id="Participant_Mahnwesen_di" bpmnElement="Participant_Mahnwesen" isHorizontal="true">
+        <dc:Bounds x="160" y="60" width="2005" height="610" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Debitoren_di" bpmnElement="Lane_Debitoren" isHorizontal="true">
+        <dc:Bounds x="190" y="60" width="1975" height="240" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Innendienst_di" bpmnElement="Lane_Innendienst" isHorizontal="true">
+        <dc:Bounds x="190" y="300" width="1975" height="240" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Finanzleitung_di" bpmnElement="Lane_Finanzleitung" isHorizontal="true">
+        <dc:Bounds x="190" y="540" width="1975" height="130" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="StartEvent_Taeglich_di" bpmnElement="StartEvent_Taeglich">
+        <dc:Bounds x="287" y="107" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="250" y="149" width="110" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Kontoauszug_di" bpmnElement="Task_Kontoauszug">
+        <dc:Bounds x="415" y="85" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Ausgleichen_di" bpmnElement="Task_Ausgleichen">
+        <dc:Bounds x="590" y="85" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_Ueberfaellig_di" bpmnElement="Gateway_Ueberfaellig" isMarkerVisible="true">
+        <dc:Bounds x="805" y="100" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="775" y="60" width="110" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_Ausgeglichen_di" bpmnElement="EndEvent_Ausgeglichen">
+        <dc:Bounds x="987" y="212" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="950" y="254" width="110" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Mahnvorschlag_di" bpmnElement="Task_Mahnvorschlag">
+        <dc:Bounds x="940" y="85" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Klaeren_di" bpmnElement="Task_Klaeren">
+        <dc:Bounds x="1115" y="325" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_Zusage_di" bpmnElement="Gateway_Zusage" isMarkerVisible="true">
+        <dc:Bounds x="1330" y="340" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1300" y="300" width="110" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Sperren_di" bpmnElement="Task_Sperren">
+        <dc:Bounds x="1465" y="565" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_Zusage_Ende_di" bpmnElement="Gateway_Zusage_Ende" isMarkerVisible="true">
+        <dc:Bounds x="1680" y="340" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Mahnen_di" bpmnElement="Task_Mahnen">
+        <dc:Bounds x="1815" y="85" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_Gemahnt_di" bpmnElement="EndEvent_Gemahnt">
+        <dc:Bounds x="2037" y="107" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2000" y="149" width="110" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
+        <di:waypoint x="323" y="125" />
+        <di:waypoint x="415" y="125" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
+        <di:waypoint x="545" y="125" />
+        <di:waypoint x="590" y="125" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
+        <di:waypoint x="720" y="125" />
+        <di:waypoint x="805" y="125" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
+        <di:waypoint x="830" y="150" />
+        <di:waypoint x="830" y="230" />
+        <di:waypoint x="987" y="230" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="836" y="180" width="30" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
+        <di:waypoint x="855" y="125" />
+        <di:waypoint x="940" y="125" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="883" y="103" width="30" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
+        <di:waypoint x="1070" y="125" />
+        <di:waypoint x="1093" y="125" />
+        <di:waypoint x="1093" y="365" />
+        <di:waypoint x="1115" y="365" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
+        <di:waypoint x="1245" y="365" />
+        <di:waypoint x="1330" y="365" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
+        <di:waypoint x="1355" y="390" />
+        <di:waypoint x="1355" y="605" />
+        <di:waypoint x="1465" y="605" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1361" y="488" width="30" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9">
+        <di:waypoint x="1355" y="390" />
+        <di:waypoint x="1355" y="450" />
+        <di:waypoint x="1705" y="450" />
+        <di:waypoint x="1705" y="390" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1361" y="410" width="30" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_10_di" bpmnElement="Flow_10">
+        <di:waypoint x="1595" y="605" />
+        <di:waypoint x="1705" y="605" />
+        <di:waypoint x="1705" y="390" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_11_di" bpmnElement="Flow_11">
+        <di:waypoint x="1705" y="340" />
+        <di:waypoint x="1705" y="125" />
+        <di:waypoint x="1815" y="125" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_12_di" bpmnElement="Flow_12">
+        <di:waypoint x="1945" y="125" />
+        <di:waypoint x="2037" y="125" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

@@ -1,0 +1,180 @@
+# E-Mail-Benachrichtigungen
+
+<p class="lead">Teilen Sie Menschen per E-Mail mit, dass ein Änderungsvorschlag auf sie wartet: was an wen geht, die SMTP-Einrichtung, die Testmail und die Statusseite.</p>
+
+Wer prüft, erfährt von einem neuen Vorschlag, wer ihn verfasst hat, von einer Rückfrage, einem
+Kommentar, der Übernahme oder der Ablehnung ([ADR-0036](../../adr/0036-email-notifications.md)).
+Die Funktion ist **aus**, bis Sie Ihren SMTP-Server in der Umgebung angeben. Logs, Protokoll und
+personenbezogene Daten stehen unter [C4visual betreiben](running.md).
+
+Bezeichnungen in `„…“` stehen so, wie die deutsche Oberfläche sie zeigt.
+
+## Was an wen geht
+
+Eine E-Mail geht an die Adresse, die die Anmeldung einer Person mitgebracht hat (der `email`-Claim
+Ihres Identity Providers), oder, bei einem [lokalen Konto](sign-in.md#ohne-firmen-login),
+an die Adresse, die ein Administrator beim Anlegen eingetragen hat (ein Konto ohne Adresse bekommt
+keine E-Mail). Der lokale Administrator hat keine Adresse und bekommt keine E-Mail.
+
+| Was geschehen ist | Wer eine E-Mail bekommt |
+|---|---|
+| Ein neuer Vorschlag (aus der App, von einem MCP-Client, über git-Push oder aus einem Interview) | jeder Experte und Administrator, nicht der Verfasser |
+| Ein Experte hat einen Kommentar als Rückfrage markiert („Als Rückfrage markieren“) | der Verfasser des Vorschlags |
+| Jemand anderes hat kommentiert | der Verfasser |
+| Der Verfasser hat geantwortet | alle, die zu diesem Vorschlag eine Rückfrage gestellt haben |
+| Der Vorschlag wurde übernommen oder abgelehnt | der Verfasser |
+| Ein Experte hat den Vorschlag auf den aktuellen Stand gebracht (eine Aktualisierung) | der Verfasser |
+
+- **Nie über die eigene Aktion**, und nur an Personen, die den Vorschlag öffnen dürfen: Ihre Rolle
+  wird geprüft, wenn die E-Mail in die Warteschlange kommt, und noch einmal beim Versand. Eine
+  Prüfanfrage geht außerdem nur hinaus, solange die Person noch Experte oder Administrator und der
+  Vorschlag noch offen ist.
+- **Eine E-Mail pro Person und Vorschlag in 10 Minuten.** Alles, was innerhalb von 10 Minuten an
+  einem Vorschlag geschieht, kommt als eine E-Mail an, 10 Minuten nach dem ersten Ereignis. Eine
+  Rückfrage mit drei Kommentaren ist eine E-Mail, nicht drei.
+- **Eine E-Mail enthält**, wer was getan hat, Nummer und Titel des Vorschlags, die ersten 200
+  Zeichen des betreffenden Kommentars, einen Link zum Vorschlag und eine Fußzeile, die sagt, warum
+  die Person sie bekommt und wo sie sie abschaltet. Sie enthält keine Architekturinhalte, keinen
+  Diff und keine Ablehnungsbegründung. Reiner Text mit einem einfachen HTML-Teil, in der Sprache der
+  Person (ihre Wahl in der App, sonst das `defaultLocale` des Arbeitsbereichs, sonst Deutsch).
+- **Interviewteilnehmer** bekommen keine E-Mail, außer sie kreuzen beim Start des Interviews „Per
+  E-Mail Bescheid geben, wenn es zu meinem Vorschlag eine Rückfrage gibt“ an. Das ist standardmäßig
+  aus und gilt nur für die Rückfrage.
+- **Jede Person schaltet E-Mails ab** im Kontomenü (ihre Initialen, oben rechts) →
+  „Benachrichtigungen“: ein Schalter für Prüfanfragen (Experten und Administratoren), einer für
+  Aktivität zu den eigenen Vorschlägen. Beide sind standardmäßig an. Ein Interviewteilnehmer ohne
+  weitere Rolle, der das Kästchen nicht angekreuzt hat, sieht dort keinen Schalter, nur den Hinweis,
+  dass keine E-Mail vereinbart wurde.
+
+Die Benachrichtigungen in der App (das Abzeichen an „Prüfung“, die Ungelesen-Markierungen, „Meine
+Vorschläge“) funktionieren mit und ohne E-Mail.
+
+## Bevor Sie sie einschalten
+
+- **Datenschutz.** E-Mail fügt eine Verarbeitung von Namen und Adressen hinzu und schickt Titel von
+  Vorschlägen und den Anfang von Kommentaren durch Ihr Mailsystem. Informieren Sie die betroffenen
+  Personen, nehmen Sie die Verarbeitung ins Verzeichnis der Verarbeitungstätigkeiten auf und
+  beziehen Sie den Betriebsrat ein, falls es einen gibt, wie beim
+  [Protokoll](running.md#protokoll). Dieser Hinweis ist keine Rechtsberatung.
+- **Adressen kommen aus der Anmeldung.** Mit einem Firmen-Login hat C4visual kein Feld, in das man
+  eine Adresse eintippen könnte. Sollen E-Mails Menschen erreichen, muss Ihr Identity Provider den
+  `email`-Claim senden ([Anmeldung](sign-in.md)); der Claim wird bei jeder Anmeldung
+  gelesen. Die einzige Ausnahme ist ein [lokales Konto](sign-in.md#ohne-firmen-login)
+  in einer Installation ohne Firmen-Login: Seine optionale Adresse ist die, die der Administrator
+  unter „Konto anlegen“ eingetragen hat.
+- **Ausgeschiedene.** Eine Person bekommt E-Mails, solange ihr Konto eine Rolle hat, und eine Rolle
+  aus einer Gruppenzuordnung des IdP bleibt am Konto, nachdem Sie die Person im IdP entfernt haben:
+  C4visual erfährt die Gruppen nur bei der Anmeldung. Führen Sie deshalb für jemanden, der gegangen
+  ist, die [Schritte für Ausgeschiedene](sign-in.md#austritte-offboarding) aus: Eine
+  direkte Rolle zu entfernen beendet seine E-Mails, und „Sitzungen beenden“ (Schritt 3) beendet sie
+  für jedes Konto, zugeordnete Rollen eingeschlossen, bis sich die Person wieder anmeldet. Dasselbe
+  gilt für ein Gastkonto mit einer externen Adresse. Bei einem lokalen Konto beenden
+  „Deaktivieren“ und „Passwort zurücksetzen“ dessen Sitzungen und stoppen so seine E-Mails auf
+  dieselbe Weise.
+- **Der Server verbindet sich zu Ihrem SMTP-Server**, und für E-Mail zu nichts anderem. Erlauben
+  Sie diese Verbindung in Ihrer Firewall.
+
+## Einrichten
+
+1. Legen Sie auf Ihrem Mailserver ein Postfach oder eine Relay-Berechtigung für C4visual an, mit
+   einer Absenderadresse, die es verwenden darf (zum Beispiel `c4visual@example.com`).
+2. Setzen Sie in der `.env` neben `compose.yaml`:
+
+   | Variable | Wert |
+   |---|---|
+   | `C4V_SMTP_URL` | `smtp://[user:password@]host[:port]` (STARTTLS, Port 587, wenn Sie keinen angeben) oder `smtps://[user:password@]host[:port]` (TLS von Anfang an, Port 465). Kodieren Sie Sonderzeichen in Benutzername und Passwort mit Prozentkodierung (`@` ist `%40`, `:` ist `%3A`, `/` ist `%2F`) |
+   | `C4V_SMTP_URL_FILE` | Statt `C4V_SMTP_URL`: der Pfad im Container zu einer Datei, die die URL enthält (ein Docker-Secret, eingehängt mit einer Compose-Override-Datei). Setzen Sie nur eine der beiden |
+   | `C4V_MAIL_FROM` | Der Absender: `c4visual@example.com` oder `C4visual <c4visual@example.com>` |
+   | `C4V_PUBLIC_URL` | Für die Installation bereits gesetzt: Die Links in den E-Mails beginnen damit |
+
+3. Neu starten: `docker compose up -d`. Ein Wert, den der Server nicht verwenden kann, bricht den
+   Start ab und nennt die Variable, nie den Wert.
+4. Melden Sie sich als Administrator mit einem Firmenkonto an (einem mit E-Mail-Adresse), öffnen
+   Sie „Administration“ → „E-Mail“ und wählen Sie „Testmail an mich senden“. Die Seite sagt, ob
+   Ihr SMTP-Server die E-Mail angenommen hat; falls nicht, zeigt sie die Antwort des Servers.
+
+E-Mail läuft nur mit beidem, `C4V_SMTP_URL` (oder seiner Datei) und `C4V_MAIL_FROM`. Mit nur
+einer der beiden nennt die Seite die fehlende Variable, und nichts wird gesendet.
+
+### Verschlüsselung und die Anmeldedaten
+
+- `smtps://` verschlüsselt ab dem ersten Byte. `smtp://` beginnt unverschlüsselt und wechselt mit
+  STARTTLS, wenn der Server es anbietet.
+- Mit einem Passwort in einer `smtp://`-URL sendet C4visual **nur** nach STARTTLS, damit die
+  Anmeldedaten nie im Klartext über das Netz gehen. Ein Server ohne STARTTLS scheitert dann mit
+  einem TLS-Fehler: Verwenden Sie `smtps://` oder ein Relay, das keine Anmeldung braucht. Die
+  Ausnahme ist ein Server auf derselben Maschine (`localhost`, `127.0.0.1`).
+- Ein Mailserver, dessen Zertifikat eine Unternehmens-CA signiert hat, braucht diese CA im
+  Container: Hängen Sie die PEM-Datei ein und setzen Sie `NODE_EXTRA_CA_CERTS` mit einer
+  Compose-Override-Datei auf ihren Pfad.
+- Die Anmeldedaten werden beim Start gelesen und im Speicher gehalten. Sie stehen auf keiner Seite,
+  in keiner API-Antwort, keiner Log-Zeile und keinem Protokolleintrag; ein SMTP-Fehler wird ohne
+  sie und ohne jede E-Mail-Adresse angezeigt.
+
+## Die Statusseite
+
+„Administration“ → „E-Mail“, für Administratoren:
+
+| Feld | Zeigt |
+|---|---|
+| „Zustand“ | „Aus“: nicht eingerichtet. „Bereit“: eingerichtet, seit dem Start des Servers nichts gesendet. „Zugestellt“: Die letzte E-Mail ist hinausgegangen. „Fehlgeschlagen“: Die letzte Zustellung ist fehlgeschlagen |
+| „SMTP-Server“ | Host und Port, nie die Anmeldedaten |
+| „Absender“ | `C4V_MAIL_FROM` |
+| „Links beginnen mit“ | `C4V_PUBLIC_URL` |
+| „Wartend“ | Benachrichtigungen im Postausgang: Sie warten auf ihre 10 Minuten oder auf einen neuen Versuch |
+| „Letzter Erfolg“ | Wann die letzte E-Mail an Ihren SMTP-Server übergeben wurde (seit dem Start des Servers) |
+
+Schlägt eine Zustellung fehl, versucht C4visual diese E-Mail von selbst erneut: nach einer Minute,
+dann nach zwei, vier und so weiter bis zu einer Stunde, 24 Stunden lang. Eine fehlgeschlagene
+Zustellung beendet außerdem die Runde; die nächste wartende E-Mail wird in der nächsten Runde
+versucht, 30 Sekunden später. Danach wird die Benachrichtigung verworfen, und das Log hat eine Zeile
+`mail notification dropped after 24 hours` mit dem Vorschlag und der Benutzer-ID der Person. Ein
+fehlerhafter Mailserver hält niemandes Arbeit in der App an und verlangsamt sie nicht.
+
+Die Log-Zeilen sind `mail sent`, `mail delivery failed` (mit der bereinigten Antwort des Servers)
+und `mail round failed`; keine enthält eine Adresse.
+
+## Personenbezogene Daten und das Protokoll
+
+- Das **Protokoll** („Administration“ → „Protokoll“, Typ „E-Mail“) hält fest, dass eine E-Mail in
+  die Warteschlange kam, mit ihrer Art, dem Vorschlag und dem Empfänger, und jede Testmail mit dem
+  Administrator, der sie gesendet hat. Es hält nie eine Adresse oder den Text einer E-Mail fest.
+- Der **Postausgang** in der Datenbank hält je wartender Benachrichtigung die Benutzer-ID der
+  Person, die Nummer des Vorschlags und die Art; keine Adresse und keinen Text. Ein gesendeter
+  Eintrag wird nach einem Tag gelöscht, ein wartender zusammen mit seiner Person oder seinem
+  Vorschlag.
+- Die E-Mails selbst liegen in Ihrem Mailsystem und in den Postfächern der Empfänger, unter Ihrer
+  Aufbewahrung für E-Mails. Den Titel eines Vorschlags in C4visual zu schwärzen oder einen Kommentar
+  zu löschen ([Personenbezogene Daten](running.md#personenbezogene-daten)) erreicht bereits
+  gesendete E-Mails nicht.
+
+## Mit einem lokalen Mail-Catcher ausprobieren
+
+Um die E-Mails ohne echten Mailserver zu sehen, starten Sie [Mailpit](https://mailpit.axllent.org/)
+(MIT-Lizenz), das jede E-Mail annimmt und auf einer Webseite zeigt.
+
+Für eine Installation aus `compose.yaml` (das Netz ist nach dem Compose-Projekt benannt;
+`docker network ls` zeigt es):
+
+```sh
+docker run -d --rm --name mailpit --network c4visual_default \
+  -p 127.0.0.1:8025:8025 axllent/mailpit
+```
+
+```sh
+# .env
+C4V_SMTP_URL=smtp://mailpit:1025
+C4V_MAIL_FROM=C4visual <c4visual@example.com>
+```
+
+Dann `docker compose up -d`, „Testmail an mich senden“ wählen und `http://localhost:8025` öffnen.
+Für die lokale Entwicklung (`pnpm dev`) veröffentlichen Sie zusätzlich den SMTP-Port
+(`-p 127.0.0.1:1025:1025`, ohne `--network`) und setzen `C4V_SMTP_URL=smtp://localhost:1025` und
+`C4V_PUBLIC_URL` in `apps/server/.env`. Den Catcher stoppen Sie mit `docker stop mailpit`.
+
+## Abschalten
+
+Entfernen Sie `C4V_SMTP_URL` (oder `C4V_SMTP_URL_FILE`) und `C4V_MAIL_FROM` aus der `.env` und
+starten Sie neu. Solange die Funktion aus ist, wird nichts gesendet. Wird E-Mail wieder
+eingeschaltet, wird verschickt, was in den letzten 24 Stunden geschehen ist; Älteres wird
+übersprungen.

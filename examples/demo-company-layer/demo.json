@@ -1,0 +1,33 @@
+{
+  "example": "../demo-company",
+  "steps": [
+    {
+      "kind": "commit",
+      "ref": "main",
+      "patch": "predecessor.patch",
+      "message": "Ist-Stand Q3 2026: Muster Antriebstechnik, Versandaufträge noch von Hand im Speditionsportal"
+    },
+    {
+      "kind": "snapshot",
+      "name": "ist-2026-q3",
+      "ref": "main",
+      "note": "Ist-Stand Q3 2026, vor der Anbindung des Speditionsportals an die Lagerverwaltung"
+    },
+    {
+      "kind": "commit",
+      "ref": "main",
+      "message": "Lagerverwaltung übergibt Versandaufträge automatisch an das Speditionsportal"
+    },
+    {
+      "kind": "scenario",
+      "name": "soll-2027",
+      "from": "main"
+    },
+    {
+      "kind": "commit",
+      "ref": "scenario/soll-2027",
+      "patch": "scenario.patch",
+      "message": "Soll 2027 „ERP-Konsolidierung Montagewerk“ und „Eigenes DWH“: das Montagewerk plant und meldet im zentralen ERP, der Prüfstand meldet über die Prüfstandsoftware, Werksbericht und Managementberichte auf dem eigenen DWH"
+    }
+  ]
+}

@@ -1,0 +1,127 @@
+# C4visual reference deployment (ADR-0001, overview §9): the C4visual image (server, web app, MCP
+# endpoint, git with its endpoint /git/c4visual.git) and PostgreSQL, with named volumes for the
+# company repository and the database.
+#
+#   cp .env.example .env           # then set the values marked "Required"
+#   docker compose build --build-arg C4V_COMMIT=$(git rev-parse HEAD)
+#   docker compose up -d
+#
+# TLS terminates at your reverse proxy, which forwards to 127.0.0.1:${C4V_HTTP_PORT}. Install,
+# configuration, upgrades and backups: docs/operate/install.md. Configuration comes from
+# .env (or --env-file); every variable is explained in .env.example. To try C4visual on one
+# machine without configuring anything, use compose.quickstart.yaml (docs/getting-started/quick-start.md).
+name: c4visual
+
+services:
+  c4visual:
+    image: ${C4V_IMAGE:-c4visual:local}
+    build:
+      context: .
+      args:
+        C4V_VERSION: ${C4V_VERSION:-dev}
+        # C4V_COMMIT comes from the build command (--build-arg, above), never from .env, where it
+        # would name the previous checkout after an upgrade.
+    logging:
+      driver: local
+    restart: unless-stopped
+    init: true
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      # Set by this file and the image (C4V_HOST, C4V_PORT, C4V_REPO_PATH, C4V_WEB_DIR,
+      # C4V_DEMO_DIR); keep them.
+      DATABASE_URL: postgres://c4visual:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/c4visual
+      C4V_SESSION_SECRET: ${C4V_SESSION_SECRET:?Set C4V_SESSION_SECRET in .env}
+      C4V_PUBLIC_URL: ${C4V_PUBLIC_URL:?Set C4V_PUBLIC_URL in .env}
+      C4V_AI_MODEL: ${C4V_AI_MODEL:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ANTHROPIC_API_KEY_FILE: ${ANTHROPIC_API_KEY_FILE:-}
+      C4V_LOG_LEVEL: ${C4V_LOG_LEVEL:-}
+      C4V_TRUST_PROXY: ${C4V_TRUST_PROXY:-}
+      C4V_SESSION_TTL_HOURS: ${C4V_SESSION_TTL_HOURS:-}
+      C4V_UPLOAD_MAX_MB: ${C4V_UPLOAD_MAX_MB:-}
+      C4V_UPLOAD_MAX_FILES: ${C4V_UPLOAD_MAX_FILES:-}
+      C4V_COMPILE_WORKERS: ${C4V_COMPILE_WORKERS:-}
+      C4V_COMPILE_WORKER_MEMORY_MB: ${C4V_COMPILE_WORKER_MEMORY_MB:-}
+      C4V_COMPILE_CACHE_KEEP: ${C4V_COMPILE_CACHE_KEEP:-}
+      C4V_COMPILE_CACHE_MAX_AGE_DAYS: ${C4V_COMPILE_CACHE_MAX_AGE_DAYS:-}
+      C4V_GIT_HTTP: ${C4V_GIT_HTTP:-}
+      C4V_GIT_MAX_PUSH_MB: ${C4V_GIT_MAX_PUSH_MB:-}
+      C4V_MCP_OAUTH: ${C4V_MCP_OAUTH:-}
+      C4V_AUDIT_RETENTION_DAYS: ${C4V_AUDIT_RETENTION_DAYS:-}
+      C4V_MIRROR_URL: ${C4V_MIRROR_URL:-}
+      C4V_MIRROR_TOKEN: ${C4V_MIRROR_TOKEN:-}
+      C4V_MIRROR_TOKEN_FILE: ${C4V_MIRROR_TOKEN_FILE:-}
+      C4V_MIRROR_USERNAME: ${C4V_MIRROR_USERNAME:-}
+      C4V_MIRROR_CA_FILE: ${C4V_MIRROR_CA_FILE:-}
+      C4V_MIRROR_PROXY: ${C4V_MIRROR_PROXY:-}
+      C4V_SMTP_URL: ${C4V_SMTP_URL:-}
+      C4V_SMTP_URL_FILE: ${C4V_SMTP_URL_FILE:-}
+      C4V_MAIL_FROM: ${C4V_MAIL_FROM:-}
+      C4V_BRAND_NAME: ${C4V_BRAND_NAME:-}
+      C4V_BRAND_LOGO_FILE: ${C4V_BRAND_LOGO_FILE:-}
+      C4V_BRAND_ACCENT: ${C4V_BRAND_ACCENT:-}
+      C4V_PUBLIC_DEMO: ${C4V_PUBLIC_DEMO:-}
+      C4V_PUBLIC_DEMO_ADMIN_LOGIN: ${C4V_PUBLIC_DEMO_ADMIN_LOGIN:-}
+      C4V_PUBLIC_DEMO_NOINDEX: ${C4V_PUBLIC_DEMO_NOINDEX:-}
+      C4V_LOCAL_ACCOUNTS: ${C4V_LOCAL_ACCOUNTS:-}
+      C4V_ADMIN_USERNAME: ${C4V_ADMIN_USERNAME:-}
+      C4V_ADMIN_PASSWORD: ${C4V_ADMIN_PASSWORD:-}
+      C4V_ADMIN_PASSWORD_HASH: ${C4V_ADMIN_PASSWORD_HASH:-}
+      C4V_OIDC_PROVIDER: ${C4V_OIDC_PROVIDER:-}
+      C4V_OIDC_ENTRA_TENANT_ID: ${C4V_OIDC_ENTRA_TENANT_ID:-}
+      C4V_OIDC_ISSUER: ${C4V_OIDC_ISSUER:-}
+      C4V_OIDC_CLIENT_ID: ${C4V_OIDC_CLIENT_ID:-}
+      C4V_OIDC_CLIENT_SECRET: ${C4V_OIDC_CLIENT_SECRET:-}
+      C4V_OIDC_REDIRECT_URL: ${C4V_OIDC_REDIRECT_URL:-}
+      C4V_OIDC_POST_LOGOUT_REDIRECT_URL: ${C4V_OIDC_POST_LOGOUT_REDIRECT_URL:-}
+      C4V_OIDC_SCOPES: ${C4V_OIDC_SCOPES:-}
+      C4V_OIDC_GROUPS_CLAIM: ${C4V_OIDC_GROUPS_CLAIM:-}
+    ports:
+      - "${C4V_BIND_ADDRESS:-127.0.0.1}:${C4V_HTTP_PORT:-3000}:3000"
+    volumes:
+      - repo:/data/repo
+    # Writable: the repository (/data/repo) and the /tmp tmpfs; everything else stays read-only.
+    # /tmp holds one commit's files while git writes them (an upload commits up to
+    # C4V_UPLOAD_MAX_MB) and each git push's hook socket: keep the tmpfs, and if you give it a
+    # size limit, make it at least C4V_UPLOAD_MAX_MB, or commits fail. A restore writes the whole
+    # repository bundle to /tmp (docs/operate/backup.md), so the limit must also fit
+    # c4visual-repo-<date>.bundle, or lift it for the restore.
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+  postgres:
+    # PostgreSQL 17, pinned by digest. Dependabot (.github/dependabot.yml, `docker-compose`)
+    # proposes the new digest when the tag is rebuilt with fixes. A major (17 -> 18) needs a dump
+    # and restore and is changed by hand (docs/operate/install.md, "Upgrade").
+    image: postgres:17@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
+    logging:
+      driver: local
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: c4visual
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: c4visual
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    # Over TCP: on a fresh volume, initdb runs a temporary server on the Unix socket only, then
+    # stops it; a socket check would report healthy before the real server is up.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U c4visual -d c4visual"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  # The company repository (bare git): the source of truth. Back it up with `git bundle`.
+  repo:
+  # App data (users, roles, sessions, API tokens) and caches. Back it up with `pg_dump`.
+  postgres:

@@ -1,0 +1,25 @@
+{
+  "name": "@c4visual/views",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "Derives view graphs (landscape, process journey, Stammdaten map, capability heatmap, data model) and deterministic ELK layouts from the model.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./export": "./src/export/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p . && tsc --noEmit -p test",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@c4visual/model": "workspace:*",
+    "elkjs": "^0.12.2"
+  },
+  "devDependencies": {
+    "@c4visual/engine": "workspace:*",
+    "@c4visual/i18n": "workspace:*",
+    "@types/node": "^24.19.2"
+  }
+}

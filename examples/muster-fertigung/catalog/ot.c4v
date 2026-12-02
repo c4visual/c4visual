@@ -1,0 +1,82 @@
+// Shop floor (OT). Levels follow ISA-95:
+// 4 business (ERP) · 3 operations (MES) · 2 supervisory (SCADA, HMI, terminals) · 1 control (PLC) · 0 process
+
+zone ot_werk_a "Fertigungsnetz Werk A" {
+  description "Montage und Endprüfung"
+  site werk_a
+  level 2
+}
+
+zone ot_werk_b "Fertigungsnetz Werk B" {
+  description "Zerspanung"
+  site werk_b
+  level 2
+}
+
+asset cnc_01 "5-Achs-Fräszentrum" {
+  kind machine
+  zone ot_werk_b
+  level 1
+  vendor "Beispiel Werkzeugmaschinen AG"
+}
+
+asset cnc_02 "Drehzentrum" {
+  kind machine
+  zone ot_werk_b
+  level 1
+}
+
+asset edge_werk_b "Edge-Gateway Werk B" {
+  kind gateway
+  zone ot_werk_b
+  level 2
+}
+
+asset bde_werk_a "BDE-Terminals Montage" {
+  kind terminal
+  zone ot_werk_a
+  level 2
+}
+
+asset sps_montage "SPS Montagelinie" {
+  kind plc
+  zone ot_werk_a
+  level 1
+}
+
+interface cnc_01_edge cnc_01 -> edge_werk_b "Maschinendaten" {
+  protocol opcua
+  trigger event
+  carries maschinendaten
+}
+
+interface cnc_02_edge cnc_02 -> edge_werk_b "Maschinendaten" {
+  protocol opcua
+  trigger event
+  carries maschinendaten
+}
+
+interface edge_mes edge_werk_b -> mes "Maschinendaten" {
+  protocol mqtt
+  format json
+  trigger event
+  carries maschinendaten
+  owner produktion
+}
+
+interface bde_mes bde_werk_a -> mes "BDE-Buchungen" {
+  protocol rest
+  format json
+  trigger event
+  carries rueckmeldung
+  owner produktion
+}
+
+// Legacy: the PLC writes piece counts straight into the ERP database.
+// Expected finding C4V-OT-001: bypasses the MES (level 3) and the zone boundary.
+interface sps_erp_direkt sps_montage -> erp "Stückzahlen (Direktzugriff)" {
+  protocol db
+  trigger schedule "stündlich"
+  carries maschinendaten
+  owner produktion
+}

@@ -1,0 +1,72 @@
+// The soft keywords as references, path segments, unquoted property keys and values.
+company acme "Acme" {
+  site in "Werk In"
+  site landing "Werk Landing"
+}
+
+system field "Feldsystem" {
+  owner report
+  category type
+  sites in, landing
+  module unit "Einheit"
+  module schema "Schema"
+  supports aggregation, aliases, by, caveat, column, database, datatype, dbt, dialect, direction, field, formula, from, grain, history, holds, in, landing, maps, measure, measures, not, question, recipients, references, report, schema, snapshot, surrogate, table, target, time, type, unit, value, where
+  properties {
+    aggregation "aggregation"
+    aliases "aliases"
+    by "by"
+    caveat "caveat"
+    column "column"
+    database "database"
+    datatype "datatype"
+    dbt "dbt"
+    dialect "dialect"
+    direction "direction"
+    field "field"
+    formula "formula"
+    from "from"
+    grain "grain"
+    history "history"
+    holds "holds"
+    in "in"
+    landing "landing"
+    loadsFrom "loadsFrom"
+    maps "maps"
+    measure "measure"
+    measures "measures"
+    not "not"
+    overTime "overTime"
+    question "question"
+    recipients "recipients"
+    references "references"
+    report "report"
+    schema "schema"
+    snapshot "snapshot"
+    surrogate "surrogate"
+    table "table"
+    target "target"
+    time "time"
+    type "type"
+    unit "unit"
+    value "value"
+    where "where"
+  }
+}
+
+interface value field -> field.unit "Werte" {
+  protocol from
+  format where
+  carries grain
+}
+
+interface holds field.schema -> field.unit "Bestände" {
+  protocol dialect
+  format dbt
+  carries grain
+}
+
+masterData grain "Körnung" {
+  key "Nummer"
+  leading field
+  maintainedBy report
+}

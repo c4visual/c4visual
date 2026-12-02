@@ -1,0 +1,203 @@
+# Backup and restore
+
+<p class="lead">Back up the git repository and the database together, every day, and restore them as one matching pair.</p>
+
+C4visual keeps its data in two places: the company's architecture in the git repository (the
+`repo` volume) and everything else in PostgreSQL. Back up both in the same maintenance window,
+and restore both. This page uses the reference install of [Install and upgrade](install.md).
+
+## What to back up
+
+| What | Holds | Without it |
+|---|---|---|
+| `repo` volume, as a `git bundle` | All architecture content with its full history, every ref below `refs/`: `main`, the scenarios (`refs/heads/scenario/*`), the open proposals (`refs/heads/proposal/<n>`), the snapshot tags (`refs/tags/snapshot/*`), the heads of closed proposals (`refs/archive/proposal/<n>`) and the read-only demo beside real data (`refs/demo/*`) | Nothing can replace it |
+| Database, as a `pg_dump` | Users, roles, sessions and API tokens; each person's view mode, language, theme and colour profile; the admins' colour profiles; the audit log; the commits the app wrote; proposals with their events, comments and change summaries; the AI settings and usage; interviews with their consent, project briefing, turns and submission evidence; the compile and search caches (rebuilt automatically) | The git history remains, but people, permissions, proposals, comments, interviews and the audit log cannot be rebuilt from it. Restoring git alone does not safely restore an interview. |
+| `.env` and any secret file a `_FILE` variable names | The install's secrets and settings. A `_FILE` path does not back up the secret it points to | Keep copies in the company's password manager or secret store, apart from the app's data |
+
+## Prepare once
+
+A git bundle and a database dump are each consistent, but
+separate commands do not form one atomic cross-store snapshot. So the backup stops the application for a moment, keeps PostgreSQL
+running, and reads the repository through a one-off helper that mounts the `repo` volume
+read-only, without starting the server.
+
+Create the directory `/var/backups/c4visual` with mode 700, readable only by the backup operator,
+and write the helper's override into it as `compose.backup.yaml`:
+
+```yaml
+services:
+  c4visual:
+    volumes:
+      - type: volume
+        source: repo
+        target: /data/repo
+        read_only: true
+```
+
+Keep both **outside the checkout and the Docker build context**. The override replaces the mount
+at `/data/repo` of the same Compose project; it selects no other volume. Use the same project and
+`.env` as the install.
+
+## Take a backup
+
+Run this in the install's folder, during a maintenance window. If you run more than one
+application instance, stop all of them.
+
+```sh
+umask 077
+BACKUP_DIR=/var/backups/c4visual
+mkdir -p "$BACKUP_DIR"
+chmod 700 "$BACKUP_DIR"
+docker compose stop c4visual
+docker compose -f compose.yaml -f "$BACKUP_DIR/compose.backup.yaml" run --rm --no-deps -T c4visual git -C /data/repo bundle create - --all > "$BACKUP_DIR/c4visual-repo-$(date +%F).bundle"
+docker compose exec -T postgres pg_dump -U c4visual -d c4visual -Fc > "$BACKUP_DIR/c4visual-db-$(date +%F).dump"
+docker compose up -d --wait c4visual
+git bundle list-heads "$BACKUP_DIR/c4visual-repo-$(date +%F).bundle"      # optional check, any machine with git
+```
+
+- **Daily.** Run it from cron or a systemd timer, and copy the two files off the host.
+- **Every ref.** `--all` bundles every ref, the archived heads of closed proposals included;
+  `git bundle list-heads` lists them. A bundle of only some branches loses the proposals.
+- **A failed run is no backup.** If a command fails, discard both files of that run and start the
+  application again with the `up` command.
+- **An empty repository** cannot be bundled yet: git refuses a bundle without a commit.
+
+::: warning Protect the backup like the install
+`umask 077` makes the files readable only by you. The bundle holds the company's architecture
+and its history; the dump holds interview text and the AI provider's replies that are not yet
+pruned. Encrypt, rotate and restrict both under the company's retention policy: cleaning up in the
+app does not change older copies. Keep `.env` at mode 600 too, and the AI key in the secret store,
+never in the dump.
+:::
+
+## Restore
+
+Restore onto a new host, or to replace the current data:
+
+1. Install as in [Install and upgrade](install.md#install) with the same `.env` (the same
+   `C4V_SESSION_SECRET` keeps existing sessions valid), but do not start the stack yet.
+2. Set `BUNDLE` and `DUMP` to the two files of the backup you restore; the backup wrote its date
+   into their names.
+3. Run:
+
+```sh
+BUNDLE=/var/backups/c4visual/c4visual-repo-2026-11-08.bundle
+DUMP=/var/backups/c4visual/c4visual-db-2026-11-08.dump
+if test -s "$BUNDLE" && test -s "$DUMP"; then
+  docker compose down -v
+  docker compose up -d --wait postgres
+  docker compose exec -T postgres pg_restore -U c4visual -d c4visual < "$DUMP"
+  docker compose run --rm --no-deps -T c4visual sh -c \
+    'cat > /tmp/repo.bundle && git init --bare -q -b main /data/repo && git -C /data/repo fetch -q /tmp/repo.bundle "+refs/*:refs/*"' \
+    < "$BUNDLE"
+  docker compose up -d
+fi
+```
+
+`docker compose down -v` deletes the current data, so the restore runs only when both files exist
+and are not empty. Otherwise nothing runs, and the current data stays.
+
+- `--wait` waits for the database's health check, so `pg_restore` runs against the real server,
+  not the temporary one that sets up the fresh volume.
+- `+refs/*:refs/*` brings back every ref of the bundle, the archived ones included.
+- The bundle passes through the service's `/tmp` tmpfs, so a size limit on it must fit the whole
+  bundle ([Operations](running.md#operations), hardening).
+
+**A new PostgreSQL major version** (17 to 18, say) also needs a restore: take a backup, change the
+image in `compose.yaml`, then restore into the new, empty volume ([Upgrade](install.md#upgrade)).
+
+## When only one half was restored
+
+If only one store was restored, stop writes and keep copies of both current stores before you try
+to recover anything. Prefer restoring the matching bundle and dump together. Restoring only git
+recovers the model files, but not the proposals' metadata, comments, people, consent or the audit
+log; an empty database cannot rebuild them from branch names or commit messages. Do not remove the
+paired-file guard above to make an incomplete backup look complete.
+
+When the dump and the bundle come from different times, the server repairs the proposals at
+startup:
+
+- A proposal whose branch is missing from the repository is closed: merged if `main` or its
+  scenario carries the merge commit, else declined, with the entry „Closed as accepted at
+  startup“ or „Closed as declined at startup“ in its timeline. Its head is archived under
+  `refs/archive/proposal/<n>`.
+- When a dump newer than the bundle names a head the repository lacks, the newest commit of the
+  proposal that the repository still has takes its place (logged as a warning). The same holds
+  for a proposal the dump has closed but the bundle still had open; the branch the bundle left
+  behind for it is removed.
+- A new proposal never takes a number the repository already uses.
+- A proposal of which the bundle has no commit at all (its base on `main` does not count) keeps
+  its timeline and comments and is closed if it was open. Its head stays unarchived, every startup
+  logs an error for it, and its review answers 404 `proposal_head_missing` until a bundle with that
+  commit is restored.
+
+### Partial-restore diagnostics and admin recovery
+
+Startup reports both mismatch directions in its log, without inventing database history:
+
+| Log line | Means | Do |
+|---|---|---|
+| `reconcile: a merged proposal's merge commit is missing from the repository; restore a matching backup pair` | A newer dump describes a merge that the older bundle never contained. The proposal stays merged; startup neither reopens it nor makes up a merge. The line names the proposal and the merge commit. | Restore the matching pair, then check the proposal's review and the target's model. |
+| `reconcile: a numeric proposal branch has no database row; restore a matching backup pair or recover its content into a new scenario` | An older or empty database lacks a newer repository's proposal. The line names the ref and its head. Interviews still waiting to submit count as registered. | Restore the matching pair first. If the metadata is lost for good, keep the branch and copy its commit into a new scenario (below); an Expert then proposes those changes as usual. |
+
+These lines are not a full consistency check: passing health does not prove that git and
+PostgreSQL came from the same backup. Without a matching pair, keep the logs and backups for a
+manual investigation. Never insert a made-up row, rename a numeric branch, rewrite statuses or
+delete interview receipts to silence an error.
+
+### Recover an archived scenario or a closed proposal's content
+
+Archived scenarios and closed proposals stay in the repository as archive refs; the app has no
+page for them, and an ordinary clone may leave them out. To bring one back as a new scenario, on
+the Docker host, with the same project and `.env` as the install:
+
+1. Take a backup, then stop the app and list the archive refs with their commits (a scenario
+   archived twice shows as `refs/archive/scenario/erp-next.2`):
+
+   ```sh
+   docker compose stop c4visual
+   docker compose run --rm --no-deps -T c4visual git -C /data/repo for-each-ref --format='%(refname) %(objectname)' refs/archive/scenario/ refs/archive/proposal/
+   ```
+
+2. Copy the chosen ref into an **unused** scenario name. Set `C4V_RECOVER_ARCHIVE` to the archive
+   (`refs/archive/proposal/42` for a declined proposal, `refs/heads/proposal/42` for a branch the
+   database has no row for):
+
+   ```sh
+   docker compose run --rm --no-deps -T -e C4V_RECOVER_ARCHIVE=refs/archive/scenario/erp-next.2 c4visual sh -c '
+     head=$(git -C /data/repo rev-parse --verify --end-of-options "$C4V_RECOVER_ARCHIVE^{commit}") &&
+     git -C /data/repo merge-base refs/heads/main "$head" > /dev/null &&
+     git -C /data/repo update-ref --no-deref refs/heads/scenario/recovered-erp "$head" ""
+   '
+   docker compose up -d --wait c4visual
+   ```
+
+3. An Expert opens `scenario/recovered-erp`, checks its findings and its changes against `main`,
+   and proposes it for `main` if the changes should come back.
+
+- The `merge-base` check refuses content without history in common with `main`.
+- The empty old value makes `update-ref` **create-only**: it fails when the name already exists
+  ([git's compare-and-swap](https://git-scm.com/docs/git-update-ref)). Choose another name; never
+  replace an existing scenario or archive.
+- Recovering a declined proposal's content is new work: it does not reopen the proposal or bring
+  back its number or comments.
+- This runs past the app, so the audit log does not record it: note it in your own change log.
+- Leave the original archive as it is. Keep a branch without a database row too, until the
+  matching backup has been looked for and the recovered content checked. Removing it later is a
+  deliberate admin decision with a backup, never something startup does. Snapshots stay unchanged.
+
+### Interview recovery after restore
+
+Restore the matching repository and database with the same secrets. At startup, and once a minute
+after it, C4visual finishes interview submissions that were under way: it checks the original
+consent, the operations, the content and the proposal before it links them. It needs no AI key
+and calls no model for that.
+
+An association it cannot prove stays pending, or is marked unresolved. A matching title, an empty
+branch, a commit message or a reserved proposal number does not count as a receipt; an empty
+partial draft may need a fresh review and confirmation. Do not delete submission attempts, turns
+or usage rows to force a retry, and do not mark a submission complete in SQL: that breaks the
+chain of consent and evidence. A restore cannot bring back text pruned before the dump was taken,
+and the retention cleanup at startup may prune content that has meanwhile expired. What to do
+when a submission's outcome is unknown: [Interview submission
+recovery](interview-submission-recovery.md).

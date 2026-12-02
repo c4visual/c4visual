@@ -1,0 +1,35 @@
+{
+  "name": "c4visual",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Company architecture maps for manufacturing SMEs: systems, Stammdaten, processes (BPMN) and interfaces, merged from department DSL files.",
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "pnpm@12.16.1",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "generate": "turbo run generate",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test && vitest run --dir scripts",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "check-licenses": "node scripts/check-licenses.mjs",
+    "third-party-notices": "node scripts/third-party-notices.mjs",
+    "docker-smoke": "node scripts/docker-smoke.mjs",
+    "e2e": "node scripts/e2e.mjs",
+    "demo": "node scripts/demo.mjs",
+    "ci-runner": "node scripts/ci-runner.mjs",
+    "dbt-parse": "node scripts/dbt-parse.mjs",
+    "eval-interview": "node --import ./apps/server/src/resolve-hooks.ts apps/server/src/ai/eval/persona-cli.ts"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.9",
+    "turbo": "^2.11.13",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

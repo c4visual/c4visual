@@ -1,0 +1,317 @@
+# Das Abteilungsinterview
+
+<p class="lead">Für Abteilungsleitungen und alle, die zu einem Interview eingeladen werden: was Sie erwartet, wie Sie antworten und was mit Ihren Antworten geschieht. Sie brauchen dafür keine Kenntnisse der Architektur-Dateien oder der Diagramm-Werkzeuge.</p>
+
+Im Interview fragt ein KI-Assistent nach der Arbeit Ihrer Abteilung: wer dort arbeitet, welche
+Systeme und Werkzeuge Sie nutzen, welche Daten Sie pflegen und wie Ihre Abläufe aussehen. Aus Ihren
+Antworten entsteht ein Entwurf und daraus ein Änderungsvorschlag für Ihre Abteilung. Die IT prüft
+ihn, bevor er gilt; bis dahin ändert sich an der Unternehmensarchitektur nichts.
+
+## Die Einladung
+
+1. Die IT lädt Sie in der App ein. Es kommt keine Einladungs-E-Mail von C4visual; die IT sagt Ihnen
+   Bescheid. Eingeladen werden kann nur, wer sich schon einmal bei C4visual angemeldet hat. Melden
+   Sie sich also einmal an, wenn die IT Sie darum bittet, auch wenn dort noch nichts für Sie steht.
+2. Melden Sie sich an. Haben Sie in C4visual sonst keine Rolle, öffnet sich gleich
+   **Meine Interviews**. Sonst finden Sie die Seite über Ihre Initialen oben rechts.
+3. **Meine Interviews** listet Ihre Einladungen mit **Abteilung**, **Status**,
+   **Einladung gültig bis** und **Letzte Aktivität**.
+4. Jede Zeile hat eine Aktion, je nach Stand, wie die Tabelle unten zeigt. Das Öffnen sendet noch
+   nichts an die KI.
+
+| Status | Was er bedeutet | Die Aktion der Zeile |
+|---|---|---|
+| **Eingeladen** | Sie haben noch nicht begonnen. | **Interview beginnen** |
+| **Aktiv** oder **Pausiert** | Das Interview läuft. | **Interview fortsetzen** |
+| **Gesendet** | Sie haben es gesendet. | **Vorschlag ansehen** |
+| **Abgelaufen**, **Nicht fortgesetzt** oder **Widerrufen** | Die Einladung gilt nicht mehr; sie gilt nur eine begrenzte Zeit. | Bitten Sie die IT um eine neue. |
+
+::: info Wenn der Assistent ausgeschaltet ist
+Zeigt das Interview **Interview derzeit nicht verfügbar**, ist der KI-Assistent gerade
+ausgeschaltet. **Zu meinen Interviews** führt zurück; bereits gesendete Vorschläge bleiben
+erreichbar.
+:::
+
+## Den Datenhinweis lesen
+
+Vor der ersten Frage steht **Bevor Sie beginnen**: wofür das Interview dient und welche Daten es
+sendet. Lesen Sie den Hinweis in Ruhe.
+
+1. Nennt die Einladung einen Schwerpunkt, zeigt ihn **Heute geht es vor allem um …** mit dem
+   Hinweis der einladenden Person: Der Assistent beginnt dort und fragt erst danach kurz nach
+   weiteren großen Lücken.
+2. Unter **Datenhinweis und Aufbewahrung** steht, was an den KI-Anbieter Anthropic geht (siehe
+   [Was die KI sieht](#was-die-ki-sieht)) und wie lange Ihre Installation Gespräch und Entwurf
+   aufbewahrt. Die Fristen legt Ihre IT fest; die App zeigt die tatsächlich eingestellten.
+3. Hat Ihre IT E-Mail eingerichtet, können Sie **Per E-Mail Bescheid geben, wenn es zu meinem
+   Vorschlag eine Rückfrage gibt** ankreuzen. Das ist freiwillig und ohne Ihr Häkchen aus.
+4. Kreuzen Sie **Ich habe die Hinweise gelesen und möchte das Interview beginnen** an. Erst dann
+   lässt sich **Interview beginnen** wählen, das das Interview startet. Dann eröffnet der Assistent
+   das Gespräch: Er begrüßt Sie, sagt in wenigen Sätzen, was er über Ihre Abteilung schon weiß, und
+   stellt seine erste Frage. Dafür wird alles gesendet, was [Was die KI sieht](#was-die-ki-sieht)
+   nennt, außer Ihren Antworten und Notizen; was Sie schreiben, wird erst mit Ihrer ersten Antwort
+   gesendet.
+5. Ändert die IT den Hinweis später, zeigt die App ihn beim nächsten Öffnen erneut; Sie kreuzen das
+   Kästchen wieder an und wählen **Interview beginnen**, bevor es weitergeht.
+
+::: tip Datenschutz
+Haben Sie Fragen zum Datenschutz, etwa ob der Betriebsrat informiert ist, wenden Sie sich an Ihre
+IT, bevor Sie beginnen.
+:::
+
+## Die Fragen beantworten
+
+Links steht das **Gespräch**, rechts stehen **Entwurf** und **Offene Punkte**. Auf einem schmalen
+Bildschirm wechseln Sie oben zwischen **Gespräch**, **Entwurf** und **Offene Punkte**; dabei geht
+nichts verloren. Das Gespräch folgt der neuesten Nachricht; scrollen Sie zum Lesen nach oben, bleibt
+es dort und bietet **Zu neuen Nachrichten** an.
+
+1. Der Assistent stellt eine Frage nach der anderen, in einfachen Worten. Im Gespräch steht bei
+   jeder Zeile, wer spricht: **Assistent** oder **Sie**.
+2. Schreiben Sie Ihre Antwort in das Feld **Ihre Antwort**. Enter macht eine neue Zeile;
+   **Senden** oder Strg+Enter schickt die Antwort ab.
+3. Antworten Sie so, wie Sie es einer neuen Kollegin erklären würden: wer etwas tut, in welcher
+   Reihenfolge, in welchem System oder mit welcher Excel-Liste. Wissen Sie etwas nicht, sagen Sie
+   es; der Punkt bleibt dann offen.
+4. Vorhandene Notizen können Sie als Text einfügen; das Einfügen allein sendet nichts. Dokumente und
+   Dateien lassen sich nicht hochladen, und die Länge eines Texts ist begrenzt.
+5. Während der Assistent schreibt, steht **Antwort wird erstellt**, und Sie können nichts senden.
+   **Antwort anhalten** bricht diese Antwort ab; der zuletzt geprüfte Entwurf bleibt.
+
+::: warning Rollen, nicht Personen
+Nennen Sie Rollen statt Namen (etwa Sachbearbeitung Auftrag statt einer bestimmten Person) und
+keine Passwörter, Kundendaten oder anderen vertraulichen Inhalte.
+:::
+
+Sie können auf Deutsch oder Englisch antworten. DE / EN oben wechselt die Sprache der Oberfläche und
+der folgenden Fragen; frühere Antworten bleiben, wie Sie sie geschrieben haben.
+
+Kann eine Antwort nicht fertig werden, etwa weil die Verbindung abbricht, sagt die App das und
+bietet den nächsten Schritt an. Ihr zuletzt geprüfter Entwurf bleibt in jedem Fall erhalten.
+
+### Wenn der Schwerpunkt Kennzahlen und Berichte ist
+
+Nennt die Einladung den Schwerpunkt **Kennzahlen und Berichte**, fragt der Assistent nach den
+Zahlen, die Ihre Abteilung verantwortet und liest:
+
+- was jede Kennzahl bedeutet (ihre Definition), ihre Einheit, ob höher oder niedriger besser ist,
+  ihr Ziel, die anderen Namen, unter denen die Leute sie kennen, worauf man beim Lesen achten muss
+  und welche Fragen sie beantwortet;
+- welche Berichte die Kennzahlen zeigen, in welchem Werkzeug (einem System oder einer Excel-Liste),
+  für wen und wie oft;
+- bei den Daten, die Ihre Abteilung pflegt oder anlegt, was ihre Felder bedeuten und welche Codes
+  sie annehmen, etwa die Codes einer Auftragsart.
+
+Geben Sie die Definition so an, wie Sie sie mit dem Controlling vereinbaren würden: was zählt, was
+nicht, und über welchen Zeitraum. Gehört eine Kennzahl einer anderen Abteilung, sagen Sie es: Der
+Assistent nimmt dann deren Kennzahl in Ihren Bericht auf, statt eine zweite anzulegen. Eine
+Kennzahl, die Sie als Ihre eigene nennen, hält der Assistent unter Ihrem Namen fest, auch wenn eine
+andere Abteilung eine ähnliche hat; die Prüfung zeigt dann beide (C4V-KPI-008).
+
+Wie eine Zahl aus den Daten berechnet wird (welches Feld, welches Datum, welcher Filter) und Typ,
+Schlüssel und Verweise eines Felds bleiben bei der IT. Was Sie dazu sagen, hält der Assistent in der
+Definition oder als offenen Punkt fest, und ein Experte verknüpft die Kennzahl später mit ihren
+Daten.
+
+Nennen Sie jeden Empfänger eines Berichts und sagen Sie, ob Sie eine Abteilung als Ganzes oder eine
+Rolle darin meinen, etwa die Abteilung Vertrieb als Ganzes und die Rolle Geschäftsführer/in. Manche
+Namen sind beides, etwa Geschäftsführung; ist es unklar, fragt der Assistent einmal nach.
+
+::: warning Codes, nie Datensätze
+Nennen Sie Codes und was sie bedeuten, nie Datensätze: keine Kundennamen, Beträge oder Zahlen eines
+Monats. Ein Ziel wie mindestens 95 % ist in Ordnung.
+:::
+
+Der **Entwurf** zeigt Ihre Kennzahlen, Berichte und Feldbeschreibungen in eigenen Karten
+([Den Entwurf prüfen](#den-entwurf-prüfen)). **Befunde** zeigt etwa eine Kennzahl ohne Definition,
+und **Das wird als Vorschlag gesendet** listet jede von ihnen, bevor Sie senden
+([Prüfen und senden](#prüfen-und-senden)).
+
+## Den Entwurf prüfen
+
+Der **Entwurf** zeigt, was aus Ihren Antworten bisher geworden ist. Er wird nach jeder Antwort neu
+geprüft und ist noch nicht veröffentlicht. Die KI kann sich irren; darum prüfen Sie ihn.
+
+| Karte | Was sie zeigt |
+|---|---|
+| **Wer hier arbeitet** | Die Rollen Ihrer Abteilung, mit Personenzahl, wenn Sie sie genannt haben. |
+| **Systeme und Werkzeuge** | Welche Systeme Ihre Abteilung wofür nutzt. |
+| **Lokale Werkzeuge** | Was Ihre Abteilung selbst betreibt, etwa eine Excel-Liste oder ein Papierformular. Sie tragen **Lokal · zu prüfen**: Die IT sieht sie sich an. Das ist kein Vorwurf, sondern genau das, was die IT wissen möchte. |
+| **Vorgeschlagene Datenpflege** | Welche Daten Ihre Abteilung künftig pflegt oder nicht mehr pflegt. |
+| **Prozesse** | Ihre Abläufe Schritt für Schritt, mit System und Daten je Schritt. Ein Schritt **Ohne IT** läuft von Hand. **Prozessdiagramm anzeigen** zeigt das Ablaufdiagramm, das der Assistent daraus gezeichnet hat. |
+| **Kennzahlen** | Die Kennzahlen Ihrer Abteilung, mit Einheit, Ziel, Definition und weiteren Namen. |
+| **Berichte** | Die Berichte Ihrer Abteilung, mit Werkzeug und Rhythmus, den Kennzahlen, die sie zeigen, weiteren Namen und wer sie erhält. |
+| **Felder** | Die Felder der Daten Ihrer Abteilung, die Ihre Antworten ergänzen oder beschreiben, mit Bedeutung und Codes. Typ, Schlüssel, Verweise und das führende System bleiben bei der IT. |
+| **Befunde** | Was die Prüfung im Vergleich zum bisherigen Stand Ihrer Abteilung gefunden hat. |
+
+Stimmt etwas nicht, sagen Sie es dem Assistenten im Gespräch. Oder Sie korrigieren einen Eintrag
+selbst: **Bearbeiten** öffnet **Entwurfseintrag korrigieren**, **Korrektur prüfen und übernehmen**
+speichert ihn, **Zurück** bricht ab. Die Korrektur fragt die KI nicht. Bei einer Kennzahl
+korrigieren Sie Definition, Einheit und Ziel, bei einem Bericht und einem Feld die Beschreibung.
+
+## Offene Punkte
+
+**Offene Punkte** sammelt, was das Interview noch nicht klären konnte: unbeantwortete Fragen,
+Angaben, die nicht zusammenpassen, und Änderungen, die der Entwurf nicht übernehmen konnte.
+
+1. Jeder Punkt nennt, worum es geht, was unklar ist und was Sie tun können.
+2. Der Assistent zeichnet Entscheidungen, parallele Arbeit und einfache Schleifen (ein Teil, der
+   wiederholt wird, bis eine Frage beantwortet ist). Was er nicht zeichnen kann, etwa eine Schleife
+   mit mehreren Rückwegen, steht als offener Punkt da (etwa
+   **Offene Frage zu einer Wiederholung** oder **Offene Frage zu gleichzeitigen Aufgaben**) statt
+   als erfundenes Diagramm.
+3. Sie müssen nicht jeden Punkt auflösen. Offene Punkte gehen mit dem Vorschlag an die IT, die sie
+   mit Ihnen klärt.
+
+## Pausieren und fortsetzen
+
+1. **Pausieren** oben speichert den Stand und führt zu **Meine Interviews**. Läuft gerade eine
+   Antwort, fragt die App vorher nach.
+2. Später öffnen Sie das Interview wieder mit **Interview fortsetzen** und machen mit
+   **Fortsetzen** weiter. Gespräch und Entwurf sind so, wie Sie sie verlassen haben.
+3. Hat sich die Unternehmensarchitektur inzwischen geändert, prüft die App den Entwurf neu. Was sich
+   dadurch ändert, bestätigen Sie vor dem Senden erneut.
+4. Ist das Interview in einem anderen Fenster offen, können Sie hier nur mitlesen.
+   **Hier übernehmen** holt es in dieses Fenster.
+
+::: info Ein liegen gelassenes Interview endet
+Ein Interview ohne Aktivität über längere Zeit, ob aktiv oder pausiert, endet als
+**Nicht fortgesetzt**. Die Fristen stehen unter **Datenhinweis und Aufbewahrung**.
+:::
+
+## Prüfen und senden
+
+Wenn Sie fertig sind, öffnet **Zusammenfassung prüfen** die Zusammenfassung.
+
+1. **Das wird als Vorschlag gesendet** listet jede Änderung in einfachen Worten. Diese Liste kommt
+   aus den geprüften Änderungen, nicht aus einer neuen Antwort der KI.
+2. **Keine neuen Fehler** heißt: Der Entwurf bringt keine neuen Fehler in das Modell. Ältere Befunde
+   Ihrer Abteilung können bleiben.
+3. Darunter stehen noch einmal der Entwurf und der Bereich **Offene Punkte**.
+4. **Freitext — besonders prüfen** markiert Text, den der Assistent direkt geschrieben hat, weil
+   keine vorgefertigte Änderung passte. **Den tatsächlichen technischen Text lesen** zeigt ihn. Sie
+   müssen ihn nicht verstehen; die IT prüft ihn Zeile für Zeile.
+5. Setzen Sie das Häkchen, dass Sie die Änderungen und offenen Punkte geprüft haben, und wählen Sie
+   **Vorschlag senden**. Wollen Sie noch etwas ändern, führt **Zurück zum Gespräch** zurück.
+
+Das Senden beendet das Interview: Danach ändern Sie den Entwurf nicht mehr.
+
+::: warning Wenn beim Senden die Verbindung abbricht
+Wählen Sie **Status prüfen** und senden Sie nicht noch einmal; während der Prüfung steht
+**Wird geprüft**. Es entsteht nie ein zweiter Vorschlag.
+:::
+
+## Nach dem Senden
+
+1. **Vorschlag gesendet** bestätigt den Versand und nennt die Nummer, etwa **Vorschlag #12**.
+   **Vorschlag ansehen** zeigt ihn.
+2. Die IT prüft den Vorschlag wie jeden anderen. Sie kann ihn übernehmen, ablehnen oder Ihnen eine
+   Rückfrage stellen (siehe [Eine Rückfrage beantworten](#eine-rückfrage-beantworten)).
+3. In **Meine Interviews** steht beim Interview der Vorschlag mit seinem Stand: **in Prüfung**,
+   **übernommen** oder **abgelehnt**.
+4. Bis der Vorschlag abgeschlossen ist, können Sie ihn lesen und kommentieren. Dateien ändern Sie
+   nicht; Korrekturen übernimmt die IT.
+5. Wird der Vorschlag übernommen oder abgelehnt, endet Ihr Zugriff auf ihn. Übernommen gilt er als
+   Teil der Unternehmensarchitektur, und alle mit Leserechten sehen Ihre Abteilung im neuen Stand.
+
+Einen gesendeten Vorschlag zieht niemand zurück, auch Sie nicht. Soll er nicht gelten, lehnt die IT
+ihn ab.
+
+## Eine Rückfrage beantworten
+
+Hat die IT eine Frage, markiert sie den Vorschlag mit **Rückfrage**.
+
+1. In **Meine Interviews** steht beim Interview **Rückfrage**.
+2. **Vorschlag ansehen** und dann **Antwort** öffnen das **Gespräch zum Vorschlag** mit der Frage
+   der IT.
+3. Schreiben Sie unter **Antwort** und wählen Sie **Antwort senden**. Ihre Antwort beendet die
+   Rückfrage, und die IT prüft weiter.
+
+Eine Rückfrage öffnet das Interview nicht wieder: Sie antworten im Gespräch, die IT ändert den
+Vorschlag. Ohne Rückfrage heißt derselbe Weg **Gespräch zum Vorschlag**.
+
+## Was die KI sieht
+
+Das Interview sendet an den KI-Anbieter Anthropic:
+
+- Ihre Antworten und die Notizen, die Sie einfügen,
+- einen Ausschnitt dessen, was über Ihre Abteilung schon in C4visual steht,
+- die Übersicht des IT-Katalogs, die der Assistent braucht (etwa die Namen der Systeme),
+- die Namen der Rollen anderer Abteilungen, damit ein Ablauf zeigen kann, wer einen Schritt
+  übernimmt,
+- die Namen der Kennzahlen anderer Abteilungen und ihre weiteren Namen (ohne Definition, Ziel oder
+  Bericht), damit ein Bericht von Ihnen sie auflisten kann,
+- die Namen anderer Abteilungen, damit ein Bericht von Ihnen an eine Abteilung als Ganzes gehen
+  kann,
+- die Felder der Daten, die Ihre Abteilung pflegt oder anlegt, als Teil der Katalogübersicht,
+- das Projektbriefing, das die IT für die Interviews hinterlegt haben kann, und den Schwerpunkt
+  Ihrer Einladung: Sie lenken, welche Fragen zuerst kommen, und gelten nicht als Angaben über Ihre
+  Abteilung. Den Schwerpunkt sehen Sie, das Briefing nicht.
+
+Von anderen Abteilungen gehen nur ihre Namen und die Namen ihrer Rollen und Kennzahlen mit, nicht
+ihre Systeme, Abläufe oder Befunde. **Interview beginnen** sendet all das außer Ihren Antworten und
+Notizen, damit der Assistent das Gespräch eröffnen kann; was Sie schreiben, wird erst mit Ihrer
+ersten Antwort gesendet. Wenn Sie **Senden** wählen, kann der Text zuerst zum Zählen an Anthropic
+gehen, auch wenn danach ein Nutzungslimit die Antwort verhindert.
+
+::: info Wer das Gespräch sieht
+Die KI ändert selbst nichts: Sie schlägt nur vor, was Sie prüfen und senden. Den Vorschlag
+übernimmt ein Experte der IT oder lehnt ihn ab. Gespräch und Entwurf speichert Ihre Installation.
+Bis Sie senden, sehen nur Sie sie in der App; nach dem Senden sehen die Experten und Administratoren
+das Gespräch mit dem Vorschlag, und Sie selbst sehen es, solange der Vorschlag offen ist. Gelöscht
+werden sie nach den Fristen unter **Datenhinweis und Aufbewahrung**.
+:::
+
+## Als Key-User ein Interview starten
+
+Key-User können für die eigene Abteilung selbst ein Interview starten, ohne Einladung.
+
+1. Öffnen Sie **Mein Bereich**. Ist der KI-Assistent eingeschaltet, steht dort
+   **Abteilungsinterview**.
+2. **Interview beginnen** legt das Interview an und führt hinein; weiter geht es wie unter
+   [Den Datenhinweis lesen](#den-datenhinweis-lesen). Haben Sie schon ein offenes Interview, steht
+   dort stattdessen seine eine Aktion, etwa **Interview fortsetzen**.
+3. Später finden Sie es über Ihre Initialen oben rechts unter **Meine Interviews**.
+
+Führt eine andere Person gerade ein Interview zu Ihrer Abteilung, nennt die App das. Jede Person
+sendet ihren eigenen Vorschlag, die IT gleicht sie ab. Auch als Key-User ändern Sie einen
+Interview-Vorschlag nach dem Senden nicht mehr selbst; Sie antworten wie unter
+[Eine Rückfrage beantworten](#eine-rückfrage-beantworten).
+
+## Zum Interview einladen (Experten)
+
+Experten und Administratoren laden ein; ein Administrator muss den KI-Assistenten zuvor unter
+**Administration** › **KI-Assistent** eingeschaltet haben
+([Einrichtung](../operate/ai-assistant.md)).
+
+1. Öffnen Sie in **Prüfung** den Reiter **Interviews**. Er listet **Einladungen und Interviews**.
+2. **Einladen** öffnet **Zum Interview einladen**. Wählen Sie unter **Person** ein Konto
+   (**Bekanntes Konto wählen**) und unter **Abteilung** die Abteilung (**Abteilung wählen**), dann
+   **Einladen**.
+3. Setzen Sie optional einen **Schwerpunkt**: Der Assistent fragt diese Bereiche zuerst und
+   gründlicher ab und prüft danach nur kurz weitere große Lücken. Wählbar sind die Schwerpunkte der
+   Tabelle unten. **Hinweis zum Schwerpunkt (optional)** nimmt bis zu 500 Zeichen auf, etwa
+   *Bitte vor allem die Angebotskalkulation*. Die Person sieht den Schwerpunkt vor dem Beginn, und
+   die Prüfung zeigt ihn mit dem Vorschlag.
+4. Sagen Sie der Person Bescheid: C4visual sendet keine Einladungs-E-Mail. Die Liste zeigt, bis
+   wann die Einladung gilt.
+5. **Widerrufen** beendet den Zugriff einer Einladung, die nicht mehr gebraucht wird. Andere Rollen
+   der Person bleiben.
+
+| Schwerpunkt | Wonach der Assistent fragt |
+|---|---|
+| **Prozesse prüfen** | Er geht die vorhandenen Abläufe der Abteilung Schritt für Schritt durch und lässt jeden Schritt bestätigen oder korrigieren. |
+| **Stammdaten** | Welche Stammdaten die Abteilung liest oder pflegt, in welchem System. |
+| **Systeme** | Welche Systeme wer wofür nutzt. |
+| **Werkzeuge und Excel-Dateien** | Lokale Werkzeuge und Excel-Dateien, wer sie füllt und welche Systemdaten sie abschreiben. |
+| **Rollen und Personen** | Rollen, Anzahl, Zuständigkeiten und wer welchen Schritt ausführt. Kompetenzen einzelner Personen kann das Modell nicht abbilden; sie werden offene Punkte. |
+| **Fähigkeiten** | Was die Abteilung für das Unternehmen leistet und welche Systeme das stützen. |
+| **Kennzahlen und Berichte** | Welche Kennzahlen die Abteilung verantwortet, was jede bedeutet, ihre Einheit, ihr Ziel und ihre weiteren Namen, welche Berichte sie zeigen, für wen und wie oft, und was die Felder der Daten bedeuten, die die Abteilung pflegt oder erzeugt. Wie eine Zahl aus den Daten berechnet wird, bleibt bei der IT: Der Assistent hält es als Beschreibung oder offenen Punkt fest ([was der Assistent fragt](#wenn-der-schwerpunkt-kennzahlen-und-berichte-ist)). |
+
+## Wie es weitergeht
+
+- [Prüfen und entscheiden](review-and-decide.md#interview-vorschläge-bearbeiten): wie die IT den
+  Vorschlag prüft, sobald er ankommt.
+- [Den eigenen Bereich pflegen](keep-your-department-current.md): die Abteilung mit Formularen statt
+  im Gespräch ändern.
+- [Häufige Fragen](faq.md): Rechte, Vorschläge und wofür die KI gebraucht wird.

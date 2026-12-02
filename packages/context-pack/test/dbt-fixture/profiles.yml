@@ -1,0 +1,14 @@
+# Parsing needs a profile and an adapter, never a connection: no host is reached and no
+# credential is real.
+c4v_fixture:
+  target: parse
+  outputs:
+    parse:
+      type: postgres
+      host: localhost
+      port: 5432
+      user: parse
+      password: parse
+      dbname: parse
+      schema: parse
+      threads: 1

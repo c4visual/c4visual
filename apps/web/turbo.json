@@ -1,0 +1,17 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/scripts/embedded-licenses.mjs"],
+      "outputs": ["dist/**"]
+    },
+    "test": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/examples/**",
+        "$TURBO_ROOT$/scripts/embedded-licenses.mjs"
+      ]
+    }
+  }
+}

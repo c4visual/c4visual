@@ -1,0 +1,61 @@
+# Public demo ([ADR-0037](../../../docs/adr/0037-public-read-only-demo.md))
+
+`C4V_PUBLIC_DEMO=true` (`Config.publicDemo`: `{ adminLogin, noindex }`, `null` when off): anonymous
+visitors read the demo company as one shared viewer. Decided by the maintainer; the
+details *following invariant 8*.
+
+- **Config (`config.ts`).** The mode refuses every `C4V_OIDC_*` and `C4V_MIRROR_*` variable,
+  the mail variables (`C4V_SMTP_*`, `C4V_MAIL_FROM`: ADR-0036) and
+  an AI key (`ANTHROPIC_API_KEY*`), each named in the `ConfigError`. `C4V_GIT_HTTP` and
+  `C4V_MCP_OAUTH` have no schema default any more: unset they are `true`, and `false` in the mode,
+  where an explicit `true` is refused. Without `C4V_PUBLIC_DEMO_ADMIN_LOGIN=true` the config's
+  `localAdmin` is `null` whatever `C4V_ADMIN_*` says, so the admin's sessions and API tokens end
+  at startup like those of any unconfigured provider (`revokeStaleSessions`,
+  `revokeStaleApiTokens`); the flag without `C4V_ADMIN_USERNAME` is refused.
+  `C4V_PUBLIC_DEMO_NOINDEX` defaults to `true`.
+- **The visitor (`auth/public-demo.ts`).** One user (`users.provider` `public-demo`, subject
+  `visitor`) with a real unscoped `viewer` row in `role_assignments`, upserted in `onReady`
+  (`upsertPublicDemoVisitor`, which also deletes any higher role someone gave it). Without the
+  mode, `retirePublicDemoVisitor` deletes such a user's sessions and roles at every start.
+  `POST /api/v1/auth/demo-session` (`routes/auth.ts`, public, 404 without the mode) starts a
+  real session of that user through `beginSession` with a lifetime of one hour
+  (`PUBLIC_DEMO_SESSION_TTL_HOURS`); a caller whose cookie holds a live session gets that one
+  described and no new row. The row stores a token hash, the shared user and the expiry: nothing
+  about the visitor.
+- **Access (`auth/access.ts`).** No bypass: a visitor request authenticates by its session cookie
+  like any other and passes the same role and scope checks. Before them the hook narrows it
+  (`auth.userId === publicDemo.visitorId()`): the request limit, then `visitorMayCall` (403
+  `forbidden` "The public demo is read-only"), then `AuthContext.visitor = true` and
+  `scopes = ["read"]` (`VISITOR_SCOPES`). `visitorMayCall` is a rule, not a list: transport
+  `rest`, method `GET` or `HEAD`, and token scope `read` or the one session read
+  `identitySession`. A new route is refused unless it is such a read; never add a flag per
+  route. Git takes no cookie at all (401), and is off in the mode anyway.
+- **Limits.** `RateLimit` (fixed window of a minute per key, bounded in keys, in memory):
+  visitor requests 600 per address (the hook), new visitor sessions 10 per address and 240 in
+  all (the route), and the local admin's sign-in attempts 5 per address and 30 in all, counted
+  in `login` before the password is checked (only in the mode: an ordinary install does not
+  limit the sign-in); each answers 429 `rate_limited` with `Retry-After`. The key is `request.ip`,
+  so `C4V_TRUST_PROXY` decides whose address counts. `AppDependencies.publicDemoLimits` replaces
+  the limits and `deps.now` is their clock: for tests only.
+- **Content (`demo/public-demo-content.ts`).** `requirePublicDemoContent` runs first in
+  `onReady` and throws `PublicDemoRefusal` (main.ts logs "startup failed" and exits 1):
+  `publicDemoContent` compares the repository with `demoRefsOf(readDemoLayer(C4V_DEMO_DIR))`:
+  every ref of `GitWorkspace.listAllRefs()` is one the load creates, each tree has exactly the
+  layer's paths (`changedPaths(null, head)`, so a file that is no workspace file counts) with
+  their contents, and each history has the load's number of commits (`commitCount`). An empty
+  repository passes only with `adminLogin`. A demo of an older image whose layer differs is
+  refused: a public demo is upgraded by loading it again into empty volumes. Then
+  `requireNoProposals(db)`: any row in `proposals` refuses the start too. The visitor reads
+  proposals, comments and authors from PostgreSQL, the load creates none, and the reconcile
+  that follows keeps closed rows of another install's database (only the repository replaced).
+- **What the app is told.** `AuthMethods.publicDemo` and `Session.publicDemo` (every session of
+  the install), `Session.visitor` (the visitor's). The branding answer has no field for it.
+  With `noindex`, `registerSpa` reads `index.html` once and answers the app shell from memory
+  with `NOINDEX_META` first in its `<head>` (`withNoindex`); the security headers are unchanged.
+- **Tests:** `test/public-demo.test.ts` (the content rule on seeded repositories; the start-up
+  refusals, also of a database with a proposal; the session, its lifetime and its limits; `visitorMayCall` over every descriptor of
+  the contract and of `routes/descriptors.ts`, then the same routes on a running demo with a
+  visitor's cookie: `VISITOR_READS` names the reads, everything else must answer 403, git 401,
+  and the public routes are named, so a new route fails the test until it is classified; the
+  admin's flag; the robots meta), `test/config.test.ts` (the refusals). E2E:
+  `apps/web/e2e/public-demo/` on a stack of its own (`pnpm e2e --public-demo`).

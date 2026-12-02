@@ -1,0 +1,52 @@
+/* Stylesheet entry of the SPA: Tailwind CSS 4, the design tokens and base styles. */
+
+@import "tailwindcss";
+/* Tokens and Tailwind colours from diagram-ui's theme; tokens.css removes the default palette. */
+@import "@c4visual/diagram-ui/theme/tokens.css";
+
+/* diagram-ui is a source package outside this app: generate the classes its components use. */
+@source "../../../../packages/diagram-ui/src";
+
+/* Dark theme: the `.dark` class on <html> (src/theme/theme.ts), not the media query. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  html {
+    color-scheme: light;
+    background-color: var(--c4v-page);
+    color: var(--c4v-text);
+    font-family: var(--c4v-font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  html.dark {
+    color-scheme: dark;
+  }
+
+  *,
+  ::before,
+  ::after {
+    border-color: var(--c4v-border);
+  }
+
+  a {
+    color: var(--c4v-accent);
+  }
+
+  a:hover {
+    color: var(--c4v-accent-hover);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--c4v-accent-line);
+    outline-offset: 2px;
+  }
+}
+
+/* A real outline survives forced colors, where the selected fill/shadow can disappear. */
+@media (forced-colors: active) {
+  .c4v-segment[aria-pressed="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -3px;
+  }
+}

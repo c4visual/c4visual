@@ -1,0 +1,49 @@
+department geschaeftsfuehrung "Geschäftsführung" {
+  description "Leitung des Unternehmens"
+  sites werk_a
+
+  role gf "Geschäftsführer/in" {
+    count 2
+  }
+
+  // A company KPI (Kennzahl) with every statement of a measure.
+  // Expected finding C4V-KPI-008: its alias "Umsatz" is the name of Vertrieb's `umsatz`.
+  measure nettoumsatz "Nettoumsatz" {
+    description "Fakturierter Nettowert nach Gutschriften."
+    aliases "Umsatz", "Net sales"
+    unit "EUR"
+    direction up
+    target "+5 % gegenüber dem Vorjahr"
+    caveat "Gutschriften mindern den Monat, in dem sie gebucht werden."
+    question "Wie hoch war der Nettoumsatz im letzten Quartal?"
+    // Its data: the invoice lines' net value, summed, by the header's date (the lines have none).
+    from rechnungsposition.nettowert
+    aggregation sum
+    time rechnung.datum
+    // Breakdowns and a filter, as field paths from the lines (spec 1.1): the customer's industry
+    // two hops away (the line's header, its customer, the customer's industry), the article, and
+    // the currency, the net value's unit row by row (so no C4V-KPI-009). Without industry "SO".
+    by rechnungsposition.rechnung -> kunde -> branche
+    by rechnungsposition.material
+    by rechnung.waehrung
+    where rechnung.kunde -> branche not in "SO"
+  }
+
+  // A KPI computed from other KPIs (spec 1.1): a formula over KPIs and numbers, `*` and `/` before
+  // `+` and `-`, with parentheses; Vertrieb's `umsatz` is an operand too (ids are global).
+  measure gutschriftenquote "Gutschriftenquote" {
+    description "Anteil der Gutschriften am Umsatz."
+    unit "%"
+    direction down
+    formula (umsatz - nettoumsatz) / umsatz * 100
+  }
+
+  // A report (Bericht): the tool it runs on, the KPIs it shows, its recipients and its rhythm.
+  report monatsbericht "Monatsbericht Geschäftsführung" {
+    description "Umsatz des Vormonats für die Geschäftsführung und den Vertrieb."
+    system erp
+    measures nettoumsatz, umsatz
+    recipients gf, vertrieb
+    trigger schedule "monatlich, 3. Werktag"
+  }
+}

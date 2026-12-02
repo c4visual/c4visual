@@ -1,0 +1,55 @@
+# Roadmap
+
+C4visual merges the architecture files of a company's departments into one company architecture,
+finds the gaps between them and shows each audience the view it needs. This page says what the
+first public version covers and where it may go next. It is a direction, not a promise of dates.
+
+## What C4visual does today
+
+- **One model from many files.** IT keeps a catalog of systems, Stammdaten, interfaces,
+  capabilities and shop-floor assets; departments describe their roles, processes (BPMN), the
+  systems they use and their local tools in the `.c4v` language
+  ([language reference](../reference/language-specification.md)). C4visual merges them, checks them and reports
+  Medienbrüche, missing leading systems and shadow IT.
+- **Views for every audience.** The company landscape with drill-down, the process journey, the
+  Stammdaten map and the Datenhoheitsmatrix, the capability map, the data model and lineage
+  diagrams, and the Architektur tables, each in Management, Key-User and Expert mode
+  ([views](views.md)). Every view exports as SVG, PNG and PDF, tables as Excel and CSV.
+- **Editing and review.** Experts edit the DSL in the browser editor, in VS Code or over git;
+  KeyUsers use guided forms and the process editor. Changes go through change proposals with
+  review, comments and a Rückfrage; one write path checks every channel.
+- **Interview assistant.** An optional AI assistant interviews a department and drafts its
+  processes, roles, systems, KPIs and reports as one proposal; it is off until an admin turns it
+  on, and its output is always a proposal.
+- **Scenarios and snapshots.** Experts plan target states in scenarios, compare them with `main`,
+  refresh them and propose them back; snapshots freeze a state read-only.
+- **KPIs, reports and data.** KPIs and reports in the owning department, fields and record
+  structure of Stammdaten and transaction data, the derived business model with facts,
+  dimensions and the bus matrix, and "Woher kommt die Zahl?".
+- **Data sources and the DWH.** Source schemas, tables and columns per system, the declared DWH,
+  physical join paths, column lineage, what depends on a system, and the dbt and MetricFlow
+  export.
+- **Import and tooling.** Spreadsheet import of system inventories, interface lists, Stammdaten
+  matrices, KPI handbooks and table lists; the `c4visual` command line for CI; an MCP server for
+  AI clients; API tokens; a read-only demo company.
+- **Operations.** One Docker image with PostgreSQL and a git volume per company, sign-in with the
+  company login (OIDC) or local accounts, a push mirror, email notifications, audit, branding and
+  colour profiles ([deployment](../operate/install.md)).
+
+## Ideas for later
+
+- **Interop:** Structurizr DSL and JSON import; PlantUML, Mermaid, Structurizr JSON and
+  ArchiMate export.
+- **More views:** OT zones and conduits; a process map; create, read and write of data per
+  process step in the process × system matrix.
+- **Portfolio and compliance:** GDPR and NIS2 attributes as well-known properties.
+- **Curated views** with pinned layouts: DSL `view` blocks or app data
+  ([ADR-0015](../adr/0015-derived-views.md)).
+- **Permissions:** confidential data and field-level permissions (needs a new ADR).
+- **Templates:** reference departments for a typical manufacturing SME (Vertrieb, Einkauf,
+  Produktion, Logistik, QM, Finanzen, HR, IT).
+- **Collaboration:** Microsoft Teams tab and notifications, comments on any element, department
+  renames, app data that follows renamed keys, server-side drafts, a four-eyes switch for `main`,
+  service accounts.
+- **Language:** a `sameAs` alias for local elements, process hierarchies (BPMN call activities),
+  documents and decisions attached to elements, translated display names.

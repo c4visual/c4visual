@@ -1,0 +1,509 @@
+import { createHash } from "node:crypto";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { expect, test } from "vitest";
+import {
+  assertReleaseGates,
+  assertTagCommit,
+  checksums,
+  NOTE_HEADINGS,
+  REQUIRED_CI,
+  releaseMetadata,
+} from "./release.mjs";
+import {
+  assertFullInventory,
+  inspectDockerArchive,
+  inspectOci,
+  materializationArgs,
+} from "./release-image.mjs";
+
+const sha = "a".repeat(40);
+const changelog =
+  "# Changelog\n\n## Unreleased\n\n### Added\nDraft.\n\n## [1.2.3] - 2026-11-15\n\n### Fixed\nAn actual fix.\n";
+const input = {
+  version: "1.2.3",
+  sha,
+  changelog,
+  ref: "refs/tags/v1.2.3",
+  event: "push",
+  repository: "Fixture/Repo",
+};
+
+test("manual dispatch always rehearses, even when a tag ref is selected", () => {
+  expect(releaseMetadata({ ...input, event: "workflow_dispatch" })).toMatchObject({
+    publish: false,
+    notes: "### Fixed\nAn actual fix.\n",
+  });
+  expect(
+    releaseMetadata({
+      ...input,
+      version: "0.0.0",
+      ref: "refs/heads/main",
+      event: "workflow_dispatch",
+    }).publish,
+  ).toBe(false);
+  expect(
+    releaseMetadata({
+      ...input,
+      event: "workflow_dispatch",
+      changelog: "## Unreleased\n\n## [1.2.3] - 2026-11-15\n### Fixed\nFixed.",
+    }).publish,
+  ).toBe(false);
+  expect(releaseMetadata(input)).toMatchObject({
+    publish: true,
+    version: "1.2.3",
+    sha,
+    notes: "### Fixed\nAn actual fix.\n",
+  });
+});
+
+test("publication refuses placeholder/mismatched versions, absent/empty notes and invalid inputs", () => {
+  for (const change of [
+    { version: "0.0.0" },
+    { ref: "refs/tags/v2.0.0" },
+    { version: "../bad" },
+    { sha: "short" },
+    { event: "pull_request" },
+    { repository: undefined },
+    { repository: "../repo" },
+    { repository: "fixture/repo,name=other" },
+    { changelog: "## Unreleased\nDraft" },
+    { changelog: "## [1.2.3] - 2026-11-15\n\n## [1.2.2]\nOld" },
+  ])
+    expect(() => releaseMetadata({ ...input, ...change })).toThrow();
+});
+
+test("release notes put every entry under one of CHANGELOG.md's change headings", () => {
+  const notes = (body) =>
+    releaseMetadata({ ...input, changelog: `## [1.2.3] - 2026-11-15\n\n${body}\n` }).notes;
+  expect(NOTE_HEADINGS).toEqual(["Added", "Changed", "Deprecated", "Removed", "Fixed", "Security"]);
+  expect(notes("### Added\n\n- A.\n\n### Security\n\n- B.")).toBe(
+    "### Added\n\n- A.\n\n### Security\n\n- B.\n",
+  );
+  // A stray bullet before the first heading, as CHANGELOG.md had.
+  expect(() => notes("- Stray.\n\n### Added\n\n- A.")).toThrow(/must start with one of: Added/);
+  expect(() => notes("Plain text.")).toThrow(/must start with/);
+  for (const heading of ["Internal", "Fixes", "added", ""])
+    expect(() => notes(`### Added\n\n- A.\n\n### ${heading}\n\n- B.`)).toThrow(/heading/);
+});
+
+test("the Unreleased section of CHANGELOG.md is valid release notes", () => {
+  const changelog = readFileSync(new URL("../CHANGELOG.md", import.meta.url), "utf8");
+  expect(() =>
+    releaseMetadata({ ...input, version: "0.0.0", event: "workflow_dispatch", changelog }),
+  ).not.toThrow();
+});
+
+test("SemVer rejects leading zeros in numeric prerelease identifiers but permits build metadata", () => {
+  for (const version of ["1.2.3-01", "1.2.3-rc.01", "1.2.3-000.abc"])
+    expect(() =>
+      releaseMetadata({
+        ...input,
+        version,
+        ref: `refs/tags/v${version}`,
+        changelog: `## [${version}] - 2026-11-15\n### Fixed\nFixed.`,
+      }),
+    ).toThrow(/canonical version/);
+  expect(
+    releaseMetadata({
+      ...input,
+      version: "1.2.3+001",
+      ref: "refs/tags/v1.2.3+001",
+      changelog: "## [1.2.3+001] - 2026-11-15\n### Fixed\nFixed.",
+    }),
+  ).toMatchObject({ version: "1.2.3+001", imageTag: "1.2.3_001", publish: true });
+});
+
+test("the owner's prerelease suffix controls GitHub prerelease status, not build metadata", () => {
+  const metadata = (version) =>
+    releaseMetadata({
+      ...input,
+      version,
+      ref: `refs/tags/v${version}`,
+      changelog: `## [${version}] - 2026-11-15\n### Fixed\nFixed.`,
+    });
+  expect(metadata("1.2.3-rc.1+build.1").prerelease).toBe(true);
+  expect(metadata("1.2.3+build-meta.1").prerelease).toBe(false);
+  expect(metadata("1.2.3").prerelease).toBe(false);
+});
+
+function gates() {
+  return {
+    ci: {
+      head_sha: sha,
+      status: "completed",
+      conclusion: "success",
+      jobs: REQUIRED_CI.map((name) => ({ name, conclusion: "success" })),
+    },
+    image: {
+      head_sha: sha,
+      status: "completed",
+      conclusion: "success",
+      jobs: [{ name: "Rebuild the image and scan it with Trivy", conclusion: "success" }],
+    },
+  };
+}
+test("release gates require all four actual jobs and a scan on this exact commit", () => {
+  const { ci, image } = gates();
+  expect(() => assertReleaseGates(sha, ci, image)).not.toThrow();
+  for (const broken of [
+    null,
+    { ...ci, head_sha: "b".repeat(40) },
+    { ...ci, status: "in_progress" },
+    { ...ci, conclusion: "failure" },
+    { ...ci, jobs: [] },
+    { ...ci, jobs: ci.jobs.slice(1) },
+    { ...ci, jobs: [...ci.jobs, ci.jobs[0]] },
+    { ...ci, jobs: ci.jobs.map((j) => ({ ...j, conclusion: "skipped" })) },
+  ])
+    expect(() => assertReleaseGates(sha, broken, image)).toThrow();
+  for (const broken of [null, { ...image, head_sha: "b".repeat(40) }, { ...image, jobs: [] }])
+    expect(() => assertReleaseGates(sha, ci, broken)).toThrow();
+});
+
+test("a tag must still resolve to the reviewed commit, including annotated tags", () => {
+  expect(() =>
+    assertTagCommit(sha, { type: "commit", sha }, () => {
+      throw new Error("unused");
+    }),
+  ).not.toThrow();
+  expect(() =>
+    assertTagCommit(sha, { type: "tag", sha: "annotation" }, () => ({
+      object: { type: "commit", sha },
+    })),
+  ).not.toThrow();
+  expect(() => assertTagCommit(sha, { type: "commit", sha: "b".repeat(40) }, () => null)).toThrow(
+    /no longer/,
+  );
+  expect(() =>
+    assertTagCommit(sha, { type: "tag", sha: "loop" }, () => ({
+      object: { type: "tag", sha: "loop" },
+    })),
+  ).toThrow(/no longer/);
+});
+
+test("checksums cover actual bytes, sorted assets and notes; tampering changes the proof", () => {
+  const dir = mkdtempSync(join(tmpdir(), "c4visual-release-checksums-"));
+  try {
+    writeFileSync(join(dir, "z.vsix"), "zip bytes");
+    writeFileSync(join(dir, "RELEASE-NOTES.md"), "Notes");
+    writeFileSync(join(dir, "SHA256SUMS"), "stale");
+    const hash = (text) => createHash("sha256").update(text).digest("hex");
+    expect(checksums(dir)).toBe(
+      `${hash("Notes")}  RELEASE-NOTES.md\n${hash("zip bytes")}  z.vsix\n`,
+    );
+    writeFileSync(join(dir, "z.vsix"), "changed bytes");
+    expect(checksums(dir)).toContain(hash("changed bytes"));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+function ociFixture() {
+  const blobs = new Map();
+  const manifests = [];
+  for (const arch of ["amd64", "arm64"]) {
+    const imageDigest = `sha256:${(arch === "amd64" ? "a" : "b").repeat(64)}`;
+    manifests.push({ digest: imageDigest, platform: { os: "linux", architecture: arch } });
+    blobs.set(imageDigest, { config: { digest: `config-${arch}` } });
+    blobs.set(`config-${arch}`, {
+      architecture: arch,
+      os: "linux",
+      config: {
+        Labels: {
+          "org.opencontainers.image.version": "1.2.3",
+          "org.opencontainers.image.revision": sha,
+        },
+      },
+    });
+    manifests.push({
+      digest: `attest-${arch}`,
+      annotations: {
+        "vnd.docker.reference.type": "attestation-manifest",
+        "vnd.docker.reference.digest": imageDigest,
+      },
+    });
+    blobs.set(`attest-${arch}`, {
+      subject: { digest: imageDigest, mediaType: "application/vnd.oci.image.manifest.v1+json" },
+      layers: [{ digest: `sbom-${arch}` }, { digest: `provenance-${arch}` }],
+    });
+    const statement = (predicateType) => ({
+      _type: "https://in-toto.io/Statement/v1",
+      predicateType,
+      subject: [
+        {
+          name: `pkg:docker/ghcr.io/fixture/repo@1.2.3?platform=linux%2F${arch}`,
+          digest: { sha256: imageDigest.slice(7) },
+        },
+      ],
+      predicate: {},
+    });
+    blobs.set(`sbom-${arch}`, statement("https://spdx.dev/Document"));
+    blobs.set(`provenance-${arch}`, statement("https://slsa.dev/provenance/v1"));
+  }
+  return { index: { manifests }, blobs, blob: (digest) => blobs.get(digest) };
+}
+test("actual OCI metadata must contain both architectures, matching stamps and both attestations", () => {
+  const { index, blobs, blob } = ociFixture();
+  expect(inspectOci(index, blob, "1.2.3", sha)).toMatchObject({
+    platforms: ["linux/amd64", "linux/arm64"],
+    sbom: true,
+    provenance: true,
+    images: [
+      {
+        architecture: "amd64",
+        attestationSubjects: [
+          {
+            predicateType: "https://slsa.dev/provenance/v1",
+            subjectDigests: [`sha256:${"a".repeat(64)}`],
+          },
+          {
+            predicateType: "https://spdx.dev/Document",
+            subjectDigests: [`sha256:${"a".repeat(64)}`],
+          },
+        ],
+      },
+      {
+        architecture: "arm64",
+        attestationSubjects: [
+          {
+            predicateType: "https://slsa.dev/provenance/v1",
+            subjectDigests: [`sha256:${"b".repeat(64)}`],
+          },
+          {
+            predicateType: "https://spdx.dev/Document",
+            subjectDigests: [`sha256:${"b".repeat(64)}`],
+          },
+        ],
+      },
+    ],
+  });
+  expect(() => inspectOci({ manifests: index.manifests.slice(0, 2) }, blob, "1.2.3", sha)).toThrow(
+    /arm64/,
+  );
+  expect(() => inspectOci(index, blob, "9.0.0", sha)).toThrow(/labels/);
+  blobs.set("provenance-arm64", { predicateType: "wrong" });
+  expect(() => inspectOci(index, blob, "1.2.3", sha)).toThrow(/provenance/);
+  blobs.set("provenance-arm64", ociFixture().blobs.get("provenance-arm64"));
+  blobs.set("sbom-amd64", { predicateType: "wrong" });
+  expect(() => inspectOci(index, blob, "1.2.3", sha)).toThrow(/SBOM/);
+});
+test("materialization selects both architectures explicitly and refuses any host fallback", () => {
+  for (const architecture of ["amd64", "arm64"]) {
+    const args = materializationArgs(architecture);
+    expect(args.slice(0, 5)).toEqual([
+      "--override-os",
+      "linux",
+      "--override-arch",
+      architecture,
+      "copy",
+    ]);
+    expect(args.at(-1)).toBe(`docker-archive:/tmp/scan.tar:c4visual-scan:${architecture}`);
+  }
+  for (const invalid of [undefined, "", "host", "ARM64", "s390x"])
+    expect(() => materializationArgs(invalid)).toThrow(/explicit/);
+});
+
+test("the actual single-platform config must match the original OCI config digest and architecture", () => {
+  const configs = Object.fromEntries(
+    ["amd64", "arm64"].map((arch) => [
+      arch,
+      Buffer.from(
+        JSON.stringify({
+          os: "linux",
+          architecture: arch,
+          config: { Labels: { release: "fixture" } },
+        }),
+      ),
+    ]),
+  );
+  const digest = (bytes) => `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
+  const manifest = [{ Config: "config.json", Layers: ["layer.tar"] }];
+  const expected = {
+    architecture: "arm64",
+    configDigest: digest(configs.arm64),
+    imageDigest: "source-arm64",
+  };
+  expect(inspectDockerArchive(manifest, () => configs.arm64, expected)).toEqual({
+    architecture: "arm64",
+    sourceImageDigest: "source-arm64",
+    sourceConfigDigest: expected.configDigest,
+    selectedConfigDigest: expected.configDigest,
+  });
+  // Scanning the first amd64 entry a second time cannot pass as the requested arm64 image.
+  expect(() => inspectDockerArchive(manifest, () => configs.amd64, expected)).toThrow(
+    /configuration/,
+  );
+  expect(() =>
+    inspectDockerArchive(manifest, () => configs.amd64, {
+      ...expected,
+      configDigest: digest(configs.amd64),
+    }),
+  ).toThrow(/configuration/);
+  expect(() =>
+    inspectDockerArchive(manifest, () => Buffer.from(`${configs.arm64.toString()} `), expected),
+  ).toThrow(/configuration/);
+  expect(() =>
+    inspectDockerArchive([...manifest, ...manifest], () => configs.arm64, expected),
+  ).toThrow(/exactly one/);
+  expect(() =>
+    inspectDockerArchive([{ Config: "../outside.json" }], () => configs.arm64, expected),
+  ).toThrow(/path/);
+});
+
+test("a scan that sees only OS packages is a failure, even when no CVEs were reported", () => {
+  expect(() =>
+    assertFullInventory({
+      components: [{ purl: "pkg:deb/debian/zlib1g@1.0" }, { purl: "pkg:npm/langium@4.0.0" }],
+    }),
+  ).not.toThrow();
+  for (const sbom of [
+    {},
+    { components: [] },
+    { components: [{ purl: "pkg:deb/debian/zlib1g@1.0" }] },
+    { components: [{ purl: "pkg:npm/langium@4.0.0" }] },
+  ])
+    expect(() => assertFullInventory(sbom)).toThrow();
+});
+
+test("workflow manual path cannot write/push/sign or request OIDC; tag path is isolated and gated", () => {
+  const workflow = readFileSync(
+    new URL("../.github/workflows/release.yml", import.meta.url),
+    "utf8",
+  );
+  const [build, publish] = workflow.split("\n  publish:\n");
+  expect(build).toContain('tags: ["v*"]');
+  expect(build).toContain("  workflow_dispatch:");
+  expect(build).toContain("          push: false");
+  expect(build).toContain("          platforms: linux/amd64,linux/arm64");
+  expect(build).toContain(
+    `outputs: type=oci,dest=release/c4visual-image.oci.tar,name=\${{ steps.metadata.outputs.imageReference }}`,
+  );
+  expect(build).toContain('"$GITHUB_SHA" "$GITHUB_REPOSITORY"');
+  expect(publish).toContain(")).imageReference");
+  expect(publish).not.toContain('image="ghcr.io/');
+  expect(build).toContain("          sbom: true");
+  expect(build).toContain("          provenance: mode=max");
+  expect(build).toContain(".github/skopeo");
+  expect(build).not.toContain("apt-get install");
+  expect(publish).not.toContain("apt-get install");
+  expect(build).toContain("node scripts/release.mjs preflight");
+  expect(build).not.toContain("docker/login-action");
+  expect(build).not.toContain("publication-preflight");
+  expect(build).not.toMatch(
+    /(?:contents|packages|id-token): write|cosign sign|skopeo login|gh release create/,
+  );
+  expect(publish).toContain(
+    "if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')",
+  );
+  expect(publish).toContain("needs: build");
+  expect(publish).toContain("id-token: write");
+  expect(publish.indexOf("node scripts/release.mjs preflight")).toBeLessThan(
+    publish.indexOf("skopeo login"),
+  );
+  expect(publish.indexOf("publication-preflight")).toBeLessThan(publish.indexOf("skopeo copy"));
+  expect(publish.indexOf("publication-preflight")).toBeLessThan(publish.indexOf("cosign sign"));
+  expect(publish.indexOf("publication-preflight")).toBeLessThan(
+    publish.indexOf("gh release create"),
+  );
+  expect(publish).toContain("--all --preserve-digests");
+  expect(publish).toContain('test "sha256:$remote" = "$digest"');
+  expect(publish).toContain("gh release create");
+  expect(publish).toContain("release_flags=(--prerelease)");
+  expect(publish).toContain(`"\${release_flags[@]}"`);
+});
+
+test("the publisher pushes by digest, signs, adds the version tag, and creates the release last", () => {
+  const workflow = readFileSync(
+    new URL("../.github/workflows/release.yml", import.meta.url),
+    "utf8",
+  );
+  const publish = workflow.split("\n  publish:\n")[1];
+  const at = (text) => {
+    const index = publish.indexOf(text);
+    expect(index, text).toBeGreaterThan(-1);
+    expect(publish.indexOf(text, index + 1), `${text} once`).toBe(-1);
+    return index;
+  };
+  const order = [
+    'node scripts/release.mjs publication-preflight "$GITHUB_REPOSITORY" "$GITHUB_ACTOR"',
+    'copy_verified publication-copy oci-archive:/tmp/image.oci.tar "$name@$digest"',
+    'cosign sign --yes "$name@$digest"',
+    "cosign sign-blob --yes --bundle release/assets/SHA256SUMS.sigstore.json release/assets/SHA256SUMS",
+    'copy_verified publication-tag "docker://$name@$digest" "$name:$tag"',
+    'gh release create "$GITHUB_REF_NAME" release/assets/* --verify-tag',
+  ].map(at);
+  expect(order).toEqual([...order].sort((a, b) => a - b));
+  // The one copy command takes its destination from the caller: the digest first, the tag after
+  // the signatures. Nothing else names the version tag as a destination.
+  expect(publish.match(/skopeo copy /g)).toHaveLength(1);
+  expect(publish).toContain('"$2" "docker://$3"');
+  expect(publish).not.toMatch(/docker:\/\/\$image|"\$image@/);
+  expect(publish).toContain(`name=\${image%":$tag"}`);
+  expect(publish).toContain('test "$name:$tag" = "$image"');
+  // Each copy, by digest and by tag, is checked against the verified index digest.
+  expect(publish).toContain('remote=$(sha256sum "release/remote-index-$task.json"');
+  // The signed assets survive a failed release creation; every copy container is removed.
+  expect(publish).toContain("name: release-publication");
+  expect(publish).toContain("for task in publication-copy publication-tag; do");
+});
+
+test("only the final publisher enables draft-aware release listing", () => {
+  const source = readFileSync(new URL("./release.mjs", import.meta.url), "utf8");
+  const [before, publisher] = source.split('} else if (command === "publication-preflight")');
+  expect(before).not.toContain("includeDrafts: true");
+  expect(publisher).toContain("includeDrafts: true");
+  expect(publisher.indexOf("includeDrafts: true")).toBeLessThan(
+    publisher.indexOf("await requireNoRegistryVersion"),
+  );
+});
+
+test("OCI and publication share one lowercase metadata-derived image reference", () => {
+  expect(releaseMetadata(input)).toMatchObject({
+    repository: "fixture/repo",
+    imageReference: "ghcr.io/fixture/repo:1.2.3",
+  });
+  expect(
+    releaseMetadata({
+      ...input,
+      version: "1.2.3+001",
+      ref: "refs/tags/v1.2.3+001",
+      changelog: "## [1.2.3+001] - 2026-11-15\n### Fixed\nFixed.",
+    }),
+  ).toMatchObject({
+    version: "1.2.3+001",
+    imageTag: "1.2.3_001",
+    imageReference: "ghcr.io/fixture/repo:1.2.3_001",
+  });
+});
+
+const subjectCases = ["empty", "missing", "swapped", "mismatched"].flatMap((kind) =>
+  ["amd64", "arm64"].flatMap((arch) =>
+    ["sbom", "provenance"].map((predicate) => ({ kind, arch, predicate })),
+  ),
+);
+test.each(subjectCases)(
+  "$arch $predicate refuses $kind platform subjects",
+  ({ kind, arch, predicate }) => {
+    const { index, blobs, blob } = ociFixture();
+    const statement = blobs.get(`${predicate}-${arch}`);
+    if (kind === "empty") statement.subject = [];
+    if (kind === "missing") delete statement.subject;
+    if (kind === "swapped")
+      statement.subject = blobs.get(`${predicate}-${arch === "amd64" ? "arm64" : "amd64"}`).subject;
+    if (kind === "mismatched") statement.subject[0].digest.sha256 = "c".repeat(64);
+    expect(() => inspectOci(index, blob, "1.2.3", sha)).toThrow(/subject/i);
+  },
+);
+
+test("a matching subject cannot hide another platform or an unbound duplicate statement", () => {
+  for (const extraStatement of [false, true]) {
+    const { index, blobs, blob } = ociFixture();
+    if (extraStatement) {
+      blobs.get("attest-amd64").layers.push({ digest: "duplicate-sbom" });
+      blobs.set("duplicate-sbom", { predicateType: "https://spdx.dev/Document", subject: [] });
+    } else blobs.get("sbom-amd64").subject.push({ digest: { sha256: "b".repeat(64) } });
+    expect(() => inspectOci(index, blob, "1.2.3", sha)).toThrow(/subject.*amd64/i);
+  }
+});

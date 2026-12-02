@@ -1,0 +1,9 @@
+department it "IT" {
+  description "Betrieb und Weiterentwicklung der IT; pflegt den Katalog"
+  partOf geschaeftsfuehrung
+  sites werk_a
+
+  role administrator "IT-Administrator/in" {
+    count 3
+  }
+}

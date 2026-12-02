@@ -1,0 +1,4 @@
+// A department: its roles, the systems it uses and its processes. The ID must match the folder name.
+
+department it "IT" {
+}

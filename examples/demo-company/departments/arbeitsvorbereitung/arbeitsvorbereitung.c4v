@@ -1,0 +1,337 @@
+department arbeitsvorbereitung "Arbeitsvorbereitung" {
+  description "Arbeitsplanung, Disposition, Kanban-Steuerung, Fertigungssteuerung und NC-Programmierung für beide Werke"
+  partOf produktion
+  sites stammwerk, montagewerk
+
+  role arbeitsplaner "Arbeitsplaner/in" {
+    count 6
+    uses erp.pps, plm, kapazitaetsplanung
+  }
+  role disponent "Disponent/in" {
+    count 6
+    uses erp.pps, erp.einkauf
+  }
+  role fertigungssteuerer "Fertigungssteuerer/in" {
+    count 3
+    uses erp.pps, mes, leitstand, kapazitaetsplanung
+  }
+  role nc_programmierer "NC-Programmierer/in" {
+    count 4
+    uses nc_cam, dnc
+  }
+
+  // Shadow IT: the capacity of the gear cutting, turning and hardening lines is balanced in a
+  // spreadsheet.
+  // IT has not reviewed it yet.
+  local system kapazitaetsplanung "Kapazitätsplanung.xlsx" {
+    description "Wochenplanung je Maschinengruppe: Verzahnung, Dreherei, Härterei"
+    category spreadsheet
+  }
+
+  // Filled by hand: a daily export from the ERP, copied into the workbook.
+  local interface erp_kapazitaet erp -> kapazitaetsplanung "Offene Fertigungsaufträge" {
+    description "Täglicher Export der Auftragsliste, in die Mappe kopiert"
+    protocol manual
+    format xlsx
+    trigger manual
+    carries fertigungsauftrag
+  }
+
+  process artikel_anlegen "Artikel mit Stückliste anlegen" {
+    description "Abteilungsübergreifend: acht Rollen aus sieben Abteilungen pflegen ihre Sicht auf den Artikel."
+    category support
+    bpmn "processes/artikel-anlegen.bpmn"
+    capabilities produktentwicklung, produktionsplanung, beschaffung
+
+    lane Lane_Konstrukteur { role konstruktion.konstrukteur_mechanik }
+    lane Lane_Disponent { role disponent }
+    lane Lane_Arbeitsplaner { role arbeitsplaner }
+    lane Lane_Einkaeufer { role einkauf.einkaeufer }
+    lane Lane_Kalkulation { role angebotswesen.kalkulator }
+    lane Lane_Qualitaet { role qualitaet.qm_ingenieur }
+    lane Lane_Export { role versand_export.exportsachbearbeiter }
+    lane Lane_Ersatzteile { role service.ersatzteilvertrieb }
+
+    step Task_Material {
+      system plm
+      writes material.konstruktion
+    }
+    step Task_Stueckliste {
+      system plm
+      writes stueckliste.konstruktion
+    }
+    step Task_Freigabe {
+      system plm
+      reads material.konstruktion
+      via plm_erp_freigabe
+    }
+    step Task_Dispo {
+      system erp.pps
+      reads material.konstruktion
+      writes material.dispo
+    }
+    step Task_Fertigungsstueckliste {
+      system erp.pps
+      reads stueckliste.konstruktion
+      writes stueckliste.fertigung
+    }
+    step Task_Arbeitsplan {
+      system erp.pps
+      reads material.dispo
+      writes arbeitsplan
+    }
+    step Task_Einkaufsdaten {
+      system erp.einkauf
+      reads material, lieferant
+      writes material.einkauf
+    }
+    step Task_Standardpreis {
+      system erp.kore
+      reads material, arbeitsplan
+    }
+    step Task_Pruefvorgaben {
+      manual
+    }
+    step Task_Zoll {
+      system erp
+      reads material
+      writes material.zoll
+    }
+    step Task_Ersatzteil {
+      system erp.vertrieb
+      reads material
+      writes material.vertrieb
+    }
+    step Task_Verwendbar {
+      system erp.pps
+      reads material
+    }
+  }
+
+  process arbeitsplan_anlegen "Arbeitspläne anlegen und freigeben" {
+    category support
+    bpmn "processes/arbeitsplan-anlegen.bpmn"
+    capabilities produktionsplanung, nc_programmierung
+
+    lane Lane_Arbeitsplaner { role arbeitsplaner }
+    lane Lane_NC { role nc_programmierer }
+    lane Lane_Fertigungsplaner { role teilefertigung.fertigungsplaner }
+
+    step Task_Vorlage {
+      system erp.pps
+      reads arbeitsplan
+    }
+    step Task_Arbeitsgaenge {
+      system erp.pps
+      reads stueckliste.fertigung, arbeitsplatz
+      writes arbeitsplan
+    }
+    step Task_Programmieren {
+      system nc_cam
+      reads arbeitsplan, material
+      writes nc_programm
+      via erp_cam_arbeitsplan
+    }
+    step Task_DNC {
+      system dnc
+      reads nc_programm
+      via cam_dnc
+    }
+    step Task_Abstimmen {
+      system erp.pps
+      reads arbeitsplan
+    }
+    step Task_Freigeben {
+      system erp.pps
+      writes arbeitsplan
+    }
+  }
+
+  process fertigung_planen "Fertigungsaufträge planen und freigeben" {
+    category core
+    bpmn "processes/fertigung-planen.bpmn"
+    capabilities produktionsplanung, fertigungssteuerung
+
+    lane Lane_Disponent { role disponent }
+    lane Lane_Fertigungssteuerung { role fertigungssteuerer }
+    lane Lane_Lager { role logistik.lager }
+
+    step Task_Dispolauf {
+      system erp.pps
+      reads kundenauftrag, material.dispo, stueckliste.fertigung
+      writes fertigungsauftrag, bestellanforderung
+    }
+    // Medienbruch: the order list reaches the capacity sheet only through the manual export
+    // erp_kapazitaet.
+    step Task_Kapazitaet {
+      system kapazitaetsplanung
+      reads fertigungsauftrag
+      via erp_kapazitaet
+    }
+    step Task_Umplanen {
+      system erp.pps
+      writes fertigungsauftrag
+    }
+    step Task_Freigeben {
+      system erp.pps
+      reads fertigungsauftrag
+      writes fertigungsauftrag
+      via erp_mes_fa, erp_leitstand_fa
+    }
+    step Task_Papiere {
+      system erp.pps
+      reads fertigungsauftrag
+    }
+    step Task_Bereitstellung {
+      system wms
+      reads fertigungsauftrag
+      via erp_wms
+    }
+  }
+
+  process vorkalkulation "Vorkalkulation neuer Varianten" {
+    category support
+    capabilities produktkonfiguration
+
+    step zeiten "Fertigungs- und Montagezeiten aus ähnlichen Varianten ableiten" {
+      system erp.pps
+      reads arbeitsplan
+      role arbeitsplaner
+    }
+    step kalkulieren "Herstellkosten kalkulieren" {
+      system erp.kore
+      reads arbeitsplan, material
+      writes vorkalkulation
+      role angebotswesen.kalkulator
+    }
+    step abgleichen "Mit dem Angebotspreis abgleichen" {
+      system cpq
+      reads vorkalkulation
+      via erp_cpq_preise
+      role angebotswesen.kalkulator
+    }
+  }
+
+  process lohnarbeit "Arbeitsgänge fremdvergeben (Lohnarbeit)" {
+    category support
+    capabilities beschaffung, fertigungssteuerung
+
+    step anstossen "Fremdarbeitsgang (Nitrieren, Beschichten) anstoßen" {
+      system erp.pps
+      reads fertigungsauftrag
+      writes bestellanforderung
+      role fertigungssteuerer
+    }
+    step bestellen "Lohnarbeit beim Lohnfertiger bestellen" {
+      system erp.einkauf
+      reads bestellanforderung
+      writes bestellung
+      role einkauf.einkaeufer
+    }
+    step beistellen "Beistellmaterial kommissionieren und versenden" {
+      system wms
+      reads bestellung
+      writes lieferschein
+      via erp_wms
+      role logistik.lager
+    }
+    step ruecklieferung "Rücklieferung vereinnahmen" {
+      system wms
+      writes wareneingang
+      role logistik.wareneingang
+    }
+    step abschliessen "Fremdarbeitsgang zurückmelden" {
+      system erp.pps
+      reads wareneingang
+      via wms_erp
+      role fertigungssteuerer
+    }
+  }
+
+  process kapazitaet_ueberwachen "Kapazität und Reihenfolge je Arbeitsplatz überwachen" {
+    category support
+    capabilities fertigungssteuerung
+
+    step uebertragen "Auslastung in die Planungsliste übertragen" {
+      system kapazitaetsplanung
+      reads fertigungsauftrag
+      role fertigungssteuerer
+    }
+    step bewerten "Engpässe mit den Meistern besprechen" {
+      manual
+      role fertigungssteuerer
+    }
+    step umplanen "Reihenfolge im ERP umplanen" {
+      system erp.pps
+      reads arbeitsplatz
+      writes fertigungsauftrag
+      role fertigungssteuerer
+    }
+  }
+
+  process terminverzug "Liefertermin-Verzug überwachen und umterminieren" {
+    category support
+    capabilities produktionsplanung, projektmanagement
+
+    step rueckstand "Rückstandsliste auswerten" {
+      system bi
+      reads fertigungsauftrag, kundenauftrag
+      via erp_bi
+      role disponent
+    }
+    step umterminieren "Fertigungsaufträge umterminieren" {
+      system erp.pps
+      writes fertigungsauftrag
+      role disponent
+    }
+    step informieren "Neue Termine in den Abrufplan der Serienprojekte übernehmen" {
+      system projektplanung
+      reads fertigungsauftrag
+      via erp_projekt_auftrag
+      role auftragsabwicklung.projektleiter
+    }
+  }
+
+  process strukturfehler "Strukturfehler in Stücklisten bereinigen" {
+    category support
+    capabilities produktionsplanung, aenderungswesen
+
+    step auswerten "Fehlerliste der Stücklistenprüfung auswerten" {
+      system erp.pps
+      reads stueckliste.fertigung
+      role arbeitsplaner
+    }
+    step korrigieren "Fertigungsstückliste korrigieren" {
+      system erp.pps
+      writes stueckliste.fertigung
+      role arbeitsplaner
+    }
+    step konstruktion "Konstruktionsstückliste korrigieren lassen" {
+      system plm
+      writes stueckliste.konstruktion
+      role konstruktion.konstrukteur_mechanik
+    }
+  }
+
+  process nc_programme "NC-Programme pflegen und freigeben" {
+    category support
+    capabilities nc_programmierung
+
+    step aendern "NC-Programm ändern" {
+      system nc_cam
+      reads nc_programm
+      writes nc_programm
+      role nc_programmierer
+    }
+    step uebertragen "Programm auf den DNC-Server übertragen" {
+      system dnc
+      reads nc_programm
+      via cam_dnc
+      role nc_programmierer
+    }
+    step einfahren "Programm an der Maschine einfahren" {
+      manual
+      role teilefertigung.maschinenbediener
+    }
+  }
+}

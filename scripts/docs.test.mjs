@@ -1,0 +1,973 @@
+// Keeps the published docs navigable ("Docs basics"): every relative link in
+// README.md and docs/ resolves, down to the heading anchor of a Markdown page; no user doc links into
+// CLAUDE.md, docs/process/ or docs/design/ (the indexes may, in their contributors
+// section); the docs index has its four parts and lists every user doc; README.md has a "Start
+// here" entry per audience; the internal records carry the "For contributors" line; a German page
+// `docs/de/<path>.md` has its English page `docs/<path>.md` (ADR-0011, update 2026-11-12). The
+// documentation site (apps/docs) lists every user page in its structure, and the "Start here" paths
+// of its home pages open pages that exist; VitePress fails the site's build on a dead link
+// (CI's step "Build the documentation site"). The public-repo files
+// CONTRIBUTING.md, SECURITY.md and CHANGELOG.md exist, README.md links them, and CONTRIBUTING.md
+// carries no agent specifics. The admin guides describe API tokens through the app,
+// not through the token routes. The AI assistant admin guide carries no issue
+// numbers or internals, and the detail it carried is in apps/server/CLAUDE.md. The
+// reverse-proxy configurations live in install.md (and its German version) only, and
+// git-and-mirror.md links them.
+// The Expert tools guide covers the editor, git, VS Code, the command line in CI and MCP clients, with
+// every MCP tool and error code and every CLI command, so setting up a client needs no CLAUDE.md;
+// the VS Code extension's README.md links it on GitHub.
+// The scenarios and snapshots guide is linked from the README's benefits, the docs index and the
+// review guide (the README's short "Start here" too).
+// The security and data-flow overview for evaluators (docs/operate/security.md) is linked
+// from the docs index, README.md, SECURITY.md and the deployment guide; its Content-Security-Policy
+// table names the directives the server sends, its variables are the documented ones, and its list
+// of what the AI feature sends and its account of when the provider is contacted are the admin
+// guide's; the admin page's data notice names the inviter's focus as the guide does.
+// The reference pages stay complete: Diagnostics lists every code of the specification with its
+// severity, Configuration every variable the deployment and the server read, and Command line
+// every command with its options.
+
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { posix } from "node:path";
+import { describe, expect, test } from "vitest";
+
+const url = (file) => new URL(`../${file}`, import.meta.url);
+const read = (file) => readFileSync(url(file), "utf8");
+
+/** Repo-relative paths of the Markdown files below `dir`, sorted. */
+// The documentation site's route file docs/de/[part]/[page].md is no page: it frames the English
+// pages for the German site.
+const markdownBelow = (dir) =>
+  readdirSync(url(dir), { recursive: true })
+    .map((entry) => `${dir}/${String(entry).replaceAll("\\", "/")}`)
+    .filter((file) => file.endsWith(".md") && !file.includes("[") && statSync(url(file)).isFile())
+    .sort();
+
+/** The public-repo files at the root. */
+const ROOT_FILES = ["CONTRIBUTING.md", "SECURITY.md", "CHANGELOG.md", "CODE_OF_CONDUCT.md"];
+
+const DOCS = ["README.md", ...ROOT_FILES, ...markdownBelow("docs")];
+
+/** Engineering records: written for contributors, so they may cite the designs and the evidence. */
+const isInternal = (file) =>
+  file === "CONTRIBUTING.md" ||
+  /^docs\/(process|design|adr|architecture)\//.test(file) ||
+  /^docs\/product\/(roadmap|views)\.md$/.test(file);
+
+/** The files carrying the "For contributors" line. */
+const needsContributorLine = (file) => /^docs\/(process|design)\//.test(file);
+const CONTRIBUTOR_LINE =
+  "> **For contributors:** an internal project record. User docs start at the [docs index](../README.md).";
+
+/** A user doc must not link here. */
+const isForbiddenTarget = (target) =>
+  posix.basename(target) === "CLAUDE.md" || /^docs\/(process|design)\//.test(target);
+
+/** The section of each index that may link into the internals. */
+const CONTRIBUTOR_SECTION = {
+  "README.md": "Development",
+  "docs/README.md": "Project internals (contributors)",
+};
+
+/**
+ * Links from user docs into the internals that an story removes; the test fails once an entry
+ * is no longer needed, so the list only shrinks.
+ */
+const PENDING_LINKS = {};
+
+/** Start-here entries without a link until their guide exists. */
+const PENDING_START = {};
+
+const AUDIENCES = ["Admins", "Experts", "Key users", "Department heads", "Management"];
+const INDEX_PARTS = [
+  "Use C4visual",
+  "Run C4visual",
+  "Reference",
+  "Project internals (contributors)",
+];
+
+const blank = (match) => match.replace(/[^\n]/g, " ");
+
+/** The text with fenced code and HTML comments blanked out, line breaks kept. */
+const withoutBlocks = (text) =>
+  text
+    .replace(/^ {0,3}(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^ {0,3}\1[^\n]*$|(?![\s\S]))/gm, blank)
+    .replace(/<!--[\s\S]*?-->/g, blank);
+
+/** The text with inline code blanked out as well: what remains can hold links. */
+const prose = (text) => withoutBlocks(text).replace(/(`+)(?!`)[\s\S]*?[^`]\1(?!`)/g, blank);
+
+/** GitHub's heading anchor: lower case, punctuation dropped, each space a hyphen. */
+function slug(heading) {
+  return heading
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/[`*]/g, "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^\p{L}\p{M}\p{N}\p{Pc} -]/gu, "")
+    .replace(/ /g, "-");
+}
+
+const headingsCache = new Map();
+/** The anchors a Markdown page offers: its headings (numbered like GitHub) and explicit ids. */
+function anchorsOf(file) {
+  if (headingsCache.has(file)) return headingsCache.get(file);
+  const text = withoutBlocks(read(file));
+  const anchors = new Set();
+  const seen = new Map();
+  for (const [, heading] of text.matchAll(/^ {0,3}#{1,6}[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$/gm)) {
+    const base = slug(heading);
+    const count = seen.get(base) ?? 0;
+    seen.set(base, count + 1);
+    anchors.add(count === 0 ? base : `${base}-${count}`);
+  }
+  for (const [, id] of text.matchAll(/<[a-z]+\s[^>]*\b(?:id|name)="([^"]+)"/gi))
+    anchors.add(id.toLowerCase());
+  headingsCache.set(file, anchors);
+  return anchors;
+}
+
+/** Every relative link of a file: inline links, images and reference definitions. */
+function linksOf(file) {
+  const text = prose(read(file));
+  const lineAt = (index) => text.slice(0, index).split("\n").length;
+  const links = [];
+  const add = (raw, index) => {
+    const href = raw.startsWith("<") ? raw.slice(1, -1) : raw;
+    if (/^[a-z][a-z\d+.-]*:/i.test(href) || href.startsWith("//")) return;
+    const hash = href.indexOf("#");
+    const path = hash === -1 ? href : href.slice(0, hash);
+    const anchor = hash === -1 ? "" : decodeURIComponent(href.slice(hash + 1));
+    const target = path ? posix.normalize(posix.join(posix.dirname(file), decodeURI(path))) : file;
+    links.push({ file, line: lineAt(index), href, target, anchor });
+  };
+  for (const match of text.matchAll(
+    /\]\(\s*(<[^>\n]*>|[^)\s]+)(?:\s+(?:"[^"]*"|'[^']*'))?\s*\)/g,
+  )) {
+    add(match[1], match.index);
+  }
+  for (const match of text.matchAll(/^ {0,3}\[(?!\^)[^\]\n]+\]:[ \t]*(<[^>\n]*>|\S+)/gm)) {
+    add(match[1], match.index);
+  }
+  return links;
+}
+
+/** The lines of `## <name>` up to the next `## ` heading, as [first, last] (1-based). */
+function sectionLines(file, name) {
+  const lines = prose(read(file)).split("\n");
+  const start = lines.indexOf(`## ${name}`);
+  if (start === -1) return undefined;
+  const next = lines.findIndex((line, i) => i > start && /^## /.test(line));
+  return [start + 1, next === -1 ? lines.length : next];
+}
+
+const inSection = (link, name) => {
+  const range = sectionLines(link.file, name);
+  return range !== undefined && link.line >= range[0] && link.line <= range[1];
+};
+
+const ALL_LINKS = DOCS.flatMap(linksOf);
+const where = (link) => `${link.file}:${link.line} → ${link.href}`;
+const key = (link) => (link.anchor ? `${link.target}#${link.anchor}` : link.target);
+
+describe("docs links", () => {
+  test("every relative link resolves inside the repository", () => {
+    const broken = ALL_LINKS.filter(
+      (link) => link.target.startsWith("..") || !existsSync(url(link.target)),
+    );
+    expect(broken.map(where)).toEqual([]);
+  });
+
+  test("every anchor into a Markdown page names one of its headings", () => {
+    const broken = ALL_LINKS.filter(
+      (link) =>
+        link.anchor &&
+        link.target.endsWith(".md") &&
+        existsSync(url(link.target)) &&
+        !anchorsOf(link.target).has(link.anchor.toLowerCase()),
+    );
+    expect(broken.map(where)).toEqual([]);
+  });
+
+  test("no user doc links into CLAUDE.md, process/ or design/", () => {
+    const offending = ALL_LINKS.filter(
+      (link) =>
+        !isInternal(link.file) &&
+        isForbiddenTarget(link.target) &&
+        !(link.file in CONTRIBUTOR_SECTION && inSection(link, CONTRIBUTOR_SECTION[link.file])),
+    );
+    expect(offending.filter((link) => !(key(link) in PENDING_LINKS)).map(where)).toEqual([]);
+    const used = new Set(offending.map(key));
+    const stale = Object.keys(PENDING_LINKS).filter((target) => !used.has(target));
+    expect(stale, "remove the entry from PENDING_LINKS").toEqual([]);
+  });
+
+  test("the app's links into the docs name a heading of the page they open", () => {
+    // The app uses curated same-origin guide literals; the extension links GitHub, and so
+    // does the VS Code extension's details page (apps/vscode/README.md); a moved section
+    // must keep its anchor or the link changes with it.
+    const sources = [
+      ...readdirSync(url("apps/web/src"), { recursive: true })
+        .map((entry) => `apps/web/src/${String(entry).replaceAll("\\", "/")}`)
+        .filter((file) => /\.tsx?$/.test(file)),
+      "apps/vscode/README.md",
+    ];
+    const links = sources.flatMap((file) => {
+      const source = read(file);
+      const repository = [
+        ...source.matchAll(
+          /https:\/\/github\.com\/c4visual\/c4visual\/blob\/main\/([^"'`#\s]+\.md)#([^"'`\s)]+)/g,
+        ),
+      ].map(([, target, anchor]) => ({ file, target, anchor }));
+      const local = [
+        ...source.matchAll(
+          /["']((?:de\/)?(?:getting-started|use|model|operate|reference)\/[a-z0-9-]+)(?:#([^"']+))?["']/g,
+        ),
+      ].map(([, target, anchor = ""]) => ({ file, target: `docs/${target}.md`, anchor }));
+      return [...repository, ...local];
+    });
+    expect(links.map(({ target, anchor }) => `${target}#${anchor}`)).toEqual(
+      expect.arrayContaining([
+        "docs/operate/ai-assistant.md#set-it-up",
+        "docs/operate/ai-assistant.md#what-is-sent-to-anthropic",
+        "docs/operate/git-and-mirror.md#push-mirror",
+        "docs/model/expert-tools.md#3-vs-code",
+      ]),
+    );
+    const broken = links.filter(
+      ({ target, anchor }) =>
+        !existsSync(url(target)) || (anchor !== "" && !anchorsOf(target).has(anchor)),
+    );
+    expect(broken).toEqual([]);
+  });
+
+  test("the admin guides create and revoke API tokens in the app, not by route", () => {
+    // Admins and Experts create tokens on "API-Tokens" in the account menu and revoke anyone's on
+    // Administration · "API-Tokens (alle)"; the token routes are the app's, not a user's task.
+    const userDocs = DOCS.filter((file) => !isInternal(file));
+    const routes = userDocs.filter((file) =>
+      /\/api\/v1\/(?:admin\/)?api-tokens\b/.test(prose(read(file))),
+    );
+    expect(routes).toEqual([]);
+    const ui = (locale) => JSON.parse(read(`packages/i18n/src/locales/${locale}/ui.json`));
+    const [en, de] = [ui("en"), ui("de")];
+    const both = (pick) => `„${pick(en)}“ („${pick(de)}“)`;
+    const menu = both((t) => t.shell.account.apiTokens);
+    const create = both((t) => t.account.create.submit);
+    for (const file of ["docs/operate/running.md", "docs/operate/git-and-mirror.md"]) {
+      const text = read(file).replace(/\n\s*/g, " ");
+      expect(text, file).toContain(`initials, top right) → ${menu}`);
+      expect(text, file).toContain(create);
+    }
+    const running = read("docs/operate/running.md").replace(/\n\s*/g, " ");
+    expect(running).toContain(`„${en.admin.allTokens.title}“`);
+    expect(running).toContain(`„${en.admin.allTokens.revokeAll}“`);
+  });
+
+  test("the reverse-proxy configurations live in install.md only", () => {
+    // A second copy drifts: git-and-mirror.md's nginx block once lacked `proxy_http_version 1.1`,
+    // without which nginx buffers a chunked push. The git guide links the install guide instead.
+    const userDocs = DOCS.filter((file) => !isInternal(file));
+    const configs = userDocs.filter((file) =>
+      /^ {0,3}(`{3,}|~{3,})[ \t]*(nginx|caddy)\b|proxy_pass\b|reverse_proxy\b/m.test(read(file)),
+    );
+    // The German install guide is its translation, with the same blocks.
+    expect(configs).toEqual(["docs/de/operate/install.md", "docs/operate/install.md"]);
+    const gitLinks = ALL_LINKS.filter((link) => link.file === "docs/operate/git-and-mirror.md");
+    expect(gitLinks.map(key)).toEqual(
+      expect.arrayContaining([
+        "docs/operate/install.md#caddy",
+        "docs/operate/install.md#nginx",
+        "docs/operate/install.md#iis",
+      ]),
+    );
+    const gitLocation = read("docs/operate/install.md").match(/location \/git\/ \{[^}]*\}/);
+    expect(gitLocation?.[0]).toContain("proxy_http_version 1.1;");
+  });
+
+  test("the checker finds links, anchors and the forbidden targets", () => {
+    expect(slug("Administration · Spiegelung (`/admin/mirror`)")).toBe(
+      "administration--spiegelung-adminmirror",
+    );
+    expect(slug("Maintainer's decisions (A–E, 2026-11-11)")).toBe(
+      "maintainers-decisions-ae-2026-11-11",
+    );
+    expect(slug("Prüfung (Teil 2)")).toBe("prüfung-teil-2");
+    expect(isForbiddenTarget("CLAUDE.md")).toBe(true);
+    expect(isForbiddenTarget("apps/server/CLAUDE.md")).toBe(true);
+    expect(isForbiddenTarget("docs/design/interview.md")).toBe(true);
+    expect(isForbiddenTarget("docs/product/roadmap.md")).toBe(false);
+    expect(ALL_LINKS.length).toBeGreaterThan(100);
+    expect(ALL_LINKS.some((link) => link.file === "README.md" && link.target === "CLAUDE.md")).toBe(
+      true,
+    );
+  });
+});
+
+describe("docs index and README", () => {
+  test("docs/README.md has the four parts in order", () => {
+    const headings = [...read("docs/README.md").matchAll(/^## (.+)$/gm)].map(([, h]) => h);
+    expect(headings.filter((h) => INDEX_PARTS.includes(h))).toEqual(INDEX_PARTS);
+  });
+
+  test("the index lists every user doc in Use, Run or Reference, and internals only below", () => {
+    const index = linksOf("docs/README.md");
+    const userParts = index.filter((link) =>
+      INDEX_PARTS.slice(0, 3).some((p) => inSection(link, p)),
+    );
+    const internalPart = index.filter((link) => inSection(link, INDEX_PARTS[3]));
+    expect(userParts.filter((link) => isInternal(link.target)).map(where)).toEqual([]);
+    expect(internalPart.filter((link) => !isInternal(link.target)).map(where)).toEqual([]);
+    const listed = new Set(userParts.map((link) => link.target));
+    const userDocs = DOCS.filter((file) => file.startsWith("docs/") && !isInternal(file));
+    // The site's home pages (apps/docs) are the site's index; docs/README.md is GitHub's.
+    const homes = ["docs/README.md", "docs/index.md", "docs/de/index.md"];
+    const missing = userDocs.filter((file) => !homes.includes(file) && !listed.has(file));
+    expect(missing).toEqual([]);
+  });
+
+  test("README.md has a Start here entry for each of the five audiences", () => {
+    const range = sectionLines("README.md", "Start here");
+    expect(range).toBeDefined();
+    const lines = read("README.md").split("\n").slice(range[0], range[1]);
+    const entries = lines.join("\n").split(/\n(?=- )/);
+    const links = linksOf("README.md").filter((link) => inSection(link, "Start here"));
+    for (const audience of AUDIENCES) {
+      const entry = entries.find((e) => e.startsWith(`- **${audience}**`));
+      expect(entry, audience).toBeDefined();
+      const linked = /\]\(/.test(entry);
+      expect(linked, `${audience}: link its guide, or list it in PENDING_START`).toBe(
+        !(audience in PENDING_START),
+      );
+    }
+    expect(links.filter((link) => isInternal(link.target)).map(where)).toEqual([]);
+  });
+
+  test("the internal records start with the For contributors line", () => {
+    const missing = DOCS.filter(needsContributorLine).filter(
+      (file) => read(file).split("\n")[2] !== CONTRIBUTOR_LINE,
+    );
+    expect(missing).toEqual([]);
+  });
+
+  test("every German page has its English page", () => {
+    const german = DOCS.filter((file) => file.startsWith("docs/de/"));
+    expect(german.length).toBeGreaterThan(5);
+    const orphans = german.filter((file) => !existsSync(url(file.replace(/^docs\/de\//, "docs/"))));
+    expect(orphans).toEqual([]);
+    expect(DOCS.filter((file) => file.endsWith(".de.md"))).toEqual([]);
+  });
+
+  test("ADR-0011 records the docs language by audience", () => {
+    const adr = read("docs/adr/0011-i18n-de-en.md");
+    expect(adr).toMatch(/^- \*\*Updated:\*\* 2026-11-12: amendment, docs language by audience/m);
+    const update = adr.slice(adr.indexOf("## Amendment 2026-11-12"));
+    expect(update).toContain("`<name>.de.md`");
+    expect(update).toMatch(/admins and Experts and reference pages stay in\s+English/);
+  });
+});
+
+describe("scenarios and snapshots guide", () => {
+  const GUIDE = "docs/use/scenarios.md";
+
+  test("the README's benefits, the docs index and the review guide link it", () => {
+    // The README's short "Start here" leaves it to the docs index; its benefits link it.
+    const benefits = linksOf("README.md").filter((link) => inSection(link, "What you get"));
+    expect(benefits.map((link) => link.target)).toContain(GUIDE);
+    const index = linksOf("docs/README.md").filter((link) => inSection(link, "Use C4visual"));
+    expect(index.map((link) => link.target)).toContain(GUIDE);
+    const review = linksOf("docs/use/review-and-decide.md").map((link) => link.target);
+    expect(review).toContain(GUIDE);
+  });
+});
+
+describe("AI assistant admin guide", () => {
+  const GUIDE = "docs/operate/ai-assistant.md";
+
+  test("the guide answers the admin's questions without issue numbers or internals", () => {
+    const headings = [...read(GUIDE).matchAll(/^## (.+)$/gm)].map(([, h]) => h);
+    expect(headings).toEqual(
+      expect.arrayContaining([
+        "Before you switch it on",
+        "What is sent to Anthropic",
+        "What it costs",
+        "What is kept, and for how long",
+        "Set it up",
+      ]),
+    );
+    expect(prose(read(GUIDE))).toMatch(/works council/i);
+    // Link targets may carry a numbered anchor (`review.md#8-…`); the words around them may not.
+    const text = prose(read(GUIDE)).replace(/\]\([^)]*\)/g, "]");
+    const internal =
+      /(?:^|[\s(])#\d+\b|\bADR-\d+|\b(?:CLAUDE\.md|leases?|fences?|ledger|SQL|UUIDs?|sweeps?|PGlite|M\d(?:\.\d)?)\b/gi;
+    expect([...text.matchAll(internal)].map(([match]) => match.trim())).toEqual([]);
+  });
+
+  test("the detail it carried lives on in apps/server's notes", () => {
+    const server = read("apps/server/notes/ai-interview-assistant-adr-0017.md");
+    const start = server.indexOf("### Moved from the admin guide");
+    expect(start).not.toBe(-1);
+    const moved = server.slice(start, server.indexOf("\n## ", start));
+    for (const fact of [
+      "ConfigError",
+      "Token counting is itself a",
+      "1,024",
+      "2,048",
+      "ADR-0030's join approximation",
+      "writeDepartmentText",
+      "insertion matrix",
+      "interview-sessions.md",
+    ])
+      expect(moved, fact).toContain(fact);
+  });
+});
+
+describe("Expert tools guide", () => {
+  const GUIDE = "docs/model/expert-tools.md";
+  const guide = () => read(GUIDE);
+  /** The quoted names of a `const NAME = [ … ] as const` array in a TypeScript source. */
+  const constNames = (file, name) => {
+    const source = read(file);
+    const start = source.indexOf(`export const ${name} = [`);
+    expect(start, `${file}: ${name}`).not.toBe(-1);
+    const list = source
+      .slice(start, source.indexOf("] as const", start))
+      .replace(/\/\*[\s\S]*?\*\//g, "");
+    return [...list.matchAll(/"([a-z_]+)"/g)].map(([, value]) => value);
+  };
+
+  test("covers the five tools, and the indexes list it for Experts", () => {
+    const headings = [...guide().matchAll(/^## (.+)$/gm)].map(([, h]) => h);
+    expect(headings).toEqual(
+      expect.arrayContaining([
+        "1. The web editor",
+        "2. Git: clone and push",
+        "3. VS Code",
+        "4. The command line in CI",
+        "5. MCP clients",
+      ]),
+    );
+    const [first, last] = sectionLines("README.md", "Start here");
+    const experts = read("README.md")
+      .split("\n")
+      .slice(first, last)
+      .join("\n")
+      .split(/\n(?=- )/)
+      .find((e) => e.startsWith("- **Experts**"));
+    expect(experts).toContain("](docs/model/expert-tools.md)");
+    expect(linksOf("docs/README.md").some((link) => link.target === GUIDE)).toBe(true);
+  });
+
+  test("sets up MCP clients on its own: every tool, every error code, no CLAUDE.md", () => {
+    const text = guide();
+    for (const line of [
+      "claude mcp add --transport http c4visual",
+      '--header "Authorization: Bearer c4v_…"',
+      "/mcp?lang=en",
+      "mcp-remote",
+      "node /path/to/c4visual.mjs mcp /path/to/clone",
+    ])
+      expect(text, line).toContain(line);
+    const tools = [
+      "READ_TOOL_NAMES",
+      "PROPOSAL_TOOL_NAMES",
+      "COMPARE_TOOL_NAMES",
+      "WRITE_TOOL_NAMES",
+    ].flatMap((name) => constNames("packages/mcp/src/tools/tool.ts", name));
+    expect(tools.length).toBeGreaterThan(10);
+    expect(tools.filter((tool) => !text.includes(`| \`${tool}\` |`))).toEqual([]);
+    // The guide documents the listed tools' codes. `invalid_edit` reaches a client only as the
+    // answer to a call of a tool the server does not list (`write_department_text`, refused by
+    // apps/server/src/routes/mcp.ts), so it is not among them.
+    const codes = constNames("packages/mcp/src/errors.ts", "MCP_ERROR_CODES").filter(
+      (code) => code !== "invalid_edit",
+    );
+    expect(codes.length).toBeGreaterThan(10);
+    expect(codes.filter((code) => !text.includes(`\`${code}\``))).toEqual([]);
+    expect(
+      linksOf(GUIDE)
+        .filter((link) => isForbiddenTarget(link.target))
+        .map(where),
+    ).toEqual([]);
+    expect(prose(text)).not.toMatch(/CLAUDE\.md/);
+  });
+
+  test("names every command of the command line and its exit codes", () => {
+    const text = guide();
+    const commands = constNames("apps/cli/src/args.ts", "COMMANDS");
+    expect(commands).toEqual(["validate", "build", "export", "diff", "import", "init", "mcp"]);
+    for (const command of commands) expect(text, command).toContain(`| \`c4visual ${command}`);
+    for (const option of ["--ref <rev>", "--max-warnings", "--json", "--lang"])
+      expect(text, option).toContain(option);
+    for (const code of ["0", "1", "2"]) expect(text).toContain(`| \`${code}\` |`);
+  });
+
+  test("the admin guide keeps git's server side and the VS Code rollout, and links the guide", () => {
+    const admin = read("docs/operate/git-and-mirror.md");
+    for (const anchor of ["git-access", "vs-code-extension", "push-mirror"])
+      expect(anchorsOf("docs/operate/git-and-mirror.md").has(anchor), anchor).toBe(true);
+    const targets = linksOf("docs/operate/git-and-mirror.md").map(key);
+    expect(targets).toContain(`${GUIDE}#2-git-clone-and-push`);
+    expect(targets).toContain(`${GUIDE}#3-vs-code`);
+    // The real-VS-Code smoke is a contributor's checklist (apps/vscode/notes, linked from its CLAUDE.md).
+    expect(admin).not.toContain("Manual smoke");
+    expect(read("apps/vscode/notes/manual-smoke-in-a-real-vs-code.md")).toContain(
+      "# Manual smoke in a real VS Code",
+    );
+    expect(read("apps/vscode/CLAUDE.md")).toContain("notes/manual-smoke-in-a-real-vs-code.md");
+  });
+});
+
+describe("public-repo files", () => {
+  test("README.md links the public root documents", () => {
+    for (const file of ROOT_FILES) expect(existsSync(url(file)), file).toBe(true);
+    const linked = new Set(linksOf("README.md").map((link) => link.target));
+    expect(ROOT_FILES.filter((file) => !linked.has(file))).toEqual([]);
+  });
+
+  test("CONTRIBUTING.md describes the work without agent specifics", () => {
+    const text = prose(read("CONTRIBUTING.md"));
+    const agentic =
+      /\b(?:sessions?|worktrees?|subagents?|agents?|Codex|Claude Code|claim commit|branch is the lock|live canvas|ci-runner)\b|\/story-(?:next|start|finish)/gi;
+    expect([...text.matchAll(agentic)].map(([match]) => match)).toEqual([]);
+    for (const heading of ["How work is tracked", "Making a change", "Definition of Done"])
+      expect(sectionLines("CONTRIBUTING.md", heading), heading).toBeDefined();
+  });
+
+  test("SECURITY.md names a private report channel and the supported versions", () => {
+    const text = read("SECURITY.md");
+    expect(sectionLines("SECURITY.md", "Supported versions")).toBeDefined();
+    expect(sectionLines("SECURITY.md", "Reporting a vulnerability")).toBeDefined();
+    expect(text).toContain("**Report a vulnerability**");
+  });
+
+  test("CONTRIBUTING.md keeps the rules of docs/process/workflow.md", () => {
+    const workflow = "docs/process/workflow.md";
+    expect(linksOf(workflow).map((link) => link.target)).toContain("CONTRIBUTING.md");
+    /** The lines of a section whose heading starts with `prefix`. */
+    const section = (file, prefix) => {
+      const lines = withoutBlocks(read(file)).split("\n");
+      const start = lines.findIndex((line) => line.startsWith(`## ${prefix}`));
+      expect(start, `${file}: ## ${prefix}`).not.toBe(-1);
+      const next = lines.findIndex((line, i) => i > start && /^## /.test(line));
+      return lines.slice(start + 1, next === -1 ? lines.length : next);
+    };
+    const tableKeys = (lines) =>
+      lines
+        .filter((line) => /^\| (?!File \||---)/.test(line))
+        .map((line) => line.split("|")[1].trim());
+    const bullets = (lines) => lines.filter((line) => line.startsWith("- ")).length;
+    expect(tableKeys(section("CONTRIBUTING.md", "Shared files"))).toEqual(
+      tableKeys(section(workflow, "Shared files")),
+    );
+    const labels = (lines) => tableKeys(lines).filter((key) => /^`(?:type|status|area):/.test(key));
+    expect(labels(section("CONTRIBUTING.md", "How work is tracked"))).toEqual(
+      labels(section(workflow, "Tracking model")),
+    );
+    for (const heading of ["Definition of Ready", "Definition of Done"])
+      expect(bullets(section("CONTRIBUTING.md", heading)), heading).toBe(
+        bullets(section(workflow, heading)),
+      );
+  });
+
+  test("CHANGELOG.md starts with an Unreleased section", () => {
+    const headings = [...read("CHANGELOG.md").matchAll(/^## (.+)$/gm)].map(([, h]) => h);
+    expect(headings[0]).toBe("Unreleased");
+  });
+});
+
+describe("security and data-flow overview", () => {
+  const PAGE = "docs/operate/security.md";
+  const page = () => read(PAGE);
+  /** The lines of a `## <name>` section of the page, joined. */
+  const section = (name) => {
+    const range = sectionLines(PAGE, name);
+    expect(range, `${PAGE}: ## ${name}`).toBeDefined();
+    return page()
+      .split("\n")
+      .slice(range[0], range[1] - 1)
+      .join("\n");
+  };
+  const squash = (text) => text.replace(/\s+/g, " ");
+
+  test("the docs index, README.md and SECURITY.md link it", () => {
+    const run = linksOf("docs/README.md").filter((link) => inSection(link, "Run C4visual"));
+    expect(run.map((link) => link.target)).toContain(PAGE);
+    for (const file of ["README.md", "SECURITY.md", "docs/operate/install.md"])
+      expect(
+        linksOf(file).map((link) => link.target),
+        file,
+      ).toContain(PAGE);
+  });
+
+  test("it has the sections an evaluator looks for", () => {
+    const headings = [...withoutBlocks(page()).matchAll(/^## (.+)$/gm)].map(([, h]) => h);
+    expect(headings).toEqual([
+      "In short",
+      "Architecture",
+      "Trust boundaries",
+      "What is stored where",
+      "Sign-in and permissions",
+      "Outbound connections",
+      "What the AI feature sends",
+      "No telemetry",
+      "Transport, cookies and headers",
+      "Limits on what comes in",
+      "Audit log",
+      "Backup and restore",
+      "Threat model",
+      "Hardening checklist",
+      "Reporting a vulnerability",
+      "Known limits",
+    ]);
+    // One diagram, with the parts of the reference deployment and the four optional targets.
+    const [diagram, ...more] = [...page().matchAll(/^```mermaid\n([\s\S]*?)^```$/gm)];
+    expect(more).toEqual([]);
+    for (const part of ["Browser", "Reverse proxy", "PostgreSQL", "repo volume"])
+      expect(diagram[1], part).toContain(part);
+    for (const optional of ["Identity provider", "push mirror", "AI provider", "Mail server"])
+      expect(diagram[1], optional).toMatch(new RegExp(`${optional}[^"\n]*<br/>optional`));
+  });
+
+  test("the Content-Security-Policy in words names every directive the server sends", () => {
+    const source = read("apps/server/src/web/security-headers.ts");
+    const policy = source.match(/export const CONTENT_SECURITY_POLICY = \[\n([\s\S]*?)\]\.join/)[1];
+    const directives = [...policy.matchAll(/^ {2}"([^"]+)",$/gm)].map(([, directive]) => directive);
+    expect(directives.length).toBeGreaterThan(5);
+    const rows = section("Transport, cookies and headers")
+      .split("\n")
+      .filter((line) => /^\| `/.test(line));
+    const named = rows.flatMap((row) =>
+      [...row.split("|")[1].matchAll(/`([^`]+)`/g)].map(([, directive]) => directive),
+    );
+    // The help's pages add `script-src` with the hashes of their inline scripts.
+    expect(source).toContain(`["script-src 'self'", ...scriptHashes].join(" ")`);
+    expect([...named].sort()).toEqual([...directives, "script-src 'self' 'sha256-…'"].sort());
+    // The headers beside it, with the values the server sets.
+    const headers = source.slice(source.indexOf("export const SECURITY_HEADERS = {"));
+    for (const [, name, value] of headers
+      .slice(0, headers.indexOf("}"))
+      .matchAll(/^ {2}"(x-content-type-options|referrer-policy)": "([^"]+)",$/gm))
+      expect(squash(section("Transport, cookies and headers")).toLowerCase()).toContain(
+        `\`${name}: ${value}\``,
+      );
+  });
+
+  test("every variable it names is one the deployment documents", () => {
+    const envExample = read(".env.example");
+    // Or one only the quick start sets, in its server's environment.
+    const quickStart = read("compose.quickstart.yaml");
+    const documented = new Set([
+      ...[...envExample.matchAll(/^([A-Z][A-Z0-9_]+)=/gm)].map(([, name]) => name),
+      ...[...quickStart.matchAll(/^ {6}(C4V_[A-Z0-9_]+): /gm)].map(([, name]) => name),
+    ]);
+    const named = new Set(
+      [...page().matchAll(/`((?:C4V|ANTHROPIC|POSTGRES)_[A-Z0-9_]+)(?:=[^`]*)?`/g)].map(
+        ([, name]) => name,
+      ),
+    );
+    expect(named.size).toBeGreaterThan(8);
+    expect([...named].filter((name) => !documented.has(name))).toEqual([]);
+  });
+
+  test("what the AI feature sends is the admin guide's list", () => {
+    const guide = read("docs/operate/ai-assistant.md");
+    const sent = guide.slice(guide.indexOf("Each request carries:"), guide.indexOf("Not sent:"));
+    const items = [...sent.matchAll(/^- ([\s\S]*?)(?=\n- |\n\n)/gm)].map(([, item]) =>
+      squash(item),
+    );
+    expect(items).toHaveLength(9);
+    const mine = squash(section("What the AI feature sends"));
+    const own = [...section("What the AI feature sends").matchAll(/^- /gm)];
+    expect(own).toHaveLength(items.length);
+    // Each item up to its first explanation (`:`, `,`, `(` or the final stop).
+    for (const item of items) expect(mine).toContain(item.split(/[:,(]|[.;]$/)[0].trim());
+    const notSent = squash(guide.slice(guide.indexOf("Not sent:")).split("\n\n")[0])
+      .replace(/^Not sent: /, "")
+      .replace(/\.$/, "")
+      .split(/, (?:and )?/);
+    expect(notSent).toHaveLength(4);
+    for (const item of notSent) expect(mine).toContain(item);
+  });
+
+  test("the admin page's data notice names the inviter's focus, as the guide's list does", () => {
+    // The focus is sent in the interview context block beside the project briefing.
+    const guide = squash(read("docs/operate/ai-assistant.md"));
+    expect(guide).toContain(
+      "the project briefing with the department's note, and the interview's focus",
+    );
+    const label = (locale) =>
+      JSON.parse(read(`packages/i18n/src/locales/${locale}/ui.json`)).admin.aiSettings.dataFields[
+        "project-briefing"
+      ];
+    expect(label("en")).toContain("project briefing by the administration and the focus");
+    expect(label("de")).toContain("Projektbriefing der Administration und der Schwerpunkt");
+  });
+
+  test("when the AI provider is contacted is the admin guide's account", () => {
+    // The guide names two occasions; a third one, or another wording, is a reason to read the
+    // page's three places again. Begin's opening reply is an interview request (2026-11-17).
+    const guide = read("docs/operate/ai-assistant.md");
+    const when = squash(
+      guide.slice(
+        guide.indexOf("## What is sent to Anthropic"),
+        guide.indexOf("Each request carries:"),
+      ),
+    );
+    expect(when).toContain(
+      "A request goes out only after the person has accepted the data notice: once when they choose Begin",
+    );
+    expect(when).toContain("and then each time they explicitly send an answer");
+    expect(when).toContain("The one other request is an admin's „Check connection“");
+    expect(when.match(/\brequest\b/g)).toHaveLength(2);
+    const opener = squash(section("What the AI feature sends").split("each request of an")[0]);
+    expect(opener).toContain("accepted the data notice and chosen Begin");
+    expect(opener).toContain("each answer goes out when the person explicitly sends it");
+    expect(opener).toContain("The one other request is an admin's „Check connection“");
+    const row = section("Outbound connections")
+      .split("\n")
+      .find((line) => line.startsWith("| AI provider |"));
+    expect(row).toContain("accepted the data notice chooses Begin");
+    expect(row).toContain("„Check connection“");
+    expect(squash(section("Audit log"))).toContain("each „Check connection“ of the AI provider");
+  });
+
+  test("the threat model has 10 to 15 rows, each with a mitigation and a source", () => {
+    const rows = section("Threat model")
+      .split("\n")
+      .filter((line) => /^\| (?!Asset \||---)/.test(line))
+      .map((line) => line.split(" | ").map((cell) => cell.replace(/^\| | \|$/g, "").trim()));
+    expect(rows.length).toBeGreaterThanOrEqual(10);
+    expect(rows.length).toBeLessThanOrEqual(15);
+    for (const row of rows) {
+      expect(row, row[1]).toHaveLength(4);
+      expect(row[2].length, row[1]).toBeGreaterThan(20);
+      expect(row[3], row[1]).toMatch(/\]\(/);
+    }
+  });
+
+  test("it names no issue number and no CLAUDE.md", () => {
+    // Issue numbers and contributor files mean nothing to its readers; the proxy and token-route
+    // rules for every user doc are checked above.
+    const text = prose(page()).replace(/\]\([^)]*\)/g, "]");
+    expect([...text.matchAll(/(?:^|[\s(])#\d+\b/g)].map(([match]) => match.trim())).toEqual([]);
+    expect(text).not.toMatch(/\bCLAUDE\.md\b/);
+  });
+});
+
+describe("the reference pages", () => {
+  /** The text of `## <name>` up to the next `## ` heading, code blocks included. */
+  const sectionText = (file, name) => {
+    const text = read(file);
+    const start = text.indexOf(`\n## ${name}\n`);
+    expect(start, `${file}: ## ${name}`).toBeGreaterThan(-1);
+    const next = text.indexOf("\n## ", start + 1);
+    return next === -1 ? text.slice(start) : text.slice(start, next);
+  };
+
+  test("Diagnostics lists every code with the severity the specification gives it", () => {
+    const rows = (file) =>
+      [...read(file).matchAll(/^\| (C4V-[A-Z]+-\d{3}) \| (error|warning|info) \|/gm)].map(
+        ([, code, severity]) => `${code} ${severity}`,
+      );
+    const normalise = (text) =>
+      text
+        .replace(/\*[^*]+\*|\{\{[^}]+\}\}/g, "#")
+        .replaceAll("&lt;", "<")
+        .replaceAll("&gt;", ">")
+        .replace(/\s+/g, " ")
+        .trim();
+    const spec = rows("docs/reference/language-specification.md");
+    const messages = Object.keys(
+      JSON.parse(read("packages/i18n/src/locales/en/diagnostics.json")),
+    ).sort();
+    expect(spec.map((row) => row.split(" ")[0]).sort()).toEqual(messages);
+    expect(rows("docs/reference/diagnostics.md").sort()).toEqual([...spec].sort());
+    const en = JSON.parse(read("packages/i18n/src/locales/en/diagnostics.json"));
+    const pageRows = [
+      ...read("docs/reference/diagnostics.md").matchAll(
+        /^\| (C4V-[A-Z]+-\d{3}) \| (?:error|warning|info) \| (.*) \|$/gm,
+      ),
+    ];
+    expect(pageRows.length).toBe(messages.length);
+    for (const [, code, text] of pageRows) {
+      expect([code, normalise(text)]).toEqual([code, normalise(en[code])]);
+    }
+  });
+
+  test("Configuration names every variable the deployment and the server read, and no other", () => {
+    const names = (text, pattern) => [...text.matchAll(pattern)].map(([, name]) => name);
+    const config = read("apps/server/src/config.ts");
+    const schema = config.slice(config.indexOf("const envSchema = z"));
+    expect(schema).not.toBe("");
+    const read_ = new Set([
+      ...names(read(".env.example"), /^([A-Z][A-Z0-9_]+)=/gm),
+      ...names(schema, /^ {4}([A-Z][A-Z0-9_]+): /gm),
+      ...names(read("Dockerfile"), /^ARG (C4V_[A-Z0-9_]+)/gm),
+      ...names(read("compose.yaml"), /\$\{([A-Z][A-Z0-9_]+)/g),
+      ...names(read("compose.quickstart.yaml"), /^ {6}(C4V_[A-Z0-9_]+): /gm),
+    ]);
+    // Node's own variable for a company CA, which the sign-in and mail pages set.
+    const documented = new Set([...read_, "NODE_EXTRA_CA_CERTS"]);
+    const page = read("docs/reference/configuration.md");
+    const rows = new Set(names(page, /^\| `([A-Z][A-Z0-9_]+)` \|/gm));
+    expect(read_.size).toBeGreaterThan(40);
+    expect([...read_].filter((name) => !rows.has(name)).sort()).toEqual([]);
+    const named = new Set(names(page, /`((?:C4V|ANTHROPIC|POSTGRES|NODE)_[A-Z0-9_]+)/g));
+    expect([...named].filter((name) => !documented.has(name)).sort()).toEqual([]);
+  });
+
+  test("Command line documents every command with each of its options", () => {
+    const args = read("apps/cli/src/args.ts");
+    const commands = [...args.matchAll(/^ {2}(\w+): \[/gm)].map(([, name]) => name);
+    expect(commands).toEqual(["validate", "build", "export", "diff", "import", "init", "mcp"]);
+    const flags = Object.fromEntries(
+      [...args.matchAll(/^ {2}(\w+): \{ flag: "(--[a-z-]+)"/gm)].map(([, name, flag]) => [
+        name,
+        flag,
+      ]),
+    );
+    for (const command of commands) {
+      const list = args.slice(args.indexOf(`  ${command}: [`));
+      const options = [...list.slice(0, list.indexOf("]")).matchAll(/"(\w+)"/g)].map(
+        ([, name]) => name,
+      );
+      const section = sectionText("docs/reference/cli.md", `c4visual ${command}`);
+      expect(section).toContain(`c4visual ${command} `);
+      const global = new Set(["--lang"]);
+      for (const option of options)
+        if (!global.has(flags[option]))
+          expect(section, `${command} ${flags[option]}`).toContain(`\`${flags[option]}`);
+    }
+    for (const flag of ["--lang", "--help", "--version"])
+      expect(sectionText("docs/reference/cli.md", "Options of every command")).toContain(flag);
+    for (const code of ["0", "1", "2"])
+      expect(sectionText("docs/reference/cli.md", "Exit codes")).toContain(`| \`${code}\` |`);
+  });
+});
+
+describe("the documentation site (apps/docs)", () => {
+  /** The user pages below the site's five parts, as paths without `.md`, sorted. */
+  const PART_FOLDERS = ["getting-started", "use", "model", "operate", "reference"];
+  const sitePages = () =>
+    PART_FOLDERS.flatMap((folder) => markdownBelow(`docs/${folder}`))
+      .map((file) => file.slice("docs/".length, -".md".length))
+      .sort();
+
+  test("its structure lists every user page once, with its German version where it exists", async () => {
+    const { PARTS } = await import("../apps/docs/.vitepress/structure.ts");
+    expect(PARTS.map((part) => part.folder)).toEqual(PART_FOLDERS);
+    const pages = PARTS.flatMap((part) =>
+      part.pages.map((page) => {
+        expect(page.path.startsWith(`${part.folder}/`), page.path).toBe(true);
+        return page;
+      }),
+    );
+    expect(pages.map((page) => page.path).sort()).toEqual(sitePages());
+    for (const page of pages)
+      expect(page.german, page.path).toBe(existsSync(url(`docs/de/${page.path}.md`)));
+    // No German page outside the structure: each one has its English page in it.
+    const german = markdownBelow("docs/de")
+      .filter((file) => file !== "docs/de/index.md")
+      .map((file) => file.slice("docs/de/".length, -".md".length));
+    expect(german.filter((path) => !pages.some((page) => page.path === path))).toEqual([]);
+  });
+
+  test.each([
+    ["docs/index.md", ""],
+    ["docs/de/index.md", "de/"],
+  ])("the home page %s opens pages and sections that exist", async (file, folder) => {
+    const text = read(file);
+    const links = [...text.matchAll(/<a\b[^>]*\bhref="([^"]+)"/g)].map(([, href]) => href);
+    expect(links.length).toBeGreaterThan(8);
+    // Relative to the page, so the links work under / (GitHub Pages) and /help/ (the app).
+    expect(links.filter((href) => href.startsWith("/") || /^[a-z]+:/.test(href))).toEqual([]);
+    const { PAGES } = await import("../apps/docs/.vitepress/structure.ts");
+    for (const href of links) {
+      const [path = "", anchor = ""] = href.split("#");
+      const page = posix.normalize(posix.join(folder, path));
+      // The German home stays in the German site: a translated page or an English-only page in
+      // the German frame (de/<path>), never the English site.
+      if (folder === "de/") expect(page.startsWith("de/"), `${file}: ${href}`).toBe(true);
+      const framed = PAGES.find((entry) => `de/${entry.path}` === page && !entry.german);
+      const target = `docs/${framed ? framed.path : page}.md`;
+      expect(existsSync(url(target)), `${file}: ${href}`).toBe(true);
+      if (anchor) expect(anchorsOf(target).has(anchor), `${file}: ${href}`).toBe(true);
+    }
+    // The three Start here paths of the approved home page.
+    expect([...text.matchAll(/<div class="path">/g)]).toHaveLength(3);
+  });
+
+  test.each([
+    // A German page's link to an English-only page opens it in the German frame.
+    [
+      "de/getting-started/rollout.md",
+      "../../reference/cli.md#exit-codes",
+      "../reference/cli.md#exit-codes",
+    ],
+    // A German-frame page's links resolve against its English page, and lead to the German
+    // version of a translated page at its German section.
+    ["de/reference/cli.md", "configuration.md", undefined],
+    ["de/reference/cli.md", "../use/kpis.md", undefined],
+    ["de/reference/cli.md", "../operate/running.md#audit-log", "../operate/running.md#protokoll"],
+    [
+      "de/reference/glossary.md",
+      "../adr/0040-business-data-model.md",
+      "https://github.com/c4visual/c4visual/blob/main/docs/adr/0040-business-data-model.md",
+    ],
+    [
+      "de/reference/configuration.md",
+      "../../.env.example",
+      "https://github.com/c4visual/c4visual/blob/main/.env.example",
+    ],
+    // The English site keeps its links.
+    ["model/concepts.md", "language.md", undefined],
+    ["use/kpis.md", "../model/concepts.md#link-the-kpis-to-their-data", undefined],
+  ])("on %s, the link %s leads to %s", async (page, href, expected) => {
+    const { siteLink } = await import("../apps/docs/.vitepress/markdown.ts");
+    expect(siteLink(page, href)).toBe(expected);
+  });
+
+  test.each([
+    ["<code>C4V_PUBLIC_URL</code>", "<code>C4V_<wbr>PUBLIC_<wbr>URL</code>"],
+    ["<code>departments/&lt;id&gt;/</code>", "<code>departments/<wbr>&lt;id&gt;/</code>"],
+    ["<code>legalEntity</code>", "<code>legalEntity</code>"],
+  ])("inline code %s wraps only at its separators", async (html, expected) => {
+    const { breakableCode } = await import("../apps/docs/.vitepress/markdown.ts");
+    expect(breakableCode(html)).toBe(expected);
+  });
+
+  test("the German site frames every English-only page", async () => {
+    const { englishSource } = await import("../apps/docs/.vitepress/markdown.ts");
+    const { PAGES } = await import("../apps/docs/.vitepress/structure.ts");
+    expect(existsSync(url("docs/de/[part]/[page].md"))).toBe(true);
+    for (const page of PAGES)
+      expect(englishSource(`de/${page.path}.md`), page.path).toBe(
+        page.german ? undefined : `${page.path}.md`,
+      );
+  });
+
+  test("its pages leave the internal records out", async () => {
+    const { INTERNAL } = await import("../apps/docs/.vitepress/markdown.ts");
+    expect(INTERNAL).toEqual(
+      expect.arrayContaining(["README.md", "adr", "architecture", "design", "process", "product"]),
+    );
+    const site = PART_FOLDERS.flatMap((folder) => markdownBelow(`docs/${folder}`));
+    expect(site.filter(isInternal)).toEqual([]);
+  });
+});
+
+test("every page and anchor of the app's help links (apps/web/src/lib/help.ts) exists", () => {
+  const source = read("apps/web/src/lib/help.ts");
+  const literals = [
+    ...source.matchAll(
+      /"((?:de\/)?(?:use|getting-started|model|operate|reference)\/[a-z0-9-]+)(?:#([^"]+))?"/g,
+    ),
+  ];
+  expect(literals.length).toBeGreaterThan(20);
+  for (const [, page, anchor] of literals) {
+    const file = `docs/${page}.md`;
+    expect(existsSync(url(file)), page).toBe(true);
+    if (anchor) expect(anchorsOf(file).has(anchor.toLowerCase()), `${page}#${anchor}`).toBe(true);
+  }
+});

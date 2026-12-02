@@ -1,0 +1,3 @@
+# Saved by Excel: keep the bytes as they are (the CSV is Windows-1252 with CRLF line endings).
+*.xlsx binary
+*.csv  binary

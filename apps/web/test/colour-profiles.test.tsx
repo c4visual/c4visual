@@ -1,0 +1,534 @@
+// Colour profiles (ADR-0039): Administration · Farben (the tab, „Standard“ read-only, a colour per
+// value, „Zurücksetzen“, „Alles auf Standard zurücksetzen“, new profiles, the company default),
+// and on the landscape the profile select beside „Einfärben nach“, the cards and the legend in
+// the profile's colours, and the choice stored as the user's preference. The save bar and the
+// leave guard of a draft, and the company default entry that pins nothing.
+
+import type {
+  ColourProfile,
+  ColourProfilesResponse,
+  SaveColourProfileRequest,
+  UserPreferences,
+} from "@c4visual/api-contract";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, test } from "vitest";
+import { compiledExample, EXAMPLE_COMMIT, EXAMPLE_FILES } from "./example";
+import {
+  type ApiRequest,
+  apiErrorResponse,
+  currentPath,
+  json,
+  renderApp,
+  session,
+} from "./helpers";
+import { queriesSettled, viewsSettled } from "./settle";
+
+const LIST = "/api/v1/colour-profiles";
+const ADMIN = "/api/v1/admin/colour-profiles";
+const DEFAULT = "/api/v1/admin/colour-profile-default";
+const CLOUD_ID = "0b6a7f8e-2f5e-4d9a-9a52-3f1d2c4b5a69";
+const PHASE_ID = "6f1c3e1a-0d7e-4c55-8d46-2b2f6a9c8e11";
+
+function profile(overrides: Partial<ColourProfile> = {}): ColourProfile {
+  return {
+    id: CLOUD_ID,
+    name: "Cloud-Strategie",
+    colours: { hosting: { saas: "red" } },
+    updatedAt: "2026-11-16T10:00:00.000Z",
+    ...overrides,
+  };
+}
+
+/** A small colour-profile server: the list, and the admin writes as the server answers them. */
+function server(initial: ColourProfilesResponse, options: { readonly createStatus?: number } = {}) {
+  let list = initial;
+  const requests: ApiRequest[] = [];
+  const routes = (request: ApiRequest) => {
+    if (!request.url.startsWith(LIST) && !request.url.startsWith("/api/v1/admin/colour-profile"))
+      return undefined;
+    requests.push(request);
+    if (request.method === "GET" && request.url === LIST) return json(200, list);
+    const body = request.body as SaveColourProfileRequest & { profile?: string };
+    if (request.method === "POST" && request.url === ADMIN) {
+      if (options.createStatus !== undefined)
+        return apiErrorResponse(options.createStatus, "conflict");
+      const created = profile({ id: "6f1c3e1a-0d7e-4c55-8d46-2b2f6a9c8e11", ...body });
+      list = { ...list, profiles: [...list.profiles, created] };
+      return json(201, created);
+    }
+    if (request.method === "PUT" && request.url.startsWith(`${ADMIN}/`)) {
+      const id = request.url.slice(ADMIN.length + 1);
+      const saved = profile({ id, ...body });
+      list = { ...list, profiles: list.profiles.map((p) => (p.id === id ? saved : p)) };
+      return json(200, saved);
+    }
+    if (request.method === "PUT" && request.url === DEFAULT) {
+      list = { ...list, defaultProfile: body.profile ?? "standard" };
+      return json(200, list);
+    }
+    return undefined;
+  };
+  return {
+    routes,
+    requests,
+    /** What an admin changed meanwhile, in another browser. */
+    replace: (next: ColourProfilesResponse) => {
+      list = next;
+    },
+  };
+}
+
+function writes(requests: readonly ApiRequest[]): ApiRequest[] {
+  return requests.filter((request) => request.method !== "GET");
+}
+
+async function openAdmin(
+  initial: ColourProfilesResponse,
+  options: { createStatus?: number; preferences?: UserPreferences } = {},
+) {
+  const api = server(initial, options);
+  const rendered = await renderApp({
+    url: "/admin/colours",
+    session: session({ role: "admin" }),
+    routes: api.routes,
+    preferences: options.preferences,
+  });
+  await screen.findByRole("heading", { level: 2, name: "Profile" });
+  await queriesSettled(rendered.queryClient);
+  return { ...rendered, api };
+}
+
+/**
+ * The radio of `colour` in the row of `value`; „Standard“ is named with the default it falls back
+ * to in a saved profile („Standard (Petrol)“).
+ */
+function radio(value: string, colour: string): HTMLInputElement {
+  const row = document.querySelector<HTMLElement>(`[data-colour-value="${value}"]`);
+  if (row === null) throw new Error(`no row ${value}`);
+  const name = colour === "Standard" ? /^Standard( \(.+\))?$/ : colour;
+  return within(row).getByRole("radio", { name }) as HTMLInputElement;
+}
+
+describe("Administration · Farben", () => {
+  test("the tab lists „Standard“ and the saved profiles; „Standard“ is read-only", async () => {
+    await openAdmin({ defaultProfile: CLOUD_ID, profiles: [profile()] });
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Farben");
+    const tabs = screen.getByRole("navigation", { name: "Administration" });
+    expect(within(tabs).getByRole("link", { name: "Farben" }).getAttribute("aria-current")).toBe(
+      "page",
+    );
+    const list = screen.getByRole("list", { name: "Profile" });
+    const standard = within(list).getByText("Standard").closest("li") as HTMLElement;
+    expect(within(standard).getByText("Eingebaut")).toBeTruthy();
+    expect(within(standard).queryByRole("button", { name: "Löschen" })).toBeNull();
+    expect(within(standard).queryByRole("button", { name: "Umbenennen" })).toBeNull();
+    const cloud = within(list).getByText("Cloud-Strategie").closest("li") as HTMLElement;
+    expect(within(cloud).getByText("Unternehmensstandard")).toBeTruthy();
+
+    // „Standard“ opens first: its default colours show, but cannot change.
+    expect(screen.getByText(/ist eingebaut und lässt sich nicht ändern/)).toBeTruthy();
+    expect(radio("saas", "Petrol").checked).toBe(true);
+    expect(radio("saas", "Rot").disabled).toBe(true);
+    const sample = document.querySelector<HTMLElement>('[data-colour-value="active"]');
+    expect(sample?.dataset.palette).toBe("green");
+    expect(sample?.dataset.ownColour).toBeUndefined();
+    expect(screen.queryByRole("button", { name: "Speichern" })).toBeNull();
+    // Every colour-by choice is listed, "nicht angegeben" is not.
+    for (const key of ["lifecycle", "criticality", "hosting", "disposition"]) {
+      expect(document.querySelector(`[data-colour-property="${key}"]`), key).not.toBeNull();
+    }
+    expect(screen.queryByText("nicht angegeben")).toBeNull();
+  });
+
+  test("a colour per value, saved as the profile's whole set", async () => {
+    const { api } = await openAdmin({ defaultProfile: "standard", profiles: [profile()] });
+    const cloud = screen.getByText("Cloud-Strategie").closest("li") as HTMLElement;
+    fireEvent.click(within(cloud).getByRole("button", { name: "Bearbeiten" }));
+    expect(
+      await screen.findByRole("heading", { name: "Farben von „Cloud-Strategie“" }),
+    ).toBeTruthy();
+    expect(radio("saas", "Rot").checked).toBe(true);
+    fireEvent.click(radio("on_premises", "Grün"));
+    expect(screen.getByText("Nicht gespeicherte Änderungen")).toBeTruthy();
+    const sample = document.querySelector<HTMLElement>('[data-colour-value="on_premises"]');
+    expect(sample?.dataset.palette).toBe("green");
+    fireEvent.click(screen.getByRole("button", { name: "Speichern" }));
+    expect(await screen.findByText("„Cloud-Strategie“ ist gespeichert.")).toBeTruthy();
+    expect(writes(api.requests).at(-1)).toMatchObject({
+      method: "PUT",
+      url: `${ADMIN}/${CLOUD_ID}`,
+      body: {
+        name: "Cloud-Strategie",
+        colours: { hosting: { saas: "red", on_premises: "green" } },
+      },
+    });
+  });
+
+  test("„Zurücksetzen“ per property and „Alles auf Standard zurücksetzen“ per profile", async () => {
+    const colours = { hosting: { saas: "red" }, criticality: { high: "violet" } } as const;
+    const { api, queryClient } = await openAdmin({
+      defaultProfile: "standard",
+      profiles: [profile({ colours })],
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Bearbeiten" }));
+    const hosting = document.querySelector<HTMLElement>('[data-colour-property="hosting"]');
+    fireEvent.click(within(hosting as HTMLElement).getByRole("button", { name: "Zurücksetzen" }));
+    expect(radio("saas", "Standard").checked).toBe(true);
+    // Back at Standard, SaaS shows Standard's default it falls back to, and the radio names it.
+    expect(radio("saas", "Standard").getAttribute("aria-label")).toBe("Standard (Petrol)");
+    const saas = document.querySelector<HTMLElement>('[data-colour-value="saas"]');
+    expect(saas?.dataset.palette).toBe("teal");
+    expect(saas?.dataset.ownColour).toBeUndefined();
+    expect(radio("high", "Violett").checked).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Speichern" }));
+    await waitFor(() =>
+      expect(writes(api.requests).at(-1)?.body).toEqual({
+        name: "Cloud-Strategie",
+        colours: { criticality: { high: "violet" } },
+      }),
+    );
+    await queriesSettled(queryClient);
+    fireEvent.click(screen.getByRole("button", { name: "Alles auf Standard zurücksetzen" }));
+    expect(radio("high", "Standard").checked).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Speichern" }));
+    await waitFor(() =>
+      expect(writes(api.requests).at(-1)?.body).toEqual({ name: "Cloud-Strategie", colours: {} }),
+    );
+  });
+
+  test("a new profile, the company default, and a name that is taken", async () => {
+    const { api } = await openAdmin({ defaultProfile: "standard", profiles: [profile()] });
+    fireEvent.click(screen.getByRole("button", { name: "Neues Profil" }));
+    const dialog = await screen.findByRole("dialog", { name: "Neues Profil" });
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Name" }), {
+      target: { value: "Auslauf" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Anlegen" }));
+    expect(await screen.findByText("Profil „Auslauf“ angelegt.")).toBeTruthy();
+    expect(writes(api.requests).at(-1)).toMatchObject({
+      method: "POST",
+      body: { name: "Auslauf", colours: {} },
+    });
+
+    const cloud = screen.getByText("Cloud-Strategie").closest("li") as HTMLElement;
+    fireEvent.click(
+      within(cloud).getByRole("button", { name: "Als Unternehmensstandard festlegen" }),
+    );
+    expect(
+      await screen.findByText("„Cloud-Strategie“ ist jetzt der Unternehmensstandard."),
+    ).toBeTruthy();
+    expect(writes(api.requests).at(-1)).toMatchObject({
+      url: DEFAULT,
+      body: { profile: CLOUD_ID },
+    });
+  });
+
+  test("a taken name keeps the dialog open and says so", async () => {
+    await openAdmin({ defaultProfile: "standard", profiles: [profile()] }, { createStatus: 409 });
+    fireEvent.click(screen.getByRole("button", { name: "Neues Profil" }));
+    const dialog = await screen.findByRole("dialog", { name: "Neues Profil" });
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Name" }), {
+      target: { value: "cloud-strategie" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Anlegen" }));
+    expect(
+      await within(dialog).findByText("Ein Profil mit diesem Namen gibt es schon."),
+    ).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Neues Profil" })).toBeTruthy();
+  });
+
+  test("a draft shows the save bar at the bottom of the window, which saves it", async () => {
+    const { api } = await openAdmin({ defaultProfile: "standard", profiles: [profile()] });
+    fireEvent.click(screen.getByRole("button", { name: "Bearbeiten" }));
+    const bar = () => screen.getByRole("region", { name: "Farben speichern" });
+    expect(bar().dataset.colourSaveBar).toBe("clean");
+    expect(bar().className).not.toContain("sticky");
+    expect(bar().textContent).toContain("Keine ungespeicherten Änderungen");
+    expect(within(bar()).getByRole("button", { name: "Speichern" })).toHaveProperty(
+      "disabled",
+      true,
+    );
+
+    fireEvent.click(radio("on_premises", "Grün"));
+    expect(bar().dataset.colourSaveBar).toBe("changed");
+    expect(bar().className).toContain("sticky");
+    expect(bar().textContent).toContain("Nicht gespeichert");
+    // „Verwerfen“ asks first: nothing brings the colours back. „Weiter bearbeiten“ keeps them.
+    fireEvent.click(within(bar()).getByRole("button", { name: "Verwerfen" }));
+    let dialog = await screen.findByRole("dialog", { name: "Änderungen verwerfen?" });
+    expect(dialog.textContent).toContain("nichts holt sie zurück");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Weiter bearbeiten" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(radio("on_premises", "Grün").checked).toBe(true);
+    // „Verwerfen“ in the dialog goes back to the saved colours.
+    fireEvent.click(within(bar()).getByRole("button", { name: "Verwerfen" }));
+    dialog = await screen.findByRole("dialog", { name: "Änderungen verwerfen?" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Verwerfen" }));
+    await waitFor(() => expect(radio("on_premises", "Standard").checked).toBe(true));
+    expect(bar().dataset.colourSaveBar).toBe("clean");
+
+    fireEvent.click(radio("on_premises", "Grün"));
+    fireEvent.click(within(bar()).getByRole("button", { name: "Speichern" }));
+    expect(await screen.findByText("„Cloud-Strategie“ ist gespeichert.")).toBeTruthy();
+    expect(writes(api.requests).at(-1)?.body).toEqual({
+      name: "Cloud-Strategie",
+      colours: { hosting: { saas: "red", on_premises: "green" } },
+    });
+    await waitFor(() => expect(bar().dataset.colourSaveBar).toBe("clean"));
+    expect(radio("on_premises", "Grün").checked).toBe(true);
+  });
+
+  // The browser's own question on unload comes from the router's blocker, as in the process
+  // editor (`enableBeforeUnload`); the tests' memory history has no `beforeunload` to check.
+  test("leaving the page with a draft asks first", async () => {
+    const { router } = await openAdmin({ defaultProfile: "standard", profiles: [profile()] });
+    fireEvent.click(screen.getByRole("button", { name: "Bearbeiten" }));
+    fireEvent.click(radio("on_premises", "Grün"));
+
+    const tabs = screen.getByRole("navigation", { name: "Administration" });
+    fireEvent.click(within(tabs).getByRole("link", { name: "Protokoll" }));
+    let dialog = await screen.findByRole("dialog", { name: "Änderungen verwerfen?" });
+    expect(dialog.textContent).toContain(
+      "Die nicht gespeicherten Farben von „Cloud-Strategie“ gehen verloren.",
+    );
+    fireEvent.click(within(dialog).getByRole("button", { name: "Weiter bearbeiten" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(currentPath(router)).toBe("/admin/colours");
+    expect(radio("on_premises", "Grün").checked).toBe(true);
+
+    fireEvent.click(within(tabs).getByRole("link", { name: "Protokoll" }));
+    dialog = await screen.findByRole("dialog", { name: "Änderungen verwerfen?" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Verwerfen" }));
+    await waitFor(() => expect(currentPath(router)).toBe("/admin/audit"));
+  });
+
+  test("opening another profile with a draft asks first", async () => {
+    const phase = profile({ id: PHASE_ID, name: "Auslauf", colours: {} });
+    await openAdmin({ defaultProfile: "standard", profiles: [profile(), phase] });
+    const edit = (name: string) => {
+      const row = document.querySelector<HTMLElement>(`[data-profile="${name}"]`);
+      if (row === null) throw new Error(`no profile ${name}`);
+      fireEvent.click(within(row).getByRole("button", { name: "Bearbeiten" }));
+    };
+    const leaveDialog = () => screen.findByRole("dialog", { name: "Änderungen verwerfen?" });
+    edit("Cloud-Strategie");
+    fireEvent.click(radio("on_premises", "Grün"));
+
+    edit("Auslauf");
+    let dialog = await leaveDialog();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Weiter bearbeiten" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.getByRole("heading", { name: "Farben von „Cloud-Strategie“" })).toBeTruthy();
+    expect(radio("on_premises", "Grün").checked).toBe(true);
+
+    // „Neues Profil“ opens the new profile once created: it asks first, too.
+    fireEvent.click(screen.getByRole("button", { name: "Neues Profil" }));
+    dialog = await leaveDialog();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Weiter bearbeiten" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    edit("Auslauf");
+    dialog = await leaveDialog();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Verwerfen" }));
+    expect(await screen.findByRole("heading", { name: "Farben von „Auslauf“" })).toBeTruthy();
+    // The draft is gone: back at „Cloud-Strategie“, its saved colours show, and nothing asks.
+    edit("Cloud-Strategie");
+    expect(
+      await screen.findByRole("heading", { name: "Farben von „Cloud-Strategie“" }),
+    ).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(radio("on_premises", "Standard").checked).toBe(true);
+  });
+
+  test("an admin who pinned another profile is told so, and can follow the default", async () => {
+    const { storedPreferences } = await openAdmin(
+      { defaultProfile: CLOUD_ID, profiles: [profile()] },
+      { preferences: { colourProfile: "standard" } },
+    );
+    const note = await screen.findByText(/Sie selbst sehen „Standard“/);
+    expect(note.textContent).toContain("Unternehmensstandard „Cloud-Strategie“");
+    fireEvent.click(screen.getByRole("button", { name: "Dem Unternehmensstandard folgen" }));
+    expect(
+      await screen.findByText("Sie sehen jetzt den Unternehmensstandard „Cloud-Strategie“."),
+    ).toBeTruthy();
+    await waitFor(() => expect(storedPreferences()).not.toHaveProperty("colourProfile"));
+    expect(screen.queryByText(/Sie selbst sehen/)).toBeNull();
+  });
+
+  test("not an admin: the note, and nothing fetched", async () => {
+    const api = server({ defaultProfile: "standard", profiles: [] });
+    await renderApp({
+      url: "/admin/colours",
+      session: session({ role: "expert" }),
+      routes: api.routes,
+    });
+    expect(await screen.findByText(/Nur für Administratoren/)).toBeTruthy();
+    expect(screen.queryByRole("heading", { level: 2, name: "Profile" })).toBeNull();
+  });
+});
+
+describe("the landscape in a colour profile", () => {
+  const url = "/r/main/landscape?level=L2&focus=element%3Aerp&colorBy=property&property=hosting";
+
+  test("the default profile colours SaaS red on the cards and the legend; „Standard“ restores", async () => {
+    const api = server({ defaultProfile: CLOUD_ID, profiles: [profile()] });
+    const { queryClient, storedPreferences } = await renderApp({
+      url,
+      workspace: { result: await compiledExample(), files: EXAMPLE_FILES, commit: EXAMPLE_COMMIT },
+      routes: api.routes,
+    });
+    await viewsSettled(queryClient);
+    const crm = () =>
+      document.querySelector<HTMLElement>('.react-flow__node[data-id="element:crm"] [data-kind]');
+    await waitFor(() => expect(crm()?.dataset.palette).toBe("red"));
+    const legend = screen.getByRole("region", { name: "Legende" });
+    expect(
+      legend
+        .querySelector('[data-legend="landscape:property:saas"] span')
+        ?.getAttribute("data-palette"),
+    ).toBe("red");
+    // On-premises, which the profile leaves out, falls back to Standard's default.
+    expect(
+      legend
+        .querySelector('[data-legend="landscape:property:on_premises"] span')
+        ?.getAttribute("data-palette"),
+    ).toBe("blue");
+
+    const select = screen.getByRole("combobox", { name: "Farbprofil" });
+    expect((select as HTMLSelectElement).value).toBe(CLOUD_ID);
+    expect(
+      within(select).getByRole("option", { name: "Cloud-Strategie (Unternehmensstandard)" }),
+    ).toBeTruthy();
+    fireEvent.change(select, { target: { value: "standard" } });
+    await waitFor(() => expect(crm()?.dataset.palette).toBe("teal"));
+    expect(
+      legend
+        .querySelector('[data-legend="landscape:property:saas"] span')
+        ?.getAttribute("data-palette"),
+    ).toBe("teal");
+    await waitFor(() => expect(storedPreferences()).toMatchObject({ colourProfile: "standard" }));
+  });
+
+  test("the company default entry stores no choice, so a later default applies", async () => {
+    const phase = profile({
+      id: PHASE_ID,
+      name: "Auslauf",
+      colours: { hosting: { saas: "green" } },
+    });
+    const api = server({ defaultProfile: CLOUD_ID, profiles: [profile(), phase] });
+    const { queryClient, storedPreferences } = await renderApp({
+      url,
+      workspace: { result: await compiledExample(), files: EXAMPLE_FILES, commit: EXAMPLE_COMMIT },
+      routes: api.routes,
+      // Pinned to „Standard“ before: the company default never reached this user.
+      preferences: { audience: "expert", colourProfile: "standard" },
+    });
+    await viewsSettled(queryClient);
+    const crm = () =>
+      document.querySelector<HTMLElement>('.react-flow__node[data-id="element:crm"] [data-kind]');
+    const select = screen.getByRole("combobox", { name: "Farbprofil" }) as HTMLSelectElement;
+    expect(select.value).toBe("standard");
+    expect(crm()?.dataset.palette).toBe("teal");
+
+    fireEvent.change(select, { target: { value: CLOUD_ID } });
+    await waitFor(() => expect(crm()?.dataset.palette).toBe("red"));
+    await waitFor(() => expect(storedPreferences()).toEqual({ audience: "expert" }));
+
+    // An admin makes „Auslauf“ the default: it reaches this user with the next list.
+    api.replace({ defaultProfile: PHASE_ID, profiles: [profile(), phase] });
+    await act(() => queryClient.invalidateQueries({ queryKey: ["colour-profiles"] }));
+    await waitFor(() => expect(crm()?.dataset.palette).toBe("green"));
+    expect(select.value).toBe(PHASE_ID);
+  });
+
+  test("the server's answer wins over a browser entry, and the default entry removes it", async () => {
+    const api = server({ defaultProfile: CLOUD_ID, profiles: [profile()] });
+    // A stale entry from an earlier pin in this browser; the server has no choice stored.
+    localStorage.setItem("c4v.colourProfile.u-dirk", "standard");
+    const { queryClient } = await renderApp({
+      url,
+      workspace: { result: await compiledExample(), files: EXAMPLE_FILES, commit: EXAMPLE_COMMIT },
+      routes: api.routes,
+      preferences: { audience: "expert" },
+    });
+    await viewsSettled(queryClient);
+    const crm = () =>
+      document.querySelector<HTMLElement>('.react-flow__node[data-id="element:crm"] [data-kind]');
+    await waitFor(() => expect(crm()?.dataset.palette).toBe("red"));
+    const select = screen.getByRole("combobox", { name: "Farbprofil" }) as HTMLSelectElement;
+    expect(select.value).toBe(CLOUD_ID);
+
+    fireEvent.change(select, { target: { value: "standard" } });
+    await waitFor(() => expect(crm()?.dataset.palette).toBe("teal"));
+    fireEvent.change(select, { target: { value: CLOUD_ID } });
+    await waitFor(() => expect(crm()?.dataset.palette).toBe("red"));
+    expect(localStorage.getItem("c4v.colourProfile.u-dirk")).toBeNull();
+  });
+
+  test("without saved profiles there is no select; „Standard“ draws its default colours", async () => {
+    const api = server({ defaultProfile: "standard", profiles: [] });
+    const { queryClient } = await renderApp({
+      url,
+      workspace: { result: await compiledExample(), files: EXAMPLE_FILES, commit: EXAMPLE_COMMIT },
+      routes: api.routes,
+    });
+    await viewsSettled(queryClient);
+    expect(screen.queryByRole("combobox", { name: "Farbprofil" })).toBeNull();
+    const crm = document.querySelector<HTMLElement>(
+      '.react-flow__node[data-id="element:crm"] [data-kind]',
+    );
+    expect(crm?.dataset.palette).toBe("teal");
+  });
+});
+
+describe("the capability map in a colour profile", () => {
+  const url = "/r/main/capabilities?colorBy=systemProperty&property=lifecycle";
+
+  test("the systems' lifecycle draws the profile's colours, Standard's defaults for the rest", async () => {
+    const active = profile({ colours: { lifecycle: { active: "teal" } } });
+    const api = server({ defaultProfile: CLOUD_ID, profiles: [active] });
+    const { queryClient } = await renderApp({
+      url,
+      workspace: { result: await compiledExample(), files: EXAMPLE_FILES, commit: EXAMPLE_COMMIT },
+      routes: api.routes,
+    });
+    await viewsSettled(queryClient);
+    const tiles = (value: string) => [
+      // The tiles, not the value chain's columns.
+      ...document.querySelectorAll<HTMLElement>(
+        `[data-kind="capability"][data-tile]:not([data-tile="column"])[data-bucket="${value}"]`,
+      ),
+    ];
+    await waitFor(() => expect(tiles("active").length).toBeGreaterThan(0));
+    for (const tile of tiles("active")) expect(tile.dataset.palette).toBe("teal");
+    const legend = screen.getByRole("region", { name: "Legende" });
+    const sample = () =>
+      legend
+        .querySelector('[data-legend="systemProperty:active"] span')
+        ?.getAttribute("data-palette");
+    expect(sample()).toBe("teal");
+    // "gemischt" keeps the plain card.
+    expect(
+      legend.querySelector('[data-legend="systemProperty/mixed"] span')?.getAttribute("data-tile"),
+    ).toBe("plain");
+
+    // The picker after „Einfärben nach“; „Standard“ draws its default green.
+    const select = screen.getByRole("combobox", { name: "Farbprofil" });
+    fireEvent.change(select, { target: { value: "standard" } });
+    await waitFor(() => expect(sample()).toBe("green"));
+    for (const tile of tiles("active")) expect(tile.dataset.palette).toBe("green");
+  });
+
+  test("by coverage there is no picker and no palette colour", async () => {
+    const api = server({ defaultProfile: CLOUD_ID, profiles: [profile()] });
+    const { queryClient } = await renderApp({
+      url: "/r/main/capabilities",
+      workspace: { result: await compiledExample(), files: EXAMPLE_FILES, commit: EXAMPLE_COMMIT },
+      routes: api.routes,
+    });
+    await viewsSettled(queryClient);
+    await screen.findByRole("region", { name: "Abdeckung" });
+    expect(screen.queryByRole("combobox", { name: "Farbprofil" })).toBeNull();
+    expect(document.querySelector("[data-palette]")).toBeNull();
+  });
+});

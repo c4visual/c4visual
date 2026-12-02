@@ -1,0 +1,1761 @@
+# Von C4visual aus den Architekturdateien erzeugt. Neu exportieren statt bearbeiten.
+# Zielsystem: Berichtsplattform (BI) (element:bi)
+# Unterstützte dbt-Versionen: dbt-core >=1.12.0, <1.13.0
+# Übersprungene Kennzahlen (keine Metrik, nie falsch exportiert):
+# - measure:aktive_lieferanten (Aktive Lieferanten): keine Faktentabelle des Zielsystems mit dbt-Namen enthält seine Daten
+# - measure:kundenzufriedenheit (Kundenzufriedenheit): nicht mit Daten verknüpft, ohne Aggregation oder ein Zeitfenster ohne Zeitfeld
+# - measure:lieferverzug (Lieferverzug): keine Faktentabelle des Zielsystems mit dbt-Namen enthält seine Daten
+# Zeitachse (time spine): MetricFlow braucht eine; das dbt-Modell dim_date der Datumsdimension ist ihr Kandidat.
+version: 2
+sources:
+  - name: "c4v_crm_dbo"
+    description: "Kundenkonten im CRM"
+    database: "BIDW"
+    schema: "raw_crm"
+    quoting:
+      database: false
+      schema: false
+    config:
+      meta:
+        c4v_key: "schema:crm_dbo"
+    tables:
+      - name: "kunde"
+        identifier: "ACCOUNT"
+        description: "Enthält Kundenstamm. Auch genannt: Debitor, Customer."
+        quoting:
+          identifier: false
+        config:
+          meta:
+            c4v_key: "schema:crm_dbo.kunde"
+            leading_system: "element:crm"
+            owner: "org:vertrieb"
+        columns:
+          - name: "INDUSTRY"
+            description: "Branche."
+            data_type: "CHAR(2)"
+            config:
+              meta:
+                c4v_key: "schema:crm_dbo.kunde.branche"
+                leading_system: "element:crm"
+                owner: "org:vertrieb"
+            data_tests:
+              - accepted_values:
+                  arguments:
+                    values:
+                      - "MA"
+                      - "FT"
+                      - "LV"
+                      - "HA"
+                  config:
+                    severity: warn
+          - name: "SEGMENT"
+            description: "Kundengruppe: Einstufung nach Umsatz und Potenzial, jährlich von der Vertriebsleitung festgelegt."
+            data_type: "CHAR(1)"
+            config:
+              meta:
+                c4v_key: "schema:crm_dbo.kunde.kundengruppe"
+                leading_system: "element:crm"
+                owner: "org:vertrieb"
+            data_tests:
+              - accepted_values:
+                  arguments:
+                    values:
+                      - "A"
+                      - "B"
+                      - "C"
+                  config:
+                    severity: warn
+          - name: "COUNTRY"
+            description: "Land. Vorsicht: ISO-Ländercode des Firmensitzes, nicht des Einsatzorts der Antriebe."
+            data_type: "CHAR(2)"
+            config:
+              meta:
+                c4v_key: "schema:crm_dbo.kunde.land"
+                leading_system: "element:crm"
+                owner: "org:vertrieb"
+          - name: "ACCOUNT_NAME"
+            description: "Firmenname."
+            data_type: "VARCHAR(80)"
+            config:
+              meta:
+                c4v_key: "schema:crm_dbo.kunde.name"
+                leading_system: "element:crm"
+                owner: "org:vertrieb"
+          - name: "ACCOUNT_NO"
+            description: "Kundennummer: Eindeutige Nummer des Kunden, vom CRM beim ersten Kontakt vergeben. Auch genannt: Debitorennummer."
+            data_type: "VARCHAR(10)"
+            config:
+              meta:
+                c4v_key: "schema:crm_dbo.kunde.nummer"
+                leading_system: "element:crm"
+                owner: "org:vertrieb"
+            data_tests:
+              - not_null:
+                  config:
+                    severity: warn
+              - unique:
+                  config:
+                    severity: warn
+  - name: "c4v_erp_dbo"
+    description: "Belegtabellen der ERP-Datenbank: Aufträge, Bestellungen, Rückmeldungen, Bestände, Lieferungen, Rechnungen und offene Posten"
+    database: "BIDW"
+    schema: "raw_erp"
+    quoting:
+      database: false
+      schema: false
+    config:
+      meta:
+        c4v_key: "schema:erp_dbo"
+    tables:
+      - name: "auftragskopf"
+        identifier: "AUFTRAGSKOPF"
+        description: "Enthält Kundenauftrag. Konfigurierter Auftrag, Serienabruf, Austauschantrieb, Ersatzteil- oder Serviceauftrag Auch genannt: Auftrag, Sales order."
+        quoting:
+          identifier: false
+        config:
+          meta:
+            c4v_key: "schema:erp_dbo.auftragskopf"
+            leading_system: "element:erp"
+        columns:
+          - name: "KUNDEN_NR"
+            description: "Auftraggeber."
+            data_type: "NVARCHAR(10)"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.auftragskopf.auftraggeber"
+                leading_system: "element:erp"
+          - name: "AUFTRAGSART"
+            description: "Auftragsart."
+            data_type: "NCHAR(2)"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.auftragskopf.auftragsart"
+                leading_system: "element:erp"
+            data_tests:
+              - accepted_values:
+                  arguments:
+                    values:
+                      - "KA"
+                      - "SA"
+                      - "AT"
+                      - "ET"
+                      - "SV"
+                  config:
+                    severity: warn
+          - name: "ANLAGEDATUM"
+            description: "Auftragsdatum: Der Tag, an dem der Auftrag im ERP angelegt wurde."
+            data_type: "DATE"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.auftragskopf.auftragsdatum"
+                leading_system: "element:erp"
+          - name: "LIEFERTERMIN"
+            description: "Bestätigter Liefertermin."
+            data_type: "DATE"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.auftragskopf.liefertermin"
+                leading_system: "element:erp"
+          - name: "AUFTRAG_NR"
+            description: "Auftragsnummer."
+            data_type: "NVARCHAR(10)"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.auftragskopf.nummer"
+                leading_system: "element:erp"
+            data_tests:
+              - not_null:
+                  config:
+                    severity: warn
+              - unique:
+                  config:
+                    severity: warn
+          - name: "WERK"
+            description: "Lieferwerk."
+            data_type: "NCHAR(4)"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.auftragskopf.werk"
+                leading_system: "element:erp"
+      - name: "auftragsposition"
+        identifier: "AUFTRAGSPOS"
+        description: "Enthält Auftragsposition."
+        quoting:
+          identifier: false
+        config:
+          meta:
+            c4v_key: "schema:erp_dbo.auftragsposition"
+            leading_system: "element:erp"
+        columns:
+          - name: "AUFTRAG_NR"
+            description: "Auftragsnummer."
+            data_type: "NVARCHAR(10)"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.auftragsposition.auftrag"
+                leading_system: "element:erp"
+            data_tests:
+              - not_null:
+                  config:
+                    severity: warn
+              - relationships:
+                  arguments:
+                    to: "source('c4v_erp_dbo', 'auftragskopf')"
+                    field: "AUFTRAG_NR"
+                  config:
+                    severity: warn
+          - name: "MATNR"
+            description: "Material."
+            data_type: "NVARCHAR(18)"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.auftragsposition.material"
+                leading_system: "element:erp"
+            data_tests:
+              - relationships:
+                  arguments:
+                    to: "source('c4v_erp_dbo', 'material')"
+                    field: "MATNR"
+                  config:
+                    severity: warn
+          - name: "MENGE"
+            description: "Menge."
+            data_type: "DECIMAL(13,3)"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.auftragsposition.menge"
+                leading_system: "element:erp"
+          - name: "ME"
+            description: "Mengeneinheit."
+            data_type: "NCHAR(3)"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.auftragsposition.mengeneinheit"
+                leading_system: "element:erp"
+          - name: "NETTO"
+            description: "Nettowert. Vorsicht: Aufträge in Fremdwährung zum Monatsdurchschnittskurs der Auftragsanlage in Euro umgerechnet."
+            data_type: "DECIMAL(15,2)"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.auftragsposition.nettowert"
+                leading_system: "element:erp"
+          - name: "POS_NR"
+            description: "Position."
+            data_type: "INT"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.auftragsposition.position"
+                leading_system: "element:erp"
+            data_tests:
+              - not_null:
+                  config:
+                    severity: warn
+      - name: "bestellkopf"
+        identifier: "BESTELLKOPF"
+        description: "Enthält Bestellung. Auch genannt: Purchase order."
+        quoting:
+          identifier: false
+        config:
+          meta:
+            c4v_key: "schema:erp_dbo.bestellkopf"
+            leading_system: "element:erp"
+        columns:
+          - name: "BESTELLDATUM"
+            description: "Bestelldatum."
+            data_type: "DATE"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.bestellkopf.bestelldatum"
+                leading_system: "element:erp"
+          - name: "LIEFERANT_NR"
+            description: "Lieferant."
+            data_type: "NVARCHAR(10)"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.bestellkopf.lieferant"
+                leading_system: "element:erp"
+            data_tests:
+              - relationships:
+                  arguments:
+                    to: "source('c4v_erp_dbo', 'lieferant')"
+                    field: "LIEFERANT_NR"
+                  config:
+                    severity: warn
+          - name: "BESTELL_NR"
+            description: "Bestellnummer."
+            data_type: "NVARCHAR(10)"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.bestellkopf.nummer"
+                leading_system: "element:erp"
+            data_tests:
+              - not_null:
+                  config:
+                    severity: warn
+              - unique:
+                  config:
+                    severity: warn
+          - name: "WERK"
+            description: "Lieferwerk."
+            data_type: "NCHAR(4)"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.bestellkopf.werk"
+                leading_system: "element:erp"
+      - name: "bestellposition"
+        identifier: "BESTELLPOS"
+        description: "Enthält Bestellposition."
+        quoting:
+          identifier: false
+        config:
+          meta:
+            c4v_key: "schema:erp_dbo.bestellposition"
+            leading_system: "element:erp"
+        columns:
+          - name: "BESTELL_NR"
+            description: "Bestellnummer."
+            data_type: "NVARCHAR(10)"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.bestellposition.bestellung"
+                leading_system: "element:erp"
+            data_tests:
+              - not_null:
+                  config:
+                    severity: warn
+              - relationships:
+                  arguments:
+                    to: "source('c4v_erp_dbo', 'bestellkopf')"
+                    field: "BESTELL_NR"
+                  config:
+                    severity: warn
+          - name: "LIEFERTERMIN"
+            description: "Bestätigter Liefertermin."
+            data_type: "DATE"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.bestellposition.liefertermin"
+                leading_system: "element:erp"
+          - name: "MATNR"
+            description: "Material."
+            data_type: "NVARCHAR(18)"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.bestellposition.material"
+                leading_system: "element:erp"
+            data_tests:
+              - relationships:
+                  arguments:
+                    to: "source('c4v_erp_dbo', 'material')"
+                    field: "MATNR"
+                  config:
+                    severity: warn
+          - name: "MENGE"
+            description: "Bestellmenge."
+            data_type: "DECIMAL(13,3)"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.bestellposition.menge"
+                leading_system: "element:erp"
+          - name: "ME"
+            description: "Mengeneinheit."
+            data_type: "NCHAR(3)"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.bestellposition.mengeneinheit"
+                leading_system: "element:erp"
+          - name: "NETTO"
+            description: "Nettowert."
+            data_type: "DECIMAL(15,2)"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.bestellposition.nettowert"
+                leading_system: "element:erp"
+          - name: "POS_NR"
+            description: "Position."
+            data_type: "INT"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.bestellposition.position"
+                leading_system: "element:erp"
+            data_tests:
+              - not_null:
+                  config:
+                    severity: warn
+      - name: "lagerbestand"
+        identifier: "BESTAND_MONATSENDE"
+        description: "Enthält Lagerbestand. Bewerteter Bestand je Material und Werk am Monatsende"
+        quoting:
+          identifier: false
+        config:
+          meta:
+            c4v_key: "schema:erp_dbo.lagerbestand"
+            leading_system: "element:erp"
+        columns:
+          - name: "MATNR"
+            description: "Material."
+            data_type: "NVARCHAR(18)"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.lagerbestand.material"
+                leading_system: "element:erp"
+            data_tests:
+              - not_null:
+                  config:
+                    severity: warn
+              - relationships:
+                  arguments:
+                    to: "source('c4v_erp_dbo', 'material')"
+                    field: "MATNR"
+                  config:
+                    severity: warn
+          - name: "MENGE"
+            description: "Bestandsmenge."
+            data_type: "DECIMAL(13,3)"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.lagerbestand.menge"
+                leading_system: "element:erp"
+          - name: "ME"
+            description: "Mengeneinheit."
+            data_type: "NCHAR(3)"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.lagerbestand.mengeneinheit"
+                leading_system: "element:erp"
+          - name: "STICHTAG"
+            description: "Stichtag."
+            data_type: "DATE"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.lagerbestand.stichtag"
+                leading_system: "element:erp"
+            data_tests:
+              - not_null:
+                  config:
+                    severity: warn
+          - name: "WERK"
+            description: "Werk."
+            data_type: "NCHAR(4)"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.lagerbestand.werk"
+                leading_system: "element:erp"
+            data_tests:
+              - not_null:
+                  config:
+                    severity: warn
+      - name: "lieferant"
+        identifier: "LIEFERANT"
+        description: "Enthält Lieferantenstamm. Auch genannt: Kreditor."
+        quoting:
+          identifier: false
+        config:
+          meta:
+            c4v_key: "schema:erp_dbo.lieferant"
+            leading_system: "element:erp"
+        columns:
+          - name: "LAND"
+            description: "Land."
+            data_type: "NCHAR(2)"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.lieferant.land"
+                leading_system: "element:erp"
+          - name: "LIEFERANTENGRUPPE"
+            description: "Lieferantengruppe."
+            data_type: "NCHAR(3)"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.lieferant.lieferantengruppe"
+                leading_system: "element:erp"
+            data_tests:
+              - accepted_values:
+                  arguments:
+                    values:
+                      - "KOM"
+                      - "GUS"
+                      - "NOR"
+                      - "LOH"
+                  config:
+                    severity: warn
+          - name: "NAME1"
+            description: "Firmenname."
+            data_type: "NVARCHAR(60)"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.lieferant.name"
+                leading_system: "element:erp"
+          - name: "LIEFERANT_NR"
+            description: "Lieferantennummer."
+            data_type: "NVARCHAR(10)"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.lieferant.nummer"
+                leading_system: "element:erp"
+            data_tests:
+              - not_null:
+                  config:
+                    severity: warn
+              - unique:
+                  config:
+                    severity: warn
+      - name: "lieferscheinkopf"
+        identifier: "LIEFERSCHEINKOPF"
+        description: "Enthält Lieferschein."
+        quoting:
+          identifier: false
+        config:
+          meta:
+            c4v_key: "schema:erp_dbo.lieferscheinkopf"
+            leading_system: "element:wms"
+        columns:
+          - name: "AUFTRAG_NR"
+            description: "Kundenauftrag."
+            data_type: "NVARCHAR(10)"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.lieferscheinkopf.auftrag"
+                leading_system: "element:wms"
+          - name: "LIEFERSCHEIN_NR"
+            description: "Lieferscheinnummer."
+            data_type: "NVARCHAR(10)"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.lieferscheinkopf.nummer"
+                leading_system: "element:wms"
+            data_tests:
+              - not_null:
+                  config:
+                    severity: warn
+              - unique:
+                  config:
+                    severity: warn
+          - name: "VERSANDDATUM"
+            description: "Versanddatum."
+            data_type: "DATE"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.lieferscheinkopf.versanddatum"
+                leading_system: "element:wms"
+          - name: "WERK"
+            description: "Versandwerk."
+            data_type: "NCHAR(4)"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.lieferscheinkopf.werk"
+                leading_system: "element:wms"
+      - name: "lieferscheinposition"
+        identifier: "LIEFERSCHEINPOS"
+        description: "Enthält Lieferscheinposition."
+        quoting:
+          identifier: false
+        config:
+          meta:
+            c4v_key: "schema:erp_dbo.lieferscheinposition"
+            leading_system: "element:wms"
+        columns:
+          - name: "LIEFERSCHEIN_NR"
+            description: "Lieferscheinnummer."
+            data_type: "NVARCHAR(10)"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.lieferscheinposition.lieferschein"
+                leading_system: "element:wms"
+            data_tests:
+              - not_null:
+                  config:
+                    severity: warn
+              - relationships:
+                  arguments:
+                    to: "source('c4v_erp_dbo', 'lieferscheinkopf')"
+                    field: "LIEFERSCHEIN_NR"
+                  config:
+                    severity: warn
+          - name: "MATNR"
+            description: "Material."
+            data_type: "NVARCHAR(18)"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.lieferscheinposition.material"
+                leading_system: "element:wms"
+            data_tests:
+              - relationships:
+                  arguments:
+                    to: "source('c4v_erp_dbo', 'material')"
+                    field: "MATNR"
+                  config:
+                    severity: warn
+          - name: "LIEFERMENGE"
+            description: "Liefermenge."
+            data_type: "DECIMAL(13,3)"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.lieferscheinposition.menge"
+                leading_system: "element:wms"
+          - name: "ME"
+            description: "Mengeneinheit."
+            data_type: "NCHAR(3)"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.lieferscheinposition.mengeneinheit"
+                leading_system: "element:wms"
+          - name: "POS_NR"
+            description: "Position."
+            data_type: "INT"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.lieferscheinposition.position"
+                leading_system: "element:wms"
+            data_tests:
+              - not_null:
+                  config:
+                    severity: warn
+          - name: "TERMINGERECHT"
+            description: "Termingerecht vollständig: Wahr, wenn die Position vollständig bis zum bestätigten Liefertermin versandt wurde."
+            data_type: "BIT"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.lieferscheinposition.termingerecht"
+                leading_system: "element:wms"
+      - name: "material"
+        identifier: "MATERIAL"
+        description: "Enthält Materialstamm. Getriebemotoren, Baugruppen, Eigenfertigungs-, Kauf- und Ersatzteile Auch genannt: Artikel, Teil."
+        quoting:
+          identifier: false
+        config:
+          meta:
+            c4v_key: "schema:erp_dbo.material"
+            owner: "org:arbeitsvorbereitung"
+        columns:
+          - name: "BENENNUNG"
+            description: "Benennung."
+            data_type: "NVARCHAR(40)"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.material.benennung"
+                leading_system: "element:plm"
+                owner: "org:arbeitsvorbereitung"
+          - name: "MATERIALART"
+            description: "Materialart."
+            data_type: "NCHAR(4)"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.material.materialart"
+                leading_system: "element:plm"
+                owner: "org:arbeitsvorbereitung"
+            data_tests:
+              - accepted_values:
+                  arguments:
+                    values:
+                      - "FERT"
+                      - "HALB"
+                      - "ROH"
+                      - "KAUF"
+                      - "ERSA"
+                  config:
+                    severity: warn
+          - name: "BASIS_ME"
+            description: "Basismengeneinheit."
+            data_type: "NCHAR(3)"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.material.mengeneinheit"
+                leading_system: "element:erp"
+                owner: "org:arbeitsvorbereitung"
+            data_tests:
+              - accepted_values:
+                  arguments:
+                    values:
+                      - "ST"
+                      - "M"
+                      - "KG"
+                  config:
+                    severity: warn
+          - name: "MATNR"
+            description: "Materialnummer: Eindeutige Nummer des Materials, vom PLM beim Anlegen vergeben. Auch genannt: Artikelnummer, Teilenummer."
+            data_type: "NVARCHAR(18)"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.material.nummer"
+                leading_system: "element:plm"
+                owner: "org:arbeitsvorbereitung"
+            data_tests:
+              - not_null:
+                  config:
+                    severity: warn
+              - unique:
+                  config:
+                    severity: warn
+          - name: "SPARTE"
+            description: "Sparte: Die Geschäftsbereiche, nach denen Vertrieb und Controlling berichten."
+            data_type: "NCHAR(2)"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.material.sparte"
+                leading_system: "element:erp"
+                owner: "org:arbeitsvorbereitung"
+            data_tests:
+              - accepted_values:
+                  arguments:
+                    values:
+                      - "GM"
+                      - "IG"
+                      - "SA"
+                      - "ET"
+                  config:
+                    severity: warn
+      - name: "offene_posten"
+        identifier: "OP_MONATSENDE"
+        description: "Enthält Offene Posten. Offene Forderungen aus Ausgangsrechnungen je Monatsende"
+        quoting:
+          identifier: false
+        config:
+          meta:
+            c4v_key: "schema:erp_dbo.offene_posten"
+            leading_system: "element:erp"
+        columns:
+          - name: "OFFEN_BETRAG"
+            description: "Offener Betrag."
+            data_type: "DECIMAL(15,2)"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.offene_posten.betrag"
+                leading_system: "element:erp"
+          - name: "KUNDEN_NR"
+            description: "Kunde."
+            data_type: "NVARCHAR(10)"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.offene_posten.kunde"
+                leading_system: "element:erp"
+          - name: "RECHNUNG_NR"
+            description: "Rechnung."
+            data_type: "NVARCHAR(10)"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.offene_posten.rechnung"
+                leading_system: "element:erp"
+            data_tests:
+              - not_null:
+                  config:
+                    severity: warn
+          - name: "STICHTAG"
+            description: "Stichtag."
+            data_type: "DATE"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.offene_posten.stichtag"
+                leading_system: "element:erp"
+            data_tests:
+              - not_null:
+                  config:
+                    severity: warn
+      - name: "rechnungskopf"
+        identifier: "RECHNUNGSKOPF"
+        description: "Enthält Ausgangsrechnung. Auch genannt: Faktura."
+        quoting:
+          identifier: false
+        config:
+          meta:
+            c4v_key: "schema:erp_dbo.rechnungskopf"
+            leading_system: "element:erp"
+        columns:
+          - name: "RECHNUNGSART"
+            description: "Rechnungsart."
+            data_type: "NCHAR(2)"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.rechnungskopf.art"
+                leading_system: "element:erp"
+            data_tests:
+              - accepted_values:
+                  arguments:
+                    values:
+                      - "RE"
+                      - "GU"
+                      - "IC"
+                  config:
+                    severity: warn
+          - name: "RECHNUNGSDATUM"
+            description: "Rechnungsdatum. Vorsicht: Bei Sammelrechnungen für Serienabrufe das Datum der Sammelrechnung, nicht der Lieferungen."
+            data_type: "DATE"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.rechnungskopf.datum"
+                leading_system: "element:erp"
+          - name: "KUNDEN_NR"
+            description: "Rechnungsempfänger."
+            data_type: "NVARCHAR(10)"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.rechnungskopf.empfaenger"
+                leading_system: "element:erp"
+          - name: "FAELLIG_AM"
+            description: "Fälligkeitsdatum."
+            data_type: "DATE"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.rechnungskopf.faelligkeit"
+                leading_system: "element:erp"
+          - name: "BUKRS"
+            description: "Rechnungsstellende Gesellschaft."
+            data_type: "NCHAR(4)"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.rechnungskopf.gesellschaft"
+                leading_system: "element:erp"
+          - name: "RECHNUNG_NR"
+            description: "Rechnungsnummer."
+            data_type: "NVARCHAR(10)"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.rechnungskopf.nummer"
+                leading_system: "element:erp"
+            data_tests:
+              - not_null:
+                  config:
+                    severity: warn
+              - unique:
+                  config:
+                    severity: warn
+      - name: "rechnungsposition"
+        identifier: "RECHNUNGSPOS"
+        description: "Enthält Rechnungsposition."
+        quoting:
+          identifier: false
+        config:
+          meta:
+            c4v_key: "schema:erp_dbo.rechnungsposition"
+            leading_system: "element:erp"
+        columns:
+          - name: "HERSTELLKOSTEN"
+            description: "Herstellkosten: Herstellkosten der fakturierten Menge zu Standardkosten der Baureihe."
+            data_type: "DECIMAL(15,2)"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.rechnungsposition.herstellkosten"
+                leading_system: "element:erp"
+          - name: "MATNR"
+            description: "Material."
+            data_type: "NVARCHAR(18)"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.rechnungsposition.material"
+                leading_system: "element:erp"
+            data_tests:
+              - relationships:
+                  arguments:
+                    to: "source('c4v_erp_dbo', 'material')"
+                    field: "MATNR"
+                  config:
+                    severity: warn
+          - name: "NETTO"
+            description: "Nettowert. Vorsicht: Gutschriften sind negative Positionen mit der Rechnungsart GU."
+            data_type: "DECIMAL(15,2)"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.rechnungsposition.nettowert"
+                leading_system: "element:erp"
+          - name: "POS_NR"
+            description: "Position."
+            data_type: "INT"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.rechnungsposition.position"
+                leading_system: "element:erp"
+            data_tests:
+              - not_null:
+                  config:
+                    severity: warn
+          - name: "RECHNUNG_NR"
+            description: "Rechnungsnummer."
+            data_type: "NVARCHAR(10)"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.rechnungsposition.rechnung"
+                leading_system: "element:erp"
+            data_tests:
+              - not_null:
+                  config:
+                    severity: warn
+              - relationships:
+                  arguments:
+                    to: "source('c4v_erp_dbo', 'rechnungskopf')"
+                    field: "RECHNUNG_NR"
+                  config:
+                    severity: warn
+      - name: "rueckmeldung"
+        identifier: "RUECKMELDUNG"
+        description: "Enthält Rückmeldung. Mengen- und Zeitrückmeldungen aus Teilefertigung und Montage"
+        quoting:
+          identifier: false
+        config:
+          meta:
+            c4v_key: "schema:erp_dbo.rueckmeldung"
+            leading_system: "element:mes"
+        columns:
+          - name: "AUSSCHUSSGRUND"
+            description: "Ausschussgrund."
+            data_type: "NCHAR(2)"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.rueckmeldung.ausschussgrund"
+                leading_system: "element:mes"
+            data_tests:
+              - accepted_values:
+                  arguments:
+                    values:
+                      - "VZ"
+                      - "HV"
+                      - "MA"
+                      - "RU"
+                  config:
+                    severity: warn
+          - name: "AUSSCHUSS"
+            description: "Ausschussmenge."
+            data_type: "DECIMAL(13,3)"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.rueckmeldung.ausschussmenge"
+                leading_system: "element:mes"
+          - name: "RUECKMELDEDATUM"
+            description: "Rückmeldedatum."
+            data_type: "DATE"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.rueckmeldung.datum"
+                leading_system: "element:mes"
+          - name: "FA_NR"
+            description: "Fertigungsauftrag."
+            data_type: "NVARCHAR(12)"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.rueckmeldung.fertigungsauftrag"
+                leading_system: "element:mes"
+          - name: "GUTMENGE"
+            description: "Gutmenge."
+            data_type: "DECIMAL(13,3)"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.rueckmeldung.gutmenge"
+                leading_system: "element:mes"
+          - name: "MATNR"
+            description: "Material."
+            data_type: "NVARCHAR(18)"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.rueckmeldung.material"
+                leading_system: "element:mes"
+            data_tests:
+              - relationships:
+                  arguments:
+                    to: "source('c4v_erp_dbo', 'material')"
+                    field: "MATNR"
+                  config:
+                    severity: warn
+          - name: "RUECKMELDE_NR"
+            description: "Rückmeldenummer."
+            data_type: "NVARCHAR(12)"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.rueckmeldung.nummer"
+                leading_system: "element:mes"
+            data_tests:
+              - not_null:
+                  config:
+                    severity: warn
+              - unique:
+                  config:
+                    severity: warn
+          - name: "WERK"
+            description: "Werk."
+            data_type: "NCHAR(4)"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.rueckmeldung.werk"
+                leading_system: "element:mes"
+      - name: "wareneingang"
+        identifier: "WARENEINGANG"
+        description: "Enthält Wareneingang."
+        quoting:
+          identifier: false
+        config:
+          meta:
+            c4v_key: "schema:erp_dbo.wareneingang"
+            leading_system: "element:wms"
+        columns:
+          - name: "BESTELL_NR"
+            description: "Bestellung."
+            data_type: "NVARCHAR(10)"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.wareneingang.bestellung"
+                leading_system: "element:wms"
+          - name: "EINGANGSDATUM"
+            description: "Eingangsdatum."
+            data_type: "DATE"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.wareneingang.eingangsdatum"
+                leading_system: "element:wms"
+          - name: "WE_NR"
+            description: "Wareneingangsnummer."
+            data_type: "NVARCHAR(10)"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.wareneingang.nummer"
+                leading_system: "element:wms"
+            data_tests:
+              - not_null:
+                  config:
+                    severity: warn
+              - unique:
+                  config:
+                    severity: warn
+          - name: "WERK"
+            description: "Werk."
+            data_type: "NCHAR(4)"
+            config:
+              meta:
+                c4v_key: "schema:erp_dbo.wareneingang.werk"
+                leading_system: "element:wms"
+exposures:
+  - name: "c4v_lieferantenbericht"
+    label: "Lieferantenbericht"
+    type: analysis
+    owner:
+      name: "Einkauf"
+    description: "Bestellvolumen und Liefertermintreue je Lieferant, Grundlage der Lieferantenbewertung. Zeigt Bestellvolumen, Lieferverzug, Aktive Lieferanten."
+    depends_on:
+      - "ref('fct_purchase_orders')"
+    config:
+      meta:
+        c4v_key: "report:lieferantenbericht"
+        owner: "org:einkauf"
+  - name: "c4v_monatsbericht"
+    label: "Monatsbericht Geschäftsführung"
+    type: dashboard
+    owner:
+      name: "Controlling"
+    description: "Die Steuerungskennzahlen des Vormonats von Auftragseingang bis Forderungen, kommentiert vom Controlling. Zeigt Auftragseingang, Nettoumsatz, Deckungsbeitrag, Liefertreue, Forderungslaufzeit (DSO), Offene Forderungen, Bestandswert, Bestandsreichweite, Ausschussquote, Bestellvolumen, Lieferverzug, Kundenzufriedenheit. Auch genannt: Monatsreport, Management-Report."
+    depends_on:
+      - "ref('fct_confirmations')"
+      - "ref('fct_deliveries')"
+      - "ref('fct_open_items')"
+      - "ref('fct_orders')"
+      - "ref('fct_purchase_orders')"
+      - "ref('fct_sales')"
+      - "ref('fct_stock')"
+    config:
+      meta:
+        c4v_key: "report:monatsbericht"
+        owner: "org:controlling"
+  - name: "c4v_wochenbericht"
+    label: "Wochenbericht Vertrieb"
+    type: dashboard
+    owner:
+      name: "Vertrieb"
+    description: "Auftragseingang und Umsatz der Woche je Land, für die Vertriebsrunde am Dienstag. Zeigt Auftragseingang, Umsatz."
+    depends_on:
+      - "ref('fct_orders')"
+      - "ref('fct_sales')"
+    config:
+      meta:
+        c4v_key: "report:wochenbericht"
+        owner: "org:vertrieb"
+semantic_models:
+  - name: "c4v_fct_orders"
+    description: "Enthält Auftragsposition."
+    model: "ref('fct_orders')"
+    primary_entity: kundenauftragsposition
+    entities:
+      - name: auftraggeber
+        type: foreign
+        expr: "CUSTOMER_KEY"
+      - name: material
+        type: foreign
+        expr: "MATERIAL_NO"
+      - name: werk
+        type: foreign
+        expr: "PLANT"
+    dimensions:
+      - name: datum
+        type: time
+        expr: "ORDER_DATE"
+        type_params:
+          time_granularity: day
+      - name: liefertermin
+        type: time
+        expr: "PROMISED_DATE"
+        type_params:
+          time_granularity: day
+      - name: auftrag
+        type: categorical
+        expr: "ORDER_NO"
+      - name: auftragsart
+        type: categorical
+        expr: "ORDER_TYPE"
+      - name: mengeneinheit
+        type: categorical
+        expr: "UNIT"
+      - name: position
+        type: categorical
+        expr: "LINE_NO"
+    measures:
+      - name: c4v_auftragseingang
+        agg: sum
+        expr: "NET_AMOUNT"
+        agg_time_dimension: datum
+    config:
+      meta:
+        c4v_key: "schema:bi_mart.fakt_auftrag"
+  - name: "c4v_fct_stock"
+    description: "Enthält Lagerbestand. Bewerteter Bestand je Material und Werk am Monatsende"
+    model: "ref('fct_stock')"
+    primary_entity: lagerbestand
+    entities:
+      - name: material
+        type: foreign
+        expr: "MATERIAL_NO"
+      - name: werk
+        type: foreign
+        expr: "PLANT"
+    dimensions:
+      - name: stichtag
+        type: time
+        expr: "SNAPSHOT_DATE"
+        type_params:
+          time_granularity: day
+      - name: mengeneinheit
+        type: categorical
+        expr: "UNIT"
+    measures:
+      - name: c4v_bestandswert
+        agg: sum
+        expr: "STOCK_VALUE"
+        agg_time_dimension: stichtag
+        non_additive_dimension:
+          name: stichtag
+          window_choice: max
+    config:
+      meta:
+        c4v_key: "schema:bi_mart.fakt_bestand"
+  - name: "c4v_fct_purchase_orders"
+    description: "Enthält Bestellposition."
+    model: "ref('fct_purchase_orders')"
+    primary_entity: bestellposition
+    entities:
+      - name: lieferant
+        type: foreign
+        expr: "SUPPLIER_NO"
+      - name: material
+        type: foreign
+        expr: "MATERIAL_NO"
+      - name: werk
+        type: foreign
+        expr: "PLANT"
+    dimensions:
+      - name: datum
+        type: time
+        expr: "ORDER_DATE"
+        type_params:
+          time_granularity: day
+      - name: liefertermin
+        type: time
+        expr: "PROMISED_DATE"
+        type_params:
+          time_granularity: day
+      - name: bestellung
+        type: categorical
+        expr: "PO_NO"
+      - name: mengeneinheit
+        type: categorical
+        expr: "UNIT"
+      - name: position
+        type: categorical
+        expr: "LINE_NO"
+    measures:
+      - name: c4v_bestellvolumen
+        agg: sum
+        expr: "NET_AMOUNT"
+        agg_time_dimension: datum
+    config:
+      meta:
+        c4v_key: "schema:bi_mart.fakt_bestellung"
+  - name: "c4v_fct_deliveries"
+    description: "Enthält Lieferscheinposition."
+    model: "ref('fct_deliveries')"
+    primary_entity: lieferscheinposition
+    entities:
+      - name: material
+        type: foreign
+        expr: "MATERIAL_NO"
+      - name: werk
+        type: foreign
+        expr: "PLANT"
+    dimensions:
+      - name: datum
+        type: time
+        expr: "SHIP_DATE"
+        type_params:
+          time_granularity: day
+      - name: lieferschein
+        type: categorical
+        expr: "DELIVERY_NO"
+      - name: mengeneinheit
+        type: categorical
+        expr: "UNIT"
+      - name: position
+        type: categorical
+        expr: "LINE_NO"
+      - name: termingerecht
+        type: categorical
+        expr: "ON_TIME_IN_FULL"
+    measures:
+      - name: c4v_lieferpositionen
+        agg: sum
+        expr: 1
+        agg_time_dimension: datum
+      - name: c4v_termingerechte_positionen
+        agg: sum
+        expr: 1
+        agg_time_dimension: datum
+    config:
+      meta:
+        c4v_key: "schema:bi_mart.fakt_lieferung"
+  - name: "c4v_fct_open_items"
+    description: "Enthält Offene Posten. Offene Forderungen aus Ausgangsrechnungen je Monatsende"
+    model: "ref('fct_open_items')"
+    primary_entity: offene_posten
+    entities:
+      - name: kunde
+        type: foreign
+        expr: "CUSTOMER_KEY"
+    dimensions:
+      - name: stichtag
+        type: time
+        expr: "SNAPSHOT_DATE"
+        type_params:
+          time_granularity: day
+    measures:
+      - name: c4v_offene_forderungen
+        agg: sum
+        expr: "OPEN_AMOUNT"
+        agg_time_dimension: stichtag
+        non_additive_dimension:
+          name: stichtag
+          window_choice: max
+    config:
+      meta:
+        c4v_key: "schema:bi_mart.fakt_offene_posten"
+  - name: "c4v_fct_confirmations"
+    description: "Enthält Rückmeldung. Mengen- und Zeitrückmeldungen aus Teilefertigung und Montage"
+    model: "ref('fct_confirmations')"
+    entities:
+      - name: rueckmeldung
+        type: primary
+        expr: "CONFIRMATION_NO"
+      - name: material
+        type: foreign
+        expr: "MATERIAL_NO"
+      - name: werk
+        type: foreign
+        expr: "PLANT"
+    dimensions:
+      - name: datum
+        type: time
+        expr: "CONFIRMATION_DATE"
+        type_params:
+          time_granularity: day
+      - name: ausschussgrund
+        type: categorical
+        expr: "SCRAP_REASON"
+      - name: nummer
+        type: categorical
+        expr: "CONFIRMATION_NO"
+    measures:
+      - name: c4v_ausschussmenge
+        agg: sum
+        expr: "SCRAP_QTY"
+        agg_time_dimension: datum
+      - name: c4v_gutmenge
+        agg: sum
+        expr: "GOOD_QTY"
+        agg_time_dimension: datum
+    config:
+      meta:
+        c4v_key: "schema:bi_mart.fakt_rueckmeldung"
+  - name: "c4v_fct_sales"
+    description: "Enthält Rechnungsposition."
+    model: "ref('fct_sales')"
+    primary_entity: rechnungsposition
+    entities:
+      - name: rechnungsempfaenger
+        type: foreign
+        expr: "CUSTOMER_KEY"
+      - name: material
+        type: foreign
+        expr: "MATERIAL_NO"
+      - name: gesellschaft
+        type: foreign
+        expr: "COMPANY_CODE"
+    dimensions:
+      - name: datum
+        type: time
+        expr: "INVOICE_DATE"
+        type_params:
+          time_granularity: day
+      - name: faelligkeit
+        type: time
+        expr: "DUE_DATE"
+        type_params:
+          time_granularity: day
+      - name: art
+        type: categorical
+        expr: "INVOICE_TYPE"
+      - name: position
+        type: categorical
+        expr: "LINE_NO"
+      - name: rechnung
+        type: categorical
+        expr: "INVOICE_NO"
+    measures:
+      - name: c4v_herstellkosten
+        agg: sum
+        expr: "COST_AMOUNT"
+        agg_time_dimension: datum
+      - name: c4v_nettoumsatz
+        agg: sum
+        expr: "NET_AMOUNT"
+        agg_time_dimension: datum
+      - name: c4v_umsatz
+        agg: sum
+        expr: "NET_AMOUNT"
+        agg_time_dimension: datum
+    config:
+      meta:
+        c4v_key: "schema:bi_mart.fakt_umsatz"
+  - name: "c4v_dim_company_gesellschaft"
+    description: "Enthält Gesellschaften."
+    model: "ref('dim_company')"
+    entities:
+      - name: gesellschaft
+        type: primary
+        expr: "COMPANY_CODE"
+    config:
+      meta:
+        c4v_key: "schema:bi_mart.gesellschaft"
+  - name: "c4v_dim_customer_auftraggeber"
+    description: "Enthält Kundenstamm. Auch genannt: Debitor, Customer."
+    model: "ref('dim_customer')"
+    entities:
+      - name: auftraggeber
+        type: primary
+        expr: "CUSTOMER_KEY"
+    dimensions:
+      - name: branche
+        type: categorical
+        expr: "INDUSTRY"
+      - name: kundengruppe
+        type: categorical
+        expr: "CUSTOMER_GROUP"
+      - name: land
+        type: categorical
+        expr: "COUNTRY"
+      - name: name
+        type: categorical
+        expr: "CUSTOMER_NAME"
+      - name: nummer
+        type: categorical
+        expr: "CUSTOMER_NO"
+    config:
+      meta:
+        c4v_key: "schema:bi_mart.dim_kunde"
+  - name: "c4v_dim_customer_kunde"
+    description: "Enthält Kundenstamm. Auch genannt: Debitor, Customer."
+    model: "ref('dim_customer')"
+    entities:
+      - name: kunde
+        type: primary
+        expr: "CUSTOMER_KEY"
+    dimensions:
+      - name: branche
+        type: categorical
+        expr: "INDUSTRY"
+      - name: kundengruppe
+        type: categorical
+        expr: "CUSTOMER_GROUP"
+      - name: land
+        type: categorical
+        expr: "COUNTRY"
+      - name: name
+        type: categorical
+        expr: "CUSTOMER_NAME"
+      - name: nummer
+        type: categorical
+        expr: "CUSTOMER_NO"
+    config:
+      meta:
+        c4v_key: "schema:bi_mart.dim_kunde"
+  - name: "c4v_dim_customer_rechnungsempfaenger"
+    description: "Enthält Kundenstamm. Auch genannt: Debitor, Customer."
+    model: "ref('dim_customer')"
+    entities:
+      - name: rechnungsempfaenger
+        type: primary
+        expr: "CUSTOMER_KEY"
+    dimensions:
+      - name: branche
+        type: categorical
+        expr: "INDUSTRY"
+      - name: kundengruppe
+        type: categorical
+        expr: "CUSTOMER_GROUP"
+      - name: land
+        type: categorical
+        expr: "COUNTRY"
+      - name: name
+        type: categorical
+        expr: "CUSTOMER_NAME"
+      - name: nummer
+        type: categorical
+        expr: "CUSTOMER_NO"
+    config:
+      meta:
+        c4v_key: "schema:bi_mart.dim_kunde"
+  - name: "c4v_dim_material_material"
+    description: "Enthält Materialstamm. Getriebemotoren, Baugruppen, Eigenfertigungs-, Kauf- und Ersatzteile Auch genannt: Artikel, Teil."
+    model: "ref('dim_material')"
+    primary_entity: material
+    entities:
+      - name: material
+        type: natural
+        expr: "MATERIAL_NO"
+    dimensions:
+      - name: gueltig_ab
+        type: time
+        expr: "VALID_FROM"
+        type_params:
+          time_granularity: day
+          validity_params:
+            is_start: true
+      - name: gueltig_bis
+        type: time
+        expr: "VALID_TO"
+        type_params:
+          time_granularity: day
+          validity_params:
+            is_end: true
+      - name: benennung
+        type: categorical
+        expr: "DESCRIPTION"
+      - name: materialart
+        type: categorical
+        expr: "MATERIAL_TYPE"
+      - name: sparte
+        type: categorical
+        expr: "DIVISION"
+    config:
+      meta:
+        c4v_key: "schema:bi_mart.dim_material"
+  - name: "c4v_dim_plant_werk"
+    description: "Enthält Standorte."
+    model: "ref('dim_plant')"
+    entities:
+      - name: werk
+        type: primary
+        expr: "PLANT"
+    config:
+      meta:
+        c4v_key: "schema:bi_mart.werk"
+  - name: "c4v_dim_supplier_lieferant"
+    description: "Enthält Lieferantenstamm. Auch genannt: Kreditor."
+    model: "ref('dim_supplier')"
+    entities:
+      - name: lieferant
+        type: primary
+        expr: "SUPPLIER_NO"
+    dimensions:
+      - name: land
+        type: categorical
+        expr: "COUNTRY"
+      - name: lieferantengruppe
+        type: categorical
+        expr: "SUPPLIER_GROUP"
+      - name: name
+        type: categorical
+        expr: "SUPPLIER_NAME"
+    config:
+      meta:
+        c4v_key: "schema:bi_mart.dim_lieferant"
+metrics:
+  - name: c4v_auftragseingang
+    label: "Auftragseingang"
+    description: "Nettowert der im Monat angelegten Kundenaufträge, über alle Auftragsarten."
+    type: simple
+    type_params:
+      measure: c4v_auftragseingang
+    config:
+      meta:
+        c4v_key: "measure:auftragseingang"
+        owner: "org:controlling"
+        by:
+          - "kundenauftrag.auftragsart"
+          - "kundenauftrag.auftraggeber -> branche"
+          - "kundenauftragsposition.material -> sparte"
+        unit: "EUR"
+        direction: "up"
+        target: "Plan laut Jahresbudget"
+        aliases:
+          - "Order intake"
+          - "AE"
+  - name: c4v_ausschussmenge
+    label: "Ausschussmenge"
+    description: "Rückgemeldete Ausschussmenge der Teilefertigung und der Montage."
+    type: simple
+    type_params:
+      measure: c4v_ausschussmenge
+    config:
+      meta:
+        c4v_key: "measure:ausschussmenge"
+        owner: "org:controlling"
+        by:
+          - "rueckmeldung.werk"
+          - "rueckmeldung.ausschussgrund"
+        unit: "Stück"
+        direction: "down"
+  - name: c4v_ausschussquote
+    label: "Ausschussquote"
+    description: "Anteil des Ausschusses an der insgesamt rückgemeldeten Menge."
+    type: derived
+    type_params:
+      expr: "c4v_ausschussmenge / (c4v_gutmenge + c4v_ausschussmenge) * 100"
+      metrics:
+        - name: c4v_ausschussmenge
+        - name: c4v_gutmenge
+    config:
+      meta:
+        c4v_key: "measure:ausschussquote"
+        owner: "org:controlling"
+        unit: "%"
+        direction: "down"
+        target: "≤ 1,5 %"
+        aliases:
+          - "Scrap rate"
+  - name: c4v_bestandsreichweite
+    label: "Bestandsreichweite"
+    description: "Wie viele Tage der Bestand am Monatsende reicht, gemessen an den Herstellkosten des Umsatzes im Monat."
+    type: derived
+    type_params:
+      expr: "c4v_bestandswert / c4v_herstellkosten * 30"
+      metrics:
+        - name: c4v_bestandswert
+        - name: c4v_herstellkosten
+    config:
+      meta:
+        c4v_key: "measure:bestandsreichweite"
+        owner: "org:controlling"
+        unit: "Tage"
+        direction: "down"
+        target: "≤ 75 Tage"
+        aliases:
+          - "Days Inventory Outstanding"
+  - name: c4v_bestandswert
+    label: "Bestandswert"
+    description: "Bewerteter Bestand des Zentrallagers und der Fertigung am Monatsende."
+    type: simple
+    type_params:
+      measure: c4v_bestandswert
+    config:
+      meta:
+        c4v_key: "measure:bestandswert"
+        owner: "org:controlling"
+        by:
+          - "lagerbestand.werk"
+          - "lagerbestand.material -> materialart"
+        unit: "EUR"
+        direction: "down"
+  - name: c4v_bestellvolumen
+    label: "Bestellvolumen"
+    description: "Nettowert der im Monat ausgelösten Bestellungen bei Lieferanten."
+    type: simple
+    type_params:
+      measure: c4v_bestellvolumen
+    config:
+      meta:
+        c4v_key: "measure:bestellvolumen"
+        owner: "org:einkauf"
+        by:
+          - "bestellung.lieferant -> lieferantengruppe"
+          - "bestellposition.material -> materialart"
+        unit: "EUR"
+        aliases:
+          - "Einkaufsvolumen"
+          - "Spend"
+  - name: c4v_deckungsbeitrag
+    label: "Deckungsbeitrag"
+    description: "Nettoumsatz abzüglich der Herstellkosten des Umsatzes."
+    type: derived
+    type_params:
+      expr: "c4v_nettoumsatz - c4v_herstellkosten"
+      metrics:
+        - name: c4v_nettoumsatz
+        - name: c4v_herstellkosten
+    config:
+      meta:
+        c4v_key: "measure:deckungsbeitrag"
+        owner: "org:controlling"
+        unit: "EUR"
+        direction: "up"
+        aliases:
+          - "DB"
+  - name: c4v_dso
+    label: "Forderungslaufzeit (DSO)"
+    description: "Tage, bis eine Forderung im Mittel bezahlt ist: offene Forderungen am Monatsende im Verhältnis zum Nettoumsatz des Monats."
+    type: derived
+    type_params:
+      expr: "c4v_offene_forderungen / c4v_nettoumsatz * 30"
+      metrics:
+        - name: c4v_offene_forderungen
+        - name: c4v_nettoumsatz
+    config:
+      meta:
+        c4v_key: "measure:dso"
+        owner: "org:controlling"
+        unit: "Tage"
+        direction: "down"
+        target: "≤ 50 Tage"
+        aliases:
+          - "Days Sales Outstanding"
+        caveats:
+          - "Rechnet mit 30 Tagen je Monat und dem Nettoumsatz des Berichtsmonats."
+  - name: c4v_gutmenge
+    label: "Gutmenge"
+    description: "Rückgemeldete Gutmenge der Teilefertigung und der Montage."
+    type: simple
+    type_params:
+      measure: c4v_gutmenge
+    config:
+      meta:
+        c4v_key: "measure:gutmenge"
+        owner: "org:controlling"
+        by:
+          - "rueckmeldung.werk"
+        unit: "Stück"
+        direction: "up"
+  - name: c4v_herstellkosten
+    label: "Herstellkosten des Umsatzes"
+    description: "Herstellkosten der im Monat fakturierten Mengen, ohne Intercompany."
+    type: simple
+    type_params:
+      measure: c4v_herstellkosten
+    filter:
+      - "({{ Dimension('rechnungsposition__art') }} IS NULL OR {{ Dimension('rechnungsposition__art') }} NOT IN ('IC'))"
+    config:
+      meta:
+        c4v_key: "measure:herstellkosten"
+        owner: "org:controlling"
+        by:
+          - "rechnungsposition.material -> sparte"
+        unit: "EUR"
+        direction: "down"
+        aliases:
+          - "Cost of goods sold"
+  - name: c4v_lieferpositionen
+    label: "Versandte Lieferpositionen"
+    description: "Anzahl der im Monat versandten Lieferscheinpositionen."
+    type: simple
+    type_params:
+      measure: c4v_lieferpositionen
+    config:
+      meta:
+        c4v_key: "measure:lieferpositionen"
+        owner: "org:controlling"
+  - name: c4v_liefertreue
+    label: "Liefertreue"
+    description: "Anteil der Lieferpositionen, die vollständig zum bestätigten Liefertermin versandt wurden."
+    type: derived
+    type_params:
+      expr: "c4v_termingerechte_positionen / c4v_lieferpositionen * 100"
+      metrics:
+        - name: c4v_termingerechte_positionen
+        - name: c4v_lieferpositionen
+    config:
+      meta:
+        c4v_key: "measure:liefertreue"
+        owner: "org:controlling"
+        unit: "%"
+        direction: "up"
+        target: "≥ 92 %"
+        aliases:
+          - "On-time delivery"
+          - "OTD"
+        caveats:
+          - "Teillieferungen zählen als eigene Position; ein vom Kunden verschobener Abruf nicht."
+  - name: c4v_nettoumsatz
+    label: "Nettoumsatz"
+    description: "Fakturierter Nettowert nach Gutschriften, ohne Intercompany-Rechnungen zwischen den Gesellschaften."
+    type: simple
+    type_params:
+      measure: c4v_nettoumsatz
+    filter:
+      - "({{ Dimension('rechnungsposition__art') }} IS NULL OR {{ Dimension('rechnungsposition__art') }} NOT IN ('IC'))"
+    config:
+      meta:
+        c4v_key: "measure:nettoumsatz"
+        owner: "org:controlling"
+        by:
+          - "rechnung.rechnungsempfaenger -> kundengruppe"
+          - "rechnungsposition.material -> sparte"
+          - "rechnung.gesellschaft"
+        unit: "EUR"
+        direction: "up"
+        target: "+4 % gegenüber dem Vorjahr"
+        aliases:
+          - "Umsatz"
+          - "Net sales"
+        caveats:
+          - "Gutschriften mindern den Monat, in dem sie gebucht werden, nicht den Monat der Rechnung."
+  - name: c4v_offene_forderungen
+    label: "Offene Forderungen"
+    description: "Summe der offenen Posten aus Ausgangsrechnungen am Monatsende."
+    type: simple
+    type_params:
+      measure: c4v_offene_forderungen
+    config:
+      meta:
+        c4v_key: "measure:offene_forderungen"
+        owner: "org:controlling"
+        by:
+          - "offene_posten.kunde -> kundengruppe"
+        unit: "EUR"
+        direction: "down"
+  - name: c4v_termingerechte_positionen
+    label: "Termingerecht versandte Lieferpositionen"
+    description: "Anzahl der Lieferscheinpositionen, die vollständig zum bestätigten Liefertermin versandt wurden."
+    type: simple
+    type_params:
+      measure: c4v_termingerechte_positionen
+    filter:
+      - "{{ Dimension('lieferscheinposition__termingerecht') }} IN (1)"
+    config:
+      meta:
+        c4v_key: "measure:termingerechte_positionen"
+        owner: "org:controlling"
+  - name: c4v_umsatz
+    label: "Umsatz"
+    description: "Fakturierter Wert der Rechnungen des Monats, wie ihn die Vertriebsleitung bespricht: mit Intercompany-Rechnungen an das Montagewerk, ohne Gutschriften."
+    type: simple
+    type_params:
+      measure: c4v_umsatz
+    filter:
+      - "{{ Dimension('rechnungsposition__art') }} IN ('RE', 'IC')"
+    config:
+      meta:
+        c4v_key: "measure:umsatz"
+        owner: "org:vertrieb"
+        by:
+          - "rechnung.rechnungsempfaenger -> land"
+        unit: "EUR"
+        direction: "up"

@@ -1,0 +1,67 @@
+# dependencies
+node_modules/
+.pnpm-store/
+
+# build output
+dist/
+build/
+*.tsbuildinfo
+.turbo/
+
+# test output
+coverage/
+playwright-report/
+test-results/
+**/e2e/.auth/
+.playwright-mcp/
+# screenshot baselines are Linux files from the CI runner image (apps/web/CLAUDE.md, E2E)
+apps/web/e2e/**/*-snapshots/*-win32.png
+apps/web/e2e/**/*-snapshots/*-darwin.png
+
+# local runtime data (dev git repository, database volumes)
+.data/
+
+# environment
+.env
+.env.*
+!.env.example
+
+# logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+
+# VS Code extension packages
+*.vsix
+
+# Generated release rehearsal outputs, never sources or image context.
+/release/
+
+# Installation secrets, local Compose configuration and sensitive backups.
+*.dump
+*.bundle
+compose.override.yaml
+compose.*.local.yaml
+compose.backup.yaml
+*.pem
+
+# Scratch output agents and scripts leave in the root; the root has no .txt files on purpose.
+/*.txt
+# Except the tracked test fixtures, such as the mirror's TLS certificates.
+!packages/*/test/fixtures/**/*.pem
+
+# Personal Claude Code settings stay on each machine (a maintainer keeps a merge permission there).
+.claude/settings.local.json
+.claude/*.local.*
+
+# The docs site's caches (apps/docs, VitePress)
+.vitepress/cache/
+.vitepress/.temp/

@@ -1,0 +1,55 @@
+# Administration: AI assistant
+
+`/admin/ai-settings` is the final Administration tab, following the approved
+InterviewSettings design. It remains
+reachable when AI is disabled or the server has no key. Desktop pairs configuration/key panels
+and data-notice/invitation-retention panels; usage and read-only deadlines span the page. At narrow
+widths the pairs stack. `AiSettingsPage` uses the existing
+admin permission/403 state; non-admins do not fetch the settings. The typed query talks only to
+`ROUTES.aiSettings` / `ROUTES.updateAiSettings`, never to the provider. A successful replacement
+updates settings and confirmed `Session.aiAvailable`, then reloads session and audit queries.
+Future interview entry controls use that session flag; this page adds no interview entry point.
+
+The form edits enablement, model, both token limits, invitation expiry and transcript retention
+following proposal closure. It **preserves loaded effort, maxOutputTokens and every other retention
+value** in the full replacement PUT. The other seven configured deadlines are read-only. Missing
+keys prevent fresh enablement, while a loaded enabled policy can still be restored after cancelling
+an unsaved disable. Client
+validation uses the contract's model rule, finite integer bounds and the loaded output allowance;
+linked field errors focus the first refused control only on submission. Failed saves keep the draft.
+AI availability/key status is neutral, and only key presence reaches the browser. Missing keys
+link to the real deployment guide, never to the fictitious fixture links. Usage shows actual UTC
+month, consumed and reserved tokens, with unknown/pending charges and the billing limitation.
+The data notice renders only the fields in the server response and the named provider.
+
+Disabling requires the standard Radix dialog: cancellation writes nothing, focus returns to Save,
+and pending writes prevent duplicate submissions/dismissal. Existing drafts/proposal rights stay
+intact. Active-answer cancellation is the interview agent's;
+the settings UI alone does not implement it. Expiry/deletion execution belongs to the interview
+sessions. No real
+provider call is needed to configure or test this page. `test/ai-settings.test.tsx` exercises actual
+route rendering, permission loss, replacement preservation, availability, de/en, validation and
+keyboard confirmation using fresh nonsecret fake API responses.
+
+**"Verbindung prüfen" and the last failure (docs/design/README.md records both in words).**
+The key panel's secondary button posts `ROUTES.checkAiConnection` (`useCheckAiConnection`) with
+the model **in the form**, saved or not, and the loaded effort; the browser never talks to the
+provider and sends no key. An invalid model name is refused at the field as on saving. The answer
+is kept in the page's state only (`checked`): a neutral chip
+(`admin.aiSettings.check.outcome.<outcome>.chip`) and a sentence that says what to do (`.text`,
+with the checked model; `throttled` with the seconds as `count`), in a `role="status"` region that
+is always in the page; "Prüfung nicht möglich" when the request itself failed, and the admin-only
+state on a 403. While it runs the button reads "Wird geprüft …" and is disabled. The usage panel
+shows `AiSettingsResponse.lastFailure` (the class in the chip's words and the time, `<time>`),
+only when the server sent one. The audit page reads `ai-connection-check` as "hat die Verbindung
+zum KI-Anbieter geprüft: <chip words>" (`aiConnectionChecked`). In the answer composer the
+provider failure classes of a turn keep the design's states: `rate_limited`,
+`provider_unavailable` and `network` read as state I ("Erneut versuchen", as `timeout`), the
+others as state B; no provider word reaches a participant
+(`test/interview-recovery-states.test.tsx`). Tests: `test/ai-connection-check.test.tsx` (every
+outcome in de and en), `test/admin-audit.test.tsx`; `e2e/interview/lifecycle.spec.ts` presses the
+button against the stand-in provider.
+
+**Projektbriefing (ADR-0017, update 2026-11-16).** Below these panels the page shows the
+interview's project briefing and its versions, outside the settings form:
+[interview-project-briefing.md](interview-project-briefing.md).

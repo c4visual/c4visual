@@ -1,0 +1,26 @@
+{
+  "name": "@c4visual/import",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "The spreadsheet import (ADR-0032): reads .xlsx and .csv files, turns their rows into edit operations on a model and writes the import template. Shared by the server and the c4visual CLI; not for the browser.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@c4visual/api-contract": "workspace:*",
+    "@c4visual/i18n": "workspace:*",
+    "@c4visual/model": "workspace:*",
+    "fflate": "^0.8.3",
+    "saxen": "^12.0.1"
+  },
+  "devDependencies": {
+    "@c4visual/engine": "workspace:*",
+    "@types/node": "^24.19.2"
+  }
+}

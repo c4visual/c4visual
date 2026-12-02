@@ -1,0 +1,180 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Neue Variante konstruieren und in den Baukasten aufnehmen, Muster Antriebstechnik GmbH (fictional example).
+     Plain BPMN 2.0 without extensions. Systems and data are linked in ../konstruktion.c4v
+     (process variantenkonstruktion) by element id. -->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  id="Definitions_Variantenkonstruktion"
+                  targetNamespace="urn:c4visual:example:demo-company">
+  <bpmn:collaboration id="Collaboration_Variantenkonstruktion">
+    <bpmn:participant id="Participant_Variantenkonstruktion" name="Neue Variante konstruieren und in den Baukasten aufnehmen" processRef="Process_Variantenkonstruktion" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_Variantenkonstruktion" name="Neue Variante konstruieren und in den Baukasten aufnehmen" isExecutable="false">
+    <bpmn:laneSet id="LaneSet_Variantenkonstruktion">
+      <bpmn:lane id="Lane_Mechanik" name="Konstrukteur/in Mechanik">
+        <bpmn:flowNodeRef>StartEvent_Geklaert</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Struktur</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Konstruieren</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Einchecken</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Elektrik" name="Konstrukteur/in Elektrik">
+        <bpmn:flowNodeRef>Task_Schaltplan</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Leitung" name="Entwicklungsleitung">
+        <bpmn:flowNodeRef>Task_Pruefen</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_Freigabe</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Freigeben</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>EndEvent_Freigegeben</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="StartEvent_Geklaert" name="Variante nicht im Baukasten">
+      <bpmn:outgoing>Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="Task_Struktur" name="Variantenstruktur im PLM anlegen">
+      <bpmn:incoming>Flow_1</bpmn:incoming>
+      <bpmn:outgoing>Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Task_Konstruieren" name="Gehäuse, Wellen und Verzahnung im CAD konstruieren">
+      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:incoming>Flow_9</bpmn:incoming>
+      <bpmn:outgoing>Flow_3</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Task_Schaltplan" name="Motoranschluss und Klemmenkasten im E-CAD auslegen">
+      <bpmn:incoming>Flow_3</bpmn:incoming>
+      <bpmn:outgoing>Flow_4</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Task_Einchecken" name="Modelle und Zeichnungen einchecken">
+      <bpmn:incoming>Flow_4</bpmn:incoming>
+      <bpmn:outgoing>Flow_5</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Task_Pruefen" name="Variante prüfen">
+      <bpmn:incoming>Flow_5</bpmn:incoming>
+      <bpmn:outgoing>Flow_6</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Gateway_Freigabe" name="Freigabe erteilt?">
+      <bpmn:incoming>Flow_6</bpmn:incoming>
+      <bpmn:outgoing>Flow_7</bpmn:outgoing>
+      <bpmn:outgoing>Flow_9</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Task_Freigeben" name="Variante freigeben und ans ERP übertragen">
+      <bpmn:incoming>Flow_7</bpmn:incoming>
+      <bpmn:outgoing>Flow_8</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="EndEvent_Freigegeben" name="Variante im Baukasten">
+      <bpmn:incoming>Flow_8</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="StartEvent_Geklaert" targetRef="Task_Struktur" />
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="Task_Struktur" targetRef="Task_Konstruieren" />
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Task_Konstruieren" targetRef="Task_Schaltplan" />
+    <bpmn:sequenceFlow id="Flow_4" sourceRef="Task_Schaltplan" targetRef="Task_Einchecken" />
+    <bpmn:sequenceFlow id="Flow_5" sourceRef="Task_Einchecken" targetRef="Task_Pruefen" />
+    <bpmn:sequenceFlow id="Flow_6" sourceRef="Task_Pruefen" targetRef="Gateway_Freigabe" />
+    <bpmn:sequenceFlow id="Flow_7" name="Ja" sourceRef="Gateway_Freigabe" targetRef="Task_Freigeben" />
+    <bpmn:sequenceFlow id="Flow_8" sourceRef="Task_Freigeben" targetRef="EndEvent_Freigegeben" />
+    <bpmn:sequenceFlow id="Flow_9" name="Nein" sourceRef="Gateway_Freigabe" targetRef="Task_Konstruieren" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_Variantenkonstruktion">
+    <bpmndi:BPMNPlane id="BPMNPlane_Variantenkonstruktion" bpmnElement="Collaboration_Variantenkonstruktion">
+      <bpmndi:BPMNShape id="Participant_Variantenkonstruktion_di" bpmnElement="Participant_Variantenkonstruktion" isHorizontal="true">
+        <dc:Bounds x="160" y="60" width="1655" height="390" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Mechanik_di" bpmnElement="Lane_Mechanik" isHorizontal="true">
+        <dc:Bounds x="190" y="60" width="1625" height="130" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Elektrik_di" bpmnElement="Lane_Elektrik" isHorizontal="true">
+        <dc:Bounds x="190" y="190" width="1625" height="130" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Leitung_di" bpmnElement="Lane_Leitung" isHorizontal="true">
+        <dc:Bounds x="190" y="320" width="1625" height="130" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="StartEvent_Geklaert_di" bpmnElement="StartEvent_Geklaert">
+        <dc:Bounds x="287" y="107" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="250" y="149" width="110" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Struktur_di" bpmnElement="Task_Struktur">
+        <dc:Bounds x="415" y="85" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Konstruieren_di" bpmnElement="Task_Konstruieren">
+        <dc:Bounds x="590" y="85" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Schaltplan_di" bpmnElement="Task_Schaltplan">
+        <dc:Bounds x="765" y="215" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Einchecken_di" bpmnElement="Task_Einchecken">
+        <dc:Bounds x="940" y="85" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Pruefen_di" bpmnElement="Task_Pruefen">
+        <dc:Bounds x="1115" y="345" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_Freigabe_di" bpmnElement="Gateway_Freigabe" isMarkerVisible="true">
+        <dc:Bounds x="1330" y="360" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1300" y="320" width="110" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Freigeben_di" bpmnElement="Task_Freigeben">
+        <dc:Bounds x="1465" y="345" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_Freigegeben_di" bpmnElement="EndEvent_Freigegeben">
+        <dc:Bounds x="1687" y="367" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1650" y="409" width="110" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
+        <di:waypoint x="323" y="125" />
+        <di:waypoint x="415" y="125" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
+        <di:waypoint x="545" y="125" />
+        <di:waypoint x="590" y="125" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
+        <di:waypoint x="720" y="125" />
+        <di:waypoint x="743" y="125" />
+        <di:waypoint x="743" y="255" />
+        <di:waypoint x="765" y="255" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
+        <di:waypoint x="895" y="255" />
+        <di:waypoint x="918" y="255" />
+        <di:waypoint x="918" y="125" />
+        <di:waypoint x="940" y="125" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
+        <di:waypoint x="1070" y="125" />
+        <di:waypoint x="1093" y="125" />
+        <di:waypoint x="1093" y="385" />
+        <di:waypoint x="1115" y="385" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
+        <di:waypoint x="1245" y="385" />
+        <di:waypoint x="1330" y="385" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
+        <di:waypoint x="1380" y="385" />
+        <di:waypoint x="1465" y="385" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1408" y="363" width="30" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
+        <di:waypoint x="1595" y="385" />
+        <di:waypoint x="1687" y="385" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9">
+        <di:waypoint x="1355" y="360" />
+        <di:waypoint x="1355" y="74" />
+        <di:waypoint x="655" y="74" />
+        <di:waypoint x="655" y="85" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1361" y="207" width="30" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

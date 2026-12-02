@@ -1,0 +1,350 @@
+// The process pages: the list, and the journey with the BPMN pane (badges and findings per task),
+// the step details and the journey pane, kept in sync both ways. BpmnView is replaced by a stub
+// that records its props: bpmn-js needs SVG layout that jsdom lacks (diagram-ui tests it).
+import type { BpmnViewProps } from "@c4visual/diagram-ui";
+import type { QueryClient } from "@tanstack/react-query";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, test, vi } from "vitest";
+import { bpmnTasks, processSummary } from "../src/features/process-journey/journey-data";
+import type { Translate } from "../src/features/views/text";
+import { deriveAndLayout } from "../src/features/views/worker/derive";
+import { createI18n } from "../src/i18n";
+import { compiledExample, EXAMPLE_COMMIT, EXAMPLE_FILES, exampleCompiled } from "./example";
+import { renderApp, session } from "./helpers";
+import { queriesSettled, viewsSettled } from "./settle";
+
+const bpmn = vi.hoisted(() => ({ props: undefined as BpmnViewProps | undefined }));
+
+vi.mock("@c4visual/diagram-ui", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@c4visual/diagram-ui")>();
+  return {
+    ...actual,
+    BpmnView: (props: BpmnViewProps) => {
+      bpmn.props = props;
+      return <div data-testid="bpmn-view" />;
+    },
+  };
+});
+
+const BPMN_FILE = "departments/vertrieb/processes/order-to-cash.bpmn";
+
+async function workspace() {
+  return { result: await compiledExample(), files: EXAMPLE_FILES, commit: EXAMPLE_COMMIT };
+}
+
+function plain(locale: "de" | "en"): Translate {
+  const i18n = createI18n(locale);
+  return (key, options) => String(i18n.t(key as never, { ...options } as never));
+}
+
+async function journeyGraph() {
+  const compiled = await exampleCompiled();
+  const graph = await deriveAndLayout(compiled, {
+    type: "processJourney",
+    focus: "process:o2c",
+    audience: "keyUser",
+    filters: {},
+    ref: "main",
+  });
+  if (graph.journey === undefined) throw new Error("no journey");
+  return { compiled, graph, journey: graph.journey };
+}
+
+describe("BPMN task data", () => {
+  test("every step's task gets its system, data and findings; the Medienbruch sits on the reading step", async () => {
+    const { compiled, journey } = await journeyGraph();
+    const tasks = bpmnTasks(journey, compiled.diagnostics, plain("de"), false);
+    expect(Object.keys(tasks).sort()).toEqual(
+      [
+        "Task_Angebot",
+        "Task_Auftrag",
+        "Task_Auftragsbestaetigung",
+        "Task_Kommissionieren",
+        "Task_Rechnung",
+        "Task_Versand",
+      ].sort(),
+    );
+    expect(tasks.Task_Angebot).toEqual({
+      systems: [{ label: "CRM" }],
+      data: [
+        { label: "Kundenstamm", access: "read" },
+        { label: "Angebot", access: "write" },
+      ],
+      mapped: true,
+    });
+    expect(tasks.Task_Auftrag?.systems).toEqual([{ label: "ERP · Vertrieb" }]);
+    expect(tasks.Task_Auftrag?.findings).toEqual([
+      { severity: "warning", label: "Medienbruch", code: "C4V-PR-003" },
+    ]);
+    expect(tasks.Task_Angebot?.findings).toBeUndefined();
+
+    const english = bpmnTasks(journey, compiled.diagnostics, plain("en"), true);
+    expect(english.Task_Auftrag?.findings?.[0]?.label).toBe("Manual handover");
+    // Experts read DSL paths.
+    expect(english.Task_Auftrag?.systems).toEqual([{ label: "erp.vertrieb" }]);
+  });
+
+  test("the summary has the BPMN coverage, the Medienbrüche and the system path", async () => {
+    const compiled = await exampleCompiled();
+    const process = compiled.model.elements["process:o2c"];
+    if (process?.kind !== "process") throw new Error("no process");
+    const summary = processSummary(compiled.model, compiled.diagnostics, compiled, process);
+    expect(summary.coverage).toEqual({ mapped: 6, total: 6 });
+    expect(summary.medienbrueche).toBe(1);
+    expect(summary.systemPath).toEqual([
+      "element:crm",
+      "element:erp.vertrieb",
+      "element:wms",
+      "element:erp.fibu",
+    ]);
+  });
+});
+
+describe("process list", () => {
+  test("lists the processes per department with coverage and Medienbruch chips", async () => {
+    await renderApp({ url: "/r/main/process", workspace: await workspace() });
+    const vertrieb = await screen.findByRole("region", { name: "Vertrieb" });
+    const card = within(vertrieb).getByRole("link", { name: /Order-to-Cash/ });
+    expect(card.getAttribute("href")).toBe("/r/main/process/o2c");
+    expect(card.textContent).toContain("6 von 6 Schritten verknüpft");
+    expect(card.textContent).toContain("1 Medienbruch");
+    expect(card.textContent).toContain(
+      "CRM → ERP · Vertrieb → Lagerverwaltung (LVS) → ERP · Finanzbuchhaltung",
+    );
+  });
+});
+
+/**
+ * The journey once its view is derived and laid out (on the main thread in jsdom, longer than a
+ * `find*` waits on a busy CI runner) and the `.bpmn` it shows is loaded: then the BPMN pane, the
+ * step details and the journey pane render.
+ */
+async function journeyShown(queryClient: QueryClient): Promise<void> {
+  await viewsSettled(queryClient);
+  await queriesSettled(queryClient);
+}
+
+/** The names of the steps the step list marks (`aria-current`): the highlighted ones. */
+function markedSteps(): (string | null | undefined)[] {
+  return screen
+    .getAllByRole("button", { current: true })
+    .map((button) => button.querySelector("b")?.textContent);
+}
+
+describe("process journey page", () => {
+  test("shows the header chips, the BPMN pane, the step with the finding and the journey pane", async () => {
+    const { queryClient } = await renderApp({
+      url: "/r/main/process/o2c",
+      workspace: await workspace(),
+    });
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Order-to-Cash"),
+    );
+    // The browser tab names the process, not the view.
+    await waitFor(() => expect(document.title).toBe("Order-to-Cash · C4visual"));
+    const header = screen.getByRole("heading", { level: 1 }).parentElement as HTMLElement;
+    expect(within(header).getByText("Kernprozess")).toBeTruthy();
+    expect(within(header).getByText("6 von 6 Schritten verknüpft")).toBeTruthy();
+    expect(within(header).getByText("1 Medienbruch")).toBeTruthy();
+
+    await journeyShown(queryClient);
+    screen.getByTestId("bpmn-view");
+    expect(bpmn.props?.xml).toBe(EXAMPLE_FILES.get(BPMN_FILE));
+    expect(bpmn.props?.controls).toBe(true);
+    expect(bpmn.props?.minFitZoom).toBe(0.8);
+    expect(bpmn.props?.tasks?.Task_Auftrag?.findings?.[0]?.code).toBe("C4V-PR-003");
+
+    // The first step with a finding is shown: Auftrag erfassen, with its Medienbruch.
+    const details = screen.getByRole("region", { name: "Schritt-Details" });
+    expect(within(details).getByRole("heading", { level: 2 }).textContent).toBe("Auftrag erfassen");
+    expect(within(details).getByText("Schritt 2")).toBeTruthy();
+    const finding = details.querySelector('[data-code="C4V-PR-003"]');
+    expect(finding?.textContent).toContain("Medienbruch");
+    expect(finding?.textContent).toContain("Angebot");
+    expect(bpmn.props?.highlighted).toEqual(["Task_Auftrag"]);
+
+    // The journey pane shows the systems, the step's system selected.
+    const path = screen.getByRole("region", { name: "Systemweg" });
+    await waitFor(() =>
+      expect(path.querySelector('.react-flow__node[aria-pressed="true"]')).not.toBeNull(),
+    );
+  });
+
+  test("a BPMN task selects its step and its system; a system highlights its tasks", async () => {
+    const { queryClient } = await renderApp({
+      url: "/r/main/process/o2c",
+      workspace: await workspace(),
+    });
+    await journeyShown(queryClient);
+    screen.getByTestId("bpmn-view");
+
+    act(() => bpmn.props?.onTaskSelect?.("Task_Kommissionieren"));
+    const details = screen.getByRole("region", { name: "Schritt-Details" });
+    await waitFor(() =>
+      expect(within(details).getByRole("heading", { level: 2 }).textContent).toBe(
+        "Kommissionieren",
+      ),
+    );
+    const path = screen.getByRole("region", { name: "Systemweg" });
+    await waitFor(() =>
+      expect(
+        path
+          .querySelector('.react-flow__node[data-id="element:wms"]')
+          ?.getAttribute("aria-pressed"),
+      ).toBe("true"),
+    );
+
+    // Selecting the system in the journey pane highlights every task that runs on it.
+    const wms = path.querySelector<HTMLElement>('.react-flow__node[data-id="element:wms"]');
+    if (wms === null) throw new Error("no wms node");
+    fireEvent.click(
+      path.querySelector<HTMLElement>('.react-flow__node[data-id="element:crm"]') ?? wms,
+    );
+    await waitFor(() => expect(bpmn.props?.highlighted).toEqual(["Task_Angebot"]));
+    fireEvent.click(wms);
+    await waitFor(() =>
+      expect(bpmn.props?.highlighted).toEqual(["Task_Kommissionieren", "Task_Versand"]),
+    );
+
+    // Hovering a task selects its system while the pointer is there.
+    act(() => bpmn.props?.onTaskHover?.("Task_Angebot"));
+    await waitFor(() =>
+      expect(
+        path
+          .querySelector('.react-flow__node[data-id="element:crm"]')
+          ?.getAttribute("aria-pressed"),
+      ).toBe("true"),
+    );
+  });
+
+  test("?system= opens the journey with the steps on that system highlighted", async () => {
+    const { queryClient, router } = await renderApp({
+      url: "/r/main/process/o2c?system=element%3Aerp",
+      workspace: await workspace(),
+    });
+    await journeyShown(queryClient);
+    expect(router.state.location.search).toEqual({ system: "element:erp" });
+    // The three steps on the ERP (its modules count for it); the first of them is shown.
+    expect(bpmn.props?.highlighted).toEqual([
+      "Task_Auftrag",
+      "Task_Auftragsbestaetigung",
+      "Task_Rechnung",
+    ]);
+    const details = screen.getByRole("region", { name: "Schritt-Details" });
+    expect(within(details).getByRole("heading", { level: 2 }).textContent).toBe("Auftrag erfassen");
+    // The journey pane selects the system's own card.
+    const path = screen.getByRole("region", { name: "Systemweg" });
+    await waitFor(() =>
+      expect(
+        path
+          .querySelector('.react-flow__node[data-id="element:erp"]')
+          ?.getAttribute("aria-pressed"),
+      ).toBe("true"),
+    );
+
+    // Choosing a step ends the cell's highlight: only that step is highlighted again.
+    act(() => bpmn.props?.onTaskSelect?.("Task_Auftrag"));
+    await waitFor(() => expect(bpmn.props?.highlighted).toEqual(["Task_Auftrag"]));
+  });
+
+  test("?system= on a process without BPMN marks its steps in the list", async () => {
+    const { queryClient, user } = await renderApp({
+      url: "/r/main/process/p2p?system=element%3Aerp",
+      workspace: await workspace(),
+    });
+    await journeyShown(queryClient);
+    expect(markedSteps()).toEqual([
+      "Bedarf ermitteln",
+      "Bestellung anlegen",
+      "Rechnung prüfen und buchen",
+    ]);
+    // The BPMN pane's highlight in the list: the 2px accent border of the selected step.
+    for (const button of screen.getAllByRole("button", { current: true })) {
+      expect(button.className).toContain("border-accent");
+    }
+    expect(screen.getByRole("button", { pressed: true, name: /Bedarf ermitteln/ })).toBeTruthy();
+    // Choosing another step shows it alone.
+    await user.click(screen.getByRole("button", { name: /Wareneingang buchen/ }));
+    expect(markedSteps()).toEqual(["Wareneingang buchen"]);
+  });
+
+  test("?system=none marks the steps that run on no system", async () => {
+    const { queryClient, router } = await renderApp({
+      url: "/r/main/process/p2p?system=none",
+      workspace: await workspace(),
+    });
+    await journeyShown(queryClient);
+    expect(router.state.location.search).toEqual({ system: "none" });
+    expect(markedSteps()).toEqual(["Bestellung freigeben (Unterschrift)"]);
+  });
+
+  test("names the finding in English", async () => {
+    const { queryClient } = await renderApp({
+      url: "/r/main/process/o2c",
+      workspace: await workspace(),
+      locale: "en",
+    });
+    await journeyShown(queryClient);
+    const details = screen.getByRole("region", { name: "Step details" });
+    expect(details.querySelector('[data-code="C4V-PR-003"]')?.textContent).toContain(
+      "Manual handover",
+    );
+    expect(screen.getByText("1 manual handover")).toBeTruthy();
+  });
+
+  test("an unknown process is not found", async () => {
+    await renderApp({ url: "/r/main/process/nope", workspace: await workspace() });
+    expect(await screen.findByText("Dieses Element gibt es in diesem Stand nicht.")).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Prozess-Journey");
+  });
+});
+
+test("an Expert creates a first process from its empty department on the Processes page", async () => {
+  const data = await workspace();
+  const departments = Object.values(data.result.model.elements).filter(
+    (e) => e.kind === "department",
+  );
+  const processes = Object.values(data.result.model.elements).filter((e) => e.kind === "process");
+  const empty = departments.find(
+    (department) => !processes.some((process) => process.department === department.key),
+  );
+  if (empty === undefined) throw new Error("no empty department fixture");
+  const { user } = await renderApp({
+    url: "/r/main/process",
+    session: session({ role: "expert" }),
+    workspace: data,
+  });
+  await user.click(screen.getByRole("button", { name: "Expert" }));
+  const department = await screen.findByRole("region", { name: empty.name });
+  const opener = within(department).getByRole("button", { name: "Neuer Prozess" });
+  await user.click(opener);
+  const dialog = screen.getByRole("dialog");
+  expect(dialog.textContent).toContain(empty.name);
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(document.activeElement).toBe(opener));
+});
+
+test("viewers have no process creation entry", async () => {
+  await renderApp({
+    url: "/r/main/process",
+    session: session({ role: "viewer" }),
+    workspace: await workspace(),
+  });
+  expect(await screen.findByRole("region", { name: "Vertrieb" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Neuer Prozess" })).toBeNull();
+});
+
+test("process creation follows a KeyUser's actual department scope", async () => {
+  const who = session({ role: "keyuser", departments: ["org:einkauf"] });
+  localStorage.setItem(`c4v.audience.${who.user.id}`, "keyuser");
+  const { user } = await renderApp({
+    url: "/r/main/process",
+    session: who,
+    workspace: await workspace(),
+  });
+  const own = await screen.findByRole("region", { name: "Einkauf" });
+  const other = screen.getByRole("region", { name: "Vertrieb" });
+  expect(within(other).queryByRole("button", { name: "Neuer Prozess" })).toBeNull();
+  await user.click(within(own).getByRole("button", { name: "Neuer Prozess" }));
+  expect(screen.getByRole("dialog").textContent).toContain("Einkauf");
+});

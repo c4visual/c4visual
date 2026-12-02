@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A file without diagram interchange (hand-written test fixture), with Bizagi-style GUID ids:
+     no BPMNDiagram, so there are no bounds and step order tie-breaks by id alone. Ids sort
+     differently from the flow order. "Inventurliste pflegen" is not connected to anything. -->
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" id="Id_d0c0ffee-0000-4000-8000-00000000d0c5" targetNamespace="http://www.bizagi.com/definitions/test">
+  <process id="Id_5a1f0c3e-0000-4a5b-8c6d-0000000000a1" name="Wareneingang">
+    <laneSet id="Id_aa000000-0000-4a5b-8c6d-0000000000a2">
+      <lane id="Id_ab000000-0000-4a5b-8c6d-0000000000a3" name="Wareneingang">
+        <flowNodeRef>Id_e1b2c3d4-0001-4a5b-8c6d-000000000001</flowNodeRef>
+        <flowNodeRef>Id_c3d4e5f6-0002-4a5b-8c6d-000000000002</flowNodeRef>
+        <flowNodeRef>Id_7d8e9f00-0003-4a5b-8c6d-000000000003</flowNodeRef>
+        <flowNodeRef>Id_2b3c4d5e-0004-4a5b-8c6d-000000000004</flowNodeRef>
+        <flowNodeRef>Id_9f0a1b2c-0005-4a5b-8c6d-000000000005</flowNodeRef>
+        <flowNodeRef>Id_4a5b6c7d-0006-4a5b-8c6d-000000000006</flowNodeRef>
+        <flowNodeRef>Id_0e1f2a3b-0007-4a5b-8c6d-000000000007</flowNodeRef>
+      </lane>
+    </laneSet>
+    <startEvent id="Id_e1b2c3d4-0001-4a5b-8c6d-000000000001" name="Ware angeliefert" />
+    <task id="Id_c3d4e5f6-0002-4a5b-8c6d-000000000002" name="Lieferschein prüfen" />
+    <task id="Id_7d8e9f00-0003-4a5b-8c6d-000000000003" name="Ware prüfen" />
+    <exclusiveGateway id="Id_2b3c4d5e-0004-4a5b-8c6d-000000000004" name="In Ordnung?" />
+    <task id="Id_9f0a1b2c-0005-4a5b-8c6d-000000000005" name="Einlagern" />
+    <task id="Id_4a5b6c7d-0006-4a5b-8c6d-000000000006" name="Reklamieren" />
+    <endEvent id="Id_0e1f2a3b-0007-4a5b-8c6d-000000000007" name="Wareneingang abgeschlossen" />
+    <task id="Id_1c2d3e4f-0008-4a5b-8c6d-000000000008" name="Inventurliste pflegen" />
+    <sequenceFlow id="Id_f1000000-0000-4a5b-8c6d-0000000000f1" sourceRef="Id_e1b2c3d4-0001-4a5b-8c6d-000000000001" targetRef="Id_c3d4e5f6-0002-4a5b-8c6d-000000000002" />
+    <sequenceFlow id="Id_f2000000-0000-4a5b-8c6d-0000000000f2" sourceRef="Id_c3d4e5f6-0002-4a5b-8c6d-000000000002" targetRef="Id_7d8e9f00-0003-4a5b-8c6d-000000000003" />
+    <sequenceFlow id="Id_f3000000-0000-4a5b-8c6d-0000000000f3" sourceRef="Id_7d8e9f00-0003-4a5b-8c6d-000000000003" targetRef="Id_2b3c4d5e-0004-4a5b-8c6d-000000000004" />
+    <sequenceFlow id="Id_f4000000-0000-4a5b-8c6d-0000000000f4" name="ja" sourceRef="Id_2b3c4d5e-0004-4a5b-8c6d-000000000004" targetRef="Id_9f0a1b2c-0005-4a5b-8c6d-000000000005" />
+    <sequenceFlow id="Id_f5000000-0000-4a5b-8c6d-0000000000f5" name="nein" sourceRef="Id_2b3c4d5e-0004-4a5b-8c6d-000000000004" targetRef="Id_4a5b6c7d-0006-4a5b-8c6d-000000000006" />
+    <sequenceFlow id="Id_f6000000-0000-4a5b-8c6d-0000000000f6" sourceRef="Id_9f0a1b2c-0005-4a5b-8c6d-000000000005" targetRef="Id_0e1f2a3b-0007-4a5b-8c6d-000000000007" />
+    <sequenceFlow id="Id_f7000000-0000-4a5b-8c6d-0000000000f7" sourceRef="Id_4a5b6c7d-0006-4a5b-8c6d-000000000006" targetRef="Id_0e1f2a3b-0007-4a5b-8c6d-000000000007" />
+  </process>
+</definitions>

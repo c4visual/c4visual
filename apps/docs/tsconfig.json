@@ -1,0 +1,12 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2024", "DOM"],
+    "types": ["node"],
+    "allowImportingTsExtensions": true,
+    "allowJs": true
+  },
+  "include": [".vitepress/**/*.ts", ".vitepress/**/*.mts"],
+  "exclude": [".vitepress/cache", ".vitepress/.temp"]
+}

@@ -1,0 +1,8 @@
+# The adapter dbt parse needs (ADR-0016, update 2026-11-30): exact versions with their wheel hashes,
+# installed without dependency resolution (--no-deps); the base image's dbt-core 1.12 carries
+# everything else, and `pip check` in the Dockerfile proves it. Bumped by hand: Dependabot reads
+# the FROM line, not this file. A bump updates ADR-0016's licence closure when it adds a licence.
+dbt-postgres==1.11.0 \
+    --hash=sha256:b88f994dc2f00150579d62f8ff91af715428a3cfe064e067945359ca4509872c
+psycopg2-binary==2.9.13 \
+    --hash=sha256:930e7e58b33a4f9c39e7532d7a40147925cf3372baed4229cbebe0cf3ba9ce6b

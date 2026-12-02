@@ -1,0 +1,174 @@
+{
+  "proposals": [
+    {
+      "author": "vertrieb",
+      "title": "Eigenes Werkzeug „Angebotskalkulation.xlsx“ für Vertrieb erfassen, genutzt von Vertriebsinnendienst",
+      "note": "Wir kalkulieren Sonderausführungen in einer Excel-Mappe und tragen den Preis danach von Hand ins CRM ein.",
+      "operations": [
+        {
+          "op": "addLocalSystem",
+          "department": "org:vertrieb",
+          "name": "Angebotskalkulation.xlsx",
+          "id": "angebotskalkulation",
+          "category": "spreadsheet",
+          "description": "Kalkulation der Angebote für Sonderausführungen; der Preis wird von Hand ins CRM übertragen",
+          "usedBy": ["role:vertrieb.innendienst"]
+        }
+      ]
+    },
+    {
+      "author": "einkauf",
+      "title": "Einkäufer/in: 8 Personen, nutzt EDI-Konverter",
+      "note": "Seit Oktober sind wir zu acht und prüfen den Bestellstatus der Lieferanten direkt im EDI-Konverter.",
+      "operations": [
+        {
+          "op": "updateRole",
+          "role": "role:einkauf.einkaeufer",
+          "count": 8
+        },
+        {
+          "op": "addUsage",
+          "by": "role:einkauf.einkaeufer",
+          "target": "element:edi",
+          "purpose": "Bestellstatus der Lieferanten prüfen"
+        }
+      ]
+    }
+  ],
+  "rueckfrage": {
+    "author": "expert",
+    "proposal": 0,
+    "elementKey": "element:vertrieb.angebotskalkulation",
+    "body": "Gibt es die Kalkulation einmal zentral, oder führt jede Kollegin ihre eigene Kopie? Und welche Preise kommen aus dem ERP? Dann entscheiden wir, ob sie in den Katalog gehört oder ins CRM wandert."
+  },
+  "interview": {
+    "author": "einkauf",
+    "department": "org:einkauf",
+    "turns": [
+      {
+        "answer": "Einmal im Quartal bewerten wir unsere Lieferanten. Dafür exportiere ich die Umsätze je Lieferant aus dem ERP und füge sie in unsere Excel-Mappe Lieferantenbewertung ein.",
+        "steps": [
+          {
+            "text": "Danke, das ist ein guter Anfang. Wer bewertet die Lieferanten in der Mappe, nach welchen Kriterien, und was geschieht danach mit dem Ergebnis?"
+          }
+        ]
+      },
+      {
+        "answer": "Wir Einkäufer bewerten Qualität, Termintreue und Preis. Mit Lieferanten, die schlecht abschneiden, führen wir ein Gespräch. Danach legen wir die Bewertung im DMS ab. Ab welcher Note es ein Gespräch gibt, ist bei uns nicht festgelegt.",
+        "steps": [
+          {
+            "tool": {
+              "name": "draft_process",
+              "input": {
+                "description": {
+                  "id": "lieferanten_bewerten",
+                  "name": "Lieferanten bewerten",
+                  "department": "org:einkauf",
+                  "pool": {
+                    "id": "Pool_Lieferantenbewertung"
+                  },
+                  "lanes": [
+                    {
+                      "id": "Lane_Einkauf",
+                      "name": "Einkäufer/in",
+                      "performer": "role:einkauf.einkaeufer"
+                    }
+                  ],
+                  "nodes": [
+                    {
+                      "id": "Start_Quartal",
+                      "kind": "noneStart",
+                      "lane": "Lane_Einkauf",
+                      "name": "Quartalsende"
+                    },
+                    {
+                      "id": "Task_Export",
+                      "kind": "task",
+                      "lane": "Lane_Einkauf",
+                      "name": "Umsätze je Lieferant aus dem ERP exportieren",
+                      "links": {
+                        "system": "element:erp.einkauf",
+                        "reads": ["data:lieferant"]
+                      }
+                    },
+                    {
+                      "id": "Task_Bewerten",
+                      "kind": "task",
+                      "lane": "Lane_Einkauf",
+                      "name": "Qualität, Termintreue und Preis bewerten",
+                      "links": {
+                        "system": "element:einkauf.lieferantenbewertung",
+                        "reads": ["data:lieferant"],
+                        "via": ["interface:einkauf.erp_bewertung"]
+                      }
+                    },
+                    {
+                      "id": "Task_Gespraech",
+                      "kind": "task",
+                      "lane": "Lane_Einkauf",
+                      "name": "Gespräch mit schwachen Lieferanten führen",
+                      "links": {
+                        "manual": true
+                      }
+                    },
+                    {
+                      "id": "Task_Ablegen",
+                      "kind": "task",
+                      "lane": "Lane_Einkauf",
+                      "name": "Bewertung im DMS ablegen",
+                      "links": {
+                        "system": "element:dms"
+                      }
+                    },
+                    {
+                      "id": "End_Bewertet",
+                      "kind": "noneEnd",
+                      "lane": "Lane_Einkauf",
+                      "name": "Lieferanten bewertet"
+                    }
+                  ],
+                  "flows": [
+                    {
+                      "id": "Flow_1",
+                      "source": "Start_Quartal",
+                      "target": "Task_Export"
+                    },
+                    {
+                      "id": "Flow_2",
+                      "source": "Task_Export",
+                      "target": "Task_Bewerten"
+                    },
+                    {
+                      "id": "Flow_3",
+                      "source": "Task_Bewerten",
+                      "target": "Task_Gespraech"
+                    },
+                    {
+                      "id": "Flow_4",
+                      "source": "Task_Gespraech",
+                      "target": "Task_Ablegen"
+                    },
+                    {
+                      "id": "Flow_5",
+                      "source": "Task_Ablegen",
+                      "target": "End_Bewertet"
+                    }
+                  ],
+                  "openPoints": [
+                    {
+                      "reason": "unstructured_choice",
+                      "statement": "Ab welcher Note ein Lieferantengespräch stattfindet, ist nicht festgelegt; der Schritt gilt vorerst nach jeder Bewertung."
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "text": "Ich habe den Prozess „Lieferanten bewerten“ mit vier Schritten entworfen: Umsätze aus dem ERP exportieren, in der Lieferantenbewertung bewerten, mit schwachen Lieferanten sprechen und die Bewertung im DMS ablegen. Offen bleibt, ab welcher Note ein Gespräch stattfindet. Bitte prüfen Sie die Zusammenfassung, bevor Sie den Vorschlag senden."
+          }
+        ]
+      }
+    ]
+  }
+}

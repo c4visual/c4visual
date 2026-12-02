@@ -1,0 +1,16 @@
+{
+  "name": "@c4visual/i18n",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "German and English resources for UI texts, diagnostics, enums and the domain glossary.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./editor-preview-titles": "./src/editor-preview-titles.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p .",
+    "test": "vitest run"
+  }
+}

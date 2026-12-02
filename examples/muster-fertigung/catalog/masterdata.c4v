@@ -1,0 +1,200 @@
+// Stammdaten (master data): every attribute group has exactly one leading system.
+// Bewegungsdaten (transaction data) are declared with transactionData.
+
+masterData material "Materialstamm" {
+  description "Eigenfertigungs-, Kauf- und Ersatzteile"
+  key "Materialnummer"
+  owner produktion
+
+  group konstruktion "Konstruktionsdaten" {
+    leading plm
+    maintainedBy konstruktion
+    consumers erp
+    attributes "Benennung", "Zeichnungsnummer", "Werkstoff", "Gewicht"
+  }
+  group dispo "Dispositionsdaten" {
+    leading erp
+    maintainedBy produktion
+    attributes "Dispositionsverfahren", "Wiederbeschaffungszeit", "Losgröße"
+  }
+  group einkauf "Einkaufsdaten" {
+    leading erp
+    maintainedBy einkauf
+  }
+  group vertrieb "Vertriebsdaten" {
+    leading erp
+    maintainedBy vertrieb
+    attributes "Verkaufstexte", "Listenpreise"
+  }
+
+  consumers mes, wms, webshop
+}
+
+masterData stueckliste "Stückliste" {
+  key "Materialnummer + Alternative"
+  owner konstruktion
+
+  group konstruktion "Konstruktionsstückliste" {
+    leading plm
+    maintainedBy konstruktion
+    consumers erp
+  }
+  group fertigung "Fertigungsstückliste" {
+    leading erp
+    maintainedBy produktion
+  }
+
+  consumers mes
+}
+
+// Without groups: object-level statements describe one implicit group.
+masterData arbeitsplan "Arbeitsplan" {
+  description "Arbeitsgänge, Arbeitsplätze und Vorgabezeiten"
+  leading erp
+  maintainedBy produktion
+  consumers mes
+}
+
+masterData kunde "Kundenstamm" {
+  key "Kundennummer"
+  owner vertrieb
+  aliases "Debitor", "Customer"
+
+  group kontakt "Kontakt- und Vertriebsdaten" {
+    leading crm
+    maintainedBy vertrieb
+    consumers erp
+    // Fields (spec 1.1) are keyed per object, field:kunde.nummer, whichever group holds them.
+    // The key field is the one the object's key label names, so no C4V-MD-009.
+    field nummer "Kundennummer" {
+      key
+      type text
+      description "Eindeutige Nummer des Kunden, vom CRM vergeben."
+      aliases "Debitorennummer"
+    }
+    // A code list: codes with labels, the last one a code alone.
+    field branche "Branche" {
+      type code
+      value "MB" "Maschinenbau"
+      value "AU" "Automotive"
+      value "SO"
+    }
+  }
+  group kaufmaennisch "Kaufmännische Daten" {
+    leading erp
+    maintainedBy vertrieb
+    consumers crm
+    attributes "Zahlungsbedingungen", "Kreditlimit", "Steuerdaten"
+  }
+
+  // Expected finding C4V-MD-003: no interface carries customer data to the webshop.
+  consumers webshop
+}
+
+masterData lieferant "Lieferantenstamm" {
+  key "Lieferantennummer"
+  leading erp
+  maintainedBy einkauf
+  consumers dms
+}
+
+transactionData angebot "Angebot" {
+  origin crm
+}
+
+transactionData kundenauftrag "Kundenauftrag" {
+  origin erp
+}
+
+transactionData bestellung "Bestellung" {
+  origin erp
+}
+
+transactionData fertigungsauftrag "Fertigungsauftrag" {
+  origin erp
+}
+
+transactionData rueckmeldung "Rückmeldung" {
+  description "Mengen- und Zeitrückmeldungen aus der Fertigung"
+  origin mes
+}
+
+transactionData maschinendaten "Maschinendaten" {
+  description "Status, Stückzahlen und Störungen der Maschinen"
+}
+
+transactionData wareneingang "Wareneingang" {
+  origin wms
+}
+
+transactionData lieferschein "Lieferschein" {
+  origin wms
+}
+
+transactionData rechnung "Ausgangsrechnung" {
+  origin erp
+  aliases "Faktura"
+  // The grain's label (spec 1.1); the grain itself is the key field.
+  grain "Eine Ausgangsrechnung"
+  field nummer "Rechnungsnummer" { key }
+  field datum "Rechnungsdatum" {
+    type date
+    caveat "Bei Sammelrechnungen das Datum der letzten Lieferung."
+  }
+  // References: a dimension (master data) and a related fact (transaction data).
+  field kunde "Rechnungsempfänger" { references kunde }
+  field auftrag "Kundenauftrag" { references kundenauftrag }
+  // An org dimension, conformed by the org statements: Werk → Gesellschaft → Unternehmen.
+  field werk "Lieferwerk" { type site }
+  // A unit from a field of the same record, and a literal unit.
+  field nettowert "Nettowert" {
+    type amount
+    unit waehrung
+  }
+  field waehrung "Währung" { type code }
+  field gewicht "Bruttogewicht" {
+    type quantity
+    unit "kg"
+  }
+}
+
+// A line of the Ausgangsrechnung (spec 1.1): it inherits the header's key and dimensions, so its
+// grain is its key field plus the header's, and its fields reach the header's.
+transactionData rechnungsposition "Rechnungsposition" {
+  partOf rechnung
+  grain "Eine Zeile je Rechnungsposition"
+  field position "Position" { key }
+  field material "Artikel" { references material }
+  field menge "Menge" {
+    type quantity
+    unit mengeneinheit
+  }
+  field mengeneinheit "Mengeneinheit" { type code }
+  // A unit from a field of the header: the invoice's currency.
+  field nettowert "Nettowert" {
+    type amount
+    unit waehrung
+  }
+}
+
+// A periodic snapshot: the stock at each month's end, never summed over months.
+transactionData lagerbestand "Lagerbestand" {
+  snapshot periodic
+  grain "Bestand je Material und Monatsende"
+  field stichtag "Stichtag" {
+    key
+    type date
+  }
+  field material "Artikel" {
+    key
+    references material
+  }
+  field menge "Bestandsmenge" {
+    type quantity
+    unit "Stück"
+  }
+}
+
+transactionData eingangsrechnung "Eingangsrechnung" {
+  origin erp
+}

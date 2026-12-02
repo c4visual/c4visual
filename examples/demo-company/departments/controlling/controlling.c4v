@@ -1,0 +1,67 @@
+department controlling "Controlling" {
+  description "Kostenrechnung, Kalkulation der Baureihen und Berichtswesen beider Werke"
+  partOf finanzen
+  sites stammwerk
+
+  role controller "Controller/in" {
+    count 3
+    uses erp.kore, bi, budgetplanung
+  }
+
+  // Shadow IT: the yearly budget is planned in a workbook.
+  // IT has not reviewed it yet.
+  local system budgetplanung "Budgetplanung.xlsx" {
+    description "Budget je Kostenstelle, abgestimmt mit den Abteilungsleitungen"
+    category spreadsheet
+  }
+
+  // Filled by hand: a monthly export of the cost centre reports.
+  local interface erp_budget erp -> budgetplanung "Istkosten je Kostenstelle" {
+    description "Monatlicher Export der Kostenstellenberichte"
+    protocol manual
+    format xlsx
+    trigger manual
+    carries kostenstelle
+  }
+
+  process kostenstellenbericht "Kostenstellenbericht erstellen" {
+    category management
+    capabilities berichtswesen
+
+    step daten "Istkosten je Kostenstelle auswerten" {
+      system bi
+      reads kostenstelle, abschlussbuchung
+      role controller
+    }
+    step kommentieren "Abweichungen zum Budget kommentieren" {
+      system budgetplanung
+      role controller
+    }
+    step versenden "Bericht an die Kostenstellenverantwortlichen senden" {
+      system office
+      role controller
+    }
+  }
+
+  process nachkalkulation "Nachkalkulation der Baureihen und Serienprojekte" {
+    category management
+    capabilities berichtswesen, produktkonfiguration
+
+    step istkosten "Istkosten den Fertigungs- und Montageaufträgen zuordnen" {
+      system erp.kore
+      reads kundenauftrag, rueckmeldung, vorkalkulation
+      via mes_erp_rm, leitstand_erp_rm
+      role controller
+    }
+    step vergleichen "Mit der Vorkalkulation vergleichen" {
+      system bi
+      reads kundenauftrag
+      via erp_bi
+      role controller
+    }
+    step besprechen "Ergebnis mit Vertrieb und Angebotswesen besprechen" {
+      manual
+      role vertrieb.vertriebsleitung
+    }
+  }
+}

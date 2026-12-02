@@ -1,0 +1,194 @@
+/**
+ * Typed client for the REST API of `apps/server`, built on the route descriptors of
+ * `@c4visual/api-contract`. Server state goes through TanStack Query only: components use the
+ * query options and hooks below, never `fetch` directly.
+ */
+import {
+  ApiError,
+  type ApiErrorCode,
+  ROUTES,
+  type RouteDescriptor,
+  type RouteInput,
+  type RouteResponse,
+  routeUrl,
+} from "@c4visual/api-contract";
+import { type QueryClient, queryOptions, useQuery } from "@tanstack/react-query";
+
+/** Why a call failed: an API error code, no answer at all, or an answer that breaks the contract. */
+export type ApiFailure = ApiErrorCode | "network_error" | "invalid_response";
+
+export class ApiRequestError extends Error {
+  override readonly name = "ApiRequestError";
+
+  constructor(
+    readonly code: ApiFailure,
+    /** HTTP status; 0 without an answer. */
+    readonly status: number,
+    message: string,
+    /** Code-specific details of the API error, e.g. the validation issues of `bad_request`. */
+    readonly details?: unknown,
+  ) {
+    super(message);
+  }
+}
+
+type CallInput<R extends RouteDescriptor> = RouteInput<R> & { readonly signal?: AbortSignal };
+
+// `routeUrl` types its input per route; `callApi` has already typed it as `RouteInput<R>`.
+const urlOf = routeUrl as (route: RouteDescriptor, input?: unknown) => string;
+
+/**
+ * Calls a route and validates the answer against the route's response schema.
+ *
+ * @throws ApiRequestError with the API's error code, `network_error` or `invalid_response`.
+ */
+export async function callApi<R extends RouteDescriptor>(
+  route: R,
+  ...[input]: Record<never, never> extends CallInput<R>
+    ? [input?: CallInput<R>]
+    : [input: CallInput<R>]
+): Promise<RouteResponse<R>> {
+  const url = urlOf(route, input);
+  const body = input?.body;
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: route.method,
+      credentials: "same-origin",
+      headers:
+        body === undefined
+          ? { accept: "application/json" }
+          : { accept: "application/json", "content-type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: input?.signal,
+    });
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") throw error;
+    throw new ApiRequestError("network_error", 0, `${route.method} ${url} failed`);
+  }
+
+  const payload: unknown =
+    response.status === 204 ? undefined : await response.json().catch(() => undefined);
+  if (!response.ok) {
+    const error = ApiError.safeParse(payload);
+    if (error.success) {
+      const { code, message, details } = error.data;
+      throw new ApiRequestError(code, response.status, message, details);
+    }
+    throw new ApiRequestError("invalid_response", response.status, `${route.method} ${url}`);
+  }
+  const parsed = route.response.safeParse(payload);
+  if (!parsed.success) {
+    throw new ApiRequestError("invalid_response", response.status, `${route.method} ${url}`);
+  }
+  return parsed.data as RouteResponse<R>;
+}
+
+/** True for answers that will not change on retry (4xx), so queries do not repeat them. */
+export function isClientError(error: unknown): boolean {
+  return error instanceof ApiRequestError && error.status >= 400 && error.status < 500;
+}
+
+/** The login methods of this install (public): the sign-in page's, and whether it is a public demo. */
+export const authMethodsQuery = queryOptions({
+  queryKey: ["auth", "methods"],
+  queryFn: ({ signal }) => callApi(ROUTES.authMethods, { signal }),
+  staleTime: 5 * 60_000,
+});
+
+/**
+ * How many visitor sessions of a public demo this page may ask for within
+ * {@link VISITOR_SESSION_WINDOW_MS}: a browser that keeps no cookie would otherwise ask for one
+ * after every request.
+ */
+export const VISITOR_SESSIONS_PER_WINDOW = 3;
+export const VISITOR_SESSION_WINDOW_MS = 60_000;
+
+let visitorSessions: number[] = [];
+
+/** Forgets the visitor sessions counted so far (tests). */
+export function resetVisitorSessions(): void {
+  visitorSessions = [];
+}
+
+/**
+ * The session of the shared visitor of a public demo (`C4V_PUBLIC_DEMO`, ADR-0037), when the
+ * install is one: the login methods say so (public, kept five minutes). `undefined` in every
+ * other install, when the methods cannot be read, and beyond
+ * {@link VISITOR_SESSIONS_PER_WINDOW}: the caller then reports the missing session as it is.
+ * After a session that ended while the page was open, the queries that failed for it load again.
+ */
+async function visitorSession(client: QueryClient) {
+  const methods = await client.ensureQueryData(authMethodsQuery).catch(() => undefined);
+  if (methods?.publicDemo !== true) return undefined;
+  const now = Date.now();
+  visitorSessions = visitorSessions.filter((at) => now - at < VISITOR_SESSION_WINDOW_MS);
+  if (visitorSessions.length >= VISITOR_SESSIONS_PER_WINDOW) return undefined;
+  visitorSessions.push(now);
+  const session = await callApi(ROUTES.publicDemoSession);
+  void client.invalidateQueries({
+    predicate: (query) => query.state.status === "error" && query.queryKey[0] !== "session",
+  });
+  return session;
+}
+
+/**
+ * Session-only identity, nullable role and department scopes. Fails with `unauthenticated` (401). The page
+ * guard awaits it in `beforeLoad` (`requireSession`) while components observe it, so it takes no
+ * abort signal: with one, TanStack Query cancels the request when the last observer unmounts
+ * (React StrictMode does that on mount), and the guard would fail with a `CancelledError`.
+ *
+ * In a public demo a missing session is no reason to sign in: the app asks for a visitor session
+ * ({@link visitorSession}) and goes on with it, also when one ends while the page is open.
+ */
+export const sessionQuery = queryOptions({
+  queryKey: ["session"],
+  queryFn: async ({ client }) => {
+    try {
+      return await callApi(ROUTES.identitySession);
+    } catch (error) {
+      if (!(error instanceof ApiRequestError) || error.code !== "unauthenticated") throw error;
+      const visitor = await visitorSession(client);
+      if (visitor === undefined) throw error;
+      return visitor;
+    }
+  },
+  staleTime: 5 * 60_000,
+});
+
+/** Branches and tags for the ref switcher, sorted as the API returns them (`compareRefs`). */
+export const refsQuery = queryOptions({
+  queryKey: ["refs"],
+  queryFn: ({ signal }) => callApi(ROUTES.refs, { signal }),
+  staleTime: 30_000,
+});
+
+/**
+ * The company branding: public, so the sign-in page has it too. Read once at
+ * start (`main.tsx` asks for it beside the router's first load) and kept: the server reads it
+ * from its environment at startup, so it changes only with a restart. No abort signal, as
+ * `sessionQuery`: StrictMode's remount must not cancel the one request.
+ */
+export const brandingQuery = queryOptions({
+  queryKey: ["branding"],
+  queryFn: () => callApi(ROUTES.branding),
+  staleTime: Number.POSITIVE_INFINITY,
+  gcTime: Number.POSITIVE_INFINITY,
+});
+
+/**
+ * Prefix of every query about what is compiled at a ref (the compiled model of the views, the
+ * diagnostics list): `["ref", ref, …]`. Invalidate it when the ref moves, e.g. after an upload
+ * commits to it.
+ */
+export function refQueryKey(ref: string) {
+  return ["ref", ref] as const;
+}
+
+export function useSession() {
+  return useQuery(sessionQuery);
+}
+
+export function useRefs() {
+  return useQuery(refsQuery);
+}

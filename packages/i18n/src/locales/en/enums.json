@@ -1,0 +1,228 @@
+{
+  "assetKind": {
+    "agv": "Automated guided vehicle (AGV)",
+    "gateway": "Gateway",
+    "hmi": "Operator panel (HMI)",
+    "machine": "Machine",
+    "other": "Other",
+    "plc": "PLC",
+    "robot": "Robot",
+    "scada": "SCADA",
+    "sensor": "Sensor",
+    "terminal": "Shop-floor terminal"
+  },
+  "bpmnParseError": {
+    "doctype": "it declares a DOCTYPE, which BPMN files must not do",
+    "invalid": "it is not valid XML (empty, cut off or damaged)",
+    "notBpmn": "it is XML, but not BPMN 2.0"
+  },
+  "criticality": {
+    "critical": "Critical",
+    "high": "High",
+    "low": "Low",
+    "medium": "Medium"
+  },
+  "dbtNameProblem": {
+    "duplicate": "is the dbt name of another table of the same system too",
+    "invalid": "is no valid dbt node name: such a name starts with a letter or an underscore and holds only letters, digits and underscores"
+  },
+  "dialect": {
+    "bigquery": "BigQuery",
+    "databricks": "Databricks",
+    "db2": "IBM Db2",
+    "duckdb": "DuckDB",
+    "hana": "SAP HANA",
+    "oracle": "Oracle",
+    "postgres": "PostgreSQL",
+    "snowflake": "Snowflake",
+    "tsql": "SQL Server (T-SQL)"
+  },
+  "disposition": {
+    "invest": "Invest",
+    "keep": "Keep",
+    "migrate": "Migrate",
+    "retire": "Retire"
+  },
+  "elementKind": {
+    "actor": "Actor",
+    "asset": "Asset",
+    "capability": "Capability",
+    "column": "Column",
+    "company": "Company",
+    "component": "Component",
+    "container": "Container",
+    "department": "Department",
+    "field": "Field",
+    "group": "Attribute group",
+    "interface": "Interface",
+    "legalEntity": "Legal entity",
+    "masterData": "Master data",
+    "measure": "KPI",
+    "module": "Module",
+    "process": "Process",
+    "report": "Report",
+    "role": "Role",
+    "schema": "Schema",
+    "site": "Site",
+    "system": "System",
+    "table": "Table",
+    "transactionData": "Transaction data",
+    "zone": "OT zone"
+  },
+  "fieldType": {
+    "amount": "Amount",
+    "boolean": "Yes/no",
+    "code": "Code",
+    "date": "Date",
+    "datetime": "Date and time",
+    "legalEntity": "Legal entity",
+    "number": "Number",
+    "quantity": "Quantity",
+    "site": "Site",
+    "text": "Text"
+  },
+  "filterOperator": {
+    "in": "is one of",
+    "notIn": "is none of"
+  },
+  "flag": {
+    "yes": "yes"
+  },
+  "format": {
+    "binary": "Binary",
+    "csv": "CSV",
+    "edifact": "EDIFACT",
+    "idoc": "IDoc",
+    "json": "JSON",
+    "other": "Other",
+    "pdf": "PDF",
+    "xlsx": "Excel (XLSX)",
+    "xml": "XML"
+  },
+  "history": {
+    "current": "Current version",
+    "from": "Valid from",
+    "to": "Valid to"
+  },
+  "hosting": {
+    "external_provider": "External provider",
+    "hybrid": "Hybrid",
+    "on_premises": "On-premises",
+    "private_cloud": "Private cloud",
+    "saas": "SaaS (run by the vendor)"
+  },
+  "level": {
+    "0": "Level 0: Field (sensors, actuators)",
+    "1": "Level 1: Control (PLC)",
+    "2": "Level 2: Supervisory control (SCADA, HMI)",
+    "3": "Level 3: Manufacturing operations (MES)",
+    "4": "Level 4: Business planning (ERP)"
+  },
+  "lifecycle": {
+    "active": "Active",
+    "end_of_life": "End of life",
+    "phase_out": "Phasing out",
+    "planned": "Planned"
+  },
+  "measureAggregation": {
+    "average": "Average",
+    "count": "Count",
+    "distinct": "Distinct count",
+    "max": "Maximum",
+    "min": "Minimum",
+    "sum": "Sum"
+  },
+  "measureDirection": {
+    "down": "Lower is better",
+    "up": "Higher is better"
+  },
+  "overTimeAggregation": {
+    "average": "Average over the period",
+    "first": "First value of the period",
+    "last": "Last value of the period",
+    "sum": "Sum over the period"
+  },
+  "processCategory": {
+    "core": "Core process",
+    "management": "Management process",
+    "support": "Support process"
+  },
+  "propertyFormat": {
+    "date": "a date as YYYY-MM-DD (such as 2027-12-31)",
+    "integer": "a whole number (such as 12)",
+    "number": "a number with a point as the decimal separator (such as 48000 or 1250.50)"
+  },
+  "protocol": {
+    "as2": "AS2",
+    "db": "Database access",
+    "email": "Email",
+    "file": "File transfer",
+    "graphql": "GraphQL",
+    "idoc": "IDoc",
+    "manual": "Manual (by hand)",
+    "modbus": "Modbus",
+    "mq": "Message queue",
+    "mqtt": "MQTT",
+    "odata": "OData",
+    "oftp2": "OFTP2",
+    "opcua": "OPC UA",
+    "other": "Other",
+    "rest": "REST",
+    "rfc": "RFC",
+    "sftp": "SFTP",
+    "soap": "SOAP"
+  },
+  "snapshotKind": {
+    "periodic": "Periodic snapshot"
+  },
+  "systemCategory": {
+    "bi": "Business intelligence (BI)",
+    "cad": "CAD",
+    "crm": "CRM",
+    "database": "Database",
+    "dms": "Document management (DMS)",
+    "ecommerce": "E-commerce",
+    "edi": "EDI",
+    "erp": "ERP",
+    "hr": "Human resources (HR)",
+    "logistics": "Logistics",
+    "mes": "MES",
+    "office": "Office application",
+    "other": "Other",
+    "plm": "PLM",
+    "qms": "Quality management (QMS)",
+    "scada": "SCADA",
+    "spreadsheet": "Spreadsheet",
+    "wms": "Warehouse management (WMS)"
+  },
+  "tableKind": {
+    "date": "Date dimension"
+  },
+  "tableRole": {
+    "dimension": "Dimension table",
+    "dwh": "Other DWH table",
+    "fact": "Fact table",
+    "source": "Source table"
+  },
+  "trigger": {
+    "event": "Event-driven",
+    "manual": "Manual",
+    "ondemand": "On demand",
+    "schedule": "Scheduled"
+  },
+  "wellKnownProperty": {
+    "business_owner": "Business owner",
+    "code": "Source system code",
+    "contract_end": "Contract end",
+    "cost_per_year": "Cost per year",
+    "criticality": "Criticality",
+    "disposition": "Strategy",
+    "hosting": "Hosting",
+    "it_owner": "IT owner",
+    "lifecycle": "Lifecycle",
+    "lifecycle_until": "Phase ends on",
+    "notice_period_months": "Notice period (months)",
+    "users": "Number of users",
+    "vendor_support_until": "Vendor support until"
+  }
+}

@@ -1,0 +1,2 @@
+ALTER TABLE "audit_events" DROP CONSTRAINT "audit_events_origin_check";--> statement-breakpoint
+ALTER TABLE "audit_events" ADD CONSTRAINT "audit_events_origin_check" CHECK ("audit_events"."origin" is null or "audit_events"."origin" in ('upload', 'editor', 'form', 'bpmn', 'review', 'merge', 'mcp', 'git', 'interview', 'ref'));

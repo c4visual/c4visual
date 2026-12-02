@@ -1,0 +1,19 @@
+import * as bpmn from "@c4visual/bpmn";
+import { expect, test } from "vitest";
+
+// Changing the list is fine, but deliberate: update packages/bpmn/CLAUDE.md ("Public API").
+test("the package exports exactly the documented runtime API", () => {
+  expect(Object.keys(bpmn).sort()).toEqual([
+    "bpmnFilePaths",
+    "bpmnLinkRules",
+    "checkBpmnLinks",
+    "diffBpmn",
+    "flowGraph",
+    "generateBpmn",
+    "parseBpmn",
+    "parseBpmnFiles",
+    "processCoverage",
+    "stepOrder",
+    "unknownLinkIds",
+  ]);
+});

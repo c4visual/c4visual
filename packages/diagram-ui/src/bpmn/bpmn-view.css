@@ -1,0 +1,154 @@
+/*
+ * BpmnView: bpmn-js styled with the design tokens (src/theme/tokens.css), so light and dark
+ * follow the `.dark` class without re-rendering. Element colours come from the renderer
+ * options (viewer-options.ts); this file adds canvas markers and the overlay boxes. bpmn-js sets
+ * element colours as inline styles, so marker rules need !important.
+ */
+/* biome-ignore-all lint/complexity/noImportantStyles: bpmn-js colours elements with inline styles */
+
+/*
+ * Keep SVG glyph geometry stable while zooming. Linux Chromium's default small-scale
+ * hinting can widen a loaded 12px label beyond bpmn-js's canvas-measured task width
+ * (e.g. 280 -> 306.6 diagram units at scale 0.2737). This shared rule covers the
+ * viewer and modeler; it changes neither authored names nor XML/DI bounds.
+ */
+.c4v-bpmn .djs-label {
+  text-rendering: geometricPrecision;
+}
+
+.c4v-bpmn .bjs-container {
+  --canvas-fill-color: var(--c4v-surface);
+  --bjs-font-family: var(--c4v-font-sans);
+  /*
+   * bpmn-js derives the breadcrumb links and the drill-down button from one `--accent-color`
+   * (diagram-js redeclares it on the canvas container). Links are `accent`, which differs from
+   * `accent-fill` in dark, so both are set (see the `--bio-*` mapping below).
+   */
+  --breadcrumbs-item-color: var(--c4v-accent);
+  --drilldown-background-color: var(--c4v-accent-fill);
+  background-color: var(--c4v-surface);
+}
+
+/*
+ * Collapsed sub-processes: bpmn-js's breadcrumbs (`.bjs-breadcrumbs`) and drill-down button
+ * (`.bjs-drilldown`), in BpmnView and BpmnModelerView. bpmn-js.css colours them with its `--bio-*`
+ * variables, which it declares on both `.bio-theme-parent` elements: the `.bjs-container` (where
+ * the breadcrumb and drill-down variables resolve) and diagram-js's canvas container inside it
+ * (`.djs-parent`, where the radii resolve). Both get the same mapping: the breadcrumbs are a
+ * `surface` card (1px `border-control`, radius 8), the drill-down button is `accent-fill` with an
+ * `on-accent` icon (radius 4), focus outlines `accent-line`. test/bpmn-theme.test.ts fails on a
+ * `--bio-*` variable of bpmn-js.css left out.
+ */
+.c4v-bpmn .bjs-container,
+.c4v-bpmn .bjs-container .djs-parent {
+  --bio-surface-subtle: var(--c4v-surface);
+  --bio-text-on-primary: var(--c4v-on-accent);
+  --bio-border: var(--c4v-border-control);
+  --bio-primary: var(--c4v-accent-fill);
+  --bio-focus: var(--c4v-accent-line);
+  --bio-radius-md: 4px;
+  --bio-radius-lg: 8px;
+}
+
+/* The current plane (plain text, not a link) in `text`. */
+.c4v-bpmn .bjs-breadcrumbs {
+  color: var(--c4v-text);
+}
+
+/*
+ * bpmn-js draws the separator as an SVG image without a colour (black, lost on the dark surface).
+ * The same chevron, at the same size and spacing, as a mask in `text-muted`.
+ */
+.c4v-bpmn .bjs-breadcrumbs li:not(:first-child)::before {
+  content: "";
+  width: 17px;
+  height: 17px;
+  margin: 0 8px;
+  padding: 0;
+  background-color: var(--c4v-text-muted);
+  mask:
+    url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>')
+    center / 17px 17px no-repeat;
+}
+
+/* Pools and lanes: recessed lane background, cards stay `surface`. */
+.c4v-bpmn .djs-shape.c4v-bpmn-lane > .djs-visual > rect:first-child {
+  fill: var(--c4v-lane) !important;
+  stroke: var(--c4v-border-control) !important;
+}
+
+.c4v-bpmn .djs-element.c4v-bpmn-interactive {
+  cursor: pointer;
+}
+
+/*
+ * Unmapped tasks and tasks whose most severe finding is info: info card colours (light border,
+ * because the info line is the accent and would look highlighted); the "not linked" or finding
+ * chip carries the meaning as icon and text.
+ */
+.c4v-bpmn .djs-shape.c4v-bpmn-unmapped > .djs-visual > :first-child,
+.c4v-bpmn .djs-shape.c4v-bpmn-finding-info > .djs-visual > :first-child {
+  fill: var(--c4v-info-card) !important;
+  stroke: var(--c4v-info-card-border) !important;
+}
+
+/*
+ * Changed against the compared diagram (BpmnViewProps.changes, the proposal review): the outline in
+ * the emphasis colour `text`, the fill kept; the neutral chip carries the meaning (in dark mode
+ * `text` is close to the task stroke, so there mainly the chip marks a change). After the info rule,
+ * so it wins over "not linked"; before warning and error, whose lines win (changes are not
+ * findings and take no severity colour).
+ */
+.c4v-bpmn .djs-shape.c4v-bpmn-changed > .djs-visual > :first-child {
+  stroke: var(--c4v-text) !important;
+}
+
+/*
+ * Tasks with a warning (Medienbruch): the warning card with the orange line, as the journey
+ * design draws the task. Errors: the error background with the red line (red only for errors).
+ * After the info rule, so they win over "not linked"; before the highlight, which wins over them.
+ */
+.c4v-bpmn .djs-shape.c4v-bpmn-finding-warning > .djs-visual > :first-child {
+  fill: var(--c4v-warning-card) !important;
+  stroke: var(--c4v-warning-line) !important;
+}
+
+.c4v-bpmn .djs-shape.c4v-bpmn-finding-error > .djs-visual > :first-child {
+  fill: var(--c4v-error-bg) !important;
+  stroke: var(--c4v-error-line) !important;
+}
+
+/* Highlight from the journey pane: 2px accent like a selected card. */
+.c4v-bpmn .djs-shape.c4v-bpmn-highlight > .djs-visual > :first-child,
+.c4v-bpmn .djs-connection.c4v-bpmn-highlight > .djs-visual > path {
+  stroke: var(--c4v-accent-line) !important;
+  stroke-width: 2px !important;
+}
+
+/* The controlled highlight replaces bpmn-js's own selection outline. */
+.c4v-bpmn .djs-element.selected > .djs-outline {
+  visibility: hidden;
+}
+
+/*
+ * Overlay box of a task (inside diagram-js's `.djs-overlay-<type>` wrapper): badges are positioned
+ * around it, and pointer events reach the SVG, which reports hover and click.
+ */
+.c4v-bpmn .djs-overlay-c4v-bpmn-task,
+.c4v-bpmn .c4v-bpmn-slot {
+  pointer-events: none;
+}
+
+.c4v-bpmn .c4v-bpmn-slot {
+  position: relative;
+}
+
+/*
+ * The bpmn.io watermark must stay fully visible (bpmn.io license, ADR-0014). Its own dark grey
+ * is kept; on the dark surface it gets a light backdrop so it does not disappear.
+ */
+.dark .c4v-bpmn .bjs-powered-by {
+  border-radius: 4px;
+  padding: 2px 4px;
+  background-color: var(--c4v-text-2);
+}

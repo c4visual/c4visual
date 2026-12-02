@@ -1,0 +1,647 @@
+{
+  "id": "root",
+  "layoutOptions": {
+    "elk.algorithm": "layered",
+    "elk.direction": "DOWN",
+    "elk.hierarchyHandling": "INCLUDE_CHILDREN",
+    "elk.edgeRouting": "ORTHOGONAL",
+    "elk.randomSeed": "1",
+    "elk.partitioning.activate": "true",
+    "elk.layered.considerModelOrder.strategy": "NODES_AND_EDGES",
+    "elk.layered.nodePlacement.strategy": "NETWORK_SIMPLEX",
+    "elk.layered.compaction.postCompaction.strategy": "EDGE_LENGTH",
+    "elk.layered.spacing.nodeNodeBetweenLayers": "32",
+    "elk.layered.spacing.edgeNodeBetweenLayers": "16",
+    "elk.spacing.nodeNode": "32",
+    "elk.spacing.edgeNode": "16",
+    "elk.spacing.edgeEdge": "12",
+    "elk.spacing.edgeLabel": "4",
+    "elk.edgeLabels.placement": "CENTER",
+    "elk.padding": "[top=24,left=24,bottom=24,right=24]",
+    "elk.json.shapeCoords": "ROOT",
+    "elk.json.edgeCoords": "ROOT"
+  },
+  "children": [
+    {
+      "id": "group:external",
+      "layoutOptions": {
+        "elk.partitioning.partition": "0",
+        "elk.layered.spacing.nodeNodeBetweenLayers": "20",
+        "elk.layered.spacing.edgeNodeBetweenLayers": "10",
+        "elk.spacing.nodeNode": "20",
+        "elk.spacing.edgeNode": "10",
+        "elk.spacing.edgeEdge": "10",
+        "elk.spacing.edgeLabel": "2",
+        "elk.padding": "[top=40,left=20,bottom=20,right=20]",
+        "elk.nodeSize.constraints": "MINIMUM_SIZE",
+        "elk.nodeSize.minimum": "(0, 111)"
+      },
+      "children": [
+        {
+          "id": "element:haendler",
+          "width": 163,
+          "height": 56,
+          "layoutOptions": {}
+        },
+        {
+          "id": "element:kunde",
+          "width": 147,
+          "height": 56,
+          "layoutOptions": {}
+        },
+        {
+          "id": "element:lieferant",
+          "width": 147,
+          "height": 56,
+          "layoutOptions": {}
+        },
+        {
+          "id": "element:spediteur",
+          "width": 147,
+          "height": 56,
+          "layoutOptions": {}
+        },
+        {
+          "id": "element:steuerberater",
+          "width": 147,
+          "height": 56,
+          "layoutOptions": {}
+        }
+      ]
+    },
+    {
+      "id": "group:level:ot",
+      "layoutOptions": {
+        "elk.partitioning.partition": "4",
+        "elk.layered.spacing.nodeNodeBetweenLayers": "20",
+        "elk.layered.spacing.edgeNodeBetweenLayers": "10",
+        "elk.spacing.nodeNode": "20",
+        "elk.spacing.edgeNode": "10",
+        "elk.spacing.edgeEdge": "10",
+        "elk.spacing.edgeLabel": "2",
+        "elk.padding": "[top=40,left=20,bottom=20,right=20]",
+        "elk.nodeSize.constraints": "MINIMUM_SIZE",
+        "elk.nodeSize.minimum": "(0, 239)"
+      },
+      "children": [
+        {
+          "id": "element:ot_hn_lager",
+          "width": 222,
+          "height": 56,
+          "layoutOptions": {}
+        },
+        {
+          "id": "element:ot_hn_montage",
+          "width": 221,
+          "height": 56,
+          "layoutOptions": {}
+        },
+        {
+          "id": "element:ot_hn_pruef",
+          "width": 189,
+          "height": 56,
+          "layoutOptions": {}
+        }
+      ]
+    },
+    {
+      "id": "group:org:arbeitsvorbereitung",
+      "layoutOptions": {
+        "elk.partitioning.partition": "1",
+        "elk.layered.spacing.nodeNodeBetweenLayers": "20",
+        "elk.layered.spacing.edgeNodeBetweenLayers": "10",
+        "elk.spacing.nodeNode": "20",
+        "elk.spacing.edgeNode": "10",
+        "elk.spacing.edgeEdge": "10",
+        "elk.spacing.edgeLabel": "2",
+        "elk.padding": "[top=40,left=20,bottom=20,right=20]",
+        "elk.nodeSize.constraints": "MINIMUM_SIZE",
+        "elk.nodeSize.minimum": "(0, 288)"
+      },
+      "children": [
+        {
+          "id": "element:aps",
+          "width": 174,
+          "height": 56,
+          "layoutOptions": {}
+        },
+        {
+          "id": "element:arbeitsvorbereitung.kapazitaetsplanung",
+          "width": 208,
+          "height": 56,
+          "layoutOptions": {}
+        },
+        {
+          "id": "element:arbeitsvorbereitung.vorgabezeiten",
+          "width": 250,
+          "height": 56,
+          "layoutOptions": {}
+        },
+        {
+          "id": "element:cam",
+          "width": 112,
+          "height": 56,
+          "layoutOptions": {}
+        },
+        {
+          "id": "element:dnc",
+          "width": 131,
+          "height": 56,
+          "layoutOptions": {}
+        },
+        {
+          "id": "element:tdm",
+          "width": 236,
+          "height": 56,
+          "layoutOptions": {}
+        }
+      ]
+    },
+    {
+      "id": "group:org:it",
+      "layoutOptions": {
+        "elk.partitioning.partition": "1",
+        "elk.layered.spacing.nodeNodeBetweenLayers": "20",
+        "elk.layered.spacing.edgeNodeBetweenLayers": "10",
+        "elk.spacing.nodeNode": "20",
+        "elk.spacing.edgeNode": "10",
+        "elk.spacing.edgeEdge": "10",
+        "elk.spacing.edgeLabel": "2",
+        "elk.padding": "[top=40,left=20,bottom=20,right=20]",
+        "elk.nodeSize.constraints": "MINIMUM_SIZE",
+        "elk.nodeSize.minimum": "(0, 148)"
+      },
+      "children": [
+        {
+          "id": "element:erp",
+          "width": 112,
+          "height": 56,
+          "layoutOptions": {}
+        },
+        {
+          "id": "element:m365",
+          "width": 161,
+          "height": 56,
+          "layoutOptions": {}
+        }
+      ]
+    },
+    {
+      "id": "group:org:konstruktion",
+      "layoutOptions": {
+        "elk.partitioning.partition": "1",
+        "elk.layered.spacing.nodeNodeBetweenLayers": "20",
+        "elk.layered.spacing.edgeNodeBetweenLayers": "10",
+        "elk.spacing.nodeNode": "20",
+        "elk.spacing.edgeNode": "10",
+        "elk.spacing.edgeEdge": "10",
+        "elk.spacing.edgeLabel": "2",
+        "elk.padding": "[top=40,left=20,bottom=20,right=20]",
+        "elk.nodeSize.constraints": "MINIMUM_SIZE",
+        "elk.nodeSize.minimum": "(0, 353)"
+      },
+      "children": [
+        {
+          "id": "element:cad_elektro",
+          "width": 224,
+          "height": 56,
+          "layoutOptions": {}
+        },
+        {
+          "id": "element:cad_mech",
+          "width": 146,
+          "height": 56,
+          "layoutOptions": {}
+        },
+        {
+          "id": "element:konstruktion.normteile_db",
+          "width": 250,
+          "height": 56,
+          "layoutOptions": {}
+        },
+        {
+          "id": "element:konstruktion.projektliste",
+          "width": 208,
+          "height": 56,
+          "layoutOptions": {}
+        },
+        {
+          "id": "element:plm",
+          "width": 112,
+          "height": 56,
+          "layoutOptions": {}
+        },
+        {
+          "id": "element:projekt",
+          "width": 186,
+          "height": 56,
+          "layoutOptions": {}
+        }
+      ]
+    },
+    {
+      "id": "group:org:produktion",
+      "layoutOptions": {
+        "elk.partitioning.partition": "1",
+        "elk.layered.spacing.nodeNodeBetweenLayers": "20",
+        "elk.layered.spacing.edgeNodeBetweenLayers": "10",
+        "elk.spacing.nodeNode": "20",
+        "elk.spacing.edgeNode": "10",
+        "elk.spacing.edgeEdge": "10",
+        "elk.spacing.edgeLabel": "2",
+        "elk.padding": "[top=40,left=20,bottom=20,right=20]",
+        "elk.nodeSize.constraints": "MINIMUM_SIZE",
+        "elk.nodeSize.minimum": "(0, 227)"
+      },
+      "children": [
+        {
+          "id": "element:mes",
+          "width": 112,
+          "height": 56,
+          "layoutOptions": {}
+        }
+      ]
+    },
+    {
+      "id": "group:org:service",
+      "layoutOptions": {
+        "elk.partitioning.partition": "1",
+        "elk.layered.spacing.nodeNodeBetweenLayers": "20",
+        "elk.layered.spacing.edgeNodeBetweenLayers": "10",
+        "elk.spacing.nodeNode": "20",
+        "elk.spacing.edgeNode": "10",
+        "elk.spacing.edgeEdge": "10",
+        "elk.spacing.edgeLabel": "2",
+        "elk.padding": "[top=40,left=20,bottom=20,right=20]",
+        "elk.nodeSize.constraints": "MINIMUM_SIZE",
+        "elk.nodeSize.minimum": "(0, 294)"
+      },
+      "children": [
+        {
+          "id": "element:etk",
+          "width": 250,
+          "height": 56,
+          "layoutOptions": {}
+        },
+        {
+          "id": "element:fsm",
+          "width": 226,
+          "height": 56,
+          "layoutOptions": {}
+        },
+        {
+          "id": "element:service.einsatzplan",
+          "width": 229,
+          "height": 56,
+          "layoutOptions": {}
+        },
+        {
+          "id": "element:service.garantiefaelle",
+          "width": 208,
+          "height": 56,
+          "layoutOptions": {}
+        },
+        {
+          "id": "element:webshop",
+          "width": 182,
+          "height": 56,
+          "layoutOptions": {}
+        }
+      ]
+    },
+    {
+      "id": "group:org:vertrieb",
+      "layoutOptions": {
+        "elk.partitioning.partition": "1",
+        "elk.layered.spacing.nodeNodeBetweenLayers": "20",
+        "elk.layered.spacing.edgeNodeBetweenLayers": "10",
+        "elk.spacing.nodeNode": "20",
+        "elk.spacing.edgeNode": "10",
+        "elk.spacing.edgeEdge": "10",
+        "elk.spacing.edgeLabel": "2",
+        "elk.padding": "[top=40,left=20,bottom=20,right=20]",
+        "elk.nodeSize.constraints": "MINIMUM_SIZE",
+        "elk.nodeSize.minimum": "(0, 204)"
+      },
+      "children": [
+        {
+          "id": "element:crm",
+          "width": 112,
+          "height": 56,
+          "layoutOptions": {}
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge:interface:element:aps|element:erp",
+      "sources": ["element:aps"],
+      "targets": ["element:erp"],
+      "labels": [
+        {
+          "id": "edge:interface:element:aps|element:erp#label",
+          "text": "views.landscape.edge.interfaces",
+          "width": 221,
+          "height": 20
+        }
+      ]
+    },
+    {
+      "id": "edge:interface:element:aps|element:mes",
+      "sources": ["element:aps"],
+      "targets": ["element:mes"],
+      "labels": [
+        {
+          "id": "edge:interface:element:aps|element:mes#label",
+          "text": "views.landscape.edge.interfaces",
+          "width": 221,
+          "height": 20
+        }
+      ]
+    },
+    {
+      "id": "edge:interface:element:arbeitsvorbereitung.kapazitaetsplanung|element:erp",
+      "sources": ["element:erp"],
+      "targets": ["element:arbeitsvorbereitung.kapazitaetsplanung"],
+      "labels": [
+        {
+          "id": "edge:interface:element:arbeitsvorbereitung.kapazitaetsplanung|element:erp#label",
+          "text": "Export nach Kapazitätsplanung.xlsx",
+          "width": 236,
+          "height": 34
+        }
+      ]
+    },
+    {
+      "id": "edge:interface:element:arbeitsvorbereitung.vorgabezeiten|element:erp",
+      "sources": ["element:erp"],
+      "targets": ["element:arbeitsvorbereitung.vorgabezeiten"],
+      "labels": [
+        {
+          "id": "edge:interface:element:arbeitsvorbereitung.vorgabezeiten|element:erp#label",
+          "text": "Export nach Vorgabezeiten-Kalkulation.xlsx",
+          "width": 236,
+          "height": 34
+        }
+      ]
+    },
+    {
+      "id": "edge:interface:element:cad_elektro|element:plm",
+      "sources": ["element:cad_elektro"],
+      "targets": ["element:plm"],
+      "labels": [
+        {
+          "id": "edge:interface:element:cad_elektro|element:plm#label",
+          "text": "ECAD-Integration",
+          "width": 205,
+          "height": 20
+        }
+      ]
+    },
+    {
+      "id": "edge:interface:element:cad_mech|element:plm",
+      "sources": ["element:cad_mech"],
+      "targets": ["element:plm"]
+    },
+    {
+      "id": "edge:interface:element:cam|element:dnc",
+      "sources": ["element:cam"],
+      "targets": ["element:dnc"],
+      "labels": [
+        {
+          "id": "edge:interface:element:cam|element:dnc#label",
+          "text": "NC-Programme",
+          "width": 194,
+          "height": 20
+        }
+      ]
+    },
+    {
+      "id": "edge:interface:element:cam|element:plm",
+      "sources": ["element:plm"],
+      "targets": ["element:cam"]
+    },
+    {
+      "id": "edge:interface:element:cam|element:tdm",
+      "sources": ["element:cam"],
+      "targets": ["element:tdm"],
+      "labels": [
+        {
+          "id": "edge:interface:element:cam|element:tdm#label",
+          "text": "Werkzeuglisten",
+          "width": 193,
+          "height": 20
+        }
+      ]
+    },
+    {
+      "id": "edge:interface:element:crm|element:erp",
+      "sources": ["element:crm"],
+      "targets": ["element:erp"]
+    },
+    {
+      "id": "edge:interface:element:crm|element:fsm",
+      "sources": ["element:crm"],
+      "targets": ["element:fsm"]
+    },
+    {
+      "id": "edge:interface:element:dnc|element:mes",
+      "sources": ["element:dnc"],
+      "targets": ["element:mes"]
+    },
+    {
+      "id": "edge:interface:element:dnc|element:ot_hn_lager",
+      "sources": ["element:dnc"],
+      "targets": ["element:ot_hn_lager"],
+      "labels": [
+        {
+          "id": "edge:interface:element:dnc|element:ot_hn_lager#label",
+          "text": "views.landscape.edge.interfaces",
+          "width": 221,
+          "height": 20
+        }
+      ]
+    },
+    {
+      "id": "edge:interface:element:dnc|element:ot_hn_montage",
+      "sources": ["element:dnc"],
+      "targets": ["element:ot_hn_montage"],
+      "labels": [
+        {
+          "id": "edge:interface:element:dnc|element:ot_hn_montage#label",
+          "text": "NC-Programm laden",
+          "width": 222,
+          "height": 20
+        }
+      ]
+    },
+    {
+      "id": "edge:interface:element:dnc|element:ot_hn_pruef",
+      "sources": ["element:dnc"],
+      "targets": ["element:ot_hn_pruef"],
+      "labels": [
+        {
+          "id": "edge:interface:element:dnc|element:ot_hn_pruef#label",
+          "text": "NC-Programm laden",
+          "width": 222,
+          "height": 20
+        }
+      ]
+    },
+    {
+      "id": "edge:interface:element:erp|element:etk",
+      "sources": ["element:erp"],
+      "targets": ["element:etk"]
+    },
+    {
+      "id": "edge:interface:element:erp|element:fsm",
+      "sources": ["element:erp"],
+      "targets": ["element:fsm"]
+    },
+    {
+      "id": "edge:interface:element:erp|element:mes",
+      "sources": ["element:erp"],
+      "targets": ["element:mes"],
+      "labels": [
+        {
+          "id": "edge:interface:element:erp|element:mes#label",
+          "text": "views.landscape.edge.interfaces",
+          "width": 221,
+          "height": 20
+        }
+      ]
+    },
+    {
+      "id": "edge:interface:element:erp|element:ot_hn_pruef",
+      "sources": ["element:ot_hn_pruef"],
+      "targets": ["element:erp"],
+      "labels": [
+        {
+          "id": "edge:interface:element:erp|element:ot_hn_pruef#label",
+          "text": "Stückzahlen (Direktzugriff)",
+          "width": 184,
+          "height": 34
+        }
+      ]
+    },
+    {
+      "id": "edge:interface:element:erp|element:plm",
+      "sources": ["element:plm"],
+      "targets": ["element:erp"]
+    },
+    {
+      "id": "edge:interface:element:erp|element:projekt",
+      "sources": ["element:erp"],
+      "targets": ["element:projekt"],
+      "labels": [
+        {
+          "id": "edge:interface:element:erp|element:projekt#label",
+          "text": "views.landscape.edge.interfaces",
+          "width": 221,
+          "height": 20
+        }
+      ]
+    },
+    {
+      "id": "edge:interface:element:erp|element:webshop",
+      "sources": ["element:erp"],
+      "targets": ["element:webshop"],
+      "labels": [
+        {
+          "id": "edge:interface:element:erp|element:webshop#label",
+          "text": "views.landscape.edge.interfaces",
+          "width": 221,
+          "height": 20
+        }
+      ]
+    },
+    {
+      "id": "edge:interface:element:etk|element:plm",
+      "sources": ["element:plm"],
+      "targets": ["element:etk"]
+    },
+    {
+      "id": "edge:interface:element:etk|element:webshop",
+      "sources": ["element:etk"],
+      "targets": ["element:webshop"]
+    },
+    {
+      "id": "edge:interface:element:fsm|element:service.einsatzplan",
+      "sources": ["element:fsm"],
+      "targets": ["element:service.einsatzplan"],
+      "labels": [
+        {
+          "id": "edge:interface:element:fsm|element:service.einsatzplan#label",
+          "text": "Export nach Einsatzplan Techniker.xlsx",
+          "width": 236,
+          "height": 34
+        }
+      ]
+    },
+    {
+      "id": "edge:interface:element:fsm|element:service.garantiefaelle",
+      "sources": ["element:fsm"],
+      "targets": ["element:service.garantiefaelle"],
+      "labels": [
+        {
+          "id": "edge:interface:element:fsm|element:service.garantiefaelle#label",
+          "text": "Export nach Garantiefälle.xlsx",
+          "width": 208,
+          "height": 34
+        }
+      ]
+    },
+    {
+      "id": "edge:interface:element:konstruktion.normteile_db|element:plm",
+      "sources": ["element:plm"],
+      "targets": ["element:konstruktion.normteile_db"],
+      "labels": [
+        {
+          "id": "edge:interface:element:konstruktion.normteile_db|element:plm#label",
+          "text": "Export nach Normteile-Datenbank (Access)",
+          "width": 236,
+          "height": 34
+        }
+      ]
+    },
+    {
+      "id": "edge:interface:element:konstruktion.projektliste|element:plm",
+      "sources": ["element:konstruktion.projektliste"],
+      "targets": ["element:plm"],
+      "labels": [
+        {
+          "id": "edge:interface:element:konstruktion.projektliste|element:plm#label",
+          "text": "Rückübertragung aus Projektliste.xlsx",
+          "width": 226,
+          "height": 34
+        }
+      ]
+    },
+    {
+      "id": "edge:interface:element:mes|element:ot_hn_lager",
+      "sources": ["element:ot_hn_lager"],
+      "targets": ["element:mes"]
+    },
+    {
+      "id": "edge:interface:element:mes|element:plm",
+      "sources": ["element:plm"],
+      "targets": ["element:mes"]
+    },
+    {
+      "id": "edge:interface:element:mes|element:tdm",
+      "sources": ["element:tdm"],
+      "targets": ["element:mes"]
+    },
+    {
+      "id": "edge:uses:element:haendler|element:webshop",
+      "sources": ["element:haendler"],
+      "targets": ["element:webshop"]
+    },
+    {
+      "id": "edge:uses:element:kunde|element:webshop",
+      "sources": ["element:kunde"],
+      "targets": ["element:webshop"]
+    }
+  ]
+}

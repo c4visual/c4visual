@@ -1,0 +1,830 @@
+import {
+  CorrectInterviewDraftRequest,
+  EditFailureSchema,
+  type FileChangesLimits,
+  type InterviewDraftResponse,
+  SetInterviewProcessRequest,
+} from "@c4visual/api-contract";
+import type { Locale } from "@c4visual/i18n";
+import type { InterviewDraftHost, InterviewDraftOutcome } from "@c4visual/mcp";
+import {
+  type EditOperation,
+  elementKey,
+  type FileSet,
+  type InterviewOperation,
+  type OrgKey,
+  type ProcessDescription,
+  type ProcessKey,
+  type ProcessOpenPoint,
+  type RoleKey,
+} from "@c4visual/model";
+import { authorizeChange, type Principal } from "../auth/permissions.ts";
+import { ApiProblem } from "../errors.ts";
+import {
+  type CompilePool,
+  CompilePoolError,
+  type SessionAdmission,
+} from "../model/compile-pool.ts";
+import type { ModelService } from "../model/model-service.ts";
+import {
+  DraftRefusalError,
+  diagramTarget,
+  drawnDiagramRefusal,
+  editGeneratedDescription,
+  renameLaneLabels,
+  roleReferences,
+} from "./interview-diagram-sync.ts";
+import {
+  draftIntentHash,
+  InterviewDraftPlanner,
+  type PlannedInterviewDraft,
+} from "./interview-draft-plan.ts";
+import type {
+  InterviewSessionStore,
+  SessionSnapshot,
+  SessionTurnFence,
+  SessionWriter,
+} from "./session-store.ts";
+import type {
+  InterviewReplan,
+  InterviewSessionContent,
+  InterviewSessionOpenPoint,
+} from "./session-types.ts";
+
+/** A plan of the session's content under the turn fence it was read with. */
+interface KnownPlan {
+  readonly fence: SessionTurnFence;
+  readonly planned: PlannedInterviewDraft;
+}
+
+/** Private live-login/role/grant callback; a cached request principal is not a valid implementation. */
+export interface InterviewDraftActor {
+  readonly userId: string;
+  /** Exact private login identity captured by authentication, never from a DTO. */
+  readonly loginSessionHash: string;
+  readonly principal: () => Promise<Principal | null>;
+}
+/** Shared by the provider loop and draft host: every successful publish advances this capability. */
+export interface InterviewTurnCursor {
+  fence: SessionTurnFence;
+}
+export interface InterviewDraftServiceOptions {
+  readonly models: Pick<ModelService, "readFiles" | "resolve">;
+  readonly sessions: InterviewSessionStore;
+  readonly pool: CompilePool;
+  readonly limits: FileChangesLimits;
+  readonly log?: { error(details: object, message: string): void };
+}
+/**
+ * The read-only participant preview's own CompilePool admission key. The writer's trusted
+ * tasks (turn tools, the turn-start preview, manual corrections, replan, confirmation and submit
+ * replay) keep the plain interview id, so their per-session exclusivity stays; a preview GET from
+ * any tab never takes that slot, and a running turn never refuses a preview. The key still counts
+ * against the pool's global interview cap, and at most one preview task per session runs at a
+ * time: a second preview (another tab, or a refetch right after a cancelled one) waits behind it
+ * in the pool instead of being refused with `session_busy`. At most
+ * `MAX_WAITING_PER_SESSION` (2) previews wait per session; a further one gets the retryable
+ * `session_busy`, so one session's tabs never fill the global cap and refuse the writer's turn.
+ */
+export function interviewPreviewPoolKey(id: string): string {
+  return `${id}:preview`;
+}
+/** Who a preview's pre-draft compile is admitted for: a participant read, or the writer's turn. */
+export type InterviewPreviewAdmission = "reader" | "turn";
+export type InterviewDraftChange =
+  | { readonly operations: readonly InterviewOperation[] }
+  | { readonly description: ProcessDescription }
+  /** The agent's `draw_process_diagram`: the generated diagram of a DSL-only process. */
+  | { readonly diagram: ProcessKey };
+/**
+ * What the agent's tools change (2026-11-17): one answer's operations together, with the
+ * diagrams kept consistent (`interview-diagram-sync.ts`), and the draft's own open points.
+ */
+type AgentDraftChange =
+  | InterviewDraftChange
+  /** `single`: one `draft_operation`, whose refusals name `operation`, not `operations.<n>`. */
+  | { readonly batch: readonly InterviewOperation[]; readonly single?: true }
+  | { readonly notePoint: ProcessOpenPoint }
+  | { readonly resolvePoint: string };
+/** Noted open points of one draft (`note_open_point`), beside those of its processes. */
+const NOTED_OPEN_POINTS = 64;
+/** A participant's manual correction (ADR-0022): at most 50 ordinary operations per request, no
+ * free text. Only the agent's draft tools (`bindTurn`) apply the interview vocabulary. */
+export type InterviewDraftCorrection =
+  | { readonly operations: readonly EditOperation[] }
+  | { readonly description: ProcessDescription };
+const conflict = (reason: string) =>
+  new ApiProblem("conflict", "Interview draft changed", { reason });
+/** The session row of a snapshot, with its content or without it (`checkWriter`). */
+function requireSession<R>(snapshot: { readonly session: R | null }): R {
+  if (snapshot.session === null) throw conflict("session_unavailable");
+  return snapshot.session;
+}
+/** The snapshot with the content a batch has planned so far in place of the stored one. */
+function withContent(snapshot: SessionSnapshot, content: InterviewSessionContent): SessionSnapshot {
+  const session = requireSession(snapshot);
+  return { ...snapshot, session: { ...session, content } };
+}
+function ended(): InterviewDraftResponse {
+  return { revision: 0, stale: false, preview: null, processSummaries: [] };
+}
+function response(snapshot: SessionSnapshot, main: string | null): InterviewDraftResponse {
+  const row = snapshot.session;
+  if (row === null) return ended();
+  return {
+    revision: row.revision,
+    stale:
+      row.replanState !== "ready" || row.replanIssues.length > 0 || row.acceptedBaseCommit !== main,
+    preview: row.content.draft?.preview ?? null,
+    processSummaries: [...(row.content.draft?.processSummaries ?? [])],
+  };
+}
+/** One in-flight pre-draft plan of a participant preview, shared by identical previews. */
+interface PreviewFlight {
+  readonly controller: AbortController;
+  readonly plan: Promise<PlannedInterviewDraft>;
+  /** Callers still waiting for `plan`; the last one to abort aborts the shared compile. */
+  callers: number;
+}
+export class InterviewDraftService {
+  readonly options: InterviewDraftServiceOptions;
+  readonly planner: InterviewDraftPlanner;
+  /**
+   * Participant previews' in-flight pre-draft plans by session, revision, generation, accepted
+   * base commit and login: a second tab's preview of an unchanged session awaits the
+   * first one's plan instead of computing it again behind it in the pool.
+   */
+  private readonly previewFlights = new Map<string, PreviewFlight>();
+  constructor(options: InterviewDraftServiceOptions) {
+    this.options = options;
+    this.planner = new InterviewDraftPlanner(options.pool, options.limits);
+  }
+  private async principal(
+    actor: InterviewDraftActor,
+    department: OrgKey,
+    action: "read" | "propose",
+  ): Promise<Principal> {
+    if (!/^[0-9a-f]{64}$/.test(actor.loginSessionHash))
+      throw new ApiProblem("forbidden", "Live interview login is unavailable");
+    const principal = await actor.principal();
+    if (principal === null || principal.userId !== actor.userId || principal.tokenId !== null)
+      throw new ApiProblem("forbidden", "Live interview login is unavailable");
+    const verdict = authorizeChange(principal, {
+      action,
+      target: "main",
+      paths: [`departments/${department.slice(4)}/interview.c4v`],
+      transport: "interview",
+    });
+    if (!verdict.allowed)
+      throw new ApiProblem("forbidden", "Live interview access is unavailable", {
+        reason: verdict.reason,
+      });
+    return principal;
+  }
+  private files(commit: string | null): Promise<FileSet> {
+    return commit === null ? Promise.resolve(new Map()) : this.options.models.readFiles(commit);
+  }
+  private async plan(
+    snapshot: SessionSnapshot,
+    check: () => Promise<Principal>,
+    change: InterviewDraftChange | undefined,
+    signal: AbortSignal | undefined,
+    baseCommit = requireSession(snapshot).acceptedBaseCommit,
+    sessionId = snapshot.interview.id,
+    admission: SessionAdmission = "refuse",
+  ): Promise<PlannedInterviewDraft> {
+    const row = requireSession(snapshot);
+    const [original, base] = await Promise.all([
+      this.files(row.originalBaseCommit),
+      this.files(baseCommit),
+    ]);
+    await check();
+    return this.planner.plan({
+      sessionId,
+      admission,
+      department: elementKey("org", snapshot.interview.department),
+      original,
+      base,
+      baseCommit,
+      content: row.content,
+      ...(change === undefined ? {} : { change }),
+      ...(signal === undefined ? {} : { signal }),
+      check,
+    });
+  }
+  /**
+   * Joins the in-flight plan under `key`, or starts it. Each caller's own `signal` only ends its
+   * own wait (with the pool's `cancelled`); the shared compile is aborted, and its entry dropped,
+   * once every caller has aborted. A settled plan leaves the map, so a later preview plans anew.
+   */
+  private sharedPreviewPlan(
+    key: string,
+    start: (signal: AbortSignal) => Promise<PlannedInterviewDraft>,
+    signal: AbortSignal | undefined,
+  ): Promise<PlannedInterviewDraft> {
+    if (signal?.aborted) return Promise.reject(new CompilePoolError("cancelled"));
+    let flight = this.previewFlights.get(key);
+    if (flight === undefined) {
+      const controller = new AbortController();
+      const plan: Promise<PlannedInterviewDraft> = start(controller.signal).finally(() => {
+        if (this.previewFlights.get(key)?.plan === plan) this.previewFlights.delete(key);
+      });
+      flight = { controller, plan, callers: 0 };
+      this.previewFlights.set(key, flight);
+    }
+    const joined = flight;
+    joined.callers++;
+    return new Promise((resolve, reject) => {
+      let left = false;
+      const leave = () => {
+        if (left) return false;
+        left = true;
+        signal?.removeEventListener("abort", aborted);
+        joined.callers--;
+        return true;
+      };
+      const aborted = () => {
+        if (!leave()) return;
+        if (joined.callers === 0) {
+          if (this.previewFlights.get(key) === joined) this.previewFlights.delete(key);
+          joined.controller.abort();
+        }
+        reject(new CompilePoolError("cancelled"));
+      };
+      signal?.addEventListener("abort", aborted, { once: true });
+      joined.plan.then(
+        (plan) => {
+          if (leave()) resolve(plan);
+        },
+        (error: unknown) => {
+          if (leave()) reject(error);
+        },
+      );
+    });
+  }
+  /**
+   * Dedicated scoped preview; generic session reads continue to exclude files/XML/operations.
+   * A pre-draft compile is admitted under `interviewPreviewPoolKey(id)` for a participant read
+   * (the default), waiting behind that session's previous preview, and under the
+   * interview id only for the writer's own turn start, which never waits. Overlapping
+   * participant previews of one unchanged session and login share that plan.
+   */
+  async preview(
+    actor: InterviewDraftActor,
+    id: string,
+    signal?: AbortSignal,
+    admission: InterviewPreviewAdmission = "reader",
+  ): Promise<InterviewDraftResponse> {
+    let snapshot = await this.options.sessions.readForParticipant(id, actor.userId);
+    const department = elementKey("org", snapshot.interview.department);
+    await this.principal(actor, department, "read");
+    if (snapshot.session === null) return ended();
+    const row = snapshot.session;
+    // A fence probe: the answer below comes from the locked final read.
+    const check = async () => {
+      const principal = await this.principal(actor, department, "read");
+      const current = await this.options.sessions.probeForParticipant(id, actor.userId);
+      if (
+        current.session === null ||
+        current.session.revision !== row.revision ||
+        current.session.generation !== row.generation ||
+        current.session.acceptedBaseCommit !== row.acceptedBaseCommit
+      )
+        throw conflict("revision_changed");
+      return principal;
+    };
+    // Pre-draft sessions have no persisted preview; compute from real original intent off-thread.
+    let computed: PlannedInterviewDraft | undefined;
+    if (row.content.draft === undefined)
+      computed =
+        admission === "turn"
+          ? await this.plan(snapshot, check, undefined, signal, row.acceptedBaseCommit, id)
+          : await this.sharedPreviewPlan(
+              JSON.stringify([
+                id,
+                row.revision,
+                row.generation,
+                row.acceptedBaseCommit,
+                actor.userId,
+                actor.loginSessionHash,
+              ]),
+              (shared) =>
+                this.plan(
+                  snapshot,
+                  check,
+                  undefined,
+                  shared,
+                  row.acceptedBaseCommit,
+                  interviewPreviewPoolKey(id),
+                  "wait",
+                ),
+              signal,
+            );
+    const main = await this.options.models.resolve("main");
+    await this.principal(actor, department, "read");
+    snapshot = await this.options.sessions.readForAuthenticatedParticipant(
+      id,
+      actor.userId,
+      actor.loginSessionHash,
+    );
+    if (snapshot.session === null) return ended();
+    if (
+      snapshot.session.revision !== row.revision ||
+      snapshot.session.generation !== row.generation
+    )
+      throw conflict("revision_changed");
+    const result = response(snapshot, main);
+    return computed === undefined
+      ? result
+      : {
+          ...result,
+          preview: computed.content.draft?.preview ?? null,
+          processSummaries: [...(computed.content.draft?.processSummaries ?? [])],
+        };
+  }
+  /** Manual correction uses the same durable turn exclusion, without any provider/budget call.
+   * It accepts `CorrectInterviewDraftRequest`'s ordinary 1-50 operations only. */
+  async correct(input: {
+    readonly actor: InterviewDraftActor;
+    readonly id: string;
+    readonly writer: SessionWriter;
+    readonly revision: number;
+    readonly requestId: string;
+    readonly change: InterviewDraftCorrection;
+    readonly signal?: AbortSignal;
+  }): Promise<InterviewDraftResponse> {
+    const { actor, id, writer } = input;
+    const parsed =
+      "operations" in input.change
+        ? CorrectInterviewDraftRequest.parse({
+            writer,
+            revision: input.revision,
+            requestId: input.requestId,
+            operations: input.change.operations,
+          })
+        : SetInterviewProcessRequest.parse({
+            writer,
+            revision: input.revision,
+            requestId: input.requestId,
+            description: input.change.description,
+          });
+    const change: InterviewDraftChange =
+      "operations" in parsed
+        ? { operations: parsed.operations }
+        : { description: parsed.description };
+    const initial = await this.options.sessions.checkWriter(id, actor.userId, writer);
+    const department = elementKey("org", initial.interview.department);
+    await this.principal(actor, department, "propose");
+    const claimed = await this.options.sessions.claimTurn(id, actor.userId, writer, {
+      requestId: parsed.requestId,
+      inputHash: draftIntentHash(change),
+      revision: parsed.revision,
+    });
+    if (!claimed.launch || claimed.fence === null) {
+      if (claimed.turn.status !== "complete")
+        throw conflict(
+          claimed.turn.status === "claimed" ? "request_in_progress" : "request_not_completed",
+        );
+      return this.preview(actor, id, input.signal);
+    }
+    const cursor: InterviewTurnCursor = { fence: claimed.fence };
+    let status: "complete" | "failed" = "failed";
+    try {
+      await this.mutate(cursor, actor, change, input.signal);
+      status = "complete";
+    } finally {
+      try {
+        await this.options.sessions.finishTurn(cursor.fence, status);
+      } catch {
+        this.options.log?.error(
+          { interviewId: id },
+          "Interview turn cleanup failed; durable ownership remains authoritative",
+        );
+      }
+    }
+    return this.preview(actor, id, input.signal);
+  }
+  private async mutate(
+    cursor: InterviewTurnCursor,
+    actor: InterviewDraftActor,
+    change: AgentDraftChange,
+    signal?: AbortSignal,
+    known?: KnownPlan,
+  ): Promise<void> {
+    const fence = cursor.fence;
+    const snapshot = await this.options.sessions.readTurn(fence);
+    const department = elementKey("org", snapshot.interview.department);
+    const check = this.turnCheck(actor, department, fence);
+    // The tool's own context planned this very session (the same fence, so the same content):
+    // the batch's checks start from that plan instead of planning it again.
+    const base = known?.fence === fence ? known.planned : undefined;
+    const planned =
+      "batch" in change
+        ? await this.planBatch(snapshot, check, change.batch, department, signal, base)
+        : "notePoint" in change || "resolvePoint" in change
+          ? await this.planOpenPoints(snapshot, check, change, signal)
+          : await this.plan(snapshot, check, change, signal);
+    await check();
+    if (signal?.aborted) throw conflict("interrupted");
+    cursor.fence = await this.options.sessions.publishTurn(
+      fence,
+      planned.content,
+      actor.loginSessionHash,
+    );
+  }
+  /**
+   * One answer's operations, planned in order on the session's content and published once by the
+   * caller, so they are accepted together or not at all (2026-11-17). Runs of ordinary operations
+   * plan as one change; an operation on a process whose diagram the interview generated becomes a
+   * change of its description, so the diagram is generated again; one that would let a drawn
+   * diagram and the DSL disagree, or remove a role something still performs as, is refused with
+   * its reason (`interview-diagram-sync.ts`). `base` is the plan of the session's content as it
+   * stands, when the caller already has it. A check plans the operations before it only when they
+   * could change what it reads, so a run of steps across several drawn processes plans once
+   * instead of once per step and check.
+   */
+  private async planBatch(
+    snapshot: SessionSnapshot,
+    check: () => Promise<Principal>,
+    operations: readonly InterviewOperation[],
+    department: OrgKey,
+    signal: AbortSignal | undefined,
+    base?: PlannedInterviewDraft,
+  ): Promise<PlannedInterviewDraft> {
+    let content = requireSession(snapshot).content;
+    let planned: PlannedInterviewDraft | undefined = base;
+    let pending: { readonly start: number; readonly operations: InterviewOperation[] } | undefined;
+    const run = (change: InterviewDraftChange | undefined) =>
+      this.plan(withContent(snapshot, content), check, change, signal);
+    const flush = async () => {
+      if (pending === undefined) return;
+      const { start, operations: chunk } = pending;
+      pending = undefined;
+      const stored = content.operations.length;
+      try {
+        planned = await run({ operations: chunk });
+      } catch (error) {
+        // The planner counts the whole intent; the agent reads the index within its own call.
+        if (
+          error instanceof ApiProblem &&
+          typeof error.details === "object" &&
+          error.details !== null
+        ) {
+          const index = Reflect.get(error.details, "index");
+          if (typeof index === "number" && index >= stored)
+            throw new ApiProblem(error.code, error.message, {
+              ...error.details,
+              batchIndex: start + index - stored,
+            });
+        }
+        throw error;
+      }
+      content = planned.content;
+    };
+    const model = async () => {
+      await flush();
+      planned ??= await run(undefined);
+      return planned.compiled.model;
+    };
+    /**
+     * The model a drawn diagram's check of `process` reads: its element (whether it is drawn, its
+     * steps' ids and names). The operations of `diagramTarget` each change only the process they
+     * name, so pending ones on other processes leave that element as it is and need no plan
+     * first; any other pending operation (one that adds a process or points it at a diagram, or
+     * changes a role) is planned before the check, as `model` does.
+     */
+    const modelOf = async (process: ProcessKey) => {
+      if (
+        pending?.operations.some((operation) => {
+          const target = diagramTarget(operation);
+          return target === undefined || target === process;
+        })
+      )
+        await flush();
+      planned ??= await run(undefined);
+      return planned.compiled.model;
+    };
+    const describe = async (description: ProcessDescription) => {
+      planned = await run({ description });
+      content = planned.content;
+    };
+    for (const [index, operation] of operations.entries()) {
+      const target = diagramTarget(operation);
+      const binding =
+        target === undefined
+          ? undefined
+          : content.draft?.processes.find((item) => item.process === target);
+      if (binding !== undefined) {
+        const edited = editGeneratedDescription(binding.description, operation, await model());
+        if ("field" in edited) throw new DraftRefusalError(edited, index);
+        await describe(edited);
+        continue;
+      }
+      if (target !== undefined) {
+        const refusal = drawnDiagramRefusal(operation, await modelOf(target));
+        if (refusal) throw new DraftRefusalError(refusal, index);
+      }
+      if (operation.op === "removeDeclaration" && operation.element.startsWith("role:")) {
+        const refusal = roleReferences(await model(), operation.element as RoleKey, department);
+        if (refusal) throw new DraftRefusalError(refusal, index);
+      }
+      if (operation.op === "updateRole" && operation.name !== undefined) {
+        // Lanes the interview drew show the role's name: they follow its rename.
+        const before = (await model()).elements[operation.role]?.name;
+        pending = { start: index, operations: [operation] };
+        await flush();
+        for (const binding of content.draft?.processes ?? []) {
+          const renamed =
+            before === undefined
+              ? undefined
+              : renameLaneLabels(binding.description, operation.role, before, operation.name);
+          if (renamed) await describe(renamed);
+        }
+        continue;
+      }
+      if (pending === undefined) pending = { start: index, operations: [] };
+      pending.operations.push(operation);
+    }
+    await flush();
+    return planned ?? run(undefined);
+  }
+  /** `note_open_point` and `resolve_open_point`: the draft's own open points, nothing else. */
+  private async planOpenPoints(
+    snapshot: SessionSnapshot,
+    check: () => Promise<Principal>,
+    change: { readonly notePoint: ProcessOpenPoint } | { readonly resolvePoint: string },
+    signal: AbortSignal | undefined,
+  ): Promise<PlannedInterviewDraft> {
+    const content = requireSession(snapshot).content;
+    const same = (point: InterviewSessionOpenPoint, statement: string) =>
+      point.kind === "unsupported" && point.statement === statement;
+    if ("notePoint" in change) {
+      const point = { kind: "unsupported" as const, ...change.notePoint };
+      if (content.openPoints.some((item) => same(item, point.statement)))
+        throw new DraftRefusalError({
+          field: "statement",
+          reason: "This open point is listed already",
+        });
+      const owned = new Set(
+        content.draft?.processSummaries.flatMap((summary) =>
+          summary.openPoints.map((item) => draftIntentHash(item)),
+        ) ?? [],
+      );
+      const noted = content.openPoints.filter((item) => !owned.has(draftIntentHash(item)));
+      if (noted.length >= NOTED_OPEN_POINTS)
+        throw new DraftRefusalError({
+          field: "statement",
+          reason: `At most ${NOTED_OPEN_POINTS} open points can be noted; resolve settled ones first`,
+        });
+      return this.plan(
+        withContent(snapshot, { ...content, openPoints: [...content.openPoints, point] }),
+        check,
+        undefined,
+        signal,
+      );
+    }
+    const statement = change.resolvePoint;
+    const binding = content.draft?.processes.find((item) =>
+      item.description.openPoints.some((point) => point.statement === statement),
+    );
+    if (binding !== undefined)
+      return this.plan(
+        snapshot,
+        check,
+        {
+          description: {
+            ...binding.description,
+            openPoints: binding.description.openPoints.filter(
+              (point) => point.statement !== statement,
+            ),
+          },
+        },
+        signal,
+      );
+    const index = content.openPoints.findIndex((point) => same(point, statement));
+    if (index === -1)
+      throw new DraftRefusalError({
+        field: "statement",
+        reason:
+          "No open point with exactly this statement; give it as currentDepartment.openPoints lists it (points of a failed check or replay are retired by the server)",
+      });
+    return this.plan(
+      withContent(snapshot, {
+        ...content,
+        openPoints: content.openPoints.filter((_, at) => at !== index),
+      }),
+      check,
+      undefined,
+      signal,
+    );
+  }
+  /** The check around a turn's worker waits: the live principal, then a fence probe of
+   * the turn. The publication itself (`publishTurn`) rechecks the fence and the exact login under
+   * its locks. */
+  private turnCheck(
+    actor: InterviewDraftActor,
+    department: OrgKey,
+    fence: SessionTurnFence,
+  ): () => Promise<Principal> {
+    return async () => {
+      const principal = await this.principal(actor, department, "propose");
+      await this.options.sessions.probeTurn(fence);
+      return principal;
+    };
+  }
+  /** Authenticated history publication of a turn: keeps the accepted architecture fields untouched,
+   * locks the exact login in the write transaction and advances the shared cursor once. The
+   * accepted fields come from the locked row of the publication itself; the fence probe
+   * before it only fails early and names the department for the principal check. */
+  async publishHistory(input: {
+    readonly cursor: InterviewTurnCursor;
+    readonly actor: InterviewDraftActor;
+    readonly transcript: InterviewSessionContent["transcript"];
+    readonly providerHistory: InterviewSessionContent["providerHistory"];
+    readonly signal?: AbortSignal;
+  }): Promise<void> {
+    const { cursor, actor } = input;
+    const fence = cursor.fence;
+    const probe = await this.options.sessions.probeTurn(fence);
+    await this.principal(actor, elementKey("org", probe.interview.department), "propose");
+    if (input.signal?.aborted) throw conflict("interrupted");
+    cursor.fence = await this.options.sessions.publishTurn(
+      fence,
+      (current) => ({
+        ...current,
+        transcript: input.transcript,
+        providerHistory: input.providerHistory,
+      }),
+      actor.loginSessionHash,
+    );
+  }
+
+  /** The turn loop binds here. Both sides publish through the same trusted fence cursor. */
+  async bindTurn(input: {
+    readonly cursor: InterviewTurnCursor;
+    readonly actor: InterviewDraftActor;
+    readonly locale: Locale;
+    readonly signal?: AbortSignal;
+  }): Promise<InterviewDraftHost> {
+    const { cursor, actor, locale, signal } = input;
+    const first = await this.options.sessions.probeTurn(cursor.fence);
+    const department = elementKey("org", first.interview.department);
+    await this.principal(actor, department, "propose");
+    // The last context a tool planned, under the fence it read: every publication replaces the
+    // fence, so a plan of an older content is never used.
+    let known: KnownPlan | undefined;
+    const outcome = async (change: AgentDraftChange): Promise<InterviewDraftOutcome> => {
+      try {
+        await this.mutate(cursor, actor, change, signal, known);
+        return { ok: true };
+      } catch (error) {
+        if (error instanceof CompilePoolError) return { ok: false, code: "service_unavailable" };
+        if (error instanceof DraftRefusalError)
+          return {
+            ok: false,
+            refused: error.refusal,
+            ...("batch" in change && !change.single && error.index !== undefined
+              ? { index: error.index }
+              : {}),
+          };
+        if (error instanceof ApiProblem) {
+          if (error.code === "invalid_edit") {
+            const details = error.details;
+            if (typeof details === "object" && details !== null) {
+              const failure = EditFailureSchema.safeParse({
+                reason: Reflect.get(details, "reason"),
+                params: Reflect.get(details, "params"),
+              });
+              const index = Reflect.get(details, "batchIndex");
+              if (failure.success)
+                return {
+                  ok: false,
+                  failure: failure.data,
+                  ...("batch" in change && !change.single && typeof index === "number"
+                    ? { index }
+                    : {}),
+                };
+            }
+          }
+          if (
+            error.code === "compile_errors" ||
+            error.code === "ref_changed" ||
+            error.code === "forbidden" ||
+            error.code === "service_unavailable" ||
+            error.code === "payload_too_large" ||
+            error.code === "conflict"
+          )
+            return { ok: false, code: error.code };
+        }
+        throw error;
+      }
+    };
+    return {
+      department,
+      locale,
+      authorize: async () => {
+        try {
+          await this.principal(actor, department, "propose");
+          await this.options.sessions.probeTurn(cursor.fence);
+          return !signal?.aborted;
+        } catch {
+          return false;
+        }
+      },
+      snapshot: async () => {
+        const fence = cursor.fence;
+        const snapshot = await this.options.sessions.readTurn(fence);
+        const check = this.turnCheck(actor, department, fence);
+        const planned = await this.plan(snapshot, check, undefined, signal);
+        known = { fence, planned };
+        return { files: planned.files, compiled: { ref: "interview", result: planned.compiled } };
+      },
+      // A single operation takes the batch's path too, so diagrams stay consistent.
+      applyOperation: (operation) => outcome({ batch: [operation], single: true }),
+      applyOperations: (operations) => outcome({ batch: operations }),
+      setProcess: (description) => outcome({ description }),
+      drawProcessDiagram: (process) => outcome({ diagram: process }),
+      noteOpenPoint: (point) => outcome({ notePoint: point }),
+      resolveOpenPoint: (statement) => outcome({ resolvePoint: statement }),
+    };
+  }
+  /** Real pinned-main replay for the durable claim/finish coordinator of the session lifecycle. */
+  replan(actor: InterviewDraftActor, writer: SessionWriter): InterviewReplan {
+    return async (input, signal) => {
+      const department = elementKey("org", input.department.slice(4));
+      const check = async () => {
+        const principal = await this.principal(actor, department, "propose");
+        const snapshot = await this.options.sessions.checkWriter(
+          input.interviewId,
+          actor.userId,
+          writer,
+        );
+        const row = requireSession(snapshot);
+        if (
+          row.replanState !== "replanning" ||
+          row.revision !== input.revision ||
+          row.generation !== input.generation ||
+          row.candidateMainCommit !== input.candidateMainCommit ||
+          snapshot.interview.department !== department.slice(4)
+        )
+          throw conflict("replan_changed");
+        return principal;
+      };
+      try {
+        await check();
+        const snapshot = await this.options.sessions.readForWriter(
+          input.interviewId,
+          actor.userId,
+          writer,
+        );
+        const current = requireSession(snapshot);
+        if (
+          current.originalBaseCommit !== input.originalBaseCommit ||
+          current.acceptedBaseCommit !== input.acceptedBaseCommit ||
+          draftIntentHash(current.content) !== draftIntentHash(input.content)
+        )
+          throw conflict("replan_changed");
+        const planned = await this.plan(
+          snapshot,
+          check,
+          undefined,
+          signal,
+          input.candidateMainCommit,
+        );
+        await check();
+        return { ok: true, content: planned.content };
+      } catch (error) {
+        const issues: InterviewSessionOpenPoint[] = [];
+        if (
+          error instanceof ApiProblem &&
+          error.code === "invalid_edit" &&
+          typeof error.details === "object" &&
+          error.details !== null
+        ) {
+          const failure = EditFailureSchema.safeParse({
+            reason: Reflect.get(error.details, "reason"),
+            params: Reflect.get(error.details, "params"),
+          });
+          const index = Reflect.get(error.details, "index");
+          if (
+            failure.success &&
+            typeof index === "number" &&
+            Number.isSafeInteger(index) &&
+            index >= 0
+          )
+            issues.push({ kind: "planner", operationIndex: index, reason: failure.data.reason });
+        }
+        if (issues.length === 0)
+          issues.push({
+            kind: "replan",
+            reason: signal.aborted
+              ? "interrupted"
+              : error instanceof ApiProblem
+                ? error.code
+                : "unavailable",
+          });
+        return { ok: false, issues };
+      }
+    };
+  }
+}

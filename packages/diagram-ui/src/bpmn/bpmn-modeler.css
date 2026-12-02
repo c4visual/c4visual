@@ -1,0 +1,338 @@
+/*
+ * BpmnModelerView: what the modeler adds to bpmn-view.css, with the design tokens only (process
+ * editor designs, "bpmn-js tools in the tokens" in docs/design/README.md). bpmn-js keeps its layout
+ * and icons; the colours come from the tokens, so the `.dark` class switches them live. The
+ * palette, context pad, popup menus, element search, hover tooltips, lasso and the drag markers
+ * read diagram-js's own variables, which are mapped below; the cards and direct editing get
+ * rules of their own. bpmn-js sets element colours and the label editor's box as inline styles,
+ * so those rules need !important.
+ */
+/* biome-ignore-all lint/complexity/noImportantStyles: bpmn-js colours elements with inline styles */
+
+/*
+ * diagram-js's variables (diagram-js.css declares them on `.djs-parent`, the canvas container
+ * that also holds the palette, context pad, popup menus and tooltips). Every colour variable
+ * there is mapped; test/bpmn-theme.test.ts fails on one left out. Red stays for errors: delete
+ * and "drop not allowed" are neutral (`track` for the target).
+ */
+.c4v-bpmn.c4v-bpmn-modeler .djs-parent {
+  --button-border-radius: 4px;
+  --input-border-radius: 8px;
+  --surface-border-radius: 8px;
+
+  --canvas-fill-color: var(--c4v-surface);
+  --accent-color: var(--c4v-accent-line);
+
+  --bendpoint-fill-color: var(--c4v-accent-line);
+  --bendpoint-stroke-color: var(--c4v-surface);
+
+  --context-pad-entry-background-color: transparent;
+  --context-pad-entry-hover-background-color: var(--c4v-accent-tint);
+
+  --element-dragger-color: var(--c4v-accent-line);
+  --element-selected-outline-stroke-color: var(--c4v-accent-line);
+  --element-selected-outline-secondary-stroke-color: var(--c4v-accent-line);
+
+  --lasso-fill-color: var(--c4v-accent-tint);
+  --lasso-stroke-color: var(--c4v-accent-line);
+
+  --palette-entry-color: var(--c4v-text-2);
+  --palette-entry-hover-color: var(--c4v-accent);
+  --palette-entry-selected-color: var(--c4v-accent);
+  --palette-separator-color: var(--c4v-border);
+  --palette-toggle-hover-background-color: var(--c4v-accent-tint);
+  --palette-background-color: var(--c4v-surface);
+  --palette-border-color: var(--c4v-border-control);
+
+  --popup-font-family: var(--c4v-font-sans);
+  --popup-font-size: 13px;
+  --popup-secondary-font-size: 12px;
+  --popup-header-entry-selected-color: var(--c4v-accent);
+  --popup-header-font-weight: 600;
+  --popup-header-group-divider-color: var(--c4v-border);
+  --popup-background-color: var(--c4v-surface);
+  --popup-border-color: var(--c4v-border-control);
+  --popup-shadow-color: var(--c4v-shadow);
+  --popup-scrollbar-thumb-color: var(--c4v-border-control);
+  --popup-button-background-color: var(--c4v-surface);
+  --popup-button-hover-background-color: var(--c4v-accent-tint);
+  --popup-disabled-color: var(--c4v-text-muted);
+  --popup-description-color: var(--c4v-text-muted);
+  --popup-no-results-color: var(--c4v-text-muted);
+  --popup-entry-title-color: var(--c4v-text-muted);
+  --popup-entry-selected-background-color: var(--c4v-accent-tint);
+  --popup-entry-selected-color: var(--c4v-accent);
+  --popup-search-border-color: var(--c4v-border-input);
+  --popup-search-focus-border-color: var(--c4v-accent-line);
+  --popup-search-focus-background-color: var(--c4v-surface-subtle);
+  --popup-tab-color: var(--c4v-text-muted);
+  --popup-tab-hover-color: var(--c4v-text);
+  --popup-tab-active-color: var(--c4v-text);
+  --popup-tab-active-border-color: var(--c4v-accent-line);
+  --popup-tab-strip-border-color: var(--c4v-border);
+  --popup-tab-focus-border-color: var(--c4v-accent-line);
+
+  --resizer-fill-color: var(--c4v-accent-line);
+  --resizer-stroke-color: var(--c4v-surface);
+
+  --search-font-family: var(--c4v-font-sans);
+  --search-font-size: 13px;
+  --search-container-background-color: var(--c4v-surface);
+  --search-shadow-color: var(--c4v-shadow);
+  --search-input-border-color: var(--c4v-border-input);
+  --search-input-focus-border-color: var(--c4v-accent-line);
+  --search-input-focus-background-color: var(--c4v-surface-subtle);
+  --search-result-hover-background-color: var(--c4v-accent-tint);
+  --search-result-secondary-color: var(--c4v-text-muted);
+  --search-preselected-background-color: var(--c4v-accent-tint);
+
+  --shape-attach-allowed-stroke-color: var(--c4v-accent-line);
+  --shape-connect-allowed-fill-color: var(--c4v-accent-tint);
+  --shape-drop-allowed-fill-color: var(--c4v-accent-tint);
+  --shape-drop-not-allowed-fill-color: var(--c4v-track);
+  --shape-resize-preview-stroke-color: var(--c4v-accent-line);
+
+  --snap-line-stroke-color: color-mix(in srgb, var(--c4v-accent-line) 40%, transparent);
+
+  --space-tool-crosshair-stroke-color: var(--c4v-accent-line);
+
+  --tooltip-error-background-color: var(--c4v-error-bg);
+  --tooltip-error-border-color: var(--c4v-error-line);
+  --tooltip-error-color: var(--c4v-error-text);
+
+  --hover-tooltip-font-family: var(--c4v-font-sans);
+  --hover-tooltip-font-size: 12px;
+  --hover-tooltip-secondary-font-size: 12px;
+  --hover-tooltip-background-color: var(--c4v-surface);
+  --hover-tooltip-color: var(--c4v-text);
+  --hover-tooltip-shadow-color: var(--c4v-shadow);
+  --palette-tooltip-shortcut-background-color: var(--c4v-surface);
+}
+
+/*
+ * Palette: a `surface` card with 1px `border-control`, radius 8 (background and border from the
+ * variables above), at bpmn-js's position with its entry size and icons. Hover and the active
+ * tool are `accent-tint` / `accent`.
+ */
+.c4v-bpmn.c4v-bpmn-modeler .djs-palette .entry,
+.c4v-bpmn.c4v-bpmn-modeler .djs-palette .djs-palette-toggle {
+  border-radius: 6px;
+}
+
+.c4v-bpmn.c4v-bpmn-modeler .djs-palette .entry:hover,
+.c4v-bpmn.c4v-bpmn-modeler .djs-palette .highlighted-entry {
+  background-color: var(--c4v-accent-tint);
+}
+
+.c4v-bpmn.c4v-bpmn-modeler .djs-palette .entry:focus-visible,
+.c4v-bpmn.c4v-bpmn-modeler .djs-context-pad .entry:focus-visible {
+  outline: 2px solid var(--c4v-accent-line);
+  outline-offset: -2px;
+}
+
+/* The palette tooltip: a light card with the shortcut in the kbd style (Plex Mono 12px). */
+.c4v-bpmn.c4v-bpmn-modeler .djs-hover-tooltip {
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--c4v-border-control);
+  line-height: 16px;
+  box-shadow: 0 2px 8px var(--c4v-shadow);
+}
+
+.c4v-bpmn.c4v-bpmn-modeler .djs-palette-tooltip-shortcut {
+  padding: 0 5px;
+  border: 1px solid var(--c4v-border-control);
+  color: var(--c4v-text);
+  font-family: var(--c4v-font-mono);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+/*
+ * Context pad: one `surface` card around the entries (1px `border-control`, radius 8, the menu
+ * shadow); entries without a frame of their own, icons `text-2`, hover in the accent colours.
+ * Delete is not red. The pad keeps bpmn-js's z-index (the watermark paints above it, see the
+ * end of this file).
+ */
+.c4v-bpmn.c4v-bpmn-modeler .djs-context-pad.open {
+  padding: 4px 2px 2px 4px;
+  border: 1px solid var(--c4v-border-control);
+  border-radius: 8px;
+  background-color: var(--c4v-surface);
+  box-shadow: 0 2px 8px var(--c4v-shadow);
+}
+
+.c4v-bpmn.c4v-bpmn-modeler .djs-context-pad .entry {
+  border-radius: 4px;
+  box-shadow: none;
+  color: var(--c4v-text-2);
+}
+
+.c4v-bpmn.c4v-bpmn-modeler .djs-context-pad .entry:hover {
+  color: var(--c4v-accent);
+}
+
+/*
+ * Popup menus ("Ändern in"): a card like the command palette, the top bar's search field, the
+ * hovered or chosen entry in the accent colours. bpmn-js's default replace menu names no groups and
+ * sets no placeholder, as the process editor designs show it; the label style below is for a menu
+ * that has group headings.
+ */
+.c4v-bpmn.c4v-bpmn-modeler .djs-popup {
+  padding: 6px;
+  border-radius: 8px;
+  color: var(--c4v-text);
+  box-shadow: 0 2px 8px var(--c4v-shadow);
+}
+
+.c4v-bpmn.c4v-bpmn-modeler .djs-popup-header,
+.c4v-bpmn.c4v-bpmn-modeler .djs-popup-breadcrumbs,
+.c4v-bpmn.c4v-bpmn-modeler .djs-popup-search {
+  margin: 0 0 6px;
+}
+
+.c4v-bpmn.c4v-bpmn-modeler .djs-popup-search input,
+.c4v-bpmn.c4v-bpmn-modeler .djs-search-input input {
+  min-height: 32px;
+  border-color: var(--c4v-border-input);
+  background-color: var(--c4v-surface-subtle);
+  color: var(--c4v-text);
+  font-family: var(--c4v-font-sans);
+  font-size: 13px;
+}
+
+.c4v-bpmn.c4v-bpmn-modeler .djs-popup-search input::placeholder,
+.c4v-bpmn.c4v-bpmn-modeler .djs-search-input input::placeholder {
+  color: var(--c4v-text-muted);
+}
+
+.c4v-bpmn.c4v-bpmn-modeler .djs-popup-search-icon,
+.c4v-bpmn.c4v-bpmn-modeler .djs-search-input svg {
+  top: 9px;
+}
+
+.c4v-bpmn.c4v-bpmn-modeler .djs-popup-search-icon path,
+.c4v-bpmn.c4v-bpmn-modeler .djs-search-input svg path {
+  fill: var(--c4v-text-muted);
+}
+
+.c4v-bpmn.c4v-bpmn-modeler .djs-popup-results {
+  margin: 0;
+  padding-right: 0;
+}
+
+.c4v-bpmn.c4v-bpmn-modeler .djs-popup-body .entry {
+  box-sizing: border-box;
+  align-items: center;
+  min-height: 32px;
+  padding: 6px 8px;
+  border-radius: 6px;
+}
+
+.c4v-bpmn.c4v-bpmn-modeler .djs-popup-body .entry-header {
+  padding: 4px 8px 2px;
+  color: var(--c4v-text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.c4v-bpmn.c4v-bpmn-modeler .djs-popup-header .entry:hover {
+  background-color: var(--c4v-accent-tint);
+}
+
+.c4v-bpmn.c4v-bpmn-modeler .djs-popup-no-results {
+  padding: 6px 8px;
+}
+
+/* The element search (Ctrl+F): the same card and search field. */
+.c4v-bpmn.c4v-bpmn-modeler .djs-search-container {
+  border: 1px solid var(--c4v-border-control);
+  background-color: var(--c4v-surface);
+  color: var(--c4v-text);
+}
+
+.c4v-bpmn.c4v-bpmn-modeler .djs-search-results {
+  border-radius: 0 0 8px 8px;
+}
+
+/* Error tooltips keep the error colours (variables above): they report errors. */
+.c4v-bpmn.c4v-bpmn-modeler .djs-tooltip-error {
+  font-family: var(--c4v-font-sans);
+}
+
+/*
+ * Direct editing of a name: a field on `surface` with the 2px `accent` outline, Plex Sans 12px
+ * (the renderer's text style). diagram-js-direct-editing writes background and border inline.
+ */
+.c4v-bpmn.c4v-bpmn-modeler .djs-direct-editing-parent {
+  border-color: transparent !important;
+  border-radius: 2px;
+  background-color: var(--c4v-surface) !important;
+  outline: 2px solid var(--c4v-accent-line) !important;
+  color: var(--c4v-text);
+}
+
+.c4v-bpmn.c4v-bpmn-modeler .djs-direct-editing-content {
+  caret-color: var(--c4v-text);
+}
+
+.c4v-bpmn.c4v-bpmn-modeler .djs-direct-editing-resize-handle {
+  border-right-color: var(--c4v-border-control) !important;
+  border-bottom-color: var(--c4v-border-control) !important;
+}
+
+/*
+ * Lasso and space tool: `accent-tint` with a solid 1px `accent` line, no dashes (dashes carry a
+ * meaning on the canvas). The resize and space-tool frames look the same.
+ */
+.c4v-bpmn.c4v-bpmn-modeler .djs-lasso-overlay,
+.c4v-bpmn.c4v-bpmn-modeler .djs-resize-overlay {
+  fill: var(--c4v-accent-tint);
+  fill-opacity: 0.5;
+  stroke: var(--c4v-accent-line);
+  stroke-width: 1px;
+  stroke-dasharray: none;
+}
+
+.c4v-bpmn.c4v-bpmn-modeler .djs-crosshair {
+  stroke: var(--c4v-accent-line);
+  stroke-dasharray: none;
+}
+
+/*
+ * Drop and connect targets: allowed in `accent-tint`, not allowed in `track` (never red), also on
+ * lanes and on tasks with a finding, whose fills (bpmn-view.css) would otherwise win.
+ */
+.c4v-bpmn.c4v-bpmn-modeler .djs-shape.new-parent > .djs-visual > :first-child,
+.c4v-bpmn.c4v-bpmn-modeler .djs-shape.connect-ok > .djs-visual > :first-child {
+  fill: var(--c4v-accent-tint) !important;
+}
+
+.c4v-bpmn.c4v-bpmn-modeler .djs-shape.drop-not-ok > .djs-visual > :first-child,
+.c4v-bpmn.c4v-bpmn-modeler .djs-shape.connect-not-ok > .djs-visual > :first-child {
+  fill: var(--c4v-track) !important;
+}
+
+/*
+ * The selected elements get the 2px accent line (process editor designs), like BpmnView's
+ * highlight; bpmn-js's own selection outline stays hidden (bpmn-view.css). Labels keep their text
+ * unstroked.
+ */
+.c4v-bpmn.c4v-bpmn-modeler .djs-shape.selected > .djs-visual > :first-child:not(text),
+.c4v-bpmn.c4v-bpmn-modeler .djs-connection.selected > .djs-visual > path {
+  stroke: var(--c4v-accent-line) !important;
+  stroke-width: 2px !important;
+}
+
+/*
+ * The bpmn.io watermark stays uncovered (bpmn.io license, ADR-0014). The modeler's popup menus
+ * (`.djs-popup`, z-index 200) and hover tooltips (`.djs-hover-tooltip`, z-index 1000) are fixed
+ * and can open over the bottom-right corner; they share the watermark's stacking context, so the
+ * watermark goes above them. Only its stacking changes (over bpmn-js's inline z-index 100, hence
+ * `!important`), never its look or place.
+ */
+.c4v-bpmn.c4v-bpmn-modeler .bjs-powered-by {
+  z-index: 1001 !important;
+}

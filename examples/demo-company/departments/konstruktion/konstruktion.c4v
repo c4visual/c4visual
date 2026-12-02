@@ -1,0 +1,128 @@
+department konstruktion "Entwicklung und Konstruktion" {
+  description "Baureihenentwicklung, Variantenkonstruktion, Motor- und Elektronikentwicklung, technische Dokumentation"
+  partOf geschaeftsfuehrung
+  sites stammwerk
+
+  role konstruktionsleitung "Entwicklungsleitung" {
+    count 1
+    uses plm, cad
+  }
+  role konstrukteur_mechanik "Konstrukteur/in Mechanik" {
+    count 22
+    uses cad, plm
+  }
+  role konstrukteur_elektrik "Konstrukteur/in Elektrik" {
+    count 7
+    uses ecad, plm
+  }
+  role technische_redaktion "Technische Redaktion" {
+    count 2
+    uses redaktion, plm, ersatzteilkatalog
+  }
+
+  process variantenkonstruktion "Neue Variante konstruieren und in den Baukasten aufnehmen" {
+    category core
+    bpmn "processes/variantenkonstruktion.bpmn"
+    capabilities produktentwicklung, elektrokonstruktion
+
+    lane Lane_Mechanik { role konstrukteur_mechanik }
+    lane Lane_Elektrik { role konstrukteur_elektrik }
+    lane Lane_Leitung { role konstruktionsleitung }
+
+    step Task_Struktur {
+      system plm
+      reads kundenauftrag
+      writes stueckliste.konstruktion
+      via erp_plm_auftrag
+    }
+    step Task_Konstruieren {
+      system cad
+      reads stueckliste.konstruktion
+      writes stueckliste.konstruktion
+      via cad_plm
+    }
+    step Task_Schaltplan {
+      system ecad
+      reads stueckliste.konstruktion
+      writes stueckliste.konstruktion
+      via ecad_plm
+    }
+    step Task_Einchecken {
+      system plm
+      reads stueckliste.konstruktion
+      writes material.konstruktion
+      via ecad_plm
+    }
+    step Task_Pruefen {
+      system plm
+      reads stueckliste.konstruktion
+    }
+    step Task_Freigeben {
+      system plm
+      reads stueckliste.konstruktion, material.konstruktion
+      via plm_erp_freigabe
+    }
+  }
+
+  process aenderungswesen "Konstruktionsänderung durchführen" {
+    category core
+    capabilities aenderungswesen
+
+    step antrag "Änderungsantrag stellen" {
+      system plm
+      writes aenderungsantrag
+      role konstrukteur_mechanik
+    }
+    step bewerten "Auswirkungen auf offene Aufträge und Kanban-Bestände bewerten" {
+      system erp.pps
+      reads aenderungsantrag
+      via plm_erp_freigabe
+      role arbeitsvorbereitung.disponent
+    }
+    step aendern "Änderung konstruieren" {
+      system cad
+      reads stueckliste.konstruktion
+      writes stueckliste.konstruktion
+      role konstrukteur_mechanik
+    }
+    step freigeben "Änderung freigeben" {
+      system plm
+      reads stueckliste.konstruktion
+      writes stueckliste.konstruktion
+      via cad_plm, plm_erp_freigabe
+      role konstruktionsleitung
+    }
+    step nachziehen "Fertigungsstückliste anpassen" {
+      system erp.pps
+      reads stueckliste.konstruktion
+      writes stueckliste.fertigung
+      role arbeitsvorbereitung.arbeitsplaner
+    }
+  }
+
+  process technische_dokumentation "Betriebsanleitung und Ersatzteilliste erstellen" {
+    category support
+    capabilities technische_dokumentation
+
+    step struktur "Baureihenstruktur übernehmen" {
+      system redaktion
+      reads stueckliste.konstruktion
+      via plm_redaktion
+      role technische_redaktion
+    }
+    step schreiben "Betriebsanleitung schreiben und übersetzen lassen" {
+      system redaktion
+      role technische_redaktion
+    }
+    step ersatzteilliste "Ersatzteilliste veröffentlichen" {
+      system ersatzteilkatalog
+      reads stueckliste
+      via redaktion_etk
+      role technische_redaktion
+    }
+    step ablegen "Dokumentation archivieren" {
+      system dms
+      role technische_redaktion
+    }
+  }
+}

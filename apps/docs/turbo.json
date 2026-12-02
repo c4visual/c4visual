@@ -1,0 +1,27 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      "env": ["C4V_DOCS_BASE"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/docs/**",
+        "$TURBO_ROOT$/packages/dsl/src/generated/c4visual.tmLanguage.json",
+        "$TURBO_ROOT$/apps/web/public/favicon.svg",
+        "$TURBO_ROOT$/apps/server/src/web/help.ts",
+        "$TURBO_ROOT$/apps/web/vite-plugins/font-license-guard.ts",
+        "$TURBO_ROOT$/apps/web/vite-plugins/same-origin-fonts.ts",
+        "$TURBO_ROOT$/scripts/embedded-licenses.mjs"
+      ],
+      "outputs": ["dist/**"]
+    },
+    "typecheck": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/apps/web/vite-plugins/font-license-guard.ts",
+        "$TURBO_ROOT$/apps/web/vite-plugins/same-origin-fonts.ts"
+      ]
+    }
+  }
+}

@@ -1,0 +1,39 @@
+// The sales department: its roles, the systems they use, its own tools and its processes.
+
+department sales "Sales" {
+  sites kassel
+
+  role inside_sales "Inside sales" {
+    count 4
+    uses crm, erp.sales, discounts
+  }
+
+  // An Excel list that IT does not run: declared local, so an Expert can review it.
+  local system discounts "Discounts.xlsx" {
+    category spreadsheet
+  }
+
+  // A process with BPMN: steps name BPMN task ids, the names come from the diagram.
+  process q2o "Quote-to-Order" {
+    category core
+    bpmn "processes/quote-to-order.bpmn"
+
+    step Task_Quote {
+      system crm
+      reads customer
+      writes quote
+      role inside_sales
+    }
+    step Task_Credit {
+      system erp.sales
+      reads customer
+      role inside_sales
+    }
+    step Task_Order {
+      system erp.sales
+      reads quote, customer
+      writes sales_order
+      role inside_sales
+    }
+  }
+}

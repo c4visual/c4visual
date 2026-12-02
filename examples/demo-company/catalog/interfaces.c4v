@@ -1,0 +1,580 @@
+// Interfaces between systems and to external actors. Shop-floor interfaces are in ot.c4v.
+
+// Marketing, Vertrieb und Angebotswesen
+
+interface website_ma_lead website -> marketing_automation "Kontaktformulare" {
+  protocol rest
+  format json
+  trigger event
+  carries lead
+  owner marketing
+}
+
+interface ma_crm_lead marketing_automation -> crm "Vertriebsreife Leads" {
+  protocol rest
+  format json
+  trigger event
+  carries lead
+  owner it
+}
+
+interface crm_ma_kontakte crm -> marketing_automation "Kontakte für Kampagnen" {
+  protocol rest
+  format json
+  trigger schedule "nächtlich"
+  carries kunde.kontakt
+  owner it
+}
+
+interface ma_bi_lead marketing_automation -> bi "Kampagnenkennzahlen" {
+  protocol rest
+  format json
+  trigger schedule "wöchentlich"
+  carries lead
+  owner controlling
+}
+
+interface crm_erp_kunde crm -> erp "Kundenkontaktdaten" {
+  protocol rest
+  format json
+  trigger event
+  carries kunde.kontakt
+  owner it
+}
+
+interface erp_crm_kunde erp -> crm "Kaufmännische Kundendaten" {
+  protocol rest
+  format json
+  trigger schedule "nächtlich"
+  carries kunde.kaufmaennisch
+  owner it
+}
+
+interface crm_cpq_anfrage crm -> cpq "Anfragen und Kundendaten" {
+  protocol rest
+  format json
+  trigger event
+  carries anfrage, kunde.kontakt
+  owner it
+}
+
+interface cpq_crm_angebot cpq -> crm "Angebotsstatus" {
+  description "Angebotsnummer, Wert und Status für die Verkaufschance; das Angebot selbst bleibt im Konfigurator"
+  protocol rest
+  format json
+  trigger event
+  carries angebot
+  owner it
+}
+
+interface cpq_erp_angebot cpq -> erp "Angebote für die Auftragsanlage" {
+  description "Typenschlüssel, Positionen und Preise des angenommenen Angebots"
+  protocol rest
+  format json
+  trigger event
+  carries angebot
+  owner it
+}
+
+interface erp_cpq_preise erp -> cpq "Preise und Vorkalkulation" {
+  protocol rest
+  format json
+  trigger schedule "nächtlich"
+  carries preis, vorkalkulation, material.vertrieb
+  owner it
+}
+
+interface crm_bi crm -> bi "Vertriebspipeline" {
+  protocol db
+  trigger schedule "nächtlich"
+  carries verkaufschance
+  owner controlling
+}
+
+interface erp_projekt_auftrag erp -> projektplanung "Aufträge und Fertigungstermine" {
+  protocol rest
+  format json
+  trigger event
+  carries kundenauftrag, fertigungsauftrag
+  owner it
+}
+
+interface erp_kunde_rechnung erp -> kunde "Ausgangsrechnungen (E-Rechnung)" {
+  protocol email
+  format xml
+  trigger event
+  carries rechnung
+  owner auftragsabwicklung
+}
+
+// Entwicklung und Arbeitsvorbereitung
+
+interface plm_erp_freigabe plm -> erp "Material- und Stücklistenfreigabe" {
+  description "Bei Freigabe im PLM werden Material, Baukastenstückliste und Änderungsstand ins ERP übertragen"
+  protocol file
+  format xml
+  trigger event
+  carries material.konstruktion, stueckliste.konstruktion, aenderungsantrag
+  owner it
+}
+
+// Bidirectional: check-in/check-out between CAD and PLM.
+interface cad_plm cad <-> plm "CAD-Integration" {
+  description "Check-in und Check-out von Modellen, Zeichnungen und Strukturen"
+  protocol other
+  trigger ondemand
+  carries stueckliste.konstruktion
+  owner konstruktion
+}
+
+interface ecad_plm ecad <-> plm "E-CAD-Integration" {
+  protocol other
+  trigger ondemand
+  carries stueckliste.konstruktion
+  owner konstruktion
+}
+
+interface erp_plm_auftrag erp -> plm "Auftragsvarianten" {
+  description "Typenschlüssel der Aufträge, deren Variante noch nicht im Baukasten steht"
+  protocol rest
+  format json
+  trigger event
+  carries kundenauftrag
+  owner it
+}
+
+interface plm_redaktion plm -> redaktion "Strukturen und Zeichnungen" {
+  protocol file
+  format xml
+  trigger ondemand
+  carries stueckliste.konstruktion
+  owner konstruktion
+}
+
+interface redaktion_etk redaktion -> ersatzteilkatalog "Ersatzteilkataloge" {
+  protocol file
+  format xml
+  trigger ondemand
+  carries stueckliste.konstruktion
+  owner service
+}
+
+interface erp_etk_material erp -> ersatzteilkatalog "Ersatzteilnummern und Preise" {
+  protocol rest
+  format json
+  trigger schedule "nächtlich"
+  carries material.vertrieb, preis
+  owner it
+}
+
+interface erp_cam_arbeitsplan erp -> nc_cam "Arbeitspläne und Rohteile" {
+  protocol file
+  format xml
+  trigger event
+  carries arbeitsplan, material
+  owner arbeitsvorbereitung
+}
+
+interface cam_dnc nc_cam <-> dnc "NC-Programme" {
+  protocol file
+  trigger event
+  carries nc_programm
+  owner arbeitsvorbereitung
+}
+
+// Teilefertigung, Montage und Qualität
+
+interface erp_mes_fa erp -> mes "Fertigungsaufträge" {
+  protocol rest
+  format json
+  trigger schedule "alle 10 Minuten"
+  carries fertigungsauftrag, material, arbeitsplan, stueckliste.fertigung
+  owner it
+}
+
+interface erp_mes_stamm erp -> mes "Arbeitsplätze und Kapazitäten" {
+  protocol rest
+  format json
+  trigger schedule "nächtlich"
+  carries arbeitsplatz
+  owner it
+}
+
+interface mes_erp_rm mes -> erp "Rückmeldungen" {
+  protocol rest
+  format json
+  trigger event
+  carries rueckmeldung
+  owner it
+}
+
+interface erp_leitstand_fa erp -> leitstand "Montageaufträge" {
+  protocol file
+  format xml
+  trigger schedule "stündlich"
+  carries fertigungsauftrag, material, arbeitsplan, stueckliste.fertigung, arbeitsplatz
+  owner it
+}
+
+interface leitstand_erp_rm leitstand -> erp "Montagerückmeldungen" {
+  protocol file
+  format xml
+  trigger schedule "stündlich"
+  carries rueckmeldung
+  owner it
+}
+
+// The assembly plant's ERP receives the item master every night; its assembly orders do not
+// arrive by any interface (see the processes o2c and montage).
+interface erp_montage_material erp -> erp_montage "Materialstamm für das Montagewerk" {
+  protocol file
+  format csv
+  trigger schedule "nächtlich"
+  carries material
+  owner it
+}
+
+interface werkzeug_mes werkzeugverwaltung -> mes "Werkzeugdaten" {
+  protocol rest
+  format json
+  trigger event
+  carries werkzeug
+  owner produktion
+}
+
+interface werkzeug_dnc werkzeugverwaltung -> dnc "Werkzeugkorrekturen" {
+  protocol file
+  format csv
+  trigger event
+  carries werkzeug
+  owner produktion
+}
+
+interface pruefstand_qms pruefstand -> qms "Prüfprotokolle" {
+  protocol file
+  format pdf
+  trigger event
+  carries pruefprotokoll
+  owner qualitaet
+}
+
+interface pruefstand_dms pruefstand -> dms "Archivierung der Prüfprotokolle" {
+  protocol file
+  format pdf
+  trigger event
+  carries pruefprotokoll
+  owner it
+}
+
+interface qms_wms qms -> wms "Sperr- und Freigabestatus" {
+  protocol rest
+  format json
+  trigger event
+  carries pruefbefund, reklamation
+  owner qualitaet
+}
+
+interface qms_fsm_reklamation qms -> fsm "Reklamationen für den Service" {
+  protocol rest
+  format json
+  trigger event
+  carries reklamation
+  owner qualitaet
+}
+
+// Einkauf, Lager, Versand und Export
+
+interface erp_wms erp -> wms "Lageraufträge" {
+  protocol db
+  trigger event
+  carries kundenauftrag, bestellung, fertigungsauftrag, material
+  owner it
+}
+
+interface wms_erp wms -> erp "Warenbewegungen" {
+  protocol db
+  trigger event
+  carries lieferschein, wareneingang
+  owner it
+}
+
+interface erp_lieferantenportal erp -> lieferantenportal "Anfragen und Bestellungen" {
+  protocol rest
+  format json
+  trigger event
+  carries lieferantenanfrage, bestellung, lieferant
+  owner einkauf
+}
+
+// EDI with suppliers, modeled as two hops: the converter is a step of its own.
+interface erp_edi_bestellung erp -> edi "Bestellungen" {
+  protocol file
+  format xml
+  trigger event
+  carries bestellung
+  owner it
+}
+
+interface edi_lieferant_bestellung edi -> lieferant "Bestellungen (EDIFACT ORDERS)" {
+  protocol as2
+  format edifact
+  trigger event
+  carries bestellung
+  owner it
+}
+
+interface lieferant_edi_ab lieferant -> edi "Auftragsbestätigungen (EDIFACT ORDRSP)" {
+  protocol as2
+  format edifact
+  trigger event
+  carries auftragsbestaetigung_lieferant
+  owner it
+}
+
+interface edi_erp_ab edi -> erp "Auftragsbestätigungen" {
+  protocol file
+  format xml
+  trigger event
+  carries auftragsbestaetigung_lieferant
+  owner it
+}
+
+// EDI with customers, modeled as one logical interface through a middleware.
+interface erp_kunde_lieferavis erp -> kunde "Lieferavis (EDIFACT DESADV)" {
+  middleware edi
+  protocol as2
+  format edifact
+  trigger event
+  carries lieferschein
+  owner it
+}
+
+interface wms_spedition wms -> speditionsportal "Versandaufträge" {
+  protocol rest
+  format json
+  trigger event
+  carries lieferschein
+  owner logistik
+}
+
+interface erp_zoll_material erp -> zollsoftware "Außenhandelsdaten" {
+  protocol file
+  format csv
+  trigger schedule "nächtlich"
+  carries material.zoll
+  owner versand_export
+}
+
+interface zoll_behoerde zollsoftware -> zollbehoerde "Ausfuhranmeldung" {
+  protocol other
+  format xml
+  trigger event
+  carries ausfuhranmeldung
+  owner versand_export
+}
+
+interface zoll_dms zollsoftware -> dms "Ausgangsvermerke" {
+  protocol file
+  format pdf
+  trigger event
+  carries ausfuhranmeldung
+  owner it
+}
+
+// Finanzen, Controlling und Personal
+
+interface erp_dms_belege erp -> dms "Belegarchivierung" {
+  protocol file
+  format pdf
+  trigger event
+  carries rechnung, bestellung, lieferant
+  owner it
+}
+
+interface lieferant_erechnung lieferant -> erechnung "Eingangsrechnungen" {
+  protocol email
+  format xml
+  trigger event
+  carries eingangsrechnung
+  owner finanzen
+}
+
+interface erechnung_erp erechnung -> erp "Geprüfte Eingangsrechnungen" {
+  protocol rest
+  format xml
+  trigger event
+  carries eingangsrechnung
+  owner it
+}
+
+interface erp_banking erp -> banking "Zahlungsaufträge" {
+  protocol file
+  format xml
+  trigger event
+  carries zahlung
+  owner finanzen
+}
+
+interface banking_bank banking -> hausbank "Zahlungsaufträge an die Bank" {
+  protocol other
+  format xml
+  trigger event
+  carries zahlung
+  owner finanzen
+}
+
+interface bank_banking hausbank -> banking "Kontoauszüge" {
+  protocol other
+  format xml
+  trigger schedule "täglich"
+  carries zahlungseingang
+  owner finanzen
+}
+
+interface banking_erp banking -> erp "Kontoauszüge zum Ausgleich" {
+  protocol file
+  format xml
+  trigger schedule "täglich"
+  carries zahlungseingang
+  owner finanzen
+}
+
+interface erp_bi erp -> bi "Bewegungs- und Finanzdaten" {
+  protocol db
+  trigger schedule "nächtlich"
+  carries kundenauftrag, fertigungsauftrag, bestellung, rechnung, abschlussbuchung, kostenstelle, sachkonto
+  carries lieferschein, wareneingang, rueckmeldung, lagerbestand, offene_posten
+  carries material, lieferant
+  owner controlling
+}
+
+interface bewerber_hr bewerbermanagement -> hr "Eingestellte Bewerber" {
+  protocol rest
+  format json
+  trigger event
+  carries bewerbung
+  owner personal
+}
+
+interface hr_lohn hr -> lohn "Personalstammdaten" {
+  protocol file
+  format csv
+  trigger schedule "monatlich"
+  carries mitarbeiter.stamm
+  owner personal
+}
+
+interface hr_zeit hr -> zeiterfassung "Mitarbeitende und Zeitmodelle" {
+  protocol rest
+  format json
+  trigger event
+  carries mitarbeiter.stamm
+  owner personal
+}
+
+interface zeit_lohn zeiterfassung -> lohn "Zeitbuchungen" {
+  protocol file
+  format csv
+  trigger schedule "monatlich"
+  carries zeitbuchung
+  owner personal
+}
+
+interface lohn_erp lohn -> erp "Buchungen der Entgeltabrechnung" {
+  protocol file
+  format csv
+  trigger schedule "monatlich"
+  carries abrechnung
+  owner finanzen
+}
+
+interface erp_hr_kostenstellen erp -> hr "Kostenstellen" {
+  protocol rest
+  format json
+  trigger schedule "nächtlich"
+  carries kostenstelle
+  owner it
+}
+
+interface hr_iam hr -> iam "Ein- und Austritte" {
+  protocol rest
+  format json
+  trigger event
+  carries mitarbeiter.stamm
+  owner it
+}
+
+interface iam_erp iam -> erp "Benutzerkonten" {
+  protocol other
+  trigger event
+  carries mitarbeiter.konto
+  owner it
+}
+
+interface iam_office iam -> office "Benutzerkonten und Postfächer" {
+  protocol other
+  trigger event
+  carries mitarbeiter.konto
+  owner it
+}
+
+// Service und Ersatzteile
+
+interface erp_fsm_auftrag erp -> fsm "Aufträge und Kundendaten" {
+  protocol rest
+  format json
+  trigger event
+  carries kundenauftrag, kunde.kaufmaennisch
+  owner it
+}
+
+interface fsm_erp_antrieb fsm -> erp "Installierte Basis" {
+  protocol rest
+  format json
+  trigger event
+  carries antrieb
+  owner it
+}
+
+interface fsm_crm_antrieb fsm -> crm "Antriebe beim Kunden" {
+  protocol rest
+  format json
+  trigger schedule "nächtlich"
+  carries antrieb
+  owner it
+}
+
+interface fsm_fernwartung fsm -> fernwartung "Freigeschaltete Antriebe" {
+  protocol rest
+  format json
+  trigger event
+  carries antrieb
+  owner service
+}
+
+interface fernwartung_fsm fernwartung -> fsm "Ferndiagnosen" {
+  protocol rest
+  format json
+  trigger event
+  carries servicebericht
+  owner service
+}
+
+interface fsm_erp_bericht fsm -> erp "Serviceberichte zur Abrechnung" {
+  protocol rest
+  format json
+  trigger event
+  carries servicebericht
+  owner it
+}
+
+// Manual: a person exports this file every month and uploads it to the webshop, so the
+// webshop's prices are kept a second time by hand (a Medienbruch in preisliste_pflegen).
+interface erp_webshop_preise erp -> webshop "Artikel und Preise (Excel-Export)" {
+  description "Wird monatlich vom Ersatzteilvertrieb exportiert und im Webshop hochgeladen"
+  protocol manual
+  format xlsx
+  trigger manual
+  carries material.vertrieb, preis
+  owner service
+}

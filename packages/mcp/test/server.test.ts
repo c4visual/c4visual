@@ -1,0 +1,200 @@
+import { readdirSync, readFileSync } from "node:fs";
+import {
+  COMPARE_TOOL_NAMES,
+  PROPOSAL_TOOL_NAMES,
+  READ_TOOL_NAMES,
+  SERVER_INSTRUCTIONS,
+  WRITE_TOOL_NAMES,
+} from "@c4visual/mcp";
+import { afterAll, describe, expect, test } from "vitest";
+import { addedComment, connect, createdProposal, exampleContext, PROPOSAL_STORE } from "./helpers";
+
+const session = await connect();
+afterAll(() => session.close());
+const { tools } = await session.client.listTools();
+
+describe("tool listing", () => {
+  test("lists exactly the read tools, in order", () => {
+    expect(tools.map((tool) => tool.name)).toEqual([...READ_TOOL_NAMES]);
+  });
+
+  test.each(tools.map((tool) => [tool.name, tool] as const))(
+    "%s is described for LLMs and marked read-only",
+    (_name, tool) => {
+      expect(tool.title).toBeTruthy();
+      expect(tool.description).toMatch(/returns /i);
+      expect(tool.description).toMatch(/Example: [a-z_]+ \{/);
+      expect(tool.annotations).toMatchObject({
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      });
+      expect(tool.inputSchema.type).toBe("object");
+    },
+  );
+
+  test("every argument has a description", () => {
+    for (const tool of tools) {
+      for (const [name, schema] of Object.entries(tool.inputSchema.properties ?? {})) {
+        expect(
+          (schema as { description?: string }).description,
+          `${tool.name}.${name}`,
+        ).toBeTruthy();
+      }
+    }
+  });
+
+  test("required arguments are the element references and files", () => {
+    const required = Object.fromEntries(
+      tools.map((tool) => [tool.name, [...(tool.inputSchema.required ?? [])].sort()]),
+    );
+    expect(required).toEqual({
+      list_refs: [],
+      search_elements: [],
+      get_element: ["key"],
+      list_diagnostics: [],
+      get_process_journey: ["process"],
+      get_masterdata_lineage: [],
+      get_capability_coverage: [],
+      validate_dsl: ["files"],
+      list_files: [],
+      get_file: ["path"],
+      explain_measure: ["measure"],
+      get_data_object: ["data"],
+      get_fact: ["fact"],
+      get_context_pack: [],
+      get_join_path: ["fact"],
+      find_source: ["field"],
+    });
+  });
+});
+
+test("the server introduces itself and the model to the client", () => {
+  expect(session.client.getServerVersion()).toMatchObject({ name: "c4visual" });
+  expect(session.client.getInstructions()).toBe(SERVER_INSTRUCTIONS);
+  expect(SERVER_INSTRUCTIONS).toMatch(/element:erp\.vertrieb/);
+  // The workflow names every tool: the file tools, the write tool, the proposal tools and
+  // compare_refs included.
+  for (const name of [
+    ...READ_TOOL_NAMES,
+    ...PROPOSAL_TOOL_NAMES,
+    ...COMPARE_TOOL_NAMES,
+    ...WRITE_TOOL_NAMES,
+  ]) {
+    expect(SERVER_INSTRUCTIONS).toContain(name);
+  }
+});
+
+test("the proposal, compare and write tools are described for LLMs like the read tools, every argument too", async () => {
+  const writer = await connect({
+    ...exampleContext({
+      propose: createdProposal,
+      proposalStore: PROPOSAL_STORE,
+      comment: addedComment,
+    }),
+    compareRefs: () => Promise.reject(new Error("not called")),
+  });
+  const { tools: all } = await writer.client.listTools();
+  await writer.close();
+  expect(all.map((tool) => tool.name)).toEqual([
+    ...READ_TOOL_NAMES,
+    ...PROPOSAL_TOOL_NAMES,
+    ...COMPARE_TOOL_NAMES,
+    ...WRITE_TOOL_NAMES,
+  ]);
+  const writeTools = all.filter(
+    (tool) => !(READ_TOOL_NAMES as readonly string[]).includes(tool.name),
+  );
+  expect(
+    Object.fromEntries(writeTools.map((tool) => [tool.name, tool.inputSchema.required ?? []])),
+  ).toEqual({
+    list_proposals: [],
+    get_proposal: ["proposal"],
+    compare_refs: ["head"],
+    propose_change: ["title", "changes"],
+    comment_on_proposal: ["proposal", "body"],
+  });
+  for (const tool of writeTools) {
+    expect(tool.title).toBeTruthy();
+    expect(tool.description).toMatch(/returns /i);
+    expect(tool.description).toMatch(/Example: [a-z_]+ \{/);
+    expect(tool.inputSchema.type).toBe("object");
+    for (const [name, schema] of Object.entries(tool.inputSchema.properties ?? {})) {
+      expect((schema as { description?: string }).description, `${tool.name}.${name}`).toBeTruthy();
+    }
+  }
+});
+
+test("invalid arguments are rejected by the zod schema", async () => {
+  const outcome = await session.call("search_elements", { limit: 0 });
+  expect(outcome.isError).toBe(true);
+  expect(outcome.text).toMatch(/Input validation error/);
+  const missing = await session.call("get_process_journey", {});
+  expect(missing.isError).toBe(true);
+  expect(missing.text).toMatch(/process/);
+});
+
+// packages/mcp/CLAUDE.md: no transport, auth or HTTP code here; the hosts connect a transport.
+test("src imports no transport, HTTP or Node code", () => {
+  const src = new URL("../src/", import.meta.url);
+  const files = readdirSync(src, { recursive: true, encoding: "utf8" }).filter((name) =>
+    name.endsWith(".ts"),
+  );
+  expect(files.length).toBeGreaterThan(0);
+  for (const name of files) {
+    const text = readFileSync(new URL(name.replaceAll("\\", "/"), src), "utf8");
+    expect(text, name).not.toMatch(
+      /from\s+["'](node:|@modelcontextprotocol\/sdk\/(server\/(stdio|sse|streamableHttp|webStandardStreamableHttp|express)|client)|express|hono|fastify)/,
+    );
+    expect(text, name).not.toMatch(/Date\.now|new Date\(|Math\.random|process\.env/);
+  }
+});
+
+/** Read the top-level fields of the documented Returns object, ignoring nested shapes. */
+function returnFields(description: string): string[] {
+  const start = description.indexOf("Returns {");
+  if (start < 0) return [];
+  let depth = 0;
+  let field = "";
+  const fields: string[] = [];
+  for (const character of description.slice(start + "Returns {".length)) {
+    if (character === "}" && depth === 0) {
+      fields.push(field.trim());
+      break;
+    }
+    if (character === "," && depth === 0) {
+      fields.push(field.trim());
+      field = "";
+      continue;
+    }
+    if ("{[(".includes(character)) depth += 1;
+    if ("}])".includes(character)) depth -= 1;
+    field += character;
+  }
+  return fields.map((field) => /^(\w+\??)/.exec(field)?.[1] ?? field).sort();
+}
+
+test("read descriptions list exactly the schema's top-level fields and optional markers", async () => {
+  const reader = await connect({
+    ...exampleContext({ proposalStore: PROPOSAL_STORE }),
+    compareRefs: () => Promise.reject(new Error("not called")),
+  });
+  try {
+    const { tools: readable } = await reader.client.listTools();
+    expect(readable.map((tool) => tool.name)).toEqual([
+      ...READ_TOOL_NAMES,
+      ...PROPOSAL_TOOL_NAMES,
+      ...COMPARE_TOOL_NAMES,
+    ]);
+    for (const tool of readable) {
+      const required = tool.outputSchema?.required ?? [];
+      const fields = Object.keys(tool.outputSchema?.properties ?? {})
+        .map((name) => (required.includes(name) ? name : `${name}?`))
+        .sort();
+      expect(returnFields(tool.description ?? ""), tool.name).toEqual(fields);
+    }
+  } finally {
+    await reader.close();
+  }
+});

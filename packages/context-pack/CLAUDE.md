@@ -1,0 +1,102 @@
+# @c4visual/context-pack
+
+The AI context pack ([ADR-0013 update 2026-11-28](../../docs/adr/0013-mcp-server-and-ai-assistance.md),
+"Context pack"): a compiled model and a locale become the
+company's business data model as one deterministic text, a header chunk and one chunk per
+Stammdaten object, fact and KPI, in Markdown and JSON, then one physical chunk per fact and system
+(the FROM, JOIN lines, columns and KPI SQL for the stored tables). MCP serves it (`get_context_pack` in
+`packages/mcp`); the CLI writes it and the web downloads it client-side. It also
+holds the dbt export (ADR-0042 §11): its YAML writer and `exportDbt` (exposures, relationships and every other table as a source; MetricFlow
+semantic models and metrics), one `models/_c4visual.yml` for one target DWH system.
+
+## Rules
+
+- **Isomorphic:** no Node or DOM API, no IO, no clock, no randomness, no LLM call; runtime
+  dependencies `@c4visual/model` and `@c4visual/i18n` only (`workspace:*`), no external one
+  (ADR-0014; ask first). `test/isomorphic.test.ts` checks the imports and the manifest;
+  `tsconfig.json` leaves out the Node types. `@c4visual/engine` is a devDependency (the tests
+  compile the example), `yaml` too (ISC, the YAML 1.1 reader of `test/yaml.test.ts`).
+- **Deterministic (invariant 2):** the same model, commit and locale give byte-identical
+  Markdown and JSON. Chunks by kind (header, Stammdaten, facts, KPIs, physical), then by key; every list in
+  the model's order. The pack names no time, user, ref name or install address; the commit only
+  when the caller passes one (absent for a folder or a working copy).
+- **From the derived model, never from views:** facts, dimensions, additivity and origins
+  come from `semanticModel` and `masterDataLineage` of `packages/model`, the physical chunks'
+  tables and joins from `semanticModel(model).physical` and `joinPaths`.
+- **No records (ADR-0040 §9):** names, meanings, code lists, free-text targets and keys only;
+  never data rows, samples, counts, profiling or diagnostics (`list_diagnostics` has those).
+  `test/pack.test.ts` checks every value of the example's pack against the files.
+- **Data is locale-independent, Markdown is not:** a chunk's `data` holds keys, DSL codes and the
+  texts the files write; the labels (`ui:contextPack`, `enums`) appear only in `markdown` and the
+  header's `title`. de and en give the same data (but the header's `locale`) and the same lines.
+- **Stable ids (invariant 3):** a chunk's id is its element's key (`data:kunde`,
+  `measure:nettoumsatz`), the header's `header`. `CONTEXT_PACK_FORMAT` rises only when a JSON
+  reader would break; adding an optional field does not raise it.
+- **Markdown safety:** declared text on one line (`inline`) or as a paragraph whose lines that
+  start with `#` are escaped (`block`), so a description never opens a chunk of its own.
+- **YAML is written by `src/yaml.ts` only:** every workspace text double-quoted with escapes and
+  the Jinja openers escaped, keys in the caller's order, templates from typed parts; every output
+  is read back with a YAML 1.1 reader in the tests ([YAML writer](notes/yaml.md)).
+- A new label goes into `ui.contextPack` of both locales in sorted position (`packages/i18n`).
+
+## Public API
+
+Everything is exported from `src/index.ts`; `test/index.test.ts` pins the runtime exports.
+
+| Export | Purpose |
+|---|---|
+| `contextPack(model, { locale, commit? })` | The `ContextPack` (`format`, `locale`, `chunks`) of a compiled model |
+| `contextPackMarkdown(pack)` | One Markdown text: the chunks' Markdown, a blank line between them |
+| `contextPackJson(pack)` | JSON text `{ format, locale, chunks: [{ id, kind, title, data, markdown }] }`, two-space indented, final newline |
+| `contextPackChunk(pack, id)` | One chunk by id, or `undefined` |
+| `contextPackChunkJson(chunk)` | One chunk's JSON text, as it stands in the pack's list |
+| `yamlDocument(value, { comments? })` | The YAML text of a value: `# ` comment lines first, two-space indentation, final newline |
+| `yamlMap(entries)`, `yamlPlain(token)` | A mapping in the entries' order (`undefined` values left out); a token of the export's own vocabulary, unquoted when safe |
+| `` yamlTemplate`…` ``, `sqlLiteral(code)`, `templateName(name)` | A generated Jinja template (a MetricFlow filter) whose interpolations are SQL-quoted workspace codes or identifiers |
+| `exportDbt(model, { system, locale, commit?, prefix?, metricPrefix? })` | The text of `models/_c4visual.yml` (`DBT_EXPORT_PATH`) for one target system: the header comment with the skipped KPIs, `version: 2`, the sources (every table outside the target's dbt models) with descriptions, meta and `data_tests`, the reports' `exposures` ([dbt export](notes/dbt.md)), the `semantic_models` and `metrics` ([MetricFlow export](notes/metricflow.md)) |
+| `isDbtPrefix(text)` | Whether `text` is a valid `prefix` or `metricPrefix` (empty, or a name start): the CLI's check of `--prefix` and `--metric-prefix` |
+| `DBT_EXPORT_PATH`, `DBT_SUPPORTED_RANGE`, `DBT_DEFAULT_PREFIX` | `"models/_c4visual.yml"`, `">=1.12.0, <1.13.0"`, `"c4v_"` |
+| `CONTEXT_PACK_FORMAT`, `CONTEXT_PACK_HEADER_ID`, `CONTEXT_PACK_CHUNK_KINDS` | `1`, `"header"`, `["header", "masterData", "fact", "measure", "physical"]` |
+| `physicalChunkId(fact, system)`, `PHYSICAL_CHUNK_PREFIX` | A physical chunk's id, `physical:<fact key>@<system key>`; `"physical:"` |
+| `MAX_PHYSICAL_TABLES`, `MAX_PHYSICAL_JOINS`, `MAX_PHYSICAL_COLUMNS`, `MAX_PHYSICAL_MEASURES` | The caps per physical chunk: 8 tables, 32 JOIN lines and 64 columns per table, 32 KPIs per table ([physical chunks](notes/physical.md)) |
+| `ContextPack`, `ContextPackChunk`, `ContextPackOptions`, `DbtExportOptions`, `MetricFlowSkip`, `MetricFlowSkipReason`, `ContextPackData`, `HeaderData`, `MasterDataData`, `FactData`, `MeasureData`, `PhysicalData`, `PhysicalTableData`, `YamlValue`, `YamlEntry`, `YamlMapping`, … | Types |
+
+## Map
+
+```
+src/
+  index.ts      public exports
+  pack.ts       contextPack, the Markdown and JSON texts, chunk lookup
+  data.ts       the chunks' locale-independent data from the derived model
+  physical.ts   the physical chunks' data: tables, aliased joins, columns, KPI SQL, the caps
+  names.ts      the names map of a chunk
+  markdown.ts   one chunk's Markdown and title in a locale
+  physical-markdown.ts  a physical chunk's Markdown: the SQL block or the column pairs
+  render.ts     the Markdown pieces: items, references, paths, code spans, declared text
+  yaml.ts       the YAML writer of the dbt export (no dependency)
+  dbt.ts        the dbt export for one target system: sources, descriptions, meta, data_tests
+                (relationships from the joins), exposures from the reports
+  metricflow.ts the dbt export's semantic models and metrics, the skip list (metricFlowShape)
+test/           index, isomorphic, pack (determinism, de/en, no records, Markdown safety), physical
+                (the join paths' fragments, history, no dialect, skip cases, caps), yaml
+                (the hazard table, read back with a YAML 1.1 reader), dbt (golden bytes, the
+                fixture's quoting, tests, relationships and exposures, the demo's), metricflow (semantic
+                models, metrics, the skip reasons, the resolution and parity tests), dbt-fixture
+                (the demo's export in the dbt project `test/dbt-fixture/`, a file snapshot); helpers
+```
+
+## Notes
+
+- [Format](notes/format.md): read before changing what a chunk holds, its Markdown layout or the
+  JSON shape (what each chunk carries, the order of its lines, which readers depend on it).
+- [Physical chunks](notes/physical.md): read before changing a physical chunk's content, its
+  aliases, its SQL text or its caps (ids, order, the not-derivable cases, the caps table).
+- [YAML writer](notes/yaml.md): read before changing how the dbt export's YAML quotes, escapes or
+  lays out a value (the hazards, the Jinja escape, the filter templates, the read-back tests).
+- [dbt export](notes/dbt.md): read before changing what the export writes for a source, table,
+  column or exposure (which tables are sources, locations, quoting per dialect, descriptions,
+  meta, tests, relationships, exposures, the fixture project `test/dbt-fixture/` that a changed
+  export or demo company refreshes).
+- [MetricFlow export](notes/metricflow.md): read before changing a semantic model, an entity, a
+  dimension, a measure or a metric of the dbt export, their names or the skip reasons (the
+  projection, placement, filters, the resolution and parity tests).

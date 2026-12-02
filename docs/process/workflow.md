@@ -1,0 +1,160 @@
+# Working on stories (parallel sessions)
+
+> **For contributors:** an internal project record. User docs start at the [docs index](../README.md).
+
+[CONTRIBUTING.md](../../CONTRIBUTING.md) is this page's public version without the session
+protocol. A change to the labels, the shared-file rules, the Definition of Ready or the Definition
+of Done goes into both pages; `scripts/docs.test.mjs` compares their label and shared-file rows
+and the lengths of both lists.
+
+Work is tracked as **GitHub Issues** on `c4visual/c4visual`. Several Claude Code sessions can
+work at the same time, each on one story, each in its own **git worktree**. This page is the
+protocol every session follows. The slash commands `/story-next`, `/story-start <n>` and
+`/story-finish` (in `.claude/commands/`) automate it.
+
+## Why issues, not files
+
+Each session works on its own branch. A status kept in repo files would differ per branch, and two
+sessions could claim the same story without seeing each other. Issues live outside the branches, so
+every session sees the same state immediately.
+
+## Tracking model
+
+| Concept | Where |
+|---|---|
+| Story | One issue, created from the **Story** template (`.github/ISSUE_TEMPLATE/story.yml`) |
+| Milestone | GitHub milestones ([roadmap](../product/roadmap.md)) |
+| Dependencies | "Blocked by" list in the issue body (`- #12`); a story is startable when all are closed |
+| Status | Labels, see below. Done = issue closed by a merged PR |
+| Area | `area:*` labels, one per package or app touched |
+
+**Labels**
+
+| Label | Meaning |
+|---|---|
+| `type:story` · `type:bug` · `type:chore` · `type:spike` | Kind of work |
+| `status:ready` | Refined, dependencies listed, can be started when unblocked |
+| `status:in-progress` | Claimed by a session (see the claim comment) |
+| `status:review` | PR open, waiting for the maintainer |
+| `status:blocked` | Waiting for something outside the dependency list (decision, external input) |
+| `area:<package>` | `dsl`, `model`, `bpmn`, `engine`, `views`, `diagram-ui`, `workspace`, `mcp`, `api-contract`, `diagnostic-text`, `context-pack`, `i18n`, `web`, `server`, `cli`, `vscode`, `docs`, `infra` |
+
+## Lifecycle
+
+```
+status:ready ──claim──► status:in-progress ──PR──► status:review ──merge──► closed
+```
+
+### 1. Pick (`/story-next`)
+
+Startable = open, `status:ready`, in the current milestone, and every "Blocked by" issue closed.
+Prefer stories whose `area:*` labels don't overlap with stories already `status:in-progress`.
+
+### 2. Claim (`/story-start <n>`)
+
+All sessions act as the same GitHub user, so assignment can't tell them apart. **The branch is the
+lock:**
+
+1. `git fetch origin` and check that no remote branch `story/<n>` exists. If one does, the story is
+   taken: stop.
+2. Create a worktree on a new branch `story/<n>` from `origin/main`:
+   `git worktree add ../C4visual-story-<n> -b story/<n> origin/main`
+3. In the worktree, make a claim commit with a unique session marker:
+   `git commit --allow-empty -m "chore: claim #<n> (<session marker>)"`, then
+   `git push -u origin story/<n>`. **If the push is rejected, another session won the race:
+   remove the worktree and stop.**
+4. Update the issue: label `status:ready` → `status:in-progress`, self-assign, and comment
+   `Claimed by session <marker>, branch story/<n>`.
+5. Run `pnpm install` in the worktree (the pnpm store is shared, so this is fast) and continue
+   the work there.
+
+### 3. Work
+
+- Stay inside the story's scope and its `area:*` packages. Anything else becomes a new issue, not
+  a drive-by change.
+- Commit often with Conventional Commits (`feat(dsl): …`), signed off (`git commit -s`, DCO, CONTRIBUTING.md; the `dco` job checks it on c4visual/c4visual). Push the branch regularly so progress is
+  visible and survives a crashed session. A branch push runs no CI: CI starts with the PR,
+  or by hand with "Run workflow". The public repository runs it on GitHub-hosted runners;
+  the maintainer's private archive runs it on self-hosted runners ([ci-runner.md](ci-runner.md)),
+  where a PR whose checks wait for a runner needs `pnpm ci-runner status`.
+- `pnpm e2e` and `pnpm docker-smoke` start `compose.yaml` as a compose project with fixed defaults
+  (`c4visual-e2e`, image `c4visual:e2e`, port 3998; `c4visual-smoke`, `c4visual:smoke`, 3999).
+  Sessions running them at the same time each pass their own `--project`, `--image` and `--port`
+  (`pnpm e2e --project c4visual-e2e-<n> --image c4visual:e2e-<n> --port <free port>`), so none
+  tears down or rebuilds another's stack. Each run ends, passed or failed, by removing its stack,
+  its volumes and the image it built; `--keep-image` leaves the image for a later run with
+  `--no-build`. `pnpm e2e` also takes the port below `--port` for its
+  mock OIDC provider, and with `--interview-mock` the port above for its stand-in AI.
+  `pnpm docker-smoke` then runs the quick start on the same image and port as the compose
+  project `<project>-quickstart` (`scripts/quick-start-smoke.mjs`).
+  `pnpm demo` (`c4visual-demo`) holds ports 4100 and 4101 while it runs, so pick a
+  `--port` whose own port and the ones beside it stay clear of them.
+- Local tests share one machine with the other sessions and the CI runners: at most one full
+  server suite (`pnpm test`, or a turbo run that includes `@c4visual/server`) runs at a time.
+  While another session runs one, run only the server test files you changed and leave the rest
+  to CI; rerun a timeout seen beside other suites alone before it counts, and never raise a
+  timeout for it. Another session's suite shows as a `node` process whose command line runs
+  vitest from that session's worktree (`Get-CimInstance Win32_Process -Filter "Name='node.exe'"`).
+  CI's `server` jobs do not count toward the one slot, since no session can schedule them, but they
+  load the same cores: a timeout seen while they run is also rerun alone. One suite alone keeps
+  the CPU at 88 %; two side by side pushed up to 19 tests over their timeouts
+  ([measurement](../../apps/server/notes/tests.md)).
+- If you learn the story is wrong or blocked: comment on the issue, set `status:blocked`, and stop.
+  Don't silently widen the scope.
+
+### 4. Finish (`/story-finish`)
+
+1. Rebase on `origin/main`. Resolve conflicts; for `pnpm-lock.yaml`, take main's version and run
+   `pnpm install` again.
+2. `pnpm lint && pnpm typecheck && pnpm test` must pass. `pnpm test` takes the one full-suite
+   slot (step 3, local tests): while another session's full server suite runs, wait for it, or
+   run `pnpm turbo run test --filter="...[origin/main]" --filter="!@c4visual/server"` and only
+   the server test files you changed, and leave the full server suite to CI's `server` job.
+3. Check the Definition of Done (below) and tick the acceptance criteria in the issue.
+4. Push and open a PR titled `<type>(<area>): <summary> (#<n>)` with `Closes #<n>`, using the PR
+   template, as a **draft** (`gh pr create --draft`): CI skips drafts. When the work and any review
+   round are done, mark it ready (`gh pr ready <n>`), which starts the one CI run. Merge
+   `origin/main` into the branch only for a conflict: the PR's run already tests the merge with
+   the current `main`. Wait for the checks with `gh pr checks <n> --watch` (one blocking
+   command), not by polling. Label the issue `status:review`, remove `status:in-progress`.
+5. **Merge (until the first release tag):** once CI is green, the session squash-merges its own PR
+   (`gh pr merge <n> --squash --delete-branch`, Conventional Commit subject). The squash also
+   removes the claim commit from history. Sessions never push to `main` directly.
+   - **Stacked PRs:** merge the base PR first. Then rebase each child onto `main`
+     (`git rebase --onto origin/main <old base head> story/<n>`), retarget it to `main`, wait for
+     CI and merge.
+   - **From the first release tag on**, the maintainer reviews and squash-merges again; update this step
+     and the root `CLAUDE.md` in the release PR.
+6. After the merge:7. After the merge: `git worktree remove ../C4visual-story-<n>` and delete the branch.
+
+## Shared files (conflict hot spots)
+
+Many stories touch the same few files. Rules:
+
+| File | Rule |
+|---|---|
+| Root `CLAUDE.md` | Only change it if the story changes a convention or a command; keep edits small and local |
+| `docs/reference/language-specification.md` | Only the story that owns a language change edits the relevant section |
+| `examples/muster-fertigung/**` | Additions only, plus updating the expected diagnostics list; rebase right before the PR |
+| `packages/i18n` resources | Add keys in sorted position; never reformat files |
+| Diagnostic codes `C4V-*` | The code is **reserved in the issue** when the story is refined, so two stories never pick the same number |
+| ADR numbers | Take the next free number on `main` at PR time; renumber on rebase if someone was faster |
+| `pnpm-lock.yaml` | Never hand-edit; regenerate after rebase |
+| `apps/server/drizzle` migrations | Never edit a committed migration. The journal's entries stay strictly increasing in `idx` and `when`: after a rebase onto a `main` that gained a migration, delete your own and generate it again (`pnpm --filter @c4visual/server db:generate`), then add its `when` and hash to `apps/server/test/migration-hashes.json`. A committed entry's `when` never changes either (the downgrade guard refuses installs that applied it); installs skip a migration that sorts before their last applied one (`test/migration-journal.test.ts`) |
+
+## Definition of Ready
+
+- Problem and outcome described; acceptance criteria are testable.
+- `area:*` labels set; "Blocked by" list complete; milestone set.
+- Shared files the story will touch are named; diagnostic codes reserved if needed.
+- Small enough for one PR (rule of thumb: one session, at most one or two packages).
+
+## Definition of Done
+
+- Acceptance criteria met and ticked; tests cover them.
+- `pnpm lint`, `pnpm typecheck`, `pnpm test` pass (beside another full server suite, as step 4.2
+  says).
+- Spec, example workspace, i18n (de + en) and the package's `notes/` (and its short `CLAUDE.md` for
+  a package-wide rule only) updated where affected.
+- No ADR contradicted; new decisions recorded as ADRs.
+- PR links the issue with `Closes #<n>`.

@@ -1,0 +1,303 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Artikel mit Stückliste anlegen, Muster Antriebstechnik GmbH (fictional example).
+     Plain BPMN 2.0 without extensions. Systems and data are linked in ../arbeitsvorbereitung.c4v
+     (process artikel_anlegen) by element id. -->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  id="Definitions_ArtikelAnlegen"
+                  targetNamespace="urn:c4visual:example:demo-company">
+  <bpmn:collaboration id="Collaboration_ArtikelAnlegen">
+    <bpmn:participant id="Participant_ArtikelAnlegen" name="Artikel mit Stückliste anlegen" processRef="Process_ArtikelAnlegen" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_ArtikelAnlegen" name="Artikel mit Stückliste anlegen" isExecutable="false">
+    <bpmn:laneSet id="LaneSet_ArtikelAnlegen">
+      <bpmn:lane id="Lane_Konstrukteur" name="Konstrukteur/in Mechanik">
+        <bpmn:flowNodeRef>StartEvent_Teilenummer</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Material</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Stueckliste</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Freigabe</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Disponent" name="Disponent/in">
+        <bpmn:flowNodeRef>Task_Dispo</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Verwendbar</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>EndEvent_Verwendbar</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Arbeitsplaner" name="Arbeitsplaner/in">
+        <bpmn:flowNodeRef>Task_Fertigungsstueckliste</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_Beschaffungsart</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Arbeitsplan</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_Beschaffungsart_Ende</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Einkaeufer" name="Einkäufer/in">
+        <bpmn:flowNodeRef>Task_Einkaufsdaten</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Kalkulation" name="Kalkulator/in">
+        <bpmn:flowNodeRef>Task_Standardpreis</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Qualitaet" name="QM-Ingenieur/in">
+        <bpmn:flowNodeRef>Task_Pruefvorgaben</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Export" name="Exportsachbearbeiter/in">
+        <bpmn:flowNodeRef>Task_Zoll</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Ersatzteile" name="Ersatzteilvertrieb">
+        <bpmn:flowNodeRef>Task_Ersatzteil</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="StartEvent_Teilenummer" name="Neue Teilenummer angefordert">
+      <bpmn:outgoing>Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="Task_Material" name="Material mit Konstruktionsdaten im PLM anlegen">
+      <bpmn:incoming>Flow_1</bpmn:incoming>
+      <bpmn:outgoing>Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Task_Stueckliste" name="Konstruktionsstückliste aufbauen">
+      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:outgoing>Flow_3</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="Task_Freigabe" name="Material und Stückliste freigeben">
+      <bpmn:incoming>Flow_3</bpmn:incoming>
+      <bpmn:outgoing>Flow_4</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="Task_Dispo" name="Dispositionsdaten pflegen">
+      <bpmn:incoming>Flow_4</bpmn:incoming>
+      <bpmn:outgoing>Flow_5</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Task_Fertigungsstueckliste" name="Fertigungsstückliste ableiten">
+      <bpmn:incoming>Flow_5</bpmn:incoming>
+      <bpmn:outgoing>Flow_6</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Gateway_Beschaffungsart" name="Eigenfertigung oder Kaufteil?">
+      <bpmn:incoming>Flow_6</bpmn:incoming>
+      <bpmn:outgoing>Flow_7</bpmn:outgoing>
+      <bpmn:outgoing>Flow_8</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="Task_Arbeitsplan" name="Arbeitsplan zuordnen">
+      <bpmn:incoming>Flow_7</bpmn:incoming>
+      <bpmn:outgoing>Flow_9</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Task_Einkaufsdaten" name="Einkaufsdaten und Bezugsquelle pflegen">
+      <bpmn:incoming>Flow_8</bpmn:incoming>
+      <bpmn:outgoing>Flow_10</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Gateway_Beschaffungsart_Ende">
+      <bpmn:incoming>Flow_9</bpmn:incoming>
+      <bpmn:incoming>Flow_10</bpmn:incoming>
+      <bpmn:outgoing>Flow_11</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="Task_Standardpreis" name="Standardpreis kalkulieren">
+      <bpmn:incoming>Flow_11</bpmn:incoming>
+      <bpmn:outgoing>Flow_12</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:manualTask id="Task_Pruefvorgaben" name="Prüfvorgaben auf der Zeichnung festlegen">
+      <bpmn:incoming>Flow_12</bpmn:incoming>
+      <bpmn:outgoing>Flow_13</bpmn:outgoing>
+    </bpmn:manualTask>
+    <bpmn:userTask id="Task_Zoll" name="Außenhandelsdaten pflegen">
+      <bpmn:incoming>Flow_13</bpmn:incoming>
+      <bpmn:outgoing>Flow_14</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Task_Ersatzteil" name="Ersatzteilkennzeichen und Verkaufsdaten pflegen">
+      <bpmn:incoming>Flow_14</bpmn:incoming>
+      <bpmn:outgoing>Flow_15</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Task_Verwendbar" name="Artikel zur Verwendung freigeben">
+      <bpmn:incoming>Flow_15</bpmn:incoming>
+      <bpmn:outgoing>Flow_16</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="EndEvent_Verwendbar" name="Artikel verwendbar">
+      <bpmn:incoming>Flow_16</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="StartEvent_Teilenummer" targetRef="Task_Material" />
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="Task_Material" targetRef="Task_Stueckliste" />
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Task_Stueckliste" targetRef="Task_Freigabe" />
+    <bpmn:sequenceFlow id="Flow_4" sourceRef="Task_Freigabe" targetRef="Task_Dispo" />
+    <bpmn:sequenceFlow id="Flow_5" sourceRef="Task_Dispo" targetRef="Task_Fertigungsstueckliste" />
+    <bpmn:sequenceFlow id="Flow_6" sourceRef="Task_Fertigungsstueckliste" targetRef="Gateway_Beschaffungsart" />
+    <bpmn:sequenceFlow id="Flow_7" name="Eigenfertigung" sourceRef="Gateway_Beschaffungsart" targetRef="Task_Arbeitsplan" />
+    <bpmn:sequenceFlow id="Flow_8" name="Kaufteil" sourceRef="Gateway_Beschaffungsart" targetRef="Task_Einkaufsdaten" />
+    <bpmn:sequenceFlow id="Flow_9" sourceRef="Task_Arbeitsplan" targetRef="Gateway_Beschaffungsart_Ende" />
+    <bpmn:sequenceFlow id="Flow_10" sourceRef="Task_Einkaufsdaten" targetRef="Gateway_Beschaffungsart_Ende" />
+    <bpmn:sequenceFlow id="Flow_11" sourceRef="Gateway_Beschaffungsart_Ende" targetRef="Task_Standardpreis" />
+    <bpmn:sequenceFlow id="Flow_12" sourceRef="Task_Standardpreis" targetRef="Task_Pruefvorgaben" />
+    <bpmn:sequenceFlow id="Flow_13" sourceRef="Task_Pruefvorgaben" targetRef="Task_Zoll" />
+    <bpmn:sequenceFlow id="Flow_14" sourceRef="Task_Zoll" targetRef="Task_Ersatzteil" />
+    <bpmn:sequenceFlow id="Flow_15" sourceRef="Task_Ersatzteil" targetRef="Task_Verwendbar" />
+    <bpmn:sequenceFlow id="Flow_16" sourceRef="Task_Verwendbar" targetRef="EndEvent_Verwendbar" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_ArtikelAnlegen">
+    <bpmndi:BPMNPlane id="BPMNPlane_ArtikelAnlegen" bpmnElement="Collaboration_ArtikelAnlegen">
+      <bpmndi:BPMNShape id="Participant_ArtikelAnlegen_di" bpmnElement="Participant_ArtikelAnlegen" isHorizontal="true">
+        <dc:Bounds x="160" y="60" width="2705" height="1040" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Konstrukteur_di" bpmnElement="Lane_Konstrukteur" isHorizontal="true">
+        <dc:Bounds x="190" y="60" width="2675" height="130" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Disponent_di" bpmnElement="Lane_Disponent" isHorizontal="true">
+        <dc:Bounds x="190" y="190" width="2675" height="130" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Arbeitsplaner_di" bpmnElement="Lane_Arbeitsplaner" isHorizontal="true">
+        <dc:Bounds x="190" y="320" width="2675" height="130" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Einkaeufer_di" bpmnElement="Lane_Einkaeufer" isHorizontal="true">
+        <dc:Bounds x="190" y="450" width="2675" height="130" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Kalkulation_di" bpmnElement="Lane_Kalkulation" isHorizontal="true">
+        <dc:Bounds x="190" y="580" width="2675" height="130" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Qualitaet_di" bpmnElement="Lane_Qualitaet" isHorizontal="true">
+        <dc:Bounds x="190" y="710" width="2675" height="130" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Export_di" bpmnElement="Lane_Export" isHorizontal="true">
+        <dc:Bounds x="190" y="840" width="2675" height="130" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Ersatzteile_di" bpmnElement="Lane_Ersatzteile" isHorizontal="true">
+        <dc:Bounds x="190" y="970" width="2675" height="130" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="StartEvent_Teilenummer_di" bpmnElement="StartEvent_Teilenummer">
+        <dc:Bounds x="287" y="107" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="250" y="149" width="110" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Material_di" bpmnElement="Task_Material">
+        <dc:Bounds x="415" y="85" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Stueckliste_di" bpmnElement="Task_Stueckliste">
+        <dc:Bounds x="590" y="85" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Freigabe_di" bpmnElement="Task_Freigabe">
+        <dc:Bounds x="765" y="85" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Dispo_di" bpmnElement="Task_Dispo">
+        <dc:Bounds x="940" y="215" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Fertigungsstueckliste_di" bpmnElement="Task_Fertigungsstueckliste">
+        <dc:Bounds x="1115" y="345" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_Beschaffungsart_di" bpmnElement="Gateway_Beschaffungsart" isMarkerVisible="true">
+        <dc:Bounds x="1330" y="360" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1300" y="320" width="110" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Arbeitsplan_di" bpmnElement="Task_Arbeitsplan">
+        <dc:Bounds x="1465" y="345" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Einkaufsdaten_di" bpmnElement="Task_Einkaufsdaten">
+        <dc:Bounds x="1465" y="475" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_Beschaffungsart_Ende_di" bpmnElement="Gateway_Beschaffungsart_Ende" isMarkerVisible="true">
+        <dc:Bounds x="1680" y="360" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Standardpreis_di" bpmnElement="Task_Standardpreis">
+        <dc:Bounds x="1815" y="605" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Pruefvorgaben_di" bpmnElement="Task_Pruefvorgaben">
+        <dc:Bounds x="1990" y="735" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Zoll_di" bpmnElement="Task_Zoll">
+        <dc:Bounds x="2165" y="865" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Ersatzteil_di" bpmnElement="Task_Ersatzteil">
+        <dc:Bounds x="2340" y="995" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Verwendbar_di" bpmnElement="Task_Verwendbar">
+        <dc:Bounds x="2515" y="215" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_Verwendbar_di" bpmnElement="EndEvent_Verwendbar">
+        <dc:Bounds x="2737" y="237" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2700" y="279" width="110" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
+        <di:waypoint x="323" y="125" />
+        <di:waypoint x="415" y="125" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
+        <di:waypoint x="545" y="125" />
+        <di:waypoint x="590" y="125" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
+        <di:waypoint x="720" y="125" />
+        <di:waypoint x="765" y="125" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
+        <di:waypoint x="895" y="125" />
+        <di:waypoint x="918" y="125" />
+        <di:waypoint x="918" y="255" />
+        <di:waypoint x="940" y="255" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
+        <di:waypoint x="1070" y="255" />
+        <di:waypoint x="1093" y="255" />
+        <di:waypoint x="1093" y="385" />
+        <di:waypoint x="1115" y="385" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
+        <di:waypoint x="1245" y="385" />
+        <di:waypoint x="1330" y="385" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
+        <di:waypoint x="1380" y="385" />
+        <di:waypoint x="1465" y="385" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1408" y="363" width="98" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
+        <di:waypoint x="1355" y="410" />
+        <di:waypoint x="1355" y="515" />
+        <di:waypoint x="1465" y="515" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1361" y="453" width="56" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9">
+        <di:waypoint x="1595" y="385" />
+        <di:waypoint x="1680" y="385" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_10_di" bpmnElement="Flow_10">
+        <di:waypoint x="1595" y="515" />
+        <di:waypoint x="1705" y="515" />
+        <di:waypoint x="1705" y="410" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_11_di" bpmnElement="Flow_11">
+        <di:waypoint x="1705" y="410" />
+        <di:waypoint x="1705" y="645" />
+        <di:waypoint x="1815" y="645" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_12_di" bpmnElement="Flow_12">
+        <di:waypoint x="1945" y="645" />
+        <di:waypoint x="1968" y="645" />
+        <di:waypoint x="1968" y="775" />
+        <di:waypoint x="1990" y="775" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_13_di" bpmnElement="Flow_13">
+        <di:waypoint x="2120" y="775" />
+        <di:waypoint x="2143" y="775" />
+        <di:waypoint x="2143" y="905" />
+        <di:waypoint x="2165" y="905" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_14_di" bpmnElement="Flow_14">
+        <di:waypoint x="2295" y="905" />
+        <di:waypoint x="2318" y="905" />
+        <di:waypoint x="2318" y="1035" />
+        <di:waypoint x="2340" y="1035" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_15_di" bpmnElement="Flow_15">
+        <di:waypoint x="2470" y="1035" />
+        <di:waypoint x="2493" y="1035" />
+        <di:waypoint x="2493" y="255" />
+        <di:waypoint x="2515" y="255" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_16_di" bpmnElement="Flow_16">
+        <di:waypoint x="2645" y="255" />
+        <di:waypoint x="2737" y="255" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

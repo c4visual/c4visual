@@ -1,0 +1,60 @@
+/*
+ * The preview's styles: Tailwind CSS 4 and the C4visual look of `@c4visual/diagram-ui/theme.css`
+ * (IBM Plex from the extension's own files, the design tokens, light on :root and dark on
+ * `.dark`), as the web app's stylesheet (apps/web/src/theme/index.css).
+ */
+
+@import "tailwindcss";
+@import "@c4visual/diagram-ui/theme.css";
+
+/* diagram-ui is a source package outside this app: generate the classes its components use. */
+@source "../../../../packages/diagram-ui/src";
+
+/* Dark theme: the `.dark` class on <html> (the extension follows VS Code's theme kind). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Outside Tailwind's layers: VS Code puts its default webview styles (body padding, colour, font)
+ * into the page unlayered, and an unlayered rule wins over every layer.
+ */
+html {
+  height: 100%;
+  color-scheme: light;
+  background-color: var(--c4v-page);
+  color: var(--c4v-text);
+  font-family: var(--c4v-font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+html.dark {
+  color-scheme: dark;
+}
+
+body {
+  box-sizing: border-box;
+  height: 100%;
+  margin: 0;
+  padding: 16px;
+  background-color: var(--c4v-page);
+  color: var(--c4v-text);
+  font-family: var(--c4v-font-sans);
+  font-size: 16px;
+  font-weight: 400;
+}
+
+#root {
+  height: 100%;
+}
+
+@layer base {
+  *,
+  ::before,
+  ::after {
+    border-color: var(--c4v-border);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--c4v-accent-line);
+    outline-offset: 2px;
+  }
+}

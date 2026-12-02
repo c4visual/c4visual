@@ -1,0 +1,221 @@
+department service "Service und Ersatzteile" {
+  description "Kundendienst, Fernservice, Ersatzteilvertrieb und Einsatzplanung"
+  partOf geschaeftsfuehrung
+  sites stammwerk
+
+  role serviceleitung "Serviceleitung" {
+    count 1
+    uses fsm, bi
+  }
+  role serviceplaner "Einsatzplaner/in" {
+    count 2
+    uses fsm, office
+  }
+  role servicetechniker "Servicetechniker/in" {
+    count 24
+    uses fsm, fernwartung, ersatzteilkatalog
+  }
+  role hotline "Service-Hotline" {
+    count 4
+    uses fsm, fernwartung, crm
+  }
+  role ersatzteilvertrieb "Ersatzteilvertrieb" {
+    count 5
+    uses erp.vertrieb, webshop, ersatzteilkatalog, ersatzteilanfragen
+  }
+
+  // Shadow IT: open spare-part requests and a second list of the drives at customers.
+  // IT has not reviewed it yet.
+  local system ersatzteilanfragen "Ersatzteilanfragen.accdb" {
+    description "Access-Datenbank für Anfragen, Fehlteile und eine eigene Antriebsliste"
+    category database
+  }
+
+  // The installed base is kept a second time in the Access database.
+  // Its leading system is the Access database, a local tool.
+  local masterData antriebsliste "Antriebsliste (Access)" {
+    description "Seriennummern und Typenschlüssel, parallel zur installierten Basis im Service-Management"
+    leading ersatzteilanfragen
+    maintainedBy service
+  }
+
+  process ersatzteilauftrag "Ersatzteilauftrag abwickeln" {
+    category core
+    bpmn "processes/ersatzteilauftrag.bpmn"
+    capabilities ersatzteilverkauf, versandabwicklung
+
+    lane Lane_Ersatzteilvertrieb { role ersatzteilvertrieb }
+    lane Lane_Lager { role logistik.lager }
+    lane Lane_Versand { role versand_export.versand }
+
+    step Task_Webshop {
+      system webshop
+      writes kundenauftrag
+    }
+    step Task_Katalog {
+      system ersatzteilkatalog
+      reads material, stueckliste
+    }
+    // Medienbruch: webshop orders are printed and typed into the ERP.
+    step Task_Erfassen {
+      system erp.vertrieb
+      reads kundenauftrag, preis
+      writes kundenauftrag
+    }
+    step Task_Fehlteil {
+      system erp.pps
+      reads material
+      writes bestellanforderung
+    }
+    step Task_Kommissionieren {
+      system wms
+      reads kundenauftrag
+      writes lieferschein
+      via erp_wms
+    }
+    step Task_Versenden {
+      system wms
+      reads lieferschein
+    }
+    step Task_Fakturieren {
+      system erp.vertrieb
+      reads lieferschein
+      writes rechnung
+      via wms_erp
+    }
+  }
+
+  process wartung "Wartung von Industriegetrieben beim Kunden durchführen" {
+    category core
+    capabilities serviceeinsatz
+
+    step planen "Fällige Wartungen einplanen" {
+      system fsm
+      reads antrieb
+      writes serviceauftrag
+      role serviceplaner
+    }
+    step durchfuehren "Ölwechsel und Inspektion nach Checkliste durchführen" {
+      system fsm
+      reads serviceauftrag
+      writes servicebericht
+      role servicetechniker
+    }
+    step abrechnen "Wartung abrechnen" {
+      system erp.vertrieb
+      reads servicebericht
+      writes rechnung
+      via fsm_erp_bericht
+      role auftragsabwicklung.fakturist
+    }
+  }
+
+  process serviceeinsatz "Serviceeinsatz planen" {
+    category core
+    capabilities serviceeinsatz
+
+    step annehmen "Serviceanfrage annehmen" {
+      system fsm
+      reads antrieb
+      writes serviceauftrag
+      role hotline
+    }
+    step planen "Techniker einplanen" {
+      system fsm
+      reads serviceauftrag
+      role serviceplaner
+    }
+    step reise "Reise buchen" {
+      manual
+      role serviceplaner
+    }
+    step bericht "Servicebericht erfassen" {
+      system fsm
+      writes servicebericht
+      role servicetechniker
+    }
+  }
+
+  process fernwartung "Störung per Fernservice beheben" {
+    category core
+    capabilities fernservice
+
+    step verbinden "Verbindung zum Servoantrieb aufbauen" {
+      system fernwartung
+      reads antrieb
+      via fsm_fernwartung
+      role hotline
+    }
+    step diagnose "Fehler diagnostizieren und beheben" {
+      system fernwartung
+      writes servicebericht
+      role hotline
+    }
+    step dokumentieren "Ferndiagnose im Service-Management dokumentieren" {
+      system fsm
+      reads servicebericht
+      via fernwartung_fsm
+      role hotline
+    }
+  }
+
+  process fehlteile "Fehlteile für Ersatzteilaufträge beschaffen" {
+    category support
+    capabilities ersatzteilverkauf, beschaffung
+
+    step verfolgen "Fehlteile in der Access-Datenbank verfolgen" {
+      system ersatzteilanfragen
+      role ersatzteilvertrieb
+    }
+    step beschaffen "Kaufteil anfordern" {
+      system erp.einkauf
+      writes bestellanforderung
+      role ersatzteilvertrieb
+    }
+    step fertigen "Eigenfertigungsteil einplanen" {
+      system erp.pps
+      writes fertigungsauftrag
+      role arbeitsvorbereitung.disponent
+    }
+  }
+
+  process termintreue_ersatzteile "Termintreue der Ersatzteilaufträge überwachen" {
+    category management
+    capabilities ersatzteilverkauf, berichtswesen
+
+    step auswerten "Liefertreue auswerten" {
+      system bi
+      reads kundenauftrag
+      via erp_bi
+      role serviceleitung
+    }
+    step ursachen "Ursachen für Verzüge klären" {
+      manual
+      role ersatzteilvertrieb
+    }
+  }
+
+  process installierte_basis "Installierte Basis pflegen" {
+    category support
+    capabilities serviceeinsatz, kundenbetreuung
+
+    step anlegen "Ausgelieferte Antriebe mit Seriennummer anlegen" {
+      system fsm
+      reads kundenauftrag
+      writes antrieb
+      via erp_fsm_auftrag
+      role serviceplaner
+    }
+    step access "Antrieb in der Access-Datenbank nachtragen" {
+      system ersatzteilanfragen
+      writes antriebsliste
+      role ersatzteilvertrieb
+    }
+    step crm "Antrieb im CRM verknüpfen" {
+      system crm
+      reads antrieb
+      via fsm_crm_antrieb
+      role vertrieb.innendienst
+    }
+  }
+}

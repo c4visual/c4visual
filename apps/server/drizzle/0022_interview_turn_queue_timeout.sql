@@ -1,0 +1,2 @@
+ALTER TABLE "interview_turns" DROP CONSTRAINT "interview_turns_stop_reason";--> statement-breakpoint
+ALTER TABLE "interview_turns" ADD CONSTRAINT "interview_turns_stop_reason" CHECK ("interview_turns"."stop_reason" is null or ("interview_turns"."status" = 'failed' and "interview_turns"."stop_reason" in ('draft_unavailable', 'draft_queue_timeout')));

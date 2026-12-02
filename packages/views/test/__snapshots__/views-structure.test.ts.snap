@@ -1,0 +1,408 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`view structure of the example workspace > Stammdaten map Kundenstamm (Key user) 1`] = `
+"data:kunde [masterData focus] "Kundenstamm"
+  data:kunde.kaufmaennisch [attributeGroup] "Kaufmännische Daten"
+  data:kunde.kontakt [attributeGroup] "Kontakt- und Vertriebsdaten"
+element:crm [system isa4] "CRM"
+element:erp [system isa4] "ERP"
+element:webshop [system isa4] "Ersatzteil-Webshop"
+org:vertrieb [department] "Vertrieb"
+--- edges
+data:kunde.kaufmaennisch -> element:crm [consumes] {data:kunde.kaufmaennisch, element:crm}
+data:kunde.kontakt -> element:erp [consumes] {data:kunde.kontakt, element:erp}
+data:kunde -> element:webshop [consumes severity=warning] {data:kunde, element:webshop}
+element:crm -> element:erp [interface both ways bundle=2] "2" {interface:crm_erp_kunde, interface:erp_crm_kunde}
+data:kunde.kaufmaennisch -> element:erp [leading] {data:kunde.kaufmaennisch, element:erp}
+data:kunde.kontakt -> element:crm [leading] {data:kunde.kontakt, element:crm}
+org:vertrieb -> data:kunde.kaufmaennisch [maintains] {data:kunde.kaufmaennisch, org:vertrieb}
+org:vertrieb -> data:kunde.kontakt [maintains] {data:kunde.kontakt, org:vertrieb}
+--- badges
+edge:consumes:data:kunde|element:webshop: finding C4V-MD-003 warning x1
+--- legend
+kind: department, system, masterData, attributeGroup
+category: isa4
+emphasis: focus
+edge: interface, leading, consumes, maintains
+severity: warning
+--- matrix
+systems: element:crm, element:dms, element:erp, element:mes, element:plm, element:webshop, element:wms
+data:arbeitsplan M=org:produktion element:erp=L element:mes=C
+data:kunde M=- element:webshop=C! (warning C4V-MD-003)
+  data:kunde.kaufmaennisch M=org:vertrieb element:crm=C element:erp=L
+  data:kunde.kontakt M=org:vertrieb element:crm=L element:erp=C
+data:lieferant M=org:einkauf element:dms=C element:erp=L
+data:material M=- element:mes=C element:webshop=C~ element:wms=C
+  data:material.dispo M=org:produktion element:erp=L
+  data:material.einkauf M=org:einkauf element:erp=L
+  data:material.konstruktion M=org:konstruktion element:erp=C element:plm=L
+  data:material.vertrieb M=org:vertrieb element:erp=L
+data:stueckliste M=- element:mes=C
+  data:stueckliste.fertigung M=org:produktion element:erp=L
+  data:stueckliste.konstruktion M=org:konstruktion element:erp=C element:plm=L
+refs: 31"
+`;
+
+exports[`view structure of the example workspace > Stammdaten map Lieferantenstamm (Management) 1`] = `
+"data:lieferant [masterData focus] "Lieferantenstamm"
+element:dms [system isa4] "DMS"
+element:einkauf.lieferantenbewertung [system isa4 local severity=warning] "Lieferantenbewertung.xlsx"
+element:erp [system isa4] "ERP"
+org:einkauf [department] "Einkauf"
+--- edges
+data:lieferant -> element:dms [consumes] {data:lieferant, element:dms}
+element:erp -> element:einkauf.lieferantenbewertung [interface local manual severity=warning] "Umsätze je Lieferant" {interface:einkauf.erp_bewertung}
+element:erp -> element:dms [interface] "Belegarchivierung" {interface:erp_dms_belege}
+data:lieferant -> element:erp [leading] {data:lieferant, element:erp}
+org:einkauf -> data:lieferant [maintains] {data:lieferant, org:einkauf}
+--- badges
+edge:interface:einkauf.erp_bewertung: findings C4V-IF-002,C4V-LOC-001 warning x2
+element:einkauf.lieferantenbewertung: findings C4V-LOC-001 warning x1
+--- legend
+kind: department, system, masterData
+category: isa4
+status: local, manual
+emphasis: focus
+edge: interface, leading, consumes, maintains
+severity: warning
+--- matrix
+systems: element:crm, element:dms, element:erp, element:mes, element:plm, element:webshop, element:wms
+data:arbeitsplan M=org:produktion element:erp=L element:mes=C
+data:kunde M=- element:webshop=C! (warning C4V-MD-003)
+  data:kunde.kaufmaennisch M=org:vertrieb element:crm=C element:erp=L
+  data:kunde.kontakt M=org:vertrieb element:crm=L element:erp=C
+data:lieferant M=org:einkauf element:dms=C element:erp=L
+data:material M=- element:mes=C element:webshop=C~ element:wms=C
+  data:material.dispo M=org:produktion element:erp=L
+  data:material.einkauf M=org:einkauf element:erp=L
+  data:material.konstruktion M=org:konstruktion element:erp=C element:plm=L
+  data:material.vertrieb M=org:vertrieb element:erp=L
+data:stueckliste M=- element:mes=C
+  data:stueckliste.fertigung M=org:produktion element:erp=L
+  data:stueckliste.konstruktion M=org:konstruktion element:erp=C element:plm=L
+refs: 31"
+`;
+
+exports[`view structure of the example workspace > Stammdaten map Materialstamm (Expert) 1`] = `
+"data:material [masterData focus] "Materialstamm"
+  data:material.dispo [attributeGroup] "Dispositionsdaten"
+  data:material.einkauf [attributeGroup] "Einkaufsdaten"
+  data:material.konstruktion [attributeGroup] "Konstruktionsdaten"
+  data:material.vertrieb [attributeGroup] "Vertriebsdaten"
+element:erp [system isa4] "ERP"
+element:mes [system isa3] "MES"
+element:plm [system isa4] "PLM"
+element:webshop [system isa4] "Ersatzteil-Webshop"
+element:wms [system isa3] "Lagerverwaltung (LVS)"
+org:einkauf [department] "Einkauf"
+org:konstruktion [department] "Konstruktion"
+org:produktion [department] "Produktion"
+org:vertrieb [department] "Vertrieb"
+--- edges
+data:material.konstruktion -> element:erp [consumes] {data:material.konstruktion, element:erp}
+data:material -> element:mes [consumes] {data:material, element:mes}
+data:material -> element:webshop [consumes manual] {data:material, element:webshop}
+data:material -> element:wms [consumes] {data:material, element:wms}
+element:erp -> element:mes [interface] "Fertigungsaufträge" {interface:erp_mes_fa}
+element:erp -> element:webshop [interface manual severity=info] "Artikel und Preise (Excel-Export)" {interface:erp_webshop_preise}
+element:erp -> element:wms [interface] "Lageraufträge" {interface:erp_wms}
+element:plm -> element:erp [interface] "Material- und Stücklistenfreigabe" {interface:plm_erp_freigabe}
+data:material.dispo -> element:erp [leading] {data:material.dispo, element:erp}
+data:material.einkauf -> element:erp [leading] {data:material.einkauf, element:erp}
+data:material.konstruktion -> element:plm [leading] {data:material.konstruktion, element:plm}
+data:material.vertrieb -> element:erp [leading] {data:material.vertrieb, element:erp}
+org:einkauf -> data:material.einkauf [maintains] {data:material.einkauf, org:einkauf}
+org:konstruktion -> data:material.konstruktion [maintains] {data:material.konstruktion, org:konstruktion}
+org:produktion -> data:material.dispo [maintains] {data:material.dispo, org:produktion}
+org:vertrieb -> data:material.vertrieb [maintains] {data:material.vertrieb, org:vertrieb}
+--- badges
+edge:interface:erp_webshop_preise: finding C4V-IF-002 info x1
+--- legend
+kind: department, system, masterData, attributeGroup
+category: isa4, isa3
+status: manual
+emphasis: focus
+edge: interface, leading, consumes, maintains
+severity: info
+--- matrix
+systems: element:crm, element:dms, element:erp, element:mes, element:plm, element:webshop, element:wms
+data:arbeitsplan M=org:produktion element:erp=L element:mes=C
+data:kunde M=- element:webshop=C! (warning C4V-MD-003)
+  data:kunde.kaufmaennisch M=org:vertrieb element:crm=C element:erp=L
+  data:kunde.kontakt M=org:vertrieb element:crm=L element:erp=C
+data:lieferant M=org:einkauf element:dms=C element:erp=L
+data:material M=- element:mes=C element:webshop=C~ element:wms=C
+  data:material.dispo M=org:produktion element:erp=L
+  data:material.einkauf M=org:einkauf element:erp=L
+  data:material.konstruktion M=org:konstruktion element:erp=C element:plm=L
+  data:material.vertrieb M=org:vertrieb element:erp=L
+data:stueckliste M=- element:mes=C
+  data:stueckliste.fertigung M=org:produktion element:erp=L
+  data:stueckliste.konstruktion M=org:konstruktion element:erp=C element:plm=L
+refs: 31"
+`;
+
+exports[`view structure of the example workspace > Stammdaten map, all objects (Management) 1`] = `
+"data:arbeitsplan [masterData] "Arbeitsplan"
+data:kunde [masterData] "Kundenstamm"
+data:lieferant [masterData] "Lieferantenstamm"
+data:material [masterData] "Materialstamm"
+data:stueckliste [masterData] "Stückliste"
+element:cad [system isa4] "CAD"
+element:crm [system isa4] "CRM"
+element:dms [system isa4] "DMS"
+element:einkauf.lieferantenbewertung [system isa4 local severity=warning] "Lieferantenbewertung.xlsx"
+element:erp [system isa4] "ERP"
+element:mes [system isa3] "MES"
+element:plm [system isa4] "PLM"
+element:webshop [system isa4] "Ersatzteil-Webshop"
+element:wms [system isa3] "Lagerverwaltung (LVS)"
+org:einkauf [department] "Einkauf"
+org:konstruktion [department] "Konstruktion"
+org:produktion [department] "Produktion"
+org:vertrieb [department] "Vertrieb"
+--- edges
+data:arbeitsplan -> element:mes [consumes] {data:arbeitsplan, element:mes}
+data:kunde -> element:crm [consumes] {data:kunde.kaufmaennisch, element:crm}
+data:kunde -> element:erp [consumes] {data:kunde.kontakt, element:erp}
+data:kunde -> element:webshop [consumes severity=warning] {data:kunde, element:webshop}
+data:lieferant -> element:dms [consumes] {data:lieferant, element:dms}
+data:material -> element:erp [consumes] {data:material.konstruktion, element:erp}
+data:material -> element:mes [consumes] {data:material, element:mes}
+data:material -> element:webshop [consumes manual] {data:material, element:webshop}
+data:material -> element:wms [consumes] {data:material, element:wms}
+data:stueckliste -> element:erp [consumes] {data:stueckliste.konstruktion, element:erp}
+data:stueckliste -> element:mes [consumes] {data:stueckliste, element:mes}
+element:cad -> element:plm [interface both ways] "CAD-Integration" {interface:cad_plm}
+element:crm -> element:erp [interface both ways bundle=2] "2" {interface:crm_erp_kunde, interface:erp_crm_kunde}
+element:erp -> element:einkauf.lieferantenbewertung [interface local manual severity=warning] "Umsätze je Lieferant" {interface:einkauf.erp_bewertung}
+element:erp -> element:dms [interface] "Belegarchivierung" {interface:erp_dms_belege}
+element:erp -> element:mes [interface] "Fertigungsaufträge" {interface:erp_mes_fa}
+element:erp -> element:webshop [interface manual severity=info] "Artikel und Preise (Excel-Export)" {interface:erp_webshop_preise}
+element:erp -> element:wms [interface] "Lageraufträge" {interface:erp_wms}
+element:plm -> element:erp [interface] "Material- und Stücklistenfreigabe" {interface:plm_erp_freigabe}
+data:arbeitsplan -> element:erp [leading] {data:arbeitsplan, element:erp}
+data:kunde -> element:crm [leading] {data:kunde.kontakt, element:crm}
+data:kunde -> element:erp [leading] {data:kunde.kaufmaennisch, element:erp}
+data:lieferant -> element:erp [leading] {data:lieferant, element:erp}
+data:material -> element:erp [leading] {data:material.dispo, data:material.einkauf, data:material.vertrieb, element:erp}
+data:material -> element:plm [leading] {data:material.konstruktion, element:plm}
+data:stueckliste -> element:erp [leading] {data:stueckliste.fertigung, element:erp}
+data:stueckliste -> element:plm [leading] {data:stueckliste.konstruktion, element:plm}
+org:einkauf -> data:lieferant [maintains] {data:lieferant, org:einkauf}
+org:einkauf -> data:material [maintains] {data:material.einkauf, org:einkauf}
+org:konstruktion -> data:material [maintains] {data:material.konstruktion, org:konstruktion}
+org:konstruktion -> data:stueckliste [maintains] {data:stueckliste.konstruktion, org:konstruktion}
+org:produktion -> data:arbeitsplan [maintains] {data:arbeitsplan, org:produktion}
+org:produktion -> data:material [maintains] {data:material.dispo, org:produktion}
+org:produktion -> data:stueckliste [maintains] {data:stueckliste.fertigung, org:produktion}
+org:vertrieb -> data:kunde [maintains] {data:kunde.kaufmaennisch, data:kunde.kontakt, org:vertrieb}
+org:vertrieb -> data:material [maintains] {data:material.vertrieb, org:vertrieb}
+--- badges
+edge:consumes:data:kunde|element:webshop: findings C4V-MD-003 warning x1
+edge:interface:einkauf.erp_bewertung: findings C4V-IF-002,C4V-LOC-001 warning x2
+edge:interface:erp_webshop_preise: findings C4V-IF-002 info x1
+element:einkauf.lieferantenbewertung: findings C4V-LOC-001 warning x1
+--- legend
+kind: department, system, masterData
+category: isa4, isa3
+status: local, manual
+edge: interface, leading, consumes, maintains
+severity: warning, info
+--- matrix
+systems: element:crm, element:dms, element:erp, element:mes, element:plm, element:webshop, element:wms
+data:arbeitsplan M=org:produktion element:erp=L element:mes=C
+data:kunde M=- element:webshop=C! (warning C4V-MD-003)
+  data:kunde.kaufmaennisch M=org:vertrieb element:crm=C element:erp=L
+  data:kunde.kontakt M=org:vertrieb element:crm=L element:erp=C
+data:lieferant M=org:einkauf element:dms=C element:erp=L
+data:material M=- element:mes=C element:webshop=C~ element:wms=C
+  data:material.dispo M=org:produktion element:erp=L
+  data:material.einkauf M=org:einkauf element:erp=L
+  data:material.konstruktion M=org:konstruktion element:erp=C element:plm=L
+  data:material.vertrieb M=org:vertrieb element:erp=L
+data:stueckliste M=- element:mes=C
+  data:stueckliste.fertigung M=org:produktion element:erp=L
+  data:stueckliste.konstruktion M=org:konstruktion element:erp=C element:plm=L
+refs: 31"
+`;
+
+exports[`view structure of the example workspace > capability heatmap Supply Chain by local share (Key user) 1`] = `
+"capability:supply_chain [capability focus coverage=overlap] "Supply Chain"
+  capability:beschaffung [capability coverage=single] "Beschaffung" supportedBy=element:erp.einkauf processes=process:p2p
+  capability:bestandsfuehrung [capability coverage=overlap] "Bestandsführung" supportedBy=element:erp.einkauf,element:wms
+  capability:versandabwicklung [capability coverage=single] "Versandabwicklung" supportedBy=element:wms processes=process:o2c
+--- edges
+--- badges
+--- legend
+kind: capability
+emphasis: focus
+--- heatmap by local
+none <views.heatmap.local.none>: capability:beschaffung, capability:bestandsfuehrung, capability:supply_chain, capability:versandabwicklung
+refs: element:erp, element:erp.einkauf, element:wms, process:o2c, process:p2p"
+`;
+
+exports[`view structure of the example workspace > capability heatmap by coverage (Management) 1`] = `
+"capability:entwicklung [capability coverage=overlap] "Entwicklung & Konstruktion"
+  capability:aenderungswesen [capability coverage=single] "Änderungswesen" supportedBy=element:plm
+  capability:produktentwicklung [capability coverage=overlap] "Produktentwicklung" supportedBy=element:cad,element:plm
+capability:fertigung [capability coverage=overlap] "Produktion"
+  capability:bde_mde [capability coverage=single] "Betriebs- und Maschinendatenerfassung" supportedBy=element:mes processes=process:plan_to_produce
+  capability:fertigungssteuerung [capability coverage=single] "Fertigungssteuerung" supportedBy=element:mes processes=process:plan_to_produce
+  capability:produktionsplanung [capability coverage=single] "Produktionsplanung" supportedBy=element:erp.pps processes=process:plan_to_produce
+  capability:qualitaetspruefung [capability severity=info coverage=gap] "Qualitätsprüfung"
+capability:finanzen_verwaltung [capability coverage=overlap] "Finanzen & Verwaltung"
+  capability:archivierung [capability coverage=single] "Dokumentenarchivierung" supportedBy=element:dms
+  capability:finanzbuchhaltung [capability coverage=single] "Finanzbuchhaltung" supportedBy=element:erp.fibu
+capability:supply_chain [capability coverage=overlap] "Supply Chain"
+  capability:beschaffung [capability coverage=single] "Beschaffung" supportedBy=element:erp.einkauf processes=process:p2p
+  capability:bestandsfuehrung [capability coverage=overlap] "Bestandsführung" supportedBy=element:erp.einkauf,element:wms
+  capability:versandabwicklung [capability coverage=single] "Versandabwicklung" supportedBy=element:wms processes=process:o2c
+capability:vertrieb_service [capability coverage=overlap] "Vertrieb & Service"
+  capability:angebotserstellung [capability coverage=single] "Angebotserstellung" supportedBy=element:crm processes=process:o2c
+  capability:auftragsabwicklung [capability coverage=single] "Auftragsabwicklung" supportedBy=element:erp.vertrieb processes=process:o2c
+  capability:ersatzteilverkauf [capability coverage=single] "Ersatzteilverkauf" supportedBy=element:webshop
+  capability:kundenbetreuung [capability coverage=single] "Kundenbetreuung" supportedBy=element:crm
+--- edges
+--- badges
+capability:qualitaetspruefung: findings C4V-CAP-001 info x1
+--- legend
+kind: capability
+severity: info
+--- heatmap by coverage
+gap <views.heatmap.coverage.gap>: capability:qualitaetspruefung
+single <views.heatmap.coverage.single>: capability:aenderungswesen, capability:angebotserstellung, capability:archivierung, capability:auftragsabwicklung, capability:bde_mde, capability:beschaffung, capability:ersatzteilverkauf, capability:fertigungssteuerung, capability:finanzbuchhaltung, capability:kundenbetreuung, capability:produktionsplanung, capability:versandabwicklung
+overlap <views.heatmap.coverage.overlap>: capability:bestandsfuehrung, capability:entwicklung, capability:fertigung, capability:finanzen_verwaltung, capability:produktentwicklung, capability:supply_chain, capability:vertrieb_service
+refs: element:cad, element:crm, element:dms, element:erp, element:erp.einkauf, element:erp.fibu, element:erp.pps, element:erp.vertrieb, element:mes, element:plm, element:webshop, element:wms, process:o2c, process:p2p, process:plan_to_produce"
+`;
+
+exports[`view structure of the example workspace > journey Order-to-Cash (Expert) 1`] = `
+"element:crm [system isa4 steps=1] "CRM"
+element:dms [system isa4] "DMS"
+element:erp [system isa4] "ERP"
+  element:erp.fibu [module isa4 steps=6] "Finanzbuchhaltung"
+  element:erp.vertrieb [module isa4 steps=2,3] "Vertrieb"
+element:speditionsportal [system external] "Speditionsportal"
+element:wms [system isa3 steps=4,5] "Lagerverwaltung (LVS)"
+--- edges
+element:crm -> element:erp.vertrieb [handover severity=warning steps=2] "Angebot" {data:angebot, process:o2c}
+element:erp -> element:dms [interface steps=6] "Belegarchivierung" {interface:erp_dms_belege}
+element:erp -> element:wms [interface steps=4] "Lageraufträge" {interface:erp_wms}
+element:wms -> element:erp [interface steps=6] "Warenbewegungen" {interface:wms_erp}
+element:wms -> element:speditionsportal [interface steps=5] "Versandaufträge" {interface:wms_spedition}
+--- badges
+edge:handover:element:crm|element:erp.vertrieb: finding C4V-PR-003 warning x1
+--- legend
+kind: system, module
+category: isa4, isa3, external
+edge: interface, handover
+step: number
+severity: warning
+--- journey process:o2c (departments/vertrieb/processes/order-to-cash.bpmn)
+1. Task_Angebot "Angebot erstellen": on element:crm; node element:crm; by role:vertrieb.innendienst; reads data:kunde; writes data:angebot
+2. Task_Auftrag "Auftrag erfassen": on element:erp.vertrieb; node element:erp.vertrieb; by role:vertrieb.innendienst; reads data:angebot,data:kunde; writes data:kundenauftrag; warning C4V-PR-003
+3. Task_Auftragsbestaetigung "Auftragsbestätigung senden": on element:erp.vertrieb; node element:erp.vertrieb; by role:vertrieb.innendienst; reads data:kundenauftrag
+4. Task_Kommissionieren "Kommissionieren": on element:wms; node element:wms; by role:logistik.versand; reads data:kundenauftrag; writes data:lieferschein
+5. Task_Versand "Versand an Spediteur übergeben": on element:wms; node element:wms; by role:logistik.versand; reads data:lieferschein; via interface:wms_spedition
+6. Task_Rechnung "Rechnung stellen": on element:erp.fibu; node element:erp.fibu; by role:vertrieb.innendienst; reads data:lieferschein,data:kundenauftrag; writes data:rechnung; via interface:erp_dms_belege
+handover data:angebot 1->2 element:crm->element:erp MEDIENBRUCH [edge:handover:element:crm|element:erp.vertrieb]
+handover data:kundenauftrag 2->4 element:erp->element:wms via interface:erp_wms [edge:interface:erp_wms]
+handover data:lieferschein 4->6 element:wms->element:erp via interface:wms_erp [edge:interface:wms_erp]
+refs: data:angebot, data:kunde, data:kundenauftrag, data:lieferschein, data:rechnung, element:crm, element:erp, element:erp.fibu, element:erp.vertrieb, element:wms, interface:erp_dms_belege, interface:erp_wms, interface:wms_erp, interface:wms_spedition, process:o2c, role:logistik.versand, role:vertrieb.innendienst"
+`;
+
+exports[`view structure of the example workspace > journey Order-to-Cash (Key user, BPMN order) 1`] = `
+"element:crm [system isa4 steps=1] "CRM"
+element:dms [system isa4] "DMS"
+element:erp [system isa4] "ERP"
+  element:erp.fibu [module isa4 steps=6] "Finanzbuchhaltung"
+  element:erp.vertrieb [module isa4 steps=2,3] "Vertrieb"
+element:speditionsportal [system external] "Speditionsportal"
+element:wms [system isa3 steps=4,5] "Lagerverwaltung (LVS)"
+--- edges
+element:crm -> element:erp.vertrieb [handover severity=warning steps=2] "Angebot" {data:angebot, process:o2c}
+element:erp -> element:dms [interface steps=6] "Belegarchivierung" {interface:erp_dms_belege}
+element:erp -> element:wms [interface steps=4] "Lageraufträge" {interface:erp_wms}
+element:wms -> element:erp [interface steps=6] "Warenbewegungen" {interface:wms_erp}
+element:wms -> element:speditionsportal [interface steps=5] "Versandaufträge" {interface:wms_spedition}
+--- badges
+edge:handover:element:crm|element:erp.vertrieb: finding C4V-PR-003 warning x1
+--- legend
+kind: system, module
+category: isa4, isa3, external
+edge: interface, handover
+step: number
+severity: warning
+--- journey process:o2c (departments/vertrieb/processes/order-to-cash.bpmn)
+1. Task_Angebot "Angebot erstellen": on element:crm; node element:crm; by role:vertrieb.innendienst; reads data:kunde; writes data:angebot
+2. Task_Auftrag "Auftrag erfassen": on element:erp.vertrieb; node element:erp.vertrieb; by role:vertrieb.innendienst; reads data:angebot,data:kunde; writes data:kundenauftrag; warning C4V-PR-003
+3. Task_Auftragsbestaetigung "Auftragsbestätigung senden": on element:erp.vertrieb; node element:erp.vertrieb; by role:vertrieb.innendienst; reads data:kundenauftrag
+4. Task_Kommissionieren "Kommissionieren": on element:wms; node element:wms; by role:logistik.versand; reads data:kundenauftrag; writes data:lieferschein
+5. Task_Versand "Versand an Spediteur übergeben": on element:wms; node element:wms; by role:logistik.versand; reads data:lieferschein; via interface:wms_spedition
+6. Task_Rechnung "Rechnung stellen": on element:erp.fibu; node element:erp.fibu; by role:vertrieb.innendienst; reads data:lieferschein,data:kundenauftrag; writes data:rechnung; via interface:erp_dms_belege
+handover data:angebot 1->2 element:crm->element:erp MEDIENBRUCH [edge:handover:element:crm|element:erp.vertrieb]
+handover data:kundenauftrag 2->4 element:erp->element:wms via interface:erp_wms [edge:interface:erp_wms]
+handover data:lieferschein 4->6 element:wms->element:erp via interface:wms_erp [edge:interface:wms_erp]
+refs: data:angebot, data:kunde, data:kundenauftrag, data:lieferschein, data:rechnung, element:crm, element:erp, element:erp.fibu, element:erp.vertrieb, element:wms, interface:erp_dms_belege, interface:erp_wms, interface:wms_erp, interface:wms_spedition, process:o2c, role:logistik.versand, role:vertrieb.innendienst"
+`;
+
+exports[`view structure of the example workspace > journey Plan-to-Produce (Management) 1`] = `
+"element:erp [system isa4] "ERP"
+  element:erp.pps [module isa4 steps=1,4] "Produktionsplanung (PPS)"
+element:mes [system isa3 steps=2,3] "MES"
+element:ot_werk_a [zone ot] "Fertigungsnetz Werk A"
+  element:bde_werk_a [asset ot] "BDE-Terminals Montage"
+element:ot_werk_b [zone ot] "Fertigungsnetz Werk B"
+  element:edge_werk_b [asset ot] "Edge-Gateway Werk B"
+--- edges
+element:bde_werk_a -> element:mes [interface steps=3] "BDE-Buchungen" {interface:bde_mes}
+element:edge_werk_b -> element:mes [interface steps=3] "Maschinendaten" {interface:edge_mes}
+element:erp -> element:mes [interface steps=2] "Fertigungsaufträge" {interface:erp_mes_fa}
+element:mes -> element:erp [interface steps=4] "Rückmeldungen" {interface:mes_erp_rm}
+--- badges
+--- legend
+kind: system, module, zone, asset
+category: isa4, isa3, ot
+edge: interface
+step: number
+--- journey process:plan_to_produce
+1. planen "Fertigungsauftrag einplanen": on element:erp.pps; node element:erp.pps; by role:produktion.fertigungsplaner; reads data:material,data:arbeitsplan,data:stueckliste; writes data:fertigungsauftrag
+2. feinplanung "Feinplanung und Reihenfolge": on element:mes; node element:mes; by role:produktion.fertigungsplaner; reads data:fertigungsauftrag
+3. fertigen "Fertigen und Rückmelden": on element:mes; node element:mes; by role:produktion.maschinenbediener; writes data:rueckmeldung; via interface:edge_mes,interface:bde_mes
+4. abschliessen "Auftrag im ERP abschließen": on element:erp.pps; node element:erp.pps; by role:produktion.fertigungsplaner; reads data:rueckmeldung
+handover data:fertigungsauftrag 1->2 element:erp->element:mes via interface:erp_mes_fa [edge:interface:erp_mes_fa]
+handover data:rueckmeldung 3->4 element:mes->element:erp via interface:mes_erp_rm [edge:interface:mes_erp_rm]
+refs: data:arbeitsplan, data:fertigungsauftrag, data:material, data:rueckmeldung, data:stueckliste, element:erp, element:erp.pps, element:mes, interface:bde_mes, interface:edge_mes, interface:erp_mes_fa, interface:mes_erp_rm, process:plan_to_produce, role:produktion.fertigungsplaner, role:produktion.maschinenbediener"
+`;
+
+exports[`view structure of the example workspace > journey Procure-to-Pay (Key user, written order) 1`] = `
+"element:edi [system isa4 steps=4] "EDI-Konverter"
+element:erp [system isa4] "ERP"
+  element:erp.einkauf [module isa4 steps=2] "Einkauf & Materialwirtschaft"
+  element:erp.fibu [module isa4 steps=6] "Finanzbuchhaltung"
+  element:erp.pps [module isa4 steps=1] "Produktionsplanung (PPS)"
+element:lieferant [actor external] "Lieferant"
+element:wms [system isa3 steps=5] "Lagerverwaltung (LVS)"
+--- edges
+element:edi -> element:lieferant [interface steps=4] "Bestellungen (EDIFACT ORDERS)" {interface:edi_lieferant_bestellung}
+element:erp -> element:edi [interface steps=4] "Bestellungen" {interface:erp_edi_bestellung}
+element:erp -> element:wms [interface steps=5] "Lageraufträge" {interface:erp_wms}
+element:wms -> element:erp [interface steps=6] "Warenbewegungen" {interface:wms_erp}
+--- badges
+--- legend
+kind: actor, system, module
+category: isa4, isa3, external
+edge: interface
+step: number
+--- journey process:p2p
+1. bedarf "Bedarf ermitteln": on element:erp.pps; node element:erp.pps; by role:einkauf.einkaeufer; reads data:material
+2. bestellen "Bestellung anlegen": on element:erp.einkauf; node element:erp.einkauf; by role:einkauf.einkaeufer; reads data:lieferant,data:material; writes data:bestellung
+3. freigabe "Bestellung freigeben (Unterschrift)": no system; by role:einkauf.einkaeufer; manual
+4. versenden "Bestellung an Lieferanten senden": on element:edi; node element:edi; reads data:bestellung; via interface:erp_edi_bestellung,interface:edi_lieferant_bestellung
+5. wareneingang "Wareneingang buchen": on element:wms; node element:wms; by role:logistik.lager; reads data:bestellung; writes data:wareneingang
+6. rechnungspruefung "Rechnung prüfen und buchen": on element:erp.fibu; node element:erp.fibu; by role:einkauf.einkaeufer; reads data:wareneingang,data:bestellung; writes data:eingangsrechnung
+handover data:bestellung 2->4 element:erp->element:edi via interface:erp_edi_bestellung [edge:interface:erp_edi_bestellung]
+handover data:bestellung 2->5 element:erp->element:wms via interface:erp_wms [edge:interface:erp_wms]
+handover data:wareneingang 5->6 element:wms->element:erp via interface:wms_erp [edge:interface:wms_erp]
+refs: data:bestellung, data:eingangsrechnung, data:lieferant, data:material, data:wareneingang, element:edi, element:erp, element:erp.einkauf, element:erp.fibu, element:erp.pps, element:wms, interface:edi_lieferant_bestellung, interface:erp_edi_bestellung, interface:erp_wms, interface:wms_erp, process:p2p, role:einkauf.einkaeufer, role:logistik.lager"
+`;

@@ -1,0 +1,165 @@
+// Physical schemas (spec 1.2), maintained by IT: where the data lives in the ERP's database.
+// One block per physical schema; the quoted names are the physical names of the schema, its
+// tables and their columns. Keys are id paths: schema:erp_dbo.rechnungskopf.nummer.
+
+schema erp_dbo "dbo" {
+  description "Belegtabellen der ERP-Datenbank: Aufträge, Bestellungen, Rückmeldungen, Bestände, Lieferungen, Rechnungen und offene Posten"
+  system erp.db                     // its technology "Microsoft SQL Server" gives the dialect tsql
+  database "ERPDB"
+  landing "BIDW" "raw_erp"          // where the nightly loads into the DWH land: dbt sources read it
+
+  // A column for every field the KPIs use on the invoice and its lines, so Nettoumsatz,
+  // Herstellkosten and Vertrieb's Umsatz can be followed down to a source column.
+  table rechnungskopf "RECHNUNGSKOPF" {
+    holds rechnung
+    column nummer "RECHNUNG_NR" { key  datatype "NVARCHAR(10)"  maps rechnung.nummer }
+    column empfaenger "KUNDEN_NR" { datatype "NVARCHAR(10)"  maps rechnung.rechnungsempfaenger }
+    column datum "RECHNUNGSDATUM" { datatype "DATE"  maps rechnung.rechnungsdatum }
+    column faelligkeit "FAELLIG_AM" { datatype "DATE"  maps rechnung.faelligkeit }
+    column art "RECHNUNGSART" { datatype "NCHAR(2)"  maps rechnung.art }
+    column gesellschaft "BUKRS" { datatype "NCHAR(4)"  maps rechnung.gesellschaft }
+  }
+  table rechnungsposition "RECHNUNGSPOS" {
+    holds rechnungsposition
+    // The line's header key in its canonical form, from the header (rechnung.nummer).
+    column rechnung "RECHNUNG_NR" { key  datatype "NVARCHAR(10)"  maps rechnung.nummer }
+    column position "POS_NR" { key  datatype "INT"  maps rechnungsposition.position }
+    column material "MATNR" { datatype "NVARCHAR(18)"  maps rechnungsposition.material }
+    column nettowert "NETTO" { datatype "DECIMAL(15,2)"  maps rechnungsposition.nettowert }
+    column herstellkosten "HERSTELLKOSTEN" {
+      datatype "DECIMAL(15,2)"
+      maps rechnungsposition.herstellkosten
+    }
+  }
+
+  // The customer orders and their lines: Auftragseingang.
+  table auftragskopf "AUFTRAGSKOPF" {
+    holds kundenauftrag
+    column nummer "AUFTRAG_NR" { key  datatype "NVARCHAR(10)"  maps kundenauftrag.nummer }
+    column auftraggeber "KUNDEN_NR" { datatype "NVARCHAR(10)"  maps kundenauftrag.auftraggeber }
+    column auftragsart "AUFTRAGSART" { datatype "NCHAR(2)"  maps kundenauftrag.auftragsart }
+    column auftragsdatum "ANLAGEDATUM" { datatype "DATE"  maps kundenauftrag.auftragsdatum }
+    column liefertermin "LIEFERTERMIN" { datatype "DATE"  maps kundenauftrag.liefertermin }
+    column werk "WERK" { datatype "NCHAR(4)"  maps kundenauftrag.werk }
+  }
+  table auftragsposition "AUFTRAGSPOS" {
+    holds kundenauftragsposition
+    column auftrag "AUFTRAG_NR" { key  datatype "NVARCHAR(10)"  maps kundenauftrag.nummer }
+    column position "POS_NR" { key  datatype "INT"  maps kundenauftragsposition.position }
+    column material "MATNR" { datatype "NVARCHAR(18)"  maps kundenauftragsposition.material }
+    column menge "MENGE" { datatype "DECIMAL(13,3)"  maps kundenauftragsposition.menge }
+    column mengeneinheit "ME" { datatype "NCHAR(3)"  maps kundenauftragsposition.mengeneinheit }
+    column nettowert "NETTO" { datatype "DECIMAL(15,2)"  maps kundenauftragsposition.nettowert }
+  }
+
+  // The purchase orders and their lines: Bestellvolumen and Aktive Lieferanten.
+  table bestellkopf "BESTELLKOPF" {
+    holds bestellung
+    column nummer "BESTELL_NR" { key  datatype "NVARCHAR(10)"  maps bestellung.nummer }
+    column lieferant "LIEFERANT_NR" { datatype "NVARCHAR(10)"  maps bestellung.lieferant }
+    column bestelldatum "BESTELLDATUM" { datatype "DATE"  maps bestellung.bestelldatum }
+    column werk "WERK" { datatype "NCHAR(4)"  maps bestellung.werk }
+  }
+  table bestellposition "BESTELLPOS" {
+    holds bestellposition
+    column bestellung "BESTELL_NR" { key  datatype "NVARCHAR(10)"  maps bestellung.nummer }
+    column position "POS_NR" { key  datatype "INT"  maps bestellposition.position }
+    column material "MATNR" { datatype "NVARCHAR(18)"  maps bestellposition.material }
+    column menge "MENGE" { datatype "DECIMAL(13,3)"  maps bestellposition.menge }
+    column mengeneinheit "ME" { datatype "NCHAR(3)"  maps bestellposition.mengeneinheit }
+    column nettowert "NETTO" { datatype "DECIMAL(15,2)"  maps bestellposition.nettowert }
+    column liefertermin "LIEFERTERMIN" { datatype "DATE"  maps bestellposition.liefertermin }
+  }
+
+  // The goods receipts, booked from the warehouse's movements (wms_erp). Without the delay:
+  // Einkauf works it out per receipt in its own workbook Lieferantenbewertung.xlsx, so
+  // Lieferverzug reaches no source column.
+  table wareneingang "WARENEINGANG" {
+    holds wareneingang
+    column nummer "WE_NR" { key  datatype "NVARCHAR(10)"  maps wareneingang.nummer }
+    column bestellung "BESTELL_NR" { datatype "NVARCHAR(10)"  maps wareneingang.bestellung }
+    column eingangsdatum "EINGANGSDATUM" { datatype "DATE"  maps wareneingang.eingangsdatum }
+    column werk "WERK" { datatype "NCHAR(4)"  maps wareneingang.werk }
+  }
+
+  // The master data the DWH's dimensions load: the suppliers, which the ERP leads, and the
+  // materials, whose number and design data the ERP receives from the PLM.
+  table lieferant "LIEFERANT" {
+    holds lieferant
+    column nummer "LIEFERANT_NR" { key  datatype "NVARCHAR(10)"  maps lieferant.nummer }
+    column name "NAME1" { datatype "NVARCHAR(60)"  maps lieferant.name }
+    column lieferantengruppe "LIEFERANTENGRUPPE" {
+      datatype "NCHAR(3)"
+      maps lieferant.lieferantengruppe
+    }
+    column land "LAND" { datatype "NCHAR(2)"  maps lieferant.land }
+  }
+  table material "MATERIAL" {
+    holds material
+    column nummer "MATNR" { key  datatype "NVARCHAR(18)"  maps material.nummer }
+    column benennung "BENENNUNG" { datatype "NVARCHAR(40)"  maps material.benennung }
+    column materialart "MATERIALART" { datatype "NCHAR(4)"  maps material.materialart }
+    column sparte "SPARTE" { datatype "NCHAR(2)"  maps material.sparte }
+    column mengeneinheit "BASIS_ME" { datatype "NCHAR(3)"  maps material.mengeneinheit }
+  }
+
+  // The confirmations of parts manufacturing (from the MES) and of assembly (from the assembly
+  // control station), both booked in the ERP: Gutmenge, Ausschussmenge and Ausschussquote.
+  table rueckmeldung "RUECKMELDUNG" {
+    holds rueckmeldung
+    column nummer "RUECKMELDE_NR" { key  datatype "NVARCHAR(12)"  maps rueckmeldung.nummer }
+    column fertigungsauftrag "FA_NR" {
+      datatype "NVARCHAR(12)"
+      maps rueckmeldung.fertigungsauftrag
+    }
+    column material "MATNR" { datatype "NVARCHAR(18)"  maps rueckmeldung.material }
+    column werk "WERK" { datatype "NCHAR(4)"  maps rueckmeldung.werk }
+    column datum "RUECKMELDEDATUM" { datatype "DATE"  maps rueckmeldung.datum }
+    column gutmenge "GUTMENGE" { datatype "DECIMAL(13,3)"  maps rueckmeldung.gutmenge }
+    column ausschussmenge "AUSSCHUSS" { datatype "DECIMAL(13,3)"  maps rueckmeldung.ausschussmenge }
+    column ausschussgrund "AUSSCHUSSGRUND" { datatype "NCHAR(2)"  maps rueckmeldung.ausschussgrund }
+  }
+
+  // The stock at each month's end, as quantities only: the hosted service values it in its DWH
+  // at the standard price of the day, so Bestandswert and Bestandsreichweite reach no source
+  // column.
+  table lagerbestand "BESTAND_MONATSENDE" {
+    holds lagerbestand
+    column stichtag "STICHTAG" { key  datatype "DATE"  maps lagerbestand.stichtag }
+    column material "MATNR" { key  datatype "NVARCHAR(18)"  maps lagerbestand.material }
+    column werk "WERK" { key  datatype "NCHAR(4)"  maps lagerbestand.werk }
+    column menge "MENGE" { datatype "DECIMAL(13,3)"  maps lagerbestand.menge }
+    column mengeneinheit "ME" { datatype "NCHAR(3)"  maps lagerbestand.mengeneinheit }
+  }
+
+  // The delivery notes and their lines, booked from the warehouse's movements (wms_erp):
+  // Liefertreue.
+  table lieferscheinkopf "LIEFERSCHEINKOPF" {
+    holds lieferschein
+    column nummer "LIEFERSCHEIN_NR" { key  datatype "NVARCHAR(10)"  maps lieferschein.nummer }
+    column auftrag "AUFTRAG_NR" { datatype "NVARCHAR(10)"  maps lieferschein.auftrag }
+    column versanddatum "VERSANDDATUM" { datatype "DATE"  maps lieferschein.versanddatum }
+    column werk "WERK" { datatype "NCHAR(4)"  maps lieferschein.werk }
+  }
+  table lieferscheinposition "LIEFERSCHEINPOS" {
+    holds lieferscheinposition
+    column lieferschein "LIEFERSCHEIN_NR" { key  datatype "NVARCHAR(10)"  maps lieferschein.nummer }
+    column position "POS_NR" { key  datatype "INT"  maps lieferscheinposition.position }
+    column material "MATNR" { datatype "NVARCHAR(18)"  maps lieferscheinposition.material }
+    column menge "LIEFERMENGE" { datatype "DECIMAL(13,3)"  maps lieferscheinposition.menge }
+    column mengeneinheit "ME" { datatype "NCHAR(3)"  maps lieferscheinposition.mengeneinheit }
+    column termingerecht "TERMINGERECHT" {
+      datatype "BIT"
+      maps lieferscheinposition.termingerecht
+    }
+  }
+
+  // The open items of the receivables at each month's end: Offene Forderungen and DSO.
+  table offene_posten "OP_MONATSENDE" {
+    holds offene_posten
+    column stichtag "STICHTAG" { key  datatype "DATE"  maps offene_posten.stichtag }
+    column rechnung "RECHNUNG_NR" { key  datatype "NVARCHAR(10)"  maps offene_posten.rechnung }
+    column kunde "KUNDEN_NR" { datatype "NVARCHAR(10)"  maps offene_posten.kunde }
+    column betrag "OFFEN_BETRAG" { datatype "DECIMAL(15,2)"  maps offene_posten.betrag }
+  }
+}

@@ -1,0 +1,223 @@
+// IT systems, maintained by the IT department.
+// Parts (modules, containers, components) are referenced by dot path, e.g. erp.pps.
+
+system erp "ERP" {
+  description "Zentrales ERP: Vertrieb, Einkauf, Disposition, Fertigungsaufträge, Finanzbuchhaltung"
+  category erp
+  vendor "Beispiel ERP AG"
+  owner it
+  level 4
+  sites werk_a, werk_b
+  tags "geschäftskritisch"
+  url "https://erp.muster.example"
+  properties {
+    lifecycle "active"
+    contract_end "2030-12-31"
+    criticality "hoch"
+    hosting "on_premises"
+    business_owner "Leitung Auftragsabwicklung"
+    it_owner "IT-Anwendungsbetreuung"
+    vendor_support_until "2032-12-31"
+    notice_period_months "12"
+    cost_per_year "121000"
+    users "170"
+    disposition "invest"
+  }
+  // The keys above are the well-known properties (spec §5): the views show them as labelled
+  // fields, and their values are checked. `criticality` uses the words of the catalog's own
+  // scale (capabilities.c4v); `cost_per_year` is in EUR, the default currency.
+
+  // Functional parts: how KeyUsers think about the ERP.
+  module vertrieb "Vertrieb" {
+    supports auftragsabwicklung
+  }
+  module einkauf "Einkauf & Materialwirtschaft" {
+    supports beschaffung, bestandsfuehrung
+  }
+  module pps "Produktionsplanung (PPS)" {
+    supports produktionsplanung
+  }
+  module fibu "Finanzbuchhaltung" {
+    supports finanzbuchhaltung
+  }
+
+  // Technical parts (C4 levels 2 and 3), for Experts.
+  container app "ERP-Applikationsserver" {
+    technology "Java, On-Premises"
+    component api "REST-API" {
+      technology "JSON über HTTPS"
+    }
+  }
+  container db "ERP-Datenbank" {
+    technology "Microsoft SQL Server"
+  }
+  app -> db "liest und schreibt"
+}
+
+system crm "CRM" {
+  description "Kundenkontakte, Opportunities und Angebote"
+  category crm
+  vendor "Beispiel CRM GmbH"
+  owner vertrieb
+  properties {
+    lifecycle "active"
+    criticality "mittel"
+    hosting "saas"
+    business_owner "Vertriebsleitung"
+    it_owner "IT-Anwendungsbetreuung"
+    contract_end "2029-09-30"
+    notice_period_months "3"
+    cost_per_year "21600"
+    users "24"
+    disposition "keep"
+  }
+  level 4
+  supports kundenbetreuung, angebotserstellung
+}
+
+system plm "PLM" {
+  description "Produktdaten, Zeichnungen, Konstruktionsstücklisten und Freigaben"
+  category plm
+  owner konstruktion
+  properties {
+    lifecycle "active"
+    criticality "hoch"
+    hosting "on_premises"
+    business_owner "Leitung Konstruktion"
+    it_owner "IT-Anwendungsbetreuung"
+    vendor_support_until "2031-06-30"
+    cost_per_year "33000"
+    users "30"
+    disposition "keep"
+  }
+  level 4
+  supports produktentwicklung, aenderungswesen
+}
+
+system cad "CAD" {
+  category cad
+  owner konstruktion
+  properties {
+    lifecycle "active"
+    criticality "mittel"
+    hosting "on_premises"
+    business_owner "Leitung Konstruktion"
+    it_owner "IT-Arbeitsplatzbetreuung"
+    contract_end "2029-12-31"
+    notice_period_months "3"
+    cost_per_year "24800"
+    users "18"
+    disposition "keep"
+  }
+  level 4
+  supports produktentwicklung
+}
+
+system mes "MES" {
+  description "Feinplanung, Betriebs- und Maschinendatenerfassung"
+  category mes
+  owner produktion
+  properties {
+    lifecycle "active"
+    criticality "hoch"
+    hosting "on_premises"
+    business_owner "Produktionsleitung"
+    it_owner "IT-Anwendungsbetreuung"
+    vendor_support_until "2030-12-31"
+    cost_per_year "47500"
+    users "95"
+    disposition "invest"
+  }
+  level 3
+  sites werk_a, werk_b
+  supports fertigungssteuerung, bde_mde
+}
+
+system wms "Lagerverwaltung (LVS)" {
+  description "Lagerplätze, Kommissionierung und Versand"
+  category wms
+  owner logistik
+  properties {
+    lifecycle "phase_out"
+    lifecycle_until "2029-12-31"
+    criticality "hoch"
+    hosting "on_premises"
+    business_owner "Leitung Logistik"
+    it_owner "IT-Anwendungsbetreuung"
+    vendor_support_until "2029-12-31"
+    cost_per_year "16200"
+    users "28"
+    disposition "migrate"
+  }
+  level 3
+  sites werk_a
+  supports bestandsfuehrung, versandabwicklung
+}
+
+system dms "DMS" {
+  description "Revisionssicheres Archiv für Belege und Verträge"
+  category dms
+  owner it
+  properties {
+    lifecycle "active"
+    criticality "mittel"
+    hosting "private_cloud"
+    business_owner "Leitung Finanzen"
+    it_owner "IT-Infrastruktur"
+    contract_end "2030-06-30"
+    notice_period_months "6"
+    cost_per_year "11400"
+    users "120"
+    disposition "keep"
+  }
+  level 4
+  supports archivierung
+}
+
+system edi "EDI-Konverter" {
+  description "Wandelt Bestellungen und Lieferavise in EDIFACT um und versendet sie per AS2"
+  category edi
+  owner it
+  properties {
+    lifecycle "active"
+    criticality "mittel"
+    hosting "external_provider"
+    business_owner "Leitung Einkauf"
+    it_owner "IT-Infrastruktur"
+    contract_end "2029-06-30"
+    notice_period_months "3"
+    cost_per_year "7200"
+    disposition "keep"
+  }
+  level 4
+}
+
+system webshop "Ersatzteil-Webshop" {
+  category ecommerce
+  owner vertrieb
+  properties {
+    lifecycle "planned"
+    lifecycle_until "2029-03-31"
+    criticality "niedrig"
+    hosting "saas"
+    business_owner "Leitung Ersatzteilvertrieb"
+    it_owner "IT-Anwendungsbetreuung"
+    cost_per_year "9600"
+    disposition "invest"
+  }
+  level 4
+  supports ersatzteilverkauf
+}
+
+// Operated by the carrier, so no owner is required.
+system speditionsportal "Speditionsportal" {
+  description "Portal des Spediteurs für Versandaufträge und Sendungsverfolgung"
+  external
+  category logistics
+  properties {
+    lifecycle "active"
+    criticality "niedrig"
+    hosting "external_provider"
+    business_owner "Leitung Logistik"
+  }
+}

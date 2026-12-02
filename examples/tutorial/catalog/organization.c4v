@@ -1,0 +1,9 @@
+// The company with its legal entities and sites. Departments declare themselves in departments/<id>/.
+
+company example_valves_gmbh "Example Valves GmbH" {
+  legalEntity ev_gmbh "Example Valves GmbH"
+  site kassel "Kassel plant" {
+    city "Kassel"
+    legalEntity ev_gmbh
+  }
+}

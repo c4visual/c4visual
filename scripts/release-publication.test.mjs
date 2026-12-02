@@ -1,0 +1,302 @@
+// All credentials and responses here are fictional; no test contacts GitHub or a registry.
+import { expect, test } from "vitest";
+import {
+  assertGitHubReleaseAbsent,
+  assertRegistryVersionAbsent,
+  requireNoGitHubRelease,
+  requireNoRegistryVersion,
+} from "./release-publication.mjs";
+
+const token = "fictional-job-token";
+const missingRelease = { status: 404, body: { message: "Not Found", status: "404" } };
+const missingManifest = {
+  status: 404,
+  body: { errors: [{ code: "MANIFEST_UNKNOWN", message: "manifest unknown" }] },
+};
+
+function sequence(...responses) {
+  const calls = [];
+  const fetcher = async (url, options) => {
+    calls.push({ url: String(url), ...options });
+    const response = responses.shift();
+    if (response instanceof Error) throw response;
+    if (!response) throw new Error("No fallback or retry was expected");
+    return new Response(response.raw ?? JSON.stringify(response.body), {
+      status: response.status,
+      headers: {
+        "content-type": response.type ?? "application/json",
+        ...(response.link ? { link: response.link } : {}),
+      },
+    });
+  };
+  return { calls, fetcher };
+}
+
+test("only the verified GitHub release-not-found response establishes absence", () => {
+  expect(() => assertGitHubReleaseAbsent(missingRelease)).not.toThrow();
+  for (const response of [
+    { status: 200, body: { id: 1, tag_name: "v1.2.3" } },
+    { status: 401, body: { message: "Bad credentials" } },
+    { status: 403, body: { message: "Forbidden" } },
+    { status: 404, body: {} },
+    { status: 404, body: { message: "Not Found", status: "403" } },
+    { status: 500, body: { message: "Not Found" } },
+  ])
+    expect(() => assertGitHubReleaseAbsent(response)).toThrow();
+});
+
+test("only registry 404 with specific OCI not-found codes permits a new tag", () => {
+  expect(() => assertRegistryVersionAbsent(missingManifest)).not.toThrow();
+  expect(() =>
+    assertRegistryVersionAbsent({
+      status: 404,
+      body: { errors: [{ code: "NAME_UNKNOWN", message: "repository name not known" }] },
+    }),
+  ).not.toThrow();
+  for (const response of [
+    { status: 200, body: { schemaVersion: 2 } },
+    { status: 401, body: missingManifest.body },
+    { status: 403, body: missingManifest.body },
+    { status: 404, body: { message: "Not Found" } },
+    { status: 404, body: { errors: [] } },
+    { status: 404, body: { errors: [{ code: "DENIED", message: "denied" }] } },
+    { status: 404, body: { errors: [{ code: "MANIFEST_UNKNOWN" }] } },
+    {
+      status: 404,
+      body: {
+        errors: [
+          ...missingManifest.body.errors,
+          { code: "UNAUTHORIZED", message: "authentication required" },
+        ],
+      },
+    },
+    { status: 503, body: missingManifest.body },
+  ])
+    expect(() => assertRegistryVersionAbsent(response)).toThrow();
+});
+
+test("existing GitHub releases stop before registry probing or any publication action", async () => {
+  const existing = sequence({ status: 200, body: { id: 1, tag_name: "v1.2.3" } });
+  await expect(
+    requireNoGitHubRelease("fixture/repo", "v1.2.3", token, existing.fetcher),
+  ).rejects.toThrow(/already exists/);
+  expect(existing.calls).toHaveLength(1);
+  expect(existing.calls[0].url).toBe(
+    "https://api.github.com/repos/fixture/repo/releases/tags/v1.2.3",
+  );
+  const missing = sequence(missingRelease);
+  await expect(
+    requireNoGitHubRelease("fixture/repo", "v1.2.3+001", token, missing.fetcher),
+  ).resolves.toEqual({ githubReleaseAbsent: true });
+  expect(missing.calls[0].url).toContain("v1.2.3%2B001");
+  expect(missing.calls[0].redirect).toBe("error");
+});
+
+test("existing registry tags are refused; authenticated specific 404 permits only this repository", async () => {
+  const auth = { status: 200, body: { token: "fictional-registry-token" } };
+  const existing = sequence(auth, { status: 200, body: { schemaVersion: 2 } });
+  await expect(
+    requireNoRegistryVersion("Fixture/Repo", "1.2.3", "fixture", token, existing.fetcher),
+  ).rejects.toThrow(/already exists/);
+  const missing = sequence(auth, missingManifest);
+  await expect(
+    requireNoRegistryVersion("Fixture/Repo", "1.2.3_001", "fixture", token, missing.fetcher),
+  ).resolves.toEqual({ registryVersionAbsent: true });
+  expect(missing.calls).toHaveLength(2);
+  const request = new URL(missing.calls[0].url);
+  expect(request.origin).toBe("https://ghcr.io");
+  expect(request.searchParams.get("scope")).toBe("repository:fixture/repo:pull,push");
+  expect(missing.calls[1].url).toBe("https://ghcr.io/v2/fixture/repo/manifests/1.2.3_001");
+  expect(missing.calls.every((call) => call.method === "GET" && call.redirect === "error")).toBe(
+    true,
+  );
+});
+
+test("standard access_token replies are accepted only without conflicting token fields", async () => {
+  const mock = sequence(
+    { status: 200, body: { access_token: "fictional-registry-token" } },
+    missingManifest,
+  );
+  await expect(
+    requireNoRegistryVersion("fixture/repo", "1.2.3", "fixture", token, mock.fetcher),
+  ).resolves.toEqual({ registryVersionAbsent: true });
+  expect(mock.calls).toHaveLength(2);
+});
+
+test("registry auth failures never fall back to anonymous or infer absence", async () => {
+  for (const response of [
+    { status: 401, body: { message: "unauthorized" } },
+    { status: 403, body: {} },
+    { status: 200, body: {} },
+    { status: 200, body: { token: "" } },
+    { status: 200, body: { token: "first", access_token: "second" } },
+  ]) {
+    const mock = sequence(response);
+    await expect(
+      requireNoRegistryVersion("fixture/repo", "1.2.3", "fixture", token, mock.fetcher),
+    ).rejects.toThrow(/authorization/);
+    expect(mock.calls).toHaveLength(1);
+  }
+});
+
+test("network failures, redirects, malformed JSON/content types and unknown responses fail closed", async () => {
+  for (const response of [
+    new Error("fictional offline"),
+    { status: 404, raw: "<html>proxy error</html>" },
+    { status: 404, body: { message: "Not Found" }, type: "text/html" },
+    { status: 302, body: { message: "redirect" } },
+  ]) {
+    const mock = sequence(response);
+    await expect(
+      requireNoGitHubRelease("fixture/repo", "v1.2.3", token, mock.fetcher),
+    ).rejects.toThrow();
+    expect(mock.calls).toHaveLength(1);
+  }
+  const registry = sequence(new Error("fictional offline"));
+  await expect(
+    requireNoRegistryVersion("fixture/repo", "1.2.3", "fixture", token, registry.fetcher),
+  ).rejects.toThrow(/probe failed/);
+  expect(registry.calls).toHaveLength(1);
+});
+
+test("invalid repository/identity inputs request no credential or network operation", async () => {
+  let calls = 0;
+  const fetcher = () => {
+    calls++;
+    throw new Error("must not call");
+  };
+  await expect(requireNoGitHubRelease("../repo", "v1.2.3", token, fetcher)).rejects.toThrow();
+  await expect(
+    requireNoGitHubRelease("fixture/repo", "v1.2.3", undefined, fetcher),
+  ).rejects.toThrow();
+  await expect(
+    requireNoRegistryVersion("fixture/repo", "1.2.3/other", "fixture", token, fetcher),
+  ).rejects.toThrow();
+  expect(calls).toBe(0);
+});
+
+const released = (id, tag = `v0.0.${id}`, draft = false) => ({
+  id,
+  tag_name: tag,
+  draft,
+  prerelease: false,
+});
+
+test("publisher rejects a pending draft missed by the published-tag endpoint", async () => {
+  const mock = sequence(missingRelease, { status: 200, body: [released(1, "v1.2.3", true)] });
+  await expect(
+    requireNoGitHubRelease("fixture/repo", "v1.2.3", token, mock.fetcher, { includeDrafts: true }),
+  ).rejects.toThrow(/already exists/);
+  expect(mock.calls).toHaveLength(2);
+});
+
+test("publisher traverses short pages until an empty page and rejects a later draft", async () => {
+  const mock = sequence(
+    missingRelease,
+    { status: 200, body: [released(1)] },
+    { status: 200, body: [released(2, "v1.2.3", true)] },
+  );
+  await expect(
+    requireNoGitHubRelease("fixture/repo", "v1.2.3", token, mock.fetcher, { includeDrafts: true }),
+  ).rejects.toThrow(/already exists/);
+  expect(mock.calls[2].url).toBe(
+    "https://api.github.com/repos/fixture/repo/releases?per_page=100&page=2",
+  );
+});
+
+test("publisher establishes draft-aware absence only after an explicit empty list", async () => {
+  const mock = sequence(
+    missingRelease,
+    { status: 200, body: [released(1, "v1.2.30", true)] },
+    { status: 200, body: [] },
+  );
+  await expect(
+    requireNoGitHubRelease("fixture/repo", "v1.2.3", token, mock.fetcher, { includeDrafts: true }),
+  ).resolves.toEqual({ githubReleaseAbsent: true, draftsChecked: true });
+  expect(mock.calls).toHaveLength(3);
+  expect(mock.calls.every((call) => call.method === "GET" && call.redirect === "error")).toBe(true);
+});
+
+test("publisher refuses malformed, unauthorized, repeated or incomplete release pages", async () => {
+  for (const response of [
+    { status: 404, body: missingRelease.body },
+    { status: 401, body: { message: "Bad credentials" } },
+    { status: 403, body: { message: "Forbidden" } },
+    { status: 200, body: {} },
+    { status: 200, body: [{ id: 1, tag_name: "v1.2.2" }] },
+    { status: 200, body: [released(0)] },
+    { status: 200, body: Array.from({ length: 101 }, (_, n) => released(n + 1)) },
+    new Error("fictional offline"),
+  ]) {
+    const mock = sequence(missingRelease, response);
+    await expect(
+      requireNoGitHubRelease("fixture/repo", "v1.2.3", token, mock.fetcher, {
+        includeDrafts: true,
+      }),
+    ).rejects.toThrow();
+    expect(mock.calls).toHaveLength(2);
+  }
+  const repeated = sequence(
+    missingRelease,
+    { status: 200, body: [released(1)] },
+    { status: 200, body: [released(1)] },
+  );
+  await expect(
+    requireNoGitHubRelease("fixture/repo", "v1.2.3", token, repeated.fetcher, {
+      includeDrafts: true,
+    }),
+  ).rejects.toThrow(/pagination/);
+  const incomplete = sequence(
+    missingRelease,
+    ...Array.from({ length: 100 }, (_, n) => ({ status: 200, body: [released(n + 1)] })),
+  );
+  await expect(
+    requireNoGitHubRelease("fixture/repo", "v1.2.3", token, incomplete.fetcher, {
+      includeDrafts: true,
+    }),
+  ).rejects.toThrow(/pagination/);
+});
+
+test("publisher refuses uncertain pagination without following remote links", async () => {
+  for (const link of [
+    '<https://api.github.com/repos/fixture/repo/releases?per_page=100&page=2>; rel="next"',
+    '<https://untrusted.invalid/releases?per_page=100&page=2>; rel="next"',
+    "malformed",
+  ]) {
+    const mock = sequence(missingRelease, { status: 200, body: [], link });
+    await expect(
+      requireNoGitHubRelease("fixture/repo", "v1.2.3", token, mock.fetcher, {
+        includeDrafts: true,
+      }),
+    ).rejects.toThrow(/pagination/);
+    expect(mock.calls).toHaveLength(2);
+  }
+  const mock = sequence(
+    missingRelease,
+    {
+      status: 200,
+      body: [released(1)],
+      link: '<https://api.github.com/repos/fixture/repo/releases?per_page=100&page=2>; rel="next"',
+    },
+    {
+      status: 200,
+      body: [],
+      link: '<https://api.github.com/repos/fixture/repo/releases?per_page=100&page=1>; rel="prev"',
+    },
+  );
+  await expect(
+    requireNoGitHubRelease("fixture/repo", "v1.2.3", token, mock.fetcher, { includeDrafts: true }),
+  ).resolves.toEqual({ githubReleaseAbsent: true, draftsChecked: true });
+});
+
+test("publisher also refuses an exact pending prerelease tag", async () => {
+  const mock = sequence(missingRelease, {
+    status: 200,
+    body: [{ ...released(1, "v1.2.3-rc.1"), prerelease: true }],
+  });
+  await expect(
+    requireNoGitHubRelease("fixture/repo", "v1.2.3-rc.1", token, mock.fetcher, {
+      includeDrafts: true,
+    }),
+  ).rejects.toThrow(/already exists/);
+});

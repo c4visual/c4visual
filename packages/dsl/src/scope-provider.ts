@@ -1,0 +1,254 @@
+import {
+  type AstNode,
+  type AstNodeDescription,
+  type AstNodeDescriptionProvider,
+  type AstReflection,
+  EMPTY_SCOPE,
+  type IndexManager,
+  type LangiumCoreServices,
+  MultiMapScope,
+  type ReferenceInfo,
+  type Scope,
+  type ScopeProvider,
+  type Stream,
+  StreamScope,
+  stream,
+  WorkspaceCache,
+} from "langium";
+import type * as ast from "./generated/ast.js";
+import type { C4visualDescription } from "./scope-computation.js";
+import {
+  compareSourceOrder,
+  departmentRelativeName,
+  headerText,
+  type InnerScopeLevel,
+  inNamespaces,
+  lineHeader,
+  type RecordObject,
+  recordFields,
+  schemaParts,
+  scopeLevelsAt,
+  systemParts,
+} from "./scope-levels.js";
+
+/**
+ * Resolves references as spec §4 describes, with the levels of `scopeLevelsAt` (the one
+ * implementation `resolveReferenceText` shares): a reference is looked up by its text, innermost
+ * level first:
+ *
+ * 0. Inside a field (spec 1.1): the fields of the field's object by their id (`waehrung`).
+ * 1. Inside a system block (catalog or `local`): the system's parts by their path relative to the
+ *    system (`app`, `db`, `app.api`, `pps`); inside a schema block (spec 1.2), its tables and
+ *    columns by their path relative to the schema (`rechnungskopf`, `rechnungskopf.nummer`).
+ * 2. Inside a department block: the department-scoped elements of that department (roles,
+ *    `local` declarations and their parts, from every file of the workspace) by their path relative
+ *    to the department (`innendienst`, `lieferantenbewertung`).
+ * 3. The global index: every declaration by its full path (`erp.pps`, `logistik.versand`,
+ *    `einkauf.lieferantenbewertung`, `werk_a`).
+ *
+ * Every level holds only the namespaces of the reference type (`OrgElement`, `ArchitectureElement`,
+ * `DataElement`, `Interface`, `Capability`, or `Performer` = roles, elements and org), so the same
+ * id in different namespaces never collides. Within a level, candidates are ordered by file path,
+ * then position: with duplicate declarations a reference resolves to the first one, the same one
+ * the merge keeps (C4V-ID-001 reports the others).
+ */
+export class C4visualScopeProvider implements ScopeProvider {
+  readonly #reflection: AstReflection;
+  readonly #indexManager: IndexManager;
+  readonly #descriptions: AstNodeDescriptionProvider;
+  readonly #globalScopes: WorkspaceCache<string, Scope>;
+  readonly #departmentSymbols: WorkspaceCache<string, readonly AstNodeDescription[]>;
+
+  constructor(services: LangiumCoreServices) {
+    this.#reflection = services.shared.AstReflection;
+    this.#indexManager = services.shared.workspace.IndexManager;
+    this.#descriptions = services.workspace.AstNodeDescriptionProvider;
+    this.#globalScopes = new WorkspaceCache(services.shared);
+    this.#departmentSymbols = new WorkspaceCache(services.shared);
+  }
+
+  getScope(context: ReferenceInfo): Scope {
+    return this.scopeAt(context.container, this.#reflection.getReferenceType(context));
+  }
+
+  /**
+   * The scope of a reference written inside `container`, holding the declarations of
+   * `referenceType` (an AST type such as `ArchitectureElement`), or of every namespace if it is
+   * `undefined` (used to find references to the wrong namespace, C4V-REF-002).
+   */
+  scopeAt(container: AstNode, referenceType: string | undefined): Scope {
+    const levels = scopeLevelsAt(container, referenceType);
+    let scope: Scope = levels.some((level) => level.kind === "header")
+      ? new HeaderScope((text) => this.#lineHeader(container, text))
+      : EMPTY_SCOPE;
+    if (levels.some((level) => level.kind === "global")) {
+      scope =
+        scope === EMPTY_SCOPE
+          ? this.globalScope(referenceType)
+          : this.#withOuter(referenceType, scope);
+    }
+    for (const level of [...levels].reverse()) {
+      if (level.kind === "global" || level.kind === "header") continue;
+      scope = new StreamScope(stream(this.#innerLevel(level, referenceType)), scope);
+    }
+    return scope;
+  }
+
+  /**
+   * The levels of `scopeAt(container, referenceType)`, innermost first: the record's fields (inside
+   * a field), the system's parts (inside a system block), the department-scoped declarations (inside a department block), then the
+   * global index. Each level is in resolution order (file path, then position), so the first
+   * description of a name across all levels is the one the name resolves to. Completion ranks its
+   * candidates by these levels.
+   */
+  scopeLevels(
+    container: AstNode,
+    referenceType: string | undefined,
+  ): readonly (readonly AstNodeDescription[])[] {
+    return scopeLevelsAt(container, referenceType).map((level) =>
+      level.kind === "global"
+        ? this.globalScope(referenceType).getAllElements().toArray()
+        : level.kind === "header"
+          ? []
+          : this.#innerLevel(level, referenceType),
+    );
+  }
+
+  /** The global level alone: every declaration of `referenceType` by its full path. */
+  globalScope(referenceType: string | undefined): Scope {
+    return this.#globalScopes.get(referenceType ?? "", () => {
+      const all = this.#indexManager.allElements(referenceType).toArray();
+      return new MultiMapScope(all.sort(compareDescriptions));
+    });
+  }
+
+  /** The global level of `referenceType` with `outer` (the header level) after it. */
+  #withOuter(referenceType: string | undefined, outer: Scope): Scope {
+    return new ChainedScope(this.globalScope(referenceType), outer);
+  }
+
+  /**
+   * The header level's lookup (`lineHeader`, spec 1.1): `<line>.<header id>` at `container`, the
+   * line resolved as data at the department and global levels of `container`.
+   */
+  #lineHeader(container: AstNode, text: string): AstNodeDescription | undefined {
+    const split = headerText(text);
+    if (split === undefined) return undefined;
+    // The levels of the path's statement: those of the path without the header level, so a
+    // line's path is never itself read as `<line>.<header>` (no recursion over a path's dots).
+    const site = container.$container ?? container;
+    const line = this.scopeAt(site, "DataElement").getElement(split.line)?.node;
+    const statement = lineHeader(line, split.header);
+    return statement === undefined
+      ? undefined
+      : this.#descriptions.createDescription(statement, text);
+  }
+
+  /** A level inside the global one, with the declarations of `referenceType` only. */
+  #innerLevel(
+    level: InnerScopeLevel,
+    referenceType: string | undefined,
+  ): readonly AstNodeDescription[] {
+    const descriptions =
+      level.kind === "record" || level.kind === "path"
+        ? this.#recordFields(level.kind === "record" ? level.record : level.object)
+        : level.kind === "system"
+          ? this.#systemParts(level.system)
+          : level.kind === "schema"
+            ? this.#schemaParts(level.schema)
+            : this.#departmentScoped(level.department);
+    return descriptions.filter((description) => inNamespaces(description.type, referenceType));
+  }
+
+  /** The department-scoped declarations of `department`, named relative to it. */
+  #departmentScoped(department: string): readonly AstNodeDescription[] {
+    return this.#departmentSymbols.get(department, () =>
+      this.#indexManager
+        .allElements()
+        .filter((description) => (description as C4visualDescription).department === department)
+        .toArray()
+        .sort(compareDescriptions)
+        .flatMap((description) => {
+          const name = departmentRelativeName(department, description.name);
+          return name === undefined ? [] : [{ ...description, name }];
+        }),
+    );
+  }
+
+  /** The fields of an object's record, named by their id. */
+  #recordFields(record: RecordObject): AstNodeDescription[] {
+    return recordFields(record).map((field) =>
+      this.#descriptions.createDescription(field, field.name),
+    );
+  }
+
+  /** The tables and columns of a schema, named relative to it. */
+  #schemaParts(schema: ast.Schema): AstNodeDescription[] {
+    return schemaParts(schema).map(({ node, name }) =>
+      this.#descriptions.createDescription(node, name),
+    );
+  }
+
+  /** The parts of a system, named relative to it: modules, containers and their components. */
+  #systemParts(system: ast.System): AstNodeDescription[] {
+    return systemParts(system).map(({ node, name }) =>
+      this.#descriptions.createDescription(node, name),
+    );
+  }
+}
+
+/**
+ * The header level (spec 1.1): no listed elements (completion and suggestions do not offer the
+ * `<line>.<header>` form), a lookup by text only.
+ */
+class HeaderScope implements Scope {
+  readonly #lookUp: (text: string) => AstNodeDescription | undefined;
+
+  constructor(lookUp: (text: string) => AstNodeDescription | undefined) {
+    this.#lookUp = lookUp;
+  }
+
+  getElement(name: string): AstNodeDescription | undefined {
+    return this.#lookUp(name);
+  }
+
+  getElements(name: string): Stream<AstNodeDescription> {
+    const found = this.#lookUp(name);
+    return stream(found === undefined ? [] : [found]);
+  }
+
+  getAllElements(): Stream<AstNodeDescription> {
+    return stream([]);
+  }
+}
+
+/** A scope whose names resolve in `inner` first, then in `outer`. */
+class ChainedScope implements Scope {
+  readonly #inner: Scope;
+  readonly #outer: Scope;
+
+  constructor(inner: Scope, outer: Scope) {
+    this.#inner = inner;
+    this.#outer = outer;
+  }
+
+  getElement(name: string): AstNodeDescription | undefined {
+    return this.#inner.getElement(name) ?? this.#outer.getElement(name);
+  }
+
+  getElements(name: string): Stream<AstNodeDescription> {
+    return this.#inner.getElements(name).concat(this.#outer.getElements(name));
+  }
+
+  getAllElements(): Stream<AstNodeDescription> {
+    return this.#inner.getAllElements().concat(this.#outer.getAllElements());
+  }
+}
+
+/** By file path, then position: the order of declarations across a workspace. */
+function compareDescriptions(a: AstNodeDescription, b: AstNodeDescription): number {
+  return compareSourceOrder(
+    { file: a.documentUri.path, offset: a.selectionSegment?.offset ?? 0 },
+    { file: b.documentUri.path, offset: b.selectionSegment?.offset ?? 0 },
+  );
+}

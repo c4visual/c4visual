@@ -1,0 +1,269 @@
+/**
+ * Sign-in and sign-out against the server's login flows (apps/server, ADR-0008): the user name
+ * and password login (`ROUTES.login`: the local bootstrap admin or a local account of ADR-0038,
+ * whose first sign-in sets a new password, `ROUTES.loginWithNewPassword`) and OIDC, a browser redirect through `ROUTES.oidcLogin`
+ * (`?returnTo=…`) that comes back to `returnTo`, or after a failure to `/login?error=<code>`.
+ * The routes, the sign-in page's path and search and `safeReturnTo` come from
+ * `@c4visual/api-contract`, which the server builds its redirects from, too.
+ */
+import {
+  type AuthMethods,
+  LOGIN_PAGE_PATH,
+  type LogoutResponse,
+  ROUTES,
+  routeUrl,
+  type Session,
+  safeReturnTo,
+} from "@c4visual/api-contract";
+import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { redirect, useRouter } from "@tanstack/react-router";
+import { ApiRequestError, authMethodsQuery, callApi, sessionQuery } from "./api";
+import { type SignOutGuard, useDrafts, useSignOutGuardSlot } from "./drafts-context";
+
+/** Where the browser goes to sign in with OIDC and come back to `returnTo`. */
+export function oidcLoginUrl(oidc: NonNullable<AuthMethods["oidc"]>, returnTo: string): string {
+  const { path } = ROUTES.oidcLogin;
+  // Only a same-origin API path is followed, whatever the answer says.
+  const base = /^\/api\/[A-Za-z0-9/_-]*$/.test(oidc.loginUrl) ? oidc.loginUrl : path;
+  // The contract's query (`?returnTo=…`), behind the path the server named.
+  const url = routeUrl(ROUTES.oidcLogin, { query: { returnTo: safeReturnTo(returnTo) } });
+  return `${base}${url.slice(path.length)}`;
+}
+
+/**
+ * Leaving the SPA: the automatic OIDC redirect, the IdP's end-session page and the editor's
+ * reload into another language. An object, so tests can replace its methods (jsdom does not
+ * navigate).
+ */
+export const browserNavigation = {
+  /** Replaces the current history entry, so Back does not land on the redirecting page again. */
+  replace(url: string): void {
+    window.location.replace(url);
+  },
+  assign(url: string): void {
+    window.location.assign(url);
+  },
+  reload(): void {
+    window.location.reload();
+  },
+};
+
+export { authMethodsQuery };
+
+export function useAuthMethods() {
+  return useQuery(authMethodsQuery);
+}
+
+export function isUnauthenticated(error: unknown): boolean {
+  return error instanceof ApiRequestError && error.code === "unauthenticated";
+}
+
+export function isForbidden(error: unknown): boolean {
+  return error instanceof ApiRequestError && error.code === "forbidden";
+}
+
+/**
+ * What the session guard found: `granted` (signed in with a role), or `forbidden` (signed in
+ * without a role: identity.role is null, or a legacy read answers 403), for which the layout shows the no-access page.
+ */
+export type SessionAccess = "granted" | "forbidden";
+
+/**
+ * `beforeLoad` of every page that needs a session: waits for it, and without one (401) opens the
+ * sign-in page, which returns to `href` afterwards. Identity role:null (or a legacy 403) is an expected
+ * answer, not an error: it resolves to `forbidden`, so no error boundary catches (and React does
+ * not report) it. Other failures (an unreachable server) go to the route's error component.
+ */
+export async function requireSession(
+  queryClient: QueryClient,
+  href: string,
+): Promise<SessionAccess> {
+  try {
+    const session = await queryClient.ensureQueryData(sessionQuery);
+    return session.role === null ? "forbidden" : "granted";
+  } catch (error) {
+    if (isUnauthenticated(error)) {
+      throw redirect({
+        to: LOGIN_PAGE_PATH,
+        search: { returnTo: safeReturnTo(href) },
+        replace: true,
+      });
+    }
+    if (isForbidden(error)) return "forbidden";
+    throw error;
+  }
+}
+
+/**
+ * Asks once more who is signed in, after the session ended on a page that stays open with unsaved
+ * work (the process editor): the user may have signed in again in another tab of this
+ * browser. A query of its own beside `sessionQuery` (same key prefix, so its 401 is no second
+ * "session ended", `lib/query-client.ts`): a refetch of `sessionQuery` itself would clear its
+ * error while it runs, and the layout would open the sign-in again when it fails. The caller
+ * decides what a new session means (`adoptSession`). `undefined`: still no session, or no answer.
+ */
+export async function probeSession(queryClient: QueryClient): Promise<Session | undefined> {
+  try {
+    return await queryClient.fetchQuery({
+      queryKey: [...sessionQuery.queryKey, "probe"],
+      queryFn: () => callApi(ROUTES.identitySession),
+      staleTime: 0,
+      gcTime: 0,
+      retry: false,
+    });
+  } catch {
+    return undefined;
+  }
+}
+
+/** The session a probe found (`probeSession`) is the app's session again: no page shows "ended". */
+export function adoptSession(queryClient: QueryClient, session: Session): void {
+  queryClient.setQueryData(sessionQuery.queryKey, session);
+}
+
+/** Identity-scoped pages admit signed-in accounts without inventing a workspace role. */
+export async function requireIdentity(queryClient: QueryClient, href: string): Promise<void> {
+  try {
+    await queryClient.ensureQueryData(sessionQuery);
+  } catch (error) {
+    if (isUnauthenticated(error))
+      throw redirect({
+        to: LOGIN_PAGE_PATH,
+        search: { returnTo: safeReturnTo(href) },
+        replace: true,
+      });
+    throw error;
+  }
+}
+
+/** Query keys that survive a change of user: the login methods and the session itself. */
+const KEPT_QUERIES: ReadonlySet<unknown> = new Set([
+  authMethodsQuery.queryKey[0],
+  sessionQuery.queryKey[0],
+]);
+
+/** Drops the cached answers of the previous user (everything but {@link KEPT_QUERIES}). */
+function dropUserQueries(queryClient: QueryClient): void {
+  queryClient.removeQueries({ predicate: (query) => !KEPT_QUERIES.has(query.queryKey[0]) });
+}
+
+/**
+ * The login answered 200, but the next request carried no session: the browser did not keep the
+ * session cookie. That is a server set up for https (`C4V_PUBLIC_URL`, a `Secure` cookie) opened
+ * over plain http on another host than this machine.
+ */
+export class SessionNotKeptError extends Error {
+  override readonly name = "SessionNotKeptError";
+
+  constructor() {
+    super("The browser did not keep the session");
+  }
+}
+
+/**
+ * Local admin login. After the login it reads the session once: that read proves the
+ * browser kept the cookie (else `SessionNotKeptError`, and the form says why instead of coming
+ * back empty), and it brings the workspace language, which the login answer goes without.
+ * On success the cache holds the new session and nothing of an earlier user, so the page the user
+ * returns to needs no extra round trip.
+ */
+export function useLocalLogin() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    gcTime: 0,
+    mutationFn: async (body: { readonly username: string; readonly password: string }) => {
+      const session = await callApi(ROUTES.login, { body });
+      try {
+        return { session: await callApi(ROUTES.identitySession), complete: true };
+      } catch (error) {
+        if (isUnauthenticated(error)) throw new SessionNotKeptError();
+        // Any other failure of the read (a passing network error): the login itself stands.
+        return { session, complete: false };
+      }
+    },
+    onSuccess: ({ session, complete }) => {
+      dropUserQueries(queryClient);
+      queryClient.setQueryData(sessionQuery.queryKey, session);
+      // Without the read, the workspace language is still missing: the next read brings it.
+      if (!complete) void queryClient.invalidateQueries({ queryKey: sessionQuery.queryKey });
+    },
+  });
+}
+
+/**
+ * "Neues Passwort festlegen": uses the same kept-cookie proof as an ordinary login.
+ */
+export function useLoginWithNewPassword() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    gcTime: 0,
+    mutationFn: async (body: {
+      readonly username: string;
+      readonly password: string;
+      readonly newPassword: string;
+    }) => {
+      const session = await callApi(ROUTES.loginWithNewPassword, { body });
+      try {
+        return { session: await callApi(ROUTES.identitySession), complete: true };
+      } catch (error) {
+        if (isUnauthenticated(error)) throw new SessionNotKeptError();
+        return { session, complete: false };
+      }
+    },
+    onSuccess: ({ session, complete }) => {
+      dropUserQueries(queryClient);
+      queryClient.setQueryData(sessionQuery.queryKey, session);
+      if (!complete) void queryClient.invalidateQueries({ queryKey: sessionQuery.queryKey });
+    },
+  });
+}
+
+/** What a sign-out came to: the user chose to stay, or the session ended with `answer`. */
+type SignOutResult =
+  | { readonly stayed: true }
+  | {
+      readonly stayed: false;
+      readonly answer: LogoutResponse;
+      readonly guard: SignOutGuard | undefined;
+    };
+
+/**
+ * Sign-out: a page with unsaved work (the editor) asks first (its `SignOutGuard`); staying keeps
+ * the session, the drafts and everything else. Then it ends the session, the page is released (no
+ * more draft writes, no second question from the leave guards), and it either ends the IdP
+ * session (OIDC) or shows the sign-in page, and forgets the user: the user's editor drafts in this
+ * browser are removed, cached answers are dropped and the session query is reset.
+ * That happens after leaving the page, so its queries do not refetch without a session. The IdP's
+ * page is another site: the drafts go before the browser leaves.
+ */
+export function useLogout() {
+  const queryClient = useQueryClient();
+  const router = useRouter();
+  const drafts = useDrafts();
+  const guards = useSignOutGuardSlot();
+  return useMutation({
+    mutationFn: async (): Promise<SignOutResult> => {
+      const guard = guards.current;
+      if (guard !== undefined && !(await guard.confirm())) return { stayed: true };
+      return { stayed: false, answer: await callApi(ROUTES.logout), guard };
+    },
+    onSuccess: async (result) => {
+      if (result.stayed) return;
+      const { answer } = result;
+      result.guard?.release();
+      const user = queryClient.getQueryData(sessionQuery.queryKey)?.user.id;
+      // Leave both guarded shells before clearing their session; otherwise their 401 handling
+      // can start a new sign-in and cancel the pending IdP end-session navigation.
+      await router.navigate({
+        to: LOGIN_PAGE_PATH,
+        search: { signedOut: true },
+        replace: true,
+        ignoreBlocker: true,
+      });
+      if (user !== undefined) await drafts.forget(user);
+      dropUserQueries(queryClient);
+      await queryClient.resetQueries({ queryKey: sessionQuery.queryKey });
+      if (answer !== undefined) browserNavigation.assign(answer.endSessionUrl);
+    },
+  });
+}

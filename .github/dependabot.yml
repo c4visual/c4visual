@@ -1,0 +1,107 @@
+# Dependabot version updates. Alerts and security updates are switched on in the repo settings.
+#
+# `npm` covers the whole pnpm workspace from the root (pnpm-workspace.yaml, pnpm-lock.yaml).
+# Minor and patch bumps arrive as one grouped PR a week; each major gets its own PR, so a breaking
+# release can be handled or ignored on its own. CI runs the license check (ADR-0014) on every PR.
+#
+# `docker` and `docker-compose` refresh the base images, which are pinned by digest: the
+# Dockerfile's `node:24-trixie-slim` and compose.yaml's `postgres:17`, plus the Trivy image of the
+# weekly scan (.github/trivy/Dockerfile, .github/workflows/images.yml), the Skopeo image of the
+# release (.github/skopeo) and the dbt-core image of CI's `dbt parse` (.github/dbt; its adapter in
+# .github/dbt/requirements.txt is pinned by hash and bumped by hand, ADR-0016). When an image's
+# tag is rebuilt with Debian, Node or PostgreSQL fixes, Dependabot proposes its new digest. The
+# quick start (compose.quickstart.yaml) pins the same `postgres:17` digest twice (its services
+# `quickstart` and `postgres`), and scripts/quick-start.test.mjs holds both to compose.yaml's. The
+# `docker-compose` entry reads every root file named like `compose*.yaml` and rewrites each
+# `image:` line of the old digest, so one PR moves all three pins (dependabot-core's docker_compose
+# fetcher and updater, read on 2026-11-15; the test holds the names and lines to that form).
+# No digest PR has come yet to show it: should one leave the file behind, copy the digest by hand.
+# Majors are ignored: a Node major moves with .node-version and engines, and a PostgreSQL major
+# needs a dump and restore (docs/operate/install.md, "Upgrade"); both are bumped by hand.
+# The images that keep only the tag (compose.dev.yaml, ci.yml's postgres service, the E2E's mock
+# images in apps/web/e2e/compose.*.yaml, .github/runner/Dockerfile) follow the same majors
+# (scripts/base-images.test.mjs).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    # pnpm rejects versions younger than minimumReleaseAge (1 day by default) and CI installs from
+    # the frozen lockfile, so give new releases a few days before proposing them.
+    cooldown:
+      default-days: 3
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      npm-minor-patch:
+        update-types:
+          - minor
+          - patch
+    ignore:
+      # The runtime is Node 24 (.node-version, engines); its types follow the runtime major.
+      - dependency-name: "@types/node"
+        update-types:
+          - version-update:semver-major
+      # patches/vscode-languageclient@11.0.0.patch is keyed to the exact version, and pnpm refuses
+      # an unused patch (ERR_PNPM_UNUSED_PATCH), which would block the whole grouped PR. The client
+      # is bumped by hand together with its patch.
+      - dependency-name: "vscode-languageclient"
+      # apps/vscode pins @types/vscode to its engines.vscode minimum (~1.91.0), so no newer API
+      # slips in (apps/vscode/test/manifest.test.ts). Raise both together by hand.
+      - dependency-name: "@types/vscode"
+      # vscode-languageserver follows Langium's (~10.1 in langium 4.4): a newer major is a second
+      # copy beside Langium's in the worker and the extension (apps/web/CLAUDE.md). It moves
+      # with a Langium release that brings it.
+      - dependency-name: "vscode-languageserver"
+        update-types:
+          - version-update:semver-major
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+
+  - package-ecosystem: docker
+    directories:
+      - /
+      - /.github/trivy
+      - /.github/skopeo
+      - /.github/dbt
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      docker:
+        patterns:
+          - "*"
+    ignore:
+      - dependency-name: "*"
+        update-types:
+          - version-update:semver-major
+
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      docker-compose:
+        patterns:
+          - "*"
+    ignore:
+      - dependency-name: "*"
+        update-types:
+          - version-update:semver-major

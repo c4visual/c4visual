@@ -1,0 +1,396 @@
+# Running C4visual
+
+<p class="lead">Run C4visual day to day: logs, health, compiling and hardening, API tokens, MCP clients, the audit log and requests about personal data.</p>
+
+The install and upgrades are in [Install and upgrade](install.md), backups in [Backup and
+restore](backup.md), git access and the push mirror in [Git access, VS Code and the push
+mirror](git-and-mirror.md), sign-in, roles and leavers in [Sign-in and roles](sign-in.md).
+
+Labels in `„…“` are quoted as the English interface shows them, with the German one beside it.
+
+## Operations
+
+### Logs
+
+- `docker compose logs -f c4visual` shows the server's log, one JSON object per line (pino). The
+  level comes from `C4V_LOG_LEVEL` (`fatal`, `error`, `warn`, `info` (the default), `debug`,
+  `trace` or `silent`).
+- Logs carry user ids, never names, passwords, tokens or model content. Each request's
+  `remoteAddress` is the connecting address: behind the reverse proxy the proxy's, unless
+  `C4V_TRUST_PROXY` names it ([Reverse proxy](install.md#reverse-proxy)).
+- Worth an alert: `audit record failed` (error: an audit event could not be stored, the change it
+  records stands), `mirror push failed` (warn: see [Push mirror](git-and-mirror.md#push-mirror)),
+  `health check: database unavailable` and `database unavailable` (error: the database did not
+  answer, see [Health](#health); a client that closes its connection in the middle of a request
+  does not log it), `git failed` (error: a git command failed; the message names the cause, e.g.
+  a full disk or a lock file), `repository maintenance failed` (warn, see
+  [Repository upkeep](#repository-upkeep)) and `compile cache: prune failed` (warn).
+- A start that fails logs `startup failed` (fatal) and the container restarts. For the usual
+  database causes the line says what is wrong in plain words: a refused password (changed in
+  `.env` after the database volume was created), a database that does not exist, a host that
+  is not reachable, does not answer within 5 seconds (a firewall that drops the connection) or
+  does not resolve. A database error in the log carries its code as `err.code` (a PostgreSQL
+  SQLSTATE, or the connection's failure such as `ECONNREFUSED`; `ETIMEDOUT` also stands for the
+  server's own 5-second connect timeout).
+- Sign-in attempts on the local admin: `local login failed` (warn, a wrong user name or
+  password) and `local login throttled` (warn: an attempt refused by the limit, `reason`
+  `limited` for the address's failures or `busy` for too many at once), both with the
+  `clientAddress`. Many of them from one address is someone guessing
+  ([The local admin](sign-in.md#the-local-admin)). `cross-origin request refused` (warn) is a
+  change sent from a page of another origin, with that origin
+  ([Reverse proxy](install.md#reverse-proxy)).
+- An answer that took longer than a second is logged at info as `slow request`, with what it
+  waited for: `eventLoopLagMs` (the server was busy), `poolWaitMs` (all 10 database connections
+  were in use; `poolUsedUp` then names the routes that held them), `poolHeldMs` (the time it held
+  database connections: its queries, a lock wait, or work done inside an open transaction) and
+  `childProcesses` (git). A request whose client gave up (closed the connection before the answer)
+  is logged with `aborted: true` and `statusCode: null` once it has run a second, with the figures
+  gathered until then. Only the route pattern is logged, never the path's ids or the request's
+  content. Event streams (the interview) are left out.
+
+Compose gives **both services** Docker's `local` logging driver: automatic rotation/compression,
+by default five 20 MB files per container. Use `docker compose logs`, not the daemon's private
+log files ([Docker local driver](https://docs.docker.com/engine/logging/drivers/local/)). Recreate
+existing containers after changing logging settings. Optional per-service memory and PID budgets
+are documented beside [Sizing](install.md#sizing); they need to fit your model and workers.
+
+### Health
+
+- `GET /api/v1/health` needs no sign-in. It answers 200 with `{"status":"ok", …}` when the server
+  and the database and writable repository respond, else 503. Its `repository` field is
+  `{ "status": "ok", "writable": true }` on success; no paths or model content are public. Point your monitoring at it:
+
+  ```sh
+  curl -fsS https://c4visual.example.com/api/v1/health
+  ```
+
+- The image's healthcheck calls it every 30 seconds, so `docker compose ps` shows the container
+  as `healthy` or `unhealthy`.
+- A database that hangs (a full disk on its volume, a lock, a frozen VM) does not make requests
+  hang: the health check waits 4 seconds for it, a new database connection 5 seconds, a statement
+  30 seconds. A request that meets a database that does not answer or is down gets 503
+  `service_unavailable` with `dependency: database` (try again), and the log has
+  `database unavailable`.
+- Database and repository probes run concurrently with a 4-second deadline each (inside Docker's
+  5-second probe budget). Git must answer for the existing bare repository, and the service
+  account needs read/write/search access to its root, `objects` and `refs` directories. A
+  read-only mount or lost directory returns 503 `Repository unavailable`, with
+  `health check: repository unavailable` in the log. The probe creates no files, locks or refs;
+  concurrent callers share an outstanding Git check, including one that has not settled after
+  the HTTP deadline. The access checks run on every call; Git runs again only 15 seconds after
+  its last passed check, so calls in a row, which need no sign-in, start no Git process each.
+  This checks readiness/access, not free space, every nested object's permissions, backup
+  consistency or a guarantee that a later save will succeed.
+- Its `compilePool` part counts the compile workers and their queue (busy workers, queued work,
+  failures, timeouts, `crashes`, waiting and running times since the start); it holds no model
+  content, paths or names. Busy workers never make the server unhealthy.
+- When the compile workers are overloaded, a request answers 503 `service_unavailable` with
+  `dependency: compile_pool`, a reason and whether trying again is safe. A compile waits at most
+  30 seconds for a worker and runs at most 60. Views and saves go ahead of the interview
+  assistant's queued drafts; with more than one worker, interviews never take the last one, and
+  neither do one person's compiles: their further ones wait until one of their own has finished,
+  so one person's large or broken uploads do not hold up everyone else.
+
+### Repository upkeep
+
+- The server packs the company repository itself: about a minute after each start and then every
+  hour it runs `git gc --auto`, which does nothing until enough loose objects have gathered
+  (about 6700; every save adds a few) and then packs them. A run that packed logs
+  `repository packed` (info) with its duration. Nothing younger than git's two weeks is deleted,
+  and saves go on meanwhile. Without it only a `git push` would pack the repository, and an
+  install used through the web app alone would grow to many times the packed size and slow down.
+- To pack it fully by hand, e.g. before a backup: stop the app, run
+  `docker compose run --rm --no-deps -T c4visual git -C /data/repo gc` and start it again
+  (the [backup window](backup.md#take-a-backup) has the stop and the start).
+- At startup the server deletes lock files that a killed git process left in the repository
+  (`refs/…/*.lock`, `packed-refs.lock`: a power loss or an out-of-memory kill in the middle of
+  a save) and logs each one at warn (`removed a git lock file …`). While such a file exists,
+  saves to that branch answer 503 `Repository unavailable` and the log names the file
+  (`git failed`); restarting the app clears it.
+
+### Compiling
+
+The server compiles a workspace once per commit (the result is cached) in worker threads, so a
+long compile never holds up other requests, the health check included.
+
+- `C4V_COMPILE_WORKERS` (1-32) sets how many compiles run at once; by default one per CPU of the
+  container minus one (a `cpus:` limit counts), at most 4. Each worker starts with the first
+  compile that needs it and keeps a compiler in memory, so lower the number on a host short of
+  memory.
+- `C4V_COMPILE_WORKER_MEMORY_MB` (64-65536, default none) caps each worker's heap. A compile
+  that needs more fails (the request answers an error), its worker stops and the next compile
+  starts a new one; the server itself keeps running. Keep the workers times the limit below the
+  container's memory. The image and `compose.yaml` set no `NODE_OPTIONS`; if you set
+  `--max-old-space-size` there yourself, Node applies that size to the workers too, in place of
+  this limit.
+- A worker that stops on its own (it exited, threw outside a compile or ran out of memory) fails
+  only the compile it ran and is replaced. The log shows it at `warn`, as
+  `compile worker ran out of memory` or `compile worker stopped unexpectedly`, with `exitCode`,
+  `errorCode` (`ERR_WORKER_OUT_OF_MEMORY`), `task` (`interactive` or `interview`) and
+  `memoryLimitMb`; the health check's `compilePool.crashes` counts them since the start. Several
+  out-of-memory warnings in a row mean a workspace needs more memory per worker: raise the limit
+  or lower `C4V_COMPILE_WORKERS`.
+- The cached results (one row per compiled commit in PostgreSQL, megabytes for a large model) are
+  pruned at startup and every hour: `C4V_COMPILE_CACHE_KEEP` (default 100) newest rows and the
+  rows opened within `C4V_COMPILE_CACHE_MAX_AGE_DAYS` (default 7; 0 = no age rule) stay, so an old
+  commit that is still opened, say from a link, keeps its row; so do the results of the commits
+  branches and tags point to. A pruned commit is compiled again when
+  someone opens it.
+
+### Hardening
+
+- **In `compose.yaml`:** non-root user, read-only root file system (only `/data/repo` and a
+  `/tmp` tmpfs are writable), all capabilities dropped, `no-new-privileges`, the port bound to
+  `127.0.0.1`, PostgreSQL not published at all.
+- **The `/tmp` tmpfs:** `/tmp` holds one commit's files while git writes them (an upload commits
+  up to `C4V_UPLOAD_MAX_MB`) and each push's hook socket: keep the tmpfs, and a size limit on it
+  (`/tmp:size=…`) must be at least `C4V_UPLOAD_MAX_MB`, or commits fail. A restore writes the
+  whole repository bundle to `/tmp` (`cat > /tmp/repo.bundle` in
+  [Restore](backup.md#restore)), so the limit must also fit the bundle `BUNDLE`
+  names (`c4visual-repo-<date>.bundle`), or lift it in `compose.yaml` for the restore.
+
+## API tokens
+
+MCP clients and git sign in with an API token instead of a login session
+([ADR-0024](../adr/0024-api-tokens-and-git-access.md)). Every person with a role creates their
+own tokens in the app; admins see every token and revoke any of them.
+
+### Create a token
+
+1. Open the account menu (your initials, top right) → „API tokens“ („API-Tokens“). The page lists
+   your tokens with „Name“, „Scopes“, „Created“, „Expires“ and „Last used“.
+2. „Create token“ („Token anlegen“) asks for:
+   - **„Name“:** what the token is for, e.g. `Claude Code laptop` or `CI pipeline`;
+   - **„Valid for“** („Gültig“): 30, 90 (the default) or 365 days, or „Other“ („Andere“) for 1 to
+     365 days;
+   - **„Scopes“** („Berechtigungen“), as far as your role allows: „Read“ („Lesen“, the default)
+     reads the model, the diagnostics and the proposals, through the MCP read tools and, for
+     Experts and admins, `git clone`; „Propose“ („Vorschlagen“, KeyUsers and up) creates, extends,
+     withdraws and comments on change proposals, over MCP and, for Experts and admins, by pushing
+     `proposal/*`; „Commit“ („Ändern“, Experts and admins) saves directly to `main` and
+     scenarios, creates scenarios and snapshots, merges or declines proposals and pushes `main`
+     and `scenario/*` with git. The dialog warns that a token with „Commit“ changes `main`
+     without review; create one only where that is needed.
+3. „Token created“ („Token angelegt“) shows the token **once**, with what to paste: the Claude
+   Code command, the URL and header for other MCP clients, and for Experts and admins the git
+   lines. C4visual keeps only a hash of the token and cannot show it again: a lost token is
+   revoked and replaced.
+
+A token never does more than its scopes and its owner's current role: removing a role or a role
+mapping takes effect on the token's next request. Tokens from before the scopes (created by
+Experts and admins) keep all three scopes after the upgrade; replace them with narrower ones
+where a client only reads.
+
+On the same page, „Revoke“ („Widerrufen“) asks first; clients using the token are refused from
+their next request. A token that expires within 14 days carries „expires soon“; an expired one
+is listed as „expired“ with „Remove“ („Entfernen“) until you remove it or the server deletes it
+90 days after its expiry ([Lifetime](#lifetime)).
+
+### Every token: Administration → „API tokens“
+
+The tab Administration → „API tokens“ („API-Tokens“, page „All API tokens“, `/admin/api-tokens`)
+lists every user's tokens, your own included: „Person“ with the owner's last sign-in, then the
+name, scopes, creation, expiry and last use. „Filter by person or name“ narrows the list.
+
+- „Revoke“ on a token asks first and is recorded in the audit log.
+- „Revoke all tokens“ under a person with two or more tokens revokes them all at once, also the
+  expired ones, each revoke in the audit log. Use it when someone leaves
+  ([Leavers](sign-in.md#leavers-offboarding)).
+- „Remove“ deletes an expired token without asking: it cuts off no client.
+
+### Lifetime
+
+- A token keeps the expiry its owner chose (1 to 365 days, default 90) and then answers 401.
+- 90 days after its expiry the server deletes the token, at startup and daily (`expired API
+  tokens pruned` in the log with the count). Until then the owner and the admins see it as
+  „expired“. An expired MCP connection usually goes sooner: the next MCP sign-in approval or
+  registration removes expired connections ([ADR-0034](../adr/0034-mcp-oauth.md)); the 90 days
+  are its latest date.
+- There is **no inactivity pause**: a token keeps working while its owner does not sign in.
+- **Groups apply until revoked.** Someone removed from the identity provider keeps, on their
+  tokens, the groups of their last sign-in until a token expires or you revoke it. Revoke the
+  tokens of people who leave.
+- When a person can no longer sign in with the current configuration (the local admin removed
+  or renamed, the OIDC issuer changed), the server revokes their tokens at startup, each revoke
+  in the audit log. A sign-in method that comes back restores none of them.
+
+## MCP clients
+
+MCP clients (Claude Code, other AI assistants) read the architecture and propose changes through
+`<C4V_PUBLIC_URL>/mcp`, over MCP's Streamable HTTP, with an API token in the header
+`Authorization: Bearer <token>`. Setting up a client (Claude Code, VS Code, a bridge for other
+clients), the tools and their errors are in the Expert tools guide,
+[MCP clients](../model/expert-tools.md#5-mcp-clients). „Token created“ shows the URL, the header
+and the command for Claude Code:
+
+```sh
+claude mcp add --transport http c4visual https://c4visual.example.com/mcp --header "Authorization: Bearer c4v_…"
+```
+
+- **Scopes:** every MCP call needs „Read“, so a token for `propose_change` or
+  `comment_on_proposal` has „Read“ and „Propose“.
+- **OAuth:** clients that sign in with OAuth (Claude Desktop, claude.ai, Claude Code, VS Code)
+  need no token: [MCP sign-in](install.md#mcp-sign-in) connects them with the company login.
+  Their connections are in the token lists as `<client name> (OAuth)` and are revoked there.
+- **Language:** answers are German unless the client asks for English (`?lang=en` on the URL, or
+  `Accept-Language`).
+- **`C4V_PUBLIC_URL`** must be the address people open the app with: `propose_change` answers
+  with the proposal's review link under it, and a request whose `Origin` header names another
+  address is refused (403). Clients outside a browser send no `Origin`.
+- A 401 on `/mcp` carries `WWW-Authenticate: Bearer realm="C4visual"` and, with MCP sign-in on,
+  `resource_metadata="<C4V_PUBLIC_URL>/.well-known/oauth-protected-resource/mcp"`.
+
+What the tools may change: `propose_change` never changes `main` or a scenario. It creates a
+change proposal (origin „MCP“) within the caller's department scope (Experts and admins: any
+file), refused when it adds errors, and answers with the proposal's review URL. Clients pass
+`base`, the commit `get_file` answered: a file someone changed since then is refused
+(`ref_changed`) rather than overwritten, and replacing or deleting a whole file without `base` is
+refused (`base_required`). `list_proposals` and `get_proposal` (scope „Read“) show proposals with
+their review comments and the files they change, and `propose_change` with `proposal` adds a commit
+to the caller's own open proposal instead of opening a new one (Experts and admins: any open
+proposal). `comment_on_proposal` (scope „Propose“) adds the caller's comment to an open proposal;
+the author's comment answers a Rückfrage, as in the app. `compare_refs` (scope „Read“) compares
+two refs as the scenario diff view does and creates nothing.
+
+## Audit log
+
+C4visual records who changed what, when and through which channel
+([ADR-0021](../adr/0021-one-write-path.md), [ADR-0024](../adr/0024-api-tokens-and-git-access.md)),
+one event per action. The model content itself stays in git; the log adds who wrote it through
+which channel. **No IP addresses** are stored, and the log holds no file content.
+
+### Read it: Administration → „Audit log“
+
+The tab Administration → „Audit log“ („Protokoll“, `/admin/audit`) shows the events newest first,
+50 at a time („Load more“). Filter by „Type“ („Art“), „Origin“ („Herkunft“), „Person“, „Ref“ and
+„Period“ („Zeitraum“: 24 hours, 7 days, 30 days or all); „Reset filters“ clears them. The page
+header says how long events are kept. Only admins read the log, and only from a login session:
+API tokens cannot read it.
+
+### What it records
+
+By the types of the „Type“ filter:
+
+- **„Model“ and „Proposals“** („Modell“, „Vorschläge“): every ref update, whatever made it: a
+  commit from the editor, the process editor, a form, an upload, the review, MCP or a git push;
+  a proposal created, extended, merged, declined or withdrawn; a scenario created, refreshed from
+  `main` or archived; a snapshot created. The event holds the user, the API token if one was
+  used, the transport (REST, MCP, git, interview), the origin, the ref, the commits before and
+  after, and up to 200 changed paths (with their number). Also every redaction of a closed proposal's title,
+  description or decline reason (the admin, the proposal, the fields and its status, never the
+  text) and every comment an admin deletes on a merged, declined or withdrawn proposal (the admin,
+  the proposal, the comment's id and its status, never the text; deletes of comments on open
+  proposals are not recorded). Also every change of an open proposal's title or description with
+  „Edit title“ (who, the proposal and which of the two texts, never an earlier or the new text).
+- **„API tokens“** („API-Tokens“): every token created or revoked, also by an admin (one event per
+  token when all tokens of a person are revoked at once), also by the server at startup when the
+  owner's sign-in method is gone.
+- **„Role mapping“ and „Direct roles“** („Rollen-Zuordnung“, „Direkte Rollen“): every role mapping
+  created or deleted, every direct role assigned or removed.
+- **„Sessions“** („Sitzungen“): every sign-in, with the person and whether it was the local
+  admin's password or single sign-on; failed sign-ins of the local admin, as one event per
+  minute with their number (the server itself is the actor: nobody signed in; no user name tried
+  and no address); every end of a person's login sessions by an admin (one event with the
+  count). Failed single sign-on attempts happen at your IdP and are in its log.
+- **„Interviews“ and „Interview AI settings“** („Interviews“, „Interview-KI-Einstellungen“): an
+  interview invited or cancelled, its proposal access revoked; a change of the interview AI
+  settings and every „Check connection“ with its answer ([AI assistant](ai-assistant.md)).
+- **„Mirror“** („Spiegelung“): each „Sync now“ ([Push mirror](git-and-mirror.md#push-mirror)).
+- **„Email“** („E-Mail“): each notification mail queued for a person (its kind, the proposal and
+  the recipient, never the address or the text) and each test mail an admin sent
+  ([Email notifications](email-notifications.md)).
+- **„Colour profiles“** („Farbprofile“): each colour profile created, changed or deleted and each
+  change of the company default, with the profile's name, never its colours
+  ([Colours](customization.md#colours)).
+
+A record that fails is logged at error (`audit record failed`) and the change it records stands.
+
+### Retention
+
+`C4V_AUDIT_RETENTION_DAYS` (0-3650, default 365; `0` keeps events forever). Older events are
+deleted at startup and daily (`audit log pruned` in the log with the count). The events are part
+of the database backup, so a restored dump brings back events up to the retention of the next
+start. The retention does not touch the list of commits C4visual wrote itself (`app_commits`:
+commit ids only, no person), so the scenario and snapshot comparison keeps recognising an element
+renamed in C4visual as one change also after the audit event of that commit is deleted.
+
+### Works council (Betriebsrat)
+
+The log records the actions of named employees and can be evaluated per person, so in Germany it
+is a technical device suited to monitor behaviour or performance in the sense of **BetrVG §87(1)
+no. 6**, which needs the works council's co-determination, usually as a works agreement
+(Betriebsvereinbarung), before it is used. Agree on its purpose (traceability of architecture
+changes and access settings, not performance control), who reads it (admins only), the retention
+(`C4V_AUDIT_RETENTION_DAYS`) and how employees are informed. The GDPR applies as well (purpose,
+retention, information of the people concerned); include the log in the record of processing
+activities. This note is no legal advice; ask your data protection officer.
+
+## Personal data
+
+Requests to remove personal data (a data-protection request) concern texts people wrote in the
+app. The architecture files and git's history are another matter (below).
+
+### In a proposal comment
+
+- **An open proposal:** on its review page, „Delete“ („Löschen“) on the comment, then confirm
+  („Delete this comment?“). Admins may delete any comment there; such deletes are not recorded in
+  the audit log.
+- **A merged, declined or withdrawn proposal:** as an admin, the same „Delete“ („Löschen“) on
+  the comment, then confirm. The box for new comments and „Edit“ stay hidden there. Alternatively,
+  without the page: create a token with „Read“ and „Propose“
+  ([Create a token](#create-a-token)), look up the comment's `id` and delete it:
+
+  ```sh
+  curl -fsS -H "Authorization: Bearer $TOKEN" \
+    https://c4visual.example.com/api/v1/proposals/42/comments
+  curl -fsS -X DELETE -H "Authorization: Bearer $TOKEN" \
+    https://c4visual.example.com/api/v1/proposals/42/comments/<comment id>
+  ```
+
+  Other users cannot delete comments on closed proposals. Each such delete is one event in the
+  audit log (who, which proposal, which comment, the proposal's status, never the text), stored
+  together with the delete. If the event cannot be stored, the delete still happens and the server
+  logs `audit record failed`, as for every event. Revoke the token when you are done.
+
+Either way, the comment keeps its place in the thread („This comment was deleted.“), its text is
+emptied in the database, and who deleted it when is kept. Database backups made before still hold
+the text until they are rotated out.
+
+### In a proposal's title, description or decline reason
+
+Open the merged, declined or withdrawn proposal's review page. Its closing note offers „Redact
+personal data:“ („Personenbezogene Daten schwärzen:“) with „Redact title“, „Redact description“
+and „Redact reason“; each asks first and then „Redact“ („Schwärzen“). Only admins can, from a
+login session.
+
+- The text is replaced with the fixed text `[redacted]` in the database, the reason also in the
+  proposal's timeline; the app shows „Title redacted“ („Titel geschwärzt“) and the like instead.
+  It cannot be undone.
+- Open proposals are not redacted: withdraw or decline them first.
+- Each redaction is one event in the audit log (who, which proposal, which fields, never the
+  text), and the audit log no longer shows a redacted title.
+- Database backups made before still hold the text until they are rotated out.
+
+### Git keeps its history
+
+The texts above live in PostgreSQL, but git commit messages cannot be redacted without rewriting
+history. Unless the author wrote their own message, a proposal's commits carry its title
+(proposals from MCP also carry the description), and a merge commit's subject is the title unless
+the Expert changed the merge message; redacting in the app does not change any of them. Rewriting
+history changes every later commit id, breaks every clone, snapshot tag and archived proposal
+head, and is not supported by C4visual. When a commit message holds personal data, ask your data
+protection officer; keep such data out of titles and commit messages in the first place.
+
+### Email notifications
+
+When mail is configured, C4visual uses the email address from a person's sign-in to send them
+mails about proposals, and for nothing else. What a mail contains, who receives one and what the
+database keeps is in [Email notifications](email-notifications.md#personal-data-and-the-audit-log).
+A redaction or a deleted comment does not reach a mail that was already sent.
+
+### Leavers (offboarding)
+
+The steps are in [Sign-in and roles](sign-in.md#leavers-offboarding): among them, revoke the
+person's tokens on „All API tokens“, since tokens do not stop when someone stops signing in. The
+person's MCP connections (`<client name> (OAuth)`, [MCP sign-in](install.md#mcp-sign-in)) are
+in the same list and go with „Revoke all tokens“.

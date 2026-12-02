@@ -1,0 +1,10 @@
+department konstruktion "Konstruktion" {
+  description "Mechanik- und Elektrokonstruktion"
+  partOf geschaeftsfuehrung
+  sites werk_a
+
+  role konstrukteur "Konstrukteur/in" {
+    count 12
+    uses cad, plm
+  }
+}

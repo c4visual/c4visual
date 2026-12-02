@@ -1,0 +1,82 @@
+department angebotswesen "Angebotswesen und Kalkulation" {
+  description "Konfiguration, Kalkulation und Angebotserstellung für Getriebemotoren und Servoantriebe"
+  partOf vertrieb
+  sites stammwerk
+
+  role angebotsingenieur "Angebotsingenieur/in" {
+    count 3
+    uses cpq, crm, plm
+  }
+  role kalkulator "Kalkulator/in" {
+    count 2
+    uses cpq, erp.kore, erp.vertrieb
+  }
+
+  process angebot_kalkulieren "Angebot konfigurieren und kalkulieren" {
+    category core
+    bpmn "processes/angebot-kalkulieren.bpmn"
+    capabilities produktkonfiguration, angebotserstellung
+
+    lane Lane_Angebotsingenieur { role angebotsingenieur }
+    lane Lane_Kalkulation { role kalkulator }
+    lane Lane_Einkauf { role einkauf.einkaeufer }
+
+    step Task_Uebernehmen {
+      system cpq
+      reads anfrage, kunde.kontakt
+      via crm_cpq_anfrage
+    }
+    step Task_Konfigurieren {
+      system cpq
+      reads baukasten, anfrage
+      writes angebot
+    }
+    step Task_Zukaufpreise {
+      system erp.einkauf
+      reads lieferant
+      writes lieferantenanfrage
+    }
+    step Task_Kalkulieren {
+      system cpq
+      reads angebot, preis, material
+    }
+    step Task_Vorkalkulation {
+      system erp.kore
+      writes vorkalkulation
+    }
+  }
+
+  process angebot_freigeben "Angebot freigeben und versenden" {
+    category core
+    bpmn "processes/angebot-freigeben.bpmn"
+    capabilities angebotserstellung
+
+    lane Lane_Angebotsingenieur { role angebotsingenieur }
+    lane Lane_Vertriebsleitung { role vertrieb.vertriebsleitung }
+    lane Lane_Aussendienst { role aussendienst.gebietsverkaeufer }
+
+    step Task_Dokument {
+      system cpq
+      reads angebot
+    }
+    step Task_Pruefen {
+      system cpq
+      reads angebot
+      writes angebot
+    }
+    step Task_Senden {
+      system cpq
+      reads angebot
+    }
+    step Task_Nachfassen {
+      system crm
+      reads angebot
+      writes verkaufschance
+      via cpq_crm_angebot
+    }
+    step Task_Gewonnen {
+      system crm
+      writes verkaufschance
+    }
+  }
+}

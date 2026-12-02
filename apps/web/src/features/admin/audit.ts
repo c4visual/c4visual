@@ -1,0 +1,449 @@
+/**
+ * Presentation rules of "Protokoll" (docs/design/README.md, "Administration · Protokoll"): the
+ * search params, the query of `GET /api/v1/admin/audit` they make, and what a row says (who,
+ * what, through which origin, at which commit). Pure functions; no React.
+ */
+import {
+  type AuditEntry,
+  AuditKind,
+  type AuditQuery,
+  type AuditUser,
+  type ColourProfileAction,
+  type LocalAccountAction,
+  type MailKind,
+  Origin,
+  type ProposalEditableField,
+  type ProposalRedactableField,
+  refKind,
+} from "@c4visual/api-contract";
+import { z } from "zod";
+
+/** ZEITRAUM: "24 Stunden | 7 Tage | 30 Tage | Alle". */
+export const AUDIT_PERIODS = ["24h", "7d", "30d", "all"] as const;
+
+export type AuditPeriod = (typeof AUDIT_PERIODS)[number];
+
+/** The period the page opens with. */
+export const DEFAULT_AUDIT_PERIOD: AuditPeriod = "30d";
+
+const HOUR_MS = 60 * 60 * 1000;
+
+const PERIOD_MS = {
+  "24h": 24 * HOUR_MS,
+  "7d": 7 * 24 * HOUR_MS,
+  "30d": 30 * 24 * HOUR_MS,
+  all: undefined,
+} as const satisfies Record<AuditPeriod, number | undefined>;
+
+/**
+ * Search params of `/admin/audit`: period, ART (`kind`), HERKUNFT (`origin`), REF and PERSON
+ * (`actor`, a user id), all optional, so links can be shared (`/admin/audit?origin=git&ref=main`).
+ * Unknown or invalid values are dropped, so old links still open the page.
+ */
+export const AuditSearch = z.object({
+  period: z.enum(AUDIT_PERIODS).optional().catch(undefined),
+  kind: AuditKind.optional().catch(undefined),
+  origin: Origin.optional().catch(undefined),
+  ref: z.string().min(1).max(256).optional().catch(undefined),
+  actor: z.uuid().optional().catch(undefined),
+});
+
+export type AuditSearch = z.infer<typeof AuditSearch>;
+
+/**
+ * `validateSearch` of the route. An invalid value stays in the result as `undefined`: the router
+ * lays the validated search over the raw one, so a missing key would keep the raw value.
+ */
+export function parseAuditSearch(search: Record<string, unknown>): AuditSearch {
+  return AuditSearch.parse(search);
+}
+
+/** The search for the URL: without `undefined` entries and without the default period. */
+export function compactAuditSearch(search: AuditSearch): AuditSearch {
+  return Object.fromEntries(
+    Object.entries(search).filter(
+      ([key, value]) =>
+        value !== undefined && !(key === "period" && value === DEFAULT_AUDIT_PERIOD),
+    ),
+  ) as AuditSearch;
+}
+
+/** Whether any filter differs from the page's defaults ("Filter zurücksetzen"). */
+export function isAuditFiltered(search: AuditSearch): boolean {
+  return Object.keys(compactAuditSearch(search)).length > 0;
+}
+
+/**
+ * The query of the first page: the filters, and `since` from the period counted back from `now`.
+ * Later pages keep that `since` and add the cursor, so the window does not move while paging.
+ */
+export function auditQuery(search: AuditSearch, now: number): AuditQuery {
+  const window = PERIOD_MS[search.period ?? DEFAULT_AUDIT_PERIOD];
+  return {
+    ...(search.kind === undefined ? {} : { kind: [search.kind] }),
+    ...(search.origin === undefined ? {} : { origin: [search.origin] }),
+    ...(search.ref === undefined ? {} : { ref: search.ref }),
+    ...(search.actor === undefined ? {} : { actor: search.actor }),
+    ...(window === undefined ? {} : { since: new Date(now - window).toISOString() }),
+  };
+}
+
+/**
+ * WER: a person's name, a deleted user, the public demo's visitor (named in the UI language) or the
+ * server itself (`actor` `null`).
+ */
+export type AuditPerson =
+  | { readonly kind: "name"; readonly name: string }
+  | { readonly kind: "deleted" }
+  | { readonly kind: "visitor" }
+  | { readonly kind: "server" };
+
+/** A user as the log names them: the display name of their last sign-in, else the id. */
+export function auditPerson(user: AuditUser | null): AuditPerson {
+  if (user === null) return { kind: "server" };
+  if (user.deleted) return { kind: "deleted" };
+  if (user.visitor === true) return { kind: "visitor" };
+  return { kind: "name", name: user.displayName ?? user.id };
+}
+
+/**
+ * WAS, the sentence of an event, as an i18n key under `admin.audit.what` and its parts. The
+ * parts are company data (ref names, proposal titles, token names, groups): the page puts them
+ * in unchanged.
+ */
+export type AuditWhat =
+  /** `main` or a scenario: changed, created or deleted. */
+  | { readonly key: "refChanged" | "refCreated" | "refDeleted"; readonly ref: string }
+  /** A proposal branch: created, changed or deleted; `title` `null` when it is not stored. */
+  | {
+      readonly key: "proposalCreated" | "proposalChanged" | "proposalDeleted";
+      readonly number: number;
+      readonly title: string | null;
+    }
+  /** A merge of a proposal into its target. */
+  | {
+      readonly key: "proposalMerged";
+      readonly number: number;
+      readonly title: string | null;
+      readonly ref: string;
+    }
+  /** A token created or revoked: the caller's own, or someone else's (`owner`). */
+  | {
+      readonly key: "tokenCreated" | "tokenRevoked";
+      readonly token: string | null;
+      readonly owner: AuditPerson | undefined;
+    }
+  | {
+      readonly key: "mappingCreated" | "mappingDeleted";
+      readonly group: string;
+      readonly role: NonNullable<AuditEntry["roleMapping"]>["role"];
+      readonly department: string | null;
+    }
+  /** A direct role assignment created or deleted: whose, which role. */
+  | {
+      readonly key: "assignmentCreated" | "assignmentDeleted";
+      readonly person: AuditPerson;
+      readonly role: NonNullable<AuditEntry["roleAssignment"]>["role"];
+      readonly department: string | null;
+    }
+  /**
+   * An admin redacted texts of a closed proposal: which fields; `title` `null` when it is
+   * not stored or was redacted.
+   */
+  | {
+      readonly key: "proposalRedacted";
+      readonly number: number;
+      readonly title: string | null;
+      readonly fields: readonly ProposalRedactableField[];
+    }
+  /**
+   * The author or a reviewer changed an open proposal's title or description: which
+   * texts; `title` is the current one, `null` when the proposal is not stored or it was redacted
+   * later. Never an earlier text (the log has none).
+   */
+  | {
+      readonly key: "proposalEdited";
+      readonly number: number;
+      readonly title: string | null;
+      readonly fields: readonly ProposalEditableField[];
+    }
+  /** An admin ended every login session of one person: whose, and how many. */
+  | { readonly key: "sessionsEnded"; readonly person: AuditPerson; readonly count: number }
+  /**
+   * An admin deleted a comment on a closed proposal: in which proposal; `title` `null`
+   * when it is not stored or was redacted. Never the comment's text (the log has none).
+   */
+  | { readonly key: "commentDeleted"; readonly number: number; readonly title: string | null }
+  /** An event whose details are missing (none should be). */
+  | {
+      readonly key: "interviewInvited" | "interviewCancelled" | "interviewProposalRevoked";
+      readonly person: AuditPerson;
+      readonly department: string;
+    }
+  | { readonly key: "aiSettingsChanged" }
+  /** An admin pressed "Verbindung prüfen": the check's outcome; the log has no key. */
+  | {
+      readonly key: "aiConnectionChecked";
+      readonly outcome: NonNullable<AuditEntry["aiCheck"]>["outcome"];
+    }
+  /**
+   * An admin saved, restored (from `restoredFrom`) or reset the interview's project briefing
+   * (ADR-0017, 2026-11-16): the version it made; the log has no text.
+   */
+  | {
+      readonly key: "briefingSaved" | "briefingRestored" | "briefingReset";
+      readonly version: number;
+      readonly restoredFrom: number | null;
+    }
+  /** An admin pressed "Jetzt spiegeln"; the log has no URL, token or error. */
+  | { readonly key: "mirrorSynced" }
+  /** The actor signed in: with the local admin's password, or with single sign-on. */
+  | { readonly key: "signedInLocal" | "signedInOidc" }
+  /** Failed local admin sign-ins of one minute: how many; the log has no name or address. */
+  | { readonly key: "signInFailed"; readonly count: number }
+  /**
+   * The server queued a notification mail (ADR-0036): for whom, about which proposal and what
+   * kind; `title` `null` when the proposal is not stored or was redacted. Never the address or
+   * the mail's text (the log has none).
+   */
+  | {
+      readonly key: "mailQueued";
+      readonly person: AuditPerson;
+      readonly kind: MailKind;
+      readonly number: number;
+      readonly title: string | null;
+    }
+  /** An admin pressed "Testmail an mich senden" (ADR-0036); the log has no address. */
+  | { readonly key: "mailTested" }
+  /**
+   * A local account changed (ADR-0038): created, reset, disabled, enabled or deleted by an admin,
+   * or its password changed by its person (`Own`: the actor is the account). Never a password.
+   */
+  | {
+      readonly key:
+        | "localAccountCreated"
+        | "localAccountPasswordReset"
+        | "localAccountDisabled"
+        | "localAccountEnabled"
+        | "localAccountDeleted"
+        | "localAccountPasswordChanged"
+        | "localAccountPasswordChangedOwn";
+      readonly person: AuditPerson;
+      readonly username: string;
+    }
+  /**
+   * An admin saved, changed, deleted or made the company default a colour profile (ADR-0039):
+   * its name as it was. Never its colours (the log has none).
+   */
+  | {
+      readonly key:
+        | "colourProfileCreated"
+        | "colourProfileUpdated"
+        | "colourProfileDeleted"
+        | "colourProfileDefault";
+      readonly name: string;
+    }
+  | { readonly key: "unknown" };
+
+const COLOUR_PROFILE_WHAT = {
+  create: "colourProfileCreated",
+  update: "colourProfileUpdated",
+  delete: "colourProfileDeleted",
+  default: "colourProfileDefault",
+} as const satisfies Record<ColourProfileAction, string>;
+
+const LOCAL_ACCOUNT_WHAT = {
+  create: "localAccountCreated",
+  "password-reset": "localAccountPasswordReset",
+  disable: "localAccountDisabled",
+  enable: "localAccountEnabled",
+  delete: "localAccountDeleted",
+  "password-change": "localAccountPasswordChanged",
+} as const satisfies Record<LocalAccountAction, string>;
+
+export function auditWhat(entry: AuditEntry): AuditWhat {
+  switch (entry.type) {
+    case "ref-update":
+      return refWhat(entry);
+    case "token-create":
+    case "token-revoke": {
+      const token = entry.apiToken;
+      if (token === null) return { key: "unknown" };
+      const own = entry.actor !== null && entry.actor.id === token.owner.id;
+      return {
+        key: entry.type === "token-create" ? "tokenCreated" : "tokenRevoked",
+        token: token.name,
+        owner: own ? undefined : auditPerson(token.owner),
+      };
+    }
+    case "role-mapping-create":
+    case "role-mapping-delete": {
+      const mapping = entry.roleMapping;
+      if (mapping === null) return { key: "unknown" };
+      return {
+        key: entry.type === "role-mapping-create" ? "mappingCreated" : "mappingDeleted",
+        group: mapping.group,
+        role: mapping.role,
+        department: mapping.department,
+      };
+    }
+    case "role-assignment-create":
+    case "role-assignment-delete": {
+      const assignment = entry.roleAssignment;
+      if (assignment === null) return { key: "unknown" };
+      return {
+        key: entry.type === "role-assignment-create" ? "assignmentCreated" : "assignmentDeleted",
+        person: auditPerson(assignment.user),
+        role: assignment.role,
+        department: assignment.department,
+      };
+    }
+    case "proposal-redact": {
+      const { proposal, redaction } = entry;
+      if (proposal === null || redaction === null) return { key: "unknown" };
+      return {
+        key: "proposalRedacted",
+        number: proposal.number,
+        title: proposal.title,
+        fields: redaction.fields,
+      };
+    }
+    case "sessions-end": {
+      const { sessions } = entry;
+      if (sessions === null) return { key: "unknown" };
+      return { key: "sessionsEnded", person: auditPerson(sessions.user), count: sessions.count };
+    }
+    case "interview-invite":
+    case "interview-cancel":
+    case "interview-proposal-revoke":
+      return entry.interview == null
+        ? { key: "unknown" }
+        : {
+            key:
+              entry.type === "interview-invite"
+                ? "interviewInvited"
+                : entry.type === "interview-cancel"
+                  ? "interviewCancelled"
+                  : "interviewProposalRevoked",
+            person: auditPerson(entry.interview.user),
+            department: entry.interview.department,
+          };
+    case "ai-settings-change":
+      return { key: "aiSettingsChanged" };
+    case "ai-connection-check":
+      return entry.aiCheck == null
+        ? { key: "unknown" }
+        : { key: "aiConnectionChecked", outcome: entry.aiCheck.outcome };
+    case "interview-briefing-change": {
+      const { briefing } = entry;
+      if (briefing == null) return { key: "unknown" };
+      return {
+        key:
+          briefing.action === "save"
+            ? "briefingSaved"
+            : briefing.action === "restore"
+              ? "briefingRestored"
+              : "briefingReset",
+        version: briefing.version,
+        restoredFrom: briefing.restoredFrom,
+      };
+    }
+    case "mirror-sync":
+      return { key: "mirrorSynced" };
+    case "login":
+      if (entry.login == null) return { key: "unknown" };
+      return { key: entry.login.method === "local" ? "signedInLocal" : "signedInOidc" };
+    case "login-failed":
+      return entry.login == null
+        ? { key: "unknown" }
+        : { key: "signInFailed", count: entry.login.count };
+    case "mail-test":
+      return { key: "mailTested" };
+    case "mail-queue": {
+      const { proposal, mail } = entry;
+      if (proposal === null || mail == null) return { key: "unknown" };
+      return {
+        key: "mailQueued",
+        person: auditPerson(mail.user),
+        kind: mail.kind,
+        number: proposal.number,
+        title: proposal.title,
+      };
+    }
+    case "colour-profile":
+      return entry.colourProfile == null
+        ? { key: "unknown" }
+        : {
+            key: COLOUR_PROFILE_WHAT[entry.colourProfile.action],
+            name: entry.colourProfile.name,
+          };
+    case "local-account": {
+      const { account } = entry;
+      if (account == null) return { key: "unknown" };
+      const own = account.action === "password-change" && entry.actor?.id === account.user.id;
+      return {
+        key: own ? "localAccountPasswordChangedOwn" : LOCAL_ACCOUNT_WHAT[account.action],
+        person: auditPerson(account.user),
+        username: account.username,
+      };
+    }
+    case "proposal-edit": {
+      const { proposal, edit } = entry;
+      if (proposal === null || edit == null) return { key: "unknown" };
+      return {
+        key: "proposalEdited",
+        number: proposal.number,
+        title: proposal.title,
+        fields: edit.fields,
+      };
+    }
+    case "comment-delete": {
+      const { proposal, comment } = entry;
+      if (proposal === null || comment === null) return { key: "unknown" };
+      return { key: "commentDeleted", number: proposal.number, title: proposal.title };
+    }
+  }
+}
+
+function refWhat(entry: AuditEntry): AuditWhat {
+  const ref = entry.ref;
+  if (ref === null) return { key: "unknown" };
+  const change = entry.old === null ? "Created" : entry.new === null ? "Deleted" : "Changed";
+  const proposal = entry.proposal;
+  if (proposal !== null && refKind(ref) === "proposal") {
+    return { key: `proposal${change}`, number: proposal.number, title: proposal.title };
+  }
+  if (proposal !== null && change === "Changed") {
+    return { key: "proposalMerged", number: proposal.number, title: proposal.title, ref };
+  }
+  return { key: `ref${change}`, ref };
+}
+
+/**
+ * STAND of a ref update: the ref (linked while it exists), the commit before (`null`: the ref was
+ * created, "neu") and after (`null`: deleted). `undefined` for the other events ("–").
+ */
+export interface AuditCommits {
+  readonly ref: string;
+  readonly exists: boolean;
+  readonly old: string | null;
+  readonly new: string | null;
+}
+
+export function auditCommits(entry: AuditEntry): AuditCommits | undefined {
+  if (entry.type !== "ref-update" || entry.ref === null) return undefined;
+  return { ref: entry.ref, exists: entry.new !== null, old: entry.old, new: entry.new };
+}
+
+/** The changed paths of a ref update ("3 Dateien") and how many were not stored ("und 14 weitere"). */
+export function auditPaths(entry: AuditEntry): {
+  readonly paths: readonly string[];
+  readonly total: number;
+  readonly more: number;
+} {
+  return {
+    paths: entry.paths,
+    total: entry.pathCount,
+    more: Math.max(0, entry.pathCount - entry.paths.length),
+  };
+}

@@ -1,0 +1,88 @@
+department montage "Montage und Endprüfung" {
+  description "Montagewerk: Endmontage der Getriebemotoren und Servoantriebe, Endprüfung und regionaler Versand"
+  partOf produktion
+  sites montagewerk
+
+  role montagemeister "Montagemeister/in" {
+    count 3
+    uses leitstand, erp_montage, werksbericht
+  }
+  role monteur "Monteur/in" {
+    count 95
+    uses leitstand, bde_montage, zeiterfassung
+  }
+  role endpruefer "Endprüfer/in" {
+    count 12
+    uses pruefstand, pruef_scada, erp_montage
+  }
+
+  // Shadow IT: the plant's monthly report is a workbook, filled by hand from the plant's ERP and
+  // the assembly control station.
+  local system werksbericht "Werksbericht.xlsx" {
+    description "Stückzahlen, Ausschuss, Stunden und Bestände des Montagewerks je Monat"
+    category spreadsheet
+  }
+
+  process montage "Getriebemotoren montieren und prüfen" {
+    category core
+    bpmn "processes/montage.bpmn"
+    capabilities fertigungssteuerung, endpruefung
+
+    lane Lane_Meister { role montagemeister }
+    lane Lane_Monteur { role monteur }
+    lane Lane_Endpruefung { role endpruefer }
+    lane Lane_Lager { role logistik.lager }
+
+    step Task_Einplanen {
+      system leitstand
+      reads fertigungsauftrag, arbeitsplatz
+      via erp_leitstand_fa
+    }
+    step Task_Kommissionieren {
+      system wms
+      reads fertigungsauftrag
+    }
+    // The plant's ERP reads the assembly order, but no interface brings it from the central
+    // ERP: the order is typed again to check the missing parts.
+    step Task_Fehlteile {
+      system erp_montage
+      reads fertigungsauftrag, material
+    }
+    step Task_Montieren {
+      system leitstand
+      writes rueckmeldung
+      via bde_montage_leitstand
+    }
+    step Task_Verdrahten {
+      manual
+    }
+    step Task_Funktionstest {
+      system pruefstand
+      reads maschinendaten
+      writes pruefprotokoll
+    }
+    step Task_Rueckmelden {
+      system leitstand
+      reads rueckmeldung
+      via leitstand_erp_rm
+    }
+  }
+
+  process werksbericht_erstellen "Werksbericht des Montagewerks erstellen" {
+    category management
+    capabilities berichtswesen
+
+    step zahlen "Stückzahlen, Ausschuss und Stunden des Monats in die Mappe übertragen" {
+      system werksbericht
+      role montagemeister
+    }
+    step kommentieren "Abweichungen zum Vormonat kommentieren" {
+      system werksbericht
+      role montagemeister
+    }
+    step senden "Werksbericht an Controlling und Geschäftsführung senden" {
+      system office
+      role montagemeister
+    }
+  }
+}

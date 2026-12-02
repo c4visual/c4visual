@@ -1,0 +1,28 @@
+// Company, legal entities and sites.
+// Departments declare themselves in departments/<id>/ and form a hierarchy with partOf.
+
+company muster "Muster Fertigung GmbH" {
+  description """
+    Serienfertigung von Komponenten für Industriekunden.
+    Rund 300 Mitarbeitende an zwei Standorten.
+    """
+
+  legalEntity mf_gmbh "Muster Fertigung GmbH"
+  legalEntity mf_service "Muster Service GmbH" {
+    description "Ersatzteil- und Servicegesellschaft"
+  }
+
+  site werk_a "Werk A" {
+    description "Hauptsitz, Montage und Endprüfung"
+    city "Musterstadt"
+    legalEntity mf_gmbh
+    properties { code "1000" }      // the plant code the ERP stores (WERK_NR)
+  }
+
+  site werk_b "Werk B" {
+    description "Teilefertigung (Zerspanung)"
+    city "Beispielstadt"
+    legalEntity mf_gmbh
+    properties { code "2000" }
+  }
+}

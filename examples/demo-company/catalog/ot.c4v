@@ -1,0 +1,261 @@
+// Shop floor (OT). Levels follow ISA-95:
+// 4 business (ERP) · 3 operations (MES) · 2 supervisory (SCADA, HMI, terminals) · 1 control (PLC) · 0 process
+
+zone ot_stammwerk "Fertigungsnetz Stammwerk" {
+  description "Verzahnung, Dreherei, Härterei, Messraum und automatisches Kleinteilelager"
+  site stammwerk
+  level 2
+}
+
+zone ot_montage "Fertigungsnetz Montagewerk" {
+  description "Montagelinien für Getriebemotoren und Servoantriebe"
+  site montagewerk
+  level 2
+}
+
+zone ot_pruef "Prüfstandsnetz Montagewerk" {
+  description "Prüfstände für die Endprüfung, vom Fertigungsnetz getrennt"
+  site montagewerk
+  level 2
+}
+
+// Stammwerk: gear cutting, turning and heat treatment.
+asset cnc_01 "Wälzfräsmaschine" {
+  kind machine
+  zone ot_stammwerk
+  level 1
+  vendor "Beispiel Verzahnungstechnik AG"
+}
+
+asset cnc_02 "Drehzentrum" {
+  kind machine
+  zone ot_stammwerk
+  level 1
+  vendor "Beispiel Werkzeugmaschinen AG"
+}
+
+asset cnc_03 "Zahnflankenschleifmaschine" {
+  kind machine
+  zone ot_stammwerk
+  level 1
+  vendor "Beispiel Verzahnungstechnik AG"
+}
+
+asset haerteofen "Härteofen" {
+  description "Durchlaufofen zum Einsatzhärten der Zahnräder"
+  kind machine
+  zone ot_stammwerk
+  level 1
+}
+
+asset sps_haerterei "SPS Härterei-Beschickung" {
+  kind plc
+  zone ot_stammwerk
+  level 1
+}
+
+asset kmg_01 "Verzahnungsmessmaschine" {
+  description "Messraum Stammwerk"
+  kind machine
+  zone ot_stammwerk
+  level 1
+}
+
+asset edge_stammwerk "Edge-Gateway Stammwerk" {
+  kind gateway
+  zone ot_stammwerk
+  level 2
+}
+
+asset bde_stammwerk "BDE-Terminals Teilefertigung" {
+  kind terminal
+  zone ot_stammwerk
+  level 2
+}
+
+asset sps_akl "SPS Automatisches Kleinteilelager" {
+  kind plc
+  zone ot_stammwerk
+  level 1
+}
+
+asset ftf_01 "Fahrerloses Transportsystem" {
+  kind agv
+  zone ot_stammwerk
+  level 1
+}
+
+// Montagewerk: the assembly lines.
+asset sps_montage "SPS Montagelinie" {
+  kind plc
+  zone ot_montage
+  level 1
+}
+
+asset roboter_01 "Einpressroboter" {
+  kind robot
+  zone ot_montage
+  level 1
+}
+
+asset bde_montage "BDE-Terminals Montage" {
+  kind terminal
+  zone ot_montage
+  level 2
+}
+
+// Montagewerk: the test benches.
+asset sps_pruefstand "SPS Prüfstand" {
+  kind plc
+  zone ot_pruef
+  level 1
+}
+
+asset pruef_scada "Prüfstand-Leitrechner" {
+  kind scada
+  zone ot_pruef
+  level 2
+}
+
+interface cnc_01_edge cnc_01 -> edge_stammwerk "Maschinendaten" {
+  protocol opcua
+  trigger event
+  carries maschinendaten
+}
+
+interface cnc_02_edge cnc_02 -> edge_stammwerk "Maschinendaten" {
+  protocol opcua
+  trigger event
+  carries maschinendaten
+}
+
+interface cnc_03_edge cnc_03 -> edge_stammwerk "Maschinendaten" {
+  protocol opcua
+  trigger event
+  carries maschinendaten
+}
+
+interface haerteofen_edge haerteofen -> edge_stammwerk "Ofenprotokolle" {
+  protocol opcua
+  trigger event
+  carries maschinendaten
+}
+
+interface sps_haerterei_edge sps_haerterei -> edge_stammwerk "Chargendaten" {
+  protocol opcua
+  trigger event
+  carries maschinendaten
+}
+
+interface edge_mes edge_stammwerk -> mes "Maschinendaten" {
+  protocol mqtt
+  format json
+  trigger event
+  carries maschinendaten
+  owner produktion
+}
+
+interface bde_mes bde_stammwerk -> mes "BDE-Buchungen" {
+  protocol rest
+  format json
+  trigger event
+  carries rueckmeldung
+  owner produktion
+}
+
+interface dnc_cnc_01 dnc -> cnc_01 "NC-Programme" {
+  protocol file
+  trigger ondemand
+  carries nc_programm
+  owner arbeitsvorbereitung
+}
+
+interface dnc_cnc_02 dnc -> cnc_02 "NC-Programme" {
+  protocol file
+  trigger ondemand
+  carries nc_programm
+  owner arbeitsvorbereitung
+}
+
+interface dnc_cnc_03 dnc -> cnc_03 "NC-Programme" {
+  protocol file
+  trigger ondemand
+  carries nc_programm
+  owner arbeitsvorbereitung
+}
+
+// Legacy: the gear measuring machine writes its reports straight into the QM system on the
+// office network, past the MES and the zone boundary.
+interface kmg_qms_direkt kmg_01 -> qms "Messprotokolle (Direktzugriff)" {
+  protocol file
+  format csv
+  trigger event
+  carries pruefbefund
+  owner qualitaet
+}
+
+// Legacy: the test bench's PLC writes serial numbers and results straight into the database of
+// the assembly plant's ERP, past the test bench software and the zone boundary.
+interface pruefstand_erp_direkt sps_pruefstand -> erp_montage "Prüfergebnisse (Direktzugriff)" {
+  protocol db
+  trigger event
+  carries maschinendaten
+  owner qualitaet
+}
+
+interface bde_montage_leitstand bde_montage -> leitstand "BDE-Buchungen Montage" {
+  protocol rest
+  format json
+  trigger event
+  carries rueckmeldung
+  owner produktion
+}
+
+interface sps_montage_leitstand sps_montage -> leitstand "Taktzeiten" {
+  protocol opcua
+  trigger event
+  carries maschinendaten
+  owner produktion
+}
+
+interface roboter_leitstand roboter_01 -> leitstand "Einpressprotokolle" {
+  protocol opcua
+  trigger event
+  carries maschinendaten
+  owner produktion
+}
+
+interface wms_akl wms -> sps_akl "Ein- und Auslageraufträge" {
+  protocol opcua
+  trigger event
+  carries material
+  owner logistik
+}
+
+interface akl_wms sps_akl -> wms "Lagerbewegungen" {
+  protocol opcua
+  trigger event
+  carries wareneingang
+  owner logistik
+}
+
+interface wms_ftf wms -> ftf_01 "Transportaufträge" {
+  protocol opcua
+  trigger event
+  carries fertigungsauftrag
+  owner logistik
+}
+
+interface pruefstand_scada sps_pruefstand -> pruef_scada "Messwerte" {
+  protocol opcua
+  trigger event
+  carries maschinendaten
+  owner qualitaet
+}
+
+interface scada_pruefstand pruef_scada -> pruefstand "Prüfdaten" {
+  protocol opcua
+  trigger event
+  carries maschinendaten
+  owner qualitaet
+}

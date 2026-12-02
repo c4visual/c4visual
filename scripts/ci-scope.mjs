@@ -1,0 +1,168 @@
+// What a CI run checks: `node scripts/ci-scope.mjs <event name>` prints `scope=<scope>` and,
+// for a pull request, `base=<sha>` and, when it has one, `filter=<turbo filters>`, as lines for
+// $GITHUB_OUTPUT (.github/workflows/ci.yml).
+//
+// - `full`: everything. Every run that is not a pull request (`main` after a merge, "Run workflow"),
+//   and a pull request that changes a file outside the packages, apps, scripts/, .github/ and docs
+//   (examples/, root configuration, the lockfile, the Dockerfile ...) or a file the root turbo.json
+//   names as a `$TURBO_ROOT$/...` input (`examples/**`, which every package's tests read).
+// - `affected`: the pull request changes only files in packages and apps, scripts/, .github/ and
+//   docs, among them files a package's own turbo.json names as a `$TURBO_ROOT$/...` test input
+//   (root CLAUDE.md Testing; `docs/reference/language-specification.md` and `docs/reference/glossary.md` for i18n's
+//   tests); a root file outside these stays `full`, also when a package names it (`LICENSE`).
+//   The job `verify` runs `turbo run typecheck --affected` and `turbo run test --affected`
+//   without the server against the PR's base plus the tests in scripts/, the job `server` the
+//   server's tests when the PR affects it; the jobs `docker` and `e2e` run. `turbo --affected`
+//   maps a changed file only to the package it lies in, so it misses a test that reads a changed
+//   file from outside its package: `filter` selects the packages whose turbo.json names a changed
+//   file (`--filter=<name>` each), and `verify` and `server` test them in a step of their own.
+//   Only the package that names the file reads it, so the filter leaves out its dependents and
+//   dependencies.
+// - `docs`: the pull request changes only docs (`**/*.md`, `docs/**`) that no test reads.
+//   `verify` runs lint, the generated-code check, the tests in scripts/ and the license check;
+//   `server`, `docker` and `e2e` skip every step after `Scope` and end green, so the PR stays
+//   mergeable.
+//
+// A pull request's checkout is GitHub's merge commit, whose first parent is the base the PR is
+// tested against; every job checks out two commits deep for it and runs this script in its own
+// first step, so no job waits for another one. Tests: scripts/ci-scope.test.mjs.
+
+import { execFileSync } from "node:child_process";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const SCOPES = ["docs", "affected", "full"];
+
+/** A doc: Markdown anywhere, or anything below docs/. */
+const isDoc = (file) => file.endsWith(".md") || file.startsWith("docs/");
+
+/** Files whose tests `turbo --affected` or the tests in scripts/ cover. */
+const isCovered = (file) =>
+  /^(packages|apps)\/[^/]+\//.test(file) ||
+  file.startsWith("scripts/") ||
+  file.startsWith(".github/");
+
+/**
+ * The files tests read from outside their package, relative to the repository root:
+ * - `pinned`: Markdown and docs/ paths the tests in scripts/ name (`"CLAUDE.md"`, `"docs/process/workflow.md"`, the
+ *   folder `"../docs/adr/"`); a path ending in `/` stands for everything below it;
+ * - `inputs`: the `$TURBO_ROOT$/...` globs of the root turbo.json, without the prefix;
+ * - `readers`: the other `$TURBO_ROOT$/...` globs of the test tasks in the packages' own turbo.json
+ *   files, without the prefix and without the globs a root input matches, each with the names of the
+ *   packages that name it
+ *   (`{ "docs/reference/glossary.md": ["@c4visual/i18n"], ... }`).
+ */
+export function testReads(root) {
+  const scripts = path.join(root, "scripts");
+  const pinned = new Set();
+  // ci-scope.test.mjs names example paths, not files it reads. docs.test.mjs reads every doc and
+  // docs-labels.test.mjs every guide; like every test in scripts/, they run in the scope docs too,
+  // so a doc they name stays docs only.
+  const unpinned = new Set(["ci-scope.test.mjs", "docs.test.mjs", "docs-labels.test.mjs"]);
+  const tests = readdirSync(scripts).filter(
+    (name) => name.endsWith(".test.mjs") && !unpinned.has(name),
+  );
+  for (const file of tests) {
+    const source = readFileSync(path.join(scripts, file), "utf8");
+    for (const [, name] of source.matchAll(
+      /["'`](?:\.\.\/)?(docs\/[^"'`$\s]*|[^"'`$\s]*\.md)["'`]/g,
+    )) {
+      pinned.add(name);
+    }
+  }
+  /**
+   * The `$TURBO_ROOT$/...` inputs of the tasks of one turbo.json (all of them, or only those named
+   * in `only`), without the prefix.
+   */
+  const rootInputs = (config, only) => {
+    const { tasks = {} } = JSON.parse(readFileSync(path.join(root, config), "utf8"));
+    return Object.entries(tasks)
+      .filter(([task]) => !only || only.includes(task))
+      .flatMap(([, task]) => task.inputs ?? [])
+      .filter((input) => input.startsWith("$TURBO_ROOT$/"))
+      .map((input) => input.slice("$TURBO_ROOT$/".length));
+  };
+  const inputs = new Set(rootInputs("turbo.json"));
+  // A glob a root input already matches (`examples/**` covers `examples/muster-fertigung/**`)
+  // runs everything anyway, so it selects no package.
+  const isRootInput = (glob) => [...inputs].some((input) => path.posix.matchesGlob(glob, input));
+  const readers = new Map();
+  for (const area of ["packages", "apps"]) {
+    for (const dir of readdirSync(path.join(root, area))) {
+      const config = `${area}/${dir}/turbo.json`;
+      if (!existsSync(path.join(root, config))) continue;
+      const { name } = JSON.parse(readFileSync(path.join(root, area, dir, "package.json"), "utf8"));
+      // The filter runs `turbo run test`, so only the test task's inputs select a package.
+      for (const input of rootInputs(config, ["test"]).filter((glob) => !isRootInput(glob))) {
+        readers.set(input, [...new Set([...(readers.get(input) ?? []), name])].sort());
+      }
+    }
+  }
+  return {
+    pinned: [...pinned].sort(),
+    inputs: [...inputs].sort(),
+    readers: Object.fromEntries([...readers].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))),
+  };
+}
+
+/** The packages whose own turbo.json names one of `files` as an input, sorted by name. */
+export function readersOf(files, { readers }) {
+  const names = new Set();
+  for (const file of files) {
+    for (const [glob, packages] of Object.entries(readers)) {
+      if (path.posix.matchesGlob(file, glob)) for (const name of packages) names.add(name);
+    }
+  }
+  return [...names].sort();
+}
+
+/** The turbo filters that select exactly these packages: `--filter=<name>` each. */
+export const filterOf = (names) => names.map((name) => `--filter=${name}`).join(" ");
+
+/** The scope of a pull request that changes `files` (paths relative to the repository root). */
+export function scopeOf(files, reads) {
+  const { pinned, inputs } = reads;
+  const isPinned = (file) =>
+    pinned.some((name) => (name.endsWith("/") ? file.startsWith(name) : file === name));
+  const isInput = (file) => inputs.some((glob) => path.posix.matchesGlob(file, glob));
+  let scope = 0;
+  for (const file of files) {
+    if (isInput(file)) return "full";
+    // A root file outside the packages runs everything, also one a package's turbo.json names
+    // (`LICENSE` for the VS Code extension's tests).
+    if (!isCovered(file) && !isDoc(file)) return "full";
+    if (readersOf([file], reads).length > 0) {
+      scope = 1;
+      continue;
+    }
+    if (isDoc(file) && !isPinned(file)) continue;
+    scope = 1;
+  }
+  return SCOPES[scope];
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const event = process.argv[2];
+  if (!event) {
+    console.error("Usage: node scripts/ci-scope.mjs <event name>");
+    process.exit(2);
+  }
+  if (event !== "pull_request") {
+    console.log("scope=full");
+  } else {
+    const root = fileURLToPath(new URL("..", import.meta.url));
+    const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
+    const base = git("rev-parse", "HEAD^1");
+    const files = git("diff", "--name-only", "--no-renames", base, "HEAD")
+      .split("\n")
+      .filter(Boolean);
+    const reads = testReads(root);
+    const scope = scopeOf(files, reads);
+    const readers = scope === "affected" ? readersOf(files, reads) : [];
+    console.error(`ci-scope: ${files.length} changed file(s) against ${base}: ${scope}`);
+    console.log(`scope=${scope}`);
+    console.log(`base=${base}`);
+    if (readers.length > 0) console.log(`filter=${filterOf(readers)}`);
+  }
+}

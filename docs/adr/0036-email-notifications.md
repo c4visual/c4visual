@@ -1,0 +1,228 @@
+# ADR-0036: Email notifications for proposals, configured by the environment
+
+- **Status:** Accepted (the points of detail are in [Further decisions](#further-decisions))
+- **Date:** 2026-11-14
+- **Updates:** [ADR-0023](0023-change-proposal-workflow.md) ("Notifications are in-app only" and its
+  rejected alternative "E-mail notifications": the in-app notifications stay, mail is an optional
+  addition) and [ADR-0017](0017-interview-assistant.md) (an optional mail choice beside the
+  interview's data notice). Builds on [ADR-0001](0001-self-hosted-single-tenant.md) (one install,
+  the company's own mail server), [ADR-0008](0008-roles-department-scope-oidc.md) (roles decide
+  who may open a proposal), [ADR-0011](0011-i18n-de-en.md) (German and English),
+  [ADR-0021](0021-one-write-path.md) (the audit port),
+  [ADR-0024](0024-api-tokens-and-git-access.md) (the leaver checklist) and the secret model of
+  [ADR-0031](0031-push-mirror.md) (outbound traffic with a credential is configured by the
+  environment only).
+
+## Context
+
+A change proposal waits for people: a reviewer for a new proposal, an author for a Rückfrage, a
+comment, the acceptance or the decline. ADR-0023 kept notifications inside the app (the review
+badge, unread markers, "Meine Vorschläge") and rejected mail at first: "needs SMTP configuration and
+more personal data; in-app first". People who do not have the app open then learn nothing. The
+competitor analysis of 2026-11-14 ranked mail as needed before the first public release, and
+the maintainer decided to build it.
+
+Mail is outbound traffic with a credential and with personal data (an address, a name, a
+proposal's title), from a server that so far "connects out only to the OIDC provider and, when
+configured, the AI provider and the push mirror's git host". Before it lands we need one answer
+to: where the SMTP server and its login come from; who gets a mail about what; how a busy review
+does not become a storm of mails; what a mail contains; how a person turns it off; and what the
+log and the audit may hold.
+
+## Decision
+
+### Off by default, configured by the environment only
+
+| Variable | Meaning |
+|---|---|
+| `C4V_SMTP_URL` | `smtp://[user:password@]host[:port]` (STARTTLS, default port 587) or `smtps://[user:password@]host[:port]` (TLS from the first byte, default port 465). No path, query or fragment. |
+| `C4V_SMTP_URL_FILE` | A file that holds that URL (a Docker secret), read at startup. Only one of the two. |
+| `C4V_MAIL_FROM` | The sender: `name@example.com` or `Name <name@example.com>`. |
+| `C4V_PUBLIC_URL` | What the links in the mails start with. Required once both of the above are set. |
+
+- Mails are sent only with both an SMTP URL and a sender. With one of them alone mail stays off
+  and Administration → "E-Mail" names the missing variable (as the mirror does). An invalid value
+  is a startup error that names the variable, never the value, a path or file contents.
+- Nothing is stored and nothing is set in the UI: no route takes an SMTP server, a login or a
+  recipient address, so an admin session cannot point the server's mail elsewhere.
+- **The login never reaches the browser, the logs or the audit.** An SMTP error is shown and
+  logged as one sanitised line: the user name and password are removed in every form a server
+  could echo (plain, percent-encoded, base64), and so is every mail address.
+- With a password in an `smtp://` URL the mail is sent only after STARTTLS (`requireTLS`), so the
+  login never crosses the network in the clear; the exception is a server on this machine
+  (`localhost`, `127.0.0.1`, `::1`: a local relay or a mail catcher).
+- **Library:** `nodemailer` (MIT-0, allowed by [ADR-0018](0018-more-permissive-licenses.md); no
+  dependencies), a dependency of `apps/server` only. One connection per mail, 10 s to connect and
+  greet, 20 s per answer, no file or URL access, no nodemailer logger.
+
+### Who gets what
+
+A recipient needs an email address from sign-in (`users.email`) and must be allowed to open the
+proposal. Nobody gets a mail about their own action, and no mail goes to an account whose
+sessions an admin ended until it signs in again (below).
+
+| Event (the proposal's timeline) | Recipient | Kind |
+|---|---|---|
+| A proposal is created (the app, MCP, a git push, an interview) | Experts and admins, not its author | `review-requested` |
+| A comment marked as Rückfrage, by someone else | the author | `changes-requested` |
+| Another comment by someone else | the author | `commented` |
+| A comment by the author | everyone who asked a Rückfrage on it (not deleted) | `author-replied` |
+| The proposal is accepted (merged) by someone else | the author | `merged` |
+| The proposal is declined | the author | `declined` |
+| Someone else refreshes the proposal | the author | `refreshed` |
+
+- **"Allowed to open"** is the server's own answer when the mail is queued and again when it is
+  sent: with a role, `authorizeChange` (`read` on the proposal's target), and the mail links to
+  the review page; without a role, the participant of the interview the proposal came from while
+  that proposal access is not revoked and the proposal is open with no close under way (the
+  app's own rule for that page), and the mail links to the interview's proposal page.
+- **A review request is checked as one** both times: `review-requested` goes only to an account
+  that is still an Expert or admin, and only while the proposal is open. A reviewer demoted
+  during the 10 minutes gets none, and nobody is asked to review a proposal that was merged,
+  declined or withdrawn meanwhile.
+- **Ending a person's sessions pauses their mails.** When an admin ends all sessions of a person
+  (Administration → "Rollen", step 3 of the leaver checklist in
+  [sign-in.md](../operate/sign-in.md#leavers-offboarding)), the account is marked
+  (`users.mail_paused`) and gets no mail, queued or new, until it signs in again; the sign-in
+  clears the mark. The reason: a role from an IdP group mapping lives on in the groups stored at
+  the last sign-in, and a mail, unlike every other use of a role, needs neither a session nor a
+  token.
+- **Interview participants** get no mail unless they agreed: beside the interview's data notice
+  the participant may tick "Per E-Mail Bescheid geben, wenn es zu meinem Vorschlag eine Rückfrage
+  gibt" (default off, offered only while mail is configured, stored as
+  `interviews.mail_notifications`). With it, the author of an interview's proposal gets the
+  Rückfrage mail only; without it, nothing. The reviewers get their mails about an interview's
+  proposal as about any other.
+- Every other timeline event (a commit, a restarted review, a withdrawal, the startup reconcile)
+  sends no mail.
+
+### Digest, not a storm
+
+- Events of one proposal for one recipient within **10 minutes** become one mail: the mail goes
+  out once the oldest waiting event is 10 minutes old, and not before the last mail to that
+  person about that proposal is 10 minutes old too. So there is **at most one mail per recipient
+  and proposal per 10 minutes**.
+- **Asynchronous, with a small persisted outbox** (`mail_outbox` in PostgreSQL): the notifications
+  read the proposals' timeline (`proposal_events`) after a stored cursor (`mail_cursor`) and write
+  one outbox row per recipient; the cursor, the rows and their audit events commit together. No
+  write path calls the notifications, so **a failing SMTP server never fails or slows the user's
+  action**, and every channel that writes the timeline is covered without a call of its own.
+- **Retries:** a failed delivery waits one minute, doubling up to one hour; a row is dropped and
+  logged (proposal, kind, recipient's user id) 24 hours after it was due. The first failed mail
+  ends a round and only its own rows wait for the backoff; the next round (30 seconds later)
+  starts with the next waiting mail. So a dead server is asked once per round, not once per
+  waiting mail.
+- The first start with mail configured only sets the cursor to the newest event: nothing from
+  before is mailed. An event older than 24 hours is never mailed (mail was off meanwhile).
+
+### Content
+
+- Plain text plus a simple HTML part (no images, no styles beyond the font), in the recipient's
+  language: their stored preference, else the workspace's `defaultLocale`, else German.
+  The texts are the `mail` section of `packages/i18n` (de and en).
+- A mail says who did what, the proposal's number and title (as stored: a redacted title reads as
+  in the app) and carries **one link** to the review page.
+- **No workspace content, no diff, no decline reason, and of a comment at most its first 200
+  characters** (one line; nothing of a deleted comment).
+- A footer says why the person got the mail (they review proposals; it is their proposal; they
+  agreed in the interview) and links to where they turn it off.
+- The subject starts with the company's name (`C4V_BRAND_NAME`), else "C4visual". The mails carry
+  `Auto-Submitted: auto-generated`, so out-of-office replies stay away.
+
+### Opt-out per person
+
+- **Konto → "Benachrichtigungen"** (`/account/notifications`; for an account without a role, which
+  has no account pages, the same page at `/interviews/notifications`): one switch per kind of
+  mail, stored through the preferences API as `mailReview` ("Prüfanfragen": new proposals
+  and replies to one's Rückfrage; shown to Experts and admins) and `mailActivity` ("Aktivität zu
+  meinen Vorschlägen"). **Default on** while the server has mail configured: a missing field means
+  on, only `false` turns a kind off. The account menu shows the entry only while mail is
+  configured (the session's `mail`). An account without a role that did not agree beside an
+  interview's data notice gets no mail, so the page shows a note that no mail was agreed instead
+  of the switch (`myMail`'s `interviewConsent`).
+- **Administration → "E-Mail"** (`/admin/mail`, the mirror page's pattern): whether mail is
+  configured, the SMTP host and the sender (never the login), what the links start with, how many
+  notifications wait, the last success and the last failure's sanitised message, and **"Testmail
+  an mich senden"**: one mail to the calling admin's own address, sent at once, answered with the
+  outcome. Admins only, session only.
+- Both pages are built from approved parts only (the API token page's panel and status line, the
+  mirror page's note, facts and chips, the interview settings' checkbox row); no new token,
+  colour or shape ([docs/design/README.md](../design/README.md)).
+
+### Privacy
+
+- Addresses are used only for these mails. They are never logged, never audited and never
+  answered to anyone but their owner (Konto → "Benachrichtigungen" shows a person their own).
+- The audit records that a mail was queued (`mail-queue`: the kind, the proposal and the
+  recipient's **user id**) and that an admin sent a test mail (`mail-test`: actor and time):
+  never the address or the text. Both are in the audit page's kind "E-Mail".
+- The outbox holds user ids, proposal numbers and kinds, no address and no text; a row goes with
+  its user or proposal, and a sent row is deleted after a day.
+- The operations guide documents what a mail contains and who receives it
+  ([Email notifications](../operate/email-notifications.md), and "Personal data" in
+  [running.md](../operate/running.md)).
+
+## Further decisions
+Following the ADRs named above and the cheap safe default:
+
+- **"A refresh that needs them"** is a refresh by someone else: an Expert brought the author's
+  proposal up to date (possibly resolving conflicts), which the author should look at. A refresh
+  by the author is their own action. (ADR-0023: conflicts are resolved by Experts; a KeyUser
+  cannot act on "your proposal needs a refresh", so that is no mail.)
+- **The digest window starts with the first waiting event** and the mail goes out when it ends
+  (not "the first event at once, the rest later"): "events … within 10 minutes become
+  one mail" read literally. A mail is therefore up to 10 minutes late.
+- **The notifications read the timeline** instead of being called by `ProposalService`: one
+  place, every channel, and no write path can be slowed or failed by mail.
+- **The author's reply** goes to everyone whose Rückfrage on the proposal still stands, also
+  after the review state was reset; a comment by a third person goes to the author only.
+- **`C4V_PUBLIC_URL` is required with mail**: a mail whose link starts with
+  `http://localhost:3000` helps nobody, and a startup error says so at once.
+- **STARTTLS is required for a password on `smtp://`**, except to this machine.
+- **The interview's mail choice is offered at the first start only**; accepting a changed notice
+  later keeps what was chosen then. With mail off, a choice sent by a client is not stored.
+- **An interview's author with a role** (a KeyUser who started their own interview) follows the
+  same rule as an invitee: the Rückfrage mail only, and only with the choice ticked.
+- **Reviewers are every account whose effective role is Expert or admin** (direct roles and IdP
+  group mappings), as the review badge counts them. An account that should get no mail loses its
+  role, turns the switch off, or has its sessions ended by an admin (next point).
+- **Ending a person's sessions pauses their mails until they sign in again** (following [ADR-0024](0024-api-tokens-and-git-access.md)'s leaver checklist): the checklist's
+  existing step is the stop, with no new admin action. A direct role is removed by an admin, but
+  a mapped role cannot be: the stored groups change only at the next sign-in, which a leaver
+  never makes. Rejected: a time bound on the last sign-in (it would also silence a reviewer who
+  works by API token or git only) and clearing the stored groups (it would also take the role
+  from the person's tokens, which the checklist handles on its own in step 2).
+- **The check when the mail is sent is the full one**, not only "has a role": a review request
+  needs the Expert or admin role and an open proposal, a participant's mail needs the app's own
+  rule for the interview's proposal page.
+- **The test mail is not queued**: the admin wants the outcome, so it is sent at once and
+  answered with the SMTP server's sanitised message.
+- **No mail in a public demo** ([ADR-0037](0037-public-read-only-demo.md), which landed beside
+  this decision): the mode refuses to start with `C4V_SMTP_URL`, `C4V_SMTP_URL_FILE` or
+  `C4V_MAIL_FROM`, as it refuses the mirror and the AI key ("no other way in or out"). Nobody
+  there has an address from sign-in anyway.
+- **No per-install switch in the UI and no digest setting**: the environment turns mail on, each
+  person turns it off; the window is fixed at 10 minutes.
+
+## Consequences
+
+- An install that sets no `C4V_SMTP_URL` behaves exactly as before: no outbound connection, no
+  outbox rows, no menu entry.
+- The server now holds one more credential (the SMTP login) and connects out to one more host.
+  `docs/operate/install.md` lists it.
+- Mail delivery is "at least once" in one case: a crash between the SMTP server's "queued" and
+  the row being marked sent repeats that mail after two minutes.
+- Other notification channels (chat, webhooks) and a daily summary stay out of scope.
+
+## Alternatives considered
+
+- **Calling the notifications from every write path** (`ProposalService`, the git hook, the
+  interview submit): rejected, more places to forget and a mail problem inside a user's request.
+- **Sending the first event at once and bundling the rest:** rejected, a Rückfrage with three
+  comments would still be two mails.
+- **Mail settings in the UI, stored in the database:** rejected as for the mirror (ADR-0031): an
+  admin session could point the server's mail and its login at another host.
+- **A minimal own SMTP client on `net`/`tls`:** kept as the fallback of the issue had nodemailer's
+  licence not passed; it passes (MIT-0).
+- **Mail on by default for interview participants:** rejected, an invitee has no role and no
+  earlier relation to the app; the mail is their own choice beside the notice.

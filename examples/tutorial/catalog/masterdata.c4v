@@ -1,0 +1,15 @@
+// Stammdaten (master data) with their leading systems, and transaction data.
+
+masterData customer "Customer master" {
+  key "Customer number"
+  leading crm
+  consumers erp
+}
+
+transactionData quote "Quote" {
+  origin crm
+}
+
+transactionData sales_order "Sales order" {
+  origin erp.sales
+}

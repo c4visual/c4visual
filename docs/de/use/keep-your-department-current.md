@@ -1,0 +1,387 @@
+# Den eigenen Bereich pflegen
+
+<p class="lead">Für Key-User: wie Sie Prozesse, Rollen, Werkzeuge und Stammdaten Ihrer Abteilung in C4visual aktuell halten, ohne Code und ohne Hilfe der IT. Jede Änderung geht als Vorschlag an die IT.</p>
+
+Wie Sie die Ansichten lesen, steht in [Die Unternehmensarchitektur lesen](read-the-architecture.md).
+Diese Seite beginnt dort, wo Sie etwas ändern.
+
+## Mein Bereich öffnen
+
+Wählen Sie links **Mein Bereich**. Die Seite zeigt Ihre Abteilung:
+
+- oben ihre Rollen, Personen und Werke;
+- links **Meine Prozesse**, **Wer nutzt was**, **Unsere Daten** und **Kennzahlen und Berichte**;
+- rechts **Zu prüfen** und **Meine Vorschläge**.
+
+Ein Formular, das Sie öffnen, erscheint oben in der rechten Spalte, neben den Daten Ihrer Abteilung;
+**Abbrechen** schließt es. In einem schmalen Fenster rückt die rechte Spalte unter den Rest, und die
+Seite rollt zum Formular.
+
+Bevor Sie etwas ändern, prüfen Sie oben drei Dinge:
+
+1. Der **Ansichtsmodus** ist **Key-User**. Sie beginnen darin; im Modus **Management** blendet die
+   App jeden Einstieg zum Ändern aus, auch für Sie.
+2. Gehören Sie zu mehreren Abteilungen, ist die **Abteilung** die, die Sie pflegen. Jedes Formular
+   der Seite gilt für diese eine Abteilung.
+3. Der Stand oben links ist `main` (der heutige Stand) oder ein Szenario. Ein Vorschlag aus einem
+   Szenario geht an dieses Szenario, nicht an `main`. Ein Snapshot ist nur lesbar: Wählen Sie wieder
+   `main`.
+
+**Zu prüfen** sammelt die Befunde Ihrer Abteilung, etwa einen Medienbruch (eine Übergabe von Hand
+zwischen Systemen) in einem Ihrer Prozesse oder ein eigenes Werkzeug, das die IT noch nicht kennt.
+Hier sehen Sie zuerst, was zu tun ist.
+
+## Wie eine Änderung zum Vorschlag wird
+
+Jede Änderung geht als Änderungsvorschlag an die IT. Der heutige Stand bleibt, wie er ist, bis ein
+Experte Ihren Vorschlag übernimmt.
+
+1. Während Sie ein Formular ausfüllen, rechnet die **Vorschau** darunter mit. Unter **Änderungen**
+   nennt sie, was sich ändert, und unter **Befunde**, welche Befunde **neu** sind, welcher **bleibt**
+   und welche **behoben** sind.
+2. Eine Änderung, die einen neuen Fehler brächte, lässt sich nicht senden: Die Vorschau nennt den
+   Fehler, und der Knopf lautet **Erst den Fehler beheben**. **Keine neuen Fehler** heißt: alles in
+   Ordnung.
+3. Unter **Vorschlag** entsteht der **Titel des Vorschlags** aus Ihren Änderungen. Ändern Sie ihn,
+   wenn Sie mögen, und ergänzen Sie eine **Nachricht an die IT (optional)**.
+4. **Vorschlag senden**. Die App zeigt **Vorschlag gesendet** mit der Nummer des Vorschlags, dazu
+   **Weitere Änderung** und **Vorschlag öffnen**. Der Vorschlag steht nun oben in **Meine
+   Vorschläge**.
+
+Mein Bereich zeigt weiter den heutigen Stand, bis die IT den Vorschlag übernimmt. Ihre Änderung ist
+also noch nicht zu sehen; das ist richtig so.
+
+::: info Ein Formular zur Zeit
+Öffnen Sie ein anderes Formular, während das erste noch Eingaben enthält, fragt die App
+**Änderungen verwerfen?**: **Weiter bearbeiten** behält sie, **Verwerfen** löscht sie. Ein Vorschlag
+aus einem Formular ändert immer nur eine Abteilung.
+:::
+
+## Ein fehlendes Werkzeug erfassen
+
+Ihre Abteilung arbeitet mit einer Excel-Liste, einem eigenen Programm oder dem Portal eines Kunden,
+das die Architektur noch nicht zeigt.
+
+1. Klicken Sie oben auf der Seite auf **Änderung vorschlagen**. Unter **Was möchten Sie erfassen?**
+   ist **Wir nutzen ein Werkzeug, das fehlt** schon gewählt.
+2. **Name**: wie Ihre Abteilung das Werkzeug nennt, etwa Preisliste Ersatzteile.
+3. **Art**: **Excel-Liste**, **Software** oder **Portal eines Partners**.
+4. **Wer nutzt es?**: die Rolle Ihrer Abteilung, die damit arbeitet.
+5. Die Vorschau zeigt das neue Werkzeug und wer es nutzt. **Vorschlag senden**.
+
+Das Werkzeug erscheint als **lokal (Schatten-IT)**, bis die IT es prüft: Die IT übernimmt es in den
+Katalog oder ordnet es einem vorhandenen System zu. So sollen neue Werkzeuge anfangen.
+
+### Viele Werkzeuge auf einmal: aus einer Tabelle
+
+Führt Ihre Abteilung ihre Werkzeuge schon in einer Liste, bringen Sie die ganze Liste auf einmal
+herein.
+
+1. **Aus Tabelle übernehmen** steht oben auf **Landschaft** und **Diagnosen** und in der
+   Befehlspalette (<kbd>Strg K</kbd>). Es öffnet **Lokale Werkzeuge aus Tabelle übernehmen**.
+2. Betreuen Sie mehrere Abteilungen, wählen Sie zuerst die **Abteilung**.
+3. **Datei auswählen**: eine `.xlsx`-Arbeitsmappe oder eine `.csv`-Datei, deren erste Zeile die
+   Spalten benennt.
+   - Ein Blatt mit `Name`, `ID`, `Category`, `Description` und `External` listet Ihre Werkzeuge, eine
+     Zeile je Werkzeug. Deutsche Überschriften wie `Kategorie` und `Beschreibung` gehen auch.
+   - Ein Blatt mit `Name`, `Source`, `Target` und, wenn Sie mögen, `ID`, `Bidirectional`,
+     `Protocol`, `Format`, `Trigger`, `Data` und `Description` listet die Datenflüsse zwischen
+     ihnen. Ein Fluss braucht Quelle und Ziel: ein Werkzeug derselben Datei oder ein System der
+     Architektur, über Name oder Kennung.
+   - `Name` ist Pflicht. Für eine CSV-Datei wählen Sie den **Inhalt**: **Systeme** oder
+     **Schnittstellen**.
+4. **Prüfen**. Die Vorschau zeigt jede Zeile: **Neu** für ein Werkzeug, das ein lokales Werkzeug
+   Ihrer Abteilung wird, **Unverändert** für eines, das Ihre Abteilung schon hat, **Übersprungen** mit
+   dem Grund. Andere Spalten, etwa `Vendor`, werden aufgeführt und nicht gelesen; ein
+   Stammdaten-Blatt wird nicht gelesen.
+5. **Als Vorschlag speichern**.
+
+| Der Import … | |
+|---|---|
+| Ändert nur Ihre Abteilungen | Die Zeilen werden Werkzeuge der gewählten Abteilung, nie des Katalogs oder einer anderen Abteilung. |
+| Ergänzt nur | Ein Werkzeug, das Ihre Abteilung schon hat, bleibt unverändert, auch wenn eine Zelle abweicht: Die Zeile wird übersprungen und nennt die Spalte. Ändern Sie es in seinem Formular oder fragen Sie die IT. |
+| Ist immer ein Vorschlag | Die IT prüft jeden Import, bevor er gilt. |
+
+## Einen Datenfluss erfassen
+
+Daten kommen anders von einem System ins andere, als die Architektur zeigt, oder unter **Zu prüfen**
+steht ein Medienbruch.
+
+1. Bei einem Medienbruch unter **Zu prüfen** klicken Sie auf **Datenfluss erfassen**: Das Formular
+   **Daten fließen anders** öffnet sich mit **Von**, **Nach** und **Daten** ausgefüllt. Sonst öffnen
+   Sie **Änderung vorschlagen** und wählen **Daten fließen anders**.
+2. **Von** und **Nach**: die beiden Systeme. **Daten**: welche Daten fließen, etwa Angebot.
+3. **Wie kommen die Daten hinüber?**
+
+   | Wahl | Wann |
+   |---|---|
+   | **automatisch** | Über eine Schnittstelle, ohne dass jemand etwas tut |
+   | **als Datei** | Die Systeme tauschen eine Datei aus, ohne dass jemand sie anfasst, etwa ein Export, den das andere System selbst abholt |
+   | **von Hand** | Jemand tippt die Daten neu ein, kopiert sie oder exportiert und importiert eine Datei. Muss ein Mensch die Datei weitergeben, wählen Sie dies. |
+
+4. **Name** wird aus den Daten und Systemen vorgeschlagen; ändern Sie ihn bei Bedarf. **Vorschlag
+   senden**.
+
+Mit **automatisch** und **als Datei** ist der Medienbruch danach **behoben**. Mit **von Hand** bleibt
+er: Die Übergabe ist dann dokumentiert, und die IT sieht sie als Kandidaten für die Automatisierung.
+
+## Eine Beschreibung korrigieren
+
+1. Öffnen Sie **Änderung vorschlagen** und wählen Sie **Beschreibung korrigieren**.
+2. **Was beschreiben Sie?**: Ihre Abteilung, eine Rolle, einen Prozess, ein eigenes Werkzeug, eine
+   Kennzahl oder einen Bericht. Angeboten werden nur die Elemente Ihrer Abteilung; die Systeme des
+   Katalogs beschreibt die IT.
+3. **Beschreibung** zeigt den aktuellen Text. Ändern Sie ihn; ein leeres Feld entfernt die
+   Beschreibung.
+4. **Vorschlag senden**.
+
+## Rollen und ihre Systeme ändern
+
+**Wer nutzt was** zeigt die Rollen Ihrer Abteilung, wie viele Personen jede hat und welche Systeme
+jede Rolle nutzt.
+
+1. Klicken Sie bei **Wer nutzt was** auf **Bearbeiten**. Das Formular öffnet sich oben in der
+   rechten Spalte.
+2. Ändern Sie die Zahl unter **Personen** für eine Rolle. Erfasst werden nur Rollen und Kopfzahlen,
+   nie die Namen von Personen.
+3. **System hinzufügen** öffnet eine Liste (**Systeme suchen**); wählen Sie ein System. Ein System
+   entfernen Sie an seinem Eintrag in der Rolle.
+4. **Rolle hinzufügen** legt eine Rolle an. **Rolle entfernen** markiert eine als **wird entfernt**;
+   **Rückgängig** holt sie zurück. Arbeitet die Rolle noch in einem Prozess, zeigt die App **Rolle
+   wird noch verwendet**: Behalten Sie die Rolle oder ändern Sie zuerst den Prozess.
+5. Eine Zeile unten nennt die Änderungen und das Ergebnis der Prüfung, etwa **Keine neuen Fehler**.
+   **Vorschlag senden**.
+
+Wem ein System gehört, ist nur lesbar: Das erfasst die IT im Katalog.
+
+## Ändern, welche Stammdaten Sie pflegen
+
+**Unsere Daten** listet unter **Stammdaten** die Datengruppen, die Ihre Abteilung erfasst und
+aktuell hält, etwa Materialstamm · Vertriebsdaten, mit dem führenden System, dem Status und ihren
+Feldern. Unter **Bewegungsdaten** folgt, was Ihre Prozessschritte schreiben.
+
+1. Klicken Sie bei **Unsere Daten** auf **Pflege ändern**.
+2. Nehmen Sie ein Häkchen heraus: Ihre Abteilung pflegt diese Gruppe nicht mehr. Pflegt sie danach
+   niemand, zeigt die App **danach: keine Abteilung**.
+3. **Gruppe hinzufügen** öffnet die übrigen Gruppen (**Gruppe suchen**); wählen Sie eine, und Ihre
+   Abteilung pflegt sie von nun an mit.
+4. **Vorschlag senden**.
+
+Das führende System einer Gruppe und ihre Attribute ändert nur die IT. **Zur Datenhoheitsmatrix**
+öffnet den Überblick über alle Abteilungen.
+
+## Einen neuen Prozess anlegen
+
+1. Klicken Sie in **Meine Prozesse** auf **Neuer Prozess**.
+2. Geben Sie einen **Name** und eine **Kurzbeschreibung** ein.
+3. **Wie beschreiben Sie den Ablauf?**
+   - **Diagramm zeichnen**: Der Vorschlag entsteht mit einem leeren Diagramm, und **Weiter zum
+     Diagramm** öffnet den Prozess-Editor darauf ([weiter unten](#einen-prozess-im-prozess-editor-bearbeiten)).
+   - **Schritte auflisten**: Geben Sie die Schritte nacheinander ein (**Schritt hinzufügen**) und
+     **Vorschlag senden**. Systeme und Daten verknüpfen Sie danach im Ablauf des Prozesses.
+
+Für eine Abteilung ohne Prozess bietet **Prozesse** **Neuer Prozess** neben jeder Abteilung, die Sie
+bearbeiten dürfen; es öffnet dasselbe Formular.
+
+## Einen Prozess im Prozess-Editor bearbeiten
+
+Im Prozess-Editor zeichnen Sie den Ablauf als BPMN-Diagramm und verknüpfen jede Aufgabe mit dem
+System, in dem sie läuft, und mit den Daten, die sie liest und schreibt.
+
+1. Öffnen Sie den Prozess unter **Prozesse** oder **Meine Prozesse** und klicken Sie auf **BPMN
+   bearbeiten**. In den Schritt-Details einer Aufgabe öffnet **Verknüpfung bearbeiten** den Editor
+   mit dieser Aufgabe ausgewählt. Ein Prozess ohne Diagramm und ohne Schritte bietet **Diagramm
+   anlegen**.
+2. *Zeichnen*: Wählen Sie in der Werkzeugleiste **Aufgabe anlegen** und setzen Sie die Aufgabe, etwa
+   auf den Pfeil zwischen zwei Schritten. Ein Doppelklick benennt sie.
+3. *Verknüpfen*: Klicken Sie auf eine Aufgabe. Rechts unter **Verknüpfung**:
+   - **System**: das System, in dem die Aufgabe läuft. **ohne IT (von Hand)** heißt, sie läuft ohne
+     System; eine Aufgabe von Hand zwischen zwei Systemen (drucken, unterschreiben, neu eintippen)
+     lässt den Medienbruch zwischen ihnen sichtbar. Fehlt das Werkzeug, legt **Neues Werkzeug…** es
+     als Werkzeug Ihrer Abteilung an (**Anlegen und verknüpfen**).
+   - **Liest** und **Schreibt**: mit **Daten hinzufügen** die Daten, die die Aufgabe braucht und
+     erzeugt.
+   - Die Rolle kommt aus der Bahn, in der die Aufgabe liegt. Klicken Sie auf eine Bahn: Unter **Wer
+     arbeitet hier?** wählen Sie die Rolle.
+4. Jede Änderung gilt sofort. Die Leiste **Nicht gespeicherte Änderungen** oben zählt mit und zeigt
+   die Befunde. Steht dort etwa **1 nicht verknüpft**, springen die Pfeile daneben zur nächsten
+   Aufgabe ohne System.
+5. **Speichern** öffnet **Als Vorschlag speichern** mit den **Änderungen am Diagramm**, den
+   **Verknüpfungen** und, wenn Sie Aufgaben gelöscht haben, den **Verknüpfungen, die entfernt
+   werden**. Geben Sie einen **Titel des Vorschlags** und bei Bedarf eine **Beschreibung
+   (optional)** ein, dann **Vorschlag senden**. Die App zeigt den Prozess danach so, wie er in Ihrem
+   Vorschlag ist; oben links steht die Nummer des Vorschlags statt `main`.
+
+Verlassen Sie die Seite mit ungespeicherten Änderungen, fragt die App **Änderungen verwerfen?**, ebenso
+**Verwerfen** in der Leiste. **Zur Journey** führt zurück zum Prozess.
+
+::: warning Wenn Ihre Sitzung beim Zeichnen endet
+Sagt die App **Sitzung beendet**, wählen Sie **Weiter bearbeiten**, dann **In neuem Tab anmelden**.
+Dort angemeldet, kehren Sie in diesen Tab zurück und speichern: Ihre Änderungen sind noch auf der
+Seite. Melden Sie sich stattdessen auf der Seite selbst an, gehen sie verloren.
+:::
+
+Ein Prozess ohne Diagramm, nur mit einer Liste von Schritten, wird in seinem Ablauf verknüpft:
+Klicken Sie auf einen Schritt, **Verknüpfung bearbeiten**, wählen Sie im Formular **Schritt
+verknüpfen** System, Rolle und Daten und **Vorschlag senden**.
+
+## Dateien hochladen
+
+Schreiben Sie die Dateien Ihrer Abteilung selbst (`.c4v` und `.bpmn`), können Sie sie hochladen. Die
+meisten Key-User brauchen das nicht: Die Formulare decken die üblichen Änderungen ab.
+
+1. **Hochladen** steht oben auf **Landschaft**, **Diagnosen** und **Prüfung**; in der Befehlspalette
+   heißt es **Dateien hochladen**.
+2. **Dateien auswählen**: einzelne `.c4v`- und `.bpmn`-Dateien oder ein Zip-Archiv des Workspace.
+   Bei einzelnen Dateien geben Sie unter **Ordner im Workspace** den Ordner Ihrer Abteilung ein, etwa
+   `departments/vertrieb`. Ein Zip-Archiv bringt seine eigenen Pfade mit.
+3. **Prüfen** zeigt die **Dateien**, die **Änderungen am Modell** und die **Diagnosen**.
+4. Geben Sie einen **Titel des Vorschlags** und bei Bedarf eine **Beschreibung (optional)** ein, dann
+   **Vorschlag senden**. **Andere Dateien** führt zurück zur Auswahl.
+
+| Ein Upload … | |
+|---|---|
+| Bleibt in Ihren Abteilungen | Sie laden nur Dateien unter `departments/<Ihre Abteilung>/` hoch. Liegt eine Datei woanders, etwa unter `catalog/`, lehnt der Server den ganzen Upload ab. |
+| Ist nur Text | Jede Datei muss eine UTF-8-Textdatei sein. Dateien außerhalb des Workspace stehen unter **Ignoriert (außerhalb des Workspace)** und werden nicht übernommen. |
+| Hat eine Größengrenze | Höchstens 20 MB und 2000 Dateien, wenn Ihr Administrator nichts anderes eingestellt hat |
+| Bringt keine neuen Fehler | Sonst lässt er sich nicht senden: Korrigieren Sie die Dateien und prüfen Sie erneut. |
+
+## Ihre Vorschläge verfolgen
+
+**Meine Vorschläge** zeigt Ihre letzten Vorschläge, jeden mit einem Status:
+
+| Status | Bedeutet |
+|---|---|
+| **in Prüfung bei der IT** | Die IT hat noch nicht entschieden |
+| **Rückfrage** | Die IT hat eine Frage an Sie ([Eine Rückfrage beantworten](#eine-rückfrage-beantworten)) |
+| **übernommen** | Die Änderung gilt jetzt; jede Ansicht zeigt sie |
+| **abgelehnt** | Die IT hat ihn geschlossen; der Grund steht am Vorschlag |
+| **zurückgezogen** | Sie haben ihn selbst geschlossen |
+
+Klicken Sie auf einen Vorschlag: Seine Seite zeigt **Was sich ändert**, das **Prüfergebnis**, das
+**Gespräch** und den **Verlauf**. **Alle in Prüfung** öffnet **Prüfung** mit jedem Vorschlag, den Sie
+lesen dürfen; **Meine** unter **Auswahl** zeigt nur Ihre eigenen.
+
+Was Sie mit Ihren eigenen offenen Vorschlägen tun können:
+
+- **Aktualisieren**: Hat sich `main` seit dem Senden geändert, bietet ein Hinweis es an. Es holt den
+  neuen Stand in Ihren Vorschlag, und die IT prüft ihn auf diesem Stand. Haben beide Seiten dieselbe
+  Stelle geändert, zeigt er **Konflikt**: Den löst die IT, Sie müssen nichts tun.
+- **Vorschlag ändern** öffnet Mein Bereich so, wie es in Ihrem Vorschlag ist. Was Sie dort ändern,
+  geht mit **Zum Vorschlag hinzufügen** in denselben Vorschlag, statt einen neuen anzulegen; **Neuer
+  Prozess**, der Prozess-Editor und der Upload arbeiten genauso darauf.
+- **Titel bearbeiten** ändert Titel und Beschreibung, etwa nach einem Tippfehler. Was der Vorschlag
+  ändert, bleibt gleich.
+- **Zurückziehen** schließt den Vorschlag, ohne ihn zu übernehmen. Das lässt sich nicht rückgängig
+  machen; für eine neue Fassung senden Sie einen neuen Vorschlag.
+
+Ändern, aktualisieren, umbenennen und zurückziehen können Sie nur Ihre eigenen Vorschläge. Einen
+Vorschlag aus einem Abteilungsinterview ergänzt nur die IT; dort antworten Sie im Gespräch.
+
+## Eine Rückfrage beantworten
+
+Hat ein Experte eine Frage zu Ihrem Vorschlag, markiert er seinen Kommentar als Rückfrage, eine Bitte
+um Änderung.
+
+1. In **Meine Vorschläge** trägt der Vorschlag dann **Rückfrage** und darunter, wer gefragt hat. Eine
+   offene Rückfrage bleibt in der Liste, auch wenn Sie seitdem neuere Vorschläge gesendet haben. Hat
+   Ihre IT E-Mail eingerichtet, bekommen Sie auch eine Mail; diese Mails schalten Sie im Kontomenü
+   (Ihre Initialen, oben rechts) unter **Benachrichtigungen** ab.
+2. Öffnen Sie den Vorschlag. Unter dem Titel steht, wer gefragt hat, mit zwei Knöpfen:
+   - **Antworten** öffnet das Antwortfeld unter dem **Gespräch**. Schreiben Sie und klicken Sie auf
+     **Senden**.
+   - **Vorschlag ändern**, wenn die Rückfrage um eine Korrektur bittet.
+3. Ihre Antwort, eine Änderung oder eine Aktualisierung erledigt die Rückfrage: Der Status ist wieder
+   **in Prüfung bei der IT**.
+
+Im **Gespräch** können Sie jederzeit kommentieren: Text schreiben, unter **Bezieht sich auf** **Den
+ganzen Vorschlag** oder ein geändertes Element wählen, dann **Kommentieren**. **Bearbeiten** und
+**Löschen** ändern oder entfernen Ihre eigenen Kommentare. Ein geschlossener Vorschlag nimmt keine
+Kommentare mehr an.
+
+## Eine Kennzahl oder einen Bericht vorschlagen
+
+**Kennzahlen und Berichte** in **Mein Bereich** listet die Kennzahlen und Berichte Ihrer Abteilung;
+jeder Name öffnet seine Seite, und **Zu den Kennzahlen** öffnet die Kennzahlenliste für Ihre
+Abteilung. Jede Kennzahl und jeder Bericht gehört einer Abteilung; eine Kennzahl, die das ganze
+Unternehmen liest, liegt beim Controlling oder der Geschäftsführung.
+
+1. Klicken Sie bei **Kennzahlen und Berichte** auf **Kennzahl vorschlagen** oder **Bericht
+   vorschlagen**, oder wählen Sie das Formular unter **Änderung vorschlagen**.
+2. Für eine Kennzahl ist **Name** das einzige Pflichtfeld. Ergänzen Sie die **Definition** (was die
+   Zahl misst und wie sie berechnet wird), die **Einheit**, die **Richtung**, das **Ziel** und, je
+   Zeile ein Eintrag, **Andere Namen**, **Vorsicht** und **Beispielfragen**.
+3. Für einen Bericht: **Name**, das **Werkzeug**, in dem er gebaut ist (ein IT-System oder ein eigenes
+   Werkzeug wie eine Excel-Liste), **Kennzahlen** (**Kennzahl hinzufügen**: Kennzahlen jeder
+   Abteilung), **Empfänger** (**Empfänger hinzufügen**: Rollen, externe Akteure, Abteilungen) und
+   den **Rhythmus**, etwa monatlich, 3. Arbeitstag.
+4. Die Vorschau zeigt, was sich ändert, und die Befunde, etwa eine Kennzahl ohne Definition.
+   **Vorschlag senden**.
+
+::: tip Was eine Kennzahl vom ersten Tag an nützlich macht
+- *Eine abgestimmte Definition*, so wie die Geschäftsführung die Zahl liest: was zählt, was nicht
+  (Gutschriften, Umsätze zwischen Konzerngesellschaften) und über welchen Zeitraum. Eine Kennzahl
+  ohne Definition ist ein Befund.
+- *Die anderen Namen.* Sagen die Leute zu Ihrem Nettoumsatz auch Umsatz, tragen Sie Umsatz unter
+  **Andere Namen** ein: Die Suche findet die Kennzahl darüber, und eine zweite Kennzahl dieses Namens
+  in einer anderen Abteilung erscheint als Befund, damit sich beide auf eine einigen.
+- *Ein Bericht auf einem eigenen Werkzeug ist in Ordnung.* Ein in einer Excel-Liste gebauter Bericht
+  wird als solcher erfasst; das ist eine Tatsache, kein Fehler.
+:::
+
+Die Definition einer vorhandenen Kennzahl oder die Beschreibung eines Berichts korrigieren Sie mit
+[Eine Beschreibung korrigieren](#eine-beschreibung-korrigieren). Für alles andere, etwa das Ziel einer
+Kennzahl, schreiben Sie der IT im **Gespräch** eines Vorschlags.
+
+Für viele Kennzahlen auf einmal laden Sie mit **Kennzahlenhandbuch herunterladen (.xlsx)** oben auf
+**Kennzahlen** das Kennzahlenhandbuch herunter, füllen je Kennzahl eine Zeile aus und geben die Datei
+der IT. Ein Experte importiert sie.
+
+## Felder vorschlagen und beschreiben
+
+**Unsere Daten** listet die Stammdatengruppen, die Ihre Abteilung pflegt, und die Bewegungsdaten, die
+ihre Prozessschritte schreiben, jeweils mit ihren Feldern. Für diese Daten schlagen Sie neue Felder
+vor und beschreiben vorhandene. Typ, Schlüssel, Verweise und führendes System hält die IT; das
+Formular zeigt sie nur.
+
+1. Klicken Sie bei **Unsere Daten** oder unter **Felder** auf der Seite der Daten auf **Feld
+   vorschlagen** oder **Feld beschreiben**, oder wählen Sie **Feld vorschlagen / beschreiben** unter
+   **Änderung vorschlagen**.
+2. Wählen Sie unter **Daten** die Gruppe oder die Bewegungsdaten.
+3. Für ein neues Feld ist **Name** das einzige Pflichtfeld. Ergänzen Sie die **Bedeutung**, die
+   **Werte** (je Zeile einer, etwa `MB = Maschinenbau`, oder nur der Code), **Andere Namen** und
+   **Vorsicht**.
+4. Für ein vorhandenes Feld wählen Sie **Vorhandenes Feld beschreiben** und das **Feld**. Bedeutung,
+   Werte, andere Namen und Hinweise stehen schon im Formular; ändern Sie, was falsch ist. Ein Wert,
+   den Sie leeren, wird entfernt.
+5. **Vorschlag senden**.
+
+Legen Sie ein Feld an, wo eine Kennzahl, ein Bericht oder eine Schnittstelle es braucht, nicht für
+jede Spalte eines Systems. Zeigt eine Gruppe noch nur ihre Attribute, wandelt ein Experte sie zuerst
+in Felder um; dann beschreiben Sie sie.
+
+## Was die IT übernimmt
+
+Manches ändern Key-User bewusst nicht selbst; das macht die IT:
+
+- die Systeme, Schnittstellen und Stammdaten des Katalogs, das führende System einer Datengruppe, Typ,
+  Schlüssel und Verweise eines Felds und wem ein System gehört;
+- die Felder von Daten, die Ihre Abteilung weder pflegt noch schreibt;
+- wie eine Kennzahl aus Daten berechnet wird (das Feld, das sie summiert, ihr Datum, ihre
+  Aufgliederung, ihr Filter oder ihre Formel). Beschreiben Sie es in der **Definition**; ein Experte
+  verknüpft die Kennzahl mit den Daten, und ihre Seite zeigt dann **Woher kommt die Zahl?**;
+- den Import des Kennzahlenhandbuchs und von Feldlisten aus einer Tabelle;
+- ob ein eigenes Werkzeug in den Katalog kommt oder einem vorhandenen System zugeordnet wird;
+- Konflikte zwischen einem Vorschlag und dem neuen Stand von `main`;
+- das Übernehmen und Ablehnen von Vorschlägen.
+
+Fehlt Ihnen etwas davon, schreiben Sie es als **Nachricht an die IT (optional)** an einen Vorschlag
+oder als Kommentar ins **Gespräch**.
+
+## Wie es weitergeht
+
+- [Das Abteilungsinterview](interview.md): die Abteilung im Gespräch beschreiben statt in
+  Formularen.
+- [Kennzahlen und woher die Zahlen kommen](kpis.md): wie Ihre Kennzahlen erscheinen, sobald die IT
+  sie verknüpft hat.
+- [Prüfen und entscheiden](review-and-decide.md): was die IT mit Ihrem Vorschlag macht.

@@ -1,0 +1,71 @@
+department it "IT" {
+  description "Betrieb und Weiterentwicklung der IT beider Werke; pflegt den Katalog"
+  partOf geschaeftsfuehrung
+  sites stammwerk, montagewerk
+
+  role it_leitung "IT-Leitung" {
+    count 1
+    uses itsm, bi
+  }
+  role administrator "IT-Administrator/in" {
+    count 4
+    uses iam, itsm, office
+  }
+  role anwendungsbetreuer "Anwendungsbetreuer/in" {
+    count 5
+    uses erp, erp_montage, itsm, plm, mes
+  }
+
+  process berechtigungsantrag "Benutzer- und Berechtigungsantrag" {
+    category support
+    capabilities it_betrieb
+
+    step antrag "Berechtigung im Servicedesk beantragen" {
+      system itsm
+      writes it_ticket
+      role administrator
+    }
+    step genehmigen "Antrag durch die Führungskraft genehmigen" {
+      manual
+      role it_leitung
+    }
+    step einrichten "Gruppen im Verzeichnisdienst zuordnen" {
+      system iam
+      writes mitarbeiter.konto
+      role administrator
+    }
+    step erp "ERP-Rollen zuweisen" {
+      system erp
+      reads mitarbeiter.konto
+      via iam_erp
+      role anwendungsbetreuer
+    }
+    step schliessen "Ticket schließen" {
+      system itsm
+      reads it_ticket
+      role administrator
+    }
+  }
+
+  process it_stoerung "IT-Störung bearbeiten" {
+    category support
+    capabilities it_betrieb
+
+    step melden "Störung melden" {
+      system itsm
+      writes it_ticket
+      role administrator
+    }
+    step loesen "Störung analysieren und beheben" {
+      system itsm
+      reads it_ticket
+      writes it_ticket
+      role anwendungsbetreuer
+    }
+    step dokumentieren "Lösung dokumentieren" {
+      system itsm
+      reads it_ticket
+      role anwendungsbetreuer
+    }
+  }
+}

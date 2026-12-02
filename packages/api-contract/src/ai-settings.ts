@@ -1,0 +1,181 @@
+import { z } from "zod";
+import { InterviewStatus } from "./interviews";
+import { IsoDateTime } from "./primitives";
+
+/** Nonsecret installation settings only. Secrets are never accepted by these schemas. */
+export const AI_EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
+export const AiEffort = z.enum(AI_EFFORTS);
+export type AiEffort = z.infer<typeof AiEffort>;
+const days = z.int().min(1).max(3650);
+/** Finite deadlines. Absolute expiry is counted from the interview's first start, in every state. */
+export const InterviewRetention = z.strictObject({
+  invitationExpiryDays: days,
+  activeInactivityDays: days,
+  pausedInactivityDays: days,
+  activeAbsoluteExpiryDays: days,
+  pausedAbsoluteExpiryDays: days,
+  cancelledCleanupDays: days,
+  expiredCleanupDays: days,
+  abandonedCleanupDays: days,
+  closedProposalTranscriptDays: days,
+});
+export type InterviewRetention = z.infer<typeof InterviewRetention>;
+export const AiSettings = z
+  .strictObject({
+    enabled: z.boolean(),
+    /** Configurable identifier, not an arbitrary URL or provider credential. */
+    model: z.string().regex(/^[a-zA-Z][a-zA-Z0-9._:-]{0,127}$/),
+    effort: AiEffort,
+    /** Tokens, input plus output (including thinking); not currency or request counts. */
+    interviewTokenLimit: z.int().min(1).max(1_000_000_000),
+    monthlyTokenLimit: z.int().min(1).max(1_000_000_000),
+    maxOutputTokens: z.int().min(1).max(128_000),
+    retention: InterviewRetention,
+  })
+  .refine(
+    (value) =>
+      value.maxOutputTokens <= value.interviewTokenLimit &&
+      value.maxOutputTokens <= value.monthlyTokenLimit,
+    { message: "Output allowance must fit both token limits" },
+  );
+export type AiSettings = z.infer<typeof AiSettings>;
+/** All settings are replaced together; a missing or unknown field is rejected. */
+export const UpdateAiSettingsRequest = AiSettings;
+export type UpdateAiSettingsRequest = AiSettings;
+export const AI_AVAILABILITY_STATES = ["disabled", "missing_key", "available"] as const;
+export const AiAvailability = z.enum(AI_AVAILABILITY_STATES);
+export type AiAvailability = z.infer<typeof AiAvailability>;
+/** App token charges (including conservative unknown-usage charges) and live reservations; not a provider billing receipt. */
+export const AiMonthlyUsage = z.object({
+  month: z.string().regex(/^[0-9]{4}-(0[1-9]|1[0-2])$/),
+  consumedTokens: z.int().min(0).max(Number.MAX_SAFE_INTEGER),
+  reservedTokens: z.int().min(0).max(Number.MAX_SAFE_INTEGER),
+});
+export type AiMonthlyUsage = z.infer<typeof AiMonthlyUsage>;
+export const AI_DATA_NOTICE_FIELDS = [
+  "answers",
+  "department-excerpt",
+  "catalog-summary",
+  "pasted-notes",
+  "other-department-role-names",
+  "project-briefing",
+  "other-department-kpi-names",
+  "department-data-fields",
+  "other-department-names",
+] as const;
+/**
+ * The data notice a participant accepts before an interview's first answer. A new version names
+ * data the notice did not name before; a session accepted under an older version shows the current
+ * notice and is refused a turn until it is accepted again (version 2: other departments' role
+ * names; version 3: the admin's project briefing; version 4: other departments' KPI names and
+ * aliases and the fields of the department's data; version 5: other departments' names, so a
+ * report names a department it goes to; ADR-0017).
+ */
+export const INTERVIEW_NOTICE_VERSION = "5";
+/** The UI translates these stable disclosure fields before consent; reading settings makes no provider call. */
+/**
+ * An interview's token use against its limit (ADR-0017, 2026-11-17). `usedTokens` counts
+ * charges and live reservations; `nextCallTokens` is a lower bound of what the next provider call
+ * reserves (the conversation only grows). `blocked` names the limit that already refuses that
+ * call, so the next answer is refused before anything is sent; `null`: it may fit.
+ */
+export const InterviewBudgetState = z.strictObject({
+  usedTokens: z.int().min(0).max(Number.MAX_SAFE_INTEGER),
+  limitTokens: AiSettings.shape.interviewTokenLimit,
+  nextCallTokens: z.int().min(0).max(Number.MAX_SAFE_INTEGER),
+  blocked: z.enum(["interview", "month"]).nullable(),
+});
+export type InterviewBudgetState = z.infer<typeof InterviewBudgetState>;
+/** An open interview that has used at least 80 % of its limit, for the admin page. */
+export const AiInterviewNearLimit = z.strictObject({
+  interviewId: z.uuid(),
+  department: z.string(),
+  participant: z.string().nullable(),
+  status: InterviewStatus,
+  usedTokens: z.int().min(0).max(Number.MAX_SAFE_INTEGER),
+  blocked: z.boolean(),
+});
+export type AiInterviewNearLimit = z.infer<typeof AiInterviewNearLimit>;
+export const AiDataNotice = z.object({
+  version: z.literal(INTERVIEW_NOTICE_VERSION),
+  provider: z.literal("Anthropic"),
+  fields: z.array(z.enum(AI_DATA_NOTICE_FIELDS)),
+  retention: InterviewRetention,
+});
+export type AiDataNotice = z.infer<typeof AiDataNotice>;
+/**
+ * Why a provider request failed, by what an admin can do about it: the key was refused
+ * (401, 402, 403), the model is unknown or not available to this key (404), this model does not
+ * accept the request (other 4xx, e.g. an unsupported effort), the provider's rate limit (429), the
+ * provider is overloaded or unavailable (529, 5xx), no answer in time, or no connection. Never a
+ * provider message, header or body.
+ */
+export const AI_PROVIDER_FAILURES = [
+  "key_refused",
+  "model_unavailable",
+  "request_rejected",
+  "rate_limited",
+  "provider_unavailable",
+  "timeout",
+  "network",
+] as const;
+export const AiProviderFailure = z.enum(AI_PROVIDER_FAILURES);
+export type AiProviderFailure = z.infer<typeof AiProviderFailure>;
+/**
+ * The last provider failure of an interview call on this server process: its class and time only,
+ * kept in memory (gone after a restart), no participant content and no secret. `null`: none since
+ * the start.
+ */
+export const AiLastFailure = z.strictObject({ reason: AiProviderFailure, at: IsoDateTime });
+export type AiLastFailure = z.infer<typeof AiLastFailure>;
+export const AiSettingsResponse = z.object({
+  settings: AiSettings,
+  keyConfigured: z.boolean(),
+  aiAvailable: z.boolean(),
+  availability: AiAvailability,
+  usage: AiMonthlyUsage,
+  dataNotice: AiDataNotice,
+  /** Left out by an older server. */
+  lastFailure: AiLastFailure.nullable().optional(),
+  /** Open interviews at 80 % of their limit or more, most used first; left out by older servers. */
+  interviewsNearLimit: z.array(AiInterviewNearLimit).optional(),
+});
+export type AiSettingsResponse = z.infer<typeof AiSettingsResponse>;
+/**
+ * "Verbindung prüfen": the model in the form (saved or not) and the saved effort. Never a
+ * key: the server uses the configured one.
+ */
+export const AiConnectionCheckRequest = z.strictObject({
+  model: AiSettings.shape.model,
+  effort: AiEffort,
+});
+export type AiConnectionCheckRequest = z.infer<typeof AiConnectionCheckRequest>;
+/**
+ * The check's answers: `ok` (the provider accepted the key, the model and the effort), `no_key`
+ * (no key is configured; no provider request was made), a provider failure class, or `throttled`
+ * (a check ran less than `AI_CONNECTION_CHECK_INTERVAL_SECONDS` ago; no provider request was made).
+ */
+export const AI_CONNECTION_OUTCOMES = [
+  "ok",
+  "no_key",
+  ...AI_PROVIDER_FAILURES,
+  "throttled",
+] as const;
+export const AiConnectionOutcome = z.enum(AI_CONNECTION_OUTCOMES);
+export type AiConnectionOutcome = z.infer<typeof AiConnectionOutcome>;
+/** One provider check per install (server process) in this many seconds. */
+export const AI_CONNECTION_CHECK_INTERVAL_SECONDS = 10;
+/**
+ * `model`: the model the provider accepted (`ok` only, else `null`). `retryAfterSeconds`: with
+ * `throttled`, when the next check may run. Never the key, a provider message or a provider body.
+ */
+export const AiConnectionCheckResponse = z
+  .strictObject({
+    outcome: AiConnectionOutcome,
+    model: AiSettings.shape.model.nullable(),
+    checkedAt: IsoDateTime,
+    retryAfterSeconds: z.int().min(1).max(AI_CONNECTION_CHECK_INTERVAL_SECONDS).optional(),
+  })
+  .refine((value) => (value.outcome === "ok") === (value.model !== null))
+  .refine((value) => (value.outcome === "throttled") === (value.retryAfterSeconds !== undefined));
+export type AiConnectionCheckResponse = z.infer<typeof AiConnectionCheckResponse>;

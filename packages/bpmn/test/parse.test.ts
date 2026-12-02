@@ -1,0 +1,313 @@
+import { type BpmnFlowNode, parseBpmn, parseBpmnFiles } from "@c4visual/bpmn";
+import { describe, expect, test } from "vitest";
+import { bpmnXml, documentOf, FIXTURE_NAMES, fixture, parseFixture } from "./helpers";
+
+const SID = {
+  process: "sid-2A3B4C5D-6E7F-4801-9213-A4B5C6D7E8F9",
+  participant: "sid-1F2E3D4C-5B6A-4798-8A9B-0C1D2E3F4A5B",
+  laneKundendienst: "sid-4C5D6E7F-8091-4A23-B435-C6D7E8F9A0B1",
+  laneQualitaet: "sid-5D6E7F80-91A2-4B34-C546-D7E8F9A0B1C2",
+  lanePrueflabor: "sid-7F8091A2-B3C4-4D56-E768-F9A0B1C2D3E4",
+  laneQsLeitung: "sid-8091A2B3-C4D5-4E67-F879-A0B1C2D3E4F5",
+  start: "sid-9A0B1C2D-3E4F-4A5B-8C6D-7E8F9A0B1C2D",
+  pruefen: "sid-B2C3D4E5-F6A7-4B8C-9DAE-1F2A3B4C5D6E",
+  gateway: "sid-C3D4E5F6-A7B8-4C9D-AEBF-2A3B4C5D6E7F",
+} as const;
+
+function node(nodes: readonly BpmnFlowNode[], id: string): BpmnFlowNode | undefined {
+  return nodes.find((candidate) => candidate.id === id);
+}
+
+function isSortedById(list: readonly { readonly id: string }[]): boolean {
+  return list.every((item, i) => i === 0 || (list[i - 1] as { id: string }).id < item.id);
+}
+
+describe("parseBpmn", () => {
+  test("reads the example order-to-cash: pool, lanes, flow nodes, flows and DI bounds", async () => {
+    const result = await parseBpmn(fixture("order-to-cash.bpmn"));
+    expect(result.ok && result.warnings).toEqual([]);
+    const document = documentOf(result);
+
+    expect(document.processes).toEqual([
+      { id: "Process_O2C", name: "Order-to-Cash", participant: "Participant_O2C" },
+    ]);
+    expect(document.participants).toEqual([
+      {
+        id: "Participant_O2C",
+        name: "Order-to-Cash",
+        process: "Process_O2C",
+        bounds: { x: 160, y: 60, width: 1300, height: 340 },
+      },
+    ]);
+    expect(document.lanes).toEqual([
+      {
+        id: "Lane_Innendienst",
+        name: "Vertriebsinnendienst",
+        process: "Process_O2C",
+        flowNodes: [
+          "EndEvent_Abgeschlossen",
+          "StartEvent_Anfrage",
+          "Task_Angebot",
+          "Task_Auftrag",
+          "Task_Auftragsbestaetigung",
+          "Task_Rechnung",
+        ],
+        bounds: { x: 190, y: 60, width: 1270, height: 170 },
+      },
+      {
+        id: "Lane_Versand",
+        name: "Versand",
+        process: "Process_O2C",
+        flowNodes: ["Task_Kommissionieren", "Task_Versand"],
+        bounds: { x: 190, y: 230, width: 1270, height: 170 },
+      },
+    ]);
+    expect(document.flowNodes.map((n) => n.id)).toEqual([
+      "EndEvent_Abgeschlossen",
+      "StartEvent_Anfrage",
+      "Task_Angebot",
+      "Task_Auftrag",
+      "Task_Auftragsbestaetigung",
+      "Task_Kommissionieren",
+      "Task_Rechnung",
+      "Task_Versand",
+    ]);
+    expect(node(document.flowNodes, "Task_Auftragsbestaetigung")).toEqual({
+      id: "Task_Auftragsbestaetigung",
+      type: "bpmn:SendTask",
+      category: "activity",
+      task: true,
+      name: "Auftragsbestätigung senden",
+      process: "Process_O2C",
+      lane: "Lane_Innendienst",
+      bounds: { x: 650, y: 105, width: 140, height: 80 },
+    });
+    expect(node(document.flowNodes, "StartEvent_Anfrage")).toMatchObject({
+      type: "bpmn:StartEvent",
+      category: "event",
+      task: false,
+    });
+    expect(document.sequenceFlows).toHaveLength(7);
+    expect(document.sequenceFlows[0]).toEqual({
+      id: "Flow_1",
+      source: "StartEvent_Anfrage",
+      target: "Task_Angebot",
+      process: "Process_O2C",
+    });
+  });
+
+  test("reads a Signavio-style export: sid ids, default namespace, vendor metadata", async () => {
+    const result = await parseBpmn(fixture("signavio-reklamation.bpmn"));
+    expect(result.ok && result.warnings).toEqual([]);
+    const document = documentOf(result);
+
+    expect(document.processes).toEqual([
+      { id: SID.process, name: "Reklamationsbearbeitung", participant: SID.participant },
+    ]);
+    // Line breaks in labels collapse to spaces.
+    expect(node(document.flowNodes, SID.start)?.name).toBe("Reklamation eingegangen");
+    expect(node(document.flowNodes, SID.gateway)).toMatchObject({
+      type: "bpmn:ExclusiveGateway",
+      category: "gateway",
+      task: false,
+      name: "Mangel bestätigt?",
+    });
+    // Data objects, annotations and associations are not flow nodes.
+    expect(document.flowNodes).toHaveLength(8);
+    expect(document.sequenceFlows.map((flow) => flow.name).filter(Boolean)).toEqual(["ja", "nein"]);
+    // Bounds written as "450.0" arrive as numbers.
+    expect(document.participants[0]?.bounds).toEqual({ x: 30, y: 30, width: 1100, height: 450 });
+  });
+
+  test("nested lanes: lanes know their parent, flow nodes their innermost lane", async () => {
+    const document = await parseFixture("signavio-reklamation.bpmn");
+    expect(document.lanes.map((lane) => [lane.id, lane.name, lane.parent])).toEqual([
+      [SID.laneKundendienst, "Kundendienst", undefined],
+      [SID.laneQualitaet, "Qualitätssicherung", undefined],
+      [SID.lanePrueflabor, "Prüflabor", SID.laneQualitaet],
+      [SID.laneQsLeitung, "QS-Leitung", SID.laneQualitaet],
+    ]);
+    expect(node(document.flowNodes, SID.pruefen)?.lane).toBe(SID.lanePrueflabor);
+    expect(node(document.flowNodes, SID.gateway)?.lane).toBe(SID.laneQsLeitung);
+    expect(node(document.flowNodes, SID.start)?.lane).toBe(SID.laneKundendienst);
+  });
+
+  test("collaboration: black-box pools, collapsed and expanded sub-processes", async () => {
+    const document = await parseFixture("collaboration-pools.bpmn");
+    expect(document.participants.map((p) => [p.id, p.process])).toEqual([
+      ["Participant_Kunde", undefined],
+      ["Participant_Lager", "Process_Lager"],
+      ["Participant_Vertrieb", "Process_Vertrieb"],
+    ]);
+    expect(document.processes).toEqual([
+      { id: "Process_Lager", name: "Ware ausliefern", participant: "Participant_Lager" },
+      { id: "Process_Vertrieb", name: "Bestellung annehmen", participant: "Participant_Vertrieb" },
+    ]);
+    // A collapsed sub-process counts as a task, an expanded one does not; its contents do and
+    // inherit its lane.
+    expect(node(document.flowNodes, "SubProcess_Bonitaet")).toMatchObject({
+      type: "bpmn:SubProcess",
+      task: true,
+    });
+    expect(node(document.flowNodes, "SubProcess_Kommissionieren")).toMatchObject({
+      type: "bpmn:SubProcess",
+      task: false,
+      lane: "Lane_Versand",
+    });
+    expect(node(document.flowNodes, "Task_Entnehmen")).toEqual({
+      id: "Task_Entnehmen",
+      type: "bpmn:ManualTask",
+      category: "activity",
+      task: true,
+      name: "Ware entnehmen",
+      process: "Process_Lager",
+      subProcess: "SubProcess_Kommissionieren",
+      lane: "Lane_Versand",
+      bounds: { x: 400, y: 460, width: 100, height: 80 },
+    });
+    expect(document.sequenceFlows.find((flow) => flow.id === "Flow_S1")).toMatchObject({
+      process: "Process_Lager",
+      subProcess: "SubProcess_Kommissionieren",
+    });
+    // Message flows are not sequence flows; they end on a flow node or a pool's border.
+    expect(document.sequenceFlows.map((flow) => flow.id)).not.toContain("MessageFlow_Auftrag");
+    expect(document.messageFlows).toEqual([
+      { id: "MessageFlow_Auftrag", source: "Task_Auftrag", target: "StartEvent_Lager" },
+      {
+        id: "MessageFlow_Bestellung",
+        name: "Bestellung",
+        source: "Participant_Kunde",
+        target: "StartEvent_Bestellung",
+      },
+    ]);
+    // Lanes list only the top-level nodes they reference.
+    expect(document.lanes[0]?.flowNodes).not.toContain("Task_Entnehmen");
+  });
+
+  test("boundary events record the activity they are attached to", async () => {
+    const document = await parseFixture("gateways-loop.bpmn");
+    expect(node(document.flowNodes, "BoundaryEvent_Frist")).toMatchObject({
+      type: "bpmn:BoundaryEvent",
+      category: "event",
+      task: false,
+      attachedTo: "Activity_Technik",
+    });
+    expect(document.participants).toEqual([]);
+    expect(document.processes).toEqual([{ id: "Process_Angebot", name: "Angebotserstellung" }]);
+  });
+
+  test("a file without DI has no bounds", async () => {
+    const document = await parseFixture("no-di.bpmn");
+    expect(document.flowNodes).toHaveLength(8);
+    expect(document.flowNodes.every((n) => n.bounds === undefined)).toBe(true);
+    expect(document.lanes.every((lane) => lane.bounds === undefined)).toBe(true);
+    expect(document.participants).toEqual([]);
+  });
+
+  test.each(FIXTURE_NAMES)("%s: plain, sorted, deterministic data", async (name) => {
+    const document = await parseFixture(name);
+    expect(JSON.parse(JSON.stringify(document))).toEqual(document);
+    expect(await parseFixture(name)).toEqual(document);
+    for (const list of [
+      document.processes,
+      document.participants,
+      document.lanes,
+      document.flowNodes,
+      document.sequenceFlows,
+    ]) {
+      expect(isSortedById(list)).toBe(true);
+    }
+    // Absent values are omitted, never undefined or null.
+    expect(JSON.stringify(document)).not.toContain("null");
+    for (const flowNode of document.flowNodes) {
+      expect(Object.values(flowNode)).not.toContain(undefined);
+    }
+  });
+
+  test("drops flows whose source or target does not resolve, with a warning", async () => {
+    const result = await parseBpmn(
+      bpmnXml(`<bpmn:task id="A" /><bpmn:sequenceFlow id="F" sourceRef="A" targetRef="Missing" />`),
+    );
+    expect(result.ok).toBe(true);
+    expect(documentOf(result).sequenceFlows).toEqual([]);
+    expect(result.warnings).toEqual(["unresolved reference <Missing>"]);
+  });
+
+  test("an empty definitions element is a valid, empty document", async () => {
+    const result = await parseBpmn(
+      `<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="D" />`,
+    );
+    expect(documentOf(result)).toEqual({
+      processes: [],
+      participants: [],
+      lanes: [],
+      flowNodes: [],
+      sequenceFlows: [],
+      messageFlows: [],
+    });
+  });
+
+  // The reason is what C4V-PR-007 tells the user: `invalid` for anything that is not
+  // well-formed XML (also a prolog without a root element), `notBpmn` for well-formed XML with
+  // another root, `doctype` in test/xxe.test.ts.
+  test.each([
+    ["not XML at all", "invalid", "this is not xml"],
+    ["an empty file", "invalid", ""],
+    ["only whitespace", "invalid", " \n\t"],
+    ["only an XML declaration", "invalid", `<?xml version="1.0"?>`],
+    ["only a comment", "invalid", "<!-- x -->"],
+    ["an XML declaration and a comment", "invalid", `<?xml version="1.0"?>\n<!-- x -->\n`],
+    [
+      "truncated BPMN",
+      "invalid",
+      `<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"><bpmn:process id="P"><bpmn:task id="T"></bpmn:process>`,
+    ],
+    [
+      "an unclosed root tag",
+      "invalid",
+      `<?xml version="1.0"?>\n<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"`,
+    ],
+    [
+      "BPMN cut off at the end",
+      "invalid",
+      `<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"><bpmn:process id="P">`,
+    ],
+    ["XML that is not BPMN", "notBpmn", `<?xml version="1.0"?><project><name>x</name></project>`],
+    ["an SVG", "notBpmn", `<svg xmlns="http://www.w3.org/2000/svg"><rect /></svg>`],
+    ["BPMN without its namespace", "notBpmn", `<definitions><process id="P" /></definitions>`],
+    [
+      "a BPMN process as the root",
+      "notBpmn",
+      `<bpmn:process xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="P" />`,
+    ],
+  ])("refuses %s as %s, without throwing", async (_label, reason, xml) => {
+    const result = await parseBpmn(xml);
+    expect(result.ok).toBe(false);
+    expect(!result.ok && result.error.reason).toBe(reason);
+    expect(!result.ok && result.error.message).not.toBe("");
+  });
+});
+
+describe("parseBpmnFiles", () => {
+  test("parses the requested paths that exist, in path order", async () => {
+    const files = new Map([
+      ["departments/vertrieb/processes/b.bpmn", fixture("no-di.bpmn")],
+      ["departments/vertrieb/processes/a.bpmn", fixture("order-to-cash.bpmn")],
+      ["departments/vertrieb/processes/unrequested.bpmn", fixture("no-di.bpmn")],
+      ["departments/vertrieb/vertrieb.c4v", "department vertrieb {}"],
+    ]);
+    const parsed = await parseBpmnFiles(files, [
+      "departments/vertrieb/processes/b.bpmn",
+      "departments/vertrieb/processes/missing.bpmn",
+      "departments/vertrieb/processes/a.bpmn",
+      "departments/vertrieb/processes/b.bpmn",
+    ]);
+    expect([...parsed.keys()]).toEqual([
+      "departments/vertrieb/processes/a.bpmn",
+      "departments/vertrieb/processes/b.bpmn",
+    ]);
+    expect(parsed.get("departments/vertrieb/processes/a.bpmn")).toEqual(
+      await parseBpmn(fixture("order-to-cash.bpmn")),
+    );
+  });
+});

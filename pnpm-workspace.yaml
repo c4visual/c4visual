@@ -1,0 +1,15 @@
+packages:
+  - apps/*
+  - packages/*
+allowBuilds:
+  '@ibm/plex-mono': false
+  '@ibm/plex-sans': false
+  esbuild: false
+overrides:
+  cross-spawn@<7.1.0: ^7.1.2
+  glob@>=13.0.5 <14.0.6: ^14.0.6
+  '@ibm/telemetry-js': '-'
+  vscode-languageclient>minimatch: ^11.0.8
+  vscode-languageserver>vscode-languageserver-protocol: ~3.18.5
+patchedDependencies:
+  vscode-languageclient@11.0.0: patches/vscode-languageclient@11.0.0.patch

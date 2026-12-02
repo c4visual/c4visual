@@ -1,0 +1,25 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { expect, test } from "vitest";
+
+const root = new URL("../", import.meta.url);
+const read = (file) => readFileSync(new URL(file, root), "utf8");
+const version = JSON.parse(read("package.json")).version;
+
+test("all workspace manifests share the root release version", () => {
+  for (const parent of ["apps", "packages"]) {
+    for (const entry of readdirSync(new URL(`${parent}/`, root), { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
+      const path = `${parent}/${entry.name}/package.json`;
+      expect(JSON.parse(read(path)).version, path).toBe(version);
+    }
+  }
+});
+
+test("a chosen release version has its own changelog heading", () => {
+  if (version === "0.0.0") return; // Placeholder until the owner's first release decision.
+  expect(
+    read("CHANGELOG.md")
+      .split("\n")
+      .some((line) => line.startsWith(`## [${version}]`)),
+  ).toBe(true);
+});

@@ -1,0 +1,273 @@
+// Ref updates whose post-receive never called back (ADR-0021: every ref update calls
+// recordAudit): the hook is killed after git moved the refs, and the push session records them
+// once receive-pack exited. Real pushes: over smart HTTP through the git route, and over git's
+// local transport into a session the test closes itself, so it can check what close recorded.
+import { fileURLToPath } from "node:url";
+import { FILE_CHANGES_LIMITS } from "@c4visual/api-contract";
+import { describe, expect, test, vi } from "vitest";
+import { principalFromAuth } from "../src/auth/permissions.ts";
+import { defaultGitHooks, hookProgramEnvironment, openPushSession } from "../src/git/receive.ts";
+import type { AuditEvent } from "../src/write/audit.ts";
+import { client, runClient } from "./git-client.ts";
+import {
+  AUTHOR,
+  CRM,
+  PUSH_TIMEOUT,
+  type Pushing,
+  pushing,
+  remoteLines,
+  SYSTEMS,
+  useSeededBase,
+} from "./git-push-fixtures.ts";
+import { useTestServer } from "./helpers.ts";
+
+const startServer = useTestServer();
+const seededBase = useSeededBase();
+
+const HOOKS = defaultGitHooks(new URL("../src/git/receive.ts", import.meta.url).href);
+/** Hooks whose post-receive kills itself before it calls back (fixtures/killed-post-receive-hook.mjs). */
+const KILLED = {
+  ...HOOKS,
+  script: fileURLToPath(new URL("./fixtures/killed-post-receive-hook.mjs", import.meta.url)),
+};
+const forSh = (path: string) => path.replaceAll("\\", "/");
+const UNCONFIRMED = "git push: post-receive did not confirm the ref update";
+const MES = 'system mes "MES" {\n  category mes\n}\n';
+
+/** A push session on `p`'s repository, as the git route opens one, and what it logged and audited. */
+async function session(p: Pushing) {
+  const events: AuditEvent[] = [];
+  const logs: string[] = [];
+  const log = (_object: object, message: string) => void logs.push(message);
+  const opened = await openPushSession({
+    workspace: p.repository,
+    models: p.server.app.models,
+    proposals: p.server.app.proposals,
+    principal: principalFromAuth(
+      { userId: p.userId, role: "expert", departments: [], tokenId: p.tokenId },
+      "git",
+    ),
+    locale: "en",
+    publicUrl: "http://localhost:3000",
+    limits: FILE_CHANGES_LIMITS,
+    recordAudit: async (event) => void events.push(event),
+    log: { info: log, warn: log, error: log },
+  });
+  return { ...opened, events, logs };
+}
+
+/** Pushes `source` (`work`'s HEAD) to main over git's local transport, receive-pack with `hooks`. */
+function pushLocal(
+  p: Pushing,
+  hooks: typeof HOOKS,
+  env: Readonly<Record<string, string>>,
+  source = "HEAD",
+) {
+  // git runs the --receive-pack command through its shell.
+  const receivePack = `git -c "core.hooksPath=${forSh(hooks.hooksPath)}" receive-pack`;
+  return runClient(
+    p.work,
+    ["push", `--receive-pack=${receivePack}`, p.repository.gitDir, `${source}:main`],
+    { LANGUAGE: "en", ...hookProgramEnvironment(hooks), ...env },
+  );
+}
+
+/** An app write on main (the write path's compare-and-swap commit) on top of `parent`. */
+async function appWrite(p: Pushing, parent: string): Promise<string> {
+  const written = await p.repository.commit({
+    ref: "refs/heads/main",
+    expectedParent: parent,
+    changes: { upsert: new Map([["catalog/mes.c4v", MES]]) },
+    author: AUTHOR,
+    message: "App write",
+  });
+  if (written.status !== "committed") throw new Error(written.status);
+  return written.commit;
+}
+
+const refUpdate = (p: Pushing, old: string, next: string, paths: readonly string[]) => ({
+  type: "ref-update",
+  actor: { userId: p.userId, tokenId: p.tokenId, transport: "git" },
+  origin: "git",
+  ref: "main",
+  old,
+  new: next,
+  paths,
+});
+
+describe("a post-receive that never called back", () => {
+  test(
+    "the hook is killed after the refs moved: the route records main's and the proposal's updates",
+    async () => {
+      const p = await pushing(startServer, {
+        seeded: seededBase,
+        server: { deps: { gitPush: { hooks: KILLED } } },
+      });
+      try {
+        const pushed = await p.commit({ "catalog/systems.c4v": `${SYSTEMS}${CRM}` }, "CRM");
+        const run = await p.push(["main", "HEAD:refs/heads/proposal/crm"]);
+        // post-receive runs after git reported the update: the push succeeded.
+        expect(run.code, run.stderr).toBe(0);
+        expect(remoteLines(run.stderr)).not.toContain("C4visual accepted the push.");
+        expect(await p.repository.resolve("refs/heads/main")).toBe(pushed);
+        expect(await p.repository.resolve("refs/heads/proposal/crm")).toBe(pushed);
+
+        // Recorded once receive-pack exited, after the response.
+        await vi.waitFor(() => expect(p.events).toHaveLength(2), { timeout: 15_000 });
+        expect(p.events).toEqual(
+          expect.arrayContaining([
+            refUpdate(p, p.main, pushed, ["catalog/systems.c4v"]),
+            {
+              ...refUpdate(p, p.main, pushed, ["catalog/systems.c4v"]),
+              ref: "proposal/crm",
+              old: null,
+            },
+          ]),
+        );
+        // The proposal is registered as post-receive would have.
+        expect(await p.server.app.proposals.get(1)).toMatchObject({
+          ref: "proposal/crm",
+          status: "open",
+          head: pushed,
+        });
+        expect(p.server.logs.filter((line) => line.includes(UNCONFIRMED))).toHaveLength(2);
+      } finally {
+        await p.cleanup();
+      }
+    },
+    PUSH_TIMEOUT,
+  );
+
+  test(
+    "close records each update once: not again after a post-receive that answered",
+    async () => {
+      const p = await pushing(startServer, { seeded: seededBase });
+      try {
+        const first = await p.commit({ "catalog/systems.c4v": `${SYSTEMS}${CRM}` });
+        const killed = await session(p);
+        const run = await pushLocal(p, KILLED, killed.env);
+        expect(run.code, run.stderr).toBe(0);
+        expect(await p.repository.resolve("refs/heads/main")).toBe(first);
+        expect(killed.events).toEqual([]);
+        await killed.close();
+        expect(killed.events).toEqual([refUpdate(p, p.main, first, ["catalog/systems.c4v"])]);
+        expect(killed.logs).toContain(UNCONFIRMED);
+        // Idempotent: a second close records nothing.
+        await killed.close();
+        expect(killed.events).toHaveLength(1);
+
+        // The real hook: post-receive records the update, close adds nothing.
+        const second = await p.commit({ "catalog/mes.c4v": MES });
+        const answered = await session(p);
+        const landed = await pushLocal(p, HOOKS, answered.env);
+        expect(landed.code, landed.stderr).toBe(0);
+        expect(remoteLines(landed.stderr)[0]).toBe("C4visual accepted the push.");
+        expect(answered.events).toEqual([refUpdate(p, first, second, ["catalog/mes.c4v"])]);
+        await answered.close();
+        expect(answered.events).toHaveLength(1);
+        expect(answered.logs).not.toContain(UNCONFIRMED);
+      } finally {
+        await p.cleanup();
+      }
+    },
+    PUSH_TIMEOUT,
+  );
+
+  test(
+    "an accepted update whose ref is not at the pushed commit when receive-pack exits is not recorded",
+    async () => {
+      const p = await pushing(startServer, { seeded: seededBase });
+      try {
+        const pushed = await p.commit({ "catalog/systems.c4v": `${SYSTEMS}${CRM}` });
+        const killed = await session(p);
+        const run = await pushLocal(p, KILLED, killed.env);
+        expect(run.code, run.stderr).toBe(0);
+        expect(await p.repository.resolve("refs/heads/main")).toBe(pushed);
+        // As if git had not moved main (its compare-and-swap lost): main is at its old commit.
+        await client(p.repository.gitDir, ["update-ref", "refs/heads/main", p.main, pushed]);
+        await killed.close();
+        expect(killed.events).toEqual([]);
+        expect(killed.logs).not.toContain(UNCONFIRMED);
+      } finally {
+        await p.cleanup();
+      }
+    },
+    PUSH_TIMEOUT,
+  );
+  test(
+    "an app write moved the ref on before receive-pack exited: the push's update is recorded",
+    async () => {
+      const p = await pushing(startServer, { seeded: seededBase });
+      try {
+        const pushed = await p.commit({ "catalog/systems.c4v": `${SYSTEMS}${CRM}` });
+        const killed = await session(p);
+        const run = await pushLocal(p, KILLED, killed.env);
+        expect(run.code, run.stderr).toBe(0);
+        // Between git's ref update and the close, an app write commits on top of the push.
+        const written = await appWrite(p, pushed);
+        await killed.close();
+        expect(killed.events).toEqual([refUpdate(p, p.main, pushed, ["catalog/systems.c4v"])]);
+        expect(killed.logs).toContain(UNCONFIRMED);
+        expect(await p.repository.resolve("refs/heads/main")).toBe(written);
+      } finally {
+        await p.cleanup();
+      }
+    },
+    PUSH_TIMEOUT,
+  );
+
+  test(
+    "a push to a commit the repository has is recorded once, never as the app write's update",
+    async () => {
+      const p = await pushing(startServer, { seeded: seededBase, scenarios: ["scenario/crm"] });
+      try {
+        // A scenario's commit: the push to main sends no objects (no quarantine).
+        const committed = await p.repository.commit({
+          ref: "refs/heads/scenario/crm",
+          expectedParent: p.main,
+          changes: { upsert: new Map([["catalog/systems.c4v", `${SYSTEMS}${CRM}`]]) },
+          author: AUTHOR,
+          message: "CRM",
+        });
+        if (committed.status !== "committed") throw new Error(committed.status);
+        const existing = committed.commit;
+        await client(p.work, ["fetch", "--quiet", p.repository.gitDir, "refs/heads/scenario/crm"]);
+        const killed = await session(p);
+        const run = await pushLocal(p, KILLED, killed.env, "FETCH_HEAD");
+        expect(run.code, run.stderr).toBe(0);
+        expect(await p.repository.resolve("refs/heads/main")).toBe(existing);
+        const written = await appWrite(p, existing);
+        await killed.close();
+        expect(killed.events).toEqual([refUpdate(p, p.main, existing, ["catalog/systems.c4v"])]);
+        await killed.close();
+        expect(killed.events).toHaveLength(1);
+        expect(killed.events.some((event) => "new" in event && event.new === written)).toBe(false);
+      } finally {
+        await p.cleanup();
+      }
+    },
+    PUSH_TIMEOUT,
+  );
+
+  test(
+    "an update git did not make is not recorded, also when an app write moved the ref on",
+    async () => {
+      const p = await pushing(startServer, { seeded: seededBase });
+      try {
+        const pushed = await p.commit({ "catalog/systems.c4v": `${SYSTEMS}${CRM}` });
+        const killed = await session(p);
+        const run = await pushLocal(p, KILLED, killed.env);
+        expect(run.code, run.stderr).toBe(0);
+        // As if git's compare-and-swap had lost to an app write on main's old commit.
+        await client(p.repository.gitDir, ["update-ref", "refs/heads/main", p.main, pushed]);
+        await appWrite(p, p.main);
+        await killed.close();
+        expect(killed.events).toEqual([]);
+        expect(killed.logs).not.toContain(UNCONFIRMED);
+      } finally {
+        await p.cleanup();
+      }
+    },
+    PUSH_TIMEOUT,
+  );
+});

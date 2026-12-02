@@ -1,0 +1,172 @@
+// Company KPIs (Kennzahlen, spec 1.1) and the management report, in a second file of the
+// department: a contribution block, like processes in their own file. Every KPI has an agreed
+// definition (`description`), so no C4V-KPI-001.
+department controlling {
+  measure auftragseingang "Auftragseingang" {
+    description "Nettowert der im Monat angelegten Kundenaufträge, über alle Auftragsarten."
+    aliases "Order intake", "AE"
+    unit "EUR"
+    direction up
+    target "Plan laut Jahresbudget"
+    // Its data: the order lines' net value, summed, by the header's date (spec 1.1 field paths).
+    from kundenauftragsposition.nettowert
+    aggregation sum
+    time kundenauftragsposition.kundenauftrag -> auftragsdatum
+    by kundenauftragsposition.kundenauftrag -> auftragsart
+    by kundenauftragsposition.kundenauftrag -> auftraggeber -> branche
+    by kundenauftragsposition.material -> sparte
+    question "Wie hoch war der Auftragseingang an konfigurierten Getriebemotoren im letzten Quartal?"
+  }
+
+  measure nettoumsatz "Nettoumsatz" {
+    description "Fakturierter Nettowert nach Gutschriften, ohne Intercompany-Rechnungen zwischen den Gesellschaften."
+    // Expected finding C4V-KPI-008: its alias "Umsatz" is the name of Vertrieb's `umsatz`.
+    aliases "Umsatz", "Net sales"
+    unit "EUR"
+    direction up
+    target "+4 % gegenüber dem Vorjahr"
+    from rechnungsposition.nettowert
+    aggregation sum
+    time rechnung.rechnungsdatum
+    by rechnungsposition.rechnung -> rechnungsempfaenger -> kundengruppe
+    by rechnungsposition.material -> sparte
+    by rechnung.gesellschaft
+    where rechnung.art not in "IC"
+    caveat "Gutschriften mindern den Monat, in dem sie gebucht werden, nicht den Monat der Rechnung."
+    question "Wie hoch war der Nettoumsatz je Kundengruppe im letzten Quartal?"
+    question "Welche Sparte trägt am meisten zum Nettoumsatz bei?"
+  }
+
+  measure herstellkosten "Herstellkosten des Umsatzes" {
+    description "Herstellkosten der im Monat fakturierten Mengen, ohne Intercompany."
+    aliases "Cost of goods sold"
+    unit "EUR"
+    direction down
+    from rechnungsposition.herstellkosten
+    aggregation sum
+    time rechnung.rechnungsdatum
+    by rechnungsposition.material -> sparte
+    where rechnung.art not in "IC"
+  }
+
+  // KPIs computed from other KPIs (spec 1.1): a formula over KPIs and numbers.
+  measure deckungsbeitrag "Deckungsbeitrag" {
+    description "Nettoumsatz abzüglich der Herstellkosten des Umsatzes."
+    aliases "DB"
+    unit "EUR"
+    direction up
+    formula nettoumsatz - herstellkosten
+  }
+
+  // Counts of whole records: the delivery lines and those shipped on time.
+  measure lieferpositionen "Versandte Lieferpositionen" {
+    description "Anzahl der im Monat versandten Lieferscheinpositionen."
+    from lieferscheinposition
+    aggregation count
+    time lieferschein.versanddatum
+  }
+
+  measure termingerechte_positionen "Termingerecht versandte Lieferpositionen" {
+    description "Anzahl der Lieferscheinpositionen, die vollständig zum bestätigten Liefertermin versandt wurden."
+    from lieferscheinposition
+    aggregation count
+    time lieferschein.versanddatum
+    where lieferscheinposition.termingerecht in true
+  }
+
+  measure liefertreue "Liefertreue" {
+    description "Anteil der Lieferpositionen, die vollständig zum bestätigten Liefertermin versandt wurden."
+    aliases "On-time delivery", "OTD"
+    unit "%"
+    direction up
+    target "≥ 92 %"
+    formula termingerechte_positionen / lieferpositionen * 100
+    caveat "Teillieferungen zählen als eigene Position; ein vom Kunden verschobener Abruf nicht."
+  }
+
+  // Over a periodic snapshot: the value at the period's end, never summed over months.
+  measure offene_forderungen "Offene Forderungen" {
+    description "Summe der offenen Posten aus Ausgangsrechnungen am Monatsende."
+    unit "EUR"
+    direction down
+    from offene_posten.betrag
+    aggregation sum
+    overTime last
+    by offene_posten.kunde -> kundengruppe
+  }
+
+  measure dso "Forderungslaufzeit (DSO)" {
+    description "Tage, bis eine Forderung im Mittel bezahlt ist: offene Forderungen am Monatsende im Verhältnis zum Nettoumsatz des Monats."
+    aliases "Days Sales Outstanding"
+    unit "Tage"
+    direction down
+    target "≤ 50 Tage"
+    formula offene_forderungen / nettoumsatz * 30
+    caveat "Rechnet mit 30 Tagen je Monat und dem Nettoumsatz des Berichtsmonats."
+  }
+
+  measure bestandswert "Bestandswert" {
+    description "Bewerteter Bestand des Zentrallagers und der Fertigung am Monatsende."
+    unit "EUR"
+    direction down
+    from lagerbestand.wert
+    aggregation sum
+    overTime last
+    by lagerbestand.werk
+    by lagerbestand.material -> materialart
+  }
+
+  measure bestandsreichweite "Bestandsreichweite" {
+    description "Wie viele Tage der Bestand am Monatsende reicht, gemessen an den Herstellkosten des Umsatzes im Monat."
+    aliases "Days Inventory Outstanding"
+    unit "Tage"
+    direction down
+    target "≤ 75 Tage"
+    formula bestandswert / herstellkosten * 30
+  }
+
+  measure gutmenge "Gutmenge" {
+    description "Rückgemeldete Gutmenge der Teilefertigung und der Montage."
+    unit "Stück"
+    direction up
+    from rueckmeldung.gutmenge
+    aggregation sum
+    time rueckmeldung.datum
+    by rueckmeldung.werk
+  }
+
+  measure ausschussmenge "Ausschussmenge" {
+    description "Rückgemeldete Ausschussmenge der Teilefertigung und der Montage."
+    unit "Stück"
+    direction down
+    from rueckmeldung.ausschussmenge
+    aggregation sum
+    time rueckmeldung.datum
+    by rueckmeldung.werk
+    by rueckmeldung.ausschussgrund
+  }
+
+  measure ausschussquote "Ausschussquote" {
+    description "Anteil des Ausschusses an der insgesamt rückgemeldeten Menge."
+    aliases "Scrap rate"
+    unit "%"
+    direction down
+    target "≤ 1,5 %"
+    // Parentheses group: the scrap over good and scrap pieces together.
+    formula ausschussmenge / (gutmenge + ausschussmenge) * 100
+  }
+
+  // A report (Bericht): the tool it runs on, the KPIs it shows, its recipients and its rhythm.
+  // The BI platform is a hosted service of an external provider (catalog/systems.c4v); the
+  // scenario soll-2027 moves the report to the company's own DWH.
+  report monatsbericht "Monatsbericht Geschäftsführung" {
+    description "Die Steuerungskennzahlen des Vormonats von Auftragseingang bis Forderungen, kommentiert vom Controlling."
+    aliases "Monatsreport", "Management-Report"
+    system bi
+    measures auftragseingang, nettoumsatz, deckungsbeitrag, liefertreue, dso, offene_forderungen
+    measures bestandswert, bestandsreichweite, ausschussquote, bestellvolumen, lieferverzug
+    measures kundenzufriedenheit
+    recipients geschaeftsfuehrung, controller, hausbank
+    trigger schedule "monatlich, 4. Werktag"
+  }
+}

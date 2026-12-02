@@ -1,0 +1,756 @@
+// IT systems, maintained by the IT department.
+// Parts (modules, containers, components) are referenced by dot path, e.g. erp.pps.
+
+system erp "ERP" {
+  description "Zentrales ERP des Stammwerks: Vertrieb, Einkauf, Disposition, Fertigungsaufträge, Finanzbuchhaltung und Kostenrechnung"
+  category erp
+  vendor "Beispiel ERP AG"
+  owner it
+  level 4
+  sites stammwerk
+  tags "geschäftskritisch"
+  url "https://erp.muster.example"
+  properties {
+    lifecycle "active"
+    contract_end "2032-06-30"
+    criticality "hoch"
+    hosting "on_premises"
+    business_owner "Leitung Auftragszentrum"
+    it_owner "IT-Anwendungsbetreuung"
+    vendor_support_until "2034-12-31"
+    notice_period_months "12"
+    cost_per_year "210000"
+    users "380"
+    disposition "invest"
+  }
+  // The keys above are the well-known properties (spec §5): the views show them as labelled
+  // fields, and their values are checked. `criticality` uses the words of the catalog's own
+  // scale (capabilities.c4v); `cost_per_year` is in EUR, the default currency.
+
+  // Functional parts: how KeyUsers think about the ERP.
+  module vertrieb "Vertrieb und Fakturierung" {
+    supports auftragsabwicklung
+  }
+  module einkauf "Einkauf & Materialwirtschaft" {
+    supports beschaffung, bestandsfuehrung
+  }
+  module pps "Produktionsplanung (PPS)" {
+    supports produktionsplanung
+  }
+  module fibu "Finanzbuchhaltung" {
+    supports finanzbuchhaltung, forderungsmanagement
+  }
+  module kore "Kostenrechnung" {
+    supports berichtswesen
+  }
+
+  // Technical parts (C4 levels 2 and 3), for Experts.
+  container app "ERP-Applikationsserver" {
+    technology "Java, On-Premises"
+    component api "REST-API" {
+      technology "JSON über HTTPS"
+    }
+  }
+  container db "ERP-Datenbank" {
+    technology "Microsoft SQL Server"
+  }
+  app -> db "liest und schreibt"
+}
+
+// The assembly plant's own small ERP instance: its stock, missing parts and the books of the
+// s.r.o. The scenario soll-2027 moves the plant onto the central ERP and retires it.
+system erp_montage "ERP Montagewerk" {
+  description "Eigene kleine ERP-Instanz des Montagewerks: Montagelager, Fehlteile, regionaler Versand und Buchhaltung der s.r.o."
+  category erp
+  vendor "Beispiel ERP AG"
+  owner it
+  level 4
+  sites montagewerk
+  properties {
+    lifecycle "active"
+    criticality "mittel"
+    hosting "on_premises"
+    business_owner "Leitung Montagewerk"
+    it_owner "IT-Anwendungsbetreuung"
+    cost_per_year "36000"
+    users "45"
+    disposition "migrate"
+  }
+}
+
+system crm "CRM" {
+  description "Leads, Kundenkontakte, Verkaufschancen und Besuchsberichte"
+  category crm
+  vendor "Beispiel CRM GmbH"
+  owner vertrieb
+  properties {
+    lifecycle "active"
+    criticality "mittel"
+    hosting "saas"
+    business_owner "Vertriebsleitung"
+    it_owner "IT-Anwendungsbetreuung"
+    contract_end "2031-03-31"
+    notice_period_months "3"
+    cost_per_year "38000"
+    users "55"
+    disposition "keep"
+  }
+  level 4
+  supports kundenbetreuung
+}
+
+system marketing_automation "Marketing-Automation" {
+  description "Kampagnen, Newsletter, Lead-Bewertung"
+  category other
+  vendor "Beispiel Marketing Cloud AG"
+  owner marketing
+  properties {
+    lifecycle "active"
+    criticality "niedrig"
+    hosting "saas"
+    business_owner "Leitung Marketing"
+    it_owner "IT-Anwendungsbetreuung"
+    contract_end "2030-06-30"
+    notice_period_months "6"
+    cost_per_year "9000"
+    users "6"
+    disposition "keep"
+  }
+  supports leadmanagement, kampagnen
+}
+
+system website "Website und Produktportal" {
+  description "Unternehmenswebsite mit Baureihen, Maßblättern, CAD-Downloads und Kontaktformularen"
+  category other
+  owner marketing
+  properties {
+    lifecycle "active"
+    criticality "niedrig"
+    hosting "external_provider"
+    business_owner "Leitung Marketing"
+    it_owner "IT-Infrastruktur"
+    cost_per_year "6000"
+    users "4"
+    disposition "keep"
+  }
+  supports kampagnen
+}
+
+system cpq "Produktkonfigurator (CPQ)" {
+  description "Konfiguriert Getriebemotoren aus dem Baukasten, kalkuliert und erzeugt das Angebotsdokument"
+  category cpq
+  vendor "Beispiel Konfigurator GmbH"
+  owner angebotswesen
+  properties {
+    lifecycle "active"
+    criticality "hoch"
+    hosting "private_cloud"
+    business_owner "Leitung Angebotswesen"
+    it_owner "IT-Anwendungsbetreuung"
+    contract_end "2031-12-31"
+    notice_period_months "6"
+    cost_per_year "33000"
+    users "30"
+    disposition "invest"
+  }
+  supports produktkonfiguration, angebotserstellung
+}
+
+system plm "PLM" {
+  description "Produktdaten, Zeichnungen, Baukastenstücklisten, Änderungen und Freigaben"
+  category plm
+  owner konstruktion
+  properties {
+    lifecycle "active"
+    criticality "hoch"
+    hosting "on_premises"
+    business_owner "Leitung Entwicklung"
+    it_owner "IT-Anwendungsbetreuung"
+    vendor_support_until "2033-06-30"
+    cost_per_year "61000"
+    users "70"
+    disposition "keep"
+  }
+  level 4
+  supports produktentwicklung, aenderungswesen
+}
+
+system cad "CAD Mechanik" {
+  description "3D-Konstruktion von Gehäusen, Wellen und Verzahnungen, Zeichnungen"
+  category cad
+  owner konstruktion
+  properties {
+    lifecycle "active"
+    criticality "mittel"
+    hosting "on_premises"
+    business_owner "Leitung Entwicklung"
+    it_owner "IT-Arbeitsplatzbetreuung"
+    contract_end "2031-06-30"
+    notice_period_months "3"
+    cost_per_year "54000"
+    users "28"
+    disposition "keep"
+  }
+  supports produktentwicklung
+}
+
+system ecad "E-CAD" {
+  description "Schaltpläne der Motoren und Umrichter, Klemmenkästen und Leiterplatten"
+  category cad
+  owner konstruktion
+  properties {
+    lifecycle "active"
+    criticality "mittel"
+    hosting "on_premises"
+    business_owner "Leitung Entwicklung"
+    it_owner "IT-Arbeitsplatzbetreuung"
+    contract_end "2031-06-30"
+    notice_period_months "3"
+    cost_per_year "18000"
+    users "8"
+    disposition "keep"
+  }
+  supports elektrokonstruktion
+}
+
+system redaktion "Redaktionssystem" {
+  description "Betriebsanleitungen, Maßblätter und Ersatzteillisten in mehreren Sprachen"
+  category other
+  owner konstruktion
+  properties {
+    lifecycle "active"
+    criticality "niedrig"
+    hosting "on_premises"
+    business_owner "Leitung Entwicklung"
+    it_owner "IT-Anwendungsbetreuung"
+    cost_per_year "8000"
+    users "3"
+    disposition "keep"
+  }
+  supports technische_dokumentation
+}
+
+system mes "MES" {
+  description "Stammwerk: Feinplanung, Betriebs- und Maschinendatenerfassung der Verzahnung und Teilefertigung"
+  category mes
+  owner produktion
+  properties {
+    lifecycle "active"
+    criticality "hoch"
+    hosting "on_premises"
+    business_owner "Produktionsleitung"
+    it_owner "IT-Anwendungsbetreuung"
+    vendor_support_until "2032-12-31"
+    cost_per_year "47000"
+    users "110"
+    disposition "invest"
+  }
+  level 3
+  sites stammwerk
+  supports fertigungssteuerung, bde_mde
+}
+
+system leitstand "Montageleitstand" {
+  description "Montagewerk: Taktplanung der Montagelinien und Rückmeldungen der Montage"
+  category mes
+  owner produktion
+  properties {
+    lifecycle "phase_out"
+    lifecycle_until "2030-12-31"
+    criticality "mittel"
+    hosting "on_premises"
+    business_owner "Leitung Montagewerk"
+    it_owner "IT-Anwendungsbetreuung"
+    vendor_support_until "2030-12-31"
+    cost_per_year "12000"
+    users "35"
+    disposition "migrate"
+  }
+  level 3
+  sites montagewerk
+  supports fertigungssteuerung
+}
+
+system nc_cam "CAM (NC-Programmierung)" {
+  description "Erstellt und simuliert NC-Programme für Drehen, Fräsen und Verzahnen"
+  category cad
+  owner arbeitsvorbereitung
+  properties {
+    lifecycle "active"
+    criticality "mittel"
+    hosting "on_premises"
+    business_owner "Leitung Arbeitsvorbereitung"
+    it_owner "IT-Arbeitsplatzbetreuung"
+    cost_per_year "15000"
+    users "5"
+    disposition "keep"
+  }
+  sites stammwerk
+  supports nc_programmierung
+}
+
+system dnc "DNC-Server" {
+  description "Verwaltet NC-Programme und überträgt sie an die Maschinen"
+  category other
+  owner arbeitsvorbereitung
+  properties {
+    lifecycle "active"
+    criticality "mittel"
+    hosting "on_premises"
+    business_owner "Leitung Arbeitsvorbereitung"
+    it_owner "IT-Infrastruktur"
+    cost_per_year "4000"
+    users "15"
+    disposition "keep"
+  }
+  level 3
+  sites stammwerk
+  supports nc_programmierung
+}
+
+system werkzeugverwaltung "Werkzeugverwaltung" {
+  description "Werkzeugstamm mit Wälzfräsern und Schleifscheiben, Voreinstellung und Werkzeugausgabe"
+  category other
+  owner produktion
+  properties {
+    lifecycle "active"
+    criticality "niedrig"
+    hosting "on_premises"
+    business_owner "Leitung Teilefertigung"
+    it_owner "IT-Anwendungsbetreuung"
+    cost_per_year "6000"
+    users "9"
+    disposition "keep"
+  }
+  level 3
+  sites stammwerk
+  supports betriebsmittel
+}
+
+system wms "Lagerverwaltung (LVS)" {
+  description "Lagerplätze, Wareneingang, Kanban-Nachschub, Kommissionierung und Versand des Zentrallagers"
+  category wms
+  owner logistik
+  properties {
+    lifecycle "phase_out"
+    lifecycle_until "2030-12-31"
+    criticality "hoch"
+    hosting "on_premises"
+    business_owner "Leitung Lager und Logistik"
+    it_owner "IT-Anwendungsbetreuung"
+    vendor_support_until "2030-12-31"
+    cost_per_year "22000"
+    users "45"
+    disposition "migrate"
+  }
+  level 3
+  sites stammwerk
+  supports bestandsfuehrung, versandabwicklung
+}
+
+system qms "QM-System" {
+  description "Reklamationen, 8D-Berichte, Audits und Maßnahmen; Prüfpläne gibt es darin nicht"
+  category qms
+  owner qualitaet
+  properties {
+    lifecycle "active"
+    criticality "mittel"
+    hosting "on_premises"
+    business_owner "Leitung Qualitätsmanagement"
+    it_owner "IT-Anwendungsbetreuung"
+    cost_per_year "13000"
+    users "35"
+    disposition "invest"
+  }
+  supports reklamationsmanagement, auditmanagement
+}
+
+system pruefstand "Prüfstandsoftware" {
+  description "Steuert die Endprüfung der Getriebemotoren (Lauf, Geräusch, Temperatur, Drehmoment) und erzeugt die Prüfprotokolle"
+  category other
+  owner qualitaet
+  properties {
+    lifecycle "active"
+    criticality "mittel"
+    hosting "on_premises"
+    business_owner "Leitung Qualitätsmanagement"
+    it_owner "IT-Anwendungsbetreuung"
+    cost_per_year "9000"
+    users "20"
+    disposition "keep"
+  }
+  level 3
+  sites montagewerk
+  supports endpruefung
+}
+
+system dms "DMS" {
+  description "Revisionssicheres Archiv für Belege, Verträge und Prüfprotokolle"
+  category dms
+  owner it
+  properties {
+    lifecycle "active"
+    criticality "mittel"
+    hosting "private_cloud"
+    business_owner "Leitung Finanzen"
+    it_owner "IT-Infrastruktur"
+    contract_end "2032-03-31"
+    notice_period_months "6"
+    cost_per_year "17000"
+    users "260"
+    disposition "keep"
+  }
+  level 4
+  supports archivierung
+}
+
+system edi "EDI-Konverter" {
+  description "Wandelt Bestellungen, Auftragsbestätigungen und Lieferavise in EDIFACT um und versendet sie per AS2"
+  category edi
+  owner it
+  properties {
+    lifecycle "active"
+    criticality "mittel"
+    hosting "external_provider"
+    business_owner "Leitung Einkauf"
+    it_owner "IT-Infrastruktur"
+    contract_end "2030-12-31"
+    notice_period_months "3"
+    cost_per_year "8000"
+    disposition "keep"
+  }
+}
+
+system webshop "Ersatzteil-Webshop" {
+  description "Ersatzteil- und Standardteilbestellungen der Kunden rund um die Uhr"
+  category ecommerce
+  owner service
+  properties {
+    lifecycle "active"
+    criticality "niedrig"
+    hosting "saas"
+    business_owner "Leitung Service"
+    it_owner "IT-Anwendungsbetreuung"
+    cost_per_year "11000"
+    disposition "invest"
+  }
+  supports ersatzteilverkauf
+}
+
+system ersatzteilkatalog "Elektronischer Ersatzteilkatalog" {
+  description "Explosionszeichnungen und Ersatzteillisten je Baureihe und Seriennummer"
+  category other
+  owner service
+  properties {
+    lifecycle "active"
+    criticality "niedrig"
+    hosting "saas"
+    business_owner "Leitung Service"
+    it_owner "IT-Anwendungsbetreuung"
+    cost_per_year "7000"
+    users "25"
+    disposition "keep"
+  }
+  supports ersatzteilverkauf
+}
+
+system fsm "Service-Management" {
+  description "Installierte Basis, Serviceaufträge, Einsatzplanung und Serviceberichte"
+  category other
+  vendor "Beispiel Service Software AG"
+  owner service
+  properties {
+    lifecycle "active"
+    criticality "hoch"
+    hosting "saas"
+    business_owner "Leitung Service"
+    it_owner "IT-Anwendungsbetreuung"
+    contract_end "2031-09-30"
+    notice_period_months "6"
+    cost_per_year "29000"
+    users "40"
+    disposition "invest"
+  }
+  supports serviceeinsatz
+}
+
+system fernwartung "Fernservice-Portal" {
+  description "Gesicherter Zugriff auf vernetzte Servoantriebe beim Kunden: Zustandsdaten und Ferndiagnose"
+  category other
+  owner service
+  properties {
+    lifecycle "active"
+    criticality "mittel"
+    hosting "saas"
+    business_owner "Leitung Service"
+    it_owner "IT-Infrastruktur"
+    cost_per_year "14000"
+    users "30"
+    disposition "keep"
+  }
+  supports fernservice
+}
+
+system zollsoftware "Zoll- und Exportsoftware" {
+  description "Ausfuhranmeldungen, Präferenzkalkulation und Ausgangsvermerke"
+  category other
+  owner versand_export
+  properties {
+    lifecycle "active"
+    criticality "mittel"
+    hosting "external_provider"
+    business_owner "Leitung Versand und Export"
+    it_owner "IT-Anwendungsbetreuung"
+    cost_per_year "6000"
+    users "3"
+    disposition "migrate"
+  }
+  supports exportabwicklung
+}
+
+// Operated by the carrier, so no owner is required.
+system speditionsportal "Speditionsportal" {
+  description "Portal des Spediteurs für Versandaufträge und Sendungsverfolgung"
+  external
+  category logistics
+  properties {
+    lifecycle "active"
+    criticality "niedrig"
+    hosting "external_provider"
+    business_owner "Leitung Versand und Export"
+  }
+}
+
+system auskunftei "Auskunftei-Portal" {
+  description "Bonitätsauskünfte über Neukunden"
+  external
+  category other
+  properties {
+    lifecycle "active"
+    criticality "niedrig"
+    hosting "external_provider"
+    business_owner "Leitung Finanzen"
+  }
+}
+
+system lieferantenportal "Lieferantenportal" {
+  description "Anfragen, Angebotsvergleich und Selbstauskünfte der Lieferanten"
+  category other
+  owner einkauf
+  properties {
+    lifecycle "active"
+    criticality "niedrig"
+    hosting "saas"
+    business_owner "Leitung Einkauf"
+    it_owner "IT-Anwendungsbetreuung"
+    cost_per_year "9000"
+    users "12"
+    disposition "invest"
+  }
+  supports lieferantenmanagement
+}
+
+system projektplanung "Projektplanung" {
+  description "Terminpläne der Serienprojekte mit Erstmustern, Abrufplänen und Anlaufterminen"
+  category other
+  owner auftragsabwicklung
+  properties {
+    lifecycle "active"
+    criticality "mittel"
+    hosting "on_premises"
+    business_owner "Leitung Auftragszentrum"
+    it_owner "IT-Anwendungsbetreuung"
+    cost_per_year "5000"
+    users "15"
+    disposition "keep"
+  }
+  supports projektmanagement
+}
+
+// A hosted reporting service of an external provider: its sales data mart and the management
+// reports run there under a managed-service contract that ends in September 2027 with twelve
+// months' notice, so its contract-end hint (C4V-VAL-009) shows from 2026-09-30 on purpose. The
+// rest of the reporting lives in spreadsheets; the scenario soll-2027 builds the company's own DWH.
+system bi "Berichtsplattform (BI)" {
+  description "Gehosteter Berichtsdienst: Vertriebs-Datamart, Kennzahlen, Rückstandslisten und Managementberichte; betrieben von einem externen Dienstleister"
+  category bi
+  vendor "Beispiel Reporting Services GmbH"
+  owner controlling
+  properties {
+    lifecycle "active"
+    contract_end "2027-09-30"
+    notice_period_months "12"
+    criticality "mittel"
+    hosting "external_provider"
+    business_owner "Leitung Controlling"
+    it_owner "Dienstleister (Managed Service)"
+    cost_per_year "31000"
+    users "65"
+    disposition "migrate"
+  }
+  supports berichtswesen
+
+  // The data warehouse of the hosted service (spec 1.2): its tables are the schema bi_mart in
+  // catalog/schemas/bi.c4v, loaded from the ERP's and the CRM's tables.
+  container dwh "DWH" {
+    technology "Microsoft SQL Server"
+  }
+}
+
+system banking "Zahlungsverkehrssoftware" {
+  description "Kontoauszüge abrufen, Zahlungsaufträge an die Hausbank senden"
+  category other
+  owner finanzen
+  properties {
+    lifecycle "active"
+    criticality "mittel"
+    hosting "on_premises"
+    business_owner "Leitung Finanzen"
+    it_owner "IT-Infrastruktur"
+    cost_per_year "3000"
+    users "4"
+    disposition "keep"
+  }
+  supports zahlungsverkehr
+}
+
+system erechnung "E-Rechnungs-Eingang" {
+  description "Empfängt elektronische Eingangsrechnungen und liest Papierrechnungen ein"
+  category other
+  owner finanzen
+  properties {
+    lifecycle "planned"
+    lifecycle_until "2030-03-31"
+    criticality "niedrig"
+    hosting "saas"
+    business_owner "Leitung Finanzen"
+    it_owner "IT-Anwendungsbetreuung"
+    cost_per_year "4500"
+    users "6"
+    disposition "invest"
+  }
+  supports finanzbuchhaltung
+}
+
+system hr "Personalmanagement" {
+  description "Personalstamm, Verträge, Organisation"
+  category hr
+  owner personal
+  properties {
+    lifecycle "active"
+    criticality "mittel"
+    hosting "saas"
+    business_owner "Leitung Personal"
+    it_owner "IT-Anwendungsbetreuung"
+    cost_per_year "16000"
+    users "9"
+    disposition "keep"
+  }
+  supports personalmanagement
+}
+
+system lohn "Entgeltabrechnung" {
+  description "Lohn- und Gehaltsabrechnung beim Dienstleister"
+  category hr
+  owner personal
+  properties {
+    lifecycle "active"
+    criticality "hoch"
+    hosting "external_provider"
+    business_owner "Leitung Personal"
+    it_owner "IT-Infrastruktur"
+    contract_end "2031-12-31"
+    notice_period_months "6"
+    cost_per_year "26000"
+    users "2"
+    disposition "keep"
+  }
+  supports entgeltabrechnung
+}
+
+system zeiterfassung "Zeiterfassung" {
+  description "Kommen/Gehen, Abwesenheiten und Zeitkonten, Terminals in beiden Werken"
+  category hr
+  owner personal
+  properties {
+    lifecycle "active"
+    criticality "mittel"
+    hosting "on_premises"
+    business_owner "Leitung Personal"
+    it_owner "IT-Anwendungsbetreuung"
+    cost_per_year "8500"
+    users "600"
+    disposition "keep"
+  }
+  sites stammwerk, montagewerk
+  supports personalmanagement
+}
+
+system bewerbermanagement "Bewerbermanagement" {
+  description "Stellenanzeigen, Bewerbungseingang und Auswahl"
+  category hr
+  owner personal
+  properties {
+    lifecycle "active"
+    criticality "niedrig"
+    hosting "saas"
+    business_owner "Leitung Personal"
+    it_owner "IT-Anwendungsbetreuung"
+    cost_per_year "5000"
+    users "15"
+    disposition "keep"
+  }
+  supports personalmanagement
+}
+
+system itsm "IT-Servicedesk" {
+  description "Störungen, Anfragen und Berechtigungsanträge"
+  category other
+  owner it
+  properties {
+    lifecycle "active"
+    criticality "mittel"
+    hosting "saas"
+    business_owner "IT-Leitung"
+    it_owner "IT-Infrastruktur"
+    cost_per_year "7000"
+    users "600"
+    disposition "keep"
+  }
+  supports it_betrieb
+}
+
+system iam "Verzeichnisdienst" {
+  description "Benutzerkonten, Gruppen und Anmeldung für alle Anwendungen"
+  category other
+  owner it
+  properties {
+    lifecycle "active"
+    criticality "hoch"
+    hosting "hybrid"
+    business_owner "IT-Leitung"
+    it_owner "IT-Infrastruktur"
+    cost_per_year "12000"
+    users "600"
+    disposition "keep"
+  }
+  supports it_betrieb
+}
+
+system office "Office und E-Mail" {
+  description "Textverarbeitung, Tabellenkalkulation, E-Mail und Kalender"
+  category office
+  owner it
+  properties {
+    lifecycle "active"
+    criticality "mittel"
+    hosting "saas"
+    business_owner "IT-Leitung"
+    it_owner "IT-Arbeitsplatzbetreuung"
+    contract_end "2031-03-31"
+    notice_period_months "1"
+    cost_per_year "84000"
+    users "560"
+    disposition "keep"
+  }
+}

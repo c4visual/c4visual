@@ -1,0 +1,10 @@
+department produktion "Produktion" {
+  description "Produktionsleitung des Stammwerks und des Montagewerks"
+  partOf geschaeftsfuehrung
+  sites stammwerk, montagewerk
+
+  role produktionsleitung "Produktionsleitung" {
+    count 2
+    uses mes, leitstand, bi
+  }
+}

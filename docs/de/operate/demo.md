@@ -1,0 +1,79 @@
+# Eine Demo für Ihr Team vorbereiten
+
+<p class="lead">Richten Sie das Beispielunternehmen für eine Teamübung ein, bevor Sie seine Adresse an die Leserinnen und Leser des Rundgangs weitergeben.</p>
+
+Leser außerhalb der IT brauchen für den [Rundgang](../getting-started/tour.md) die Adresse und
+ihre Konten, nicht Node oder pnpm. Wählen Sie eine dieser drei Varianten; führen Sie nie eine Übung
+durch, die über echte Unternehmensdaten schreibt.
+
+## Eine eigene, vorbereitete Demo aus einem Checkout
+
+Diese Variante liefert die benannten Demonstrationskonten, vorbereitete Vorschläge und ein
+Interview für den vollständigen Rundgang. Die Teilnehmenden melden sich auf der eigenen
+Anmeldeseite von C4visual mit [lokalen Konten](sign-in.md) an (es ist kein
+Firmen-Login eingerichtet). Das vorbereitete Interview lief gegen einen Ersatz für das SDK, nicht
+gegen einen kostenpflichtigen KI-Aufruf; danach ist der KI-Assistent wieder aus.
+
+Voraussetzungen: Docker mit Compose v2, Node 24 oder neuer, pnpm über `corepack enable` und ein
+Checkout dieser Quellversion. Führen Sie im Repository aus:
+
+```sh
+corepack enable
+pnpm install --frozen-lockfile
+pnpm demo up
+pnpm demo status
+```
+
+Die Ausgabe nennt die Adresse (normalerweise <http://127.0.0.1:4100>) sowie Benutzername und
+Passwort jedes Rollenkontos; die Passwörter werden für diese Installation erzeugt. Geben Sie dem
+Team diese Adresse und die Übungskonten über den üblichen Kanal Ihres Unternehmens. Eine
+localhost-Adresse funktioniert nur auf diesem Rechner. Die Ausgabe nennt außerdem einen
+Einrichtungs-Administrator (`setup`): den Notfall-Administrator aus der Umgebung, mit dem sich
+`pnpm demo` anmeldet, um die Konten anzulegen; der Rundgang verwendet ihn nicht.
+
+Das eigene Compose-Projekt heißt `c4visual-demo`. Seine Ports für App und Mock-SDK sind 4100/4101,
+getrennt von der CI. Seine Schlüssel und die Passwörter der Konten bleiben in `~/.c4visual-demo`,
+bis zum Zurücksetzen. Ein späteres `up` lässt das gespeicherte Modell und die Konten, wie sie sind.
+Das erste `up` legt die Konten an, befüllt das Unternehmen und führt das vorbereitete Interview mit
+dem SDK-Ersatz durch. Eine Demo, die eine frühere Version mit ihrer Test-Anmeldung eingerichtet
+hat, verlangt zuerst `pnpm demo down --reset`.
+
+Anhalten, ohne die Daten der Demo zu löschen:
+
+```sh
+pnpm demo down
+```
+
+Um diese Wegwerf-Demo zu verwerfen und frisch zu beginnen, verwenden Sie `pnpm demo down --reset`
+und dann `pnpm demo up`. Das Zurücksetzen löscht die Daten der eigenen Demo; sichern Sie vorher,
+was Sie behalten möchten.
+
+## Eine frische Testinstallation
+
+Ein Administrator kann [C4visual installieren](install.md) und die Aktion für das
+Beispielunternehmen in der leeren Landschaft verwenden. Sie steht nur zur Verfügung, wenn es keine
+Repository-Refs und keine eingerichtete Push-Spiegelung gibt. Sie schreibt Unternehmen, Snapshot
+und Szenario in das eigene Repository der Installation, dauerhaft in dessen Historie. Sie legt
+weder die Rollenkonten der eigenen Demo noch deren vorbereitete Vorschläge und Interview an.
+
+Legen Sie Konten an oder verwenden Sie den Identity Provider des Unternehmens, wie unter
+[Anmeldung und Rollen](sign-in.md) beschrieben. Soll diese Testinstallation zu einer
+echten Unternehmensinstallation werden, folgen Sie **Starting over** in der
+[Installationsanleitung](install.md), mit einer vorherigen Sicherung für alles, was
+wichtig ist. Es gibt keine Aktion zum Entfernen der Demo, die die Historie löscht.
+
+## Schreibgeschützt neben einem bestehenden Unternehmensmodell
+
+Ein Administrator kann die Demo über die Fußzeile der Stand-Auswahl neben echte Refs laden. Das legt
+`demo/main`, `demo/ist-2026-q3` und `demo/soll-2027` an; keine gewöhnliche Ref wird überschrieben.
+Diese Refs sind schreibgeschützt: Niemand bearbeitet sie oder schlägt ihre Änderungen vor, und
+git-Clones und die Spiegelung lassen sie aus. Es gibt keine Aktion zum Entfernen. Siehe
+[die Anleitung zur Anpassung](customization.md).
+
+Nutzen Sie diese Variante, um die Ansichten zu erklären. Die Schreibübungen des Rundgangs brauchen
+stattdessen eine schreibbare Wegwerf-Testinstallation. Geben Sie den Lesern die Adresse der
+Demo-Ref und erklären Sie, dass die deutschen Namen im Modell Beispieldaten sind, kein übersetzter
+Oberflächentext.
+
+Weiter: Geben Sie dem Team den [Rundgang](../getting-started/tour.md). Für Ihr eigenes Unternehmen
+nutzen Sie [die Prüfpunkte der Einführung](../getting-started/rollout.md).

@@ -1,0 +1,548 @@
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { DiagnosticsResponse, RefsResponse } from "@c4visual/api-contract";
+import { FolderWorkspace, type GitWorkspace } from "@c4visual/workspace";
+import type { FastifyInstance } from "fastify";
+import { describe, expect, onTestFinished, test } from "vitest";
+import { createApiToken } from "../src/auth/api-tokens.ts";
+import { MIRROR_OFF } from "../src/config.ts";
+import { DemoManifest, parsePatch, readDemoLayer } from "../src/demo/demo-layer.ts";
+import type { RefUpdateEvent } from "../src/write/audit.ts";
+import { type SeededRepository, useSeededRepository } from "./git-seed.ts";
+import { login, sessionFor, type TestServerOptions, userWith, useTestServer } from "./helpers.ts";
+import { EXAMPLE_UPLOAD_TIMEOUT } from "./model-fixtures.ts";
+
+// "Beispielunternehmen laden": `POST /api/v1/admin/demo` loads the demo
+// company onto an empty repository through the write paths, on real git. The expected
+// diagnostics are the READMEs' tables: the demo company's for `main` and the snapshot (the same
+// findings), `main`'s without the findings the demo layer's README lists as resolved for the
+// scenario, the ERP's copies at the own DWH's tables.
+
+const DEMO_DIR = fileURLToPath(new URL("../../../examples/demo-company-layer/", import.meta.url));
+const EXAMPLE_DIR = join(DEMO_DIR, "../demo-company");
+const manifest = DemoManifest.parse(
+  JSON.parse(await readFile(join(DEMO_DIR, "demo.json"), "utf8")),
+);
+const example = await new FolderWorkspace(EXAMPLE_DIR).readFiles();
+
+const SNAPSHOT = "snapshot/ist-2026-q3";
+const SCENARIO = "scenario/soll-2027";
+
+// The compiler runs on this thread and is warmed with the demo company: a load compiles it three
+// times.
+const startServer = useTestServer({ warm: true, compiles: example, compileInProcess: true });
+
+const FILES: Readonly<Record<string, string>> = {
+  "c4visual.json": '{ "dslVersion": "0" }\n',
+  "catalog/systems.c4v": 'system erp "ERP" {\n  category erp\n}\n',
+};
+const empty = useSeededRepository([], { answerRepeats: true, followRefs: true });
+const withMain = useSeededRepository([{ ref: "main", parent: null, files: FILES }], {
+  answerRepeats: true,
+  followRefs: true,
+});
+const tagOnly = useSeededRepository(
+  [
+    { ref: null, parent: null, files: FILES },
+    { tag: "snapshot/alt", at: 0 },
+  ],
+  { answerRepeats: true, followRefs: true },
+);
+const archiveOnly = useSeededRepository(
+  [{ ref: "refs/archive/scenario/alt", parent: null, files: FILES }],
+  { answerRepeats: true, followRefs: true },
+);
+
+async function serverOn(
+  repository: () => SeededRepository,
+  options: TestServerOptions = {},
+): Promise<{
+  app: FastifyInstance;
+  server: Awaited<ReturnType<typeof startServer>>;
+  repository: GitWorkspace;
+}> {
+  const { repoPath, workspace } = await repository().copy();
+  const server = await startServer({
+    ...options,
+    config: { ...options.config, repoPath },
+    deps: { ...options.deps, workspace },
+  });
+  return { app: server.app, server, repository: workspace };
+}
+
+/** A temporary folder, removed after the test. */
+async function tempDir(): Promise<string> {
+  const dir = await mkdtemp(join(tmpdir(), "c4v-demo-test-"));
+  onTestFinished(() => rm(dir, { recursive: true, force: true }));
+  return dir;
+}
+
+/** A tiny demo layer: `FILES` with an organization as its example, the steps and their patches. */
+async function layer(
+  steps: readonly object[],
+  patches: Readonly<Record<string, string>> = {},
+): Promise<string> {
+  const dir = await tempDir();
+  const files = { ...FILES, "catalog/organization.c4v": 'company muster "Muster GmbH" {\n}\n' };
+  for (const [path, content] of Object.entries(files)) {
+    await mkdir(dirname(join(dir, "example", path)), { recursive: true });
+    await writeFile(join(dir, "example", path), content);
+  }
+  for (const [path, content] of Object.entries(patches)) await writeFile(join(dir, path), content);
+  await writeFile(join(dir, "demo.json"), JSON.stringify({ example: "example", steps }));
+  return dir;
+}
+
+function loadDemo(app: FastifyInstance, headers: Record<string, string>) {
+  return app.inject({ method: "POST", url: "/api/v1/admin/demo", headers });
+}
+
+interface Expected {
+  readonly severity: string;
+  readonly code: string;
+  readonly target: string;
+}
+
+/** The rows of a README's diagnostics table, checked against the counts it states. */
+function tableRows(text: string): Expected[] {
+  const rows = [
+    ...text.matchAll(/^\| (error|warning|info) \| (C4V-[A-Z]+-\d{3}) \| `([^`]+)`/gm),
+  ].map(([, severity, code, target]) => ({ severity, code, target }) as Expected);
+  const counts = text.match(/(\d+) errors, (\d+) warnings, (\d+) infos/);
+  expect(counts, "the README states the counts").not.toBeNull();
+  const [, errors, warnings, infos] = counts ?? [];
+  expect(rows.filter((row) => row.severity === "error")).toHaveLength(Number(errors));
+  expect(rows.filter((row) => row.severity === "warning")).toHaveLength(Number(warnings));
+  expect(rows.filter((row) => row.severity === "info")).toHaveLength(Number(infos));
+  return sorted(rows);
+}
+
+/** The rows of a table of resolved findings (no counts to check). */
+function resolvedRows(text: string): Expected[] {
+  return [...text.matchAll(/^\| (error|warning|info) \| (C4V-[A-Z]+-\d{3}) \| `([^`]+)`/gm)].map(
+    ([, severity, code, target]) => ({ severity, code, target }) as Expected,
+  );
+}
+
+/** The demo layer README's section of a ref: from its `### \`<ref>\`` heading to the next one. */
+async function demoSection(ref: string): Promise<string> {
+  const readme = await readFile(join(DEMO_DIR, "README.md"), "utf8");
+  const start = readme.indexOf(`\n### \`${ref}\``);
+  expect(start, `README section for ${ref}`).toBeGreaterThan(-1);
+  const end = readme.indexOf("\n#", start + 1);
+  return readme.slice(start, end === -1 ? undefined : end);
+}
+
+const label = (row: Expected) => `${row.target} ${row.severity} ${row.code}`;
+const sorted = (rows: Expected[]) => [...rows].sort((a, b) => (label(a) < label(b) ? -1 : 1));
+
+async function diagnosticsOf(
+  app: FastifyInstance,
+  cookie: string,
+  ref: string,
+): Promise<Expected[]> {
+  const response = await app.inject({
+    method: "GET",
+    url: `/api/v1/refs/${encodeURIComponent(ref)}/diagnostics`,
+    headers: { cookie },
+  });
+  expect(response.statusCode, ref).toBe(200);
+  const { diagnostics } = DiagnosticsResponse.parse(response.json());
+  return sorted(
+    diagnostics.map(({ severity, code, target }) => ({ severity, code, target: target ?? "" })),
+  );
+}
+
+async function refsOf(app: FastifyInstance, cookie: string): Promise<RefsResponse> {
+  const response = await app.inject({ method: "GET", url: "/api/v1/refs", headers: { cookie } });
+  expect(response.statusCode).toBe(200);
+  return RefsResponse.parse(response.json());
+}
+
+describe("POST /api/v1/admin/demo on an empty repository", () => {
+  test("loads main, the snapshot and the scenario through the write paths, audited", {
+    timeout: EXAMPLE_UPLOAD_TIMEOUT,
+  }, async () => {
+    const events: RefUpdateEvent[] = [];
+    const { app, server, repository } = await serverOn(empty, {
+      deps: { recordAudit: async (e) => void (e.type === "ref-update" && events.push(e)) },
+    });
+    const cookie = await login(app);
+    expect(await refsOf(app, cookie)).toEqual({ refs: [] });
+
+    // Two at once: the second waits for the first, then finds the repository loaded.
+    const [first, second] = await Promise.all([
+      loadDemo(app, { cookie }),
+      loadDemo(app, { cookie }),
+    ]);
+    expect(first.statusCode).toBe(201);
+    expect(second.statusCode).toBe(409);
+    expect(second.json()).toEqual({
+      code: "conflict",
+      message: "The repository is not empty; the demo loads into an empty one only",
+      details: { reason: "not-empty" },
+    });
+    const loaded = RefsResponse.parse(first.json());
+    expect(loaded).toEqual(await refsOf(app, cookie));
+    expect(loaded.refs.map((ref) => ref.name)).toEqual(["main", SCENARIO, SNAPSHOT]);
+
+    // main and the snapshot: the demo company, exactly its README's diagnostics; the scenario:
+    // those without the ones the demo layer's README lists as resolved.
+    const company = tableRows(await readFile(join(EXAMPLE_DIR, "README.md"), "utf8"));
+    expect(await diagnosticsOf(app, cookie, "main")).toEqual(company);
+    expect(await diagnosticsOf(app, cookie, SNAPSHOT)).toEqual(company);
+    const resolved = new Set(resolvedRows(await demoSection(SCENARIO)).map(label));
+    expect(resolved.size).toBeGreaterThan(0);
+    // The ERP's copies (C4V-SRC-003) move with their DWH tables onto the own DWH's schema, as
+    // the layer's README says.
+    expect(await diagnosticsOf(app, cookie, SCENARIO)).toEqual(
+      sorted(
+        company
+          .filter((row) => !resolved.has(label(row)))
+          .map((row) =>
+            row.code === "C4V-SRC-003"
+              ? { ...row, target: row.target.replace("schema:bi_mart.", "schema:bi_eigen_mart.") }
+              : row,
+          ),
+      ),
+    );
+
+    // The history: the predecessor, then the demo company on main; the snapshot on the predecessor;
+    // the scenario's overlay on top of main. Commit messages from the manifest, origin upload.
+    const [main, snapshot, scenario] = [
+      loaded.refs[0],
+      loaded.refs.find((ref) => ref.name === SNAPSHOT),
+      loaded.refs.find((ref) => ref.name === SCENARIO),
+    ];
+    if (main === undefined || snapshot === undefined || scenario === undefined) {
+      throw new Error("a demo ref is missing");
+    }
+    const commits = manifest.steps.flatMap((step) => (step.kind === "commit" ? [step] : []));
+    const mainHead = await repository.readCommit(main.commit);
+    expect(mainHead?.parents).toEqual([snapshot.commit]);
+    expect(mainHead?.message).toContain(commits[1]?.message);
+    expect(mainHead?.message).toContain("C4visual-Origin: upload");
+    const predecessor = await repository.readCommit(snapshot.commit);
+    expect(predecessor?.parents).toEqual([]);
+    expect(predecessor?.message).toContain(commits[0]?.message);
+    const overlay = await repository.readCommit(scenario.commit);
+    expect(overlay?.parents).toEqual([main.commit]);
+    expect(overlay?.message).toContain(commits[2]?.message);
+    expect(overlay?.author.name).toBe("admin");
+    const note = manifest.steps.find((step) => step.kind === "snapshot")?.note;
+    expect(snapshot.snapshot).toMatchObject({ createdBy: "admin", note });
+
+    // main holds exactly the demo company's workspace files (no README); the snapshot differs in the
+    // predecessor patch's files only, the scenario in the scenario patch's.
+    const changed = async (from: string, to: string) => {
+      const [a, b] = await Promise.all([repository.readFiles(from), repository.readFiles(to)]);
+      return [...new Set([...a.keys(), ...b.keys()])].filter((path) => a.get(path) !== b.get(path));
+    };
+    const patched = async (patch: string) =>
+      [...parsePatch(await readFile(join(DEMO_DIR, patch), "utf8")).keys()].sort();
+    expect(await repository.readFiles(main.commit)).toEqual(example);
+    expect((await changed(main.commit, snapshot.commit)).sort()).toEqual(
+      await patched("predecessor.patch"),
+    );
+    expect((await changed(main.commit, scenario.commit)).sort()).toEqual(
+      await patched("scenario.patch"),
+    );
+
+    // Every step audited by its own write path, as the admin over REST, in order.
+    const actor = { userId: expect.any(String), tokenId: null, transport: "rest" };
+    expect(
+      events.map(({ origin, ref, old, new: next }) => ({ origin, ref, old, new: next })),
+    ).toEqual([
+      { origin: "upload", ref: "main", old: null, new: snapshot.commit },
+      { origin: "ref", ref: SNAPSHOT, old: null, new: snapshot.commit },
+      { origin: "upload", ref: "main", old: snapshot.commit, new: main.commit },
+      { origin: "ref", ref: SCENARIO, old: null, new: main.commit },
+      { origin: "upload", ref: SCENARIO, old: main.commit, new: scenario.commit },
+    ]);
+    for (const event of events) expect(event.actor).toEqual(actor);
+    expect(server.logs.some((line) => line.includes('"msg":"demo loaded"'))).toBe(true);
+
+    // Once loaded, never again.
+    const again = await loadDemo(app, { cookie });
+    expect(again.statusCode).toBe(409);
+    expect(again.json()).toMatchObject({ code: "conflict", details: { reason: "not-empty" } });
+    expect(events).toHaveLength(5);
+  });
+});
+
+describe("POST /api/v1/admin/demo is refused", () => {
+  test.each([
+    ["a branch", withMain],
+    ["only a tag", tagOnly],
+    ["only an archive ref", archiveOnly],
+  ])("when the repository has %s: 409 not-empty, nothing written", async (_, seeded) => {
+    const events: RefUpdateEvent[] = [];
+    const { app, repository } = await serverOn(seeded, {
+      deps: { recordAudit: async (e) => void (e.type === "ref-update" && events.push(e)) },
+    });
+    const before = await repository.listBranches();
+    const response = await loadDemo(app, { cookie: await login(app) });
+    expect(response.statusCode).toBe(409);
+    expect(response.json()).toMatchObject({ code: "conflict", details: { reason: "not-empty" } });
+    expect(await repository.listBranches()).toEqual(before);
+    expect(events).toEqual([]);
+  });
+
+  test.each([
+    ["a mirror URL", { url: "https://git.example.com/architektur/c4visual.git", token: null }],
+    ["a mirror URL and token", { url: "https://git.example.com/a/c4visual.git", token: "t0ken" }],
+  ])("when %s is configured: 409 mirror-configured, nothing written", async (_, mirror) => {
+    // A configured mirror's startup push never leaves the machine: an empty repository has none.
+    const { app, repository } = await serverOn(empty, {
+      config: { mirror: { ...MIRROR_OFF, ...mirror } },
+      deps: { mirror: { push: async () => ({ status: "empty" }) } },
+    });
+    const response = await loadDemo(app, { cookie: await login(app) });
+    expect(response.statusCode).toBe(409);
+    expect(response.json()).toEqual({
+      code: "conflict",
+      message: "A push mirror is configured; the demo is not loaded",
+      details: { reason: "mirror-configured" },
+    });
+    expect(await repository.hasRefs()).toBe(false);
+  });
+
+  test("for experts, keyusers and viewers, and for an admin token without the commit scope", async () => {
+    const { app, server, repository } = await serverOn(empty);
+    for (const role of ["expert", "keyuser", "viewer"] as const) {
+      const { cookie } = await sessionFor(server, [
+        role === "keyuser" ? { role, department: "einkauf" } : { role },
+      ]);
+      const response = await loadDemo(app, { cookie });
+      expect(response.statusCode, role).toBe(403);
+      expect(response.json(), role).toEqual({
+        code: "forbidden",
+        message: "Requires role admin",
+      });
+    }
+    const userId = await userWith(server, [{ role: "admin" }]);
+    const { token } = await createApiToken(server.db, {
+      userId,
+      name: "demo",
+      expiresInDays: 1,
+      scopes: ["read", "propose"],
+    });
+    const response = await loadDemo(app, { authorization: `Bearer ${token}` });
+    expect(response.statusCode).toBe(403);
+    expect(response.json()).toMatchObject({ code: "forbidden", details: { scope: "commit" } });
+    expect(await repository.hasRefs()).toBe(false);
+  });
+
+  test("by a low upload limit: 413 payload_too_large on the first step, nothing written", async () => {
+    const events: RefUpdateEvent[] = [];
+    const { app, repository } = await serverOn(empty, {
+      config: { upload: { maxBytes: 1024, maxFiles: 1000 } },
+      deps: { recordAudit: async (e) => void (e.type === "ref-update" && events.push(e)) },
+    });
+    const response = await loadDemo(app, { cookie: await login(app) });
+    expect(response.statusCode).toBe(413);
+    expect(response.json()).toMatchObject({
+      code: "payload_too_large",
+      details: { limit: "maxBytes", maxBytes: 1024 },
+    });
+    expect(await repository.hasRefs()).toBe(false);
+    expect(events).toEqual([]);
+  });
+
+  test("by an upload limit only its last commit exceeds: 413 before the first commit, nothing written", {
+    timeout: EXAMPLE_UPLOAD_TIMEOUT,
+  }, async () => {
+    // The demo layer itself: a limit its first two commits fit and its scenario commit does not.
+    const sizes = (await readDemoLayer(DEMO_DIR)).flatMap((step) =>
+      step.kind === "commit"
+        ? [[...step.files.values()].reduce((sum, text) => sum + Buffer.byteLength(text), 0)]
+        : [],
+    );
+    const [first = 0, second = 0, last = 0] = sizes;
+    const maxBytes = Math.max(first, second);
+    expect(last, "the scenario commit is the largest").toBeGreaterThan(maxBytes);
+    const events: RefUpdateEvent[] = [];
+    const { app, repository } = await serverOn(empty, {
+      config: { upload: { maxBytes, maxFiles: 1000 } },
+      deps: { recordAudit: async (e) => void (e.type === "ref-update" && events.push(e)) },
+    });
+    const response = await loadDemo(app, { cookie: await login(app) });
+    expect(response.statusCode).toBe(413);
+    expect(response.json()).toMatchObject({
+      code: "payload_too_large",
+      details: { limit: "maxBytes", maxBytes },
+    });
+    expect(await repository.hasRefs()).toBe(false);
+    expect(events).toEqual([]);
+  });
+
+  test("by a later commit the write gate refuses: 422 before the first commit, nothing written", async () => {
+    const events: RefUpdateEvent[] = [];
+    const dir = await layer(
+      [
+        { kind: "commit", ref: "main", message: "Demo" },
+        { kind: "snapshot", name: "ist", ref: "main" },
+        { kind: "commit", ref: "main", patch: "broken.patch", message: "Kaputt" },
+      ],
+      {
+        "broken.patch": [
+          "--- a/catalog/systems.c4v",
+          "+++ b/catalog/systems.c4v",
+          "@@ -2 +2 @@",
+          "-  category erp",
+          '+  category "erp',
+          "",
+        ].join("\n"),
+      },
+    );
+    const { app, repository } = await serverOn(empty, {
+      config: { demoDir: dir },
+      deps: { recordAudit: async (e) => void (e.type === "ref-update" && events.push(e)) },
+    });
+    const response = await loadDemo(app, { cookie: await login(app) });
+    expect(response.statusCode).toBe(422);
+    const body = response.json();
+    expect(body).toMatchObject({ code: "compile_errors" });
+    expect(body.details.introduced.length).toBeGreaterThan(0);
+    expect(await repository.hasRefs()).toBe(false);
+    expect(events).toEqual([]);
+  });
+
+  test("by a later commit that changes nothing: 422 invalid_upload before the first commit", async () => {
+    const dir = await layer([
+      { kind: "commit", ref: "main", message: "Demo" },
+      { kind: "commit", ref: "main", message: "Noch einmal" },
+    ]);
+    const { app, repository } = await serverOn(empty, { config: { demoDir: dir } });
+    const response = await loadDemo(app, { cookie: await login(app) });
+    expect(response.statusCode).toBe(422);
+    expect(response.json()).toMatchObject({
+      code: "invalid_upload",
+      details: { reason: "no-changes" },
+    });
+    expect(await repository.hasRefs()).toBe(false);
+  });
+
+  test.each([
+    [
+      "commits to a scenario before it exists",
+      [{ kind: "commit", ref: "scenario/soll", message: "Demo" }],
+    ],
+    [
+      "takes a snapshot before main has a commit",
+      [
+        { kind: "snapshot", name: "ist", ref: "main" },
+        { kind: "commit", ref: "main", message: "Demo" },
+      ],
+    ],
+    [
+      "names a snapshot twice",
+      [
+        { kind: "commit", ref: "main", message: "Demo" },
+        { kind: "snapshot", name: "ist", ref: "main" },
+        { kind: "snapshot", name: "ist", ref: "main" },
+      ],
+    ],
+    [
+      "names a scenario twice",
+      [
+        { kind: "commit", ref: "main", message: "Demo" },
+        { kind: "scenario", name: "soll", from: "main" },
+        { kind: "scenario", name: "soll", from: "main" },
+      ],
+    ],
+  ])("with a layer that %s: 500 before anything is written", async (_, steps) => {
+    const dir = await layer(steps);
+    const { app, repository } = await serverOn(empty, { config: { demoDir: dir } });
+    const response = await loadDemo(app, { cookie: await login(app) });
+    expect(response.statusCode).toBe(500);
+    expect(await repository.hasRefs()).toBe(false);
+  });
+
+  test.each([
+    ["snapshot", { kind: "snapshot", name: "ist", ref: "main" }, "snapshot/ist"],
+    ["scenario", { kind: "scenario", name: "soll", from: "main" }, "scenario/soll"],
+  ])(
+    "when the %s was created meanwhile: 409 ref_changed with the ref, never conflict",
+    async (kind, step, ref) => {
+      // The repository was empty when the load began; another write creates the ref right after
+      // the first commit (its audit event), before the load's own step.
+      const dir = await layer([{ kind: "commit", ref: "main", message: "Demo" }, step]);
+      let repository: GitWorkspace | undefined;
+      const tagger = { name: "Andere", email: "andere@example.com", date: new Date(0) };
+      const server = await serverOn(empty, {
+        config: { demoDir: dir },
+        deps: {
+          recordAudit: async (event) => {
+            if (event.type !== "ref-update" || event.origin !== "upload" || event.new === null) {
+              return;
+            }
+            if (repository === undefined) throw new Error("the repository is not open yet");
+            if (kind === "snapshot") {
+              await repository.createTag({ name: ref, target: event.new, tagger, message: "x" });
+            } else {
+              await repository.createBranch(ref, event.new);
+            }
+          },
+        },
+      });
+      repository = server.repository;
+      const response = await loadDemo(server.app, { cookie: await login(server.app) });
+      expect(response.statusCode).toBe(409);
+      expect(response.json()).toEqual({
+        code: "ref_changed",
+        message: `${ref} was created meanwhile`,
+        details: { ref },
+      });
+      // The steps before it stay.
+      expect(await repository.resolve("main")).not.toBeNull();
+    },
+  );
+
+  test("with a broken demo layer: 500 before anything is written", async () => {
+    const dir = await tempDir();
+    await writeFile(
+      join(dir, "demo.json"),
+      JSON.stringify({ example: EXAMPLE_DIR, steps: [{ kind: "commit", ref: "main" }] }),
+    );
+    const { app, repository } = await serverOn(empty, { config: { demoDir: dir } });
+    const response = await loadDemo(app, { cookie: await login(app) });
+    expect(response.statusCode).toBe(500);
+    expect(await repository.hasRefs()).toBe(false);
+  });
+});
+
+describe("readDemoLayer", () => {
+  test("the steps of the manifest, each commit with the demo company's files and its patch", async () => {
+    const steps = await readDemoLayer(DEMO_DIR);
+    expect(steps.map((step) => step.kind)).toEqual(manifest.steps.map((step) => step.kind));
+    const [predecessor, , company, , scenario] = steps;
+    if (
+      predecessor?.kind !== "commit" ||
+      company?.kind !== "commit" ||
+      scenario?.kind !== "commit"
+    ) {
+      throw new Error("expected three commit steps");
+    }
+    expect(company.files).toEqual(example);
+    expect([...company.files.keys()]).not.toContain("README.md");
+    expect(predecessor.files.get("c4visual.json")).toBe(example.get("c4visual.json"));
+    expect(predecessor.files).not.toEqual(example);
+    expect(scenario.files).not.toEqual(example);
+  });
+
+  test("refuses a manifest outside the format", async () => {
+    const dir = await tempDir();
+    for (const manifest of [
+      { example: "../x", steps: [] },
+      { example: "../x", steps: [{ kind: "tag", name: "x" }] },
+      { example: "../x", steps: [{ kind: "snapshot", name: "Ist 2026", ref: "main" }] },
+      { example: "../x", steps: [{ kind: "commit", ref: "proposal/1", message: "x" }] },
+    ]) {
+      await writeFile(join(dir, "demo.json"), JSON.stringify(manifest));
+      await expect(readDemoLayer(dir), JSON.stringify(manifest)).rejects.toThrow();
+    }
+  });
+});

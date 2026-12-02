@@ -1,0 +1,19 @@
+{
+  "name": "@c4visual/bpmn",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "BPMN 2.0 parsing, linking, analysis and deterministic new-diagram generation. Isomorphic.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@c4visual/model": "workspace:*",
+    "bpmn-moddle": "^10.3.1"
+  }
+}

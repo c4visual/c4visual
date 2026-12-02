@@ -1,0 +1,10 @@
+#!/bin/sh
+# C4visual's post-receive hook (ADR-0024). git runs it after the refs moved: git-hook.mjs (Node
+# built-ins only) reports them over the push's own local socket with its one-time secret, and the
+# server records the audit. The server sets core.hooksPath to this directory and the C4V_GIT_*
+# variables below; the repository holds no hooks. A failure here does not undo the push.
+if [ -z "$C4V_GIT_NODE" ] || [ -z "$C4V_GIT_HOOK_SCRIPT" ]; then
+  echo "C4visual: no hook channel; the push was not confirmed." >&2
+  exit 1
+fi
+exec "$C4V_GIT_NODE" "$C4V_GIT_HOOK_SCRIPT" post-receive

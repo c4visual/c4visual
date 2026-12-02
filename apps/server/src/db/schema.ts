@@ -1,0 +1,1093 @@
+// Drizzle schema. After changing it, run `pnpm --filter @c4visual/server db:generate` and commit
+// the new migration in drizzle/.
+//
+// Root invariant 1: these tables hold app data and derived caches only. Architecture facts live
+// in the company git repository, never here.
+
+import {
+  type AiSettings,
+  AUDIENCES,
+  AUDIT_EVENT_TYPES,
+  AUDIT_TRANSPORTS,
+  INTERVIEW_BRIEFING_ACTIONS,
+  INTERVIEW_BRIEFING_MAX_BYTES,
+  INTERVIEW_FOCUS_AREAS,
+  INTERVIEW_FOCUS_NOTE_MAX,
+  INTERVIEW_STATUSES,
+  type InterviewProposalEvidenceRecord,
+  MAIL_KINDS,
+  OPEN_INTERVIEW_STATUSES,
+  ORIGINS,
+  PROPOSAL_EVENT_TYPES,
+  PROPOSAL_ORIGINS,
+  PROPOSAL_REDACTABLE_FIELDS,
+  PROPOSAL_REVIEW_STATES,
+  PROPOSAL_STATUSES,
+  type ProfileColours,
+  THEME_PREFERENCES,
+  UI_LOCALES,
+} from "@c4visual/api-contract";
+import type { CompileResult } from "@c4visual/engine";
+import type { DiffSummary, InterviewOperation, OperationSummary } from "@c4visual/model";
+import { sql } from "drizzle-orm";
+import {
+  bigint,
+  boolean,
+  check,
+  index,
+  integer,
+  json,
+  jsonb,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  unique,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
+import type { KnownBudgetUsage } from "../ai/budget-request.ts";
+import {
+  INTERVIEW_SUBMISSION_STATES,
+  type InterviewConfirmationSnapshot,
+  type InterviewSubmissionIntent,
+} from "../ai/interview-submit-types.ts";
+import {
+  type InterviewSessionContent,
+  type InterviewSessionOpenPoint,
+  SESSION_REPLAN_STATES,
+  SESSION_TURN_STATES,
+  SESSION_TURN_STOP_REASONS,
+} from "../ai/session-types.ts";
+import { TOKEN_SCOPES } from "../auth/permissions.ts";
+import { ROLES } from "../auth/roles.ts";
+
+const timestamptz = (name: string) => timestamp(name, { withTimezone: true });
+
+/**
+ * People who can log in: the local bootstrap admin (provider `local`), OIDC users and local
+ * accounts (provider `local-account`, ADR-0038; their credential is in `local_accounts`).
+ */
+export const users = pgTable(
+  "users",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /**
+     * `local` for the bootstrap admin, `local-account` for a local account (ADR-0038); the issuer
+     * URL (normalized) for OIDC users.
+     */
+    provider: text("provider").notNull(),
+    /** The local username (the bootstrap admin's or a local account's), or the OIDC `sub` claim. */
+    subject: text("subject").notNull(),
+    displayName: text("display_name"),
+    /**
+     * From the `email` claim: for display, and the address notification mails go to (ADR-0036);
+     * never an identity key.
+     */
+    email: text("email"),
+    /** IdP groups (or app roles) from the last OIDC login; `role_mappings` match against them. */
+    groups: text("groups").array().notNull().default(sql`'{}'::text[]`),
+    createdAt: timestamptz("created_at").notNull().defaultNow(),
+    lastLoginAt: timestamptz("last_login_at"),
+    /**
+     * No notification mail goes to this account (ADR-0036): set when an admin ends its sessions
+     * (the leaver step, `endUserSessions`), cleared by its next sign-in. The stored `groups` may
+     * still map to a role then; a session or token is needed to use it, a mail is not.
+     */
+    mailPaused: boolean("mail_paused").notNull().default(false),
+  },
+  (table) => [unique("users_provider_subject_key").on(table.provider, table.subject)],
+);
+
+/**
+ * The credential and state of a local account (ADR-0038): one row per `users` row of provider
+ * `local-account`, gone with it. App data (invariant 1). The password is stored as a scrypt hash
+ * (`auth/password.ts`), never in the clear; the audit log and the logs never carry either.
+ */
+export const localAccounts = pgTable("local_accounts", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  passwordHash: text("password_hash").notNull(),
+  /**
+   * The password is a one-time password (a new account, or after an admin's reset): the sign-in
+   * starts no session with it, the person sets a new one first.
+   */
+  mustChangePassword: boolean("must_change_password").notNull().default(true),
+  /** Since when the account cannot sign in; `null`: it can. */
+  disabledAt: timestamptz("disabled_at"),
+  passwordChangedAt: timestamptz("password_changed_at").notNull().defaultNow(),
+});
+
+/** `'a', 'b'` for a check constraint over a closed list of words. */
+function sqlList(values: readonly string[]) {
+  return sql.raw(values.map((value) => `'${value}'`).join(", "));
+}
+
+const roleList = sqlList(ROLES);
+
+/**
+ * Admin-configured mapping of an IdP group (or app role) to a role (ADR-0008). A user's
+ * effective grants are their `role_assignments` plus every mapping whose group they are in.
+ * `keyuser` mappings, and only those, carry a department scope.
+ */
+export const roleMappings = pgTable(
+  "role_mappings",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** Matched exactly (case-sensitive) against `users.groups`. */
+    idpGroup: text("idp_group").notNull(),
+    role: text("role", { enum: ROLES }).notNull(),
+    department: text("department"),
+    createdAt: timestamptz("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    unique("role_mappings_group_role_department_key")
+      .on(table.idpGroup, table.role, table.department)
+      .nullsNotDistinct(),
+    check("role_mappings_role_check", sql`${table.role} in (${roleList})`),
+    check(
+      "role_mappings_department_check",
+      sql`(${table.department} is not null) = (${table.role} = 'keyuser')`,
+    ),
+  ],
+);
+
+/** Role grants (ADR-0008). Only `keyuser` grants carry a department scope. */
+export const roleAssignments = pgTable(
+  "role_assignments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    role: text("role", { enum: ROLES }).notNull(),
+    /** A department id of the model (`departments/<id>/`); `null` for an unscoped role. */
+    department: text("department"),
+    createdAt: timestamptz("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    unique("role_assignments_user_role_department_key")
+      .on(table.userId, table.role, table.department)
+      .nullsNotDistinct(),
+    check("role_assignments_role_check", sql`${table.role} in (${roleList})`),
+    check(
+      "role_assignments_department_check",
+      sql`${table.department} is null or ${table.role} = 'keyuser'`,
+    ),
+  ],
+);
+
+/** Server-side login sessions. Only a SHA-256 hash of the token is stored; the cookie holds it. */
+export const sessions = pgTable(
+  "sessions",
+  {
+    tokenHash: text("token_hash").primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: timestamptz("created_at").notNull().defaultNow(),
+    expiresAt: timestamptz("expires_at").notNull(),
+    /** ID token of an OIDC login, sent as `id_token_hint` on RP-initiated logout. */
+    idToken: text("id_token"),
+  },
+  (table) => [
+    index("sessions_user_id_idx").on(table.userId),
+    index("sessions_expires_at_idx").on(table.expiresAt),
+  ],
+);
+
+const scopeList = sql.raw(TOKEN_SCOPES.map((scope) => `'${scope}'`).join(", "));
+
+/**
+ * MCP clients that registered themselves (OAuth 2.0 Dynamic Client Registration, ADR-0034): public
+ * clients only, without a secret. A client no connection uses is pruned (auth/oauth.ts).
+ */
+export const oauthClients = pgTable(
+  "oauth_clients",
+  {
+    /** The `client_id` handed out at registration: random, not a secret. */
+    id: text("id").primaryKey(),
+    /** The client's own `client_name` (unverified), shown on the consent page; `null` if none. */
+    name: text("name"),
+    /** Its registered redirect URIs; an authorization request must name one of them. */
+    redirectUris: text("redirect_uris").array().notNull(),
+    createdAt: timestamptz("created_at").notNull().defaultNow(),
+    /** The last approved authorization; `null` until the first. */
+    lastAuthorizedAt: timestamptz("last_authorized_at"),
+  },
+  (table) => [index("oauth_clients_created_at_idx").on(table.createdAt)],
+);
+
+/**
+ * OAuth authorization codes (ADR-0034): one per approval on the consent page, redeemed once at the
+ * token endpoint with the PKCE verifier. Only a SHA-256 hash of the code is stored. A redeemed code
+ * stays until it expires, so a second redemption can end the connection the first one gave.
+ */
+export const oauthCodes = pgTable(
+  "oauth_codes",
+  {
+    codeHash: text("code_hash").primaryKey(),
+    clientId: text("client_id")
+      .notNull()
+      .references(() => oauthClients.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** The redirect URI of the authorization request; the token request must repeat it. */
+    redirectUri: text("redirect_uri").notNull(),
+    /** The PKCE `code_challenge` (S256 only). */
+    codeChallenge: text("code_challenge").notNull(),
+    /** The scopes the user approved (`read`, `propose`). */
+    scopes: text("scopes").array().notNull(),
+    createdAt: timestamptz("created_at").notNull().defaultNow(),
+    expiresAt: timestamptz("expires_at").notNull(),
+    /** When the code was redeemed; `null` before. */
+    usedAt: timestamptz("used_at"),
+    /** The connection (`api_tokens.id`) the redemption created; no foreign key, it may be gone. */
+    tokenId: uuid("token_id"),
+  },
+  (table) => [
+    index("oauth_codes_expires_at_idx").on(table.expiresAt),
+    check(
+      "oauth_codes_scopes_check",
+      sql`cardinality(${table.scopes}) > 0 and ${table.scopes} <@ array['read', 'propose']::text[]`,
+    ),
+  ],
+);
+
+/**
+ * API tokens for the CLI and MCP clients. Only a SHA-256 hash of the token is stored. A row with
+ * an `oauth_client_id` is an OAuth connection of an MCP client (ADR-0034): `token_hash` is its
+ * current access token (valid until `access_expires_at`), `refresh_token_hash` its current refresh
+ * token, and `expires_at` ends the connection. Listed and revoked like any token.
+ */
+export const apiTokens = pgTable(
+  "api_tokens",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    tokenHash: text("token_hash").notNull().unique("api_tokens_token_hash_key"),
+    /**
+     * ADR-0024: a non-empty subset of `read`, `propose`, `commit`, fixed at creation. No default:
+     * every insert names them. Tokens from before the column got all three (migration 0003).
+     */
+    scopes: text("scopes").array().notNull(),
+    createdAt: timestamptz("created_at").notNull().defaultNow(),
+    /** `null` = no expiry. */
+    expiresAt: timestamptz("expires_at"),
+    lastUsedAt: timestamptz("last_used_at"),
+    /** ADR-0034: the MCP client of an OAuth connection; `null` for an API token. */
+    oauthClientId: text("oauth_client_id").references(() => oauthClients.id, {
+      onDelete: "cascade",
+    }),
+    /** ADR-0034: when the connection's current access token (`token_hash`) expires. */
+    accessExpiresAt: timestamptz("access_expires_at"),
+    /** ADR-0034: the connection's current refresh token, replaced on every refresh. */
+    refreshTokenHash: text("refresh_token_hash").unique("api_tokens_refresh_token_hash_key"),
+    /** ADR-0034: the refresh token before the last refresh; presented again, it ends the connection. */
+    previousRefreshTokenHash: text("previous_refresh_token_hash"),
+  },
+  (table) => [
+    index("api_tokens_user_id_idx").on(table.userId),
+    index("api_tokens_previous_refresh_token_hash_idx").on(table.previousRefreshTokenHash),
+    // `<@` is false for null elements, so this also refuses nulls.
+    check(
+      "api_tokens_scopes_check",
+      sql`cardinality(${table.scopes}) > 0 and ${table.scopes} <@ array[${scopeList}]::text[]`,
+    ),
+    // An OAuth connection has all three, an API token none of them.
+    check(
+      "api_tokens_oauth_check",
+      sql`(${table.oauthClientId} is null) = (${table.accessExpiresAt} is null) and (${table.oauthClientId} is null) = (${table.refreshTokenHash} is null) and (${table.oauthClientId} is null or ${table.expiresAt} is not null)`,
+    ),
+  ],
+);
+
+/**
+ * A user's own presentation preferences (`routes/preferences.ts`): the audience mode, the UI
+ * language and the theme, each `null` when not chosen. App data (invariant 1), never a permission
+ * (ADR-0008). One row per user, written whole by `PUT /api/v1/me/preferences`; gone with the user.
+ * `mail_review` and `mail_activity` are the switches of Konto → "Benachrichtigungen" (ADR-0036):
+ * `null` means on, only `false` turns a kind of mail off. `colour_profile` is the colour profile
+ * picked beside „Einfärben nach“ (ADR-0039): `standard` or a `colour_profiles` id, no foreign key
+ * (a deleted profile falls back to the company default in the client), `null` for the default.
+ */
+export const userPreferences = pgTable(
+  "user_preferences",
+  {
+    userId: uuid("user_id")
+      .primaryKey()
+      .references(() => users.id, { onDelete: "cascade" }),
+    audience: text("audience", { enum: AUDIENCES }),
+    locale: text("locale", { enum: UI_LOCALES }),
+    theme: text("theme", { enum: THEME_PREFERENCES }),
+    mailReview: boolean("mail_review"),
+    mailActivity: boolean("mail_activity"),
+    colourProfile: text("colour_profile"),
+    updatedAt: timestamptz("updated_at").notNull().defaultNow(),
+  },
+  (table) => [
+    check(
+      "user_preferences_audience_check",
+      sql`${table.audience} is null or ${table.audience} in (${sqlList(AUDIENCES)})`,
+    ),
+    check(
+      "user_preferences_locale_check",
+      sql`${table.locale} is null or ${table.locale} in (${sqlList(UI_LOCALES)})`,
+    ),
+    check(
+      "user_preferences_theme_check",
+      sql`${table.theme} is null or ${table.theme} in (${sqlList(THEME_PREFERENCES)})`,
+    ),
+  ],
+);
+
+/**
+ * The colour profiles of „Einfärben nach“ (ADR-0039, `routes/colour-profiles.ts`): app settings,
+ * presentation only (invariant 1), never a permission. `colours` maps property key → value →
+ * palette colour (`PALETTE_COLOURS`); a value left out keeps its Standard look. The built-in
+ * „Standard“ has no row. At most one row is the company default (`is_default`); none means
+ * „Standard“. Names are unique without case.
+ */
+export const colourProfiles = pgTable(
+  "colour_profiles",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    name: text("name").notNull(),
+    colours: jsonb("colours").$type<ProfileColours>().notNull().default({}),
+    isDefault: boolean("is_default").notNull().default(false),
+    createdAt: timestamptz("created_at").notNull().defaultNow(),
+    updatedAt: timestamptz("updated_at").notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("colour_profiles_name_unique").on(sql`lower(${table.name})`),
+    uniqueIndex("colour_profiles_one_default").on(table.isDefault).where(sql`${table.isDefault}`),
+  ],
+);
+
+/**
+ * Compile cache (model/compile-cache.ts): the engine's `CompileResult` per commit SHA and engine
+ * version. Derived from git, so it may be truncated at any time. `json`, not `jsonb`: `jsonb`
+ * reorders object keys, and the pipeline's output order is part of its determinism.
+ */
+export const compiledModels = pgTable(
+  "compiled_models",
+  {
+    commitSha: text("commit_sha").notNull(),
+    engineVersion: text("engine_version").notNull(),
+    result: json("result").$type<CompileResult>().notNull(),
+    createdAt: timestamptz("created_at").notNull().defaultNow(),
+    /**
+     * The last read of the row, written at most once a day per row: the prune's age rule
+     * counts from it, so an old commit that is still opened stays. Migration
+     * `0029_compiled_models_last_used` set it to `created_at` for the rows before it.
+     */
+    lastUsedAt: timestamptz("last_used_at").notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.commitSha, table.engineVersion] }),
+    // The prune's `keepNewest` (newest `created_at` first) and its age rule.
+    index("compiled_models_engine_version_created_at_idx").on(table.engineVersion, table.createdAt),
+    index("compiled_models_engine_version_last_used_at_idx").on(
+      table.engineVersion,
+      table.lastUsedAt,
+    ),
+  ],
+);
+
+/**
+ * Event types stored in `proposal_events`: the timeline's (`PROPOSAL_EVENT_TYPES`) and
+ * `close_intent`, which a close (merge, decline, withdraw) records before it writes git, so the
+ * startup reconcile can finish it after a crash (ADR-0023). Close intents are not part of the
+ * timeline.
+ */
+export const STORED_PROPOSAL_EVENT_TYPES = [...PROPOSAL_EVENT_TYPES, "close_intent"] as const;
+
+export type StoredProposalEventType = (typeof STORED_PROPOSAL_EVENT_TYPES)[number];
+
+/**
+ * Change proposals (ADR-0023): the metadata of `proposal/*` branches. Git holds the content and
+ * the heads; `head_commit` is a cache, and the branch (or, closed, `refs/archive/proposal/<n>`)
+ * wins. `departments` are department ids (the API sends org keys).
+ */
+export const proposals = pgTable(
+  "proposals",
+  {
+    /**
+     * `#<n>`: from the identity (`nextval`, then inserted), never reused; numbers git already
+     * knows are skipped.
+     */
+    number: bigint("number", { mode: "number" }).primaryKey().generatedByDefaultAsIdentity(),
+    title: text("title").notNull(),
+    description: text("description").notNull().default(""),
+    status: text("status", { enum: PROPOSAL_STATUSES }).notNull().default("open"),
+    /** `changes_requested` while an Expert's 'Rückfrage' is open; `null` otherwise. */
+    reviewState: text("review_state", { enum: PROPOSAL_REVIEW_STATES }),
+    /** `main` or `scenario/<slug>`, fixed at creation. */
+    targetRef: text("target_ref").notNull(),
+    /** The branch: `proposal/<n>`, or `proposal/<slug>` for one registered from a git push. */
+    ref: text("ref").notNull().unique("proposals_ref_key"),
+    /** The target head it was created on or last refreshed onto. */
+    baseCommit: text("base_commit").notNull(),
+    /** The last head the app wrote or saw. */
+    headCommit: text("head_commit").notNull(),
+    origin: text("origin", { enum: PROPOSAL_ORIGINS }).notNull(),
+    /** What the origin refers to, e.g. the interview; `null` if nothing. */
+    originRef: text("origin_ref"),
+    /**
+     * The scenario a proposal of origin `scenario` was made from (`scenario/<slug>`, ADR-0023
+     * update 2026-11-12), and its head then (`sourceHead`), where `proposal/<n>` started; both
+     * `null` for every other proposal. Not `originRef`, which scopes grant-only readers.
+     */
+    sourceRef: text("source_ref"),
+    sourceHead: text("source_head"),
+    /**
+     * Department ids whose files the proposal changes, and those its stored `setMaintainedBy`
+     * operations name while it changes a catalog file (`proposalScope`); sorted.
+     */
+    departments: text("departments").array().notNull().default(sql`'{}'::text[]`),
+    /** It changes a file under `catalog/`. */
+    touchesCatalog: boolean("touches_catalog").notNull().default(false),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => users.id),
+    createdAt: timestamptz("created_at").notNull().defaultNow(),
+    updatedAt: timestamptz("updated_at").notNull().defaultNow(),
+    mergedAt: timestamptz("merged_at"),
+    mergedBy: uuid("merged_by").references(() => users.id),
+    /** The merge commit on the target. */
+    mergeCommit: text("merge_commit"),
+    closedAt: timestamptz("closed_at"),
+    /** Who declined or withdrew it; `null` after a reconcile. */
+    closedBy: uuid("closed_by").references(() => users.id),
+    /** A decline's reason. */
+    closeReason: text("close_reason"),
+    /**
+     * The texts an admin redacted (`PROPOSAL_REDACTABLE_FIELDS`, in that order): they hold
+     * `PROPOSAL_REDACTED_TEXT`, and so does the `reason` of the proposal's events.
+     */
+    redactedFields: text("redacted_fields", { enum: PROPOSAL_REDACTABLE_FIELDS })
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+  },
+  (table) => [
+    index("proposals_status_idx").on(table.status, table.number),
+    index("proposals_target_ref_idx").on(table.targetRef),
+    index("proposals_created_by_idx").on(table.createdBy),
+    check("proposals_status_check", sql`${table.status} in (${sqlList(PROPOSAL_STATUSES)})`),
+    check(
+      "proposals_review_state_check",
+      sql`${table.reviewState} is null or ${table.reviewState} in (${sqlList(PROPOSAL_REVIEW_STATES)})`,
+    ),
+    check("proposals_origin_check", sql`${table.origin} in (${sqlList(PROPOSAL_ORIGINS)})`),
+    index("proposals_source_ref_idx").on(table.sourceRef),
+    check(
+      "proposals_source_check",
+      sql`(${table.sourceRef} is null) = (${table.sourceHead} is null)`,
+    ),
+  ],
+);
+
+/**
+ * The timeline of a proposal (`ProposalEvent` of the API) plus close intents. `data` holds the
+ * type's fields (commit, origin, reason, …).
+ */
+export const proposalEvents = pgTable(
+  "proposal_events",
+  {
+    id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    number: bigint("number", { mode: "number" })
+      .notNull()
+      .references(() => proposals.number, { onDelete: "cascade" }),
+    type: text("type", { enum: STORED_PROPOSAL_EVENT_TYPES }).notNull(),
+    at: timestamptz("at").notNull().defaultNow(),
+    /** Who did it; `null` for the startup reconcile. */
+    actor: uuid("actor").references(() => users.id),
+    data: json("data").$type<Record<string, unknown>>().notNull().default({}),
+  },
+  (table) => [
+    index("proposal_events_number_idx").on(table.number, table.id),
+    check(
+      "proposal_events_type_check",
+      sql`${table.type} in (${sqlList(STORED_PROPOSAL_EVENT_TYPES)})`,
+    ),
+  ],
+);
+
+/**
+ * Comments on proposals (ADR-0023): one thread per proposal, oldest first by `id`. Plain text,
+ * never rendered as HTML and never logged. `element_key` anchors a comment to an element
+ * (`element:erp.pps`); the column is generic, so comments on any element can follow later
+ * without a migration. A deleted comment keeps its place (soft delete): `deleted_at` and
+ * `deleted_by` are set and its text is emptied.
+ */
+export const proposalComments = pgTable(
+  "proposal_comments",
+  {
+    /** The API's `CommentId` is its decimal text. */
+    id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    number: bigint("number", { mode: "number" })
+      .notNull()
+      .references(() => proposals.number, { onDelete: "cascade" }),
+    /** The element the comment points at; `null` for the thread as a whole. */
+    elementKey: text("element_key"),
+    body: text("body").notNull(),
+    author: uuid("author")
+      .notNull()
+      .references(() => users.id),
+    /** An Expert's or admin's 'Rückfrage': it set the review state `changes_requested`. */
+    requestsChanges: boolean("requests_changes").notNull().default(false),
+    createdAt: timestamptz("created_at").notNull().defaultNow(),
+    editedAt: timestamptz("edited_at"),
+    deletedAt: timestamptz("deleted_at"),
+    /** The author or an admin. */
+    deletedBy: uuid("deleted_by").references(() => users.id),
+  },
+  (table) => [index("proposal_comments_number_idx").on(table.number, table.id)],
+);
+
+/**
+ * Read markers (ADR-0023 "notifications are in-app only"): per proposal and user, the newest
+ * `proposal_events` id the user saw when they last opened the proposal's detail. A proposal is
+ * unread for a user while its timeline has a newer event by someone else (or by nobody: the
+ * startup reconcile). Event ids, not times: the identity orders events without a clock.
+ */
+export const proposalReads = pgTable(
+  "proposal_reads",
+  {
+    number: bigint("number", { mode: "number" })
+      .notNull()
+      .references(() => proposals.number, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** The newest event id of the detail the user last read; only ever moves forward. */
+    lastEventId: bigint("last_event_id", { mode: "number" }).notNull(),
+    readAt: timestamptz("read_at").notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.number, table.userId] })],
+);
+
+/**
+ * The edit operations behind a proposal's commit (ADR-0022 "Operation-sourced proposals"): one row
+ * per commit made from operations (a form's "Vorschlag senden", the interview), with the
+ * operations as sent, their summaries (`{ op, params }`) and the paths of the generated files
+ * that came with them (`extraChanges`; their content lives only in the commit). App data that
+ * explains a proposal; the branch content stays the truth. `json`, not `jsonb`, so the stored
+ * operations and summaries keep their key order.
+ */
+export const proposalOperations = pgTable(
+  "proposal_operations",
+  {
+    id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    number: bigint("number", { mode: "number" })
+      .notNull()
+      .references(() => proposals.number, { onDelete: "cascade" }),
+    /** The proposal commit the operations were planned into. */
+    commit: text("commit").notNull(),
+    /** The `EditOperation`s, in request order. */
+    operations: json("operations").$type<readonly InterviewOperation[]>().notNull(),
+    /** One `OperationSummary` per operation, in the same order. */
+    summaries: json("summaries").$type<readonly OperationSummary[]>().notNull(),
+    /** The `extraChanges` paths (written and deleted), sorted. */
+    extraPaths: text("extra_paths").array().notNull().default(sql`'{}'::text[]`),
+    createdAt: timestamptz("created_at").notNull().defaultNow(),
+  },
+  (table) => [index("proposal_operations_number_idx").on(table.number, table.id)],
+);
+
+/**
+ * What a proposal with a commit of files changes, for its row in the lists: the first
+ * lines of the model diff from its base to `commit` (`summarizeDiff` of `@c4visual/model`, at most
+ * `PROPOSAL_LIST_SUMMARIES_MAX`) and how many lines the diff has (0: it changes no element and
+ * no value scale; a changed scale is a line, a row stored by an older version keeps its count). One
+ * row per proposal, written with the commit and replaced by the next one, so a list reads it
+ * without a compile. Derived from the branch content; a proposal made of operations only has
+ * none (its row reads `proposal_operations`). `json`, as the operation summaries.
+ */
+export const proposalChangeSummaries = pgTable("proposal_change_summaries", {
+  number: bigint("number", { mode: "number" })
+    .primaryKey()
+    .references(() => proposals.number, { onDelete: "cascade" }),
+  /** The proposal head the summary was computed for. */
+  commit: text("commit").notNull(),
+  summaries: json("summaries").$type<readonly DiffSummary[]>().notNull(),
+  count: integer("count").notNull(),
+  updatedAt: timestamptz("updated_at").notNull().defaultNow(),
+});
+
+/**
+ * The audit log (ADR-0021 "One audit port", `audit/store.ts`): one row per ref update, token
+ * create or revoke, role-mapping change, proposal redaction and admin comment delete, for admins. App data, not derived from git: a ref
+ * update says who wrote it through which channel, which git history does not. Rows older than
+ * `C4V_AUDIT_RETENTION_DAYS` are deleted. No IP addresses. `actor_id` and the owner in `details`
+ * have no foreign key: an event outlives its user ("deleted user").
+ */
+export const auditEvents = pgTable(
+  "audit_events",
+  {
+    /** Increases in recording order: the log's order and its cursor. */
+    id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    at: timestamptz("at").notNull().defaultNow(),
+    type: text("type", { enum: AUDIT_EVENT_TYPES }).notNull(),
+    /** The acting user; `null` for the server itself (startup). */
+    actorId: uuid("actor_id"),
+    /** The API token the actor used; `null` for a session. */
+    tokenId: uuid("token_id"),
+    /** That token's name when the event was recorded. */
+    tokenName: text("token_name"),
+    /** `rest`, `mcp`, `git` or `interview`; `null` for the server itself. */
+    transport: text("transport", { enum: AUDIT_TRANSPORTS }),
+    /** The ref update's origin (`ORIGINS`); `null` for other types. */
+    origin: text("origin", { enum: ORIGINS }),
+    /** The ref update's short ref name. */
+    ref: text("ref"),
+    /** The commit before (`null`: created) and after (`null`: deleted) a ref update. */
+    oldCommit: text("old_commit"),
+    newCommit: text("new_commit"),
+    /**
+     * The type's fields: a ref update's `paths` (at most `AUDIT_MAX_PATHS`, sorted), `pathCount`
+     * and `proposal`; a token event's `tokenId`, `name`, `ownerId` (and `scopes`, `expiresAt` on
+     * create); a role-mapping event's `mappingId`, `group`, `role`, `department`; a
+     * role-assignment event's `assignmentId`, `ownerId` (the user it is for), `role`,
+     * `department`; a redaction's `proposal`, `fields` and the proposal's `status`, never the text;
+     * a sessions end's `ownerId` (whose sessions) and `count`; a comment delete's `proposal`,
+     * `comment` (its id) and the proposal's `status`, never the text; a sign-in's `method` and
+     * `count` (`login`: 1; `login-failed`: the failed attempts of a minute), never a user name
+     * tried or an address; a local account event has
+     * `ownerId` (the account user), `username` and `action`, never a password.
+     */
+    details: jsonb("details").$type<Record<string, unknown>>().notNull().default({}),
+  },
+  (table) => [
+    index("audit_events_at_idx").on(table.at),
+    index("audit_events_actor_idx").on(table.actorId, table.id),
+    index("audit_events_ref_idx").on(table.ref, table.id),
+    index("audit_events_type_idx").on(table.type, table.id),
+    check("audit_events_type_check", sql`${table.type} in (${sqlList(AUDIT_EVENT_TYPES)})`),
+    check(
+      "audit_events_transport_check",
+      sql`${table.transport} is null or ${table.transport} in (${sqlList(AUDIT_TRANSPORTS)})`,
+    ),
+    check(
+      "audit_events_origin_check",
+      sql`${table.origin} is null or ${table.origin} in (${sqlList(ORIGINS)})`,
+    ),
+  ],
+);
+
+/**
+ * The commits the app wrote itself (`model/app-commits.ts`): one row per commit of a
+ * content write through an app origin, recorded with the commit (`ModelService`), whose
+ * `C4visual-Renamed-Key` and `C4visual-Moved-Path` trailers the compare and the review of a
+ * scenario's proposal read as the app's (ADR-0021, ADR-0024). Names no person and is kept outside
+ * the audit retention, so a rename stays one change after its audit event is pruned. Migration
+ * 0030 filled it from the audit log's content writes.
+ */
+export const appCommits = pgTable("app_commits", {
+  commit: text("commit").primaryKey(),
+  /**
+   * Planned from edit operations: a guided-form, review-queue or import save straight
+   * onto `main` or a scenario. `false` once any write of the commit was a client's change set.
+   */
+  planned: boolean("planned").notNull(),
+});
+
+/** Nonsecret installation policy only. Architecture remains in git; provider keys never enter DB. */
+export const aiSettings = pgTable(
+  "ai_settings",
+  {
+    id: integer("id").primaryKey(),
+    settings: jsonb("settings").$type<AiSettings>().notNull(),
+  },
+  (table) => [check("ai_settings_singleton", sql`${table.id} = 1`)],
+);
+/** UTC accounting months; the budget ledger atomically reserves and settles the counters. */
+export const aiMonthlyUsage = pgTable(
+  "ai_monthly_usage",
+  {
+    month: text("month").primaryKey(),
+    consumedTokens: bigint("consumed_tokens", { mode: "number" }).notNull().default(0),
+    reservedTokens: bigint("reserved_tokens", { mode: "number" }).notNull().default(0),
+  },
+  (table) => [
+    check("ai_monthly_usage_month", sql`${table.month} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`),
+    check("ai_monthly_usage_consumed", sql`${table.consumedTokens} between 0 and 9007199254740991`),
+    check("ai_monthly_usage_reserved", sql`${table.reservedTokens} between 0 and 9007199254740991`),
+  ],
+);
+
+/**
+ * Internal stable interview accounting ids, bound to the trusted session UUID, not an authorization
+ * grant.
+ */
+export const aiInterviewUsage = pgTable(
+  "ai_interview_usage",
+  {
+    interviewId: uuid("interview_id").primaryKey(),
+    consumedTokens: bigint("consumed_tokens", { mode: "number" }).notNull().default(0),
+    reservedTokens: bigint("reserved_tokens", { mode: "number" }).notNull().default(0),
+  },
+  (table) => [
+    check(
+      "ai_interview_usage_consumed",
+      sql`${table.consumedTokens} between 0 and 9007199254740991`,
+    ),
+    check(
+      "ai_interview_usage_reserved",
+      sql`${table.reservedTokens} between 0 and 9007199254740991`,
+    ),
+  ],
+);
+/** Immutable request identity/policy and durable accounting, never prompts, transcripts, credentials or prices. */
+export const aiBudgetCalls = pgTable(
+  "ai_budget_calls",
+  {
+    id: uuid("id").primaryKey(),
+    interviewId: uuid("interview_id")
+      .notNull()
+      .references(() => aiInterviewUsage.interviewId),
+    month: text("month")
+      .notNull()
+      .references(() => aiMonthlyUsage.month),
+    model: text("model").notNull(),
+    requestHash: text("request_hash").notNull(),
+    estimatedInputTokens: bigint("estimated_input_tokens", { mode: "number" }).notNull(),
+    maximumOutputTokens: integer("maximum_output_tokens").notNull(),
+    reservedTokens: bigint("reserved_tokens", { mode: "number" }).notNull(),
+    interviewLimit: bigint("interview_limit", { mode: "number" }).notNull(),
+    monthlyLimit: bigint("monthly_limit", { mode: "number" }).notNull(),
+    state: text("state", { enum: ["reserved", "unknown", "settled"] })
+      .notNull()
+      .default("reserved"),
+    chargedTokens: bigint("charged_tokens", { mode: "number" }).notNull().default(0),
+    overshootTokens: bigint("overshoot_tokens", { mode: "number" }).notNull().default(0),
+    actualUsage: jsonb("actual_usage").$type<KnownBudgetUsage>(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    index("ai_budget_calls_expiry").on(table.state, table.expiresAt),
+    check("ai_budget_calls_state", sql`${table.state} in ('reserved', 'unknown', 'settled')`),
+    check("ai_budget_calls_hash", sql`${table.requestHash} ~ '^[0-9a-f]{64}$'`),
+    check(
+      "ai_budget_calls_numbers",
+      sql`${table.estimatedInputTokens} >= 0 and ${table.maximumOutputTokens} > 0 and ${table.reservedTokens} between 1 and 9007199254740991 and ${table.chargedTokens} between 0 and 9007199254740991 and ${table.overshootTokens} between 0 and 9007199254740991`,
+    ),
+    check("ai_budget_calls_deadline", sql`${table.expiresAt} > ${table.createdAt}`),
+  ],
+);
+
+/**
+ * Invitation/lifecycle identity only. Session draft and transcript persistence live in the session
+ * tables.
+ */
+export const interviews = pgTable(
+  "interviews",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    department: text("department").notNull(),
+    invitedBy: uuid("invited_by").references(() => users.id, { onDelete: "set null" }),
+    status: text("status", { enum: INTERVIEW_STATUSES }).notNull().default("invited"),
+    createdAt: timestamptz("created_at").notNull().defaultNow(),
+    updatedAt: timestamptz("updated_at").notNull().defaultNow(),
+    expiresAt: timestamptz("expires_at").notNull(),
+    /**
+     * The participant agreed, beside the data notice, to a mail about a Rückfrage on the
+     * interview's proposal (ADR-0036). Default off: without it an interview's proposal sends its
+     * author no mail.
+     */
+    mailNotifications: boolean("mail_notifications").notNull().default(false),
+    /**
+     * The inviter's focus (ADR-0017, update 2026-11-17): areas in `INTERVIEW_FOCUS_AREAS` order
+     * (empty: none) and a note (`null`: none). Guidance for the interviewer, never a fact.
+     */
+    focusAreas: text("focus_areas", { enum: INTERVIEW_FOCUS_AREAS })
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    focusNote: text("focus_note"),
+  },
+  (table) => [
+    check("interviews_status_check", sql`${table.status} in (${sqlList(INTERVIEW_STATUSES)})`),
+    check(
+      "interviews_focus_areas_check",
+      sql`${table.focusAreas} <@ array[${sqlList(INTERVIEW_FOCUS_AREAS)}]::text[]`,
+    ),
+    check(
+      "interviews_focus_note_check",
+      sql`${table.focusNote} is null or char_length(${table.focusNote}) between 1 and ${sql.raw(String(INTERVIEW_FOCUS_NOTE_MAX))}`,
+    ),
+    check(
+      "interviews_department_check",
+      sql`${table.department} ~ '^[A-Za-z_][A-Za-z0-9_]{0,63}$'`,
+    ),
+    uniqueIndex("interviews_one_open_person_department")
+      .on(table.userId, table.department)
+      .where(sql`${table.status} in (${sqlList(OPEN_INTERVIEW_STATUSES)})`),
+    index("interviews_department_status_idx").on(table.department, table.status),
+    index("interviews_expiry_idx").on(table.expiresAt),
+  ],
+);
+
+/**
+ * The interview's project briefing (ADR-0017, update 2026-11-16): one row per saved version, the
+ * newest is the current one (none: no briefing). `department_notes` maps department ids (not org
+ * keys) to their note. Admin-written guidance for the interviewer, never architecture facts; the
+ * newest `INTERVIEW_BRIEFING_VERSIONS_KEPT` are kept. `actor_id` has no foreign key: a version
+ * outlives its admin, as an audit event does.
+ */
+export const interviewBriefingVersions = pgTable(
+  "interview_briefing_versions",
+  {
+    version: bigint("version", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    at: timestamptz("at").notNull().defaultNow(),
+    actorId: uuid("actor_id"),
+    action: text("action", { enum: INTERVIEW_BRIEFING_ACTIONS }).notNull(),
+    restoredFrom: bigint("restored_from", { mode: "number" }),
+    briefing: text("briefing").notNull(),
+    departmentNotes: jsonb("department_notes").$type<Record<string, string>>().notNull(),
+  },
+  (table) => [
+    check(
+      "interview_briefing_versions_action_check",
+      sql`${table.action} in (${sqlList(INTERVIEW_BRIEFING_ACTIONS)})`,
+    ),
+    check(
+      "interview_briefing_versions_size_check",
+      sql`octet_length(${table.briefing}) <= ${sql.raw(String(INTERVIEW_BRIEFING_MAX_BYTES))}`,
+    ),
+  ],
+);
+
+/** Durable ownership and pending content. Pruning clears content, not accounting or identity. */
+export const interviewSessions = pgTable(
+  "interview_sessions",
+  {
+    interviewId: uuid("interview_id")
+      .primaryKey()
+      .references(() => interviews.id, { onDelete: "cascade" }),
+    firstStartedAt: timestamptz("first_started_at").notNull(),
+    lastParticipantActivityAt: timestamptz("last_participant_activity_at").notNull(),
+    deadlineKind: text("deadline_kind", { enum: ["idle", "absolute"] }).notNull(),
+    terminalAt: timestamptz("terminal_at"),
+    contentPrunedAt: timestamptz("content_pruned_at"),
+    noticeVersion: text("notice_version").notNull(),
+    noticeAcceptedAt: timestamptz("notice_accepted_at").notNull(),
+    originalBaseCommit: text("original_base_commit"),
+    acceptedBaseCommit: text("accepted_base_commit"),
+    candidateMainCommit: text("candidate_main_commit"),
+    revision: bigint("revision", { mode: "number" }).notNull().default(0),
+    generation: bigint("generation", { mode: "number" }).notNull().default(0),
+    leaseHash: text("lease_hash"),
+    leaseExpiresAt: timestamptz("lease_expires_at"),
+    activeTurnId: uuid("active_turn_id"),
+    replanState: text("replan_state", { enum: SESSION_REPLAN_STATES }).notNull().default("ready"),
+    replanClaimId: uuid("replan_claim_id"),
+    needsReconfirmation: boolean("needs_reconfirmation").notNull().default(false),
+    replanIssues: jsonb("replan_issues")
+      .$type<readonly InterviewSessionOpenPoint[]>()
+      .notNull()
+      .default([]),
+    content: jsonb("content").$type<InterviewSessionContent>().notNull(),
+    /** Server-owned prepared/confirmed version; no provider/transcript history is copied here. */
+    confirmation: jsonb("confirmation").$type<InterviewConfirmationSnapshot>(),
+    /**
+     * Durable successful association is completed by the submission coordinator; branch deletion
+     * is not closure.
+     */
+    proposalNumber: bigint("proposal_number", { mode: "number" }),
+    /** Separately revocable post-submit conversation access; keeps the submission receipt/status. */
+    proposalAccessRevokedAt: timestamptz("proposal_access_revoked_at"),
+  },
+  (table) => [
+    check("interview_sessions_deadline_kind", sql`${table.deadlineKind} in ('idle', 'absolute')`),
+    check("interview_sessions_generation", sql`${table.generation} between 0 and 9007199254740991`),
+    check("interview_sessions_revision", sql`${table.revision} between 0 and 9007199254740991`),
+    check(
+      "interview_sessions_replan_state",
+      sql`${table.replanState} in (${sqlList(SESSION_REPLAN_STATES)})`,
+    ),
+    check(
+      "interview_sessions_lease_pair",
+      sql`(${table.leaseHash} is null) = (${table.leaseExpiresAt} is null)`,
+    ),
+    check(
+      "interview_sessions_lease_hash",
+      sql`${table.leaseHash} is null or ${table.leaseHash} ~ '^[0-9a-f]{64}$'`,
+    ),
+  ],
+);
+
+/** Enduring submission identity. Completed attempts retain uniqueness after proposal closure.
+ * Sensitive intent may be pruned with the session; immutable hashes/receipt are retained. */
+export const interviewSubmissionAttempts = pgTable(
+  "interview_submission_attempts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    interviewId: uuid("interview_id")
+      .notNull()
+      .references(() => interviewSessions.interviewId, { onDelete: "cascade" }),
+    confirmationId: uuid("confirmation_id").notNull(),
+    revision: bigint("revision", { mode: "number" }).notNull(),
+    generation: bigint("generation", { mode: "number" }).notNull(),
+    confirmationHash: text("confirmation_hash").notNull(),
+    baseCommit: text("base_commit").notNull(),
+    planHash: text("plan_hash").notNull(),
+    resultHash: text("result_hash").notNull(),
+    contentHash: text("content_hash").notNull(),
+    intent: jsonb("intent").$type<InterviewSubmissionIntent>(),
+    state: text("state", { enum: INTERVIEW_SUBMISSION_STATES }).notNull().default("pending"),
+    /** Reserved before the proposal row/branch exists; deliberately not a FK to a partial row. */
+    proposalNumber: bigint("proposal_number", { mode: "number" }),
+    proposalCommit: text("proposal_commit"),
+    createdAt: timestamptz("created_at").notNull(),
+    updatedAt: timestamptz("updated_at").notNull(),
+    completedAt: timestamptz("completed_at"),
+    /** Separate from participant generation: short cross-process recovery execution claim. */
+    executionVersion: bigint("execution_version", { mode: "number" }).notNull().default(0),
+    executionTokenHash: text("execution_token_hash"),
+    executionExpiresAt: timestamptz("execution_expires_at"),
+  },
+  (table) => [
+    unique("interview_submission_confirmation").on(table.interviewId, table.confirmationId),
+    unique("interview_submission_proposal_number").on(table.proposalNumber),
+    uniqueIndex("interview_submission_one_live_or_completed")
+      .on(table.interviewId)
+      .where(sql`${table.state} in ('pending','completed','quarantined')`),
+    check(
+      "interview_submission_state",
+      sql`${table.state} in (${sqlList(INTERVIEW_SUBMISSION_STATES)})`,
+    ),
+    check("interview_submission_revision", sql`${table.revision} between 0 and 9007199254740991`),
+    check(
+      "interview_submission_generation",
+      sql`${table.generation} between 0 and 9007199254740991`,
+    ),
+    check(
+      "interview_submission_hashes",
+      sql`${table.confirmationHash} ~ '^[0-9a-f]{64}$' and ${table.planHash} ~ '^[0-9a-f]{64}$' and ${table.resultHash} ~ '^[0-9a-f]{64}$' and ${table.contentHash} ~ '^[0-9a-f]{64}$'`,
+    ),
+    check(
+      "interview_submission_execution",
+      sql`(${table.executionTokenHash} is null) = (${table.executionExpiresAt} is null) and (${table.executionTokenHash} is null or ${table.executionTokenHash} ~ '^[0-9a-f]{64}$') and ${table.executionVersion} between 0 and 9007199254740991`,
+    ),
+    check(
+      "interview_submission_pending_intent",
+      sql`${table.state} <> 'pending' or ${table.intent} is not null`,
+    ),
+    check(
+      "interview_submission_completed_receipt",
+      sql`${table.state} <> 'completed' or (${table.proposalNumber} is not null and ${table.proposalCommit} is not null and ${table.completedAt} is not null)`,
+    ),
+  ],
+);
+
+/** Hash-bound architecture evidence for the actual proposal; no transcript or provider messages. */
+export const interviewProposalEvidence = pgTable("interview_proposal_evidence", {
+  attemptId: uuid("attempt_id")
+    .primaryKey()
+    .references(() => interviewSubmissionAttempts.id),
+  proposalNumber: bigint("proposal_number", { mode: "number" })
+    .notNull()
+    .unique()
+    .references(() => proposals.number),
+  commit: text("commit").notNull(),
+  evidence: jsonb("evidence").$type<InterviewProposalEvidenceRecord>().notNull(),
+  createdAt: timestamptz("created_at").notNull(),
+});
+
+/** Enduring turn request identity prevents retry from silently launching a second model turn. */
+export const interviewTurns = pgTable(
+  "interview_turns",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    interviewId: uuid("interview_id")
+      .notNull()
+      .references(() => interviewSessions.interviewId, { onDelete: "cascade" }),
+    requestId: uuid("request_id").notNull(),
+    inputHash: text("input_hash").notNull(),
+    generation: bigint("generation", { mode: "number" }).notNull(),
+    revision: bigint("revision", { mode: "number" }).notNull(),
+    status: text("status", { enum: SESSION_TURN_STATES }).notNull().default("claimed"),
+    /** The original stop of a failed turn that a repeated request id answers with. */
+    stopReason: text("stop_reason", { enum: SESSION_TURN_STOP_REASONS }),
+    createdAt: timestamptz("created_at").notNull(),
+    finishedAt: timestamptz("finished_at"),
+  },
+  (table) => [
+    unique("interview_turns_request_key").on(table.interviewId, table.requestId),
+    check("interview_turns_state", sql`${table.status} in (${sqlList(SESSION_TURN_STATES)})`),
+    check(
+      "interview_turns_stop_reason",
+      sql`${table.stopReason} is null or (${table.status} = 'failed' and ${table.stopReason} in (${sqlList(SESSION_TURN_STOP_REASONS)}))`,
+    ),
+    check("interview_turns_hash", sql`${table.inputHash} ~ '^[0-9a-f]{64}$'`),
+    check("interview_turns_generation", sql`${table.generation} between 0 and 9007199254740991`),
+    check("interview_turns_revision", sql`${table.revision} between 0 and 9007199254740991`),
+  ],
+);
+
+/**
+ * The notification outbox (ADR-0036): one row per notification of one person about one proposal.
+ * `mail/mail-service.ts` writes a row for each recipient of a `proposal_events` row, sends the
+ * rows of one person and proposal as one mail once the oldest is 10 minutes old and the last mail
+ * to them about it is too, retries a failed delivery with backoff and drops a row 24 hours after
+ * it was due. A sent row stays (`sent_at`) for a day as the mark of that last mail, then goes.
+ * App data (invariant 1): no address, no text; gone with the user or the proposal.
+ */
+export const mailOutbox = pgTable(
+  "mail_outbox",
+  {
+    id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    /** The recipient. */
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    proposal: bigint("proposal", { mode: "number" })
+      .notNull()
+      .references(() => proposals.number, { onDelete: "cascade" }),
+    kind: text("kind", { enum: MAIL_KINDS }).notNull(),
+    /** Who did it; `null` once that user is gone. Never the recipient. */
+    actor: uuid("actor").references(() => users.id, { onDelete: "set null" }),
+    /** The comment a `commented`, `changes-requested` or `author-replied` row is about. */
+    comment: bigint("comment", { mode: "number" }).references(() => proposalComments.id, {
+      onDelete: "cascade",
+    }),
+    createdAt: timestamptz("created_at").notNull().defaultNow(),
+    /** Failed deliveries so far. */
+    attempts: integer("attempts").notNull().default(0),
+    /** Not before this: a running delivery's claim, or the backoff after a failure. */
+    nextAttemptAt: timestamptz("next_attempt_at"),
+    /** When its mail was handed to the SMTP server; `null` while it waits. */
+    sentAt: timestamptz("sent_at"),
+  },
+  (table) => [
+    index("mail_outbox_recipient_idx").on(table.userId, table.proposal, table.id),
+    index("mail_outbox_pending_idx").on(table.createdAt).where(sql`${table.sentAt} is null`),
+    check("mail_outbox_kind_check", sql`${table.kind} in (${sqlList(MAIL_KINDS)})`),
+  ],
+);
+
+/**
+ * How far the notifications read the proposals' timeline (ADR-0036): the newest
+ * `proposal_events` id whose recipients are in the outbox. One row, written with those outbox
+ * rows in one transaction, so no event is queued twice. Absent until mail first runs: it then
+ * starts at the newest event, so nothing from before is mailed.
+ */
+export const mailCursor = pgTable(
+  "mail_cursor",
+  {
+    id: boolean("id").primaryKey().default(true),
+    lastEventId: bigint("last_event_id", { mode: "number" }).notNull(),
+  },
+  (table) => [check("mail_cursor_one_row", sql`${table.id}`)],
+);

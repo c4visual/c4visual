@@ -1,0 +1,184 @@
+# Configuration
+
+<p class="lead">Every environment variable of C4visual, with its default and what it does.</p>
+
+C4visual reads its configuration from the environment at startup. With the reference
+`compose.yaml`, you write the variables into a file `.env` beside it; the
+[`.env.example`](../../.env.example) in the repository is the commented template. How to install:
+[Install and upgrade](../operate/install.md).
+
+## How the values work
+
+- **Empty is unset.** `C4V_LOG_LEVEL=` means the default applies.
+- **A restart applies a change:** `docker compose up -d` after editing `.env`.
+- **A wrong value stops the server** at startup, with a message that names the variable. It never
+  starts with a setting it could not read.
+- **Secrets** (passwords, `C4V_SESSION_SECRET`) contain no spaces or quotes. Generate one with
+  `openssl rand -base64 48 | tr -d '/+='`.
+- **`_FILE` variables** name a file *inside the container* that holds the secret, such as a
+  Docker secret you mount with a Compose override. Set the value or its file, never both.
+- **Keep `.env` private.** It holds secrets; git ignores it.
+
+## Required
+
+| Variable | What it is |
+|---|---|
+| `C4V_PUBLIC_URL` | The address users open, through your reverse proxy, without a path: `https://c4visual.example.com`. With `https`, the session cookie is `Secure`. The sign-in's redirect addresses, the MCP endpoint (`<C4V_PUBLIC_URL>/mcp`) and the links in mails start with it. |
+| `POSTGRES_PASSWORD` | The password of the PostgreSQL user `c4visual`, set when the database volume is created. Letters, digits, `-` and `_`. Changing it later needs `ALTER USER` in the database. |
+| `C4V_SESSION_SECRET` | Signs the session cookie: at least 32 characters. Changing it signs everyone out. |
+
+## Image and port
+
+| Variable | Default | What it does |
+|---|---|---|
+| `C4V_IMAGE` | `c4visual:local` | The image to run. The default is the one `docker compose build` builds from your checkout. |
+| `C4V_VERSION` | `dev` | The version the image reports: for a release, its version or tag. A build argument, not a runtime setting. |
+| `C4V_COMMIT` | – | The commit the image reports. Never in `.env`: the build command passes it, `docker compose build --build-arg C4V_COMMIT=$(git rev-parse HEAD)`. |
+| `C4V_BIND_ADDRESS` | `127.0.0.1` | The host address Docker publishes the server on. Keep `127.0.0.1` when the reverse proxy runs on the same host. |
+| `C4V_HTTP_PORT` | `3000` | The host port Docker publishes the server on. |
+
+## Logging and the reverse proxy
+
+| Variable | Default | What it does |
+|---|---|---|
+| `C4V_LOG_LEVEL` | `info` | `fatal`, `error`, `warn`, `info`, `debug`, `trace` or `silent`. |
+| `C4V_TRUST_PROXY` | empty | Your reverse proxy's addresses or CIDR ranges, comma-separated, as the container sees them. Only these may name the browser's address (`X-Forwarded-For`). The request log then shows the browser, and the local admin's sign-in limit counts per browser instead of for the whole install. |
+
+## Sessions, uploads and compiling
+
+| Variable | Default | What it does |
+|---|---|---|
+| `C4V_SESSION_TTL_HOURS` | `12` | How long a session lasts from sign-in, in hours (at most 720). |
+| `C4V_UPLOAD_MAX_MB` | `20` | The largest upload: the uncompressed size of its `.c4v`, `.bpmn` and `c4visual.json` files, in MB (1–1024). The reverse proxy must allow request bodies of twice this plus 1 MB. |
+| `C4V_UPLOAD_MAX_FILES` | `2000` | The most files or zip entries in one upload (1–100000). |
+| `C4V_COMPILE_WORKERS` | CPUs − 1, 1 to 4 | Worker threads that compile workspaces (1–32). Each keeps a compiler in memory. A `cpus:` limit of the container counts. |
+| `C4V_COMPILE_WORKER_MEMORY_MB` | none | Each compile worker's memory limit in MB (64–65536). A compile that needs more fails alone, instead of the whole server. Keep workers × limit below the container's memory. |
+| `C4V_COMPILE_CACHE_KEEP` | `100` | How many compiled versions the cache in PostgreSQL keeps (0–100000). Versions that branches and tags point to are always kept. |
+| `C4V_COMPILE_CACHE_MAX_AGE_DAYS` | `7` | Compiled versions younger than this are kept too (0–3650; `0`: no age rule). |
+
+## Git access and MCP sign-in
+
+| Variable | Default | What it does |
+|---|---|---|
+| `C4V_GIT_HTTP` | on | `false` turns off git clone and push at `<C4V_PUBLIC_URL>/git/c4visual.git`. |
+| `C4V_GIT_MAX_PUSH_MB` | `100` | The largest pack one push may send, in MB (1–10240). The reverse proxy must allow request bodies of this size on `/git`. |
+| `C4V_MCP_OAUTH` | on | `false` turns off sign-in with the company login for MCP clients; API tokens keep working. |
+
+More: [Git, VS Code and the mirror](../operate/git-and-mirror.md),
+[MCP sign-in](../operate/install.md#mcp-sign-in).
+
+## Audit log
+
+| Variable | Default | What it does |
+|---|---|---|
+| `C4V_AUDIT_RETENTION_DAYS` | `365` | Days the audit log keeps an event (0–3650; `0`: forever). Older events are deleted at startup and daily. Agree on it with your works council. |
+
+## Sign-in
+
+### Local admin
+
+The local admin is for the first setup and as break-glass access. Leave all three empty to turn it
+off.
+
+| Variable | Default | What it does |
+|---|---|---|
+| `C4V_ADMIN_USERNAME` | `admin` in `.env.example` | The local admin's user name. Changing or removing it ends the old admin's sessions at the next start. |
+| `C4V_ADMIN_PASSWORD_HASH` | empty | The password's hash (recommended): `docker compose run --rm --no-deps c4visual node hash-password.mjs` makes it. |
+| `C4V_ADMIN_PASSWORD` | empty | The password itself, at least 12 characters. Set this or the hash, not both. |
+
+### Local accounts
+
+| Variable | Default | What it does |
+|---|---|---|
+| `C4V_LOCAL_ACCOUNTS` | `auto` | Accounts admins create in the app for people without a company login. `auto`: on while no company login is configured. `true`: on, also beside it. `false`: off. |
+
+### Company login (OpenID Connect)
+
+Empty `C4V_OIDC_PROVIDER` turns the company login off. Step-by-step setup for Entra ID, Keycloak
+and AD FS: [Sign-in](../operate/sign-in.md#connect-the-identity-provider).
+
+| Variable | Default | What it does |
+|---|---|---|
+| `C4V_OIDC_PROVIDER` | empty | `entra-id` (Microsoft Entra ID) or `generic` (Keycloak, AD FS, any OpenID Connect provider). |
+| `C4V_OIDC_ENTRA_TENANT_ID` | – | `entra-id`: the directory (tenant) ID, a GUID. |
+| `C4V_OIDC_ISSUER` | – | `generic`: the issuer exactly as in its `/.well-known/openid-configuration`, `https` only. With `entra-id`, for a national cloud instead of the tenant ID. |
+| `C4V_OIDC_CLIENT_ID` | – | The client (application) ID. Required with a provider. |
+| `C4V_OIDC_CLIENT_SECRET` | empty | The client secret; empty for a public client. Entra ID secrets expire: renew them in time. |
+| `C4V_OIDC_REDIRECT_URL` | `<C4V_PUBLIC_URL>/api/v1/auth/oidc/callback` | The redirect address registered at the provider. |
+| `C4V_OIDC_POST_LOGOUT_REDIRECT_URL` | `<C4V_PUBLIC_URL>/login?signedOut=true` | Where the provider sends the browser after signing out. |
+| `C4V_OIDC_SCOPES` | `openid profile email` | Space- or comma-separated; must include `openid`. |
+| `C4V_OIDC_GROUPS_CLAIM` | `groups` | The claim with the user's groups or app roles, matched against the role mappings. A dotted path reaches a nested claim: `realm_access.roles` for Keycloak's realm roles. |
+| `NODE_EXTRA_CA_CERTS` | – | A PEM file inside the container with your company's CA, when the provider's or the mail server's certificate comes from it. See [an internal CA](../operate/sign-in.md#idp-with-an-internal-ca). |
+
+## AI assistant
+
+The interview assistant is off until an admin turns it on in the app. Before you set a key:
+[AI assistant](../operate/ai-assistant.md).
+
+| Variable | Default | What it does |
+|---|---|---|
+| `ANTHROPIC_API_KEY` | empty | The provider key. |
+| `ANTHROPIC_API_KEY_FILE` | empty | Or the file inside the container that holds it. Set one of the two. |
+| `C4V_AI_MODEL` | `claude-opus-5-5` | The model of a new install. Once an admin picks one in the app, their choice counts. |
+
+## Push mirror
+
+A copy of the company repository in your own git host, pushed after each change. It runs only
+with both a URL and a token. Read [Push mirror](../operate/git-and-mirror.md#push-mirror) first:
+whoever reads the mirror sees the whole architecture.
+
+| Variable | Default | What it does |
+|---|---|---|
+| `C4V_MIRROR_URL` | empty | The repository's `https` address, without a user name or password. |
+| `C4V_MIRROR_TOKEN` | empty | An access token with write access to that repository, force pushes allowed. |
+| `C4V_MIRROR_TOKEN_FILE` | empty | Or the file inside the container that holds it. |
+| `C4V_MIRROR_USERNAME` | `x-access-token` | The user name sent with the token; GitHub, GitLab and Azure DevOps accept the default. |
+| `C4V_MIRROR_CA_FILE` | the image's public CAs | A PEM file inside the container with the CA of your git host's certificate. |
+| `C4V_MIRROR_PROXY` | none | An outbound HTTP proxy for the mirror: `http://[user[:password]@]host[:port]`. `HTTPS_PROXY` and `NO_PROXY` are not used. |
+
+## Email notifications
+
+Off unless both the SMTP server and the sender are set. What is sent to whom: [Email
+notifications](../operate/email-notifications.md).
+
+| Variable | Default | What it does |
+|---|---|---|
+| `C4V_SMTP_URL` | empty | `smtp://[user:password@]host[:port]` (STARTTLS, port 587) or `smtps://…` (TLS, port 465). Percent-encode special characters. |
+| `C4V_SMTP_URL_FILE` | empty | Or the file inside the container that holds it. |
+| `C4V_MAIL_FROM` | empty | The sender: `C4visual <c4visual@example.com>`. Your SMTP server must be allowed to send for it. |
+
+## Company branding
+
+Each value is checked at startup. Details: [Customising](../operate/customization.md#company-branding).
+
+| Variable | Default | What it does |
+|---|---|---|
+| `C4V_BRAND_NAME` | none | The company name in the sidebar, the browser tab and on the sign-in page: one line, at most 80 characters. |
+| `C4V_BRAND_LOGO_FILE` | the C4visual mark | An SVG or PNG file inside the container, at most 200 KB. |
+| `C4V_BRAND_ACCENT` | the C4visual blue | The accent colour as `"#rrggbb"`, in quotes. It must reach a contrast of 4.5:1 against the light surfaces. |
+
+## Public demo
+
+Leave these empty in an install for your company. Details: [Public
+demo](../operate/public-demo.md).
+
+| Variable | Default | What it does |
+|---|---|---|
+| `C4V_PUBLIC_DEMO` | `false` | `true`: anyone who opens the address reads the demo company without signing in and changes nothing. Refuses to start together with a company login, a mirror, an AI key, mail, local accounts, git access or MCP sign-in. |
+| `C4V_PUBLIC_DEMO_ADMIN_LOGIN` | `false` | `true`: the local admin may sign in, to load the demo company. Empty it again afterwards. |
+| `C4V_PUBLIC_DEMO_NOINDEX` | `true` | `false`: search engines may index the demo. |
+
+## Set by the image
+
+`compose.yaml` and the image set these; keep them as they are.
+
+| Variable | Value in the image | What it is |
+|---|---|---|
+| `C4V_HOST` | `0.0.0.0` | The address the server listens on inside the container |
+| `C4V_PORT` | `3000` | The port the server listens on inside the container |
+| `C4V_REPO_PATH` | `/data/repo` | The company repository, on the `repo` volume |
+| `C4V_WEB_DIR` | `/app/web` | The web app's files |
+| `C4V_DEMO_DIR` | `/app/demo/demo-company-layer` | The demo company |
+| `DATABASE_URL` | the `postgres` service | The PostgreSQL connection, `postgres://…` |
+| `NODE_ENV` | `production` | Node's mode |
+| `C4V_QUICKSTART_LOGINS` | only in the quick start | The file the quick start writes its logins to ([Try it in 5 minutes](../getting-started/quick-start.md)) |

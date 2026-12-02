@@ -1,0 +1,14 @@
+# Normalize line endings to LF in the repo and working tree (main dev machine is Windows).
+* text=auto eol=lf
+
+*.c4v   text eol=lf diff
+*.bpmn  text eol=lf
+*.svg   text eol=lf
+
+# The git hook wrappers run under sh (also Git for Windows'): LF only, and executable in the index.
+apps/server/git-hooks/*  text eol=lf
+
+*.png   binary
+*.jpg   binary
+*.ico   binary
+*.woff2 binary

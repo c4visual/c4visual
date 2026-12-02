@@ -1,0 +1,8 @@
+// How data moves between systems.
+
+interface crm_erp_customers crm -> erp "Customer master data" {
+  protocol rest
+  format json
+  trigger event
+  carries customer
+}

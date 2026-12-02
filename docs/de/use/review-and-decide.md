@@ -1,0 +1,332 @@
+# Prüfen und entscheiden (Experten)
+
+<p class="lead">Für Experten und Admins: die Änderungen eines Vorschlags im Modell lesen, zurückfragen, ihn aktualisieren und übernehmen oder ablehnen; die lokalen Werkzeuge der Fachbereiche übernehmen oder zuordnen; die Vorschläge aus einem Interview bearbeiten.</p>
+
+Jede Änderung eines Key-Users und jede Änderung, die ein Experte als Vorschlag speichert, wartet auf
+der Seite **Prüfung**, bis ein Experte sie übernimmt oder ablehnt. `main` bleibt bis dahin
+unverändert.
+
+## Bevor Sie beginnen
+
+| | |
+|---|---|
+| *Ihre Rolle* | Übernehmen, Ablehnen, Rückfragen, Konflikte lösen und lokale Elemente übernehmen oder zuordnen brauchen die Rolle Experte oder Admin. Alle anderen lesen die Vorschläge und kommentieren sie; Key-User beantworten außerdem eine Rückfrage, ändern ihre eigenen Vorschläge und ziehen sie zurück. |
+| *Modus Expert* | Wählen Sie oben unter **Ansichtsmodus** **Expert**. Nur dieser Modus zeigt Elementschlüssel, die Dateien, Zweig und Commits eines Vorschlags und den Bereich **Übernahme**. Ein Admin beginnt im Modus **Management**, der außer Kommentaren keine Prüfaktion bietet; ein offener Vorschlag erinnert dann: **Zum Übernehmen oder Ablehnen wechseln Sie oben in den Modus Expert.** |
+| *Woher Vorschläge kommen* | Die Spalte **Herkunft** sagt es: **Formular** (das geführte Formular eines Key-Users), **Prozess-Editor**, **Upload**, **Editor**, **Prüfung** (ein als Vorschlag gesendetes Übernehmen oder Zuordnen), **MCP**, **Git** (ein gepushter Zweig `proposal/*`), **Interview**, **Szenario** und **Tabellen-Import**. |
+
+## Finden, was auf Sie wartet
+
+1. Öffnen Sie **Prüfung** in der Navigation; das Abzeichen zählt, was für Sie neu ist. Die Seite hat
+   die Reiter **Vorschläge**, **Lokale Elemente** und, wenn Interviews genutzt werden,
+   **Interviews**. Hat Ihr Admin E-Mail eingerichtet, erreichen Sie ein neuer Vorschlag und die
+   Antwort eines Autors auf Ihre Rückfrage auch per Mail; Sie schalten das im Kontomenü unter
+   **Benachrichtigungen** ab.
+2. Die Liste zeigt die offenen Vorschläge aller Abteilungen, die zuletzt aktualisierten zuerst, mit
+   **Nr.**, **Vorschlag**, **Von**, **Abteilungen**, **Herkunft**, **Ziel**, **Aktualisiert** und
+   **Kommentare**; ● markiert, was Sie noch nicht gelesen haben. *Offen · 5* und *Geschlossen · 8*
+   zählen die Vorschläge unter den übrigen Filtern.
+3. Grenzen Sie die Liste mit **Status**, **Abteilung**, **Herkunft**, **Ziel** und **Auswahl**
+   (**Alle**, **Meine**) ein; **Filter zurücksetzen** hebt die Filter auf.
+
+Die Status-Chips:
+
+| Chip | Bedeutet |
+|---|---|
+| **in Prüfung** | Wartet auf Sie |
+| **Rückfrage** | Wartet auf den Autor |
+| **übernommen**, **abgelehnt**, **zurückgezogen** | Geschlossen und endgültig |
+| **veraltet** | Das Ziel (`main` oder ein Szenario) hat sich bewegt, seit der Vorschlag abzweigte. Das hindert eine Übernahme nicht. |
+| **Konflikt** | Die Übernahme ergäbe einen Konflikt: zuerst [den Vorschlag aktualisieren](#einen-vorschlag-aktualisieren-und-konflikte-lösen) |
+
+## Einen Vorschlag lesen
+
+Der Kopf nennt Nummer, Titel, Ziel (*nach main*) und Autor des Vorschlags, mit **Ablehnen**,
+**Rückfrage** und **Übernehmen**. Darunter:
+
+| Bereich | Zeigt |
+|---|---|
+| **Beschreibung** | Die Worte des Autors. Titel, Beschreibungen und Kommentare sind Unternehmensdaten und werden nie übersetzt. |
+| **Änderungen am Modell** | Jedes Element unter **Neu**, **Geändert** oder **Entfernt**, eine Zeile je geändertem Feld (alt → neu, hinzugefügte und entfernte Einträge). Eine umbenannte Kennung erscheint als **Umbenannt**, eine Änderung; die Verweise, die nur der neuen Kennung folgen, stehen nicht in der Liste. Eine geänderte Reihenfolge der Werte einer Eigenschaft folgt als eigener Block. |
+| **Änderungen im Ablauf** | Bei einem geänderten BPMN-Diagramm die vorgeschlagene Zeichnung (nur lesbar) und ihre hinzugefügten, verschobenen, umbenannten und neu verknüpften Schritte |
+| **Dateien** | Die geänderten Dateien, jede **neu**, **geändert** oder **gelöscht**. **Änderungen anzeigen** öffnet einen nur lesbaren Textvergleich, mit Kommentaren und Formatierung, zwischen zwei festen Commits; **Im Editor öffnen** öffnet die Datei. |
+| **Diagnosen** | Die Befunde, die die Übernahme brächte (**neu**) und entfernte (**behoben**). Ein Vorschlag mit einem neuen Fehler lässt sich nicht übernehmen. |
+| **Übernahme** | Die Übernahmeprüfung, etwa *Geprüft gegen main, Commit 3f2a91c*, **Ohne Konflikte**, **Keine neuen Fehler** |
+| **Gespräch**, **Verlauf** | Die Kommentare, und wer den Vorschlag angelegt, geändert, aktualisiert, übernommen oder abgelehnt hat, mit jedem Commit |
+
+**In den Ansichten öffnen** zeigt Landschaft, Abläufe und Matrizen im Stand des Vorschlags; der
+Stand oben links lautet dann `#12 · Titel` statt `main`.
+
+## Kommentieren und zurückfragen
+
+1. Schreiben Sie unter **Gespräch** den Kommentar. **Bezieht sich auf** wählt **Den ganzen
+   Vorschlag** oder eines der geänderten Elemente; der Kommentarknopf an einer Zeile der **Änderungen
+   am Modell** wählt dieses Element vor. **Kommentieren** veröffentlicht ihn.
+2. Um den Vorschlag an seinen Autor zurückzugeben, setzen Sie vor **Kommentieren** das Häkchen **Als
+   Rückfrage markieren**, oder nehmen Sie **Rückfrage** im Kopf, das dasselbe Feld mit gesetztem
+   Häkchen öffnet. Der Status wird **Rückfrage**, und der Autor sieht Ihren Namen am Vorschlag, bis er
+   antwortet, einen Commit hinzufügt oder aktualisiert; jedes davon setzt ihn zurück auf **in
+   Prüfung**.
+3. Kommentare sind reiner Text, bis 4000 Zeichen. Alle bearbeiten und löschen ihre eigenen; Admins
+   löschen jeden, auch an einem geschlossenen Vorschlag. Ein geschlossener Vorschlag nimmt keine
+   neuen Kommentare an.
+
+Auch Betrachter und die Geschäftsführung kommentieren: Das Gespräch ist der Ort, eine
+Abteilungsleitung zu fragen, bevor Sie entscheiden.
+
+## Übernehmen oder ablehnen
+
+### Übernehmen
+
+Zeigt der Bereich **Ohne Konflikte** und **Keine neuen Fehler**, fragt **Übernehmen** im Kopf einmal
+nach, *Vorschlag #12 nach main übernehmen?*, und nennt das Ziel. Ist eine Rückfrage noch nicht
+beantwortet, sagt er es. **Übernehmen** in diesem Dialog schreibt einen Merge-Commit auf das Ziel;
+die eigenen Commits des Vorschlags behalten ihre Autoren im Verlauf. Der Status wird **übernommen**,
+die Ansichten zeigen die Änderung sofort, und das Protokoll hält sie fest. Eine zweite Freigabe ist
+nicht nötig: Der übernehmende Experte ist die Prüfung.
+
+**Übernehmen** ist gesperrt, solange etwas im Weg steht, und der Grund steht daneben:
+
+| Grund | Was zu tun ist |
+|---|---|
+| **Wartet auf die Prüfung** | Einen Moment warten; die Übernahmeprüfung läuft. |
+| *Erst aktualisieren: Konflikt mit main* | [Den Vorschlag aktualisieren](#einen-vorschlag-aktualisieren-und-konflikte-lösen) und den Konflikt lösen. |
+| *Erst beheben: 1 neuer Fehler auf main* | Der Fehler steht unter **Diagnosen**. [Den Vorschlag ändern](#einen-vorschlag-selbst-ändern) oder den Autor mit einer Rückfrage bitten. |
+
+Eine Übernahme prüft, dass sich weder der Vorschlag noch das Ziel bewegt hat, während Sie gelesen
+haben. Hat sich eines bewegt, wird nichts übernommen, und die Seite sagt **Der Vorschlag hat sich
+geändert.** oder **main hat sich geändert.** Lesen Sie den neuen Stand und übernehmen Sie erneut.
+
+### Eine Übernahme zurücknehmen
+
+**übernommen** ist endgültig: Die App schreibt den Verlauf nie um. Um eine Übernahme
+zurückzunehmen, öffnen Sie den übernommenen Vorschlag im Modus **Expert** und wählen **Gegenänderung
+vorschlagen**. Der Dialog zeigt, was sich jetzt ändern würde: die Änderungen der Übernahme,
+umgekehrt auf den heutigen Stand des Ziels angewandt, sodass spätere Änderungen bleiben. **Vorschlag
+anlegen** legt einen neuen Vorschlag `Gegenänderung zu #12` an, den Sie wie jeden anderen prüfen und
+übernehmen. Die App legt ihn nur an, wenn das sauber geht:
+
+| Der Dialog sagt | Warum, und was zu tun ist |
+|---|---|
+| **Nicht automatisch möglich.** mit Dateien | Eine spätere Änderung berührt dieselben Zeilen (oder dasselbe `.bpmn`). Machen Sie die Gegenänderung von Hand, im **Editor** oder als neuen Vorschlag. |
+| **Nichts zurückzunehmen** | Das Ziel enthält nichts mehr von der Übernahme, etwa nach einer früheren Gegenänderung. |
+| *Offene Gegenänderung #13* | Eine Gegenänderung zur Zeit: Erledigen oder schließen Sie zuerst die offene. |
+| Eine Liste neuer Fehler | Eine spätere Änderung nutzt, was die Übernahme hinzugefügt hat. Ändern Sie das zuerst, oder nehmen Sie die Übernahme von Hand zurück. |
+| *… gibt es nicht mehr.* | Das Ziel ist weg (ein archiviertes Szenario) oder der Merge-Commit fehlt (eine teilweise Wiederherstellung). Machen Sie die Gegenänderung von Hand. |
+
+### Ablehnen
+
+**Ablehnen** fragt nach einem **Grund**, den der Autor am Vorschlag sieht. Ablehnen ist endgültig:
+Der Vorschlag bleibt lesbar. Zurückziehen kann einen Vorschlag nur sein Autor; einen
+Interview-Vorschlag zieht niemand zurück, Experten lehnen ihn ab.
+
+### Den Titel bearbeiten
+
+**Titel bearbeiten** ändert Titel (bis 120 Zeichen in einer Zeile) und Beschreibung eines offenen
+Vorschlags, etwa wenn ein gepushter Zweig ihm seinen Zweignamen gegeben hat. Das dürfen der Autor
+und jeder Experte oder Admin; bei einem Interview-Vorschlag nur Experten und Admins. Was der
+Vorschlag ändert, bleibt gleich, und eine Übernahme nimmt den Titel als Betreff ihres Commits. Das
+Protokoll hält fest, wer welchen Text geändert hat, nie die Texte selbst.
+
+## Einen Vorschlag aktualisieren und Konflikte lösen
+
+**Aktualisieren** holt die neueren Commits des Ziels in den Vorschlag: ein Merge-Commit auf dem
+Vorschlag, sodass die geprüften Commits, die Kommentare und der Verlauf bleiben, wie sie sind. Der
+Knopf steht im Bereich **Übernahme**, wann immer der Vorschlag veraltet ist.
+
+- *Ohne Konflikt* läuft es sofort, und die Prüfung läuft erneut. Key-User aktualisieren ihre eigenen
+  Vorschläge genauso, außer Interview-Vorschlägen. Hätte das Ergebnis einen Fehler, den keine Seite
+  allein hat, ändert sich nichts, und die Seite sagt etwa **Die Aktualisierung brächte 1 neuen
+  Fehler.**, mit dem Fehler. [Ändern Sie den Vorschlag](#einen-vorschlag-selbst-ändern) so, dass er
+  zum neuen Stand des Ziels passt, und aktualisieren Sie erneut. Im Modus **Expert** öffnet **Dateien
+  im Vergleich bearbeiten** den Aktualisierungsdialog mit den Dateien, auf die die Fehler zeigen; dort
+  beheben Sie das zusammengeführte Ergebnis direkt.
+- *Mit Konflikt* zeigt der Bereich etwa **Konflikt in 1 Datei** und listet jede Datei als **auf
+  beiden Seiten geändert** oder **auf einer Seite gelöscht**. Konflikte lösen nur Experten und
+  Admins; der Autor sieht **Dieser Vorschlag muss aktualisiert werden.** und wartet.
+
+So lösen Sie ihn:
+
+1. **Aktualisieren** öffnet den Dialog **Vorschlag #12 aktualisieren** mit den auf beiden Seiten
+   geänderten Dateien.
+2. Wählen Sie für jede eine Fassung: **Fassung des Vorschlags** behält die Datei des Vorschlags,
+   **Fassung aus main** nimmt die des Ziels, **Im Vergleich bearbeiten** öffnet beide nebeneinander,
+   um sie von Hand zusammenzuführen.
+3. Im Vergleich behalten Sie, was beide Seiten hinzugefügt haben, und entfernen jede Konfliktmarke
+   (die Zeilen mit `<<<<<<<`, `|||||||` oder `>>>>>>>`). Ein Text, der noch Marken enthält, wird nie
+   gespeichert; der Dialog zählt die Dateien, die noch welche enthalten.
+4. Ein BPMN-Diagramm wird nicht als Text zusammengeführt: **Diagramme werden nicht zusammengeführt:
+   Wählen Sie eine Fassung.** Nehmen Sie eine Seite und zeichnen Sie die Änderung der anderen Seite im
+   Prozess-Editor auf dem Vorschlag nach. Eine Binärdatei, ein symbolischer Link oder eine Datei über
+   1 MiB wird ebenfalls nicht zusammengeführt; die gewählte Seite bleibt, wie sie ist.
+5. Liegt ein Fehler in einer Datei ohne Konflikt (der Vorschlag verweist etwa auf ein System, das
+   `main` entfernt hat), listet der Dialog diese Datei mit **Ergebnis der Zusammenführung** und **Im
+   Vergleich bearbeiten**: Beheben Sie den Fehler in der zusammengeführten Fassung, und die Prüfung
+   läuft erneut. Eine solche Bearbeitung legt nie eine Datei an, löscht oder verschiebt keine. Liegt
+   sie außerhalb der Abteilung des Autors, kann ein Key-User den Vorschlag danach nicht mehr selbst
+   aktualisieren oder ergänzen.
+6. **Aktualisieren** prüft das Ergebnis gegen das Ziel; ein neuer Fehler verhindert es, und der
+   Dialog nennt ihn. Danach ist **Übernehmen** frei.
+
+Meldet der Dialog **Die Konflikte haben sich geändert.**, hat inzwischen jemand anders aktualisiert:
+**Konflikte neu laden** und erneut entscheiden. **Schon aktuell.** heißt, es gibt nichts mehr zu
+holen.
+
+::: tip Zwei Vorschläge in derselben Datei
+Zwei Vorschläge, die an derselben Stelle einer Abteilungsdatei etwas ergänzen, geraten in Konflikt,
+sobald der erste übernommen ist. Das ist erwartet: Übernehmen Sie den ersten, aktualisieren Sie den
+zweiten, behalten Sie beide Ergänzungen.
+:::
+
+## Einen Vorschlag selbst ändern
+
+Experten und Admins dürfen jedem offenen Vorschlag Commits hinzufügen, auch einem von einem Key-User
+oder aus einem Interview. So beheben Sie einen kleinen Fehler, statt eine Rückfrage zu schicken, und
+so ergänzen Sie einen Interview-Vorschlag.
+
+1. Wählen Sie in der Standliste oben links (**Stand wählen**) den Vorschlag unter **Vorschläge**,
+   oder nehmen Sie **Im Editor öffnen** unter **Dateien**.
+2. Ändern Sie ihn wie auf `main`: im **Editor**, im Prozess-Editor (**BPMN bearbeiten**) oder mit
+   **Upload**. Jedes Speichern schreibt einen Commit auf den Vorschlag, nicht auf `main`, nach
+   derselben Prüfung **Keine neuen Fehler**.
+3. Zurück auf der Prüfseite steht der Commit unter **Verlauf**, und Vergleich und Prüfung folgen ihm.
+   Eine offene Rückfrage bleibt offen: Nur Antwort, Commit oder Aktualisierung des Autors beendet sie.
+
+### Vorschläge aus einem Szenario
+
+**Als Vorschlag für main** in der Standliste macht aus einem ganzen Szenario einen Vorschlag für
+`main`; sein Kopf sagt *aus scenario/soll-2027*. Der Vorschlag ist eine Kopie des Szenarios zu diesem
+Zeitpunkt: Korrekturen nach einer Rückfrage kommen auf den Vorschlag, spätere Arbeit im Szenario
+erreicht ihn nicht, und das Szenario bleibt nach der Übernahme bestehen. Siehe [Ein Szenario für main
+vorschlagen](scenarios.md#ein-szenario-für-main-vorschlagen).
+
+### Vorschläge aus einem Tabellen-Import
+
+**Als Vorschlag speichern** im Importdialog eines Experten macht aus einer Tabelle einen Vorschlag
+mit der Herkunft **Tabellen-Import**, benannt nach der Datei, etwa *Import aus systeme.xlsx*. Er
+enthält jede Zeile, die der Experte eingeschlossen hat und die der Import planen konnte, bis zu 500
+Änderungen: neue Katalogsysteme, Schnittstellen und Stammdaten, geänderte Felder und Eigenschaften,
+ergänzte Listeneinträge, Konsumenten und pflegende Abteilungen. Er löscht nie, leert nichts, benennt
+keine Kennung um, ändert kein führendes System und keine Endpunkte einer Schnittstelle und ordnet
+kein lokales Element zu. Prüfen Sie ihn wie jeden Vorschlag und korrigieren Sie einzelne Zeilen wie
+oben; eine korrigierte Datei ist ein neuer Import. Siehe
+[Aus Tabellen importieren](../model/import.md).
+
+## Lokale Elemente übernehmen oder zuordnen
+
+Fachbereiche beschreiben Werkzeuge, Schnittstellen und Daten, die der Katalog noch nicht kennt, als
+*lokale* Elemente (Schatten-IT). Sie bleiben Prüfpunkte, bis ein Experte sie in den Katalog
+übernimmt oder einem vorhandenen Katalogelement zuordnet.
+
+1. Öffnen Sie den Reiter **Lokale Elemente**. Er gruppiert sie nach Abteilung, jedes mit seiner Art
+   (**Lokales System**, **Lokale Schnittstelle**, **Lokale Stammdaten**, **Lokale Bewegungsdaten**),
+   **Genutzt von**, **Verweise** und **Befunde**. *sieht aus wie …* nennt ein Katalogelement mit
+   ähnlichem Namen: oft das, das die Abteilung meinte.
+2. Der Reiter arbeitet auf dem Stand, den Sie offen haben. Auf `main` und auf Szenarien schreiben
+   beide Aktionen dort einen Commit; auf einem Vorschlag fügen sie ihm einen Commit hinzu. Auf einem
+   Snapshot sind sie gesperrt.
+
+### Übernehmen
+
+**In den Katalog übernehmen** macht aus dem lokalen Element ein Katalogelement.
+
+1. **Zieldatei** wählt die Katalogdatei für seine Art vor; **Neue Katalogdatei …** nimmt einen neuen
+   Pfad unter `catalog/`.
+2. **ID im Katalog** schlägt die Kennung ohne Abteilung vor, und eine andere, wenn sie vergeben ist.
+   Kommentare und Verweise folgen der neuen Kennung.
+3. Ein Katalogelement darf nicht auf lokale Elemente verweisen. Tut es das, listet **Lokale
+   Elemente, auf die es verweist** sie auf, und *Ebenfalls übernehmen* nimmt sie mit.
+4. **Diagnosen** zeigt, was das Übernehmen ändert. **Übernehmen** schreibt es; **Als Vorschlag
+   senden** mit einem **Titel des Vorschlags** schickt es stattdessen in die Prüfung. Beide sind
+   gesperrt, solange das Ergebnis einen neuen Fehler hätte. Ein mehrfach deklariertes lokales Element
+   lässt sich nicht übernehmen; entfernen Sie zuerst die anderen Kopien.
+
+### Zuordnen
+
+**Vorhandenem Element zuordnen** ersetzt das lokale Element durch ein vorhandenes Katalogelement.
+
+1. **Ziel** bietet die Katalogelemente derselben Art; eines mit ähnlichem Namen ist vorgeschlagen.
+2. *Verweise, die umgeschrieben werden* listet jede Stelle, die nun auf das Katalogelement zeigt; die
+   lokale Deklaration entfällt. Ihre Felder gehen in das gleichnamige Feld des Katalogelements, und
+   Felder, die ihm fehlen, wandern hinein.
+3. **Zuordnen** schreibt es; **Als Vorschlag senden** schickt es in die Prüfung. Der Dialog lehnt
+   mit Grund ab, wenn das Ziel eine andere Art hat, wenn andere Elemente auf Teile des lokalen
+   Elements verweisen, wenn ein gleichnamiges Element der Abteilung den neuen Verweis verdecken würde
+   oder wenn das lokale Element mehrfach deklariert ist.
+
+Ein Vorschlag, der neue lokale Elemente bringt, lässt sich vor der Übernahme aufräumen: Öffnen Sie
+ihn in der Standliste, übernehmen oder ordnen Sie auf seinem Reiter **Lokale Elemente** zu, dann
+übernehmen Sie ihn.
+
+## Interview-Vorschläge bearbeiten
+
+Hat ein Admin den Interview-Assistenten eingeschaltet, beschreibt eine Abteilungsleitung ihre
+Abteilung in einem Chat, und das Ergebnis kommt als ein Vorschlag für diese Abteilung an, verfasst
+vom Assistenten im Namen der Person. Was die Person sieht, steht in [Das
+Abteilungsinterview](interview.md), das Sie ihr geben können.
+
+### Einladen
+
+Der Reiter **Interviews** listet **Einladungen und Interviews**.
+
+1. **Einladen** öffnet **Zum Interview einladen**. Unter **Person** wählen Sie ein bekanntes Konto
+   (jemanden, der sich einmal angemeldet hat; es geht keine Einladungsmail hinaus, sagen Sie es selbst)
+   und die **Abteilung**. Wahlweise setzen Sie einen **Schwerpunkt** (Prozessprüfung, Stammdaten,
+   Systeme, Werkzeuge und Tabellen, Rollen und Personen, Fähigkeiten, Kennzahlen und Berichte) und
+   eine kurze Notiz: Der Assistent fragt diese Bereiche zuerst
+   ([Das Abteilungsinterview](interview.md#zum-interview-einladen-experten)). **Einladen** legt die
+   Einladung an und zeigt, wie lange sie gilt.
+2. Der Status folgt dem Interview: **Eingeladen**, **Aktiv**, **Pausiert**, **Gesendet**,
+   **Abgelaufen**, **Nicht fortgesetzt**. **Widerrufen** beendet eine Einladung, die nicht mehr
+   gewünscht ist.
+3. Interviews beziehen sich immer auf `main`. Ein Key-User kann auch selbst eines für seine
+   Abteilung beginnen. Zwei Personen, die zur selben Abteilung befragt werden, senden zwei
+   Vorschläge.
+
+### Prüfen
+
+Ein Interview-Vorschlag hat die Herkunft **Interview** und den Chip **aus dem Interview**. Seine
+Beschreibung nennt Abteilung, Datum und Schwerpunkt. Prüfen Sie ihn wie jeden anderen, dazu den
+Bereich **Aus dem Interview**:
+
+| Teil | Zeigt |
+|---|---|
+| **Gespeicherte Änderungen** | Was die Person vor dem Senden bestätigt hat, in einfachen Worten |
+| **Offene Punkte** | Was das Interview offen ließ. Klären Sie diese vor der Übernahme. |
+| **Freitext — besonders prüfen** | Text, den der Assistent direkt in die `.c4v`-Datei der Abteilung geschrieben hat, wo keine geführte Bearbeitung passt. Er hat die Prüfung **Keine neuen Fehler** bestanden, aber lesen Sie ihn Zeile für Zeile. |
+| **Interview-Transkript (nur lesen)** | Der Chat selbst, für Experten und Admins, bis die Installation ihn löscht (standardmäßig 90 Tage nach dem Schließen des Vorschlags), und für die befragte Person, solange der Vorschlag offen ist |
+
+Die befragte Person liest und antwortet nur; sie kann weder die Dateien ändern noch den Vorschlag
+zurückziehen. Den Rest machen also Sie:
+
+1. Beantworten Sie eine Frage, oder stellen Sie eine mit **Rückfrage**; die Person antwortet im
+   Gespräch.
+2. Ergänzen Sie die Dateien selbst ([Einen Vorschlag selbst ändern](#einen-vorschlag-selbst-ändern)):
+   Freitext im **Editor** korrigieren, ein erzeugtes Diagramm mit **BPMN bearbeiten** verfeinern,
+   die lokalen Werkzeuge, die das Interview fand, übernehmen oder zuordnen.
+3. **Aktualisieren** und Konflikte lösen wie bei jedem Vorschlag; ein zweites Interview derselben
+   Abteilung gerät meist mit dem ersten in Konflikt, sobald dieses übernommen ist.
+4. **Übernehmen**, oder **Ablehnen** mit Grund. Beides beendet den Zugang der Person zum Vorschlag.
+
+## Wer was darf
+
+| Aktion | Betrachter | Key-User | Experte, Admin |
+|---|:-:|:-:|:-:|
+| Vorschläge lesen, kommentieren, eigene Kommentare bearbeiten und löschen | ✓ | ✓ | ✓ |
+| Commits hinzufügen, ohne Konflikt aktualisieren | | Eigene Vorschläge (nicht aus einem Interview), eigene Abteilung | ✓ |
+| Zurückziehen | | Eigene Vorschläge (nicht aus einem Interview) | Eigene Vorschläge (nicht aus einem Interview) |
+| Titel und Beschreibung bearbeiten | | Eigene Vorschläge (nicht aus einem Interview) | ✓ |
+| Rückfrage, ablehnen, übernehmen, Konflikte lösen | | | ✓ |
+| Lokale Elemente übernehmen und zuordnen | | | ✓ |
+| Zum Interview einladen | | | ✓ |
+| Kommentare anderer löschen | | | Admin |
+
+Der Server setzt diese Regeln durch, was auch immer der Ansichtsmodus zeigt. Ein API-Token mit den
+Bereichen Lesen und Vorschlagen übernimmt, lehnt ab und löst nie etwas, auch nicht für einen Experten.
+
+## Wie es weitergeht
+
+- [Szenarien: Ist und Soll](scenarios.md): einen Soll-Stand planen und für `main` vorschlagen.
+- [Editor, Git, VS Code und MCP](../model/expert-tools.md): die anderen Werkzeuge der
+  Experten.
+- [Aus Tabellen importieren](../model/import.md): Systemlisten und Matrizen
+  hereinholen.

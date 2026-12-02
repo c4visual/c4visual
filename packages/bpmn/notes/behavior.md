@@ -1,0 +1,31 @@
+# Behavior
+
+- **Security:** a document whose prolog contains `<!DOCTYPE` is refused (`reason: "doctype"`)
+  before parsing; BPMN never needs one. Underneath, saxen has no DTD support and no IO: declared
+  entities are never expanded (`&xxe;` stays literal text), so no file or network access and no
+  entity expansion attacks. Both layers are tested in `test/xxe.test.ts`.
+- **Parse failures** (`ok: false`: not well-formed XML, not BPMN 2.0, `<!DOCTYPE`, empty file) are
+  C4V-PR-007 (error) at the process id, one per process linking the file, and get no
+  PR-002/PR-004 and no coverage. The parser's `reason` is the `reason` param, an enum value the
+  renderer labels with `enums:bpmnParseError.<reason>`; its `message` (English, technical)
+  stays out of the params, and `BpmnFiles` still has it.
+- **Step order**, per process: a node comes after every node leading to it (joins wait for all
+  branches); among ready nodes the one with the leftmost DI shape centre comes first, then the
+  lower id; nodes without a shape follow those with one, so without DI the id decides. Flows back
+  into the current path (found by a depth-first walk in the same tie-break order) close a loop
+  and are ignored. Boundary events follow their activity, and a catching link event follows the
+  throwing link events of its link name in the same process or sub-process (`linkEdges`).
+  An expanded sub-process is followed directly by its contents. Unreachable nodes (event sub-processes, fragments) come last, each
+  round starting at the leftmost remaining node without remaining predecessors. Without a start
+  event, the walk starts at the nodes nothing leads to.
+- **Several pools:** processes in pool order (participant shape top to bottom, then left to right),
+  pools without a shape after them, ties by process id. Message flows do not affect the order;
+  a handover along one counts whatever the pool order (`reachingWriters` in `model`).
+  `stepOrder(document, id)` takes a process or participant id; unknown ids give `[]`.
+- **Coverage tasks:** every task type, call activities and sub-processes without flow nodes of
+  their own (collapsed). Expanded sub-processes do not count; their contents do. All pools of the
+  file count. Steps on events or gateways are valid (no PR-002) but do not change coverage.
+- **PR-002:** a step id must be a flow node; a lane id must be a lane or a participant.
+- **Diagnostic params** (contract in `packages/i18n` `diagnostic-params.ts`): `process` is the
+  process key, `file` the workspace path, `bpmnId` the id as written, PR-004 `unmapped`/`total` are
+  numbers. PR-001, PR-004 and PR-007 point at the process id, PR-002 at the step or lane id.

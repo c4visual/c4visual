@@ -1,0 +1,149 @@
+# Öffentlicher Demo-Modus
+
+<p class="lead">Eine Installation, in der sich jeder ohne Anmeldung umsehen kann: das Beispielunternehmen, nur lesend.</p>
+
+`C4V_PUBLIC_DEMO=true` macht aus einer Installation eine öffentliche Demo: Wer ihre Adresse öffnet,
+sieht sich ohne Anmeldung im Beispielunternehmen Muster Antriebstechnik um und kann nichts ändern
+([ADR-0037](../../adr/0037-public-read-only-demo.md)). Nutzen Sie sie, um Kolleginnen und Kollegen
+C4visual zu zeigen, ohne Konten zu vergeben.
+
+Eine öffentliche Demo ist eine eigene Installation. Sie steht nie neben Unternehmensdaten: Der
+Server verweigert in diesem Modus den Start auf allem außer dem Beispielunternehmen. Um C4visual
+auf dem eigenen Rechner auszuprobieren, ist der [Schnellstart](../getting-started/quick-start.md)
+der kürzere Weg.
+
+## Was Besucher bekommen
+
+- **Ein Banner auf jeder Seite:** „Öffentliche Demo:“ und „Beispielunternehmen, nur lesen“, mit
+  einem Link zum Repository von C4visual.
+- **Jede Ansicht des Beispielunternehmens:** die Landschaft, die Prozesse, die Stammdaten-Karte und
+  -Matrix, die Fähigkeiten, die Diagnosen, `main`, das Szenario `scenario/soll-2027` und den
+  Snapshot `snapshot/ist-2026-q3`, mit dem Vergleich zwischen ihnen. Der Ansichtsmodus (Management,
+  Key-User, Experte), die Sprache und das Farbschema funktionieren; die Wahl bleibt im Browser des
+  Besuchers.
+- **Nichts, womit sich schreiben ließe.** Kein Hochladen, kein Speichern im Editor, kein Vorschlag,
+  kein Kommentar, kein API-Token, kein MCP, kein git, kein Interview, keine Administration. Der
+  Server lehnt jedes davon für einen Besucher ab, was auch immer die Seite anbietet.
+- **Kein Konto.** Jeder Besucher ist derselbe Betrachter, angezeigt als „Gast“. Der Server speichert
+  nichts über einen Besucher: Eine Sitzung ist ein zufälliges Token, eine Stunde gültig; die App
+  holt sich die nächste von selbst. Das Menü des Avatars enthält nur „Über C4visual“: die Version,
+  den Commit, die Lizenz und die Hinweise zu Drittanbieter-Software.
+
+## Was der Server ablehnt
+
+Mit `C4V_PUBLIC_DEMO=true` startet der Server nicht, und sagt warum, wenn:
+
+| Was er vorfindet | Warum |
+|---|---|
+| Ein Repository, das nicht das Beispielunternehmen ist: ein anderer Branch, Tag oder eine andere Ref, eine geänderte oder hinzugefügte Datei, ein Commit über den der Demo hinaus | Nichts außer der Demo darf öffentlich sein. Das Repository wird mit dem Beispielunternehmen der laufenden Version verglichen, Ref für Ref und Datei für Datei |
+| Ein leeres Repository, ohne `C4V_PUBLIC_DEMO_ADMIN_LOGIN=true` | Niemand könnte das Beispielunternehmen laden |
+| Eine Datenbank, die Änderungsvorschläge enthält | Das Beispielunternehmen hat keine, sie gehören also zu einer anderen Installation, und Besucher würden ihre Titel, Kommentare und Verfasser lesen. Starten Sie die öffentliche Demo auf einer leeren Datenbank |
+| Irgendeine `C4V_OIDC_*`-Variable | In einer öffentlichen Demo meldet sich niemand über einen Identity Provider an |
+| Irgendeine `C4V_MIRROR_*`-Variable | Eine Demo wird nicht auf einen git-Host gespiegelt |
+| `ANTHROPIC_API_KEY` oder `ANTHROPIC_API_KEY_FILE` | Die Interview-KI kostet pro Aufruf Geld |
+| `C4V_SMTP_URL`, `C4V_SMTP_URL_FILE` oder `C4V_MAIL_FROM` | Eine Demo verschickt keine [E-Mail-Benachrichtigungen](email-notifications.md): Niemand darin hat eine Adresse |
+| `C4V_GIT_HTTP=true` oder `C4V_MCP_OAUTH=true` | Git über HTTPS und die MCP-Anmeldung sind in einer öffentlichen Demo aus; lassen Sie beide Variablen leer |
+| `C4V_LOCAL_ACCOUNTS=true` | Eine öffentliche Demo hat keine [lokalen Konten](sign-in.md#ohne-firmen-login); lassen Sie die Variable leer |
+
+## Einrichten
+
+Sie brauchen, was jede Installation braucht ([Voraussetzungen](install.md#voraussetzungen)):
+einen Host mit Docker, einen DNS-Namen und einen Reverse Proxy mit TLS.
+
+1. **Installieren** Sie wie unter [Installation](install.md#installieren), Schritte 1 bis 6,
+   mit diesen Werten in der `.env` neben den drei Pflichtwerten:
+
+   ```sh
+   C4V_PUBLIC_DEMO=true
+   C4V_PUBLIC_DEMO_ADMIN_LOGIN=true     # only until the demo company is loaded (step 3)
+   C4V_ADMIN_USERNAME=admin
+   C4V_ADMIN_PASSWORD_HASH=...          # as in the install guide, step 4
+   C4V_TRUST_PROXY=...                  # your reverse proxy, see "Limits" below
+   ```
+
+   Lassen Sie `C4V_OIDC_*`, `C4V_MIRROR_*`, `ANTHROPIC_API_KEY*`, `C4V_SMTP_URL*`, `C4V_MAIL_FROM`,
+   `C4V_GIT_HTTP`, `C4V_MCP_OAUTH` und `C4V_LOCAL_ACCOUNTS` leer.
+
+2. **Laden Sie das Beispielunternehmen.** Öffnen Sie `<C4V_PUBLIC_URL>/login?method=local`, melden
+   Sie sich als lokaler Administrator an und wählen Sie „Beispielunternehmen laden“ in der leeren
+   Landschaft. Die Adresse ohne `/login` zeigt Besuchern ab diesem Moment die Demo.
+
+3. **Schließen Sie die Tür des Administrators.** Leeren Sie `C4V_PUBLIC_DEMO_ADMIN_LOGIN` in der
+   `.env` und führen Sie `docker compose up -d` aus. Der Server prüft das Repository erneut und
+   startet; die Sitzungen und API-Tokens des lokalen Administrators enden, und die Anmeldeseite
+   bietet keine Methode mehr an. Von nun an kann niemand die Installation ohne Zugang zum Host
+   ändern.
+
+4. **Prüfen Sie sie als Besucher.** Öffnen Sie `C4V_PUBLIC_URL` in einem privaten Browserfenster:
+   die Landschaft von Muster Antriebstechnik mit dem Banner, keine Anmeldeseite. Die Log-Zeile
+   `public demo: anonymous visitors read this install` nennt, was der Server vorgefunden hat
+   (`"content":"demo"`), und ob sich der Administrator anmelden darf.
+
+Solange `C4V_PUBLIC_DEMO_ADMIN_LOGIN=true` gilt, ist, was der Administrator ändert, sofort
+öffentlich, und alles über das Laden des Beispielunternehmens hinaus verhindert den nächsten Start.
+Legen Sie keine API-Tokens, Snapshots oder Szenarien an, und laden Sie das Beispielunternehmen
+nicht ein zweites Mal neben sich selbst.
+
+## Grenzen
+
+Der Server begrenzt, was Besucher von ihm verlangen können, je Client-Adresse:
+
+| Grenze | Wert | Darüber hinaus |
+|---|---|---|
+| Neue Besuchersitzungen je Adresse | 10 pro Minute | 429 `rate_limited` mit `Retry-After` |
+| Neue Besuchersitzungen insgesamt | 240 pro Minute | dasselbe, für alle, bis die Minute endet |
+| Anfragen von Besuchersitzungen je Adresse | 600 pro Minute | dasselbe |
+| Anmeldeversuche des lokalen Administrators, solange sein Schalter an ist | 5 pro Minute je Adresse, 30 insgesamt | dasselbe; auch das richtige Passwort wird abgelehnt, bis die Minute endet |
+| Eine Besuchersitzung | 1 Stunde | die App fordert eine neue an |
+
+- **Setzen Sie `C4V_TRUST_PROXY`** auf die Adresse Ihres Reverse Proxys, wie der Container sie
+  sieht (der Kommentar in `.env.example` zeigt, wie Sie sie finden). Ohne die Variable scheint jeder
+  Besucher vom Proxy zu kommen, und alle teilen sich die Grenzen einer Adresse.
+- **Begrenzen Sie Anfragen auch am Reverse Proxy.** Die Grenzen des Servers sind eine Untergrenze:
+  Sie liegen in seinem Speicher, und eine Flut von vielen Adressen kommt an ihnen vorbei. Geben Sie
+  dem Proxy vor dem Server eine Anfragebegrenzung je Client-Adresse (nginx: `limit_req_zone` und
+  `limit_req`; Traefik: die Middleware `rateLimit`; IIS: Dynamic IP Restrictions), oder schalten
+  Sie ein CDN mit DDoS-Schutz davor. Die Einrichtung des Proxys selbst ist die aus der
+  [Installationsanleitung](install.md#reverse-proxy).
+- **Das Kompilieren ist durch die Demo begrenzt.** Besucher lesen nur die Refs und Commits der
+  Demo, und jeder davon wird einmal kompiliert und behalten, sodass keine Anfrage den Server etwas
+  Neues kompilieren lässt.
+- **Dimensionierung:** Das Minimum der [Installationsanleitung](install.md#dimensionierung)
+  genügt; eine öffentliche Demo tut kaum etwas außer zwischengespeicherte Modelle auszuliefern.
+
+## Suchmaschinen
+
+Die Seiten tragen `<meta name="robots" content="noindex">`, sodass Suchmaschinen die Demo auslassen.
+`C4V_PUBLIC_DEMO_NOINDEX=false` entfernt das Tag, für eine Demo, die gefunden werden soll. Die
+Sicherheits-Header der [Installationsanleitung](install.md#sicherheits-header) sind
+dieselben wie in jeder Installation.
+
+## Logs und personenbezogene Daten
+
+Die Datenbank hält nichts über einen Besucher. Das Anfrage-Log enthält die Client-Adresse jeder
+Anfrage (die, die Ihr Proxy nennt), wie in jeder Installation; wie lange Sie diese Logs aufbewahren,
+entscheiden Sie als Betreiber der Demo, und eine öffentliche Seite muss das in der Regel in ihrer
+Datenschutzerklärung angeben. Die App lädt nichts von anderen Hosts (keine Schriften, keine
+Skripte, keinen Tracker), ein Besuch erreicht also nur Ihren Server. Der Link im Banner führt zum
+Host des Repositorys, wenn ein Besucher ihn anklickt.
+
+## Upgrades
+
+Das Beispielunternehmen gehört zum Image. Nach einem Upgrade, dessen Beispielunternehmen sich vom
+geladenen unterscheidet, verweigert der Server den Start
+(`differs from the demo company of this version`). Eine öffentliche Demo enthält nichts, was es zu
+behalten lohnt, also führen Sie das Upgrade durch, indem Sie neu beginnen:
+
+```sh
+docker compose down -v      # removes the repository and the database
+docker compose up -d        # with C4V_PUBLIC_DEMO_ADMIN_LOGIN=true, then steps 2 and 3 above
+```
+
+Ein Neustart beendet die Sitzungen der Besucher; ihre offenen Seiten holen sich von selbst neue.
+
+## Abschalten
+
+Leeren Sie `C4V_PUBLIC_DEMO` und starten Sie neu. Die Installation ist dann eine gewöhnliche, die
+das Beispielunternehmen enthält: Besucher sehen die Anmeldeseite, und das gemeinsame Besucherkonto
+verliert seine Sitzungen und seine Rolle. Um die Installation für Ihr Unternehmen zu nutzen,
+[beginnen Sie neu](install.md#installieren) mit leeren Volumes.

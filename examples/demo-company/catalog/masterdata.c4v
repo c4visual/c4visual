@@ -1,0 +1,607 @@
+// Stammdaten (master data): every attribute group has exactly one leading system.
+// Bewegungsdaten (transaction data) are declared with transactionData.
+
+masterData material "Materialstamm" {
+  description "Getriebemotoren, Baugruppen, Eigenfertigungs-, Kauf- und Ersatzteile"
+  key "Materialnummer"
+  owner arbeitsvorbereitung
+
+  aliases "Artikel", "Teil"
+
+  group konstruktion "Konstruktionsdaten" {
+    leading plm
+    maintainedBy konstruktion
+    consumers erp
+    attributes "Zeichnungsnummer", "Werkstoff", "Gewicht"
+    // Fields (spec 1.1) are keyed per object (field:material.nummer), whichever group holds them.
+    // The key field sits in the group of the system that assigns the number: the PLM.
+    field nummer "Materialnummer" {
+      key
+      type text
+      description "Eindeutige Nummer des Materials, vom PLM beim Anlegen vergeben."
+      aliases "Artikelnummer", "Teilenummer"
+    }
+    field benennung "Benennung" { type text }
+    field materialart "Materialart" {
+      type code
+      value "FERT" "Fertigerzeugnis"
+      value "HALB" "Halbfabrikat"
+      value "ROH" "Rohmaterial"
+      value "KAUF" "Kaufteil"
+      value "ERSA" "Ersatzteil"
+    }
+  }
+  group dispo "Dispositionsdaten" {
+    leading erp
+    maintainedBy arbeitsvorbereitung
+    attributes "Dispositionsverfahren", "Kanban-Regelkreis", "Losgröße"
+    field mengeneinheit "Basismengeneinheit" {
+      type code
+      value "ST" "Stück"
+      value "M" "Meter"
+      value "KG" "Kilogramm"
+    }
+  }
+  group einkauf "Einkaufsdaten" {
+    leading erp
+    maintainedBy einkauf
+    attributes "Bezugsquelle", "Einkaufspreis", "Lieferzeit"
+  }
+  group vertrieb "Vertriebsdaten" {
+    leading erp
+    maintainedBy vertrieb, service
+    consumers cpq
+    attributes "Verkaufstexte", "Ersatzteilkennzeichen"
+    field sparte "Sparte" {
+      type code
+      description "Die Geschäftsbereiche, nach denen Vertrieb und Controlling berichten."
+      value "GM" "Getriebemotoren"
+      value "IG" "Industriegetriebe"
+      value "SA" "Servoantriebe"
+      value "ET" "Ersatzteile und Service"
+    }
+  }
+  group zoll "Außenhandelsdaten" {
+    leading erp
+    maintainedBy versand_export
+    consumers zollsoftware
+    attributes "Zolltarifnummer", "Ursprungsland", "Präferenzberechtigung"
+  }
+
+  consumers mes, leitstand, erp_montage, wms, nc_cam, ersatzteilkatalog, webshop
+}
+
+masterData stueckliste "Stückliste" {
+  key "Materialnummer + Alternative"
+  owner konstruktion
+
+  group konstruktion "Baukastenstückliste" {
+    leading plm
+    maintainedBy konstruktion
+    consumers erp, cad, ecad, redaktion
+  }
+  group fertigung "Fertigungsstückliste" {
+    leading erp
+    maintainedBy arbeitsvorbereitung
+  }
+
+  consumers mes, leitstand, ersatzteilkatalog
+}
+
+// Without groups: object-level statements describe one implicit group.
+masterData arbeitsplan "Arbeitsplan" {
+  description "Arbeitsgänge, Arbeitsplätze und Vorgabezeiten"
+  leading erp
+  maintainedBy arbeitsvorbereitung, produktion
+  consumers mes, leitstand, nc_cam
+}
+
+masterData arbeitsplatz "Arbeitsplatz" {
+  description "Maschinen, Montagelinien und ihre Kapazitäten"
+  key "Arbeitsplatznummer"
+  leading erp.pps
+  maintainedBy arbeitsvorbereitung
+  consumers mes, leitstand
+}
+
+masterData kunde "Kundenstamm" {
+  key "Kundennummer"
+  owner vertrieb
+  aliases "Debitor", "Customer"
+
+  group kontakt "Kontakt- und Vertriebsdaten" {
+    leading crm
+    maintainedBy vertrieb, aussendienst
+    consumers erp, cpq, marketing_automation
+    field nummer "Kundennummer" {
+      key
+      type text
+      description "Eindeutige Nummer des Kunden, vom CRM beim ersten Kontakt vergeben."
+      aliases "Debitorennummer"
+    }
+    field name "Firmenname" { type text }
+    field branche "Branche" {
+      type code
+      value "MA" "Maschinen- und Anlagenbau"
+      value "FT" "Fördertechnik und Intralogistik"
+      value "LV" "Lebensmittel und Verpackung"
+      value "HA" "Handel"
+    }
+    field kundengruppe "Kundengruppe" {
+      type code
+      description "Einstufung nach Umsatz und Potenzial, jährlich von der Vertriebsleitung festgelegt."
+      value "A" "Serienkunde (OEM)"
+      value "B" "Stammkunde"
+      value "C" "Gelegenheitskunde"
+    }
+    field land "Land" {
+      type code
+      caveat "ISO-Ländercode des Firmensitzes, nicht des Einsatzorts der Antriebe."
+    }
+  }
+  group kaufmaennisch "Kaufmännische Daten" {
+    leading erp
+    maintainedBy auftragsabwicklung, finanzen
+    consumers crm, fsm
+    attributes "Steuerdaten", "Bankverbindung"
+    field zahlungsbedingung "Zahlungsbedingung" {
+      type code
+      value "Z30" "30 Tage netto"
+      value "Z10" "10 Tage 3 % Skonto, 45 Tage netto"
+      value "Z60" "60 Tage netto (Rahmenvertrag)"
+    }
+    field kreditlimit "Kreditlimit" {
+      type amount
+      unit "EUR"
+    }
+    // A field that references its own object: a parent-child hierarchy of customers.
+    field zentrale "Konzernzentrale" { references kunde }
+  }
+
+  // No interface carries customer data to the webshop: the Ersatzteilvertrieb keys webshop
+  // customers in a second time.
+  consumers webshop
+}
+
+masterData lieferant "Lieferantenstamm" {
+  key "Lieferantennummer"
+  leading erp
+  maintainedBy einkauf
+  consumers dms, lieferantenportal
+  aliases "Kreditor"
+  field nummer "Lieferantennummer" {
+    key
+    type text
+  }
+  field name "Firmenname" { type text }
+  field lieferantengruppe "Lieferantengruppe" {
+    type code
+    value "KOM" "Komponenten (Lager, Elektronik, Motoren)"
+    value "GUS" "Guss und Schmiedeteile"
+    value "NOR" "Normteile"
+    value "LOH" "Lohnfertigung"
+  }
+  field land "Land" { type code }
+}
+
+masterData preis "Preisliste und Konditionen" {
+  description "Listenpreise für Getriebemotoren, Optionen und Ersatzteile, Rabatte und Zuschläge"
+  key "Preislistennummer"
+  owner vertrieb
+  leading erp.vertrieb
+  maintainedBy vertrieb
+  consumers cpq, ersatzteilkatalog, webshop
+}
+
+masterData baukasten "Produktbaukasten" {
+  description "Typenschlüssel, Übersetzungen, Motorleistungen, Optionen und Konfigurationsregeln der Baureihen"
+  owner angebotswesen
+  leading cpq
+  maintainedBy angebotswesen, konstruktion
+}
+
+masterData antrieb "Installierte Basis" {
+  description "Jeder ausgelieferte Antrieb mit Seriennummer, Typenschlüssel, Kunde und Servicehistorie"
+  key "Seriennummer"
+  owner service
+  leading fsm
+  maintainedBy service
+  consumers erp, crm, fernwartung
+}
+
+masterData mitarbeiter "Mitarbeiterstamm" {
+  key "Personalnummer"
+  owner personal
+
+  group stamm "Personalstammdaten" {
+    leading hr
+    maintainedBy personal
+    consumers lohn, zeiterfassung, iam
+  }
+  group konto "Benutzerkonto" {
+    leading iam
+    maintainedBy it
+    consumers erp, office
+  }
+}
+
+masterData kostenstelle "Kostenstelle" {
+  key "Kostenstellennummer"
+  owner controlling
+  leading erp.kore
+  maintainedBy controlling
+  consumers bi, hr
+}
+
+masterData sachkonto "Sachkonto" {
+  key "Kontonummer"
+  owner finanzen
+  leading erp.fibu
+  maintainedBy finanzen
+  consumers bi
+}
+
+masterData werkzeug "Werkzeugstamm" {
+  description "Wälzfräser, Schleifscheiben, Halter und ihre Maße aus der Voreinstellung"
+  key "Werkzeugnummer"
+  owner produktion
+  leading werkzeugverwaltung
+  maintainedBy teilefertigung
+  consumers mes, dnc
+}
+
+masterData nc_programm "NC-Programm" {
+  key "Programmnummer"
+  owner arbeitsvorbereitung
+  leading dnc
+  maintainedBy arbeitsvorbereitung
+  consumers nc_cam, cnc_01, cnc_02, cnc_03
+}
+
+// Bewegungsdaten along lead-to-cash.
+transactionData lead "Lead" {
+  origin marketing_automation
+}
+
+transactionData verkaufschance "Verkaufschance" {
+  origin crm
+}
+
+transactionData anfrage "Kundenanfrage" {
+  origin crm
+}
+
+transactionData angebot "Angebot" {
+  origin cpq
+}
+
+transactionData vorkalkulation "Vorkalkulation" {
+  origin erp.kore
+}
+
+// Order-to-Cash with fields (spec 1.1): a header and its lines, the grain from the key fields.
+transactionData kundenauftrag "Kundenauftrag" {
+  description "Konfigurierter Auftrag, Serienabruf, Austauschantrieb, Ersatzteil- oder Serviceauftrag"
+  origin erp.vertrieb
+  aliases "Auftrag", "Sales order"
+  grain "Ein Kundenauftrag"
+  field nummer "Auftragsnummer" { key }
+  field auftraggeber "Auftraggeber" { references kunde }
+  field auftragsart "Auftragsart" {
+    type code
+    value "KA" "Konfigurierter Auftrag"
+    value "SA" "Serienabruf"
+    value "AT" "Austauschantrieb"
+    value "ET" "Ersatzteil"
+    value "SV" "Service"
+  }
+  field auftragsdatum "Auftragsdatum" {
+    type date
+    description "Der Tag, an dem der Auftrag im ERP angelegt wurde."
+  }
+  field liefertermin "Bestätigter Liefertermin" { type date }
+  field werk "Lieferwerk" { type site }
+}
+
+// A line of the Kundenauftrag: it inherits the header's key and dimensions.
+transactionData kundenauftragsposition "Auftragsposition" {
+  partOf kundenauftrag
+  grain "Eine Zeile je Auftragsposition"
+  field position "Position" { key }
+  field material "Material" { references material }
+  // A unit from a field of the record itself.
+  field menge "Menge" {
+    type quantity
+    unit mengeneinheit
+  }
+  field mengeneinheit "Mengeneinheit" { type code }
+  field nettowert "Nettowert" {
+    type amount
+    unit "EUR"
+    caveat "Aufträge in Fremdwährung zum Monatsdurchschnittskurs der Auftragsanlage in Euro umgerechnet."
+  }
+}
+
+transactionData aenderungsantrag "Änderungsantrag" {
+  origin plm
+}
+
+transactionData fertigungsauftrag "Fertigungsauftrag" {
+  origin erp.pps
+}
+
+transactionData rueckmeldung "Rückmeldung" {
+  description "Mengen- und Zeitrückmeldungen aus Teilefertigung und Montage"
+  origin mes
+  grain "Eine Rückmeldung je Arbeitsgang"
+  field nummer "Rückmeldenummer" { key }
+  field fertigungsauftrag "Fertigungsauftrag" { references fertigungsauftrag }
+  field material "Material" { references material }
+  field werk "Werk" { type site }
+  field datum "Rückmeldedatum" { type date }
+  field gutmenge "Gutmenge" {
+    type quantity
+    unit "Stück"
+  }
+  field ausschussmenge "Ausschussmenge" {
+    type quantity
+    unit "Stück"
+  }
+  field ausschussgrund "Ausschussgrund" {
+    type code
+    value "VZ" "Verzahnungsfehler"
+    value "HV" "Härteverzug"
+    value "MA" "Maßabweichung"
+    value "RU" "Rüstteil"
+  }
+}
+
+transactionData stoermeldung "Störmeldung" {
+  origin mes
+}
+
+transactionData maschinendaten "Maschinendaten" {
+  description "Status, Stückzahlen, Prozesswerte und Störungen der Maschinen und Prüfstände"
+}
+
+transactionData pruefprotokoll "Prüfprotokoll" {
+  description "Ergebnis der Endprüfung je Seriennummer"
+  origin pruefstand
+}
+
+transactionData lieferschein "Lieferschein" {
+  origin wms
+  grain "Ein Lieferschein"
+  field nummer "Lieferscheinnummer" { key }
+  // A related fact: the order the delivery belongs to, never a dimension.
+  field auftrag "Kundenauftrag" { references kundenauftrag }
+  field versanddatum "Versanddatum" { type date }
+  field werk "Versandwerk" { type site }
+}
+
+transactionData lieferscheinposition "Lieferscheinposition" {
+  partOf lieferschein
+  grain "Eine Zeile je Lieferscheinposition"
+  field position "Position" { key }
+  field material "Material" { references material }
+  field menge "Liefermenge" {
+    type quantity
+    unit mengeneinheit
+  }
+  field mengeneinheit "Mengeneinheit" { type code }
+  field termingerecht "Termingerecht vollständig" {
+    type boolean
+    description "Wahr, wenn die Position vollständig bis zum bestätigten Liefertermin versandt wurde."
+  }
+}
+
+transactionData ausfuhranmeldung "Ausfuhranmeldung" {
+  origin zollsoftware
+}
+
+transactionData rechnung "Ausgangsrechnung" {
+  origin erp.vertrieb
+  aliases "Faktura"
+  grain "Eine Ausgangsrechnung"
+  field nummer "Rechnungsnummer" { key }
+  field rechnungsempfaenger "Rechnungsempfänger" { references kunde }
+  field auftrag "Kundenauftrag" { references kundenauftrag }
+  field rechnungsdatum "Rechnungsdatum" {
+    type date
+    caveat "Bei Sammelrechnungen für Serienabrufe das Datum der Sammelrechnung, nicht der Lieferungen."
+  }
+  field faelligkeit "Fälligkeitsdatum" { type date }
+  field art "Rechnungsart" {
+    type code
+    value "RE" "Rechnung"
+    value "GU" "Gutschrift"
+    value "IC" "Intercompany"
+  }
+  // An org dimension, conformed by the org statements: Gesellschaft → Unternehmen.
+  field gesellschaft "Rechnungsstellende Gesellschaft" { type legalEntity }
+}
+
+transactionData rechnungsposition "Rechnungsposition" {
+  partOf rechnung
+  grain "Eine Zeile je Rechnungsposition"
+  field position "Position" { key }
+  field material "Material" { references material }
+  field menge "Menge" {
+    type quantity
+    unit mengeneinheit
+  }
+  field mengeneinheit "Mengeneinheit" { type code }
+  field nettowert "Nettowert" {
+    type amount
+    unit "EUR"
+    caveat "Gutschriften sind negative Positionen mit der Rechnungsart GU."
+  }
+  field herstellkosten "Herstellkosten" {
+    type amount
+    unit "EUR"
+    description "Herstellkosten der fakturierten Menge zu Standardkosten der Baureihe."
+  }
+}
+
+transactionData mahnung "Mahnung" {
+  origin erp.fibu
+}
+
+// A periodic snapshot (spec 1.1): the open receivables at each month's end, never summed over
+// months.
+transactionData offene_posten "Offene Posten" {
+  description "Offene Forderungen aus Ausgangsrechnungen je Monatsende"
+  origin erp.fibu
+  snapshot periodic
+  grain "Offener Betrag je Rechnung und Monatsende"
+  field stichtag "Stichtag" {
+    key
+    type date
+  }
+  field rechnung "Rechnung" {
+    key
+    references rechnung
+  }
+  field kunde "Kunde" { references kunde }
+  field betrag "Offener Betrag" {
+    type amount
+    unit "EUR"
+  }
+}
+
+transactionData zahlungseingang "Zahlungseingang" {
+  origin banking
+}
+
+// Supply side.
+transactionData bestellanforderung "Bestellanforderung" {
+  origin erp.pps
+}
+
+transactionData lieferantenanfrage "Lieferantenanfrage" {
+  origin erp.einkauf
+}
+
+// Procure-to-Pay with fields: the order, its lines and the goods receipt.
+transactionData bestellung "Bestellung" {
+  origin erp.einkauf
+  aliases "Purchase order"
+  grain "Eine Bestellung"
+  field nummer "Bestellnummer" { key }
+  field lieferant "Lieferant" { references lieferant }
+  field bestelldatum "Bestelldatum" { type date }
+  field werk "Lieferwerk" { type site }
+}
+
+transactionData bestellposition "Bestellposition" {
+  partOf bestellung
+  grain "Eine Zeile je Bestellposition"
+  field position "Position" { key }
+  field material "Material" { references material }
+  field menge "Bestellmenge" {
+    type quantity
+    unit mengeneinheit
+  }
+  field mengeneinheit "Mengeneinheit" { type code }
+  field nettowert "Nettowert" {
+    type amount
+    unit "EUR"
+  }
+  field liefertermin "Bestätigter Liefertermin" { type date }
+}
+
+transactionData auftragsbestaetigung_lieferant "Auftragsbestätigung des Lieferanten" {
+  origin edi
+}
+
+transactionData wareneingang "Wareneingang" {
+  origin wms
+  grain "Ein Wareneingang"
+  field nummer "Wareneingangsnummer" { key }
+  field bestellung "Bestellung" { references bestellung }
+  field eingangsdatum "Eingangsdatum" { type date }
+  field verzug "Lieferverzug" {
+    type number
+    unit "Tage"
+    description "Arbeitstage nach dem bestätigten Liefertermin; 0 bei pünktlicher Lieferung."
+  }
+  field werk "Werk" { type site }
+}
+
+transactionData lagerbestand "Lagerbestand" {
+  description "Bewerteter Bestand je Material und Werk am Monatsende"
+  origin erp.einkauf
+  snapshot periodic
+  grain "Bestand je Material, Werk und Monatsende"
+  field stichtag "Stichtag" {
+    key
+    type date
+  }
+  field material "Material" {
+    key
+    references material
+  }
+  field werk "Werk" {
+    key
+    type site
+  }
+  field menge "Bestandsmenge" {
+    type quantity
+    unit mengeneinheit
+  }
+  field mengeneinheit "Mengeneinheit" { type code }
+  field wert "Bestandswert" {
+    type amount
+    unit "EUR"
+    caveat "Bewertet zum Standardpreis des Stichtags; das Montagelager des Montagewerks ist nicht enthalten."
+  }
+}
+
+transactionData pruefbefund "Prüfbefund" {
+  origin qms
+}
+
+transactionData eingangsrechnung "Eingangsrechnung" {
+  origin erechnung
+}
+
+transactionData zahlung "Zahlungsauftrag" {
+  origin erp.fibu
+}
+
+// Service, quality, finance, HR and IT.
+transactionData serviceauftrag "Serviceauftrag" {
+  origin fsm
+}
+
+transactionData servicebericht "Servicebericht" {
+  origin fsm
+}
+
+transactionData reklamation "Reklamation" {
+  origin qms
+}
+
+transactionData abschlussbuchung "Abschlussbuchung" {
+  origin erp.fibu
+}
+
+transactionData bericht "Managementbericht" {
+  origin bi
+}
+
+transactionData zeitbuchung "Zeitbuchung" {
+  origin zeiterfassung
+}
+
+transactionData abrechnung "Entgeltabrechnung" {
+  origin lohn
+}
+
+transactionData bewerbung "Bewerbung" {
+  origin bewerbermanagement
+}
+
+transactionData it_ticket "IT-Ticket" {
+  origin itsm
+}

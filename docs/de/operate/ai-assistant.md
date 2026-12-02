@@ -1,0 +1,479 @@
+# KI-Assistent
+
+<p class="lead">Entscheiden Sie, ob und wie Sie den Interview-Assistenten einschalten: was an den Anbieter geht, was es kostet, was wie lange aufbewahrt wird und wer vorher zustimmen sollte.</p>
+
+Mit dem Interview-Assistenten beschreibt eine Abteilung ihre Arbeit in einem Chat, statt
+Architekturdateien zu schreiben. Ein KI-Modell (Claude von Anthropic) stellt Fragen und entwirft
+die Rollen, Werkzeuge und Abläufe der Abteilung; die Person prüft den Entwurf und sendet ihn. Er
+kommt als ein Änderungsvorschlag für diese Abteilung an, den ein Experte wie jeden anderen prüft
+und übernimmt oder ablehnt
+([Interview-Vorschläge prüfen](../use/review-and-decide.md#interview-vorschläge-bearbeiten)). Die KI
+ändert die Architektur nie von sich aus.
+
+Nach der Installation ist der Assistent **ausgeschaltet**.
+
+Der Schalter und der Schlüssel gelten nur für den Interview-Assistenten: Ein MCP-Client, den
+Menschen mit C4visual verbinden (Claude Code, Claude Desktop, VS Code), läuft über deren eigenen
+KI-Anbieter. Weder dieser Schalter noch dieser Schlüssel erlaubt oder stoppt ihn, und was er im
+Rahmen der Rechte seiner Person liest, kann an diesen Anbieter gehen
+([Welche KI ein MCP-Client nutzt](../model/expert-tools.md#welche-ki-ein-mcp-client-verwendet),
+[Was mit den Menschen hinausgeht](security.md#vertrauensgrenzen)).
+
+## Bevor Sie ihn einschalten
+
+Wenn Sie den Assistenten einschalten, gehen Geschäftsinformationen und das, was Menschen über ihre
+Arbeit sagen, an einen externen Anbieter. Entscheiden Sie das gemeinsam mit den Menschen, die
+dafür in Ihrem Unternehmen verantwortlich sind:
+
+- **Datenschutz.** Ihr Datenschutzbeauftragter oder die für Sicherheit verantwortliche Person
+  prüft die Vereinbarung mit dem Anbieter: den Vertrag oder Auftragsverarbeitungsvertrag, wo die
+  Daten verarbeitet werden und wie lange der Anbieter selbst sie aufbewahrt. Die Einstellungen von
+  C4visual steuern nur, was C4visual aufbewahrt; über die Aufbewahrung beim Anbieter sagen sie
+  nichts, und sie machen die Nutzung nicht von sich aus rechtskonform.
+- **Betriebsrat.** Wo es einen gibt (Betriebsrat, Arbeitnehmervertretung), beziehen Sie ihn vor
+  dem ersten Interview ein. In Deutschland hat ein Betriebsrat bei technischen Systemen, die
+  aufzeichnen, was Beschäftigte sagen oder tun, in der Regel ein Mitbestimmungsrecht. Geben Sie ihm
+  die Fakten von dieser Seite: was gesendet wird, wer ein Gespräch lesen kann und wann es gelöscht
+  wird. Diese Seite ist keine Rechtsberatung.
+- **Die befragten Menschen.** Sagen Sie ihnen, wozu das Interview dient und wer das Ergebnis prüft.
+  Die App zeigt ihnen vor ihrer ersten Antwort einen Datenhinweis und die Aufbewahrungsfristen;
+  nichts wird gesendet, bevor sie ihn annehmen.
+
+Vereinbaren Sie, was nicht in ein Interview eingetippt werden darf: Passwörter und andere
+Zugangsdaten, persönliche oder sensible Informationen über Kollegen oder Kunden und alles andere,
+was Ihr Unternehmen für diese Nutzung nicht freigegeben hat. Der Assistent kann nicht erkennen,
+was vertraulich ist.
+
+**Wer ein Gespräch lesen kann**
+
+| Wer | Was | Wie lange |
+|---|---|---|
+| Die befragte Person | Ihr eigenes Gespräch und ihren Entwurf | Solange das Interview läuft; nach dem Senden liest und kommentiert sie dessen Vorschlag, solange er offen ist |
+| Experten und Admins | Das Gespräch im Prüfbereich des Vorschlags („Interview-Transkript (nur lesen)“) | Bis es gelöscht wird, standardmäßig 90 Tage nachdem der Vorschlag übernommen oder abgelehnt wurde |
+| Andere Key-User und Betrachter der Abteilung | Nichts vom Gespräch; den Vorschlag wie jeden anderen | — |
+
+Das Protokoll hält fest, wer wen für welche Abteilung eingeladen hat, Abbrüche, entzogenen Zugriff
+auf Vorschläge, Änderungen an den KI-Einstellungen (wer und wann, nicht die Werte), jede
+gespeicherte, wiederhergestellte oder zurückgesetzte Version des Projektbriefings (wer, wann und
+die Version, nicht der Text) und jede Verbindungsprüfung (wer, wann und ihre Antwort). Es hält
+keinen Gesprächsinhalt fest und nie den Schlüssel.
+
+## Was an Anthropic gesendet wird
+
+Nichts wird gesendet, wenn Sie den Assistenten einschalten, seine Einstellungen ändern oder jemanden
+einladen, und nichts, wenn eine Person eine Einladung öffnet oder Notizen einfügt. Eine Anfrage
+geht erst hinaus, nachdem die Person den Datenhinweis angenommen hat: einmal, wenn sie
+„Interview beginnen“ wählt, damit der Assistent das Gespräch mit einer kurzen Begrüßung eröffnet,
+mit dem, was der Ausschnitt der Abteilung schon enthält, und seiner ersten Frage (noch ohne
+Antworten oder Notizen), und danach jedes Mal, wenn sie ausdrücklich eine Antwort sendet
+(„Senden“ oder Strg/Command + Enter). Die einzige andere Anfrage ist „Verbindung prüfen“ durch
+einen Admin ([unten](#nach-einem-neuen-schlüssel-oder-modellwechsel)); sie trägt den Namen des Modells
+und einen festen Satz, nichts aus Ihrem Unternehmen. „Interview beginnen“ bleibt gesperrt, bis die
+Person „Ich habe die Hinweise gelesen und möchte das Interview beginnen“ anhakt.
+
+Jede Anfrage enthält:
+
+- die bisherigen Antworten und eingefügten Notizen der Person: das ganze Gespräch, nicht nur die
+  letzte Antwort (Notizen sind reiner Text, bis zu 16.000 Bytes je Antwort; keine Datei-Uploads);
+- einen Ausschnitt der eigenen Architektur der Abteilung, aus dem aktuellen `main`;
+- eine kurze Zusammenfassung des gemeinsamen Katalogs: die Schlüssel, Arten und Namen seiner
+  Elemente (von seinen Feldern nur die der Daten, die die Abteilung pflegt oder die ihre eigenen
+  Prozessschritte schreiben, damit der Assistent sie beschreiben kann);
+- die Rollennamen anderer Abteilungen, damit ein Prozessschritt nennen kann, wer ihn ausführt;
+- die Kennzahlennamen anderer Abteilungen und deren andere Namen (Aliasse), damit ein Bericht eine
+  vorhandene Kennzahl aufführen kann statt einer Dublette: keine Definition, kein Zielwert, keine
+  Datenverknüpfung und kein Bericht einer anderen Abteilung;
+- die Namen anderer Abteilungen, damit ein Bericht an eine Abteilung als Ganzes gehen kann: keine
+  Beschreibung, keine übergeordnete Abteilung, kein Standort und nichts anderes einer anderen
+  Abteilung;
+- das Projektbriefing mit dem Hinweis zur Abteilung und den Schwerpunkt des Interviews, wenn ein
+  Admin oder die einladende Person sie festgelegt hat ([unten](#projektbriefing-und-schwerpunkt)):
+  Hintergrund für die Fragen;
+- was der Assistent beim Antworten nachgeschlagen hat: Text aus den eigenen Dateien der Abteilung
+  und die oben genannten Schlüssel und Namen;
+- die festen Anweisungen von C4visual und die Beschreibungen der Werkzeuge des Assistenten.
+
+Nicht gesendet werden: die Dateien anderer Abteilungen, der API-Schlüssel, Benutzerkonten und
+alles außerhalb der Abteilung und der Katalogzusammenfassung.
+
+Vor jedem Aufruf des Modells bittet C4visual den Anbieter, die Tokens der Anfrage zu zählen, damit
+es die Grenzen unten prüfen kann. Diese Zählung ist selbst eine Anfrage mit demselben Inhalt.
+Stoppt danach eine Grenze oder eine Prüfung die Antwort, ist die Antwort der Person trotzdem einmal
+gesendet worden: Eine gestoppte Antwort bedeutet nicht, dass nichts den Server verlassen hat.
+
+Die Admin-Seite **Administration · KI-Assistent** (`<C4V_PUBLIC_URL>/admin/ai-settings`) zeigt
+dieselbe Liste unter „Datenhinweis“.
+
+## Projektbriefing und Schwerpunkt
+
+Ohne Anleitung kennt der Assistent nur den Ausschnitt der Abteilung, die Namen aus dem Katalog und
+die Antworten. Zwei Einstellungen lassen Sie ihn lenken, etwa wenn die Interviews dazu gehören, ein
+Unternehmen kennenzulernen (die ersten 100 Tage eines neuen Eigentümers, eine Reorganisation, eine
+ERP-Auswahl):
+
+- **Projektbriefing** (Administration · KI-Assistent, „Projektbriefing“): ein Markdown- oder
+  Klartext für jedes Interview, eingefügt oder aus einer `.md`- oder `.txt`-Datei mit höchstens
+  20.000 Bytes geladen, dazu ein optionaler Hinweis mit höchstens 2.000 Bytes je Abteilung.
+  Schreiben Sie das Unternehmen, Produkte, Standorte, das Ziel des Vorhabens, die Begriffe, die die
+  Menschen verwenden, bekannte Systeme und worauf zu achten ist
+  ([ein gutes Briefing schreiben](../getting-started/rollout.md#den-interviews-ein-projektbriefing-mitgeben)).
+- **Schwerpunkt** eines Interviews (der Einladungsdialog): Prozesse prüfen, Stammdaten, Systeme,
+  Werkzeuge und Excel-Dateien, Rollen und Personen, Fähigkeiten, Kennzahlen und Berichte, dazu ein
+  kurzer Hinweis mit höchstens 500 Zeichen
+  ([mit einem Schwerpunkt einladen](../use/interview.md#zum-interview-einladen-experten)).
+
+Der Assistent nutzt beides nur als Hintergrund und Schwerpunkt: Es entscheidet, nach welchen
+Lücken er zuerst fragt und welche Begriffe er verwendet. Es sind keine Tatsachen über die
+Abteilung: Nichts davon wird entworfen, solange die Person es nicht in einer Antwort bestätigt.
+Text darin kann die Anweisungen oder Rechte des Assistenten nicht ändern; er wird wie jeder andere
+Geschäftstext behandelt. Die befragte Person sieht den Schwerpunkt und erfährt aus dem
+Datenhinweis, dass ein Briefing die Fragen lenkt, sieht aber das Briefing selbst nicht. Ein
+laufendes Interview behält das Briefing und den Schwerpunkt, mit denen es begonnen hat; ein
+geändertes Briefing gilt für Interviews, die ihre erste Antwort noch nicht gesendet haben.
+
+Das Briefing wird mit seinem Verlauf in der Datenbank gespeichert: die neuesten 50 Versionen, jede
+mit ihrem Datum und dem Admin, der sie gespeichert hat. „Versionen“ zeigt eine alte Version und
+stellt sie als neue wieder her; „Zurücksetzen“ leert es. Nur Admins lesen oder ändern es, aus
+einer Anmeldesitzung; kein API-Token reicht an es heran. Alles, was darin steht, geht mit jeder
+Interview-Anfrage an Anthropic, es gilt also dieselbe Regel wie für Interviews: keine Zugangsdaten,
+keine persönlichen oder sensiblen Informationen über Kollegen oder Kunden.
+
+## Was es kostet
+
+Der Anbieter rechnet je Token (kleine Textstücke) ab, gesendet und empfangen. C4visual begrenzt
+die Nutzung in Tokens, nicht in Geld: Es kennt Ihren Preis nicht.
+
+| Grenze | Standard | Einstellung auf der Admin-Seite |
+|---|---|---|
+| Je Interview | 18.000.000 Tokens | „Grenze je Interview · Tokens“ |
+| Je Kalendermonat (UTC), alle Interviews zusammen | 200.000.000 Tokens | „Monatsgrenze · Tokens“ |
+| Je Antwort, einschließlich des Nachdenkens des Modells | 16.000 Tokens | nicht auf der Seite: `maxOutputTokens` (siehe [Einrichten](#einrichten)) |
+
+Die Standardwerte gelten für eine neue Installation und für eine, deren Einstellungen nie
+gespeichert wurden. Gespeicherte Einstellungen behalten ihre Werte: Ändern Sie sie auf der
+Admin-Seite.
+
+### Wie viele Tokens ein Interview verbraucht
+
+Das Modell hat zwischen den Aufrufen kein Gedächtnis, also sendet jeder Aufruf das ganze Gespräch
+erneut: die festen Anweisungen und Werkzeugbeschreibungen, den Ausschnitt der Abteilung und die
+Katalogzusammenfassung sowie jede bisherige Antwort, Erwiderung und jeden Werkzeugschritt. Eine
+Antwort braucht etwa 2 Aufrufe: Der Assistent entwirft alles, was die Antwort sagt, in einem
+Schritt und erwidert dann (eine Antwort, die nichts ändert, braucht einen). Eine spätere Antwort
+trägt nur, was sich im Ausschnitt der Abteilung geändert hat, seit das Gespräch ihn zuletzt trug,
+und den Katalog nur, wenn er sich geändert hat. C4visual zählt jedes Eingabe-Token voll,
+Cache-Lesezugriffe eingeschlossen (unten).
+
+| Interview | Aufrufe | Tokens (Schätzung) |
+|---|---|---|
+| Erste Antwort | 1 bis 2 | etwa 25.000 bis 50.000 |
+| Ein Interview mit 13 Antworten | etwa 26 | etwa 1,3 Millionen |
+| Ein Interview mit 40 Antworten in einer mittelgroßen Abteilung | etwa 80 | etwa 8 Millionen |
+| 15 solche Interviews in einem Monat | etwa 1.200 | etwa 120 Millionen |
+
+Die Schätzung nimmt etwa 25.000 Tokens für den ersten Aufruf an und etwa 4.000 mehr je Antwort
+(die Antwort, die Änderung des Entwurfs, die Erwiderung und die Werkzeugschritte und das Nachdenken
+des Modells, die das Gespräch behält). Eine geskriptete Wiedergabe eines Interviews mit
+16 Antworten im Einkauf des Beispielunternehmens zeigt die Größenordnung: Der erste Aufruf sendet
+etwa 81 KB, und jede spätere Antwort fügt etwa 3 KB hinzu (in einem echten Interview kommt das
+eigene Nachdenken des Modells dazu). Der Standard je Interview lässt etwa das Doppelte der
+Schätzung für 40 Antworten zu, der Monatsstandard etwa 15 solche Interviews.
+
+**Cache-Lesezugriffe zählen voll.** Der Anbieter speichert den wiederholten Anfang eines Gesprächs
+für einige Minuten und berechnet einen erneuten Lesezugriff darauf mit einem Bruchteil des
+Eingabepreises; die meisten Tokens eines Interviews sind solche Lesezugriffe. Die Grenzen von
+C4visual zählen sie wie jedes Eingabe-Token: Die Zählung vor einem Aufruf kann nicht wissen, was
+der Anbieter in seinem Cache finden wird, ein Preisverhältnis unterscheidet sich zwischen Modellen
+und ändert sich mit der Zeit, und die Grenzen bleiben mit dem Nutzungsbericht des Anbieters
+vergleichbar (der jedes Eingabe-Token aufführt). Die Grenzen sind also eine Obergrenze für das, was
+gesendet wird, keine Rechnung. Zu den Listenpreisen von `claude-opus-5-5` (USD 4 je Million
+Eingabe-Tokens, USD 0,20 je Million Cache-Lesezugriffe, USD 5 je Million Cache-Schreibzugriffe,
+USD 20 je Million Ausgabe-Tokens) kostet ein Interview mit 40 Antworten etwa USD 5, wenn die Person
+jedes Mal innerhalb von fünf Minuten antwortet, und bis zu etwa USD 20, wenn jede Antwort nach
+einer längeren Pause kommt, weil der Cache des Gesprächs dann neu geschrieben wird. Prüfen Sie die
+aktuellen Preise Ihres Anbieters.
+
+Wie die Grenzen halten:
+
+- Bevor eine Antwort veröffentlicht oder irgendetwas gesendet wird, prüft C4visual aus seiner
+  eigenen Datenbank, ob der erste Aufruf der Antwort noch hineinpasst: Dieser Aufruf sendet
+  mindestens alles, was der vorige Aufruf gesendet hat. Passt er nicht, wird die Antwort sofort
+  abgewiesen, und der Text der Person bleibt im Feld.
+- Vor jedem Aufruf reserviert C4visual die geschätzte Größe plus einen Sicherheitszuschlag und das
+  volle Kontingent für die Antwort. Passt das nicht in beide Grenzen, wird der Aufruf nicht
+  gemacht.
+- Ist der tatsächliche Verbrauch einer Antwort unbekannt (eine Unterbrechung, ein Absturz), zählt
+  C4visual die volle Reservierung. Spät gemeldeter Verbrauch kann den Monat über seine Grenze
+  bringen; dann startet kein neuer Aufruf bis zum nächsten Monat oder bis Sie die Grenze erhöhen.
+- „Nutzung“ auf der Admin-Seite zeigt für den laufenden Monat „Verbrauchte Tokens“ und
+  „Reservierte Tokens“ (Aufrufe, die noch laufen oder noch nicht abgerechnet sind). Das sind die
+  eigenen Zählungen von C4visual, nicht die Rechnung des Anbieters: Setzen Sie zusätzlich ein
+  Ausgabenlimit in Ihrem Konto beim Anbieter.
+
+Ab 80 % der Grenze je Interview liest die Person über dem Antwortfeld „Budget fast aufgebraucht.“,
+und die Admin-Seite führt das Interview unter „Interviews nahe am Limit“ auf (Abteilung, Person,
+Status, verbrauchter Anteil oder „Limit erreicht“). Ist eine Grenze erreicht, sieht die Person
+„Interviewlimit erreicht“ oder „Monatslimit erreicht“ mit dem Rat, sich an einen Admin zu wenden.
+Ihr Entwurf bleibt erhalten; sie setzt mit ihrer nächsten Antwort fort, sobald Sie die Grenze auf
+der Admin-Seite erhöhen (das gilt für jedes Interview) oder der nächste Monat beginnt. Einen
+fertigen Entwurf prüfen und senden braucht keinen KI-Aufruf und funktioniert auch ohne
+verbleibendes Budget.
+
+Ein Interview hat außerdem feste Schranken, die ein Gespräch endlich halten: bis zu 80 Antworten
+und für eine Antwort höchstens 8 Aufrufe des Modells und 16 Werkzeugschritte (Nachschlagen und
+Änderungen am Entwurf; ein Entwurfsschritt kann bis zu 25 Änderungen enthalten), jeder Aufruf nach
+60 Sekunden gestoppt. Der letzte Aufruf, den eine Antwort machen darf, und jeder Aufruf nach ihrem
+16. Werkzeugschritt hat keine Werkzeuge: Der Assistent erwidert dann mit dem, was er entworfen hat,
+und sagt, was noch fehlt, sodass die Person mit ihrer nächsten Antwort weitermacht. Eine gestoppte
+Antwort wird mit ihrem Grund und ihren Zählern protokolliert (nie mit ihrem Text); alles
+Angenommene bleibt erhalten.
+
+Antwortet der Anbieter auf einen Aufruf mit seinem Anfragelimit oder meldet er Überlastung, wartet
+C4visual und sendet denselben Aufruf erneut, bis zu zweimal und innerhalb der 60 Sekunden des
+Aufrufs; es wartet so lange, wie der Anbieter verlangt. Die Person bemerkt höchstens eine längere
+Pause, und der Aufruf wird einmal gezählt. Jeder andere Fehler stoppt die Erwiderung sofort: Die
+Person liest, dass die Antwort nicht abgeschlossen werden konnte und ihr Entwurf erhalten bleibt,
+nie die Meldung des Anbieters. Was fehlgeschlagen ist, steht auf der Admin-Seite
+([Nach einem neuen Schlüssel oder Modellwechsel](#nach-einem-neuen-schlüssel-oder-modellwechsel)).
+
+Das Modell ist eine Einstellung („Modell“, Standard `claude-opus-5-5`). Ein kleineres Modell
+kostet weniger je Token, aber die Qualität des Assistenten wurde nur für den Standard gemessen:
+Lesen Sie
+[Wechsel zu einem anderen oder neu erschienenen Modell](#wechsel-zu-einem-anderen-oder-neu-erschienenen-modell),
+bevor Sie es ändern.
+
+## Was aufbewahrt wird und wie lange
+
+Gespräche, Entwürfe und ihr Zustand werden in der PostgreSQL-Datenbank von C4visual gespeichert;
+die Architektur selbst bleibt in git. Jede Frist unten lässt sich zwischen 1 und 3.650 Tagen
+einstellen; kein Gespräch und kein Entwurf wird für immer aufbewahrt. Was beim Löschen erhalten
+bleibt (unten), hat keine Löschfrist.
+
+| Was | Standard | Einstellung |
+|---|---|---|
+| Eine Einladung, die niemand beginnt | läuft nach 14 Tagen ab | „Unbegonnene Einladung · Tage“ |
+| Ein begonnenes Interview ohne Aktivität | endet nach 7 Tagen („Nicht fortgesetzt“) | nur lesbar (`retention.activeInactivityDays`) |
+| Ein pausiertes Interview ohne Aktivität | endet nach 30 Tagen („Nicht fortgesetzt“) | nur lesbar (`retention.pausedInactivityDays`) |
+| Jedes begonnene Interview, pausiert oder nicht | endet spätestens 90 Tage nach seinem Beginn („Abgelaufen“) | nur lesbar (`retention.activeAbsoluteExpiryDays` während es läuft, `retention.pausedAbsoluteExpiryDays` während es pausiert) |
+| Der Inhalt eines abgebrochenen, abgelaufenen oder nicht fortgesetzten Interviews | gelöscht 30 Tage nach seinem Ende | nur lesbar (`retention.cancelledCleanupDays`, `retention.expiredCleanupDays`, `retention.abandonedCleanupDays` für nicht fortgesetzte) |
+| Das Gespräch eines gesendeten Interviews | gelöscht 90 Tage nachdem sein Vorschlag übernommen oder abgelehnt wurde | „Gespräch nach Abschluss des Vorschlags · Tage“ |
+
+Ein Interview zu lesen oder in einem Tab offen zu lassen verlängert diese Fristen nicht; nur die
+eigene Aktivität der Person (eine Antwort, Pausieren, Fortsetzen) tut das. Die Fristen laufen auch,
+während der Server ausgeschaltet ist: Er prüft sie bei jedem Zugriff und räumt beim Start und
+einmal täglich auf.
+
+Das Löschen entfernt das Gespräch, den Entwurf, seine Zusammenfassungen und offenen Punkte. Es
+behält die Tatsache, dass das Interview stattfand (wer, welche Abteilung, wann), seinen Vorschlag
+mit dessen Kommentaren und Protokolleinträgen und die Token-Zähler. Was ein Experte übernommen hat,
+ist Teil der Architektur in git und bleibt, mit seinem Verlauf.
+
+Datenbank-Backups enthalten Gespräche, bis die Backups selbst aussortiert werden. Sichern Sie die
+Datenbank zusammen mit ihrem git-Volume, wie [Backup und Wiederherstellung](backup.md)
+beschreibt.
+
+Um eine nur lesbare Frist zu ändern, nutzen Sie die Einstellungs-API aus der Anmeldesitzung eines
+Admins (API-Tokens werden abgewiesen): `GET /api/v1/admin/ai` liefert die vollständige Richtlinie
+als `settings`; ändern Sie den Wert und senden Sie das ganze Objekt `settings` mit
+`PUT /api/v1/admin/ai` zurück. Das zu ändernde Feld ist das, das in der Tabelle genannt ist. Eine
+kürzere Frist gilt für laufende Interviews sofort; eine längere gilt ab der nächsten Aktivität der
+Person und bringt bereits gelöschte Inhalte nicht zurück.
+
+## Einrichten
+
+**1. Dem Server einen Anbieterschlüssel geben.** Legen Sie in Ihrem Anthropic-Konto einen
+API-Schlüssel an. Der Schlüssel kommt nie in die App, den Browser oder die Datenbank; die
+Admin-Seite zeigt nur, ob einer eingerichtet ist. Setzen Sie genau eine dieser Variablen in
+`.env`:
+
+- `ANTHROPIC_API_KEY`: der Schlüssel selbst.
+- `ANTHROPIC_API_KEY_FILE`: der Pfad einer Datei mit dem Schlüssel, **innerhalb des Containers**.
+  Ein Host-Pfad bindet nichts ein: Ergänzen Sie in Ihrer eigenen Override-Datei, etwa
+  `compose.ai.yaml`, eine schreibgeschützte Einbindung und bewahren Sie die Schlüsseldatei
+  außerhalb des Checkouts auf:
+
+  ```yaml
+  services:
+    c4visual:
+      volumes:
+        - type: bind
+          source: /absolute/private/path/anthropic-api-key
+          target: /run/secrets/anthropic_api_key
+          read_only: true
+  ```
+
+  Setzen Sie `ANTHROPIC_API_KEY_FILE=/run/secrets/anthropic_api_key`, lassen Sie
+  `ANTHROPIC_API_KEY` leer, machen Sie die Datei für den Benutzer `node` des Images (UID 1000)
+  lesbar und starten Sie mit `docker compose -f compose.yaml -f compose.ai.yaml up -d`.
+
+Starten Sie den Dienst neu, nachdem Sie den Schlüssel oder seine Datei geändert haben. Sind beide
+Variablen gesetzt, lässt sich die Datei nicht lesen oder ist der Schlüssel fehlerhaft, startet der
+Server nicht, und sein Log nennt die Variable (nie den Schlüssel). Ganz ohne Schlüssel startet er
+normal, und Sie können die Einstellungen vorbereiten.
+
+Öffnen Sie dann **Administration · KI-Assistent** und wählen Sie „Verbindung prüfen“
+([Nach einem neuen Schlüssel oder Modellwechsel](#nach-einem-neuen-schlüssel-oder-modellwechsel)). Das
+zeigt sofort, ob der Anbieter den Schlüssel annimmt, und funktioniert schon, bevor der Assistent
+eingeschaltet ist.
+
+**2. Das Modell wählen (optional).** `C4V_AI_MODEL` in `.env` legt das Modell nur für den ersten
+Start fest; danach gilt die Einstellung „Modell“ auf der Admin-Seite.
+
+**3. Einschalten.** Öffnen Sie **Administration · KI-Assistent**, prüfen Sie die Grenzen und
+Fristen, haken Sie „KI-Assistent aktivieren“ an und wählen Sie „Einstellungen speichern“. Experten
+und Admins können jetzt Menschen einladen (Reiter „Interviews“ neben den Vorschlägen), und
+Key-User können ein Interview für ihre eigene Abteilung beginnen.
+
+Das Kontingent je Antwort (`maxOutputTokens`, 16.000 Tokens) und der Aufwand des Modells
+(`effort`, `medium`; einer von `low`, `medium`, `high`, `xhigh`, `max`) stehen nicht auf der Seite;
+sie lassen sich wie die nur lesbaren Fristen oben über die Einstellungs-API ändern. Das Kontingent
+je Antwort muss in beide Token-Grenzen passen.
+
+## Nach einem neuen Schlüssel oder Modellwechsel
+
+Wählen Sie **„Verbindung prüfen“** im Bereich „API-Schlüssel“ von **Administration ·
+KI-Assistent**. Der Server sendet eine Anfrage mit dem eingerichteten Schlüssel und dem Modell aus
+dem Feld „Modell“ an den Anbieter, auch bevor Sie es speichern, sodass Sie ein neues Modell zuerst
+prüfen können. Die Anfrage bittet den Anbieter, die Tokens eines festen Satzes zu zählen, mit dem
+Modell, seinem Aufwand und dem Denkmodus, den ein Interview verwendet. Sie erzeugt keine Antwort:
+Sie kostet keine Ausgabe-Tokens, zählt gegen keine Interview- oder Monatsgrenze und enthält keine
+Unternehmensdaten. Die Prüfung funktioniert auch, während der Assistent ausgeschaltet ist, sodass
+Sie einen Schlüssel prüfen können, bevor Sie ihn aktivieren; sie ist dann die einzige Anfrage, die
+den Anbieter erreicht.
+
+Was die Prüfung zeigt: Der Anbieter nimmt den Schlüssel an, kennt das Modell und akzeptiert diese
+Einstellungen für eine Token-Zählung. Was sie nicht zeigen kann, weil nichts erzeugt wird: wie gut
+das Modell interviewt ([nächster Abschnitt](#wechsel-zu-einem-anderen-oder-neu-erschienenen-modell)); eine
+Einstellung, die der Anbieter erst beim Erzeugen ablehnt; und freie Kapazität, da der Anbieter das
+Erzeugen getrennt vom Zählen begrenzt. Eine solche Ursache zeigt sich stattdessen bei der ersten
+Antwort im Interview, unter „Letzter Fehler eines Interviews beim Anbieter:“ (unten).
+
+Die Antwort erscheint unter der Schaltfläche:
+
+| Antwort | Was sie bedeutet | Was zu tun ist |
+|---|---|---|
+| „Verbindung in Ordnung“ | Der Anbieter hat den Schlüssel, das Modell und seine Einstellungen angenommen | Nichts; speichern Sie das Modell, wenn Sie es geändert haben |
+| „Kein Schlüssel“ | Der Server hat keinen Schlüssel; nichts wurde gesendet | Setzen Sie den Schlüssel ([Einrichten](#einrichten)) und starten Sie den Dienst neu |
+| „Schlüssel abgelehnt“ | Der Anbieter hat den Schlüssel abgelehnt, oder das Konto darf ihn nicht nutzen (HTTP 401, 402, 403) | Prüfen Sie in Ihrem Konto beim Anbieter, dass der Schlüssel gültig und aktiv ist und das Konto Guthaben hat; setzen Sie den richtigen Schlüssel und starten Sie neu |
+| „Modell nicht verfügbar“ | Der Anbieter kennt das Modell nicht, oder der Schlüssel hat keinen Zugriff darauf (404) | Prüfen Sie die Schreibweise in „Modell“ und den Zugriff Ihres Kontos auf dieses Modell |
+| „Anfrage nicht angenommen“ | Das Modell lehnt die Anfrage ab (400), etwa weil es den eingestellten Aufwand nicht unterstützt | Nutzen Sie ein unterstütztes Modell oder ändern Sie `effort` über die Einstellungs-API ([Einrichten](#einrichten)) |
+| „Anfragelimit erreicht“ | Das Anfragelimit des Anbieters für Ihr Konto (429) | Warten Sie und prüfen Sie erneut; sehen Sie sich die Limits in Ihrem Konto beim Anbieter an |
+| „Anbieter nicht verfügbar“ | Der Anbieter ist überlastet oder hat eine Störung (529, 5xx) | Prüfen Sie später erneut; siehe die Statusseite des Anbieters |
+| „Keine Antwort“ | Keine Antwort innerhalb von 15 Sekunden | Prüfen Sie erneut; prüfen Sie dann die ausgehende Verbindung des Servers |
+| „Keine Verbindung“ | Der Server konnte den Anbieter überhaupt nicht erreichen | Erlauben Sie dem Server ausgehendes HTTPS zu `api.anthropic.com` (Firewall, DNS) |
+| „Gerade erst geprüft“ | Vor weniger als 10 Sekunden lief eine Prüfung; nichts wurde gesendet | Warten Sie die angezeigten Sekunden ab |
+
+Je 10 Sekunden erreicht eine Prüfung den Anbieter, für die ganze Installation, gleich wer die
+Schaltfläche drückt. Eine Prüfung wird nicht wiederholt, sodass Sie ein Anfragelimit oder eine
+Überlastung so sehen, wie sie ist. Der Schlüssel erreicht nie den Browser, und der eigene
+Fehlertext des Anbieters wird weder angezeigt noch protokolliert.
+
+**Wenn ein Interview fehlschlägt.** „Nutzung“ auf derselben Seite zeigt „Letzter Fehler eines
+Interviews beim Anbieter:“ mit einer der Antworten oben und ihrer Uhrzeit, sobald eine Erwiderung
+wegen des Anbieters gestoppt hat (nach den Wiederholungen, die unter
+[Was es kostet](#was-es-kostet) beschrieben sind). Diese Angabe liegt nur im Arbeitsspeicher des
+Servers: Nach einem Neustart ist sie weg, und bei mehreren Serverprozessen zeigt jeder seine
+eigene. Die befragte Person sieht sie nie. Drücken Sie „Verbindung prüfen“, um zu sehen, ob die
+Ursache noch besteht.
+
+## Wechsel zu einem anderen oder neu erschienenen Modell
+
+Die Belege für die Qualität gelten **je Modell**. Die Entwürfe des Assistenten wurden mit
+`claude-opus-5-5` bei Aufwand `medium` gemessen: 21 simulierte Interviews der sieben
+Beispielabteilungen, jedes mit der Architektur des Beispiels verglichen. Kein anderes Modell, kein
+anderer Aufwand und keine spätere Version wurde gemessen. Ein anderes Modell, auch ein neueres oder
+größeres, fragt womöglich anders, nutzt die Entwurfswerkzeuge anders oder lehnt eine Einstellung
+ab; eine bestandene Verbindungsprüfung sagt darüber nichts.
+
+Bevor Sie „Modell“ für echte Interviews ändern:
+
+1. **Prüfen Sie die Verbindung** mit dem neuen Namen in „Modell“, ohne zu speichern.
+   „Modell nicht verfügbar“ oder „Anfrage nicht angenommen“ beendet den Versuch hier.
+2. **Messen Sie es** mit der Auswertung, die das Projekt verwendet hat. Sie ist ein
+   Entwicklerwerkzeug, das aus einem sauberen Checkout des Quellcodes läuft (Node und pnpm,
+   `pnpm install`), nicht im Docker-Image, und sie braucht keine Installation von Ihnen: Sie startet
+   ihre eigene temporäre App und Datenbank. Sie sendet nur das erfundene Beispielunternehmen an den
+   Anbieter (eine Zeile):
+
+   ```text
+   pnpm eval-interview --ack-api-cost --key-env MY_KEY_VARIABLE --model NEW_MODEL --effort medium --interview-tokens 1500000 --total-tokens 25000000 --max-output-tokens 16000 --max-turns 40 --max-minutes 120
+   ```
+
+   `MY_KEY_VARIABLE` ist der Name einer Umgebungsvariable, die den Schlüssel enthält (der Schlüssel
+   selbst kommt nie auf die Kommandozeile). Die Grenzen sind die des gemessenen Laufs; `pnpm
+   eval-interview --help` erklärt jedes Argument und sendet nichts. Der Befehl endet nur dann mit 0,
+   wenn jede automatische Qualitätsschwelle in allen 21 Läufen bestanden wurde; sein Bericht führt
+   jede Schwelle auf.
+3. **Kennen Sie die Kosten.** Der gemessene Lauf verbrauchte etwa 6,3 Millionen Tokens in
+   270 Modellaufrufen und dauerte 20 Minuten; zu den Listenpreisen von `claude-opus-5-5` waren das
+   etwa USD 5. Die meisten dieser Tokens waren Cache-Lesezugriffe, die günstig sind; ein Modell mit
+   anderen Preisen oder eines, das mehr nachdenkt oder redet, kostet entsprechend mehr.
+   `--total-tokens` begrenzt, was der Lauf verbrauchen darf, in Tokens, nicht in Geld.
+4. **Ändern Sie dann die Einstellung**: Geben Sie das Modell ein, prüfen Sie die Verbindung noch
+   einmal, speichern Sie und führen Sie ein echtes Testinterview für eine Abteilung, die Sie
+   kennen, bevor Sie andere einladen.
+
+Besteht das neue Modell eine Schwelle nicht, behalten Sie das gemessene Modell. Ein anderer
+`effort` ist eine Änderung derselben Art: Messen Sie ihn auf dieselbe Weise (`--effort`).
+
+## Ausschalten
+
+Entfernen Sie den Haken bei „KI-Assistent aktivieren“ und speichern Sie; „KI-Assistent
+deaktivieren?“ fragt zuerst nach. Laufende Erwiderungen stoppen, und kein neuer KI-Aufruf startet.
+Entwürfe bleiben erhalten, die Menschen können ihre eigenen Interviews weiter lesen, und bereits
+gesendete Vorschläge behalten ihre Prüfung und ihre Kommentare. Schalten Sie ihn wieder ein, setzt
+eine gestoppte Erwiderung nicht von selbst fort; die Person sendet ihre Antwort erneut.
+
+Den Schlüssel zu entfernen und neu zu starten stoppt neue Aufrufe ebenfalls; die Seite zeigt den
+Schlüssel dann als „Nicht konfiguriert“.
+
+## Was der Assistent entwirft
+
+Der Assistent entwirft mit denselben Arten von Änderungen wie die geführten Formulare. Die Person
+prüft eine verständliche Zusammenfassung jeder Änderung und bestätigt sie vor dem Senden; nur was
+sie bestätigt hat, wird zum Vorschlag.
+
+Abläufe werden zu einem BPMN-Diagramm mit einem Pool, einer Lane je Rolle, einfachen Aufgaben,
+einfachen Entweder-oder-Verzweigungen (zwei oder drei benannte Zweige), parallelen Zweigen, die
+alle laufen (zwei oder drei, wieder zusammengeführt), und Schleifen, die einen Teil wiederholen,
+bis eine Frage beantwortet ist; diese Bausteine lassen sich höchstens eine Ebene tief
+verschachteln. Andere Schleifenformen, andere Gateways, andere Ereignisse als Start und Ende,
+Teilprozesse und Nachrichtenflüsse werden nicht gezeichnet; was der Assistent nicht ausdrücken
+kann, bleibt ein offener Punkt für den Experten.
+
+Ein Diagramm, das der Assistent im Interview erzeugt hat, folgt späteren Änderungen: Ein
+umbenannter Schritt, ein anderer Ausführender oder ein geändertes System wird neu gezeichnet. Ein
+Diagramm, das vor dem Interview gezeichnet wurde (von einem Experten im Modeler), wird nie neu
+gezeichnet: Der Assistent verknüpft Systeme, Daten und Ausführende seiner Schritte und Lanes und
+hält einen umbenannten, neuen, entfernten oder umgestellten Schritt als offenen Punkt für den
+Experten fest, der die Zeichnung pflegt. Der Assistent erledigt offene Punkte, die eine Antwort
+klärt, und benennt einen Ablauf um, dessen Name nicht mehr passt; eine Rolle, die er nicht
+entfernen kann, weil Abläufe einer anderen Abteilung sie noch nennen, bleibt, mit einem offenen
+Punkt.
+
+Kennzahlen und Berichte gehören der Abteilung selbst: Der Assistent entwirft sie mit ihrer
+Definition, Einheit, Richtung, ihrem Zielwert, anderen Namen, Fallstricken und Fragen, und einen
+Bericht mit seinem Werkzeug, seinen Kennzahlen, seinen Empfängern und seinem Rhythmus. Eine
+Kennzahl, die die Person als eigene ihrer Abteilung nennt, wird dort mit dem Namen entworfen, den
+sie verwendet, auch wenn eine andere Abteilung eine ähnliche hat; die Prüfung zeigt dann die beiden
+Kennzahlen mit demselben Namen (C4V-KPI-008). Ein Bericht darf eine vorhandene Kennzahl einer
+anderen Abteilung aufführen, wenn die Person diese meint, und der Assistent ändert sie nie. Er
+verknüpft keine Kennzahl mit Daten (`from`, `aggregation`, `time`, …): Was die Person darüber sagt,
+wie eine Zahl berechnet wird, kommt in ihre Beschreibung, einen Fallstrick oder einen offenen Punkt
+für den Experten. Definition, Fallstricke, andere Namen und Fragen einer Kennzahl oder eines Felds
+enthalten nur, was die Person gesagt hat, nie die eigenen Regeln des Interviews: Dass die IT eine
+Zahl mit ihren Daten verknüpft, ist kein Fallstrick. Für die Stammdaten-Gruppen, die die Abteilung
+pflegt, und die Datensätze, die ihre eigenen Prozessschritte schreiben, ergänzt der Assistent
+Felder mit Name und Bedeutung und beschreibt vorhandene (Bedeutung, Codeliste, andere Namen,
+Fallstricke), genau das, was ein Key-User der Abteilung vorschlagen darf
+([Key-User und Felder](../../adr/0041-keyuser-fields-of-department-data.md)); Typ, Schlüssel,
+Einheit und Verweise eines Felds, das führende System und die Struktur des Datensatzes bleiben bei
+der IT. Ein Feld anderer Daten wird abgewiesen.
+
+Wo keine geführte Änderung passt, darf der Assistent Text direkt in die eigene `.c4v`-Datei der
+Abteilung schreiben. Die Prüfung markiert ihn mit „Freitext — besonders prüfen“, und der Experte
+liest ihn Zeile für Zeile, bevor er übernimmt. Jeder Interview-Vorschlag durchläuft dieselbe
+Prüfung wie jeder andere: Er darf keine neuen Fehler hinzufügen.
+
+Ist das Ergebnis des Sendens eines Interviews unbekannt (etwa nach einem Absturz), siehe
+[Wiederherstellung nach dem Senden eines Interviews](interview-submission-recovery.md).

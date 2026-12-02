@@ -1,0 +1,110 @@
+department logistik "Lager und Logistik" {
+  description "Wareneingang, Zentrallager mit Kanban-Nachschub und Materialbereitstellung für beide Werke"
+  partOf geschaeftsfuehrung
+  sites stammwerk, montagewerk
+
+  role lagerleitung "Lagerleitung" {
+    count 2
+    uses wms, bi
+  }
+  role wareneingang "Wareneingang" {
+    count 6
+    uses wms, erp.einkauf
+  }
+  role lager "Lagermitarbeiter/in" {
+    count 24
+    uses wms, sps_akl, ftf_01
+  }
+
+  process wareneingang "Wareneingang buchen und einlagern" {
+    category core
+    capabilities bestandsfuehrung
+
+    step annehmen "Lieferung annehmen und gegen die Bestellung prüfen" {
+      system wms
+      reads bestellung
+      writes wareneingang
+      via erp_wms
+      role wareneingang
+    }
+    step einlagern "Ware einlagern" {
+      system wms
+      reads wareneingang
+      via wms_akl
+      role lager
+    }
+    step buchen "Wareneingang im ERP verbuchen" {
+      system erp.einkauf
+      reads wareneingang
+      via wms_erp
+      role wareneingang
+    }
+  }
+
+  process materialbereitstellung "Material für die Fertigung kommissionieren" {
+    category core
+    capabilities bestandsfuehrung
+
+    step auftrag "Kommissionierauftrag übernehmen" {
+      system wms
+      reads fertigungsauftrag
+      via erp_wms
+      role lager
+    }
+    step auslagern "Material aus dem Kleinteilelager auslagern" {
+      system wms
+      reads material
+      via wms_akl
+      role lager
+    }
+    step transport "Material an die Maschine und in den Versand zum Montagewerk bringen" {
+      system wms
+      reads fertigungsauftrag
+      via wms_ftf
+      role lager
+    }
+  }
+
+  process ungeplante_bewegung "Ungeplante Wareneingänge und -ausgänge buchen" {
+    category support
+    capabilities bestandsfuehrung
+
+    step erfassen "Warenbewegung im LVS erfassen" {
+      system wms
+      writes wareneingang
+      role lager
+    }
+    step kontieren "Kostenstelle zuordnen" {
+      system erp.kore
+      reads wareneingang, kostenstelle
+      via wms_erp
+      role lagerleitung
+    }
+  }
+
+  process inventur "Inventur durchführen" {
+    category support
+    capabilities bestandsfuehrung
+
+    step vorbereiten "Zähllisten erzeugen" {
+      system wms
+      reads material
+      role lagerleitung
+    }
+    step zaehlen "Bestände zählen" {
+      manual
+      role lager
+    }
+    step erfassen "Zählergebnisse erfassen" {
+      system wms
+      writes wareneingang
+      role lager
+    }
+    step differenzen "Inventurdifferenzen buchen" {
+      system erp.einkauf
+      reads wareneingang
+      via wms_erp
+      role lagerleitung
+    }
+  }
+}

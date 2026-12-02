@@ -1,0 +1,233 @@
+// The declared DWH of the hosted reporting service (spec 1.2): the tables of the
+// container bi.dwh. `loadsFrom` names the tables a table is loaded from, so these are DWH tables:
+// the facts (they hold transaction data) and their dimensions. `dbt` names a table's dbt model,
+// `caveat` a pitfall of reading the data. `surrogate` marks a generated key, `references` a
+// physical foreign key to one (on such a column `maps` names the role the key stands for),
+// `history` the validity columns and `kind date` the date dimension.
+
+schema bi_mart "mart" {
+  description "Kennzahlenmodell der Berichtsplattform: Aufträge, Einkauf, Fertigung, Bestände, Lieferungen, Umsätze, Forderungen und ihre Dimensionen"
+  system bi.dwh                     // its technology "Microsoft SQL Server" gives the dialect tsql
+  database "BIDW"
+
+  // The invoice lines at their grain (invoice and position), with a column for every role of the
+  // line and the date Nettoumsatz is reported by.
+  table fakt_umsatz "FACT_SALES" {
+    dbt "fct_sales"
+    holds rechnungsposition
+    loadsFrom erp_dbo.rechnungsposition, erp_dbo.rechnungskopf
+    caveat "Gutschriften sind negative Zeilen."
+    column rechnung "INVOICE_NO" { key  datatype "NVARCHAR(10)"  maps rechnung.nummer }
+    column position "LINE_NO" { key  datatype "INT"  maps rechnungsposition.position }
+    // Joined through the customer dimension's surrogate key: no validity condition.
+    column kunde_key "CUSTOMER_KEY" {
+      datatype "INT"
+      references bi_mart.dim_kunde.kunde_key
+      maps rechnung.rechnungsempfaenger
+    }
+    // Joined by the business key, valid at the invoice date.
+    column material "MATERIAL_NO" { datatype "NVARCHAR(18)"  maps rechnungsposition.material }
+    column gesellschaft "COMPANY_CODE" { datatype "NCHAR(4)"  maps rechnung.gesellschaft }
+    column datum_key "DATE_KEY" {
+      datatype "INT"
+      references bi_mart.dim_datum.datum_key
+      maps rechnung.rechnungsdatum
+    }
+    column datum "INVOICE_DATE" { datatype "DATE"  maps rechnung.rechnungsdatum }
+    // Joined to the date dimension by value, without a key of its own.
+    column faelligkeit "DUE_DATE" { datatype "DATE"  maps rechnung.faelligkeit }
+    column art "INVOICE_TYPE" { datatype "NCHAR(2)"  maps rechnung.art }
+    column nettowert "NET_AMOUNT" { datatype "DECIMAL(15,2)"  maps rechnungsposition.nettowert }
+    column herstellkosten "COST_AMOUNT" {
+      datatype "DECIMAL(15,2)"
+      maps rechnungsposition.herstellkosten
+    }
+  }
+
+  // The other facts, each at the grain of its records and loaded from the ERP's tables through
+  // erp_bi (nightly). The customer's surrogate key is named inside this schema block
+  // (dim_kunde.kunde_key); materials, suppliers, plants and dates join by their codes and values.
+  // The order lines: Auftragseingang.
+  table fakt_auftrag "FACT_ORDERS" {
+    dbt "fct_orders"
+    holds kundenauftragsposition
+    loadsFrom erp_dbo.auftragsposition, erp_dbo.auftragskopf
+    column auftrag "ORDER_NO" { key  datatype "NVARCHAR(10)"  maps kundenauftrag.nummer }
+    column position "LINE_NO" { key  datatype "INT"  maps kundenauftragsposition.position }
+    column kunde_key "CUSTOMER_KEY" {
+      datatype "INT"
+      references dim_kunde.kunde_key
+      maps kundenauftrag.auftraggeber
+    }
+    column material "MATERIAL_NO" { datatype "NVARCHAR(18)"  maps kundenauftragsposition.material }
+    column werk "PLANT" { datatype "NCHAR(4)"  maps kundenauftrag.werk }
+    column auftragsart "ORDER_TYPE" { datatype "NCHAR(2)"  maps kundenauftrag.auftragsart }
+    column datum "ORDER_DATE" { datatype "DATE"  maps kundenauftrag.auftragsdatum }
+    column liefertermin "PROMISED_DATE" { datatype "DATE"  maps kundenauftrag.liefertermin }
+    column menge "QUANTITY" { datatype "DECIMAL(13,3)"  maps kundenauftragsposition.menge }
+    column mengeneinheit "UNIT" { datatype "NCHAR(3)"  maps kundenauftragsposition.mengeneinheit }
+    column nettowert "NET_AMOUNT" {
+      datatype "DECIMAL(15,2)"
+      maps kundenauftragsposition.nettowert
+    }
+  }
+
+  // The purchase order lines: Bestellvolumen and Aktive Lieferanten. The goods receipts stay in
+  // the ERP: their delay is worked out in Einkauf's workbook.
+  table fakt_bestellung "FACT_PURCHASE_ORDERS" {
+    dbt "fct_purchase_orders"
+    holds bestellposition
+    loadsFrom erp_dbo.bestellposition, erp_dbo.bestellkopf
+    column bestellung "PO_NO" { key  datatype "NVARCHAR(10)"  maps bestellung.nummer }
+    column position "LINE_NO" { key  datatype "INT"  maps bestellposition.position }
+    column lieferant "SUPPLIER_NO" { datatype "NVARCHAR(10)"  maps bestellung.lieferant }
+    column material "MATERIAL_NO" { datatype "NVARCHAR(18)"  maps bestellposition.material }
+    column werk "PLANT" { datatype "NCHAR(4)"  maps bestellung.werk }
+    column datum "ORDER_DATE" { datatype "DATE"  maps bestellung.bestelldatum }
+    column liefertermin "PROMISED_DATE" { datatype "DATE"  maps bestellposition.liefertermin }
+    column menge "QUANTITY" { datatype "DECIMAL(13,3)"  maps bestellposition.menge }
+    column mengeneinheit "UNIT" { datatype "NCHAR(3)"  maps bestellposition.mengeneinheit }
+    column nettowert "NET_AMOUNT" { datatype "DECIMAL(15,2)"  maps bestellposition.nettowert }
+  }
+
+  // The confirmations of both plants: Gutmenge, Ausschussmenge and Ausschussquote. The ERP holds
+  // them complete, from the MES and the assembly control station.
+  table fakt_rueckmeldung "FACT_CONFIRMATIONS" {
+    dbt "fct_confirmations"
+    holds rueckmeldung
+    loadsFrom erp_dbo.rueckmeldung
+    column nummer "CONFIRMATION_NO" { key  datatype "NVARCHAR(12)"  maps rueckmeldung.nummer }
+    column fertigungsauftrag "PRODUCTION_ORDER_NO" {
+      datatype "NVARCHAR(12)"
+      maps rueckmeldung.fertigungsauftrag
+    }
+    column material "MATERIAL_NO" { datatype "NVARCHAR(18)"  maps rueckmeldung.material }
+    column werk "PLANT" { datatype "NCHAR(4)"  maps rueckmeldung.werk }
+    column datum "CONFIRMATION_DATE" { datatype "DATE"  maps rueckmeldung.datum }
+    column gutmenge "GOOD_QTY" { datatype "DECIMAL(13,3)"  maps rueckmeldung.gutmenge }
+    column ausschussmenge "SCRAP_QTY" { datatype "DECIMAL(13,3)"  maps rueckmeldung.ausschussmenge }
+    column ausschussgrund "SCRAP_REASON" { datatype "NCHAR(2)"  maps rueckmeldung.ausschussgrund }
+  }
+
+  // The stock at each month's end (a periodic snapshot): Bestandswert and Bestandsreichweite.
+  table fakt_bestand "FACT_STOCK" {
+    dbt "fct_stock"
+    holds lagerbestand
+    loadsFrom erp_dbo.lagerbestand
+    caveat "Monatsendbestände: nie über Monate summieren."
+    column stichtag "SNAPSHOT_DATE" { key  datatype "DATE"  maps lagerbestand.stichtag }
+    column material "MATERIAL_NO" { key  datatype "NVARCHAR(18)"  maps lagerbestand.material }
+    column werk "PLANT" { key  datatype "NCHAR(4)"  maps lagerbestand.werk }
+    column menge "QUANTITY" { datatype "DECIMAL(13,3)"  maps lagerbestand.menge }
+    column mengeneinheit "UNIT" { datatype "NCHAR(3)"  maps lagerbestand.mengeneinheit }
+    // Computed here, not loaded: the ERP delivers quantities only.
+    column wert "STOCK_VALUE" {
+      datatype "DECIMAL(15,2)"
+      maps lagerbestand.wert
+      caveat "Im DWH berechnet: Menge mal Standardpreis des Stichtags."
+    }
+  }
+
+  // The delivery note lines: Versandte Lieferpositionen, the ones on time and Liefertreue.
+  table fakt_lieferung "FACT_DELIVERIES" {
+    dbt "fct_deliveries"
+    holds lieferscheinposition
+    loadsFrom erp_dbo.lieferscheinposition, erp_dbo.lieferscheinkopf
+    column lieferschein "DELIVERY_NO" { key  datatype "NVARCHAR(10)"  maps lieferschein.nummer }
+    column position "LINE_NO" { key  datatype "INT"  maps lieferscheinposition.position }
+    column auftrag "ORDER_NO" { datatype "NVARCHAR(10)"  maps lieferschein.auftrag }
+    column material "MATERIAL_NO" { datatype "NVARCHAR(18)"  maps lieferscheinposition.material }
+    column werk "PLANT" { datatype "NCHAR(4)"  maps lieferschein.werk }
+    column datum "SHIP_DATE" { datatype "DATE"  maps lieferschein.versanddatum }
+    column menge "QUANTITY" { datatype "DECIMAL(13,3)"  maps lieferscheinposition.menge }
+    column mengeneinheit "UNIT" { datatype "NCHAR(3)"  maps lieferscheinposition.mengeneinheit }
+    column termingerecht "ON_TIME_IN_FULL" {
+      datatype "BIT"
+      maps lieferscheinposition.termingerecht
+    }
+  }
+
+  // The open items at each month's end (a periodic snapshot): Offene Forderungen and DSO.
+  table fakt_offene_posten "FACT_OPEN_ITEMS" {
+    dbt "fct_open_items"
+    holds offene_posten
+    loadsFrom erp_dbo.offene_posten
+    caveat "Monatsendstände: nie über Monate summieren."
+    column stichtag "SNAPSHOT_DATE" { key  datatype "DATE"  maps offene_posten.stichtag }
+    column rechnung "INVOICE_NO" { key  datatype "NVARCHAR(10)"  maps offene_posten.rechnung }
+    column kunde_key "CUSTOMER_KEY" {
+      datatype "INT"
+      references dim_kunde.kunde_key
+      maps offene_posten.kunde
+    }
+    column betrag "OPEN_AMOUNT" { datatype "DECIMAL(15,2)"  maps offene_posten.betrag }
+  }
+
+  // The customers, historized behind a surrogate key: each version of a customer has its own
+  // CUSTOMER_KEY, the business key is CUSTOMER_NO. It loads from the CRM, which leads the data,
+  // but no interface brings customer data from the CRM to the platform: crm_bi carries the sales
+  // pipeline only (the demo's intentional gap, C4V-SRC-005).
+  table dim_kunde "DIM_CUSTOMER" {
+    dbt "dim_customer"
+    holds kunde
+    loadsFrom crm_dbo.kunde
+    column kunde_key "CUSTOMER_KEY" { key  surrogate  datatype "INT" }
+    column nummer "CUSTOMER_NO" { datatype "NVARCHAR(10)"  maps kunde.nummer }
+    column name "CUSTOMER_NAME" { datatype "NVARCHAR(80)"  maps kunde.name }
+    column branche "INDUSTRY" { datatype "NCHAR(2)"  maps kunde.branche }
+    column kundengruppe "CUSTOMER_GROUP" { datatype "NCHAR(1)"  maps kunde.kundengruppe }
+    column land "COUNTRY" { datatype "NCHAR(2)"  maps kunde.land }
+    column gueltig_ab "VALID_FROM" { datatype "DATE"  history from }
+    column gueltig_bis "VALID_TO" { datatype "DATE"  history to }
+  }
+
+  // The materials, historized by their business key: a fact joins the version of its material
+  // valid at its date (MATERIAL_NO and the validity interval, no surrogate). Loaded from the
+  // ERP's material table, which receives the number and the design data from the PLM.
+  table dim_material "DIM_MATERIAL" {
+    dbt "dim_material"
+    holds material
+    loadsFrom erp_dbo.material
+    column nummer "MATERIAL_NO" { key  datatype "NVARCHAR(18)"  maps material.nummer }
+    column gueltig_ab "VALID_FROM" { key  datatype "DATE"  history from }
+    column gueltig_bis "VALID_TO" { datatype "DATE"  history to }
+    column benennung "DESCRIPTION" { datatype "NVARCHAR(40)"  maps material.benennung }
+    column materialart "MATERIAL_TYPE" { datatype "NCHAR(4)"  maps material.materialart }
+    column sparte "DIVISION" { datatype "NCHAR(2)"  maps material.sparte }
+  }
+
+  // The suppliers, loaded from the ERP, which leads them; not historized.
+  table dim_lieferant "DIM_SUPPLIER" {
+    dbt "dim_supplier"
+    holds lieferant
+    loadsFrom erp_dbo.lieferant
+    column nummer "SUPPLIER_NO" { key  datatype "NVARCHAR(10)"  maps lieferant.nummer }
+    column name "SUPPLIER_NAME" { datatype "NVARCHAR(60)"  maps lieferant.name }
+    column lieferantengruppe "SUPPLIER_GROUP" { datatype "NCHAR(3)"  maps lieferant.lieferantengruppe }
+    column land "COUNTRY" { datatype "NCHAR(2)"  maps lieferant.land }
+  }
+
+  // An org dimension: its single key column is the company code, the legal entities' `code`.
+  table gesellschaft "DIM_COMPANY" {
+    dbt "dim_company"
+    holds legalEntity
+    column code "COMPANY_CODE" { key  datatype "NCHAR(4)" }
+    column name "COMPANY_NAME" { datatype "NVARCHAR(60)" }
+  }
+
+  // The second org dimension: its key column is the plant code, the sites' `code`.
+  table werk "DIM_PLANT" {
+    dbt "dim_plant"
+    holds site
+    column code "PLANT" { key  datatype "NCHAR(4)" }
+    column name "PLANT_NAME" { datatype "NVARCHAR(60)" }
+  }
+
+  // The date dimension: its date column is CALENDAR_DATE, the dated column beside the surrogate.
+  table dim_datum "DIM_DATE" {
+    kind date
+    dbt "dim_date"
+    column datum_key "DATE_KEY" { key  surrogate  datatype "INT" }
+    column datum "CALENDAR_DATE" { datatype "DATE" }
+  }
+}

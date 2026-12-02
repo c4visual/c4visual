@@ -1,0 +1,71 @@
+# Tests
+
+Vitest only (a real-VS-Code smoke is manual). `test/vsix.setup.ts` builds
+the `.vsix` with the config of `pnpm build` into a temporary folder once per run.
+
+- `vsix.test.ts`: exactly the expected entries and no `node_modules`, the shipped bundles equal to
+  the setup's `dist/` (`differingFromDist` in `test/helpers.ts`: `Buffer.equals`, never a deep
+  `toEqual` on megabytes of bytes) and a check that names a changed or missing bundle,
+  under the budget, the manifest without the repository's fields and every file it names, the nls
+  files of i18n, the identity in `extension.vsixmanifest`, and notices that list exactly the
+  bundled npm packages.
+- `bundles.test.ts`: the extension requires only Node built-ins and `vscode`, the server only
+  built-ins, the preview script nothing and no `eval`/`new Function`, its style sheet the tokens
+  and only its own font files; the extension loads with a stand-in for `vscode` and
+  exports `activate` and `deactivate`; the server answers `initialize` over stdio.
+- `manifest.test.ts`: language, grammar (its scope equals the generated grammar's), activation,
+  `capabilities` (Restricted Mode yes, virtual workspaces no, the description in both languages),
+  commands and their texts in both languages, the semantic token types and modifiers (they match the
+  dsl legend, with a standard super type and de/en descriptions), `@types/vscode` = engine minimum, `@types/node` and
+  `lib` on Node 20, the language configuration. `pack.test.ts`: `packVsix` order, determinism and
+  refusals, `shippedManifest`.
+  `preview.test.ts`: the CSP (no remote source, no `unsafe-eval`), the page's escaping and theme
+  class, the request name against the dsl's, `declarationKey`, the message guards, `isDarkTheme`,
+  `uiLocale`. `preview-session.test.ts`: following, keeping the view between declarations and
+  while a compile lacks the key, the pin across cursor moves and compiles, newest answers only,
+  a stopped server. `preview-webview.test.tsx` (jsdom): `startPreview` on a stand-in API renders
+  the laid-out graph of `PreviewViews` (a tiny compiled workspace): empty state, header, meta
+  line, the canvas filling the column, the selected node and edge, `ready` and `togglePin`, the
+  pinned meta line, `theme`, foreign messages, English.
+- `grammar.test.ts`: the shipped grammar tokenized as VS Code does (`vscode-textmate` on
+  `vscode-oniguruma`, VS Code's own tokenizer, test-only devDependencies): a `"""` block over
+  three lines with `"` inside is one `string.quoted.triple` run with the double-quoted strings
+  around it intact, `""` inside a one-line block, integers `constant.numeric.integer` and not the
+  digits of an id, a string, a text block or a comment; the result is the generated grammar plus
+  the two rules (and the generated one still breaks a block: when that fails, drop the step); the
+  refusals. `vsix.test.ts` checks that the `.vsix` ships `shippedGrammar()`.
+- `language-server.test.ts`: the server over in-memory streams on a temporary copy of
+  `examples/muster-fertigung`: exactly the README's expected diagnostics with the CLI's
+  messages, F12 across files, the hover's German labels, F2 with `renamedKeys` and a German
+  refusal, the quick fixes' German titles (a local's promote with its edits and keys, a
+  reference's suggestion), an unsaved buffer winning over a disk change until it closes, a `.bpmn` change and a deleted
+  and restored folder on disk recompiling, `c4v/view` for the declaration at the cursor (equal to
+  `previewTarget` + `deriveView` + `layoutView`), `c4v/modelChanged` per compile and `null` for a
+  key the newest compile lacks, no watcher registered though the client allows it. One
+  server for the file, the cases in order; one case per laid-out view, the expected view laid out
+  once in the `c4v/view` hook.
+- `nested-checkouts.test.ts`: a root and a root inside it, each with its server over
+  in-memory streams on tiny workspaces: every finding once, from its own root's server, as each
+  root compiles on its own, also after a folder event re-reads the outer checkout.
+- `nested-roots.test.ts`: with VS Code's own matcher (Monaco's `score`), every candidate
+  `.c4v` next to and inside nested roots (shared prefixes like `b`/`b2`, spaces, umlauts, glob
+  characters, `.0]^`, folders in other cases) reaches the innermost root's selector only, on a
+  drive-letter and a POSIX root, both ways VS Code matches (a copy of the matcher per
+  `isLinux`, mocked in Monaco's `platform`); no nested root keeps `**/*`.
+- `checkout-clients.test.ts`: `CheckoutClients` on a stand-in host (roots set by the test,
+  real `checkoutClientOptions`): a root added and removed, the outer client restarted when a
+  nested root comes and goes (not for a root inside the nested one), restart, waiting requests
+  sharing one run, a failed start, `stopAll`; `watchCheckoutRoots` on the stub's watcher events
+  (`fire`) and `workspaceFoldersChanged`, and both together. Created folders on fake
+  timers and the stub's disk (`onDisk`, `statted`): one lookup after a burst of folders, a
+  `stat` and no lookup for a file, no `stat` in `node_modules` and `.git`, nothing after a
+  dispose; with `CheckoutClients`, a folder event that brings a root one level down starts its
+  server, one that brings none leaves every client alone.
+- `uri-converters.test.ts` (drive letters `c%3A` in either case, spaces and umlauts, UNC, the
+  pass-throughs, a nested root's paths, folders in other cases) and `client-options.test.ts` (roots,
+  nested roots, selector, the three watchers and their event kinds, the dropped events of a
+  nested root (in any case but on Linux), `node_modules` and dot-folders, converters, init options) run against
+  `test/vscode-stub.ts`, the Vitest alias for `vscode`: `Uri` is
+  `vscode-uri` (VS Code's own Uri, a devDependency), `RelativePattern`, `workspace.findFiles` and
+  `createFileSystemWatcher` record what they get; a watcher's `fire` and `workspaceFoldersChanged`
+  report the events VS Code would.

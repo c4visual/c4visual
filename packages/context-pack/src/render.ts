@@ -1,0 +1,88 @@
+/**
+ * The pieces every chunk's Markdown is built from (`markdown.ts`, `physical-markdown.ts`): list
+ * items, references by name and key, field paths, code spans, declared text on one line or as a
+ * paragraph, and label placeholders. Pure.
+ */
+
+import type { getResources } from "@c4visual/i18n";
+import type { ContextPackNames } from "./names";
+
+export type Texts = ReturnType<typeof getResources<"ui">>["contextPack"];
+type Enums = ReturnType<typeof getResources<"enums">>;
+
+/** What a renderer needs: the labels, the enum labels and the chunk's names. */
+export interface Render {
+  readonly texts: Texts;
+  readonly enums: Enums;
+  readonly names: ContextPackNames;
+}
+
+/** `- **Label:** value`. */
+export function item(label: string, value: string): string {
+  return `- **${label}:** ${value}`;
+}
+
+/** One `- **Label:** text` line per text, in source order. */
+export function textList(label: string, values: readonly string[] | undefined): string[] {
+  return (values ?? []).map((value) => item(label, inline(value)));
+}
+
+/** A display name and its key: `Kundenstamm (`data:kunde`)`, or the key alone. */
+export function ref(render: Render, key: string): string {
+  const name = Object.hasOwn(render.names, key) ? render.names[key] : undefined;
+  return name === undefined ? code(key) : `${inline(name)} (${code(key)})`;
+}
+
+export function refs(render: Render, keys: readonly string[]): string {
+  return keys.map((key) => ref(render, key)).join(", ");
+}
+
+/** A field path: the names joined by arrows, then the keys. */
+export function path(render: Render, keys: readonly string[]): string {
+  const names = keys.map((key) =>
+    Object.hasOwn(render.names, key) ? inline(render.names[key] as string) : code(key),
+  );
+  return `${names.join(" → ")} (${keys.map(code).join(" → ")})`;
+}
+
+/** A dimension: master data by name and key, an org dimension by its kind's label. */
+export function dimensionText(render: Render, dimension: string): string {
+  if (dimension === "site") return render.enums.elementKind.site;
+  if (dimension === "legalEntity") return render.enums.elementKind.legalEntity;
+  return ref(render, dimension);
+}
+
+/** Inline code; a backtick inside is widened to a longer fence. */
+export function code(text: string): string {
+  const single = inline(text);
+  if (!single.includes("`")) return `\`${single}\``;
+  return `\`\` ${single} \`\``;
+}
+
+/** Declared text on one line: line breaks become spaces. */
+export function inline(text: string): string {
+  return text.replace(/\s*\r?\n\s*/g, " ").trim();
+}
+
+/**
+ * A declared text block (a description) as its own paragraph, line by line: a line that would
+ * start a heading gets its `#` escaped, so a description never opens a chunk of its own.
+ */
+export function block(text: string | undefined): string[] {
+  if (text === undefined || text.trim() === "") return [];
+  return [
+    ...text
+      .replace(/\r\n?/g, "\n")
+      .trim()
+      .split("\n")
+      .map((line) => line.trimEnd().replace(/^(\s*)#/, "$1\\#")),
+    "",
+  ];
+}
+
+/** `{{name}}` placeholders of a label, replaced. */
+export function interpolate(template: string, params: Readonly<Record<string, string>>): string {
+  return template.replace(/\{\{(\w+)\}\}/g, (whole, name: string) =>
+    Object.hasOwn(params, name) ? (params[name] as string) : whole,
+  );
+}

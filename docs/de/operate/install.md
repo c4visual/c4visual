@@ -1,0 +1,868 @@
+# Installieren und aktualisieren
+
+<p class="lead">C4visual für Ihr Unternehmen mit Docker Compose betreiben: die Voraussetzungen, die Installation, der Reverse Proxy, die MCP-Anmeldung, ein Netz hinter einem TLS-prüfenden Proxy und Aktualisierungen.</p>
+
+C4visual läuft auf Ihrer eigenen Infrastruktur, eine Installation je Unternehmen. Die
+Referenzinstallation ist [`compose.yaml`](../../../compose.yaml) im Wurzelverzeichnis des Repositorys.
+Um sich zuerst umzusehen, auf einem Rechner und ohne etwas einzurichten, nehmen Sie den
+[Schnellstart](../getting-started/quick-start.md).
+
+## Was Sie installieren
+
+| Teil | Was es ist |
+|---|---|
+| Dienst `c4visual` | Ein Image: der API-Server, die Web-App, der MCP-Endpunkt (`/mcp`) und der Git-Endpunkt (`/git/c4visual.git`), dazu `git` (2.38 oder neuer; mit einer älteren Version verweigert der Server den Start). Node 24 auf Debian, läuft als der Benutzer ohne Sonderrechte `node` (uid 1000) mit schreibgeschütztem Root-Dateisystem. Lauscht auf Port 3000; Health-Check unter `/api/v1/health` |
+| Dienst `postgres` | PostgreSQL 17: Benutzer, Rollenzuweisungen und Zuordnungen, Sitzungen, API-Tokens, Vorschläge, das Audit-Log, Caches |
+| Volume `repo` | `/data/repo`, das Unternehmens-Repository (bare git): **die maßgebliche Quelle** für alle Architekturinhalte |
+| Volume `postgres` | Die Datenbankdateien |
+| Reverse Proxy (Ihrer) | TLS-Terminierung (Caddy, nginx, IIS mit ARR, Traefik), leitet an `127.0.0.1:3000` weiter; siehe [Reverse Proxy](#reverse-proxy) |
+
+Das Image enthält außerdem in `/app` die Dateien `THIRD-PARTY-NOTICES.txt` (die Lizenzen aller
+mitgelieferten npm-Pakete), `LICENSE` und `c4visual.cdx.json` (das CycloneDX-Verzeichnis der
+mitgelieferten npm-Pakete, für Image-Scanner). Der Browser liest die Hinweise unter
+`/THIRD-PARTY-NOTICES.txt` und die MIT-Lizenz unter `/LICENSE.txt`; „Über C4visual“ im Kontomenü
+verlinkt beide.
+
+Der Server sendet keine Telemetrie. Er verbindet sich nur mit PostgreSQL, dem eingerichteten
+Anmeldedienst und, wenn Sie sie einrichten, mit dem KI-Anbieter, dem Git-Host des
+[Push-Spiegels](git-and-mirror.md#push-spiegelung) und Ihrem SMTP-Server
+([E-Mail-Benachrichtigungen](email-notifications.md)). Die vollständige Aufstellung für
+eine Sicherheitsprüfung: [Sicherheit](security.md).
+
+Jede Einstellung ist eine Umgebungsvariable: [Konfiguration](../../reference/configuration.md).
+Sicherungen haben eine eigene Seite: [Sichern und wiederherstellen](backup.md).
+
+## Voraussetzungen
+
+### Plattformen
+
+| Was | Unterstützt |
+|---|---|
+| Host | Ein Linux-Server oder eine Linux-VM auf x86-64 (amd64), etwa Ubuntu 24.04 LTS, Debian 12 oder 13 oder RHEL 9, mit Docker Engine 23 oder neuer (das `Dockerfile` braucht BuildKit) und dem Docker-Compose-Plugin v2. Das Image wird auf x86-64-Linux gebaut und getestet. Dasselbe `Dockerfile` baut auch ein linux/arm64-Image; ein nativer arm64-Host ist ungetestet |
+| Windows Server | Seine eigene Container-Laufzeit führt nur Windows-Container aus, nicht das Linux-Image: Betreiben Sie C4visual in einer Linux-VM (Hyper-V, VMware) und, wenn Sie möchten, IIS unter Windows als [Reverse Proxy](#iis) davor |
+| Docker Desktop (Windows, macOS) | Zum Ausprobieren von C4visual und für die Entwicklung, nicht für den Produktivbetrieb. Docker Desktop braucht in Unternehmen oberhalb seiner Größe für die kostenlose Nutzung ein bezahltes Abonnement |
+| Instanzen | Genau ein Container `c4visual` je Installation (vorbereitete Uploads und der Status des Spiegels liegen in seinem Arbeitsspeicher), mit dem Dienst `postgres` aus `compose.yaml`. Kubernetes, Podman, Swarm und ein externes PostgreSQL gehören nicht zur Referenzinstallation und sind ungetestet |
+| Reverse Proxy | Jeder Proxy, der TLS terminiert und HTTP/1.1 an Port 3000 weiterleitet, dabei Anfrage- und Antwortinhalte auf `/git` streamt und Antworten vom Typ `text/event-stream` ungepuffert durchreicht: [Caddy, Traefik, nginx und IIS](#reverse-proxy) weiter unten |
+| Browser | Aktuelle Versionen von Edge, Chrome, Firefox und Safari. Die End-to-End-Tests laufen in Chromium |
+| Netz, Build | Das Image wird aus dem Quellcode gebaut: Der Build-Host braucht HTTPS zu Docker Hub (die Images `node` und `postgres`), zu `registry.npmjs.org` (pnpm und die npm-Pakete) und zu `deb.debian.org` (git und die CA-Zertifikate). Hinter einem Unternehmensproxy richten Sie ihn in den Proxy-Einstellungen von Docker für den Daemon (Image-Downloads) und für den Build ein; ein Proxy, der TLS prüft, braucht zusätzlich seine CA im Build ([Hinter einem TLS-prüfenden Proxy](#hinter-einem-tls-prüfenden-proxy)) |
+| Netz, Betrieb | Die Benutzer erreichen den Reverse Proxy über HTTPS. Der Server verbindet sich nach außen nur mit dem OIDC-Anbieter und, wenn eingerichtet, mit dem KI-Anbieter, dem Git-Host des Push-Spiegels und Ihrem SMTP-Server ([E-Mail-Benachrichtigungen](email-notifications.md)). Der Spiegel kann seinen Git-Host über einen ausgehenden HTTP-Proxy erreichen: `C4V_MIRROR_PROXY` ([Über einen ausgehenden Proxy](git-and-mirror.md#über-einen-ausgehenden-proxy)) |
+
+### Dimensionierung
+
+Eine Installation bedient das ganze Unternehmen: einige hundert Betrachter, einige Dutzend Key-User
+und eine Handvoll Experten.
+
+| | Minimum | Empfohlen |
+|---|---|---|
+| CPU | 2 vCPU | 4 vCPU |
+| RAM | 2 GB | 4 GB |
+| Festplatte | 20 GB | 40 GB |
+
+- **CPU** bestimmt, wie viele Arbeitsbereiche gleichzeitig kompiliert werden: ein Compile-Worker je
+  CPU des Containers minus eins, höchstens 4 (`C4V_COMPILE_WORKERS`,
+  [Betrieb](running.md#betrieb)). Ein Kompilieren läuft einmal je Commit; alles
+  andere ist leicht.
+- **RAM:** Gemessen am Referenz-Arbeitsbereich (Muster Fertigung, 117 Elemente) brauchte der Server
+  im Leerlauf etwa 100 MB und nach seinem ersten Kompilieren etwa 160 MB, PostgreSQL etwa 60 MB.
+  Jeder Compile-Worker hält einen Compiler im Speicher, und ein Unternehmensmodell ist größer als
+  das Beispiel, deshalb lässt die Empfehlung Raum für vier Worker und das Betriebssystem. Auf einem
+  Host mit knappem Speicher senken Sie `C4V_COMPILE_WORKERS`. `C4V_COMPILE_WORKER_MEMORY_MB` (64
+  bis 65536, Standard: keine Grenze) begrenzt den Heap jedes Workers: Ein Kompilieren, das mehr
+  braucht, schlägt fehl und sein Worker wird ersetzt, statt dass ein sehr großer Arbeitsbereich dem
+  ganzen Server den Speicher nimmt. Halten Sie die Zahl der Worker mal die Grenze unter dem
+  Speicher des Containers ([Kompilieren](running.md#kompilieren)).
+- **Festplatte:** Das Image hat etwa 360 MB, aber der Bau aus dem Quellcode braucht die
+  Basis-Images, den pnpm-Speicher und den Build-Cache: Halten Sie 10 GB für Docker frei
+  (`docker image prune` und `docker builder prune` geben nach Aktualisierungen Platz frei). Die
+  Daten selbst sind klein: Das Unternehmens-Repository umfasst Megabytes; PostgreSQL hält den
+  Compile-Cache (eine Zeile je kompiliertem Commit, Megabytes bei einem großen Modell, standardmäßig
+  100 aufbewahrt), das Audit-Log und die Interviewtexte. API-Tokens werden 90 Tage nach ihrem
+  Ablauf gelöscht, beim Start und täglich (`expired API tokens pruned` im Log mit der Anzahl); die
+  Frist ist fest ([Lebensdauer](running.md#lebensdauer)). Eine abgelaufene
+  MCP-Verbindung verschwindet spätestens dann, meist früher: Die nächste Freigabe oder
+  Registrierung einer MCP-Anmeldung entfernt abgelaufene Verbindungen.
+- **Sicherungen** brauchen Platz außerhalb des Hosts für ein Bundle und einen Dump je Tag, nach
+  Ihren Aufbewahrungsregeln ([Sichern und wiederherstellen](backup.md)).
+
+Optionale Ressourcengrenzen gehören in `compose.override.yaml` neben `compose.yaml` (Compose lädt
+die Datei automatisch). Für einen **Host mit 4 GB** ist dies ein Ausgangsbudget, kein gemessenes
+Maximum:
+
+```yaml
+services:
+  c4visual:
+    mem_limit: 2g
+    pids_limit: 256
+  postgres:
+    mem_limit: 1g
+    pids_limit: 128
+```
+
+Lassen Sie den übrigen Arbeitsspeicher dem Host, Docker und dem Dateisystem-Cache. Beginnen Sie mit
+zwei Compile-Workern und `C4V_COMPILE_WORKER_MEMORY_MB=512` innerhalb des Budgets von 2 GB für die
+App; die Heaps der Worker umfassen nicht den gesamten Prozess- und nativen Speicher. Messen Sie Ihr
+Modell und gleichzeitige Importe, bevor Sie einen der beiden Werte erhöhen. Eine Speichergrenze des
+Containers kann seinen Prozess beenden; eine PID-Grenze zählt auch Node-Threads und
+Git-Kindprozesse. Erhöhen Sie diese optionalen Werte, wenn berechtigte Arbeit sie erreicht, und
+überwachen Sie Ausfälle durch Speicher- (OOM) und PID-Grenzen. Ein Host mit dem Minimum von 2 GB
+braucht kleinere, gemessene Budgets, nicht diese Beispiele für 4 GB.
+
+## Installieren
+
+Sie brauchen einen Host wie oben und einen DNS-Namen mit einem TLS-Zertifikat an Ihrem Reverse
+Proxy. Solange keine versionierten Images veröffentlicht sind, baut Compose das Image aus einem
+Checkout eines Release-Tags.
+
+1. **Das Release holen**
+
+   ```sh
+   git clone https://github.com/c4visual/c4visual.git c4visual
+   cd c4visual
+   git checkout <release tag>
+   ```
+
+   Solange es noch keinen Release-Tag gibt, checken Sie den Commit von `main` aus, den Sie genannt
+   bekommen haben.
+
+2. **Einrichten.** Kopieren Sie das Beispiel und füllen Sie die drei Pflichtwerte aus; jede Variable
+   ist in [`.env.example`](../../../.env.example) erklärt. Halten Sie `.env` vertraulich.
+
+   ```sh
+   cp .env.example .env
+   openssl rand -base64 48 | tr -d '/+='    # run twice: POSTGRES_PASSWORD and C4V_SESSION_SECRET
+   ```
+
+   - `C4V_PUBLIC_URL`: die Adresse, die die Benutzer öffnen, z. B. `https://c4visual.example.com`.
+   - `POSTGRES_PASSWORD`: nur Buchstaben, Ziffern, `-` und `_` (es wird Teil einer
+     Verbindungs-URL). Es wird festgelegt, wenn das Datenbank-Volume angelegt wird; eine spätere
+     Änderung braucht `ALTER USER` in der Datenbank.
+   - `C4V_SESSION_SECRET`: signiert das Sitzungscookie; eine Änderung meldet alle ab.
+
+   Compose verweigert den Start, solange einer dieser Werte leer ist.
+
+   Für ein Release setzen Sie `C4V_VERSION` auf die passende Version aus der `package.json` im
+   Wurzelverzeichnis (oder ihren `v`-Tag); für einen Entwicklungs-Build lassen Sie `dev` stehen.
+   Der Server lehnt eine widersprüchliche Release-Version ab und nennt sie in seiner Liste der
+   Konfigurationsfehler.
+
+3. **Das Image bauen.** Der Build-Befehl stempelt den ausgecheckten Commit ein (`C4V_COMMIT`),
+   sodass der Dialog „Über C4visual“, `/api/v1/health` und die Logzeile `server ready` genau diesen
+   Build nennen. Docker schließt `.git` aus, deshalb ist der Commit ein Build-Argument und nichts,
+   was das Image selbst herausfindet; er steht nicht in `.env`, wo er nach einer Aktualisierung
+   noch den vorherigen Checkout nennen würde. Derselbe Befehl funktioniert in PowerShell.
+
+   ```sh
+   docker compose build --build-arg C4V_COMMIT=$(git rev-parse HEAD)
+   ```
+
+4. **Den lokalen Administrator einrichten** (Ersteinrichtung und Notfallzugang,
+   [ADR-0008](../../adr/0008-roles-department-scope-oidc.md)). Erzeugen Sie einen Passwort-Hash
+   (der Befehl fragt nach dem Passwort, mindestens 12 Zeichen) und tragen Sie ihn in `.env` als
+   `C4V_ADMIN_PASSWORD_HASH` ein; behalten Sie `C4V_ADMIN_USERNAME=admin` oder wählen Sie einen
+   anderen Namen:
+
+   ```sh
+   docker compose run --rm --no-deps c4visual node hash-password.mjs
+   ```
+
+   **Die interaktive Abfrage zeigt das Passwort an.** Nutzen Sie sie nur in einem privaten Terminal
+   ohne Aufzeichnung oder Bildschirmfreigabe. Damit das Passwort weder im Terminal erscheint noch in
+   der Shell-Historie landet, nutzen Sie stattdessen die verdeckte Abfrage von Bash und die
+   Eingabe über eine Pipe an die CLI (kein Passwort in Befehlsargumenten):
+
+   ```bash
+   read -r -s -p 'Admin password: ' C4V_SETUP_PASSWORD; printf '\n'
+   printf '%s' "$C4V_SETUP_PASSWORD" | docker compose run --rm --no-deps -T c4visual node hash-password.mjs
+   unset C4V_SETUP_PASSWORD
+   chmod 600 .env
+   ```
+
+   Der Hash enthält kein `$` und braucht deshalb keine Anführungszeichen. (`C4V_ADMIN_PASSWORD` mit
+   dem Klartextpasswort funktioniert auch, lässt das Passwort aber in `.env` stehen.) Alle anderen
+   erhalten ihre Anmeldung später, unter [Anmeldung und Rollen](sign-in.md): über
+   Ihren Identitätsanbieter oder, in einem Unternehmen ohne einen solchen, mit
+   [lokalen Konten](sign-in.md#ohne-firmen-login), die Sie in der App anlegen
+   (`C4V_LOCAL_ACCOUNTS`, standardmäßig an, solange kein Identitätsanbieter eingerichtet ist).
+
+5. **Starten**
+
+   ```sh
+   docker compose up -d
+   docker compose ps                         # both services "healthy" after a few seconds
+   curl http://127.0.0.1:3000/api/v1/health  # {"status":"ok", "version":..., "commit":...}
+   ```
+
+   Der erste Start legt das leere Unternehmens-Repository im Volume `repo` und die
+   Datenbanktabellen an. Auf einem neuen Volume `postgres` initialisiert PostgreSQL sein
+   Datenverzeichnis zunächst mit einem vorübergehenden Server, der nur über seinen Unix-Socket
+   antwortet; der Healthcheck fragt über TCP (`pg_isready -h 127.0.0.1`), sodass `c4visual` erst
+   startet, wenn der eigentliche Server läuft. Antwortet die Datenbank trotzdem noch nicht,
+   wiederholt der Server seine erste Verbindung etwa 30 Sekunden lang, bevor er aufgibt (Logzeile
+   `database not reachable yet, retrying`, mit der Ursache als `err.code`, z. B. `ECONNREFUSED`,
+   oder `ETIMEDOUT` bei einem Host, der gar nicht antwortet; jeder Versuch wartet dann 5 Sekunden,
+   insgesamt etwa anderthalb Minuten). Ein Start, der an der Datenbank scheitert, nennt den Grund in
+   seiner Zeile `startup failed`, z. B. `PostgreSQL refused the password of user
+   "c4visual"`, wenn sich `POSTGRES_PASSWORD` nach dem Anlegen des Volumes geändert hat, oder
+   `PostgreSQL at postgres:5432 did not answer within 5 s`, wenn eine Firewall die Verbindung
+   verwirft.
+
+6. **Reverse Proxy.** Richten Sie TLS und die Weiterleitung wie unter
+   [Reverse Proxy](#reverse-proxy) weiter unten ein und öffnen Sie dann `C4V_PUBLIC_URL` in einem
+   Browser: Die Anmeldeseite erscheint. Läuft der Proxy auf einem anderen Host, binden Sie in
+   `.env` die **interne LAN-Adresse** des Docker-Hosts (zum Beispiel
+   `C4V_BIND_ADDRESS=10.20.0.10`) und führen Sie `docker compose up -d` erneut aus. Erlauben Sie
+   Port 3000 nur vom Proxy aus. Von Docker veröffentlichte Ports können die normalen
+   Eingangsregeln von ufw umgehen; die Docker-Zone von firewalld erlaubt die Weiterleitung
+   ebenfalls. Mit dem iptables-Backend von Docker setzen Sie die Einschränkung in `DOCKER-USER`,
+   vor den eigenen Ketten von Docker; ein nftables-Backend braucht seine dokumentierte
+   Entsprechung. Schalten Sie die Firewall-Verwaltung von Docker nicht ab. Prüfen Sie von einem
+   anderen Host als dem Proxy, dass der Zugriff abgewiesen wird
+   ([Firewall-Verhalten von Docker](https://docs.docker.com/engine/network/packet-filtering-firewalls/),
+   [iptables und DOCKER-USER](https://docs.docker.com/engine/network/firewall-iptables/)).
+
+   Öffnen Sie die App unter `C4V_PUBLIC_URL`, nicht am eigenen Port des Servers. Mit `https` in
+   `C4V_PUBLIC_URL` ist das Sitzungscookie `Secure`, und ein Browser über einfaches http verwirft
+   es: Eine Anmeldung unter `http://<server>:3000` gelingt auf dem Server und kehrt zum
+   Anmeldeformular zurück mit „Die Anmeldung war erfolgreich, aber der Browser hat die Sitzung
+   nicht behalten.“ Der Server protokolliert `local login over plain http`. Nur
+   `http://localhost:3000` und `http://127.0.0.1:3000` auf dem Server selbst funktionieren neben
+   einer https-Adresse, weil Browser sie als sicher behandeln.
+
+7. **Erste Anmeldung.** Öffnen Sie `C4V_PUBLIC_URL` und melden Sie sich als lokaler Administrator
+   an. Ist OIDC bereits eingerichtet, führt die Anmeldeseite direkt zum IdP: Öffnen Sie dann
+   stattdessen `<C4V_PUBLIC_URL>/login?method=local`. Die Landschaft ist leer („Für diesen Stand
+   gibt es noch kein Modell. Ein Experte kann die Architekturdateien hochladen.“). Beginnen Sie mit
+   Ihrem eigenen Arbeitsbereich oder mit dem Beispielunternehmen:
+
+   Für die Reihenfolge vom Bestand über die Eingaben der Abteilungen und die Prüfung bis zum ersten
+   Snapshot nutzen Sie die [Prüfpunkte der Einführung](../getting-started/rollout.md); die
+   [Anleitung für eine Demo](demo.md) ist für Übungen im Team gedacht.
+
+   - **Ihr Arbeitsbereich, in einem Schritt:** „Eigenes Unternehmen anlegen“ neben der
+     Demo-Schaltfläche fragt nach dem Namen des Unternehmens und committet die Dateien von
+     `c4visual init` als ersten Stand von `main`: `c4visual.json`, das Unternehmen in
+     `catalog/organization.c4v`, eine kommentierte `catalog/systems.c4v` und die Abteilung IT.
+     Experten und Administratoren sehen die Schaltfläche, solange `main` keinen Commit hat. Danach
+     ergänzen Sie Systeme mit dem Import unten, dem Editor oder den Formularen.
+   - **Ihr Arbeitsbereich aus Dateien:** Schalten Sie den Modus in der oberen Leiste von
+     „Management“ (der Standard des Administrators, der keinen Upload anbietet) auf „Expert“. Die
+     leere Landschaft nennt dann die drei Wege zu beginnen:
+     - **Aus einer Tabelle:** „Aus Tabelle übernehmen“ übernimmt Ihre Systemliste aus Excel oder CSV
+       als ersten Commit und ergänzt `c4visual.json`, das Unternehmen (benannt nach
+       `C4V_BRAND_NAME`) sowie die Abteilungen und Standorte, die die Liste nennt. Ihre Vorlage und
+       eine Start-Fähigkeitslandkarte stehen im Dialog zum Herunterladen bereit
+       ([Import-Leitfaden](../model/import.md#mit-einer-leeren-installation-beginnen)).
+     - **Upload:** „Hochladen“ nimmt ein Zip mit `c4visual.json`, `catalog/` und `departments/`
+       an, oder einzelne `.c4v`- und `.bpmn`-Dateien, die in einen Ordner gelegt werden, den Sie
+       eingeben. `c4visual.json` selbst kommt nur in einem Zip an. Wie man einen Arbeitsbereich
+       schreibt: [das Tutorial](../model/tutorial.md).
+     - **Der Editor:** „Architektur“ → „Editor“, „Neue Datei“: Legen Sie `c4visual.json` mit
+       `{ "dslVersion": "0" }` an, dann `catalog/organization.c4v` mit
+       `company <id> "<Name>" { }`, und speichern Sie.
+   - **Das Beispielunternehmen, für eine Testinstallation:** „Beispielunternehmen laden“ unter dem
+     Text der leeren Landschaft lädt Muster Antriebstechnik auf `main`, mit dem Snapshot
+     `snapshot/ist-2026-q3` und dem Szenario `scenario/soll-2027`. Nur Administratoren sehen die
+     Schaltfläche, und nur solange das Repository keinen Branch und keinen Tag hat; sie wird
+     abgelehnt, solange ein [Push-Spiegel](git-and-mirror.md#push-spiegelung)
+     eingerichtet ist, weil der Spiegel die Demo auf Ihrem Git-Host veröffentlichen würde. Die
+     Demo-Commits bleiben dauerhaft in der Historie: Es gibt kein Entfernen der Demo, weil Git die
+     maßgebliche Quelle ist. Eine Testinstallation, die zur Produktivinstallation werden soll,
+     beginnt neu (unten).
+   - **Das Beispielunternehmen neben Ihren Daten, für eine genutzte Installation:** Sobald das
+     Repository Refs hat, finden Administratoren „Beispielunternehmen daneben laden“ am Fuß des
+     Stand-Umschalters. Es lädt dieselbe Demo schreibgeschützt als `demo/main`,
+     `demo/ist-2026-q3` und `demo/soll-2027`, aufgeführt unter „Demo“: Ihre eigenen Refs bleiben,
+     wie sie sind, niemand kann die Demo bearbeiten, pushen oder klonen, und der Push-Spiegel
+     sendet sie nie an Ihren Git-Host. Sie wird einmal geladen und bleibt im Repository
+     ([ADR-0035](../../adr/0035-read-only-demo-refs.md)).
+
+   **Neu beginnen** (eine Testinstallation oder nach der Demo): Das löscht das
+   Unternehmens-Repository und die Datenbank, mit allen Benutzern, Rollen, API-Tokens, Vorschlägen
+   und dem Audit-Log. Behalten Sie `.env`; erstellen Sie vorher eine
+   [Sicherung](backup.md), wenn darin etwas aufbewahrenswert ist.
+
+   ```sh
+   docker compose down -v      # stops the stack and deletes the repo and postgres volumes
+   docker compose up -d        # new, empty volumes: the landscape is empty again
+   ```
+
+   Fahren Sie dann mit Schritt 7 fort. Als Nächstes: [Anmeldung und Rollen](sign-in.md)
+   bindet Ihren Identitätsanbieter an und ordnet Gruppen Rollen und Abteilungen zu.
+
+## Reverse Proxy
+
+Der Proxy terminiert TLS und leitet alles an `http://127.0.0.1:3000` (`C4V_HTTP_PORT`) weiter. Der
+Server braucht keine besonderen Anfrage-Header; er bildet seine eigenen Links (die
+OIDC-Redirect-URLs, die Links in MCP- und Git-Antworten) aus `C4V_PUBLIC_URL`, und `https` dort
+macht das Sitzungscookie `Secure`. Was der Proxy tun muss:
+
+- **Header:** Der Server sendet mit jeder Antwort seine eigenen Header `Content-Security-Policy`,
+  `X-Content-Type-Options` und `Referrer-Policy`: Überschreiben Sie sie nicht, und ergänzen Sie am
+  Proxy keine zweite CSP und kein `X-Frame-Options` (Browser setzen jede Richtlinie durch, die sie
+  erhalten, sodass eine zweite die App beschädigen kann). HSTS (`Strict-Transport-Security`)
+  gehört an den Proxy, weil TLS dort endet. Einzelheiten:
+  [Sicherheits-Header](#sicherheits-header).
+- **Größe des Anfrageinhalts:** Erlauben Sie Anfrageinhalte von mindestens dem Doppelten von
+  `C4V_UPLOAD_MAX_MB` plus 1 MB für Uploads (41 MB beim Standard von 20; die Beispiele nutzen
+  64 MB als Reserve) und mindestens `C4V_GIT_MAX_PUSH_MB` (Standard 100) auf `/git`.
+- **`/git`** ([Git-Zugriff](git-and-mirror.md#git-zugriff)): in beide Richtungen
+  gestreamt, ungepuffert und unkomprimiert, mit unverändert durchgereichtem Header
+  `Authorization`; ein großer erster Clone oder Push dauert Minuten, erlauben Sie deshalb
+  300 Sekunden zwischen zwei Lesevorgängen. Ein Proxy, der eine eigene Basic-Authentifizierung
+  betreibt, muss `/git` C4visual überlassen.
+- **Gestreamte Antworten:** Eine Interviewantwort kommt als `text/event-stream`; der Proxy muss sie
+  weitergeben, sobald sie eintrifft, ohne sie zu puffern oder zu komprimieren.
+- **MCP-Anmeldung** ([unten](#mcp-anmeldung)): `/.well-known/oauth-protected-resource`,
+  `/.well-known/oauth-authorization-server` und `/oauth/` gehen wie alles andere an C4visual. Ein
+  Proxy, der `/.well-known/` selbst beantwortet (über seine eigenen ACME-Challenges hinaus), muss
+  diese Pfade durchreichen.
+- **Komprimierung:** Der Server komprimiert seine API-Antworten ab 1 KB (Brotli oder gzip, wenn
+  der Browser es annimmt), sodass ein großes Modell (Megabytes JSON) ohne Komprimierung am Proxy
+  schnell lädt. `/git`, die gestreamten Antworten und die Dateien der Web-App gehen unkomprimiert
+  hinaus. Ein Proxy, der komprimiert, muss `/git` und `text/event-stream` auslassen.
+- **Client-Adressen im Log:** Hinter dem Proxy zeigt das Anfrage-Log des Servers die Adresse des
+  Proxys (`remoteAddress`). Um dort die Adresse des Browsers zu sehen, sendet der Proxy
+  `X-Forwarded-For` (Caddy und Traefik tun das standardmäßig, das nginx-Beispiel unten setzt ihn;
+  prüfen Sie es bei einem anderen Proxy), und `C4V_TRUST_PROXY` nennt die Adresse oder den
+  Adressbereich des Proxys, wie der Server ihn sieht, zum Beispiel
+  `C4V_TRUST_PROXY=172.18.0.1`. Mit `compose.yaml` und dem Proxy auf demselben Host ist das das
+  Gateway des Compose-Netzes `c4visual_default`:
+  `docker network inspect c4visual_default --format '{{(index .IPAM.Config 0).Gateway}}'`. Der
+  Header jedes anderen wird ignoriert, sodass ein Client, der Port 3000 direkt erreicht, seine
+  Adresse nicht fälschen kann. Zwei Dinge nutzen ihn: das Log und die Anmeldegrenze des lokalen
+  Administrators (10 Fehlversuche in 10 Minuten je Client-Adresse,
+  [Der lokale Administrator](sign-in.md#der-lokale-administrator)). Ohne `C4V_TRUST_PROXY`
+  hat jeder Browser die Adresse des Proxys, und diese Grenze zählt für die ganze Installation.
+  Nichts anderes wird nach Adresse erlaubt oder abgelehnt, und das Audit-Log speichert keine.
+- **Anmeldegrenze am Proxy (optional):** C4visual begrenzt die lokale Anmeldung selbst; eine Grenze
+  auf `/api/v1/auth/login` am Proxy hält eine Flut auf, bevor sie den Server erreicht. In nginx
+  zum Beispiel `limit_req_zone $binary_remote_addr zone=c4vlogin:1m rate=30r/m;` im Block `http`
+  und `limit_req zone=c4vlogin burst=10 nodelay;` in einer `location = /api/v1/auth/login`, die
+  wie der Rest weiterleitet.
+- **Eine Adresse.** Die Seiten der App senden ihre Änderungen mit dem Header `Origin` des
+  Browsers, und der Server nimmt eine Änderung aus einer Anmeldesitzung nur an, wenn diese Origin
+  die von `C4V_PUBLIC_URL` ist oder der Host, an den die Anfrage ging. Andere Origins, auch andere
+  Namen und Ports derselben Domain, erhalten 403 `Origin not allowed`, und der Server protokolliert
+  `cross-origin request refused` mit der Origin. Schlägt nach einer Änderung am Proxy jedes
+  Speichern so fehl, passt `C4V_PUBLIC_URL` nicht zu der Adresse, die die Benutzer öffnen.
+
+Jedes Beispiel unten ist für `c4visual.example.com` vollständig; ersetzen Sie den Namen und die
+Pfade der Zertifikate.
+
+**Getestet:** Die Beispiele für Caddy, Traefik und nginx laufen wie geschrieben, jeweils vor einem
+Stack aus `compose.yaml`, und bestehen die Prüfungen aus [Die Header prüfen](#die-header-prüfen),
+die Umleitung von http auf https, beide Anmeldungen, die MCP-Anmeldung, einen Upload, Git-Clone und
+-Push auf `/git` und eine ungepuffert gestreamte Interviewantwort. Das IIS-Beispiel ist auf einem
+echten IIS-Server ungetestet.
+
+
+### Sicherheits-Header
+
+Der Server setzt diese Header bei jeder Antwort (die App-Hülle, ihre Dateien, die API, `/mcp` und
+`/git`), sodass der Proxy sie unverändert durchreicht:
+
+| Header | Wert |
+|---|---|
+| `Content-Security-Policy` | `default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; …` (das Firmenlogo erhält eine strengere) |
+| `X-Content-Type-Options` | `nosniff` |
+| `Referrer-Policy` | `same-origin` |
+
+Der Proxy ergänzt nur `Strict-Transport-Security` (HSTS): Der Server sieht hinter dem Proxy
+einfaches HTTP, deshalb weiß nur der Proxy, dass der Browser über HTTPS kam. Jedes Beispiel unten
+setzt `max-age=31536000` (ein Jahr), ohne `includeSubDomains` oder `preload`, die auch jeden
+anderen Namen der Unternehmensdomain an HTTPS binden würden; ergänzen Sie sie nur, wenn die
+HSTS-Richtlinie Ihres Unternehmens es so vorsieht.
+
+Lassen Sie jeden anderen Sicherheits-Header aus dem Proxy heraus. Härtungs-Snippets und
+Anleitungen ergänzen sie in großer Zahl, und jeder davon schadet hier:
+
+- **Eine zweite `Content-Security-Policy`.** Ein Browser setzt jede Richtlinie durch, die er
+  erhält, also darf eine Antwort nur, was alle zusammen erlauben: Ein allgemeines
+  `default-src 'self'` ohne `style-src 'unsafe-inline'` beschädigt die Dialoge und Menüs, eines
+  ohne `img-src data:` die Brotkrumen der Unterprozesse in der Prozessansicht. Ersetzt man
+  stattdessen die Richtlinie des Servers, gehen `frame-ancestors 'none'` und die strengere
+  Richtlinie des Logos verloren.
+- **`X-Frame-Options`.** Das `frame-ancestors 'none'` des Servers verbietet das Einbetten in Frames
+  bereits, und Browser ignorieren `X-Frame-Options`, wenn eine CSP `frame-ancestors` enthält; ein
+  zweiter Header schafft nur eine zweite Stelle, die stimmen muss.
+- **Eine weitere `Referrer-Policy`.** `no-referrer` lässt den Browser bei einem `POST` an dieselbe
+  Origin `Origin: null` senden, was der MCP-Endpunkt ablehnt (`403`).
+- **`X-Content-Type-Options` noch einmal.** Harmlos, aber der Server sendet ihn bereits; eine Kopie
+  am Proxy ist eine Stelle mehr, die im Gleichschritt bleiben muss.
+
+Woher diese kommen, je Proxy:
+
+- **Caddy:** ein gemeinsames Snippet wie `(security_headers)` mit `header { … }`, eingebunden mit
+  `import`. Je nach `defer` sendet Caddy einen solchen Header neben dem des Servers oder an seiner
+  Stelle; so oder so behalten Sie nur die HSTS-Zeile.
+- **Traefik:** eine `headers`-Middleware mit `contentSecurityPolicy`, `frameDeny`,
+  `customFrameOptionsValue`, `contentTypeNosniff`, `browserXssFilter` oder `referrerPolicy`, oft
+  am Entry Point für jeden Router angehängt. Geben Sie dem Router von C4visual eine Middleware mit
+  nur den `sts*`-Optionen, wie unten.
+- **nginx:** ein `include` einer Härtungsdatei (die `snippets/security-headers.conf` vieler
+  Anleitungen, `h5bp/security/*.conf` von H5BP) mit `add_header X-Frame-Options`,
+  `add_header Content-Security-Policy` und Ähnlichem, oft im Block `http` der `nginx.conf`, den
+  jeder `server` erbt. nginx verwirft außerdem die geerbten `add_header`-Zeilen in jedem Block, der
+  ein eigenes `add_header` hat: Ergänzen Sie eines in einer `location`, wiederholen Sie dort die
+  HSTS-Zeile.
+- **IIS:** Antwort-Header, die im IIS-Manager für den ganzen Server gesetzt sind (*HTTP Response
+  Headers* am Serverknoten, im deutschen IIS-Manager *HTTP-Antwortheader*), erbt die Site. Entfernen
+  Sie sie in der `web.config` der Site mit `<remove name="X-Frame-Options" />` (und ebenso für
+  eine CSP), wie es das Beispiel für `X-Powered-By` tut.
+
+Nach der Einrichtung [prüfen Sie die Header](#die-header-prüfen) über den Proxy.
+
+### Caddy
+
+Caddy holt und erneuert ein Zertifikat selbst (oder nutzt Ihres, unten), streamt Anfrage- und
+Antwortinhalte und hat standardmäßig keine Größengrenze, braucht also für `/git` und die
+gestreamten Antworten nichts Besonderes. Ergänzen Sie keine `encode`-Direktive (sie würde `/git`
+komprimieren). `Caddyfile`:
+
+```caddy
+c4visual.example.com {
+	# With the company's own certificate instead of an automatic one:
+	# tls /etc/caddy/tls/c4visual.example.com.crt /etc/caddy/tls/c4visual.example.com.key
+	header Strict-Transport-Security "max-age=31536000"
+	reverse_proxy 127.0.0.1:3000
+}
+```
+
+### Traefik
+
+Das Beispiel gilt für Traefik 3.6.4 oder neuer. Traefik 3 streamt Anfrage- und Antwortinhalte,
+gibt Antworten vom Typ `text/event-stream` weiter, sobald sie eintreffen, und setzt keine
+Größengrenze, solange keine `buffering`- oder `compress`-Middleware am Router hängt; ergänzen Sie
+keine von beiden. Zwei Einstellungen des Entry Points müssen geändert werden: Traefik liest eine
+ganze Anfrage samt Inhalt standardmäßig innerhalb von 60 Sekunden (`readTimeout`), zu kurz für
+einen großen Push, und 3.6.4 bis 3.6.6 lehnen standardmäßig einen kodierten Schrägstrich im Pfad
+ab, den die URLs der App enthalten (`/api/v1/refs/scenario%2Fsoll-2027/model`). 3.6.7 und neuer
+erlauben ihn standardmäßig wieder; die `encodedCharacters`-Zeilen bleiben, damit das Beispiel auch
+auf 3.6.4 bis 3.6.6 läuft. Auf einem 3.x-Release vor 3.6.4 entfernen Sie die beiden
+`encodedCharacters`-Zeilen: Diese Releases kennen die Einstellung nicht, verweigern mit ihr den
+Start und lassen kodierte Schrägstriche standardmäßig durch. Das Beispiel nimmt an, dass Traefik
+auf dem Host läuft (`127.0.0.1:3000` ist dort der Port von C4visual) und seine Routen aus einer
+Datei liest. Die statische Konfiguration, `/etc/traefik/traefik.yml`:
+
+```yaml
+entryPoints:
+  web:
+    address: ":80"
+    http:
+      redirections:
+        entryPoint:
+          to: websecure
+          scheme: https
+  websecure:
+    address: ":443"
+    http:
+      encodedCharacters:
+        allowEncodedSlash: true   # /api/v1/refs/scenario%2Fsoll-2027/...
+    transport:
+      respondingTimeouts:
+        readTimeout: 600s         # a whole request, body included: a large push takes minutes
+
+providers:
+  file:
+    filename: /etc/traefik/c4visual.yml
+```
+
+Die Routen, `/etc/traefik/c4visual.yml`:
+
+```yaml
+http:
+  routers:
+    c4visual:
+      rule: Host(`c4visual.example.com`)
+      entryPoints: [websecure]
+      middlewares: [c4visual-hsts]
+      service: c4visual
+      tls: {}
+  middlewares:
+    c4visual-hsts:
+      headers:
+        # Strict-Transport-Security only: the server sends its other headers itself.
+        stsSeconds: 31536000
+  services:
+    c4visual:
+      loadBalancer:
+        servers:
+          - url: http://127.0.0.1:3000
+
+tls:
+  certificates:
+    - certFile: /etc/traefik/tls/c4visual.example.com.crt
+      keyFile: /etc/traefik/tls/c4visual.example.com.key
+```
+
+Mit Let's Encrypt oder dem ACME-Server des Unternehmens statt einer Zertifikatsdatei ersetzen Sie
+`tls: {}` durch `tls: { certResolver: <name> }` und entfernen den Block `tls` am Ende. Traefik lädt
+die Routendatei von selbst neu; eine Änderung an `traefik.yml` braucht einen Neustart.
+
+### nginx
+
+Der Server kennzeichnet seine gestreamten Antworten mit `X-Accel-Buffering: no`, sodass nginx sie
+ungepuffert weitergibt; `/git` erhält eine eigene `location`, in der Pufferung, Komprimierung und
+Größengrenze auf Git abgestimmt sind. `proxy_http_version 1.1` lässt nginx einen Push streamen, den
+Git in Teilen sendet (mit HTTP/1.0 zum Server puffert nginx einen solchen Inhalt, was auch immer
+`proxy_request_buffering` sagt). Eine Datei in `/etc/nginx/conf.d/` (oder eine Site in
+`sites-available/`):
+
+```nginx
+server {
+  listen 80;
+  server_name c4visual.example.com;
+  return 301 https://$host$request_uri;
+}
+
+server {
+  listen 443 ssl;
+  server_name c4visual.example.com;
+  ssl_certificate     /etc/nginx/tls/c4visual.example.com.crt;
+  ssl_certificate_key /etc/nginx/tls/c4visual.example.com.key;
+  add_header Strict-Transport-Security "max-age=31536000" always;
+
+  client_max_body_size 64m;    # at least 2 x C4V_UPLOAD_MAX_MB + 1 MB
+
+  location / {
+    proxy_pass http://127.0.0.1:3000;
+    proxy_http_version 1.1;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+  }
+
+  location /git/ {
+    proxy_pass http://127.0.0.1:3000;
+    proxy_http_version 1.1;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_buffering off;
+    proxy_request_buffering off;
+    proxy_read_timeout 300s;   # a large first clone takes a while
+    client_max_body_size 100m; # at least C4V_GIT_MAX_PUSH_MB
+    gzip off;
+  }
+}
+```
+
+Prüfen und laden Sie sie mit `nginx -t && systemctl reload nginx`.
+
+### IIS
+
+IIS 10 unter Windows Server leitet mit zwei Erweiterungen von Microsoft weiter: **URL Rewrite** 2.1
+und **Application Request Routing (ARR)** 3.0. Installieren Sie beide, dann:
+
+1. **Den Proxy einschalten** (auf Serverebene, in einer Eingabeaufforderung mit
+   Administratorrechten). `responseBufferLimit` 0 gibt `/git` und die gestreamten Antworten weiter,
+   sobald sie eintreffen; `timeout` erlaubt einen großen Clone oder Push; der Host-Header bleibt
+   der, den der Browser gesendet hat. Diese Einstellungen gelten für jede Site dieses IIS-Servers.
+
+   ```bat
+   %windir%\system32\inetsrv\appcmd.exe set config -section:system.webServer/proxy /enabled:"True" /preserveHostHeader:"True" /responseBufferLimit:"0" /timeout:"00:05:00" /commit:apphost
+   ```
+
+2. **Eine Site anlegen**, `c4visual`, mit einem leeren Ordner (zum Beispiel
+   `C:\inetpub\c4visual`), einer `https`-Bindung für `c4visual.example.com` mit dem Zertifikat und
+   nur **Anonyme Authentifizierung** eingeschaltet: Standard- oder Windows-Authentifizierung an der
+   Site würde den Header `Authorization` an sich nehmen, den Git und die API-Tokens brauchen.
+
+3. **Diese `web.config` in den Ordner der Site legen.** Die Regel leitet `{UNENCODED_URL}` weiter
+   (Pfad und Query genau wie gesendet) statt des dekodierten Pfads, weil die URLs der App kodierte
+   Schrägstriche enthalten (`/api/v1/refs/scenario%2Fsoll-2027/model`); `allowDoubleEscaping` lässt
+   solche Pfade und ein `+` durch die Anforderungsfilterung. `maxAllowedContentLength` ist in
+   Bytes angegeben: 128 MB decken einen Upload (2 x `C4V_UPLOAD_MAX_MB` + 1 MB) und einen Push
+   (`C4V_GIT_MAX_PUSH_MB`) ab. Die Komprimierung ist aus, sodass `/git` und die gestreamten
+   Antworten nicht komprimiert werden.
+
+   ```xml
+   <?xml version="1.0" encoding="UTF-8"?>
+   <configuration>
+     <system.webServer>
+       <rewrite>
+         <rules>
+           <rule name="C4visual" stopProcessing="true">
+             <match url=".*" />
+             <action type="Rewrite" url="http://127.0.0.1:3000{UNENCODED_URL}" appendQueryString="false" />
+           </rule>
+         </rules>
+       </rewrite>
+       <security>
+         <requestFiltering allowDoubleEscaping="true">
+           <requestLimits maxAllowedContentLength="134217728" />
+         </requestFiltering>
+       </security>
+       <urlCompression doStaticCompression="false" doDynamicCompression="false" />
+       <httpProtocol>
+         <customHeaders>
+           <remove name="X-Powered-By" />
+           <add name="Strict-Transport-Security" value="max-age=31536000" />
+         </customHeaders>
+       </httpProtocol>
+     </system.webServer>
+   </configuration>
+   ```
+
+4. **Prüfen:** `https://c4visual.example.com/api/v1/health` antwortet `{"status":"ok", …}`, und
+   das `git clone https://c4visual.example.com/git/c4visual.git` eines Experten fragt nach dem
+   API-Token ([Git-Zugriff](git-and-mirror.md#git-zugriff)).
+
+Läuft C4visual in einer Linux-VM, verwenden Sie in der Rewrite-Regel die Adresse der VM statt
+`127.0.0.1`, setzen Sie `C4V_BIND_ADDRESS=<Docker-host-internal-LAN-IP>` und erlauben Sie Port 3000
+nur vom IIS-Server aus.
+
+### Die Header prüfen
+
+Fragen Sie von einem beliebigen Rechner, der den Proxy erreicht, die Header der App-Hülle ab:
+
+```sh
+curl -sI https://c4visual.example.com/
+```
+
+Die Antwort sollte jede dieser Zeilen genau einmal enthalten (die CSP ist länger als gezeigt) und
+kein `x-frame-options`:
+
+```text
+strict-transport-security: max-age=31536000
+content-security-policy: default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; ...
+x-content-type-options: nosniff
+referrer-policy: same-origin
+```
+
+Fehlt `strict-transport-security`, setzt der Proxy den Header nicht (nginx: ein `add_header` in
+einer `location`, siehe oben); eine zweite `content-security-policy` oder ein `x-frame-options`
+stammt aus einem Härtungs-Snippet am Proxy. In PowerShell rufen Sie `curl.exe -sI ...` auf (ein
+einfaches `curl` ist in Windows PowerShell 5.1 ein Alias von `Invoke-WebRequest`).
+
+## MCP-Anmeldung
+
+MCP-Clients wie Claude, Claude Code und VS Code verbinden sich mit `<C4V_PUBLIC_URL>/mcp` über die
+Unternehmensanmeldung: kein API-Token, das man anlegen, kopieren oder einfügen müsste
+([ADR-0034](../../adr/0034-mcp-oauth.md)). C4visual ist der OAuth-2.1-Autorisierungsserver vor
+Ihrer Anmeldung (OIDC oder der lokale Administrator); der Identitätsanbieter braucht keine neue
+App-Registrierung. Die MCP-Anmeldung ist standardmäßig an.
+
+So funktioniert eine Verbindung:
+
+- Der Client findet C4visual in der Antwort von `/mcp`, registriert sich und öffnet im Browser die
+  Zustimmungsseite „MCP-Client verbinden“ von C4visual. Ohne Sitzung kommt zuerst die übliche
+  Anmeldung.
+- Die Seite nennt den Client (so, wie er sich selbst nennt), die angemeldete Person, was die
+  Verbindung darf, und den Host, zu dem der Browser als Nächstes geht. „Erlauben“ verbindet ihn,
+  „Ablehnen“ nicht. Die Seite erscheint bei jeder Verbindung, auch für einen früher freigegebenen
+  Client.
+- **Was er darf**, ist das, was die Rolle der Person erlaubt, nie mehr: Betrachter „Lesen“,
+  Key-User, Experten und Administratoren zusätzlich „Vorschlagen“. MCP ändert `main` oder ein
+  Szenario nie direkt.
+- **Wie lange:** Der Client erneuert seinen Zugang selbst jede Stunde; die Verbindung endet 90 Tage
+  nach der Freigabe, und die Person gibt sie mit einem Klick wieder frei.
+- **Widerrufen:** Jede Verbindung steht unter „API-Tokens“ der Person als
+  `<client name> (OAuth)`, zum Beispiel `Claude (OAuth)`, und unter „Administration“ →
+  „API-Tokens“ (Seite „API-Tokens (alle)“); ein Widerruf dort trennt den Client sofort. Die
+  Schritte für ausscheidende Mitarbeitende ([C4visual betreiben](running.md#ausscheidende-personen-offboarding))
+  behandeln Verbindungen wie Tokens.
+
+### Claude Desktop oder claude.ai verbinden
+
+1. Öffnen Sie in Claude die Einstellungen, *Connectors*, und wählen Sie *Add custom connector*.
+2. Name: `C4visual`. URL des entfernten MCP-Servers: `<C4V_PUBLIC_URL>/mcp`, zum Beispiel
+   `https://c4visual.example.com/mcp`. Lassen Sie OAuth-Client-ID und -Secret leer: Claude
+   registriert sich selbst.
+3. Wählen Sie *Add*, dann *Connect* neben dem neuen Connector. Der Browser öffnet die
+   Zustimmungsseite von C4visual; melden Sie sich mit der Unternehmensanmeldung an, falls danach
+   gefragt wird.
+4. Prüfen Sie, dass der Client `Claude` und das Ziel `claude.ai` ist, und wählen Sie dann
+   „Erlauben“. Der Browser kehrt zu Claude zurück, und der Connector erscheint als verbunden.
+5. Schalten Sie den Connector in einem Chat im Werkzeugmenü ein und fragen Sie zum Beispiel:
+   *Welche Systeme nutzt der Vertrieb?*
+
+Claude Desktop und claude.ai erreichen eigene Connectors aus der Cloud von Anthropic, nicht vom
+Rechner der Person: Der Server muss dann aus dem Internet unter `C4V_PUBLIC_URL` erreichbar sein.
+Für eine Installation, die nur das Unternehmensnetz erreicht, nutzen Sie einen Client, der auf dem
+Rechner läuft (Claude Code, VS Code), oder eine lokale Brücke (`mcp-remote`, siehe
+[MCP-Clients](../model/expert-tools.md#5-mcp-clients)).
+
+### Claude Code oder VS Code verbinden
+
+- **Claude Code:** `claude mcp add --transport http c4visual https://c4visual.example.com/mcp`,
+  dann in einer Claude-Code-Sitzung `/mcp`, `c4visual` wählen und *Authenticate*: Der Browser
+  öffnet die Zustimmungsseite wie oben, und die Weiterleitung führt auf `localhost` zurück zu
+  Claude Code.
+- **VS Code:** Fügen Sie den Server nur mit seiner URL hinzu (`"type": "http"`, `"url": "…/mcp"`,
+  keine `headers`); VS Code bittet um die Anmeldung, wenn es den Server zum ersten Mal startet.
+
+Clients, die sich nicht mit OAuth anmelden können, nutzen weiter ein API-Token
+([C4visual betreiben](running.md#mcp-clients)).
+
+### Abschalten
+
+`C4V_MCP_OAUTH=false` in `.env`, dann `docker compose up -d`: Die Metadaten und die
+`/oauth/`-Endpunkte antworten mit 404, bestehende Verbindungen funktionieren nicht mehr, und
+API-Tokens funktionieren wie bisher. `C4V_MCP_OAUTH=true` (oder leer) schaltet sie wieder ein;
+Verbindungen, die noch nicht geendet haben, funktionieren wieder.
+
+Der Registrierungsendpunkt (`POST /oauth/register`) steht jedem offen, der den Server erreicht, wie
+es die MCP-Spezifikation erwartet; nichts, was er speichert, gewährt Zugriff ohne das „Erlauben“
+einer Person. Nie freigegebene Registrierungen werden nach 24 Stunden gelöscht, und es werden
+höchstens 1000 aufbewahrt. Eine Anfragegrenze auf `/oauth/register` am Proxy liegt in Ihrem
+Ermessen, ebenso eine auf `/api/v1/auth/login` ([Reverse Proxy](#reverse-proxy)), die C4visual
+auch selbst begrenzt.
+
+Die Adresse eines registrierten Clients ist das Ziel, zu dem der Browser nach „Erlauben“ oder
+„Ablehnen“ geht, nie vorher: Eine unvollständige oder falsche Verbindungsanfrage zeigt auf der
+eigenen Seite von C4visual „Diese Verbindungsanfrage ist ungültig. Starten Sie die Verbindung im
+MCP-Client neu.“, statt den Browser zum Client zu schicken. Ein Link auf Ihr C4visual leitet also
+niemanden ohne die Entscheidung einer angemeldeten Person auf eine fremde Seite weiter.
+
+## Hinter einem TLS-prüfenden Proxy
+
+Manche Unternehmensnetze öffnen HTTPS an einem Proxy und signieren es mit einer
+Zertifizierungsstelle (CA) des Unternehmens neu. Node, und damit pnpm und der C4visual-Server,
+vertraut nur den öffentlichen CAs, die es mitbringt, deshalb schlagen drei Dinge fehl, bis sie die
+CA des Unternehmens kennen:
+
+| Was | Wie es fehlschlägt |
+|---|---|
+| Das Image bauen | `pnpm fetch` bricht mit `UNABLE_TO_GET_ISSUER_CERT_LOCALLY` (oder `SELF_SIGNED_CERT_IN_CHAIN`) ab |
+| Ein lokales `pnpm install`, um die Kommandozeile oder die VS-Code-Erweiterung aus dem Quellcode zu bauen | Derselbe Fehler auf Ihrem Rechner |
+| Die ausgehenden Verbindungen des Servers | „Verbindung prüfen“ unter „Administration“ · „KI-Assistent“ antwortet „Keine Verbindung“; die OIDC-Anmeldung, eine Testmail oder ein Push des Spiegels scheitert mit einem Zertifikatsfehler in `docker compose logs c4visual` |
+
+Wo Ihre Richtlinien es erlauben, ist es einfacher, diese Hosts von der Prüfung auszunehmen
+(`registry.npmjs.org`, `api.anthropic.com`, Ihren Identitätsanbieter, Mailserver und Git-Host).
+Andernfalls bitten Sie Ihr Netzwerkteam um das CA-Zertifikat des Proxys im PEM-Format: eine
+Textdatei, die mit `-----BEGIN CERTIFICATE-----` beginnt, mit der Root-CA und allen
+Zwischen-CAs nacheinander. Sie enthält keinen geheimen Schlüssel, aber legen Sie sie außerhalb des
+Checkouts ab, zum Beispiel unter `/etc/c4visual/company-ca.pem`. Image-Downloads von Docker Hub
+erledigt der Docker-Daemon: Docker Desktop nutzt den Zertifikatspeicher von Windows oder macOS;
+unter Linux fügen Sie die CA dem Speicher des Hosts hinzu (`update-ca-certificates` unter Debian
+und Ubuntu) und starten Docker neu. Die Debian-Pakete des Images kommen über einfaches http, das
+die Prüfung nicht berührt.
+
+**Mit der CA bauen und betreiben.** Eine `compose.override.yaml` neben `compose.yaml` (Compose liest
+sie automatisch, sodass die Befehle aus [Installieren](#installieren) und [Aktualisieren](#aktualisieren)
+bleiben, wie sie sind) gibt die CA an beide:
+
+```yaml
+services:
+  c4visual:
+    build:
+      secrets:
+        - company_ca          # the build: pnpm fetch trusts the CA
+    environment:
+      NODE_EXTRA_CA_CERTS: /etc/c4visual/company-ca.pem   # the server's own connections
+    volumes:
+      - type: bind
+        source: /etc/c4visual/company-ca.pem
+        target: /etc/c4visual/company-ca.pem
+        read_only: true
+secrets:
+  company_ca:
+    file: /etc/c4visual/company-ca.pem
+```
+
+- **Der Build** erhält die CA als optionales Build-Secret `company_ca`. Das `Dockerfile` setzt
+  `NODE_EXTRA_CA_CERTS` für seinen einen Download-Schritt darauf (`pnpm fetch`, der auch pnpm
+  holt), nur in der Build-Stufe. Ein Build-Secret wird für diesen Schritt eingehängt und nirgends
+  gespeichert: Weder eine Schicht noch der Build-Cache noch das Image tragen die CA, und ein Build
+  ohne das Secret läuft genau wie zuvor. Ohne Compose:
+  `docker build --secret id=company_ca,src=/etc/c4visual/company-ca.pem
+  --build-arg C4V_COMMIT=$(git rev-parse HEAD) -t c4visual:local .`
+- **Der Server** vertraut der CA für die Verbindungen von Node, zum KI-Anbieter, zu Ihrem
+  Identitätsanbieter und zum Mailserver, über `NODE_EXTRA_CA_CERTS` und das schreibgeschützte
+  Einhängen. Node fügt die Datei seinen öffentlichen CAs hinzu und liest sie einmal beim Start:
+  Starten Sie den Dienst nach einer Änderung neu
+  (`docker compose up -d --force-recreate c4visual`). Die Datei muss für den Benutzer `node` des
+  Images (uid 1000) lesbar sein; eine fehlende oder nicht lesbare Datei lässt nur die öffentlichen
+  CAs übrig, und die Verbindungen schlagen weiter fehl.
+- **Der Push-Spiegel** führt Git aus, das `NODE_EXTRA_CA_CERTS` nicht liest: Prüft der Proxy auch
+  die Verbindung zu Ihrem Git-Host, setzen Sie `C4V_MIRROR_CA_FILE=/etc/c4visual/company-ca.pem`
+  in `.env`. Diese Datei ersetzt dann für die Pushes des Spiegels die öffentlichen CAs
+  ([Einschalten](git-and-mirror.md#einschalten)).
+
+Der [Schnellstart](../getting-started/quick-start.md) baut und läuft genauso: Legen Sie diese
+Zeilen in eine eigene Override-Datei und starten Sie ihn mit beiden Dateien, wie es sein
+[Hinweis zum KI-Assistenten](../getting-started/quick-start.md#den-ki-assistenten-ausprobieren) zeigt.
+
+**Ein lokales `pnpm install`.** Wer die Kommandozeile oder die VS-Code-Erweiterung aus einem
+Checkout baut ([Expertenwerkzeuge](../model/expert-tools.md#die-kommandozeile-beschaffen)), installiert
+die Pakete auf dem eigenen Rechner. Richten Sie in dieser Shell zuerst `NODE_EXTRA_CA_CERTS` auf
+die PEM-Datei:
+
+```sh
+export NODE_EXTRA_CA_CERTS=/etc/c4visual/company-ca.pem
+pnpm install
+```
+
+In PowerShell: `$env:NODE_EXTRA_CA_CERTS = "C:\certs\company-ca.pem"`. Unter Windows liegt die CA
+meist schon im Windows-Zertifikatspeicher, den Node nicht liest: Exportieren Sie sie aus
+`certmgr.msc` (Vertrauenswürdige Stammzertifizierungsstellen, die CA, Alle Aufgaben → Exportieren,
+*Base-64-codiert X.509*) und richten Sie die Variable auf diese Datei.
+
+Was das Vertrauen in eine Unternehmens-CA für die Verbindungen der Installation bedeutet:
+[Sicherheit und Datenflüsse im Überblick](security.md#ausgehende-verbindungen).
+
+## Aktualisieren
+
+1. Lesen Sie die Release Notes und **erstellen Sie eine Sicherung**
+   ([Sichern und wiederherstellen](backup.md#eine-sicherung-erstellen)). Datenbankmigrationen
+   gehen nur vorwärts; ein Zurückgehen heißt, diese Sicherung wiederherzustellen. Eine ältere
+   Version verweigert den Start auf einer Datenbank, die eine neuere Version migriert hat: Mit
+   `restart: unless-stopped` startet ihr Container dann in einer Schleife neu, und
+   `docker compose logs c4visual` zeigt `startup failed` mit
+   `The database was migrated by a newer C4visual than this build`. Starten Sie wieder die neuere
+   Version, oder stellen Sie die Sicherung wieder her.
+2. Holen Sie das neue Release und bauen Sie neu:
+
+   ```sh
+   git fetch --tags
+   git checkout <new release tag>
+   ```
+
+   Vor dem ersten Release-Tag checken Sie stattdessen den neueren Commit von `main` aus. Für ein
+   Release setzen Sie `C4V_VERSION` in `.env` auf die neue Version (oder ihren Tag); vor dem ersten
+   Release bleibt dort `dev`. Bauen Sie dann neu: Der Build-Befehl stempelt den neuen Commit ein.
+   Eine Zeile `C4V_COMMIT` in `.env` wirkt nicht; Sie können sie löschen.
+
+   ```sh
+   docker compose build --build-arg C4V_COMMIT=$(git rev-parse HEAD)
+   docker compose up -d
+   ```
+
+   Der Server wendet ausstehende Datenbankmigrationen beim Start an und kompiliert zwischengespeicherte
+   Modelle beim ersten Zugriff mit der neuen Engine neu. Vergleichen Sie `.env.example` mit Ihrer
+   `.env` auf neue Variablen.
+3. Prüfen Sie `docker compose ps` und `docker compose logs c4visual`. Die Zeile `server ready`, das
+   öffentliche `/api/v1/health` und der Dialog „Über C4visual“ im Kontomenü nennen dieselbe laufende
+   Version und den vollständigen Commit; die MCP-Initialisierung meldet diese Version. Ein
+   Entwicklungs-Image lautet `<root version>-dev+<12 commit digits>`; ein Build ohne Stempel lautet
+   ausdrücklich `dev+unknown` und meldet einen leeren Commit (null). Alte Images und Build-Cache
+   bleiben auf der Festplatte, bis `docker image prune` und `docker builder prune` sie entfernen.
+
+**Ihre Architekturdateien.** Eine Aktualisierung schreibt die `.c4v`- und `.bpmn`-Dateien im
+Git-Repository nie um. Ein Arbeitsbereich, der kompiliert, kompiliert auch mit späteren Releases;
+ein Release, das die Sprache ändert, sagt das in seinen Release Notes, und eine inkompatible
+Änderung kommt mit einer neuen Hauptversion der Sprache und einem Migrationshinweis für bestehende
+Dateien (das [Kompatibilitätsversprechen](../../reference/language-specification.md) der
+Sprachreferenz).
+
+**Wie oft.** Aktualisieren Sie mindestens einmal im Monat, und innerhalb einer Woche nach einem
+Release oder einem Commit auf `main`, der eine Sicherheitskorrektur nennt. Die Basis-Images sind
+per Digest festgelegt: das Node-24-Image des Dockerfiles (`node:24-trixie-slim@sha256:…`) und das
+PostgreSQL-17-Image aus `compose.yaml` (`postgres:17@sha256:…`). Zwischen zwei Aktualisierungen
+ändert sich nichts an Ihrer Installation. Wenn Debian, Node oder PostgreSQL Korrekturen
+veröffentlichen, schlägt Dependabot dem Projekt innerhalb einer Woche die neuen Digests vor, und ein
+wöchentlicher Neubau prüft das Image auf bekannte Schwachstellen (Trivy); sobald sie übernommen
+sind, bringt die Aktualisierung oben die Korrekturen. Bauen Sie außerdem einmal im Monat ohne den
+Schicht-Cache neu, damit das Image die Debian-Sicherheitsupdates auf die Basispakete der Laufzeit
+anwendet und git und seine Zertifikate neu installiert. Das schließt Korrekturen ein, die
+veröffentlicht werden, bevor das Node-Image der Herausgeber neu gebaut ist:
+
+```sh
+docker compose build --no-cache --build-arg C4V_COMMIT=$(git rev-parse HEAD) c4visual
+docker compose up -d
+```
+
+Eine neue Node-Hauptversion kommt mit C4visual selbst: Ein neueres Release oder ein neuerer Commit
+ändert das Dockerfile, und die Aktualisierung oben wendet es an.
+
+**PostgreSQL-Hauptversionen** (z. B. 17 → 18) brauchen einen Dump und ein Wiederherstellen:
+Sichern Sie, ändern Sie das Image in `compose.yaml` (Tag und Digest;
+`docker buildx imagetools inspect postgres:18` gibt den Digest aus) und
+[stellen Sie](backup.md#wiederherstellen) dann in das neue, leere Volume wieder her.

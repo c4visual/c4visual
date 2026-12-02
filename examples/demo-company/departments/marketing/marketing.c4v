@@ -1,0 +1,117 @@
+department marketing "Marketing" {
+  description "Kampagnen, Messen, Website und Produktkommunikation der Baureihen"
+  partOf geschaeftsfuehrung
+  sites stammwerk
+
+  role marketingmanager "Marketingmanager/in" {
+    count 2
+    uses marketing_automation, website, crm, messekontakte
+  }
+  role onlinemarketing "Online-Marketing" {
+    count 3
+    uses website, marketing_automation
+  }
+
+  // Shadow IT: trade-fair contacts are collected in Excel and imported by hand.
+  // It stays a review item until IT promotes it or maps it to an existing system.
+  local system messekontakte "Messekontakte.xlsx" {
+    description "Kontakte vom Messestand, je Messe eine Mappe"
+    category spreadsheet
+  }
+
+  // Imported by hand: saved as CSV after each fair.
+  local interface messe_import messekontakte -> marketing_automation "Messekontakte (CSV-Import)" {
+    description "Nach jeder Messe als CSV gespeichert und von Hand importiert"
+    protocol manual
+    format csv
+    trigger manual
+    carries lead
+  }
+
+  process lead_gewinnen "Leads aus Kampagnen und Messen gewinnen" {
+    description "Vom Kampagnenstart bis zum vertriebsreifen Lead im CRM."
+    category core
+    bpmn "processes/lead-gewinnen.bpmn"
+    capabilities leadmanagement, kampagnen
+
+    lane Lane_Marketing { role marketingmanager }
+    lane Lane_Aussendienst { role aussendienst.gebietsverkaeufer }
+
+    step Task_Ausspielen {
+      system marketing_automation
+      reads kunde.kontakt
+      writes lead
+    }
+    step Task_Messe {
+      system messekontakte
+      writes lead
+    }
+    // Medienbruch: the trade-fair contacts reach the marketing automation only through the
+    // manual CSV import (messe_import).
+    step Task_Bewerten {
+      system marketing_automation
+      reads lead
+      writes lead
+      via messe_import
+    }
+    step Task_Uebergeben {
+      system marketing_automation
+      reads lead
+      via ma_crm_lead
+    }
+    step Task_Lead_Crm {
+      system crm
+      reads lead
+    }
+  }
+
+  process kampagne_planen "Kampagne planen und auswerten" {
+    category support
+    capabilities kampagnen
+
+    step zielgruppe "Zielgruppe aus dem CRM selektieren" {
+      system crm
+      reads kunde.kontakt
+      role marketingmanager
+    }
+    step inhalte "Inhalte und Landingpage erstellen" {
+      system website
+      role onlinemarketing
+    }
+    step versand "Kampagne versenden" {
+      system marketing_automation
+      reads kunde.kontakt
+      writes lead
+      role onlinemarketing
+    }
+    step auswertung "Kampagnenerfolg auswerten" {
+      system bi
+      reads lead
+      via ma_bi_lead
+      role marketingmanager
+    }
+  }
+
+  process messe_vorbereiten "Messeauftritt vorbereiten" {
+    category support
+    capabilities kampagnen
+
+    step planung "Messe planen und Budget abstimmen" {
+      manual
+      role marketingmanager
+    }
+    step unterlagen "Exponate und Unterlagen vorbereiten" {
+      system dms
+      role marketingmanager
+    }
+    step einladung "Kunden zum Messestand einladen" {
+      system marketing_automation
+      reads kunde.kontakt
+      role onlinemarketing
+    }
+    step kontakte "Messekontakte für den Import vorbereiten" {
+      system messekontakte
+      role marketingmanager
+    }
+  }
+}

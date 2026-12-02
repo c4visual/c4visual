@@ -1,0 +1,153 @@
+/// <reference path="./saxen.d.ts" />
+import { unzipSync } from "fflate";
+import { Parser } from "saxen";
+import { ImportError, type ImportReadLimits, invalidImport, tooLarge } from "./errors";
+
+// What the two zipped XML workbook formats share (`.xlsx` in xlsx.ts, `.ods` in ods.ts): the zip
+// package inflated within the size limit and the XML parts read with saxen.
+
+/** Excel's sheet bounds, which every workbook reader keeps: rows 1–1048576, columns A–XFD. */
+export const MAX_ROW = 1_048_576;
+export const MAX_COLUMN = 16_384;
+
+const utf8 = new TextDecoder("utf-8", { fatal: true });
+
+/** A damaged or foreign workbook: `invalid_import` `unsupported_format`. */
+export function damaged(message: string): ImportError {
+  return invalidImport("unsupported_format", message);
+}
+
+/** A number cell's text: the shortest form of its value (`1.5E-3` → `0.0015`). */
+export function numberText(value: string): string {
+  const number = Number(value);
+  return value.trim() !== "" && Number.isFinite(number) ? String(number) : value;
+}
+
+/** XML character references and the five predefined entities; anything else stays as written. */
+export function decodeXml(raw: string): string {
+  if (!raw.includes("&")) return raw;
+  return raw.replace(
+    /&(?:#x([0-9a-fA-F]+)|#([0-9]+)|(amp|lt|gt|quot|apos));/g,
+    (match, hex, dec, name) => {
+      if (name !== undefined) {
+        return { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" }[name as "amp"];
+      }
+      const code = Number.parseInt(hex ?? dec, hex === undefined ? 10 : 16);
+      const valid = code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff);
+      return valid ? String.fromCodePoint(code) : match;
+    },
+  );
+}
+
+export function normalizeLineBreaks(text: string): string {
+  return text.includes("\r") ? text.replace(/\r\n?/g, "\n") : text;
+}
+
+export interface XmlHandlers {
+  readonly open?: (name: string, attrs: () => Readonly<Record<string, string>>) => void;
+  readonly close?: (name: string) => void;
+  /** Character data, line breaks normalized and entities decoded (also CDATA sections). */
+  readonly text?: (value: string) => void;
+}
+
+/**
+ * Parses one XML part with saxen in namespace mode (`namespaces`: URI → the prefix element and
+ * attribute names get). A malformed part (also one cut short, as from a zip entry that declared
+ * too small a size) is `unsupported_format`. saxen reads no DTD, so entities cannot expand (no
+ * XXE, no billion laughs).
+ */
+export function parseXml(
+  xml: string,
+  part: string,
+  namespaces: Readonly<Record<string, string>>,
+  handlers: XmlHandlers,
+): void {
+  const parser = new Parser();
+  parser.ns({ ...namespaces });
+  parser.on("error", (error) => {
+    throw damaged(`${part} is not well-formed XML: ${error.message}`);
+  });
+  const { open, close, text } = handlers;
+  if (open !== undefined) {
+    parser.on("openTag", (name, getAttrs) => {
+      let attrs: Readonly<Record<string, string>> | undefined;
+      open(name, () => {
+        if (attrs === undefined) {
+          const raw = getAttrs();
+          attrs = Object.fromEntries(
+            Object.entries(raw === false ? {} : raw).map(([key, value]) => [key, decodeXml(value)]),
+          );
+        }
+        return attrs;
+      });
+    });
+  }
+  if (close !== undefined) parser.on("closeTag", close);
+  if (text !== undefined) {
+    // XML reads a literal CRLF or CR as LF (XML 1.0 §2.11; Excel writes CRLF in cell texts); a
+    // carriage return written as `&#13;` or `_x000D_` stays.
+    parser.on("text", (value) => text(decodeXml(normalizeLineBreaks(value))));
+    parser.on("cdata", (value) => text(normalizeLineBreaks(value)));
+  }
+  parser.parse(xml);
+}
+
+/** The zip entries of a workbook package, inflated on demand within the size limit. */
+export class ZipPackage {
+  private readonly data: Uint8Array;
+  private readonly limits: ImportReadLimits;
+  private readonly declared = new Map<string, number>();
+  private inflatedBytes = 0;
+
+  constructor(data: Uint8Array, limits: ImportReadLimits) {
+    this.data = data;
+    this.limits = limits;
+    // The central directory only: nothing is inflated.
+    this.unzip((entry) => {
+      if (!entry.name.endsWith("/")) this.declared.set(entry.name, entry.originalSize);
+      return false;
+    });
+  }
+
+  has(name: string): boolean {
+    return this.declared.has(name);
+  }
+
+  /**
+   * The texts of the named entries that exist. Their declared uncompressed sizes count against
+   * `maxBytes` (with everything inflated before) before any byte is inflated, and fflate never
+   * writes past a declared size, so a zip bomb cannot exhaust memory (413 `payload_too_large`).
+   */
+  read(names: readonly string[]): Map<string, string> {
+    const wanted = new Set(names.filter((name) => this.declared.has(name)));
+    for (const name of wanted) {
+      this.inflatedBytes += this.declared.get(name) ?? 0;
+      if (this.inflatedBytes > this.limits.maxBytes) throw tooLarge(this.limits);
+    }
+    if (wanted.size === 0) return new Map();
+    const inflated = this.unzip((entry) => wanted.has(entry.name));
+    const texts = new Map<string, string>();
+    for (const name of wanted) {
+      const bytes = Object.hasOwn(inflated, name) ? inflated[name] : undefined;
+      if (bytes === undefined) throw damaged(`Unreadable zip entry: ${name}`);
+      try {
+        const text = utf8.decode(bytes);
+        texts.set(name, text.startsWith("﻿") ? text.slice(1) : text);
+      } catch {
+        throw damaged(`${name} is not UTF-8`);
+      }
+    }
+    return texts;
+  }
+
+  private unzip(
+    filter: (entry: { name: string; originalSize: number }) => boolean,
+  ): Record<string, Uint8Array> {
+    try {
+      return unzipSync(this.data, { filter });
+    } catch (error) {
+      if (error instanceof ImportError) throw error;
+      throw damaged("The zip archive is unreadable");
+    }
+  }
+}

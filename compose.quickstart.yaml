@@ -1,0 +1,137 @@
+# C4visual quick start (docs/getting-started/quick-start.md): the app and PostgreSQL on this machine, with nothing
+# to edit. For trying C4visual, not for running it: an install for a company follows
+# docs/operate/install.md with compose.yaml.
+#
+#   docker compose -f compose.quickstart.yaml up -d --build
+#   docker compose -f compose.quickstart.yaml logs quickstart    # the address and the logins
+#
+# No .env: the first start writes the secrets (session secret, database password, the local
+# admin's password, one password per login of the demo's people) into the `secrets` volume, and
+# later starts keep them. The app answers on this
+# machine only (127.0.0.1), over plain http, port 3000 (another one: C4V_HTTP_PORT=3100 in the
+# environment of both commands). `docker compose -f compose.quickstart.yaml down` stops it and
+# keeps the data; `down -v` removes the data and the secrets.
+name: c4visual-quickstart
+
+services:
+  # Runs once per start and exits: writes the secrets that are missing, then prints where the app
+  # answers and how to sign in. The PostgreSQL image, since it is pulled anyway and has a shell.
+  # Besides the admin, one login per role: the people of `pnpm demo` (scripts/demo-seed.mjs), each
+  # with a password of its own (`login-<user name>`), listed in logins.tsv for the server, which
+  # creates them when the demo company is loaded (C4V_QUICKSTART_LOGINS below).
+  quickstart:
+    image: postgres:17@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
+    restart: "no"
+    network_mode: none
+    user: "0:0"
+    volumes:
+      - secrets:/run/c4visual
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -eu
+        cd /run/c4visual
+        # Readable by the services that mount the volume (they run as other users).
+        umask 022
+        secret() {
+          [ -s "$$1" ] || head -c "$$2" /dev/urandom | od -An -tx1 | tr -d ' \n' > "$$1"
+        }
+        secret session-secret 32
+        secret postgres-password 24
+        secret admin-password 12
+        echo "C4visual quick start"
+        echo "  open:     http://127.0.0.1:${C4V_HTTP_PORT:-3000}"
+        echo "  user:     admin"
+        echo "  password: $$(cat admin-password)"
+        echo "  The logins below sign in once the demo company is loaded (Beispielunternehmen laden):"
+        # User name, role, department (- for none), the person's name, the role as printed.
+        : > logins.tsv
+        login() {
+          [ -s "login-$$1" ] || head -c 6 /dev/urandom | od -An -tx1 | tr -d ' \n' |
+            sed 's/..../&-/g; s/-$$//' > "login-$$1"
+          printf '%s\t%s\t%s\t%s\t%s\n' "$$1" "$$2" "$$3" "$$4" "$$5" >> logins.tsv
+          printf '  login:    %-11s %s  %s, %s\n' "$$1" "$$(cat "login-$$1")" "$$4" "$$5"
+        }
+        login expert     expert  -        "Thomas Wagner"     "Expert"
+        login vertrieb   keyuser vertrieb "Julia Schneider"   "Key user of Vertrieb"
+        login einkauf    keyuser einkauf  "Markus Becker"     "Key user of Einkauf"
+        login management viewer  -        "Dr. Klaus Richter" "Viewer (read only)"
+    security_opt:
+      - no-new-privileges:true
+
+  c4visual:
+    image: ${C4V_IMAGE:-c4visual:local}
+    build:
+      context: .
+      args:
+        C4V_VERSION: ${C4V_VERSION:-dev}
+        # Unset: the About dialog says the commit is unknown (docs/getting-started/quick-start.md).
+        C4V_COMMIT: ${C4V_COMMIT:-}
+    restart: unless-stopped
+    init: true
+    depends_on:
+      quickstart:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+    # The image's own command, after the secrets of the volume became its environment.
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -eu
+        export C4V_SESSION_SECRET="$$(cat /run/c4visual/session-secret)"
+        export C4V_ADMIN_PASSWORD="$$(cat /run/c4visual/admin-password)"
+        export DATABASE_URL="postgres://c4visual:$$(cat /run/c4visual/postgres-password)@postgres:5432/c4visual"
+        exec node server.mjs
+    environment:
+      C4V_PUBLIC_URL: http://127.0.0.1:${C4V_HTTP_PORT:-3000}
+      C4V_ADMIN_USERNAME: admin
+      # Only the quick start names it (ADR-0038): the last step of a successful demo load
+      # creates the logins of this list that are missing, with the passwords the quickstart
+      # service printed, ready to use. Before the load, and when `main` gets another first state
+      # („Eigenes Unternehmen anlegen“, an import, an upload, a save), there are none; a restart
+      # creates none either. compose.yaml and the image's own command never set it.
+      C4V_QUICKSTART_LOGINS: /run/c4visual/logins.tsv
+    ports:
+      - "127.0.0.1:${C4V_HTTP_PORT:-3000}:3000"
+    volumes:
+      - repo:/data/repo
+      - secrets:/run/c4visual:ro
+    # As compose.yaml: only the repository and /tmp are writable.
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+  postgres:
+    # The image of compose.yaml, pinned by the same digest (scripts/quick-start.test.mjs).
+    image: postgres:17@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
+    restart: unless-stopped
+    depends_on:
+      quickstart:
+        condition: service_completed_successfully
+    environment:
+      POSTGRES_USER: c4visual
+      POSTGRES_PASSWORD_FILE: /run/c4visual/postgres-password
+      POSTGRES_DB: c4visual
+    volumes:
+      - postgres:/var/lib/postgresql/data
+      - secrets:/run/c4visual:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U c4visual -d c4visual"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  # The demo company's repository (bare git).
+  repo:
+  # App data and caches.
+  postgres:
+  # The generated secrets and the list of logins, kept across restarts.
+  secrets:

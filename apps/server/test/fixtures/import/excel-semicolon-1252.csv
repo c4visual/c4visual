@@ -1,0 +1,8 @@
+ID;Name;Kategorie;Nutzer;Aktiv;Jahresnutzer
+erp;SAP S/4HANA;ERP;250;TRUE;3000
+mes;MES Prüffeld;MES;40;FALSE;480
+crm;Kunden „CRM“ & Vertrieb <alt>;CRM;12,5;TRUE;crm-CRM
+;;;;;
+plm;"Zeile 1
+Zeile 2";PLM;0,1;TRUE;#DIV/0!
+  führend;Größe ÄÖÜ ß €;;;;302,5

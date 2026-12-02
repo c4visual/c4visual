@@ -1,0 +1,355 @@
+{
+  "bpmn": {
+    "lane": {
+      "description": "Part of a pool: who performs its tasks, usually a role",
+      "term": "Lane"
+    },
+    "pool": {
+      "description": "BPMN participant: the process or an external party",
+      "term": "Pool"
+    }
+  },
+  "businessData": {
+    "additivity": {
+      "description": "Whether a KPI may be summed: additive, semi-additive (never over time), non-additive (averages, distinct counts, formulas)",
+      "term": "Additivity"
+    },
+    "dataModel": {
+      "description": "Facts × dimensions with their roles, derived from fields and references",
+      "term": "Data model"
+    },
+    "dimension": {
+      "description": "Master data, site, legal entity or date by which a KPI is broken down or filtered",
+      "term": "Dimension"
+    },
+    "dimensionRole": {
+      "description": "The path by which a fact reaches a dimension (sold-to party, ship-to party)",
+      "term": "Role (dimension)"
+    },
+    "field": {
+      "description": "One field of a master-data group or of transaction data, unique per object",
+      "term": "Field"
+    },
+    "grain": {
+      "description": "What one record of transaction data is (“one row per invoice line”)",
+      "term": "Grain"
+    },
+    "header": {
+      "description": "The record a line belongs to (the invoice of an invoice line)",
+      "term": "Header"
+    },
+    "kpiHandbook": {
+      "description": "Every KPI with owner and definition as a spreadsheet to download and import back",
+      "term": "KPI handbook"
+    },
+    "measure": {
+      "description": "A figure the company steers by, owned by one department, with a definition",
+      "term": "KPI, measure"
+    },
+    "periodicSnapshot": {
+      "description": "Transaction data recorded per date (stock, open items); never summed over time",
+      "term": "Periodic snapshot"
+    },
+    "report": {
+      "description": "A report with the tool it runs on, its KPIs, recipients and rhythm",
+      "term": "Report"
+    }
+  },
+  "data": {
+    "billOfMaterials": { "term": "Bill of materials (engineering / manufacturing BOM)" },
+    "costCenter": { "term": "Cost center" },
+    "customerInvoice": { "term": "Customer invoice" },
+    "customerMaster": { "term": "Customer master" },
+    "deliveryNote": { "term": "Delivery note" },
+    "goodsReceipt": { "term": "Goods receipt" },
+    "materialMaster": { "term": "Material master, item master" },
+    "orderConfirmation": { "term": "Order confirmation" },
+    "productionConfirmation": { "term": "Production confirmation" },
+    "productionOrder": { "term": "Production order" },
+    "purchaseOrder": { "term": "Purchase order" },
+    "quotation": { "term": "Quotation" },
+    "routing": { "term": "Routing" },
+    "salesOrder": { "term": "Sales order" },
+    "supplierInvoice": { "term": "Supplier invoice" },
+    "supplierMaster": { "term": "Supplier master" },
+    "workCenter": { "term": "Work center" }
+  },
+  "dataSources": {
+    "column": {
+      "description": "A column of a table with its physical name and type, mapped to a field",
+      "term": "Column"
+    },
+    "dataSource": {
+      "description": "One physical schema of a system or container with the tables IT describes",
+      "term": "Data source"
+    },
+    "dataWarehouse": {
+      "description": "The tables of a system that load from source tables for reporting (the facts and dimensions)",
+      "term": "Data warehouse (DWH)"
+    },
+    "dialect": {
+      "description": "The database's SQL flavour (tsql, postgres, …): how names are compared and quoted",
+      "term": "SQL dialect"
+    },
+    "dimensionTable": {
+      "description": "A DWH table that holds master data, a site or a legal entity, or the dates",
+      "term": "Dimension table"
+    },
+    "factTable": {
+      "description": "A DWH table that holds transaction data",
+      "term": "Fact table"
+    },
+    "history": {
+      "description": "Validity columns of a dimension (valid from, valid to, current): each version of a record has its own row",
+      "term": "History (slowly changing dimension)"
+    },
+    "landingZone": {
+      "description": "The database and schema where a source schema's loads land, with the source's table names",
+      "term": "Landing zone"
+    },
+    "loadPath": {
+      "description": "Which tables a table loads from; the interface that covers it gives the rhythm",
+      "term": "Load path"
+    },
+    "sourceTable": {
+      "description": "A table of a system that loads nothing, such as the ERP's invoice table",
+      "term": "Source table"
+    },
+    "surrogateKey": {
+      "description": "A key the DWH generates; facts refer to it",
+      "term": "Surrogate key"
+    }
+  },
+  "model": {
+    "actor": {
+      "description": "Customer, supplier, carrier and other external parties",
+      "term": "Actor"
+    },
+    "asset": {
+      "description": "Shop-floor equipment (machine, PLC, …)",
+      "term": "Asset, machine"
+    },
+    "attributeGroup": {
+      "description": "Part of a master-data object with exactly one leading system",
+      "term": "Attribute group"
+    },
+    "capability": {
+      "description": "What the company must be able to do",
+      "term": "Business capability"
+    },
+    "capabilityMap": {
+      "description": "Capabilities and the systems that support them",
+      "term": "Capability map"
+    },
+    "company": {
+      "description": "The one company a workspace describes",
+      "term": "Company"
+    },
+    "component": {
+      "description": "Technical building block of a container (C4 level 3)",
+      "term": "Component"
+    },
+    "container": {
+      "description": "Technical part of a system (C4 level 2)",
+      "term": "Container"
+    },
+    "coreProcess": {
+      "description": "Process category for the process map",
+      "term": "Core process"
+    },
+    "dataMaintenance": {
+      "description": "Departments that enter and maintain the data",
+      "term": "Data maintenance"
+    },
+    "dataOwnership": {
+      "description": "Department accountable for the data",
+      "term": "Data ownership"
+    },
+    "dataOwnershipMatrix": {
+      "description": "Objects × systems with leading and consumer cells",
+      "term": "Data ownership matrix"
+    },
+    "department": {
+      "description": "Organizational unit with its own folder under “departments/”",
+      "term": "Department"
+    },
+    "interface": {
+      "description": "Data exchange between two elements",
+      "term": "Interface"
+    },
+    "leadingSystem": {
+      "description": "System of record for an attribute group",
+      "term": "Leading system"
+    },
+    "legalEntity": {
+      "description": "Legal company, often a client (Mandant) in the ERP",
+      "term": "Legal entity"
+    },
+    "level": {
+      "description": "ISA-95 level: 4 ERP · 3 MES · 2 SCADA/HMI · 1 PLC · 0 process",
+      "term": "Level"
+    },
+    "machineDataCollection": {
+      "description": "Machine status, counts and faults (Maschinendatenerfassung, MDE)",
+      "term": "Machine data collection"
+    },
+    "managementProcess": {
+      "description": "Process category for the process map",
+      "term": "Management process"
+    },
+    "manualInterface": {
+      "description": "A person moves the data (export/import, re-typing)",
+      "term": "Manual interface"
+    },
+    "masterData": {
+      "description": "Long-lived reference data (material, customer, supplier)",
+      "term": "Master data"
+    },
+    "mediaDiscontinuity": {
+      "description": "Data crosses systems in a process without an interface carrying it",
+      "term": "Media discontinuity, manual handover"
+    },
+    "module": {
+      "description": "Functional part of a system (FiBu, PPS)",
+      "term": "Module"
+    },
+    "plc": {
+      "description": "Programmable logic controller",
+      "term": "PLC"
+    },
+    "process": {
+      "description": "Process with an optional BPMN diagram",
+      "term": "Business process"
+    },
+    "processMap": {
+      "description": "Overview of all processes by category",
+      "term": "Process map"
+    },
+    "role": {
+      "description": "Internal job role, without personal names",
+      "term": "Role"
+    },
+    "shadowIt": {
+      "description": "Tools and data a department uses that are not in the catalog",
+      "term": "Shadow IT"
+    },
+    "shopFloorDataCollection": {
+      "description": "Order and time bookings (Betriebsdatenerfassung, BDE)",
+      "term": "Shop-floor data collection"
+    },
+    "site": {
+      "description": "Physical location",
+      "term": "Site, plant"
+    },
+    "step": {
+      "description": "Activity linked to a system and data",
+      "term": "Process step"
+    },
+    "supportProcess": {
+      "description": "Process category for the process map",
+      "term": "Support process"
+    },
+    "system": {
+      "description": "Application or platform",
+      "term": "System"
+    },
+    "transactionData": {
+      "description": "Business records (orders, deliveries, invoices)",
+      "term": "Transaction data"
+    },
+    "valueScale": {
+      "description": "Declared order of a property's values, lowest first; the capability heatmap grades by it",
+      "term": "Value scale"
+    },
+    "zone": {
+      "description": "Network and security zone on the shop floor",
+      "term": "OT zone"
+    }
+  },
+  "portfolio": {
+    "criticality": {
+      "description": "How much an outage of the system hurts (property “criticality”)",
+      "term": "Criticality"
+    },
+    "disposition": {
+      "description": "What is planned for the system: keep, invest, migrate or retire (property “disposition”)",
+      "term": "Strategy"
+    },
+    "lifecycle": {
+      "description": "Phase of a system: planned, active, phasing out or end of life (property “lifecycle”)",
+      "term": "Lifecycle"
+    },
+    "noticePeriod": {
+      "description": "Months before the contract end by which notice must be given (property “notice_period_months”)",
+      "term": "Notice period"
+    },
+    "operationsAndPortfolio": {
+      "description": "Section with a system's well-known properties: lifecycle, ownership, contract, cost",
+      "term": "Operations and portfolio"
+    },
+    "vendorSupport": {
+      "description": "Until when the vendor supports the system (property “vendor_support_until”)",
+      "term": "Vendor support"
+    }
+  },
+  "product": {
+    "asIs": {
+      "description": "The current architecture (branch “main”)",
+      "term": "As-is"
+    },
+    "catalog": {
+      "description": "The “catalog/” folder with the shared elements, owned by IT",
+      "term": "Catalog"
+    },
+    "changeProposal": {
+      "description": "A proposed change awaiting review (branches “proposal/…”)",
+      "term": "Change proposal"
+    },
+    "keyUser": {
+      "description": "Process owner of a department (role “keyuser”)",
+      "term": "Key user"
+    },
+    "management": {
+      "description": "Audience of the “Management” mode",
+      "term": "Management"
+    },
+    "review": {
+      "description": "Review queue for local elements and change proposals",
+      "term": "Review"
+    },
+    "snapshot": {
+      "description": "A recorded state at a point in time (tags “snapshot/…”)",
+      "term": "Snapshot"
+    },
+    "toBe": {
+      "description": "A planned state as a scenario (branches “scenario/…”)",
+      "term": "To-be, scenario"
+    }
+  },
+  "proposal": {
+    "changesRequested": {
+      "description": "An Expert asks the author to answer or change something",
+      "term": "Changes requested"
+    },
+    "counterChange": {
+      "description": "A new proposal that takes back a merged proposal on the target's current head",
+      "term": "Counter-change"
+    },
+    "declined": {
+      "description": "Declined by an Expert, with a reason",
+      "term": "Declined"
+    },
+    "merged": {
+      "description": "Merged into its target (main or a scenario)",
+      "term": "Merged"
+    },
+    "open": {
+      "description": "The change proposal waits for review",
+      "term": "Open"
+    },
+    "withdrawn": {
+      "description": "Withdrawn by its author",
+      "term": "Withdrawn"
+    }
+  }
+}

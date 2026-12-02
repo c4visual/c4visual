@@ -1,0 +1,106 @@
+# When something does not work
+
+<p class="lead">For people using the app, not a server-repair recipe: what to check when you have no access, an action is missing or refused, an interview or a session gets in the way or a landscape stays empty, and what to give IT.</p>
+
+For background, see [Common questions](faq.md).
+
+::: tip The help opens beside your work
+**Help** in the account menu opens the installed guides in a new tab, so your work in the app stays
+where it is. In the help's navigation, this page is under *Use*.
+:::
+
+## I can sign in, but I have no company access
+
+A person without a role lands on **My Interviews**. Without invitations or history of their own, the
+page explains that the account has no role yet; a link into the workspace shows **No access**. Ask IT
+to check the role mapping or the direct role. An interview invitation alone gives only access to
+that interview and its proposal. IT's [sign-in guide](../operate/sign-in.md#check-the-first-sign-in)
+explains the checks.
+
+If the local login says that the browser did not keep the session, use the company's correct HTTPS
+address. Do not work around it by weakening the browser's cookie settings. IT checks the public URL
+and the proxy configuration in the [installation guide](../operate/install.md#reverse-proxy).
+
+## I cannot see a form or a save action
+
+Check the ref and the view mode:
+
+- A snapshot or a read-only demo cannot be edited.
+- **Management** mode hides the editing entries; **Key user** or **Expert** mode shows only the
+  actions your role permits.
+- A key user proposes for their own departments, not for the catalog or other areas.
+
+See [the key user guide](keep-your-department-current.md) and
+[the plan and earlier states](read-the-architecture.md#look-at-the-plan-or-an-earlier-state).
+
+## A proposal, save or import was refused
+
+Keep the message, and the diagnostic code if one is shown. Then check what changed:
+
+| What the refusal says | What to do |
+|---|---|
+| A reference is missing or ambiguous | Correct the named item. A similarly spelled name is not necessarily the same element. |
+| The target changed | Read the explanation of the update and check the new preview before you submit again. Keep your unsaved text while you follow that flow. |
+| A department or role restriction | Ask the responsible key user or Expert. Changing the view mode does not change rights. |
+| The import file changed | Check it again: the preview of one file does not authorize another. A new install can start with the systems sheet, which may name departments and sites; check its preview rather than first creating a CLI workspace you do not need. |
+
+See [the proposal path](keep-your-department-current.md#how-a-change-becomes-a-proposal),
+[review](review-and-decide.md), [the editor's save flow](../model/expert-tools.md#save-or-save-as-a-proposal)
+and [the import](../model/import.md).
+
+## The interview is unavailable or another tab owns it
+
+- IT must enable the assistant before a new interview can begin.
+- The department must exist, and an Expert invites a known account after its first sign-in.
+- Read the current data notice before starting.
+- When another tab owns an interview, use the choices shown to read along or to take it over; do
+  not send the same answer repeatedly in both tabs.
+- A sent interview stays sent: a Rückfrage is answered in its proposal's conversation.
+
+See [the interview guide](interview.md).
+
+## A session ended while I was editing
+
+Sign in again through the page's sign-in flow. Do not clear the browser's storage as a first remedy.
+The editor can keep a local draft for the same person; signing out explicitly removes that person's
+drafts after the confirmation it asks for. See
+[drafts and read-only refs](../model/expert-tools.md#drafts-and-read-only-refs).
+
+::: warning If a save failed
+If the page reports a failed write, keep the text and the message for IT.
+:::
+
+## A landscape is empty or its drawing failed
+
+Check the ref, the filters and the collapsed groups. A scenario, a snapshot or a demo ref may
+contain a different model. Reset only the filters you mean to remove. When a layout fails, use the
+filter, collapse or retry controls on offer; they do not change the model. If the same case still
+fails, give IT the ref, the view mode and the active filters, with the error text. See
+[the company landscape](read-the-architecture.md#start-with-the-company-landscape).
+
+## Help opens an English page or a reference is unavailable
+
+The guides are German and English; the reference pages are English only. The German help shows a
+reference page in its own German frame and says that the text is English, and the language switch
+leads to the other version of a guide.
+
+The installed guides and their pictures need no internet. An external reference can still need it,
+and so does a link to a project-internal record or to a file outside the guides: it opens that file
+in the public repository on GitHub.
+
+## What should I give IT?
+
+Describe the action, the ref and the view mode, the visible message or code and whether it happens
+again. **About C4visual** in the account menu shows the build's version and commit; include them
+when you ask IT for help.
+
+::: warning What stays out
+Share screenshots or model content only through your company's approved channel. Never include
+passwords, API tokens, browser cookies or private interview answers.
+:::
+
+## Where next
+
+- [Common questions](faq.md): rights, proposals, AI, imports and exports.
+- [Keep your department current](keep-your-department-current.md): how a change becomes a proposal.
+- [The department interview](interview.md): from the invitation to the proposal.

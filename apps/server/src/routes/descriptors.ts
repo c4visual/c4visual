@@ -1,0 +1,313 @@
+import {
+  type ApiErrorCode,
+  type RouteDescriptor as ContractRoute,
+  type ParsedRequest,
+  parseRequest,
+  type RouteResponse,
+  type RouteTokenScope,
+  routeErrorCodes,
+  WriteDepartmentTextSchema,
+} from "@c4visual/api-contract";
+import type {
+  FastifyInstance,
+  FastifyReply,
+  FastifyRequest,
+  LogLevel,
+  RouteHandlerMethod,
+} from "fastify";
+import type { Transport } from "../auth/permissions.ts";
+import type { RouteRole } from "../auth/roles.ts";
+import type { UndeclaredErrors } from "../config.ts";
+import { type ApiError, ApiProblem, apiError } from "../errors.ts";
+
+declare module "fastify" {
+  interface FastifyContextConfig {
+    /**
+     * The error codes a contract route may answer (`routeErrorCodes` of its descriptor), set by
+     * {@link addContractRoute}; absent on server-only routes. The app's error handler checks a
+     * thrown `ApiProblem` against it ({@link undeclaredProblem}).
+     */
+    declaredErrors?: readonly ApiErrorCode[];
+  }
+}
+
+/**
+ * Method, URL and required role of a server-only route, one that `@c4visual/api-contract` does
+ * not describe (the MCP endpoint, git over smart HTTP, the OAuth endpoints, the web app's assets).
+ * Register it with {@link addRoute}; contract routes use {@link addContractRoute}. Access control
+ * (auth/access.ts) refuses routes without a role or a token scope at startup.
+ */
+export interface RouteDescriptor {
+  readonly method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+  readonly url: string;
+  readonly role: RouteRole;
+  /**
+   * The scope an API token needs here (ADR-0024), or `none`: session only (403
+   * `session_required` for a token). Public routes declare `none`.
+   */
+  readonly tokenScope: RouteTokenScope;
+  /** How requests reach the route (ADR-0021); `rest` if absent. The principal's transport. */
+  readonly transport?: Transport;
+  /**
+   * Admit callers without a role who hold a grant bound to the route's transport (ADR-0021); the
+   * handler must call `authorizeChange`. Every other route answers them 403.
+   */
+  readonly grantAware?: boolean;
+}
+
+export const ROUTES = {
+  // MCP over Streamable HTTP (ADR-0013), stateless: POST carries the JSON-RPC messages; GET (a
+  // server-to-client stream) and DELETE (end a session) answer 405. Viewer and up, like REST
+  // reads; a `read` token runs the read tools, and each tool checks `authorizeChange` on top.
+  mcp: { method: "POST", url: "/mcp", role: "viewer", tokenScope: "read", transport: "mcp" },
+  mcpStream: { method: "GET", url: "/mcp", role: "viewer", tokenScope: "read", transport: "mcp" },
+  mcpSession: {
+    method: "DELETE",
+    url: "/mcp",
+    role: "viewer",
+    tokenScope: "read",
+    transport: "mcp",
+  },
+  // Git over smart HTTP (ADR-0024, routes/git.ts): HTTP Basic with an API token only (the git
+  // transport ignores cookies). Clone and fetch: experts and admins with a `read` token. Pushes
+  // need `propose` at least (`commit` for main and scenarios, checked by the push rules in
+  // git/push-policy.ts); `info/refs?service=git-receive-pack` asks for `propose` in its handler.
+  gitInfoRefs: {
+    method: "GET",
+    url: "/git/c4visual.git/info/refs",
+    role: "expert",
+    tokenScope: "read",
+    transport: "git",
+  },
+  gitUploadPack: {
+    method: "POST",
+    url: "/git/c4visual.git/git-upload-pack",
+    role: "expert",
+    tokenScope: "read",
+    transport: "git",
+  },
+  gitReceivePack: {
+    method: "POST",
+    url: "/git/c4visual.git/git-receive-pack",
+    role: "expert",
+    tokenScope: "propose",
+    transport: "git",
+  },
+  // MCP sign-in (ADR-0034, routes/oauth.ts): C4visual as the OAuth 2.1 authorization server of
+  // `/mcp`. Public: the metadata (RFC 9728, RFC 8414), the authorization endpoint (it checks the
+  // request and hands it to the web app's consent page), client registration (RFC 7591), the
+  // token endpoint and revocation (RFC 7009) authenticate no user; the consent page's API routes
+  // are in the contract (session only).
+  oauthProtectedResource: {
+    method: "GET",
+    url: "/.well-known/oauth-protected-resource",
+    role: "public",
+    tokenScope: "none",
+  },
+  oauthProtectedResourceMcp: {
+    method: "GET",
+    url: "/.well-known/oauth-protected-resource/mcp",
+    role: "public",
+    tokenScope: "none",
+  },
+  oauthAuthorizationServer: {
+    method: "GET",
+    url: "/.well-known/oauth-authorization-server",
+    role: "public",
+    tokenScope: "none",
+  },
+  oauthAuthorize: { method: "GET", url: "/oauth/authorize", role: "public", tokenScope: "none" },
+  oauthRegister: { method: "POST", url: "/oauth/register", role: "public", tokenScope: "none" },
+  oauthToken: { method: "POST", url: "/oauth/token", role: "public", tokenScope: "none" },
+  oauthRevoke: { method: "POST", url: "/oauth/revoke", role: "public", tokenScope: "none" },
+  // The web app's hashed build output; the app shell itself needs no session (it shows the login).
+  webAssets: { method: "GET", url: "/assets/*", role: "public", tokenScope: "none" },
+  // The company logo (`BRAND_LOGO_PATH`): public like the branding, for the sign-in page.
+  brandLogo: { method: "GET", url: "/api/v1/branding/logo", role: "public", tokenScope: "none" },
+} as const satisfies Record<string, RouteDescriptor>;
+
+/**
+ * Room around a write's content limit in its `bodyLimit` (1 MiB): JSON escaping of a change set
+ * (`commitChanges`, proposals, a refresh's resolutions), base64 of an upload or an import file,
+ * and the fields beside them. The routes add it to their multiple of `maxBytes`.
+ */
+export const BODY_OVERHEAD = 1024 * 1024;
+
+export interface RouteOptions {
+  /** Request body limit in bytes (Fastify's default: 1 MiB); larger bodies get 413. */
+  readonly bodyLimit?: number;
+  /** Level of the route's own logs, request logs included (Fastify's default: the server's). */
+  readonly logLevel?: LogLevel;
+  /** `false`: answers are never compressed (`@fastify/compress`; the git routes). */
+  readonly compress?: false;
+}
+
+/** The access settings of a route (auth/access.ts): role, token scope, transport, grantAware. */
+function accessConfig(access: {
+  readonly role: RouteRole;
+  readonly tokenScope: RouteTokenScope;
+  readonly transport?: Transport | undefined;
+  readonly grantAware?: boolean | undefined;
+}) {
+  return {
+    role: access.role,
+    tokenScope: access.tokenScope,
+    ...(access.transport === undefined ? {} : { transport: access.transport }),
+    ...(access.grantAware === true ? { grantAware: true } : {}),
+  };
+}
+
+function routeOptions(options: RouteOptions) {
+  return {
+    ...(options.bodyLimit === undefined ? {} : { bodyLimit: options.bodyLimit }),
+    ...(options.logLevel === undefined ? {} : { logLevel: options.logLevel }),
+    ...(options.compress === false ? { compress: false as const } : {}),
+  };
+}
+
+export function addRoute(
+  app: FastifyInstance,
+  route: RouteDescriptor,
+  handler: RouteHandlerMethod,
+  options: RouteOptions = {},
+): void {
+  app.route({
+    method: route.method,
+    url: route.url,
+    config: accessConfig(route),
+    ...routeOptions(options),
+    handler,
+  });
+}
+
+/** What a contract handler returns: the success body, or the reply it already sent (e.g. 304). */
+export type ContractAnswer<R extends ContractRoute> = RouteResponse<R> | FastifyReply;
+
+export type ContractHandler<R extends ContractRoute> = (
+  input: ParsedRequest<R>,
+  request: FastifyRequest,
+  reply: FastifyReply,
+) => Promise<ContractAnswer<R>>;
+
+export interface ContractRouteOptions extends RouteOptions {
+  /** The route's transport (ADR-0021); contract routes are `rest` unless they say otherwise. */
+  readonly transport?: Transport;
+}
+
+/**
+ * Registers a route of `@c4visual/api-contract` (`ROUTES` there): its path, its role, token
+ * scope and `grantAware` flag (enforced by access control), its request schemas (`parseRequest`:
+ * one `bad_request` with every issue before the handler runs) and its success status. The
+ * handler gets the parsed params, query and body and returns the typed success body; errors are
+ * thrown as `ApiProblem`.
+ */
+/** Classify a forbidden fallback only if replacing it with an ordinary operation makes the
+ * entire original request valid. Unknown flags/malformed operations/params retain normal400. */
+function forbiddenFallback<R extends ContractRoute>(
+  route: R,
+  request: { params: unknown; query: unknown; body: unknown },
+): number | undefined {
+  const body = request.body;
+  if (typeof body !== "object" || body === null || !Object.hasOwn(body, "operations"))
+    return undefined;
+  const operations = Reflect.get(body, "operations");
+  if (!Array.isArray(operations)) return undefined;
+  let first: number | undefined;
+  const ordinary: unknown[] = [];
+  for (const [index, operation] of operations.entries()) {
+    if (
+      typeof operation === "object" &&
+      operation !== null &&
+      Reflect.get(operation, "op") === "writeDepartmentText"
+    ) {
+      if (!WriteDepartmentTextSchema.safeParse(operation).success) return undefined;
+      first ??= index;
+      ordinary.push({
+        op: "ensureDepartment",
+        department: "org:_forbidden_interview",
+        name: "Forbidden interview fallback",
+      });
+    } else ordinary.push(operation);
+  }
+  return first !== undefined &&
+    parseRequest(route, { ...request, body: { ...body, operations: ordinary } }).success
+    ? first
+    : undefined;
+}
+
+export function addContractRoute<R extends ContractRoute>(
+  app: FastifyInstance,
+  route: R,
+  handler: ContractHandler<R>,
+  options: ContractRouteOptions = {},
+): void {
+  app.route({
+    method: route.method,
+    url: route.path,
+    config: {
+      ...accessConfig({
+        role: route.role,
+        tokenScope: route.tokenScope,
+        transport: options.transport,
+        grantAware: route.grantAware,
+      }),
+      declaredErrors: routeErrorCodes(route),
+    },
+    ...routeOptions(options),
+    handler: async (request, reply) => {
+      const parsed = parseRequest(route, {
+        params: request.params,
+        query: request.query,
+        body: request.body,
+      });
+      if (!parsed.success) {
+        const index = forbiddenFallback(route, {
+          params: request.params,
+          query: request.query,
+          body: request.body,
+        });
+        // Thrown, so the error handler checks it against the route's errors like any other.
+        if (index !== undefined)
+          throw new ApiProblem(
+            "invalid_edit",
+            "writeDepartmentText is restricted to the interview agent's draft tools",
+            {
+              index,
+              reason: "unsupported_operation",
+              params: { op: "writeDepartmentText" },
+            },
+          );
+        return reply.code(400).send(parsed.error);
+      }
+      const answer = await handler(parsed.data, request, reply);
+      // A returned reply resolves to `undefined` (a reply is thenable): `sent` tells it apart.
+      if (answer === reply || reply.sent) return reply;
+      // A route whose answer may be empty (logout: `NoContent` or a body) answers 204 for none.
+      if (route.status === 204 || answer === undefined) return reply.code(204).send();
+      reply.code(route.status);
+      return answer;
+    },
+  });
+}
+
+/**
+ * The answer to an `ApiProblem` whose code the request's contract route does not declare,
+ * or `null` when the route declares it (or is no contract route). Logged either way; `fail`
+ * answers 500 `internal_error` naming the code and the route, `log` lets the problem through.
+ */
+export function undeclaredProblem(
+  request: FastifyRequest,
+  problem: ApiProblem,
+  mode: UndeclaredErrors,
+): ApiError | null {
+  const declared = request.routeOptions.config.declaredErrors;
+  if (declared === undefined || declared.includes(problem.code)) return null;
+  const route = `${request.method} ${request.routeOptions.url ?? request.url}`;
+  const message = `${route} answered the error code ${problem.code}, which its contract does not declare`;
+  if (mode === "log") {
+    request.log.warn({ code: problem.code, route }, message);
+    return null;
+  }
+  request.log.error({ code: problem.code, route, err: problem }, message);
+  return apiError("internal_error", message, { undeclared: problem.code });
+}

@@ -1,0 +1,355 @@
+{
+  "bpmn": {
+    "lane": {
+      "description": "Teil eines Pools: wer die Aufgaben darin erledigt, meist eine Rolle",
+      "term": "Lane"
+    },
+    "pool": {
+      "description": "BPMN-Teilnehmer: der Prozess oder ein externer Beteiligter",
+      "term": "Pool"
+    }
+  },
+  "businessData": {
+    "additivity": {
+      "description": "Ob eine Kennzahl summiert werden darf: additiv, semi-additiv (nie über die Zeit), nicht additiv (Durchschnitte, eindeutige Anzahlen, Formeln)",
+      "term": "Additivität"
+    },
+    "dataModel": {
+      "description": "Fakten × Dimensionen mit ihren Rollen, abgeleitet aus Feldern und Verweisen",
+      "term": "Datenmodell"
+    },
+    "dimension": {
+      "description": "Stammdaten, Werk, Gesellschaft oder Datum, nach denen eine Kennzahl aufgegliedert oder gefiltert wird",
+      "term": "Dimension"
+    },
+    "dimensionRole": {
+      "description": "Der Pfad, über den Bewegungsdaten eine Dimension erreichen (Auftraggeber, Warenempfänger)",
+      "term": "Rolle (Dimension)"
+    },
+    "field": {
+      "description": "Ein Feld einer Stammdaten-Datengruppe oder von Bewegungsdaten, je Objekt eindeutig",
+      "term": "Feld"
+    },
+    "grain": {
+      "description": "Was ein Datensatz der Bewegungsdaten ist („Eine Zeile je Rechnungsposition“)",
+      "term": "Körnung"
+    },
+    "header": {
+      "description": "Der Datensatz, zu dem eine Position gehört (die Rechnung einer Rechnungsposition)",
+      "term": "Kopf"
+    },
+    "kpiHandbook": {
+      "description": "Alle Kennzahlen mit Verantwortung und Definition als Tabelle zum Herunterladen und Wiedereinlesen",
+      "term": "Kennzahlenhandbuch"
+    },
+    "measure": {
+      "description": "Eine Größe, nach der das Unternehmen steuert, mit einer verantwortlichen Abteilung und einer Definition",
+      "term": "Kennzahl"
+    },
+    "periodicSnapshot": {
+      "description": "Bewegungsdaten, die je Stichtag erfasst werden (Bestand, offene Posten); nie über die Zeit summiert",
+      "term": "Stichtag"
+    },
+    "report": {
+      "description": "Ein Bericht mit dem Werkzeug, auf dem er läuft, seinen Kennzahlen, Empfängern und Rhythmus",
+      "term": "Bericht"
+    }
+  },
+  "data": {
+    "billOfMaterials": { "term": "Stückliste (Konstruktions-/Fertigungsstückliste)" },
+    "costCenter": { "term": "Kostenstelle" },
+    "customerInvoice": { "term": "Ausgangsrechnung" },
+    "customerMaster": { "term": "Kundenstamm" },
+    "deliveryNote": { "term": "Lieferschein" },
+    "goodsReceipt": { "term": "Wareneingang" },
+    "materialMaster": { "term": "Materialstamm, Artikelstamm" },
+    "orderConfirmation": { "term": "Auftragsbestätigung" },
+    "productionConfirmation": { "term": "Rückmeldung" },
+    "productionOrder": { "term": "Fertigungsauftrag" },
+    "purchaseOrder": { "term": "Bestellung" },
+    "quotation": { "term": "Angebot" },
+    "routing": { "term": "Arbeitsplan" },
+    "salesOrder": { "term": "Kundenauftrag" },
+    "supplierInvoice": { "term": "Eingangsrechnung" },
+    "supplierMaster": { "term": "Lieferantenstamm" },
+    "workCenter": { "term": "Arbeitsplatz" }
+  },
+  "dataSources": {
+    "column": {
+      "description": "Eine Spalte einer Tabelle mit physischem Namen und Datentyp, einem Feld zugeordnet",
+      "term": "Spalte"
+    },
+    "dataSource": {
+      "description": "Ein physisches Schema eines Systems oder Containers mit den Tabellen, die die IT beschreibt",
+      "term": "Datenquelle"
+    },
+    "dataWarehouse": {
+      "description": "Die Tabellen eines Systems, die für das Berichtswesen aus Quelltabellen laden (Fakten und Dimensionen)",
+      "term": "DWH"
+    },
+    "dialect": {
+      "description": "Die SQL-Variante der Datenbank (tsql, postgres, …): wie Namen verglichen und in Anführungszeichen gesetzt werden",
+      "term": "Dialekt"
+    },
+    "dimensionTable": {
+      "description": "Eine DWH-Tabelle mit Stammdaten, einem Werk, einer Gesellschaft oder den Kalendertagen",
+      "term": "Dimensionstabelle"
+    },
+    "factTable": {
+      "description": "Eine DWH-Tabelle mit Bewegungsdaten",
+      "term": "Faktentabelle"
+    },
+    "history": {
+      "description": "Gültigkeitsspalten einer Dimension (gültig ab, gültig bis, aktuell): jede Version eines Datensatzes hat eine eigene Zeile",
+      "term": "Historisierung"
+    },
+    "landingZone": {
+      "description": "Datenbank und Schema, in denen die Ladungen eines Quellschemas ankommen, mit den Tabellennamen der Quelle",
+      "term": "Landezone"
+    },
+    "loadPath": {
+      "description": "Aus welchen Tabellen eine Tabelle lädt; die Schnittstelle, die sie abdeckt, gibt den Rhythmus vor",
+      "term": "Ladestrecke"
+    },
+    "sourceTable": {
+      "description": "Eine Tabelle eines Systems, das nichts lädt, etwa die Rechnungstabelle im ERP",
+      "term": "Quelltabelle"
+    },
+    "surrogateKey": {
+      "description": "Ein Schlüssel, den das DWH erzeugt; Fakten verweisen auf ihn",
+      "term": "Surrogatschlüssel"
+    }
+  },
+  "model": {
+    "actor": {
+      "description": "Kunde, Lieferant, Spediteur und andere Externe",
+      "term": "Externer Akteur"
+    },
+    "asset": {
+      "description": "Ausrüstung in der Fertigung (Maschine, SPS, …)",
+      "term": "Anlage, Maschine"
+    },
+    "attributeGroup": {
+      "description": "Teil eines Stammdatenobjekts mit genau einem führenden System",
+      "term": "Sicht, Datengruppe"
+    },
+    "capability": {
+      "description": "Was das Unternehmen können muss",
+      "term": "Fähigkeit"
+    },
+    "capabilityMap": {
+      "description": "Fähigkeiten und die Systeme, die sie unterstützen",
+      "term": "Fähigkeitenlandkarte"
+    },
+    "company": {
+      "description": "Das eine Unternehmen, das ein Workspace beschreibt",
+      "term": "Unternehmen"
+    },
+    "component": {
+      "description": "Technischer Baustein eines Containers (C4-Ebene 3)",
+      "term": "Komponente"
+    },
+    "container": {
+      "description": "Technischer Teil eines Systems (C4-Ebene 2)",
+      "term": "Container"
+    },
+    "coreProcess": {
+      "description": "Prozesskategorie für die Prozesslandkarte",
+      "term": "Kernprozess"
+    },
+    "dataMaintenance": {
+      "description": "Abteilungen, die die Daten erfassen und pflegen",
+      "term": "Pflegeverantwortung"
+    },
+    "dataOwnership": {
+      "description": "Abteilung, die für die Daten verantwortlich ist",
+      "term": "Datenverantwortung"
+    },
+    "dataOwnershipMatrix": {
+      "description": "Objekte × Systeme mit Zellen für führend und nutzend",
+      "term": "Datenhoheitsmatrix"
+    },
+    "department": {
+      "description": "Organisationseinheit mit eigenem Ordner unter „departments/“",
+      "term": "Abteilung, Fachbereich"
+    },
+    "interface": {
+      "description": "Datenaustausch zwischen zwei Elementen",
+      "term": "Schnittstelle"
+    },
+    "leadingSystem": {
+      "description": "System, in dem eine Datengruppe maßgeblich gepflegt wird",
+      "term": "Führendes System"
+    },
+    "legalEntity": {
+      "description": "Rechtliche Gesellschaft, im ERP oft ein Mandant",
+      "term": "Gesellschaft, Mandant"
+    },
+    "level": {
+      "description": "4 ERP · 3 MES · 2 SCADA/HMI · 1 SPS · 0 Prozess",
+      "term": "Ebene (ISA-95)"
+    },
+    "machineDataCollection": {
+      "description": "Maschinendatenerfassung: Status, Stückzahlen, Störungen",
+      "term": "MDE"
+    },
+    "managementProcess": {
+      "description": "Prozesskategorie für die Prozesslandkarte",
+      "term": "Managementprozess"
+    },
+    "manualInterface": {
+      "description": "Eine Person überträgt die Daten (Export/Import, Abtippen)",
+      "term": "Manuelle Schnittstelle"
+    },
+    "masterData": {
+      "description": "Langlebige Referenzdaten (Material, Kunde, Lieferant)",
+      "term": "Stammdaten"
+    },
+    "mediaDiscontinuity": {
+      "description": "Daten wechseln im Prozess das System, ohne dass eine Schnittstelle sie überträgt",
+      "term": "Medienbruch"
+    },
+    "module": {
+      "description": "Fachlicher Teil eines Systems (FiBu, PPS)",
+      "term": "Modul"
+    },
+    "plc": {
+      "description": "Speicherprogrammierbare Steuerung",
+      "term": "SPS"
+    },
+    "process": {
+      "description": "Prozess, optional mit BPMN-Diagramm",
+      "term": "Geschäftsprozess"
+    },
+    "processMap": {
+      "description": "Überblick über alle Prozesse nach Kategorie",
+      "term": "Prozesslandkarte"
+    },
+    "role": {
+      "description": "Interne Funktion, ohne Namen von Personen",
+      "term": "Rolle"
+    },
+    "shadowIt": {
+      "description": "Werkzeuge und Daten, die eine Abteilung nutzt, die aber nicht im Katalog stehen",
+      "term": "Schatten-IT"
+    },
+    "shopFloorDataCollection": {
+      "description": "Betriebsdatenerfassung: Auftrags- und Zeitbuchungen",
+      "term": "BDE"
+    },
+    "site": {
+      "description": "Physischer Standort",
+      "term": "Werk, Standort"
+    },
+    "step": {
+      "description": "Tätigkeit, verknüpft mit System und Daten",
+      "term": "Prozessschritt"
+    },
+    "supportProcess": {
+      "description": "Prozesskategorie für die Prozesslandkarte",
+      "term": "Unterstützungsprozess"
+    },
+    "system": {
+      "description": "Anwendung oder Plattform",
+      "term": "IT-System, Anwendung"
+    },
+    "transactionData": {
+      "description": "Geschäftsvorgänge (Aufträge, Lieferungen, Rechnungen)",
+      "term": "Bewegungsdaten"
+    },
+    "valueScale": {
+      "description": "Festgelegte Reihenfolge der Werte einer Eigenschaft, der niedrigste zuerst; die Fähigkeitenlandkarte stuft danach ab",
+      "term": "Werteskala"
+    },
+    "zone": {
+      "description": "Netzwerk- und Sicherheitszone in der Fertigung",
+      "term": "Fertigungsnetz, Zone"
+    }
+  },
+  "portfolio": {
+    "criticality": {
+      "description": "Wie schwer ein Ausfall des Systems wiegt (Eigenschaft „criticality“)",
+      "term": "Kritikalität"
+    },
+    "disposition": {
+      "description": "Was mit dem System geplant ist: beibehalten, ausbauen, ablösen oder stilllegen (Eigenschaft „disposition“)",
+      "term": "Strategie"
+    },
+    "lifecycle": {
+      "description": "Phase eines Systems: geplant, aktiv, auslaufend oder abgekündigt (Eigenschaft „lifecycle“)",
+      "term": "Lebenszyklus"
+    },
+    "noticePeriod": {
+      "description": "Monate vor dem Vertragsende, bis zu denen gekündigt sein muss (Eigenschaft „notice_period_months“)",
+      "term": "Kündigungsfrist"
+    },
+    "operationsAndPortfolio": {
+      "description": "Abschnitt mit den bekannten Eigenschaften eines Systems: Lebenszyklus, Verantwortung, Vertrag, Kosten",
+      "term": "Betrieb und Portfolio"
+    },
+    "vendorSupport": {
+      "description": "Bis wann der Hersteller das System unterstützt (Eigenschaft „vendor_support_until“)",
+      "term": "Herstellersupport"
+    }
+  },
+  "product": {
+    "asIs": {
+      "description": "Aktueller Stand der Architektur (Branch „main“)",
+      "term": "Ist-Stand"
+    },
+    "catalog": {
+      "description": "Ordner „catalog/“ mit den gemeinsamen Elementen, gepflegt von der IT",
+      "term": "Katalog"
+    },
+    "changeProposal": {
+      "description": "Vorgeschlagene Änderung, die auf Prüfung wartet (Branches „proposal/…“)",
+      "term": "Änderungsvorschlag"
+    },
+    "keyUser": {
+      "description": "Prozessverantwortliche Person einer Abteilung (Rolle „keyuser“)",
+      "term": "Key-User"
+    },
+    "management": {
+      "description": "Zielgruppe des Modus „Management“",
+      "term": "Geschäftsführung"
+    },
+    "review": {
+      "description": "Prüfliste für lokale Elemente und Änderungsvorschläge",
+      "term": "Prüfung, Review"
+    },
+    "snapshot": {
+      "description": "Festgehaltener Stand zu einem Zeitpunkt (Tags „snapshot/…“)",
+      "term": "Snapshot"
+    },
+    "toBe": {
+      "description": "Geplanter Zustand als Szenario (Branches „scenario/…“)",
+      "term": "Soll-Konzept, Szenario"
+    }
+  },
+  "proposal": {
+    "changesRequested": {
+      "description": "Die prüfende Person bittet die erstellende Person um Antwort oder Änderung",
+      "term": "Rückfrage"
+    },
+    "counterChange": {
+      "description": "Neuer Vorschlag, der die Übernahme eines Vorschlags auf dem aktuellen Stand des Ziels zurücknimmt",
+      "term": "Gegenänderung"
+    },
+    "declined": {
+      "description": "Bei der Prüfung mit Begründung abgelehnt",
+      "term": "Abgelehnt"
+    },
+    "merged": {
+      "description": "In den Zielstand übernommen (main oder ein Szenario)",
+      "term": "Übernommen"
+    },
+    "open": {
+      "description": "Der Änderungsvorschlag wartet auf Prüfung",
+      "term": "In Prüfung"
+    },
+    "withdrawn": {
+      "description": "Von der erstellenden Person zurückgezogen",
+      "term": "Zurückgezogen"
+    }
+  }
+}

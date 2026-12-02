@@ -1,0 +1,203 @@
+department qualitaet "Qualitätsmanagement" {
+  description "Prüfplanung, Messraum, Prüfstände, Reklamationen und Audits"
+  partOf geschaeftsfuehrung
+  sites stammwerk, montagewerk
+
+  role qm_leitung "QM-Leitung" {
+    count 1
+    uses qms, bi
+  }
+  role qm_ingenieur "QM-Ingenieur/in" {
+    count 4
+    uses qms, plm, office
+  }
+  role qualitaetspruefer "Qualitätsprüfer/in" {
+    count 14
+    uses pruefstand, qms, kmg_01, pruefmittelliste
+  }
+  role reklamationsmanager "Reklamationsmanager/in" {
+    count 2
+    uses qms, fsm
+  }
+
+  // Shadow IT: calibration dates live in a spreadsheet.
+  local system pruefmittelliste "Prüfmittelliste.xlsx" {
+    description "Prüfmittel, Standorte und nächste Kalibrierung"
+    category spreadsheet
+  }
+
+  process endpruefung "Endprüfung am Prüfstand" {
+    category core
+    bpmn "processes/endpruefung.bpmn"
+    capabilities endpruefung, qualitaetspruefung
+
+    lane Lane_Pruefer { role qualitaetspruefer }
+    lane Lane_Montage { role montage.montagemeister }
+    lane Lane_Projektleitung { role auftragsabwicklung.projektleiter }
+
+    step Task_Protokoll {
+      manual
+    }
+    step Task_Pruefen {
+      system pruefstand
+      reads maschinendaten
+      writes pruefprotokoll
+      via scada_pruefstand
+    }
+    step Task_Bewertung {
+      manual
+    }
+    step Task_Archivieren {
+      system dms
+      reads pruefprotokoll
+      via pruefstand_dms
+    }
+    step Task_Versandfreigabe {
+      system erp.vertrieb
+      reads kundenauftrag
+      writes kundenauftrag
+    }
+  }
+
+  process reklamation "Kundenreklamation bearbeiten (8D)" {
+    category core
+    bpmn "processes/reklamation.bpmn"
+    capabilities reklamationsmanagement
+
+    lane Lane_Reklamation { role reklamationsmanager }
+    lane Lane_Service { role service.servicetechniker }
+    lane Lane_Konstruktion { role konstruktion.konstrukteur_mechanik }
+    lane Lane_Leitung { role qm_leitung }
+
+    step Task_Erfassen {
+      system qms
+      writes reklamation
+    }
+    step Task_Sofort {
+      system fsm
+      reads reklamation, antrieb
+      writes serviceauftrag
+      via qms_fsm_reklamation
+    }
+    step Task_Ursache {
+      system qms
+      reads reklamation
+    }
+    step Task_Aenderung {
+      system plm
+      writes aenderungsantrag
+    }
+    step Task_Massnahmen {
+      system qms
+      reads reklamation
+      writes reklamation
+    }
+    step Task_Wirksamkeit {
+      system qms
+      reads reklamation
+    }
+  }
+
+  process pruefplanung "Prüfplanung" {
+    category support
+    capabilities qualitaetspruefung
+
+    step merkmale "Prüfmerkmale der Verzahnung aus der Zeichnung ableiten" {
+      manual
+      role qm_ingenieur
+    }
+    step vorlage "Prüfplan in der Textvorlage erstellen" {
+      system office
+      role qm_ingenieur
+    }
+    step ablegen "Prüfplan im DMS ablegen" {
+      system dms
+      role qm_ingenieur
+    }
+  }
+
+  process wareneingangspruefung "Wareneingangsprüfung" {
+    category support
+    capabilities qualitaetspruefung
+
+    step umfang "Prüfumfang festlegen" {
+      manual
+      role qualitaetspruefer
+    }
+    step pruefen "Teile prüfen und Prüfprotokoll ausfüllen" {
+      manual
+      role qualitaetspruefer
+    }
+    step befund "Prüfbefund im QM-System erfassen" {
+      system qms
+      writes pruefbefund
+      role qualitaetspruefer
+    }
+    step freigeben "Ware freigeben oder sperren" {
+      system wms
+      reads pruefbefund
+      via qms_wms
+      role logistik.wareneingang
+    }
+  }
+
+  process audit "Lieferanten- und Systemaudits" {
+    category management
+    capabilities auditmanagement, lieferantenmanagement
+
+    step planen "Auditprogramm planen" {
+      system qms
+      role qm_leitung
+    }
+    step durchfuehren "Audit durchführen" {
+      manual
+      role qm_ingenieur
+    }
+    step massnahmen "Maßnahmen erfassen und verfolgen" {
+      system qms
+      writes reklamation
+      role qm_ingenieur
+    }
+  }
+
+  process pruefmittel "Prüfmittel überwachen" {
+    category support
+    capabilities qualitaetspruefung
+
+    step faellig "Fällige Kalibrierungen ermitteln" {
+      system pruefmittelliste
+      role qualitaetspruefer
+    }
+    step kalibrieren "Prüfmittel kalibrieren lassen" {
+      manual
+      role qualitaetspruefer
+    }
+    step eintragen "Nächsten Termin eintragen" {
+      system pruefmittelliste
+      role qualitaetspruefer
+    }
+  }
+
+  process lieferantenreklamation "Lieferantenreklamation" {
+    category support
+    capabilities reklamationsmanagement, lieferantenmanagement
+
+    step erfassen "Mangel erfassen und Lieferanten informieren" {
+      system qms
+      reads pruefbefund
+      writes reklamation
+      role reklamationsmanager
+    }
+    step ruecksendung "Rücksendung vorbereiten" {
+      system wms
+      reads reklamation
+      writes lieferschein
+      via qms_wms
+      role logistik.lager
+    }
+    step belasten "Belastungsanzeige schreiben" {
+      system office
+      role einkauf.einkaeufer
+    }
+  }
+}

@@ -1,0 +1,226 @@
+department auftragsabwicklung "Auftragszentrum" {
+  description "Auftragsabwicklung von der Bestellung bis zur Rechnung, Projektleitung der Serienprojekte"
+  partOf vertrieb
+  sites stammwerk
+
+  role auftragsmanager "Auftragsmanager/in" {
+    count 7
+    uses erp.vertrieb, cpq, crm, projektplanung
+  }
+  role projektleiter "Projektleiter/in Serienprojekte" {
+    count 2
+    uses projektplanung, erp.vertrieb, plm
+  }
+  role fakturist "Fakturist/in" {
+    count 2
+    uses erp.vertrieb, erp.fibu, dms
+  }
+
+  process auftrag_anlegen "Kundenauftrag anlegen und bestätigen" {
+    category core
+    bpmn "processes/auftrag-anlegen.bpmn"
+    capabilities auftragsabwicklung
+
+    lane Lane_Auftragsmanager { role auftragsmanager }
+    lane Lane_Debitoren { role finanzen.debitorenbuchhalter }
+    lane Lane_Projektleitung { role projektleiter }
+
+    step Task_Abgleich {
+      system cpq
+      reads angebot
+    }
+    // The quote's type code, positions and prices arrive through cpq_erp_angebot.
+    step Task_Anlegen {
+      system erp.vertrieb
+      reads angebot, kunde, preis
+      writes kundenauftrag
+    }
+    step Task_Kreditlimit {
+      system erp.fibu
+      reads kundenauftrag, kunde.kaufmaennisch
+    }
+    step Task_Projekt {
+      system projektplanung
+      reads kundenauftrag
+      via erp_projekt_auftrag
+    }
+    step Task_Bestaetigen {
+      system erp.vertrieb
+      reads kundenauftrag
+      writes kundenauftrag
+    }
+  }
+
+  process auftragsklaerung "Auftragsklärung und Terminierung" {
+    category core
+    bpmn "processes/auftragsklaerung.bpmn"
+    capabilities auftragsabwicklung, projektmanagement
+
+    lane Lane_Projektleitung { role projektleiter }
+    lane Lane_Innendienst { role vertrieb.innendienst }
+    lane Lane_Konstruktion { role konstruktion.konstrukteur_mechanik }
+    lane Lane_Arbeitsvorbereitung { role arbeitsvorbereitung.arbeitsplaner }
+
+    step Task_Liste {
+      system vertrieb.auftragsuebergabe
+      reads kundenauftrag
+      writes kundenauftrag
+      via vertrieb.erp_auftragsliste
+    }
+    step Task_Kickoff {
+      manual
+    }
+    step Task_Konstruktion {
+      system plm
+      reads stueckliste.konstruktion
+    }
+    // Medienbruch: the dates and customer requirements of the hand-over list reach the ERP only
+    // by re-typing.
+    step Task_Termine {
+      system erp.pps
+      reads kundenauftrag
+      writes kundenauftrag
+    }
+    step Task_Freigabe {
+      system projektplanung
+      reads kundenauftrag
+      via erp_projekt_auftrag
+    }
+  }
+
+  process faktura "Ausgangsrechnung stellen" {
+    category core
+    bpmn "processes/faktura.bpmn"
+    capabilities auftragsabwicklung, forderungsmanagement
+
+    lane Lane_Fakturist { role fakturist }
+    lane Lane_Debitoren { role finanzen.debitorenbuchhalter }
+
+    step Task_Vorrat {
+      system erp.vertrieb
+      reads lieferschein, kundenauftrag
+      via wms_erp
+    }
+    step Task_Verrechnen {
+      system erp.fibu
+      reads rechnung
+    }
+    step Task_Rechnung {
+      system erp.vertrieb
+      reads kundenauftrag
+      writes rechnung
+    }
+    step Task_Versenden {
+      system erp.vertrieb
+      reads rechnung
+      via erp_kunde_rechnung
+    }
+    step Task_Archiv {
+      system dms
+      reads rechnung
+      via erp_dms_belege
+    }
+    step Task_OffenerPosten {
+      system erp.fibu
+      reads rechnung
+    }
+  }
+
+  process kunde_anlegen "Neukunden anlegen (Adresse, Bank, Bonität)" {
+    category support
+    capabilities kundenbetreuung, forderungsmanagement
+
+    step kontakt "Kontakt- und Vertriebsdaten im CRM anlegen" {
+      system crm
+      writes kunde.kontakt
+      role vertrieb.innendienst
+    }
+    step bonitaet "Bonitätsauskunft einholen" {
+      system auskunftei
+      role auftragsmanager
+    }
+    step uebernahme "Kunden ins ERP übernehmen" {
+      system erp.vertrieb
+      reads kunde.kontakt
+      writes kunde.kaufmaennisch
+      via crm_erp_kunde
+      role auftragsmanager
+    }
+    step bank "Bankverbindung und Zahlungsbedingungen pflegen" {
+      system erp.fibu
+      writes kunde.kaufmaennisch
+      role finanzen.debitorenbuchhalter
+    }
+    step limit "Kreditlimit festlegen" {
+      system erp.fibu
+      writes kunde.kaufmaennisch
+      role finanzen.finanzleitung
+    }
+  }
+
+  process proformarechnung "Proforma- und Vorauskassenrechnung erstellen" {
+    category support
+    capabilities auftragsabwicklung
+
+    step erstellen "Proformarechnung aus dem Auftrag erstellen" {
+      system erp.vertrieb
+      reads kundenauftrag
+      writes rechnung
+      role fakturist
+    }
+    step versenden "Rechnung an den Kunden senden" {
+      system erp.vertrieb
+      reads rechnung
+      via erp_kunde_rechnung
+      role fakturist
+    }
+  }
+
+  process gutschrift "Storno und Gutschrift" {
+    category support
+    capabilities auftragsabwicklung, finanzbuchhaltung
+
+    step pruefen "Gutschriftsgrund prüfen" {
+      system erp.vertrieb
+      reads rechnung, kundenauftrag
+      role fakturist
+    }
+    step erstellen "Rechnung stornieren oder Gutschrift erstellen" {
+      system erp.vertrieb
+      writes rechnung
+      role fakturist
+    }
+    step freigeben "Gutschrift freigeben" {
+      manual
+      role finanzen.finanzleitung
+    }
+    step buchen "Gutschrift buchen" {
+      system erp.fibu
+      reads rechnung
+      role finanzen.debitorenbuchhalter
+    }
+  }
+
+  process austauschauftrag "Austauschantriebe für die installierte Basis anbieten" {
+    category core
+    capabilities auftragsabwicklung
+
+    step antrieb "Typenschlüssel und Ausführung des installierten Antriebs klären" {
+      system fsm
+      reads antrieb
+      role service.serviceplaner
+    }
+    step anlegen "Austauschauftrag anlegen" {
+      system erp.vertrieb
+      reads antrieb, preis
+      writes kundenauftrag
+      via fsm_erp_antrieb
+      role auftragsmanager
+    }
+    step bestaetigen "Auftrag bestätigen" {
+      system erp.vertrieb
+      reads kundenauftrag
+      role auftragsmanager
+    }
+  }
+}

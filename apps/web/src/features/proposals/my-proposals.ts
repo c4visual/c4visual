@@ -1,0 +1,60 @@
+import type { ProposalComment, ProposalSummary } from "@c4visual/api-contract";
+import { type StatusChip, type StatusChipLabel, statusChip } from "./proposal-text";
+
+// "Meine Vorschläge" on Mein Bereich (KeyUser design): the rules behind each row, apart from the
+// rendering, so they are tested on their own. A row's line is the Key-User line of the list
+// (`keyUserLine` of proposal-line.ts).
+
+/** A chip of "Meine Vorschläge": an open proposal reads "in Prüfung bei der IT" there. */
+export interface MyStatusChip extends Omit<StatusChip, "label"> {
+  readonly label: StatusChipLabel | "proposals.mine.status.open";
+}
+
+/**
+ * The status chip of an own proposal: the list's (`statusChip`), with "in Prüfung bei der IT"
+ * for an open one without a Rückfrage (docs/design/README.md, "Prüfung", status chips).
+ */
+export function myStatusChip(
+  proposal: Pick<ProposalSummary, "status" | "reviewState">,
+): MyStatusChip {
+  const chip = statusChip(proposal);
+  return chip.label === "proposals.status.open"
+    ? { ...chip, label: "proposals.mine.status.open" }
+    : chip;
+}
+
+/** True while an Expert's or admin's Rückfrage on an open proposal waits for its author. */
+export function hasOpenChangesRequest(
+  proposal: Pick<ProposalSummary, "status" | "reviewState">,
+): boolean {
+  return proposal.status === "open" && proposal.reviewState === "changes_requested";
+}
+
+/**
+ * The rows of "Meine Vorschläge": the latest own proposals (`latest`, the newest
+ * `MY_PROPOSALS_LIMIT`) and every own proposal with an open Rückfrage among `changesRequested`,
+ * however old, so the question that waits for its author is never cut off. Newest number
+ * first, each once.
+ */
+export function myProposalRows<
+  T extends Pick<ProposalSummary, "number" | "status" | "reviewState">,
+>(latest: readonly T[], changesRequested: readonly T[]): T[] {
+  const rows = new Map(latest.map((proposal) => [proposal.number, proposal]));
+  for (const proposal of changesRequested) {
+    if (hasOpenChangesRequest(proposal) && !rows.has(proposal.number)) {
+      rows.set(proposal.number, proposal);
+    }
+  }
+  return [...rows.values()].sort((a, b) => b.number - a.number);
+}
+
+/**
+ * The Rückfrage that is open: the latest comment marked as one. The author's comment, commit or
+ * refresh resets the review state, so only the latest can be open; once deleted it names no one.
+ */
+export function openChangesRequest(
+  comments: readonly ProposalComment[],
+): ProposalComment | undefined {
+  const latest = comments.findLast((comment) => comment.requestsChanges);
+  return latest?.deletedAt === null ? latest : undefined;
+}

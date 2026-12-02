@@ -1,0 +1,140 @@
+import { describe, expect, test } from "vitest";
+import { kpi005 } from "../../../src/rules/kpi/kpi-005";
+import type { MeasureFormula } from "../../../src/types/measure";
+import { department, measure, model, range } from "../../builders";
+
+/** A formula that adds the measures `ids` (`a + b`), or the one measure. */
+function sum(...ids: string[]): MeasureFormula {
+  const operands = ids.map((id) => ({ measure: `measure:${id}` as const }));
+  return operands.length === 1
+    ? (operands[0] as MeasureFormula)
+    : { operands, operators: operands.slice(1).map(() => "+" as const) };
+}
+
+/** A measure of Controlling with `formula`, declared on `line`. */
+function computed(id: string, formula: MeasureFormula | undefined, line?: number) {
+  return measure(id, {
+    department: "controlling",
+    ...(formula === undefined ? {} : { formula }),
+    ...(line === undefined ? {} : { line }),
+  });
+}
+
+describe("C4V-KPI-005: formula cycle", () => {
+  test("is an error", () => {
+    expect(kpi005.code).toBe("C4V-KPI-005");
+    expect(kpi005.severity).toBe("error");
+  });
+
+  test("a measure whose formula names itself: one error, its cycle starts and ends with it", () => {
+    const found = kpi005.check(
+      model(
+        department("controlling"),
+        computed("marge", { operands: [sum("marge"), { number: "2" }], operators: ["*"] }, 3),
+      ),
+    );
+    expect(found).toStrictEqual([
+      {
+        code: "C4V-KPI-005",
+        severity: "error",
+        params: { cycle: ["measure:marge", "measure:marge"] },
+        target: "measure:marge",
+        source: { file: "departments/controlling/controlling.c4v", range: range(3) },
+      },
+    ]);
+  });
+
+  test("an indirect cycle: each measure on it gets the cycle from itself", () => {
+    const found = kpi005.check(
+      model(
+        computed("a", sum("b"), 1),
+        computed("b", { operands: [sum("c"), { number: "100" }], operators: ["/"] }, 2),
+        computed("c", sum("a"), 3),
+      ),
+    );
+    expect(found.map((d) => [d.target, d.params.cycle])).toEqual([
+      ["measure:a", ["measure:a", "measure:b", "measure:c", "measure:a"]],
+      ["measure:b", ["measure:b", "measure:c", "measure:a", "measure:b"]],
+      ["measure:c", ["measure:c", "measure:a", "measure:b", "measure:c"]],
+    ]);
+  });
+
+  test("a cycle deep in parentheses counts as one at the top", () => {
+    const nested: MeasureFormula = {
+      operands: [
+        { number: "1" },
+        { operands: [{ operands: [sum("b"), { number: "2" }], operators: ["-"] }], operators: [] },
+      ],
+      operators: ["+"],
+    };
+    const found = kpi005.check(model(computed("a", nested, 1), computed("b", sum("a"), 2)));
+    expect(found.map((d) => d.target)).toEqual(["measure:a", "measure:b"]);
+  });
+
+  test("the shortest cycle through each measure, of two that share a measure", () => {
+    // a → b → a and a → c → d → a: the component is {a, b, c, d}.
+    const found = kpi005.check(
+      model(
+        computed("a", sum("c", "b"), 1),
+        computed("b", sum("a"), 2),
+        computed("c", sum("d"), 3),
+        computed("d", sum("a"), 4),
+      ),
+    );
+    expect(found.map((d) => [d.target, d.params.cycle])).toEqual([
+      ["measure:a", ["measure:a", "measure:b", "measure:a"]],
+      ["measure:b", ["measure:b", "measure:a", "measure:b"]],
+      ["measure:c", ["measure:c", "measure:d", "measure:a", "measure:c"]],
+      ["measure:d", ["measure:d", "measure:a", "measure:c", "measure:d"]],
+    ]);
+  });
+
+  test("a measure that only leads into a cycle, or computes from one, is not on it", () => {
+    const found = kpi005.check(
+      model(
+        computed("vorher", sum("a"), 1),
+        computed("a", sum("b"), 2),
+        computed("b", sum("a"), 3),
+        computed("nachher", sum("vorher", "basis"), 4),
+        computed("basis", undefined, 5),
+      ),
+    );
+    expect(found.map((d) => d.target)).toEqual(["measure:a", "measure:b"]);
+  });
+
+  test("no formula, an acyclic chain, a measure used twice or a dangling operand: none", () => {
+    const found = kpi005.check(
+      model(
+        computed("umsatz", undefined),
+        computed("netto", sum("umsatz", "umsatz")),
+        computed("quote", { operands: [sum("netto"), sum("umsatz")], operators: ["/"] }),
+        computed("tippfehler", sum("tippfehler_x")),
+      ),
+    );
+    expect(found).toEqual([]);
+  });
+
+  test("a long ring of formulas is found without recursion", () => {
+    const length = 2000;
+    const ring = Array.from({ length }, (_, index) =>
+      computed(`m${index}`, sum(`m${(index + 1) % length}`), index + 1),
+    );
+    const chain = Array.from({ length }, (_, index) =>
+      computed(`k${index}`, index + 1 < length ? sum(`k${index + 1}`) : undefined),
+    );
+    const found = kpi005.check(model(...ring, ...chain));
+    expect(found).toHaveLength(length);
+    expect(found[0]?.params.cycle).toHaveLength(length + 1);
+  });
+
+  test("the same model gives the same findings, whatever the element order", () => {
+    const elements = [
+      computed("b", sum("a"), 2),
+      computed("a", sum("b"), 1),
+      computed("c", sum("c"), 3),
+    ];
+    expect(kpi005.check(model(...elements))).toEqual(
+      kpi005.check(model(...[...elements].reverse())),
+    );
+  });
+});

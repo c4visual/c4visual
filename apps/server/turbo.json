@@ -1,0 +1,20 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "dev": {
+      "passThroughEnv": ["DATABASE_URL", "C4V_*"]
+    },
+    "test": {
+      "env": ["C4V_TEST_DATABASE_URL"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/examples/**",
+        "$TURBO_ROOT$/docs/reference/language-specification.md",
+        "$TURBO_ROOT$/docs/model/import.md",
+        "$TURBO_ROOT$/scripts/demo-seed.mjs",
+        "$TURBO_ROOT$/scripts/demo-proposals.json"
+      ]
+    }
+  }
+}

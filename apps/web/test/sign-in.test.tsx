@@ -1,0 +1,758 @@
+import { type AuthMethods, safeReturnTo } from "@c4visual/api-contract";
+import { createMemoryHistory } from "@tanstack/react-router";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import { StrictMode } from "react";
+import { afterEach, beforeEach, describe, expect, type MockInstance, test, vi } from "vitest";
+import { App } from "../src/app";
+import { type SignInSearch, signInPlan } from "../src/components/auth/sign-in-page";
+import { createI18n } from "../src/i18n";
+import { ApiRequestError } from "../src/lib/api";
+import { browserNavigation, oidcLoginUrl } from "../src/lib/auth";
+import { createQueryClient } from "../src/lib/query-client";
+import { createAppRouter } from "../src/router";
+import {
+  ADMIN_SESSION,
+  apiCalls,
+  apiErrorResponse,
+  currentPath,
+  json,
+  LOCAL_ONLY,
+  mockApi,
+  OIDC_AND_LOCAL,
+  OIDC_ONLY,
+  renderApp,
+} from "./helpers";
+
+type Rendered = Awaited<ReturnType<typeof renderApp>>;
+
+let replace: MockInstance<(url: string) => void>;
+let assign: MockInstance<(url: string) => void>;
+
+beforeEach(() => {
+  replace = vi.spyOn(browserNavigation, "replace").mockImplementation(() => {});
+  assign = vi.spyOn(browserNavigation, "assign").mockImplementation(() => {});
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+async function signInLocally(app: Rendered, username = "admin", password = "secret") {
+  await app.user.type(await screen.findByLabelText("Benutzername"), username);
+  await app.user.type(screen.getByLabelText("Passwort"), password);
+  await app.user.click(screen.getByRole("button", { name: "Anmelden" }));
+}
+
+async function openAccountMenu(app: Rendered) {
+  const trigger = await screen.findByRole("button", { name: /^Angemeldet als/ });
+  trigger.focus();
+  await app.user.keyboard("{Enter}");
+  return screen.findByRole("menu");
+}
+
+/** The plan as flags: OIDC offered, local form shown, automatic redirect. */
+function signInPlanFor(methods: AuthMethods, search: SignInSearch) {
+  const plan = signInPlan(methods, search);
+  return { oidc: plan.oidc !== null, local: plan.local, redirect: plan.redirect };
+}
+
+function search(app: Rendered): Record<string, unknown> {
+  return app.router.state.location.search as Record<string, unknown>;
+}
+
+describe("without a session", () => {
+  test("OIDC: the browser starts the server's login flow and returns to the deep link", async () => {
+    const app = await renderApp({
+      session: null,
+      methods: OIDC_ONLY,
+      url: "/r/main/process/o2c",
+    });
+
+    expect(currentPath(app.router)).toBe("/login");
+    expect(search(app).returnTo).toBe("/r/main/process/o2c");
+    expect(await screen.findByText("Sie werden zur Anmeldung weitergeleitet …")).toBeTruthy();
+    await waitFor(() =>
+      expect(replace).toHaveBeenCalledWith(
+        "/api/v1/auth/oidc/login?returnTo=%2Fr%2Fmain%2Fprocess%2Fo2c",
+      ),
+    );
+    expect(screen.queryByLabelText("Passwort")).toBeNull();
+  });
+
+  test("OIDC also wins when the local admin is configured", async () => {
+    await renderApp({ session: null, methods: OIDC_AND_LOCAL, url: "/r/main/capabilities" });
+
+    await waitFor(() =>
+      expect(replace).toHaveBeenCalledWith(
+        "/api/v1/auth/oidc/login?returnTo=%2Fr%2Fmain%2Fcapabilities",
+      ),
+    );
+    expect(screen.queryByLabelText("Passwort")).toBeNull();
+  });
+
+  test("local admin: the form signs in and returns to the deep link", async () => {
+    const app = await renderApp({
+      session: null,
+      methods: LOCAL_ONLY,
+      url: "/r/main/process/o2c",
+    });
+    expect(currentPath(app.router)).toBe("/login");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Anmelden");
+
+    await signInLocally(app);
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Prozess-Journey" })).toBeTruthy();
+    expect(currentPath(app.router)).toBe("/r/main/process/o2c");
+    expect(screen.getByRole("button", { name: "Angemeldet als Admin" }).textContent).toBe("AD");
+    const login = app.fetchMock.mock.calls.find(([url]) => url === "/api/v1/auth/login");
+    expect(login?.[1]?.method).toBe("POST");
+    expect(login?.[1]?.body).toBe('{"username":"admin","password":"secret"}');
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  test("the deep link keeps its encoded ref", async () => {
+    const app = await renderApp({
+      session: null,
+      url: "/r/scenario%2Ferp-2027/capabilities",
+    });
+
+    await signInLocally(app);
+
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Fähigkeitenlandkarte" }),
+    ).toBeTruthy();
+    expect(app.router.state.location.href).toBe("/r/scenario%2Ferp-2027/capabilities");
+    expect(screen.getByRole("button", { name: /^Stand: scenario\/erp-2027/ })).toBeTruthy();
+  });
+
+  test("a wrong password is reported and the form stays", async () => {
+    const app = await renderApp({ session: null, url: "/r/main/landscape" });
+
+    await signInLocally(app, "admin", "wrong");
+
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Benutzername oder Passwort ist falsch.",
+    );
+    expect(currentPath(app.router)).toBe("/login");
+    expect(screen.getByLabelText("Passwort")).toBeTruthy();
+  });
+
+  // the server throttles the local login (429 with the wait in its details).
+  test.each([
+    ["de", 600, "Zu viele Anmeldeversuche. Versuchen Sie es in 10 Minuten erneut."],
+    ["de", 1, "Zu viele Anmeldeversuche. Versuchen Sie es in 1 Minute erneut."],
+    ["en", 61, "Too many sign-in attempts. Try again in 2 minutes."],
+    ["en", 60, "Too many sign-in attempts. Try again in 1 minute."],
+  ] as const)(
+    "too many attempts (%s, %i s): the form says when to try again",
+    async (locale, retryAfterSeconds, text) => {
+      const app = await renderApp({
+        session: null,
+        locale,
+        login: () => apiErrorResponse(429, "too_many_attempts", { retryAfterSeconds }),
+      });
+      await app.user.type(await screen.findByLabelText(/^(Benutzername|Username)$/), "admin");
+      await app.user.type(screen.getByLabelText(/^(Passwort|Password)$/), "secret");
+      await app.user.click(screen.getByRole("button", { name: /^(Anmelden|Sign in)$/ }));
+      expect((await screen.findByRole("alert")).textContent).toBe(text);
+      expect(currentPath(app.router)).toBe("/login");
+    },
+  );
+
+  test("the public demo's limit of sign-in attempts reads the same, for a minute", async () => {
+    const app = await renderApp({
+      session: null,
+      login: () => apiErrorResponse(429, "rate_limited"),
+    });
+    await signInLocally(app);
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Zu viele Anmeldeversuche. Versuchen Sie es in 1 Minute erneut.",
+    );
+  });
+
+  // https in C4V_PUBLIC_URL, the page opened over plain http. The login answers 200, the browser
+  // drops the Secure cookie, and the form must not come back empty without a word.
+  describe("a session the browser did not keep", () => {
+    const secure = Object.getOwnPropertyDescriptor(window, "isSecureContext");
+
+    afterEach(() => {
+      if (secure === undefined) Reflect.deleteProperty(window, "isSecureContext");
+      else Object.defineProperty(window, "isSecureContext", secure);
+    });
+
+    test.each([
+      [
+        "de",
+        false,
+        "Die Anmeldung war erfolgreich, aber der Browser hat die Sitzung nicht behalten. Dieser Server ist für https eingerichtet: Öffnen Sie ihn unter seiner https-Adresse (C4V_PUBLIC_URL).",
+      ],
+      [
+        "en",
+        false,
+        "Signed in, but the browser did not keep the session. This server is set up for https: open it at its https address (C4V_PUBLIC_URL).",
+      ],
+      // A secure page that lost the cookie anyway (blocked cookies): no https hint.
+      ["en", true, "Signed in, but the browser did not keep the session."],
+    ] as const)(
+      "%s, secure context %s: the form says so and stays",
+      async (locale, isSecure, text) => {
+        Object.defineProperty(window, "isSecureContext", { configurable: true, value: isSecure });
+        const app = await renderApp({
+          session: null,
+          locale,
+          cookieDropped: true,
+          url: "/r/main/landscape",
+        });
+        await app.user.type(await screen.findByLabelText(/^(Benutzername|Username)$/), "admin");
+        await app.user.type(screen.getByLabelText(/^(Passwort|Password)$/), "secret");
+        await app.user.click(screen.getByRole("button", { name: /^(Anmelden|Sign in)$/ }));
+
+        expect((await screen.findByRole("alert")).textContent).toBe(text);
+        expect(currentPath(app.router)).toBe("/login");
+        expect(search(app).returnTo).toBe("/r/main/landscape");
+        // The form read the session once after the login, and it was still 401.
+        const calls = apiCalls(app.fetchMock);
+        const login = calls.indexOf("POST /api/v1/auth/login");
+        expect(calls.slice(login + 1)).toContain("GET /api/v1/identity");
+      },
+    );
+  });
+
+  test("the login reads the session once: the workspace language comes with it, no second read", async () => {
+    const app = await renderApp({
+      session: null,
+      workspaceLocale: "en",
+      url: "/r/main/process/o2c",
+    });
+    await signInLocally(app);
+    await waitFor(() => expect(currentPath(app.router)).toBe("/r/main/process/o2c"));
+    const calls = apiCalls(app.fetchMock);
+    const afterLogin = calls.slice(calls.indexOf("POST /api/v1/auth/login") + 1);
+    expect(afterLogin.filter((call) => call === "GET /api/v1/identity")).toHaveLength(1);
+  });
+
+  test("any other login failure asks to try again", async () => {
+    const app = await renderApp({
+      session: null,
+      login: () => apiErrorResponse(500, "internal_error"),
+    });
+
+    await signInLocally(app);
+
+    expect((await screen.findByRole("alert")).textContent).toMatch(/^Die Anmeldung ist fehlg/);
+  });
+
+  test("?method=local shows the local admin form although OIDC is configured", async () => {
+    const app = await renderApp({
+      session: null,
+      methods: OIDC_AND_LOCAL,
+      url: "/login?method=local&returnTo=%2Fr%2Fmain%2Fcapabilities",
+    });
+
+    await signInLocally(app);
+
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Fähigkeitenlandkarte" }),
+    ).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Mit Microsoft anmelden" })).toBeNull();
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  test("the pages in English", async () => {
+    await renderApp({ session: null, locale: "en", url: "/r/main/landscape" });
+
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Sign in");
+    expect(await screen.findByLabelText("Username")).toBeTruthy();
+    expect(screen.getByLabelText("Password")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Sign in" })).toBeTruthy();
+  });
+});
+
+describe("returning from a failed OIDC login (/login?error=…)", () => {
+  test("says why, offers OIDC again and the local admin, and does not redirect", async () => {
+    await renderApp({ methods: OIDC_AND_LOCAL, url: "/login?error=oidc_denied" });
+
+    expect((await screen.findByRole("alert")).textContent).toBe("Die Anmeldung wurde abgebrochen.");
+    expect(screen.getByRole("link", { name: "Mit Microsoft anmelden" }).getAttribute("href")).toBe(
+      "/api/v1/auth/oidc/login?returnTo=%2F",
+    );
+    expect(screen.getByRole("heading", { level: 2, name: "Lokaler Administrator" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Anmelden" }).className).toContain("bg-surface");
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ["oidc_unavailable", /^Der Anmeldedienst ist nicht erreichbar/],
+    ["oidc_state", /^Diese Anmeldung ist nicht mehr gültig/],
+    ["oidc_failed", /^Die Anmeldung ist fehlgeschlagen/],
+    ["something_else", /^Die Anmeldung ist fehlgeschlagen/],
+  ])("%s has its message", async (code, message) => {
+    await renderApp({ methods: OIDC_ONLY, url: `/login?error=${code}` });
+
+    expect((await screen.findByRole("alert")).textContent).toMatch(message);
+    expect(screen.queryByLabelText("Passwort")).toBeNull();
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  test("the generic preset names single sign-on", async () => {
+    await renderApp({
+      methods: { local: false, oidc: { provider: "generic", loginUrl: "/api/v1/auth/oidc/login" } },
+      url: "/login?error=oidc_denied&returnTo=%2Fr%2Fmain%2Fprocess",
+      locale: "en",
+    });
+
+    expect(
+      (await screen.findByRole("link", { name: "Sign in with single sign-on" })).getAttribute(
+        "href",
+      ),
+    ).toBe("/api/v1/auth/oidc/login?returnTo=%2Fr%2Fmain%2Fprocess");
+  });
+
+  // The server's redirect keeps the page the login was for (apps/server routes/oidc.ts).
+  const deepLink = "/r/scenario%2Ferp-2027/process/o2c?step=s1";
+  const failedLogin = (code: string) =>
+    `/login?error=${code}&returnTo=${encodeURIComponent(deepLink)}`;
+
+  test.each(["oidc_unavailable", "oidc_state", "oidc_denied", "oidc_failed"])(
+    "after %s, signing in with OIDC again returns to the deep link",
+    async (code) => {
+      const app = await renderApp({ session: null, methods: OIDC_ONLY, url: failedLogin(code) });
+
+      expect(search(app)).toEqual({ error: code, returnTo: deepLink });
+      const link = await screen.findByRole("link", { name: "Mit Microsoft anmelden" });
+      expect(link.getAttribute("href")).toBe(
+        `/api/v1/auth/oidc/login?returnTo=${encodeURIComponent(deepLink)}`,
+      );
+      expect(replace).not.toHaveBeenCalled();
+    },
+  );
+
+  test("the local admin (break-glass) also returns to the deep link", async () => {
+    const app = await renderApp({
+      session: null,
+      methods: OIDC_AND_LOCAL,
+      url: failedLogin("oidc_unavailable"),
+    });
+
+    await signInLocally(app);
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Prozess-Journey" })).toBeTruthy();
+    expect(app.router.state.location.href).toBe(deepLink);
+    expect(replace).not.toHaveBeenCalled();
+  });
+});
+
+describe("back from the IdP's logout (/login?signedOut=true)", () => {
+  test.each([
+    ["OIDC only", OIDC_ONLY],
+    ["OIDC and the local admin", OIDC_AND_LOCAL],
+  ])("%s: says signed out and waits for a click", async (_case, methods) => {
+    const app = await renderApp({ session: null, methods, url: "/login?signedOut=true" });
+
+    expect(search(app)).toEqual({ signedOut: true });
+    expect(await screen.findByRole("link", { name: "Mit Microsoft anmelden" })).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toBe("Sie sind abgemeldet.");
+    expect(screen.queryByLabelText("Passwort")).toBeNull();
+    expect(replace).not.toHaveBeenCalled();
+    expect(assign).not.toHaveBeenCalled();
+  });
+
+  test("the local admin sign-in stays reachable at ?method=local", async () => {
+    await renderApp({ session: null, methods: OIDC_AND_LOCAL, url: "/login?method=local" });
+
+    expect(await screen.findByLabelText("Passwort")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Mit Microsoft anmelden" })).toBeNull();
+    expect(replace).not.toHaveBeenCalled();
+  });
+});
+
+describe("sign-in page states", () => {
+  test("login methods unavailable: a reload button", async () => {
+    await renderApp({ session: null, methods: 503 });
+
+    expect((await screen.findByRole("alert")).textContent).toMatch(/nicht erreichbar/);
+    expect(screen.getByRole("button", { name: "Neu laden" })).toBeTruthy();
+  });
+
+  test("no login method configured", async () => {
+    await renderApp({ session: null, methods: { local: false, oidc: null } });
+
+    expect(await screen.findByText(/keine Anmeldung eingerichtet/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Anmelden" })).toBeNull();
+  });
+
+  test.each([
+    [OIDC_ONLY, { oidc: true, local: false, redirect: true }],
+    [LOCAL_ONLY, { oidc: false, local: true, redirect: false }],
+    [OIDC_AND_LOCAL, { oidc: true, local: false, redirect: true }],
+  ])("plan for %j", (methods, expected) => {
+    expect(signInPlanFor(methods, {})).toEqual(expected);
+  });
+
+  test("plans after errors, sign-out and ?method=local", () => {
+    expect(signInPlanFor(OIDC_AND_LOCAL, { error: "oidc_failed" })).toEqual({
+      oidc: true,
+      local: true,
+      redirect: false,
+    });
+    expect(signInPlanFor(OIDC_AND_LOCAL, { signedOut: true })).toEqual({
+      oidc: true,
+      local: false,
+      redirect: false,
+    });
+    expect(signInPlanFor(OIDC_AND_LOCAL, { method: "local" })).toEqual({
+      oidc: false,
+      local: true,
+      redirect: false,
+    });
+    // Without a local admin, ?method=local changes nothing.
+    expect(signInPlanFor(OIDC_ONLY, { method: "local" })).toEqual({
+      oidc: true,
+      local: false,
+      redirect: true,
+    });
+  });
+});
+
+describe("returnTo", () => {
+  test("only app-relative paths, never the sign-in itself", () => {
+    expect(safeReturnTo("/r/main/process/o2c")).toBe("/r/main/process/o2c");
+    expect(safeReturnTo("/r/scenario%2Ferp-2027/landscape?x=1#a")).toBe(
+      "/r/scenario%2Ferp-2027/landscape?x=1#a",
+    );
+    for (const unsafe of [
+      undefined,
+      42,
+      "",
+      "r/main",
+      "//evil.example/x",
+      "https://evil.example/x",
+      "/\\evil.example",
+      "/r/main\n/x",
+      "/login",
+      "/login?returnTo=%2Fx",
+      "/login/",
+      `/${"a".repeat(2048)}`,
+    ]) {
+      expect(safeReturnTo(unsafe), String(unsafe)).toBe("/");
+    }
+  });
+
+  test("an unsafe returnTo opens the start page after login", async () => {
+    const app = await renderApp({ session: null, url: "/login?returnTo=%2F%2Fevil.example" });
+
+    await signInLocally(app);
+
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Unternehmenslandschaft" }),
+    ).toBeTruthy();
+    expect(currentPath(app.router)).toBe("/r/main/landscape");
+  });
+
+  test("the OIDC login URL stays on this server", () => {
+    expect(
+      oidcLoginUrl({ provider: "generic", loginUrl: "https://evil.example/login" }, "/r/main"),
+    ).toBe("/api/v1/auth/oidc/login?returnTo=%2Fr%2Fmain");
+    expect(oidcLoginUrl({ provider: "generic", loginUrl: "/api/v2/login" }, "//evil")).toBe(
+      "/api/v2/login?returnTo=%2F",
+    );
+  });
+});
+
+describe("sign out", () => {
+  test("from the avatar menu; afterwards the sign-in shows", async () => {
+    const app = await renderApp({ url: "/r/main/process/o2c" });
+    expect(app.queryClient.getQueryData(["refs"])).toBeDefined();
+
+    const menu = await openAccountMenu(app);
+    expect(within(menu).getByText("Angemeldet als Dirk Mertens")).toBeTruthy();
+    await app.user.click(within(menu).getByRole("menuitem", { name: "Abmelden" }));
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Anmelden" })).toBeTruthy();
+    expect(currentPath(app.router)).toBe("/login");
+    expect(screen.getByRole("status").textContent).toBe("Sie sind abgemeldet.");
+    expect(screen.getByLabelText("Benutzername")).toBeTruthy();
+    expect(apiCalls(app.fetchMock)).toContain("POST /api/v1/auth/logout");
+    // Nothing of the user stays in the cache.
+    expect(app.queryClient.getQueryData(["refs"])).toBeUndefined();
+    await waitFor(() => expect(app.queryClient.getQueryData(["session"])).toBeUndefined());
+
+    // Signing in again works from here.
+    await signInLocally(app);
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Unternehmenslandschaft" }),
+    ).toBeTruthy();
+  });
+
+  test.each(["/r/main/landscape", "/interviews"] as const)(
+    "OIDC sign-out leaves the guarded shell before ending the IdP session (%s)",
+    async (url) => {
+      const endSessionUrl = "https://login.example.com/logout?id_token_hint=t";
+      const app = await renderApp({
+        url,
+        methods: OIDC_ONLY,
+        session: url === "/interviews" ? { ...ADMIN_SESSION, role: null } : ADMIN_SESSION,
+        logout: () => json(200, { endSessionUrl }),
+        routes: (request) =>
+          request.method === "GET" && request.url === "/api/v1/interviews"
+            ? json(200, { items: [], nextCursor: null })
+            : undefined,
+      });
+      let locationAtAssign: unknown;
+      let cachedUserAtAssign: unknown;
+      assign.mockImplementation(() => {
+        locationAtAssign = {
+          pathname: currentPath(app.router),
+          search: search(app),
+        };
+        cachedUserAtAssign = app.queryClient.getQueryData(["session"]);
+      });
+      const menu = await openAccountMenu(app);
+      await app.user.click(within(menu).getByRole("menuitem", { name: "Abmelden" }));
+      await waitFor(() => expect(assign).toHaveBeenCalledExactlyOnceWith(endSessionUrl));
+      expect(locationAtAssign).toEqual({ pathname: "/login", search: { signedOut: true } });
+      expect(cachedUserAtAssign).toBeUndefined();
+      expect(currentPath(app.router)).toBe("/login");
+      expect(search(app)).toEqual({ signedOut: true });
+      expect(screen.getByRole("status").textContent).toBe("Sie sind abgemeldet.");
+      expect(replace).not.toHaveBeenCalled();
+    },
+  );
+
+  test("with OIDC and no IdP logout, the sign-in waits for a click", async () => {
+    const app = await renderApp({ methods: OIDC_ONLY });
+
+    const menu = await openAccountMenu(app);
+    await app.user.click(within(menu).getByRole("menuitem", { name: "Abmelden" }));
+
+    expect(await screen.findByRole("link", { name: "Mit Microsoft anmelden" })).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toBe("Sie sind abgemeldet.");
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  test("a failed sign-out is shown in the menu", async () => {
+    const app = await renderApp({ logout: () => apiErrorResponse(500, "internal_error") });
+
+    const menu = await openAccountMenu(app);
+    await app.user.click(within(menu).getByRole("menuitem", { name: "Abmelden" }));
+
+    expect((await within(menu).findByRole("alert")).textContent).toBe(
+      "Abmelden fehlgeschlagen. Versuchen Sie es erneut.",
+    );
+    expect(currentPath(app.router)).toBe("/r/main/landscape");
+  });
+});
+
+/**
+ * Watches every console method (the calls still reach the output): the expected 403 must not
+ * report anything, neither React (an error caught by a boundary) nor the router ("Error in route
+ * match").
+ */
+function watchConsole() {
+  const methods = ["error", "warn", "log", "info", "debug"] as const;
+  const spies = methods.map((method) => vi.spyOn(console, method));
+  return () => spies.flatMap((spy) => spy.mock.calls);
+}
+
+describe("signed in without a role (403)", () => {
+  test("the no-access page offers to sign out, without a console report", async () => {
+    const consoleCalls = watchConsole();
+    const app = await renderApp({ session: 403, url: "/r/main/landscape" });
+
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Kein Zugriff");
+    expect(screen.getByText(/^Sie sind angemeldet, aber Ihrem Konto/)).toBeTruthy();
+    // The guard hands the 403 to the layout as route context; no error boundary is involved.
+    const layout = app.router.state.matches.find((match) => match.routeId === "/r/$ref");
+    expect(layout?.status).toBe("success");
+    expect(layout?.error).toBeUndefined();
+    expect(layout?.context.access).toBe("forbidden");
+    // Neither the shell nor the page behind it: nothing but the session (and the public branding
+    // every page reads once at start) is asked for.
+    expect(screen.queryByRole("navigation")).toBeNull();
+    expect(screen.queryByRole("banner")).toBeNull();
+    expect(new Set(apiCalls(app.fetchMock))).toEqual(
+      new Set(["GET /api/v1/branding", "GET /api/v1/identity"]),
+    );
+
+    await app.user.click(screen.getByRole("button", { name: "Abmelden" }));
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Anmelden" })).toBeTruthy();
+    expect(apiCalls(app.fetchMock)).toContain("POST /api/v1/auth/logout");
+    expect(consoleCalls()).toEqual([]);
+  });
+
+  test("a deep link shows the no-access page too, in English", async () => {
+    const consoleCalls = watchConsole();
+    const app = await renderApp({ session: 403, locale: "en", url: "/r/main/process/o2c" });
+
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("No access");
+    expect(screen.getByRole("button", { name: "Sign out" })).toBeTruthy();
+    expect(currentPath(app.router)).toBe("/r/main/process/o2c");
+    expect(consoleCalls()).toEqual([]);
+  });
+
+  test("a granted session still gets the shell", async () => {
+    const app = await renderApp({ url: "/r/main/landscape" });
+
+    const layout = app.router.state.matches.find((match) => match.routeId === "/r/$ref");
+    expect(layout?.context.access).toBe("granted");
+    expect(screen.getByRole("navigation")).toBeTruthy();
+  });
+
+  /**
+   * Any other failure of the session check is unexpected and goes to the route's error component:
+   * React reports the caught error with console.error, and the router warns "Error in route match:
+   * /r/$ref/r/main" (its match id: route id + path). Both are expected here, so they are kept out
+   * of the test output; any other console output still shows.
+   */
+  test("any other session failure still shows the error page", async () => {
+    const reported: unknown[][] = [];
+    for (const method of ["error", "warn"] as const) {
+      const original = console[method];
+      vi.spyOn(console, method).mockImplementation((...args: unknown[]) => {
+        const expected = args.some(
+          (arg) =>
+            (arg instanceof ApiRequestError && arg.code === "internal_error") ||
+            (typeof arg === "string" && arg.startsWith("Warning: Error in route match: /r/$ref")),
+        );
+        if (expected) reported.push(args);
+        else original(...args);
+      });
+    }
+
+    await renderApp({ session: 500, url: "/r/main/landscape" });
+
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Etwas ist schiefgelaufen");
+    expect(screen.getByRole("button", { name: "Neu laden" })).toBeTruthy();
+    expect(reported.flat().filter((arg) => arg instanceof ApiRequestError)).not.toHaveLength(0);
+  });
+});
+
+describe("a session that ends while the page is open", () => {
+  test("the next 401 opens the sign-in, which returns to the page", async () => {
+    const app = await renderApp({ url: "/r/main/masterdata/data-ownership" });
+
+    app.endSession();
+    await app.queryClient.invalidateQueries({ queryKey: ["refs"] });
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Anmelden" })).toBeTruthy();
+    expect(search(app).returnTo).toBe("/r/main/masterdata/data-ownership");
+
+    await signInLocally(app);
+
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Datenhoheitsmatrix" }),
+    ).toBeTruthy();
+    expect(app.queryClient.getQueryData(["session"])).toEqual(ADMIN_SESSION);
+  });
+});
+
+describe("as main.tsx starts the app (StrictMode, no preloaded route)", () => {
+  async function start(fixture: Parameters<typeof mockApi>[0], url: string) {
+    mockApi(fixture);
+    const queryClient = createQueryClient();
+    const history = createMemoryHistory({ initialEntries: [url] });
+    const router = createAppRouter({ queryClient, history });
+    render(
+      <StrictMode>
+        <App router={router} queryClient={queryClient} i18n={createI18n("de")} />
+      </StrictMode>,
+    );
+    await screen.findByRole("heading", { level: 1 });
+    return router;
+  }
+
+  test("the session check survives the double mount", async () => {
+    await start({}, "/r/main/capabilities");
+
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Fähigkeitenlandkarte");
+  });
+
+  test("without a role the no-access page shows, without a console report", async () => {
+    const consoleCalls = watchConsole();
+    await start({ session: 403 }, "/r/main/capabilities");
+
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Kein Zugriff");
+    expect(screen.getByRole("button", { name: "Abmelden" })).toBeTruthy();
+    expect(consoleCalls()).toEqual([]);
+  });
+
+  test("without a session the sign-in opens", async () => {
+    const router = await start({ session: null }, "/r/main/capabilities");
+
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Anmelden");
+    expect(router.state.location.search).toEqual({ returnTo: "/r/main/capabilities" });
+  });
+
+  test("the IdP's post-logout landing does not redirect to the IdP again", async () => {
+    const router = await start({ session: null, methods: OIDC_ONLY }, "/login?signedOut=true");
+
+    expect(await screen.findByRole("link", { name: "Mit Microsoft anmelden" })).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toBe("Sie sind abgemeldet.");
+    expect(router.state.location.search).toEqual({ signedOut: true });
+    expect(replace).not.toHaveBeenCalled();
+  });
+});
+
+describe("DE/EN and light/dark before sign-in", () => {
+  /** The page's DE/EN and theme buttons: the same toggles as the top bar, in its order. */
+  async function switchesLanguageAndTheme(app: Rendered, german: string, english: string) {
+    const html = document.documentElement;
+    const toggles = screen.getAllByRole("button", { name: /^Sprache wechseln|^Dunkles Design$/ });
+    expect(toggles.map((button) => button.getAttribute("aria-label"))).toEqual([
+      "Sprache wechseln: English",
+      "Dunkles Design",
+    ]);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(german);
+
+    await app.user.click(screen.getByRole("button", { name: "Sprache wechseln: English" }));
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(english);
+    expect(html.lang).toBe("en");
+    expect(localStorage.getItem("c4v.locale")).toBe("en");
+
+    await app.user.click(screen.getByRole("button", { name: "Dark theme" }));
+    expect(html.classList.contains("dark")).toBe(true);
+    expect(localStorage.getItem("c4v.theme")).toBe("dark");
+    expect(screen.getByRole("button", { name: "Light theme" })).toBeTruthy();
+    // Still the page without the shell.
+    expect(screen.queryByRole("navigation")).toBeNull();
+  }
+
+  test("the sign-in page", async () => {
+    const app = await renderApp({ session: null, methods: LOCAL_ONLY, url: "/login" });
+    await screen.findByLabelText("Benutzername");
+
+    await switchesLanguageAndTheme(app, "Anmelden", "Sign in");
+    expect(screen.getByLabelText("Username")).toBeTruthy();
+  });
+
+  test("page not found", async () => {
+    const app = await renderApp({ url: "/nowhere" });
+
+    await switchesLanguageAndTheme(app, "Seite nicht gefunden", "Page not found");
+  });
+
+  test("no access", async () => {
+    const app = await renderApp({ session: 403, url: "/r/main/landscape" });
+
+    await switchesLanguageAndTheme(app, "Kein Zugriff", "No access");
+  });
+
+  /** The session check fails: React and the router report it (see "any other session failure"). */
+  test("the error page", async () => {
+    for (const method of ["error", "warn"] as const) {
+      const original = console[method];
+      vi.spyOn(console, method).mockImplementation((...args: unknown[]) => {
+        const expected = args.some(
+          (arg) =>
+            (arg instanceof ApiRequestError && arg.code === "internal_error") ||
+            (typeof arg === "string" && arg.startsWith("Warning: Error in route match: /r/$ref")),
+        );
+        if (!expected) original(...args);
+      });
+    }
+    const app = await renderApp({ session: 500, url: "/r/main/landscape" });
+
+    await switchesLanguageAndTheme(app, "Etwas ist schiefgelaufen", "Something went wrong");
+  });
+});

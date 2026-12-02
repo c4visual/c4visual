@@ -1,0 +1,34 @@
+department geschaeftsfuehrung "Geschäftsführung" {
+  description "Leitung des Unternehmens und der beiden Gesellschaften"
+  sites stammwerk
+
+  role gf "Geschäftsführer/in" {
+    count 2
+    uses bi, office
+  }
+  role assistenz "Assistenz der Geschäftsführung" {
+    count 1
+    uses office, dms
+  }
+
+  process managementbericht "Managementbericht erstellen" {
+    category management
+    capabilities berichtswesen
+
+    step kennzahlen "Monatskennzahlen zusammenstellen" {
+      system bi
+      reads abschlussbuchung, kundenauftrag
+      writes bericht
+      role controlling.controller
+    }
+    step kommentieren "Abweichungen kommentieren" {
+      system bi
+      reads bericht
+      role controlling.controller
+    }
+    step besprechen "Bericht in der Geschäftsleitungsrunde besprechen" {
+      manual
+      role gf
+    }
+  }
+}

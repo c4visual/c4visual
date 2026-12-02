@@ -1,0 +1,205 @@
+department vertrieb "Vertrieb" {
+  description "Vertriebsleitung und Vertriebsinnendienst für konfigurierte Aufträge, Serienkunden und Austauschantriebe"
+  partOf geschaeftsfuehrung
+  sites stammwerk
+
+  role vertriebsleitung "Vertriebsleitung" {
+    count 3
+    uses crm, cpq, bi
+  }
+  role innendienst "Vertriebsinnendienst" {
+    count 12
+    uses crm, erp.vertrieb, erp.fibu, dms, auftragsuebergabe
+  }
+
+  uses dms "Angebote und Auftragsbestätigungen ablegen"
+  uses office "Korrespondenz mit Kunden"
+
+  // Shadow IT: the hand-over of a new order to the Auftragszentrum and the Arbeitsvorbereitung is
+  // an Excel list.
+  local system auftragsuebergabe "Auftragsübergabe.xlsx" {
+    description "Typenschlüssel, Termine und Kundenvorgaben je Kundenauftrag"
+    category spreadsheet
+  }
+
+  // Filled by hand: the order's header and positions are copied from the ERP.
+  local interface erp_auftragsliste erp -> auftragsuebergabe "Auftragsdaten für die Übergabe" {
+    description "Auftragskopf und Positionen werden aus dem ERP kopiert"
+    protocol manual
+    format xlsx
+    trigger manual
+    carries kundenauftrag
+  }
+
+  process anfrage_klaeren "Kundenanfrage erfassen und klären" {
+    category core
+    bpmn "processes/anfrage-klaeren.bpmn"
+    capabilities kundenbetreuung, angebotserstellung
+
+    lane Lane_Innendienst { role innendienst }
+    lane Lane_Angebotswesen { role angebotswesen.angebotsingenieur }
+    lane Lane_Konstruktion { role konstruktion.konstrukteur_mechanik }
+
+    step Task_Erfassen {
+      system crm
+      writes anfrage
+    }
+    step Task_Kunde {
+      system crm
+      reads kunde
+    }
+    step Task_Anforderungen {
+      system crm
+      reads anfrage
+      writes anfrage
+    }
+    step Task_Sonderloesung {
+      manual
+    }
+    step Task_Freigeben {
+      system crm
+      reads anfrage
+      via crm_cpq_anfrage
+    }
+  }
+
+  process o2c "Order-to-Cash" {
+    description """
+      Von der Kundenanfrage bis zur Rechnung, über alle beteiligten Abteilungen und beide Werke.
+      Die Einzelschritte beschreiben die Prozesse der Abteilungen genauer.
+      """
+    category core
+    bpmn "processes/order-to-cash.bpmn"
+    capabilities angebotserstellung, auftragsabwicklung, versandabwicklung
+
+    lane Lane_Innendienst { role innendienst }
+    lane Lane_Angebot { role angebotswesen.kalkulator }
+    lane Lane_Auftragszentrum { role auftragsabwicklung.auftragsmanager }
+    lane Lane_Konstruktion { role konstruktion.konstrukteur_mechanik }
+    lane Lane_Montagewerk { role montage.montagemeister }
+    lane Lane_Versand { role versand_export.versand }
+
+    step Task_Anfrage {
+      system crm
+      writes anfrage
+    }
+    step Task_Angebot {
+      system cpq
+      reads anfrage, kunde
+      writes angebot
+    }
+    step Task_Auftrag {
+      system erp.vertrieb
+      reads angebot, kunde
+      writes kundenauftrag
+      via cpq_erp_angebot
+    }
+    step Task_Auftragsbestaetigung {
+      system erp.vertrieb
+      reads kundenauftrag
+    }
+    step Task_Konstruktion {
+      system plm
+      reads kundenauftrag
+      writes stueckliste.konstruktion
+      via erp_plm_auftrag
+    }
+    // The assembly order is typed again into the assembly plant's own ERP.
+    // Medienbruch: no interface carries the customer order from the central ERP to it.
+    step Task_Fertigung {
+      system erp_montage
+      reads kundenauftrag
+      writes fertigungsauftrag
+    }
+    step Task_Kommissionieren {
+      system wms
+      reads kundenauftrag
+      writes lieferschein
+      via erp_wms
+    }
+    step Task_Versand {
+      system wms
+      reads lieferschein
+      via wms_spedition
+    }
+    step Task_Rechnung {
+      system erp.vertrieb
+      reads lieferschein, kundenauftrag
+      writes rechnung
+      via wms_erp, erp_dms_belege
+    }
+  }
+
+  process preisliste_pflegen "Preislisten und Konditionen pflegen" {
+    category support
+    capabilities produktkonfiguration, ersatzteilverkauf
+
+    step kalkulieren "Listenpreise kalkulieren" {
+      system erp.kore
+      reads material, vorkalkulation
+      role angebotswesen.kalkulator
+    }
+    step pflegen "Listenpreise und Rabatte im ERP pflegen" {
+      system erp.vertrieb
+      writes preis
+      role innendienst
+    }
+    step konfigurator "Preise in den Konfigurator übertragen" {
+      system cpq
+      reads preis
+      via erp_cpq_preise
+      role angebotswesen.kalkulator
+    }
+    // Medienbruch: the prices reach the webshop through a monthly manual Excel export.
+    step webshop "Preisliste in den Webshop hochladen" {
+      system webshop
+      reads preis
+      via erp_webshop_preise
+      role service.ersatzteilvertrieb
+    }
+  }
+
+  process auftragseingangsprognose "Auftragseingangsprognose erstellen" {
+    category management
+    capabilities kundenbetreuung, berichtswesen
+
+    step chancen "Verkaufschancen und Serienabrufe bewerten" {
+      system crm
+      reads verkaufschance
+      role aussendienst.gebietsverkaeufer
+    }
+    step auswerten "Pipeline auswerten" {
+      system bi
+      reads verkaufschance
+      via crm_bi
+      role vertriebsleitung
+    }
+    step abstimmen "Prognose mit der Geschäftsführung abstimmen" {
+      manual
+      role geschaeftsfuehrung.gf
+    }
+  }
+
+  process kundenstamm_pflegen "Kundenstamm pflegen und bereinigen" {
+    category support
+    capabilities kundenbetreuung
+
+    step dubletten "Dubletten im CRM suchen" {
+      system crm
+      reads kunde
+      role innendienst
+    }
+    step korrigieren "Kontaktdaten korrigieren" {
+      system crm
+      writes kunde.kontakt
+      role innendienst
+    }
+    step erp "Änderungen im ERP prüfen" {
+      system erp.vertrieb
+      reads kunde.kontakt
+      writes kunde.kaufmaennisch
+      via crm_erp_kunde
+      role auftragsabwicklung.auftragsmanager
+    }
+  }
+}

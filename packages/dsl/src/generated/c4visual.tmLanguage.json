@@ -1,0 +1,93 @@
+{
+  "name": "c4visual",
+  "scopeName": "source.c4visual",
+  "fileTypes": [
+    ".c4v"
+  ],
+  "patterns": [
+    {
+      "include": "#comments"
+    },
+    {
+      "begin": "\\b(properties)\\s*(\\{)",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.control.c4visual"
+        }
+      },
+      "end": "\\}",
+      "patterns": [
+        {
+          "include": "#comments"
+        },
+        {
+          "name": "string.quoted.double.c4visual",
+          "begin": "\"",
+          "end": "\"",
+          "patterns": [
+            {
+              "include": "#string-character-escape"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "keyword.control.c4visual",
+      "match": "\\b(transactionData|propertyScale|capabilities|maintainedBy|description|legalEntity|attributes|capability|department|masterData|middleware|properties|technology|component|consumers|container|interface|category|external|protocol|schedule|supports|carries|company|leading|process|trigger|format|manual|module|origin|partOf|system|vendor|writes|actor|asset|count|group|level|local|owner|reads|sites|bpmn|city|kind|lane|role|site|step|tags|uses|zone|key|url|via)\\b"
+    },
+    {
+      "match": "(?:^|(?<=[{}]))\\s*(aggregation|recipients|references|direction|loadsFrom|surrogate|database|datatype|measures|overTime|question|snapshot|aliases|dialect|formula|history|landing|measure|caveat|column|report|schema|target|field|grain|holds|table|value|where|from|maps|time|type|unit|dbt|not|by|in)(?![A-Za-z0-9_])(?!\\s*(?:\\.|<?->))",
+      "captures": {
+        "1": {
+          "name": "keyword.control.c4visual"
+        }
+      }
+    },
+    {
+      "name": "string.quoted.double.c4visual",
+      "begin": "\"",
+      "end": "\"",
+      "patterns": [
+        {
+          "include": "#string-character-escape"
+        }
+      ]
+    }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.block.c4visual",
+          "begin": "/\\*",
+          "beginCaptures": {
+            "0": {
+              "name": "punctuation.definition.comment.c4visual"
+            }
+          },
+          "end": "\\*/",
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.definition.comment.c4visual"
+            }
+          }
+        },
+        {
+          "begin": "//",
+          "beginCaptures": {
+            "1": {
+              "name": "punctuation.whitespace.comment.leading.c4visual"
+            }
+          },
+          "end": "(?=$)",
+          "name": "comment.line.c4visual"
+        }
+      ]
+    },
+    "string-character-escape": {
+      "name": "constant.character.escape.c4visual",
+      "match": "\\\\(x[0-9A-Fa-f]{2}|u[0-9A-Fa-f]{4}|u\\{[0-9A-Fa-f]+\\}|[0-2][0-7]{0,2}|3[0-6][0-7]?|37[0-7]?|[4-7][0-7]?|.|$)"
+    }
+  }
+}

@@ -1,0 +1,197 @@
+/** Private opt-in developer command. No production route, secret discovery or default paid run. */
+import { execFile } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { promisify } from "node:util";
+import { INTERVIEW_FOCUS_AREAS } from "@c4visual/api-contract";
+import type { FileSet } from "@c4visual/model";
+import { DEPARTMENT_PERSONAS, PERSONA_SET_VERSION } from "./department-personas.ts";
+import { INTERVIEW_D4_VERSION } from "./interview-d4.ts";
+import { INTERVIEW_SCORE_VERSION } from "./interview-score.ts";
+import {
+  controlledPersonaBase,
+  type DepartmentPersona,
+  readPersonaFixture,
+} from "./persona-fixture.ts";
+import {
+  PERSONA_COST_NOTICE,
+  PERSONA_REPORT_VERSION,
+  type PersonaOptions,
+  parsePersonaArguments,
+} from "./persona-options.ts";
+import type { PersonaRuntime } from "./persona-runtime.ts";
+import { INTERVIEW_WORKFLOW_VERSION } from "./workflow-version.ts";
+
+const REPOSITORY_ROOT = fileURLToPath(new URL("../../../../../", import.meta.url));
+export const PERSONA_HELP = `pnpm eval-interview --ack-api-cost --key-env EXPLICIT_ENV_NAME --model MODEL --effort medium --interview-tokens N --total-tokens N --max-output-tokens N --max-turns N --max-minutes N [--department ID] [--focus AREA] [--out NEW_DIRECTORY] [--baseline REPORT_JSON]
+
+${PERSONA_COST_NOTICE}
+
+Default fixture/personas: examples/muster-fertigung (fictional, seven departments). Each selected persona runs exactly three times. --focus (repeatable: ${INTERVIEW_FOCUS_AREAS.join(", ")}) sets that focus on every invitation; without it the general interview runs. No endpoint override or automatic key search. Reports retain scores and ledger evidence, never credentials, cookies, transcripts, native thinking or signatures. Exit codes: 0 = every requested measurement finished and every automated ${INTERVIEW_D4_VERSION} gate passed (the Freitext padding review stays manual; this is no acceptance of the interview); 1 = measurements finished but a quality gate failed or is not_run; a --department subset is always blocked and exits 1 (all seven personas are required); 2 = preflight error or incomplete execution.`;
+export interface PersonaCliDependencies {
+  /** In-process test seam still constructs the real runtime with concrete SDK/local HTTP. */
+  readonly runtime?: (settings: PersonaOptions, key: string) => Promise<PersonaRuntime>;
+  readonly fixture?: FileSet;
+  readonly personas?: readonly DepartmentPersona[];
+  readonly versions?: Readonly<Record<string, string>>;
+  readonly print?: (text: string) => void;
+}
+async function sourceVersions(): Promise<Readonly<Record<string, string>>> {
+  const { engineVersion } = await import("../../model/engine-version.ts");
+  const serverPackage = JSON.parse(
+    await readFile(new URL("../../../package.json", import.meta.url), "utf8"),
+  ) as { dependencies: Record<string, string> };
+  const installedSdk = JSON.parse(
+    await readFile(
+      new URL("../../../node_modules/@anthropic-ai/sdk/package.json", import.meta.url),
+      "utf8",
+    ),
+  ) as { version: string };
+  if (installedSdk.version !== serverPackage.dependencies["@anthropic-ai/sdk"])
+    throw new Error("Install the locked SDK before evaluation");
+  let source = "unavailable",
+    dirty = "unavailable";
+  try {
+    const run = promisify(execFile);
+    source = (await run("git", ["rev-parse", "HEAD"], { cwd: REPOSITORY_ROOT })).stdout.trim();
+    dirty = (
+      await run("git", ["status", "--porcelain", "--untracked-files=no"], { cwd: REPOSITORY_ROOT })
+    ).stdout.trim()
+      ? "true"
+      : "false";
+  } catch {}
+  return {
+    sourceCommit: source,
+    sourceDirty: dirty,
+    compiler: await engineVersion(),
+    sdk: installedSdk.version,
+    scorer: INTERVIEW_SCORE_VERSION,
+    workflow: INTERVIEW_WORKFLOW_VERSION,
+    personas: PERSONA_SET_VERSION,
+    report: PERSONA_REPORT_VERSION,
+    d4: INTERVIEW_D4_VERSION,
+  };
+}
+/** Credential lookup happens only after explicit acknowledgement, bounds, CI refusal and fixture validation. */
+export async function executePersonaCli(
+  args: readonly string[],
+  environment: Readonly<Record<string, string | undefined>>,
+  deps: PersonaCliDependencies = {},
+) {
+  const print = deps.print ?? ((text: string) => console.log(text));
+  if (args.length === 1 && args[0] === "--help") {
+    print(PERSONA_HELP);
+    return { exitCode: 0 as const, report: null };
+  }
+  const options = parsePersonaArguments(
+    args,
+    Boolean(
+      environment.CI ||
+        environment.GITHUB_ACTIONS ||
+        environment.GITLAB_CI ||
+        environment.BUILD_BUILDID,
+    ),
+  );
+  print(PERSONA_COST_NOTICE);
+  const all = deps.personas ?? DEPARTMENT_PERSONAS;
+  if (options.departments.some((id) => !all.some((p) => p.department === `org:${id}`)))
+    throw new Error("Unknown requested fixture persona");
+  const personas = options.departments.length
+    ? all.filter((p) => options.departments.includes(p.department.slice(4)))
+    : all;
+  const fixture =
+    deps.fixture ?? (await readPersonaFixture(join(REPOSITORY_ROOT, "examples/muster-fertigung")));
+  for (const persona of personas) controlledPersonaBase(fixture, persona);
+  const baselinePath = options.baseline;
+  const baseline = baselinePath
+    ? await (async () => {
+        const bytes = await readFile(resolve(baselinePath));
+        if (bytes.length > 20_000_000) throw new Error("Baseline capacity exceeded");
+        return JSON.parse(bytes.toString("utf8")) as unknown;
+      })()
+    : undefined;
+  const output = resolve(
+    options.output ??
+      join(
+        ".data",
+        "eval-interview",
+        `${new Date().toISOString().replaceAll(":", "-")}-${randomUUID()}`,
+      ),
+  );
+  const versions = deps.versions ?? (await sourceVersions());
+  if (
+    !deps.runtime &&
+    (versions.sourceDirty !== "false" || !/^[0-9a-f]{40}$/.test(versions.sourceCommit ?? ""))
+  )
+    throw new Error("Live evaluation requires clean versioned source");
+  // No key is read from the server/demo configuration or from any other environment name.
+  const key = environment[options.keyVariable];
+  if (typeof key !== "string" || !key.trim())
+    throw new Error("Explicit evaluation key variable is missing");
+  await mkdir(dirname(output), { recursive: true, mode: 0o700 });
+  await mkdir(output, { recursive: false, mode: 0o700 });
+  const { createPersonaRuntime } = await import("./persona-runtime.ts");
+  const { runPersonaBatch } = await import("./persona-runner.ts");
+  const runtime = await (deps.runtime
+    ? deps.runtime(options.settings, key)
+    : createPersonaRuntime({ apiKey: key, settings: options.settings }));
+  const controller = new AbortController(),
+    timer = setTimeout(() => controller.abort(), options.settings.maxMinutes * 60_000);
+  const abort = () => controller.abort();
+  process.once("SIGINT", abort);
+  process.once("SIGTERM", abort);
+  const reportPath = join(output, "report.json"),
+    partial = join(output, "report.partial.json");
+  let finalReport: Awaited<ReturnType<typeof runPersonaBatch>> | null = null;
+  try {
+    finalReport = await runPersonaBatch({
+      runtime,
+      golden: fixture,
+      personas,
+      // A --department subset runs, but the quality gates still need every fixture persona: it stays blocked.
+      requiredDepartments: all.map((p) => p.department),
+      settings: options.settings,
+      focus: options.focus,
+      signal: controller.signal,
+      versions,
+      providerMode: deps.runtime ? "scripted_owned_http" : "live_anthropic",
+      ...(baseline === undefined ? {} : { baseline }),
+      progress: async (report) => {
+        await writeFile(partial, `${JSON.stringify(report, null, 2)}\n`, {
+          encoding: "utf8",
+          mode: 0o600,
+        });
+        await rename(partial, reportPath);
+      },
+    });
+    print(`Evaluation report: ${reportPath}`);
+    print(`Quality gates (${finalReport.d4.version}): ${finalReport.d4.automatedOutcome}`);
+    return {
+      exitCode: !finalReport.summary.departments.every((p) => p.allRunsMeasured)
+        ? (2 as const)
+        : finalReport.d4.automatedOutcome === "awaiting_manual_review"
+          ? (0 as const)
+          : (1 as const),
+      report: finalReport,
+    };
+  } finally {
+    clearTimeout(timer);
+    process.off("SIGINT", abort);
+    process.off("SIGTERM", abort);
+    await runtime.close();
+  }
+}
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  executePersonaCli(process.argv.slice(2), process.env)
+    .then((result) => {
+      process.exitCode = result.exitCode;
+    })
+    .catch(() => {
+      console.error(
+        "Interview evaluation did not complete. Use --help; check explicit acknowledgement/bounds, fixture/output access and the named key variable. No secret or upstream error is printed.",
+      );
+      process.exitCode = 2;
+    });
+}

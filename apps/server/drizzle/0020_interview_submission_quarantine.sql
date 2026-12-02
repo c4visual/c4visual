@@ -1,0 +1,4 @@
+ALTER TABLE "interview_submission_attempts" DROP CONSTRAINT "interview_submission_state";--> statement-breakpoint
+DROP INDEX "interview_submission_one_live_or_completed";--> statement-breakpoint
+CREATE UNIQUE INDEX "interview_submission_one_live_or_completed" ON "interview_submission_attempts" USING btree ("interview_id") WHERE "interview_submission_attempts"."state" in ('pending','completed','quarantined');--> statement-breakpoint
+ALTER TABLE "interview_submission_attempts" ADD CONSTRAINT "interview_submission_state" CHECK ("interview_submission_attempts"."state" in ('pending', 'completed', 'aborted', 'quarantined'));

@@ -1,0 +1,232 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Kundenreklamation bearbeiten (8D), Muster Antriebstechnik GmbH (fictional example).
+     Plain BPMN 2.0 without extensions. Systems and data are linked in ../qualitaet.c4v
+     (process reklamation) by element id. -->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  id="Definitions_Reklamation"
+                  targetNamespace="urn:c4visual:example:demo-company">
+  <bpmn:collaboration id="Collaboration_Reklamation">
+    <bpmn:participant id="Participant_Reklamation" name="Kundenreklamation bearbeiten (8D)" processRef="Process_Reklamation" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_Reklamation" name="Kundenreklamation bearbeiten (8D)" isExecutable="false">
+    <bpmn:laneSet id="LaneSet_Reklamation">
+      <bpmn:lane id="Lane_Reklamation" name="Reklamationsmanager/in">
+        <bpmn:flowNodeRef>StartEvent_Reklamation</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Erfassen</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Ursache</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_Konstruktiv</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_Konstruktiv_Ende</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Massnahmen</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Service" name="Servicetechniker/in">
+        <bpmn:flowNodeRef>Task_Sofort</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Konstruktion" name="Konstrukteur/in Mechanik">
+        <bpmn:flowNodeRef>Task_Aenderung</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Leitung" name="QM-Leitung">
+        <bpmn:flowNodeRef>Task_Wirksamkeit</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_Wirksam</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>EndEvent_Abgeschlossen</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="StartEvent_Reklamation" name="Reklamation des Kunden eingegangen">
+      <bpmn:outgoing>Flow_1</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="StartEvent_Reklamation_Message" />
+    </bpmn:startEvent>
+    <bpmn:userTask id="Task_Erfassen" name="Reklamation erfassen">
+      <bpmn:incoming>Flow_1</bpmn:incoming>
+      <bpmn:outgoing>Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Task_Sofort" name="Sofortmaßnahme beim Kunden einleiten">
+      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:outgoing>Flow_3</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Task_Ursache" name="Ursache analysieren">
+      <bpmn:incoming>Flow_3</bpmn:incoming>
+      <bpmn:incoming>Flow_12</bpmn:incoming>
+      <bpmn:outgoing>Flow_4</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Gateway_Konstruktiv" name="Konstruktiver Fehler?">
+      <bpmn:incoming>Flow_4</bpmn:incoming>
+      <bpmn:outgoing>Flow_5</bpmn:outgoing>
+      <bpmn:outgoing>Flow_7</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="Task_Aenderung" name="Konstruktionsänderung beantragen">
+      <bpmn:incoming>Flow_5</bpmn:incoming>
+      <bpmn:outgoing>Flow_6</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Gateway_Konstruktiv_Ende">
+      <bpmn:incoming>Flow_6</bpmn:incoming>
+      <bpmn:incoming>Flow_7</bpmn:incoming>
+      <bpmn:outgoing>Flow_8</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="Task_Massnahmen" name="Abstellmaßnahmen festlegen und 8D-Bericht schreiben">
+      <bpmn:incoming>Flow_8</bpmn:incoming>
+      <bpmn:outgoing>Flow_9</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Task_Wirksamkeit" name="Wirksamkeit prüfen">
+      <bpmn:incoming>Flow_9</bpmn:incoming>
+      <bpmn:outgoing>Flow_10</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Gateway_Wirksam" name="Maßnahmen wirksam?">
+      <bpmn:incoming>Flow_10</bpmn:incoming>
+      <bpmn:outgoing>Flow_11</bpmn:outgoing>
+      <bpmn:outgoing>Flow_12</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="EndEvent_Abgeschlossen" name="Reklamation abgeschlossen">
+      <bpmn:incoming>Flow_11</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="StartEvent_Reklamation" targetRef="Task_Erfassen" />
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="Task_Erfassen" targetRef="Task_Sofort" />
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Task_Sofort" targetRef="Task_Ursache" />
+    <bpmn:sequenceFlow id="Flow_4" sourceRef="Task_Ursache" targetRef="Gateway_Konstruktiv" />
+    <bpmn:sequenceFlow id="Flow_5" name="Ja" sourceRef="Gateway_Konstruktiv" targetRef="Task_Aenderung" />
+    <bpmn:sequenceFlow id="Flow_6" sourceRef="Task_Aenderung" targetRef="Gateway_Konstruktiv_Ende" />
+    <bpmn:sequenceFlow id="Flow_7" name="Nein" sourceRef="Gateway_Konstruktiv" targetRef="Gateway_Konstruktiv_Ende" />
+    <bpmn:sequenceFlow id="Flow_8" sourceRef="Gateway_Konstruktiv_Ende" targetRef="Task_Massnahmen" />
+    <bpmn:sequenceFlow id="Flow_9" sourceRef="Task_Massnahmen" targetRef="Task_Wirksamkeit" />
+    <bpmn:sequenceFlow id="Flow_10" sourceRef="Task_Wirksamkeit" targetRef="Gateway_Wirksam" />
+    <bpmn:sequenceFlow id="Flow_11" name="Ja" sourceRef="Gateway_Wirksam" targetRef="EndEvent_Abgeschlossen" />
+    <bpmn:sequenceFlow id="Flow_12" name="Nein" sourceRef="Gateway_Wirksam" targetRef="Task_Ursache" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_Reklamation">
+    <bpmndi:BPMNPlane id="BPMNPlane_Reklamation" bpmnElement="Collaboration_Reklamation">
+      <bpmndi:BPMNShape id="Participant_Reklamation_di" bpmnElement="Participant_Reklamation" isHorizontal="true">
+        <dc:Bounds x="160" y="60" width="2005" height="630" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Reklamation_di" bpmnElement="Lane_Reklamation" isHorizontal="true">
+        <dc:Bounds x="190" y="60" width="1975" height="240" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Service_di" bpmnElement="Lane_Service" isHorizontal="true">
+        <dc:Bounds x="190" y="300" width="1975" height="130" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Konstruktion_di" bpmnElement="Lane_Konstruktion" isHorizontal="true">
+        <dc:Bounds x="190" y="430" width="1975" height="130" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Leitung_di" bpmnElement="Lane_Leitung" isHorizontal="true">
+        <dc:Bounds x="190" y="560" width="1975" height="130" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="StartEvent_Reklamation_di" bpmnElement="StartEvent_Reklamation">
+        <dc:Bounds x="287" y="107" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="250" y="149" width="110" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Erfassen_di" bpmnElement="Task_Erfassen">
+        <dc:Bounds x="415" y="85" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Sofort_di" bpmnElement="Task_Sofort">
+        <dc:Bounds x="590" y="325" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Ursache_di" bpmnElement="Task_Ursache">
+        <dc:Bounds x="765" y="85" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_Konstruktiv_di" bpmnElement="Gateway_Konstruktiv" isMarkerVisible="true">
+        <dc:Bounds x="980" y="100" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="950" y="60" width="110" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Aenderung_di" bpmnElement="Task_Aenderung">
+        <dc:Bounds x="1115" y="455" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_Konstruktiv_Ende_di" bpmnElement="Gateway_Konstruktiv_Ende" isMarkerVisible="true">
+        <dc:Bounds x="1330" y="100" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Massnahmen_di" bpmnElement="Task_Massnahmen">
+        <dc:Bounds x="1465" y="85" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Wirksamkeit_di" bpmnElement="Task_Wirksamkeit">
+        <dc:Bounds x="1640" y="585" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_Wirksam_di" bpmnElement="Gateway_Wirksam" isMarkerVisible="true">
+        <dc:Bounds x="1855" y="600" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1825" y="560" width="110" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_Abgeschlossen_di" bpmnElement="EndEvent_Abgeschlossen">
+        <dc:Bounds x="2037" y="607" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2000" y="649" width="110" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
+        <di:waypoint x="323" y="125" />
+        <di:waypoint x="415" y="125" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
+        <di:waypoint x="545" y="125" />
+        <di:waypoint x="568" y="125" />
+        <di:waypoint x="568" y="365" />
+        <di:waypoint x="590" y="365" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
+        <di:waypoint x="720" y="365" />
+        <di:waypoint x="743" y="365" />
+        <di:waypoint x="743" y="125" />
+        <di:waypoint x="765" y="125" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
+        <di:waypoint x="895" y="125" />
+        <di:waypoint x="980" y="125" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
+        <di:waypoint x="1005" y="150" />
+        <di:waypoint x="1005" y="495" />
+        <di:waypoint x="1115" y="495" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1011" y="313" width="30" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
+        <di:waypoint x="1245" y="495" />
+        <di:waypoint x="1355" y="495" />
+        <di:waypoint x="1355" y="150" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
+        <di:waypoint x="1005" y="150" />
+        <di:waypoint x="1005" y="210" />
+        <di:waypoint x="1355" y="210" />
+        <di:waypoint x="1355" y="150" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1011" y="170" width="30" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
+        <di:waypoint x="1380" y="125" />
+        <di:waypoint x="1465" y="125" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9">
+        <di:waypoint x="1595" y="125" />
+        <di:waypoint x="1618" y="125" />
+        <di:waypoint x="1618" y="625" />
+        <di:waypoint x="1640" y="625" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_10_di" bpmnElement="Flow_10">
+        <di:waypoint x="1770" y="625" />
+        <di:waypoint x="1855" y="625" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_11_di" bpmnElement="Flow_11">
+        <di:waypoint x="1905" y="625" />
+        <di:waypoint x="2037" y="625" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1956" y="603" width="30" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_12_di" bpmnElement="Flow_12">
+        <di:waypoint x="1880" y="600" />
+        <di:waypoint x="1880" y="74" />
+        <di:waypoint x="830" y="74" />
+        <di:waypoint x="830" y="85" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1886" y="327" width="30" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

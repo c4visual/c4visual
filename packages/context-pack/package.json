@@ -1,0 +1,24 @@
+{
+  "name": "@c4visual/context-pack",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "The AI context pack: the company's business data model as deterministic Markdown and JSON chunks. Pure and isomorphic.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p . && tsc --noEmit -p test",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@c4visual/i18n": "workspace:*",
+    "@c4visual/model": "workspace:*"
+  },
+  "devDependencies": {
+    "@c4visual/engine": "workspace:*",
+    "@types/node": "^24.19.2",
+    "yaml": "^2.9.1"
+  }
+}

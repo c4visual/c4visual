@@ -1,0 +1,19 @@
+{
+  "name": "@c4visual/api-contract",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "REST contract between web and server: zod schemas and route descriptors with required roles.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@c4visual/model": "workspace:*",
+    "zod": "^4.6.7"
+  }
+}

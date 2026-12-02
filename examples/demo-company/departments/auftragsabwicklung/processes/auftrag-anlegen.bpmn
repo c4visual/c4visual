@@ -1,0 +1,214 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Kundenauftrag anlegen und bestätigen, Muster Antriebstechnik GmbH (fictional example).
+     Plain BPMN 2.0 without extensions. Systems and data are linked in ../auftragsabwicklung.c4v
+     (process auftrag_anlegen) by element id. -->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  id="Definitions_AuftragAnlegen"
+                  targetNamespace="urn:c4visual:example:demo-company">
+  <bpmn:collaboration id="Collaboration_AuftragAnlegen">
+    <bpmn:participant id="Participant_AuftragAnlegen" name="Kundenauftrag anlegen und bestätigen" processRef="Process_AuftragAnlegen" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_AuftragAnlegen" name="Kundenauftrag anlegen und bestätigen" isExecutable="false">
+    <bpmn:laneSet id="LaneSet_AuftragAnlegen">
+      <bpmn:lane id="Lane_Auftragsmanager" name="Auftragsmanager/in">
+        <bpmn:flowNodeRef>StartEvent_Bestellung</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Abgleich</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_Abweichung</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>EndEvent_Klaerung</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Anlegen</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Bestaetigen</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>EndEvent_Bestaetigt</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Debitoren" name="Debitorenbuchhalter/in">
+        <bpmn:flowNodeRef>Task_Kreditlimit</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_Limit</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>EndEvent_Gesperrt</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Projektleitung" name="Projektleiter/in Serienprojekte">
+        <bpmn:flowNodeRef>Task_Projekt</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="StartEvent_Bestellung" name="Bestellung des Kunden eingegangen">
+      <bpmn:outgoing>Flow_1</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="StartEvent_Bestellung_Message" />
+    </bpmn:startEvent>
+    <bpmn:userTask id="Task_Abgleich" name="Bestellung gegen das Angebot prüfen">
+      <bpmn:incoming>Flow_1</bpmn:incoming>
+      <bpmn:outgoing>Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Gateway_Abweichung" name="Bestellung entspricht dem Angebot?">
+      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:outgoing>Flow_3</bpmn:outgoing>
+      <bpmn:outgoing>Flow_4</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="EndEvent_Klaerung" name="Klärung mit dem Vertrieb">
+      <bpmn:incoming>Flow_3</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:userTask id="Task_Anlegen" name="Auftragsart wählen und Auftrag anlegen">
+      <bpmn:incoming>Flow_4</bpmn:incoming>
+      <bpmn:outgoing>Flow_5</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Task_Kreditlimit" name="Kreditlimit prüfen">
+      <bpmn:incoming>Flow_5</bpmn:incoming>
+      <bpmn:outgoing>Flow_6</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Gateway_Limit" name="Kreditlimit ausreichend?">
+      <bpmn:incoming>Flow_6</bpmn:incoming>
+      <bpmn:outgoing>Flow_7</bpmn:outgoing>
+      <bpmn:outgoing>Flow_8</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="EndEvent_Gesperrt" name="Auftrag gesperrt">
+      <bpmn:incoming>Flow_7</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:userTask id="Task_Projekt" name="Serienprojekt und Abrufplan anlegen">
+      <bpmn:incoming>Flow_8</bpmn:incoming>
+      <bpmn:outgoing>Flow_9</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:sendTask id="Task_Bestaetigen" name="Auftragsbestätigung mit Liefertermin senden">
+      <bpmn:incoming>Flow_9</bpmn:incoming>
+      <bpmn:outgoing>Flow_10</bpmn:outgoing>
+    </bpmn:sendTask>
+    <bpmn:endEvent id="EndEvent_Bestaetigt" name="Auftrag bestätigt">
+      <bpmn:incoming>Flow_10</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="StartEvent_Bestellung" targetRef="Task_Abgleich" />
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="Task_Abgleich" targetRef="Gateway_Abweichung" />
+    <bpmn:sequenceFlow id="Flow_3" name="Nein" sourceRef="Gateway_Abweichung" targetRef="EndEvent_Klaerung" />
+    <bpmn:sequenceFlow id="Flow_4" name="Ja" sourceRef="Gateway_Abweichung" targetRef="Task_Anlegen" />
+    <bpmn:sequenceFlow id="Flow_5" sourceRef="Task_Anlegen" targetRef="Task_Kreditlimit" />
+    <bpmn:sequenceFlow id="Flow_6" sourceRef="Task_Kreditlimit" targetRef="Gateway_Limit" />
+    <bpmn:sequenceFlow id="Flow_7" name="Nein" sourceRef="Gateway_Limit" targetRef="EndEvent_Gesperrt" />
+    <bpmn:sequenceFlow id="Flow_8" name="Ja" sourceRef="Gateway_Limit" targetRef="Task_Projekt" />
+    <bpmn:sequenceFlow id="Flow_9" sourceRef="Task_Projekt" targetRef="Task_Bestaetigen" />
+    <bpmn:sequenceFlow id="Flow_10" sourceRef="Task_Bestaetigen" targetRef="EndEvent_Bestaetigt" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_AuftragAnlegen">
+    <bpmndi:BPMNPlane id="BPMNPlane_AuftragAnlegen" bpmnElement="Collaboration_AuftragAnlegen">
+      <bpmndi:BPMNShape id="Participant_AuftragAnlegen_di" bpmnElement="Participant_AuftragAnlegen" isHorizontal="true">
+        <dc:Bounds x="160" y="60" width="1655" height="610" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Auftragsmanager_di" bpmnElement="Lane_Auftragsmanager" isHorizontal="true">
+        <dc:Bounds x="190" y="60" width="1625" height="240" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Debitoren_di" bpmnElement="Lane_Debitoren" isHorizontal="true">
+        <dc:Bounds x="190" y="300" width="1625" height="240" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Projektleitung_di" bpmnElement="Lane_Projektleitung" isHorizontal="true">
+        <dc:Bounds x="190" y="540" width="1625" height="130" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="StartEvent_Bestellung_di" bpmnElement="StartEvent_Bestellung">
+        <dc:Bounds x="287" y="107" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="250" y="149" width="110" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Abgleich_di" bpmnElement="Task_Abgleich">
+        <dc:Bounds x="415" y="85" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_Abweichung_di" bpmnElement="Gateway_Abweichung" isMarkerVisible="true">
+        <dc:Bounds x="630" y="100" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="600" y="60" width="110" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_Klaerung_di" bpmnElement="EndEvent_Klaerung">
+        <dc:Bounds x="812" y="212" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="775" y="254" width="110" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Anlegen_di" bpmnElement="Task_Anlegen">
+        <dc:Bounds x="765" y="85" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Kreditlimit_di" bpmnElement="Task_Kreditlimit">
+        <dc:Bounds x="940" y="325" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_Limit_di" bpmnElement="Gateway_Limit" isMarkerVisible="true">
+        <dc:Bounds x="1155" y="340" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1125" y="300" width="110" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_Gesperrt_di" bpmnElement="EndEvent_Gesperrt">
+        <dc:Bounds x="1337" y="452" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1300" y="494" width="110" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Projekt_di" bpmnElement="Task_Projekt">
+        <dc:Bounds x="1290" y="565" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Bestaetigen_di" bpmnElement="Task_Bestaetigen">
+        <dc:Bounds x="1465" y="85" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_Bestaetigt_di" bpmnElement="EndEvent_Bestaetigt">
+        <dc:Bounds x="1687" y="107" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1650" y="149" width="110" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
+        <di:waypoint x="323" y="125" />
+        <di:waypoint x="415" y="125" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
+        <di:waypoint x="545" y="125" />
+        <di:waypoint x="630" y="125" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
+        <di:waypoint x="655" y="150" />
+        <di:waypoint x="655" y="230" />
+        <di:waypoint x="812" y="230" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="661" y="180" width="30" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
+        <di:waypoint x="680" y="125" />
+        <di:waypoint x="765" y="125" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="708" y="103" width="30" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
+        <di:waypoint x="895" y="125" />
+        <di:waypoint x="918" y="125" />
+        <di:waypoint x="918" y="365" />
+        <di:waypoint x="940" y="365" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
+        <di:waypoint x="1070" y="365" />
+        <di:waypoint x="1155" y="365" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
+        <di:waypoint x="1180" y="390" />
+        <di:waypoint x="1180" y="470" />
+        <di:waypoint x="1337" y="470" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1186" y="420" width="30" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
+        <di:waypoint x="1180" y="390" />
+        <di:waypoint x="1180" y="605" />
+        <di:waypoint x="1290" y="605" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1186" y="488" width="30" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9">
+        <di:waypoint x="1420" y="605" />
+        <di:waypoint x="1443" y="605" />
+        <di:waypoint x="1443" y="125" />
+        <di:waypoint x="1465" y="125" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_10_di" bpmnElement="Flow_10">
+        <di:waypoint x="1595" y="125" />
+        <di:waypoint x="1687" y="125" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

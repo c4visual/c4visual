@@ -1,0 +1,18 @@
+// The warehouse system's own database (spec 1.2). The warehouse keeps the customers it ships to
+// in a table of its own, typed in by hand: it neither leads the customer's contact data (the CRM
+// does), consumes it nor receives it through an interface, so this copy is C4V-SRC-001, the
+// storage check against the Datenhoheit. The system has no database container with a technology,
+// so `dialect` names its SQL dialect (no C4V-SRC-020).
+
+schema wms_dbo "dbo" {
+  description "Kundenstamm des Lagerverwaltungssystems"
+  system wms
+  dialect tsql
+
+  // Keyed by a number of its own: the customer's number from the CRM is not stored.
+  table kunde "KUNDE" {
+    holds kunde
+    column id "EMPFAENGER_ID" { key  datatype "INT" }
+    column branche "BRANCHE" { datatype "NCHAR(2)"  maps kunde.branche }
+  }
+}

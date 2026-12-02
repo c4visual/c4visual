@@ -1,0 +1,68 @@
+department vertrieb "Vertrieb" {
+  description "Vertrieb von Komponenten und Ersatzteilen"
+  partOf geschaeftsfuehrung
+  sites werk_a
+
+  role aussendienst "Außendienst" {
+    count 5
+    uses crm
+  }
+  role innendienst "Vertriebsinnendienst" {
+    count 7
+    uses crm, erp.vertrieb, erp.fibu, dms
+  }
+
+  uses dms "Angebote und Auftragsbestätigungen ablegen"
+
+  // A process with BPMN: steps and lanes reference BPMN element ids.
+  process o2c "Order-to-Cash" {
+    description """
+      Von der Kundenanfrage bis zur Rechnung.
+      Die Fakturierung übernimmt der Vertriebsinnendienst.
+      """
+    category core
+    bpmn "processes/order-to-cash.bpmn"
+    capabilities angebotserstellung, auftragsabwicklung, versandabwicklung
+
+    lane Lane_Innendienst { role innendienst }
+    lane Lane_Versand { role logistik.versand }
+
+    step Task_Angebot {
+      system crm
+      reads kunde
+      writes angebot
+    }
+    // The order is re-typed from the CRM quote.
+    // Expected finding C4V-PR-003 (Medienbruch): no interface carries `angebot` from crm to erp.
+    step Task_Auftrag {
+      system erp.vertrieb
+      reads angebot, kunde
+      writes kundenauftrag
+    }
+    step Task_Auftragsbestaetigung {
+      system erp.vertrieb
+      reads kundenauftrag
+    }
+    step Task_Kommissionieren {
+      system wms
+      reads kundenauftrag
+      writes lieferschein
+    }
+    step Task_Versand {
+      system wms
+      reads lieferschein
+      via wms_spedition
+    }
+    step Task_Rechnung {
+      system erp.fibu
+      reads lieferschein, kundenauftrag
+      writes rechnung
+      via erp_dms_belege
+    }
+  }
+
+  // A KPI before its definition and its data: expected findings C4V-KPI-001 (no description),
+  // C4V-KPI-002 (no `from` yet) and C4V-KPI-008 (Geschäftsführung's `nettoumsatz` is also called
+  // "Umsatz").
+  measure umsatz "Umsatz"
+}

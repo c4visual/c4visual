@@ -1,0 +1,28 @@
+/*
+ * Monaco in the editor panel (docs/design/README.md, Editor): code is Plex Mono 13px / 20px
+ * (editor options), line numbers 12px. Colours come from the Monaco theme (theme.ts), never here.
+ * The exceptions: the weight of Monaco's bold token class (.mtkb), set below for the declared ids
+ * (Monaco asks for 700, the bundled face is SemiBold 600), and the error mark beside a line
+ * number (error-marks.ts), drawn in the design token `error-line` as `SeverityIcon`'s
+ * octagon (12px, 4px from the margin's left edge).
+ */
+.c4v-code-editor .monaco-editor .line-numbers {
+  font-size: 12px;
+}
+
+.c4v-code-editor .monaco-editor .line-numbers.c4v-error-mark::before {
+  content: "";
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 12px;
+  height: 12px;
+  background-color: var(--c4v-error-line);
+  mask:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5 1.5h5l4 4v5l-4 4h-5l-4-4v-5z'/%3E%3Cpath d='m6 6 4 4M10 6l-4 4'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+
+.c4v-code-editor .monaco-editor .mtkb {
+  font-weight: 600;
+}

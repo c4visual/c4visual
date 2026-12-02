@@ -1,0 +1,219 @@
+# Sicherung und Wiederherstellung
+
+<p class="lead">Sichern Sie das git-Repository und die Datenbank gemeinsam, jeden Tag, und stellen Sie beide als zusammengehöriges Paar wieder her.</p>
+
+C4visual hält seine Daten an zwei Stellen: die Architektur des Unternehmens im git-Repository (das
+Volume `repo`) und alles andere in PostgreSQL. Sichern Sie beide im selben Wartungsfenster und
+stellen Sie beide wieder her. Diese Seite verwendet die Referenzinstallation aus
+[Installation und Upgrade](install.md).
+
+## Was gesichert wird
+
+| Was | Enthält | Ohne die Sicherung |
+|---|---|---|
+| Volume `repo`, als `git bundle` | Den gesamten Architekturinhalt mit seiner vollständigen Historie, jede Ref unter `refs/`: `main`, die Szenarien (`refs/heads/scenario/*`), die offenen Vorschläge (`refs/heads/proposal/<n>`), die Snapshot-Tags (`refs/tags/snapshot/*`), die Heads abgeschlossener Vorschläge (`refs/archive/proposal/<n>`) und die schreibgeschützte Demo neben echten Daten (`refs/demo/*`) | Nichts kann es ersetzen |
+| Datenbank, als `pg_dump` | Benutzer, Rollen, Sitzungen und API-Tokens; Ansichtsmodus, Sprache, Farbschema und Farbprofil jeder Person; die Farbprofile der Administratoren; das Protokoll (Audit-Log); die Commits, die die App geschrieben hat; Vorschläge mit ihren Ereignissen, Kommentaren und Änderungsübersichten; die KI-Einstellungen und der KI-Verbrauch; Interviews mit Einwilligung, Projektbriefing, Gesprächsschritten und Nachweisen der Übermittlung; die Compile- und Such-Caches (werden automatisch neu aufgebaut) | Die git-Historie bleibt, aber Personen, Berechtigungen, Vorschläge, Kommentare, Interviews und das Protokoll lassen sich daraus nicht wiederherstellen. Git allein wiederherzustellen stellt ein Interview nicht sicher wieder her. |
+| `.env` und jede Secret-Datei, die eine `_FILE`-Variable nennt | Die Secrets und Einstellungen der Installation. Ein `_FILE`-Pfad sichert das Secret, auf das er zeigt, nicht mit | Bewahren Sie Kopien im Passwortmanager oder Secret-Speicher des Unternehmens auf, getrennt von den Daten der App |
+
+## Einmal vorbereiten
+
+Ein git-Bundle und ein Datenbank-Dump sind jeweils für sich konsistent, aber getrennte Befehle
+ergeben keinen atomaren Snapshot über beide Speicher hinweg. Deshalb hält die Sicherung die
+Anwendung kurz an, lässt PostgreSQL weiterlaufen und liest das Repository über einen einmaligen
+Hilfscontainer, der das Volume `repo` schreibgeschützt einhängt, ohne den Server zu starten.
+
+Legen Sie das Verzeichnis `/var/backups/c4visual` mit Modus 700 an, lesbar nur für die Person, die
+die Sicherung betreibt, und schreiben Sie die Override-Datei des Hilfscontainers als
+`compose.backup.yaml` hinein:
+
+```yaml
+services:
+  c4visual:
+    volumes:
+      - type: volume
+        source: repo
+        target: /data/repo
+        read_only: true
+```
+
+Bewahren Sie beides **außerhalb des Checkouts und des Docker-Build-Kontexts** auf. Die
+Override-Datei ersetzt den Mount unter `/data/repo` desselben Compose-Projekts; sie wählt kein
+anderes Volume aus. Verwenden Sie dasselbe Projekt und dieselbe `.env` wie die Installation.
+
+## Eine Sicherung erstellen
+
+Führen Sie dies im Ordner der Installation aus, während eines Wartungsfensters. Betreiben Sie mehr
+als eine Anwendungsinstanz, halten Sie alle an.
+
+```sh
+umask 077
+BACKUP_DIR=/var/backups/c4visual
+mkdir -p "$BACKUP_DIR"
+chmod 700 "$BACKUP_DIR"
+docker compose stop c4visual
+docker compose -f compose.yaml -f "$BACKUP_DIR/compose.backup.yaml" run --rm --no-deps -T c4visual git -C /data/repo bundle create - --all > "$BACKUP_DIR/c4visual-repo-$(date +%F).bundle"
+docker compose exec -T postgres pg_dump -U c4visual -d c4visual -Fc > "$BACKUP_DIR/c4visual-db-$(date +%F).dump"
+docker compose up -d --wait c4visual
+git bundle list-heads "$BACKUP_DIR/c4visual-repo-$(date +%F).bundle"      # optional check, any machine with git
+```
+
+- **Täglich.** Starten Sie es per cron oder systemd-Timer und kopieren Sie die beiden Dateien vom
+  Host weg.
+- **Jede Ref.** `--all` packt jede Ref ins Bundle, die archivierten Heads abgeschlossener
+  Vorschläge eingeschlossen; `git bundle list-heads` listet sie. Ein Bundle nur einiger Branches
+  verliert die Vorschläge.
+- **Ein fehlgeschlagener Lauf ist keine Sicherung.** Schlägt ein Befehl fehl, verwerfen Sie beide
+  Dateien dieses Laufs und starten Sie die Anwendung mit dem `up`-Befehl wieder.
+- **Ein leeres Repository** lässt sich noch nicht bündeln: git lehnt ein Bundle ohne Commit ab.
+
+::: warning Schützen Sie die Sicherung wie die Installation
+`umask 077` macht die Dateien nur für Sie lesbar. Das Bundle enthält die Architektur des
+Unternehmens und ihre Historie; der Dump enthält Interviewtexte und die Antworten des KI-Anbieters,
+die noch nicht bereinigt sind. Verschlüsseln, rotieren und beschränken Sie beide nach der
+Aufbewahrungsrichtlinie des Unternehmens: Aufräumen in der App ändert ältere Kopien nicht. Halten
+Sie auch `.env` auf Modus 600 und den KI-Schlüssel im Secret-Speicher, niemals im Dump.
+:::
+
+## Wiederherstellen
+
+Wiederherstellen auf einem neuen Host oder um die aktuellen Daten zu ersetzen:
+
+1. Installieren Sie wie unter [Installation und Upgrade](install.md#installieren) mit
+   derselben `.env` (dasselbe `C4V_SESSION_SECRET` hält bestehende Sitzungen gültig), starten Sie
+   den Stack aber noch nicht.
+2. Setzen Sie `BUNDLE` und `DUMP` auf die beiden Dateien der Sicherung, die Sie wiederherstellen;
+   die Sicherung hat ihr Datum in die Dateinamen geschrieben.
+3. Führen Sie aus:
+
+```sh
+BUNDLE=/var/backups/c4visual/c4visual-repo-2026-11-08.bundle
+DUMP=/var/backups/c4visual/c4visual-db-2026-11-08.dump
+if test -s "$BUNDLE" && test -s "$DUMP"; then
+  docker compose down -v
+  docker compose up -d --wait postgres
+  docker compose exec -T postgres pg_restore -U c4visual -d c4visual < "$DUMP"
+  docker compose run --rm --no-deps -T c4visual sh -c \
+    'cat > /tmp/repo.bundle && git init --bare -q -b main /data/repo && git -C /data/repo fetch -q /tmp/repo.bundle "+refs/*:refs/*"' \
+    < "$BUNDLE"
+  docker compose up -d
+fi
+```
+
+`docker compose down -v` löscht die aktuellen Daten, deshalb läuft die Wiederherstellung nur, wenn
+beide Dateien vorhanden und nicht leer sind. Andernfalls läuft nichts, und die aktuellen Daten
+bleiben.
+
+- `--wait` wartet auf den Health-Check der Datenbank, damit `pg_restore` gegen den echten Server
+  läuft, nicht gegen den vorübergehenden, der das neue Volume einrichtet.
+- `+refs/*:refs/*` holt jede Ref des Bundles zurück, die archivierten eingeschlossen.
+- Das Bundle läuft durch das `/tmp`-tmpfs des Dienstes, eine Größenbegrenzung dort muss also das
+  ganze Bundle fassen ([Betrieb](running.md#betrieb), Härtung).
+
+**Eine neue PostgreSQL-Hauptversion** (etwa von 17 auf 18) braucht ebenfalls eine
+Wiederherstellung: Erstellen Sie eine Sicherung, ändern Sie das Image in `compose.yaml` und stellen
+Sie dann in das neue, leere Volume wieder her ([Upgrade](install.md#aktualisieren)).
+
+## Wenn nur eine Hälfte wiederhergestellt wurde
+
+Wurde nur ein Speicher wiederhergestellt, stoppen Sie Schreibzugriffe und bewahren Sie Kopien
+beider aktuellen Speicher auf, bevor Sie versuchen, etwas zu retten. Stellen Sie vorzugsweise das
+zusammengehörige Bundle und den Dump gemeinsam wieder her. Nur git wiederherzustellen holt die
+Modelldateien zurück, aber nicht die Metadaten der Vorschläge, Kommentare, Personen, Einwilligungen
+oder das Protokoll; eine leere Datenbank kann sie nicht aus Branch-Namen oder Commit-Nachrichten
+wieder aufbauen. Entfernen Sie nicht die Prüfung auf beide Dateien oben, um eine unvollständige
+Sicherung vollständig aussehen zu lassen.
+
+Stammen Dump und Bundle aus verschiedenen Zeitpunkten, repariert der Server die Vorschläge beim
+Start:
+
+- Ein Vorschlag, dessen Branch im Repository fehlt, wird abgeschlossen: als übernommen, wenn `main`
+  oder sein Szenario den Merge-Commit enthält, sonst als abgelehnt, mit dem Eintrag „Beim Start als
+  übernommen abgeschlossen“ oder „Beim Start als abgelehnt abgeschlossen“ in seinem Verlauf. Sein
+  Head wird unter `refs/archive/proposal/<n>` archiviert.
+- Nennt ein Dump, der neuer ist als das Bundle, einen Head, der dem Repository fehlt, tritt der
+  neueste Commit des Vorschlags an seine Stelle, den das Repository noch hat (als Warnung
+  protokolliert). Dasselbe gilt für einen Vorschlag, den der Dump abgeschlossen hat, der im Bundle
+  aber noch offen war; der Branch, den das Bundle dafür hinterlassen hat, wird entfernt.
+- Ein neuer Vorschlag bekommt nie eine Nummer, die das Repository schon verwendet.
+- Ein Vorschlag, von dem das Bundle überhaupt keinen Commit hat (seine Basis auf `main` zählt
+  nicht), behält Verlauf und Kommentare und wird abgeschlossen, falls er offen war. Sein Head bleibt
+  unarchiviert, jeder Start protokolliert dafür einen Fehler, und seine Prüfung antwortet mit 404
+  `proposal_head_missing`, bis ein Bundle mit diesem Commit wiederhergestellt ist.
+
+### Diagnosen nach teilweiser Wiederherstellung und Wiederherstellung durch die Administration
+
+Der Start meldet beide Richtungen einer Abweichung in seinem Log, ohne Datenbank-Historie zu
+erfinden:
+
+| Log-Zeile | Bedeutet | Tun |
+|---|---|---|
+| `reconcile: a merged proposal's merge commit is missing from the repository; restore a matching backup pair` | Ein neuerer Dump beschreibt einen Merge, den das ältere Bundle nie enthalten hat. Der Vorschlag bleibt übernommen; der Start öffnet ihn weder wieder noch erfindet er einen Merge. Die Zeile nennt den Vorschlag und den Merge-Commit. | Stellen Sie das zusammengehörige Paar wieder her und prüfen Sie dann die Prüfung des Vorschlags und das Modell des Ziels. |
+| `reconcile: a numeric proposal branch has no database row; restore a matching backup pair or recover its content into a new scenario` | Einer älteren oder leeren Datenbank fehlt ein Vorschlag eines neueren Repositorys. Die Zeile nennt die Ref und ihren Head. Interviews, die noch auf ihre Übermittlung warten, gelten als erfasst. | Stellen Sie zuerst das zusammengehörige Paar wieder her. Sind die Metadaten endgültig verloren, behalten Sie den Branch und kopieren Sie seinen Commit in ein neues Szenario (unten); ein Experte schlägt diese Änderungen dann wie gewohnt vor. |
+
+Diese Zeilen sind keine vollständige Konsistenzprüfung: Ein bestandener Health-Check beweist nicht,
+dass git und PostgreSQL aus derselben Sicherung stammen. Ohne zusammengehöriges Paar bewahren Sie
+Logs und Sicherungen für eine manuelle Untersuchung auf. Fügen Sie niemals eine erfundene Zeile
+ein, benennen Sie keinen numerischen Branch um, schreiben Sie keine Status um und löschen Sie keine
+Interview-Belege, um einen Fehler zum Schweigen zu bringen.
+
+### Ein archiviertes Szenario oder den Inhalt eines abgeschlossenen Vorschlags zurückholen
+
+Archivierte Szenarien und abgeschlossene Vorschläge bleiben als Archiv-Refs im Repository; die App
+hat keine Seite für sie, und ein gewöhnlicher Clone lässt sie unter Umständen weg. Um eines als
+neues Szenario zurückzuholen, arbeiten Sie auf dem Docker-Host mit demselben Projekt und derselben
+`.env` wie die Installation:
+
+1. Erstellen Sie eine Sicherung, halten Sie dann die App an und listen Sie die Archiv-Refs mit
+   ihren Commits (ein zweimal archiviertes Szenario erscheint als `refs/archive/scenario/erp-next.2`):
+
+   ```sh
+   docker compose stop c4visual
+   docker compose run --rm --no-deps -T c4visual git -C /data/repo for-each-ref --format='%(refname) %(objectname)' refs/archive/scenario/ refs/archive/proposal/
+   ```
+
+2. Kopieren Sie die gewählte Ref unter einen **unbenutzten** Szenarionamen. Setzen Sie
+   `C4V_RECOVER_ARCHIVE` auf das Archiv (`refs/archive/proposal/42` für einen abgelehnten Vorschlag,
+   `refs/heads/proposal/42` für einen Branch, zu dem die Datenbank keine Zeile hat):
+
+   ```sh
+   docker compose run --rm --no-deps -T -e C4V_RECOVER_ARCHIVE=refs/archive/scenario/erp-next.2 c4visual sh -c '
+     head=$(git -C /data/repo rev-parse --verify --end-of-options "$C4V_RECOVER_ARCHIVE^{commit}") &&
+     git -C /data/repo merge-base refs/heads/main "$head" > /dev/null &&
+     git -C /data/repo update-ref --no-deref refs/heads/scenario/recovered-erp "$head" ""
+   '
+   docker compose up -d --wait c4visual
+   ```
+
+3. Ein Experte öffnet `scenario/recovered-erp`, prüft dessen Befunde und Änderungen gegenüber
+   `main` und schlägt es für `main` vor, wenn die Änderungen zurückkommen sollen.
+
+- Die `merge-base`-Prüfung lehnt Inhalt ohne gemeinsame Historie mit `main` ab.
+- Der leere alte Wert macht `update-ref` zu einem **reinen Anlegen**: Es schlägt fehl, wenn der
+  Name schon existiert ([das Compare-and-Swap von git](https://git-scm.com/docs/git-update-ref)).
+  Wählen Sie einen anderen Namen; ersetzen Sie niemals ein bestehendes Szenario oder Archiv.
+- Den Inhalt eines abgelehnten Vorschlags zurückzuholen ist neue Arbeit: Es öffnet den Vorschlag
+  nicht wieder und bringt weder seine Nummer noch seine Kommentare zurück.
+- Das läuft an der App vorbei, das Protokoll hält es also nicht fest: Notieren Sie es in Ihrem
+  eigenen Änderungsprotokoll.
+- Lassen Sie das ursprüngliche Archiv, wie es ist. Behalten Sie auch einen Branch ohne
+  Datenbankzeile, bis nach der zusammengehörigen Sicherung gesucht und der zurückgeholte Inhalt
+  geprüft ist. Ihn später zu entfernen ist eine bewusste Entscheidung der Administration mit einer
+  Sicherung, nie etwas, das der Start tut. Snapshots bleiben unverändert.
+
+### Interviews nach einer Wiederherstellung
+
+Stellen Sie das zusammengehörige Repository und die Datenbank mit denselben Secrets wieder her.
+Beim Start und danach einmal pro Minute schließt C4visual Interview-Übermittlungen ab, die im Gange
+waren: Es prüft die ursprüngliche Einwilligung, die Operationen, den Inhalt und den Vorschlag, bevor
+es sie verknüpft. Dafür braucht es keinen KI-Schlüssel und ruft kein Modell auf.
+
+Eine Zuordnung, die es nicht belegen kann, bleibt ausstehend oder wird als ungeklärt markiert. Ein
+übereinstimmender Titel, ein leerer Branch, eine Commit-Nachricht oder eine reservierte
+Vorschlagsnummer zählt nicht als Beleg; ein leerer Teilentwurf braucht unter Umständen eine neue
+Prüfung und Bestätigung. Löschen Sie keine Übermittlungsversuche, Gesprächsschritte oder
+Verbrauchszeilen, um einen neuen Versuch zu erzwingen, und markieren Sie eine Übermittlung nicht per
+SQL als abgeschlossen: Das unterbricht die Kette aus Einwilligung und Nachweisen. Eine
+Wiederherstellung kann keinen Text zurückbringen, der vor dem Dump bereinigt wurde, und die
+Aufbewahrungsbereinigung beim Start kann Inhalte bereinigen, die inzwischen abgelaufen sind. Was zu
+tun ist, wenn der Ausgang einer Übermittlung unbekannt ist:
+[Wiederherstellung von Interview-Übermittlungen](interview-submission-recovery.md).

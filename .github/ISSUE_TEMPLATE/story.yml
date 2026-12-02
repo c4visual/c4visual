@@ -1,0 +1,40 @@
+name: Story
+description: "For maintainers: a refined unit of work"
+title: "<area>: <short outcome>"
+labels: ["type:story"]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: What should be possible afterwards, and for whom (Management, KeyUser, Expert, developer)?
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: Testable checkboxes. The PR ticks them.
+      value: |
+        - [ ]
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope and notes
+      description: Packages touched, relevant spec sections and ADRs, explicit non-goals.
+  - type: textarea
+    id: blocked_by
+    attributes:
+      label: Blocked by
+      description: One issue per line (`- #<number>`). The story is startable when all are closed. Write "none" if independent.
+      value: "none"
+    validations:
+      required: true
+  - type: textarea
+    id: shared_files
+    attributes:
+      label: Shared files touched
+      description: Conflict hot spots (root CLAUDE.md, spec, example workspace, i18n) and reserved diagnostic codes, or "none".
+      value: "none"

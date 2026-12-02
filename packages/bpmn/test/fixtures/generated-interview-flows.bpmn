@@ -1,0 +1,197 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_Draft_Process" targetNamespace="urn:c4visual:interview" exporter="C4visual">
+  <bpmn:collaboration id="Collaboration_Draft_Process">
+    <bpmn:participant id="Draft_Pool" name="Angebot erstellen und freigeben – Quotation approval" processRef="Draft_Process" />
+  </bpmn:collaboration>
+  <bpmn:process id="Draft_Process" name="Angebot erstellen und freigeben – Quotation approval" isExecutable="false">
+    <bpmn:laneSet id="LaneSet_Draft_Process">
+      <bpmn:lane id="Draft_Lane_Sales" name="Vertriebsinnendienst und internationale Kundenbetreuung">
+        <bpmn:flowNodeRef>Draft_Start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Draft_Join_Loop</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Draft_Split_Parallel</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Draft_Task_A_Docs</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Draft_Join_Parallel</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Draft_Task_Check</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Draft_Split_Loop</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Draft_Lane_Unknown" name="Bereich Vertrieb – noch nicht zugeordnete Verantwortung">
+        <bpmn:flowNodeRef>Draft_Task_B_Price</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Draft_Task_Send</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Draft_End</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="Draft_Start" name="Anfrage eingegangen / Request received">
+      <bpmn:outgoing>Draft_Begin</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:exclusiveGateway id="Draft_Join_Loop" gatewayDirection="Converging">
+      <bpmn:incoming>Draft_Begin</bpmn:incoming>
+      <bpmn:outgoing>Draft_Enter</bpmn:outgoing>
+      <bpmn:incoming>Draft_Repeat</bpmn:incoming>
+    </bpmn:exclusiveGateway>
+    <bpmn:parallelGateway id="Draft_Split_Parallel" name="Gleichzeitig bearbeiten / Work in parallel" gatewayDirection="Diverging">
+      <bpmn:incoming>Draft_Enter</bpmn:incoming>
+      <bpmn:outgoing>Draft_Fork_Docs</bpmn:outgoing>
+      <bpmn:outgoing>Draft_Fork_Price</bpmn:outgoing>
+    </bpmn:parallelGateway>
+    <bpmn:task id="Draft_Task_A_Docs" name="Technische Unterlagen, Zeichnungen und abweichende Lieferbedingungen vollständig zusammenstellen">
+      <bpmn:incoming>Draft_Fork_Docs</bpmn:incoming>
+      <bpmn:outgoing>Draft_Merge_Docs</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:task id="Draft_Task_B_Price" name="Calculate the price with current material costs, surcharges and the agreed customer discount">
+      <bpmn:incoming>Draft_Fork_Price</bpmn:incoming>
+      <bpmn:outgoing>Draft_Merge_Price</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:parallelGateway id="Draft_Join_Parallel" gatewayDirection="Converging">
+      <bpmn:incoming>Draft_Merge_Docs</bpmn:incoming>
+      <bpmn:incoming>Draft_Merge_Price</bpmn:incoming>
+      <bpmn:outgoing>Draft_Check</bpmn:outgoing>
+    </bpmn:parallelGateway>
+    <bpmn:task id="Draft_Task_Check" name="Angebot gemeinsam mit der Vertriebsleitung auf Vollständigkeit und Konditionen prüfen">
+      <bpmn:incoming>Draft_Check</bpmn:incoming>
+      <bpmn:outgoing>Draft_Ask</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:exclusiveGateway id="Draft_Split_Loop" name="Hat die Vertriebsleitung das Angebot mit allen Konditionen freigegeben?" gatewayDirection="Diverging">
+      <bpmn:incoming>Draft_Ask</bpmn:incoming>
+      <bpmn:outgoing>Draft_Repeat</bpmn:outgoing>
+      <bpmn:outgoing>Draft_Leave</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:task id="Draft_Task_Send" name="Send the approved quotation to the customer and record the follow-up date">
+      <bpmn:incoming>Draft_Leave</bpmn:incoming>
+      <bpmn:outgoing>Draft_Finish</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:endEvent id="Draft_End" name="Angebot versendet / Quotation sent">
+      <bpmn:incoming>Draft_Finish</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Draft_Begin" sourceRef="Draft_Start" targetRef="Draft_Join_Loop" />
+    <bpmn:sequenceFlow id="Draft_Enter" sourceRef="Draft_Join_Loop" targetRef="Draft_Split_Parallel" />
+    <bpmn:sequenceFlow id="Draft_Fork_Docs" sourceRef="Draft_Split_Parallel" targetRef="Draft_Task_A_Docs" />
+    <bpmn:sequenceFlow id="Draft_Fork_Price" sourceRef="Draft_Split_Parallel" targetRef="Draft_Task_B_Price" />
+    <bpmn:sequenceFlow id="Draft_Merge_Docs" sourceRef="Draft_Task_A_Docs" targetRef="Draft_Join_Parallel" />
+    <bpmn:sequenceFlow id="Draft_Merge_Price" sourceRef="Draft_Task_B_Price" targetRef="Draft_Join_Parallel" />
+    <bpmn:sequenceFlow id="Draft_Check" sourceRef="Draft_Join_Parallel" targetRef="Draft_Task_Check" />
+    <bpmn:sequenceFlow id="Draft_Ask" sourceRef="Draft_Task_Check" targetRef="Draft_Split_Loop" />
+    <bpmn:sequenceFlow id="Draft_Repeat" sourceRef="Draft_Split_Loop" targetRef="Draft_Join_Loop" name="Nein – Unterlagen und Preis noch einmal überarbeiten" />
+    <bpmn:sequenceFlow id="Draft_Leave" sourceRef="Draft_Split_Loop" targetRef="Draft_Task_Send" name="Yes – the quotation is approved as offered" />
+    <bpmn:sequenceFlow id="Draft_Finish" sourceRef="Draft_Task_Send" targetRef="Draft_End" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_Draft_Process">
+    <bpmndi:BPMNPlane id="Plane_Draft_Process" bpmnElement="Collaboration_Draft_Process">
+      <bpmndi:BPMNShape id="Shape_Draft_Pool" bpmnElement="Draft_Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="7660" height="1304" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Draft_Lane_Sales" bpmnElement="Draft_Lane_Sales" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="7630" height="652" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Draft_Lane_Unknown" bpmnElement="Draft_Lane_Unknown" isHorizontal="true">
+        <dc:Bounds x="70" y="692" width="7630" height="652" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Draft_Start" bpmnElement="Draft_Start">
+        <dc:Bounds x="302" y="491" width="36" height="36" />
+        <bpmndi:BPMNLabel id="Label_Draft_Start">
+          <dc:Bounds x="180" y="539" width="280" height="44" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Draft_Join_Loop" bpmnElement="Draft_Join_Loop">
+        <dc:Bounds x="1195" y="484" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Draft_Split_Parallel" bpmnElement="Draft_Split_Parallel">
+        <dc:Bounds x="2095" y="484" width="50" height="50" />
+        <bpmndi:BPMNLabel id="Label_Draft_Split_Parallel">
+          <dc:Bounds x="1980" y="428" width="280" height="44" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Draft_Task_A_Docs" bpmnElement="Draft_Task_A_Docs">
+        <dc:Bounds x="2870" y="449" width="300" height="120" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Draft_Task_B_Price" bpmnElement="Draft_Task_B_Price">
+        <dc:Bounds x="2924" y="1101" width="300" height="120" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Draft_Join_Parallel" bpmnElement="Draft_Join_Parallel">
+        <dc:Bounds x="3895" y="484" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Draft_Task_Check" bpmnElement="Draft_Task_Check">
+        <dc:Bounds x="4670" y="449" width="300" height="120" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Draft_Split_Loop" bpmnElement="Draft_Split_Loop">
+        <dc:Bounds x="5695" y="484" width="50" height="50" />
+        <bpmndi:BPMNLabel id="Label_Draft_Split_Loop">
+          <dc:Bounds x="5580" y="546" width="280" height="76" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Draft_Task_Send" bpmnElement="Draft_Task_Send">
+        <dc:Bounds x="6470" y="823" width="300" height="104" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Draft_End" bpmnElement="Draft_End">
+        <dc:Bounds x="7502" y="857" width="36" height="36" />
+        <bpmndi:BPMNLabel id="Label_Draft_End">
+          <dc:Bounds x="7380" y="905" width="280" height="44" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Edge_Draft_Begin" bpmnElement="Draft_Begin">
+        <di:waypoint x="338" y="509" />
+        <di:waypoint x="1155" y="509" />
+        <di:waypoint x="1195" y="509" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Draft_Enter" bpmnElement="Draft_Enter">
+        <di:waypoint x="1245" y="509" />
+        <di:waypoint x="1940" y="509" />
+        <di:waypoint x="2095" y="509" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Draft_Fork_Docs" bpmnElement="Draft_Fork_Docs">
+        <di:waypoint x="2145" y="509" />
+        <di:waypoint x="2332" y="509" />
+        <di:waypoint x="2870" y="509" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Draft_Fork_Price" bpmnElement="Draft_Fork_Price">
+        <di:waypoint x="2145" y="509" />
+        <di:waypoint x="2300" y="509" />
+        <di:waypoint x="2300" y="1161" />
+        <di:waypoint x="2924" y="1161" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Draft_Merge_Docs" bpmnElement="Draft_Merge_Docs">
+        <di:waypoint x="3170" y="509" />
+        <di:waypoint x="3855" y="509" />
+        <di:waypoint x="3895" y="509" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Draft_Merge_Price" bpmnElement="Draft_Merge_Price">
+        <di:waypoint x="3224" y="1161" />
+        <di:waypoint x="3855" y="1161" />
+        <di:waypoint x="3855" y="509" />
+        <di:waypoint x="3895" y="509" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Draft_Check" bpmnElement="Draft_Check">
+        <di:waypoint x="3945" y="509" />
+        <di:waypoint x="4630" y="509" />
+        <di:waypoint x="4670" y="509" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Draft_Ask" bpmnElement="Draft_Ask">
+        <di:waypoint x="4970" y="509" />
+        <di:waypoint x="5540" y="509" />
+        <di:waypoint x="5695" y="509" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Draft_Repeat" bpmnElement="Draft_Repeat">
+        <di:waypoint x="5720" y="484" />
+        <di:waypoint x="5720" y="223" />
+        <di:waypoint x="1220" y="223" />
+        <di:waypoint x="1220" y="484" />
+        <bpmndi:BPMNLabel id="Label_Draft_Repeat">
+          <dc:Bounds x="5732" y="237" width="280" height="60" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Draft_Leave" bpmnElement="Draft_Leave">
+        <di:waypoint x="5745" y="509" />
+        <di:waypoint x="6430" y="509" />
+        <di:waypoint x="6430" y="875" />
+        <di:waypoint x="6470" y="875" />
+        <bpmndi:BPMNLabel id="Label_Draft_Leave">
+          <dc:Bounds x="5947.5" y="451" width="280" height="44" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Draft_Finish" bpmnElement="Draft_Finish">
+        <di:waypoint x="6770" y="875" />
+        <di:waypoint x="7340" y="875" />
+        <di:waypoint x="7502" y="875" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

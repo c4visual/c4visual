@@ -1,0 +1,234 @@
+// BpmnView in a real browser: test/bpmn-view.test.tsx runs in jsdom, which has no layout, and
+// a manual check in Chromium found two bugs there: the overlay wrapper blocked clicks on the
+// tasks, and data lines ran into neighbouring labels. The example's Order-to-Cash journey in light
+// and dark at the design width (playwright.config.ts): the bpmn.io watermark is visible and nothing
+// covers it (bpmn.io license, ADR-0014), every badge stays inside its task's lane and off the other
+// cards and labels, a click on a task selects it, Tab moves through the tasks in reading order with
+// a visible focus ring, and the diagram matches its screenshot baseline.
+//
+// Baselines: `bpmn-view.spec.ts-snapshots/order-to-cash-<scheme>-chromium-linux.png`, taken on the
+// CI runner image (.github/runner/Dockerfile), whose Chromium and fonts the comparison depends on.
+// After an intended change of the look, take them again from CI (the failed e2e job's
+// `playwright-report` artifact holds the `-actual.png`). The screenshot is compared in CI only
+// (`ignoreSnapshots: !ci` in playwright.config.ts): a local run skips it and runs the other checks
+// (apps/web/CLAUDE.md, E2E).
+import type { Locator, Page } from "@playwright/test";
+import { expect, test } from "./support/test";
+import { t } from "./support/texts";
+
+/** The tasks of `order-to-cash.bpmn` in reading and keyboard order (DI position), by lane. */
+const TASKS = [
+  ["Task_Angebot", "Lane_Innendienst"],
+  ["Task_Auftrag", "Lane_Innendienst"],
+  ["Task_Auftragsbestaetigung", "Lane_Innendienst"],
+  ["Task_Kommissionieren", "Lane_Versand"],
+  ["Task_Versand", "Lane_Versand"],
+  ["Task_Rechnung", "Lane_Innendienst"],
+] as const;
+
+/** The drawn shape (card, lane band, label) of a bpmn-js element: its visual's first child. */
+const SHAPE = (id: string) => `.djs-element[data-element-id="${id}"] > .djs-visual > :first-child`;
+
+/** The focus button of a task's overlay. */
+const TASK_BUTTON = (id: string) => `button[data-bpmn-id="${id}"]`;
+
+interface Box {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/** Whether `inner` lies within `outer` (half a pixel of rounding). */
+function within(inner: Box, outer: Box): boolean {
+  return (
+    inner.x >= outer.x - 0.5 &&
+    inner.y >= outer.y - 0.5 &&
+    inner.x + inner.width <= outer.x + outer.width + 0.5 &&
+    inner.y + inner.height <= outer.y + outer.height + 0.5
+  );
+}
+
+/** Whether the two boxes share more than half a pixel in both directions. */
+function overlap(a: Box, b: Box): boolean {
+  return (
+    Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x) > 0.5 &&
+    Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y) > 0.5
+  );
+}
+
+async function boxOf(locator: Locator): Promise<Box> {
+  const box = await locator.boundingBox();
+  if (box === null) throw new Error(`no box for ${locator}`);
+  return box;
+}
+
+/**
+ * Opens the journey of Order-to-Cash from the landscape, in the app. bpmn-js measures the label
+ * lines when it imports the diagram, so IBM Plex Sans is loaded first (on the landscape): a label
+ * measured with the fallback font would break into other lines and change the screenshot.
+ */
+async function openJourney(page: Page) {
+  await page.goto("/r/main/landscape");
+  const loaded = await page.evaluate(async () => {
+    await document.fonts.load('12px "IBM Plex Sans"');
+    await document.fonts.ready;
+    return document.fonts.check('12px "IBM Plex Sans"');
+  });
+  expect(loaded, "IBM Plex Sans is loaded").toBe(true);
+  const nav = page.getByRole("navigation", { name: t("shell.nav.label") });
+  await nav.getByRole("link", { name: t("nav.processes"), exact: true }).click();
+  await expect(page).toHaveURL(/\/r\/main\/process$/);
+  await expect(
+    page.getByRole("heading", { level: 1, name: t("shell.pages.processes"), exact: true }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: /Order-to-Cash/ }).click();
+  await expect(page).toHaveURL(/\/r\/main\/process\/o2c$/);
+}
+
+for (const colorScheme of ["light", "dark"] as const) {
+  test(`BpmnView: the Order-to-Cash diagram in a real browser (${colorScheme})`, async ({
+    page,
+  }) => {
+    // The theme preference is "system" by default, so the emulated scheme picks the theme.
+    await page.emulateMedia({ colorScheme });
+    await openJourney(page);
+    const html = page.locator("html");
+    if (colorScheme === "dark") await expect(html).toHaveClass(/(^|\s)dark(\s|$)/);
+    else await expect(html).not.toHaveClass(/(^|\s)dark(\s|$)/);
+
+    const flow = page.getByRole("region", { name: t("explore.journey.flow") });
+    const figure = flow.getByRole("figure", {
+      name: t("explore.journey.bpmnLabel", { name: "Order-to-Cash" }),
+    });
+    // Imported, fitted and decorated: every task has its overlay, the step the journey opens on
+    // (Task_Auftrag, the Medienbruch) is highlighted, and the zoom shows the data lines.
+    for (const [task] of TASKS) await expect(figure.locator(TASK_BUTTON(task))).toBeAttached();
+    await expect(figure.locator(TASK_BUTTON("Task_Auftrag"))).toHaveAttribute(
+      "aria-current",
+      "true",
+    );
+    await expect(figure.locator('.djs-element[data-element-id="Task_Auftrag"]')).toHaveClass(
+      /c4v-bpmn-highlight/,
+    );
+    await expect(figure.locator('[data-lines="data"]').first()).toBeVisible();
+
+    // The screenshot first, before a click or a focus changes the diagram; no pointer over it
+    // (diagram-js outlines a hovered element).
+    await page.mouse.move(0, 0);
+    await expect(figure).toHaveScreenshot(`order-to-cash-${colorScheme}.png`, {
+      animations: "disabled",
+      caret: "hide",
+      maxDiffPixelRatio: 0.002,
+    });
+
+    // The bpmn.io watermark is shown and on top at its centre and near each corner.
+    const watermark = figure.locator(".bjs-powered-by");
+    await expect(watermark).toBeVisible();
+    const mark = await boxOf(watermark);
+    const inset = 2;
+    const points = [
+      [mark.x + mark.width / 2, mark.y + mark.height / 2],
+      [mark.x + inset, mark.y + inset],
+      [mark.x + mark.width - inset, mark.y + inset],
+      [mark.x + inset, mark.y + mark.height - inset],
+      [mark.x + mark.width - inset, mark.y + mark.height - inset],
+    ] as const;
+    const covered = await watermark.evaluate(
+      (node, points) =>
+        points
+          .filter(([x, y]) => {
+            const hit = document.elementFromPoint(x, y);
+            return hit === null || !node.contains(hit);
+          })
+          .map(([x, y]) => {
+            const hit = document.elementFromPoint(x, y);
+            return `${Math.round(x)},${Math.round(y)}: ${hit?.outerHTML.slice(0, 120) ?? "nothing"}`;
+          }),
+      points,
+    );
+    expect(covered, "points of the watermark covered by another element").toEqual([]);
+    expect(within(mark, await boxOf(figure))).toBe(true);
+
+    // Every badge row above a task and its data lines below lie within the task's lane, and on
+    // none of the other cards and labels (the start and end events' names).
+    const labels = await figure
+      .locator('.djs-element[data-element-id$="_label"]')
+      .evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-element-id") ?? ""));
+    expect(labels.length).toBeGreaterThan(0);
+    const cards = new Map<string, Box>();
+    for (const id of [...TASKS.map(([task]) => task), ...labels]) {
+      cards.set(id, await boxOf(figure.locator(SHAPE(id))));
+    }
+    const misplaced: string[] = [];
+    let badges = 0;
+    for (const [task, lane] of TASKS) {
+      const laneBox = await boxOf(figure.locator(SHAPE(lane)));
+      const slot = figure.locator(".c4v-bpmn-slot", { has: page.locator(TASK_BUTTON(task)) });
+      for (const badge of await slot.locator('[data-row], [data-lines="data"]').all()) {
+        badges += 1;
+        const box = await boxOf(badge);
+        const name = `${task} ${await badge.evaluate((node) => node.outerHTML.slice(0, 60))}`;
+        if (!within(box, laneBox)) misplaced.push(`${name}: outside ${lane}`);
+        for (const [other, card] of cards) {
+          if (other !== task && overlap(box, card)) misplaced.push(`${name}: on ${other}`);
+        }
+      }
+    }
+    expect(badges).toBeGreaterThan(TASKS.length);
+    expect(misplaced).toEqual([]);
+
+    // A click on a task (the card in the SVG, through its overlay) selects it: the step details
+    // show it, and the highlight moves there.
+    await figure.locator('.djs-element[data-element-id="Task_Kommissionieren"]').click();
+    await expect(figure.locator(TASK_BUTTON("Task_Kommissionieren"))).toHaveAttribute(
+      "aria-current",
+      "true",
+    );
+    await expect(figure.locator(TASK_BUTTON("Task_Auftrag"))).not.toHaveAttribute("aria-current");
+    await expect(
+      figure.locator('.djs-element[data-element-id="Task_Kommissionieren"]'),
+    ).toHaveClass(/c4v-bpmn-highlight/);
+    const details = page.getByRole("region", { name: t("explore.journey.step.label") });
+    await expect(details).toContainText("Kommissionieren");
+
+    // Tab moves through the tasks in reading order, each with a visible focus ring around its card
+    // inside the diagram. The first is reached with the keyboard too (Shift+Tab out, Tab in).
+    const order = await figure
+      .locator("button[data-bpmn-id]")
+      .evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-bpmn-id")));
+    expect(order).toEqual(TASKS.map(([task]) => task));
+    await figure.locator(TASK_BUTTON(TASKS[0][0])).focus();
+    await page.keyboard.press("Shift+Tab");
+    await expect(figure.locator(TASK_BUTTON(TASKS[0][0]))).not.toBeFocused();
+    const canvas = await boxOf(figure.locator(".djs-container"));
+    for (const [task] of TASKS) {
+      await page.keyboard.press("Tab");
+      const button = figure.locator(TASK_BUTTON(task));
+      await expect(button).toBeFocused();
+      const ring = await button.evaluate((node) => {
+        const style = getComputedStyle(node);
+        return {
+          focusVisible: node.matches(":focus-visible"),
+          style: style.outlineStyle,
+          width: Number.parseFloat(style.outlineWidth),
+          color: style.outlineColor,
+        };
+      });
+      expect(ring.focusVisible, task).toBe(true);
+      expect(ring.style, task).toBe("solid");
+      expect(ring.width, task).toBeGreaterThanOrEqual(2);
+      expect(ring.color, task).not.toMatch(/^(transparent|rgba\(0, 0, 0, 0\))$/);
+      // The ring (2px, 2px off the card) is drawn inside the diagram, not cut at its edge.
+      const box = await boxOf(button);
+      const reach = ring.width + 2;
+      const outline = {
+        x: box.x - reach,
+        y: box.y - reach,
+        width: box.width + 2 * reach,
+        height: box.height + 2 * reach,
+      };
+      expect(within(outline, canvas), `${task}'s ring inside the diagram`).toBe(true);
+    }
+  });
+}

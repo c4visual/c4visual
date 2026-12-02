@@ -1,0 +1,114 @@
+// Physical schemas (spec 1.2), maintained by IT: where the data lives in a system's database.
+// One block per physical schema; the quoted names are the physical names of the schema, its
+// tables and their columns. Keys are id paths: schema:erp_dbo.rechnungskopf.nummer.
+
+schema erp_dbo "dbo" {
+  description "Tabellen der Ausgangsrechnung in der ERP-Datenbank"
+  system erp.db                     // its technology "Microsoft SQL Server" gives the dialect tsql
+  database "ERPDB"
+  landing "BIDW" "raw_erp"          // where the loads into the data warehouse land
+
+  // `holds` says which data a table stores, `maps` which field each column stores (a field path),
+  // `key` marks the table's key columns and `datatype` the physical type.
+  table rechnungskopf "RECHNUNGSKOPF" {
+    holds rechnung
+    column nummer "RECHNUNG_NR" { key  datatype "NVARCHAR(10)"  maps rechnung.nummer }
+    column datum "RECHNUNGSDATUM" { datatype "DATE"  maps rechnung.datum }
+    column kunde "KUNDEN_NR" { datatype "NVARCHAR(10)"  maps rechnung.kunde }
+  }
+  table rechnungsposition "RECHNUNGSPOS" {
+    holds rechnungsposition
+    // The same physical name in another table is no C4V-SRC-008; the line's header key is
+    // written in its canonical form, from the header (rechnung.nummer), so no C4V-SRC-015.
+    column rechnung "RECHNUNG_NR" { key  maps rechnung.nummer }
+    column position "POS_NR" { key  datatype "INT"  maps rechnungsposition.position }
+    column nettowert "NETTO" { datatype "DECIMAL(15,2)"  maps rechnungsposition.nettowert }
+  }
+  // The ERP's copy of the customer: it consumes the CRM's contact data and receives it through the
+  // interface crm_erp_kunde, so the store is no C4V-SRC-001, but a load from it is a copy.
+  table kunde "KUNDE" {
+    holds kunde
+    column nummer "KUNDEN_NR" { key  datatype "NVARCHAR(10)"  maps kunde.nummer }
+    column branche "BRANCHE" { datatype "NCHAR(2)"  maps kunde.branche }
+  }
+  // An org dimension: its single key column is the plant code, the sites' property `code`.
+  table werk "WERK" {
+    holds site
+    column werk "WERK_NR" { key  datatype "NCHAR(4)" }
+    column name "WERK_NAME" { datatype "NVARCHAR(40)" }
+  }
+}
+
+// The ERP's reporting tables in its own database (spec 1.2): a fact table of the invoice lines and
+// its dimensions, keyed the way a data warehouse keys them. `loadsFrom` names the tables a table
+// is loaded from, so UMSATZ is a DWH table (a fact: it holds transaction data) and the dbo tables
+// it loads from stay source tables; the dimensions beside it are DWH tables too. `dbt` names a
+// table's dbt model, `caveat` a pitfall of reading the data. `surrogate` marks a generated key,
+// `references` a physical foreign key to one (on such a column `maps` names the role the key
+// stands for, so DATUM_KEY beside RECHNUNGSDATUM is no C4V-SRC-013), `history` the validity
+// columns and `kind date` the date dimension.
+schema erp_report "report" {
+  description "Berichtstabellen der Ausgangsrechnung in der ERP-Datenbank"
+  system erp.db
+  database "ERPDB"
+  caveat "Nächtlich geladen: Buchungen des laufenden Tages stehen nur in dbo."
+
+  table umsatz "UMSATZ" {
+    holds rechnungsposition
+    loadsFrom erp_dbo.rechnungsposition, erp_dbo.rechnungskopf
+    dbt "fct_umsatz"
+    caveat "Gutschriften sind negative Zeilen."
+    column rechnung "RECHNUNG_NR" { key  maps rechnung.nummer }
+    column position "POS_NR" { key  maps rechnungsposition.position }
+    column kunde_key "KUNDE_KEY" { references erp_report.dim_kunde.kunde_key  maps rechnung.kunde }
+    column datum_key "DATUM_KEY" { references dim_datum.datum_key  maps rechnung.datum }
+    column datum "RECHNUNGSDATUM" { datatype "DATE"  maps rechnung.datum }
+    column nettowert "NETTO" {
+      datatype "DECIMAL(15,2)"
+      maps rechnungsposition.nettowert
+      caveat "In der Belegwährung der Rechnung, nicht umgerechnet."
+    }
+  }
+  // A historized customer dimension: the surrogate names one version, KUNDEN_NR is the business
+  // key (so no C4V-SRC-012). It loads the customer from the ERP's copy, not from the CRM that leads
+  // it (C4V-SRC-003, an info), and from the warehouse system's own table, which no interface brings
+  // to the ERP (C4V-SRC-005), from a system that neither leads nor receives it (C4V-SRC-003) and
+  // without the customer's number (C4V-SRC-004). Both tables have the Branche and neither is the
+  // CRM's, so its lineage cannot be decided (C4V-SRC-016).
+  table dim_kunde "DIM_KUNDE" {
+    holds kunde
+    loadsFrom erp_dbo.kunde, wms_dbo.kunde
+    dbt "dim_kunde"
+    column kunde_key "KUNDE_KEY" { key  surrogate  datatype "INT" }
+    column nummer "KUNDEN_NR" { datatype "NVARCHAR(10)"  maps kunde.nummer }
+    column branche "BRANCHE" { datatype "NCHAR(2)"  maps kunde.branche }
+    column gueltig_ab "GUELTIG_AB" { datatype "DATE"  history from }
+    column gueltig_bis "GUELTIG_BIS" { datatype "DATE"  history to }
+    column aktuell "AKTUELL" { datatype "BIT"  history current }
+  }
+  // The daily revenue per customer and plant, aggregated from the invoice headers: without the
+  // invoice number it keeps fewer key fields than the invoice (C4V-SRC-007).
+  table umsatz_tag "UMSATZ_TAG" {
+    holds rechnung
+    loadsFrom erp_dbo.rechnungskopf
+    column datum "RECHNUNGSDATUM" { key  datatype "DATE"  maps rechnung.datum }
+    column kunde_key "KUNDE_KEY" { key  references dim_kunde.kunde_key  maps rechnung.kunde }
+    column werk "WERK_NR" { key  datatype "NCHAR(4)"  maps rechnung.werk }
+    column nettowert "NETTO" { datatype "DECIMAL(15,2)"  maps rechnung.nettowert }
+  }
+  // The month-end stock with a date key only: a `references` column maps the role of the Stichtag,
+  // never its value, so the KPI Lagerbestand (its time is the Stichtag) finds no date column in
+  // this fact table (C4V-SRC-011).
+  table bestand "BESTAND" {
+    holds lagerbestand
+    column stichtag_key "STICHTAG_KEY" { key  references dim_datum.datum_key  maps lagerbestand.stichtag }
+    column material "MATERIAL_NR" { key  datatype "NVARCHAR(18)"  maps lagerbestand.material }
+    column menge "MENGE" { datatype "DECIMAL(15,3)"  maps lagerbestand.menge }
+  }
+  // The date dimension: its date column is KALENDERDATUM, the dated column beside the surrogate.
+  table dim_datum "DIM_DATUM" {
+    kind date
+    column datum_key "DATUM_KEY" { key  surrogate  datatype "INT" }
+    column datum "KALENDERDATUM" { datatype "DATE" }
+  }
+}

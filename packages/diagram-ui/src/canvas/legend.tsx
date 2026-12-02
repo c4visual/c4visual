@@ -1,0 +1,230 @@
+/// <reference path="./css.d.ts" />
+/**
+ * Legend of the line and card styles a graph uses (`graph.legend`: only values that occur, labels
+ * as i18n keys `views.legend.<facet>.<value>`), then the buckets of a capability heatmap
+ * (`graph.heatmap`, whatever it is coloured by), which explain the tile looks. Each entry pairs a
+ * sample with its text; the change facet of a comparison shows the cards' looks: the `accent-tint`
+ * card ("neu"), the chip "Geändert" ("geändert") and the ghost ("entfernt").
+ */
+import "./view-canvas.css";
+import {
+  type LegendEntry,
+  LINEAGE_LEGEND_WITHOUT_INTERFACE,
+  type ViewHeatmap,
+  type ViewLabel,
+  type ViewPropertyColoring,
+} from "@c4visual/views";
+import { colouredProperty, propertyLegendRows } from "@c4visual/views/export";
+import { memo, type ReactNode } from "react";
+import { SEVERITY_CHIP, SeverityIcon } from "../shared/severity";
+import { type EdgeFacts, edgeArrows, edgeKindStyle, edgeTone } from "./edge-styles";
+import { EdgeSwatch } from "./edges";
+import { bucketKey, type HeatmapTile, heatmapBuckets, TILE_SURFACE, tileOf } from "./heatmap";
+import { KindIcon } from "./icons";
+import { ChangeChip } from "./nodes";
+import {
+  facetColour,
+  PALETTE_CLASSES,
+  type PaletteColour,
+  useValueColours,
+  type ValueColours,
+} from "./palette";
+import { useTranslate } from "./use-translate";
+import { cx, labelText, type Translate } from "./vocabulary";
+
+/** An edge kind's sample: catalog status, no findings, one direction. */
+const PLAIN_EDGE: EdgeFacts = { status: [], bidirectional: false, details: {} };
+
+const CARD = "inline-block h-3.5 w-[22px] shrink-0 rounded";
+
+/** A bucket's legend row before its sample: a colour profile's colour, if any. */
+interface BucketItem {
+  readonly key: string;
+  readonly bucket: HeatmapTile;
+  readonly palette: PaletteColour | undefined;
+}
+
+/** A legend row: its `data-legend` key, sample and label. */
+interface LegendItem {
+  readonly key: string;
+  readonly sample: ReactNode;
+  readonly label: ViewLabel;
+}
+
+/** Card samples per facet value; `undefined` = no sample. */
+const CARD_SWATCH: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  category: {
+    isa4: "border border-border-control bg-surface",
+    isa3: "border border-border-control bg-surface",
+    ot: "border border-card-ot-border bg-surface",
+    external: "border border-card-external-border bg-card-external",
+  },
+  status: { local: "border-[1.5px] border-dashed border-local-border bg-local-bg" },
+  emphasis: {
+    focus: "border-[1.5px] border-emphasis bg-surface",
+    context: "border border-border-control bg-surface-subtle",
+  },
+  change: {
+    added: "border border-border-control bg-accent-tint",
+    removed: "border-[1.5px] border-dashed border-connector bg-track",
+  },
+};
+
+function Swatch({ entry, t }: { readonly entry: LegendEntry; readonly t: Translate }): ReactNode {
+  const { facet, value } = entry;
+  if (facet === "step") {
+    return (
+      <span
+        aria-hidden="true"
+        className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full border border-border-control bg-surface px-1 font-semibold text-text-2 text-xs tabular-nums"
+      >
+        1
+      </span>
+    );
+  }
+  // The lineage diagram's load without an interface: the dashed warning line.
+  if (facet === "edge" && value === LINEAGE_LEGEND_WITHOUT_INTERFACE) {
+    return <EdgeSwatch tone="warning" arrow />;
+  }
+  if (facet === "edge") {
+    const style = edgeKindStyle(value);
+    const arrows = edgeArrows(PLAIN_EDGE, style);
+    return <EdgeSwatch tone={edgeTone(PLAIN_EDGE, style)} arrow={arrows.end || arrows.start} />;
+  }
+  if (facet === "status" && value === "manual") return <EdgeSwatch tone="info" arrow />;
+  if (facet === "kind") return <KindIcon kind={value} className="text-text-3" />;
+  if (facet === "change" && value === "changed") {
+    return (
+      <span className="inline-flex" aria-hidden="true">
+        <ChangeChip change="changed" t={t} />
+      </span>
+    );
+  }
+  if (facet === "severity" && (value === "error" || value === "warning" || value === "info")) {
+    return (
+      <span
+        className={cx(
+          "inline-flex size-[18px] items-center justify-center rounded border",
+          SEVERITY_CHIP[value],
+        )}
+      >
+        <SeverityIcon severity={value} />
+      </span>
+    );
+  }
+  const card = CARD_SWATCH[facet]?.[value];
+  return card ? <span className={cx(CARD, card)} aria-hidden="true" /> : null;
+}
+
+export interface ViewLegendProps {
+  readonly entries: readonly LegendEntry[];
+  /** `graph.heatmap`: its buckets follow the entries, each with its tile look as sample. */
+  readonly heatmap?: ViewHeatmap;
+  readonly propertyColoring?: ViewPropertyColoring;
+  readonly className?: string;
+}
+
+/**
+ * The entries, then the heatmap's buckets in legend order. A property bucket whose value is
+ * coloured (`colours`: Standard's default or the profile's, ADR-0039) shows that palette colour's
+ * tint and border: the landscape's, and the capability map's property colourings. A
+ * system colouring lists the system kinds drawn in their kind's colour, then the systems a profile
+ * colours on their own (`propertyLegendRows`).
+ */
+function legendItems(
+  entries: readonly LegendEntry[],
+  heatmap: ViewHeatmap | undefined,
+  t: Translate,
+  propertyColoring?: ViewPropertyColoring,
+  colours?: ValueColours,
+  heatmapColours?: ValueColours,
+): readonly LegendItem[] {
+  return [
+    ...entries.map((entry) => ({
+      key: `${entry.facet}:${entry.value}`,
+      sample: <Swatch entry={entry} t={t} />,
+      label: entry.label,
+    })),
+    ...[
+      ...heatmapBuckets(heatmap).map(
+        (bucket): BucketItem => ({
+          key: bucketKey(bucket),
+          bucket,
+          palette: facetColour(bucket, heatmapColours),
+        }),
+      ),
+      ...propertyLegendRows(propertyColoring, colours).map((row): BucketItem => {
+        const bucket = tileOf("property", row.facet);
+        return {
+          key:
+            row.kind === undefined
+              ? `landscape:${bucketKey(bucket)}`
+              : `landscape:kind:${row.kind}`,
+          bucket,
+          palette: row.colour,
+        };
+      }),
+    ].map(({ key, bucket, palette }) => {
+      return {
+        key,
+        sample: (
+          <span
+            className={cx(
+              CARD,
+              palette === undefined
+                ? TILE_SURFACE[bucket.look]
+                : cx(
+                    "border border-solid",
+                    PALETTE_CLASSES[palette].border,
+                    PALETTE_CLASSES[palette].fill,
+                  ),
+            )}
+            data-tile={palette === undefined ? bucket.look : undefined}
+            data-palette={palette}
+            aria-hidden="true"
+          />
+        ),
+        label: bucket.label,
+      };
+    }),
+  ];
+}
+
+/** The legend as a wrapping row: title, then one sample and label per entry. */
+export const ViewLegend = memo(function ViewLegend({
+  entries,
+  heatmap,
+  propertyColoring,
+  className,
+}: ViewLegendProps): ReactNode {
+  const t = useTranslate();
+  const colours = useValueColours(propertyColoring?.property, propertyColoring?.buckets);
+  const heatmapColours = useValueColours(
+    colouredProperty(heatmap === undefined ? undefined : { heatmap }),
+  );
+  const items = legendItems(entries, heatmap, t, propertyColoring, colours, heatmapColours);
+  if (items.length === 0) return null;
+  const title = t("canvas.legend.title");
+  return (
+    <section
+      aria-label={title}
+      className={cx(
+        "flex flex-wrap items-center gap-x-5 gap-y-2 font-sans text-[13px] text-text-3",
+        className,
+      )}
+    >
+      <span className="font-semibold text-text">
+        {title}
+        {propertyColoring !== undefined && ` · ${labelText(propertyColoring.label, t)}`}
+      </span>
+      <ul className="contents">
+        {items.map((item) => (
+          <li key={item.key} className="inline-flex items-center gap-2" data-legend={item.key}>
+            {item.sample}
+            {labelText(item.label, t)}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+});

@@ -1,0 +1,364 @@
+# Keep your department current
+
+<p class="lead">For key users: how to keep your department's processes, roles, tools and master data current in C4visual, without code and without help from IT. Every change goes to IT as a proposal.</p>
+
+How to read the views is in [Read the company architecture](read-the-architecture.md). This page
+starts where you change something.
+
+## Open My area
+
+Choose **My area** on the left. The page shows your department:
+
+- at the top its roles, people and sites;
+- on the left **My processes**, **Who uses what**, **Our data** and **KPIs and reports**;
+- on the right **To review** and **My proposals**.
+
+A form you open appears at the top of the right-hand column, beside your department's data;
+**Cancel** closes it. In a narrow window the right-hand column moves below the rest, and the page
+scrolls to the form.
+
+Before you change anything, check three things at the top:
+
+1. The **View mode** is **Key user**. You start in it; in **Management** mode the app hides every
+   entry for changing things, also for you.
+2. If you belong to several departments, the **Department** is the one you maintain. Every form
+   on the page applies to that one department.
+3. The version at the top left is `main` (today's state) or a scenario. A proposal made in a
+   scenario goes to that scenario, not to `main`. A snapshot is read-only: choose `main` again.
+
+**To review** collects your department's findings, such as a Medienbruch (a manual handover
+between systems) in one of your processes, or a tool of your own that IT does not know yet. This
+is where you see first what needs doing.
+
+## How a change becomes a proposal
+
+Every change you make goes to IT as a change proposal. Today's state stays as it is until an
+Expert merges your proposal.
+
+1. While you fill in a form, the **Preview** below it keeps up. Under **Changes** it names what
+   changes, and under **Findings** which findings are **new**, which one **remains** and which are
+   **resolved**.
+2. A change that would add a new error cannot be sent: the preview names the error, and the button
+   reads **Fix the error first**. **No new errors** means all is well.
+3. Under **Proposal**, the **Proposal title** is built from your changes. Change it if you like,
+   and add a **Message to IT (optional)**.
+4. **Send proposal**. The app shows **Proposal sent** with the proposal's number, plus **Another
+   change** and **Open proposal**. The proposal now heads **My proposals**.
+
+My area keeps showing today's state until IT merges the proposal. Your change is not there yet;
+that is correct.
+
+::: info One form at a time
+If you open another form while the first still holds input, the app asks **Discard changes?**:
+**Keep editing** keeps it, **Discard** deletes it. A proposal from a form always changes one
+department only.
+:::
+
+## Record a tool that is missing
+
+Your department works with an Excel list, a program of its own or a customer's portal that the
+architecture does not show yet.
+
+1. Click **Propose change** at the top of the page. Under **What would you like to add?**, **We use
+   a tool that is missing** is already chosen.
+2. **Name**: what your department calls the tool, for example Preisliste Ersatzteile.
+3. **Type**: **Excel list**, **Software** or **Partner portal**.
+4. **Who uses it?**: the role of your department that works with it.
+5. The preview shows the new tool and who uses it. **Send proposal**.
+
+The tool appears as **local (shadow IT)** until IT reviews it: IT promotes it to the catalog or
+maps it to a system that already exists. That is how new tools are meant to start.
+
+### Many tools at once: from a spreadsheet
+
+If your department keeps its tools in a list already, bring the whole list in at once.
+
+1. **Import from spreadsheet** sits at the top of **Landscape** and **Diagnostics**, and in the
+   command palette (<kbd>Ctrl K</kbd>). It opens **Import local tools from a spreadsheet**.
+2. If you look after several departments, choose the **Department** first.
+3. **Choose file**: an `.xlsx` workbook or a `.csv` file whose first row names the columns.
+   - A sheet with `Name`, `ID`, `Category`, `Description` and `External` lists your tools, one row
+     each. German headers such as `Kategorie` and `Beschreibung` work too.
+   - A sheet with `Name`, `Source`, `Target` and, if you like, `ID`, `Bidirectional`, `Protocol`,
+     `Format`, `Trigger`, `Data` and `Description` lists the data flows between them. A flow needs
+     its source and target: a tool of the same file or a system of the architecture, by name or ID.
+   - `Name` is required. For a CSV file choose the **Content**: **Systems** or **Interfaces**.
+4. **Check**. The preview shows every row: **New** for a tool that becomes a local tool of your
+   department, **Unchanged** for one your department has already, **Skipped** with the reason.
+   Other columns, such as `Vendor`, are listed and not read; a master data sheet is not read.
+5. **Save as proposal**.
+
+| The import … | |
+|---|---|
+| Changes only your departments | The rows become tools of the department you chose, never of the catalog or another department. |
+| Only adds | A tool your department has already is not changed, even if a cell differs: the row is skipped and names the column. Change it in its form or ask IT. |
+| Is always a proposal | IT reviews every import before it takes effect. |
+
+## Record a data flow
+
+Data gets from one system to another differently from what the architecture shows, or a
+Medienbruch is listed under **To review**.
+
+1. For a Medienbruch under **To review**, click **Record data flow**: the form **Data flows
+   differently** opens with **From**, **To** and **Data** filled in. Otherwise open **Propose
+   change** and choose **Data flows differently**.
+2. **From** and **To**: the two systems. **Data**: which data flows, for example Angebot.
+3. **How does the data get there?**
+
+   | Choice | When |
+   |---|---|
+   | **automatically** | Through an interface, without anyone doing anything |
+   | **as a file** | The systems exchange a file without anyone handling it, such as an export the other system picks up on its own |
+   | **by hand** | Someone types the data in again, copies it, or exports and imports a file. If a person has to pass the file on, choose this. |
+
+4. **Name** is suggested from the data and the systems; change it if needed. **Send proposal**.
+
+With **automatically** and **as a file** the Medienbruch is **resolved** afterwards. With **by
+hand** it remains: the handover is then documented, and IT sees it as a candidate for automation.
+
+## Correct a description
+
+1. Open **Propose change** and choose **Correct a description**.
+2. **What are you describing?**: your department, a role, a process, a tool of your own, a KPI or
+   a report. Only your department's elements are offered; IT describes the catalog's systems.
+3. **Description** shows the current text. Change it; an empty field removes the description.
+4. **Send proposal**.
+
+## Change roles and the systems they use
+
+**Who uses what** shows your department's roles, how many people each has and which systems each
+role uses.
+
+1. Click **Edit** on **Who uses what**. The form opens at the top of the right-hand column.
+2. Change the number under **People** for a role. Only roles and head counts are recorded, never
+   people's names.
+3. **Add system** opens a list (**Search systems**); choose a system. You remove a system at its
+   entry in the role.
+4. **Add role** creates a role. **Remove role** marks one as **will be removed**; **Undo** brings
+   it back. If the role still works in a process, the app shows **Role still in use**: keep the
+   role or change the process first.
+5. A line at the bottom names the changes and the check's result, such as **No new errors**.
+   **Send proposal**.
+
+Who owns a system is shown read-only: IT records that in the catalog.
+
+## Change which master data you maintain
+
+**Our data** lists under **Master data** the data groups your department enters and keeps current,
+such as Materialstamm · Vertriebsdaten, with the leading system, the status and their fields.
+Under **Transaction data** follows what your process steps write.
+
+1. Click **Change maintenance** on **Our data**.
+2. Clear a checkbox: your department no longer maintains that group. If nobody maintains it
+   afterwards, the app shows **then: no department**.
+3. **Add group** opens the other groups (**Search group**); choose one, and your department
+   maintains it from now on as well.
+4. **Send proposal**.
+
+Only IT changes a group's leading system and its attributes. **To the data ownership matrix** opens
+the overview of every department.
+
+## Create a new process
+
+1. Click **New process** in **My processes**.
+2. Enter a **Name** and a **Short description**.
+3. **How do you describe the flow?**
+   - **Draw a diagram**: the proposal is created with an empty diagram, and **Continue to the
+     diagram** opens the process editor on it ([below](#edit-a-process-in-the-process-editor)).
+   - **List the steps**: enter the steps one after the other (**Add step**) and **Send proposal**.
+     You link systems and data afterwards in the process's journey.
+
+For a department without a process yet, **Processes** offers **New process** beside every
+department you may edit; it opens the same form.
+
+## Edit a process in the process editor
+
+In the process editor you draw the flow as a BPMN diagram and link each task to the system it runs
+in and to the data it reads and writes.
+
+1. Open the process under **Processes** or **My processes** and click **Edit BPMN**. In a task's
+   step details, **Edit link** opens the editor with that task selected. A process with neither a
+   diagram nor steps offers **Create diagram**.
+2. *Draw*: choose **Create task** in the toolbar and place the task, for example on the arrow
+   between two steps. A double-click names it.
+3. *Link*: click a task. On the right under **Link**:
+   - **System**: the system the task runs in. **no IT (by hand)** means it runs without one; a task
+     by hand between two systems (print, sign, type in again) keeps the Medienbruch between them
+     visible. If the tool is missing, **New tool…** creates it as your department's tool (**Add
+     and link**).
+   - **Reads** and **Writes**: with **Add data**, the data the task needs and produces.
+   - The role comes from the lane the task sits in. Click a lane: under **Who works here?** you
+     choose the role.
+4. Every change applies at once. The bar **Unsaved changes** at the top counts along and shows the
+   findings. If it says, for example, **1 not linked**, the arrows beside it jump to the next task
+   without a system.
+5. **Save** opens **Save as proposal** with the **Changes to the diagram**, the **Links** and, if
+   you deleted tasks, the **Links that will be removed**. Enter a **Proposal title** and, if
+   needed, a **Description (optional)**, then **Send proposal**. The app then shows the process as
+   it is in your proposal; the top left shows the proposal's number instead of `main`.
+
+If you leave with unsaved changes, the app asks **Discard changes?**, and so does **Discard** in the
+bar. **Back to the journey** returns to the process.
+
+::: warning If your session ends while you draw
+When the app says **Session ended**, choose **Keep editing**, then **Sign in in a new tab**. Signed
+in there, come back to this tab and save: your changes are still on the page. If you sign in on the
+page itself instead, they are lost.
+:::
+
+A process without a diagram, only a list of steps, is linked in its journey: click a step, **Edit
+link**, choose system, role and data in the form **Link step** and **Send proposal**.
+
+## Upload files
+
+If you write your department's files yourself (`.c4v` and `.bpmn`), you can upload them. Most key
+users do not need this: the forms cover the usual changes.
+
+1. **Upload** sits at the top of **Landscape**, **Diagnostics** and **Review**; in the command
+   palette it is **Upload files**.
+2. **Choose files**: single `.c4v` and `.bpmn` files or a zip archive of the workspace. For single
+   files, enter your department's folder under **Folder in the workspace**, for example
+   `departments/vertrieb`. A zip archive brings its own paths.
+3. **Check** shows the **Files**, the **Changes to the model** and the **Diagnostics**.
+4. Enter a **Proposal title** and, if needed, a **Description (optional)**, then **Send
+   proposal**. **Other files** goes back to the choice.
+
+| An upload … | |
+|---|---|
+| Stays in your departments | You upload only files under `departments/<your department>/`. A file elsewhere, such as under `catalog/`, makes the server refuse the whole upload. |
+| Is text only | Every file must be a UTF-8 text file. Files outside the workspace are listed under **Ignored (outside the workspace)** and not taken over. |
+| Has a size limit | At most 20 MB and 2000 files, unless your administrator set other limits |
+| Adds no new errors | Otherwise it cannot be sent: correct the files and check again. |
+
+## Follow your proposals
+
+**My proposals** shows your latest proposals, each with a status:
+
+| Status | Means |
+|---|---|
+| **In review by IT** | IT has not decided yet |
+| **Changes requested** | IT has a question for you ([Answer a Rückfrage](#answer-a-rückfrage)) |
+| **Accepted** | The change applies now; every view shows it |
+| **Declined** | IT closed it; the reason is on the proposal |
+| **Withdrawn** | You closed it yourself |
+
+Click a proposal: its page shows **What changes**, the **Check result**, the **Conversation** and
+the **History**. **All in review** opens **Review** with every proposal you may read; **Mine** under
+**Selection** shows only your own.
+
+What you can do with your own open proposals:
+
+- **Update**: when `main` has changed since you sent the proposal, a note offers it. It brings the
+  new state into your proposal, and IT reviews it on that state. If both sides changed the same
+  place, it shows **Conflict**: IT resolves that, you need not do anything.
+- **Change proposal** opens My area as it is in your proposal. What you change there goes into the
+  same proposal with **Add to proposal** instead of creating a new one; **New process**, the process
+  editor and the upload work on it the same way.
+- **Edit title** changes the title and the description, for example after a typo. What the proposal
+  changes stays the same.
+- **Withdraw** closes the proposal without merging it. This cannot be undone; for a new version,
+  send a new proposal.
+
+You can change, update, rename and withdraw only your own proposals. A proposal from a department
+interview is amended only by IT; there you reply in the conversation.
+
+## Answer a Rückfrage
+
+When an Expert has a question about your proposal, they mark their comment as a Rückfrage, a
+request for changes.
+
+1. In **My proposals** the proposal then carries **Changes requested** and, below it, who asked. An
+   open Rückfrage stays in the list even when you have sent newer proposals since. If your IT has set
+   up email, you also get a mail; you turn these mails off in the account menu (your initials, top
+   right) under **Notifications**.
+2. Open the proposal. Under the title it says who asked, with two buttons:
+   - **Reply** opens the reply field under the **Conversation**. Write and click **Send**.
+   - **Change proposal**, when the Rückfrage asks for a correction.
+3. Your reply, a change or an update settles the Rückfrage: the status is **In review by IT**
+   again.
+
+You can comment in the **Conversation** at any time: write the text, choose **The whole proposal**
+or a changed element under **Refers to**, then **Comment**. **Edit** and **Delete** change or
+remove your own comments. A closed proposal takes no more comments.
+
+## Propose a KPI or a report
+
+**KPIs and reports** in **My area** lists your department's KPIs and reports; each name opens its
+page, and **Go to the KPIs** opens the KPI list for your department. Every KPI and report belongs to
+one department; a KPI the whole company reads sits with Controlling or the management.
+
+1. Click **Propose a KPI** or **Propose a report** on **KPIs and reports**, or choose that form
+   under **Propose change**.
+2. For a KPI, **Name** is the only field you must fill in. Add the **Definition** (what the number
+   measures and how it is calculated), the **Unit**, the **Direction**, the **Target** and, one
+   entry per line, **Other names**, **Caveats** and **Example questions**.
+3. For a report: **Name**, the **Tool** it is built in (an IT system or a tool of your own, such as
+   an Excel list), **KPIs** (**Add a KPI**: KPIs of any department), **Recipients** (**Add a
+   recipient**: roles, external actors, departments) and the **Rhythm**, such as monthly, 3rd
+   working day.
+4. The preview shows what changes and the findings, such as a KPI without a definition. **Send
+   proposal**.
+
+::: tip What makes a KPI useful from the first day
+- *One agreed definition*, the way management reads the number: what counts, what does not (credit
+  notes, intercompany sales) and over which period. A KPI without a definition is a finding.
+- *The other names.* If people also say Umsatz for your Nettoumsatz, enter Umsatz under **Other
+  names**: the search finds the KPI by it, and a second KPI of that name in another department
+  shows as a finding, so the two can agree on one.
+- *A report on a tool of your own is fine.* A report built in an Excel list is recorded as such;
+  that is a fact, not a fault.
+:::
+
+To correct the definition of an existing KPI or the description of a report, use [Correct a
+description](#correct-a-description). For anything else, such as a KPI's target, write to IT in the
+**Conversation** of a proposal.
+
+For many KPIs at once, download the KPI handbook with **Download the KPI handbook (.xlsx)** at the
+top of **KPIs**, fill in one row per KPI and give the file to IT. An Expert imports it.
+
+## Propose and describe fields
+
+**Our data** lists the master data groups your department maintains and the transaction data its
+process steps write, each with its fields. For this data you propose new fields and describe
+existing ones. IT keeps the type, the key, the references and the leading system; the form only
+shows them.
+
+1. Click **Propose a field** or **Describe a field** on **Our data** or under **Fields** on the
+   data's page, or choose **Propose / describe a field** under **Propose change**.
+2. Under **Data**, choose the group or the transaction data.
+3. For a new field, **Name** is the only field you must fill in. Add the **Meaning**, the
+   **Values** (one per line, such as `MB = Mechanical engineering`, or the code alone), **Other
+   names** and **Caveats**.
+4. For an existing field, choose **Describe an existing field** and the **Field**. Its meaning,
+   values, other names and caveats are already in the form; change what is wrong. A value you empty
+   is removed.
+5. **Send proposal**.
+
+Add a field where a KPI, a report or an interface needs it, not for every column of a system. If a
+group still shows only its attributes, an Expert turns them into fields first; you then describe
+them.
+
+## What IT takes care of
+
+Some things key users deliberately do not change themselves; IT does:
+
+- the catalog's systems, interfaces and master data, the leading system of a data group, a field's
+  type, key and references, and who owns a system;
+- the fields of data your department neither maintains nor writes;
+- how a KPI is computed from data (the field it adds up, its date, its breakdown, filter or
+  formula). Describe it in the **Definition**; an Expert links the KPI to the data, and its page then
+  shows **Where does the number come from?**;
+- importing the KPI handbook and field lists from a spreadsheet;
+- whether a tool of your own goes into the catalog or is mapped to an existing system;
+- conflicts between a proposal and the new state of `main`;
+- merging and declining proposals.
+
+If you miss one of these, write it as a **Message to IT (optional)** on a proposal or as a comment in
+the **Conversation**.
+
+## Where next
+
+- [The department interview](interview.md): describe your department in a conversation instead of
+  forms.
+- [KPIs and where the numbers come from](kpis.md): how your KPIs appear once IT has linked them.
+- [Review and decide](review-and-decide.md): what IT does with your proposal.

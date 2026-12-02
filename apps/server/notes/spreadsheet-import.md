@@ -1,0 +1,178 @@
+# Spreadsheet import ([ADR-0032](../../../docs/adr/0032-spreadsheet-import.md))
+
+An Expert's `.xlsx`, `.xls`, `.ods` or `.csv` becomes edit operations (`importRows` of `@c4visual/import`),
+planned like a form's (`write/imports.ts`, `routes/imports.ts`). The planning loop (`planImport`
+of `@c4visual/import`, a refused row skipped as `planner_failed` and the rest planned again) is the
+one `c4visual import` runs on a local folder too; `write/imports.ts` passes the compile
+pool's `applyOperations` and answers the package's `ImportError` as the `ApiProblem` of the same
+code and details. Every request sends the file again and is read
+with `readImportFile` (above); the server keeps nothing between preview and submit.
+
+- **An empty install** (ADR-0032 update 2026-11-14): on a `main` without a commit
+  `previewImport` and `commitImport` plan the file as the first commit (`headOrStart`,
+  `planFirstImport` in `write/imports.ts`). The rows are matched against and planned on the
+  engine's `starterWorkspace` (`c4visual.json` with the language of the file's headers,
+  `workbookLocale`; the company named `config.branding.name`, the `companyName` dependency, else
+  `import.template.starter.company`), the plan's changes hold the starter files with the rows'
+  files over them. Its `planHash` is recomputed with the engine's canonical `planHashOf` over
+  that complete change set: both the company and manifest are part of what the user confirms,
+  even when the rows change neither. A locale-changed file cannot reuse the earlier hash
+  (`test/import-empty-main.test.ts`; confirmed red before the fix). The findings
+  and the gate compare with the empty tree (`compileFiles` of no files: C4V-FILE-005 alone). The preview's `baseCommit` (and its plan's) is `null`, its
+  first note `new_workspace`; the commit writes with `expectedParent: null`. `proposeImport`,
+  a scenario and a department's import still need a commit (`ref_not_found`).
+  `importTemplateOf` answers the template of an empty catalog for a missing `main`.
+  `test/import-empty-main.test.ts` runs the template, the preview, the first commit and the
+  re-import on a repository without a commit.
+
+- **Who** (`requireImporter`): role `expert` (admins too) over REST; any other role, a grant-only
+  principal and the `mcp`, `git` and `interview` transports are 403 `forbidden` (`role`,
+  `transport`) in the service as well as at the route (not `grantAware`). Targets `main` and
+  `scenario/*` (`ImportTargetParams`); token scopes `read` (preview), `commit`, `propose`.
+- **Content sheets** (`contentSheets`): a workbook's visible sheets in tab order; a sheet's kind
+  is the one whose columns its header row names most among the kinds whose required columns it
+  names (`detectKind`: systems `name`; interfaces `name`, `source`, `target`; Stammdaten its
+  "Stammdaten" column); the first sheet per kind is read, a second one (`duplicate_kind`), one
+  without known headers (the template's "Anleitung", `no_known_headers`) and `hiddenSheets`
+  (`hidden`) are `ignored_sheet` infos; a content sheet over the row limit is `too_many_rows`
+  (`requireRowLimit`), another one only ignored. No content sheet: `invalid_import`
+  `no_known_headers`. A CSV's one sheet is of the chosen `content` kind (refused when its header
+  names none of that kind's columns) or of its headers' kind. Applied order: systems, Stammdaten,
+  interfaces, rows in file order.
+- **Headers** (`columns.ts`): `import.column.<kind>.<column>` in de and en (the labels the
+  template writes) and the field name or DSL keyword (`masterData`, `maintainedBy`, …), compared
+  lowercased without whitespace; the first header of a column counts, a repeated one is
+  `unknown_column`. A property column is `<Eigenschaft|Property|properties>: <key>` and plans
+  `setProperty`. A missing required column is `missing_required` on every row, named by its
+  label in the language most headers use.
+- **Cells** (`values.ts`): texts trimmed; an empty cell leaves the value. Lists (`sites`, `tags`,
+  `carries`, "Pflege") split at `,`, `;` and line breaks; an item in double quotes is one item as
+  written, `""` inside is one quote (`listItems`, ADR-0032 update 2026-11-14). Yes/no:
+  `ja`/`nein`, `yes`/`no`,
+  `true`/`false` (Excel's `TRUE`/`FALSE`), `x`, `1`/`0`, `wahr`/`falsch`, `-`. `category`,
+  `protocol`, `format`: a known value by id or by its de/en label from `enums`
+  (case-insensitive), else any DSL value. `trigger`: a kind by id or label, a schedule as
+  `schedule: <text>` (or `Zeitgesteuert: <text>`). Matrix cells: L, `führend`, `leading`; C, K,
+  `Konsument`, `consumer`. **Formula guard** (`guardFormula` / `unguardFormula`): `cellValue`
+  drops one apostrophe before a leading `=`, `+`, `-` or `@` (after any apostrophes), for every
+  format, so the template's guarded `.csv` cells, and a workbook Excel saved from that CSV (it
+  keeps the apostrophe visible), read as the model's value. **Dates:** the reader ignores styles (ADR-0032), so a cell Excel
+  formats as a date arrives as its serial number (`46338`) and a property column stores that
+  text; no vocabulary field is a date. Acceptable: the import guide
+  tells users to enter dates as text (`2026-11-12`), and the template writes
+  property values as strings, so they round-trip. No `numFmt` lookup: it would read `styles.xml`,
+  against ADR-0032's "styles are ignored".
+- **Matching** (`BaseReader.match`): an ID cell (a DSL identifier, else `invalid_id`) matches the
+  key of its namespace (another kind there: `wrong_kind`; unknown: a new element with that ID,
+  with the `same_name` info when another catalog element has its name); else the normalized name
+  (NFC, trimmed, inner whitespace one space, lowercased) among the namespace's top-level catalog
+  elements and the planned rows' new ones (one of the kind matches, one of another kind is
+  `wrong_kind`, several are `ambiguous_name`, none: new, its ID from `suggestId` of
+  `@c4visual/model` (compiler-free: the server bundle carries no grammar) with the planner's
+  taken ids, so later rows can reference it). `local` elements and what departments declare are
+  never matched; a name equal to a `local` element is
+  the `local_name` info. A second row of an element is `duplicate_row` (per group in the matrix).
+  References (`owner`, `sites`, "Pflege", source, target, middleware, `carries`, the matrix's
+  system columns) resolve by ID path, then normalized name, among the position's kinds (spec §16)
+  in the model and the planned rows (`unknown_reference`, `ambiguous_name`, `wrong_kind`). A
+  Stammdaten header that names no system is a system column only when its cells are all L or C
+  (then each marked row is `unknown_reference`), else `unknown_column`.
+- **Rows → operations:** a new system `addSystem`, interface `addInterface`, object
+  `addMasterData` (once, on its first planned row), group `addMasterDataGroup` (the row's one L,
+  its Cs, "Pflege", "Attribute"), then `setProperty` per property; an existing element `setElementField` per
+  changed scalar (the name only with an ID: a name-matched row keeps the name), the union for a
+  list (only when it gains an item, shown old → new), `setProperty` per changed property. An
+  existing group gains its new Cs (`setElementField consumers` with the union) and its new
+  "Pflege" departments (`setMaintainedBy` `maintains: true`) and its new attributes
+  (`setElementField attributes` with the union, ADR-0032 update 2026-11-14; also on the
+  object row after named groups, beside its consumers); an L on its leader plans nothing,
+  on another system is `leading_changed`. A row with markers, and every new group, has exactly
+  one L (`leading_count`); an object's implicit group next to named groups is `mixed_groups`; a
+  later row of an object that fills an object field differently is `invalid_value` (`other`). An
+  existing interface's source, target and direction never change (`endpoint_changed`). A
+  Stammdaten row of transaction data (ADR-0032 update 2026-11-14: "Art" `Bewegungsdaten`,
+  or matched to existing transaction data; the kind follows the matched element, another "Art" is
+  `wrong_kind`) has its origin as L: new `addTransactionData`, an existing one without an origin
+  `setOrigin`, another origin `origin_changed`, two Ls `leading_count`, a C or a Stammdaten field
+  cell `invalid_value`, an L on a container or asset `wrong_kind`. The template writes the
+  catalog's transaction data after the master data rows. **The list form** (ADR-0032
+  update 2026-11-14): the Stammdaten columns `leading` ("Führendes System" / "Leading system")
+  and `consumers` ("Konsumenten" / "Consumers") of `LIST_FORM_COLUMNS` (columns.ts: read, not
+  written by the template; `readColumns` is both) are list cells of references (position
+  `consumer`) that `#markers` adds to the row's matrix Ls and Cs, each item as one marked system
+  column headed by the list's header (an item a matrix column already marks the same way counts
+  once), so a list row plans the matrix row's operations and issues (the column named is the
+  list's; a marker's `label` is the header or the item as typed, the value of an origin's
+  `wrong_kind`); the shapes mix in one sheet. A system marked both L and C in a row (only the
+  list can) is `invalid_value` at the later mark, skipping the row. Nothing
+  is ever deleted, cleared or renamed. Every operation also passes `EditOperationSchema` (else
+  `invalid_value` or `too_long` on its field's column) and clears no value
+  (`clearsCatalogValue`, `null` or an empty list, else `invalid_value` on the identity
+  column).
+- **`planImport`:** the rows on the head's cached compile, then `ModelService.applyOperations`
+  (the compile pool). A refused operation (`RefusedOperation`) makes its row `planner_failed`
+  (`op`, `reason`, the failure's params) and the rows are read and planned again without it
+  (rows that referenced it become `unknown_reference`), until a plan succeeds; unticked rows
+  (`excludedRows`) are skipped the same way. No plan for 0 operations or more than
+  `IMPORT_LIMITS.maxOperations` (500): the preview then only counts them (planning thousands
+  of operations would hold a compile worker for minutes).
+- **`previewImport`:** the rows and the plan's `EditPreview` (`editPreviewOf`), authorized as a
+  `propose` onto the ref (ADR-0026 exception included), without the token scope (the route's is
+  `read`). **`commitImport`:** per attempt the re-plan on the current head, the limit (413
+  `payload_too_large`, `ImportOperationLimitDetails`), something to change (`invalid_changes`
+  `no-changes`, also for a re-import of the same file), the change-set limits, the `planHash`
+  (409 `ref_changed` with `ImportChangedDetails { preview }`), `authorizeChange` `commit`, the
+  gate (no override), one commit with `C4visual-Origin: import` (message `Import to <ref>: <file>
+  (<n> operations)` and a line per summary) through `ModelService.commitFiles` (audit origin
+  `import`); a lost compare-and-swap re-plans, `EDIT_COMMIT_ATTEMPTS` times.
+  **`proposeImport`:** `targetHeadFor(ref, base)`, the re-plan there (no `planHash`), the same
+  checks with `propose`, `ProposalService.create` with the origin `import`, the plan's compile as
+  `staged` and the operations and summaries stored (`proposal_operations`). Migration
+  `0026_import_origin` adds `import` to the origin checks of `audit_events` and `proposals`.
+- **Body limit:** the base64 of a file at `C4V_UPLOAD_MAX_MB` plus 1 MiB; the reader refuses a
+  larger file with 413 `payload_too_large` (`PayloadTooLargeDetails`).
+- **Speed:** 500 operations (250 systems and 250 interfaces) take about 3 s per request on an
+  idle machine (`test/import-limit.test.ts`: preview and commit in one test, under the example
+  upload's timeout). Each operation relinks the file it grew; the `dsl` planners' declaration
+  lookups are cached per syntax tree.
+- **Template** (`importTemplate` of `@c4visual/import`, route `importTemplate` in `routes/imports.ts`,
+  `importTemplateOf` in `write/imports.ts`: every viewer-up reading role over REST,
+  token scope `read`, no grant-only access; `authorizeChange(read)`, then `ModelService.getCompiled` of
+  any ref or commit, 404 `ref_not_found`): the catalog (no department's declarations) in source
+  order, headers `import.column.*` and sheet names `import.sheet.*` in the query's `locale`. An
+  `.xlsx` (`writeXlsx`: inline strings, header row bold and frozen, no other styles, fixed zip
+  times, so the same model gives the same bytes) with "Systeme", "Schnittstellen", "Stammdaten",
+  "Fähigkeiten" (`starter=capabilities` answers the starter capability map alone) and
+  "Anleitung" (`import.template.guide`: per column its content and allowed values, the model's
+  departments and sites, the known categories, protocols, formats and triggers; its header names
+  no content column, so the import ignores it), or the `.csv` of one kind (`writeCsv`). Every
+  cell is what `importRows` reads as the model's value, so a re-import plans 0 operations:
+  references by ID path (`erp.pps`), lists joined with `, ` by `listCell` (an item that holds
+  `,`, `;` or a line break, starts with `"` or has outer spaces in double quotes; a row
+  whose list holds a line-break item still reads as `invalid_value`), yes/no as the locale's
+  "ja"/"yes"
+  only when true, a system's level only when it differs from `defaultSystemLevel` of its
+  category, a trigger as `triggerText` (`schedule: <text>`), `Eigenschaft: <key>` columns for
+  every property key of the sheet (sorted). The matrix: one row per object without groups (its
+  implicit group), else one row per group plus, after them, an object row holding only the
+  object's own consumers, attributes and properties when it has any; the "Attribute" column holds
+  each row's list joined with `, ` by `listCell`; one column per catalog system, then per
+  other element a group leads or consumes (modules, assets), headed by its ID path, or by its name
+  when the ID would read as a field column (a system `pflege`) and the name names it alone; the
+  markers `L` and `C`. The `.csv` guards every cell starting like a formula with an apostrophe;
+  the `.xlsx` writes inline strings (never formulas) and adds one only before an apostrophe-led
+  formula start, so `cellValue`'s drop leaves it. Excel turns a date-like text (`2028-12-31`) of
+  an opened `.csv` into a date (a workbook saved from it holds the serial number); the `.xlsx`
+  keeps it text. Answered with the format's `Content-Type`, `Content-Disposition: attachment`
+  (`c4visual-vorlage-<ref>.xlsx`, `c4visual-vorlage-<kind>-<ref>.csv`, the ref's `/` as `-`)
+  and `Cache-Control: private, no-store`.
+- Tests: `test/import-rows.test.ts` (headers, matching, semantics, issues, the matrix, the list
+  form; no git),
+  `test/import-routes.test.ts` (real git: commit with origin and audit, re-import, the gate, 409,
+  the limit, a proposal, access), `test/import-limit.test.ts` (500 operations),
+  `test/import-template.test.ts` (the golden example's and `import-template-model.ts`'s template
+  re-import with 0 operations in de and en, the formula guard, the Excel and LibreOffice
+  fixtures, the writers, the route), `test/import-sample.test.ts` (the demo company's samples in
+  `examples/demo-company-layer/import/` on the demo's `main` and `scenario/soll-2027`: each
+  row's action as their README lists it, the skipped rows' issues, the plan's findings, a re-import
+  of the `.xlsx` and the `.csv` with 0 operations, the CSV's `;` and Windows-1252; no git).

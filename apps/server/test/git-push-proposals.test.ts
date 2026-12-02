@@ -1,0 +1,816 @@
+// Pushes to proposal branches (ADR-0023, ADR-0024): real `git push`es against a listening
+// server. A new `proposal/<slug>` registers a proposal through ProposalService in post-receive;
+// later pushes add commits or, forced, restart the review; closed proposals, deletes and numbered
+// branches refuse; the `target=` push option names a scenario, `title=` and `description=` a new
+// proposal's texts; scope and base follow the merge
+// base with the target; there is no gate, the merge refuses errors (also behind a forged
+// `C4visual-Renamed-Key` trailer). The push lock: at the end. Every test copies one
+// repository seeded per file; the app's proposals are written without the service.
+import { setTimeout as delay } from "node:timers/promises";
+import type { CompileErrorsDetails } from "@c4visual/api-contract";
+import { renamedKeysProblem } from "@c4visual/model";
+import { describe, expect, test, vi } from "vitest";
+import { loadAuthContext } from "../src/auth/grants.ts";
+import { type Principal, principalFromAuth, type Transport } from "../src/auth/permissions.ts";
+import type { Role } from "../src/auth/roles.ts";
+import { ApiProblem } from "../src/errors.ts";
+import { pushTarget, pushTexts } from "../src/git/push-policy.ts";
+import { updateProposal } from "../src/proposals/store.ts";
+import { client } from "./git-client.ts";
+import {
+  AUTHOR,
+  BROKEN_MASTERDATA,
+  CRM,
+  expectRefused,
+  MASTERDATA,
+  PUSH_TIMEOUT,
+  type Pushing,
+  pushing,
+  remoteLines,
+  SYSTEMS,
+  useSeededBase,
+} from "./git-push-fixtures.ts";
+import { seedProposal, writeCommit } from "./git-seed.ts";
+import { sessionFor, type TestServer, userWith, useTestServer } from "./helpers.ts";
+
+const startServer = useTestServer({ warm: true, compiles: true });
+// Every test copies it: `main` holds BASE.
+const seededBase = useSeededBase({ answerRepeats: true });
+
+const VERTRIEB = 'department vertrieb "Vertrieb" {\n}\n';
+const EINKAUF = 'department einkauf "Einkauf" {\n}\n';
+const ACCEPTED = "C4visual accepted the push.";
+
+/** The principal of user `userId` over `transport`, with every scope (a session's). */
+async function principalOf(
+  server: TestServer,
+  userId: string,
+  transport: Transport = "rest",
+): Promise<Principal> {
+  return principalFromAuth(await loadAuthContext(server.db, userId, "session"), transport);
+}
+
+/** A new user with `grants` and their principal over REST. */
+async function person(
+  server: TestServer,
+  grants: ReadonlyArray<{ role: Role; department?: string }>,
+): Promise<Principal> {
+  return principalOf(server, await userWith(server, grants));
+}
+
+/**
+ * Proposal #1 of the token's Expert on `proposal/1` with `files` (default: the Vertrieb file), as
+ * a push registers it but without one: one git process (`seedProposal`). Returns its
+ * head.
+ */
+function seedPushed(
+  p: Pushing,
+  files: Readonly<Record<string, string>> = { "departments/vertrieb/vertrieb.c4v": VERTRIEB },
+): Promise<string> {
+  return seedProposal(p.server, {
+    number: 1,
+    base: p.main,
+    files,
+    createdBy: p.userId,
+    title: "Vertrieb",
+    origin: "git",
+    author: AUTHOR,
+  });
+}
+
+/** Checks out `branch` of the server's repository in the clone (from its folder, no HTTP). */
+async function checkout(p: Pushing, branch: string): Promise<void> {
+  await client(p.work, ["fetch", "--quiet", p.server.repoPath, branch]);
+  await client(p.work, ["checkout", "--quiet", "--detach", "FETCH_HEAD"]);
+}
+
+describe("a push registers and updates a proposal", () => {
+  test(
+    "a new proposal/<slug> registers proposal #1 against main and prints its review link",
+    async () => {
+      const p = await pushing(startServer, { seeded: seededBase });
+      try {
+        const pushed = await p.commit(
+          { "departments/vertrieb/vertrieb.c4v": VERTRIEB },
+          "Vertrieb anlegen\n\nDie Abteilung fehlte noch.",
+        );
+        const run = await p.push(["HEAD:refs/heads/proposal/vertrieb"]);
+        expect(run.code, run.stderr).toBe(0);
+        expect(remoteLines(run.stderr)).toEqual([
+          ACCEPTED,
+          "proposal/vertrieb: proposal #1 created for main; changed files: 1",
+          "  Open in C4visual: http://localhost:3000/r/main/review/proposals/1",
+        ]);
+        expect(await p.repository.resolve("refs/heads/proposal/vertrieb")).toBe(pushed);
+        expect(await p.repository.resolve("refs/heads/main")).toBe(p.main);
+
+        const detail = await p.server.app.proposals.get(1);
+        expect(detail).toMatchObject({
+          number: 1,
+          ref: "proposal/vertrieb",
+          // One commit on its merge base: its subject and body.
+          title: "Vertrieb anlegen",
+          description: "Die Abteilung fehlte noch.",
+          status: "open",
+          origin: "git",
+          target: "main",
+          departments: ["org:vertrieb"],
+          touchesCatalog: false,
+          head: pushed,
+          base: p.main,
+          stale: false,
+          createdBy: { id: p.userId },
+        });
+        expect(detail?.events).toEqual([
+          expect.objectContaining({
+            type: "created",
+            commit: pushed,
+            by: { id: p.userId, displayName: null },
+          }),
+        ]);
+        // The ref switcher labels the branch.
+        expect((await p.server.app.proposals.refLabels()).get("proposal/vertrieb")).toEqual({
+          number: 1,
+          title: "Vertrieb anlegen",
+        });
+        expect(p.events).toEqual([
+          {
+            type: "ref-update",
+            actor: { userId: p.userId, tokenId: p.tokenId, transport: "git" },
+            origin: "git",
+            ref: "proposal/vertrieb",
+            old: null,
+            new: pushed,
+            paths: ["departments/vertrieb/vertrieb.c4v"],
+          },
+        ]);
+      } finally {
+        await p.cleanup();
+      }
+    },
+    PUSH_TIMEOUT,
+  );
+
+  test(
+    "an Expert adds commits to a KeyUser's app proposal; the Rückfrage stays",
+    async () => {
+      const p = await pushing(startServer, { seeded: seededBase });
+      try {
+        const keyuser = await person(p.server, [{ role: "keyuser", department: "einkauf" }]);
+        // The KeyUser's upload proposal #1, written without the service.
+        const created = {
+          head: await seedProposal(p.server, {
+            number: 1,
+            base: p.main,
+            files: { "departments/einkauf/einkauf.c4v": EINKAUF },
+            createdBy: keyuser.userId,
+            title: "Einkauf",
+            origin: "upload",
+            author: AUTHOR,
+          }),
+        };
+        await updateProposal(p.server.db, 1, { reviewState: "changes_requested" });
+        await checkout(p, "proposal/1");
+
+        // A fast-forward: commits added. The Expert is no creator, so the Rückfrage stays.
+        const added = await p.commit({ "departments/vertrieb/vertrieb.c4v": VERTRIEB }, "Vertrieb");
+        const commit = await p.push(["HEAD:refs/heads/proposal/1"]);
+        expect(commit.code, commit.stderr).toBe(0);
+        expect(remoteLines(commit.stderr)).toEqual([
+          ACCEPTED,
+          "proposal/1: proposal #1 updated; changed files: 2",
+          "  Open in C4visual: http://localhost:3000/r/main/review/proposals/1",
+        ]);
+        const afterCommit = await p.server.app.proposals.get(1);
+        expect(afterCommit).toMatchObject({
+          head: added,
+          origin: "upload",
+          departments: ["org:einkauf", "org:vertrieb"],
+          reviewState: "changes_requested",
+        });
+        expect(afterCommit?.events.at(-1)).toMatchObject({
+          type: "committed",
+          commit: added,
+          origin: "git",
+          by: { id: p.userId },
+        });
+
+        expect(p.events).toMatchObject([
+          { type: "ref-update", origin: "git", ref: "proposal/1", old: created.head, new: added },
+        ]);
+      } finally {
+        await p.cleanup();
+      }
+    },
+    PUSH_TIMEOUT,
+  );
+
+  test(
+    "an Expert's force push to a KeyUser's app proposal restarts its review and ends the Rückfrage",
+    async () => {
+      const p = await pushing(startServer, { seeded: seededBase });
+      try {
+        const keyuser = await person(p.server, [{ role: "keyuser", department: "einkauf" }]);
+        // The KeyUser's upload proposal #1 (two files), written without the service.
+        const head = await seedProposal(p.server, {
+          number: 1,
+          base: p.main,
+          files: {
+            "departments/einkauf/einkauf.c4v": EINKAUF,
+            "departments/vertrieb/vertrieb.c4v": VERTRIEB,
+          },
+          createdBy: keyuser.userId,
+          title: "Einkauf",
+          origin: "upload",
+          author: AUTHOR,
+        });
+        await updateProposal(p.server.db, 1, { reviewState: "changes_requested" });
+        await checkout(p, "proposal/1");
+
+        // The commit amended: not a fast-forward.
+        await client(p.work, ["commit", "--quiet", "--amend", "-m", "Einkauf, neu"]);
+        const amended = await client(p.work, ["rev-parse", "HEAD"]);
+        const forced = await p.push(["+HEAD:refs/heads/proposal/1"]);
+        expect(forced.code, forced.stderr).toBe(0);
+        expect(remoteLines(forced.stderr)).toEqual([
+          ACCEPTED,
+          "proposal/1: proposal #1 replaced by a force push, its review starts again; changed files: 2",
+          "  Open in C4visual: http://localhost:3000/r/main/review/proposals/1",
+        ]);
+        expect(await p.repository.resolve("refs/heads/proposal/1")).toBe(amended);
+        const afterForce = await p.server.app.proposals.get(1);
+        expect(afterForce?.head).toBe(amended);
+        expect(afterForce?.reviewState).toBeUndefined();
+        expect(afterForce?.events.at(-1)).toMatchObject({
+          type: "review_restarted",
+          from: head,
+          to: amended,
+        });
+        expect(p.events).toMatchObject([
+          { type: "ref-update", origin: "git", ref: "proposal/1", old: head, new: amended },
+        ]);
+      } finally {
+        await p.cleanup();
+      }
+    },
+    PUSH_TIMEOUT,
+  );
+
+  test(
+    "the scope counts what changed since the merge base: a head that merged main is not stale",
+    async () => {
+      const p = await pushing(startServer, { seeded: seededBase });
+      try {
+        // A pushed proposal of the Einkauf file, seeded (one push less).
+        const first = await seedPushed(p, { "departments/einkauf/einkauf.c4v": EINKAUF });
+        await checkout(p, "proposal/1");
+
+        // main moves on in the catalog; the branch merges it in.
+        const moved = await writeCommit(p.server.repoPath, {
+          ref: "main",
+          parent: p.main,
+          files: { "catalog/systems.c4v": `${SYSTEMS}${CRM}` },
+          author: AUTHOR,
+          message: "CRM",
+        });
+        expect((await p.server.app.proposals.get(1))?.stale).toBe(true);
+        await client(p.work, ["fetch", "--quiet", p.server.repoPath, "main"]);
+        await client(p.work, ["merge", "--quiet", "--no-edit", "FETCH_HEAD"]);
+        const merged = await client(p.work, ["rev-parse", "HEAD"]);
+
+        const run = await p.push(["HEAD:refs/heads/proposal/1"]);
+        expect(run.code, run.stderr).toBe(0);
+        // The catalog change came from main: not the proposal's.
+        expect(remoteLines(run.stderr)[1]).toBe(
+          "proposal/1: proposal #1 updated; changed files: 1",
+        );
+        expect(await p.server.app.proposals.get(1)).toMatchObject({
+          head: merged,
+          base: moved,
+          stale: false,
+          departments: ["org:einkauf"],
+          touchesCatalog: false,
+        });
+        // The audit names what the push changed on the branch.
+        expect(p.events.at(-1)).toMatchObject({
+          ref: "proposal/1",
+          old: first,
+          new: merged,
+          paths: ["catalog/systems.c4v"],
+        });
+      } finally {
+        await p.cleanup();
+      }
+    },
+    PUSH_TIMEOUT,
+  );
+
+  test(
+    "no gate: a proposal with a new error lands from a [read, propose] token; its merge refuses",
+    async () => {
+      const p = await pushing(startServer, { scopes: ["read", "propose"], seeded: seededBase });
+      try {
+        const pushed = await p.commit({ "catalog/masterdata.c4v": BROKEN_MASTERDATA }, "Einkauf");
+        const run = await p.push(["HEAD:refs/heads/proposal/kaputt"]);
+        expect(run.code, run.stderr).toBe(0);
+        expect(remoteLines(run.stderr)[1]).toBe(
+          "proposal/kaputt: proposal #1 created for main; changed files: 1",
+        );
+        expect(await p.server.app.proposals.get(1)).toMatchObject({
+          head: pushed,
+          touchesCatalog: true,
+        });
+
+        const expert = await principalOf(p.server, p.userId);
+        const error = await p.server.app.proposals
+          .merge({
+            principal: expert,
+            transport: "rest",
+            author: AUTHOR,
+            number: 1,
+            expectedHead: pushed,
+            expectedTargetHead: p.main,
+          })
+          .catch((caught: unknown) => caught);
+        expect(error).toBeInstanceOf(ApiProblem);
+        expect((error as ApiProblem).code).toBe("compile_errors");
+        expect(
+          ((error as ApiProblem).details as CompileErrorsDetails).introduced.map(
+            ({ code }) => code,
+          ),
+        ).toEqual(["C4V-MD-002"]);
+        expect(await p.repository.resolve("refs/heads/main")).toBe(p.main);
+      } finally {
+        await p.cleanup();
+      }
+    },
+    PUSH_TIMEOUT,
+  );
+
+  test(
+    "a forged C4visual-Renamed-Key trailer hides no error: review and merge still refuse",
+    async () => {
+      const p = await pushing(startServer, { seeded: seededBase });
+      try {
+        // `dispo` loses its second leading system (its inherited C4V-MD-002 is fixed), a new group
+        // `einkauf` gets two (a new C4V-MD-002). Nothing is renamed, yet the commit claims
+        // `dispo -> einkauf`: mapped, the base's finding would look like the new group's.
+        const forged = MASTERDATA.replace("    leading plm\n", "").replace(
+          "}\n}\n",
+          '}\n  group einkauf "Einkauf" {\n    leading erp\n    leading plm\n  }\n}\n',
+        );
+        const trailer = "C4visual-Renamed-Key: data:material.dispo -> data:material.einkauf";
+        const pushed = await p.commit(
+          { "catalog/masterdata.c4v": forged },
+          `Einkauf\n\n${trailer}`,
+        );
+        const run = await p.push(["HEAD:refs/heads/proposal/einkauf"]);
+        expect(run.code, run.stderr).toBe(0);
+        expect((await p.repository.readCommit(pushed))?.message).toContain(trailer);
+        // A pair no rename of this commit can hold (`renamedKeysProblem`): `dispo` stays.
+        const parent = await p.server.app.models.readCompiled(p.main);
+        const child = await p.server.app.models.readCompiled(pushed);
+        expect(
+          renamedKeysProblem(parent.result.model, child.result.model, {
+            "data:material.dispo": "data:material.einkauf",
+          }),
+        ).toEqual({
+          from: "data:material.dispo",
+          to: "data:material.einkauf",
+          check: "from-still-declared",
+        });
+
+        const expert = await principalOf(p.server, p.userId);
+        const acting = { principal: expert, transport: "rest" } as const;
+        const review = await p.server.app.proposals.review(
+          await p.server.app.proposals.reviewHeads(1, acting),
+        );
+        expect(review.canMerge).toBe(false);
+        expect(review.diagnostics.introduced.map(({ code, target }) => [code, target])).toEqual([
+          ["C4V-MD-002", "data:material.einkauf"],
+        ]);
+
+        const error = await p.server.app.proposals
+          .merge({
+            ...acting,
+            author: AUTHOR,
+            number: 1,
+            expectedHead: pushed,
+            expectedTargetHead: p.main,
+          })
+          .catch((caught: unknown) => caught);
+        expect(error).toBeInstanceOf(ApiProblem);
+        expect((error as ApiProblem).code).toBe("compile_errors");
+        expect(
+          ((error as ApiProblem).details as CompileErrorsDetails).introduced.map(
+            ({ code, target }) => [code, target],
+          ),
+        ).toEqual([["C4V-MD-002", "data:material.einkauf"]]);
+        expect(await p.repository.resolve("refs/heads/main")).toBe(p.main);
+      } finally {
+        await p.cleanup();
+      }
+    },
+    PUSH_TIMEOUT,
+  );
+
+  test(
+    "a push that landed but was not recorded: the branch's next push registers it",
+    async () => {
+      const p = await pushing(startServer, { seeded: seededBase });
+      try {
+        const recordPush = vi
+          .spyOn(p.server.app.proposals, "recordPush")
+          .mockRejectedValueOnce(new Error("database gone"));
+        const first = await p.commit({ "departments/vertrieb/vertrieb.c4v": VERTRIEB }, "Vertrieb");
+        const run = await p.push(["HEAD:refs/heads/proposal/vertrieb"]);
+        expect(run.code, run.stderr).toBe(0);
+        expect(remoteLines(run.stderr)).toEqual([
+          ACCEPTED,
+          "proposal/vertrieb: the push landed, but C4visual could not record the proposal. Push the branch again.",
+        ]);
+        expect(await p.repository.resolve("refs/heads/proposal/vertrieb")).toBe(first);
+        expect(await p.server.app.proposals.get(1)).toBeNull();
+        // The ref moved, so the audit has it.
+        expect(p.events).toHaveLength(1);
+        expect(p.server.logs.some((line) => line.includes("the proposal was not recorded"))).toBe(
+          true,
+        );
+
+        const next = await p.commit({ "departments/einkauf/einkauf.c4v": EINKAUF }, "Einkauf");
+        const again = await p.push(["HEAD:refs/heads/proposal/vertrieb"]);
+        expect(again.code, again.stderr).toBe(0);
+        expect(remoteLines(again.stderr)[1]).toBe(
+          "proposal/vertrieb: proposal #1 created for main; changed files: 2",
+        );
+        expect(recordPush).toHaveBeenCalledTimes(2);
+        expect(await p.server.app.proposals.get(1)).toMatchObject({
+          head: next,
+          base: p.main,
+          // Two commits: the slug.
+          title: "vertrieb",
+        });
+      } finally {
+        vi.restoreAllMocks();
+        await p.cleanup();
+      }
+    },
+    PUSH_TIMEOUT,
+  );
+});
+
+describe("the title of a pushed proposal", () => {
+  test(
+    "-o title= and -o description= name a new proposal of several commits; a later push ignores them",
+    async () => {
+      const p = await pushing(startServer, { seeded: seededBase });
+      try {
+        await p.commit({ "departments/vertrieb/vertrieb.c4v": VERTRIEB }, "Vertrieb");
+        await p.commit({ "departments/einkauf/einkauf.c4v": EINKAUF }, "Einkauf");
+        const run = await p.push([
+          "-o",
+          "title=Vertrieb und Einkauf anlegen",
+          "-o",
+          "description=Beide Abteilungen fehlten.",
+          "-o",
+          "description=Bitte prüfen.",
+          "HEAD:refs/heads/proposal/abteilungen",
+        ]);
+        expect(run.code, run.stderr).toBe(0);
+        expect(remoteLines(run.stderr)[1]).toBe(
+          "proposal/abteilungen: proposal #1 created for main; changed files: 2",
+        );
+        const named = {
+          title: "Vertrieb und Einkauf anlegen",
+          description: "Beide Abteilungen fehlten.\nBitte prüfen.",
+        };
+        expect(await p.server.app.proposals.get(1)).toMatchObject(named);
+
+        // A later push adds its commit and keeps the title and description.
+        await p.commit({ "departments/vertrieb/vertrieb.c4v": `${VERTRIEB}\n` }, "Leerzeile");
+        const later = await p.push([
+          "-o",
+          "title=Anderer Titel",
+          "-o",
+          "description=Anders.",
+          "HEAD:refs/heads/proposal/abteilungen",
+        ]);
+        expect(later.code, later.stderr).toBe(0);
+        expect(remoteLines(later.stderr)[1]).toBe(
+          "proposal/abteilungen: proposal #1 updated; changed files: 2",
+        );
+        expect(await p.server.app.proposals.get(1)).toMatchObject(named);
+      } finally {
+        await p.cleanup();
+      }
+    },
+    PUSH_TIMEOUT,
+  );
+
+  test("pushTexts: the last non-empty title, the description lines in order, both cut", () => {
+    expect(pushTexts([])).toEqual({});
+    expect(pushTexts(["target=main", "ci.skip", "title=", "description="])).toEqual({});
+    expect(pushTexts(["title=  Erst  ", "title=CRM einführen", "title= "])).toEqual({
+      title: "CRM einführen",
+    });
+    expect(pushTexts(["description=Zeile 1", "description=", "description=Zeile 3"])).toEqual({
+      description: "Zeile 1\n\nZeile 3",
+    });
+    // A title is one line of at most 120 characters; a description at most 4000.
+    expect(pushTexts([`title=${"a".repeat(130)}`]).title).toBe("a".repeat(120));
+    expect(pushTexts(["title=a\nb"]).title).toBe("a b");
+    expect(pushTexts([`description=${"b".repeat(4100)}`]).description).toHaveLength(4000);
+    // A title option alone leaves the description to the commits, and the other way round.
+    expect(pushTexts(["title=CRM"])).toEqual({ title: "CRM" });
+    expect(pushTexts(["description=Nur Text"])).toEqual({ description: "Nur Text" });
+  });
+});
+
+describe("the target of a pushed proposal", () => {
+  test(
+    "-o target=scenario/<slug> names an existing scenario",
+    async () => {
+      const p = await pushing(startServer, {
+        scenarios: ["scenario/erp-2027"],
+        seeded: seededBase,
+      });
+      try {
+        await p.commit({ "catalog/systems.c4v": `${SYSTEMS}${CRM}` }, "CRM");
+        const run = await p.push([
+          "-o",
+          "target=scenario/erp-2027",
+          "HEAD:refs/heads/proposal/crm",
+        ]);
+        expect(run.code, run.stderr).toBe(0);
+        expect(remoteLines(run.stderr)).toEqual([
+          ACCEPTED,
+          "proposal/crm: proposal #1 created for scenario/erp-2027; changed files: 1",
+          "  Open in C4visual: http://localhost:3000/r/scenario%2Ferp-2027/review/proposals/1",
+        ]);
+        expect((await p.server.app.proposals.get(1))?.target).toBe("scenario/erp-2027");
+      } finally {
+        await p.cleanup();
+      }
+    },
+    PUSH_TIMEOUT,
+  );
+
+  test(
+    "a push registering a proposal for a scenario holds an archive of it back until it is recorded: 409 proposal_open",
+    async () => {
+      const p = await pushing(startServer, {
+        scenarios: ["scenario/erp-2027"],
+        seeded: seededBase,
+      });
+      try {
+        const service = p.server.app.proposals;
+        const expert = await sessionFor(p.server, [{ role: "expert" }]);
+        const lockPush = vi.spyOn(service, "lockPush");
+        const recordPush = service.recordPush.bind(service);
+        let archiving: Promise<{ statusCode: number; json: () => unknown }> | undefined;
+        let beforeRecord: string | undefined;
+        // `post-receive`: the branch has moved, the proposal is not registered yet. An archive
+        // started here waits for the push's key on the scenario.
+        vi.spyOn(service, "recordPush").mockImplementation(async (input) => {
+          const started = p.server.app.inject({
+            method: "POST",
+            url: "/api/v1/scenarios/erp-2027/archive",
+            headers: { cookie: expert.cookie },
+          });
+          archiving = started;
+          beforeRecord = await Promise.race([
+            started.then(() => "settled"),
+            delay(100).then(() => "waiting"),
+          ]);
+          return recordPush(input);
+        });
+        await p.commit({ "catalog/systems.c4v": `${SYSTEMS}${CRM}` }, "CRM");
+        const run = await p.push([
+          "-o",
+          "target=scenario/erp-2027",
+          "HEAD:refs/heads/proposal/crm",
+        ]);
+        expect(run.code, run.stderr).toBe(0);
+        expect(lockPush).toHaveBeenCalledWith(["proposal/crm"], "scenario/erp-2027");
+        expect(beforeRecord).toBe("waiting");
+        const archived = await archiving;
+        expect(archived?.statusCode).toBe(409);
+        expect(archived?.json()).toMatchObject({
+          code: "proposal_open",
+          details: { ref: "scenario/erp-2027", proposals: [1] },
+        });
+        expect(await p.repository.resolve("refs/heads/scenario/erp-2027")).toBe(p.main);
+      } finally {
+        vi.restoreAllMocks();
+        await p.cleanup();
+      }
+    },
+    PUSH_TIMEOUT,
+  );
+
+  test(
+    "-o target= naming an unknown scenario refuses (German)",
+    async () => {
+      const p = await pushing(startServer, { seeded: seededBase });
+      try {
+        await p.commit({ "catalog/systems.c4v": `${SYSTEMS}${CRM}` }, "CRM");
+        const refused = await p.push(
+          ["-o", "target=scenario/gibt-es-nicht", "HEAD:refs/heads/proposal/crm-2"],
+          {},
+        );
+        expect(refused.code).not.toBe(0);
+        expect(remoteLines(refused.stderr)).toEqual([
+          "C4visual hat den Push abgelehnt. Nichts wurde geschrieben.",
+          "refs/heads/proposal/crm-2: Das Ziel scenario/gibt-es-nicht gibt es nicht. Nennen Sie ein bestehendes Szenario mit -o target=scenario/<name>. (Regel unknown-target)",
+        ]);
+        expect(await p.repository.resolve("refs/heads/proposal/crm-2")).toBeNull();
+        expect(p.events).toEqual([]);
+      } finally {
+        await p.cleanup();
+      }
+    },
+    PUSH_TIMEOUT,
+  );
+
+  test(
+    "an existing proposal's target is fixed",
+    async () => {
+      const p = await pushing(startServer, {
+        scenarios: ["scenario/erp-2027"],
+        seeded: seededBase,
+      });
+      try {
+        await seedPushed(p);
+        await checkout(p, "proposal/1");
+        await p.commit({ "departments/einkauf/einkauf.c4v": EINKAUF }, "Einkauf");
+        const lines = await expectRefused(
+          p,
+          ["-o", "target=scenario/erp-2027", "HEAD:refs/heads/proposal/1"],
+          "target-fixed",
+          "refs/heads/proposal/1",
+        );
+        expect(lines[1]).toBe(
+          "refs/heads/proposal/1: Proposal #1 targets main; a proposal's target never changes. (rule target-fixed)",
+        );
+      } finally {
+        await p.cleanup();
+      }
+    },
+    PUSH_TIMEOUT,
+  );
+
+  test("pushTarget: no option (main by default), one main or scenario, anything else invalid", () => {
+    expect(pushTarget([])).toEqual({ target: undefined });
+    expect(pushTarget(["ci.skip"])).toEqual({ target: undefined });
+    expect(pushTarget(["target=main"])).toEqual({ target: "main" });
+    expect(pushTarget(["target=scenario/erp-2027", "target=scenario/erp-2027"])).toEqual({
+      target: "scenario/erp-2027",
+    });
+    for (const options of [
+      ["target="],
+      ["target=proposal/1"],
+      ["target=snapshot/ist"],
+      ["target=refs/heads/main"],
+      ["target=main", "target=scenario/erp-2027"],
+    ]) {
+      expect(pushTarget(options)).toEqual({ invalid: true });
+    }
+  });
+});
+
+describe("refused proposal pushes", () => {
+  // One push per test: the proposal they refuse on is seeded, not pushed.
+  test(
+    "a delete of a proposal branch: nothing lands",
+    async () => {
+      const p = await pushing(startServer, { seeded: seededBase });
+      try {
+        const head = await seedPushed(p);
+        await expectRefused(p, [":refs/heads/proposal/1"], "delete", "refs/heads/proposal/1");
+        expect(await p.repository.resolve("refs/heads/proposal/1")).toBe(head);
+      } finally {
+        await p.cleanup();
+      }
+    },
+    PUSH_TIMEOUT,
+  );
+
+  test(
+    "a push to a closed proposal: nothing lands",
+    async () => {
+      const p = await pushing(startServer, { seeded: seededBase });
+      try {
+        const head = await seedPushed(p);
+        await p.server.app.proposals.withdraw({
+          principal: await principalOf(p.server, p.userId),
+          transport: "rest",
+          number: 1,
+        });
+        p.events.length = 0;
+        await checkout(p, "refs/archive/proposal/1");
+        const next = await p.commit({ "departments/einkauf/einkauf.c4v": EINKAUF }, "Einkauf");
+        const lines = await expectRefused(
+          p,
+          ["HEAD:refs/heads/proposal/1"],
+          "proposal-closed",
+          "refs/heads/proposal/1",
+        );
+        expect(lines[1]).toBe(
+          "refs/heads/proposal/1: Proposal #1 on this branch is closed; push to a new branch name. (rule proposal-closed)",
+        );
+        expect(await p.repository.resolve(next)).toBeNull();
+        expect(await p.repository.resolve("refs/archive/proposal/1")).toBe(head);
+      } finally {
+        await p.cleanup();
+      }
+    },
+    PUSH_TIMEOUT,
+  );
+
+  test(
+    "a branch that only repeats main changes nothing",
+    async () => {
+      const p = await pushing(startServer, { seeded: seededBase });
+      try {
+        await expectRefused(
+          p,
+          ["HEAD:refs/heads/proposal/leer"],
+          "no-changes",
+          "refs/heads/proposal/leer",
+        );
+      } finally {
+        await p.cleanup();
+      }
+    },
+    PUSH_TIMEOUT,
+  );
+
+  test(
+    "a branch from an unrelated history shares none with the target",
+    async () => {
+      const p = await pushing(startServer, { seeded: seededBase });
+      try {
+        await client(p.work, ["checkout", "--quiet", "--orphan", "fremd"]);
+        await p.commit({ "departments/vertrieb/vertrieb.c4v": VERTRIEB }, "Fremd");
+        await expectRefused(
+          p,
+          ["HEAD:refs/heads/proposal/fremd"],
+          "proposal-not-from-target",
+          "refs/heads/proposal/fremd",
+        );
+      } finally {
+        await p.cleanup();
+      }
+    },
+    PUSH_TIMEOUT,
+  );
+});
+
+describe("the push lock", () => {
+  test(
+    "a push holds its proposals: a withdraw waits until the push releases them",
+    async () => {
+      const { commits, copy } = seededBase();
+      const { repoPath, workspace } = await copy();
+      const server = await startServer({ config: { repoPath }, deps: { workspace } });
+      // Ready first: the startup reconcile would repair the row seeded before it.
+      await server.app.ready();
+      const expert = await person(server, [{ role: "expert" }]);
+      const service = server.app.proposals;
+      // The Expert's proposal #1, written without the service.
+      await seedProposal(server, {
+        number: 1,
+        base: commits[0] as string,
+        files: { "catalog/systems.c4v": `${SYSTEMS}${CRM}` },
+        createdBy: expert.userId,
+        title: "CRM",
+        origin: "editor",
+        author: AUTHOR,
+      });
+
+      const release = await service.lockPush(["proposal/1", "proposal/neu"]);
+      let withdrawn = false;
+      const withdraw = service
+        .withdraw({ principal: expert, transport: "rest", number: 1 })
+        .then(() => {
+          withdrawn = true;
+        });
+      // A second push of the same branch waits too.
+      let second = false;
+      const next = service.lockPush(["proposal/neu"]).then((done) => {
+        second = true;
+        return done;
+      });
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      expect(withdrawn).toBe(false);
+      expect(second).toBe(false);
+      release();
+      release();
+      await withdraw;
+      (await next)();
+      expect(withdrawn).toBe(true);
+      expect((await service.get(1))?.status).toBe("withdrawn");
+    },
+    PUSH_TIMEOUT,
+  );
+});

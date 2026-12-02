@@ -1,0 +1,15 @@
+// The IT systems and their modules, maintained by IT.
+
+system erp "ERP" {
+  category erp
+  vendor "Sample ERP Inc."
+  owner it
+  sites kassel
+
+  module sales "Sales and distribution"
+}
+
+system crm "CRM" {
+  category crm
+  owner it
+}

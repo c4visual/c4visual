@@ -1,0 +1,44 @@
+// Einkauf's KPIs and the supplier report it builds in its own workbook (spec 1.1).
+department einkauf {
+  measure bestellvolumen "Bestellvolumen" {
+    description "Nettowert der im Monat ausgelösten Bestellungen bei Lieferanten."
+    aliases "Einkaufsvolumen", "Spend"
+    unit "EUR"
+    from bestellposition.nettowert
+    aggregation sum
+    time bestellung.bestelldatum
+    by bestellposition.bestellung -> lieferant -> lieferantengruppe
+    by bestellposition.material -> materialart
+  }
+
+  // An average: never summed over suppliers or months, recomputed from the goods receipts.
+  measure lieferverzug "Lieferverzug" {
+    description "Durchschnittliche Verspätung der Wareneingänge in Arbeitstagen gegenüber dem bestätigten Liefertermin."
+    unit "Tage"
+    direction down
+    target "≤ 3 Tage"
+    from wareneingang.verzug
+    aggregation average
+    time wareneingang.eingangsdatum
+    by wareneingang.bestellung -> lieferant
+    by wareneingang.werk
+  }
+
+  // Distinct values: the suppliers ordered from.
+  measure aktive_lieferanten "Aktive Lieferanten" {
+    description "Anzahl der Lieferanten mit mindestens einer Bestellung im Zeitraum."
+    from bestellung.lieferant
+    aggregation distinct
+    time bestellung.bestelldatum
+  }
+
+  // Expected finding C4V-KPI-010: the report runs on the local workbook Lieferantenbewertung.xlsx
+  // (einkauf.c4v), reporting outside the catalog.
+  report lieferantenbericht "Lieferantenbericht" {
+    description "Bestellvolumen und Liefertermintreue je Lieferant, Grundlage der Lieferantenbewertung."
+    system lieferantenbewertung
+    measures bestellvolumen, lieferverzug, aktive_lieferanten
+    recipients einkaufsleitung, einkaeufer
+    trigger schedule "quartalsweise"
+  }
+}

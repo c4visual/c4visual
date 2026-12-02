@@ -1,0 +1,13 @@
+/*
+ * The C4visual look (ADR-0012, ADR-0019), exported as `@c4visual/diagram-ui/theme.css`: IBM Plex
+ * from the app's own origin (fonts.css) and the design tokens with their Tailwind colours
+ * (tokens.css). A Tailwind CSS 4 entry imports it after `@import "tailwindcss"`, as the VS Code
+ * preview does.
+ *
+ * The web app imports the two parts at their own places instead (`@c4visual/diagram-ui/theme/
+ * fonts.css` in main.tsx, `…/theme/tokens.css` in its index.css), so its stylesheet keeps the
+ * order it always had: the font faces before Tailwind's layers, the tokens after them.
+ */
+
+@import "./fonts.css";
+@import "./tokens.css";

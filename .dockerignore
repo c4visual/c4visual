@@ -1,0 +1,39 @@
+# The build context is the repository: sources, lockfile and the example workspace. Everything
+# below is local state that must not reach the image (and would break a Linux install).
+.git
+**/node_modules
+**/dist
+**/.turbo
+**/*.tsbuildinfo
+**/coverage
+**/playwright-report
+**/test-results
+**/e2e/.auth
+.playwright-mcp
+.pnpm-store
+.data
+**/.data
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+*.log
+*.vsix
+.idea
+.vscode
+.claude
+.DS_Store
+Thumbs.db
+
+# Generated release rehearsal outputs, never sources or image context.
+/release/
+
+# Installation secrets, local Compose configuration and sensitive backups.
+*.dump
+*.bundle
+compose.override.yaml
+compose.*.local.yaml
+compose.backup.yaml
+*.pem

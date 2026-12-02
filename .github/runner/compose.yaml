@@ -1,0 +1,154 @@
+# The self-hosted GitHub Actions runners of C4visual's CI (ADR-0020, docs/process/ci-runner.md).
+# Manage them with `pnpm ci-runner up|status|prune|down|remove` (scripts/ci-runner.mjs), which sets
+# the variables below and hands each new runner its registration token.
+#
+# Four runners, each paired with its own Docker daemon (docker-N). The runner shares the daemon's
+# network namespace (network_mode), so the stacks that scripts/docker-smoke.mjs and scripts/e2e.mjs
+# publish on 127.0.0.1 are reachable from the job, and two jobs never share compose project names,
+# ports or image tags. The daemon listens on 127.0.0.1 only, and each pair has a network of its
+# own. To add a runner, copy a pair with the next number (scripts/ci-runner.test.mjs checks them).
+#
+# Volumes per pair: the registration (state-N); the work directory with the checkout, the tool
+# cache (Node) and pnpm's store (work-N); ~/.cache with Playwright's browsers and corepack's pnpm
+# (cache-N); Docker's images and build cache (docker-N).
+#
+# Each daemon keeps at most 15 GB of build cache (configs.daemon below). Without that,
+# BuildKit sizes its garbage collection from the disk it sees, Docker's whole data disk: about
+# 94 GiB reserved per daemon on a 1 TB disk, and four daemons filled it with 450 GB in two days.
+name: c4visual-ci
+
+x-runner: &runner
+  build:
+    context: .
+    args:
+      PLAYWRIGHT_VERSION: ${PLAYWRIGHT_VERSION:-}
+  image: c4visual-ci-runner:local
+  restart: unless-stopped
+  init: true
+  # A job in progress gets a moment to finish before `down` stops the runner.
+  stop_grace_period: 1m
+
+x-runner-env: &runner-env
+  RUNNER_URL: ${RUNNER_URL:-}
+  RUNNER_LABELS: c4visual
+
+x-docker: &docker
+  image: docker:29-dind
+  privileged: true
+  restart: unless-stopped
+  environment:
+    DOCKER_TLS_CERTDIR: ""
+  command: ["dockerd", "--host=tcp://127.0.0.1:2375"]
+  configs:
+    - source: daemon
+      target: /etc/docker/daemon.json
+
+services:
+  docker-1:
+    <<: *docker
+    networks: [net-1]
+    volumes:
+      - docker-1:/var/lib/docker
+  runner-1:
+    <<: *runner
+    network_mode: service:docker-1
+    depends_on: [docker-1]
+    environment:
+      <<: *runner-env
+      RUNNER_NAME: ${RUNNER_NAME_PREFIX:-c4visual}-1
+    volumes:
+      - state-1:/runner-state
+      - work-1:/home/runner/_work
+      - cache-1:/home/runner/.cache
+
+  docker-2:
+    <<: *docker
+    networks: [net-2]
+    volumes:
+      - docker-2:/var/lib/docker
+  runner-2:
+    <<: *runner
+    network_mode: service:docker-2
+    depends_on: [docker-2]
+    environment:
+      <<: *runner-env
+      RUNNER_NAME: ${RUNNER_NAME_PREFIX:-c4visual}-2
+    volumes:
+      - state-2:/runner-state
+      - work-2:/home/runner/_work
+      - cache-2:/home/runner/.cache
+
+  docker-3:
+    <<: *docker
+    networks: [net-3]
+    volumes:
+      - docker-3:/var/lib/docker
+  runner-3:
+    <<: *runner
+    network_mode: service:docker-3
+    depends_on: [docker-3]
+    environment:
+      <<: *runner-env
+      RUNNER_NAME: ${RUNNER_NAME_PREFIX:-c4visual}-3
+    volumes:
+      - state-3:/runner-state
+      - work-3:/home/runner/_work
+      - cache-3:/home/runner/.cache
+
+  docker-4:
+    <<: *docker
+    networks: [net-4]
+    volumes:
+      - docker-4:/var/lib/docker
+  runner-4:
+    <<: *runner
+    network_mode: service:docker-4
+    depends_on: [docker-4]
+    environment:
+      <<: *runner-env
+      RUNNER_NAME: ${RUNNER_NAME_PREFIX:-c4visual}-4
+    volumes:
+      - state-4:/runner-state
+      - work-4:/home/runner/_work
+      - cache-4:/home/runner/.cache
+
+# dockerd's configuration, the same for every daemon: BuildKit's garbage collection keeps the build
+# cache at 15 GB (least recently used entries go first). The same size as the `docker builder prune`
+# of ci.yml's jobs docker and e2e, job-completed.sh and `pnpm ci-runner prune`
+# (scripts/ci-runner.test.mjs checks that they agree).
+configs:
+  daemon:
+    content: |
+      {
+        "builder": {
+          "gc": {
+            "enabled": true,
+            "defaultReservedSpace": "15GB",
+            "defaultMaxUsedSpace": "15GB"
+          }
+        }
+      }
+
+networks:
+  net-1:
+  net-2:
+  net-3:
+  net-4:
+
+volumes:
+  docker-1:
+  state-1:
+  work-1:
+  cache-1:
+  docker-2:
+  state-2:
+  work-2:
+  cache-2:
+  docker-3:
+  state-3:
+  work-3:
+  cache-3:
+  docker-4:
+  state-4:
+  work-4:
+  cache-4:

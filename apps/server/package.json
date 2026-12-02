@@ -1,0 +1,51 @@
+{
+  "name": "@c4visual/server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "Fastify API server: OIDC auth, roles, git-backed workspace, compile cache, REST API, MCP endpoint, static SPA.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "dev": "node --watch --import ./src/resolve-hooks.ts --env-file-if-exists=.env src/main.ts",
+    "start": "node --import ./src/resolve-hooks.ts --env-file-if-exists=.env src/main.ts",
+    "build": "vite build && vite build --mode hash-password && vite build --mode compile-worker",
+    "db:generate": "drizzle-kit generate && biome format --write drizzle",
+    "hash-password": "node src/cli/hash-password.ts",
+    "typecheck": "tsc --noEmit -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.14.0",
+    "@c4visual/api-contract": "workspace:*",
+    "@c4visual/bpmn": "workspace:*",
+    "@c4visual/diagnostic-text": "workspace:*",
+    "@c4visual/engine": "workspace:*",
+    "@c4visual/i18n": "workspace:*",
+    "@c4visual/import": "workspace:*",
+    "@c4visual/mcp": "workspace:*",
+    "@c4visual/model": "workspace:*",
+    "@c4visual/workspace": "workspace:*",
+    "@fastify/compress": "^9.3.1",
+    "@fastify/cookie": "^11.1.5",
+    "@fastify/static": "^11.0.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "drizzle-orm": "^0.45.4",
+    "fastify": "^5.12.8",
+    "fflate": "^0.8.3",
+    "nodemailer": "10.6.1",
+    "openid-client": "^6.9.1",
+    "pg": "^8.23.1",
+    "pino": "10.4.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.1",
+    "@types/node": "^24.19.2",
+    "@types/pg": "^8.23.1",
+    "drizzle-kit": "^0.31.11",
+    "vite": "^8.4.0"
+  }
+}

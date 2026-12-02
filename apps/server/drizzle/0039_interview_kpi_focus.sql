@@ -1,0 +1,2 @@
+ALTER TABLE "interviews" DROP CONSTRAINT "interviews_focus_areas_check";--> statement-breakpoint
+ALTER TABLE "interviews" ADD CONSTRAINT "interviews_focus_areas_check" CHECK ("interviews"."focus_areas" <@ array['process-review', 'master-data', 'systems', 'tools-and-spreadsheets', 'roles-and-people', 'capabilities', 'kpis-and-reports']::text[]);

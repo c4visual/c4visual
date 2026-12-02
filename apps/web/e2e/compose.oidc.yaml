@@ -1,0 +1,56 @@
+# The compose E2E's identity provider: scripts/e2e.mjs layers this file over compose.yaml
+# (`docker compose -f compose.yaml -f apps/web/e2e/compose.oidc.yaml`) and sets the variables in
+# the stack's env file. The mock OIDC provider of the server tests (apps/server/test/
+# mock-oidc-provider.ts, stand-alone entry mock-oidc-server.ts) runs with plain `node` and shows a
+# sign-in page; the setup (e2e/oidc.setup.ts) registers its users over `PUT /mock/users` and maps
+# their groups to roles over the admin API. `pnpm demo` (scripts/demo.mjs) layers it the same way
+# for the hands-on prototype, with its own users. It stays a dev tool: the product image does not
+# contain it.
+#
+# One issuer URL for the server and the browser: the provider shares the c4visual container's
+# network namespace, so the server reaches it on 127.0.0.1:${MOCK_OIDC_PORT}, and that port is
+# published on the host's 127.0.0.1 as well, where the browser opens it. The files are copied
+# into a small image (a build context, not a bind mount), so it works with a remote Docker daemon
+# such as CI's Docker-in-Docker runners too. Paths are relative to the repository (compose.yaml's
+# directory).
+
+services:
+  # The server's C4V_OIDC_* come from the env file (issuer http://127.0.0.1:${MOCK_OIDC_PORT}/
+  # realms/c4v; the server allows plain http issuers, apps/server/src/auth/oidc.ts).
+  c4visual:
+    ports:
+      - "127.0.0.1:${MOCK_OIDC_PORT:?Set MOCK_OIDC_PORT}:${MOCK_OIDC_PORT:?Set MOCK_OIDC_PORT}"
+
+  mock-oidc:
+    build:
+      context: apps/server/test
+      dockerfile_inline: |
+        FROM node:24-trixie-slim
+        WORKDIR /mock
+        RUN echo '{ "type": "module" }' > package.json
+        COPY mock-oidc-provider.ts mock-oidc-server.ts ./
+        USER node
+        CMD ["node", "mock-oidc-server.ts"]
+    init: true
+    network_mode: service:c4visual
+    environment:
+      MOCK_OIDC_PORT: ${MOCK_OIDC_PORT:?Set MOCK_OIDC_PORT}
+      MOCK_OIDC_ORIGIN: http://127.0.0.1:${MOCK_OIDC_PORT:?Set MOCK_OIDC_PORT}
+      MOCK_OIDC_CLIENT_ID: ${C4V_OIDC_CLIENT_ID:?Set C4V_OIDC_CLIENT_ID}
+      MOCK_OIDC_CLIENT_SECRET: ${C4V_OIDC_CLIENT_SECRET:?Set C4V_OIDC_CLIENT_SECRET}
+      MOCK_OIDC_POST_LOGOUT_REDIRECT_URIS: ${C4V_PUBLIC_URL:?Set C4V_PUBLIC_URL}/login?signedOut=true
+    # `docker compose up --wait` waits for this: the discovery document answers.
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch(process.env.MOCK_OIDC_ORIGIN + '/realms/c4v/.well-known/openid-configuration').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true

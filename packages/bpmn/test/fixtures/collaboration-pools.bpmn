@@ -1,0 +1,177 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Collaboration with three pools (hand-written test fixture): a black-box customer pool, a sales
+     pool and a warehouse pool, connected by message flows. Pool order on the canvas (top to
+     bottom: Kunde, Vertrieb, Lager) differs from the process id order. Sales has a collapsed
+     sub-process; the warehouse has an expanded one and a lane. -->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_Bestellung" targetNamespace="urn:c4visual:test">
+  <bpmn:collaboration id="Collaboration_Bestellung">
+    <bpmn:participant id="Participant_Kunde" name="Kunde" />
+    <bpmn:participant id="Participant_Vertrieb" name="Vertrieb" processRef="Process_Vertrieb" />
+    <bpmn:participant id="Participant_Lager" name="Lager" processRef="Process_Lager" />
+    <bpmn:messageFlow id="MessageFlow_Bestellung" name="Bestellung" sourceRef="Participant_Kunde" targetRef="StartEvent_Bestellung" />
+    <bpmn:messageFlow id="MessageFlow_Auftrag" sourceRef="Task_Auftrag" targetRef="StartEvent_Lager" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_Vertrieb" name="Bestellung annehmen" isExecutable="false">
+    <bpmn:startEvent id="StartEvent_Bestellung" name="Bestellung eingegangen">
+      <bpmn:outgoing>Flow_V1</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="MessageEventDefinition_Bestellung" />
+    </bpmn:startEvent>
+    <bpmn:subProcess id="SubProcess_Bonitaet" name="Bonität prüfen">
+      <bpmn:incoming>Flow_V1</bpmn:incoming>
+      <bpmn:outgoing>Flow_V2</bpmn:outgoing>
+    </bpmn:subProcess>
+    <bpmn:sendTask id="Task_Auftrag" name="Lagerauftrag senden">
+      <bpmn:incoming>Flow_V2</bpmn:incoming>
+      <bpmn:outgoing>Flow_V3</bpmn:outgoing>
+    </bpmn:sendTask>
+    <bpmn:endEvent id="EndEvent_Vertrieb" name="Bestellung angenommen">
+      <bpmn:incoming>Flow_V3</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_V1" sourceRef="StartEvent_Bestellung" targetRef="SubProcess_Bonitaet" />
+    <bpmn:sequenceFlow id="Flow_V2" sourceRef="SubProcess_Bonitaet" targetRef="Task_Auftrag" />
+    <bpmn:sequenceFlow id="Flow_V3" sourceRef="Task_Auftrag" targetRef="EndEvent_Vertrieb" />
+  </bpmn:process>
+  <bpmn:process id="Process_Lager" name="Ware ausliefern" isExecutable="false">
+    <bpmn:laneSet id="LaneSet_Lager">
+      <bpmn:lane id="Lane_Versand" name="Versand">
+        <bpmn:flowNodeRef>StartEvent_Lager</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>SubProcess_Kommissionieren</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Versenden</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>EndEvent_Lager</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="StartEvent_Lager" name="Lagerauftrag erhalten">
+      <bpmn:outgoing>Flow_L1</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="MessageEventDefinition_Lager" />
+    </bpmn:startEvent>
+    <bpmn:subProcess id="SubProcess_Kommissionieren" name="Kommissionieren">
+      <bpmn:incoming>Flow_L1</bpmn:incoming>
+      <bpmn:outgoing>Flow_L2</bpmn:outgoing>
+      <bpmn:startEvent id="StartEvent_Sub">
+        <bpmn:outgoing>Flow_S1</bpmn:outgoing>
+      </bpmn:startEvent>
+      <bpmn:manualTask id="Task_Entnehmen" name="Ware entnehmen">
+        <bpmn:incoming>Flow_S1</bpmn:incoming>
+        <bpmn:outgoing>Flow_S2</bpmn:outgoing>
+      </bpmn:manualTask>
+      <bpmn:manualTask id="Task_Verpacken" name="Ware verpacken">
+        <bpmn:incoming>Flow_S2</bpmn:incoming>
+        <bpmn:outgoing>Flow_S3</bpmn:outgoing>
+      </bpmn:manualTask>
+      <bpmn:endEvent id="EndEvent_Sub">
+        <bpmn:incoming>Flow_S3</bpmn:incoming>
+      </bpmn:endEvent>
+      <bpmn:sequenceFlow id="Flow_S1" sourceRef="StartEvent_Sub" targetRef="Task_Entnehmen" />
+      <bpmn:sequenceFlow id="Flow_S2" sourceRef="Task_Entnehmen" targetRef="Task_Verpacken" />
+      <bpmn:sequenceFlow id="Flow_S3" sourceRef="Task_Verpacken" targetRef="EndEvent_Sub" />
+    </bpmn:subProcess>
+    <bpmn:userTask id="Task_Versenden" name="Versand buchen">
+      <bpmn:incoming>Flow_L2</bpmn:incoming>
+      <bpmn:outgoing>Flow_L3</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="EndEvent_Lager" name="Ware versendet">
+      <bpmn:incoming>Flow_L3</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_L1" sourceRef="StartEvent_Lager" targetRef="SubProcess_Kommissionieren" />
+    <bpmn:sequenceFlow id="Flow_L2" sourceRef="SubProcess_Kommissionieren" targetRef="Task_Versenden" />
+    <bpmn:sequenceFlow id="Flow_L3" sourceRef="Task_Versenden" targetRef="EndEvent_Lager" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_Bestellung">
+    <bpmndi:BPMNPlane id="BPMNPlane_Bestellung" bpmnElement="Collaboration_Bestellung">
+      <bpmndi:BPMNShape id="Participant_Kunde_di" bpmnElement="Participant_Kunde" isHorizontal="true">
+        <dc:Bounds x="160" y="40" width="900" height="60" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Participant_Vertrieb_di" bpmnElement="Participant_Vertrieb" isHorizontal="true">
+        <dc:Bounds x="160" y="140" width="900" height="200" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="StartEvent_Bestellung_di" bpmnElement="StartEvent_Bestellung">
+        <dc:Bounds x="212" y="222" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="SubProcess_Bonitaet_di" bpmnElement="SubProcess_Bonitaet" isExpanded="false">
+        <dc:Bounds x="300" y="200" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Auftrag_di" bpmnElement="Task_Auftrag">
+        <dc:Bounds x="460" y="200" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_Vertrieb_di" bpmnElement="EndEvent_Vertrieb">
+        <dc:Bounds x="622" y="222" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Participant_Lager_di" bpmnElement="Participant_Lager" isHorizontal="true">
+        <dc:Bounds x="160" y="380" width="900" height="250" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Versand_di" bpmnElement="Lane_Versand" isHorizontal="true">
+        <dc:Bounds x="190" y="380" width="870" height="250" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="StartEvent_Lager_di" bpmnElement="StartEvent_Lager">
+        <dc:Bounds x="212" y="482" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="SubProcess_Kommissionieren_di" bpmnElement="SubProcess_Kommissionieren" isExpanded="true">
+        <dc:Bounds x="300" y="410" width="420" height="180" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="StartEvent_Sub_di" bpmnElement="StartEvent_Sub">
+        <dc:Bounds x="330" y="482" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Entnehmen_di" bpmnElement="Task_Entnehmen">
+        <dc:Bounds x="400" y="460" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Verpacken_di" bpmnElement="Task_Verpacken">
+        <dc:Bounds x="550" y="460" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_Sub_di" bpmnElement="EndEvent_Sub">
+        <dc:Bounds x="682" y="482" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Versenden_di" bpmnElement="Task_Versenden">
+        <dc:Bounds x="780" y="460" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_Lager_di" bpmnElement="EndEvent_Lager">
+        <dc:Bounds x="942" y="482" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_V1_di" bpmnElement="Flow_V1">
+        <di:waypoint x="248" y="240" />
+        <di:waypoint x="300" y="240" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_V2_di" bpmnElement="Flow_V2">
+        <di:waypoint x="400" y="240" />
+        <di:waypoint x="460" y="240" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_V3_di" bpmnElement="Flow_V3">
+        <di:waypoint x="560" y="240" />
+        <di:waypoint x="622" y="240" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_L1_di" bpmnElement="Flow_L1">
+        <di:waypoint x="248" y="500" />
+        <di:waypoint x="300" y="500" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_S1_di" bpmnElement="Flow_S1">
+        <di:waypoint x="366" y="500" />
+        <di:waypoint x="400" y="500" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_S2_di" bpmnElement="Flow_S2">
+        <di:waypoint x="500" y="500" />
+        <di:waypoint x="550" y="500" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_S3_di" bpmnElement="Flow_S3">
+        <di:waypoint x="650" y="500" />
+        <di:waypoint x="682" y="500" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_L2_di" bpmnElement="Flow_L2">
+        <di:waypoint x="720" y="500" />
+        <di:waypoint x="780" y="500" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_L3_di" bpmnElement="Flow_L3">
+        <di:waypoint x="880" y="500" />
+        <di:waypoint x="942" y="500" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MessageFlow_Bestellung_di" bpmnElement="MessageFlow_Bestellung">
+        <di:waypoint x="230" y="100" />
+        <di:waypoint x="230" y="222" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MessageFlow_Auftrag_di" bpmnElement="MessageFlow_Auftrag">
+        <di:waypoint x="510" y="280" />
+        <di:waypoint x="510" y="380" />
+        <di:waypoint x="230" y="380" />
+        <di:waypoint x="230" y="482" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

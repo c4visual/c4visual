@@ -1,0 +1,209 @@
+// Release preparation is read-only by default. Publishing lives only in release.yml's tag job.
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { basename, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { requireNoGitHubRelease, requireNoRegistryVersion } from "./release-publication.mjs";
+
+const ROOT = fileURLToPath(new URL("..", import.meta.url));
+const SEMVER =
+  /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(?:0|[1-9]\d*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
+/** CHANGELOG.md's change headings (Keep a Changelog), the only `###` headings of release notes. */
+export const NOTE_HEADINGS = ["Added", "Changed", "Deprecated", "Removed", "Fixed", "Security"];
+export const REQUIRED_CI = [
+  "Lint, typecheck, test, licenses",
+  "Server tests",
+  "Docker image and compose smoke test",
+  "E2E (Playwright against compose)",
+];
+
+/** Validate inputs before a workflow can obtain write permissions. A manual run is always dry. */
+export function releaseMetadata({ version, ref, event, sha, changelog, repository }) {
+  const imagePath =
+    /^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*\/[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$/i;
+  if (!imagePath.test(repository ?? "")) throw new Error("Invalid image repository");
+  const normalizedRepository = repository.toLowerCase();
+  if (!SEMVER.test(version) || !/^[a-f0-9]{40}$/.test(sha))
+    throw new Error("Invalid canonical version or full commit SHA");
+  const publish = event === "push" && ref.startsWith("refs/tags/v");
+  if (event !== "workflow_dispatch" && !publish)
+    throw new Error("Only a v tag or a manual dry run is a release input");
+  if (publish && (version === "0.0.0" || ref !== `refs/tags/v${version}`))
+    throw new Error("The tag must match the non-placeholder root package version");
+  const title = version === "0.0.0" ? "Unreleased" : `[${version}]`;
+  const headings = [...changelog.matchAll(/^## (.+)$/gm)];
+  const entry = headings.find((match) => match[1] === title || match[1].startsWith(`${title} - `));
+  if (!entry) throw new Error(`CHANGELOG.md has no ${title} section`);
+  const next = headings.find((match) => match.index > entry.index);
+  const notes = changelog
+    .slice(entry.index + entry[0].length, next?.index ?? changelog.length)
+    .split("<!--")[0]
+    .trim();
+  if (!notes) throw new Error("Release notes must not be empty");
+  // The notes become the GitHub release body byte for byte: every entry sits under one of the
+  // headings CHANGELOG.md names, never before the first one.
+  if (!notes.startsWith("### "))
+    throw new Error(`Release notes must start with one of: ${NOTE_HEADINGS.join(", ")}`);
+  for (const [, heading] of notes.matchAll(/^### (.*)$/gm))
+    if (!NOTE_HEADINGS.includes(heading))
+      throw new Error(
+        `Unknown release-notes heading "${heading}"; use ${NOTE_HEADINGS.join(", ")}`,
+      );
+  const imageTag = version.replace("+", "_");
+  if (imageTag.length > 128) throw new Error("Canonical version exceeds the image tag limit");
+  const prerelease = version.split("+")[0].includes("-");
+  return {
+    version,
+    imageTag,
+    repository: normalizedRepository,
+    imageReference: `ghcr.io/${normalizedRepository}:${imageTag}`,
+    prerelease,
+    sha,
+    ref,
+    publish,
+    notes: `${notes}\n`,
+  };
+}
+
+/** Exact commit, actual jobs, all expected gates. An empty check list is never green. */
+export function assertReleaseGates(sha, ci, image) {
+  for (const [name, run] of [
+    ["CI", ci],
+    ["Images", image],
+  ]) {
+    if (!run || run.head_sha !== sha || run.status !== "completed" || run.conclusion !== "success")
+      throw new Error(`${name} must be green on the exact release commit`);
+  }
+  for (const name of REQUIRED_CI) {
+    const matching = ci.jobs.filter((job) => job.name === name);
+    if (matching.length !== 1 || matching[0].conclusion !== "success")
+      throw new Error(`Missing or unsuccessful CI gate: ${name}`);
+  }
+  if (
+    !image.jobs.some(
+      (job) =>
+        job.name === "Rebuild the image and scan it with Trivy" && job.conclusion === "success",
+    )
+  )
+    throw new Error("Images scan job must actually pass");
+}
+
+/** Follow annotated tags without accepting a moved or non-commit target. */
+export function assertTagCommit(sha, object, readTag) {
+  for (let depth = 0; object.type === "tag" && depth < 10; depth++)
+    object = readTag(object.sha).object;
+  if (object.type !== "commit" || object.sha !== sha)
+    throw new Error("The remote release tag no longer names the reviewed commit");
+}
+
+/** Hash every published input, including notes; the checksum manifest cannot hash itself. */
+export function checksums(dir) {
+  const lines = readdirSync(dir)
+    .filter((name) => name !== "SHA256SUMS")
+    .sort()
+    .map((name) => {
+      if (basename(name) !== name) throw new Error("An asset name must be one file name");
+      return `${createHash("sha256")
+        .update(readFileSync(join(dir, name)))
+        .digest("hex")}  ${name}`;
+    });
+  return `${lines.join("\n")}\n`;
+}
+
+function api(path) {
+  return JSON.parse(
+    execFileSync("gh", ["api", path], { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 }),
+  );
+}
+function successfulRun(repo, workflow, sha) {
+  const runs = api(
+    `repos/${repo}/actions/workflows/${workflow}/runs?head_sha=${sha}&per_page=100`,
+  ).workflow_runs;
+  const run = runs.find(
+    (run) =>
+      run.head_sha === sha &&
+      run.status === "completed" &&
+      run.conclusion === "success" &&
+      (workflow === "images.yml" || run.event === "push" || run.event === "workflow_dispatch"),
+  );
+  if (!run) return null;
+  return { ...run, jobs: api(`repos/${repo}/actions/runs/${run.id}/jobs?per_page=100`).jobs };
+}
+
+async function main(args) {
+  const command = args[0];
+  const out = resolve(ROOT, "release");
+  const assets = join(out, "assets");
+  if (command === "prepare") {
+    const [ref, event, sha, repository] = args.slice(1);
+    const version = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")).version;
+    const metadata = releaseMetadata({
+      version,
+      ref,
+      event,
+      sha,
+      repository,
+      changelog: readFileSync(join(ROOT, "CHANGELOG.md"), "utf8"),
+    });
+    mkdirSync(assets, { recursive: true });
+    writeFileSync(join(out, "metadata.json"), `${JSON.stringify(metadata, null, 2)}\n`);
+    writeFileSync(join(assets, "RELEASE-NOTES.md"), metadata.notes);
+    console.log(
+      `version=${metadata.version}\nsha=${metadata.sha}\npublish=${metadata.publish}\nimageReference=${metadata.imageReference}`,
+    );
+  } else if (command === "preflight") {
+    const metadata = JSON.parse(readFileSync(join(out, "metadata.json"), "utf8"));
+    if (!metadata.publish) throw new Error("Preflight is only for a tag publication");
+    const repo = args[1];
+    if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo ?? ""))
+      throw new Error("Invalid repository");
+    const object = api(
+      `repos/${repo}/git/ref/tags/${encodeURIComponent(metadata.ref.slice("refs/tags/".length))}`,
+    ).object;
+    assertTagCommit(metadata.sha, object, (tag) => api(`repos/${repo}/git/tags/${tag}`));
+    const ci = successfulRun(repo, "ci.yml", metadata.sha);
+    const image = successfulRun(repo, "images.yml", metadata.sha);
+    assertReleaseGates(metadata.sha, ci, image);
+    // The tag and CI lookups above established access to this exact private repository.
+    // biome-ignore lint/suspicious/noUndeclaredEnvVars: root CI script, not a turbo task
+    const token = process.env.GH_TOKEN;
+    await requireNoGitHubRelease(repo, metadata.ref.slice("refs/tags/".length), token);
+    writeFileSync(join(out, "gate-evidence.json"), `${JSON.stringify({ ci, image }, null, 2)}\n`);
+  } else if (command === "publication-preflight") {
+    const metadata = JSON.parse(readFileSync(join(out, "metadata.json"), "utf8"));
+    if (!metadata.publish)
+      throw new Error("Manual rehearsals cannot request registry authorization");
+    const [repo, actor] = args.slice(1);
+    // biome-ignore lint/suspicious/noUndeclaredEnvVars: root CI script, not a turbo task
+    const token = process.env.GH_TOKEN;
+    await requireNoGitHubRelease(repo, metadata.ref.slice("refs/tags/".length), token, fetch, {
+      includeDrafts: true,
+    });
+    await requireNoRegistryVersion(repo, metadata.imageTag, actor, token);
+    console.log("Publication targets are absent; no release or image replacement is permitted.");
+  } else if (command === "assets") {
+    const { version } = JSON.parse(readFileSync(join(out, "metadata.json"), "utf8"));
+    const vsix = `c4visual-vscode-${version}.vsix`;
+    for (const [from, name] of [
+      ["apps/cli/dist/c4visual.mjs", "c4visual.mjs"],
+      ["apps/cli/dist/THIRD-PARTY-NOTICES.txt", "c4visual-cli-NOTICES.txt"],
+      ["apps/cli/dist/c4visual-cli.cdx.json", "c4visual-cli.cdx.json"],
+      [`apps/vscode/dist/${vsix}`, vsix],
+      ["apps/vscode/dist/c4visual-vscode.cdx.json", "c4visual-vscode.cdx.json"],
+      ["release/c4visual-image-NOTICES.txt", "c4visual-image-NOTICES.txt"],
+      ["LICENSE", "LICENSE.txt"],
+      ["release/metadata.json", "BUILD-METADATA.json"],
+    ])
+      copyFileSync(join(ROOT, from), join(assets, name));
+    writeFileSync(join(assets, "SHA256SUMS"), checksums(assets));
+  } else
+    throw new Error(
+      "Use prepare <ref> <event> <full-sha> <owner/repo>, preflight <owner/repo>, publication-preflight <owner/repo> <actor> (tag only), or assets",
+    );
+}
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url))
+  main(process.argv.slice(2)).catch((error) => {
+    console.error(error.message);
+    process.exitCode = 1;
+  });

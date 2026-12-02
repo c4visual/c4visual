@@ -1,0 +1,135 @@
+import {
+  type InterviewProposalReview,
+  type ProposalDetail,
+  type ProposalOperationBatch,
+  ROUTES,
+} from "@c4visual/api-contract";
+import type { BpmnDocument } from "@c4visual/bpmn";
+import type { Locale } from "@c4visual/i18n";
+import type { CompanyModel } from "@c4visual/model";
+import { useQueries, useQuery } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
+import { callApi, useSession } from "../../lib/api";
+import { useAudience } from "../../preferences/audience-provider";
+import { formatDate } from "../account/api-tokens";
+import type { DiagnosticLabels } from "../diagnostics/render";
+import { bpmnDocumentQuery } from "../views/compiled";
+import { PROPOSALS_QUERY_KEY } from "./queries";
+
+/**
+ * The description an interview proposal is created with ("Interview <id>\nDepartment: <id>",
+ * `interview-submit.ts`): only its two ids, so the review words it for its reader instead.
+ */
+const INTERVIEW_DESCRIPTION = /^Interview ([0-9a-f-]{36})\r?\nDepartment: ([a-z0-9_]+)$/;
+
+/** The interview and department ids of an interview proposal's created description. */
+export function interviewDescription(
+  proposal: Pick<ProposalDetail, "origin" | "description">,
+): { readonly interview: string; readonly department: string } | undefined {
+  if (proposal.origin !== "interview") return undefined;
+  const match = INTERVIEW_DESCRIPTION.exec(proposal.description.trim());
+  return match === null
+    ? undefined
+    : { interview: match[1] as string, department: match[2] as string };
+}
+
+/** The interview review's query (`proposalInterview`), shared by its panel and the description. */
+export function interviewReviewQueryKey(number: number, viewer: string) {
+  return [...PROPOSALS_QUERY_KEY, number, "interview", viewer] as const;
+}
+
+export function fetchInterviewReview(
+  number: number,
+  signal: AbortSignal,
+): Promise<InterviewProposalReview> {
+  return callApi(ROUTES.proposalInterview, { params: { number }, signal });
+}
+
+/**
+ * An interview proposal's description in words (live run of 2026-11-17): "Vorschlag aus dem Interview mit
+ * Einkauf vom 17.11.2026." and, when the interview panel has loaded its focus, "Schwerpunkt:
+ * Prozesse prüfen, Werkzeuge und Excel-Dateien." Experts also read the interview's id; nobody
+ * reads the department's id.
+ */
+export function InterviewDescription(props: {
+  readonly proposal: ProposalDetail;
+  readonly ids: { readonly interview: string; readonly department: string };
+  readonly names: DiagnosticLabels;
+  readonly locale: Locale;
+}) {
+  const { t } = useTranslation();
+  const { audience } = useAudience();
+  const viewer = useSession().data?.user.id ?? "";
+  // Read from the cache the interview panel fills: never a request of its own.
+  const review = useQuery({
+    queryKey: interviewReviewQueryKey(props.proposal.number, viewer),
+    queryFn: ({ signal }) => fetchInterviewReview(props.proposal.number, signal),
+    enabled: false,
+  });
+  const areas = review.data?.focus?.areas ?? [];
+  return (
+    <div className="flex flex-col gap-1 text-sm leading-[21px]">
+      <p>
+        {t("proposals.review.description.interview", {
+          department: props.names.element(`org:${props.ids.department}`),
+          date: formatDate(props.locale, props.proposal.createdAt),
+        })}
+      </p>
+      {areas.length > 0 && (
+        <p>
+          {t("proposals.review.description.interviewFocus", {
+            areas: areas.map((area) => t(`interview.focus.area.${area}`)).join(", "),
+          })}
+        </p>
+      )}
+      {audience === "expert" && (
+        <p className="font-mono text-text-3 text-xs">
+          {t("proposals.review.description.interviewId", { id: props.ids.interview })}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The names the drawings of `commit` give the lanes the operations name, by process key and lane
+ * id: what "Disponent/in übernimmt die Lane „Strategischer Einkauf“" reads for readers who are not
+ * Experts. A lane whose drawing does not name it (or is still loading) has none.
+ */
+export function useOperationLaneNames(
+  commit: string,
+  model: CompanyModel | undefined,
+  batches: readonly ProposalOperationBatch[],
+): (process: string, lane: string) => string | undefined {
+  const files = new Map<string, string>();
+  for (const summary of batches.flatMap((batch) => batch.summaries)) {
+    const { process, lane } = summary.params;
+    if (typeof process !== "string" || typeof lane !== "string" || model === undefined) continue;
+    const element = Object.hasOwn(model.elements, process)
+      ? model.elements[process as keyof typeof model.elements]
+      : undefined;
+    if (element?.kind === "process" && element.bpmnFile !== undefined)
+      files.set(process, element.bpmnFile);
+  }
+  const paths = [...new Set(files.values())].sort();
+  const drawings = useQueries({
+    queries: paths.map((path) => ({
+      ...bpmnDocumentQuery(commit, path),
+      select: laneNamesOf,
+    })),
+  });
+  return (process, lane) => {
+    const path = files.get(process);
+    if (path === undefined) return undefined;
+    return drawings[paths.indexOf(path)]?.data?.get(lane);
+  };
+}
+
+/** A drawing's named lanes and pools by id. */
+function laneNamesOf(document: BpmnDocument): ReadonlyMap<string, string> {
+  return new Map(
+    [...document.participants, ...document.lanes].flatMap(({ id, name }) =>
+      name === undefined || name.trim() === "" ? [] : [[id, name] as const],
+    ),
+  );
+}

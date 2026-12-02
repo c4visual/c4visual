@@ -1,0 +1,165 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Angebot konfigurieren und kalkulieren, Muster Antriebstechnik GmbH (fictional example).
+     Plain BPMN 2.0 without extensions. Systems and data are linked in ../angebotswesen.c4v
+     (process angebot_kalkulieren) by element id. -->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  id="Definitions_AngebotKalkulieren"
+                  targetNamespace="urn:c4visual:example:demo-company">
+  <bpmn:collaboration id="Collaboration_AngebotKalkulieren">
+    <bpmn:participant id="Participant_AngebotKalkulieren" name="Angebot konfigurieren und kalkulieren" processRef="Process_AngebotKalkulieren" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_AngebotKalkulieren" name="Angebot konfigurieren und kalkulieren" isExecutable="false">
+    <bpmn:laneSet id="LaneSet_AngebotKalkulieren">
+      <bpmn:lane id="Lane_Angebotsingenieur" name="Angebotsingenieur/in">
+        <bpmn:flowNodeRef>StartEvent_Freigabe</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Uebernehmen</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Konfigurieren</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Kalkulation" name="Kalkulator/in">
+        <bpmn:flowNodeRef>Task_Kalkulieren</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_Marge</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Vorkalkulation</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>EndEvent_Kalkuliert</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Einkauf" name="Einkäufer/in">
+        <bpmn:flowNodeRef>Task_Zukaufpreise</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="StartEvent_Freigabe" name="Anfrage zur Kalkulation freigegeben">
+      <bpmn:outgoing>Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="Task_Uebernehmen" name="Anfrage in den Konfigurator übernehmen">
+      <bpmn:incoming>Flow_1</bpmn:incoming>
+      <bpmn:outgoing>Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Task_Konfigurieren" name="Getriebemotor aus dem Baukasten konfigurieren">
+      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:incoming>Flow_8</bpmn:incoming>
+      <bpmn:outgoing>Flow_3</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Task_Zukaufpreise" name="Preise für Zukaufkomponenten anfragen">
+      <bpmn:incoming>Flow_3</bpmn:incoming>
+      <bpmn:outgoing>Flow_4</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Task_Kalkulieren" name="Herstellkosten und Marge kalkulieren">
+      <bpmn:incoming>Flow_4</bpmn:incoming>
+      <bpmn:outgoing>Flow_5</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Gateway_Marge" name="Zielmarge erreicht?">
+      <bpmn:incoming>Flow_5</bpmn:incoming>
+      <bpmn:outgoing>Flow_6</bpmn:outgoing>
+      <bpmn:outgoing>Flow_8</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="Task_Vorkalkulation" name="Vorkalkulation im ERP ablegen">
+      <bpmn:incoming>Flow_6</bpmn:incoming>
+      <bpmn:outgoing>Flow_7</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="EndEvent_Kalkuliert" name="Angebot kalkuliert">
+      <bpmn:incoming>Flow_7</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="StartEvent_Freigabe" targetRef="Task_Uebernehmen" />
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="Task_Uebernehmen" targetRef="Task_Konfigurieren" />
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Task_Konfigurieren" targetRef="Task_Zukaufpreise" />
+    <bpmn:sequenceFlow id="Flow_4" sourceRef="Task_Zukaufpreise" targetRef="Task_Kalkulieren" />
+    <bpmn:sequenceFlow id="Flow_5" sourceRef="Task_Kalkulieren" targetRef="Gateway_Marge" />
+    <bpmn:sequenceFlow id="Flow_6" name="Ja" sourceRef="Gateway_Marge" targetRef="Task_Vorkalkulation" />
+    <bpmn:sequenceFlow id="Flow_7" sourceRef="Task_Vorkalkulation" targetRef="EndEvent_Kalkuliert" />
+    <bpmn:sequenceFlow id="Flow_8" name="Nein" sourceRef="Gateway_Marge" targetRef="Task_Konfigurieren" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_AngebotKalkulieren">
+    <bpmndi:BPMNPlane id="BPMNPlane_AngebotKalkulieren" bpmnElement="Collaboration_AngebotKalkulieren">
+      <bpmndi:BPMNShape id="Participant_AngebotKalkulieren_di" bpmnElement="Participant_AngebotKalkulieren" isHorizontal="true">
+        <dc:Bounds x="160" y="60" width="1480" height="390" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Angebotsingenieur_di" bpmnElement="Lane_Angebotsingenieur" isHorizontal="true">
+        <dc:Bounds x="190" y="60" width="1450" height="130" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Kalkulation_di" bpmnElement="Lane_Kalkulation" isHorizontal="true">
+        <dc:Bounds x="190" y="190" width="1450" height="130" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Einkauf_di" bpmnElement="Lane_Einkauf" isHorizontal="true">
+        <dc:Bounds x="190" y="320" width="1450" height="130" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="StartEvent_Freigabe_di" bpmnElement="StartEvent_Freigabe">
+        <dc:Bounds x="287" y="107" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="250" y="149" width="110" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Uebernehmen_di" bpmnElement="Task_Uebernehmen">
+        <dc:Bounds x="415" y="85" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Konfigurieren_di" bpmnElement="Task_Konfigurieren">
+        <dc:Bounds x="590" y="85" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Zukaufpreise_di" bpmnElement="Task_Zukaufpreise">
+        <dc:Bounds x="765" y="345" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Kalkulieren_di" bpmnElement="Task_Kalkulieren">
+        <dc:Bounds x="940" y="215" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_Marge_di" bpmnElement="Gateway_Marge" isMarkerVisible="true">
+        <dc:Bounds x="1155" y="230" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1125" y="190" width="110" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Vorkalkulation_di" bpmnElement="Task_Vorkalkulation">
+        <dc:Bounds x="1290" y="215" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_Kalkuliert_di" bpmnElement="EndEvent_Kalkuliert">
+        <dc:Bounds x="1512" y="237" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1475" y="279" width="110" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
+        <di:waypoint x="323" y="125" />
+        <di:waypoint x="415" y="125" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
+        <di:waypoint x="545" y="125" />
+        <di:waypoint x="590" y="125" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
+        <di:waypoint x="720" y="125" />
+        <di:waypoint x="743" y="125" />
+        <di:waypoint x="743" y="385" />
+        <di:waypoint x="765" y="385" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
+        <di:waypoint x="895" y="385" />
+        <di:waypoint x="918" y="385" />
+        <di:waypoint x="918" y="255" />
+        <di:waypoint x="940" y="255" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
+        <di:waypoint x="1070" y="255" />
+        <di:waypoint x="1155" y="255" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
+        <di:waypoint x="1205" y="255" />
+        <di:waypoint x="1290" y="255" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1233" y="233" width="30" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
+        <di:waypoint x="1420" y="255" />
+        <di:waypoint x="1512" y="255" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
+        <di:waypoint x="1180" y="230" />
+        <di:waypoint x="1180" y="74" />
+        <di:waypoint x="655" y="74" />
+        <di:waypoint x="655" y="85" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1186" y="142" width="30" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

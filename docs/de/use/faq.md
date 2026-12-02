@@ -1,0 +1,102 @@
+# Häufige Fragen
+
+<p class="lead">Kurze Antworten für alle, die C4visual verwenden: wo Sie beginnen, was ein Ansichtsmodus und ein Vorschlag ändern, ob Sie KI brauchen, was Sie importieren und exportieren können und warum eine Seite auf Englisch ist.</p>
+
+Wenn eine Aktion fehlschlägt, lesen Sie zuerst [Wenn etwas nicht klappt](troubleshooting.md).
+
+::: tip Wo Sie diese Seite finden
+Öffnen Sie **Hilfe** im Kontomenü oder mit der Befehlspalette. In der Navigation der Hilfe steht
+diese Seite unter *Nutzen*.
+:::
+
+## Wie beginnen wir mit unserem eigenen Unternehmen?
+
+Wählen Sie eine nützliche Frage und einen Pilotbereich. Folgen Sie dann
+[Vom leeren System zum Unternehmensmodell](../getting-started/rollout.md). Ein Experte kann eine
+Systemliste direkt in eine leere Installation importieren. Ein Upload per Kommandozeile ist eine
+Alternative, kein nötiger Schritt davor.
+
+## Gibt mir ein Ansichtsmodus mehr Rechte?
+
+Nein. Die Modi **Management**, **Key-User** und **Expert** verändern, wie viele Einzelheiten die
+Ansicht zeigt. Rolle und Abteilungszuordnung bestimmen, was der Server erlaubt: Auch im Modus
+**Expert** darf ein Betrachter keine Änderungen speichern. Siehe
+[Ansichtsmodi](read-the-architecture.md#wählen-wie-viel-detail-sie-sehen) und
+[Rollen](../operate/sign-in.md).
+
+## Warum sehe ich andere Bereiche, darf aber nur meinen eigenen ändern?
+
+| Wer | Liest | Ändert |
+|---|---|---|
+| Eine Person mit einer App-Rolle | Das Unternehmensmodell | Was die Rolle erlaubt |
+| Ein Key-User | Das Unternehmensmodell | Vorschläge nur für die eigenen Abteilungen |
+| Eine zum Interview eingeladene Person ohne Rolle | Nur ihr eigenes Interview | Nur den Vorschlag dieses Interviews, soweit erlaubt |
+
+Siehe [Key-User-Leitfaden](keep-your-department-current.md) und
+[Interview-Leitfaden](interview.md).
+
+## Veröffentlicht das Senden eines Vorschlags die Änderung?
+
+Nein. Das Senden legt einen Vorschlag an oder aktualisiert ihn; ein Experte prüft und führt ihn in
+das gemeinsame Modell zusammen. Eine Rückfrage beantworten Sie im Gespräch des Vorschlags. Die
+Antwort nach einem Interview öffnet weder das gesendete Interview erneut noch gibt sie Dateirechte
+zurück. Siehe [Vorschläge verfolgen](keep-your-department-current.md#ihre-vorschläge-verfolgen) und
+[nach dem Interview](interview.md#nach-dem-senden).
+
+## Brauchen wir KI, um das Unternehmen zu modellieren?
+
+Nein. Formulare, Prozess-Editor, Tabellen-Import und Architekturdateien funktionieren ohne den
+Assistenten. Für Interviews muss er eingeschaltet sein. Lesen Sie vor dem Beginn den Datenhinweis;
+er erklärt, was übertragen wird und welche Aufbewahrung eingestellt ist. Die
+[Einrichtung](../operate/ai-assistant.md) übernimmt die IT, nicht die Person im Fachbereich.
+
+## Können wir Visio-, draw.io- oder Structurizr-Diagramme importieren?
+
+Für diese Formate gibt es in dieser Version keinen direkten Import. Nutzen Sie die Diagramme als
+Gesprächsgrundlage und übertragen Sie Bestände über die Excel-/CSV-Vorlage oder
+Architekturdateien. C4visual leitet daraus die Ansichten ab. Siehe
+[Tabellen-Import](../model/import.md).
+
+## Können wir PDF oder PowerPoint exportieren?
+
+Diese Ansichten exportieren derzeit weder PDF noch PowerPoint. Die Architektur-Tabellen bieten CSV
+an, der Tabellen-Import seine Vorlage. Mit Links auf denselben Stand können Sie dasselbe Modell
+gemeinsam besprechen. Siehe [Tabellen](read-the-architecture.md#schnittstellen-und-prozesse-als-tabellen-lesen)
+und [Import](../model/import.md).
+
+## Können wir das Beispielunternehmen entfernen und neu beginnen?
+
+Beim Laden in eine leere Installation kommt das Beispiel in die Repository-Historie. Es gibt keine
+Aktion, die es entfernt. Bitten Sie die IT, neu zu beginnen, wie es die
+[Installationsanleitung](../operate/install.md) beschreibt, mit einer Sicherung davor, falls etwas
+erhalten bleiben soll.
+
+Das schreibgeschützte Beispiel neben Ihren Daten ersetzt Ihr Modell nicht; auch dafür gibt es keine
+Aktion zum Entfernen. Für eine Übung im Team verwenden Sie eine eigene
+[Demo-Installation](../operate/demo.md).
+
+## Warum kann ich meinen Vorschlag nicht senden?
+
+Lesen Sie den Grund der Ablehnung. Fehlende Verweise, ein geänderter Zielstand und eine
+Abteilungsgrenze brauchen unterschiedliche Korrekturen; derselbe erneute Versuch behebt sie nicht.
+Siehe [Vorschlagsweg](keep-your-department-current.md#wie-eine-änderung-zum-vorschlag-wird) oder
+[Interview prüfen und senden](interview.md#prüfen-und-senden).
+
+## Warum ist eine Seite auf Englisch?
+
+Die Leitfäden gibt es auf Deutsch und Englisch; die Referenzseiten (die Sprache, die
+Kommandozeile, die Konfiguration, die Diagnosen und das Glossar) nur auf Englisch. Die Hilfe öffnet
+den Leitfaden Ihres Ansichtsmodus in der Sprache Ihrer Oberfläche, und ihr Sprachwechsel führt zur
+anderen Fassung einer Seite. Eine Referenzseite zeigt die deutsche Hilfe in ihrem eigenen deutschen
+Rahmen, mit dem Hinweis, dass der Text englisch ist.
+
+Hilfeseiten und Bilder gehören zu dieser Installation und funktionieren ohne Internet; externe
+Verweise können weiterhin Internetzugang benötigen.
+
+## Wie es weitergeht
+
+- [Wenn etwas nicht klappt](troubleshooting.md): was Sie prüfen, wenn eine Aktion fehlschlägt.
+- [Vom leeren System zum Unternehmensmodell](../getting-started/rollout.md): die Reihenfolge der
+  Arbeit bei der Einführung.
+- [Die Unternehmensarchitektur lesen](read-the-architecture.md): die Ansichten und wie Sie sie
+  lesen.

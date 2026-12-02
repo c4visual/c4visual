@@ -1,0 +1,184 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_Draft_Process" targetNamespace="urn:c4visual:interview" exporter="C4visual">
+  <bpmn:collaboration id="Collaboration_Draft_Process">
+    <bpmn:participant id="Draft_Pool" name="Lieferantenanfrage prüfen – Supplier request assessment" processRef="Draft_Process" />
+  </bpmn:collaboration>
+  <bpmn:process id="Draft_Process" name="Lieferantenanfrage prüfen – Supplier request assessment" isExecutable="false">
+    <bpmn:laneSet id="LaneSet_Draft_Process">
+      <bpmn:lane id="Draft_Lane_Sales" name="Vertriebsinnendienst und internationale Kundenbetreuung">
+        <bpmn:flowNodeRef>Draft_Start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Draft_Task_A_0_nested</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Draft_Split_0_nested</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Draft_Join_0_nested</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Draft_Split_0</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Draft_End_A</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Draft_End_B</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Draft_Lane_Unknown" name="Bereich Vertrieb – noch nicht zugeordnete Verantwortung">
+        <bpmn:flowNodeRef>Draft_Task_B_0_nested</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Draft_Task_B_0</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="Draft_Start" name="Anfrage eingegangen / Request received">
+      <bpmn:outgoing>Draft_Flow_8</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:task id="Draft_Task_A_0_nested" name="Kundenanforderung einschließlich Liefertermin, abweichender Konditionen und technischer Rückfragen gemeinsam mit den zuständigen Fachbereichen vollständig prüfen und dokumentieren">
+      <bpmn:incoming>Draft_Branch_A_0_nested</bpmn:incoming>
+      <bpmn:outgoing>Draft_Flow_2</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:task id="Draft_Task_B_0_nested" name="Review the request with the responsible specialist team, clarify outstanding delivery and commercial details, and document the agreed next steps for the requester">
+      <bpmn:incoming>Draft_Branch_B_0_nested</bpmn:incoming>
+      <bpmn:outgoing>Draft_Flow_3</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:exclusiveGateway id="Draft_Split_0_nested" name="Has the specialist team checked all request details and approved the proposed next steps?" gatewayDirection="Diverging">
+      <bpmn:outgoing>Draft_Branch_A_0_nested</bpmn:outgoing>
+      <bpmn:outgoing>Draft_Branch_B_0_nested</bpmn:outgoing>
+      <bpmn:incoming>Draft_Branch_A_0</bpmn:incoming>
+    </bpmn:exclusiveGateway>
+    <bpmn:exclusiveGateway id="Draft_Join_0_nested" gatewayDirection="Converging">
+      <bpmn:incoming>Draft_Flow_2</bpmn:incoming>
+      <bpmn:incoming>Draft_Flow_3</bpmn:incoming>
+      <bpmn:outgoing>Draft_Flow_6</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:task id="Draft_Task_B_0" name="Review the request with the responsible specialist team, clarify outstanding delivery and commercial details, and document the agreed next steps for the requester">
+      <bpmn:incoming>Draft_Branch_B_0</bpmn:incoming>
+      <bpmn:outgoing>Draft_Flow_7</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:exclusiveGateway id="Draft_Split_0" name="Ist die Bestellung nach vollständiger kaufmännischer und technischer Prüfung zur weiteren Bearbeitung freigegeben?" gatewayDirection="Diverging">
+      <bpmn:outgoing>Draft_Branch_A_0</bpmn:outgoing>
+      <bpmn:outgoing>Draft_Branch_B_0</bpmn:outgoing>
+      <bpmn:incoming>Draft_Flow_8</bpmn:incoming>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="Draft_End_A" name="Bearbeitung abgeschlossen / Completed">
+      <bpmn:incoming>Draft_Flow_6</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="Draft_End_B" name="Bearbeitung abgeschlossen / Completed">
+      <bpmn:incoming>Draft_Flow_7</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Draft_Branch_A_0_nested" sourceRef="Draft_Split_0_nested" targetRef="Draft_Task_A_0_nested" name="Ja – die Angaben sind vollständig und fachlich freigegeben" />
+    <bpmn:sequenceFlow id="Draft_Branch_B_0_nested" sourceRef="Draft_Split_0_nested" targetRef="Draft_Task_B_0_nested" name="Not yet approved; clarify the outstanding points with the requester" />
+    <bpmn:sequenceFlow id="Draft_Flow_2" sourceRef="Draft_Task_A_0_nested" targetRef="Draft_Join_0_nested" />
+    <bpmn:sequenceFlow id="Draft_Flow_3" sourceRef="Draft_Task_B_0_nested" targetRef="Draft_Join_0_nested" />
+    <bpmn:sequenceFlow id="Draft_Branch_A_0" sourceRef="Draft_Split_0" targetRef="Draft_Split_0_nested" name="Ja – die Angaben sind vollständig und fachlich freigegeben" />
+    <bpmn:sequenceFlow id="Draft_Branch_B_0" sourceRef="Draft_Split_0" targetRef="Draft_Task_B_0" name="Not yet approved; clarify the outstanding points with the requester" />
+    <bpmn:sequenceFlow id="Draft_Flow_6" sourceRef="Draft_Join_0_nested" targetRef="Draft_End_A" />
+    <bpmn:sequenceFlow id="Draft_Flow_7" sourceRef="Draft_Task_B_0" targetRef="Draft_End_B" />
+    <bpmn:sequenceFlow id="Draft_Flow_8" sourceRef="Draft_Start" targetRef="Draft_Split_0" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_Draft_Process">
+    <bpmndi:BPMNPlane id="Plane_Draft_Process" bpmnElement="Collaboration_Draft_Process">
+      <bpmndi:BPMNShape id="Shape_Draft_Pool" bpmnElement="Draft_Pool" isHorizontal="true">
+        <dc:Bounds x="40" y="40" width="4960" height="1560" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Draft_Lane_Sales" bpmnElement="Draft_Lane_Sales" isHorizontal="true">
+        <dc:Bounds x="70" y="40" width="4930" height="780" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Draft_Lane_Unknown" bpmnElement="Draft_Lane_Unknown" isHorizontal="true">
+        <dc:Bounds x="70" y="820" width="4930" height="780" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Draft_Start" bpmnElement="Draft_Start">
+        <dc:Bounds x="302" y="237" width="36" height="36" />
+        <bpmndi:BPMNLabel id="Label_Draft_Start">
+          <dc:Bounds x="180" y="285" width="280" height="44" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Draft_Task_A_0_nested" bpmnElement="Draft_Task_A_0_nested">
+        <dc:Bounds x="2870" y="163" width="300" height="184" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Draft_Task_B_0_nested" bpmnElement="Draft_Task_B_0_nested">
+        <dc:Bounds x="2888" y="943" width="300" height="184" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Draft_Split_0_nested" bpmnElement="Draft_Split_0_nested">
+        <dc:Bounds x="2095" y="230" width="50" height="50" />
+        <bpmndi:BPMNLabel id="Label_Draft_Split_0_nested">
+          <dc:Bounds x="1980" y="126" width="280" height="92" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Draft_Join_0_nested" bpmnElement="Draft_Join_0_nested">
+        <dc:Bounds x="3895" y="230" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Draft_Task_B_0" bpmnElement="Draft_Task_B_0">
+        <dc:Bounds x="2024" y="1293" width="300" height="184" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Draft_Split_0" bpmnElement="Draft_Split_0">
+        <dc:Bounds x="1195" y="230" width="50" height="50" />
+        <bpmndi:BPMNLabel id="Label_Draft_Split_0">
+          <dc:Bounds x="1080" y="110" width="280" height="108" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Draft_End_A" bpmnElement="Draft_End_A">
+        <dc:Bounds x="4802" y="237" width="36" height="36" />
+        <bpmndi:BPMNLabel id="Label_Draft_End_A">
+          <dc:Bounds x="4680" y="285" width="280" height="44" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Draft_End_B" bpmnElement="Draft_End_B">
+        <dc:Bounds x="3056" y="587" width="36" height="36" />
+        <bpmndi:BPMNLabel id="Label_Draft_End_B">
+          <dc:Bounds x="2934" y="635" width="280" height="44" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Edge_Draft_Branch_A_0_nested" bpmnElement="Draft_Branch_A_0_nested">
+        <di:waypoint x="2145" y="255" />
+        <di:waypoint x="2396" y="255" />
+        <di:waypoint x="2870" y="255" />
+        <bpmndi:BPMNLabel id="Label_Draft_Branch_A_0_nested">
+          <dc:Bounds x="2493" y="181" width="280" height="60" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Draft_Branch_B_0_nested" bpmnElement="Draft_Branch_B_0_nested">
+        <di:waypoint x="2145" y="255" />
+        <di:waypoint x="2364" y="255" />
+        <di:waypoint x="2364" y="1035" />
+        <di:waypoint x="2888" y="1035" />
+        <bpmndi:BPMNLabel id="Label_Draft_Branch_B_0_nested">
+          <dc:Bounds x="2486" y="945" width="280" height="76" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Draft_Flow_2" bpmnElement="Draft_Flow_2">
+        <di:waypoint x="3170" y="255" />
+        <di:waypoint x="3855" y="255" />
+        <di:waypoint x="3895" y="255" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Draft_Flow_3" bpmnElement="Draft_Flow_3">
+        <di:waypoint x="3188" y="1035" />
+        <di:waypoint x="3855" y="1035" />
+        <di:waypoint x="3855" y="255" />
+        <di:waypoint x="3895" y="255" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Draft_Branch_A_0" bpmnElement="Draft_Branch_A_0">
+        <di:waypoint x="1245" y="255" />
+        <di:waypoint x="1432" y="255" />
+        <di:waypoint x="2095" y="255" />
+        <bpmndi:BPMNLabel id="Label_Draft_Branch_A_0">
+          <dc:Bounds x="1566" y="181" width="280" height="60" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Draft_Branch_B_0" bpmnElement="Draft_Branch_B_0">
+        <di:waypoint x="1245" y="255" />
+        <di:waypoint x="1400" y="255" />
+        <di:waypoint x="1400" y="1385" />
+        <di:waypoint x="2024" y="1385" />
+        <bpmndi:BPMNLabel id="Label_Draft_Branch_B_0">
+          <dc:Bounds x="1572" y="1295" width="280" height="76" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Draft_Flow_6" bpmnElement="Draft_Flow_6">
+        <di:waypoint x="3945" y="255" />
+        <di:waypoint x="4640" y="255" />
+        <di:waypoint x="4802" y="255" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Draft_Flow_7" bpmnElement="Draft_Flow_7">
+        <di:waypoint x="2324" y="1385" />
+        <di:waypoint x="2830" y="1385" />
+        <di:waypoint x="2830" y="605" />
+        <di:waypoint x="3056" y="605" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Draft_Flow_8" bpmnElement="Draft_Flow_8">
+        <di:waypoint x="338" y="255" />
+        <di:waypoint x="1040" y="255" />
+        <di:waypoint x="1195" y="255" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

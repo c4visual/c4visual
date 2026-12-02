@@ -1,0 +1,127 @@
+/*
+ * The cascade layers' order, before any of them: Tailwind's, then React Flow's. React Flow 13 ships
+ * its styles in `@layer xyflow`, and this stylesheet can come before the app's (the SPA links
+ * diagram-ui's chunk first), which would put xyflow below Tailwind's preflight: its panel margins,
+ * control borders and button backgrounds reset. Last, it wins over every Tailwind layer, as React
+ * Flow 12's unlayered styles did; the rules below (unlayered) still override it.
+ */
+@layer properties, theme, base, components, utilities, xyflow;
+
+/*
+ * React Flow mapped to the C4visual design tokens (--c4v-*, defined in apps/web/src/theme). The
+ * tokens switch between the light and the dark theme, so nothing here is theme-specific. No raw
+ * colours: every value is a token.
+ */
+.c4v-canvas {
+  --xy-background-color: var(--c4v-surface);
+  --xy-edge-stroke: var(--c4v-connector);
+  --xy-edge-stroke-width: 1.5;
+  --xy-edge-stroke-selected: var(--c4v-accent);
+  --xy-handle-background-color: transparent;
+  --xy-attribution-background-color: transparent;
+  --xy-minimap-background-color: var(--c4v-surface);
+  --xy-minimap-mask-background-color: color-mix(in srgb, var(--c4v-page) 70%, transparent);
+  --xy-minimap-mask-stroke-color: var(--c4v-border-control);
+  --xy-minimap-mask-stroke-width: 1;
+  --xy-minimap-node-background-color: var(--c4v-border-control);
+  --xy-controls-button-background-color: var(--c4v-surface);
+  --xy-controls-button-background-color-hover: var(--c4v-surface-subtle);
+  --xy-controls-button-color: var(--c4v-text-2);
+  --xy-controls-button-color-hover: var(--c4v-text);
+  --xy-controls-button-border-color: var(--c4v-border);
+  --xy-controls-box-shadow: 0 1px 2px var(--c4v-shadow);
+}
+
+/* Handles only anchor edges; nothing can be connected. */
+.c4v-canvas .react-flow__handle {
+  opacity: 0;
+  pointer-events: none;
+  min-width: 1px;
+  min-height: 1px;
+  width: 1px;
+  height: 1px;
+  border: 0;
+}
+
+.c4v-canvas .react-flow__node:focus {
+  outline: none;
+}
+
+.c4v-canvas .react-flow__node:focus-visible {
+  outline: 2px solid var(--c4v-accent);
+  outline-offset: 3px;
+  border-radius: 8px;
+}
+
+/*
+ * The items' buttons (actions.tsx) sit in the action layer outside the items, in
+ * React Flow's viewport, which takes no pointer events itself.
+ */
+.c4v-canvas .c4v-actions button {
+  pointer-events: all;
+}
+
+/*
+ * The open button of a card or group: shown on hover and keyboard focus of its item
+ * (`data-shown`, which also marks the selected item) or of itself, always on a collapsed group
+ * card and on coarse pointers.
+ */
+.c4v-canvas .c4v-open {
+  opacity: 0;
+  box-shadow: 0 1px 2px var(--c4v-shadow);
+}
+
+.c4v-canvas .c4v-open[data-shown],
+.c4v-canvas .c4v-open:hover,
+.c4v-canvas .c4v-open:focus-visible,
+.c4v-canvas .c4v-open[data-always] {
+  opacity: 1;
+}
+
+@media (pointer: coarse) {
+  .c4v-canvas .c4v-open {
+    opacity: 1;
+  }
+}
+
+/* The chevron of a group: a 16px icon with a 28px hit area. */
+.c4v-canvas .c4v-chevron::before {
+  content: "";
+  position: absolute;
+  inset: -6px;
+}
+
+.c4v-canvas .c4v-open:focus-visible,
+.c4v-canvas .c4v-chevron:focus-visible {
+  outline: 2px solid var(--c4v-accent);
+  outline-offset: 2px;
+}
+
+.c4v-canvas .react-flow__minimap,
+.c4v-canvas .react-flow__controls {
+  border: 1px solid var(--c4v-border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+/* The fit control's stroke icon (FitAllIcon) at 16px: React Flow caps its buttons' icons at 12px. */
+.c4v-canvas .react-flow__controls-button svg.c4v-fit-icon {
+  max-width: 16px;
+  max-height: 16px;
+  stroke-width: 1.75;
+}
+
+.c4v-canvas .react-flow__attribution a {
+  color: var(--c4v-text-muted);
+}
+
+/* Capability gap: hatched info pattern (docs/design/README.md, capability map). */
+.c4v-hatch-info {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--c4v-accent-tint) 0,
+    var(--c4v-accent-tint) 6px,
+    var(--c4v-surface) 6px,
+    var(--c4v-surface) 12px
+  );
+}

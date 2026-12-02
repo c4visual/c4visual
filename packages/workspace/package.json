@@ -1,0 +1,18 @@
+{
+  "name": "@c4visual/workspace",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "Reads and writes company workspaces: plain folders and the bare git repository (plumbing commits, refs, compare-and-swap). Node only.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p .",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2"
+  }
+}

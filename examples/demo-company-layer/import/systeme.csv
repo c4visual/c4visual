@@ -1,0 +1,8 @@
+ID;Name;Kategorie;Hersteller;Verantwortlich;Ebene;Werke;Extern;URL;Tags;Beschreibung;Eigenschaft: lifecycle
+erp;ERP;erp;Beispiel ERP AG;it;4;;;https://erp.muster.example;geschäftskritisch;;active
+crm;CRM;crm;Beispiel CRM SE;vertrieb;4;;;;;;
+plm;PLM;plm;;konstruktion;4;;;;;;
+;Lagerverwaltung (LVS);wms;Beispiel LVS AG;logistik;;;;;;;
+caq;CAQ-System;qms;Beispiel CAQ GmbH;produktion;;;;;;Prüfplanung, Prüfaufträge und Reklamationen;active
+pmv;Prüfmittelverwaltung;qms;Beispiel CAQ GmbH;produktion;;;;;;Kalibrierung und Überwachung der Prüfmittel;active
+etikettendruck;Etikettendruck;other;Beispiel Label GmbH;versand;;;;;;Versandetiketten für Packstücke;

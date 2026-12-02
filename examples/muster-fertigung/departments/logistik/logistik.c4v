@@ -1,0 +1,24 @@
+department logistik "Logistik" {
+  description "Wareneingang, Lager und Versand (Werk A)"
+  partOf geschaeftsfuehrung
+  sites werk_a
+
+  role lager "Lagermitarbeiter/in" {
+    count 9
+    uses wms
+  }
+  role versand "Versandmitarbeiter/in" {
+    count 5
+    uses wms, speditionsportal
+  }
+
+  // A KPI over a periodic snapshot: the month-end stock is never summed over months (`overTime
+  // last`). Its time is the snapshot's only date field, the Stichtag.
+  measure bestandsmenge "Lagerbestand" {
+    description "Bestandsmenge aller Artikel am Monatsende."
+    unit "Stück"
+    from lagerbestand.menge
+    aggregation sum
+    overTime last
+  }
+}

@@ -1,0 +1,118 @@
+// Interfaces between systems and to external actors. Shop-floor interfaces are in ot.c4v.
+
+interface crm_erp_kunde crm -> erp "Kundenkontaktdaten" {
+  protocol rest
+  format json
+  trigger event
+  carries kunde.kontakt
+  owner it
+}
+
+interface erp_crm_kunde erp -> crm "Kaufmännische Kundendaten" {
+  protocol rest
+  format json
+  trigger schedule "nächtlich"
+  carries kunde.kaufmaennisch
+  owner it
+}
+
+interface plm_erp_freigabe plm -> erp "Material- und Stücklistenfreigabe" {
+  description "Bei Freigabe im PLM werden Material und Konstruktionsstückliste ins ERP übertragen"
+  protocol file
+  format xml
+  trigger event
+  carries material.konstruktion, stueckliste.konstruktion
+  owner it
+}
+
+// Bidirectional: check-in/check-out between CAD and PLM.
+interface cad_plm cad <-> plm "CAD-Integration" {
+  description "Check-in und Check-out von Modellen, Zeichnungen und Strukturen"
+  protocol other
+  trigger ondemand
+  carries stueckliste.konstruktion
+  owner konstruktion
+}
+
+interface erp_mes_fa erp -> mes "Fertigungsaufträge" {
+  protocol rest
+  format json
+  trigger schedule "alle 15 Minuten"
+  carries fertigungsauftrag, material, arbeitsplan, stueckliste.fertigung
+  owner it
+}
+
+interface mes_erp_rm mes -> erp "Rückmeldungen" {
+  protocol rest
+  format json
+  trigger event
+  carries rueckmeldung
+  owner it
+}
+
+interface erp_wms erp -> wms "Lageraufträge" {
+  protocol db
+  trigger event
+  carries kundenauftrag, bestellung, material
+  owner it
+}
+
+interface wms_erp wms -> erp "Warenbewegungen" {
+  protocol db
+  trigger event
+  carries lieferschein, wareneingang
+  owner it
+}
+
+// EDI with suppliers, modeled as two hops: the converter is a step of its own.
+interface erp_edi_bestellung erp -> edi "Bestellungen" {
+  protocol file
+  format xml
+  trigger event
+  carries bestellung
+  owner it
+}
+
+interface edi_lieferant_bestellung edi -> lieferant "Bestellungen (EDIFACT ORDERS)" {
+  protocol as2
+  format edifact
+  trigger event
+  carries bestellung
+  owner it
+}
+
+// EDI with customers, modeled as one logical interface through a middleware.
+interface erp_kunde_lieferavis erp -> kunde "Lieferavis (EDIFACT DESADV)" {
+  middleware edi
+  protocol as2
+  format edifact
+  trigger event
+  carries lieferschein
+  owner it
+}
+
+interface wms_spedition wms -> speditionsportal "Versandaufträge" {
+  protocol rest
+  format json
+  trigger event
+  carries lieferschein
+  owner logistik
+}
+
+interface erp_dms_belege erp -> dms "Belegarchivierung" {
+  protocol file
+  format pdf
+  trigger event
+  carries rechnung, bestellung, lieferant
+  owner it
+}
+
+// Expected finding C4V-IF-002: a person exports and uploads this file every month.
+interface erp_webshop_preise erp -> webshop "Artikel und Preise (Excel-Export)" {
+  description "Wird monatlich vom Vertriebsinnendienst exportiert und im Webshop hochgeladen"
+  protocol manual
+  format xlsx
+  trigger manual
+  carries material.vertrieb
+  owner vertrieb
+}

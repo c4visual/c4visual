@@ -1,0 +1,48 @@
+// The soft keywords as BPMN ids: each step names the task of the same id in report.bpmn.
+department report "Berichtswesen" {
+  uses field.unit
+  role by "Bearbeitung" { uses field }
+  process measures "Kennzahlen pflegen" {
+    bpmn "report.bpmn"
+    capabilities target
+    lane Lane_Bearbeitung { role by }
+    step aggregation { system field }
+    step aliases { system field }
+    step by { system field }
+    step caveat { system field }
+    step column { system field }
+    step database { system field }
+    step datatype { system field }
+    step dbt { system field }
+    step dialect { system field }
+    step direction { system field }
+    step field { system field }
+    step formula { system field }
+    step from { system field }
+    step grain { system field }
+    step history { system field }
+    step holds { system field }
+    step in { system field }
+    step landing { system field }
+    step loadsFrom { system field }
+    step maps { system field }
+    step measure { system field }
+    step measures { system field }
+    step not { system field }
+    step overTime { system field }
+    step question { system field }
+    step recipients { system field }
+    step references { system field }
+    step report { system field }
+    step schema { system field }
+    step snapshot { system field }
+    step surrogate { system field }
+    step table { system field }
+    step target { system field }
+    step time { system field }
+    step type { system field }
+    step unit { system field }
+    step value { system field }
+    step where { system field }
+  }
+}

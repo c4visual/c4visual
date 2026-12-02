@@ -1,0 +1,16 @@
+// External actors. Note the typed namespaces: the actor `kunde` and the master data `kunde`
+// (Kundenstamm, see masterdata.c4v) coexist; each reference position knows which one it means.
+
+actor kunde "Kunde" {
+  description "Industriekunde (B2B); bestellt Ersatzteile auch im Webshop"
+  uses webshop
+}
+
+actor lieferant "Lieferant" {
+  description "Lieferanten für Zukauf-, Norm- und Rohmaterial"
+}
+
+actor spediteur "Spediteur" {
+  description "Versanddienstleister für Komponenten und Ersatzteile"
+  uses speditionsportal
+}

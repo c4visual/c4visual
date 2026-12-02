@@ -1,0 +1,205 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Angebot freigeben und versenden, Muster Antriebstechnik GmbH (fictional example).
+     Plain BPMN 2.0 without extensions. Systems and data are linked in ../angebotswesen.c4v
+     (process angebot_freigeben) by element id. -->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  id="Definitions_AngebotFreigeben"
+                  targetNamespace="urn:c4visual:example:demo-company">
+  <bpmn:collaboration id="Collaboration_AngebotFreigeben">
+    <bpmn:participant id="Participant_AngebotFreigeben" name="Angebot freigeben und versenden" processRef="Process_AngebotFreigeben" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_AngebotFreigeben" name="Angebot freigeben und versenden" isExecutable="false">
+    <bpmn:laneSet id="LaneSet_AngebotFreigeben">
+      <bpmn:lane id="Lane_Angebotsingenieur" name="Angebotsingenieur/in">
+        <bpmn:flowNodeRef>StartEvent_Kalkuliert</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Dokument</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Senden</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Vertriebsleitung" name="Vertriebsleitung">
+        <bpmn:flowNodeRef>Task_Pruefen</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_Freigabe</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Aussendienst" name="Gebietsverkäufer/in">
+        <bpmn:flowNodeRef>Task_Nachfassen</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_Auftrag</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>EndEvent_Verloren</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Gewonnen</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>EndEvent_Erteilt</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="StartEvent_Kalkuliert" name="Angebot kalkuliert">
+      <bpmn:outgoing>Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="Task_Dokument" name="Angebotsdokument erzeugen">
+      <bpmn:incoming>Flow_1</bpmn:incoming>
+      <bpmn:incoming>Flow_10</bpmn:incoming>
+      <bpmn:outgoing>Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Task_Pruefen" name="Angebot prüfen und freigeben">
+      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:outgoing>Flow_3</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Gateway_Freigabe" name="Freigegeben?">
+      <bpmn:incoming>Flow_3</bpmn:incoming>
+      <bpmn:outgoing>Flow_4</bpmn:outgoing>
+      <bpmn:outgoing>Flow_10</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:sendTask id="Task_Senden" name="Angebot an den Kunden senden">
+      <bpmn:incoming>Flow_4</bpmn:incoming>
+      <bpmn:outgoing>Flow_5</bpmn:outgoing>
+    </bpmn:sendTask>
+    <bpmn:userTask id="Task_Nachfassen" name="Angebot nachfassen">
+      <bpmn:incoming>Flow_5</bpmn:incoming>
+      <bpmn:outgoing>Flow_6</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Gateway_Auftrag" name="Auftrag erteilt?">
+      <bpmn:incoming>Flow_6</bpmn:incoming>
+      <bpmn:outgoing>Flow_7</bpmn:outgoing>
+      <bpmn:outgoing>Flow_8</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="EndEvent_Verloren" name="Angebot verloren">
+      <bpmn:incoming>Flow_7</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:userTask id="Task_Gewonnen" name="Verkaufschance als gewonnen schließen">
+      <bpmn:incoming>Flow_8</bpmn:incoming>
+      <bpmn:outgoing>Flow_9</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="EndEvent_Erteilt" name="Auftrag erteilt">
+      <bpmn:incoming>Flow_9</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="StartEvent_Kalkuliert" targetRef="Task_Dokument" />
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="Task_Dokument" targetRef="Task_Pruefen" />
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Task_Pruefen" targetRef="Gateway_Freigabe" />
+    <bpmn:sequenceFlow id="Flow_4" name="Ja" sourceRef="Gateway_Freigabe" targetRef="Task_Senden" />
+    <bpmn:sequenceFlow id="Flow_5" sourceRef="Task_Senden" targetRef="Task_Nachfassen" />
+    <bpmn:sequenceFlow id="Flow_6" sourceRef="Task_Nachfassen" targetRef="Gateway_Auftrag" />
+    <bpmn:sequenceFlow id="Flow_7" name="Nein" sourceRef="Gateway_Auftrag" targetRef="EndEvent_Verloren" />
+    <bpmn:sequenceFlow id="Flow_8" name="Ja" sourceRef="Gateway_Auftrag" targetRef="Task_Gewonnen" />
+    <bpmn:sequenceFlow id="Flow_9" sourceRef="Task_Gewonnen" targetRef="EndEvent_Erteilt" />
+    <bpmn:sequenceFlow id="Flow_10" name="Nein" sourceRef="Gateway_Freigabe" targetRef="Task_Dokument" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_AngebotFreigeben">
+    <bpmndi:BPMNPlane id="BPMNPlane_AngebotFreigeben" bpmnElement="Collaboration_AngebotFreigeben">
+      <bpmndi:BPMNShape id="Participant_AngebotFreigeben_di" bpmnElement="Participant_AngebotFreigeben" isHorizontal="true">
+        <dc:Bounds x="160" y="60" width="1655" height="500" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Angebotsingenieur_di" bpmnElement="Lane_Angebotsingenieur" isHorizontal="true">
+        <dc:Bounds x="190" y="60" width="1625" height="130" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Vertriebsleitung_di" bpmnElement="Lane_Vertriebsleitung" isHorizontal="true">
+        <dc:Bounds x="190" y="190" width="1625" height="130" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Aussendienst_di" bpmnElement="Lane_Aussendienst" isHorizontal="true">
+        <dc:Bounds x="190" y="320" width="1625" height="240" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="StartEvent_Kalkuliert_di" bpmnElement="StartEvent_Kalkuliert">
+        <dc:Bounds x="287" y="107" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="250" y="149" width="110" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Dokument_di" bpmnElement="Task_Dokument">
+        <dc:Bounds x="415" y="85" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Pruefen_di" bpmnElement="Task_Pruefen">
+        <dc:Bounds x="590" y="215" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_Freigabe_di" bpmnElement="Gateway_Freigabe" isMarkerVisible="true">
+        <dc:Bounds x="805" y="230" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="775" y="190" width="110" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Senden_di" bpmnElement="Task_Senden">
+        <dc:Bounds x="940" y="85" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Nachfassen_di" bpmnElement="Task_Nachfassen">
+        <dc:Bounds x="1115" y="345" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_Auftrag_di" bpmnElement="Gateway_Auftrag" isMarkerVisible="true">
+        <dc:Bounds x="1330" y="360" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1300" y="320" width="110" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_Verloren_di" bpmnElement="EndEvent_Verloren">
+        <dc:Bounds x="1512" y="472" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1475" y="514" width="110" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Gewonnen_di" bpmnElement="Task_Gewonnen">
+        <dc:Bounds x="1465" y="345" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_Erteilt_di" bpmnElement="EndEvent_Erteilt">
+        <dc:Bounds x="1687" y="367" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1650" y="409" width="110" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
+        <di:waypoint x="323" y="125" />
+        <di:waypoint x="415" y="125" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
+        <di:waypoint x="545" y="125" />
+        <di:waypoint x="568" y="125" />
+        <di:waypoint x="568" y="255" />
+        <di:waypoint x="590" y="255" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
+        <di:waypoint x="720" y="255" />
+        <di:waypoint x="805" y="255" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
+        <di:waypoint x="830" y="230" />
+        <di:waypoint x="830" y="125" />
+        <di:waypoint x="940" y="125" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="836" y="168" width="30" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
+        <di:waypoint x="1070" y="125" />
+        <di:waypoint x="1093" y="125" />
+        <di:waypoint x="1093" y="385" />
+        <di:waypoint x="1115" y="385" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
+        <di:waypoint x="1245" y="385" />
+        <di:waypoint x="1330" y="385" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
+        <di:waypoint x="1355" y="410" />
+        <di:waypoint x="1355" y="490" />
+        <di:waypoint x="1512" y="490" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1361" y="440" width="30" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
+        <di:waypoint x="1380" y="385" />
+        <di:waypoint x="1465" y="385" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1408" y="363" width="30" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9">
+        <di:waypoint x="1595" y="385" />
+        <di:waypoint x="1687" y="385" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_10_di" bpmnElement="Flow_10">
+        <di:waypoint x="830" y="230" />
+        <di:waypoint x="830" y="74" />
+        <di:waypoint x="480" y="74" />
+        <di:waypoint x="480" y="85" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="836" y="142" width="30" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

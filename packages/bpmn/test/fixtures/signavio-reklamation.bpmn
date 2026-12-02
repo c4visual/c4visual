@@ -1,0 +1,191 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Signavio-style export (hand-written test fixture): default BPMN namespace, omgdc/omgdi
+     prefixes, sid-… ids, vendor metadata in extensionElements, line breaks in names, nested
+     lanes, a data object and a text annotation. Ids sort differently from the flow order. -->
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:omgdc="http://www.omg.org/spec/DD/20100524/DC" xmlns:omgdi="http://www.omg.org/spec/DD/20100524/DI" xmlns:signavio="http://www.signavio.com" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" exporter="Signavio Process Editor, http://www.signavio.com" exporterVersion="17.4.0" expressionLanguage="http://www.w3.org/TR/XPath" id="sid-6C3B2F1A-7E44-4D2B-9A51-0F1E2D3C4B5A" targetNamespace="http://www.signavio.com" typeLanguage="http://www.w3.org/2001/XMLSchema" xsi:schemaLocation="http://www.omg.org/spec/BPMN/20100524/MODEL http://www.omg.org/spec/BPMN/2.0/20100501/BPMN20.xsd">
+   <collaboration id="sid-0A1B2C3D-4E5F-4061-8273-9A8B7C6D5E4F">
+      <extensionElements>
+         <signavio:signavioDiagramMetaData metaKey="revisionid" metaValue="4f0c2e1d9b8a4c3e"/>
+      </extensionElements>
+      <participant id="sid-1F2E3D4C-5B6A-4798-8A9B-0C1D2E3F4A5B" name="Reklamationsbearbeitung" processRef="sid-2A3B4C5D-6E7F-4801-9213-A4B5C6D7E8F9">
+         <extensionElements>
+            <signavio:signavioMetaData metaKey="bgcolor" metaValue="#ffffff"/>
+         </extensionElements>
+      </participant>
+   </collaboration>
+   <process id="sid-2A3B4C5D-6E7F-4801-9213-A4B5C6D7E8F9" isClosed="false" isExecutable="false" name="Reklamationsbearbeitung" processType="None">
+      <laneSet id="sid-3B4C5D6E-7F80-4912-A324-B5C6D7E8F9A0">
+         <lane id="sid-4C5D6E7F-8091-4A23-B435-C6D7E8F9A0B1" name="Kundendienst">
+            <extensionElements>
+               <signavio:signavioMetaData metaKey="bgcolor" metaValue="#ffffff"/>
+            </extensionElements>
+            <flowNodeRef>sid-9A0B1C2D-3E4F-4A5B-8C6D-7E8F9A0B1C2D</flowNodeRef>
+            <flowNodeRef>sid-A1B2C3D4-E5F6-4A7B-8C9D-0E1F2A3B4C5D</flowNodeRef>
+            <flowNodeRef>sid-D4E5F6A7-B8C9-4DAE-BFC0-3B4C5D6E7F80</flowNodeRef>
+            <flowNodeRef>sid-F6A7B8C9-DAEB-4FC0-D1E2-5D6E7F8091A2</flowNodeRef>
+            <flowNodeRef>sid-07B8C9DA-EBFC-40D1-E2F3-6E7F8091A2B3</flowNodeRef>
+         </lane>
+         <lane id="sid-5D6E7F80-91A2-4B34-C546-D7E8F9A0B1C2" name="Qualitätssicherung">
+            <flowNodeRef>sid-B2C3D4E5-F6A7-4B8C-9DAE-1F2A3B4C5D6E</flowNodeRef>
+            <flowNodeRef>sid-C3D4E5F6-A7B8-4C9D-AEBF-2A3B4C5D6E7F</flowNodeRef>
+            <flowNodeRef>sid-E5F6A7B8-C9DA-4EBF-C0D1-4C5D6E7F8091</flowNodeRef>
+            <childLaneSet id="sid-6E7F8091-A2B3-4C45-D657-E8F9A0B1C2D3">
+               <lane id="sid-7F8091A2-B3C4-4D56-E768-F9A0B1C2D3E4" name="Prüflabor">
+                  <flowNodeRef>sid-B2C3D4E5-F6A7-4B8C-9DAE-1F2A3B4C5D6E</flowNodeRef>
+               </lane>
+               <lane id="sid-8091A2B3-C4D5-4E67-F879-A0B1C2D3E4F5" name="QS-Leitung">
+                  <flowNodeRef>sid-C3D4E5F6-A7B8-4C9D-AEBF-2A3B4C5D6E7F</flowNodeRef>
+                  <flowNodeRef>sid-E5F6A7B8-C9DA-4EBF-C0D1-4C5D6E7F8091</flowNodeRef>
+               </lane>
+            </childLaneSet>
+         </lane>
+      </laneSet>
+      <startEvent id="sid-9A0B1C2D-3E4F-4A5B-8C6D-7E8F9A0B1C2D" name="Reklamation&#10;eingegangen">
+         <extensionElements>
+            <signavio:signavioMetaData metaKey="bgcolor" metaValue="#ffffff"/>
+         </extensionElements>
+         <outgoing>sid-10C9DAEB-FC0D-41E2-F304-7F8091A2B3C4</outgoing>
+      </startEvent>
+      <task completionQuantity="1" id="sid-A1B2C3D4-E5F6-4A7B-8C9D-0E1F2A3B4C5D" isForCompensation="false" name="Reklamation&#10;erfassen" startQuantity="1">
+         <extensionElements>
+            <signavio:signavioMetaData metaKey="bgcolor" metaValue="#ffffcc"/>
+            <signavio:signavioMetaData metaKey="risklevel" metaValue=""/>
+         </extensionElements>
+         <incoming>sid-10C9DAEB-FC0D-41E2-F304-7F8091A2B3C4</incoming>
+         <outgoing>sid-21DAEBFC-0D1E-42F3-0415-8091A2B3C4D5</outgoing>
+      </task>
+      <task completionQuantity="1" id="sid-B2C3D4E5-F6A7-4B8C-9DAE-1F2A3B4C5D6E" isForCompensation="false" name="Teil prüfen" startQuantity="1">
+         <incoming>sid-21DAEBFC-0D1E-42F3-0415-8091A2B3C4D5</incoming>
+         <outgoing>sid-32EBFC0D-1E2F-4304-1526-91A2B3C4D5E6</outgoing>
+         <dataOutputAssociation id="sid-B9C0D1E2-F304-4152-6374-8596A7B8C9D0">
+            <targetRef>sid-98C9DAEB-FC0D-41E2-F304-152637485960</targetRef>
+         </dataOutputAssociation>
+      </task>
+      <exclusiveGateway gatewayDirection="Diverging" id="sid-C3D4E5F6-A7B8-4C9D-AEBF-2A3B4C5D6E7F" name="Mangel&#10;bestätigt?">
+         <incoming>sid-32EBFC0D-1E2F-4304-1526-91A2B3C4D5E6</incoming>
+         <outgoing>sid-43FC0D1E-2F30-4415-2637-A2B3C4D5E6F7</outgoing>
+         <outgoing>sid-540D1E2F-3041-4526-3748-B3C4D5E6F708</outgoing>
+      </exclusiveGateway>
+      <task completionQuantity="1" id="sid-D4E5F6A7-B8C9-4DAE-BFC0-3B4C5D6E7F80" isForCompensation="false" name="Gutschrift veranlassen" startQuantity="1">
+         <incoming>sid-43FC0D1E-2F30-4415-2637-A2B3C4D5E6F7</incoming>
+         <outgoing>sid-651E2F30-4152-4637-4859-C4D5E6F70819</outgoing>
+      </task>
+      <task completionQuantity="1" id="sid-E5F6A7B8-C9DA-4EBF-C0D1-4C5D6E7F8091" isForCompensation="false" name="Ablehnung mitteilen" startQuantity="1">
+         <incoming>sid-540D1E2F-3041-4526-3748-B3C4D5E6F708</incoming>
+         <outgoing>sid-762F3041-5263-4748-596A-D5E6F708192A</outgoing>
+      </task>
+      <exclusiveGateway gatewayDirection="Converging" id="sid-F6A7B8C9-DAEB-4FC0-D1E2-5D6E7F8091A2">
+         <incoming>sid-651E2F30-4152-4637-4859-C4D5E6F70819</incoming>
+         <incoming>sid-762F3041-5263-4748-596A-D5E6F708192A</incoming>
+         <outgoing>sid-87304152-6374-4859-6A7B-E6F708192A3B</outgoing>
+      </exclusiveGateway>
+      <endEvent id="sid-07B8C9DA-EBFC-40D1-E2F3-6E7F8091A2B3" name="Reklamation&#10;abgeschlossen">
+         <incoming>sid-87304152-6374-4859-6A7B-E6F708192A3B</incoming>
+      </endEvent>
+      <dataObject id="sid-A0B1C2D3-E4F5-4061-7283-94A5B6C7D8E9" isCollection="false" name="Prüfbericht"/>
+      <dataObjectReference dataObjectRef="sid-A0B1C2D3-E4F5-4061-7283-94A5B6C7D8E9" id="sid-98C9DAEB-FC0D-41E2-F304-152637485960" name="Prüfbericht"/>
+      <sequenceFlow id="sid-10C9DAEB-FC0D-41E2-F304-7F8091A2B3C4" sourceRef="sid-9A0B1C2D-3E4F-4A5B-8C6D-7E8F9A0B1C2D" targetRef="sid-A1B2C3D4-E5F6-4A7B-8C9D-0E1F2A3B4C5D"/>
+      <sequenceFlow id="sid-21DAEBFC-0D1E-42F3-0415-8091A2B3C4D5" sourceRef="sid-A1B2C3D4-E5F6-4A7B-8C9D-0E1F2A3B4C5D" targetRef="sid-B2C3D4E5-F6A7-4B8C-9DAE-1F2A3B4C5D6E"/>
+      <sequenceFlow id="sid-32EBFC0D-1E2F-4304-1526-91A2B3C4D5E6" sourceRef="sid-B2C3D4E5-F6A7-4B8C-9DAE-1F2A3B4C5D6E" targetRef="sid-C3D4E5F6-A7B8-4C9D-AEBF-2A3B4C5D6E7F"/>
+      <sequenceFlow id="sid-43FC0D1E-2F30-4415-2637-A2B3C4D5E6F7" name="ja" sourceRef="sid-C3D4E5F6-A7B8-4C9D-AEBF-2A3B4C5D6E7F" targetRef="sid-D4E5F6A7-B8C9-4DAE-BFC0-3B4C5D6E7F80"/>
+      <sequenceFlow id="sid-540D1E2F-3041-4526-3748-B3C4D5E6F708" name="nein" sourceRef="sid-C3D4E5F6-A7B8-4C9D-AEBF-2A3B4C5D6E7F" targetRef="sid-E5F6A7B8-C9DA-4EBF-C0D1-4C5D6E7F8091"/>
+      <sequenceFlow id="sid-651E2F30-4152-4637-4859-C4D5E6F70819" sourceRef="sid-D4E5F6A7-B8C9-4DAE-BFC0-3B4C5D6E7F80" targetRef="sid-F6A7B8C9-DAEB-4FC0-D1E2-5D6E7F8091A2"/>
+      <sequenceFlow id="sid-762F3041-5263-4748-596A-D5E6F708192A" sourceRef="sid-E5F6A7B8-C9DA-4EBF-C0D1-4C5D6E7F8091" targetRef="sid-F6A7B8C9-DAEB-4FC0-D1E2-5D6E7F8091A2"/>
+      <sequenceFlow id="sid-87304152-6374-4859-6A7B-E6F708192A3B" sourceRef="sid-F6A7B8C9-DAEB-4FC0-D1E2-5D6E7F8091A2" targetRef="sid-07B8C9DA-EBFC-40D1-E2F3-6E7F8091A2B3"/>
+      <textAnnotation id="sid-C1D2E3F4-0516-4273-8495-A6B7C8D9E0F1" textFormat="text/plain">
+         <text>Ab 500 EUR Freigabe durch QS-Leitung</text>
+      </textAnnotation>
+      <association associationDirection="None" id="sid-D2E3F405-1627-4384-95A6-B7C8D9E0F102" sourceRef="sid-C3D4E5F6-A7B8-4C9D-AEBF-2A3B4C5D6E7F" targetRef="sid-C1D2E3F4-0516-4273-8495-A6B7C8D9E0F1"/>
+   </process>
+   <bpmndi:BPMNDiagram id="sid-E3F40516-2738-4495-A6B7-C8D9E0F10213">
+      <bpmndi:BPMNPlane bpmnElement="sid-0A1B2C3D-4E5F-4061-8273-9A8B7C6D5E4F" id="sid-F4051627-3849-45A6-B7C8-D9E0F1021324">
+         <bpmndi:BPMNShape bpmnElement="sid-1F2E3D4C-5B6A-4798-8A9B-0C1D2E3F4A5B" id="sid-1F2E3D4C-5B6A-4798-8A9B-0C1D2E3F4A5B_gui" isHorizontal="true">
+            <omgdc:Bounds height="450.0" width="1100.0" x="30.0" y="30.0"/>
+         </bpmndi:BPMNShape>
+         <bpmndi:BPMNShape bpmnElement="sid-4C5D6E7F-8091-4A23-B435-C6D7E8F9A0B1" id="sid-4C5D6E7F-8091-4A23-B435-C6D7E8F9A0B1_gui" isHorizontal="true">
+            <omgdc:Bounds height="150.0" width="1070.0" x="60.0" y="30.0"/>
+         </bpmndi:BPMNShape>
+         <bpmndi:BPMNShape bpmnElement="sid-5D6E7F80-91A2-4B34-C546-D7E8F9A0B1C2" id="sid-5D6E7F80-91A2-4B34-C546-D7E8F9A0B1C2_gui" isHorizontal="true">
+            <omgdc:Bounds height="300.0" width="1070.0" x="60.0" y="180.0"/>
+         </bpmndi:BPMNShape>
+         <bpmndi:BPMNShape bpmnElement="sid-7F8091A2-B3C4-4D56-E768-F9A0B1C2D3E4" id="sid-7F8091A2-B3C4-4D56-E768-F9A0B1C2D3E4_gui" isHorizontal="true">
+            <omgdc:Bounds height="150.0" width="1040.0" x="90.0" y="180.0"/>
+         </bpmndi:BPMNShape>
+         <bpmndi:BPMNShape bpmnElement="sid-8091A2B3-C4D5-4E67-F879-A0B1C2D3E4F5" id="sid-8091A2B3-C4D5-4E67-F879-A0B1C2D3E4F5_gui" isHorizontal="true">
+            <omgdc:Bounds height="150.0" width="1040.0" x="90.0" y="330.0"/>
+         </bpmndi:BPMNShape>
+         <bpmndi:BPMNShape bpmnElement="sid-9A0B1C2D-3E4F-4A5B-8C6D-7E8F9A0B1C2D" id="sid-9A0B1C2D-3E4F-4A5B-8C6D-7E8F9A0B1C2D_gui">
+            <omgdc:Bounds height="30.0" width="30.0" x="120.0" y="90.0"/>
+            <bpmndi:BPMNLabel labelStyle="sid-05162738-4950-46A7-B8C9-E0F102132435">
+               <omgdc:Bounds height="22.0" width="74.0" x="98.0" y="122.0"/>
+            </bpmndi:BPMNLabel>
+         </bpmndi:BPMNShape>
+         <bpmndi:BPMNShape bpmnElement="sid-A1B2C3D4-E5F6-4A7B-8C9D-0E1F2A3B4C5D" id="sid-A1B2C3D4-E5F6-4A7B-8C9D-0E1F2A3B4C5D_gui">
+            <omgdc:Bounds height="80.0" width="100.0" x="195.0" y="65.0"/>
+         </bpmndi:BPMNShape>
+         <bpmndi:BPMNShape bpmnElement="sid-B2C3D4E5-F6A7-4B8C-9DAE-1F2A3B4C5D6E" id="sid-B2C3D4E5-F6A7-4B8C-9DAE-1F2A3B4C5D6E_gui">
+            <omgdc:Bounds height="80.0" width="100.0" x="340.0" y="215.0"/>
+         </bpmndi:BPMNShape>
+         <bpmndi:BPMNShape bpmnElement="sid-C3D4E5F6-A7B8-4C9D-AEBF-2A3B4C5D6E7F" id="sid-C3D4E5F6-A7B8-4C9D-AEBF-2A3B4C5D6E7F_gui" isMarkerVisible="true">
+            <omgdc:Bounds height="40.0" width="40.0" x="485.0" y="380.0"/>
+         </bpmndi:BPMNShape>
+         <bpmndi:BPMNShape bpmnElement="sid-D4E5F6A7-B8C9-4DAE-BFC0-3B4C5D6E7F80" id="sid-D4E5F6A7-B8C9-4DAE-BFC0-3B4C5D6E7F80_gui">
+            <omgdc:Bounds height="80.0" width="100.0" x="570.0" y="65.0"/>
+         </bpmndi:BPMNShape>
+         <bpmndi:BPMNShape bpmnElement="sid-E5F6A7B8-C9DA-4EBF-C0D1-4C5D6E7F8091" id="sid-E5F6A7B8-C9DA-4EBF-C0D1-4C5D6E7F8091_gui">
+            <omgdc:Bounds height="80.0" width="100.0" x="570.0" y="360.0"/>
+         </bpmndi:BPMNShape>
+         <bpmndi:BPMNShape bpmnElement="sid-F6A7B8C9-DAEB-4FC0-D1E2-5D6E7F8091A2" id="sid-F6A7B8C9-DAEB-4FC0-D1E2-5D6E7F8091A2_gui" isMarkerVisible="true">
+            <omgdc:Bounds height="40.0" width="40.0" x="715.0" y="85.0"/>
+         </bpmndi:BPMNShape>
+         <bpmndi:BPMNShape bpmnElement="sid-07B8C9DA-EBFC-40D1-E2F3-6E7F8091A2B3" id="sid-07B8C9DA-EBFC-40D1-E2F3-6E7F8091A2B3_gui">
+            <omgdc:Bounds height="28.0" width="28.0" x="800.0" y="91.0"/>
+         </bpmndi:BPMNShape>
+         <bpmndi:BPMNShape bpmnElement="sid-98C9DAEB-FC0D-41E2-F304-152637485960" id="sid-98C9DAEB-FC0D-41E2-F304-152637485960_gui">
+            <omgdc:Bounds height="97.0" width="88.0" x="346.0" y="345.0"/>
+         </bpmndi:BPMNShape>
+         <bpmndi:BPMNShape bpmnElement="sid-C1D2E3F4-0516-4273-8495-A6B7C8D9E0F1" id="sid-C1D2E3F4-0516-4273-8495-A6B7C8D9E0F1_gui">
+            <omgdc:Bounds height="50.0" width="160.0" x="545.0" y="200.0"/>
+         </bpmndi:BPMNShape>
+         <bpmndi:BPMNEdge bpmnElement="sid-10C9DAEB-FC0D-41E2-F304-7F8091A2B3C4" id="sid-10C9DAEB-FC0D-41E2-F304-7F8091A2B3C4_gui">
+            <omgdi:waypoint x="150.0" y="105.0"/>
+            <omgdi:waypoint x="195.0" y="105.0"/>
+         </bpmndi:BPMNEdge>
+         <bpmndi:BPMNEdge bpmnElement="sid-21DAEBFC-0D1E-42F3-0415-8091A2B3C4D5" id="sid-21DAEBFC-0D1E-42F3-0415-8091A2B3C4D5_gui">
+            <omgdi:waypoint x="295.0" y="105.0"/>
+            <omgdi:waypoint x="390.0" y="105.0"/>
+            <omgdi:waypoint x="390.0" y="215.0"/>
+         </bpmndi:BPMNEdge>
+         <bpmndi:BPMNEdge bpmnElement="sid-32EBFC0D-1E2F-4304-1526-91A2B3C4D5E6" id="sid-32EBFC0D-1E2F-4304-1526-91A2B3C4D5E6_gui">
+            <omgdi:waypoint x="440.0" y="255.0"/>
+            <omgdi:waypoint x="505.0" y="255.0"/>
+            <omgdi:waypoint x="505.0" y="380.0"/>
+         </bpmndi:BPMNEdge>
+         <bpmndi:BPMNEdge bpmnElement="sid-43FC0D1E-2F30-4415-2637-A2B3C4D5E6F7" id="sid-43FC0D1E-2F30-4415-2637-A2B3C4D5E6F7_gui">
+            <omgdi:waypoint x="505.0" y="380.0"/>
+            <omgdi:waypoint x="505.0" y="105.0"/>
+            <omgdi:waypoint x="570.0" y="105.0"/>
+         </bpmndi:BPMNEdge>
+         <bpmndi:BPMNEdge bpmnElement="sid-540D1E2F-3041-4526-3748-B3C4D5E6F708" id="sid-540D1E2F-3041-4526-3748-B3C4D5E6F708_gui">
+            <omgdi:waypoint x="525.0" y="400.0"/>
+            <omgdi:waypoint x="570.0" y="400.0"/>
+         </bpmndi:BPMNEdge>
+         <bpmndi:BPMNEdge bpmnElement="sid-651E2F30-4152-4637-4859-C4D5E6F70819" id="sid-651E2F30-4152-4637-4859-C4D5E6F70819_gui">
+            <omgdi:waypoint x="670.0" y="105.0"/>
+            <omgdi:waypoint x="715.0" y="105.0"/>
+         </bpmndi:BPMNEdge>
+         <bpmndi:BPMNEdge bpmnElement="sid-762F3041-5263-4748-596A-D5E6F708192A" id="sid-762F3041-5263-4748-596A-D5E6F708192A_gui">
+            <omgdi:waypoint x="670.0" y="400.0"/>
+            <omgdi:waypoint x="735.0" y="400.0"/>
+            <omgdi:waypoint x="735.0" y="125.0"/>
+         </bpmndi:BPMNEdge>
+         <bpmndi:BPMNEdge bpmnElement="sid-87304152-6374-4859-6A7B-E6F708192A3B" id="sid-87304152-6374-4859-6A7B-E6F708192A3B_gui">
+            <omgdi:waypoint x="755.0" y="105.0"/>
+            <omgdi:waypoint x="800.0" y="105.0"/>
+         </bpmndi:BPMNEdge>
+      </bpmndi:BPMNPlane>
+      <bpmndi:BPMNLabelStyle id="sid-05162738-4950-46A7-B8C9-E0F102132435">
+         <omgdc:Font isBold="false" isItalic="false" isStrikeThrough="false" isUnderline="false" name="Arial" size="11.0"/>
+      </bpmndi:BPMNLabelStyle>
+   </bpmndi:BPMNDiagram>
+</definitions>

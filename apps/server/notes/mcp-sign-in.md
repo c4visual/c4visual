@@ -1,0 +1,72 @@
+# MCP sign-in ([ADR-0034](../../../docs/adr/0034-mcp-oauth.md))
+
+C4visual is the OAuth 2.1 authorization server of its own `/mcp`, in front of the install's
+sign-in (OIDC or the local admin): MCP clients connect with the company login instead of a pasted
+API token. On unless `C4V_MCP_OAUTH=false` (`config.mcpOAuth`); off, none of the routes below is
+registered, `/mcp`'s 401s carry no `resource_metadata` and access control refuses `c4va_` tokens.
+
+- **`auth/oauth.ts`** (the logic, on `oauth_clients`, `oauth_codes` and `api_tokens`, migration
+  `0028_mcp_oauth`): `registerClient` (RFC 7591, public clients only: `token_endpoint_auth_method`
+  always `none`; `redirectUriProblem`: https, loopback http, a native app's private-use scheme,
+  never `javascript:`/`data:`/`file:`/…, no fragment or user info, at most 10 URIs of at most
+  2000 characters; `client_name` at most 80 characters, control characters dropped; 503
+  `temporarily_unavailable` at `MAX_UNUSED_CLIENTS` never-approved registrations);
+  `checkAuthorization` (an unknown client or an unregistered redirect URI is `invalid`, never
+  redirected to; `redirectUriRegistered` lets a loopback http URI change its port, RFC 8252; then
+  `response_type=code`, PKCE S256 only, a `resource` naming `<issuer>` or `<issuer>/mcp`, else an
+  error for the redirect URI); `requestedScopes` / `grantableScopes` (`read`, `propose` of the
+  contract's `OAUTH_SCOPES`; unknown scopes ignored, none known → `read`; viewer `read`, keyuser
+  and up both); `issueCode` (5 minutes, once; marks the client approved); `redeemCode` (client,
+  redirect URI, PKCE; a second redemption deletes the connection the first created; replaces the
+  user's earlier connection to the client); `refreshConnection` (rotation; the previous refresh
+  token again deletes the connection); `revokeConnectionToken` (RFC 7009);
+  `resolveOAuthAccessToken` (the owner's current grants, the connection's scopes, `via: "token"`,
+  `last_used_at` as for API tokens); `pruneOAuth` (expired codes and connections, clients never
+  approved within 24 hours, clients without a connection 30 days after their last approval; on
+  every registration and approval).
+- **A connection is a row of `api_tokens`** with `oauth_client_id`: `token_hash` is the current
+  access token (`c4va_`, valid until `access_expires_at`, 1 hour), `refresh_token_hash` the
+  current refresh token (`c4vr_`), `previous_refresh_token_hash` the one before, `expires_at` the
+  connection's end (90 days after the approval, not extended by refreshes), `name`
+  `<client name> (OAuth)`. A check constraint keeps the OAuth columns all set or all null. So the
+  token routes list and revoke connections unchanged (owner, admin, all of a user, the startup
+  revocation of a removed provider); `resolveApiToken` skips these rows.
+- **`routes/oauth.ts`** (`registerOAuthRoutes`; `oauthServer(publicUrl)`: issuer =
+  `C4V_PUBLIC_URL` without a trailing slash, resource `<issuer>/mcp`):
+  `GET /.well-known/oauth-protected-resource/mcp` and `/.well-known/oauth-protected-resource`
+  (RFC 9728), `GET /.well-known/oauth-authorization-server` (RFC 8414), `POST /oauth/register`
+  (JSON, 16 KB), `GET /oauth/authorize` (checks the request: `invalid` →
+  `/oauth/consent?error=<reason>`, valid → `/oauth/consent?request=<encodeAuthorizationRequest>`;
+  a repeated parameter or a request above `MAX_ENCODED_AUTHORIZATION_REQUEST` →
+  `?error=invalid_request`), the contract routes `oauthAuthorization` (answers the consent only)
+  and `decideOAuthAuthorization` (the consent page's API: viewer, session only; `bad_request`
+  with `OAuthRefusedDetails` for every refusal, also `invalid_scope` when the role allows none
+  of the scopes). **No request is redirected to the client before the decision** (ADR-0034
+  update 2026-11-14): `checkAuthorization` knows `consent` and `invalid` only, and
+  `redirectWith` is called only for the code and `access_denied`. Clients register anonymously,
+  so an error redirect was an open redirect to any registered URL. `POST /oauth/token` and `POST /oauth/revoke` (form bodies,
+  through a content-type parser registered in their own plugin scope only, so no other route
+  parses a form; a repeated parameter is `invalid_request`; `client_id` from the form or a Basic
+  header; answers `no-store`). OAuth errors are `{ error, error_description }` (RFC 6749 §5.2),
+  not `ApiError`.
+- **Audit:** a new connection is `token-create` (actor the user, transport `rest`); a replaced
+  connection, a client's revocation and a second code redemption's victim are `token-revoke`; a
+  replayed refresh token is `token-revoke` with actor `null` (and a warning log line).
+- **Access control** (`auth/access.ts`): `registerAccessControl`'s `resourceMetadataUrl` (from
+  `app.ts`, `null` when off). A `c4va_` bearer is resolved on `mcp` routes only; elsewhere it is
+  401 `invalid_token`. `mcpChallenge` builds the `/mcp` 401 header with `resource_metadata`.
+- **Connecting Claude Desktop** (the steps of docs/operate/install.md, "MCP sign-in"):
+  Settings → Connectors → "Add custom connector", name `C4visual`, URL `<C4V_PUBLIC_URL>/mcp`
+  (no OAuth client id or secret: Claude registers itself), "Add", then "Connect": the browser
+  opens the consent page, the user signs in with the company login if needed, checks the client
+  name, the scopes and the target host (`claude.ai`) and clicks "Erlauben" / "Allow". Claude Code:
+  `claude mcp add --transport http c4visual <C4V_PUBLIC_URL>/mcp`, then `/mcp` →
+  "Authenticate" in a session. The connection then shows in "API-Tokens" as `Claude (OAuth)`
+  (Claude's `client_name`); revoking it there disconnects the client.
+- **Tests:** `test/oauth.test.ts` (metadata, the 401 header, registration rules, the authorize
+  route, the consent API, codes, PKCE, refresh rotation and replay, the 90 days, the revokes, the
+  replaced connection; the clock moved through `deps.now`), `test/oauth-sdk.test.ts` (the MCP
+  SDK's own OAuth client against a listening server and the mock IdP: discovery, registration,
+  the consent after an OIDC sign-in, the code exchange, `listTools`), `test/config.test.ts`
+  (`C4V_MCP_OAUTH`); the browser flow against the compose stack's mock IdP is
+  `apps/web/e2e/mcp-oauth.spec.ts`.

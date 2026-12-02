@@ -1,0 +1,26 @@
+# Local development services. Not a deployment: the reference deployment is compose.yaml.
+#   docker compose -f compose.dev.yaml up -d
+# Matches DATABASE_URL in apps/server/.env.example.
+name: c4visual-dev
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: c4visual
+      POSTGRES_PASSWORD: c4visual
+      POSTGRES_DB: c4visual
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    # Over TCP: on a fresh volume, initdb runs a temporary server on the Unix socket only, then
+    # stops it; a socket check would report healthy before the real server is up.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U c4visual -d c4visual"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  postgres-data:

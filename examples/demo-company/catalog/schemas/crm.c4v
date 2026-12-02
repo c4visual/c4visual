@@ -1,0 +1,19 @@
+// The CRM's physical schema (spec 1.2). The CRM is a SaaS system without a container, so its
+// schema has no technology and no dialect (C4V-SRC-020, an info): MCP and the context pack give
+// the join pairs of its tables, no SQL text.
+
+schema crm_dbo "dbo" {
+  description "Kundenkonten im CRM"
+  system crm
+  landing "BIDW" "raw_crm"
+
+  // The CRM leads the customer's contact and sales data: the table holds that group only.
+  table kunde "ACCOUNT" {
+    holds kunde
+    column nummer "ACCOUNT_NO" { key  datatype "VARCHAR(10)"  maps kunde.nummer }
+    column name "ACCOUNT_NAME" { datatype "VARCHAR(80)"  maps kunde.name }
+    column branche "INDUSTRY" { datatype "CHAR(2)"  maps kunde.branche }
+    column kundengruppe "SEGMENT" { datatype "CHAR(1)"  maps kunde.kundengruppe }
+    column land "COUNTRY" { datatype "CHAR(2)"  maps kunde.land }
+  }
+}

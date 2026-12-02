@@ -1,0 +1,75 @@
+# Interview sessions
+
+The invitation's UUID is the canonical interview identity: `interview_sessions.interview_id` is
+its primary/foreign key, and turn claims, cancellation and later proposal `originRef` use that
+same UUID. There is no second public session identity. `ai/session-store.ts` stores pending
+operations, generated BPMN, transcript, summaries, open points and accepted/candidate bases in
+PostgreSQL; architecture truth remains the Git workspace. Migration `0016_interview_sessions`
+adds sessions and durable turn requests. This foundation does not submit a proposal or run a
+provider loop.
+
+- **Ownership:** lock the identity, current policy and session in that order. A writer receives a
+  random 32-byte token; only its SHA-256 hash is stored. The 60-second SQL lease and generation
+  work across server processes. A second tab receives `writable:false`, no token and the current
+  lease expiry until explicit takeover or lease expiry. Takeover rotates token/generation,
+  aborts claimed turns and invalidates stale replay callbacks. Heartbeat renews only a live
+  writer lease. Best-effort local compiler cancellation runs after durable invalidation; its
+  failure cannot undo the SQL fence or hide an acquired token. `cancelLocal(id, scope)`: a
+  takeover or pause passes `writer` (the turn and the writer's pool slot stop; a participant's
+  read-only preview keeps its own slot), materialized expiry passes `session` (the preview stops
+  too). Invitation revoke/cancel/expiry routes cancel both.
+- **Turns and retries:** a unique `(interview_id, request_id)` claim and input hash are committed
+  before external work; the same request never grants launch twice, and changed retry input
+  conflicts. One active turn owns successive tool publications. Each publication requires the
+  current token, generation, turn ID and revision and returns the next revision fence; another
+  turn/direct draft apply must wait. Old completion cannot release a newer owner or turn.
+  `publishTurn` is an internal trusted replacement boundary: its caller supplies real worker,
+  planned-path and gate validation before publishing; SQL persistence is not draft validation.
+- **Activity and expiry:** first start and accepted notice version/time are immutable across
+  retries. Begin with a newer `INTERVIEW_NOTICE_VERSION` on a live session that accepted an older
+  notice updates only the notice version and its acceptance time; `claimTurn` refuses
+  `notice_changed` until then, and the session read reports `noticeAccepted`. Begin, real participant turn admission, pause and resume establish activity; reads,
+  heartbeat and provider/tool publications do not renew participant retention. Each access uses
+  current configured policy and the earlier stored deadline: loosening policy/read/heartbeat
+  alone cannot extend it. Both active/paused absolute limits count from the original first start.
+  Idle expiry becomes `abandoned`; absolute expiry becomes `expired`. Materialization commits the
+  logical deadline, clears leases/claims and fences outstanding work even when the requested
+  action deliberately refuses. Unexpected SQL failures roll back the transaction, never report a
+  committed fence, and do not run post-commit local cancellation. `submitting` is left to durable recovery, not blind expiry.
+- **Resume:** the route resolves one pinned current-main SHA. Empty intent can initialize on that
+  base; nonempty moved-main intent remains `replan_required`, preserving ordered operations, raw
+  fallback text, generated XML and the last accepted content/base. The previous preview is stale,
+  and previous confirmation needs revalidation. `ai/session-replan.ts` claims replay durably,
+  runs an optional trusted `InterviewReplan` outside SQL locks and accepts only a still-current
+  completion. Missing production adapter means blocked replay, never mock semantic success.
+  `AppDependencies.interviewReplan` is the injection port still owns the real Git/worker/
+  permission/gate replay. The HTTP coordinator observes request abort and premature response
+  close; a disconnected or superseded callback cannot publish a successful current preview.
+- **Public projection:** `GET /api/v1/interviews/:id` and begin/writer/heartbeat/pause/resume are
+  session-only, owner-filtered and interview-transport/grant-aware. Reads expose invitation/status,
+  availability/notice, lifecycle and fence metadata, transcript, summaries and indexed open/replan
+  issues. They exclude complete provider blocks, raw generated XML, operations, plan hash, lease
+  hash and plaintext writer token. Only the writer acquisition response carries its token.
+  Lifecycle responses use `Cache-Control: no-store`, including the token-bearing acquisition.
+  A final disclosure read follows availability loading; ended states return `session:null` even
+  when the owner has an ordinary architecture role or another invitation's read grant.
+  `readForParticipant` also hides contents once a submitting lifetime ends, without changing
+  that pending submission's recovery state or completed association. Internal `read` (without the
+  content) remains available to trusted lifecycle/recovery code.
+- **Cleanup:** `ai/session-maintenance.ts` runs at startup and daily, without overlapping local
+  sweeps, scanning UUID keyset pages of 100 rather than loading every identity at once. Every
+  store access already enforces logical expiry before a sweep. Cancellation uses its actual
+  timestamp; idle/absolute expiry uses the crossed logical deadline, so downtime does not reset
+  retention. Current policy gives separate cancelled/expired/abandoned cleanup periods (initially
+  30 days each). Submitted content is eligible only after a matching interview-origin proposal's
+  actual merged/declined/withdrawn closure plus `closedProposalTranscriptDays` (initially 90), not
+  submission time, an absent proposal branch or an unverified association. Pruning empties content
+  and replan issues, marks `contentPrunedAt` and invalidates writer/revision state. Identity,
+  proposal, audit, durable turn/idempotency and budget/accounting rows remain. Shutdown stops the
+  timer and waits for an active sweep; failures are logged and can be retried by the next run.
+
+Recognized SQL query failures return safe `service_unavailable`/503 with `dependency: interview_storage`;
+SQL parameters and original database errors are not attached to that response or the local log.
+The draft replay and tool loop, the participant shell and its history, the durable proposal
+association and recovery, and the post-submit read/comment grants live in their own modules. A
+service port or seeded SQL association in a test does not implement them.

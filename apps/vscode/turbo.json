@@ -1,0 +1,28 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/LICENSE",
+        "$TURBO_ROOT$/scripts/license-notices.mjs",
+        "$TURBO_ROOT$/scripts/embedded-licenses.mjs",
+        "$TURBO_ROOT$/scripts/sbom.mjs",
+        "$TURBO_ROOT$/package.json"
+      ],
+      "outputs": ["dist/**"]
+    },
+    "test": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/LICENSE",
+        "$TURBO_ROOT$/scripts/license-notices.mjs",
+        "$TURBO_ROOT$/scripts/embedded-licenses.mjs",
+        "$TURBO_ROOT$/examples/**",
+        "$TURBO_ROOT$/scripts/sbom.mjs",
+        "$TURBO_ROOT$/package.json"
+      ]
+    }
+  }
+}

@@ -1,0 +1,67 @@
+# Build and package (`pnpm --filter c4visual-vscode build`)
+
+- `vite build --configLoader runner` (the module runner loads the config, so the packaging can
+  import the workspace packages' TypeScript sources) runs three Vite environments in order
+  (`packaging/bundles.ts`): `extension` → `dist/extension.cjs` and `server` → `dist/server.cjs`
+  (SSR builds as CommonJS for the extension host and its Node child process, every dependency
+  inlined, only Node built-ins and `vscode` left as `require`, target `node20`, not minified), then
+  `webview` → `dist/webview/main.js` and `main.css` (fixed names, no HTML: the extension writes
+  the page with its CSP nonce) and IBM Plex's fourteen woff2 files under their own names (`base: "./"`
+  makes the style sheet's `url()`s relative; `assetsInlineLimit: 0`, no `data:` font). The webview
+  build runs `@tailwindcss/vite` on `src/webview/main.css`. Then `writeVsix` writes `@c4visual/dsl/textmate` (the generated
+  TextMate grammar) through `extensionGrammar` to `dist/c4visual.tmLanguage.json` and
+  writes `dist/c4visual-vscode-<version>.vsix`.
+- **The grammar:** Langium's generated TextMate grammar knows comments, keywords and
+  `"…"` only: a `"""` text block came out as three strings (a `"` inside ended one), and `INT`
+  had no scope. `packaging/grammar.ts` (`extensionGrammar`) adds two rules to what the build
+  ships, the generated file under `packages/dsl/src/generated/` stays as Langium writes it (root
+  CLAUDE.md): `string.quoted.triple.c4visual` (`"""` to the first `"""`, across lines, no
+  escapes, as the `TEXT_BLOCK` terminal) right before the `"…"` rule, since TextMate takes the
+  first rule that matches at a position, as the lexer takes `TEXT_BLOCK` before `STRING`; and
+  `constant.numeric.integer.c4visual` (`[0-9]+`, so an id's digits stay out). It refuses a
+  generated grammar without exactly one `string.quoted.double.c4visual` rule or with one of the
+  two scopes already: a Langium change the step has to follow (drop it once Langium writes both).
+- **Our own `.vsix` writer, no `@vscode/vsce`** (ADR-0014: its dependency `@vscode/vsce-sign` is
+  proprietary). A `.vsix` is a zip: `extension.vsixmanifest`
+  (identity, engine, license asset, as vsce writes it without a Marketplace listing),
+  `[Content_Types].xml` (one type per file extension; an unknown extension is refused, so the
+  table grows deliberately; `.woff2` for the preview's fonts) and `extension/…`: `package.json` (`shippedManifest`: without
+  `private`, `type`, `exports`, `scripts`, `dependencies`, `devDependencies`), `package.nls.json`
+  (en) and `package.nls.de.json` (de), `language-configuration.json`, `LICENSE.txt` (the
+  repository's LICENSE), `THIRD-PARTY-NOTICES.txt` and the files in `dist/` (all of `dist/webview/`). Deterministic: sorted
+  entries and a fixed time stamp.
+- **No `node_modules` in the `.vsix`:** everything the extension runs is bundled; `packVsix`
+  refuses such a path. The `.vsix` stays below `VSIX_BUDGET_BYTES` (2.5 MiB, raised from 2.25 MiB when the declaration templates pushed the language server past it, before that from 2 MiB; about 1.8 MB with the preview:
+  ELK in the server, React and React Flow in the webview, IBM Plex): a story that bundles more
+  raises it in the same change and says why. The host uses `editorPreviewTitles` of
+  `@c4visual/i18n/editor-preview-titles` for its panel title, rather than `getResources`:
+  the isolated entry keeps its UI projection out of root-only compiler workers; requesting the whole
+  resource map there retained diagnostic and glossary texts the host never reads. The language
+  server and webview still load their full resources. The host build projects the exact resolved
+  `editor-preview-titles.ts` leaf entry to its two canonical localized strings
+  (`previewTitleData`): large JSON imports otherwise remain opaque JSON.parse blobs and
+  retain web-only import text. The transform runs only for the `extension` environment; the
+  fallback source module, all preview logic, minification and the budget stay unchanged.
+  `test/bundles.test.ts` checks both titles and absence of unused web-only text.
+- **Notices:** `THIRD-PARTY-NOTICES.txt` lists the npm packages whose modules the bundles contain
+  (Rolldown's `moduleIds`, and the source files of emitted assets, so IBM Plex's OFL-1.1 fonts
+  (ADR-0019) are listed too → `bundleNotices` of `scripts/license-notices.mjs`, the helper that the
+  Docker image's `scripts/third-party-notices.mjs` shares and the CLI bundle uses too).
+  The workspace's own packages are covered by LICENSE. `scripts/sbom.mjs` also writes
+  `c4visual-vscode.cdx.json` inside the `.vsix` and beside it in `dist/`, from the
+  exact same module set. `test/vsix.test.ts` checks inventory equality, the sidecar and the
+  unchanged package budget. `apps/vscode/turbo.json` names the root files these builds read.
+- **CI artifact:** on `main` the `verify` job of `.github/workflows/ci.yml` runs this
+  build after every check and uploads `dist/*.vsix` as the artifact `c4visual-vscode` (7 days).
+  `scripts/ci.test.mjs` pins those steps and reads the package name, the `build` script and
+  `DIST_DIR`: change them together. How Experts get, install and use it:
+  [the Expert tools guide, "VS Code"](../../../docs/model/expert-tools.md#3-vs-code); how admins
+  roll it out: [git-and-mirror.md, "VS Code extension"](../../../docs/operate/git-and-mirror.md#vs-code-extension).
+  The manual real-VS-Code smoke: [manual smoke](manual-smoke-in-a-real-vs-code.md).
+- **`README.md`:** `apps/vscode/README.md` ships unchanged as `extension/README.md`
+  and is the details page VS Code shows after "Install from VSIX…" (VS Code reads the extension
+  folder's `README.md`; `extension.vsixmanifest` names it as the asset
+  `Microsoft.VisualStudio.Services.Content.Details`, as vsce does). English (ADR-0011: Expert docs);
+  its links are absolute GitHub URLs on `main` (a release tag later), since a relative link
+  leads nowhere inside VS Code. `scripts/docs.test.mjs` checks that its link into the docs names a
+  heading of the page it opens; `test/vsix.test.ts` that the file ships.

@@ -1,0 +1,73 @@
+name: Images
+
+# The weekly rebuild and vulnerability scan of the deployment's images. The base images are
+# pinned by digest (Dockerfile, compose.yaml) and Dependabot proposes new digests
+# (.github/dependabot.yml); this run shows what a fresh build from `main` ships today:
+# - the C4visual image, rebuilt without the layer cache, so the runtime stage applies Debian security
+#   updates to base packages and installs git and ca-certificates again, as a fresh install would. A HIGH or CRITICAL vulnerability
+#   with a fix available fails the run: merge Dependabot's digest or npm PR, or bump by hand
+#   (docs/operate/install.md, "Upgrade");
+# - compose.yaml's PostgreSQL image, report only: the official image ships its own binaries (gosu)
+#   whose findings only a new digest of the image fixes.
+# Both reports are kept for 30 days as the artifact `trivy-reports`. It runs where the
+# repository variable CI_RUNNER says, as ci.yml does (ADR-0020, update 2026-12-01): on the
+# self-hosted runners with `self-hosted`, else on `ubuntu-latest`. Trivy (Apache-2.0) runs as a
+# container in the runner's Docker daemon and reads the image from it. scripts/base-images.test.mjs
+# checks the triggers and the steps.
+on:
+  schedule:
+    # Mondays, 04:17 UTC: before the working day, off the full hour.
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: images
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  scan:
+    name: Rebuild the image and scan it with Trivy
+    runs-on: ${{ vars.CI_RUNNER == 'self-hosted' && fromJSON('["self-hosted", "c4visual"]') || 'ubuntu-latest' }}
+    timeout-minutes: 30
+    env:
+      # Trivy in a container on the network of the runner's Docker daemon: a self-hosted runner's
+      # listens on 127.0.0.1:2375 (.github/runner/compose.yaml), a GitHub-hosted runner's on its
+      # socket. Its vulnerability database is downloaded into a volume of this job.
+      TRIVY: >-
+        docker run --rm --network host
+        ${{ vars.CI_RUNNER == 'self-hosted' && '--env DOCKER_HOST=tcp://127.0.0.1:2375' || '--volume /var/run/docker.sock:/var/run/docker.sock' }}
+        --volume c4visual-trivy-cache:/cache c4visual-trivy:local image --cache-dir /cache
+        --image-src docker --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Rebuild the image without the layer cache
+        run: docker build --no-cache --tag c4visual:scan .
+
+      - name: Build the scanner
+        run: docker build --tag c4visual-trivy:local .github/trivy
+
+      - name: Scan PostgreSQL (report only)
+        run: |
+          image=$(sed -n 's/^    image: \(postgres:.*\)$/\1/p' compose.yaml)
+          docker pull "$image"
+          $TRIVY --exit-code 0 "$image" | tee trivy-postgres.txt
+
+      - name: Scan the C4visual image
+        run: $TRIVY --exit-code 1 c4visual:scan | tee trivy-c4visual.txt
+
+      - name: Upload the reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: trivy-reports
+          path: trivy-*.txt
+          if-no-files-found: ignore
+          retention-days: 30

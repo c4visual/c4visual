@@ -1,0 +1,228 @@
+{
+  "assetKind": {
+    "agv": "Fahrerloses Transportfahrzeug (FTS)",
+    "gateway": "Gateway",
+    "hmi": "Bedienpanel (HMI)",
+    "machine": "Maschine",
+    "other": "Sonstiges",
+    "plc": "SPS",
+    "robot": "Roboter",
+    "scada": "SCADA",
+    "sensor": "Sensor",
+    "terminal": "BDE-Terminal"
+  },
+  "bpmnParseError": {
+    "doctype": "Sie enthält eine DOCTYPE-Angabe, die in BPMN-Dateien nicht erlaubt ist",
+    "invalid": "Sie ist kein gültiges XML (leer, abgeschnitten oder beschädigt)",
+    "notBpmn": "Sie ist XML, aber kein BPMN 2.0"
+  },
+  "criticality": {
+    "critical": "Kritisch",
+    "high": "Hoch",
+    "low": "Niedrig",
+    "medium": "Mittel"
+  },
+  "dbtNameProblem": {
+    "duplicate": "ist auch der dbt-Name einer anderen Tabelle desselben Systems",
+    "invalid": "ist kein gültiger dbt-Knotenname: Ein solcher Name beginnt mit einem Buchstaben oder Unterstrich und enthält nur Buchstaben, Ziffern und Unterstriche"
+  },
+  "dialect": {
+    "bigquery": "BigQuery",
+    "databricks": "Databricks",
+    "db2": "IBM Db2",
+    "duckdb": "DuckDB",
+    "hana": "SAP HANA",
+    "oracle": "Oracle",
+    "postgres": "PostgreSQL",
+    "snowflake": "Snowflake",
+    "tsql": "SQL Server (T-SQL)"
+  },
+  "disposition": {
+    "invest": "Ausbauen",
+    "keep": "Beibehalten",
+    "migrate": "Ablösen",
+    "retire": "Stilllegen"
+  },
+  "elementKind": {
+    "actor": "Externer Akteur",
+    "asset": "Anlage",
+    "capability": "Fähigkeit",
+    "column": "Spalte",
+    "company": "Unternehmen",
+    "component": "Komponente",
+    "container": "Container",
+    "department": "Abteilung",
+    "field": "Feld",
+    "group": "Datengruppe",
+    "interface": "Schnittstelle",
+    "legalEntity": "Gesellschaft",
+    "masterData": "Stammdaten",
+    "measure": "Kennzahl",
+    "module": "Modul",
+    "process": "Prozess",
+    "report": "Bericht",
+    "role": "Rolle",
+    "schema": "Schema",
+    "site": "Standort",
+    "system": "IT-System",
+    "table": "Tabelle",
+    "transactionData": "Bewegungsdaten",
+    "zone": "Zone"
+  },
+  "fieldType": {
+    "amount": "Betrag",
+    "boolean": "Ja/Nein",
+    "code": "Code",
+    "date": "Datum",
+    "datetime": "Zeitpunkt",
+    "legalEntity": "Gesellschaft",
+    "number": "Zahl",
+    "quantity": "Menge",
+    "site": "Standort",
+    "text": "Text"
+  },
+  "filterOperator": {
+    "in": "ist einer von",
+    "notIn": "ist keiner von"
+  },
+  "flag": {
+    "yes": "ja"
+  },
+  "format": {
+    "binary": "Binär",
+    "csv": "CSV",
+    "edifact": "EDIFACT",
+    "idoc": "IDoc",
+    "json": "JSON",
+    "other": "Sonstiges",
+    "pdf": "PDF",
+    "xlsx": "Excel (XLSX)",
+    "xml": "XML"
+  },
+  "history": {
+    "current": "Aktuelle Version",
+    "from": "Gültig ab",
+    "to": "Gültig bis"
+  },
+  "hosting": {
+    "external_provider": "Externer Betreiber",
+    "hybrid": "Hybrid",
+    "on_premises": "Im eigenen Haus (On-Premises)",
+    "private_cloud": "Private Cloud",
+    "saas": "SaaS (vom Hersteller betrieben)"
+  },
+  "level": {
+    "0": "Ebene 0: Feldebene (Sensoren, Aktoren)",
+    "1": "Ebene 1: Steuerungsebene (SPS)",
+    "2": "Ebene 2: Prozessleitebene (SCADA, HMI)",
+    "3": "Ebene 3: Betriebsleitebene (MES)",
+    "4": "Ebene 4: Unternehmensebene (ERP)"
+  },
+  "lifecycle": {
+    "active": "Aktiv",
+    "end_of_life": "Abgekündigt",
+    "phase_out": "Auslaufend",
+    "planned": "Geplant"
+  },
+  "measureAggregation": {
+    "average": "Durchschnitt",
+    "count": "Anzahl",
+    "distinct": "Anzahl verschiedener Werte",
+    "max": "Maximum",
+    "min": "Minimum",
+    "sum": "Summe"
+  },
+  "measureDirection": {
+    "down": "Niedriger ist besser",
+    "up": "Höher ist besser"
+  },
+  "overTimeAggregation": {
+    "average": "Durchschnitt der Periode",
+    "first": "Erster Wert der Periode",
+    "last": "Letzter Wert der Periode",
+    "sum": "Summe der Periode"
+  },
+  "processCategory": {
+    "core": "Kernprozess",
+    "management": "Managementprozess",
+    "support": "Unterstützungsprozess"
+  },
+  "propertyFormat": {
+    "date": "ein Datum als JJJJ-MM-TT (etwa 2027-12-31)",
+    "integer": "eine ganze Zahl (etwa 12)",
+    "number": "eine Zahl mit Punkt als Dezimaltrenner (etwa 48000 oder 1250.50)"
+  },
+  "protocol": {
+    "as2": "AS2",
+    "db": "Datenbankzugriff",
+    "email": "E-Mail",
+    "file": "Dateiaustausch",
+    "graphql": "GraphQL",
+    "idoc": "IDoc",
+    "manual": "Manuell (von Hand)",
+    "modbus": "Modbus",
+    "mq": "Message Queue",
+    "mqtt": "MQTT",
+    "odata": "OData",
+    "oftp2": "OFTP2",
+    "opcua": "OPC UA",
+    "other": "Sonstiges",
+    "rest": "REST",
+    "rfc": "RFC",
+    "sftp": "SFTP",
+    "soap": "SOAP"
+  },
+  "snapshotKind": {
+    "periodic": "Stichtag (je Periode)"
+  },
+  "systemCategory": {
+    "bi": "Business Intelligence (BI)",
+    "cad": "CAD",
+    "crm": "CRM",
+    "database": "Datenbank",
+    "dms": "Dokumentenmanagement (DMS)",
+    "ecommerce": "E-Commerce",
+    "edi": "EDI",
+    "erp": "ERP",
+    "hr": "Personalwesen (HR)",
+    "logistics": "Logistik",
+    "mes": "MES",
+    "office": "Office-Anwendung",
+    "other": "Sonstiges",
+    "plm": "PLM",
+    "qms": "Qualitätsmanagement (QMS)",
+    "scada": "SCADA",
+    "spreadsheet": "Tabellenkalkulation",
+    "wms": "Lagerverwaltung (WMS)"
+  },
+  "tableKind": {
+    "date": "Datumsdimension"
+  },
+  "tableRole": {
+    "dimension": "Dimensionstabelle",
+    "dwh": "Sonstige DWH-Tabelle",
+    "fact": "Faktentabelle",
+    "source": "Quelltabelle"
+  },
+  "trigger": {
+    "event": "Ereignisgesteuert",
+    "manual": "Manuell",
+    "ondemand": "Bei Bedarf",
+    "schedule": "Zeitgesteuert"
+  },
+  "wellKnownProperty": {
+    "business_owner": "Fachlich verantwortlich",
+    "code": "Code in den Quellsystemen",
+    "contract_end": "Vertragsende",
+    "cost_per_year": "Kosten pro Jahr",
+    "criticality": "Kritikalität",
+    "disposition": "Strategie",
+    "hosting": "Hosting",
+    "it_owner": "IT-verantwortlich",
+    "lifecycle": "Lebenszyklus",
+    "lifecycle_until": "Phase endet am",
+    "notice_period_months": "Kündigungsfrist (Monate)",
+    "users": "Nutzerzahl",
+    "vendor_support_until": "Herstellersupport bis"
+  }
+}

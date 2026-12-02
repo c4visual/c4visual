@@ -1,0 +1,984 @@
+import { createHash } from "node:crypto";
+import {
+  checkFileChanges,
+  type FileChanges,
+  type FileChangesLimits,
+  INTERVIEW_DRAFT_MAX_OPERATIONS,
+  InterviewDraftPreview,
+  InterviewOperationsSchema,
+  ProcessDescriptionSchema,
+} from "@c4visual/api-contract";
+import type {
+  AppliedOperations,
+  ApplyResult,
+  CompileResult,
+  ProcessDraftResult,
+} from "@c4visual/engine";
+import {
+  allElements,
+  type CompanyModel,
+  type Diagnostic,
+  type FileSet,
+  fieldHolderDepartments,
+  fieldOperationDepartments,
+  type InterviewOperation,
+  isCatalogOperationKind,
+  isElementKey,
+  isSafeWorkspacePath,
+  type KeyUserFieldOperation,
+  keyUserFieldOperation,
+  MEASURE_DATA_LINK_FIELDS,
+  type ModelElement,
+  type OrgKey,
+  type ProcessDescription,
+  type ProcessDraftSummary,
+  type ProcessKey,
+  parseElementKey,
+  type StepSequences,
+} from "@c4visual/model";
+import { authorizeChange, exceptionAllows, type Principal } from "../auth/permissions.ts";
+import { ApiProblem } from "../errors.ts";
+import type { CompilePool, SessionAdmission } from "../model/compile-pool.ts";
+import { maintainedByOfPlan } from "../write/maintained-by.ts";
+import type {
+  InterviewProcessBinding,
+  InterviewSessionContent,
+  InterviewSessionOpenPoint,
+} from "./session-types.ts";
+
+/** JSONB may reorder object keys. Intent hashes must preserve array order, not object insertion order. */
+export function draftIntentHash(value: unknown): string {
+  const canonical = (item: unknown): string => {
+    if (Array.isArray(item)) return `[${item.map(canonical).join(",")}]`;
+    if (typeof item === "object" && item !== null)
+      return `{${Object.keys(item)
+        .sort()
+        .filter((key) => Reflect.get(item, key) !== undefined)
+        .map((key) => `${JSON.stringify(key)}:${canonical(Reflect.get(item, key))}`)
+        .join(",")}}`;
+    return JSON.stringify(item) ?? "null";
+  };
+  return createHash("sha256").update(canonical(value)).digest("hex");
+}
+export const ownDraftPath = (path: string, department: OrgKey) =>
+  isSafeWorkspacePath(path) &&
+  path.startsWith(`departments/${department.slice(4)}/`) &&
+  (path.endsWith(".c4v") || path.endsWith(".bpmn"));
+const refuse = (reason: string) =>
+  new ApiProblem("conflict", "Draft cannot be safely replayed", { reason });
+export function overlayDraft(base: FileSet, applied: AppliedOperations): FileSet {
+  const files = new Map([...base, ...applied.files]);
+  for (const path of applied.deleted) files.delete(path);
+  return files;
+}
+function appliedOrThrow(result: ApplyResult): AppliedOperations {
+  if (!result.ok)
+    throw new ApiProblem("invalid_edit", "Draft operation was refused", {
+      index: result.index,
+      ...result.failure,
+    });
+  return result;
+}
+function generatedOrThrow(result: ProcessDraftResult, offset = 0) {
+  if (result.ok) return result;
+  if (result.reason === "operation_refused")
+    throw new ApiProblem("invalid_edit", "Process operation was refused", {
+      index: offset + result.index,
+      ...result.failure,
+    });
+  if (result.reason === "unsafe_result" && result.introduced.some((d) => d.severity === "error"))
+    throw new ApiProblem("compile_errors", "Process draft introduced errors", {
+      introduced: result.introduced,
+    });
+  throw refuse(result.reason);
+}
+function validateBindings(
+  content: InterviewSessionContent,
+  original: FileSet,
+  base: FileSet,
+  department: OrgKey,
+): InterviewProcessBinding[] {
+  const bindings = [...(content.draft?.processes ?? [])].sort((a, b) => a.start - b.start);
+  const paths = new Set<string>();
+  const processes = new Set<ProcessKey>();
+  let end = 0;
+  for (const binding of bindings) {
+    if (
+      !Number.isSafeInteger(binding.start) ||
+      !Number.isSafeInteger(binding.count) ||
+      binding.start < end ||
+      binding.count < 1 ||
+      binding.start + binding.count > content.operations.length
+    )
+      throw refuse("invalid_process_binding");
+    const segment = content.operations.slice(binding.start, binding.start + binding.count);
+    const first = segment[0];
+    // A generated segment declares its process; a drawn one names the DSL-only process's
+    // new diagram and sets its lanes, so its links stay in the earlier DSL operations.
+    const drawn = first?.op === "setProcessBpmn";
+    if (
+      first === undefined ||
+      (first.op === "addProcess"
+        ? `process:${first.id}` !== binding.process ||
+          first.department !== department ||
+          first.bpmn !== binding.path
+        : first.op !== "setProcessBpmn" ||
+          first.process !== binding.process ||
+          first.bpmn !== binding.path) ||
+      binding.process !== `process:${binding.description.id}` ||
+      binding.description.department !== department ||
+      draftIntentHash(segment) !== binding.operationsHash
+    )
+      throw refuse("invalid_process_binding");
+    if (
+      segment
+        .slice(1)
+        .some(
+          (op) =>
+            (op.op !== "setLanePerformer" && (drawn || op.op !== "linkStep")) ||
+            op.process !== binding.process,
+        )
+    )
+      throw refuse("invalid_process_binding");
+    if (
+      !ownDraftPath(binding.path, department) ||
+      !binding.path.endsWith(".bpmn") ||
+      paths.has(binding.path) ||
+      processes.has(binding.process) ||
+      original.has(binding.path) ||
+      base.has(binding.path)
+    )
+      throw refuse("generated_path_taken");
+    if (!ProcessDescriptionSchema.safeParse(binding.description).success)
+      throw refuse("invalid_process_binding");
+    paths.add(binding.path);
+    processes.add(binding.process);
+    end = binding.start + binding.count;
+  }
+  if (
+    content.generatedBpmn.length !== paths.size ||
+    new Set(content.generatedBpmn.map((file) => file.path)).size !== paths.size ||
+    content.generatedBpmn.some((file) => !paths.has(file.path))
+  )
+    throw refuse("unowned_generated_artifact");
+  return bindings;
+}
+const REFERENCE_FIELDS = new Set([
+  "department",
+  "element",
+  "role",
+  "by",
+  "target",
+  "source",
+  "middleware",
+  "group",
+  "local",
+  "process",
+  "performer",
+  "partOf",
+  "system",
+  "carries",
+  "reads",
+  "writes",
+  "via",
+  "sites",
+  "capabilities",
+  "usedBy",
+  "measures",
+  "recipients",
+  "measure",
+  "report",
+]);
+const TARGET_FIELDS = new Set([
+  "department",
+  "element",
+  "role",
+  "by",
+  "local",
+  "process",
+  "measure",
+  "report",
+]);
+/**
+ * Another department's existing, reviewed element of `kind` in its own folder: a role a step,
+ * lane or report recipient may name (ADR-0017, 2026-11-11), a KPI a report may list (2026-11-28),
+ * or the department itself, which a report may name as a recipient.
+ */
+function foreignDepartmentElement(
+  element: ModelElement,
+  kind: "role" | "measure" | "department",
+): boolean {
+  return (
+    element.kind === kind &&
+    (kind !== "department" || element.key === element.provenance.department) &&
+    !element.provenance.local &&
+    element.provenance.department !== undefined &&
+    ownDraftPath(element.provenance.file, element.provenance.department)
+  );
+}
+/**
+ * Whether a key-user field operation (ADR-0041) targets data of the interview's department, on
+ * `model` (the compile of the files planned on, never the draft's result, as the key-user forms): a
+ * catalog group or object it maintains, catalog transaction data its own steps write
+ * (`fieldOperationDepartments`), or the department's own local data and its fields.
+ */
+export function interviewFieldTarget(
+  model: CompanyModel,
+  operation: KeyUserFieldOperation,
+  department: OrgKey,
+): boolean {
+  const key = operation.op === "addField" ? operation.data : operation.element;
+  const element = (model.elements as Readonly<Record<string, ModelElement | undefined>>)[key];
+  if (element !== undefined && ownDraftPath(element.provenance.file, department))
+    return operation.op === "addField"
+      ? ["masterData", "attributeGroup", "transactionData"].includes(element.kind)
+      : element.kind === "field";
+  const departments =
+    operation.op === "addField"
+      ? fieldHolderDepartments(model, operation.data)
+      : fieldOperationDepartments(model, operation);
+  return departments.includes(department.slice(4));
+}
+/** Match the existing interview tools' reference scope for the manual API too. Text is never
+ * interpreted as a key; only named reference fields of the strict operation vocabulary are read. */
+function scopedOperation(
+  operation: InterviewOperation,
+  model: CompanyModel,
+  department: OrgKey,
+): void {
+  if (operation.op === "promoteLocal" || operation.op === "mapLocal")
+    throw new ApiProblem("forbidden", "Catalog promotion and mapping belong to Expert review");
+  // A KPI's data links are the Expert's modelling (ADR-0017, 2026-11-28): the interview drafts
+  // only the business statements, on the manual route and a replayed intent alike.
+  if (
+    operation.op === "setMeasureField" &&
+    MEASURE_DATA_LINK_FIELDS.some(
+      (key) => (operation as unknown as Record<string, unknown>)[key] !== undefined,
+    )
+  )
+    throw new ApiProblem("forbidden", "A KPI's data links belong to Experts");
+  if (isCatalogOperationKind(operation.op)) {
+    // ADR-0041: the one catalog change an interview plans beside `setMaintainedBy` is a
+    // key user's field operation on the department's data; its planned path is checked again.
+    const field = keyUserFieldOperation(operation);
+    if (field === undefined)
+      throw new ApiProblem("forbidden", "Catalog operations belong to Experts");
+    if (!interviewFieldTarget(model, field, department))
+      throw new ApiProblem("forbidden", "The field's data is outside this interview");
+    return;
+  }
+  const visit = (value: unknown, field: string) => {
+    if (Array.isArray(value)) {
+      for (const item of value) visit(item, field);
+      return;
+    }
+    if (typeof value === "string" && REFERENCE_FIELDS.has(field) && isElementKey(value)) {
+      if (field === "department" && value !== department)
+        throw new ApiProblem("forbidden", "Mutation department is outside this interview");
+      const element = model.elements[value];
+      if (element === undefined) return; // Real sequential planning resolves same-draft creates.
+      // Another department's existing role may perform a step or lane or receive a report, the
+      // department itself may receive a report, and its KPI may be listed in a report, read-only:
+      // none is ever a target, and nothing else of that department is a reference (ADR-0017,
+      // 2026-11-11, 2026-11-28 and 2026-11-29).
+      if (
+        ((field === "performer" || field === "recipients") &&
+          foreignDepartmentElement(element, "role")) ||
+        (field === "recipients" && foreignDepartmentElement(element, "department")) ||
+        (field === "measures" && foreignDepartmentElement(element, "measure"))
+      )
+        return;
+      const own = element.key === department || ownDraftPath(element.provenance.file, department);
+      const catalog =
+        isSafeWorkspacePath(element.provenance.file) &&
+        element.provenance.file.startsWith("catalog/") &&
+        element.provenance.department === undefined;
+      const target =
+        TARGET_FIELDS.has(field) || (operation.op === "setMaintainedBy" && field === "group");
+      if (
+        (!own && !catalog) ||
+        (target && !own && !(operation.op === "setMaintainedBy" && field === "group" && catalog))
+      )
+        throw new ApiProblem("forbidden", "Operation target/reference is outside this interview");
+      return;
+    }
+    if (typeof value === "object" && value !== null)
+      for (const key of Object.keys(value)) visit(Reflect.get(value, key), key);
+  };
+  visit(operation, "");
+}
+export interface DraftPlanOptions {
+  readonly sessionId: string;
+  /** How a pool task waits for `sessionId`; `refuse` unless a participant preview. */
+  readonly admission?: SessionAdmission;
+  readonly department: OrgKey;
+  readonly original: FileSet;
+  readonly base: FileSet;
+  readonly baseCommit: string | null;
+  readonly content: InterviewSessionContent;
+  readonly change?:
+    | { readonly operations: readonly InterviewOperation[] }
+    | { readonly description: ProcessDescription }
+    | { readonly diagram: ProcessKey };
+  readonly signal?: AbortSignal;
+  /** Trusted deterministic confirmation/submit replay; never a request payload option. */
+  readonly singleTask?: boolean;
+  /** Fresh session/login/grants check before admission and after each worker wait. */
+  readonly check: () => Promise<Principal>;
+}
+export interface PlannedInterviewDraft {
+  readonly content: InterviewSessionContent;
+  readonly files: FileSet;
+  readonly compiled: CompileResult;
+  /** Real worker output retained for the trusted confirmed proposal's staged write/gate. */
+  readonly applied: AppliedOperations;
+  readonly baseCompiled: CompileResult;
+}
+export class InterviewDraftPlanner {
+  readonly pool: CompilePool;
+  readonly limits: FileChangesLimits;
+  constructor(pool: CompilePool, limits: FileChangesLimits) {
+    this.pool = pool;
+    this.limits = limits;
+  }
+  plan(input: DraftPlanOptions): Promise<PlannedInterviewDraft> {
+    return this.run(input);
+  }
+  /** Read-only verification of a durable consent at its pinned base. This does not authorize
+   * new Git content: that remains behind createInterview's live actor and execution admission. */
+  verifyStored(
+    input: Omit<DraftPlanOptions, "change" | "singleTask" | "check"> & {
+      readonly verifyStored: () => Promise<void>;
+    },
+  ): Promise<PlannedInterviewDraft> {
+    return this.run({ ...input, singleTask: true });
+  }
+  private async run(
+    input:
+      | DraftPlanOptions
+      | (Omit<DraftPlanOptions, "change" | "check"> & {
+          readonly change?: never;
+          readonly verifyStored: () => Promise<void>;
+        }),
+  ): Promise<PlannedInterviewDraft> {
+    const boundary = () => ("verifyStored" in input ? input.verifyStored() : input.check());
+    const { sessionId, department, original, base, content, signal } = input;
+    const admission = input.admission ?? "refuse";
+    let operations = [...content.operations];
+    let bindings = validateBindings(content, original, base, department);
+    let artifacts = [...content.generatedBpmn];
+    const worker = async <T>(run: () => Promise<T>) => {
+      await boundary();
+      if (signal?.aborted) throw refuse("interrupted");
+      const result = await run();
+      await boundary();
+      if (signal?.aborted) throw refuse("interrupted");
+      return result;
+    };
+    const verifyIntent = () => {
+      if (operations.length > INTERVIEW_DRAFT_MAX_OPERATIONS)
+        throw new ApiProblem("payload_too_large", "Interview draft exceeds 200 operations", {
+          limit: INTERVIEW_DRAFT_MAX_OPERATIONS,
+        });
+      if (operations.length > 0 && !InterviewOperationsSchema.safeParse(operations).success)
+        throw refuse("invalid_stored_intent");
+      for (const [index, op] of operations.entries()) {
+        if (
+          op.op === "writeDepartmentText" &&
+          (!ownDraftPath(op.path, department) || !op.path.endsWith(".c4v"))
+        )
+          throw new ApiProblem("forbidden", "Fallback path is outside this interview");
+        if (op.op === "writeDepartmentText" && op.mode === "create" && original.has(op.path))
+          throw new ApiProblem("invalid_edit", "Original base files cannot be replaced", {
+            index,
+            reason: "file_exists",
+            params: { file: op.path },
+          });
+        if (op.op === "setMaintainedBy" && op.department !== department)
+          throw new ApiProblem("forbidden", "Only this department's maintenance may change");
+        if (
+          op.op === "setProcessBpmn" &&
+          op.bpmn !== null &&
+          (!ownDraftPath(op.bpmn, department) || !op.bpmn.endsWith(".bpmn"))
+        )
+          throw new ApiProblem("forbidden", "Process diagram is outside this interview");
+      }
+    };
+    if (input.singleTask && input.change !== undefined)
+      throw new TypeError("Single-task replay accepts existing intent only");
+    if (input.singleTask) verifyIntent();
+    const replayExtras: FileChanges = { upsert: artifacts, delete: [] };
+    if (input.singleTask && artifacts.length) {
+      const problem = checkFileChanges(replayExtras, this.limits);
+      if (problem) throw new ApiProblem(problem.code, problem.message, problem.details);
+    }
+    const replay = input.singleTask
+      ? await worker(() =>
+          this.pool.replayInterviewOperations(
+            sessionId,
+            base,
+            operations,
+            { interview: { department }, extraChanges: replayExtras },
+            signal,
+            admission,
+          ),
+        )
+      : undefined;
+    const baseCompiled =
+      replay?.base ??
+      (await worker(() => this.pool.compileInterview(sessionId, base, signal, admission)));
+    if (baseCompiled.model.elements[department]?.kind !== "department")
+      throw refuse("department_missing");
+    const verifyOperations = () => {
+      verifyIntent();
+      for (const operation of operations)
+        scopedOperation(operation, baseCompiled.model, department);
+    };
+    verifyOperations();
+    if (input.change && "operations" in input.change) operations.push(...input.change.operations);
+    if (input.change && "description" in input.change) {
+      const description = ProcessDescriptionSchema.parse(input.change.description);
+      if (description.department !== department)
+        throw new ApiProblem("forbidden", "Process belongs to another department");
+      const existing = bindings.find((binding) => binding.process === `process:${description.id}`);
+      const start = existing?.start ?? operations.length;
+      const prefix = operations.slice(0, start);
+      const prefixPaths = new Set(
+        bindings.filter((binding) => binding.start < start).map((binding) => binding.path),
+      );
+      const prefixExtras = {
+        upsert: artifacts.filter((file) => prefixPaths.has(file.path)),
+        delete: [],
+      };
+      const prefixApplied = appliedOrThrow(
+        await worker(() =>
+          this.pool.applyInterviewOperations(
+            sessionId,
+            base,
+            prefix,
+            { interview: { department }, extraChanges: prefixExtras },
+            signal,
+            admission,
+          ),
+        ),
+      );
+      const generated = generatedOrThrow(
+        await worker(() =>
+          this.pool.planInterviewProcess(
+            sessionId,
+            overlayDraft(base, prefixApplied),
+            description,
+            { department, ...(existing ? { bpmnPath: existing.path } : {}) },
+            signal,
+            admission,
+          ),
+        ),
+        start,
+      );
+      const file = generated.extraChanges.upsert[0];
+      if (
+        generated.extraChanges.upsert.length !== 1 ||
+        generated.extraChanges.delete.length !== 0 ||
+        file === undefined ||
+        original.has(file.path) ||
+        base.has(file.path)
+      )
+        throw refuse("generated_path_taken");
+      const count = existing?.count ?? 0;
+      operations = [
+        ...operations.slice(0, start),
+        ...generated.operations,
+        ...operations.slice(start + count),
+      ];
+      const delta = generated.operations.length - count;
+      bindings = bindings
+        .filter((binding) => binding !== existing)
+        .map((binding) => ({
+          ...binding,
+          start: binding.start >= start + count ? binding.start + delta : binding.start,
+        }));
+      bindings.push({
+        process: generated.process,
+        path: file.path,
+        start,
+        count: generated.operations.length,
+        operationsHash: draftIntentHash(generated.operations),
+        description: generated.description,
+      });
+      bindings.sort((a, b) => a.start - b.start);
+      artifacts = [...artifacts.filter((artifact) => artifact.path !== file.path), file].sort(
+        (a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0),
+      );
+    }
+    if (input.change && "diagram" in input.change) {
+      // A DSL-only process: the diagram follows the steps the whole draft gives it, so it
+      // is planned on the complete current intent and appended as its own drawn segment.
+      const process = input.change.diagram;
+      if (bindings.some((binding) => binding.process === process))
+        throw new ApiProblem("conflict", "Process already has a generated diagram", {
+          reason: "already_has_bpmn",
+        });
+      const current = appliedOrThrow(
+        await worker(() =>
+          this.pool.applyInterviewOperations(
+            sessionId,
+            base,
+            operations,
+            { interview: { department }, extraChanges: { upsert: artifacts, delete: [] } },
+            signal,
+            admission,
+          ),
+        ),
+      );
+      const start = operations.length;
+      const generated = generatedOrThrow(
+        await worker(() =>
+          this.pool.planInterviewProcessDiagram(
+            sessionId,
+            overlayDraft(base, current),
+            process,
+            { department },
+            signal,
+            admission,
+          ),
+        ),
+        start,
+      );
+      const file = generated.extraChanges.upsert[0];
+      if (
+        generated.process !== process ||
+        generated.extraChanges.upsert.length !== 1 ||
+        generated.extraChanges.delete.length !== 0 ||
+        file === undefined ||
+        original.has(file.path) ||
+        base.has(file.path)
+      )
+        throw refuse("generated_path_taken");
+      operations.push(...generated.operations);
+      bindings.push({
+        process,
+        path: file.path,
+        start,
+        count: generated.operations.length,
+        operationsHash: draftIntentHash(generated.operations),
+        description: generated.description,
+      });
+      artifacts = [...artifacts, file].sort((a, b) =>
+        a.path < b.path ? -1 : a.path > b.path ? 1 : 0,
+      );
+    }
+    verifyOperations();
+    const extras: FileChanges = { upsert: artifacts, delete: [] };
+    if (artifacts.length) {
+      const problem = checkFileChanges(extras, this.limits);
+      if (problem) throw new ApiProblem(problem.code, problem.message, problem.details);
+    }
+    const applied = appliedOrThrow(
+      replay?.applied ??
+        (await worker(() =>
+          this.pool.applyInterviewOperations(
+            sessionId,
+            base,
+            operations,
+            { interview: { department }, extraChanges: extras },
+            signal,
+            admission,
+          ),
+        )),
+    );
+    const paths = [
+      ...new Set([
+        ...applied.edits.flatMap((edit) => [
+          ...edit.files.map((item) => item.file),
+          ...edit.creates.map((item) => item.file),
+          ...edit.deletes,
+        ]),
+        ...applied.files.keys(),
+        ...applied.deleted,
+        ...artifacts.map((file) => file.path),
+      ]),
+    ].sort();
+    const maintenance = maintainedByOfPlan(
+      operations,
+      applied,
+      artifacts.map((file) => file.path),
+      { model: baseCompiled.model },
+    );
+    const own = new Set([department.slice(4)]);
+    for (const path of paths)
+      if (
+        !ownDraftPath(path, department) &&
+        !maintenance.some((item) => item.path === path && exceptionAllows(item, own))
+      )
+        throw new ApiProblem("forbidden", "Planned path is outside this interview");
+    if ("verifyStored" in input) await input.verifyStored();
+    else {
+      const principal = await input.check();
+      const permission = authorizeChange(principal, {
+        action: "propose",
+        target: "main",
+        paths,
+        transport: "interview",
+        maintainedBy: maintenance,
+      });
+      if (!permission.allowed)
+        throw new ApiProblem("forbidden", "Live interview access changed", {
+          reason: permission.reason,
+        });
+    }
+    const changes: FileChanges = {
+      upsert: [...applied.files].map(([path, content]) => ({ path, content })),
+      delete: [...applied.deleted],
+    };
+    if (changes.upsert.length || changes.delete.length) {
+      const problem = checkFileChanges(changes, this.limits);
+      if (problem) throw new ApiProblem(problem.code, problem.message, problem.details);
+    }
+    const introduced = applied.introduced.filter((d) => d.severity === "error");
+    if (introduced.length)
+      throw new ApiProblem("compile_errors", "Draft introduces errors", {
+        introduced: introduced
+          .filter((d) => d.source !== undefined && ownDraftPath(d.source.file, department))
+          .map((d) => ({
+            code: d.code,
+            severity: d.severity,
+            params: {},
+            ...(d.source === undefined ? {} : { source: d.source }),
+          })),
+      });
+    const files = overlayDraft(base, applied);
+    for (const artifact of artifacts) {
+      const own = allElements(applied.result.model).filter(
+        (element) =>
+          element.kind === "process" &&
+          element.department === department &&
+          element.bpmnFile === artifact.path,
+      );
+      if (own.length === 0) throw refuse("unreferenced_bpmn");
+      for (const process of own) {
+        const coverage = applied.result.bpmnCoverage.find((item) => item.process === process.key);
+        if (coverage === undefined || coverage.unmapped.length > 0)
+          throw refuse("incomplete_bpmn_coverage");
+      }
+    }
+    const processSummaries: ProcessDraftSummary[] = bindings.map((binding) => {
+      const process = applied.result.model.elements[binding.process];
+      if (
+        process?.kind !== "process" ||
+        process.department !== department ||
+        process.bpmnFile !== binding.path
+      )
+        throw refuse("process_binding_changed");
+      const described = binding.description.nodes.filter((node) => node.kind === "task");
+      if (
+        described.length !== process.steps.length ||
+        described.some((node) => !process.steps.some((step) => step.id === node.id))
+      )
+        throw refuse("process_binding_changed");
+      // The analysis counts every reaching writer, so a draft adds no approximation point of its
+      // own; `approximate` stays for summaries stored by older versions (ADR-0030).
+      const openPoints: ProcessDraftSummary["openPoints"] = [
+        ...binding.description.openPoints.map((point) => ({
+          kind: "unsupported" as const,
+          ...point,
+        })),
+      ];
+      // The binding's own drawn lane labels name its `setLanePerformer` summaries. A
+      // replay of a summary stored before them keeps that older representation, so a frozen
+      // consent's result hash stays the same.
+      const stored = content.draft?.processSummaries.find(
+        (summary) => summary.process === process.key,
+      );
+      const laneNames =
+        input.change === undefined && stored !== undefined && stored.laneNames === undefined
+          ? undefined
+          : binding.description.lanes
+              .filter((lane) => lane.name.trim() !== "")
+              .map(({ id, name }) => ({ id, name }));
+      return {
+        process: process.key,
+        tasks: process.steps.length,
+        lanes: binding.description.lanes.length,
+        ...(laneNames === undefined ? {} : { laneNames }),
+        approximate: openPoints.some((point) => point.kind === "approximation"),
+        openPoints,
+      };
+    });
+    // Retire only the exact multiset previously owned by our typed process summaries.
+    // Unexamined general statements/points remain; matching text is never interpreted or resolved.
+    const previousOwned = new Map<string, number>();
+    for (const point of content.draft?.processSummaries.flatMap((summary) => summary.openPoints) ??
+      []) {
+      const hash = draftIntentHash(point);
+      previousOwned.set(hash, (previousOwned.get(hash) ?? 0) + 1);
+    }
+    const unrelated = content.openPoints.filter((point) => {
+      const hash = draftIntentHash(point);
+      const count = previousOwned.get(hash) ?? 0;
+      if (count === 0) return true;
+      previousOwned.set(hash, count - 1);
+      return false;
+    });
+    const openPoints: InterviewSessionOpenPoint[] = [
+      ...unrelated,
+      ...processSummaries.flatMap((summary) => summary.openPoints),
+    ];
+    const preview = compiledDraftPreview(
+      input.baseCommit,
+      department,
+      files,
+      applied.result,
+      applied.planHash,
+      // A pre-#1021 frozen intent must replay byte-for-byte. New drafts always receive the
+      // metadata; historical intents without it retain that exact older representation.
+      "verifyStored" in input && content.draft?.preview.findings === undefined
+        ? undefined
+        : scopedInterviewFindings(department, baseCompiled, applied),
+      // Same rule for the earlier names of renamed own elements: a stored intent without them
+      // replays without them.
+      "verifyStored" in input && content.draft?.preview.previousNames === undefined
+        ? undefined
+        : renamedOwnElements(department, baseCompiled, applied.result),
+    );
+    if (Buffer.byteLength(JSON.stringify(preview), "utf8") > this.limits.maxBytes)
+      throw new ApiProblem(
+        "payload_too_large",
+        "Compiled interview preview exceeds configured capacity",
+      );
+    return {
+      files,
+      compiled: applied.result,
+      applied,
+      baseCompiled,
+      content: {
+        ...content,
+        operations,
+        generatedBpmn: artifacts,
+        summaries: applied.summaries,
+        openPoints,
+        planHash: applied.planHash,
+        draft: { preview, processes: bindings, processSummaries },
+      },
+    };
+  }
+}
+export function compiledDraftPreview(
+  baseCommit: string | null,
+  department: OrgKey,
+  files: FileSet,
+  compiled: CompileResult,
+  planHash: string | null,
+  findings?: InterviewDraftPreview["findings"],
+  previousNames?: InterviewDraftPreview["previousNames"],
+): InterviewDraftPreview {
+  const elements = allElements(compiled.model).filter(
+    (element) => element.key === department || ownDraftPath(element.provenance.file, department),
+  );
+  const keys = new Set(elements.map((element) => element.key));
+  // The catalog's fields only of the data the department maintains or writes (ADR-0041).
+  const catalog = allElements(compiled.model)
+    .filter(
+      (element) =>
+        isSafeWorkspacePath(element.provenance.file) &&
+        element.provenance.file.startsWith("catalog/") &&
+        // No physical layer leaves through the interview.
+        parseElementKey(element.key)?.namespace !== "schema" &&
+        (element.kind !== "field" ||
+          fieldHolderDepartments(compiled.model, element.group ?? element.parent).includes(
+            department.slice(4),
+          )),
+    )
+    .map(({ key, kind, name }) => ({ key, kind, name }));
+  // Other departments' KPIs as key, kind, name and aliases only, so the interview names an
+  // existing one instead of a duplicate (C4V-KPI-008) (ADR-0017, 2026-11-28).
+  const foreignMeasures = allElements(compiled.model).flatMap((element) =>
+    element.kind === "measure" &&
+    element.department !== department &&
+    foreignDepartmentElement(element, "measure")
+      ? [
+          {
+            key: element.key,
+            kind: element.kind,
+            name: element.name,
+            ...(element.aliases.length ? { aliases: [...element.aliases] } : {}),
+          },
+        ]
+      : [],
+  );
+  // Other departments as key, kind and name only, so the interview names a department a report
+  // goes to as that department (ADR-0017).
+  const foreignDepartments = allElements(compiled.model)
+    .filter(
+      (element) => element.key !== department && foreignDepartmentElement(element, "department"),
+    )
+    .map(({ key, kind, name }) => ({ key, kind, name }));
+  const processes = elements.filter((element) => element.kind === "process");
+  // Another department's role that an own step or lane names as its performer, or an own report
+  // as a recipient: key, kind and name only, so the participant sees its name (ADR-0017,
+  // 2026-11-11 and 2026-11-28).
+  const performers = new Set<string>([
+    ...processes.flatMap((process) => [
+      ...process.lanes.map((lane) => lane.performer),
+      ...process.steps.flatMap((step) => (step.performer === undefined ? [] : [step.performer])),
+    ]),
+    ...elements.flatMap((element) => (element.kind === "report" ? element.recipients : [])),
+  ]);
+  const foreignRoles = allElements(compiled.model)
+    .filter(
+      (element) =>
+        element.kind === "role" &&
+        performers.has(element.key) &&
+        !keys.has(element.key) &&
+        foreignDepartmentElement(element, "role"),
+    )
+    .map(({ key, kind, name }) => ({ key, kind, name }));
+  const stepSequences: StepSequences = Object.fromEntries(
+    processes.flatMap((process) => {
+      const sequence = compiled.stepSequences[process.key];
+      return sequence === undefined ? [] : [[process.key, sequence]];
+    }),
+  );
+  const bpmn = processes.flatMap((process) => {
+    const path = process.bpmnFile;
+    if (path === undefined || !ownDraftPath(path, department) || !path.endsWith(".bpmn")) return [];
+    const content = files.get(path);
+    return content === undefined ? [] : [{ process: process.key, path, content }];
+  });
+  const diagnostics = compiled.diagnostics
+    .filter(
+      (d) =>
+        (d.source !== undefined && ownDraftPath(d.source.file, department)) ||
+        (d.target !== undefined && keys.has(d.target)),
+    )
+    .map((d) => ({
+      code: d.code,
+      severity: d.severity,
+      ...(d.source !== undefined && ownDraftPath(d.source.file, department)
+        ? { path: d.source.file }
+        : {}),
+    }));
+  return InterviewDraftPreview.parse({
+    baseCommit,
+    planHash,
+    department,
+    elements,
+    catalog: [...catalog, ...foreignDepartments, ...foreignRoles, ...foreignMeasures],
+    stepSequences,
+    diagnostics,
+    ...(findings === undefined ? {} : { findings }),
+    ...(previousNames === undefined ? {} : { previousNames }),
+    bpmn,
+  });
+}
+
+/**
+ * The base names of own elements the draft renames (a rename keeps the key, so steps and lanes
+ * follow it): what the confirmation summary names as "heißt jetzt" (the participant's own
+ * department only, nothing of another one). `undefined` when nothing is renamed.
+ */
+export function renamedOwnElements(
+  department: OrgKey,
+  base: CompileResult,
+  draft: CompileResult,
+): InterviewDraftPreview["previousNames"] {
+  const own = (element: { readonly key: string; readonly provenance: { readonly file: string } }) =>
+    element.key === department || ownDraftPath(element.provenance.file, department);
+  const after = new Map(allElements(draft.model).map((element) => [element.key, element.name]));
+  const renamed = allElements(base.model)
+    .filter(own)
+    .flatMap((element) => {
+      const next = after.get(element.key);
+      return next !== undefined && next !== element.name
+        ? [[element.key, element.name] as const]
+        : [];
+    })
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  return renamed.length === 0 ? undefined : Object.fromEntries(renamed);
+}
+
+/** No compiler/prose work runs on the HTTP thread: this projects the worker's actual results. */
+function scopedInterviewFindings(
+  department: OrgKey,
+  base: CompileResult,
+  applied: AppliedOperations,
+): NonNullable<InterviewDraftPreview["findings"]> {
+  const own = [...allElements(base.model), ...allElements(applied.result.model)].filter(
+    (element) => element.key === department || ownDraftPath(element.provenance.file, department),
+  );
+  const catalog = [...allElements(base.model), ...allElements(applied.result.model)].filter(
+    (element) =>
+      isSafeWorkspacePath(element.provenance.file) &&
+      element.provenance.file.startsWith("catalog/"),
+  );
+  const ownKeys = new Set(own.map((element) => element.key));
+  const allowedKeys = new Set([...own, ...catalog].map((element) => element.key));
+  const names = Object.fromEntries([...catalog, ...own].map(({ key, name }) => [key, name]));
+  const steps = Object.fromEntries(
+    own
+      .filter((element) => element.kind === "process")
+      .map((process) => [
+        process.key,
+        Object.fromEntries(
+          process.steps.flatMap((step) => (step.name === undefined ? [] : [[step.id, step.name]])),
+        ),
+      ]),
+  );
+  // These existing domain messages contain names/counts/step IDs, not file paths or DSL fragments.
+  const safeCodes = new Set([
+    "C4V-CAP-001",
+    "C4V-IF-001",
+    "C4V-IF-002",
+    "C4V-IF-003",
+    "C4V-LOC-001",
+    "C4V-LOC-002",
+    "C4V-MD-001",
+    "C4V-MD-002",
+    "C4V-MD-003",
+    "C4V-MD-004",
+    "C4V-PR-003",
+    "C4V-PR-004",
+    "C4V-PR-005",
+    "C4V-SYS-001",
+    "C4V-SYS-002",
+  ]);
+  const scoped = (diagnostics: readonly Diagnostic[]) =>
+    diagnostics
+      .filter(
+        (d) =>
+          (d.source !== undefined && ownDraftPath(d.source.file, department)) ||
+          (d.target !== undefined && ownKeys.has(d.target)),
+      )
+      .map((d) => {
+        const safe =
+          safeCodes.has(d.code) &&
+          Object.values(d.params).every((value) =>
+            (Array.isArray(value) ? value : [value]).every(
+              (item) => typeof item !== "string" || !isElementKey(item) || allowedKeys.has(item),
+            ),
+          );
+        return {
+          code: d.code,
+          severity: d.severity,
+          ...(safe ? { params: d.params } : {}),
+          ...(d.target !== undefined && allowedKeys.has(d.target) ? { target: d.target } : {}),
+        };
+      });
+  const current = scoped(applied.result.diagnostics),
+    introduced = scoped(applied.introduced),
+    resolved = scoped(applied.resolved);
+  const referenced = new Set<string>();
+  for (const finding of [...current, ...introduced, ...resolved]) {
+    if (finding.target !== undefined) referenced.add(finding.target);
+    for (const value of Object.values(finding.params ?? {}))
+      for (const item of Array.isArray(value) ? value : [value])
+        if (typeof item === "string" && isElementKey(item)) referenced.add(item);
+  }
+  // Unrelated catalog additions/renames must not make the same displayed result look changed.
+  return {
+    current,
+    introduced,
+    resolved,
+    names: Object.fromEntries(Object.entries(names).filter(([key]) => referenced.has(key))),
+    steps: Object.fromEntries(Object.entries(steps).filter(([key]) => referenced.has(key))),
+  };
+}

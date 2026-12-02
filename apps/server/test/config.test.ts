@@ -1,0 +1,667 @@
+import { fileURLToPath } from "node:url";
+import { describe, expect, test } from "vitest";
+import packageJson from "../../../package.json" with { type: "json" };
+import { hashPassword } from "../src/auth/password.ts";
+import { ConfigError, configErrorReport, loadConfig } from "../src/config.ts";
+import { defaultCompileWorkers } from "../src/model/compile-pool.ts";
+import { FAST_SCRYPT } from "./helpers.ts";
+
+const REQUIRED = {
+  DATABASE_URL: "postgres://c4visual:db-password-1234@localhost:5432/c4visual",
+  C4V_SESSION_SECRET: "s".repeat(32),
+};
+
+function issuesOf(env: Record<string, string | undefined>): readonly string[] {
+  try {
+    loadConfig(env);
+  } catch (error) {
+    if (error instanceof ConfigError) return error.issues;
+    throw error;
+  }
+  throw new Error("expected a ConfigError");
+}
+
+describe("loadConfig", () => {
+  test("applies defaults to a minimal environment", () => {
+    expect(loadConfig(REQUIRED)).toEqual({
+      host: "127.0.0.1",
+      port: 3000,
+      publicUrl: "http://localhost:3000",
+      logLevel: "info",
+      trustProxy: [],
+      databaseUrl: REQUIRED.DATABASE_URL,
+      session: { secret: REQUIRED.C4V_SESSION_SECRET, ttlHours: 12 },
+      localAdmin: null,
+      oidc: null,
+      // ADR-0038: `auto`, on without OIDC.
+      localAccounts: { setting: "auto", enabled: true },
+      repoPath: ".data/repo",
+      upload: { maxBytes: 20 * 1024 * 1024, maxFiles: 2000 },
+      compileWorkers: defaultCompileWorkers(),
+      compileWorkerMemoryMb: null,
+      compileCache: { keepNewest: 100, maxAgeDays: 7 },
+      webDir: fileURLToPath(new URL("../../web/dist", import.meta.url)),
+      demoDir: fileURLToPath(new URL("../../../examples/demo-company-layer", import.meta.url)),
+      gitHttp: true,
+      mcpOAuth: true,
+      gitMaxPushBytes: 100 * 1024 * 1024,
+      auditRetentionDays: 365,
+      ai: { apiKey: null, defaultModel: "claude-opus-5-5" },
+      mirror: { url: null, token: null, username: "x-access-token", caFile: null, proxy: null },
+      mail: { smtp: null, from: null },
+      branding: { name: null, logo: null, accent: null },
+      undeclaredErrors: "fail",
+      publicDemo: null,
+      quickStartLogins: null,
+    });
+  });
+
+  test("an undeclared error code of a route only logs with NODE_ENV=production", () => {
+    expect(loadConfig({ ...REQUIRED, NODE_ENV: "development" }).undeclaredErrors).toBe("fail");
+    expect(loadConfig({ ...REQUIRED, NODE_ENV: "test" }).undeclaredErrors).toBe("fail");
+    expect(loadConfig({ ...REQUIRED, NODE_ENV: "production" }).undeclaredErrors).toBe("log");
+  });
+
+  test("reads the demo layer's folder (the image sets its copy below /app/demo)", () => {
+    const demoDir = "/app/demo/demo-company-layer";
+    expect(loadConfig({ ...REQUIRED, C4V_DEMO_DIR: demoDir }).demoDir).toBe(demoDir);
+  });
+
+  test("reads the audit retention in days; 0 keeps events forever", () => {
+    expect(loadConfig({ ...REQUIRED, C4V_AUDIT_RETENTION_DAYS: "90" }).auditRetentionDays).toBe(90);
+    expect(loadConfig({ ...REQUIRED, C4V_AUDIT_RETENTION_DAYS: "0" }).auditRetentionDays).toBe(0);
+    // compose.yaml passes an unset variable as empty text: the default.
+    expect(loadConfig({ ...REQUIRED, C4V_AUDIT_RETENTION_DAYS: "" }).auditRetentionDays).toBe(365);
+    for (const value of ["-1", "3651", "1.5", "year"]) {
+      expect(issuesOf({ ...REQUIRED, C4V_AUDIT_RETENTION_DAYS: value })).toEqual([
+        expect.stringMatching(
+          /^C4V_AUDIT_RETENTION_DAYS: must be (between 0 and 3650|a whole number)$/,
+        ),
+      ]);
+    }
+  });
+
+  test("reads the reverse proxies to trust: addresses and CIDR ranges, off by default", () => {
+    expect(
+      loadConfig({ ...REQUIRED, C4V_TRUST_PROXY: " 172.16.0.0/12, 127.0.0.1 ,::1,fd00::/8" })
+        .trustProxy,
+    ).toEqual(["172.16.0.0/12", "127.0.0.1", "::1", "fd00::/8"]);
+    // compose.yaml passes an unset variable as empty text: nobody is trusted.
+    expect(loadConfig({ ...REQUIRED, C4V_TRUST_PROXY: "" }).trustProxy).toEqual([]);
+    // No hop count (it would trust whatever connects), no `true`, no malformed ranges.
+    for (const value of ["1", "true", "10.0.0.0/33", "::/129", "10.0.0.1,", "proxy.example.com"]) {
+      expect(issuesOf({ ...REQUIRED, C4V_TRUST_PROXY: value }), value).toEqual([
+        "C4V_TRUST_PROXY: must be IP addresses or CIDR ranges, separated by commas",
+      ]);
+    }
+  });
+
+  test("turns the git endpoint off with C4V_GIT_HTTP=false", () => {
+    expect(loadConfig({ ...REQUIRED, C4V_GIT_HTTP: "false" }).gitHttp).toBe(false);
+    expect(loadConfig({ ...REQUIRED, C4V_GIT_HTTP: "true" }).gitHttp).toBe(true);
+    expect(issuesOf({ ...REQUIRED, C4V_GIT_HTTP: "off" })).toEqual([
+      "C4V_GIT_HTTP: must be true or false",
+    ]);
+  });
+
+  test("a public demo (ADR-0037): off by default, with the admin's flag and noindex", () => {
+    const DEMO = { ...REQUIRED, C4V_PUBLIC_DEMO: "true" };
+    expect(loadConfig({ ...REQUIRED, C4V_PUBLIC_DEMO: "false" }).publicDemo).toBeNull();
+    expect(loadConfig(DEMO).publicDemo).toEqual({ adminLogin: false, noindex: true });
+    expect(loadConfig({ ...DEMO, C4V_PUBLIC_DEMO_NOINDEX: "false" }).publicDemo).toEqual({
+      adminLogin: false,
+      noindex: false,
+    });
+    expect(issuesOf({ ...REQUIRED, C4V_PUBLIC_DEMO: "yes" })).toEqual([
+      "C4V_PUBLIC_DEMO: must be true or false",
+    ]);
+    // The flag and noindex alone turn nothing on.
+    expect(
+      loadConfig({
+        ...REQUIRED,
+        C4V_PUBLIC_DEMO_ADMIN_LOGIN: "true",
+        C4V_PUBLIC_DEMO_NOINDEX: "true",
+      }).publicDemo,
+    ).toBeNull();
+  });
+
+  test("a public demo has git over HTTP and MCP sign-in off, and refuses them on", () => {
+    const DEMO = { ...REQUIRED, C4V_PUBLIC_DEMO: "true" };
+    expect(loadConfig(DEMO)).toMatchObject({ gitHttp: false, mcpOAuth: false });
+    expect(loadConfig({ ...DEMO, C4V_GIT_HTTP: "false", C4V_MCP_OAUTH: "false" })).toMatchObject({
+      gitHttp: false,
+      mcpOAuth: false,
+    });
+    expect(issuesOf({ ...DEMO, C4V_GIT_HTTP: "true", C4V_MCP_OAUTH: "true" })).toEqual([
+      "C4V_GIT_HTTP: git over HTTP cannot run in a public demo (C4V_PUBLIC_DEMO=true); unset it",
+      "C4V_MCP_OAUTH: MCP sign-in cannot run in a public demo (C4V_PUBLIC_DEMO=true); unset it",
+    ]);
+  });
+
+  test("a public demo refuses OIDC, a push mirror and an AI key", () => {
+    const DEMO = { ...REQUIRED, C4V_PUBLIC_DEMO: "true" };
+    expect(
+      issuesOf({
+        ...DEMO,
+        C4V_OIDC_PROVIDER: "generic",
+        C4V_OIDC_ISSUER: "https://idp.example.com/realms/werk",
+        C4V_OIDC_CLIENT_ID: "c4visual",
+        C4V_MIRROR_URL: "https://github.com/acme/architektur.git",
+        C4V_MIRROR_TOKEN: "ghp_token",
+      }),
+    ).toEqual([
+      "C4V_MIRROR_TOKEN: the push mirror cannot run in a public demo (C4V_PUBLIC_DEMO=true); unset it",
+      "C4V_MIRROR_URL: the push mirror cannot run in a public demo (C4V_PUBLIC_DEMO=true); unset it",
+      "C4V_OIDC_CLIENT_ID: OIDC sign-in cannot run in a public demo (C4V_PUBLIC_DEMO=true); unset it",
+      "C4V_OIDC_ISSUER: OIDC sign-in cannot run in a public demo (C4V_PUBLIC_DEMO=true); unset it",
+      "C4V_OIDC_PROVIDER: OIDC sign-in cannot run in a public demo (C4V_PUBLIC_DEMO=true); unset it",
+    ]);
+    expect(issuesOf({ ...DEMO, ANTHROPIC_API_KEY: "sk-ant-fictional" })).toEqual([
+      "ANTHROPIC_API_KEY: the interview AI cannot run in a public demo (C4V_PUBLIC_DEMO=true); unset it",
+    ]);
+    // Mail is one more way out of the install (ADR-0036), the URL's file included.
+    expect(
+      issuesOf({
+        ...DEMO,
+        C4V_PUBLIC_URL: "https://demo.example.com",
+        C4V_SMTP_URL: "smtp://mail.example.com",
+        C4V_MAIL_FROM: "c4visual@example.com",
+      }),
+    ).toEqual([
+      "C4V_MAIL_FROM: email notifications cannot run in a public demo (C4V_PUBLIC_DEMO=true); unset it",
+      "C4V_SMTP_URL: email notifications cannot run in a public demo (C4V_PUBLIC_DEMO=true); unset it",
+    ]);
+    expect(issuesOf({ ...DEMO, C4V_SMTP_URL_FILE: "/run/secrets/smtp" })).toEqual([
+      "C4V_SMTP_URL_FILE: email notifications cannot run in a public demo (C4V_PUBLIC_DEMO=true); unset it",
+    ]);
+    // The same variables without the mode are an ordinary install.
+    expect(
+      loadConfig({ ...REQUIRED, ANTHROPIC_API_KEY: "sk-ant-fictional" }).publicDemo,
+    ).toBeNull();
+  });
+
+  test("a public demo has no local admin unless C4V_PUBLIC_DEMO_ADMIN_LOGIN allows the sign-in", () => {
+    const DEMO = {
+      ...REQUIRED,
+      C4V_PUBLIC_DEMO: "true",
+      C4V_ADMIN_USERNAME: "admin",
+      C4V_ADMIN_PASSWORD: "correct horse battery staple",
+    };
+    expect(loadConfig(DEMO).localAdmin).toBeNull();
+    const allowed = loadConfig({ ...DEMO, C4V_PUBLIC_DEMO_ADMIN_LOGIN: "true" });
+    expect(allowed.publicDemo).toEqual({ adminLogin: true, noindex: true });
+    expect(allowed.localAdmin).toEqual({
+      username: "admin",
+      password: "correct horse battery staple",
+    });
+    expect(
+      issuesOf({ ...REQUIRED, C4V_PUBLIC_DEMO: "true", C4V_PUBLIC_DEMO_ADMIN_LOGIN: "true" }),
+    ).toEqual([
+      "C4V_PUBLIC_DEMO_ADMIN_LOGIN: needs the local admin: set C4V_ADMIN_USERNAME and its password or hash",
+    ]);
+  });
+
+  test("turns MCP sign-in (OAuth) off with C4V_MCP_OAUTH=false", () => {
+    expect(loadConfig(REQUIRED).mcpOAuth).toBe(true);
+    expect(loadConfig({ ...REQUIRED, C4V_MCP_OAUTH: "false" }).mcpOAuth).toBe(false);
+    expect(issuesOf({ ...REQUIRED, C4V_MCP_OAUTH: "no" })).toEqual([
+      "C4V_MCP_OAUTH: must be true or false",
+    ]);
+  });
+
+  test("reads the push size limit in MB (receive.maxInputSize)", () => {
+    expect(loadConfig({ ...REQUIRED, C4V_GIT_MAX_PUSH_MB: "250" }).gitMaxPushBytes).toBe(
+      250 * 1024 * 1024,
+    );
+    for (const value of ["0", "10241", "1.5", "big"]) {
+      expect(issuesOf({ ...REQUIRED, C4V_GIT_MAX_PUSH_MB: value })).toEqual([
+        expect.stringMatching(
+          /^C4V_GIT_MAX_PUSH_MB: must be (between 1 and 10240|a whole number)$/,
+        ),
+      ]);
+    }
+  });
+
+  test("reads each compile worker's memory limit in MB; none by default", () => {
+    expect(loadConfig(REQUIRED).compileWorkerMemoryMb).toBeNull();
+    expect(
+      loadConfig({ ...REQUIRED, C4V_COMPILE_WORKER_MEMORY_MB: "1024" }).compileWorkerMemoryMb,
+    ).toBe(1024);
+    // compose.yaml passes an unset variable as empty text: no limit.
+    expect(
+      loadConfig({ ...REQUIRED, C4V_COMPILE_WORKER_MEMORY_MB: "" }).compileWorkerMemoryMb,
+    ).toBe(null);
+    for (const value of ["63", "65537", "1.5", "lots"]) {
+      expect(issuesOf({ ...REQUIRED, C4V_COMPILE_WORKER_MEMORY_MB: value }), value).toEqual([
+        expect.stringMatching(
+          /^C4V_COMPILE_WORKER_MEMORY_MB: must be (between 64 and 65536|a whole number)$/,
+        ),
+      ]);
+    }
+  });
+
+  test("reads the number of compile workers", () => {
+    expect(loadConfig({ ...REQUIRED, C4V_COMPILE_WORKERS: "6" }).compileWorkers).toBe(6);
+    expect(loadConfig({ ...REQUIRED, C4V_COMPILE_WORKERS: " " }).compileWorkers).toBe(
+      defaultCompileWorkers(),
+    );
+    for (const value of ["0", "33", "1.5", "two"]) {
+      expect(issuesOf({ ...REQUIRED, C4V_COMPILE_WORKERS: value })).toEqual([
+        expect.stringMatching(/^C4V_COMPILE_WORKERS: must be (between 1 and 32|a whole number)$/),
+      ]);
+    }
+  });
+
+  test("reads the compile cache's prune policy", () => {
+    expect(
+      loadConfig({ ...REQUIRED, C4V_COMPILE_CACHE_KEEP: "0", C4V_COMPILE_CACHE_MAX_AGE_DAYS: "30" })
+        .compileCache,
+    ).toEqual({ keepNewest: 0, maxAgeDays: 30 });
+    for (const value of ["-1", "100001", "1.5", "many"]) {
+      expect(issuesOf({ ...REQUIRED, C4V_COMPILE_CACHE_KEEP: value })).toEqual([
+        expect.stringMatching(
+          /^C4V_COMPILE_CACHE_KEEP: must be (between 0 and 100000|a whole number)$/,
+        ),
+      ]);
+    }
+    for (const value of ["-1", "3651", "0.5"]) {
+      expect(issuesOf({ ...REQUIRED, C4V_COMPILE_CACHE_MAX_AGE_DAYS: value })).toEqual([
+        expect.stringMatching(
+          /^C4V_COMPILE_CACHE_MAX_AGE_DAYS: must be (between 0 and 3650|a whole number)$/,
+        ),
+      ]);
+    }
+  });
+
+  test("reads every variable", () => {
+    const config = loadConfig({
+      ...REQUIRED,
+      C4V_HOST: "0.0.0.0",
+      C4V_PORT: "8080",
+      C4V_PUBLIC_URL: "https://c4visual.example.com",
+      C4V_LOG_LEVEL: "warn",
+      C4V_SESSION_TTL_HOURS: "8",
+      C4V_ADMIN_USERNAME: "admin",
+      C4V_ADMIN_PASSWORD: "a long admin password",
+    });
+    expect(config).toMatchObject({
+      host: "0.0.0.0",
+      port: 8080,
+      publicUrl: "https://c4visual.example.com",
+      logLevel: "warn",
+      session: { ttlHours: 8 },
+      localAdmin: { username: "admin", password: "a long admin password" },
+    });
+  });
+
+  test("accepts a password hash instead of a password", async () => {
+    const passwordHash = await hashPassword("a long admin password", FAST_SCRYPT);
+    const config = loadConfig({
+      ...REQUIRED,
+      C4V_ADMIN_USERNAME: "admin",
+      C4V_ADMIN_PASSWORD_HASH: passwordHash,
+    });
+    expect(config.localAdmin).toEqual({ username: "admin", passwordHash });
+  });
+
+  test("treats empty values as unset", () => {
+    const config = loadConfig({
+      ...REQUIRED,
+      C4V_PORT: "",
+      C4V_ADMIN_USERNAME: " ",
+      C4V_ADMIN_PASSWORD: "",
+      C4V_ADMIN_PASSWORD_HASH: "",
+    });
+    expect(config.port).toBe(3000);
+    expect(config.localAdmin).toBeNull();
+  });
+
+  test("lists every missing required variable", () => {
+    expect(issuesOf({})).toEqual([
+      expect.stringMatching(/^C4V_SESSION_SECRET: /),
+      expect.stringMatching(/^DATABASE_URL: /),
+    ]);
+  });
+
+  test("says which variables are missing", () => {
+    expect(issuesOf({})).toEqual(["C4V_SESSION_SECRET: is required", "DATABASE_URL: is required"]);
+    expect(issuesOf({ ...REQUIRED, DATABASE_URL: "not a url" })).toEqual([
+      "DATABASE_URL: must be a postgres:// connection URL",
+    ]);
+  });
+
+  test.each([
+    ["C4V_PORT", { C4V_PORT: "http" }],
+    ["C4V_PORT", { C4V_PORT: "70000" }],
+    ["C4V_PUBLIC_URL", { C4V_PUBLIC_URL: "ftp://example.com" }],
+    ["C4V_LOG_LEVEL", { C4V_LOG_LEVEL: "verbose" }],
+    ["C4V_SESSION_TTL_HOURS", { C4V_SESSION_TTL_HOURS: "0" }],
+    ["DATABASE_URL", { DATABASE_URL: "mysql://localhost/c4visual" }],
+    ["C4V_SESSION_SECRET", { C4V_SESSION_SECRET: "too-short" }],
+    ["C4V_ADMIN_USERNAME", { C4V_ADMIN_USERNAME: "has space", C4V_ADMIN_PASSWORD: "x".repeat(12) }],
+  ])("rejects an invalid %s", (variable, env) => {
+    expect(issuesOf({ ...REQUIRED, ...env })).toEqual([expect.stringMatching(`^${variable}: `)]);
+  });
+
+  test.each([
+    ["a username without a password", { C4V_ADMIN_USERNAME: "admin" }, "C4V_ADMIN_PASSWORD"],
+    [
+      "both a password and a hash",
+      {
+        C4V_ADMIN_USERNAME: "admin",
+        C4V_ADMIN_PASSWORD: "a long admin password",
+        C4V_ADMIN_PASSWORD_HASH:
+          "scrypt:ln=10,r=8,p=1:AAAAAAAAAAAAAAAAAAAAAA:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      },
+      "C4V_ADMIN_PASSWORD",
+    ],
+    [
+      "a password without a username",
+      { C4V_ADMIN_PASSWORD: "a long admin password" },
+      "C4V_ADMIN_USERNAME",
+    ],
+    [
+      "a short password",
+      { C4V_ADMIN_USERNAME: "admin", C4V_ADMIN_PASSWORD: "short" },
+      "C4V_ADMIN_PASSWORD",
+    ],
+    [
+      "a malformed hash",
+      { C4V_ADMIN_USERNAME: "admin", C4V_ADMIN_PASSWORD_HASH: "$2b$10$abc" },
+      "C4V_ADMIN_PASSWORD_HASH",
+    ],
+  ])("rejects %s", (_case, env, variable) => {
+    expect(issuesOf({ ...REQUIRED, ...env })).toContainEqual(
+      expect.stringMatching(`^${variable}: `),
+    );
+  });
+
+  test("never puts values into the error message", () => {
+    const secrets = {
+      DATABASE_URL: "mysql://root:hunter2-db-secret@db/c4visual",
+      C4V_SESSION_SECRET: "short-secret-value",
+      C4V_ADMIN_USERNAME: "admin",
+      C4V_ADMIN_PASSWORD: "pw-secret",
+    };
+    let message = "";
+    try {
+      loadConfig(secrets);
+    } catch (error) {
+      message = error instanceof Error ? error.message : "";
+    }
+    expect(message).toContain("DATABASE_URL");
+    for (const value of ["hunter2-db-secret", "short-secret-value", "pw-secret"]) {
+      expect(message).not.toContain(value);
+    }
+  });
+});
+
+describe("loadConfig: OIDC", () => {
+  const TENANT = "72f988bf-86f1-41af-91ab-2d7cd011db47";
+  const GENERIC = {
+    ...REQUIRED,
+    C4V_OIDC_PROVIDER: "generic",
+    C4V_OIDC_ISSUER: "https://keycloak.example.com/realms/werk",
+    C4V_OIDC_CLIENT_ID: "c4visual",
+  };
+
+  test("derives the defaults of a generic provider from the public URL", () => {
+    expect(loadConfig({ ...GENERIC, C4V_PUBLIC_URL: "https://c4v.example.com/" }).oidc).toEqual({
+      provider: "generic",
+      issuer: "https://keycloak.example.com/realms/werk",
+      clientId: "c4visual",
+      clientSecret: null,
+      redirectUrl: "https://c4v.example.com/api/v1/auth/oidc/callback",
+      postLogoutRedirectUrl: "https://c4v.example.com/login?signedOut=true",
+      scopes: ["openid", "profile", "email"],
+      groupsClaim: "groups",
+    });
+  });
+
+  test("builds the Entra ID issuer from the tenant id", () => {
+    const config = loadConfig({
+      ...REQUIRED,
+      C4V_OIDC_PROVIDER: "entra-id",
+      C4V_OIDC_ENTRA_TENANT_ID: TENANT.toUpperCase(),
+      C4V_OIDC_CLIENT_ID: "00000000-1111-2222-3333-444444444444",
+      C4V_OIDC_CLIENT_SECRET: "entra-client-secret",
+      C4V_OIDC_GROUPS_CLAIM: "roles",
+    });
+    expect(config.oidc).toMatchObject({
+      provider: "entra-id",
+      issuer: `https://login.microsoftonline.com/${TENANT}/v2.0`,
+      clientSecret: "entra-client-secret",
+      groupsClaim: "roles",
+      redirectUrl: "http://localhost:3000/api/v1/auth/oidc/callback",
+    });
+  });
+
+  test("accepts an explicit issuer for Entra ID (national clouds)", () => {
+    const config = loadConfig({
+      ...REQUIRED,
+      C4V_OIDC_PROVIDER: "entra-id",
+      C4V_OIDC_ISSUER: `https://login.microsoftonline.us/${TENANT}/v2.0`,
+      C4V_OIDC_CLIENT_ID: "c4visual",
+    });
+    expect(config.oidc?.issuer).toBe(`https://login.microsoftonline.us/${TENANT}/v2.0`);
+  });
+
+  test("reads scopes, URLs and the groups claim", () => {
+    const config = loadConfig({
+      ...GENERIC,
+      C4V_OIDC_SCOPES: "openid, profile groups  openid",
+      C4V_OIDC_REDIRECT_URL: "https://proxy.example.com/c4v/api/v1/auth/oidc/callback",
+      C4V_OIDC_POST_LOGOUT_REDIRECT_URL: "https://proxy.example.com/c4v/",
+      C4V_OIDC_GROUPS_CLAIM: "realm_access.roles",
+    });
+    expect(config.oidc).toMatchObject({
+      scopes: ["openid", "profile", "groups"],
+      redirectUrl: "https://proxy.example.com/c4v/api/v1/auth/oidc/callback",
+      postLogoutRedirectUrl: "https://proxy.example.com/c4v/",
+      groupsClaim: "realm_access.roles",
+    });
+  });
+
+  test("allows plain http only for a local issuer", () => {
+    const local = { ...GENERIC, C4V_OIDC_ISSUER: "http://localhost:8080/realms/dev" };
+    expect(loadConfig(local).oidc?.issuer).toBe("http://localhost:8080/realms/dev");
+    expect(issuesOf({ ...GENERIC, C4V_OIDC_ISSUER: "http://idp.example.com" })).toEqual([
+      expect.stringMatching(/^C4V_OIDC_ISSUER: must be https/),
+    ]);
+  });
+
+  test.each([
+    ["an issuer without a provider", { ...REQUIRED, C4V_OIDC_ISSUER: "https://idp.example.com" }],
+    ["an unknown provider", { ...GENERIC, C4V_OIDC_PROVIDER: "okta" }],
+  ])("rejects %s", (_case, env) => {
+    expect(issuesOf(env)).toEqual([expect.stringMatching(/^C4V_OIDC_PROVIDER: /)]);
+  });
+
+  test.each([
+    ["a missing client id", { C4V_OIDC_CLIENT_ID: undefined }, "C4V_OIDC_CLIENT_ID"],
+    ["a missing issuer", { C4V_OIDC_ISSUER: undefined }, "C4V_OIDC_ISSUER"],
+    [
+      "an issuer with a query",
+      { C4V_OIDC_ISSUER: "https://idp.example.com/?x=1" },
+      "C4V_OIDC_ISSUER",
+    ],
+    [
+      "a tenant id on a generic provider",
+      { C4V_OIDC_ENTRA_TENANT_ID: TENANT },
+      "C4V_OIDC_ENTRA_TENANT_ID",
+    ],
+    ["scopes without openid", { C4V_OIDC_SCOPES: "profile email" }, "C4V_OIDC_SCOPES"],
+    ["a groups claim with spaces", { C4V_OIDC_GROUPS_CLAIM: "my groups" }, "C4V_OIDC_GROUPS_CLAIM"],
+    ["a relative redirect URL", { C4V_OIDC_REDIRECT_URL: "/callback" }, "C4V_OIDC_REDIRECT_URL"],
+  ])("rejects a generic provider with %s", (_case, overrides, variable) => {
+    expect(issuesOf({ ...GENERIC, ...overrides })).toEqual([
+      expect.stringMatching(`^${variable}: `),
+    ]);
+  });
+
+  test.each([
+    ["no tenant id or issuer", {}],
+    ["a tenant name instead of its id", { C4V_OIDC_ENTRA_TENANT_ID: "contoso.onmicrosoft.com" }],
+    ["the multi-tenant endpoint", { C4V_OIDC_ENTRA_TENANT_ID: "common" }],
+    [
+      "both a tenant id and an issuer",
+      {
+        C4V_OIDC_ENTRA_TENANT_ID: TENANT,
+        C4V_OIDC_ISSUER: `https://login.microsoftonline.com/${TENANT}/v2.0`,
+      },
+    ],
+  ])("rejects Entra ID with %s", (_case, overrides) => {
+    const env = {
+      ...REQUIRED,
+      C4V_OIDC_PROVIDER: "entra-id",
+      C4V_OIDC_CLIENT_ID: "c4visual",
+      ...overrides,
+    };
+    expect(issuesOf(env)).toEqual([expect.stringMatching(/^C4V_OIDC_ENTRA_TENANT_ID: /)]);
+  });
+
+  test("never puts the client secret into the error message", () => {
+    const env = {
+      ...GENERIC,
+      C4V_OIDC_CLIENT_ID: undefined,
+      C4V_OIDC_CLIENT_SECRET: "s3cr3t-v4lue",
+    };
+    let message = "";
+    try {
+      loadConfig(env);
+    } catch (error) {
+      message = error instanceof Error ? error.message : "";
+    }
+    expect(message).toContain("C4V_OIDC_CLIENT_ID");
+    expect(message).not.toContain("s3cr3t-v4lue");
+  });
+});
+
+describe("loadConfig: local accounts (C4V_LOCAL_ACCOUNTS, ADR-0038)", () => {
+  const OIDC = {
+    ...REQUIRED,
+    C4V_OIDC_PROVIDER: "generic",
+    C4V_OIDC_ISSUER: "https://keycloak.example.com/realms/werk",
+    C4V_OIDC_CLIENT_ID: "c4visual",
+  };
+
+  test("auto, the default: on without a company login, off with one", () => {
+    expect(loadConfig(REQUIRED).localAccounts).toEqual({ setting: "auto", enabled: true });
+    expect(loadConfig({ ...REQUIRED, C4V_LOCAL_ACCOUNTS: "auto" }).localAccounts.enabled).toBe(
+      true,
+    );
+    expect(loadConfig(OIDC).localAccounts).toEqual({ setting: "auto", enabled: false });
+  });
+
+  test("true turns them on beside the company login, false off without one", () => {
+    expect(loadConfig({ ...OIDC, C4V_LOCAL_ACCOUNTS: "true" }).localAccounts).toEqual({
+      setting: "true",
+      enabled: true,
+    });
+    expect(loadConfig({ ...REQUIRED, C4V_LOCAL_ACCOUNTS: "false" }).localAccounts).toEqual({
+      setting: "false",
+      enabled: false,
+    });
+  });
+
+  test("any other value is refused by name", () => {
+    expect(issuesOf({ ...REQUIRED, C4V_LOCAL_ACCOUNTS: "yes" })).toEqual([
+      "C4V_LOCAL_ACCOUNTS: must be one of auto, true, false",
+    ]);
+  });
+
+  test("a public demo (ADR-0037) has them off and refuses to start with them on", () => {
+    const DEMO = { ...REQUIRED, C4V_PUBLIC_DEMO: "true" };
+    // `auto` without OIDC would be on: not in a public demo.
+    expect(loadConfig(DEMO).localAccounts).toEqual({ setting: "auto", enabled: false });
+    expect(loadConfig({ ...DEMO, C4V_LOCAL_ACCOUNTS: "false" }).localAccounts.enabled).toBe(false);
+    expect(issuesOf({ ...DEMO, C4V_LOCAL_ACCOUNTS: "true" })).toEqual([
+      "C4V_LOCAL_ACCOUNTS: local accounts cannot run in a public demo (C4V_PUBLIC_DEMO=true); unset it",
+    ]);
+  });
+});
+
+describe("configErrorReport", () => {
+  function errorOf(env: Record<string, string | undefined>): ConfigError {
+    try {
+      loadConfig(env);
+    } catch (error) {
+      if (error instanceof ConfigError) return error;
+      throw error;
+    }
+    throw new Error("expected a ConfigError");
+  }
+
+  test("points to the compose .env, the installation guide and the local development file", () => {
+    const error = errorOf({ DATABASE_URL: REQUIRED.DATABASE_URL, C4V_SESSION_SECRET: "short" });
+    expect(configErrorReport(error)).toBe(
+      [
+        "Invalid configuration:",
+        "  C4V_SESSION_SECRET: must be at least 32 characters",
+        "Docker (compose.yaml): fix .env next to compose.yaml; .env.example explains every variable, docs/operate/install.md the installation.",
+        "Local development: fix apps/server/.env; apps/server/.env.example explains every variable.",
+        "",
+      ].join("\n"),
+    );
+  });
+
+  test("a conflicting build stamp is a line of the report, not a crash at import", () => {
+    const error = errorOf({ ...REQUIRED, C4V_VERSION: "v99.0.0", C4V_COMMIT: "abc" });
+    expect(configErrorReport(error)).toBe(
+      [
+        "Invalid configuration:",
+        "  C4V_COMMIT: must be the full 40-character lowercase git commit",
+        `  C4V_VERSION: must match the root package.json version ${packageJson.version} (or be dev)`,
+        "Docker (compose.yaml): fix .env next to compose.yaml; .env.example explains every variable, docs/operate/install.md the installation.",
+        "Local development: fix apps/server/.env; apps/server/.env.example explains every variable.",
+        "",
+      ].join("\n"),
+    );
+    // Among the other problems, sorted with them.
+    expect(
+      issuesOf({ C4V_SESSION_SECRET: REQUIRED.C4V_SESSION_SECRET, C4V_COMMIT: "abc" }),
+    ).toEqual([
+      "C4V_COMMIT: must be the full 40-character lowercase git commit",
+      expect.stringMatching(/^DATABASE_URL: /),
+    ]);
+    expect(() => loadConfig({ ...REQUIRED, C4V_VERSION: "dev" })).not.toThrow();
+  });
+
+  test("a C4V_BRAND_* refusal also names the customisation guide", () => {
+    const error = errorOf({ ...REQUIRED, C4V_BRAND_ACCENT: "#ffff00" });
+    expect(error.issues).toEqual([expect.stringMatching(/^C4V_BRAND_ACCENT: /)]);
+    expect(configErrorReport(error)).toBe(
+      [
+        error.message,
+        "Docker (compose.yaml): fix .env next to compose.yaml; .env.example explains every variable, docs/operate/install.md the installation.",
+        "Local development: fix apps/server/.env; apps/server/.env.example explains every variable.",
+        "Branding (C4V_BRAND_*): see docs/operate/customization.md, section Company branding.",
+        "",
+      ].join("\n"),
+    );
+  });
+
+  test("names the customisation guide for a brand problem among others", () => {
+    const report = configErrorReport(
+      new ConfigError([
+        "C4V_BRAND_NAME: must be at most 80 characters",
+        "DATABASE_URL: is required",
+      ]),
+    );
+    expect(report).toContain("docs/operate/customization.md");
+    expect(configErrorReport(new ConfigError(["DATABASE_URL: is required"]))).not.toContain(
+      "customization.md",
+    );
+  });
+});
+
+test("an invalid admin hash gives the Docker operator and source developer usable commands", () => {
+  const issues = issuesOf({
+    ...REQUIRED,
+    C4V_ADMIN_USERNAME: "admin",
+    C4V_ADMIN_PASSWORD_HASH: "not-a-password-hash",
+  }).join("\n");
+  expect(issues).toContain("docker compose run --rm --no-deps c4visual node hash-password.mjs");
+  expect(issues).toContain("pnpm --filter @c4visual/server hash-password");
+  expect(issues).not.toContain("not-a-password-hash");
+});

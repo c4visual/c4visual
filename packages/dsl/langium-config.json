@@ -1,0 +1,18 @@
+{
+  "projectName": "C4visual",
+  "languages": [
+    {
+      "id": "c4visual",
+      "grammar": "src/c4visual.langium",
+      "fileExtensions": [".c4v"],
+      "textMate": {
+        "out": "src/generated/c4visual.tmLanguage.json"
+      },
+      "monarch": {
+        "out": "src/generated/c4visual.monarch.ts"
+      }
+    }
+  ],
+  "out": "src/generated",
+  "importExtension": ".js"
+}

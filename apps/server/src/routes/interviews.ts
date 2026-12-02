@@ -1,0 +1,277 @@
+import { ROUTES as API, type InterviewFocus } from "@c4visual/api-contract";
+import { and, asc, eq, gt, isNotNull } from "drizzle-orm";
+import type { FastifyInstance, FastifyRequest } from "fastify";
+import {
+  createInvitation,
+  expireUnstartedInvitations,
+  invitationOut,
+  listInvitations,
+} from "../ai/invitations.ts";
+import { participationDepartmentNames, participationMetadata } from "../ai/participation.ts";
+import { fenceInterviewSession } from "../ai/session-fence.ts";
+import { describeAiSettings } from "../ai/settings.ts";
+import { livePrincipalOf, principalOf, requireAuth, transportOf } from "../auth/access.ts";
+import { LOCAL_ACCOUNT_PROVIDER } from "../auth/local-accounts.ts";
+import { LOCAL_PROVIDER } from "../auth/local-admin.ts";
+import { authorizeChange } from "../auth/permissions.ts";
+import { hasRole } from "../auth/roles.ts";
+import type { Database } from "../db/client.ts";
+import { interviews, users } from "../db/schema.ts";
+import { ApiProblem } from "../errors.ts";
+import type { ModelService } from "../model/model-service.ts";
+import { type RecordAudit, recordAuditSafely } from "../write/audit.ts";
+import { addContractRoute } from "./descriptors.ts";
+
+/**
+ * What tells two known accounts apart in the invitation picker: the sign-in email, else the user
+ * name of a local account or the local admin. An OIDC `sub` is an opaque id, never shown.
+ */
+export function knownUserLogin(user: {
+  readonly email: string | null;
+  readonly provider: string;
+  readonly subject: string;
+}): string | null {
+  const email = user.email?.trim();
+  if (email) return email;
+  return user.provider === LOCAL_PROVIDER || user.provider === LOCAL_ACCOUNT_PROVIDER
+    ? user.subject
+    : null;
+}
+
+export function registerInterviewRoutes(
+  app: FastifyInstance,
+  deps: {
+    readonly db: Database;
+    readonly models: ModelService;
+    readonly recordAudit: RecordAudit;
+    readonly keyConfigured: boolean;
+    readonly defaultModel: string;
+    readonly now?: () => Date;
+    readonly cancelSession?: (id: string) => void;
+  },
+): void {
+  const { db, models } = deps;
+  const now = deps.now ?? (() => new Date());
+  const audit = (
+    request: FastifyRequest,
+    type: "interview-invite" | "interview-cancel",
+    row: typeof interviews.$inferSelect,
+  ) => {
+    const auth = requireAuth(request);
+    return recordAuditSafely(
+      deps.recordAudit,
+      {
+        type,
+        actor: { userId: auth.userId, tokenId: auth.tokenId, transport: transportOf(request) },
+        interviewId: row.id,
+        userId: row.userId,
+        department: row.department,
+      },
+      request.log,
+    );
+  };
+  async function create(
+    request: FastifyRequest,
+    department: `org:${string}`,
+    userId: string,
+    resumeExisting: boolean,
+    /** The inviter's focus (ADR-0017, 2026-11-17); a KeyUser's own interview has none. */
+    focus: InterviewFocus | null = null,
+  ) {
+    const availability = await describeAiSettings(db, deps.keyConfigured, deps.defaultModel, now());
+    if (!availability.aiAvailable)
+      throw new ApiProblem("service_unavailable", "Interview AI is unavailable", {
+        reason: availability.availability,
+      });
+    const id = department.slice(4);
+    if (resumeExisting) {
+      const permission = authorizeChange(principalOf(request), {
+        action: "propose",
+        target: "main",
+        paths: [`departments/${id}/interview.c4v`],
+        transport: "interview",
+      });
+      if (!permission.allowed)
+        throw new ApiProblem("forbidden", "Department is outside your scope", {
+          reason: permission.reason,
+        });
+    }
+    const compiled = await models.getCompiled("main");
+    const element = compiled?.result.model.elements[department];
+    if (element?.kind !== "department")
+      throw new ApiProblem("not_found", "No such department on main");
+    const result = await createInvitation(db, {
+      userId,
+      department: id,
+      invitedBy: requireAuth(request).userId,
+      focus,
+      keyConfigured: deps.keyConfigured,
+      now,
+      resumeExisting,
+      ...(deps.cancelSession ? { cancelLocal: deps.cancelSession } : {}),
+    });
+    if (result.created) await audit(request, "interview-invite", result.row);
+    return {
+      invitation: invitationOut(result.row),
+      otherOpenInterviews: result.otherOpenInterviews,
+      created: result.created,
+    };
+  }
+  addContractRoute(app, API.createInterviewInvitation, async ({ body }, request) => {
+    const { created: _, ...response } = await create(
+      request,
+      body.department,
+      body.userId,
+      false,
+      body.focus ?? null,
+    );
+    return response;
+  });
+  addContractRoute(
+    app,
+    API.startOwnInterview,
+    async ({ body }, request) =>
+      create(request, body.department, requireAuth(request).userId, true),
+    { transport: "interview" },
+  );
+  addContractRoute(app, API.listInterviewInvitations, async ({ query }, request, reply) => {
+    reply.header("cache-control", "no-store");
+    const names = await participationDepartmentNames(db, models, query);
+    const page = await listInvitations(db, query, now, undefined, deps.cancelSession);
+    const items = await participationMetadata(db, names, page.items, now);
+    // Names may require a compile wait: the roster is still Expert-only at disclosure time.
+    const principal = await livePrincipalOf(request, db, undefined, now);
+    if (principal === null) throw new ApiProblem("unauthenticated", "Login session ended");
+    if (principal.role === null || !hasRole(principal.role, "expert"))
+      throw new ApiProblem("forbidden", "Interview administration requires an Expert role");
+    return { ...page, items };
+  });
+  addContractRoute(
+    app,
+    API.myInterviews,
+    async ({ query }, request, reply) => {
+      reply.header("cache-control", "no-store");
+      const auth = requireAuth(request);
+      if (!auth.sessionHash) throw new ApiProblem("unauthenticated", "Login session ended");
+      const names = await participationDepartmentNames(db, models, query, auth.userId);
+      const page = await listInvitations(db, query, now, auth.userId, deps.cancelSession);
+      const items = await participationMetadata(db, names, page.items, now, {
+        userId: auth.userId,
+        loginSessionHash: auth.sessionHash,
+      });
+      if ((await livePrincipalOf(request, db, undefined, now)) === null)
+        throw new ApiProblem("unauthenticated", "Login session ended");
+      return { ...page, items };
+    },
+    { transport: "interview" },
+  );
+  addContractRoute(
+    app,
+    API.interviewParticipation,
+    async ({ params }, request, reply) => {
+      reply.header("cache-control", "no-store");
+      const auth = requireAuth(request);
+      if (!auth.sessionHash) throw new ApiProblem("unauthenticated", "Login session ended");
+      const names = await participationDepartmentNames(
+        db,
+        models,
+        { limit: 1 },
+        auth.userId,
+        params.id,
+      );
+      const page = await listInvitations(
+        db,
+        { limit: 1 },
+        now,
+        auth.userId,
+        deps.cancelSession,
+        params.id,
+      );
+      if (page.items.length === 0) throw new ApiProblem("not_found", "No such interview");
+      const [item] = await participationMetadata(db, names, page.items, now, {
+        userId: auth.userId,
+        loginSessionHash: auth.sessionHash,
+      });
+      if ((await livePrincipalOf(request, db, undefined, now)) === null)
+        throw new ApiProblem("unauthenticated", "Login session ended");
+      if (!item) throw new ApiProblem("not_found", "No such interview");
+      return item;
+    },
+    { transport: "interview" },
+  );
+  addContractRoute(app, API.listInterviewKnownUsers, async ({ query }) => {
+    const limit = query.limit ?? 50;
+    const rows = await db
+      .select({
+        id: users.id,
+        displayName: users.displayName,
+        email: users.email,
+        provider: users.provider,
+        subject: users.subject,
+      })
+      .from(users)
+      .where(
+        and(
+          isNotNull(users.lastLoginAt),
+          query.cursor === undefined ? undefined : gt(users.id, query.cursor),
+        ),
+      )
+      .orderBy(asc(users.id))
+      .limit(limit + 1);
+    return {
+      users: rows.slice(0, limit).map((row) => ({
+        id: row.id,
+        displayName: row.displayName,
+        login: knownUserLogin(row),
+      })),
+      nextCursor: rows.length > limit ? (rows[limit - 1]?.id ?? null) : null,
+    };
+  });
+  addContractRoute(
+    app,
+    API.cancelInterview,
+    async ({ params }, request) => {
+      await expireUnstartedInvitations(db, now());
+      const auth = requireAuth(request);
+      const result = await db.transaction(async (tx) => {
+        const [row] = await tx
+          .select()
+          .from(interviews)
+          .where(eq(interviews.id, params.id))
+          .for("update");
+        if (
+          !row ||
+          (row.userId !== auth.userId && (auth.role === null || !hasRole(auth.role, "expert")))
+        )
+          throw new ApiProblem("not_found", "No such interview");
+        if (row.status === "cancelled") return { row, changed: false };
+        // Submitting cancellation needs the durable attempt coordinator, never a blind status
+        // update.
+        if (!["invited", "active", "paused", "confirmed"].includes(row.status))
+          throw new ApiProblem("conflict", "Interview cannot be cancelled in its current state");
+        const cancelledAt = now();
+        await fenceInterviewSession(tx, row.id, cancelledAt, cancelledAt, false);
+        const [cancelled] = await tx
+          .update(interviews)
+          .set({ status: "cancelled", updatedAt: cancelledAt })
+          .where(eq(interviews.id, params.id))
+          .returning();
+        if (!cancelled) throw new Error("Interview cancellation returned no row");
+        return { row: cancelled, changed: true };
+      });
+      if (result.changed) {
+        try {
+          deps.cancelSession?.(result.row.id);
+        } catch {
+          request.log.error(
+            { interviewId: result.row.id },
+            "Local cancellation failed; durable interview fence remains active",
+          );
+        }
+        await audit(request, "interview-cancel", result.row);
+      }
+      return invitationOut(result.row);
+    },
+    { transport: "interview" },
+  );
+}

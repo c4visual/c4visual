@@ -1,0 +1,477 @@
+# Read the company architecture
+
+<p class="lead">How to find your way around C4visual's views: the landscape, processes, master data and capabilities, the planned state and the findings. For management and everyone who reads along. You change nothing here.</p>
+
+Every view is drawn from the same model. Nobody draws them by hand: when IT or a department
+changes the model, every view shows the new state the next time you open it.
+
+The pictures show the demo company Muster Antriebstechnik in **Management** mode and the light
+theme. They are taken from the app automatically, so they show the current version.
+
+## Find your way around
+
+The navigation on the left leads to the main pages. Each answers one question:
+
+| Page | Answers |
+|---|---|
+| **Landscape** | Which systems do we run, and how are they connected? |
+| **Processes** | Which systems does a process use, and where is data passed on by hand? |
+| **Master data** | Which system leads the customer, material or supplier data? |
+| **KPIs** | What do we measure, and where does each number come from? |
+| **Capabilities** | What must the company be able to do, and which systems carry it? |
+| **Architecture** | Every element with its details, the interfaces and processes as tables, costs and contract dates |
+| **Diagnostics** | What did C4visual find that deserves attention? |
+| **Review** | Which changes have departments proposed? Everyone may read them; IT's Experts decide. |
+
+Key users also see **My area**, their own department's roles, systems, processes and master
+data. In **Expert** mode the **Editor** is added.
+
+The bar along the top holds, from left to right: the version you are looking at (usually `main`
+· **As-is**), the search field, the **View mode**, DE / EN, the theme and your initials. Your
+initials show who you are signed in as and offer **Sign out**.
+
+**Collapse menu** at the bottom of the navigation shrinks it to its icons, and **Expand menu**
+brings the names back; <kbd>Ctrl B</kbd> (<kbd>⌘ B</kbd> on a Mac) does the same. Your browser
+keeps the setting. In a narrow window, **Open navigation** in the top bar opens the links; choosing
+one closes the menu again.
+
+::: tip Share exactly what you see
+Every page has its own address, and the address includes the version, filters and colouring. Copy
+the link from your browser to show a colleague the same view. They see it as far as their role
+allows.
+:::
+
+### What Architecture holds
+
+**Architecture** lists every element with its details in the **Catalog**. Its **Overview** also
+answers what is ending and what it costs:
+
+- **Systems by lifecycle**: a phase opens the landscape with those systems.
+- **Cost per year** of all systems, with how many of them state one.
+- **Date hints**: support that has ended, and contracts whose notice period has begun.
+- **Reporting** counts the KPIs and reports ([KPIs and where the numbers come from](kpis.md)).
+
+Its tabs **Interfaces** and **Processes × systems** are tables, described
+[below](#read-interfaces-and-processes-as-tables). In **Expert** mode the tab **Data sources**
+lists the database tables ([Look up the database tables](kpis.md#look-up-the-database-tables)).
+
+## Choose how much detail you see
+
+The **View mode** at the top decides how much technical detail the views show. The page stays the
+same; only the presentation changes.
+
+| Mode | For | Shows |
+|---|---|---|
+| **Management** | Executives, heads of division | Departments, sites, systems, capabilities and the figures **At a glance**. No IDs, protocols or formats. |
+| **Key user** | Departments | Their own processes, the systems and modules they use, the master data they maintain, what needs review |
+| **Expert** | IT and architecture | Everything, down to components, interface details, IDs and the source in the files |
+
+You start in your role's mode; viewers and admins start in **Management**. C4visual remembers
+your choice for your account, also when you sign in in another browser.
+
+In **Management** mode the labels on the lines of a diagram appear only while the pointer is on
+a line or the line is selected. That keeps a large picture readable.
+
+::: info The view mode is not a permission
+What you may see and change is decided by your role on the server, the same in every mode.
+Switching to **Expert** shows more detail, not more rights.
+:::
+
+## Start with the company landscape
+
+**Landscape** opens the **Company landscape**, the starting point for everyone.
+
+![The company landscape: the figures at a glance, the filters and the legend above the landscape diagram, grouped by level and coloured by lifecycle](../img/landscape-en.png "The company landscape, grouped by level and coloured by lifecycle.")
+
+### See what stands out
+
+The figures **At a glance** at the top count what the company runs and what needs attention:
+**IT systems**, **Interfaces**, **Manual interfaces**, **Shadow IT to review**, **Manual
+handovers** and **Direct OT access**.
+
+A coloured number is a finding. The line below it says where it is; with many departments or
+processes it names the first three and counts the rest, and resting the pointer on it shows all of
+them. Click a figure to open the list behind it: the systems and interfaces under
+**Architecture**, the shadow IT under **Review**, a finding in its view or in the
+**Diagnostics**.
+
+### Group the landscape
+
+**Grouping** arranges the diagram:
+
+- **By level (ISA-95)** stacks the systems from **Level 4 · Business** (the ERP, for example)
+  through **Level 3 · Operations** (the MES) down to **Levels 2–0 · Shop floor (OT)**. This is
+  the boundary between IT and production.
+- **By department** and **By site** show who uses which systems.
+
+In **Management** mode the diagram starts as an overview: each group is one card that says what
+it holds (*9 systems*) and the findings inside, and the numbers on the lines between the cards
+count the interfaces. The small arrow before a group's name opens or closes it; **Expand all**
+and **Collapse all** beside the filters do so for every group. In **Key user** and **Expert**
+mode a landscape of up to 40 cards starts expanded, and so does a filtered landscape in every
+mode.
+
+### Filter and colour
+
+**Filters** above the diagram narrow it by **Site**, **Department**, **Category**, **Tag**,
+**Origin** (**Catalog only** or **Local only (shadow IT)**) and, where IT recorded them,
+**Lifecycle** and **Criticality**. Choose **Phasing out** under lifecycle to see which systems are
+on their way out. The button counts the active filters, the chips beside it remove one at a time,
+and **Reset filters** shows everything again. Filters stay while you drill down.
+
+**Color by** colours the systems by **Lifecycle** (the default), **Criticality**, **Hosting** or
+**Strategy**, and by any other property IT has given an order. Every coloured card also states
+its value in words, the **Legend** lists the values, and a closed group names the highest value
+inside with its count. **Standard** shows the plain cards; a link you copy then opens them plain
+too.
+
+The built-in colours:
+
+| Colour by | Colours |
+|---|---|
+| **Lifecycle** | Planned blue, Active green, Phasing out amber, End of life grey |
+| **Criticality** | From green (low) through amber and orange to red (critical) |
+| **Hosting** | Cool hues, one per value |
+| **Strategy** | Keep blue, Invest green, Migrate amber, Retire red |
+
+A value that is not set stays grey. When your admin has saved colour profiles, **Colour profile**
+beside it picks one, for example a profile that shows SaaS in red. Your choice stays with your
+account; until you pick one, and again after you pick the entry marked as the company default,
+the company default applies, also when your admin changes it later. Exports from the app use the
+same colours.
+
+### Open a system
+
+1. *Click a system* to see its details on the right, inside the diagram: **Usage**, **Findings**,
+   the button **System context** and the link **All details**. **Close details** or
+   <kbd>Esc</kbd> closes them again.
+2. Where IT recorded them, **Operations and portfolio** shows the system's **Lifecycle**,
+   **Criticality**, **Hosting**, **Business owner**, **IT owner**, **Vendor support until**,
+   **Contract end**, **Notice period (months)**, **Cost per year**, **Number of users** and
+   **Strategy** (keep, invest, migrate or retire). When vendor support has ended for a system that
+   processes still use, or a contract's notice period has begun, **Findings** says so.
+3. *Click a line* between two systems, also a line of a closed group, to see the interfaces behind
+   it, each with its direction, data, kind and findings. An interface's name opens its page, and
+   **Show this pair in the interface list** opens the interface table for the two systems.
+4. **Show neighbourhood** in a system's details keeps only that system, everything one line away
+   and their groups; **2 steps** widens it. The line above the diagram says how many cards are
+   hidden; **Show all** brings the whole landscape back. Filters, colours and closed groups stay.
+
+**All details** opens the system's page. Below its details, **What depends on this system?**
+lists what still hangs on it; [See what depends on a system](kpis.md#see-what-depends-on-a-system)
+explains it.
+
+Dashed cards marked **local (shadow IT)** are tools a department runs on its own, such as an Excel
+list. IT reviews them. The **Legend** explains the colours and lines.
+
+### Drill down
+
+The arrow button on a card or a group (*Open ERP*) opens the next level, as a double-click does.
+The line under the diagram says so: **Click: details · arrow or double-click: open**.
+
+- A system opens its **System context**: the system in the middle, its neighbours above and below
+  it, each line on the side that faces its neighbour, and which master data it leads or reads. A
+  system with very many lines, often the ERP, is drawn in layers instead, and in a large company
+  the groups around it start closed. Several interfaces between the same two boxes are one line
+  with their number; click it for the names.
+- **Level** switches between **Context** and **Modules**, in **Expert** mode also **Containers**.
+- A department or site opens only its part of the landscape.
+- When a system leads many master data objects, usually the ERP, they appear as one card, such as
+  **Leads 9 master data objects**. Its arrow opens the **Data ownership matrix**.
+
+The path above the title (*Landscape › ERP › Modules*) leads back, a step at a time.
+
+### Read the findings
+
+Under the landscape, **Findings** shows what deserves attention as cards: a manual handover in a
+process, master data a system gets without an interface, OT access that bypasses level 3, a
+capability gap. Each card opens the view that shows it. **All diagnostics** lists every finding,
+also the shadow IT and the manual interfaces the figures at a glance count.
+
+## Follow a process
+
+**Processes** lists every process with the number of its steps, its manual handovers (*2 manual
+handovers*) and how many steps are linked to systems (*7 of 8 steps linked*). Click one to open
+its journey.
+
+![The process journey of Order-to-Cash: the BPMN flow with the system and data badges of each step](../img/process-journey-en.png "Order-to-Cash: each step names its system and data; the details show a manual handover.")
+
+1. The **Flow** shows the BPMN diagram. Badges on each step name the system and the data it works
+   with. Zoomed far out, a step keeps only its findings and **Not linked**; zoom in to read the
+   badges. A process without a BPMN diagram shows its steps in order instead.
+2. *Click a step*: the **Step details** name the **System**, the **Role**, the data the step
+   **reads** and **writes**, and **via** which interface.
+3. The **System path** below shows which systems and interfaces the process touches, one after the
+   other. Clicking a system highlights its steps in the flow.
+
+A **Manual handover** (Medienbruch) means that between two steps data passes from one system to
+another without an interface, by hand. This is where time and quality get lost, so these are the
+places to look first.
+
+## See who leads which master data
+
+**Master data** opens the **Data ownership matrix**. In the demo company each row is a system and
+each column a master data object, such as the Materialstamm, its name across the top on up to two
+lines. With the pointer on a name, the whole name and the departments that maintain the data
+appear.
+
+![The data ownership matrix: one row per system, one column per master data object](../img/master-data-matrix-en.png "The data ownership matrix. Open an object to see its attribute groups.")
+
+A cell shows the strongest symbol over the object's attribute groups:
+
+| Symbol | Means |
+|---|---|
+| **L** | **leading**: the data originates here and is authoritative |
+| **C** | **consumer**: the system receives the data through an interface |
+| **C~** | **manual only**: someone copies the data by hand |
+| **C!** | **without interface**: the system uses the data, but nothing supplies it |
+
+With the pointer on a symbol, its meaning appears. Every attribute group must have exactly one
+leading system; none or several is a finding.
+
+### Work with the matrix
+
+- The table fills the width of the window and scrolls sideways only when its columns do not fit.
+  Only the table scrolls; its headings and first column stay in place.
+- The arrow before an object's name opens its attribute groups, each with its own symbols, and
+  **whole object** shows the systems that use the object as a whole. **Expand all** and **Collapse
+  all** open or close every object; C4visual remembers which ones you opened.
+- The search field shows only the objects or attribute groups whose name matches.
+- **Filters** hides the systems that lead nothing with **Only leading systems**, and under
+  **Columns** orders the systems **By ID**: the ones that lead the most come first.
+- **Rows** swaps rows and columns: **Data** puts the objects in the rows, with the column
+  **maintained by**; **Systems** puts the systems there. At first the longer list goes down, and
+  C4visual remembers your choice.
+
+### Open one object
+
+*Click an object's name*, or choose **Object** under **View**, to open its master data map: **Who
+leads what, and where it flows** draws the data flow, and **Findings** beside it names the
+object's findings. **Matrix** takes you back.
+
+Under the map, **Fields** lists the fields of each attribute group: **Field**, **Type**, **Key**,
+**References** (the object a field points to), **Values** (the code list, one code and label per
+line) and **Meaning**. A group without fields shows its attributes instead; Experts turn them
+into fields with **Turn attributes into fields**.
+
+Once IT has described the database tables, **Stored in** follows: the systems whose tables hold
+the field, the leading system first. In **Expert** mode it names the table and column, such as
+`CRM · ACCOUNT.ACCOUNT_NO`.
+
+### Transaction data
+
+In **Key user** and **Expert** mode the tabs **Data ownership**, **Transaction data** and **Data
+model** sit under the heading. **Transaction data** lists the records (orders, invoices, stock …)
+with their **Origin** (the system that creates them), **Grain** (what one record is, such as one
+line per invoice item), **Header** (the record a line belongs to), the number of **Fields**, the
+**KPIs** computed from them and **Snapshot** (stock at each period's end, never summed over
+time). A name opens the record's page with its findings and fields. The **Data model** is
+explained in [KPIs and where the numbers come from](kpis.md#see-what-a-number-can-be-broken-down-by).
+
+## See what the company can do
+
+**Capabilities** opens the **Capability map**: what the company must be able to do, from market
+and customer to finance, and which systems support each capability. The areas run down and across
+columns that fill the window.
+
+![The capability map coloured by coverage, with the gaps of quality inspection and maintenance](../img/capability-map-en.png "The capability map, coloured by coverage.")
+
+The counts at the top say how many capabilities there are, how many are **supported**, and the
+**gaps** and **overlaps**.
+
+Coloured by **Coverage**, the default, each capability has **one system**, **several systems** or
+is a **Gap (no system)**. Each tile names its systems and, below, its processes.
+
+- A *gap* is something the company does that no system carries.
+- An *overlap*, several systems for one capability, is a candidate for consolidation.
+
+Other colourings:
+
+- **Shadow IT share**: which capabilities run with **no shadow IT**, **partly shadow IT** or
+  **shadow IT only**.
+- A property IT has recorded, such as **Criticality** or **Lifecycle**. A capability without a
+  value shows as **not set**. A property of the systems colours a capability by its supporting
+  systems: their value when they all share it, **mixed** when they differ. The tiles take the same
+  colours as the landscape's cards, and the colour profile chosen beside **Colour by**.
+
+*Click a capability* to see the systems and processes that support it. **What stands out** under
+the map collects the gaps, the overlaps and the system that carries the most capabilities.
+
+## Look at the plan or an earlier state
+
+The version at the top left, usually `main`, is what you are looking at. Click it to choose
+another:
+
+| Group | What it is | The top bar shows, for example |
+|---|---|---|
+| **As-is** | `main`, the architecture as it stands today | `main` · **As-is** |
+| **Scenarios** | A planned state IT works on without changing today's | `scenario/soll-2027` · **To-be** |
+| **Snapshots** | A recorded earlier state, at the end of a quarter, say. It never changes. | `snapshot/ist-2026-q3` · **Snapshot** |
+| **Proposals** | An open change proposal, as the model would look once accepted | The proposal's number and title |
+
+The same page opens at that version, with every figure and finding.
+
+- In a scenario, the top bar shows how many changes it has against `main`. On the landscape, in a
+  process's **System path** and in an object's master data map, **Show changes** draws them in:
+  new, changed and removed elements. Clicking the count opens the list of **Changes**.
+- On a snapshot, **Compare** sets it against the version you came from, such as today's state
+  against the end of the last quarter.
+
+![Compare on the snapshot of Q3: the landscape with Show changes on and the list of changes](../img/compare-snapshot-en.png "Comparing today's state with the end of Q3: one new interface.")
+
+To go back to today's state, open the list again and choose `main`. How Experts create and
+compare scenarios and snapshots is in [Scenarios: Ist and Soll](scenarios.md).
+
+## Work through the findings
+
+**Diagnostics** lists the **Findings** of the version you are looking at: manual handovers, shadow
+IT, manual interfaces, master data with no or several leading systems, machines that systems reach
+past the operations level.
+
+- Each row names the **Severity**, the **Message** and the **Element**. An **Error** must be fixed
+  by IT, a **Warning** deserves a look, an **Info** is for your information.
+- **All**, **Errors**, **Warnings** and **Info** filter by severity; under **Department** you pick
+  one department instead of **All departments**. In **Key user** mode the list opens on your own
+  department.
+- A figure at a glance opens the list with only its findings; a chip with their **Code** shows
+  that, and clicking it lists every finding again.
+- Click the element to open its page with every detail. In **Expert** mode the finding's **Code**
+  and its **Source** in the files are added.
+
+The same findings appear on the elements themselves: as badges in the diagrams and under
+**Findings** in the details.
+
+## Jump anywhere with Ctrl+K
+
+Press <kbd>Ctrl K</kbd> (<kbd>⌘ K</kbd> on a Mac), or click the search field, to open the
+**Command palette**. Type a few letters, choose with the arrow keys and press <kbd>Enter</kbd>;
+<kbd>Esc</kbd> closes it.
+
+| Group | Holds |
+|---|---|
+| **Elements** | Systems, modules, processes, master data and attribute groups, capabilities, departments, sites, legal entities, roles, external actors, interfaces, transaction data, OT zones and assets, KPIs, reports and fields. In **Expert** mode also containers, components and the database tables and columns. |
+| **Views** | Every page of the navigation, with a short explanation. **Manual handovers** and **Shadow IT** open the diagnostics filtered to them. |
+| **View mode**, **Theme**, **Language** | Switch without reaching for the mouse |
+| **Account** | Your API tokens; admins also find the **Administration** pages here |
+
+Each element says what it is and, where useful, its department or endpoints, such as
+*Interface · CRM → ERP*. A process opens its journey, master data its map, a KPI or report its
+page under **KPIs**, every other element its page in **Architecture**.
+
+The palette searches the version you are looking at, by name or ID, best matches first. Every word
+you type must appear, in any order; upper and lower case do not matter, accents do
+(*geschaftskritisch* does not find *geschäftskritisch*). A KPI, report, master data object or
+field is also found by its other names: *Net sales* finds *Nettoumsatz*. A database table is found
+by its physical name (*RECHNUNGSKOPF*) or its ID, a column also as *TABLE.COLUMN*.
+
+::: tip Find a vendor's systems
+Type a vendor's name, such as *SAP*. Elements that match only by their description, vendor,
+category, tags or property values appear last, under **More elements**, so <kbd>Enter</kbd> still
+opens the page whose name you typed.
+:::
+
+## Move around a large picture
+
+Every diagram in C4visual works the same way, also the process flows:
+
+- *Drag* to move the picture. A large picture starts at a readable size.
+- The mouse wheel scrolls the page. To zoom with it, hold <kbd>Ctrl</kbd> (<kbd>⌘</kbd> on a Mac)
+  while you turn the wheel, or pinch on a trackpad. **Zoom in** and **Zoom out** do the same.
+- **Fit all** (four arrows pointing inward) shows the whole picture at once.
+- With the keyboard, the arrow keys move between the elements (on the landscape also the lines),
+  <kbd>Enter</kbd> selects, <kbd>Enter</kbd> again opens, <kbd>Esc</kbd> clears; <kbd>+</kbd> and
+  <kbd>-</kbd> zoom, <kbd>0</kbd> shows all of it.
+
+Expanding a group on the landscape keeps it under the pointer, and the page scrolls just far enough
+to show the whole picture.
+
+**Present** in the page header shows only the picture, full screen and whole, for a workshop or a
+meeting: no navigation, figures, filters or findings. A small bar at the top left names the view
+and holds the zoom buttons, **Fit all**, **Legend** and **End presentation**; <kbd>Esc</kbd> ends
+it too. In a presentation the wheel zooms without a key.
+
+## Read interfaces and processes as tables
+
+**Architecture** has the tabs **Overview**, **Interfaces** and **Processes × systems**. The two
+tables answer a question without a diagram; the command palette opens them too.
+
+### Interfaces
+
+One row per interface: its name, **From** and **To** (a click opens the element), the **Data** it
+carries, the **Type** (the protocol; *manual* means a person moves the data), **Format**,
+**Trigger**, **Direction**, **Owner / department** (*local* for a department's own tool) and its
+**Findings**. The line beside the heading counts them, such as *20 interfaces, 2 of them manual*.
+
+The search field finds names, systems and data. **Filters** narrows to the systems an interface
+starts or ends at, a department, **Manual only**, **With findings only** and **Local only**. The
+filters are part of the address, so a copied link shows the same rows; **Reset filters** clears
+them.
+
+### Processes × systems
+
+One row per process, grouped by department, and one column per system. A number says how many
+steps of the process run on that system; a module counts for its system, and the pointer on the
+number shows the modules. The column **without IT** counts the steps done without a system.
+
+- The pointer on a process's name shows how many steps and systems it has, on a system's name in
+  how many processes it is used.
+- A click on a number opens the process journey with those steps marked; a name opens the process
+  or the system.
+- **Rows** swaps rows and columns (**Processes** or **Systems**). At first the longer list goes
+  down, and C4visual remembers your choice.
+
+## Take a picture or a table into a report
+
+**Export** in a view's header saves the whole diagram or table, not only what is on screen, with
+its legend and a footer naming the company, view, version, source commit and date. Set the
+filters, view mode, grouping, closed groups and comparison first; the export keeps them. Selection
+rings, the pointer and the detail panels beside a diagram stay out of the picture. While you
+present, the header is hidden: end the presentation to export.
+
+| Format | Use it for |
+|---|---|
+| **SVG (.svg)** | Slides you want to edit. The text stays text: install IBM Plex Sans and IBM Plex Mono (free fonts) on the computer that opens it for exact text widths. |
+| **PNG (2×)** | A fixed picture at twice the size, with C4visual's fonts built in. For a very large picture use SVG or PDF. |
+| **PDF (Print…)** | A one-page document. In the print dialog choose *Save as PDF*, the document's own page size and no margins, headers or footers; check the preview. |
+| **CSV (.csv)**, **Excel (.xlsx)** | The tables: data ownership, interfaces, processes × systems, KPIs and the others. The current rows, order and columns, in the interface language. |
+
+- **Picture theme** chooses **Light (default)** or **Dark** for the exported picture; the app's
+  theme stays as it is.
+- In a process journey, **Diagram** chooses the **Flow** (with its badges, legend and the bpmn.io
+  watermark) or the **System path**. A process without BPMN exports its system path.
+- A CSV file uses UTF-8 and semicolons, and puts an apostrophe before text a spreadsheet could read
+  as a formula. Excel cells stay plain text. File names include the view, version and date.
+
+For catalog data in the import template's form, open **Architecture**, **Overview** and choose
+**Export catalog**: one workbook, or a CSV of systems, master data, interfaces, capabilities or
+fields. Anyone who may read the model may download it.
+
+In **Expert** mode **Export** also offers the **AI context pack** as **Markdown (.md)** or
+**JSON (.json)**: the business data model of the open version (master data, transaction data and
+KPIs with their meaning, fields and code lists) for an AI assistant, in the interface language,
+without any data records. It is the same text an MCP client gets
+([Expert tools](../model/expert-tools.md#export-the-ai-context-pack)).
+
+::: info Slides in other programs
+The SVG uses plain vector shapes and font fallbacks. If a program you import it into changes text
+widths or arrowheads, use the PNG, or check the import before you hand out the slides.
+:::
+
+## Switch language and theme
+
+DE / EN at the top switches the interface between German and English; the browser remembers it.
+On your first visit it follows your browser's language. Names and descriptions in the model stay
+as your company wrote them; they are not translated.
+
+The button beside it switches between **Light theme** and **Dark theme**. In the command palette,
+**Theme** also offers **System setting**, which follows your operating system. Both buttons are
+also on the sign-in page and on the pages **Page not found**, **Something went wrong** and **No
+access**, so you can switch before you sign in.
+
+## Where next
+
+- [KPIs and where the numbers come from](kpis.md): what the company measures, and how each number
+  travels from the source table to the report.
+- [Scenarios: Ist and Soll](scenarios.md): planning the to-be state and comparing it with today.
+- [Keep your department current](keep-your-department-current.md): for key users who want to
+  correct what they see.

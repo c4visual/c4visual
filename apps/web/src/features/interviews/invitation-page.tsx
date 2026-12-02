@@ -1,0 +1,270 @@
+import type { InterviewInvitation, InterviewInvitationResponse } from "@c4visual/api-contract";
+import { allElements } from "@c4visual/model";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { PageHeader } from "../../components/shell/page-header";
+import { Button } from "../../components/ui/button";
+import { useLocale } from "../../i18n/use-locale";
+import { useSession } from "../../lib/api";
+import { isForbidden } from "../../lib/auth";
+import { formatDateTime } from "../account/api-tokens";
+import { DialogNote } from "../account/dialog-parts";
+import { useReloadSessionWhenForbidden } from "../admin/admin-page";
+import { ReviewTabs } from "../proposals/review-tabs";
+import { compiledQuery } from "../views/compiled";
+import { Chip, Panel, PanelMessage } from "../views/ui/panel";
+import { InterviewExpiryText } from "./interview-expiry";
+import { FocusSummary } from "./interview-focus";
+import { InviteDialog, RevokeInvitationDialog } from "./invitation-dialogs";
+import { canCancelInvitation, canManageInvitations, knownAccountLabel } from "./invitations";
+import { invitationListQuery, knownInterviewUsersQuery } from "./queries";
+
+export function InterviewInvitationsPage() {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
+  const session = useSession().data;
+  const [denied, setDenied] = useState(false);
+  const allowed = canManageInvitations(session) && !denied;
+  const viewer = session?.user.id ?? "";
+  const list = useInfiniteQuery({ ...invitationListQuery(viewer), enabled: allowed });
+  const people = useInfiniteQuery({ ...knownInterviewUsersQuery(viewer), enabled: allowed });
+  const main = useQuery({ ...compiledQuery("main"), enabled: allowed });
+  const [inviting, setInviting] = useState(false);
+  const [revoking, setRevoking] = useState<InterviewInvitation>();
+  const [created, setCreated] = useState<InterviewInvitationResponse>();
+  const [revoked, setRevoked] = useState(false);
+  const heading = useRef<HTMLDivElement>(null);
+  const forbidden =
+    denied || isForbidden(list.error) || isForbidden(people.error) || isForbidden(main.error);
+  useReloadSessionWhenForbidden(forbidden);
+  useEffect(() => {
+    if (forbidden) {
+      setDenied(true);
+      setInviting(false);
+      setRevoking(undefined);
+      setCreated(undefined);
+      setRevoked(false);
+    }
+  }, [forbidden]);
+  const users = people.data?.pages.flatMap((page) => page.users) ?? [];
+  const rows = list.data?.pages.flatMap((page) => page.items) ?? [];
+  const departments =
+    main.data === undefined
+      ? []
+      : allElements(main.data.model)
+          .filter((item) => item.kind === "department")
+          .map((item) => ({ key: item.key as `org:${string}`, name: item.name }))
+          .sort((a, b) => a.name.localeCompare(b.name, locale));
+  const personName = (id: string) => {
+    const person = users.find((user) => user.id === id);
+    return person === undefined
+      ? t("interview.invitations.unresolvedAccount")
+      : knownAccountLabel(person, t("interview.invitations.unnamedAccount"));
+  };
+  const departmentName = (key: string) =>
+    departments.find((item) => item.key === key)?.name ??
+    t(
+      main.isSuccess
+        ? "interview.invitations.unknownDepartment"
+        : "interview.invitations.unresolvedDepartment",
+      { id: key },
+    );
+  if (!allowed || forbidden)
+    return (
+      <>
+        <div ref={heading} tabIndex={-1}>
+          <PageHeader
+            eyebrow={t("proposals.page.title")}
+            title={t("interview.invitations.title")}
+          />
+        </div>
+        <Panel>
+          <PanelMessage>{t("interview.invitations.onlyExperts")}</PanelMessage>
+        </Panel>
+      </>
+    );
+  return (
+    <>
+      <div ref={heading} tabIndex={-1}>
+        <PageHeader
+          eyebrow={t("proposals.page.title")}
+          title={t("interview.invitations.title")}
+          subtitle={t("interview.invitations.mainOnly")}
+          actions={
+            session?.aiAvailable === true ? (
+              <Button variant="primary" onClick={() => setInviting(true)}>
+                {t("interview.invitations.invite")}
+              </Button>
+            ) : undefined
+          }
+        />
+      </div>
+      <ReviewTabs currentRef="main" active="interviews" proposals={undefined} local={undefined} />
+      {session?.aiAvailable !== true && (
+        <DialogNote role="status">{t("interview.invitations.unavailableManage")}</DialogNote>
+      )}
+      {created && (
+        <DialogNote role="status">
+          {t("interview.invitations.created", {
+            name: personName(created.invitation.userId),
+            department: departmentName(created.invitation.department),
+          })}{" "}
+          {t("interview.invitations.validUntil", {
+            date: formatDateTime(locale, created.invitation.expiresAt),
+          })}
+          {created.otherOpenInterviews > 0 && (
+            <> {t("interview.invitations.otherOpen", { count: created.otherOpenInterviews })}</>
+          )}
+        </DialogNote>
+      )}
+      {revoked && <DialogNote role="status">{t("interview.invitations.revoked")}</DialogNote>}
+      {(people.isError || main.isError) && (
+        <DialogNote role="alert">
+          {t("interview.invitations.namesFailed")}{" "}
+          <Button
+            onClick={() => {
+              void people.refetch();
+              void main.refetch();
+            }}
+          >
+            {t("interview.invitations.retry")}
+          </Button>
+        </DialogNote>
+      )}
+      <Panel title={t("interview.invitations.listTitle")}>
+        {list.isPending ? (
+          <PanelMessage>{t("interview.invitations.loading")}</PanelMessage>
+        ) : (
+          <>
+            {list.isError && (
+              <div className="p-4">
+                <DialogNote role="alert">
+                  {t("interview.invitations.loadFailed")}{" "}
+                  <Button onClick={() => void list.refetch()}>
+                    {t("interview.invitations.retry")}
+                  </Button>
+                </DialogNote>
+              </div>
+            )}
+            {rows.length === 0 && !list.isError ? (
+              <PanelMessage>{t("interview.invitations.empty")}</PanelMessage>
+            ) : (
+              <div className="relative overflow-x-auto overflow-y-hidden p-4">
+                <table className="w-full text-left text-[13px]">
+                  <thead>
+                    <tr>
+                      {(
+                        ["person", "department", "status", "expires", "activity", "action"] as const
+                      ).map((key) => (
+                        <th
+                          key={key}
+                          className="border-border border-b px-2 py-2 font-medium whitespace-nowrap"
+                        >
+                          {t(`interview.invitations.${key}`)}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((row) => (
+                      <tr key={row.id}>
+                        <td className="border-border border-b px-2 py-3">
+                          {personName(row.userId)}
+                        </td>
+                        <td className="border-border border-b px-2 py-3">
+                          <span className="flex flex-col gap-1">
+                            {departmentName(row.department)}
+                            <FocusSummary focus={row.focus} compact />
+                          </span>
+                        </td>
+                        <td className="border-border border-b px-2 py-3">
+                          <Chip tone="neutral">{t(`interview.status.${row.status}`)}</Chip>
+                        </td>
+                        <td className="border-border border-b px-2 py-3 whitespace-nowrap">
+                          <InterviewExpiryText row={row} />
+                        </td>
+                        <td className="border-border border-b px-2 py-3 whitespace-nowrap">
+                          {row.lastParticipantActivityAt ? (
+                            <time dateTime={row.lastParticipantActivityAt}>
+                              {formatDateTime(locale, row.lastParticipantActivityAt)}
+                            </time>
+                          ) : (
+                            t(
+                              row.lastParticipantActivityAt === null
+                                ? "interview.participant.notStarted"
+                                : "interview.participant.never",
+                            )
+                          )}
+                        </td>
+                        <td className="border-border border-b px-2 py-3">
+                          {canCancelInvitation(row) && (
+                            <Button onClick={() => setRevoking(row)}>
+                              {t("interview.invitations.revoke")}
+                            </Button>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            {list.hasNextPage && (
+              <div className="border-border border-t p-4">
+                <Button
+                  disabled={list.isFetchingNextPage}
+                  onClick={() => void list.fetchNextPage()}
+                >
+                  {t("interview.invitations.more")}
+                </Button>
+              </div>
+            )}
+          </>
+        )}
+      </Panel>
+      {inviting && (
+        <InviteDialog
+          open
+          viewer={viewer}
+          onForbidden={() => setDenied(true)}
+          enabled={session?.aiAvailable === true}
+          users={users}
+          usersPending={people.isPending}
+          usersError={people.error}
+          moreUsers={people.hasNextPage}
+          loadingMore={people.isFetchingNextPage}
+          onMoreUsers={() => void people.fetchNextPage()}
+          onRetryUsers={() => void people.refetch()}
+          departments={departments}
+          departmentsPending={main.isPending || main.isError}
+          departmentsError={main.error}
+          onRetryDepartments={() => void main.refetch()}
+          onFocusLost={() => heading.current?.focus()}
+          onClose={() => setInviting(false)}
+          onCreated={(response) => {
+            setInviting(false);
+            setCreated(response);
+            setRevoked(false);
+          }}
+        />
+      )}
+      {revoking && (
+        <RevokeInvitationDialog
+          invitation={revoking}
+          person={personName(revoking.userId)}
+          viewer={viewer}
+          onForbidden={() => setDenied(true)}
+          onClose={() => setRevoking(undefined)}
+          onFocusLost={() => heading.current?.focus()}
+          onRevoked={() => {
+            setRevoking(undefined);
+            setRevoked(true);
+            setCreated(undefined);
+            heading.current?.focus();
+          }}
+        />
+      )}
+    </>
+  );
+}

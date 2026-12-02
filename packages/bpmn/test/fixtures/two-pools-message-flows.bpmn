@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Two pools joined by message flows (hand-written test fixture): purchasing orders from
+     the warehouse node to node (Task_Bestellen to StartEvent_Lager), the warehouse answers from
+     its pool's border (Participant_Lager to Task_Rechnung) and purchasing asks back to the
+     warehouse's border (Task_Rechnung to Participant_Lager). An end on a border stands for every
+     node of that pool. The warehouse has a lane. -->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_Beschaffung" targetNamespace="urn:c4visual:test">
+  <bpmn:collaboration id="Collaboration_Beschaffung">
+    <bpmn:participant id="Participant_Einkauf" name="Einkauf" processRef="Process_Einkauf" />
+    <bpmn:participant id="Participant_Lager" name="Lager" processRef="Process_Lager" />
+    <bpmn:messageFlow id="MessageFlow_Bestellung" name="Bestellung" sourceRef="Task_Bestellen" targetRef="StartEvent_Lager" />
+    <bpmn:messageFlow id="MessageFlow_Lieferschein" name="Lieferschein" sourceRef="Participant_Lager" targetRef="Task_Rechnung" />
+    <bpmn:messageFlow id="MessageFlow_Rueckfrage" name="Rückfrage" sourceRef="Task_Rechnung" targetRef="Participant_Lager" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_Einkauf" name="Material beschaffen" isExecutable="false">
+    <bpmn:startEvent id="StartEvent_Einkauf" name="Bedarf erkannt">
+      <bpmn:outgoing>Flow_E1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:sendTask id="Task_Bestellen" name="Bestellung senden">
+      <bpmn:incoming>Flow_E1</bpmn:incoming>
+      <bpmn:outgoing>Flow_E2</bpmn:outgoing>
+    </bpmn:sendTask>
+    <bpmn:userTask id="Task_Rechnung" name="Rechnung prüfen">
+      <bpmn:incoming>Flow_E2</bpmn:incoming>
+      <bpmn:outgoing>Flow_E3</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="EndEvent_Einkauf" name="Material beschafft">
+      <bpmn:incoming>Flow_E3</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_E1" sourceRef="StartEvent_Einkauf" targetRef="Task_Bestellen" />
+    <bpmn:sequenceFlow id="Flow_E2" sourceRef="Task_Bestellen" targetRef="Task_Rechnung" />
+    <bpmn:sequenceFlow id="Flow_E3" sourceRef="Task_Rechnung" targetRef="EndEvent_Einkauf" />
+  </bpmn:process>
+  <bpmn:process id="Process_Lager" name="Ware einlagern" isExecutable="false">
+    <bpmn:laneSet id="LaneSet_Lager">
+      <bpmn:lane id="Lane_Wareneingang" name="Wareneingang">
+        <bpmn:flowNodeRef>StartEvent_Lager</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Einlagern</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Lieferschein</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>EndEvent_Lager</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="StartEvent_Lager" name="Bestellung erhalten">
+      <bpmn:outgoing>Flow_L1</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="MessageEventDefinition_Bestellung" />
+    </bpmn:startEvent>
+    <bpmn:userTask id="Task_Einlagern" name="Ware einlagern">
+      <bpmn:incoming>Flow_L1</bpmn:incoming>
+      <bpmn:outgoing>Flow_L2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Task_Lieferschein" name="Lieferschein buchen">
+      <bpmn:incoming>Flow_L2</bpmn:incoming>
+      <bpmn:outgoing>Flow_L3</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="EndEvent_Lager" name="Ware eingelagert">
+      <bpmn:incoming>Flow_L3</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_L1" sourceRef="StartEvent_Lager" targetRef="Task_Einlagern" />
+    <bpmn:sequenceFlow id="Flow_L2" sourceRef="Task_Einlagern" targetRef="Task_Lieferschein" />
+    <bpmn:sequenceFlow id="Flow_L3" sourceRef="Task_Lieferschein" targetRef="EndEvent_Lager" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_Beschaffung">
+    <bpmndi:BPMNPlane id="BPMNPlane_Beschaffung" bpmnElement="Collaboration_Beschaffung">
+      <bpmndi:BPMNShape id="Participant_Einkauf_di" bpmnElement="Participant_Einkauf" isHorizontal="true">
+        <dc:Bounds x="160" y="40" width="800" height="200" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="StartEvent_Einkauf_di" bpmnElement="StartEvent_Einkauf">
+        <dc:Bounds x="212" y="122" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Bestellen_di" bpmnElement="Task_Bestellen">
+        <dc:Bounds x="300" y="100" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Rechnung_di" bpmnElement="Task_Rechnung">
+        <dc:Bounds x="640" y="100" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_Einkauf_di" bpmnElement="EndEvent_Einkauf">
+        <dc:Bounds x="842" y="122" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Participant_Lager_di" bpmnElement="Participant_Lager" isHorizontal="true">
+        <dc:Bounds x="160" y="300" width="800" height="200" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Wareneingang_di" bpmnElement="Lane_Wareneingang" isHorizontal="true">
+        <dc:Bounds x="190" y="300" width="770" height="200" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="StartEvent_Lager_di" bpmnElement="StartEvent_Lager">
+        <dc:Bounds x="332" y="382" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Einlagern_di" bpmnElement="Task_Einlagern">
+        <dc:Bounds x="420" y="360" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Lieferschein_di" bpmnElement="Task_Lieferschein">
+        <dc:Bounds x="570" y="360" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_Lager_di" bpmnElement="EndEvent_Lager">
+        <dc:Bounds x="722" y="382" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_E1_di" bpmnElement="Flow_E1">
+        <di:waypoint x="248" y="140" />
+        <di:waypoint x="300" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_E2_di" bpmnElement="Flow_E2">
+        <di:waypoint x="400" y="140" />
+        <di:waypoint x="640" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_E3_di" bpmnElement="Flow_E3">
+        <di:waypoint x="740" y="140" />
+        <di:waypoint x="842" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_L1_di" bpmnElement="Flow_L1">
+        <di:waypoint x="368" y="400" />
+        <di:waypoint x="420" y="400" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_L2_di" bpmnElement="Flow_L2">
+        <di:waypoint x="520" y="400" />
+        <di:waypoint x="570" y="400" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_L3_di" bpmnElement="Flow_L3">
+        <di:waypoint x="670" y="400" />
+        <di:waypoint x="722" y="400" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MessageFlow_Bestellung_di" bpmnElement="MessageFlow_Bestellung">
+        <di:waypoint x="350" y="180" />
+        <di:waypoint x="350" y="382" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MessageFlow_Lieferschein_di" bpmnElement="MessageFlow_Lieferschein">
+        <di:waypoint x="670" y="300" />
+        <di:waypoint x="670" y="180" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MessageFlow_Rueckfrage_di" bpmnElement="MessageFlow_Rueckfrage">
+        <di:waypoint x="710" y="180" />
+        <di:waypoint x="710" y="300" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

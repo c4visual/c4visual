@@ -1,0 +1,9 @@
+# Server mapping
+
+`apps/server` registers every contract route with `addContractRoute(app, ROUTES.x, handler)`
+(`url: route.path`, the route's role, token scope, `grantAware` and status, `parseRequest`
+before the handler), the token, role-mapping and auth routes included (`logout` answers 204 when
+its handler returns `undefined`; the OIDC routes return the reply they redirected). Departments
+go out as org keys, health failures as `service_unavailable`, and Fastify's `maxParamLength` is
+raised so long element keys fit.
+`apps/server/test/contract-routes.test.ts` checks that the app serves every route listed here.

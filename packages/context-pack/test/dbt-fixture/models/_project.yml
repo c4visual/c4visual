@@ -1,0 +1,56 @@
+# The project's own properties beside the export, with the names it could clash with: a model the
+# project documents itself (the export never writes `models:`), a source of its own with a table
+# named like one of the export's (the export's sources are prefixed `c4v_`) and a metric named
+# like a measure of the demo company (nettoumsatz; the fixture's export prefixes its metrics with
+# metricPrefix c4v_, and MetricFlow wants every label once, so this one has a label of its own).
+version: 2
+
+models:
+  - name: fct_sales
+    description: "Umsatzzeilen je Rechnungsposition, von der Berichtsplattform gepflegt."
+    columns:
+      - name: invoice_no
+        data_tests:
+          - not_null
+  - name: metricflow_time_spine
+    description: "Ein Tag je Zeile."
+    time_spine:
+      standard_granularity_column: date_day
+    columns:
+      - name: date_day
+        granularity: day
+
+sources:
+  - name: erp
+    description: "Die ERP-Tabellen, wie das Projekt sie selbst liest."
+    schema: raw_erp
+    tables:
+      - name: rechnungsposition
+        identifier: RECHNUNGSPOS
+
+semantic_models:
+  - name: sales
+    model: ref('fct_sales')
+    defaults:
+      agg_time_dimension: invoice_date
+    entities:
+      - name: invoice_line
+        type: primary
+        expr: "invoice_no || '-' || line_no"
+    dimensions:
+      - name: invoice_date
+        type: time
+        type_params:
+          time_granularity: day
+      - name: invoice_type
+        type: categorical
+    measures:
+      - name: net_amount
+        agg: sum
+
+metrics:
+  - name: nettoumsatz
+    label: "Nettoumsatz laut Projekt"
+    type: simple
+    type_params:
+      measure: net_amount

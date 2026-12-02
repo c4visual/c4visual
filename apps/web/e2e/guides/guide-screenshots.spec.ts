@@ -1,0 +1,287 @@
+// The screenshots of the user guides: taken of the demo company in German and English,
+// light theme, at the suite's viewport, and compared with the committed files in
+// docs/img/ (`<name>-<locale>.png`, the project's `snapshotPathTemplate`). The Playwright
+// project `guides` of playwright.config.ts runs after `demo` (the demo company loaded into the
+// empty install) on the same stack (`pnpm e2e --demo -- --project guides`, CI job e2e). The local
+// admin signs in once per language (`beforeAll`, the session saved in e2e/.auth/), then one test
+// per screen uses that session. Only CI compares them (`ignoreSnapshots: !ci`), pixel for pixel:
+// a screen that changed fails the job, and its `-actual.png` (the uploaded
+// `guide-screenshots` or `test-results`) replaces the file (apps/web/CLAUDE.md, Guide screenshots).
+
+import { fileURLToPath } from "node:url";
+import type { Locale } from "@c4visual/i18n";
+import type { Page } from "@playwright/test";
+import { fixCommittedAt, NODE, showMode, signInLocalAdmin } from "../support/guides";
+import { expect, test } from "../support/test";
+import { t, tEn } from "../support/texts";
+
+const SNAPSHOT = "snapshot/ist-2026-q3";
+const SCENARIO = "scenario/soll-2027";
+
+const LOCALES: readonly Locale[] = ["de", "en"];
+
+/** The session of the local admin signed in with the browser in `locale`. */
+const STATE = (locale: Locale) =>
+  fileURLToPath(new URL(`../.auth/guides-${locale}.json`, import.meta.url));
+
+/**
+ * A viewport screenshot (the suite's 1440×900 viewport) as the guide shows it: no pointer over
+ * it (a hovered line shows its label in Management mode), no caret, no animation. Pixel for
+ * pixel: the runner image draws a screen the same way on every run (no pixel differed
+ * across five runs on main), so a changed pixel is a changed screen. The former share of 1 %
+ * (12,960 pixels) let a second filter row and stronger control borders through, and the guides
+ * went stale. Playwright's per-pixel colour `threshold` (0.2) stays.
+ */
+async function shoot(page: Page, name: string, locale: Locale) {
+  await page.mouse.move(0, 0);
+  try {
+    await expect(page).toHaveScreenshot(`${name}-${locale}.png`, {
+      animations: "disabled",
+      caret: "hide",
+      maxDiffPixels: 0,
+    });
+  } finally {
+    // Keep the real CI image of every screen, also when it matches: a changed screen's
+    // file is copied from it.
+    await retainActual(page, name, locale);
+  }
+}
+
+/** Retain the same named actual even when a native readability assertion fails before compare. */
+async function retainActual(page: Page, name: string, locale: Locale) {
+  const actual = test.info().outputPath(`${name}-${locale}-actual.png`);
+  await page.screenshot({ path: actual, animations: "disabled", caret: "hide" });
+  await test
+    .info()
+    .attach(`${name}-${locale}-actual.png`, { path: actual, contentType: "image/png" });
+}
+
+for (const locale of LOCALES) {
+  test.describe(`the guide screenshots in ${locale}`, () => {
+    const tr = locale === "de" ? t : tEn;
+    // The browser language decides the UI's language on a first visit (docs/use/read-the-architecture.md,
+    // Switch language and theme); the theme follows the system's light setting.
+    test.use({ locale, colorScheme: "light", storageState: STATE(locale) });
+
+    test.beforeAll(async ({ browser }) => {
+      await signInLocalAdmin(browser, locale, STATE(locale));
+    });
+
+    test.beforeEach(async ({ page }) => {
+      await fixCommittedAt(page);
+    });
+
+    test(`viewing: the company landscape (${locale})`, async ({ page }) => {
+      await page.goto("/r/main/landscape");
+      const diagram = page.getByRole("region", { name: tr("explore.landscape.diagram") });
+      // Management mode: the overview of collapsed groups.
+      await expect(diagram.locator(`${NODE("group:level:isa4")} [data-collapsed]`)).toBeVisible();
+      await expect(page.getByText(tr("explore.landscape.kpi.medienbrueche"))).toBeVisible();
+      await shoot(page, "landscape", locale);
+    });
+
+    test(`viewing: the process journey of Order-to-Cash (${locale})`, async ({ page }) => {
+      await page.goto("/r/main/process/o2c");
+      await expect(page.getByRole("heading", { level: 1, name: "Order-to-Cash" })).toBeVisible();
+      const flow = page.getByRole("region", { name: tr("explore.journey.flow") });
+      await expect(flow.locator('.djs-element[data-element-id="Task_Angebot"]')).toBeVisible();
+      await expect(flow.locator(".bjs-powered-by")).toBeVisible();
+      const path = page.getByRole("region", { name: tr("explore.journey.path") });
+      await expect(path.locator(NODE("element:crm"))).toBeVisible();
+      try {
+        await page.evaluate(() => document.fonts.ready);
+        // Native bounds prove the example's DI repair at the screenshot's real fit zoom.
+        const start = flow.locator('.djs-element[data-element-id="StartEvent_Anfrage_label"]');
+        const lane = flow.locator(
+          '.djs-element[data-element-id="Lane_Innendienst"] .djs-visual text',
+        );
+        const task = flow.locator(
+          '.djs-element[data-element-id="Task_Angebot"] .djs-visual > rect',
+        );
+        const startBox = await start.boundingBox();
+        const laneBox = await lane.boundingBox();
+        const taskBox = await task.boundingBox();
+        if (!startBox || !laneBox || !taskBox) throw new Error("Missing native BPMN label bounds");
+        expect(startBox.x).toBeGreaterThan(laneBox.x + laneBox.width);
+        expect(startBox.x + startBox.width).toBeLessThan(taskBox.x);
+        expect(
+          (await start.locator("text tspan").allTextContents()).map((line) => line.trim()),
+        ).toContain("Kundenanfrage");
+        const end = flow.locator('.djs-element[data-element-id="EndEvent_Abgeschlossen_label"]');
+        expect(
+          (await end.locator("text tspan").allTextContents()).map((line) => line.trim()),
+        ).toContain("abgeschlossen");
+        const invoiceNotes = flow
+          .locator(".c4v-bpmn-slot")
+          .filter({ has: page.locator('[data-bpmn-id="Task_Rechnung"]') })
+          .locator('[data-lines="data"]');
+        const endBox = await end.boundingBox();
+        const notesBox = await invoiceNotes.boundingBox();
+        if (!endBox || !notesBox) throw new Error("Missing native end label/data bounds");
+        expect(
+          endBox.x + endBox.width <= notesBox.x ||
+            notesBox.x + notesBox.width <= endBox.x ||
+            endBox.y + endBox.height <= notesBox.y ||
+            notesBox.y + notesBox.height <= endBox.y,
+        ).toBe(true);
+        const picking = flow.locator(
+          '.djs-element[data-element-id="Task_Kommissionieren"] .djs-visual text',
+        );
+        await expect(picking).toHaveText("Kommissionieren");
+        // The full shipping label and Manual handover chip must fit, rather than merely exposing
+        // their text to assistive technology while the screenshot clips it.
+        const shipping = flow.locator('.djs-element[data-element-id="Task_Versand"] .djs-visual');
+        const label = await shipping.locator("text").boundingBox();
+        const shape = await shipping.locator(":scope > rect").boundingBox();
+        if (!label || !shape) throw new Error("Missing shipping label bounds");
+        expect(label.x).toBeGreaterThanOrEqual(shape.x);
+        expect(label.x + label.width).toBeLessThanOrEqual(shape.x + shape.width);
+        await expect(shipping.locator("text")).toContainText("Spediteur");
+        // Pinned bpmn-js UserTask renderer draws three direct paths for its person icon.
+        // Compare each actual line separately: an aggregate multiline box would overstate ink.
+        await expect(shipping.locator(":scope > path")).toHaveCount(3);
+        const collisions = await shipping.evaluate((group) => {
+          const icons = [...group.querySelectorAll(":scope > path")].map((node) =>
+            node.getBoundingClientRect(),
+          );
+          return [...group.querySelectorAll("text tspan")]
+            .filter((node) => {
+              const line = node.getBoundingClientRect();
+              return icons.some(
+                (icon) =>
+                  line.left < icon.right &&
+                  icon.left < line.right &&
+                  line.top < icon.bottom &&
+                  icon.top < line.bottom,
+              );
+            })
+            .map((node) => node.textContent);
+        });
+        expect(collisions).toEqual([]);
+        const slot = flow
+          .locator(".c4v-bpmn-slot")
+          .filter({ has: page.locator('[data-bpmn-id="Task_Fertigung"]') });
+        const handover = slot.locator('[data-code="C4V-PR-003"] .truncate');
+        await expect(handover).toHaveText(tr("explore.journey.chip.medienbruch"));
+        expect(await handover.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+        await shoot(page, "process-journey", locale);
+      } catch (error) {
+        await retainActual(page, "process-journey", locale);
+        throw error;
+      }
+    });
+
+    test(`viewing: the data ownership matrix (${locale})`, async ({ page }) => {
+      await page.goto("/r/main/masterdata/data-ownership");
+      const matrix = page.getByRole("region", { name: tr("shell.pages.masterDataMatrix") });
+      // The demo company has more systems than Stammdaten objects, so the systems go down and
+      // each object is a column, its groups folded in, as the guide explains.
+      await expect(matrix.getByRole("rowheader", { name: "ERP", exact: true })).toBeVisible();
+      await expect(matrix.locator('thead th[data-column="data:material"]')).toBeVisible();
+      await shoot(page, "master-data-matrix", locale);
+    });
+
+    test(`KPIs: the data model diagram (${locale})`, async ({ page }) => {
+      // The admin's Management mode shows no Datenmodell tab, but the page by its address (a mode
+      // is a preset): the overview of the demo company's records and their Stammdaten.
+      await page.goto("/r/main/masterdata/data-model");
+      const diagram = page.getByRole("region", { name: tr("explore.dataModel.diagram") });
+      await expect(diagram.locator(NODE("data:rechnungsposition"))).toBeVisible();
+      await expect(diagram.locator(NODE("data:kunde"))).toBeVisible();
+      await shoot(page, "data-model", locale);
+    });
+
+    test(`viewing: the capability map (${locale})`, async ({ page }) => {
+      await page.goto("/r/main/capabilities");
+      await expect(
+        page.getByRole("heading", { level: 1, name: tr("shell.pages.capabilities") }),
+      ).toBeVisible();
+      await expect(page.locator(NODE("capability:qualitaetspruefung"))).toContainText(
+        tr("views.heatmap.tile.gap"),
+      );
+      await shoot(page, "capability-map", locale);
+    });
+
+    test(`viewing: Compare on the snapshot of Q3 (${locale})`, async ({ page }) => {
+      await page.goto("/r/main/landscape");
+      await page
+        .getByRole("button", {
+          name: tr("shell.ref.label", { name: "main", kind: tr("ref.asIs") }),
+          exact: true,
+        })
+        .click();
+      const switcher = page.getByRole("dialog", {
+        name: tr("scenarios.switcher.label"),
+        exact: true,
+      });
+      await expect(switcher).toBeVisible();
+      const row = switcher
+        .getByRole("button", { name: `${SNAPSHOT} · ${tr("ref.snapshot")}`, exact: true })
+        .locator("xpath=ancestor::div[2]");
+      await row
+        .getByRole("button", { name: tr("scenarios.switcher.compare"), exact: true })
+        .click();
+      await expect.poll(() => new URL(page.url()).searchParams.get("compare")).toBe(SNAPSHOT);
+      await expect(switcher).toBeHidden();
+      const list = page.locator("#comparison-changes");
+      await expect(list.locator('[data-changes="added"]')).toContainText("Versandaufträge");
+      const diagram = page.getByRole("region", { name: tr("explore.landscape.diagram") });
+      await expect(diagram.locator(`${NODE("group:level:isa4")} [data-collapsed]`)).toBeVisible();
+      await shoot(page, "compare-snapshot", locale);
+    });
+
+    // The physical sources, the lineage diagram and what depends on a system.
+
+    test(`KPIs: Architecture › Data sources in Expert mode (${locale})`, async ({ page }) => {
+      // The tab shows in Expert mode only: the list of IT and the BI partner, with
+      // the table list download and the import in the header (the rollout guide).
+      await showMode(page, "expert");
+      await page.goto("/r/main/e/data-sources");
+      await expect(
+        page.getByRole("heading", { level: 1, name: tr("explore.dataSources.title") }),
+      ).toBeVisible();
+      await expect(page.locator('tr[data-table="schema:erp_dbo.rechnungskopf"]')).toBeVisible();
+      await expect(
+        page.getByRole("link", { name: tr("explore.dataSources.download"), exact: true }),
+      ).toBeVisible();
+      await shoot(page, "data-sources", locale);
+    });
+
+    test(`KPIs: where the numbers of the Monatsbericht come from (${locale})`, async ({ page }) => {
+      // Management mode (the admin's default): the tables in business words, the KPIs not yet
+      // traced to a source as one grey card.
+      await page.goto("/r/main/kpis/report%3Amonatsbericht/lineage");
+      await expect(
+        page.getByRole("heading", { level: 1, name: tr("explore.lineage.title.report") }),
+      ).toBeVisible();
+      const diagram = page.getByRole("region", { name: tr("explore.lineage.diagram") });
+      await expect(diagram.locator(NODE("schema:bi_mart.fakt_umsatz"))).toBeVisible();
+      await expect(diagram.locator(NODE("measure:nettoumsatz"))).toBeVisible();
+      await expect(diagram.locator(NODE("lineage:untraced"))).toBeVisible();
+      // Fit the whole diagram, so the source lane and the whole grey card are in the window.
+      await diagram
+        .getByRole("button", { name: tr("canvas.controls.fitView"), exact: true })
+        .click();
+      await shoot(page, "lineage", locale);
+    });
+
+    test(`KPIs: what depends on the BI platform, compared with Soll 2027 (${locale})`, async ({
+      page,
+    }) => {
+      // The BI platform's page compared with the scenario: what stays first, the
+      // moved ones folded; the panel in the middle of the window, below the system's details.
+      await page.goto(`/r/main/e/element%3Abi?compare=${encodeURIComponent(SCENARIO)}`);
+      const panel = page.locator("section[data-dependents]");
+      await expect(
+        panel.getByRole("heading", { level: 2, name: tr("explore.element.dependents.title") }),
+      ).toBeVisible();
+      await expect(panel.locator('tr[data-mark="stays"]')).toBeVisible();
+      await expect(panel.locator("tr[data-mark]")).toHaveCount(1);
+      await panel.evaluate((section) => {
+        if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+        section.scrollIntoView({ block: "center" });
+      });
+      await shoot(page, "system-dependents", locale);
+    });
+  });
+}

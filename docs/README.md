@@ -1,0 +1,87 @@
+# Documentation
+
+Four parts, by what you want to do. The [README](../README.md#start-here) names the page to start
+with for each audience: admins, Experts, key users, department heads and Management. The same
+pages, without the project internals, are the documentation site (built by `apps/docs`): on GitHub
+Pages and, in every install, as the help under `/help`.
+
+## Use C4visual
+
+For everyone who reads or changes the company architecture in the app.
+
+| Page | Answers |
+|---|---|
+| [getting-started/what-is-c4visual.md](getting-started/what-is-c4visual.md) · [Deutsch](de/getting-started/what-is-c4visual.md) | What C4visual is and is not, what you get, how it works and who does what (German and English) |
+| [getting-started/tour.md](getting-started/tour.md) · [Deutsch](de/getting-started/tour.md) | A 30-minute tour of the demo company with one login per role: `pnpm demo` and the in-app demo load, the views, as-is and to-be, a snapshot, a KeyUser's proposals and Rückfrage, the Expert's review and editor, updating a scenario and proposing it for `main`, the spreadsheet import, why the interview needs an AI key, the admin's audit log, local accounts and offboarding (German and English; [tour shortcut](product/try-it.md)) |
+| [getting-started/rollout.md](getting-started/rollout.md) · [Deutsch](de/getting-started/rollout.md) | Coordinate an introduction with IT and departments: an actual empty-import path, pilot, a project briefing for the interviews, review, snapshot and explicit planning checkpoints rather than a duration promise |
+| [use/faq.md](use/faq.md) · [Deutsch](de/use/faq.md) | Common questions about roles, proposals, interviews, supported imports/exports, the demo and offline help |
+| [use/troubleshooting.md](use/troubleshooting.md) · [Deutsch](de/use/troubleshooting.md) | Sign-in without a role, hidden actions, refused saves/imports, interview ownership, ended sessions, failed drawings and useful information for IT |
+| [use/read-the-architecture.md](use/read-the-architecture.md) · [Deutsch](de/use/read-the-architecture.md) | Reading the views, for Management and every reader: the landscape and its groupings, a process journey, the Stammdaten map, the capability heatmap, the audience modes, the ref switcher (Ist / Soll / Stand), the diagnostics, Ctrl+K, DE/EN, colouring with the company's colour profiles, presenting full screen, the interface and process tables, exporting a picture or table (German and English) |
+| [use/kpis.md](use/kpis.md) · [Deutsch](de/use/kpis.md) | KPIs and where the numbers come from: the KPI list, a KPI's page and the way of its number, the reports, how far the KPIs are traced to a source, the lineage diagram, the database tables, what depends on a system, the data model and the bus matrix (German and English) |
+| [use/keep-your-department-current.md](use/keep-your-department-current.md) · [Deutsch](de/use/keep-your-department-current.md) | Keeping a department current, for KeyUsers: Mein Bereich, each form of Änderung vorschlagen (propose change), roles and Stammdaten maintenance, a new process, the process editor (BPMN links to systems and data), upload scope and limits, following proposals, answering a Rückfrage (German and English) |
+| [use/interview.md](use/interview.md) · [Deutsch](de/use/interview.md) | The department interview, for department heads: the invitation and its focus, the data notice and the consent tick, answering, the draft and its open points, pausing, reviewing and sending, a Rückfrage, what the AI sees; how a KeyUser starts one and an Expert invites (German and English) |
+| [use/review-and-decide.md](use/review-and-decide.md) · [Deutsch](de/use/review-and-decide.md) | For Experts: review, comment on and merge change proposals, update them and resolve conflicts, promote or map local elements, handle interview proposals (German and English) |
+| [use/scenarios.md](use/scenarios.md) · [Deutsch](de/use/scenarios.md) | For Experts: create scenarios and snapshots, show their changes and compare any two refs, update a scenario from `main` and resolve conflicts, propose it for `main` and what happens after the merge, archive a scenario (German and English) |
+| [model/import.md](model/import.md) · [Deutsch](de/model/import.md) | For Experts: import systems, interfaces and a Stammdaten matrix from Excel or CSV: the prefilled template and its „Guide“ sheet, the columns and value formats, the matrix with L and C, how rows match the catalog, what an import never does, the preview and its row reasons, the 500-change limit, one commit or one proposal |
+| [model/expert-tools.md](model/expert-tools.md) · [Deutsch](de/model/expert-tools.md) | For Experts: the web editor, git clone and push (also as proposals), the VS Code extension, the command line in CI, MCP clients (Claude Code, VS Code, others) and their tools, the AI context pack, the dbt file for a dbt project (supported dbt versions, target system, prefixes, skipped KPIs) |
+
+## Run C4visual
+
+For admins who install, configure and operate C4visual.
+
+| Page | Answers |
+|---|---|
+| [getting-started/quick-start.md](getting-started/quick-start.md) · [Deutsch](de/getting-started/quick-start.md) | C4visual with the demo company on your own machine: Docker, three commands, nothing to configure, a few minutes for the first start while it builds the image; signing in, loading the demo company, one ready login per role, two minutes to look around, stopping and removing it |
+| [operate/demo.md](operate/demo.md) · [Deutsch](de/operate/demo.md) | For the admin preparing a team exercise: dedicated seeded demo, fresh test install or read-only demo beside real data; gives non-IT readers the address first |
+| [operate/install.md](operate/install.md) · [Deutsch](de/operate/install.md) | Platforms and sizing, the Docker install, the reverse proxy (Caddy, Traefik, nginx, IIS) and its security headers, the first login and the demo company, starting over, MCP sign-in, a TLS-inspecting proxy, upgrades |
+| [operate/backup.md](operate/backup.md) · [Deutsch](de/operate/backup.md) | What to back up, a matching backup of the repository and the database, the restore, a partial restore and its log lines, recovering an archived scenario or a closed proposal, interview recovery after a restore |
+| [operate/sign-in.md](operate/sign-in.md) · [Deutsch](de/operate/sign-in.md) | Local accounts without a company login, the local admin, a role and department plan with a worked example, Entra ID, Keycloak and AD FS step by step, role mappings, direct roles, leavers |
+| [operate/customization.md](operate/customization.md) · [Deutsch](de/operate/customization.md) | What an admin can customise: roles and department scope, view modes, languages, upload and compile limits, session lifetime, audit retention, git on or off, where the workspace starts, the company branding (name, logo, accent colour and its contrast rule) and the colour profiles of „Einfärben nach“ |
+| [operate/ai-assistant.md](operate/ai-assistant.md) · [Deutsch](de/operate/ai-assistant.md) | The interview AI: deciding with data protection and the works council, what is sent, the project briefing and the interview focus, what it costs, what is kept and for how long, setup |
+| [operate/email-notifications.md](operate/email-notifications.md) · [Deutsch](de/operate/email-notifications.md) | Email notifications about proposals: what is sent to whom, the SMTP setup, the test mail, the status page, personal data, a local mail catcher |
+| [operate/git-and-mirror.md](operate/git-and-mirror.md) · [Deutsch](de/operate/git-and-mirror.md) | Git access over HTTPS for admins (limits, off switch, reverse proxy), rolling out the VS Code extension, the push mirror |
+| [operate/running.md](operate/running.md) · [Deutsch](de/operate/running.md) | Logs, health, compiling, hardening, MCP clients, API tokens, personal data, the audit log |
+| [operate/accessibility.md](operate/accessibility.md) · [Deutsch](de/operate/accessibility.md) | The accessibility statement: the target, what was tested, keyboard paths, the known limits and where to report a problem |
+| [operate/public-demo.md](operate/public-demo.md) · [Deutsch](de/operate/public-demo.md) | The public demo mode: anonymous visitors read the demo company and change nothing; what the server refuses, the setup, the request limits and the reverse proxy, search engines, logs, upgrades |
+| [operate/security.md](operate/security.md) · [Deutsch](de/operate/security.md) | For security officers and IT leads who evaluate C4visual: the architecture in one diagram, trust boundaries, what is stored where, sign-in and permissions in short, the outbound connections and their off switches, what the AI feature sends, no telemetry, cookies and the Content-Security-Policy, input limits, the audit log, a threat model, a hardening checklist, the known limits |
+| [operate/interview-submission-recovery.md](operate/interview-submission-recovery.md) · [Deutsch](de/operate/interview-submission-recovery.md) | What to do when the outcome of an interview submission is unknown |
+
+## Reference
+
+For Experts who write the workspace files, and for looking things up.
+
+| Page | Answers |
+|---|---|
+| [model/tutorial.md](model/tutorial.md) · [Deutsch](de/model/tutorial.md) | Your first workspace step by step: `c4visual init`, the catalog, a department, a process with BPMN, the first findings |
+| [model/concepts.md](model/concepts.md) · [Deutsch](de/model/concepts.md) | The ideas behind the model: the workspace and its layout, catalog and departments, who may change what, `local` elements and their promotion, Stammdaten and leading systems, processes and BPMN, scenarios and snapshots, KPIs, reports and fields, physical sources and the data warehouse, where to start (empty, example, demo) |
+| [model/language.md](model/language.md) · [Deutsch](de/model/language.md) | A guided introduction to the `.c4v` language: declarations, identifiers and references, the catalog, a department, processes and BPMN, KPIs and the data layer |
+| [reference/language-specification.md](reference/language-specification.md) | The `.c4v` language: constructs, scoping, merge semantics, diagnostics |
+| [reference/configuration.md](reference/configuration.md) | Every environment variable with its default: required values, image and port, logging, limits, git and MCP, sign-in, AI, mirror, mail, branding, public demo |
+| [reference/cli.md](reference/cli.md) | Every command and option of the `c4visual` command line, with its exit codes |
+| [reference/diagnostics.md](reference/diagnostics.md) | Every finding by its code: severity and message, grouped by area |
+| [reference/glossary.md](reference/glossary.md) | German ↔ English ↔ DSL terms |
+| [Muster Fertigung](../examples/muster-fertigung/README.md) | The reference workspace and the diagnostics it is expected to produce |
+| [Demo company](../examples/demo-company/README.md) | The larger demo company that the demo load, `pnpm demo`, the quick start and the screenshots show: 20 departments along lead-to-cash, its layout and its expected findings |
+
+## Project internals (contributors)
+
+For people who work on C4visual itself. These pages record the product spec, the architecture,
+the decisions and the design; they are not user guides, and the pages above do not link into
+`process/` or `design/`.
+
+| Page | Answers |
+|---|---|
+| [product/roadmap.md](product/roadmap.md) | What C4visual covers today and ideas for later |
+| [product/views.md](product/views.md) | The product spec of the audience modes, views and editing screens |
+| [architecture/overview.md](architecture/overview.md) | Containers, compile pipeline, git storage, auth, deployment |
+| [adr/README.md](adr/README.md) | Architecture decision records: why things are as they are |
+| [design/README.md](design/README.md) · [design/interview.md](design/interview.md) | The UI design reference: tokens, components, screens and rules |
+| [process/workflow.md](process/workflow.md) | How the maintainer works on issues; the CI runners and the release runbook sit beside it in `process/` |
+
+## Languages
+
+Every guide (Getting started, Use, Model and Operate) is in German and English: the German page
+sits below `de/` at the English page's path, `de/use/interview.md` for `use/interview.md`. The
+reference pages (the language specification, configuration, command line, diagnostics and glossary)
+are in English; the German help shows them in its own frame ([ADR-0011](adr/0011-i18n-de-en.md)). German domain terms are kept
+where they are established in the target market (see the [glossary](reference/glossary.md)).

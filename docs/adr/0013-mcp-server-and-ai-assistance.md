@@ -1,0 +1,236 @@
+# ADR-0013: MCP server and opt-in AI assistance
+
+- **Status:** Accepted; AI drafting narrowed by [ADR-0017](0017-interview-assistant.md); "only
+  proposals without new errors" made exact by [ADR-0021](0021-one-write-path.md) (the "no new
+  errors" gate: no error introduced against the base; AI and MCP always propose); DSL
+  fragments replaced by [ADR-0022](0022-semantic-edit-operations.md) (operations; DSL text only as
+  the interview's marked fallback in its own department's files); proposals extended by
+  [ADR-0023](0023-change-proposal-workflow.md); MCP authentication extended by
+  [ADR-0024](0024-api-tokens-and-git-access.md)
+- **Date:** 2026-11-04
+- **Updated:** 2026-11-08: server-owned model configuration clarified for the interview assistant.
+- **Updated:** 2026-11-28: the KPI and data-model read tools and the AI context pack
+  (`packages/context-pack`, `get_context_pack`).
+- **Updated:** 2026-11-29: the physical read tools `get_join_path` and `find_source`, storage,
+  joins and lineage in the data-model tools, and the context pack's physical chunk
+  (see [Update 2026-11-29](#update-2026-11-29--physical-tools-and-the-physical-chunk)).
+
+## Context
+
+Getting the model populated from interviews, workshops and existing documents is the biggest effort
+in SME architecture work, and Experts increasingly work with AI assistants (Claude, Copilot). At the
+same time the company model is authoritative and sensitive: AI output can be wrong, and data must
+not leave the install without consent.
+
+## Decision
+
+### MCP server (read and write)
+
+- Tools are defined once in `packages/mcp` (`@modelcontextprotocol/sdk`), independent of the
+  transport.
+- `apps/server` exposes them over **Streamable HTTP** (API token or session auth); `apps/cli`
+  exposes them over **stdio** for a local folder without a server.
+- **Read tools:** `search_elements`, `get_element`, `list_diagnostics`, `get_process_journey`,
+  `get_masterdata_lineage`, `get_capability_coverage`, `list_refs`, `validate_dsl`.
+- **Write tool:** `propose_change` creates a `proposal/*` branch. It never writes to `main` or
+  scenarios.
+- MCP calls go through the same role and department checks as the REST API.
+
+### AI drafting
+
+> **Narrowed by [ADR-0017](0017-interview-assistant.md):** AI drafting becomes part of the interview
+> assistant, and the provider is an Anthropic API key only (no company cloud
+> contract access planned).
+
+- **Server-side and opt-in:** off by default. An admin enables it, configures the provider and sees
+  which data is sent.
+- **Use case:** interview notes, process descriptions or documents → a draft **change proposal**
+  (new department content, roles, usage, steps, `local` elements).
+- **Provider:** the official Anthropic TypeScript SDK (`@anthropic-ai/sdk`). The default model is
+  **`claude-opus-5-5`**, configurable. A provider interface lets companies use Claude through their
+  existing cloud contract (Microsoft Foundry, Amazon Bedrock) later.
+- **Output contract:** the model returns **structured output** (a JSON schema derived from our zod
+  contracts) made of the same semantic edit operations the guided forms use, plus DSL fragments
+  for new declarations. It never writes files. Every operation goes through the `dsl` edit API, the
+  engine compiles the result, and only proposals without new errors are offered, with their
+  diagnostics shown in the review.
+- **Grounding:** the drafter gets read-only lookup tools that mirror the MCP read tools, so it
+  references existing ids instead of inventing them. Unknown things become `local` declarations,
+  which keeps the shadow-IT review path (ADR-0003) intact.
+- **Prompt caching:** the stable prefix (DSL spec, conventions, catalog summary) comes first and is
+  cached.
+- **Attribution:** proposal commits are authored as "C4visual AI on behalf of <user>" and link the
+  source notes.
+- The isomorphic packages never call LLMs; AI code lives in `apps/server`.
+
+## Update 2026-11-08 — one server-owned model default
+
+ADR-0017 narrows the provider to Anthropic API-key access. The model id above records the
+initial convention, not a guarantee of provider availability. The settings have a single
+server-owned configurable default (`C4V_AI_MODEL`); the selected model is captured with each
+budgeted request. Browser code, tools and isomorphic packages do not hard-code another id.
+Current availability, token counting and SDK behavior must be verified against official provider
+guidance when the API implementation is written. This does not add a provider abstraction or
+claim that model settings or API integration already exist. See the dated ADR-0017 update for
+secret handling, fail-closed accounting and AI-off admin access.
+
+## Update 2026-11-14 — the connection check also works while AI is off
+
+An admin who has just set a key must be able to see that the provider accepts it before the
+assistant is switched on. So the admin's explicit connection check
+(`POST /api/v1/admin/ai/check`, „Verbindung prüfen“) may reach the provider also while AI is
+disabled:
+
+- It runs only when an admin presses the button (admin and session only), never by itself.
+- It sends one token-count request: the configured key, the model name in the form, the effort
+  setting and a fixed sentence. No architecture data of the install and nothing of a participant
+  is sent, and nothing is generated.
+- It is audited (`ai-connection-check`) and limited to one provider request per 10 seconds.
+
+Everything else stays as decided: interview requests, and with them any company data, reach the
+provider only while an admin has enabled AI and a key is configured.
+
+## Update 2026-11-28 — KPI and data-model tools, the AI context pack
+
+"AI access", "Context pack" and "No business data"; the
+details below follow this ADR and
+[ADR-0040](0040-business-data-model.md). Reporting and the AI that writes reports need what the
+company's KPIs and business data mean; this update adds read access to them, and nothing else changes in
+how MCP writes (`propose_change` stays the only write tool, invariant 10).
+
+**Four read tools** in `packages/mcp`, defined with the existing `defineTool` pattern:
+
+| Tool | Returns |
+|---|---|
+| `explain_measure` | one KPI: its definition, owner department, unit, direction, target, additivity, aliases, caveats and example questions; its data links (the fact, `time`, the `by` paths, the filter or the formula with its operands); the leading system or origin and the steps that write its data; the reports that show it |
+| `get_data_object` | one Stammdaten object or transaction data: its groups with their leading system and `maintainedBy`, its fields (type, unit, key, references, code list, meaning, aliases, caveats), its grain, header and snapshot, and the measures over it |
+| `get_fact` | one fact of the derived model (ADR-0040 §7): grain, key fields, degenerate dimensions, header, snapshot, the dimensions it reaches with their roles, the steps that write it and the measures over it |
+| `get_context_pack` | the AI context pack below, the whole pack or one chunk by its id, as Markdown or JSON, in `de` or `en` |
+
+- They are read tools like the tools: on a ref, with the token scope `read`, for every role
+  from `viewer` on, through the same role and department checks as the REST API, over Streamable
+  HTTP and over the CLI's stdio. `search_elements` (aliases find their KPI), `get_element` and
+  `compare_refs` cover the new kinds `measure`, `report` and `field`.
+- They return what the files declare and what the model derives from them (ADR-0040 §7), never a
+  record (ADR-0040 §9).
+
+**The AI context pack** gives an AI client one deterministic text of the company's business
+model, so a report writer or an assistant reads the agreed meaning instead of guessing it:
+
+- **A new isomorphic package `packages/context-pack`**, depending on `packages/model` and
+  `packages/i18n` only: no Node or DOM API, no IO, no LLM call (as every isomorphic package). It
+  turns a compiled model and a locale into the pack. The architecture map lists it.
+- **Two formats of the same chunks:** Markdown (one text, a heading per chunk) and JSON (a list
+  of chunks, each with its id, kind and the same content).
+- **The chunks:** a header chunk (the company's name, its `currency` and `fiscalYearStart`, the
+  pack's format version), then one chunk per Stammdaten object, one per fact and one per KPI.
+  An object's chunk carries its groups, leading systems, fields and code lists; a fact's its
+  grain, key fields, header, dimensions with their roles and writing steps; a KPI's what
+  `explain_measure` returns, the reports that show it included. A chunk's id is the element's
+  stable key (`masterData:kunde`, `measure:nettoumsatz`, invariant 3); the header's id is
+  `header`.: the model has no `masterData:` namespace, so an object's id is its
+  real key (`data:kunde`); the header also carries the pack's `locale` and, when the caller
+  passes one, the compiled `commit`, never a ref name.
+- **Deterministic:** the same commit and the same locale give a byte-identical pack (invariant 2).
+  Chunks are sorted by kind (header, objects, facts, KPIs) and then by key; labels come from
+  `packages/i18n` in the pack's locale, display names and descriptions as the files write them.
+  The pack names no time, user, ref name or install address, so `main` and a snapshot on the same
+  commit give the same bytes; whoever serves it names the ref and commit beside it (the MCP
+  result, the CLI's file name).
+- **No records:** names, meanings, code lists as declared and free-text targets only; never data
+  rows, samples, row counts, profiling or data-quality figures (ADR-0040 §9). Diagnostics stay
+  with `list_diagnostics`.
+- **Three ways to get it:** MCP serves it (`get_context_pack`), the CLI writes it
+  (`c4visual export context`) and the web downloads it client-side from the model it has
+  already loaded ("Exportieren"), so the server holds no export route of its own.
+
+**When it leaves the install:** never by itself. It leaves only when a user downloads it (web or
+CLI, onto their own machine) or when an MCP client the user connected with a token or an approval
+(ADR-0024, ADR-0034) asks for it. No server code sends it anywhere: the interview assistant does
+not send it to the provider (its context stays as ADR-0017 has it), and nothing builds it
+while no one asks. In a public read-only demo (ADR-0037) MCP stays off; the web download reads
+only what the visitor already sees. The security overview (`docs/operate/security.md`) names
+the tools and the pack.
+
+Following invariant 2: the pack carries no ref name and no time, so its
+bytes depend on the model and the locale alone;: the pack is built from
+`packages/model`'s derived model, never from `packages/views`, because MCP cannot depend on
+views; following ADR-0024 and ADR-0008: the new tools are read tools and need nothing beyond
+`read`.
+
+## Update 2026-11-29 — physical tools and the physical chunk
+
+"dbt + MetricFlow" and "Exports and AI"; the details below follow the update of 2026-11-28 above and
+[ADR-0042](0042-physical-sources-and-dwh.md). An AI that writes SQL against the company's sources or
+its DWH needs the physical names, the joins and the lineage the files declare; this update adds read access
+to them, and nothing else changes in how MCP writes (`propose_change` stays the only write tool,
+invariant 10).
+
+**Two new read tools and four extended ones** in `packages/mcp`, defined with
+the existing `defineTool` pattern:
+
+| Tool | Returns |
+|---|---|
+| `get_join_path(fact, role \| dimension, system?)` | the physical join of a fact to a dimension (by its role or the dimension), in one system or, when `system` is omitted, in every system that stores the fact (its source systems and the DWH); every role when neither role nor dimension is given. Each join is the `ON` fragment in the schema's dialect, with the history condition where ADR-0042 §4 adds one, or, for a schema without a dialect (C4V-SRC-020), the structured column pairs and no SQL text; a join the model cannot derive is returned as "not derivable" with its reason, never guessed (ADR-0042 §3) |
+| `find_source(field)` | where a field is stored: its source columns (the leading system's first), the DWH columns that load it and the column lineage between them (ADR-0042 §7); never a `references` column |
+| `explain_measure`, `get_fact`, `get_data_object` | as before, plus the physical layer: the tables and columns that store the data (storage), the fact's joins per role and system, and the lineage down to the source column and the DWH table ("Woher kommt die Zahl?") |
+| `get_element`, `search_elements`, `compare_refs` | cover the new kinds schema, table and column; `search_elements` also finds them by their physical names |
+
+- They are read tools like the others: on a ref, with the token scope `read`, for
+  every role from `viewer` on, through the same role and department checks as the REST API, over
+  Streamable HTTP and the CLI's stdio. `READ_TOOL_NAMES`, the MCP pins, the expert-tools table
+  and `docs/operate/security.md` list them.
+- They return what the files declare and what the model derives from them (the physical names,
+  datatypes, keys, mappings, loads and the join predicates C4visual derives), never a record, a
+  sample, a row count or profiling (ADR-0040 §9, ADR-0042). C4visual gives join predicates
+  only, never a whole query, an ETL job or DDL (ADR-0042 §13).
+
+**The context pack's physical chunk**: besides the chunks of the update of
+2026-11-28, one chunk **per fact and system** that stores it, its id built from the fact's and
+the system's stable keys (the pack's rule; the spelling:
+`physical:<fact key>@<system key>`):
+
+- the qualified, dialect-quoted `FROM`; one `JOIN` line per role (its alias, the business role
+  as a comment, the history condition, a `LEFT JOIN` with a caveat line where a dimension may
+  be missing); the columns with their business name, type, unit and code lists; the time
+  columns per role; per measure the aggregate expression and the `WHERE` fragment, or "not
+  derivable" in the dbt export's skip cases (ADR-0042 §12); additivity in words; the grain,
+  the fiscal year and the currency; "prefer the DWH for analytics"; the caveats of the schema,
+  the table and the columns as "always" lines;
+- for a schema without a dialect, the structured join pairs and no SQL text;
+- **deterministic and bounded:** the same commit and locale give the same bytes (invariant 2),
+  sorted after the existing kinds (after the KPIs, so the chunks keep their order) by fact
+  key and then system key; a cap per chunk, stated and tested in `packages/context-pack`, keeps a hostile
+  workspace from growing it without bound.
+
+**When it leaves the install:** as the update of 2026-11-28 has it. The new tools and the
+physical chunk leave the install **only when a user downloads the pack** (web or CLI, onto
+their own machine) **or an MCP client the user connected asks** (ADR-0024, ADR-0034); no server
+code sends them anywhere, the interview assistant does not send them to the provider, and in a
+public read-only demo (ADR-0037) MCP stays off. Physical names and join predicates describe the
+company's databases, so the security overview names them beside the business model.
+
+Following the update of 2026-11-28 (read tools need nothing beyond `read`;
+the pack carries no ref name and no time), ADR-0042 §3 ("not derivable", never guessed) and §9
+(no SQL text without a dialect), and the rule that the tools and the pack read
+`packages/model`'s derived model, never `packages/views`.
+
+## Consequences
+
+- MCP adds value with little effort, because it reads the compiled model.
+- AI drafting depends on the edit API and the proposal workflow.
+- Data leaves the install only when an admin enables AI; the admin documentation must cover provider
+  data retention. The admin's connection check sends no install data (update 2026-11-14).
+- The KPI and data-model tools and the AI context pack leave the install only when a user
+  downloads the pack or an MCP client the user connected asks (update 2026-11-28); so do the
+  physical tools and the physical chunk (update 2026-11-29).
+- Implementation follows current Claude API guidance (e.g. Claude Opus 5.5 rejects forced
+  `tool_choice` and disabled thinking, effort must be set explicitly, and `stop_reason: "refusal"`
+  must be handled). See `apps/server/CLAUDE.md`.
+
+## Alternatives considered
+
+- **No AI features:** ignores the main effort driver.
+- **AI commits directly:** unacceptable for an authoritative model; every AI change is a proposal.
+- **Only external AI clients writing files:** no validation gate. Still possible through MCP
+  `propose_change`, which enforces the same gate.

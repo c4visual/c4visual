@@ -1,0 +1,11 @@
+# The dbt fixture project: CI's `dbt parse` (scripts/dbt-parse.mjs) reads it
+# with the demo company's export (models/_c4visual.yml, written by test/dbt-fixture.test.ts)
+# beside the project's own files.
+name: c4v_fixture
+version: "1.0.0"
+config-version: 2
+profile: c4v_fixture
+require-dbt-version: [">=1.12.0", "<1.13.0"]
+model-paths: ["models"]
+flags:
+  send_anonymous_usage_stats: false

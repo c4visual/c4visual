@@ -1,0 +1,197 @@
+import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import {
+  CommitUploadRequest,
+  RefSlug,
+  ScenarioSource,
+  SnapshotNote,
+  SnapshotSource,
+  WritableRef,
+} from "@c4visual/api-contract";
+import { type FileSet, FolderWorkspace } from "@c4visual/workspace";
+import { z } from "zod";
+
+// The demo layer `examples/demo-company-layer`: a manifest
+// (`demo.json`) whose steps build the demo's refs on top of the demo company, and the unified
+// diffs its commit steps apply. The format is the layer's README ("The manifest", "The patches");
+// `packages/engine/test/demo-layer.ts` reads it the same way for the demo layer's test, and
+// `test/demo-patch-reader.test.ts` fails when the two patch readers disagree.
+
+/** A commit step's message: what an upload commit takes (`CommitUploadRequest.message`). */
+const CommitMessage = CommitUploadRequest.shape.message.unwrap();
+
+const DemoStep = z.discriminatedUnion("kind", [
+  z.strictObject({
+    kind: z.literal("commit"),
+    ref: WritableRef,
+    patch: z.string().min(1).optional(),
+    message: CommitMessage,
+  }),
+  z.strictObject({
+    kind: z.literal("snapshot"),
+    name: RefSlug,
+    ref: SnapshotSource,
+    note: SnapshotNote.optional(),
+  }),
+  z.strictObject({ kind: z.literal("scenario"), name: RefSlug, from: ScenarioSource }),
+]);
+
+/** `demo.json`: the example it builds on (relative to the layer) and the steps, in order. */
+export const DemoManifest = z.strictObject({
+  example: z.string().min(1),
+  steps: z.array(DemoStep).min(1),
+});
+
+export type DemoManifest = z.infer<typeof DemoManifest>;
+
+/** A commit step with its files: the example's workspace files, its patch applied. */
+export interface DemoCommit {
+  readonly kind: "commit";
+  readonly ref: string;
+  readonly message: string;
+  readonly files: FileSet;
+}
+
+/** A snapshot `snapshot/<name>` of the head of `ref`. */
+export interface DemoSnapshot {
+  readonly kind: "snapshot";
+  readonly name: string;
+  readonly ref: string;
+  readonly note?: string | undefined;
+}
+
+/** A scenario `scenario/<name>` started at the head of `from`. */
+export interface DemoScenario {
+  readonly kind: "scenario";
+  readonly name: string;
+  readonly from: string;
+}
+
+export type DemoStep = DemoCommit | DemoSnapshot | DemoScenario;
+
+/**
+ * The demo layer in `dir`, ready to load: the manifest's steps, each commit step with the files
+ * it uploads (the example's workspace files, `c4visual.json`, `*.c4v` and `*.bpmn`, read with
+ * `FolderWorkspace`, so its README stays out, with the step's patch applied). Everything is read
+ * and checked here, before a loader writes anything.
+ *
+ * @throws Error for a missing or invalid manifest, example or patch (a broken install)
+ */
+export async function readDemoLayer(dir: string): Promise<readonly DemoStep[]> {
+  const root = resolve(dir);
+  const manifest = DemoManifest.parse(
+    JSON.parse(await readFile(resolve(root, "demo.json"), "utf8")),
+  );
+  const example = await new FolderWorkspace(resolve(root, manifest.example)).readFiles();
+  if (example.size === 0) throw new Error(`The demo example ${manifest.example} has no files`);
+  const steps: DemoStep[] = [];
+  for (const step of manifest.steps) {
+    if (step.kind !== "commit") {
+      steps.push(step);
+      continue;
+    }
+    const files =
+      step.patch === undefined
+        ? example
+        : applyPatch(example, await readFile(resolve(root, step.patch), "utf8"));
+    steps.push({ kind: "commit", ref: step.ref, message: step.message, files });
+  }
+  return steps;
+}
+
+/** One hunk of a unified diff: the lines it expects and the lines it writes instead. */
+interface Hunk {
+  readonly header: string;
+  readonly old: readonly string[];
+  readonly new: readonly string[];
+}
+
+/**
+ * The hunks of a unified diff (`git diff` output), by the path it changes. Only changes of
+ * existing files (`a/<path>` → `b/<path>`); every file ends with a newline.
+ *
+ * @throws Error for anything else
+ */
+export function parsePatch(patch: string): ReadonlyMap<string, readonly Hunk[]> {
+  const files = new Map<string, Hunk[]>();
+  const lines = patch.split("\n");
+  if (lines.at(-1) === "") lines.pop();
+  let hunks: Hunk[] | undefined;
+  for (let index = 0; index < lines.length; index++) {
+    const line = lines[index] as string;
+    if (line.startsWith("diff ")) {
+      hunks = undefined;
+    } else if (line.startsWith("--- ")) {
+      const target = lines[++index] ?? "";
+      const from = line.slice(4);
+      const to = target.startsWith("+++ ") ? target.slice(4) : undefined;
+      if (to === undefined || !from.startsWith("a/") || from.slice(2) !== to.slice(2)) {
+        throw new Error(`Only changes of an existing file are supported: ${line} / ${target}`);
+      }
+      const path = to.slice(2);
+      if (files.has(path)) throw new Error(`${path} appears twice in the patch`);
+      hunks = [];
+      files.set(path, hunks);
+    } else if (line.startsWith("@@ ")) {
+      const counts = /^@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@/.exec(line);
+      if (hunks === undefined || counts === null) throw new Error(`Unexpected hunk: ${line}`);
+      const old: string[] = [];
+      const next: string[] = [];
+      while (index + 1 < lines.length && /^[ +-]|^$/.test(lines[index + 1] as string)) {
+        const body = lines[++index] as string;
+        if (body.startsWith("--- ") && (lines[index + 1] ?? "").startsWith("+++ ")) {
+          index--;
+          break;
+        }
+        // An empty line is blank context whose leading space an editor dropped.
+        const [mark, text] = body === "" ? [" ", ""] : [body[0], body.slice(1)];
+        if (mark !== "+") old.push(text);
+        if (mark !== "-") next.push(text);
+      }
+      if (old.length !== Number(counts[1] ?? 1) || next.length !== Number(counts[2] ?? 1)) {
+        throw new Error(`The line counts of "${line}" do not match its lines`);
+      }
+      hunks.push({ header: line, old, new: next });
+    } else if (line.startsWith("\\")) {
+      throw new Error(`Every file ends with a newline: ${line}`);
+    } else if (hunks !== undefined && hunks.length > 0) {
+      throw new Error(`Unexpected line in the patch: ${line}`);
+    }
+  }
+  return files;
+}
+
+/**
+ * The files with a unified diff applied. Each hunk is found by its lines, not by its line
+ * numbers, so an edit elsewhere in the same file does not break it; it must occur exactly once.
+ * Only changes of existing files: the upload write path overlays a branch and cannot delete.
+ *
+ * @throws Error when a hunk's file is missing or its lines occur other than once
+ */
+export function applyPatch(files: FileSet, patch: string): FileSet {
+  const result = new Map(files);
+  for (const [path, hunks] of parsePatch(patch)) {
+    const content = result.get(path);
+    if (content === undefined) throw new Error(`The patch changes ${path}, which does not exist`);
+    let lines = content.split("\n");
+    for (const hunk of hunks) {
+      const starts = occurrences(lines, hunk.old);
+      if (starts.length !== 1) {
+        throw new Error(`${path}: "${hunk.header}" matches ${starts.length} times, expected once`);
+      }
+      const start = starts[0] as number;
+      lines = [...lines.slice(0, start), ...hunk.new, ...lines.slice(start + hunk.old.length)];
+    }
+    result.set(path, lines.join("\n"));
+  }
+  return result;
+}
+
+/** The start indexes of `block` in `lines`. */
+function occurrences(lines: readonly string[], block: readonly string[]): number[] {
+  const starts: number[] = [];
+  for (let start = 0; start + block.length <= lines.length; start++) {
+    if (block.every((line, offset) => lines[start + offset] === line)) starts.push(start);
+  }
+  return starts;
+}

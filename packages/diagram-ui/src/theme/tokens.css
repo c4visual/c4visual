@@ -1,0 +1,303 @@
+/*
+ * Design tokens (docs/design/README.md, ADR-0012). The only place with raw colour values in
+ * apps/web and packages/diagram-ui: everything else uses these variables or the Tailwind classes
+ * they generate (bg-surface, text-text-muted, border-border-control, stroke-connector, ...).
+ *
+ * Light on :root, dark (warm graphite) on `.dark`, a class on <html>. Every light token has a dark
+ * value. Branding may override the accent tokens at runtime (apps/web/src/theme/branding.ts).
+ * Exported in `@c4visual/diagram-ui/theme.css` and as `@c4visual/diagram-ui/theme/tokens.css`.
+ */
+
+:root {
+  --c4v-font-sans: "IBM Plex Sans", system-ui, sans-serif;
+  --c4v-font-mono: "IBM Plex Mono", ui-monospace, monospace;
+
+  /* Surfaces */
+  --c4v-page: #f5f5f2;
+  --c4v-sidebar: #fbfbf9;
+  --c4v-surface: #ffffff;
+  --c4v-surface-active: #ffffff;
+  --c4v-surface-subtle: #f7f7f5;
+  --c4v-track: #efefeb;
+  --c4v-border: #e3e3de;
+  --c4v-border-control: #d9dad5;
+  /* Text fields, selects and the pickers that look like them: 3:1 against every surface */
+  --c4v-border-input: #6e737d;
+
+  /* Text */
+  --c4v-text: #15171c;
+  --c4v-text-2: #3d424c;
+  --c4v-text-3: #4d525c;
+  --c4v-text-muted: #626772;
+  --c4v-emphasis: #15171c;
+
+  /* Accent */
+  --c4v-accent: #1f4aae;
+  --c4v-accent-hover: #15377f;
+  --c4v-accent-fill: #1f4aae;
+  --c4v-accent-line: #1f4aae;
+  --c4v-accent-tint: #e9effc;
+  --c4v-on-accent: #ffffff;
+  /* The product logo (BrandMark): a deeper cyan on the light page (3.4:1), the logo's own cyan in dark */
+  --c4v-brand-mark: #0891a3;
+
+  /* Diagrams and code */
+  --c4v-connector: #8a8f98;
+  --c4v-code-keyword: #1f4aae;
+  --c4v-code-string: #7a3e9d;
+  --c4v-lane: #f6f7f9;
+  --c4v-lane-ot: #f1f4f2;
+  --c4v-lane-external: #f7f5f0;
+  --c4v-lane-capability: #f0f0ec;
+  --c4v-card-ot-border: #c9d3cc;
+  --c4v-card-external: #faf8f4;
+  --c4v-card-external-border: #d9d4ca;
+  --c4v-card-overlap-border: #6e737d;
+  --c4v-local-bg: #fff9f0;
+  --c4v-local-border: #b26a00;
+
+  /* Severity */
+  --c4v-error-text: #9b1c14;
+  --c4v-error-line: #b3261e;
+  --c4v-error-bg: #fcebea;
+  --c4v-warning-text: #8a4b00;
+  --c4v-warning-line: #c46a12;
+  --c4v-warning-bg: #fdf1e3;
+  --c4v-warning-card: #fff9f0;
+  --c4v-warning-card-border: #f0d9bc;
+  --c4v-info-text: #1f4aae;
+  --c4v-info-line: #1f4aae;
+  --c4v-info-bg: #e9effc;
+  --c4v-info-card: #f3f6fd;
+  --c4v-info-card-border: #c9d6f2;
+  --c4v-ok-text: #1e6b44;
+  --c4v-ok-bg: #e7f4ec;
+
+  /* Palette of „Einfärben nach“ (ADR-0039): fill tint, border, text; contrast-checked */
+  --c4v-palette-red-tint: #fbe0dd;
+  --c4v-palette-red-border: #c8372d;
+  --c4v-palette-red-text: #8e1c14;
+  --c4v-palette-orange-tint: #fde5cc;
+  --c4v-palette-orange-border: #c25a0a;
+  --c4v-palette-orange-text: #7f3a04;
+  --c4v-palette-amber-tint: #faeebb;
+  --c4v-palette-amber-border: #9c7100;
+  --c4v-palette-amber-text: #614500;
+  --c4v-palette-green-tint: #d9f0de;
+  --c4v-palette-green-border: #2f8a4c;
+  --c4v-palette-green-text: #1a5730;
+  --c4v-palette-teal-tint: #d2eeea;
+  --c4v-palette-teal-border: #1f8379;
+  --c4v-palette-teal-text: #0f5650;
+  --c4v-palette-blue-tint: #dae7f9;
+  --c4v-palette-blue-border: #2f6fd1;
+  --c4v-palette-blue-text: #1a4a96;
+  --c4v-palette-indigo-tint: #e6e6fa;
+  --c4v-palette-indigo-border: #5254c9;
+  --c4v-palette-indigo-text: #33349a;
+  --c4v-palette-violet-tint: #efe4fa;
+  --c4v-palette-violet-border: #8a4fd0;
+  --c4v-palette-violet-text: #5a2b96;
+  --c4v-palette-pink-tint: #f9dfec;
+  --c4v-palette-pink-border: #c63c84;
+  --c4v-palette-pink-text: #861d54;
+  --c4v-palette-grey-tint: #e6e6e2;
+  --c4v-palette-grey-border: #7b8089;
+  --c4v-palette-grey-text: #3d424c;
+
+  /* Elevation */
+  --c4v-shadow: rgba(21, 23, 28, 0.1);
+  --c4v-overlay: rgba(21, 23, 28, 0.32);
+}
+
+.dark {
+  /* Surfaces */
+  --c4v-page: #121312;
+  --c4v-sidebar: #171816;
+  --c4v-surface: #1c1d1b;
+  --c4v-surface-active: #363733;
+  --c4v-surface-subtle: #232422;
+  --c4v-track: #262725;
+  --c4v-border: #2e302d;
+  --c4v-border-control: #3a3c39;
+  --c4v-border-input: #7d828b;
+
+  /* Text */
+  --c4v-text: #ecedea;
+  --c4v-text-2: #c9ccd1;
+  --c4v-text-3: #b4b8bf;
+  --c4v-text-muted: #9a9fa8;
+  --c4v-emphasis: #c9ccd1;
+
+  /* Accent: text and links, fill (white text on it), lines */
+  --c4v-accent: #8fb0f5;
+  --c4v-accent-hover: #a9c2f8;
+  --c4v-accent-fill: #3a66d4;
+  --c4v-accent-line: #6f93e8;
+  --c4v-accent-tint: #1f2a44;
+  --c4v-on-accent: #ffffff;
+  /* The product logo (BrandMark): the logo's own cyan */
+  --c4v-brand-mark: #01eef2;
+
+  /* Diagrams and code: lanes are recessed (darker than panels), cards stay `surface` */
+  --c4v-connector: #6f747d;
+  --c4v-code-keyword: #8fb0f5;
+  --c4v-code-string: #d3a6f0;
+  --c4v-lane: #181a1c;
+  --c4v-lane-ot: #161a18;
+  --c4v-lane-external: #1a1917;
+  --c4v-lane-capability: #181917;
+  --c4v-card-ot-border: #34413a;
+  --c4v-card-external: #22201d;
+  --c4v-card-external-border: #48443d;
+  --c4v-card-overlap-border: #7d828b;
+  --c4v-local-bg: #2a2117;
+  --c4v-local-border: #d9963f;
+
+  /* Severity */
+  --c4v-error-text: #f4a39b;
+  --c4v-error-line: #e5534b;
+  --c4v-error-bg: #3b1c19;
+  --c4v-warning-text: #f0b36a;
+  --c4v-warning-line: #d48a3a;
+  --c4v-warning-bg: #3a2915;
+  --c4v-warning-card: #2a2117;
+  --c4v-warning-card-border: #5a4325;
+  --c4v-info-text: #8fb0f5;
+  --c4v-info-line: #6f93e8;
+  --c4v-info-bg: #1f2a44;
+  --c4v-info-card: #1a2236;
+  --c4v-info-card-border: #2e3f66;
+  --c4v-ok-text: #7fd1a3;
+  --c4v-ok-bg: #16301f;
+
+  /* Palette of „Einfärben nach“ (ADR-0039): fill tint, border, text; contrast-checked */
+  --c4v-palette-red-tint: #45221f;
+  --c4v-palette-red-border: #e5655b;
+  --c4v-palette-red-text: #f6aaa3;
+  --c4v-palette-orange-tint: #422a18;
+  --c4v-palette-orange-border: #e08a45;
+  --c4v-palette-orange-text: #f5bf8e;
+  --c4v-palette-amber-tint: #3d3212;
+  --c4v-palette-amber-border: #d1a536;
+  --c4v-palette-amber-text: #ecd08a;
+  --c4v-palette-green-tint: #1b3824;
+  --c4v-palette-green-border: #4fb574;
+  --c4v-palette-green-text: #9fdcb4;
+  --c4v-palette-teal-tint: #133733;
+  --c4v-palette-teal-border: #3db3a7;
+  --c4v-palette-teal-text: #93ddd5;
+  --c4v-palette-blue-tint: #1b304f;
+  --c4v-palette-blue-border: #5f95e8;
+  --c4v-palette-blue-text: #a9c6f5;
+  --c4v-palette-indigo-tint: #272853;
+  --c4v-palette-indigo-border: #8587ea;
+  --c4v-palette-indigo-text: #c0c1f6;
+  --c4v-palette-violet-tint: #32234f;
+  --c4v-palette-violet-border: #a77ee6;
+  --c4v-palette-violet-text: #d3bdf5;
+  --c4v-palette-pink-tint: #421e33;
+  --c4v-palette-pink-border: #e06aa6;
+  --c4v-palette-pink-text: #f3add0;
+  --c4v-palette-grey-tint: #333432;
+  --c4v-palette-grey-border: #8d929b;
+  --c4v-palette-grey-text: #d0d3d8;
+
+  /* Elevation */
+  --c4v-shadow: rgba(0, 0, 0, 0.45);
+  --c4v-overlay: rgba(0, 0, 0, 0.6);
+}
+
+/*
+ * Tailwind colours: the default palette is removed first (inside this block, so it cannot clear
+ * the tokens below), so only these colours exist as classes. `inline` makes the utilities read
+ * the variables at use time, so both themes work.
+ */
+@theme inline {
+  --color-*: initial;
+
+  --font-sans: var(--c4v-font-sans);
+  --font-mono: var(--c4v-font-mono);
+
+  --color-page: var(--c4v-page);
+  --color-sidebar: var(--c4v-sidebar);
+  --color-surface: var(--c4v-surface);
+  --color-surface-active: var(--c4v-surface-active);
+  --color-surface-subtle: var(--c4v-surface-subtle);
+  --color-track: var(--c4v-track);
+  --color-border: var(--c4v-border);
+  --color-border-control: var(--c4v-border-control);
+  --color-border-input: var(--c4v-border-input);
+  --color-text: var(--c4v-text);
+  --color-text-2: var(--c4v-text-2);
+  --color-text-3: var(--c4v-text-3);
+  --color-text-muted: var(--c4v-text-muted);
+  --color-emphasis: var(--c4v-emphasis);
+  --color-accent: var(--c4v-accent);
+  --color-accent-hover: var(--c4v-accent-hover);
+  --color-accent-fill: var(--c4v-accent-fill);
+  --color-accent-line: var(--c4v-accent-line);
+  --color-accent-tint: var(--c4v-accent-tint);
+  --color-on-accent: var(--c4v-on-accent);
+  --color-brand-mark: var(--c4v-brand-mark);
+  --color-connector: var(--c4v-connector);
+  --color-code-keyword: var(--c4v-code-keyword);
+  --color-code-string: var(--c4v-code-string);
+  --color-lane: var(--c4v-lane);
+  --color-lane-ot: var(--c4v-lane-ot);
+  --color-lane-external: var(--c4v-lane-external);
+  --color-lane-capability: var(--c4v-lane-capability);
+  --color-card-ot-border: var(--c4v-card-ot-border);
+  --color-card-external: var(--c4v-card-external);
+  --color-card-external-border: var(--c4v-card-external-border);
+  --color-card-overlap-border: var(--c4v-card-overlap-border);
+  --color-local-bg: var(--c4v-local-bg);
+  --color-local-border: var(--c4v-local-border);
+  --color-error-text: var(--c4v-error-text);
+  --color-error-line: var(--c4v-error-line);
+  --color-error-bg: var(--c4v-error-bg);
+  --color-warning-text: var(--c4v-warning-text);
+  --color-warning-line: var(--c4v-warning-line);
+  --color-warning-bg: var(--c4v-warning-bg);
+  --color-warning-card: var(--c4v-warning-card);
+  --color-warning-card-border: var(--c4v-warning-card-border);
+  --color-info-text: var(--c4v-info-text);
+  --color-info-line: var(--c4v-info-line);
+  --color-info-bg: var(--c4v-info-bg);
+  --color-info-card: var(--c4v-info-card);
+  --color-info-card-border: var(--c4v-info-card-border);
+  --color-ok-text: var(--c4v-ok-text);
+  --color-ok-bg: var(--c4v-ok-bg);
+  --color-palette-red-tint: var(--c4v-palette-red-tint);
+  --color-palette-red-border: var(--c4v-palette-red-border);
+  --color-palette-red-text: var(--c4v-palette-red-text);
+  --color-palette-orange-tint: var(--c4v-palette-orange-tint);
+  --color-palette-orange-border: var(--c4v-palette-orange-border);
+  --color-palette-orange-text: var(--c4v-palette-orange-text);
+  --color-palette-amber-tint: var(--c4v-palette-amber-tint);
+  --color-palette-amber-border: var(--c4v-palette-amber-border);
+  --color-palette-amber-text: var(--c4v-palette-amber-text);
+  --color-palette-green-tint: var(--c4v-palette-green-tint);
+  --color-palette-green-border: var(--c4v-palette-green-border);
+  --color-palette-green-text: var(--c4v-palette-green-text);
+  --color-palette-teal-tint: var(--c4v-palette-teal-tint);
+  --color-palette-teal-border: var(--c4v-palette-teal-border);
+  --color-palette-teal-text: var(--c4v-palette-teal-text);
+  --color-palette-blue-tint: var(--c4v-palette-blue-tint);
+  --color-palette-blue-border: var(--c4v-palette-blue-border);
+  --color-palette-blue-text: var(--c4v-palette-blue-text);
+  --color-palette-indigo-tint: var(--c4v-palette-indigo-tint);
+  --color-palette-indigo-border: var(--c4v-palette-indigo-border);
+  --color-palette-indigo-text: var(--c4v-palette-indigo-text);
+  --color-palette-violet-tint: var(--c4v-palette-violet-tint);
+  --color-palette-violet-border: var(--c4v-palette-violet-border);
+  --color-palette-violet-text: var(--c4v-palette-violet-text);
+  --color-palette-pink-tint: var(--c4v-palette-pink-tint);
+  --color-palette-pink-border: var(--c4v-palette-pink-border);
+  --color-palette-pink-text: var(--c4v-palette-pink-text);
+  --color-palette-grey-tint: var(--c4v-palette-grey-tint);
+  --color-palette-grey-border: var(--c4v-palette-grey-border);
+  --color-palette-grey-text: var(--c4v-palette-grey-text);
+  --color-shadow: var(--c4v-shadow);
+  --color-overlay: var(--c4v-overlay);
+}

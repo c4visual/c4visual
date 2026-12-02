@@ -1,0 +1,76 @@
+# Architecture decision records
+
+ADRs record decisions that shape the architecture. They are binding: to change a decision, add a new
+ADR that supersedes the old one and update the old one's status. Don't edit accepted ADRs except to
+fix typos or change the status. A clarification that changes no decision may be added to an accepted
+ADR as an "Updated:" header line plus an "Update <date>" section. New directions are the
+maintainer's to decide.
+
+- **Accepted**: decided by the maintainer.
+- **Proposed**: a default chosen during setup, pending explicit confirmation.
+
+| ADR | Title | Status |
+|---|---|---|
+| [0001](0001-self-hosted-single-tenant.md) | Self-hosted, single-tenant deployment per company | Accepted |
+| [0002](0002-own-dsl-with-langium.md) | Own DSL built with Langium | Accepted |
+| [0003](0003-catalog-departments-local-elements.md) | Catalog + department files with local elements | Accepted |
+| [0004](0004-app-managed-git-repository.md) | App-managed git repository as source of truth | Accepted |
+| [0005](0005-master-data-attribute-groups.md) | Stammdaten as objects with attribute groups | Accepted |
+| [0006](0006-bpmn-files-and-bpmn-js.md) | BPMN 2.0 files + bpmn-js, links in the DSL | Accepted |
+| [0007](0007-editing-dsl-and-guided-forms.md) | Editing: DSL for Experts, guided forms + proposals for KeyUsers | Accepted |
+| [0008](0008-roles-department-scope-oidc.md) | Roles, department scope and OIDC | Accepted |
+| [0009](0009-first-class-domain-concepts.md) | First-class domain concepts | Accepted |
+| [0010](0010-typescript-monorepo-stack.md) | TypeScript monorepo stack | Accepted |
+| [0011](0011-i18n-de-en.md) | German + English UI, English DSL keywords | Accepted |
+| [0012](0012-ui-design-direction.md) | Modern, audience-adaptive UI | Accepted |
+| [0013](0013-mcp-server-and-ai-assistance.md) | MCP server and opt-in AI assistance | Accepted |
+| [0014](0014-mit-license-dependency-policy.md) | MIT license and dependency policy | Accepted |
+| [0015](0015-derived-views.md) | Views are derived from the model | Accepted |
+| [0016](0016-mpl-build-time-tools.md) | MPL-2.0 for unmodified build- and test-time tools, CC0-1.0 allowed | Accepted |
+| [0017](0017-interview-assistant.md) | Interview assistant for non-technical users | Accepted |
+| [0018](0018-more-permissive-licenses.md) | MIT-0, Unlicense and BlueOak-1.0.0 allowed; CC-BY-4.0 for build-time data | Accepted |
+| [0019](0019-ofl-font-files.md) | OFL-1.1 for unmodified font files bundled with the SPA (2026-11-12: also the VS Code extension; 2026-11-14: bpmn-js's BPMN icon font as named files) | Accepted |
+| [0020](0020-self-hosted-ci-runners.md) | CI on self-hosted Docker runners while the repository is private | Accepted |
+| [0021](0021-one-write-path.md) | One write path for every channel | Accepted |
+| [0022](0022-semantic-edit-operations.md) | Semantic edit operations for forms, review actions, the BPMN panel and the interview | Accepted |
+| [0023](0023-change-proposal-workflow.md) | Change proposal workflow | Accepted |
+| [0024](0024-api-tokens-and-git-access.md) | External access: API tokens with scopes and git over smart HTTP | Accepted |
+| [0025](0025-bpmn-modeler-saves.md) | BPMN files saved by the modeler | Accepted |
+| [0026](0026-keyuser-maintained-by.md) | KeyUser proposals may change their department's maintenance of catalog Stammdaten | Accepted |
+| [0027](0027-codicon-font-file.md) | CC-BY-4.0 for Monaco's unmodified codicon font file | Accepted |
+| [0028](0028-monaco-without-monaco-languageclient.md) | Monaco integration without monaco-languageclient | Accepted |
+| [0029](0029-diagnostic-text-package.md) | Diagnostic text in its own package | Accepted |
+| [0030](0030-handovers-follow-sequence-flow-reachability.md) | Handovers follow sequence-flow reachability; display order stays the drawn order | Accepted |
+| [0031](0031-push-mirror.md) | Push mirror to the company's git host, configured by the environment | Accepted |
+| [0032](0032-spreadsheet-import.md) | Spreadsheet import as a write channel of edit operations | Accepted |
+| [0033](0033-vite-ssr-build-for-node-apps.md) | Vite's SSR build bundles the Node apps | Accepted |
+| [0034](0034-mcp-oauth.md) | MCP sign-in with the company login (OAuth 2.1) | Accepted |
+| [0035](0035-read-only-demo-refs.md) | A read-only demo beside real data (`refs/demo/*`) | Accepted |
+| [0036](0036-email-notifications.md) | Email notifications for proposals, configured by the environment | Accepted |
+| [0037](0037-public-read-only-demo.md) | A public read-only demo (`C4V_PUBLIC_DEMO`) | Accepted |
+| [0038](0038-local-accounts.md) | Local accounts managed by an admin (`C4V_LOCAL_ACCOUNTS`) | Accepted |
+| [0039](0039-colour-profiles-are-app-settings.md) | Colour profiles of „Einfärben nach“ are app settings: a fixed palette, admin profiles, „Standard“ built in | Accepted |
+| [0040](0040-business-data-model.md) | The business data model: KPIs, reports and fields in the DSL (soft keywords, namespaces, paths, formula, additivity, the MetricFlow mapping) | Accepted |
+| [0041](0041-keyuser-fields-of-department-data.md) | KeyUser proposals may add and describe the fields of their department's data | Accepted |
+| [0042](0042-physical-sources-and-dwh.md) | Physical sources and the declared DWH: schemas, tables and columns in the DSL (keys, joins, history, org and date dimensions, loads and lineage, dialects, the SRC checks, the dbt and MetricFlow export) | Accepted |
+
+## Template
+
+```markdown
+# ADR-NNNN: Title
+
+- **Status:** Proposed | Accepted | Superseded by ADR-XXXX
+- **Date:** YYYY-MM-DD
+
+## Context
+What forces are at play? What problem are we solving?
+
+## Decision
+What we do, stated plainly.
+
+## Consequences
+What becomes easier, harder, or required because of this.
+
+## Alternatives considered
+What else was on the table and why it lost.
+```

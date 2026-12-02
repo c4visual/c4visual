@@ -1,0 +1,134 @@
+department teilefertigung "Verzahnung und Teilefertigung" {
+  description "Stammwerk: Drehen, Verzahnen, Härten und Schleifen von Wellen, Ritzeln und Zahnrädern"
+  partOf produktion
+  sites stammwerk
+
+  role fertigungsplaner "Fertigungsplaner/in" {
+    count 3
+    uses erp.pps, mes, schichtplan
+  }
+  role schichtleiter "Schichtleiter/in" {
+    count 6
+    uses mes, werkzeugverwaltung, schichtplan
+  }
+  role maschinenbediener "Maschinenbediener/in" {
+    count 145
+    uses mes, bde_stammwerk, dnc, zeiterfassung
+  }
+
+  // Shadow IT: the shift plan is a workbook per hall.
+  local system schichtplan "Schichtplan.xlsx" {
+    description "Schichtplanung je Halle, gepflegt von der Fertigungsplanung"
+    category spreadsheet
+  }
+
+  process teile_fertigen "Verzahnte Teile fertigen und zurückmelden" {
+    category core
+    bpmn "processes/teile-fertigen.bpmn"
+    capabilities fertigungssteuerung, bde_mde
+
+    lane Lane_Fertigungsplaner { role fertigungsplaner }
+    lane Lane_Maschinenbediener { role maschinenbediener }
+    lane Lane_Lager { role logistik.lager }
+
+    step Task_Feinplanen {
+      system mes
+      reads fertigungsauftrag, arbeitsplatz
+      via erp_mes_fa
+    }
+    step Task_Schicht {
+      system schichtplan
+    }
+    step Task_Material {
+      system wms
+      reads fertigungsauftrag
+      via wms_ftf
+    }
+    step Task_Ruesten {
+      system mes
+      reads fertigungsauftrag, werkzeug
+      via werkzeug_mes
+    }
+    step Task_Fertigen {
+      system mes
+      writes rueckmeldung
+      via edge_mes, bde_mes
+    }
+    step Task_Stoerung {
+      system mes
+      writes stoermeldung
+    }
+    step Task_Abschliessen {
+      system erp.pps
+      reads rueckmeldung
+      via mes_erp_rm
+    }
+  }
+
+  process stoerung_beheben "Maschinenstörung melden und beheben" {
+    category support
+    capabilities bde_mde, instandhaltung
+
+    step melden "Störung an der Maschine melden" {
+      system mes
+      writes stoermeldung
+      via edge_mes
+      role maschinenbediener
+    }
+    step beheben "Störung beheben (Instandhaltung auf Papier)" {
+      manual
+      role schichtleiter
+    }
+    step dokumentieren "Ursache und Stillstand im MES dokumentieren" {
+      system mes
+      reads stoermeldung
+      role schichtleiter
+    }
+    step ersatzteil "Ersatzteil für die Maschine anfordern" {
+      system erp.einkauf
+      writes bestellanforderung
+      role schichtleiter
+    }
+  }
+
+  process werkzeuge_bereitstellen "Werkzeuge bereitstellen" {
+    category support
+    capabilities betriebsmittel
+
+    step liste "Werkzeugbedarf der Schicht ermitteln" {
+      system werkzeugverwaltung
+      reads werkzeug
+      role schichtleiter
+    }
+    step voreinstellen "Wälzfräser und Schleifscheiben voreinstellen und vermessen" {
+      system werkzeugverwaltung
+      writes werkzeug
+      role schichtleiter
+    }
+    step uebertragen "Werkzeugdaten an MES und DNC übertragen" {
+      system werkzeugverwaltung
+      reads werkzeug
+      via werkzeug_mes, werkzeug_dnc
+      role schichtleiter
+    }
+  }
+
+  process schichten_planen "Schichten planen" {
+    category support
+    capabilities personalmanagement
+
+    step planen "Schichtplan für die nächste Woche erstellen" {
+      system schichtplan
+      role fertigungsplaner
+    }
+    step abgleichen "Abwesenheiten in der Zeiterfassung prüfen" {
+      system zeiterfassung
+      reads mitarbeiter.stamm
+      role fertigungsplaner
+    }
+    step aushang "Schichtplan aushängen" {
+      manual
+      role schichtleiter
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "name": "c4visual-docs",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "The documentation site: the user docs below docs/ as one VitePress site, published on GitHub Pages and shipped as the app's offline help under /help.",
+  "scripts": {
+    "dev": "vitepress dev --port 5174",
+    "build": "vitepress build",
+    "preview": "vitepress preview",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "devDependencies": {
+    "@c4visual/diagram-ui": "workspace:*",
+    "@types/node": "^24.19.2",
+    "vitepress": "^1.6.4",
+    "vue": "^3.5.46"
+  }
+}

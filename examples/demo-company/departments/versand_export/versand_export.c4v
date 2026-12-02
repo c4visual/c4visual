@@ -1,0 +1,87 @@
+department versand_export "Versand und Export" {
+  description "Verpackung, Versand, Zoll und Exportabwicklung; regionaler Versand ab dem Montagewerk"
+  partOf logistik
+  sites stammwerk, montagewerk
+
+  role versand "Versand" {
+    count 9
+    uses wms, speditionsportal
+  }
+  role exportsachbearbeiter "Exportsachbearbeiter/in" {
+    count 2
+    uses zollsoftware, erp, office
+  }
+
+  process auftragsversand "Getriebemotoren verpacken, verzollen und versenden" {
+    category core
+    bpmn "processes/auftragsversand.bpmn"
+    capabilities versandabwicklung, exportabwicklung
+
+    lane Lane_Versand { role versand }
+    lane Lane_Export { role exportsachbearbeiter }
+    lane Lane_Spediteur { actor spediteur }
+
+    step Task_Packliste {
+      system wms
+      reads kundenauftrag
+      writes lieferschein
+      via erp_wms
+    }
+    step Task_Verpacken {
+      manual
+    }
+    // Medienbruch: the packing list is typed into the customs software again; no interface
+    // carries the delivery note from the warehouse to the customs software.
+    step Task_Ausfuhr {
+      system zollsoftware
+      reads lieferschein, material.zoll
+      writes ausfuhranmeldung
+      via erp_zoll_material
+    }
+    step Task_Zoll {
+      system zollsoftware
+      reads ausfuhranmeldung
+      via zoll_behoerde
+    }
+    step Task_Gelangen {
+      manual
+    }
+    step Task_Spedition {
+      system wms
+      reads lieferschein
+      via wms_spedition
+    }
+    step Task_Abholung {
+      manual
+    }
+    step Task_Warenausgang {
+      system erp.vertrieb
+      reads lieferschein
+      via wms_erp
+    }
+  }
+
+  process ausfuhr_ersatzteile "Ausfuhr von Ersatzteilen abwickeln" {
+    category support
+    capabilities exportabwicklung
+
+    step anmeldung "Sammelausfuhranmeldung erstellen" {
+      system zollsoftware
+      reads material.zoll
+      writes ausfuhranmeldung
+      role exportsachbearbeiter
+    }
+    step senden "Ausfuhranmeldung übermitteln" {
+      system zollsoftware
+      reads ausfuhranmeldung
+      via zoll_behoerde
+      role exportsachbearbeiter
+    }
+    step ablegen "Ausgangsvermerk archivieren" {
+      system dms
+      reads ausfuhranmeldung
+      via zoll_dms
+      role exportsachbearbeiter
+    }
+  }
+}

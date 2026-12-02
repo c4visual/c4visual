@@ -1,0 +1,25 @@
+// Vertrieb's own KPI and its weekly report (spec 1.1).
+department vertrieb {
+  // Expected finding C4V-KPI-008: Controlling's `nettoumsatz` has the alias "Umsatz". Vertrieb
+  // counts the invoices with the intercompany ones and before credit notes, so the two figures
+  // differ although both are called "Umsatz".
+  measure umsatz "Umsatz" {
+    description "Fakturierter Wert der Rechnungen des Monats, wie ihn die Vertriebsleitung bespricht: mit Intercompany-Rechnungen an das Montagewerk, ohne Gutschriften."
+    unit "EUR"
+    direction up
+    from rechnungsposition.nettowert
+    aggregation sum
+    time rechnung.rechnungsdatum
+    by rechnung.rechnungsempfaenger -> land
+    where rechnung.art in "RE", "IC"
+    question "Wie viel Umsatz haben wir in diesem Monat mit Kunden aus Polen gemacht?"
+  }
+
+  report wochenbericht "Wochenbericht Vertrieb" {
+    description "Auftragseingang und Umsatz der Woche je Land, für die Vertriebsrunde am Dienstag."
+    system bi
+    measures auftragseingang, umsatz
+    recipients vertriebsleitung, aussendienst
+    trigger schedule "wöchentlich, dienstags"
+  }
+}

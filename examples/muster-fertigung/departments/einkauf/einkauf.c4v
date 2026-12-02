@@ -1,0 +1,65 @@
+department einkauf "Einkauf" {
+  description "Strategischer und operativer Einkauf für beide Werke"
+  partOf geschaeftsfuehrung
+  sites werk_a, werk_b
+
+  role einkaeufer "Einkäufer/in" {
+    count 4
+    uses erp.einkauf, dms, lieferantenbewertung
+  }
+
+  // Shadow IT: known to the department, not (yet) in the catalog.
+  // Expected finding C4V-LOC-001 until IT promotes it or maps it to an existing system.
+  local system lieferantenbewertung "Lieferantenbewertung.xlsx" {
+    description "Jährliche Bewertung nach Qualität, Termintreue und Preis"
+    category spreadsheet
+  }
+
+  // Expected findings C4V-LOC-001 (local) and C4V-IF-002 (manual).
+  local interface erp_bewertung erp -> lieferantenbewertung "Umsätze je Lieferant" {
+    description "Quartalsweiser Export aus dem ERP, manuell in Excel eingefügt"
+    protocol manual
+    format xlsx
+    trigger manual
+    carries lieferant
+  }
+
+  // A process without BPMN: steps run in the written order and need a name.
+  process p2p "Procure-to-Pay" {
+    category core
+    capabilities beschaffung
+
+    step bedarf "Bedarf ermitteln" {
+      system erp.pps
+      reads material
+      role einkaeufer
+    }
+    step bestellen "Bestellung anlegen" {
+      system erp.einkauf
+      reads lieferant, material
+      writes bestellung
+      role einkaeufer
+    }
+    step freigabe "Bestellung freigeben (Unterschrift)" {
+      manual
+      role einkaeufer
+    }
+    step versenden "Bestellung an Lieferanten senden" {
+      system edi
+      reads bestellung
+      via erp_edi_bestellung, edi_lieferant_bestellung
+    }
+    step wareneingang "Wareneingang buchen" {
+      system wms
+      reads bestellung
+      writes wareneingang
+      role logistik.lager
+    }
+    step rechnungspruefung "Rechnung prüfen und buchen" {
+      system erp.fibu
+      reads wareneingang, bestellung
+      writes eingangsrechnung
+      role einkaeufer
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "lib": ["ES2023", "ES2024.String", "DOM"],
+    "types": ["node", "vscode"],
+    "allowJs": true
+  },
+  "include": ["src", "packaging", "test", "vite.config.ts", "vitest.config.ts"]
+}

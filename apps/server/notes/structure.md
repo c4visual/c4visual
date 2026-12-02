@@ -1,0 +1,109 @@
+# Structure
+
+```
+src/
+  main.ts       entry point: config → repository → git ≥ 2.38 → stale ref locks removed →
+                database → migrate on a connection of its own (retried while the database is not
+                reachable yet, db/wait.ts; a database a newer build migrated is refused) → listen
+  app.ts        buildApp(config, deps): the Fastify app without listening (tests use inject)
+  logging.ts    root error serializer: safe SQL error output, public Pino default for ordinary errors
+  load-monitor.ts  LoadMonitor: answers slower than 1 s logged as `slow request` with
+                the event loop's lag, the pool's waits and holders (db/client.ts watches the pool,
+                AsyncLocalStorage per request) and the git processes, also when the client gave up
+                (`aborted`, on the response's close: onResponse does not run then); main.ts
+                passes it to buildApp, tests without it log nothing; scripts/e2e.mjs sums the
+                entries up after every run
+  resolve-hooks.ts  Node resolve hooks for the workspace packages' TS sources (dev, start)
+  config.ts     env parsing (zod), every variable documented in .env.example; configErrorReport
+                (main.ts's refusal: names the compose .env and .env.example, deployment.md,
+                apps/server/.env.example, and customization.md for a C4V_BRAND_* issue)
+  errors.ts     error body { code, message, details? }; ApiProblem (thrown contract errors)
+  auth/         roles, access (the central role and token-scope hook, grantAware), grants
+                (effective roles), permissions (authorizeChange, principalFromAuth),
+                refusal-messages (refusalMessage: the English message per RefusalReason),
+                sessions,
+                cookie (session + OIDC state), local-admin, local-accounts (ADR-0038:
+                Credentials, the one user name and password check; the local_accounts table),
+                password, oidc, oidc-users,
+                public-demo (ADR-0037: the shared visitor, visitorMayCall, RateLimit),
+                login-throttle (createLoginThrottle: the local login's one check at a time and
+                failure limit per address), login-audit (createFailedLoginAudit: failed
+                sign-ins as one audit event a minute),
+                api-tokens (scopes; pruneExpiredApiTokens: 90 days after expiry),
+                token-prune (its schedule: startup and daily), oauth (MCP sign-in, ADR-0034:
+                clients, codes, connections),
+                scope (canWritePaths, delegates to authorizeChange),
+                author (authorOf: the commit author of a write, the session user)
+  model/        model-service (the compiled model of a ref), compare (compareRefModels: the
+                semantic diff of two refs), app-commits (the app_commits table:
+                databaseAppCommits, appWrittenCommits), compile-cache (LRU + table),
+                cache-prune (the table's prune schedule), repository-maintenance (the
+                `git gc --auto` schedule), preview-names (the names of every
+                change preview: uploads, the proposal review, edit previews),
+                compile-pool (worker threads: compiles and plans), compile-worker (+
+                compile-worker-source: from the sources), engine-version, repository (open or
+                create the bare repo), lru, workspace-locale (workspaceLocaleReader: the
+                defaultLocale of c4visual.json on main, read once per commit)
+  upload/       extract (files or zip → checked files), staged-uploads (in memory),
+                uploads (stage, commit, propose)
+  routes/       descriptors.ts (addContractRoute; server-only route table + addRoute), one file
+                per route group: health, auth, oidc, api-tokens, role-mappings,
+                role-assignments, local-accounts, audit, model, uploads, commits, snapshots, compare, edits,
+                proposals, scenarios, mcp, oauth (MCP sign-in), git (smart HTTP), branding, demo,
+                imports, preferences, mail (Administration → "E-Mail", the caller's own address)
+  mcp/          context.ts: the McpContext of a request (authorizeMcp, mcpLocale)
+  git/          validated pushes (ADR-0024): receive (hooks, receive-pack options, the push
+                session), hook-channel (the per-push socket), push-policy (the push rules,
+                judgePush, the proposal rules and the target push option), push-messages (de/en
+                remote lines), git-hook.mjs (the hook script)
+  locale.ts     localeFromAcceptLanguage (MCP tools, git push messages), workspaceLocale
+                (the c4visual.json parser, as the CLI)
+  proposals/    proposal-service (ProposalService: the one writer of proposal/*), store (the
+                proposal tables), comments (the comment table, reviewStateAfterDelete), paths
+                (departments and catalog of changed paths: scopeOf, the stored proposalScope),
+                keyed-lock, review (reviewProposal: merge-tree, diff, delta, merge check;
+                reviewEtag; changesBetween, proposalRenamedKeys), review-cache (ReviewCache,
+                reviewCacheKey: the reviews kept by heads, status and app commits), refresh (checkResolutions, takenBlobs, resolvedFiles,
+                refreshGate, markedPaths, conflictBlobs, conflictTexts; the ref-level core
+                planRefreshMerge, refreshPreviewOf, refreshConflicts; conflictsEtag)
+  write/        the write path of every channel (ADR-0021): gate (writeGate, requireGate),
+                renamed-keys (requireGenuineRenames: a client's renamedKeys),
+                trailers (withTrailers; renamedKeysOf is @c4visual/model's), audit (the recordAudit port, recordAuditSafely),
+                commit-changes (commitChanges: editor and modeler saves), edits (planEdits,
+                previewEdits, commitEdits: the edit operations of forms and the review queue),
+                imports (previewImport, commitImport, proposeImport: the spreadsheet import;
+                previewLocalImport, proposeLocalImport: a department's local tools),
+                maintained-by (the ADR-0026 exception's entries: maintainedByOfPlan,
+                replayMaintainedBy, combineMaintainedBy), scenarios (createScenario,
+                archiveScenario; refreshScenario, previewScenarioRefresh,
+                scenarioConflicts on the refresh core)
+  audit/        the audit log: store (the audit_events table: databaseAudit,
+                listAuditEvents, pruneAuditEvents), prune (scheduleAuditPrune: daily)
+  mirror/       the push mirror (ADR-0031): mirror-service (MirrorService, mirroredAudit)
+  mail/         email notifications (ADR-0036): mail-service (MailService: scan, deliver,
+                status, sendTest), recipients (candidatesOf, recipientOf), texts (renderDigest,
+                renderTestMail), transport (smtpTransport on nodemailer, sanitizeMailError)
+  branding/     logo.ts: logoTypeOf (an SVG or PNG logo by its content)
+  demo/         the demo company: demo-layer (readDemoLayer: the manifest, the example,
+                parsePatch/applyPatch), load-demo (loadDemo, createDemoLoader),
+                public-demo-content (ADR-0037: publicDemoContent, requirePublicDemoContent)
+  web/          spa.ts: the built web app (assets, app shell for deep links);
+                security-headers.ts: CSP, nosniff, Referrer-Policy on every answer (the logo's
+                stricter IMAGE_CONTENT_SECURITY_POLICY kept)
+  db/           schema.ts, client.ts (pool and its timeouts), migrate.ts (the downgrade guard,
+                then drizzle's migrator), wait.ts (waitForDatabase: the first
+                connection with a bounded backoff, ~30 s, only for "not reachable yet" errors),
+                errors.ts (what an error says about the database, by code: transient, unavailable,
+                the startup's plain hint)
+  cli/          hash-password.ts
+  quickstart/   logins-list.ts (the quick start's list of logins, `C4V_QUICKSTART_LOGINS`, read by
+                config.ts), quickstart-logins.ts (creates them as the demo load's last step)
+git-hooks/      pre-receive, post-receive: sh wrappers (LF, mode 755) running git-hook.mjs
+drizzle/        generated migrations (commit them)
+vite.config.ts  the bundles (pnpm build → dist/); vitest.config.ts keeps the tests off its settings
+```
+
+`ai/` contains installation settings, budget accounting, invitations
+and durable session lifecycle/ownership/retention, real trusted draft replay,
+scoped participant metadata and the concrete provider/history coordinator.
+Public streaming and the confirmed submission/recovery live in their own modules.

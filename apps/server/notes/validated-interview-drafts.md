@@ -1,0 +1,80 @@
+# Validated interview drafts
+
+`ai/interview-drafts.ts` provides `InterviewDraftService`, `InterviewDraftActor` and the shared
+`InterviewTurnCursor`. `bindTurn({cursor,actor,locale,signal})` returns the in-process MCP draft
+host. The later provider loop must use `publishHistory({cursor,actor,transcript,providerHistory,signal})`
+for its transcript/provider blocks: it preserves all accepted architecture fields and advances
+`cursor.fence` after guarded publication. The host advances that same cursor after each accepted
+mutation. Do not call the low-level legacy store publication without a login binding from a route
+or provider loop. `actor.loginSessionHash` is required private authentication context, never input
+from a request DTO and never a logged/public field.
+`correct` claims a durable manual turn, `preview` returns the scoped accepted view, and `replan`
+is the real adapter for the existing resume coordinator. `correct` takes
+`CorrectInterviewDraftRequest`'s 1–50 ordinary operations only (`InterviewDraftCorrection`): `writeDepartmentText` reaches the draft only through `bindTurn`'s draft tools, so a
+proposal's free text is never hand-typed text attributed to the AI. Tests seed free text and agent
+drafts with `test/interview-agent-draft.ts`. No provider call or Git commit occurs.
+A failed/unfinished manual request retry is never presented as an accepted mutation.
+
+`ai/interview-draft-plan.ts` replays complete active intent against the accepted base; changed-main
+resume pins one supplied SHA and retains immutable original-base fallback ownership. The bounded
+CompilePool has distinct trusted interview apply/process/diagram requests, with only validated
+`interview.department` forwarded. Ordinary apply signatures/options remain closed. Every worker
+wait is followed by fresh exact-login/role/grant checks (`livePrincipalOf`), then the SQL
+owner/token/generation/revision/turn/lifetime fence protects publication. After those SQL waits,
+publication locks the exact owner login row `FOR SHARE` and checks its expiry, writer lease and
+interview lifetime against a fresh clock; the login lock stays held through the content update.
+Logout committed before that boundary cannot publish a draft/replan or history update. Ordinary
+global role loss retains an otherwise-valid own invitation's roleless authority. This orders the
+actual SQL boundary; it does not claim that a response can be revoked after it was sent.
+The checks after those worker waits read the fence with `probeTurn` (a plain read); the
+publication's own locked read is the boundary. Final scoped preview and generic participant
+disclosure use `readForAuthenticatedParticipant`, the stream's guard `readForDisclosure` (the same
+checks without content):
+current lifetime and exact login are checked after the last SQL lock wait, followed by synchronous
+projection. No asynchronous principal refresh may follow that read and reopen its lifetime window.
+
+Only server-produced generated segments are replaceable: private JSONB bindings identify the
+process/path/start/count and canonical operation hash. A drawn segment (the host's
+`drawProcessDiagram` behind `draw_process_diagram`) is the second binding form: the real
+`planInterviewProcessDiagram` derives the diagram of a DSL-only own process from the complete
+current intent, and its `setProcessBpmn` plus `setLanePerformer` operations are appended with the
+generated BPMN, so later operations and replays keep the diagram, its coverage and its process
+summary under the same checks. Its step links stay in the earlier DSL operations. A process with
+a binding cannot be drawn again; `draft_process` for a drawn process refuses atomically (`id_taken`,
+its `addProcess` is earlier intent). Refinement verifies the old binding,
+regenerates from its original-base prefix, replaces that segment and reindexes later segments.
+Every unrelated/later manual operation and raw fallback text stays in active history. Superseded
+server-generated segments are replaced active intent, not an append-only audit log. An incompatible
+later operation refuses refinement atomically. Overlay file existence is never ownership proof.
+
+Final checks cover every planned/extra path, configured FileChanges limits, the existing no-new-
+errors gate and full referenced generated BPMN coverage. Expert roles do not expand a department
+interview. Only genuine own-department `setMaintainedBy` plans may change catalog files. The actual
+compiled model supplies preview facts; catalog output is key/kind/name only. A `performer` may name
+another department's existing, non-local role read-only (never a target, ADR-0017 update
+2026-11-11); the preview's `catalog` then also lists that role's key/kind/name, and only for
+roles an own step or lane names. `previousNames` lists the base names of own elements the draft
+renames, for the confirmation's "heißt jetzt"; a stored intent without the field replays
+without it, like `findings`. Process approximation
+points are recomputed from actual accepted DSL links; only previous process-owned points are
+retired, preserving unexamined general points. Optional draft JSON keeps pre-draft sessions valid
+without a new SQL column/migration. Private bindings/provider history never enter public responses.
+
+REST classifies an otherwise-valid forbidden fallback as 422 `invalid_edit` by strict replacement
+validation; malformed payloads/unknown flags remain 400. The ordinary HTTP MCP endpoint recognizes
+only an exact strict `write_department_text` request and returns the standard MCP `isError:true`
+`invalid_edit` result after SDK transport validation. It does not invent a per-tool HTTP 422,
+register an interview tool, widen file-based `propose_change` or inspect DSL text heuristically.
+All ordinary tool inventories remain unchanged. Provider journaling/resume, confirmation and
+submit/recovery live elsewhere; this host does not claim those guarantees.
+
+`test/interview-draft-auth-postgres.test.ts` is an opt-in real PostgreSQL control using an owned
+random database, independent production pools and an observer-confirmed SQL lock wait. Pre-fix
+controls reproduced publication after logout, accepted moved-main replan after logout and private
+preview disclosure after logout; the active-invitation/global-role-loss control passed. The guarded
+seven-case suite then passed on PostgreSQL 17.9 at c6c901a4, separately archived from the REDs with
+source hashes and owned-container cleanup. Independent-backend and observed-Lock assertions passed;
+the pass reporter omitted console IDs, so no IDs are inferred for that run. The suite also checks
+fresh lease/lifetime after the exact login wait and guarded provider-history publication.
+No provider or external credential is
+used, and only the explicitly supplied disposable `C4V_TEST_DATABASE_URL` server is accessed.

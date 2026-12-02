@@ -1,0 +1,338 @@
+import type { Audience } from "@c4visual/api-contract";
+import {
+  ClipboardCheckIcon,
+  CodeIcon,
+  DatabaseIcon,
+  FileCodeIcon,
+  GaugeIcon,
+  HouseIcon,
+  LayersIcon,
+  LayoutGridIcon,
+  ListChecksIcon,
+  type LucideIcon,
+  NetworkIcon,
+  Table2Icon,
+  WorkflowIcon,
+} from "lucide-react";
+
+/**
+ * The sidebar entries of the approved designs (docs/design/README.md), in sidebar and
+ * command-palette order: the four first-release views (docs/product/views.md) plus "Mein Bereich"
+ * (the KeyUser design), "Kennzahlen" and "Architektur" (the Expert design's catalog
+ * and the element pages).
+ * `section` is the route-id prefix that marks the entry active (a process, a master-data object,
+ * an element).
+ */
+export const VIEWS = [
+  {
+    id: "landscape",
+    to: "/r/$ref/landscape",
+    section: "/r/$ref/landscape",
+    label: "nav.landscape",
+    title: "shell.pages.landscape",
+    hint: "shell.palette.viewHints.landscape",
+    icon: LayersIcon,
+  },
+  {
+    id: "myArea",
+    to: "/r/$ref/my-area",
+    section: "/r/$ref/my-area",
+    label: "nav.myArea",
+    title: "shell.pages.myArea",
+    hint: "shell.palette.viewHints.myArea",
+    icon: HouseIcon,
+  },
+  {
+    id: "processes",
+    to: "/r/$ref/process",
+    section: "/r/$ref/process/",
+    label: "nav.processes",
+    title: "shell.pages.processJourney",
+    hint: "shell.palette.viewHints.processes",
+    icon: WorkflowIcon,
+  },
+  {
+    id: "masterData",
+    to: "/r/$ref/masterdata/data-ownership",
+    section: "/r/$ref/masterdata/",
+    label: "nav.masterData",
+    title: "shell.pages.masterDataMatrix",
+    hint: "shell.palette.viewHints.masterData",
+    icon: DatabaseIcon,
+  },
+  {
+    // After Stammdaten, the KPI catalogue and its tab "Berichte".
+    id: "kpis",
+    to: "/r/$ref/kpis",
+    section: "/r/$ref/kpis",
+    label: "nav.kpis",
+    title: "explore.kpis.measures.title",
+    hint: "shell.palette.viewHints.kpis",
+    icon: GaugeIcon,
+  },
+  {
+    id: "capabilities",
+    to: "/r/$ref/capabilities",
+    section: "/r/$ref/capabilities",
+    label: "nav.capabilities",
+    title: "shell.pages.capabilities",
+    hint: "shell.palette.viewHints.capabilities",
+    icon: LayoutGridIcon,
+  },
+  {
+    id: "architecture",
+    to: "/r/$ref/e",
+    section: "/r/$ref/e/",
+    label: "nav.architecture",
+    title: "shell.pages.catalog",
+    hint: "shell.palette.viewHints.architecture",
+    icon: CodeIcon,
+  },
+] as const satisfies readonly {
+  readonly id: string;
+  readonly to: string;
+  readonly section: string;
+  readonly label: string;
+  readonly title: string;
+  readonly hint: string;
+  readonly icon: LucideIcon;
+}[];
+
+export type ViewEntry = (typeof VIEWS)[number];
+
+/** The id of "Architektur", the entry the palette lists the two tables after. */
+export const ARCHITECTURE_ENTRY_ID = "architecture" satisfies ViewEntry["id"];
+
+/**
+ * The tables of "Architektur": tabs of that page, so the sidebar has no entry for them,
+ * but the command palette lists them after the Architektur entry, each only in its `audiences`
+ * („Datenquellen“, in Expert mode: physical names).
+ */
+export const ARCHITECTURE_TABLES = [
+  {
+    id: "interfaces",
+    to: "/r/$ref/e/interfaces",
+    title: "explore.interfaces.title",
+    hint: "shell.palette.viewHints.interfaces",
+    icon: Table2Icon,
+    audiences: ["management", "keyuser", "expert"],
+  },
+  {
+    id: "dataSources",
+    to: "/r/$ref/e/data-sources",
+    title: "explore.dataSources.title",
+    hint: "shell.palette.viewHints.dataSources",
+    icon: Table2Icon,
+    audiences: ["expert"],
+  },
+  {
+    id: "processMatrix",
+    to: "/r/$ref/e/process-matrix",
+    title: "explore.processMatrix.title",
+    hint: "shell.palette.viewHints.processMatrix",
+    icon: Table2Icon,
+    audiences: ["management", "keyuser", "expert"],
+  },
+] as const satisfies readonly {
+  readonly id: string;
+  readonly to: string;
+  readonly title: string;
+  readonly hint: string;
+  readonly icon: LucideIcon;
+  readonly audiences: readonly Audience[];
+}[];
+
+/** The id of "Stammdaten", the entry the palette lists its tab "Bewegungsdaten" after. */
+export const MASTER_DATA_ENTRY_ID = "masterData" satisfies ViewEntry["id"];
+
+/**
+ * The tabs of "Stammdaten" after its first (Datenhoheit, the entry itself): the sidebar has no
+ * entry for them, the command palette lists them after the Stammdaten entry, each only in its
+ * `audiences` (Bewegungsdaten and Datenmodell, in KeyUser and Expert mode).
+ */
+export const MASTER_DATA_TABS = [
+  {
+    id: "transactions",
+    to: "/r/$ref/masterdata/transaction-data",
+    title: "explore.transactions.title",
+    hint: "shell.palette.viewHints.transactions",
+    icon: Table2Icon,
+    audiences: ["keyuser", "expert"],
+  },
+  {
+    id: "dataModel",
+    to: "/r/$ref/masterdata/data-model",
+    title: "explore.dataModel.title",
+    hint: "shell.palette.viewHints.dataModel",
+    icon: NetworkIcon,
+    audiences: ["keyuser", "expert"],
+  },
+  {
+    // The bus matrix beside the diagram.
+    id: "busMatrix",
+    to: "/r/$ref/masterdata/data-model",
+    search: { view: "busMatrix" },
+    title: "explore.dataModel.busMatrix",
+    hint: "shell.palette.viewHints.busMatrix",
+    icon: Table2Icon,
+    audiences: ["keyuser", "expert"],
+  },
+] as const satisfies readonly {
+  readonly id: string;
+  readonly to: string;
+  readonly search?: { readonly view: "busMatrix" };
+  readonly title: string;
+  readonly hint: string;
+  readonly icon: LucideIcon;
+  readonly audiences: readonly Audience[];
+}[];
+
+/** The id of "Kennzahlen", the entry the palette lists its tab "Berichte" after. */
+export const KPIS_ENTRY_ID = "kpis" satisfies ViewEntry["id"];
+
+/**
+ * The tabs of "Kennzahlen" after its first (the catalogue, the entry itself): the
+ * sidebar has no entry for them, but the command palette lists them after the Kennzahlen entry.
+ */
+export const KPI_TABS = [
+  {
+    id: "reports",
+    to: "/r/$ref/kpis/reports",
+    title: "explore.kpis.reports.title",
+    hint: "shell.palette.viewHints.reports",
+    icon: Table2Icon,
+  },
+] as const satisfies readonly {
+  readonly id: string;
+  readonly to: string;
+  readonly title: string;
+  readonly hint: string;
+  readonly icon: LucideIcon;
+}[];
+
+/**
+ * The Expert DSL editor (`features/editor`, Editor designs): after Architektur, in Expert mode only
+ * (`audience`). Every role may open it there; it is read-only except for experts and admins.
+ */
+export const EDITOR_PAGES = [
+  {
+    id: "editor",
+    to: "/r/$ref/editor",
+    section: "/r/$ref/editor",
+    label: "editor.nav",
+    title: "editor.palette.open",
+    hint: "editor.palette.hint",
+    icon: FileCodeIcon,
+    audience: "expert",
+  },
+] as const satisfies readonly {
+  readonly id: string;
+  readonly to: string;
+  readonly section: string;
+  readonly label: string;
+  readonly title: string;
+  readonly hint: string;
+  readonly icon: LucideIcon;
+  readonly audience: Audience;
+}[];
+
+/**
+ * Pages after the views: the diagnostics list of the ref (`features/diagnostics`), then
+ * "Prüfung" (`features/proposals`, the Review design), last, for every role.
+ */
+export const REVIEW_PAGES = [
+  {
+    id: "diagnostics",
+    to: "/r/$ref/diagnostics",
+    section: "/r/$ref/diagnostics",
+    label: "review.nav",
+    title: "review.diagnostics.title",
+    hint: "review.palette.diagnosticsHint",
+    icon: ListChecksIcon,
+  },
+  {
+    id: "review",
+    to: "/r/$ref/review",
+    section: "/r/$ref/review",
+    label: "proposals.nav",
+    title: "proposals.page.title",
+    hint: "proposals.palette.hint",
+    icon: ClipboardCheckIcon,
+  },
+] as const satisfies readonly {
+  readonly id: string;
+  readonly to: string;
+  readonly section: string;
+  readonly label: string;
+  readonly title: string;
+  readonly hint: string;
+  readonly icon: LucideIcon;
+}[];
+
+/** The id of "Diagnosen", the entry the palette lists the diagnostic search aliases after. */
+export const DIAGNOSTICS_ENTRY_ID = REVIEW_PAGES[0].id;
+
+/** The id of "Prüfung", the entry with the count badge of the viewer's proposal activity. */
+export const REVIEW_ENTRY_ID = REVIEW_PAGES[1].id;
+
+/** Sidebar and command-palette pages in order: the views, the editor, then the review pages. */
+export const NAV_ENTRIES = [...VIEWS, ...EDITOR_PAGES, ...REVIEW_PAGES] as const;
+
+export type NavEntry = (typeof NAV_ENTRIES)[number];
+
+/** The entries shown in an audience mode: an entry with an `audience` only in that mode. */
+export function navEntriesFor(audience: Audience): NavEntry[] {
+  return NAV_ENTRIES.filter((entry) => !("audience" in entry) || entry.audience === audience);
+}
+
+/** The process editor's route id (ProcessEdit designs); "Prozesse" stays the active entry. */
+export const PROCESS_EDIT_SECTION = "/r/$ref/process/$id_/edit";
+
+/**
+ * Pages with the 24px page padding of the Editor and ProcessEdit designs. The sidebar's
+ * width is the user's setting on every page, these included.
+ */
+export const EDITOR_PADDING_SECTIONS: readonly string[] = [
+  EDITOR_PAGES[0].section,
+  PROCESS_EDIT_SECTION,
+];
+
+/**
+ * The matrix pages that fill the window: the Datenhoheitsmatrix, the Busmatrix and
+ * „Prozesse × Systeme“. The page itself never scrolls; its matrix scrolls in the room under the
+ * header and the tabs. Route ids, matched exactly: the Stammdaten object view under
+ * `/r/$ref/masterdata/$id` scrolls as before.
+ */
+export const FILL_WINDOW_SECTIONS: readonly string[] = [
+  "/r/$ref/masterdata/data-ownership",
+  "/r/$ref/masterdata/data-model",
+  "/r/$ref/e/process-matrix",
+];
+
+/**
+ * Whether a matched route fills the window: a route of `FILL_WINDOW_SECTIONS`, the Datenmodell tab
+ * only with its Busmatrix (`?view=busMatrix`): its diagram, the default, is a canvas
+ * on the scrolling page, as every diagram.
+ */
+export function fillsWindow(match: {
+  readonly routeId: string;
+  readonly search: unknown;
+}): boolean {
+  if (!FILL_WINDOW_SECTIONS.includes(match.routeId)) return false;
+  if (match.routeId !== "/r/$ref/masterdata/data-model") return true;
+  const search = match.search as { readonly view?: unknown } | undefined;
+  return search?.view === "busMatrix";
+}
+
+/**
+ * Whether a matched route is the editor in full screen (`/r/$ref/editor?full=1`):
+ * the shell draws no sidebar and no top bar, and the page fills the window.
+ */
+export function isFullScreen(match: {
+  readonly routeId: string;
+  readonly search: unknown;
+}): boolean {
+  if (match.routeId !== EDITOR_PAGES[0].section) return false;
+  const search = match.search as { readonly full?: unknown } | undefined;
+  return search?.full === 1;
+}

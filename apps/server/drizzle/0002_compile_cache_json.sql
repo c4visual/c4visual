@@ -1,0 +1,1 @@
+ALTER TABLE "compiled_models" ALTER COLUMN "result" SET DATA TYPE json;

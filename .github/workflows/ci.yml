@@ -1,0 +1,486 @@
+name: CI
+
+# One run per commit: pull requests (story branches, Dependabot) and `main` after a merge. A
+# push to a branch without a PR starts nothing; "Run workflow" (workflow_dispatch) runs CI on any
+# branch by hand. Owner-created v tags also run the full checks. A draft pull request runs
+# nothing: every job is skipped until the PR is marked ready for review (ready_for_review), so a
+# story's work in progress and its review round cost no runner time (2026-11-15).
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# The repository variable CI_RUNNER picks the runners (ADR-0020 update 2026-12-01): with
+# `self-hosted` (the private repository), every Linux job runs on the self-hosted runners of
+# .github/runner (docs/process/ci-runner.md): containers on the maintainer's machine, each with its
+# own Docker daemon and with caches that persist between jobs (pnpm store, Node, Playwright's
+# browser, Docker layers). Without it (the public repository, forks), on GitHub's `ubuntu-latest`,
+# and the job `windows` checks the generated code on `windows-latest`. scripts/ci.test.mjs
+# checks the triggers, the runners and the steps below. The jobs that build images (docker, e2e)
+# end by trimming their daemon's build cache to 15 GB (docs/process/ci-runner.md "Disk
+# space"). The job `dco` checks the sign-off of every commit of a pull request to the public
+# repository (CONTRIBUTING.md, "Sign off your commits").
+#
+# What a run checks (docs/process/ci-runner.md): `main` and manual runs check everything. A
+# pull request checks what its changes can break; scripts/ci-scope.mjs decides (`full`, `affected`
+# or `docs`). Its checkout is GitHub's merge commit; two commits deep, it has the PR's base too.
+# Every test job computes the scope itself in its first step, so no job waits for another one: on
+# a docs-only PR, server, docker and e2e end green after that step, and the PR stays mergeable.
+jobs:
+  verify:
+    name: Lint, typecheck, test, licenses
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ${{ vars.CI_RUNNER == 'self-hosted' && fromJSON('["self-hosted", "c4visual"]') || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    env:
+      COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      - name: Scope
+        id: scope
+        run: node scripts/ci-scope.mjs "$GITHUB_EVENT_NAME" | tee -a "$GITHUB_OUTPUT"
+
+      - name: Enable corepack (pnpm version from package.json)
+        run: corepack enable
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      # Generated code (e.g. packages/dsl/src/generated) is committed and must match its sources.
+      # The intent-to-add makes new, uncommitted generated files show up in the diff too.
+      - name: Generated code is up to date
+        run: |
+          pnpm generate
+          git add --intent-to-add .
+          git diff --exit-code
+
+      - name: Lint
+        run: pnpm lint
+
+      # Scope `full` (and whenever the scope is missing): what `pnpm typecheck` and `pnpm test` run
+      # locally, except the server's tests, which have the job `server`. The test steps are
+      # capped at one runner's share of the machine (docs/process/ci-runner.md): four runners
+      # share its 32 threads, so at most 2 packages at a time with at most 4 Vitest workers each.
+      - name: Typecheck
+        if: steps.scope.outputs.scope != 'affected' && steps.scope.outputs.scope != 'docs'
+        run: pnpm typecheck
+
+      - name: Test
+        if: steps.scope.outputs.scope != 'affected' && steps.scope.outputs.scope != 'docs'
+        run: pnpm turbo run test --concurrency=2 --filter=!@c4visual/server -- --maxWorkers=4
+
+      # Scope `affected`: the packages the PR changes and their dependents, against its base. Lint is
+      # `biome check .` at the root (no package has a lint task), so it runs in its own step above.
+      - name: Typecheck the affected packages
+        if: steps.scope.outputs.scope == 'affected'
+        env:
+          TURBO_SCM_BASE: ${{ steps.scope.outputs.base }}
+        run: pnpm turbo run typecheck --affected
+
+      - name: Test the affected packages
+        if: steps.scope.outputs.scope == 'affected'
+        env:
+          TURBO_SCM_BASE: ${{ steps.scope.outputs.base }}
+        run: pnpm turbo run test --affected --concurrency=2 --filter=!@c4visual/server -- --maxWorkers=4
+
+      # Scope `affected` with a filter: the packages whose own turbo.json names a changed file
+      # outside them (the language specification and the glossary for i18n ...), which
+      # `--affected` misses. A package the step above tested already comes from turbo's cache.
+      - name: Test the packages that read a changed file outside them
+        if: steps.scope.outputs.scope == 'affected' && steps.scope.outputs.filter != ''
+        env:
+          FILTER: ${{ steps.scope.outputs.filter }}
+        run: pnpm turbo run test $FILTER --concurrency=2 --filter=!@c4visual/server -- --maxWorkers=4
+
+      # Every scope: the tests in scripts/ (they pin docs and configs), the rest of `pnpm test`.
+      - name: Test scripts
+        run: pnpm exec vitest run --dir scripts --maxWorkers=4
+
+      # Every scope: the documentation site (apps/docs) builds from docs/, and VitePress fails the
+      # build on a link to a page that does not exist. The Docker image and the Pages workflow
+      # (docs.yml) build the same site.
+      - name: Build the documentation site
+        run: pnpm --filter c4visual-docs build
+
+      - name: License check (ADR-0014)
+        run: pnpm check-licenses
+
+      # The VS Code extension for Experts: on `main` only (the push after a
+      # merge, or "Run workflow" on main), after every check above passed, apps/vscode builds its
+      # .vsix, kept for 7 days as the artifact `c4visual-vscode`. Installing it:
+      # docs/model/expert-tools.md#3-vs-code. No Marketplace or Open VSX. The separate
+      # release.yml builds and attaches the tag's package after its publication gates pass;
+      # manual release runs only rehearse and never publish.
+      - name: Build the VS Code extension
+        if: github.ref == 'refs/heads/main'
+        run: pnpm --filter c4visual-vscode build
+
+      - name: Upload the VS Code extension
+        if: github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v7
+        with:
+          name: c4visual-vscode
+          path: apps/vscode/dist/*.vsix
+          if-no-files-found: error
+          retention-days: 7
+
+      # The command line the same way: on `main`, after every check above passed, apps/cli
+      # builds dist/c4visual.mjs with its notices and npm inventory, and the run keeps the three
+      # files for 7 days as the artifact `c4visual-cli`. Using it in a pipeline:
+      # docs/model/expert-tools.md#4-the-command-line-in-ci. No npm package; release.yml builds
+      # the same files for a release.
+      - name: Build the command line
+        if: github.ref == 'refs/heads/main'
+        run: pnpm --filter @c4visual/cli build
+
+      - name: Upload the command line
+        if: github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v7
+        with:
+          name: c4visual-cli
+          path: |
+            apps/cli/dist/c4visual.mjs
+            apps/cli/dist/THIRD-PARTY-NOTICES.txt
+            apps/cli/dist/c4visual-cli.cdx.json
+          if-no-files-found: error
+          retention-days: 7
+
+  # The server's tests in a job of their own: the longest package test, which also starts
+  # last in `verify` (@c4visual/server#test sits deepest in the task graph). At most 8 Vitest
+  # workers, the limit of apps/server/vitest.config.ts and one runner's share of the
+  # machine. The server's typecheck stays in `verify`. On the self-hosted runners the job costs no
+  # paid minutes (ADR-0020), only runner capacity: one run now occupies all four runners.
+  server:
+    name: Server tests
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ${{ vars.CI_RUNNER == 'self-hosted' && fromJSON('["self-hosted", "c4visual"]') || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    env:
+      COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+      # The real-PostgreSQL server tests (apps/server/test/*-postgres.test.ts and the last case of
+      # bundle.test.ts) run against the service below instead of being skipped. Each test
+      # file creates and drops a database of its own there.
+      C4V_TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres
+    # A disposable PostgreSQL 17 (the version of compose.yaml) in the runner's own Docker daemon,
+    # published on 127.0.0.1 of the network namespace the runner shares with it. The runner starts
+    # it before the first step, waits until it is healthy and removes it after the job. Its data
+    # directory is a tmpfs: nothing outlives the job.
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 127.0.0.1:5432:5432
+        options: >-
+          --tmpfs /var/lib/postgresql/data
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      # A docs-only pull request skips the steps below; the job then reports success.
+      - name: Scope
+        id: scope
+        run: node scripts/ci-scope.mjs "$GITHUB_EVENT_NAME" | tee -a "$GITHUB_OUTPUT"
+
+      - name: Enable corepack (pnpm version from package.json)
+        if: steps.scope.outputs.scope != 'docs'
+        run: corepack enable
+
+      - name: Install
+        if: steps.scope.outputs.scope != 'docs'
+        run: pnpm install --frozen-lockfile
+
+      - name: Test the server
+        if: steps.scope.outputs.scope != 'affected' && steps.scope.outputs.scope != 'docs'
+        run: pnpm turbo run test --filter=@c4visual/server -- --maxWorkers=8
+
+      # Scope `affected`: only when the PR changes the server or a package it depends on; otherwise
+      # turbo finds no task to run and the step ends green. When the PR changes a file outside the
+      # server that the server's turbo.json names (the spec, docs/model/import.md ...), the
+      # scope's filter selects the server, and the next step tests it instead of this one.
+      - name: Test the server if the pull request affects it
+        if: steps.scope.outputs.scope == 'affected' && !contains(steps.scope.outputs.filter, '--filter=@c4visual/server')
+        env:
+          TURBO_SCM_BASE: ${{ steps.scope.outputs.base }}
+        run: pnpm turbo run test --affected --filter=@c4visual/server -- --maxWorkers=8
+
+      - name: Test the server if the pull request changes a file its tests read
+        if: steps.scope.outputs.scope == 'affected' && contains(steps.scope.outputs.filter, '--filter=@c4visual/server')
+        run: pnpm turbo run test --filter=@c4visual/server -- --maxWorkers=8
+
+  # The deployment (ADR-0001): builds the image from the Dockerfile (the runner's Docker daemon
+  # keeps the layer cache), starts compose.yaml and checks health, the web app, login, upload, MCP,
+  # the container, a git clone, push and fetch with an API token, and backup/restore. Needs git but
+  # no pnpm on the runner.
+  docker:
+    name: Docker image and compose smoke test
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ${{ vars.CI_RUNNER == 'self-hosted' && fromJSON('["self-hosted", "c4visual"]') || 'ubuntu-latest' }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      # A docs-only pull request skips the steps below; the job then reports success.
+      - name: Scope
+        id: scope
+        run: node scripts/ci-scope.mjs "$GITHUB_EVENT_NAME" | tee -a "$GITHUB_OUTPUT"
+
+      - name: Build the image and smoke-test compose.yaml
+        if: steps.scope.outputs.scope != 'docs'
+        run: node scripts/docker-smoke.mjs
+
+      # The dbt export of the demo company parses in a real dbt project beside the project's own
+      # YAML, deprecations as errors: the CI-only image of .github/dbt (ADR-0016,
+      # update 2026-11-30), telemetry off and no network in the container; the image is removed
+      # after the parse.
+      - name: Parse the dbt fixture project
+        if: steps.scope.outputs.scope != 'docs'
+        run: node scripts/dbt-parse.mjs
+
+      # The daemon's layer cache makes the next build fast, and nothing else of a run stays: the
+      # script removes its stack, volumes and image, passed or failed. Each build adds layers,
+      # so the cache is cut back to 15 GB here, least recently used first: the size of the
+      # daemon's own garbage collection (.github/runner/compose.yaml). Also after a failed or
+      # cancelled run; a failure here never fails the job.
+      - name: Trim the Docker build cache
+        if: always() && steps.scope.outputs.scope != 'docs'
+        continue-on-error: true
+        run: docker builder prune --force --reserved-space 15GB
+
+  # The core journeys end to end (docs/product/roadmap.md): builds the image, starts compose.yaml
+  # with empty volumes, runs the Playwright suite of apps/web (e2e/) against it and tears the stack
+  # down (scripts/e2e.mjs). The HTML report (with traces of failed tests) is kept on failure.
+  e2e:
+    name: E2E (Playwright against compose)
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ${{ vars.CI_RUNNER == 'self-hosted' && fromJSON('["self-hosted", "c4visual"]') || 'ubuntu-latest' }}
+    timeout-minutes: 25
+    env:
+      COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      # A docs-only pull request skips the steps below; the job then reports success.
+      - name: Scope
+        id: scope
+        run: node scripts/ci-scope.mjs "$GITHUB_EVENT_NAME" | tee -a "$GITHUB_OUTPUT"
+
+      - name: Enable corepack (pnpm version from package.json)
+        if: steps.scope.outputs.scope != 'docs'
+        run: corepack enable
+
+      - name: Install
+        if: steps.scope.outputs.scope != 'docs'
+        run: pnpm install --frozen-lockfile
+
+      # Chromium's system packages are part of the self-hosted runner image
+      # (.github/runner/Dockerfile), and the browser stays in the runner's cache volume: after the
+      # first run this downloads nothing. A GitHub-hosted runner installs the packages first.
+      - name: Install Chromium's system packages on a GitHub-hosted runner
+        if: vars.CI_RUNNER != 'self-hosted' && steps.scope.outputs.scope != 'docs'
+        run: pnpm --filter @c4visual/web exec playwright install-deps chromium
+
+      - name: Install Chromium for Playwright
+        if: steps.scope.outputs.scope != 'docs'
+        run: pnpm --filter @c4visual/web exec playwright install chromium
+
+      # --keep-image: the steps below start their stacks from this build (--no-build); the last
+      # step of the job removes the image.
+      - name: Build the image, start compose.yaml, run the suite, tear down
+        id: browser
+        if: steps.scope.outputs.scope != 'docs'
+        run: pnpm e2e --keep-image
+
+      # The PNGs the suite's specs write for review (TestInfo.outputPath), in one artifact, when the
+      # suite failed; none is required, and the sign-in states in .auth stay out. A green
+      # run keeps none: artifacts count against the account's Actions storage
+      # (docs/process/ci-runner.md, "Artifacts"). A failed run's full report is the step at the end.
+      - name: Upload the review screenshots
+        if: failure() && steps.browser.outcome == 'failure'
+        uses: actions/upload-artifact@v7
+        with:
+          name: review-screenshots
+          path: |
+            apps/web/test-results/**/*.png
+            !apps/web/test-results/.auth/**
+          if-no-files-found: ignore
+          retention-days: 5
+
+      - name: Prove the real interview lifecycle with the isolated local SDK provider
+        if: steps.scope.outputs.scope != 'docs'
+        run: node scripts/e2e.mjs --interview-mock --no-build --project c4visual-e2e-interview --image c4visual:e2e --port 4344 -- --project interview
+
+      # "Beispielunternehmen laden" needs a repository without refs: a fresh stack of its
+      # own, from the image the suite built. Then the user guides' screenshots of the demo company,
+      # compared with docs/img/ (project `guides`).
+      - name: Load the demo company into an empty install, then check the guides' screenshots
+        id: guides
+        if: steps.scope.outputs.scope != 'docs'
+        run: node scripts/e2e.mjs --demo --no-build --project c4visual-e2e-demo --image c4visual:e2e --port 4348 -- --project guides
+
+      # Capture the named guide images (and the README's) when the guides' step failed. A
+      # passing step's images equal the committed files (compared pixel for pixel), so a
+      # green run keeps none.
+      - name: Upload the guide screenshots
+        if: failure() && steps.guides.outcome == 'failure'
+        uses: actions/upload-artifact@v7
+        with:
+          name: guide-screenshots
+          path: |
+            apps/web/test-results/guides-*/landscape-de-actual.png
+            apps/web/test-results/guides-*/landscape-en-actual.png
+            apps/web/test-results/guides-*/process-journey-de-actual.png
+            apps/web/test-results/guides-*/process-journey-en-actual.png
+            apps/web/test-results/guides-*/master-data-matrix-de-actual.png
+            apps/web/test-results/guides-*/master-data-matrix-en-actual.png
+            apps/web/test-results/guides-*/capability-map-de-actual.png
+            apps/web/test-results/guides-*/capability-map-en-actual.png
+            apps/web/test-results/guides-*/data-model-de-actual.png
+            apps/web/test-results/guides-*/data-model-en-actual.png
+            apps/web/test-results/guides-*/compare-snapshot-de-actual.png
+            apps/web/test-results/guides-*/compare-snapshot-en-actual.png
+            apps/web/test-results/guides-*/data-sources-de-actual.png
+            apps/web/test-results/guides-*/data-sources-en-actual.png
+            apps/web/test-results/guides-*/lineage-de-actual.png
+            apps/web/test-results/guides-*/lineage-en-actual.png
+            apps/web/test-results/guides-*/system-dependents-de-actual.png
+            apps/web/test-results/guides-*/system-dependents-en-actual.png
+            apps/web/test-results/guides-*/readme-hero-actual.png
+            apps/web/test-results/guides-*/readme-system-context-actual.png
+            apps/web/test-results/guides-*/readme-master-data-matrix-actual.png
+            apps/web/test-results/guides-*/readme-editor-dark-actual.png
+            apps/web/test-results/guides-*/readme-my-area-form-actual.png
+            apps/web/test-results/guides-*/readme-proposal-review-actual.png
+          if-no-files-found: error
+          retention-days: 5
+
+      # The public read-only demo (ADR-0037) refuses OIDC: a stack of its own without the
+      # mock IdP, from the image the suite built. The admin loads the demo company, then an
+      # anonymous visitor reads it and is refused every write.
+      - name: Open the public read-only demo as an anonymous visitor
+        if: steps.scope.outputs.scope != 'docs'
+        run: node scripts/e2e.mjs --public-demo --no-build --project c4visual-e2e-public-demo --image c4visual:e2e --port 4352 -- --project public-demo
+
+      - name: Upload the Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          # test-results holds each failed screenshot's `-actual.png` under its own name.
+          path: |
+            apps/web/playwright-report
+            apps/web/test-results
+          retention-days: 5
+
+      # Nothing of the run stays but the layer cache, cut back to 15 GB as in the job docker:
+      # the image the steps above shared goes here, each step removed its own stack,
+      # volumes and mock images. Also after a failed or cancelled run; a failure here never fails
+      # the job.
+      - name: Remove the image and trim the Docker build cache
+        if: always() && steps.scope.outputs.scope != 'docs'
+        continue-on-error: true
+        run: docker image rm --force c4visual:e2e && docker builder prune --force --reserved-space 15GB
+
+  # Windows, where the main development machine runs: Langium writes CRLF there, so a
+  # generator that forgets `normalize-eol` leaves the committed generated code dirty, which
+  # ubuntu-latest never sees. Lean: install, generate, the generated-code check and the tests in
+  # scripts/ (they pin docs and configs and must pass on Windows too). Only on GitHub's hosted
+  # runners: the self-hosted runners are Linux containers.
+  windows:
+    name: Generated code and script tests on Windows
+    if: vars.CI_RUNNER != 'self-hosted' && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      - name: Enable corepack (pnpm version from package.json)
+        run: corepack enable
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      # As in verify, and the working tree must be clean afterwards: no file changed, none added.
+      - name: Generated code is up to date
+        run: |
+          pnpm generate
+          git add --intent-to-add .
+          git diff --exit-code
+          status=$(git status --porcelain)
+          echo "$status"
+          test -z "$status"
+
+      - name: Test scripts
+        run: pnpm exec vitest run --dir scripts --maxWorkers=4
+
+  # The Developer Certificate of Origin (CONTRIBUTING.md, "Sign off your commits"): every commit a
+  # pull request adds carries a `Signed-off-by:` line of its author (scripts/dco.mjs). Only on the
+  # public repository: the private repository's history is not published.
+  dco:
+    name: Developer Certificate of Origin sign-off
+    if: github.event_name == 'pull_request' && !github.event.pull_request.draft && github.repository == 'c4visual/c4visual'
+    runs-on: ${{ vars.CI_RUNNER == 'self-hosted' && fromJSON('["self-hosted", "c4visual"]') || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    steps:
+      # The whole history: the pull request's commits from its base to its head.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      # The checkout is GitHub's merge commit of the pull request: its first parent is the base tip
+      # it was merged on, its second the pull request's head. That range holds exactly the
+      # pull request's commits, also when the base moved after the event's payload was written.
+      - name: Every commit is signed off by its author
+        run: node scripts/dco.mjs HEAD^1 HEAD^2

@@ -1,0 +1,35 @@
+// Company, legal entities and sites.
+// Departments declare themselves in departments/<id>/ and form a hierarchy with partOf.
+
+company muster "Muster Antriebstechnik GmbH" {
+  description """
+    Getriebe, Getriebemotoren und Servoantriebe in Baureihen: nach Auftrag konfiguriert, in
+    Serienlosen gefertigt, mit Kanban für Standardteile und einem eigenen Ersatzteilgeschäft.
+    Rund 600 Mitarbeitende im Stammwerk und im Montagewerk.
+    """
+
+  // `code` is the company code the ERP stores on each invoice (BUKRS) and the DWH's company
+  // dimension is keyed by (spec 1.2); a site's `code` is its plant code (WERK in the ERP, the key
+  // of the DWH's plant dimension).
+  legalEntity ma_gmbh "Muster Antriebstechnik GmbH" {
+    properties { code "0100" }
+  }
+  legalEntity ma_sro "Muster Antriebstechnik s.r.o." {
+    description "Montagegesellschaft im Ausland: Endmontage, Prüfstand und regionaler Versand"
+    properties { code "0300" }
+  }
+
+  site stammwerk "Stammwerk" {
+    description "Hauptsitz: Vertrieb, Entwicklung, Verzahnung und Teilefertigung, Zentrallager und Versand"
+    city "Beispielstadt"
+    legalEntity ma_gmbh
+    properties { code "1000" }
+  }
+
+  site montagewerk "Montagewerk" {
+    description "Endmontage der Getriebemotoren, Prüfstand und regionaler Versand"
+    city "Vzorov"
+    legalEntity ma_sro
+    properties { code "3000" }
+  }
+}

@@ -1,0 +1,341 @@
+import type {
+  AiConnectionOutcome,
+  ColourProfileAction,
+  ColourProfileId,
+  InterviewBriefingAction,
+  LocalAccountAction,
+  MailKind,
+  Origin,
+  ProposalEditableField,
+  ProposalRedactableField,
+  ProposalStatus,
+  TokenScope,
+  UserRole,
+} from "@c4visual/api-contract";
+import type { Transport } from "../auth/permissions.ts";
+import type { Database } from "../db/client.ts";
+
+/** Who changed something: the user and, for an API token, which one. */
+export interface AuditActor {
+  readonly userId: string;
+  /** `null` for a session. */
+  readonly tokenId: string | null;
+  /** How the request reached the server (from the endpoint). */
+  readonly transport: Transport;
+}
+
+/**
+ * One ref update (ADR-0021 "One audit port"): who moved which ref from which commit to which,
+ * through which origin, and the paths the change set named. Recorded after the compare-and-swap
+ * succeeded, one event per action.
+ */
+export interface RefUpdateEvent {
+  readonly type: "ref-update";
+  /**
+   * `null` when the server itself moved the ref: the startup reconcile finishing a crashed close
+   * whose intent names no actor and transport. Every channel a person uses names one.
+   */
+  readonly actor: AuditActor | null;
+  readonly origin: Origin;
+  /** Short branch name (`main`, `scenario/erp-2027`, `proposal/7`). */
+  readonly ref: string;
+  /** The commit the ref pointed to before; `null` if the update created it. */
+  readonly old: string | null;
+  /** The commit it points to now; `null` if the update deleted it (a closed proposal). */
+  readonly new: string | null;
+  /** Upserted and deleted paths, sorted; none for a deleted branch. */
+  readonly paths: readonly string[];
+  /**
+   * The proposal a merge brought into `ref` (its `C4visual-Proposal` trailer). Events of a
+   * `proposal/*` ref need none: the audit log finds the proposal by its ref.
+   */
+  readonly proposal?: number;
+}
+
+/**
+ * A created API token (ADR-0024): who created which token with which scopes and expiry. Always
+ * the owner's own (tokens are created from the owner's session). No secret.
+ */
+export interface TokenCreateEvent {
+  readonly type: "token-create";
+  readonly actor: AuditActor;
+  readonly tokenId: string;
+  /** The owner's label ("Laptop"), shown in the audit log. */
+  readonly tokenName: string;
+  readonly scopes: readonly TokenScope[];
+  readonly expiresAt: Date | null;
+}
+
+/**
+ * A revoked API token (ADR-0024: revoking a token, also by an admin, calls the audit port): who
+ * revoked which token of whom. Recorded after the delete, one event per token; the owner's own
+ * revoke has `actor.userId === ownerId`. `actor` is `null` when the server itself revoked it (at
+ * startup, because the owner's sign-in provider is no longer configured). No secret.
+ */
+export interface TokenRevokeEvent {
+  readonly type: "token-revoke";
+  readonly actor: AuditActor | null;
+  /** The revoked token's id. */
+  readonly tokenId: string;
+  /** Its label ("Laptop"), shown in the audit log. */
+  readonly tokenName: string;
+  /** The user the token belonged to. */
+  readonly ownerId: string;
+}
+
+/** A role mapping an admin created or deleted (ADR-0008): the mapping as it was. */
+export interface RoleMappingEvent {
+  readonly type: "role-mapping-create" | "role-mapping-delete";
+  readonly actor: AuditActor;
+  readonly mappingId: string;
+  /** The IdP group or app role value. */
+  readonly group: string;
+  readonly role: UserRole;
+  /** The department of a keyuser mapping; `null` otherwise. */
+  readonly department: string | null;
+}
+
+/**
+ * A direct role assignment an admin created or deleted (ADR-0008): whose it is and the
+ * assignment as it was.
+ */
+export interface RoleAssignmentEvent {
+  readonly type: "role-assignment-create" | "role-assignment-delete";
+  readonly actor: AuditActor;
+  readonly assignmentId: string;
+  /** The user the assignment is for. */
+  readonly userId: string;
+  readonly role: UserRole;
+  /** The department of a keyuser assignment; `null` otherwise. */
+  readonly department: string | null;
+}
+
+/**
+ * An admin redacted texts of a closed proposal for a data-protection request: which
+ * proposal, which fields (`PROPOSAL_REDACTABLE_FIELDS` order) and the proposal's status. Never
+ * the text, neither the old nor the redacted one.
+ */
+export interface ProposalRedactEvent {
+  readonly type: "proposal-redact";
+  readonly actor: AuditActor;
+  readonly proposal: number;
+  readonly fields: readonly ProposalRedactableField[];
+  readonly status: Exclude<ProposalStatus, "open">;
+}
+
+/**
+ * An admin ended every login session of one user (offboarding): whose, and how many were
+ * open (0: none). One event per action, also when none was open. No session token or hash.
+ */
+export interface SessionsEndEvent {
+  readonly type: "sessions-end";
+  readonly actor: AuditActor;
+  /** The user whose sessions were ended. */
+  readonly userId: string;
+  readonly count: number;
+}
+
+/**
+ * An admin deleted a comment on a merged, declined or withdrawn proposal for a data-protection
+ * request: which proposal, which comment and the proposal's status. Never the
+ * comment's text. Recorded in the soft delete's transaction (`RecordAudit`'s `tx`).
+ */
+export interface CommentDeleteEvent {
+  readonly type: "comment-delete";
+  readonly actor: AuditActor;
+  readonly proposal: number;
+  /** The comment's API id (`CommentId`). */
+  readonly comment: string;
+  readonly status: Exclude<ProposalStatus, "open">;
+}
+
+/**
+ * The author or a reviewer changed an open proposal's title or description: which
+ * proposal and which texts (`PROPOSAL_EDITABLE_FIELDS` order). Never the text, neither the old nor
+ * the new one: a later redaction would not reach it. Recorded in the edit's transaction
+ * (`RecordAudit`'s `tx`).
+ */
+export interface ProposalEditEvent {
+  readonly type: "proposal-edit";
+  readonly actor: AuditActor;
+  readonly proposal: number;
+  readonly fields: readonly ProposalEditableField[];
+}
+
+/** Every event of the port; its types are the contract's `AUDIT_EVENT_TYPES`. */
+export interface AiSettingsChangeEvent {
+  readonly type: "ai-settings-change";
+  readonly actor: AuditActor;
+}
+
+/**
+ * An admin saved, restored or reset the interview's project briefing (ADR-0017, update
+ * 2026-11-16): who, when, the action and the version it made. Never the briefing's or a note's
+ * text, nor their departments.
+ */
+export interface InterviewBriefingChangeEvent {
+  readonly type: "interview-briefing-change";
+  readonly actor: AuditActor;
+  readonly action: InterviewBriefingAction;
+  readonly version: number;
+  readonly restoredFrom: number | null;
+}
+
+/**
+ * An admin pressed "Jetzt spiegeln" (ADR-0031): who and when only. Never the URL, the
+ * token, a header or an error text. Automatic mirror pushes are not audited (their ref update is).
+ */
+export interface MirrorSyncEvent {
+  readonly type: "mirror-sync";
+  readonly actor: AuditActor;
+}
+
+/**
+ * An admin pressed "Verbindung prüfen": who, when and the check's outcome. Never the key,
+ * the model, a provider message or a provider body. A throttled press checks nothing and is not
+ * recorded.
+ */
+export interface AiConnectionCheckEvent {
+  readonly type: "ai-connection-check";
+  readonly actor: AuditActor;
+  readonly outcome: Exclude<AiConnectionOutcome, "throttled">;
+}
+
+/**
+ * A sign-in that started a login session: who (`actor`, always a session over `rest`)
+ * and how, with a local password or the company login (OIDC). No address.
+ */
+export interface LoginEvent {
+  readonly type: "login";
+  readonly actor: AuditActor;
+  readonly method: "local" | "oidc";
+}
+
+/**
+ * Failed local password sign-ins, collapsed: one event per minute with their number
+ * (`auth/login-audit.ts`). Nobody signed in, so there is no actor; never the user name tried, the
+ * password or the address (the log line `local login failed` has the address).
+ */
+export interface LoginFailedEvent {
+  readonly type: "login-failed";
+  readonly actor: null;
+  readonly method: "local";
+  readonly count: number;
+}
+
+/**
+ * A notification mail was queued for one person (ADR-0036): what it is about, the proposal and
+ * the recipient's user id. Never the address or the mail's text. The server queues it (`actor`
+ * `null`), in the outbox row's transaction (`RecordAudit`'s `tx`).
+ */
+export interface MailQueueEvent {
+  readonly type: "mail-queue";
+  readonly actor: null;
+  readonly kind: MailKind;
+  readonly proposal: number;
+  /** The recipient. */
+  readonly userId: string;
+}
+
+/**
+ * An admin pressed "Testmail an mich senden" (ADR-0036): who and when only. Never the address,
+ * the SMTP server or an error text.
+ */
+export interface MailTestEvent {
+  readonly type: "mail-test";
+  readonly actor: AuditActor;
+}
+
+/**
+ * A local account changed (ADR-0038): an admin created, reset, disabled, enabled or deleted it,
+ * or its person changed the password (`action`). `userId` is the account's user, `username` its
+ * user name as it was (a deleted account keeps it in the log). Never a password or its hash.
+ */
+export interface LocalAccountEvent {
+  readonly type: "local-account";
+  readonly actor: AuditActor;
+  readonly action: LocalAccountAction;
+  readonly userId: string;
+  readonly username: string;
+}
+
+/**
+ * An admin saved, changed, deleted or made the company default a colour profile (ADR-0039):
+ * the action, the profile's id (`standard` for the built-in one made the default) and its name.
+ * Never its colours.
+ */
+export interface ColourProfileEvent {
+  readonly type: "colour-profile";
+  readonly actor: AuditActor;
+  readonly action: ColourProfileAction;
+  readonly profileId: ColourProfileId;
+  readonly name: string;
+}
+
+export interface InterviewInvitationEvent {
+  readonly type: "interview-invite" | "interview-cancel" | "interview-proposal-revoke";
+  readonly actor: AuditActor;
+  readonly interviewId: string;
+  readonly userId: string;
+  readonly department: string;
+}
+
+export type AuditEvent =
+  | InterviewInvitationEvent
+  | RefUpdateEvent
+  | TokenCreateEvent
+  | TokenRevokeEvent
+  | RoleMappingEvent
+  | RoleAssignmentEvent
+  | ProposalRedactEvent
+  | SessionsEndEvent
+  | CommentDeleteEvent
+  | AiSettingsChangeEvent
+  | AiConnectionCheckEvent
+  | InterviewBriefingChangeEvent
+  | MirrorSyncEvent
+  | ProposalEditEvent
+  | LoginEvent
+  | LoginFailedEvent
+  | MailQueueEvent
+  | MailTestEvent
+  | LocalAccountEvent
+  | ColourProfileEvent;
+
+/**
+ * The audit port: every ref update, every token, role-mapping and role-assignment change, every
+ * proposal redaction, every end of a user's sessions, every admin delete of a comment on a
+ * closed proposal, every edit of an open proposal's title or description and every sign-in (the
+ * local admin's failed ones per minute) calls it (ADR-0021, ADR-0024). The app's port stores the
+ * events (`audit/store.ts`) for admins, 365 days by default. No IP addresses.
+ *
+ * The caller logs a failure as an error (`audit record failed`) and the write stands;
+ * `recordAuditSafely` does that. A database write may pass its transaction as `tx`: the
+ * app's port then inserts the event in it, under a savepoint, so the event commits only with the
+ * write, and a failed record rolls back only itself.
+ */
+export type RecordAudit = (event: AuditEvent, tx?: Database) => Promise<void>;
+
+/** A port that records nothing, for services built without one (their unit tests). */
+export const noAudit: RecordAudit = async () => {};
+
+interface ErrorLog {
+  error(object: object, message: string): void;
+}
+
+/**
+ * Calls the port and never rejects: a failed record is logged at error (`audit record failed`,
+ * with the event's type and `context`), and the write it records stands.
+ */
+export async function recordAuditSafely(
+  recordAudit: RecordAudit,
+  event: AuditEvent,
+  log: ErrorLog,
+  context: Record<string, unknown> = {},
+): Promise<void> {
+  try {
+    await recordAudit(event);
+  } catch (error) {
+    log.error({ err: error, auditType: event.type, ...context }, "audit record failed");
+  }
+}

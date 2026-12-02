@@ -1,0 +1,114 @@
+department personal "Personal" {
+  description "Personalgewinnung, Personalbetreuung und Entgeltabrechnung"
+  partOf geschaeftsfuehrung
+  sites stammwerk, montagewerk
+
+  role personalreferent "Personalreferent/in" {
+    count 3
+    uses hr, bewerbermanagement, zeiterfassung
+  }
+  role entgeltabrechnung "Entgeltabrechner/in" {
+    count 2
+    uses lohn, zeiterfassung, hr
+  }
+
+  process stelle_besetzen "Stelle besetzen" {
+    category support
+    capabilities personalmanagement
+
+    step ausschreiben "Stelle ausschreiben" {
+      system bewerbermanagement
+      role personalreferent
+    }
+    step auswaehlen "Bewerbungen sichten" {
+      system bewerbermanagement
+      reads bewerbung
+      role personalreferent
+    }
+    step gespraeche "Vorstellungsgespräche führen" {
+      manual
+      role personalreferent
+    }
+    step vertrag "Vertrag erstellen und Mitarbeitende anlegen" {
+      system hr
+      reads bewerbung
+      writes mitarbeiter.stamm
+      via bewerber_hr
+      role personalreferent
+    }
+  }
+
+  process onboarding "Neue Mitarbeitende einstellen (Onboarding)" {
+    category support
+    capabilities personalmanagement, it_betrieb
+
+    step anlegen "Eintritt im Personalmanagement erfassen" {
+      system hr
+      writes mitarbeiter.stamm
+      role personalreferent
+    }
+    step konto "Benutzerkonto anlegen" {
+      system iam
+      reads mitarbeiter.stamm
+      writes mitarbeiter.konto
+      via hr_iam
+      role it.administrator
+    }
+    step zeit "Zeitmodell zuordnen" {
+      system zeiterfassung
+      reads mitarbeiter.stamm
+      via hr_zeit
+      role personalreferent
+    }
+    step einweisung "Einweisung am ersten Arbeitstag" {
+      manual
+      role personalreferent
+    }
+  }
+
+  process entgeltabrechnung "Entgeltabrechnung" {
+    category support
+    capabilities entgeltabrechnung
+
+    step zeiten "Zeitbuchungen abschließen" {
+      system zeiterfassung
+      writes zeitbuchung
+      role entgeltabrechnung
+    }
+    step abrechnen "Abrechnung beim Dienstleister erstellen" {
+      system lohn
+      reads zeitbuchung, mitarbeiter.stamm
+      writes abrechnung
+      via zeit_lohn, hr_lohn
+      role entgeltabrechnung
+    }
+    step buchen "Entgeltabrechnung buchen" {
+      system erp.fibu
+      reads abrechnung
+      via lohn_erp
+      role finanzen.finanzbuchhalter
+    }
+  }
+
+  process austritt "Austritt abwickeln" {
+    category support
+    capabilities personalmanagement, it_betrieb
+
+    step erfassen "Austritt erfassen" {
+      system hr
+      writes mitarbeiter.stamm
+      role personalreferent
+    }
+    step sperren "Benutzerkonto sperren" {
+      system iam
+      reads mitarbeiter.stamm
+      writes mitarbeiter.konto
+      via hr_iam
+      role it.administrator
+    }
+    step zeugnis "Arbeitszeugnis schreiben" {
+      system office
+      role personalreferent
+    }
+  }
+}

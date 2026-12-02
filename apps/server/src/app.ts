@@ -1,0 +1,1016 @@
+import { ROUTES as API } from "@c4visual/api-contract";
+import { type GitRunner, type GitWorkspace, WorkspaceError } from "@c4visual/workspace";
+import { fastifyCompress } from "@fastify/compress";
+import { fastifyCookie } from "@fastify/cookie";
+import { DrizzleQueryError } from "drizzle-orm";
+import { type FastifyInstance, fastify } from "fastify";
+import { expireBudgetReservations } from "./ai/budget.ts";
+import { scheduleBudgetExpiry } from "./ai/budget-expiry.ts";
+import { InterviewAgent } from "./ai/interview-agent.ts";
+import { InterviewAnthropic } from "./ai/interview-anthropic.ts";
+import { InterviewDraftService, interviewPreviewPoolKey } from "./ai/interview-drafts.ts";
+import { InterviewSubmissionRecovery } from "./ai/interview-submission-recovery.ts";
+import { InterviewSubmissionService } from "./ai/interview-submit.ts";
+import { invitationGrantSource } from "./ai/invitations.ts";
+import { AiProviderStatus } from "./ai/provider-status.ts";
+import {
+  maintainInterviewSessions,
+  scheduleInterviewMaintenance,
+} from "./ai/session-maintenance.ts";
+import { InterviewSessionStore } from "./ai/session-store.ts";
+import type { InterviewReplan } from "./ai/session-types.ts";
+import { describeAiSettings, readAiSettings } from "./ai/settings.ts";
+import { AUDIT_PRUNE_INTERVAL_MS, scheduleAuditPrune } from "./audit/prune.ts";
+import { databaseAudit, hasRefUpdate, pruneAuditEvents } from "./audit/store.ts";
+import { type GrantSource, livePrincipalOf, registerAccessControl } from "./auth/access.ts";
+import { pruneExpiredApiTokens } from "./auth/api-tokens.ts";
+import { loginStateCookie, sessionCookie } from "./auth/cookie.ts";
+import { createCredentials } from "./auth/local-accounts.ts";
+import { createLocalAdmin, type LocalAdmin } from "./auth/local-admin.ts";
+import type { FailedLoginAuditSchedule } from "./auth/login-audit.ts";
+import { createLoginThrottle } from "./auth/login-throttle.ts";
+import { createOidcClient, normalizeIssuer } from "./auth/oidc.ts";
+import type { ScryptParams } from "./auth/password.ts";
+import {
+  createPublicDemo,
+  type PublicDemoLimits,
+  retirePublicDemoVisitor,
+  upsertPublicDemoVisitor,
+} from "./auth/public-demo.ts";
+import { revokeStaleApiTokens, revokeStaleSessions } from "./auth/sessions.ts";
+import { scheduleTokenPrune, TOKEN_PRUNE_INTERVAL_MS } from "./auth/token-prune.ts";
+import type { Config } from "./config.ts";
+import type { Database } from "./db/client.ts";
+import { isDatabaseUnavailableError } from "./db/errors.ts";
+import { requireNoProposals, requirePublicDemoContent } from "./demo/public-demo-content.ts";
+import { ApiProblem, apiError, codeForStatus } from "./errors.ts";
+import { defaultGitHooks, type GitHooks } from "./git/receive.ts";
+import type { LoadMonitor } from "./load-monitor.ts";
+import { serializeError } from "./logging.ts";
+import { MailService } from "./mail/mail-service.ts";
+import type { MailTransport } from "./mail/transport.ts";
+import { type MirrorPush, MirrorService, mirroredAudit } from "./mirror/mirror-service.ts";
+import { databaseAppCommits } from "./model/app-commits.ts";
+import { COMPILE_CACHE_PRUNE_INTERVAL_MS, scheduleCachePrune } from "./model/cache-prune.ts";
+import type { CompareDiagramsFunction } from "./model/compare-diagrams.ts";
+import { CompileCache } from "./model/compile-cache.ts";
+import { CompileCallers } from "./model/compile-callers.ts";
+import { CompilePool, CompilePoolError } from "./model/compile-pool.ts";
+import { engineVersion } from "./model/engine-version.ts";
+import {
+  type ApplyOperationsFunction,
+  type CompileFunction,
+  ModelService,
+} from "./model/model-service.ts";
+import { openRepository } from "./model/repository.ts";
+import { repositoryHealth } from "./model/repository-health.ts";
+import { scheduleRepositoryMaintenance } from "./model/repository-maintenance.ts";
+import { workspaceLocaleReader } from "./model/workspace-locale.ts";
+import { ProposalService } from "./proposals/proposal-service.ts";
+import { appCommitsAmong, openProposalsTargeting } from "./proposals/store.ts";
+import { registerAiSettingsRoutes } from "./routes/ai-settings.ts";
+import { registerApiTokenRoutes } from "./routes/api-tokens.ts";
+import { registerAuditRoutes } from "./routes/audit.ts";
+import { registerAuthRoutes } from "./routes/auth.ts";
+import { registerBrandingRoutes } from "./routes/branding.ts";
+import { registerColourProfileRoutes } from "./routes/colour-profiles.ts";
+import { registerCommitRoutes } from "./routes/commits.ts";
+import { registerCompareRoutes } from "./routes/compare.ts";
+import { registerDemoRoutes } from "./routes/demo.ts";
+import { undeclaredProblem } from "./routes/descriptors.ts";
+import { registerEditRoutes } from "./routes/edits.ts";
+import { registerGitRoutes } from "./routes/git.ts";
+import { registerHealthRoutes } from "./routes/health.ts";
+import { registerImportRoutes } from "./routes/imports.ts";
+import { registerInterviewBriefingRoutes } from "./routes/interview-briefing.ts";
+import { registerInterviewDraftRoutes } from "./routes/interview-drafts.ts";
+import { registerInterviewProposalRoutes } from "./routes/interview-proposals.ts";
+import { registerInterviewSessionRoutes } from "./routes/interview-sessions.ts";
+import { registerInterviewStreamRoutes } from "./routes/interview-stream.ts";
+import { registerInterviewSubmissionRoutes } from "./routes/interview-submit.ts";
+import { registerInterviewRoutes } from "./routes/interviews.ts";
+import { registerLocalAccountRoutes } from "./routes/local-accounts.ts";
+import { registerMailRoutes } from "./routes/mail.ts";
+import { registerMcpRoutes } from "./routes/mcp.ts";
+import { registerMirrorRoutes } from "./routes/mirror.ts";
+import { registerModelRoutes } from "./routes/model.ts";
+import { oauthServer, registerOAuthRoutes } from "./routes/oauth.ts";
+import { registerOidcRoutes } from "./routes/oidc.ts";
+import { registerPreferenceRoutes } from "./routes/preferences.ts";
+import { registerProposalRoutes } from "./routes/proposals.ts";
+import { registerRoleAssignmentRoutes } from "./routes/role-assignments.ts";
+import { registerRoleMappingRoutes } from "./routes/role-mappings.ts";
+import { registerScenarioRoutes } from "./routes/scenarios.ts";
+import { registerSnapshotRoutes } from "./routes/snapshots.ts";
+import { registerUploadRoutes } from "./routes/uploads.ts";
+import { StagedUploads } from "./upload/staged-uploads.ts";
+import { buildInfo } from "./version.ts";
+import { registerSecurityHeaders } from "./web/security-headers.ts";
+import { registerSpa } from "./web/spa.ts";
+import { type RecordAudit, recordAuditSafely } from "./write/audit.ts";
+
+declare module "fastify" {
+  interface FastifyInstance {
+    /** The compiled model of any ref (model/model-service.ts), shared with the MCP endpoint. */
+    readonly models: ModelService;
+    /** Trusted session/worker draft host for the provider loop; not a client-selected transport. */
+    readonly interviewDrafts: InterviewDraftService;
+    /**
+     * Private concrete provider coordinator; the AI routes supply its authenticated HTTP transport.
+     */
+    readonly interviewAgent: InterviewAgent;
+    /** Change proposals (proposals/proposal-service.ts): the one writer of `proposal/*`. */
+    readonly proposals: ProposalService;
+    /** The push mirror (mirror/mirror-service.ts, ADR-0031): its status and "Jetzt spiegeln". */
+    readonly mirror: MirrorService;
+    /** Email notifications (mail/mail-service.ts, ADR-0036): the outbox, its rounds, the status. */
+    readonly mail: MailService;
+  }
+}
+
+export interface AppDependencies {
+  /** Private concrete SDK injection for local scripted HTTP tests; never a provider/endpoint setting. */
+  readonly interviewAnthropic?: InterviewAnthropic;
+  /** Trusted moved-main worker/path/gate adapter; absent means nonempty draft remains stale. */
+  readonly interviewReplan?: InterviewReplan;
+  /** A migrated database (see db/migrate.ts). */
+  readonly db: Database;
+  /**
+   * Logs every answer slower than 1 s (`SLOW_REQUEST_MS`) with what it waited for; main.ts
+   * passes the one that watches the database pool. Default: none.
+   */
+  readonly loadMonitor?: LoadMonitor;
+  /** Log destination (one JSON line per call); stdout by default. */
+  readonly logStream?: { write(line: string): void };
+  /** scrypt cost for startup password hashes and new local passwords; tests lower it. */
+  readonly scryptParams?: ScryptParams;
+  /**
+   * The local admin's credential check. Default: `config.localAdmin` with `scryptParams`. Tests
+   * hold a check to see the login throttle's queue.
+   */
+  readonly localAdmin?: LocalAdmin | null;
+  /**
+   * How long failed local admin sign-ins are collected into one `login-failed` audit event.
+   * Default: one minute (`LOGIN_FAILED_AUDIT_MS`).
+   */
+  readonly failedLoginAuditMs?: number;
+  /** Internal audit-only scheduler for deterministic tests; never an environment setting. */
+  readonly failedLoginAuditSchedule?: FailedLoginAuditSchedule;
+  /** The company repository; default: opened (or created) at `config.repoPath` on first use. */
+  readonly workspace?: GitWorkspace;
+  /**
+   * Starts the git processes of the repository the app opens itself (without `workspace`);
+   * default `processGitRunner`. main.ts passes `workspace`; the tests pass a runner whose
+   * processes flush nothing to disk.
+   */
+  readonly gitRunner?: GitRunner;
+  /** Compiler version for the compile cache key; default: `engineVersion()`. */
+  readonly engineVersion?: string;
+  /**
+   * Compiles and plans edit operations off the event loop (model/compile-pool.ts). Default: a pool
+   * of `config.compileWorkers` compile workers, unless `compile` and `applyOperations` are both
+   * given. The app closes it.
+   */
+  readonly compilePool?: CompilePool;
+  /**
+   * The pool of the interview drafts, submissions and their recovery. Default: `compilePool`, else
+   * a pool of `config.compileWorkers` that the app closes. The caller owns and closes one it
+   * passes: tests share one per file, since every new pool loads the compiler into a new worker
+   * thread.
+   */
+  readonly interviewPool?: CompilePool;
+  /** Default: the compile pool's. Tests count calls or compile in their own thread. */
+  readonly compile?: CompileFunction;
+  /** Plans edit operations. Default: the compile pool's. Tests count or hold plans. */
+  readonly applyOperations?: ApplyOperationsFunction;
+  /** Internal worker port for selected immutable diagram pairs; injectable in tests. */
+  readonly compareDiagrams?: CompareDiagramsFunction;
+  /** Compile results kept in memory (LRU). Default: {@link DEFAULT_COMPILE_CACHE_SIZE}. */
+  readonly compileCacheSize?: number;
+  /**
+   * How often `compiled_models` is pruned after the prune at startup. Default:
+   * {@link COMPILE_CACHE_PRUNE_INTERVAL_MS}.
+   */
+  readonly compileCachePruneIntervalMs?: number;
+  /**
+   * The repository's `git gc --auto` schedule. Defaults:
+   * {@link REPOSITORY_MAINTENANCE_START_DELAY_MS} after the server is ready, then every
+   * {@link REPOSITORY_MAINTENANCE_INTERVAL_MS}.
+   */
+  readonly repositoryMaintenance?: {
+    readonly startDelayMs?: number;
+    readonly intervalMs?: number;
+  };
+  /** How long the health check waits for the database. Default: {@link HEALTH_DATABASE_TIMEOUT_MS}. */
+  readonly healthDatabaseTimeoutMs?: number;
+  readonly healthRepositoryTimeoutMs?: number;
+  /**
+   * Whether the audit log holds a `ref-update` of `ref` to `commit`: the repair of a
+   * merge or a create that a crash cut off records the event only when it is missing. Default:
+   * the `audit_events` table with the default audit port; with a `recordAudit` of its own and
+   * none given here, "recorded" (nothing is repaired twice into a port the app cannot read).
+   */
+  readonly refUpdateRecorded?: (ref: string, commit: string) => Promise<boolean>;
+  readonly uploads?: {
+    /** How long a staged upload can be committed. Default: {@link DEFAULT_UPLOAD_TTL_MS}. */
+    readonly ttlMs?: number;
+    /** Staged uploads kept at most. Default: {@link DEFAULT_STAGED_UPLOADS}. */
+    readonly capacity?: number;
+    /** Clock of the staged uploads (expiry). */
+    readonly now?: () => number;
+  };
+  /**
+   * Transport-bound grants of a user (ADR-0021), read on `grantAware` routes. Default:
+   * live database invitations; tests may replace the source.
+   */
+  readonly grants?: GrantSource;
+  /**
+   * The audit port of every ref update and token and role-mapping change (ADR-0021, ADR-0024).
+   * Default: the audit log in the database (`databaseAudit`). Tests pass their own to see the
+   * events or make the record fail.
+   */
+  readonly recordAudit?: RecordAudit;
+  /**
+   * How often the audit log is pruned after the prune at startup. Default:
+   * {@link AUDIT_PRUNE_INTERVAL_MS} (daily).
+   */
+  readonly auditPruneIntervalMs?: number;
+  /**
+   * How often API tokens that expired long ago are deleted after the prune at startup.
+   * Default: {@link TOKEN_PRUNE_INTERVAL_MS} (daily).
+   */
+  readonly tokenPruneIntervalMs?: number;
+  /**
+   * Clock of API tokens: creation, expiry, last use and the prune. Default: the system
+   * clock. Tests move it to check expiry.
+   */
+  readonly now?: () => Date;
+  /** The public demo's request limits (ADR-0037). Default: the constants of auth/public-demo.ts. */
+  readonly publicDemoLimits?: PublicDemoLimits;
+  /** git pushes (ADR-0024): C4visual's hooks and how long a hook waits for the server. */
+  readonly gitPush?: {
+    /** Default: `defaultGitHooks()`, next to the running module. */
+    readonly hooks?: GitHooks;
+    /** Default: 5 minutes. */
+    readonly hookTimeoutMs?: number;
+  };
+  /** git fetches: the cap of a `POST git-upload-pack` body. Default: 64 MiB. */
+  readonly gitFetch?: {
+    readonly maxRequestBytes?: number;
+    /**
+     * How long a client still sending a refused body keeps the connection after the 413.
+     * Default: 2 seconds (`LINGER_MS`).
+     */
+    readonly lingerMs?: number;
+  };
+  /** The push mirror (ADR-0031); the URL and the token always come from `config.mirror`. */
+  readonly mirror?: {
+    /** Default: `GitWorkspace.pushMirror`. Tests count or fail pushes. */
+    readonly push?: MirrorPush;
+    /** The sweep and the longest backoff. Default: 10 minutes. */
+    readonly sweepIntervalMs?: number;
+    /** The wait after a first failure. Default: 30 seconds. */
+    readonly backoffMs?: number;
+    /** A push's limit. Default: 5 minutes. */
+    readonly timeoutMs?: number;
+  };
+  /**
+   * Email notifications (ADR-0036); the SMTP server and the sender always come from
+   * `config.mail`. Tests pass a transport that records or refuses the mails, and their windows.
+   */
+  readonly mail?: {
+    /** Default: SMTP as configured (nodemailer). */
+    readonly transport?: MailTransport;
+    /** The digest window. Default: 10 minutes. */
+    readonly digestMs?: number;
+    /** How young an event may be before it is read. Default: 2 seconds. */
+    readonly settleMs?: number;
+    /** The wait after a first failed delivery. Default: 1 minute. */
+    readonly retryMs?: number;
+  };
+}
+
+export const DEFAULT_COMPILE_CACHE_SIZE = 16;
+export const DEFAULT_UPLOAD_TTL_MS = 30 * 60_000;
+export const DEFAULT_STAGED_UPLOADS = 16;
+/** Element keys travel in the path, URL-encoded; Fastify's default allows 100 characters. */
+const MAX_PARAM_LENGTH = 1024;
+
+/** Never logged even if a serializer starts including headers. */
+const REDACTED_LOG_PATHS = [
+  "req.headers.authorization",
+  "req.headers.cookie",
+  'res.headers["set-cookie"]',
+];
+
+/**
+ * Response compression (`@fastify/compress`): the API's answers from
+ * {@link COMPRESS_THRESHOLD_BYTES} on, when the client accepts br or gzip. Compressed are JSON
+ * (`application/json`, `+json` types) and the types the plugin's media type list marks compressible
+ * (the import template's CSV, the SVG logo). Never the web app's files (registered before the
+ * plugin), `text/event-stream` (the interview stream; its route also opts out) or `/git` (its routes
+ * opt out: git negotiates its own encodings, and pack data is compressed already).
+ */
+export const COMPRESSED_TYPES = /^application\/(?:[\w.-]+\+)?json(?:\s*;|$)/i;
+/** Smaller answers go out as they are: compressing them saves less than it costs. */
+export const COMPRESS_THRESHOLD_BYTES = 1024;
+
+/** URLs whose query carries secrets (the OIDC authorization code and state). */
+const SECRET_QUERY_PATHS = new Set<string>([API.oidcCallback.path]);
+
+interface LoggedRequest {
+  readonly method?: string;
+  readonly url?: string;
+  readonly host?: string;
+  readonly ip?: string;
+  readonly socket?: { readonly remotePort?: number } | null;
+}
+
+/** Fastify's default request serializer, minus secret query strings. */
+function serializeRequest(request: LoggedRequest) {
+  let url = request.url;
+  const query = url?.indexOf("?") ?? -1;
+  if (url !== undefined && query !== -1 && SECRET_QUERY_PATHS.has(url.slice(0, query))) {
+    url = `${url.slice(0, query)}?[redacted]`;
+  }
+  return {
+    method: request.method,
+    url,
+    host: request.host,
+    remoteAddress: request.ip,
+    remotePort: request.socket?.remotePort,
+  };
+}
+
+function statusOf(error: unknown): number {
+  if (typeof error === "object" && error !== null && "statusCode" in error) {
+    const { statusCode } = error;
+    if (typeof statusCode === "number") return statusCode;
+  }
+  return 500;
+}
+
+/**
+ * Builds the Fastify app without listening, so tests can drive it with `inject()`. Database
+ * queries run only from `ready()` on; migrate before that.
+ */
+export async function buildApp(config: Config, deps: AppDependencies): Promise<FastifyInstance> {
+  const app = fastify({
+    logger: {
+      level: config.logLevel,
+      redact: { paths: REDACTED_LOG_PATHS, censor: "[redacted]" },
+      serializers: { req: serializeRequest, err: serializeError },
+      ...(deps.logStream ? { stream: deps.logStream } : {}),
+    },
+    routerOptions: { maxParamLength: MAX_PARAM_LENGTH },
+    // C4V_TRUST_PROXY: the proxies whose X-Forwarded-For names the client (`request.ip`).
+    trustProxy: config.trustProxy.length === 0 ? false : [...config.trustProxy],
+  });
+  const { db } = deps;
+  const secure = new URL(config.publicUrl).protocol === "https:";
+  const cookie = sessionCookie(secure);
+  const localAdmin =
+    deps.localAdmin === undefined
+      ? createLocalAdmin(config.localAdmin, deps.scryptParams)
+      : deps.localAdmin;
+  // The one check of a user name and password (ADR-0038): the admin or a local account.
+  const loginThrottle = createLoginThrottle(deps.now ? { now: deps.now } : {});
+  // Finish the stand-in hash at startup, before any login request can use it.
+  const credentials = await createCredentials({
+    db,
+    localAdmin,
+    localAccounts: config.localAccounts.enabled,
+    ...(deps.scryptParams ? { scryptParams: deps.scryptParams } : {}),
+  });
+  const oidc = config.oidc === null ? null : createOidcClient(config.oidc);
+  const sessionTtlHours = config.session.ttlHours;
+  // The public demo (ADR-0037): its visitor (named at startup) and its request limits.
+  const clock = deps.now;
+  const publicDemo =
+    config.publicDemo === null
+      ? null
+      : createPublicDemo({
+          ...(clock === undefined ? {} : { now: () => clock().getTime() }),
+          ...(deps.publicDemoLimits === undefined ? {} : { limits: deps.publicDemoLimits }),
+        });
+
+  let repository: Promise<GitWorkspace> | undefined =
+    deps.workspace && Promise.resolve(deps.workspace);
+  let { compile, applyOperations, compilePool } = deps;
+  // Who a compile runs for: the pools let one user hold only some of their workers.
+  const compileCallers = new CompileCallers();
+  // The app's pools: crashes log at warn, and each worker's heap has the configured cap.
+  const poolOptions = {
+    size: config.compileWorkers,
+    log: app.log,
+    caller: compileCallers.current,
+    ...(config.compileWorkerMemoryMb === null
+      ? {}
+      : { memoryLimitMb: config.compileWorkerMemoryMb }),
+  };
+  if (compile === undefined || applyOperations === undefined) {
+    compilePool ??= new CompilePool(poolOptions);
+    compile ??= compilePool.compile;
+    applyOperations ??= compilePool.applyOperations;
+  }
+  const interviewPool = deps.interviewPool ?? compilePool ?? new CompilePool(poolOptions);
+  if (deps.interviewPool === undefined && interviewPool !== compilePool)
+    app.addHook("onClose", () => interviewPool.close());
+  if (compilePool !== undefined) {
+    const pool = compilePool;
+    // After the server stopped answering; workers start only when a compile needs one.
+    app.addHook("onClose", () => pool.close());
+  }
+  const compileCache = new CompileCache({
+    db,
+    engineVersion: deps.engineVersion ?? (await engineVersion()),
+    capacity: deps.compileCacheSize ?? DEFAULT_COMPILE_CACHE_SIZE,
+    log: app.log,
+  });
+  const workspace = () => {
+    repository ??= openRepository(config.repoPath, deps.gitRunner);
+    return repository;
+  };
+  const mirror = new MirrorService({
+    config: config.mirror,
+    workspace,
+    log: app.log,
+    ...(deps.mirror?.push ? { push: deps.mirror.push } : {}),
+    ...(deps.mirror?.sweepIntervalMs === undefined
+      ? {}
+      : { sweepIntervalMs: deps.mirror.sweepIntervalMs }),
+    ...(deps.mirror?.backoffMs === undefined ? {} : { backoffMs: deps.mirror.backoffMs }),
+    ...(deps.mirror?.timeoutMs === undefined ? {} : { timeoutMs: deps.mirror.timeoutMs }),
+    ...(deps.now ? { now: deps.now } : {}),
+  });
+  app.decorate("mirror", mirror);
+  // Before the pool and the other services close: kills a running push, ends the sweep.
+  app.addHook("onClose", () => mirror.stop());
+  // Every channel's ref updates reach the mirror through the audit port (mirroredAudit).
+  const recordAudit = mirroredAudit(deps.recordAudit ?? databaseAudit(db), mirror);
+  const auditPrune = scheduleAuditPrune({
+    prune: () => pruneAuditEvents(db, config.auditRetentionDays),
+    intervalMs: deps.auditPruneIntervalMs ?? AUDIT_PRUNE_INTERVAL_MS,
+    log: app.log,
+  });
+  app.addHook("onClose", () => auditPrune.stop());
+  const tokenPrune = scheduleTokenPrune({
+    prune: () => pruneExpiredApiTokens(db, deps.now?.()),
+    intervalMs: deps.tokenPruneIntervalMs ?? TOKEN_PRUNE_INTERVAL_MS,
+    log: app.log,
+  });
+  app.addHook("onClose", () => tokenPrune.stop());
+  const budgetExpiry = scheduleBudgetExpiry({
+    expire: () => expireBudgetReservations(db, deps.now?.()),
+    log: app.log,
+  });
+  app.addHook("onClose", () => budgetExpiry.stop());
+  const models = new ModelService({
+    workspace,
+    cache: compileCache,
+    compile,
+    applyOperations,
+    compareDiagrams: deps.compareDiagrams ?? (compilePool ?? interviewPool).compareDiagrams,
+    recordAudit,
+    recordAppCommit: databaseAppCommits(db),
+    log: app.log,
+  });
+  app.decorate("models", models);
+  const cachePrune = scheduleCachePrune({
+    prune: () => models.pruneCache(config.compileCache),
+    intervalMs: deps.compileCachePruneIntervalMs ?? COMPILE_CACHE_PRUNE_INTERVAL_MS,
+    log: app.log,
+  });
+  app.addHook("onClose", () => cachePrune.stop());
+  // `git gc --auto` on a timer: no push, no pack otherwise. Stopped before the app's
+  // repository goes away: `stop` waits for a running gc.
+  const repositoryMaintenance = scheduleRepositoryMaintenance({
+    maintain: async () => (await workspace()).maintain(),
+    ...(deps.repositoryMaintenance?.startDelayMs === undefined
+      ? {}
+      : { startDelayMs: deps.repositoryMaintenance.startDelayMs }),
+    ...(deps.repositoryMaintenance?.intervalMs === undefined
+      ? {}
+      : { intervalMs: deps.repositoryMaintenance.intervalMs }),
+    log: app.log,
+  });
+  app.addHook("onClose", () => repositoryMaintenance.stop());
+  const refUpdateRecorded =
+    deps.refUpdateRecorded ??
+    (deps.recordAudit === undefined
+      ? (ref: string, commit: string) => hasRefUpdate(db, ref, commit)
+      : undefined);
+  const proposals = new ProposalService({
+    db,
+    models,
+    workspace,
+    limits: config.upload,
+    recordAudit,
+    ...(refUpdateRecorded === undefined ? {} : { refUpdateRecorded }),
+    log: app.log,
+    ...(deps.now ? { now: deps.now } : {}),
+  });
+  app.decorate("proposals", proposals);
+  // Email notifications (ADR-0036): reads the proposals' timeline, so no write path calls it.
+  const mail = new MailService({
+    config: config.mail,
+    publicUrl: config.publicUrl,
+    product: config.branding.name,
+    db,
+    log: app.log,
+    recordAudit,
+    workspaceLocale: workspaceLocaleReader(models, app.log),
+    ...(deps.mail?.transport ? { transport: deps.mail.transport } : {}),
+    ...(deps.mail?.digestMs === undefined ? {} : { digestMs: deps.mail.digestMs }),
+    ...(deps.mail?.settleMs === undefined ? {} : { settleMs: deps.mail.settleMs }),
+    ...(deps.mail?.retryMs === undefined ? {} : { retryMs: deps.mail.retryMs }),
+    ...(deps.now ? { now: deps.now } : {}),
+  });
+  app.decorate("mail", mail);
+  app.addHook("onClose", () => mail.stop());
+  const staged = new StagedUploads({
+    ttlMs: deps.uploads?.ttlMs ?? DEFAULT_UPLOAD_TTL_MS,
+    capacity: deps.uploads?.capacity ?? DEFAULT_STAGED_UPLOADS,
+    ...(deps.uploads?.now ? { now: deps.uploads.now } : {}),
+  });
+
+  // First, so the auth's queries count to a request's waits too.
+  deps.loadMonitor?.register(app);
+  // Before the routes: every handler's compiles run for its request's user.
+  compileCallers.register(app);
+  // Before every route and handler, so each answer carries them (401s and 404s included).
+  registerSecurityHeaders(app);
+  // Cookie parsing must be in place before the access-control hook runs.
+  await app.register(fastifyCookie, { secret: config.session.secret });
+  const grantSource = deps.grants ?? invitationGrantSource(db, deps.now);
+  registerAccessControl(app, {
+    db,
+    cookie,
+    grants: grantSource,
+    publicUrl: config.publicUrl,
+    ...(deps.now ? { now: deps.now } : {}),
+    // MCP sign-in (ADR-0034): `/mcp` takes OAuth access tokens and its 401s name the metadata.
+    resourceMetadataUrl: config.mcpOAuth ? oauthServer(config.publicUrl).resourceMetadataUrl : null,
+    publicDemo,
+  });
+
+  app.setErrorHandler((error, request, reply) => {
+    // Deliberate answers; whoever throws a 5xx one has logged its cause.
+    if (error instanceof ApiProblem) {
+      // A code the contract route does not declare: a 500 in tests and `pnpm dev`.
+      const undeclared = undeclaredProblem(request, error, config.undeclaredErrors);
+      if (undeclared !== null) return reply.code(500).send(undeclared);
+      return reply.code(error.statusCode).send(error.body);
+    }
+    if (error instanceof CompilePoolError) {
+      return reply.code(503).send(
+        apiError("service_unavailable", "Compiler temporarily unavailable", {
+          dependency: "compile_pool",
+          reason: error.reason,
+          retryable: error.retryable,
+        }),
+      );
+    }
+    if (
+      error instanceof DrizzleQueryError &&
+      ["/api/v1/interviews", "/api/v1/interview-invitations", "/api/v1/interview-proposals"].some(
+        (prefix) =>
+          request.routeOptions.url === prefix || request.routeOptions.url?.startsWith(`${prefix}/`),
+      )
+    ) {
+      // Management/cancellation helpers also touch retained sessions outside the store facade.
+      // Never attach the original SQL error: its parameters or constraint detail can be private.
+      request.log.error({ dependency: "interview_storage" }, "Interview SQL operation failed");
+      return reply.code(503).send(
+        apiError("service_unavailable", "Interview state storage is unavailable", {
+          dependency: "interview_storage",
+        }),
+      );
+    }
+    const status = statusOf(error);
+    // A request error of Fastify itself (4xx) is the client's, whatever code it carries: a client
+    // that hangs up inside its body is `ECONNRESET` "aborted" with status 400, not a database.
+    const requestError = status >= 400 && status < 500;
+    // A database that does not answer: refused, lost or timed-out connections, a
+    // statement cancelled for its timeout. "Unavailable, retry", not an internal error.
+    if (!requestError && isDatabaseUnavailableError(error)) {
+      request.log.error({ err: error }, "database unavailable");
+      return reply
+        .code(503)
+        .send(apiError("service_unavailable", "Database unavailable", { dependency: "database" }));
+    }
+    if (error instanceof WorkspaceError && error.code === "git-failed") {
+      request.log.error({ err: error }, "git failed");
+      return reply.code(503).send(apiError("service_unavailable", "Repository unavailable"));
+    }
+    if (!requestError || !(error instanceof Error)) {
+      request.log.error({ err: error }, "request failed");
+      return reply.code(500).send(apiError("internal_error", "Internal server error"));
+    }
+    // 4xx errors raised by Fastify itself, e.g. an unparsable JSON body.
+    return reply.code(status).send(apiError(codeForStatus(status), error.message));
+  });
+  // The built web app; `null` (logged) if it is missing. Its shell answers what no route matched.
+  const spa = await registerSpa(app, config.webDir, {
+    noindex: config.publicDemo?.noindex === true,
+  });
+  app.setNotFoundHandler(
+    (request, reply) =>
+      spa?.notFound(request, reply) ?? reply.code(404).send(apiError("not_found", "Not found")),
+  );
+
+  // Response compression, for the routes added from here on (`compress: false` opts one
+  // out): after the web app's, whose files go out as they are. Request bodies are never inflated
+  // here: the git routes inflate their own.
+  await app.register(fastifyCompress, {
+    globalDecompression: false,
+    customTypes: COMPRESSED_TYPES,
+    threshold: COMPRESS_THRESHOLD_BYTES,
+    // zstd is experimental in Node 24; brotli runs at the plugin's quality 4.
+    encodings: ["br", "gzip"],
+  });
+  // The company branding: no session, so the sign-in page shows it too.
+  registerBrandingRoutes(app, { branding: config.branding });
+  registerHealthRoutes(app, {
+    db,
+    repository: repositoryHealth(workspace, deps.gitRunner),
+    ...(deps.healthDatabaseTimeoutMs === undefined
+      ? {}
+      : { databaseTimeoutMs: deps.healthDatabaseTimeoutMs }),
+    ...(deps.healthRepositoryTimeoutMs === undefined
+      ? {}
+      : { repositoryTimeoutMs: deps.healthRepositoryTimeoutMs }),
+    ...(compilePool === undefined ? {} : { compilePoolStats: () => compilePool.stats }),
+  });
+  const ai = config.ai;
+  let interviewAgent: InterviewAgent | undefined;
+  // One provider client for the interviews and the admin's connection check.
+  const interviewAnthropic =
+    ai.apiKey === null
+      ? null
+      : (deps.interviewAnthropic ?? new InterviewAnthropic({ apiKey: ai.apiKey }));
+  const aiProviderStatus = new AiProviderStatus();
+  registerAiSettingsRoutes(app, {
+    db,
+    disabled: (turnIds) => interviewAgent?.cancelTurns(turnIds),
+    recordAudit,
+    keyConfigured: ai.apiKey !== null,
+    defaultModel: ai.defaultModel,
+    anthropic: interviewAnthropic,
+    providerStatus: aiProviderStatus,
+    ...(deps.now ? { now: deps.now } : {}),
+  });
+  // Administration → KI-Assistent → "Projektbriefing" (ADR-0017, update 2026-11-16).
+  registerInterviewBriefingRoutes(app, { db, recordAudit });
+  // Administration → "Spiegelung": the mirror's status and "Jetzt spiegeln".
+  registerMirrorRoutes(app, { mirror, recordAudit });
+  // Administration → "E-Mail" and Konto → "Benachrichtigungen" (ADR-0036).
+  registerMailRoutes(app, { mail, recordAudit });
+  // A takeover or pause replaces only the writer: its turn and pool slot stop, while a read-only
+  // participant preview (own admission key) keeps running. Expiry, revocation and cancellation end
+  // the participant's access, so they also cancel that preview.
+  const cancelInterviewWork = (id: string, scope: "writer" | "session") => {
+    interviewAgent?.cancel(id);
+    interviewPool.cancelInterviewSession(id);
+    if (scope === "session") interviewPool.cancelInterviewSession(interviewPreviewPoolKey(id));
+  };
+  const interviewSessions = new InterviewSessionStore({
+    db,
+    log: app.log,
+    keyConfigured: ai.apiKey !== null,
+    ...(deps.now ? { now: deps.now } : {}),
+    cancelLocal: cancelInterviewWork,
+  });
+  const interviewMaintenance = scheduleInterviewMaintenance({
+    run: async () => {
+      await readAiSettings(db, ai.defaultModel);
+      return maintainInterviewSessions(db, interviewSessions);
+    },
+    log: app.log,
+  });
+  app.addHook("onClose", () => interviewMaintenance.stop());
+  const interviewDrafts = new InterviewDraftService({
+    models,
+    sessions: interviewSessions,
+    pool: interviewPool,
+    limits: config.upload,
+    log: app.log,
+  });
+  app.decorate("interviewDrafts", interviewDrafts);
+  interviewAgent = new InterviewAgent({
+    db,
+    sessions: interviewSessions,
+    drafts: interviewDrafts,
+    anthropic: interviewAnthropic,
+    providerFailed: (reason, at) => aiProviderStatus.recordFailure(reason, at),
+    log: app.log,
+    ...(deps.now ? { now: deps.now } : {}),
+  });
+  app.decorate("interviewAgent", interviewAgent);
+  app.addHook("onClose", () => interviewAgent?.cancelAll());
+  const liveInterviewPrincipal = (request: import("fastify").FastifyRequest) =>
+    livePrincipalOf(request, db, grantSource, deps.now);
+  const interviewSubmissionRecovery = new InterviewSubmissionRecovery({
+    db,
+    sessions: interviewSessions,
+    models,
+    pool: interviewPool,
+    proposals,
+    limits: config.upload,
+    log: app.log,
+  });
+  const interviewSubmissions = new InterviewSubmissionService({
+    db,
+    sessions: interviewSessions,
+    models,
+    pool: interviewPool,
+    proposals,
+    limits: config.upload,
+    log: app.log,
+    recovery: interviewSubmissionRecovery,
+  });
+  registerInterviewSubmissionRoutes(app, {
+    submissions: interviewSubmissions,
+    principal: liveInterviewPrincipal,
+  });
+  const submissionRecoveryController = new AbortController();
+  const submissionRecoveryTimer = setInterval(() => {
+    void recoverSubmissions();
+  }, 60_000);
+  submissionRecoveryTimer.unref();
+  let submissionRecoveryRunning: Promise<void> | undefined;
+  function recoverSubmissions(): Promise<void> {
+    if (submissionRecoveryController.signal.aborted) return Promise.resolve();
+    submissionRecoveryRunning ??= interviewSubmissionRecovery
+      .run(submissionRecoveryController.signal)
+      .then(() => undefined)
+      .catch((error: unknown) => {
+        app.log.error({ err: error }, "Interview submission recovery failed");
+      })
+      .finally(() => {
+        submissionRecoveryRunning = undefined;
+      });
+    return submissionRecoveryRunning;
+  }
+  app.addHook("preClose", async () => {
+    clearInterval(submissionRecoveryTimer);
+    submissionRecoveryController.abort();
+  });
+  app.addHook("onClose", async () => {
+    clearInterval(submissionRecoveryTimer);
+    await submissionRecoveryRunning;
+  });
+  registerInterviewDraftRoutes(app, { drafts: interviewDrafts, principal: liveInterviewPrincipal });
+  registerInterviewStreamRoutes(app, {
+    agent: interviewAgent,
+    sessions: interviewSessions,
+    drafts: interviewDrafts,
+    principal: liveInterviewPrincipal,
+    ...(deps.now ? { now: deps.now } : {}),
+  });
+  registerInterviewSessionRoutes(app, {
+    db,
+    models,
+    sessions: interviewSessions,
+    ...(deps.interviewReplan ? { replan: deps.interviewReplan } : {}),
+    drafts: interviewDrafts,
+    principal: liveInterviewPrincipal,
+    mail: mail.enabled,
+    keyConfigured: ai.apiKey !== null,
+    defaultModel: ai.defaultModel,
+    ...(deps.now ? { now: deps.now } : {}),
+  });
+  registerInterviewRoutes(app, {
+    cancelSession: (id) => cancelInterviewWork(id, "session"),
+    db,
+    models,
+    recordAudit,
+    keyConfigured: ai.apiKey !== null,
+    defaultModel: ai.defaultModel,
+    ...(deps.now ? { now: deps.now } : {}),
+  });
+  registerAuthRoutes(app, {
+    db,
+    cookie,
+    localAdmin,
+    credentials,
+    loginThrottle,
+    localAccounts: config.localAccounts.enabled,
+    recordAudit,
+    oidc,
+    sessionTtlHours,
+    ...(deps.now ? { now: deps.now } : {}),
+    aiAvailable: async () =>
+      (await describeAiSettings(db, ai.apiKey !== null, ai.defaultModel, deps.now?.())).aiAvailable,
+    gitHttp: config.gitHttp,
+    mcpOAuth: config.mcpOAuth,
+    mail: mail.enabled,
+    workspaceLocale: workspaceLocaleReader(models, app.log),
+    publicDemo,
+    secureCookie: secure,
+    ...(deps.failedLoginAuditMs === undefined
+      ? {}
+      : { failedLoginAuditMs: deps.failedLoginAuditMs }),
+    ...(deps.failedLoginAuditSchedule === undefined
+      ? {}
+      : { failedLoginAuditSchedule: deps.failedLoginAuditSchedule }),
+  });
+  registerOidcRoutes(app, {
+    db,
+    cookie,
+    stateCookie: loginStateCookie(secure),
+    oidc,
+    sessionTtlHours,
+    publicUrl: config.publicUrl,
+    recordAudit,
+    ...(deps.now ? { now: deps.now } : {}),
+  });
+  registerApiTokenRoutes(app, { db, recordAudit, ...(deps.now ? { now: deps.now } : {}) });
+  registerPreferenceRoutes(app, { db });
+  registerColourProfileRoutes(app, { db, recordAudit });
+  registerRoleMappingRoutes(app, { db, recordAudit });
+  registerRoleAssignmentRoutes(app, { db, recordAudit, ...(deps.now ? { now: deps.now } : {}) });
+  registerLocalAccountRoutes(app, {
+    db,
+    recordAudit,
+    credentials,
+    loginThrottle,
+    localAccounts: config.localAccounts,
+    oidcConfigured: config.oidc !== null,
+    adminUsername: config.localAdmin?.username ?? null,
+    ...(deps.now ? { now: deps.now } : {}),
+  });
+  registerAuditRoutes(app, { db, retentionDays: config.auditRetentionDays });
+  registerModelRoutes(app, { models, proposals });
+  registerUploadRoutes(app, { db, models, staged, limits: config.upload, proposals });
+  registerCommitRoutes(app, { db, models, limits: config.upload });
+  registerScenarioRoutes(app, {
+    db,
+    models,
+    workspace,
+    recordAudit,
+    limits: config.upload,
+    appCommits: (commits) => appCommitsAmong(db, commits),
+    openProposalsTargeting: (ref) => openProposalsTargeting(db, ref),
+    holdTarget: (ref, task, wait) => proposals.holdTarget(ref, task, wait),
+  });
+  registerSnapshotRoutes(app, { db, models });
+  // "Beispielunternehmen laden": the demo company onto an empty repository.
+  registerDemoRoutes(app, {
+    db,
+    uploads: { models, staged, limits: config.upload, proposals },
+    scenarios: { models, workspace, recordAudit },
+    models,
+    workspace,
+    mirrorConfigured: config.mirror.url !== null,
+    demoDir: config.demoDir,
+    recordAudit,
+    quickStartLogins: config.quickStartLogins,
+    credentials,
+    loginThrottle,
+  });
+  registerCompareRoutes(app, { db, models, workspace });
+  registerEditRoutes(app, { db, models, proposals, limits: config.upload });
+  // Import from a spreadsheet (ADR-0032): Experts and admins, onto main or a scenario.
+  registerImportRoutes(app, {
+    db,
+    models,
+    proposals,
+    limits: config.upload,
+    companyName: config.branding.name,
+  });
+  registerInterviewProposalRoutes(app, {
+    db,
+    proposals,
+    models,
+    engineVersion: models.engineVersion,
+    recordAudit,
+    ...(deps.now ? { now: deps.now } : {}),
+  });
+  registerProposalRoutes(app, {
+    db,
+    proposals,
+    models,
+    limits: config.upload,
+    engineVersion: models.engineVersion,
+  });
+  registerMcpRoutes(app, { db, models, proposals, workspace, publicUrl: config.publicUrl });
+  // Off (C4V_MCP_OAUTH=false): the metadata and the OAuth endpoints answer the JSON 404.
+  if (config.mcpOAuth) {
+    registerOAuthRoutes(app, {
+      db,
+      publicUrl: config.publicUrl,
+      recordAudit,
+      ...(deps.now ? { now: deps.now } : {}),
+    });
+  }
+  // Off (C4V_GIT_HTTP=false): every /git path answers the JSON 404.
+  if (config.gitHttp) {
+    registerGitRoutes(app, {
+      workspace,
+      models,
+      proposals,
+      hooks: deps.gitPush?.hooks ?? defaultGitHooks(),
+      maxPushBytes: config.gitMaxPushBytes,
+      limits: config.upload,
+      recordAudit,
+      publicUrl: config.publicUrl,
+      ...(deps.gitPush?.hookTimeoutMs === undefined
+        ? {}
+        : { hookTimeoutMs: deps.gitPush.hookTimeoutMs }),
+      ...(deps.gitFetch?.maxRequestBytes === undefined
+        ? {}
+        : { maxFetchRequestBytes: deps.gitFetch.maxRequestBytes }),
+      ...(deps.gitFetch?.lingerMs === undefined ? {} : { fetchLingerMs: deps.gitFetch.lingerMs }),
+    });
+  }
+
+  app.addHook("onReady", async () => {
+    if (config.publicDemo !== null && publicDemo !== null) {
+      // A public demo (ADR-0037) starts only on the demo company: refuse before anything runs.
+      const content = await requirePublicDemoContent(
+        await workspace(),
+        config.demoDir,
+        config.publicDemo.adminLogin,
+      );
+      // Nor on a database with another install's change proposals, which a visitor would read.
+      await requireNoProposals(db);
+      publicDemo.setVisitor(await upsertPublicDemoVisitor(db));
+      app.log.warn(
+        { content, adminLogin: config.publicDemo.adminLogin, noindex: config.publicDemo.noindex },
+        "public demo: anonymous visitors read this install",
+      );
+    } else {
+      // No public demo (any more): an earlier one's visitor keeps no session and no role.
+      await retirePublicDemoVisitor(db);
+    }
+    // The startup push runs in the background; the status shows `running` until it ended.
+    mirror.start();
+    // The first round runs in the background; it only sets the cursor on a first start.
+    mail.start();
+    await cachePrune.run();
+    cachePrune.start();
+    repositoryMaintenance.start();
+    await auditPrune.run();
+    auditPrune.start();
+    await tokenPrune.run();
+    tokenPrune.start();
+    await budgetExpiry.run();
+    budgetExpiry.start();
+    // Finish canonical interview content before generic proposal reconciliation/retention.
+    await recoverSubmissions();
+    // Repairs proposals a crash or a partial restore left half written (ADR-0023).
+    await proposals.reconcile().catch((error: unknown) => {
+      app.log.error({ err: error }, "proposal reconcile failed");
+    });
+    await interviewMaintenance.run();
+    interviewMaintenance.start();
+    // Users of a sign-in provider that is no longer configured lose their sessions and API
+    // tokens; a provider that comes back restores neither. Each token revoke is logged and
+    // audited with the server itself as the actor (`actor: null`, ADR-0024 Offboarding).
+    const configured = {
+      localAdmin: config.localAdmin?.username ?? null,
+      oidcIssuer: config.oidc === null ? null : normalizeIssuer(config.oidc.issuer),
+      localAccounts: config.localAccounts.enabled,
+    };
+    await revokeStaleSessions(db, configured);
+    for (const token of await revokeStaleApiTokens(db, configured)) {
+      app.log.warn(
+        {
+          userId: token.userId,
+          tokenId: token.id,
+          tokenName: token.name,
+          provider: token.provider,
+        },
+        "api token revoked: sign-in provider no longer configured",
+      );
+      await recordAuditSafely(
+        recordAudit,
+        {
+          type: "token-revoke",
+          actor: null,
+          tokenId: token.id,
+          tokenName: token.name,
+          ownerId: token.userId,
+        },
+        app.log,
+        { tokenId: token.id },
+      );
+    }
+    if (localAdmin === null && oidc === null && publicDemo === null) {
+      // Local accounts alone are no way in: only an admin creates the first one.
+      app.log.warn("no login method configured: set C4V_ADMIN_* or C4V_OIDC_*");
+    }
+    app.log.info(
+      {
+        ...buildInfo(),
+        localAdmin: localAdmin !== null,
+        oidc: oidc?.provider ?? null,
+        localAccounts: config.localAccounts.enabled,
+      },
+      "server ready",
+    );
+  });
+
+  return app;
+}

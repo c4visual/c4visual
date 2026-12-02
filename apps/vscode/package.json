@@ -1,0 +1,159 @@
+{
+  "name": "c4visual-vscode",
+  "displayName": "%displayName%",
+  "description": "%description%",
+  "version": "0.0.0",
+  "publisher": "c4visual",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.91.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "main": "./dist/extension.cjs",
+  "activationEvents": [
+    "onLanguage:c4visual",
+    "workspaceContains:**/c4visual.json"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": true
+    },
+    "virtualWorkspaces": {
+      "supported": false,
+      "description": "%capabilities.virtualWorkspaces%"
+    }
+  },
+  "contributes": {
+    "languages": [
+      {
+        "id": "c4visual",
+        "aliases": [
+          "C4visual",
+          "c4v"
+        ],
+        "extensions": [
+          ".c4v"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "c4visual",
+        "scopeName": "source.c4visual",
+        "path": "./dist/c4visual.tmLanguage.json"
+      }
+    ],
+    "semanticTokenTypes": [
+      {
+        "id": "declarationKeyword",
+        "superType": "keyword",
+        "description": "%semanticTokenTypes.declarationKeyword%"
+      },
+      {
+        "id": "attributeKeyword",
+        "superType": "keyword",
+        "description": "%semanticTokenTypes.attributeKeyword%"
+      },
+      {
+        "id": "fixedValue",
+        "superType": "enumMember",
+        "description": "%semanticTokenTypes.fixedValue%"
+      },
+      {
+        "id": "declaredId",
+        "superType": "variable",
+        "description": "%semanticTokenTypes.declaredId%"
+      },
+      {
+        "id": "reference",
+        "superType": "variable",
+        "description": "%semanticTokenTypes.reference%"
+      },
+      {
+        "id": "unresolvedReference",
+        "superType": "variable",
+        "description": "%semanticTokenTypes.unresolvedReference%"
+      }
+    ],
+    "semanticTokenModifiers": [
+      {
+        "id": "architecture",
+        "description": "%semanticTokenModifiers.architecture%"
+      },
+      {
+        "id": "data",
+        "description": "%semanticTokenModifiers.data%"
+      },
+      {
+        "id": "physical",
+        "description": "%semanticTokenModifiers.physical%"
+      }
+    ],
+    "commands": [
+      {
+        "command": "c4visual.openPreview",
+        "title": "%commands.openPreview%",
+        "category": "C4visual"
+      },
+      {
+        "command": "c4visual.restartServer",
+        "title": "%commands.restartServer%",
+        "category": "C4visual"
+      }
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "c4visual.openPreview",
+          "when": "editorLangId == c4visual"
+        }
+      ]
+    }
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "build": "vite build --configLoader runner",
+    "typecheck": "tsc --noEmit -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@c4visual/diagnostic-text": "workspace:*",
+    "@c4visual/diagram-ui": "workspace:*",
+    "@c4visual/dsl": "workspace:*",
+    "@c4visual/engine": "workspace:*",
+    "@c4visual/i18n": "workspace:*",
+    "@c4visual/model": "workspace:*",
+    "@c4visual/views": "workspace:*",
+    "@c4visual/workspace": "workspace:*",
+    "i18next": "^27.2.10",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-i18next": "^18.0.3",
+    "vscode-languageclient": "^11.0.0",
+    "vscode-languageserver": "~10.1.2"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "@types/node": "~20.19.39",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@types/vscode": "~1.91.0",
+    "fflate": "^0.8.3",
+    "jsdom": "^31.0.1",
+    "monaco-editor": "0.58.0",
+    "tailwindcss": "^4.3.5",
+    "vite": "^8.4.0",
+    "vscode-oniguruma": "^2.0.1",
+    "vscode-textmate": "^9.3.2",
+    "vscode-uri": "^3.2.0"
+  }
+}

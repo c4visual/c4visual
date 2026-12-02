@@ -1,0 +1,182 @@
+// The accepted kinds per reference position (spec §16). Scoping resolves a reference within the
+// namespace(s) of its position; this table narrows the kinds, and C4V-REF-002 reports the rest.
+
+import type { AstNode } from "langium";
+import * as ast from "./generated/ast.js";
+
+export interface ReferencePosition {
+  /**
+   * The position's DSL keyword, the `keyword` param of C4V-REF-002: the statement keyword
+   * (`leading`, `uses`, …), `interface` for interface endpoints and `->` for relationships.
+   */
+  readonly keyword: string;
+  /** Accepted declaration keywords (`system`, `module`, `group`, …), in the order of spec §16. */
+  readonly accepts: readonly string[];
+}
+
+const DEPARTMENT = ["department"] as const;
+const SITE = ["site"] as const;
+const CAPABILITY = ["capability"] as const;
+const SYSTEM_OR_MODULE = ["system", "module"] as const;
+const USED = ["system", "module", "container", "asset"] as const;
+const ENDPOINT = ["system", "module", "container", "component", "asset", "actor"] as const;
+const DATA = ["masterData", "group", "transactionData"] as const;
+/** What a field `references` (spec 1.1): a dimension or code table, or a related fact. */
+const REFERENCED = ["masterData", "transactionData"] as const;
+const PART = ["module", "container", "component"] as const;
+/**
+ * What a measure is computed `from` (spec 1.1): a field, or an object to count (a transactionData
+ * or a masterData); never a group.
+ */
+const SOURCE = ["field", "masterData", "transactionData"] as const;
+
+/** AST types that hold references, i.e. the reference positions of the grammar. */
+type ReferenceContainer =
+  | ast.ActorStatement
+  | ast.CapabilitiesStatement
+  | ast.CarriesStatement
+  | ast.ColumnReferencesStatement
+  | ast.ConsumersStatement
+  | ast.DepartmentStatement
+  | ast.FieldUnitStatement
+  | ast.FormulaOperand
+  | ast.FromStatement
+  | ast.HeaderStatement
+  | ast.HoldsStatement
+  | ast.Interface
+  | ast.LeadingStatement
+  | ast.LegalEntityStatement
+  | ast.LoadsFromStatement
+  | ast.MaintainedByStatement
+  | ast.MeasuresStatement
+  | ast.MiddlewareStatement
+  | ast.OriginStatement
+  | ast.OwnerStatement
+  | ast.PartOfStatement
+  | ast.ReadsStatement
+  | ast.RecipientsStatement
+  | ast.ReferencesStatement
+  | ast.Relationship
+  | ast.RoleStatement
+  | ast.SiteStatement
+  | ast.SitesStatement
+  | ast.SupportsStatement
+  | ast.SystemStatement
+  | ast.UsesStatement
+  | ast.ViaStatement
+  | ast.WritesStatement
+  | ast.ZoneStatement;
+
+const POSITIONS: Readonly<
+  Record<Exclude<ReferenceContainer["$type"], "RoleStatement">, ReferencePosition>
+> = {
+  ActorStatement: { keyword: "actor", accepts: ["actor"] },
+  CapabilitiesStatement: { keyword: "capabilities", accepts: CAPABILITY },
+  CarriesStatement: { keyword: "carries", accepts: DATA },
+  // A physical foreign key (spec 1.2): a column; whether it is a key column of an allowed table
+  // is C4V-SRC-019.
+  ColumnReferencesStatement: { keyword: "references", accepts: ["column"] },
+  ConsumersStatement: { keyword: "consumers", accepts: USED },
+  DepartmentStatement: { keyword: "department", accepts: DEPARTMENT },
+  FieldUnitStatement: { keyword: "unit", accepts: ["field"] },
+  FormulaOperand: { keyword: "formula", accepts: ["measure"] },
+  FromStatement: { keyword: "from", accepts: SOURCE },
+  HeaderStatement: { keyword: "partOf", accepts: ["transactionData"] },
+  // What a table stores (spec 1.2): data of every kind; `site` and `legalEntity` are keywords.
+  HoldsStatement: { keyword: "holds", accepts: DATA },
+  Interface: { keyword: "interface", accepts: ENDPOINT },
+  LeadingStatement: { keyword: "leading", accepts: SYSTEM_OR_MODULE },
+  LegalEntityStatement: { keyword: "legalEntity", accepts: ["legalEntity"] },
+  // The tables a table loads from (spec 1.2): tables; a self-load is allowed, a cycle of two or
+  // more tables is C4V-SRC-006.
+  LoadsFromStatement: { keyword: "loadsFrom", accepts: ["table"] },
+  MaintainedByStatement: { keyword: "maintainedBy", accepts: DEPARTMENT },
+  MeasuresStatement: { keyword: "measures", accepts: ["measure"] },
+  MiddlewareStatement: { keyword: "middleware", accepts: SYSTEM_OR_MODULE },
+  OriginStatement: { keyword: "origin", accepts: SYSTEM_OR_MODULE },
+  OwnerStatement: { keyword: "owner", accepts: DEPARTMENT },
+  PartOfStatement: { keyword: "partOf", accepts: DEPARTMENT },
+  ReadsStatement: { keyword: "reads", accepts: DATA },
+  RecipientsStatement: { keyword: "recipients", accepts: ["department", "role", "actor"] },
+  ReferencesStatement: { keyword: "references", accepts: REFERENCED },
+  Relationship: { keyword: "->", accepts: PART },
+  SiteStatement: { keyword: "site", accepts: SITE },
+  SitesStatement: { keyword: "sites", accepts: SITE },
+  SupportsStatement: { keyword: "supports", accepts: CAPABILITY },
+  SystemStatement: { keyword: "system", accepts: SYSTEM_OR_MODULE },
+  UsesStatement: { keyword: "uses", accepts: USED },
+  ViaStatement: { keyword: "via", accepts: ["interface"] },
+  WritesStatement: { keyword: "writes", accepts: DATA },
+  ZoneStatement: { keyword: "zone", accepts: ["zone"] },
+};
+
+/** The endpoints of an interface header (`interface <id> <source> -> <target>`, spec §9). */
+export const INTERFACE_ENDPOINTS: ReferencePosition = POSITIONS.Interface;
+
+/** A lane's `role` accepts only roles; a step's `role` also actors and departments. */
+const LANE_ROLE: ReferencePosition = { keyword: "role", accepts: ["role"] };
+const STEP_ROLE: ReferencePosition = { keyword: "role", accepts: ["role", "actor", "department"] };
+
+/** A report's `system` (spec 1.1) is the tool it runs on: only a system, never a module. */
+export const REPORT_SYSTEM: ReferencePosition = { keyword: "system", accepts: ["system"] };
+
+/**
+ * A schema's `system` (spec 1.2, ADR-0042 §1): the system or the container the physical schema
+ * belongs to; a container's `technology` gives the dialect.
+ */
+export const SCHEMA_SYSTEM: ReferencePosition = {
+  keyword: "system",
+  accepts: ["system", "container"],
+};
+
+/**
+ * The statements that hold a field path (spec 1.1; a column's `maps`, spec 1.2) and their keywords, the `keyword` param of a
+ * C4V-REF-002 at the path.
+ */
+const PATH_KEYWORDS: Readonly<Record<string, string>> = {
+  ByStatement: "by",
+  MapsStatement: "maps",
+  TimeStatement: "time",
+  UnitStatement: "unit",
+  WhereStatement: "where",
+};
+
+/**
+ * The position of a field path's start or of one of its `->` hops (spec 1.1): both accept fields
+ * only. A start that names a line's header (`rechnungsposition.rechnung`) is no field of the
+ * kinds; the linking checks accept it before a hop (C4V-REF-002 without one).
+ */
+function pathPosition(path: ast.FieldPath | undefined): ReferencePosition {
+  const statement = path?.$container?.$type ?? "";
+  return { keyword: PATH_KEYWORDS[statement] ?? "time", accepts: ["field"] };
+}
+
+/**
+ * The reference position of a node holding references (a statement, an interface header, a
+ * relationship, a field path or a hop of one), or `undefined` for nodes without references.
+ */
+export function referencePosition(container: AstNode): ReferencePosition | undefined {
+  if (ast.isFieldPath(container)) return pathPosition(container);
+  if (ast.isPathHop(container)) return pathPosition(container.$container);
+  if (ast.isRoleStatement(container)) {
+    return ast.isLane(container.$container) ? LANE_ROLE : STEP_ROLE;
+  }
+  if (ast.isSystemStatement(container) && ast.isReport(container.$container)) return REPORT_SYSTEM;
+  if (ast.isSystemStatement(container) && ast.isSchema(container.$container)) return SCHEMA_SYSTEM;
+  return Object.hasOwn(POSITIONS, container.$type)
+    ? POSITIONS[container.$type as keyof typeof POSITIONS]
+    : undefined;
+}
+
+/**
+ * The reference position of a statement a planner writes (spec §16): `SystemStatement`,
+ * `ReadsStatement`, …; a `role` in a lane accepts only roles, in a step also actors and
+ * departments.
+ */
+export function statementPosition(
+  type: Exclude<ReferenceContainer["$type"], "Interface" | "Relationship">,
+  container: "lane" | "step" = "step",
+): ReferencePosition {
+  if (type === "RoleStatement") return container === "lane" ? LANE_ROLE : STEP_ROLE;
+  return POSITIONS[type];
+}

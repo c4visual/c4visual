@@ -1,0 +1,29 @@
+{
+  "name": "@c4visual/mcp",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "MCP tool definitions for querying the company model and proposing changes. Transport-agnostic.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p . && tsc --noEmit -p test",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@c4visual/api-contract": "workspace:*",
+    "@c4visual/context-pack": "workspace:*",
+    "@c4visual/diagnostic-text": "workspace:*",
+    "@c4visual/engine": "workspace:*",
+    "@c4visual/i18n": "workspace:*",
+    "@c4visual/model": "workspace:*",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@c4visual/views": "workspace:*",
+    "@types/node": "^24.19.2"
+  }
+}

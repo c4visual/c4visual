@@ -1,0 +1,770 @@
+// The public read-only demo (C4V_PUBLIC_DEMO, ADR-0037): the start-up refusals by
+// content, the shared visitor's session, what the visitor may call on every route of the contract
+// and of the server's own table, the request limits, the local admin's flag, the branding answer
+// and the app shell's robots meta.
+
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import {
+  ROUTES as API,
+  ApiError,
+  AuthMethods,
+  type RouteDescriptor,
+  roleAllows,
+  Session,
+} from "@c4visual/api-contract";
+import { FolderWorkspace } from "@c4visual/workspace";
+import { eq } from "drizzle-orm";
+import type { FastifyInstance } from "fastify";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import {
+  PUBLIC_DEMO_PROVIDER,
+  RateLimit,
+  VISITOR_REQUESTS_PER_MINUTE,
+  VISITOR_SESSIONS_PER_MINUTE,
+  visitorMayCall,
+} from "../src/auth/public-demo.ts";
+import type { PublicDemoConfig } from "../src/config.ts";
+import { proposals, roleAssignments, sessions, users } from "../src/db/schema.ts";
+import { readDemoLayer } from "../src/demo/demo-layer.ts";
+import {
+  demoRefsOf,
+  PublicDemoRefusal,
+  publicDemoContent,
+} from "../src/demo/public-demo-content.ts";
+import { ROUTES as SERVER_ROUTES } from "../src/routes/descriptors.ts";
+import { NOINDEX_META, withNoindex } from "../src/web/spa.ts";
+import type { AuditEvent } from "../src/write/audit.ts";
+import { type SeedEntry, useSeededRepository, writeCommits } from "./git-seed.ts";
+import { ADMIN, login, type TestServerOptions, useTestServer } from "./helpers.ts";
+
+const DEMO_DIR = fileURLToPath(new URL("../../../examples/demo-company-layer/", import.meta.url));
+const example = await new FolderWorkspace(join(DEMO_DIR, "../demo-company")).readFiles();
+
+// The compiler runs on this thread, warmed with the demo company: the visitor's model reads compile it.
+const startServer = useTestServer({ warm: true, compiles: example, compileInProcess: true });
+
+/**
+ * The demo company as "Beispielunternehmen laden" leaves it, written by one `git fast-import`
+ * instead of a load: the same refs, files and number of commits (other ids, authors and messages,
+ * which the content rule does not read).
+ */
+async function demoSeed(): Promise<SeedEntry[]> {
+  const entries: SeedEntry[] = [];
+  /** The index of the entry (a commit) each ref points to. */
+  const heads = new Map<string, number>();
+  for (const step of await readDemoLayer(DEMO_DIR)) {
+    if (step.kind === "snapshot") {
+      entries.push({ tag: `snapshot/${step.name}`, at: heads.get(step.ref) as number });
+    } else if (step.kind === "scenario") {
+      heads.set(`scenario/${step.name}`, heads.get(step.from) as number);
+    } else {
+      entries.push({
+        ref: step.ref,
+        parent: heads.get(step.ref) ?? null,
+        files: Object.fromEntries(step.files),
+        message: step.message,
+      });
+      heads.set(step.ref, entries.length - 1);
+    }
+  }
+  return entries;
+}
+
+const READ_ONLY = { answerRepeats: true, followRefs: true } as const;
+const demo = useSeededRepository(demoSeed, READ_ONLY);
+const empty = useSeededRepository([], READ_ONLY);
+const other = useSeededRepository(
+  [{ ref: "main", parent: null, files: { "c4visual.json": '{ "dslVersion": "0" }\n' } }],
+  READ_ONLY,
+);
+
+const VISITORS_ONLY: PublicDemoConfig = { adminLogin: false, noindex: true };
+const WITH_ADMIN: PublicDemoConfig = { adminLogin: true, noindex: true };
+
+/** A public demo on the shared demo repository (the tests only read it). */
+async function demoServer(
+  publicDemo: PublicDemoConfig | null = VISITORS_ONLY,
+  options: TestServerOptions = {},
+) {
+  const { shared } = demo();
+  const server = await startServer({
+    ...options,
+    config: {
+      publicDemo,
+      // As loadConfig leaves it: no local admin without the flag.
+      ...(publicDemo !== null && !publicDemo.adminLogin ? { localAdmin: null } : {}),
+      ...options.config,
+      repoPath: shared.repoPath,
+    },
+    deps: { ...options.deps, workspace: shared.workspace },
+  });
+  await server.app.ready();
+  return server;
+}
+
+/** Starts a visitor session; returns its `Cookie` header and the answer. */
+async function visit(app: FastifyInstance, address?: string) {
+  const response = await app.inject({
+    method: "POST",
+    url: API.publicDemoSession.path,
+    ...(address === undefined ? {} : { remoteAddress: address }),
+  });
+  const [cookie] = response.cookies;
+  return {
+    response,
+    cookie: cookie === undefined ? "" : `${cookie.name}=${cookie.value}`,
+    expires: cookie?.expires,
+  };
+}
+
+describe("the content rule", () => {
+  test("the demo layer's refs: main, the scenario and the snapshot, with their commit counts", async () => {
+    const refs = demoRefsOf(await readDemoLayer(DEMO_DIR));
+    expect(refs.map((ref) => [ref.ref, ref.commits])).toEqual([
+      ["refs/heads/main", 2],
+      ["refs/heads/scenario/soll-2027", 3],
+      ["refs/tags/snapshot/ist-2026-q3", 1],
+    ]);
+    expect(refs[0]?.files).toEqual(example);
+  });
+
+  test("an empty repository is empty, the loaded demo is the demo", async () => {
+    expect(await publicDemoContent(empty().shared.workspace, DEMO_DIR)).toEqual({ kind: "empty" });
+    expect(await publicDemoContent(demo().shared.workspace, DEMO_DIR)).toEqual({ kind: "demo" });
+  });
+
+  test("another repository, another ref, another file, a changed file or one more commit is not the demo", async () => {
+    expect(await publicDemoContent(other().shared.workspace, DEMO_DIR)).toEqual({
+      kind: "other",
+      reason: expect.stringContaining("refs/heads/main differs from the demo company"),
+    });
+
+    // The seed's entries: the predecessor commit, the snapshot, main's head, the scenario's head.
+    const mainHead = () => demo().commits[2] as string;
+    const reasonAfter = async (entries: readonly SeedEntry[]) => {
+      const { repoPath, workspace } = await demo().copy();
+      await writeCommits(repoPath, entries);
+      const content = await publicDemoContent(workspace, DEMO_DIR);
+      return content.kind === "other" ? content.reason : content.kind;
+    };
+    const [main] = [...example.keys()].filter((path) => path.endsWith(".c4v"));
+    const file = main as string;
+    // A proposal branch and an archive ref: refs beside the demo's, named in the refusal.
+    expect(
+      await reasonAfter([
+        { ref: "proposal/1", parent: null, files: { "c4visual.json": "{}\n" } },
+        { ref: "refs/archive/scenario/alt", at: 0 },
+      ]),
+    ).toBe(
+      "it holds refs the demo company does not have: refs/archive/scenario/alt, refs/heads/proposal/1",
+    );
+    // A file that is no workspace file counts too.
+    expect(
+      await reasonAfter([{ ref: "main", parent: mainHead(), files: { "NOTES.md": "x\n" } }]),
+    ).toBe("refs/heads/main differs from the demo company of this version");
+    expect(
+      await reasonAfter([{ ref: "main", parent: mainHead(), files: { [file]: "// changed\n" } }]),
+    ).toBe("refs/heads/main differs from the demo company of this version");
+    // The same files again after a commit that held something else: the history still holds it.
+    expect(
+      await reasonAfter([
+        { ref: "main", parent: mainHead(), files: { [file]: "// changed\n" } },
+        { ref: "main", parent: 0, files: { [file]: example.get(file) as string } },
+      ]),
+    ).toBe("refs/heads/main has commits beyond the demo company's");
+  });
+});
+
+describe("start-up", () => {
+  const refusal = async (
+    repository: typeof demo,
+    publicDemo: PublicDemoConfig,
+  ): Promise<unknown> => {
+    const { shared } = repository();
+    const server = await startServer({
+      config: { publicDemo, repoPath: shared.repoPath },
+      deps: { workspace: shared.workspace },
+    });
+    return server.app.ready().then(
+      () => null,
+      (error: unknown) => error,
+    );
+  };
+
+  test("refuses a repository that is not the demo, naming why and the operations page", async () => {
+    const error = await refusal(other, WITH_ADMIN);
+    expect(error).toBeInstanceOf(PublicDemoRefusal);
+    expect((error as Error).message).toBe(
+      "C4V_PUBLIC_DEMO=true: the repository is not the demo: refs/heads/main differs from the " +
+        "demo company of this version. A public demo starts only on a repository that holds the " +
+        "demo company (Beispielunternehmen laden) and nothing else; see docs/operate/public-demo.md",
+    );
+  });
+
+  test("refuses an empty repository unless the local admin may sign in to load the demo", async () => {
+    const error = await refusal(empty, VISITORS_ONLY);
+    expect(error).toBeInstanceOf(PublicDemoRefusal);
+    expect((error as Error).message).toContain("C4V_PUBLIC_DEMO_ADMIN_LOGIN=true");
+    expect(await refusal(empty, WITH_ADMIN)).toBeNull();
+  });
+
+  test("refuses a database that holds change proposals, also on the demo company's repository", async () => {
+    // Another install's database under the demo's repository: only the repository was replaced.
+    const { shared } = demo();
+    const server = await startServer({
+      config: { publicDemo: VISITORS_ONLY, localAdmin: null, repoPath: shared.repoPath },
+      deps: { workspace: shared.workspace },
+    });
+    const [author] = await server.db
+      .insert(users)
+      .values({ provider: "test", subject: "someone" })
+      .returning({ id: users.id });
+    // Merged long ago: no branch is left, so the repository alone is the demo.
+    await server.db.insert(proposals).values({
+      title: "Another company's proposal",
+      status: "merged",
+      targetRef: "main",
+      ref: "proposal/1",
+      baseCommit: "a".repeat(40),
+      headCommit: "a".repeat(40),
+      origin: "editor",
+      createdBy: author?.id as string,
+    });
+    const error = await server.app.ready().then(
+      () => null,
+      (failure: unknown) => failure,
+    );
+    expect(error).toBeInstanceOf(PublicDemoRefusal);
+    expect((error as Error).message).toBe(
+      "C4V_PUBLIC_DEMO=true: the database holds change proposals, which the demo company does " +
+        "not have; start the public demo on an empty database. A public demo starts only on a " +
+        "repository that holds the demo company (Beispielunternehmen laden) and nothing else; " +
+        "see docs/operate/public-demo.md",
+    );
+    // Nothing of the mode came into force: no visitor was created.
+    const visitors = await server.db
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.provider, PUBLIC_DEMO_PROVIDER));
+    expect(visitors).toEqual([]);
+  });
+
+  test("starts on the demo, with one visitor who is a viewer and nothing more", async () => {
+    const server = await demoServer();
+    const visitors = await server.db
+      .select({ id: users.id, subject: users.subject, email: users.email })
+      .from(users)
+      .where(eq(users.provider, PUBLIC_DEMO_PROVIDER));
+    expect(visitors).toEqual([{ id: expect.any(String), subject: "visitor", email: null }]);
+    const grants = await server.db
+      .select({ role: roleAssignments.role, department: roleAssignments.department })
+      .from(roleAssignments)
+      .where(eq(roleAssignments.userId, visitors[0]?.id as string));
+    expect(grants).toEqual([{ role: "viewer", department: null }]);
+    const started = server.logs
+      .map((line) => JSON.parse(line))
+      .find((line) => line.msg === "public demo: anonymous visitors read this install");
+    expect(started).toMatchObject({ level: 40, content: "demo", adminLogin: false, noindex: true });
+  });
+
+  test("without the mode there is no visitor session, and an earlier demo's visitor is retired", async () => {
+    const server = await demoServer();
+    const { cookie } = await visit(server.app);
+    const identity = () =>
+      ({ method: "GET", url: API.identitySession.path, headers: { cookie } }) as const;
+    expect((await server.app.inject(identity())).statusCode).toBe(200);
+    await server.app.close();
+
+    const { shared } = demo();
+    const later = await startServer({
+      database: server,
+      config: { repoPath: shared.repoPath },
+      deps: { workspace: shared.workspace },
+    });
+    await later.app.ready();
+    expect((await later.app.inject(identity())).statusCode).toBe(401);
+    expect((await visit(later.app)).response.statusCode).toBe(404);
+    expect(await later.db.select().from(sessions)).toEqual([]);
+    expect(await later.db.select().from(roleAssignments)).toEqual([]);
+    const methods = await later.app.inject({ method: "GET", url: API.authMethods.path });
+    // Local accounts are back with `auto` (ADR-0038); a public demo never has them.
+    expect(methods.json()).toEqual({ local: true, localAccounts: true, oidc: null });
+  });
+});
+
+describe("the visitor session", () => {
+  test("nobody is signed in until the app asks for a visitor session: a viewer, marked as the visitor", async () => {
+    const server = await demoServer();
+    const anonymous = await server.app.inject({ method: "GET", url: API.identitySession.path });
+    expect(anonymous.statusCode).toBe(401);
+
+    const before = Date.now();
+    const { response, cookie, expires } = await visit(server.app);
+    expect(response.statusCode).toBe(200);
+    expect(response.headers["cache-control"]).toBe("no-store");
+    const session = Session.parse(response.json());
+    expect(session).toMatchObject({
+      role: "viewer",
+      departments: [],
+      visitor: true,
+      publicDemo: true,
+    });
+    expect(session.user.displayName).toBe("Public demo visitor");
+    // One hour, not the install's session lifetime (12 hours).
+    const lifetime = (expires as Date).getTime() - before;
+    expect(lifetime).toBeGreaterThan(59 * 60_000);
+    expect(lifetime).toBeLessThanOrEqual(60 * 60_000 + 5_000);
+
+    const identity = await server.app.inject({
+      method: "GET",
+      url: API.identitySession.path,
+      headers: { cookie },
+    });
+    expect(Session.parse(identity.json())).toMatchObject({ role: "viewer", visitor: true });
+  });
+
+  test("a live session is kept, every visitor is the same user and a session row names nobody", async () => {
+    const server = await demoServer();
+    const first = await visit(server.app);
+    const again = await server.app.inject({
+      method: "POST",
+      url: API.publicDemoSession.path,
+      headers: { cookie: first.cookie },
+    });
+    expect(again.statusCode).toBe(200);
+    expect(again.cookies).toEqual([]);
+    const second = await visit(server.app);
+    expect(Session.parse(second.response.json()).user.id).toBe(
+      Session.parse(first.response.json()).user.id,
+    );
+    const rows = await server.db.select().from(sessions);
+    expect(rows).toHaveLength(2);
+    for (const row of rows) {
+      expect(Object.keys(row).sort()).toEqual([
+        "createdAt",
+        "expiresAt",
+        "idToken",
+        "tokenHash",
+        "userId",
+      ]);
+      expect(row.idToken).toBeNull();
+    }
+    expect(new Set(rows.map((row) => row.userId)).size).toBe(1);
+  });
+
+  test("new sessions are limited per address and in all; a refusal says when to come back", async () => {
+    let now = new Date("2026-11-14T10:00:00Z");
+    const server = await demoServer(VISITORS_ONLY, {
+      deps: { now: () => now, publicDemoLimits: { sessions: 2, sessionsTotal: 3 } },
+    });
+    expect((await visit(server.app, "203.0.113.7")).response.statusCode).toBe(200);
+    expect((await visit(server.app, "203.0.113.7")).response.statusCode).toBe(200);
+    const third = await visit(server.app, "203.0.113.7");
+    expect(third.response.statusCode).toBe(429);
+    expect(ApiError.parse(third.response.json()).code).toBe("rate_limited");
+    expect(third.response.headers["retry-after"]).toBe("60");
+    expect(third.response.cookies).toEqual([]);
+    // Another address still gets one, then the total is used up for everyone.
+    expect((await visit(server.app, "203.0.113.8")).response.statusCode).toBe(200);
+    expect((await visit(server.app, "203.0.113.9")).response.statusCode).toBe(429);
+    now = new Date(now.getTime() + 60_000);
+    expect((await visit(server.app, "203.0.113.7")).response.statusCode).toBe(200);
+  });
+
+  test("a visitor's requests are limited per address", async () => {
+    const server = await demoServer(VISITORS_ONLY, { deps: { publicDemoLimits: { requests: 3 } } });
+    const { cookie } = await visit(server.app, "203.0.113.7");
+    const read = (address: string) =>
+      server.app.inject({
+        method: "GET",
+        url: API.identitySession.path,
+        headers: { cookie },
+        remoteAddress: address,
+      });
+    for (let request = 0; request < 3; request++) {
+      expect((await read("203.0.113.7")).statusCode).toBe(200);
+    }
+    const refused = await read("203.0.113.7");
+    expect(refused.statusCode).toBe(429);
+    expect(refused.json()).toEqual({
+      code: "rate_limited",
+      message: "Too many requests; try again in a minute",
+    });
+    expect(Number(refused.headers["retry-after"])).toBeGreaterThan(0);
+    expect((await read("203.0.113.8")).statusCode).toBe(200);
+  });
+
+  test("the limits: a fixed window per key, bounded in keys", () => {
+    let now = 0;
+    const limit = new RateLimit({ limit: 2, windowMs: 1000, maxKeys: 2, now: () => now });
+    expect([limit.take("a"), limit.take("a"), limit.take("a")]).toEqual([true, true, false]);
+    expect(limit.take("b")).toBe(true);
+    // A third key in a window that holds two already is refused; the known keys keep counting.
+    expect(limit.take("c")).toBe(false);
+    expect(limit.take("b")).toBe(true);
+    now = 400;
+    expect(limit.retryAfterSeconds()).toBe(1);
+    now = 1000;
+    expect([limit.take("c"), limit.take("a")]).toEqual([true, true]);
+    expect(VISITOR_SESSIONS_PER_MINUTE).toBeLessThan(VISITOR_REQUESTS_PER_MINUTE);
+  });
+});
+
+/** The parsed JSON of a body, or `undefined` for a body that is none. */
+function jsonOf(body: string): unknown {
+  try {
+    return JSON.parse(body);
+  } catch {
+    return undefined;
+  }
+}
+
+/** A route's path with placeholders for its params; the demo's own names where one is read. */
+function pathOf(pattern: string): string {
+  const values: Readonly<Record<string, string>> = {
+    ref: "main",
+    path: "c4visual.json",
+    key: "system:erp",
+    number: "1",
+    slug: "soll-2027",
+  };
+  return pattern
+    .replace("*", "x")
+    .replace(/:([A-Za-z]+)/g, (_match, name: string) =>
+      encodeURIComponent(values[name] ?? "00000000-0000-4000-8000-000000000000"),
+    );
+}
+
+/** Every route the server can serve: the contract's and the server's own table. */
+const EVERY_ROUTE: ReadonlyArray<{
+  readonly name: string;
+  readonly method: string;
+  readonly path: string;
+  readonly role: RouteDescriptor["role"];
+  readonly tokenScope: RouteDescriptor["tokenScope"];
+  readonly transport?: "mcp" | "git";
+}> = [
+  ...Object.entries(API).map(([name, route]: [string, RouteDescriptor]) => ({
+    name,
+    method: route.method,
+    path: route.path,
+    role: route.role,
+    tokenScope: route.tokenScope,
+  })),
+  ...Object.entries(SERVER_ROUTES).map(([name, route]) => ({
+    name,
+    method: route.method,
+    path: route.url,
+    role: route.role,
+    tokenScope: route.tokenScope,
+    ...("transport" in route ? { transport: route.transport } : {}),
+  })),
+];
+
+/** What the visitor reads: every other route with a role refuses it. Sorted by name. */
+const VISITOR_READS = [
+  "compare",
+  "diagnostics",
+  "element",
+  "file",
+  "identitySession",
+  "importTemplate",
+  "listColourProfiles",
+  "listProposals",
+  "model",
+  "proposal",
+  "proposalActivity",
+  "proposalComments",
+  "proposalConflicts",
+  "proposalReview",
+  "refs",
+  "scenarioProposal",
+  "session",
+  "workspace",
+];
+
+describe("what the visitor may call", () => {
+  test("by rule: reads over REST and its own identity, so a viewer's routes narrow to the views", () => {
+    const admitted = EVERY_ROUTE.filter(
+      (route) =>
+        route.role !== "public" &&
+        visitorMayCall({ ...route, url: route.path }) &&
+        (route.role === "authenticated" || roleAllows(route.role, "viewer")),
+    ).map((route) => route.name);
+    expect(admitted.sort()).toEqual(VISITOR_READS);
+    // Catalog output is an existing GET/read, now available to every reader.
+    expect(API.importTemplate).toMatchObject({ method: "GET", role: "viewer", tokenScope: "read" });
+    // The rule alone, whatever the role: no write method, no session-only route but the identity,
+    // nothing on the MCP or git transport.
+    for (const route of EVERY_ROUTE) {
+      if (!visitorMayCall({ ...route, url: route.path })) continue;
+      expect(route.method, route.name).toBe("GET");
+      expect(route.transport, route.name).toBeUndefined();
+      if (route.name !== "identitySession") expect(route.tokenScope, route.name).toBe("read");
+    }
+  });
+
+  test("on the running demo: the visitor reads every view route and is refused on every write, token, admin, interview, MCP and git route", async () => {
+    // git over HTTP and MCP sign-in on, which loadConfig refuses in a public demo: the routes
+    // are registered here so that their refusal of the visitor is tested too.
+    const server = await demoServer(VISITORS_ONLY, { config: { gitHttp: true, mcpOAuth: true } });
+    const { app } = server;
+    const { cookie } = await visit(app);
+    // The web app's assets are served only with a built app; they are public either way.
+    const unserved = EVERY_ROUTE.filter(
+      (route) =>
+        route.role !== "public" &&
+        !app.hasRoute({ method: route.method as "GET", url: route.path }),
+    ).map((route) => route.name);
+    expect(unserved).toEqual([]);
+
+    const answers = new Map<string, { status: number; code: string | undefined }>();
+    for (const route of EVERY_ROUTE) {
+      if (route.role === "public") continue;
+      const response = await app.inject({
+        method: route.method as "GET",
+        url: pathOf(route.path) + (route.name === "importTemplate" ? "?format=xlsx&locale=de" : ""),
+        headers: { cookie },
+      });
+      if (route.name === "importTemplate") {
+        expect(response.statusCode).toBe(200);
+        expect(response.headers["content-type"]).toContain(
+          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        );
+        expect([...response.rawPayload.subarray(0, 4)]).toEqual([80, 75, 3, 4]);
+      }
+      const body = ApiError.safeParse(jsonOf(response.body));
+      answers.set(route.name, {
+        status: response.statusCode,
+        code: body.success ? body.data.code : undefined,
+      });
+    }
+
+    const read = [...answers].filter(([, answer]) => ![401, 403, 429].includes(answer.status));
+    expect(read.map(([name]) => name).sort()).toEqual(VISITOR_READS);
+    // The views themselves answer: the model, its findings, the files and the refs.
+    for (const name of ["identitySession", "session", "refs", "model", "diagnostics"]) {
+      expect(answers.get(name), name).toEqual({ status: 200, code: undefined });
+    }
+    for (const name of ["workspace", "file", "listProposals", "importTemplate"]) {
+      expect(answers.get(name), name).toEqual({ status: 200, code: undefined });
+    }
+
+    // Everything else: 403 from access control; git takes no cookie at all (401, HTTP Basic).
+    const refused = [...answers].filter(([name]) => !VISITOR_READS.includes(name));
+    expect(refused.length).toBeGreaterThan(80);
+    for (const [name, answer] of refused) {
+      const git = EVERY_ROUTE.find((route) => route.name === name)?.transport === "git";
+      expect(answer, name).toEqual(
+        git ? { status: 401, code: "unauthenticated" } : { status: 403, code: "forbidden" },
+      );
+    }
+    for (const name of ["mcp", "createApiToken", "listApiTokens", "updateUserPreferences"]) {
+      expect(answers.get(name)?.status, name).toBe(403);
+    }
+    for (const name of ["createComment", "stageUpload", "loadDemo", "listAuditEvents"]) {
+      expect(answers.get(name)?.status, name).toBe(403);
+    }
+    // Nothing was written: no token, no comment, no ref beside the demo's.
+    expect(await publicDemoContent(demo().shared.workspace, DEMO_DIR)).toEqual({ kind: "demo" });
+  });
+
+  test("the public routes are the ones the contract names; the visitor needs none of them to write", () => {
+    const publicRoutes = EVERY_ROUTE.filter((route) => route.role === "public").map((r) => r.name);
+    expect(publicRoutes.sort()).toEqual([
+      "authMethods",
+      "brandLogo",
+      "branding",
+      "health",
+      "login",
+      // ADR-0038: a public demo has no local accounts; the route is limited like `login`.
+      "loginWithNewPassword",
+      "logout",
+      "oauthAuthorizationServer",
+      "oauthAuthorize",
+      "oauthProtectedResource",
+      "oauthProtectedResourceMcp",
+      "oauthRegister",
+      "oauthRevoke",
+      "oauthToken",
+      "oidcCallback",
+      "oidcLogin",
+      "publicDemoSession",
+      "webAssets",
+    ]);
+  });
+
+  test("a visitor's refusal reads as read-only; the same routes still serve the local admin", async () => {
+    const server = await demoServer(WITH_ADMIN);
+    const { cookie } = await visit(server.app);
+    const tokens = { method: "GET", url: API.listApiTokens.path } as const;
+    const refused = await server.app.inject({ ...tokens, headers: { cookie } });
+    expect(refused.statusCode).toBe(403);
+    expect(refused.json()).toEqual({ code: "forbidden", message: "The public demo is read-only" });
+
+    const admin = await login(server.app);
+    expect((await server.app.inject({ ...tokens, headers: { cookie: admin } })).statusCode).toBe(
+      200,
+    );
+    const identity = await server.app.inject({
+      method: "GET",
+      url: API.identitySession.path,
+      headers: { cookie: admin },
+    });
+    expect(Session.parse(identity.json())).toMatchObject({ role: "admin", publicDemo: true });
+    expect(Session.parse(identity.json()).visitor).toBeUndefined();
+    // The admin's live session is kept by the visitor route, never replaced by a visitor's.
+    const kept = await server.app.inject({
+      method: "POST",
+      url: API.publicDemoSession.path,
+      headers: { cookie: admin },
+    });
+    expect(Session.parse(kept.json())).toMatchObject({ role: "admin" });
+    expect(kept.cookies).toEqual([]);
+  });
+
+  test("the admin's sign-in attempts are limited per address and in all, right password or wrong", async () => {
+    let now = new Date("2026-11-14T10:00:00Z");
+    const server = await demoServer(WITH_ADMIN, {
+      deps: { now: () => now, publicDemoLimits: { logins: 2, loginsTotal: 3 } },
+    });
+    const attempt = (password: string, address: string) =>
+      server.app.inject({
+        method: "POST",
+        url: API.login.path,
+        payload: { username: ADMIN.username, password },
+        remoteAddress: address,
+      });
+    expect((await attempt("wrong password 1", "203.0.113.7")).statusCode).toBe(401);
+    expect((await attempt("wrong password 2", "203.0.113.7")).statusCode).toBe(401);
+    const third = await attempt(ADMIN.password, "203.0.113.7");
+    expect(third.statusCode).toBe(429);
+    expect(third.json()).toEqual({
+      code: "rate_limited",
+      message: "Too many sign-in attempts; try again in a minute",
+    });
+    expect(third.headers["retry-after"]).toBe("60");
+    expect(third.cookies).toEqual([]);
+    // Another address has one attempt left of the total, then nobody has.
+    expect((await attempt(ADMIN.password, "203.0.113.8")).statusCode).toBe(200);
+    expect((await attempt(ADMIN.password, "203.0.113.9")).statusCode).toBe(429);
+    now = new Date(now.getTime() + 60_000);
+    expect((await attempt(ADMIN.password, "203.0.113.7")).statusCode).toBe(200);
+  });
+
+  test("a visitor's session is no sign-in in the audit log; the admin's is", async () => {
+    const events: AuditEvent[] = [];
+    const server = await demoServer(WITH_ADMIN, {
+      signInAudit: true,
+      deps: { recordAudit: async (event) => void events.push(event) },
+    });
+    // Nothing about a visitor is stored (ADR-0037), and up to 240 sessions start per minute.
+    expect((await visit(server.app, "203.0.113.7")).response.statusCode).toBe(200);
+    expect((await visit(server.app, "203.0.113.8")).response.statusCode).toBe(200);
+    expect(events).toEqual([]);
+    const admin = await server.app.inject({
+      method: "POST",
+      url: API.login.path,
+      payload: ADMIN,
+    });
+    expect(admin.statusCode).toBe(200);
+    expect(events).toEqual([
+      {
+        type: "login",
+        actor: { userId: admin.json().user.id, tokenId: null, transport: "rest" },
+        method: "local",
+      },
+    ]);
+  });
+
+  test("the sign-in with a new password takes the same limits, though a demo has no local accounts", async () => {
+    const server = await demoServer(WITH_ADMIN, { deps: { publicDemoLimits: { logins: 1 } } });
+    const attempt = () =>
+      server.app.inject({
+        method: "POST",
+        url: API.loginWithNewPassword.path,
+        payload: { username: "anna.weber", password: "one-time", newPassword: "a new password" },
+        remoteAddress: "203.0.113.7",
+      });
+    expect((await attempt()).statusCode).toBe(401);
+    const second = await attempt();
+    expect([second.statusCode, second.json().code]).toEqual([429, "rate_limited"]);
+    expect(second.headers["retry-after"]).toBe("60");
+  });
+
+  test("an ordinary install does not count every sign-in attempt per minute", async () => {
+    const server = await demoServer(null, { deps: { publicDemoLimits: { logins: 1 } } });
+    for (let round = 0; round < 3; round++) {
+      const wrong = await server.app.inject({
+        method: "POST",
+        url: API.login.path,
+        payload: { username: ADMIN.username, password: "wrong password" },
+      });
+      expect(wrong.statusCode).toBe(401);
+    }
+  });
+
+  test("without the flag nobody signs in: no login method, and the admin's password opens nothing", async () => {
+    const server = await demoServer(VISITORS_ONLY);
+    const methods = await server.app.inject({ method: "GET", url: API.authMethods.path });
+    expect(methods.json()).toEqual({ local: false, oidc: null, publicDemo: true });
+    const attempt = await server.app.inject({
+      method: "POST",
+      url: API.login.path,
+      payload: ADMIN,
+    });
+    expect(attempt.statusCode).toBe(401);
+    expect(attempt.cookies).toEqual([]);
+  });
+});
+
+describe("what the app is told", () => {
+  let webDir: string;
+  beforeAll(async () => {
+    webDir = await mkdtemp(join(tmpdir(), "c4v-public-demo-web-"));
+    await mkdir(join(webDir, "assets"));
+    await writeFile(
+      join(webDir, "index.html"),
+      '<!doctype html>\n<html lang="de">\n  <head>\n    <meta charset="UTF-8" />\n  </head>\n  <body></body>\n</html>\n',
+    );
+  });
+  afterAll(() => rm(webDir, { recursive: true, force: true }));
+
+  test("the login methods say it is a public demo; the branding stays the branding", async () => {
+    const server = await demoServer(WITH_ADMIN);
+    const methods = await server.app.inject({ method: "GET", url: API.authMethods.path });
+    expect(AuthMethods.parse(methods.json())).toEqual({
+      local: true,
+      oidc: null,
+      publicDemo: true,
+    });
+    const branding = await server.app.inject({ method: "GET", url: API.branding.path });
+    expect(branding.json()).toEqual({ name: null, logoUrl: null, accent: null });
+  });
+
+  test("the app shell asks search engines to leave the demo out, unless noindex is off", async () => {
+    const shell = async (publicDemo: PublicDemoConfig | null) => {
+      const server = await demoServer(publicDemo, { config: { webDir } });
+      const response = await server.app.inject({ method: "GET", url: "/r/main/landscape" });
+      expect(response.statusCode).toBe(200);
+      expect(response.headers["content-type"]).toBe("text/html; charset=utf-8");
+      expect(response.headers["cache-control"]).toBe("no-cache");
+      expect(response.headers["content-security-policy"]).toContain("default-src 'self'");
+      return response.body;
+    };
+    const hidden = await shell(VISITORS_ONLY);
+    expect(hidden).toContain(`<head>\n    ${NOINDEX_META}\n    <meta charset="UTF-8" />`);
+    expect(await shell({ adminLogin: false, noindex: false })).not.toContain("robots");
+    expect(await shell(null)).not.toContain("robots");
+  });
+
+  test("withNoindex puts the meta first in the head and refuses a shell without one", () => {
+    expect(withNoindex('<html><head lang="x"><title>t</title></head></html>')).toBe(
+      `<html><head lang="x">\n    ${NOINDEX_META}<title>t</title></head></html>`,
+    );
+    expect(() => withNoindex("<html><header></header></html>")).toThrow("no <head>");
+  });
+});

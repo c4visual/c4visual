@@ -1,0 +1,10 @@
+#!/bin/sh
+# C4visual's pre-receive hook (ADR-0024). The server starts every receive-pack with
+# core.hooksPath set to this directory (the repository holds no hooks) and the C4V_GIT_* variables
+# below. git-hook.mjs (Node built-ins only) asks the server over the push's own local socket with
+# its one-time secret. Without them, or without an answer, the push is refused.
+if [ -z "$C4V_GIT_NODE" ] || [ -z "$C4V_GIT_HOOK_SCRIPT" ]; then
+  echo "C4visual: no hook channel; the push is refused." >&2
+  exit 1
+fi
+exec "$C4V_GIT_NODE" "$C4V_GIT_HOOK_SCRIPT" pre-receive

@@ -1,0 +1,596 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`landscape structure of the example workspace > L0 by ISA-95 level (Key user) 1`] = `
+"group:external [external external] <views.landscape.group.external>
+  element:kunde [actor external] "Kunde"
+  element:lieferant [actor external] "Lieferant"
+  element:spediteur [actor external] "Spediteur"
+  element:speditionsportal [system external] "Speditionsportal"
+group:level:isa3 [level isa3] <views.landscape.group.level.isa3>
+  element:mes [system isa3] "MES"
+  element:wms [system isa3] "Lagerverwaltung (LVS)"
+group:level:isa4 [level isa4] <views.landscape.group.level.isa4>
+  element:cad [system isa4] "CAD"
+  element:crm [system isa4] "CRM"
+  element:dms [system isa4] "DMS"
+  element:edi [system isa4] "EDI-Konverter"
+  element:einkauf.lieferantenbewertung [system isa4 local severity=warning] "Lieferantenbewertung.xlsx"
+  element:erp [system isa4] "ERP"
+  element:plm [system isa4] "PLM"
+  element:produktion.schichtplan [system isa4 local severity=warning] "Schichtplan.xlsx"
+  element:webshop [system isa4] "Ersatzteil-Webshop"
+group:level:ot [level ot] <views.landscape.group.level.ot>
+  element:ot_werk_a [zone ot] "Fertigungsnetz Werk A"
+    element:bde_werk_a [asset ot] "BDE-Terminals Montage"
+    element:sps_montage [asset ot] "SPS Montagelinie"
+  element:ot_werk_b [zone ot] "Fertigungsnetz Werk B"
+    element:cnc_01 [asset ot] "5-Achs-Fräszentrum"
+    element:cnc_02 [asset ot] "Drehzentrum"
+    element:edge_werk_b [asset ot] "Edge-Gateway Werk B"
+--- edges
+element:bde_werk_a -> element:mes [interface] "BDE-Buchungen" {interface:bde_mes}
+element:cad -> element:plm [interface both ways] "CAD-Integration" {interface:cad_plm}
+element:cnc_01 -> element:edge_werk_b [interface] "Maschinendaten" {interface:cnc_01_edge}
+element:cnc_02 -> element:edge_werk_b [interface] "Maschinendaten" {interface:cnc_02_edge}
+element:crm -> element:erp [interface both ways bundle=2] "2" {interface:crm_erp_kunde, interface:erp_crm_kunde}
+element:edge_werk_b -> element:mes [interface] "Maschinendaten" {interface:edge_mes}
+element:edi -> element:lieferant [interface] "Bestellungen (EDIFACT ORDERS)" {interface:edi_lieferant_bestellung}
+element:erp -> element:einkauf.lieferantenbewertung [interface local manual severity=warning] "Umsätze je Lieferant" {interface:einkauf.erp_bewertung}
+element:erp -> element:dms [interface] "Belegarchivierung" {interface:erp_dms_belege}
+element:erp -> element:edi [interface] "Bestellungen" {interface:erp_edi_bestellung}
+element:erp -> element:kunde [interface] "Lieferavis (EDIFACT DESADV)" {interface:erp_kunde_lieferavis}
+element:erp -> element:mes [interface both ways bundle=2] "2" {interface:erp_mes_fa, interface:mes_erp_rm}
+element:erp -> element:webshop [interface manual severity=info] "Artikel und Preise (Excel-Export)" {interface:erp_webshop_preise}
+element:erp -> element:wms [interface both ways bundle=2] "2" {interface:erp_wms, interface:wms_erp}
+element:plm -> element:erp [interface] "Material- und Stücklistenfreigabe" {interface:plm_erp_freigabe}
+element:sps_montage -> element:erp [interface severity=warning] "Stückzahlen (Direktzugriff)" {interface:sps_erp_direkt}
+element:wms -> element:speditionsportal [interface] "Versandaufträge" {interface:wms_spedition}
+element:kunde -> element:webshop [uses] {element:kunde, element:webshop}
+element:spediteur -> element:speditionsportal [uses] {element:spediteur, element:speditionsportal}
+--- badges
+edge:interface:einkauf.erp_bewertung: finding C4V-IF-002 info x1
+edge:interface:einkauf.erp_bewertung: finding C4V-LOC-001 warning x1
+edge:interface:erp_webshop_preise: finding C4V-IF-002 info x1
+edge:interface:sps_erp_direkt: finding C4V-OT-001 warning x1
+element:einkauf.lieferantenbewertung: finding C4V-LOC-001 warning x1
+element:produktion.schichtplan: finding C4V-LOC-001 warning x1
+--- legend
+kind: actor, system, zone, asset
+category: isa4, isa3, ot, external
+status: local, manual
+edge: interface, uses
+severity: warning, info"
+`;
+
+exports[`landscape structure of the example workspace > L0 by ISA-95 level (Management) 1`] = `
+"group:external [external external] <views.landscape.group.external>
+  element:kunde [actor external] "Kunde"
+  element:lieferant [actor external] "Lieferant"
+  element:spediteur [actor external] "Spediteur"
+  element:speditionsportal [system external] "Speditionsportal"
+group:level:isa3 [level isa3] <views.landscape.group.level.isa3>
+  element:mes [system isa3] "MES"
+  element:wms [system isa3] "Lagerverwaltung (LVS)"
+group:level:isa4 [level isa4] <views.landscape.group.level.isa4>
+  element:cad [system isa4] "CAD"
+  element:crm [system isa4] "CRM"
+  element:dms [system isa4] "DMS"
+  element:edi [system isa4] "EDI-Konverter"
+  element:einkauf.lieferantenbewertung [system isa4 local severity=warning] "Lieferantenbewertung.xlsx"
+  element:erp [system isa4] "ERP"
+  element:plm [system isa4] "PLM"
+  element:produktion.schichtplan [system isa4 local severity=warning] "Schichtplan.xlsx"
+  element:webshop [system isa4] "Ersatzteil-Webshop"
+group:level:ot [level ot] <views.landscape.group.level.ot>
+  element:ot_werk_a [zone ot] "Fertigungsnetz Werk A"
+  element:ot_werk_b [zone ot] "Fertigungsnetz Werk B"
+--- edges
+element:cad -> element:plm [interface both ways] "CAD-Integration" {interface:cad_plm}
+element:crm -> element:erp [interface both ways] <views.landscape.edge.interfaces {"count":2}> {interface:crm_erp_kunde, interface:erp_crm_kunde}
+element:erp -> element:dms [interface] "Belegarchivierung" {interface:erp_dms_belege}
+element:erp -> element:edi [interface] "Bestellungen" {interface:erp_edi_bestellung}
+element:edi -> element:lieferant [interface] "Bestellungen (EDIFACT ORDERS)" {interface:edi_lieferant_bestellung}
+element:erp -> element:einkauf.lieferantenbewertung [interface local manual severity=warning] "Umsätze je Lieferant" {interface:einkauf.erp_bewertung}
+element:erp -> element:kunde [interface] "Lieferavis (EDIFACT DESADV)" {interface:erp_kunde_lieferavis}
+element:erp -> element:mes [interface both ways] <views.landscape.edge.interfaces {"count":2}> {interface:erp_mes_fa, interface:mes_erp_rm}
+element:ot_werk_a -> element:erp [interface severity=warning] "Stückzahlen (Direktzugriff)" {interface:sps_erp_direkt}
+element:plm -> element:erp [interface] "Material- und Stücklistenfreigabe" {interface:plm_erp_freigabe}
+element:erp -> element:webshop [interface manual severity=info] "Artikel und Preise (Excel-Export)" {interface:erp_webshop_preise}
+element:erp -> element:wms [interface both ways] <views.landscape.edge.interfaces {"count":2}> {interface:erp_wms, interface:wms_erp}
+element:ot_werk_a -> element:mes [interface] "BDE-Buchungen" {interface:bde_mes}
+element:ot_werk_b -> element:mes [interface] "Maschinendaten" {interface:edge_mes}
+element:wms -> element:speditionsportal [interface] "Versandaufträge" {interface:wms_spedition}
+element:kunde -> element:webshop [uses] {element:kunde, element:webshop}
+element:spediteur -> element:speditionsportal [uses] {element:spediteur, element:speditionsportal}
+--- badges
+edge:interface:element:einkauf.lieferantenbewertung|element:erp: findings C4V-IF-002,C4V-LOC-001 warning x2
+edge:interface:element:erp|element:ot_werk_a: findings C4V-OT-001 warning x1
+edge:interface:element:erp|element:webshop: findings C4V-IF-002 info x1
+element:einkauf.lieferantenbewertung: findings C4V-LOC-001 warning x1
+element:ot_werk_a: collapsed asset x2
+element:ot_werk_b: collapsed asset x3
+element:produktion.schichtplan: findings C4V-LOC-001 warning x1
+--- legend
+kind: actor, system, zone
+category: isa4, isa3, ot, external
+status: local, manual
+edge: interface, uses
+severity: warning, info"
+`;
+
+exports[`landscape structure of the example workspace > L0 by department (Key user) 1`] = `
+"group:external [external external] <views.landscape.group.external>
+  element:kunde [actor external] "Kunde"
+  element:lieferant [actor external] "Lieferant"
+  element:spediteur [actor external] "Spediteur"
+  element:speditionsportal [system external] "Speditionsportal"
+group:level:ot [level ot] <views.landscape.group.level.ot>
+  element:ot_werk_a [zone ot] "Fertigungsnetz Werk A"
+    element:bde_werk_a [asset ot] "BDE-Terminals Montage"
+    element:sps_montage [asset ot] "SPS Montagelinie"
+  element:ot_werk_b [zone ot] "Fertigungsnetz Werk B"
+    element:cnc_01 [asset ot] "5-Achs-Fräszentrum"
+    element:cnc_02 [asset ot] "Drehzentrum"
+    element:edge_werk_b [asset ot] "Edge-Gateway Werk B"
+group:org:einkauf [department] "Einkauf"
+  element:einkauf.lieferantenbewertung [system isa4 local severity=warning] "Lieferantenbewertung.xlsx"
+group:org:it [department] "IT"
+  element:dms [system isa4] "DMS"
+  element:edi [system isa4] "EDI-Konverter"
+  element:erp [system isa4] "ERP"
+group:org:konstruktion [department] "Konstruktion"
+  element:cad [system isa4] "CAD"
+  element:plm [system isa4] "PLM"
+group:org:logistik [department] "Logistik"
+  element:wms [system isa3] "Lagerverwaltung (LVS)"
+group:org:produktion [department] "Produktion"
+  element:mes [system isa3] "MES"
+  element:produktion.schichtplan [system isa4 local severity=warning] "Schichtplan.xlsx"
+group:org:vertrieb [department severity=warning] "Vertrieb"
+  element:crm [system isa4] "CRM"
+  element:webshop [system isa4] "Ersatzteil-Webshop"
+--- edges
+element:bde_werk_a -> element:mes [interface] "BDE-Buchungen" {interface:bde_mes}
+element:cad -> element:plm [interface both ways] "CAD-Integration" {interface:cad_plm}
+element:cnc_01 -> element:edge_werk_b [interface] "Maschinendaten" {interface:cnc_01_edge}
+element:cnc_02 -> element:edge_werk_b [interface] "Maschinendaten" {interface:cnc_02_edge}
+element:crm -> element:erp [interface both ways bundle=2] "2" {interface:crm_erp_kunde, interface:erp_crm_kunde}
+element:edge_werk_b -> element:mes [interface] "Maschinendaten" {interface:edge_mes}
+element:edi -> element:lieferant [interface] "Bestellungen (EDIFACT ORDERS)" {interface:edi_lieferant_bestellung}
+element:erp -> element:einkauf.lieferantenbewertung [interface local manual severity=warning] "Umsätze je Lieferant" {interface:einkauf.erp_bewertung}
+element:erp -> element:dms [interface] "Belegarchivierung" {interface:erp_dms_belege}
+element:erp -> element:edi [interface] "Bestellungen" {interface:erp_edi_bestellung}
+element:erp -> element:kunde [interface] "Lieferavis (EDIFACT DESADV)" {interface:erp_kunde_lieferavis}
+element:erp -> element:mes [interface both ways bundle=2] "2" {interface:erp_mes_fa, interface:mes_erp_rm}
+element:erp -> element:webshop [interface manual severity=info] "Artikel und Preise (Excel-Export)" {interface:erp_webshop_preise}
+element:erp -> element:wms [interface both ways bundle=2] "2" {interface:erp_wms, interface:wms_erp}
+element:plm -> element:erp [interface] "Material- und Stücklistenfreigabe" {interface:plm_erp_freigabe}
+element:sps_montage -> element:erp [interface severity=warning] "Stückzahlen (Direktzugriff)" {interface:sps_erp_direkt}
+element:wms -> element:speditionsportal [interface] "Versandaufträge" {interface:wms_spedition}
+element:kunde -> element:webshop [uses] {element:kunde, element:webshop}
+element:spediteur -> element:speditionsportal [uses] {element:spediteur, element:speditionsportal}
+--- badges
+edge:interface:einkauf.erp_bewertung: finding C4V-IF-002 info x1
+edge:interface:einkauf.erp_bewertung: finding C4V-LOC-001 warning x1
+edge:interface:erp_webshop_preise: finding C4V-IF-002 info x1
+edge:interface:sps_erp_direkt: finding C4V-OT-001 warning x1
+element:einkauf.lieferantenbewertung: finding C4V-LOC-001 warning x1
+element:produktion.schichtplan: finding C4V-LOC-001 warning x1
+group:org:vertrieb: finding C4V-PR-003 warning x1
+--- legend
+kind: actor, system, zone, asset
+category: isa4, isa3, ot, external
+status: local, manual
+edge: interface, uses
+severity: warning, info"
+`;
+
+exports[`landscape structure of the example workspace > L0 by site (Key user) 1`] = `
+"group:companyWide [companyWide] <views.landscape.group.companyWide>
+  element:cad [system isa4] "CAD"
+  element:crm [system isa4] "CRM"
+  element:dms [system isa4] "DMS"
+  element:edi [system isa4] "EDI-Konverter"
+  element:einkauf.lieferantenbewertung [system isa4 local severity=warning] "Lieferantenbewertung.xlsx"
+  element:erp [system isa4] "ERP"
+  element:mes [system isa3] "MES"
+  element:plm [system isa4] "PLM"
+  element:produktion.schichtplan [system isa4 local severity=warning] "Schichtplan.xlsx"
+  element:webshop [system isa4] "Ersatzteil-Webshop"
+group:external [external external] <views.landscape.group.external>
+  element:kunde [actor external] "Kunde"
+  element:lieferant [actor external] "Lieferant"
+  element:spediteur [actor external] "Spediteur"
+  element:speditionsportal [system external] "Speditionsportal"
+group:org:werk_a [site] "Werk A"
+  element:ot_werk_a [zone ot] "Fertigungsnetz Werk A"
+    element:bde_werk_a [asset ot] "BDE-Terminals Montage"
+    element:sps_montage [asset ot] "SPS Montagelinie"
+  element:wms [system isa3] "Lagerverwaltung (LVS)"
+group:org:werk_b [site] "Werk B"
+  element:ot_werk_b [zone ot] "Fertigungsnetz Werk B"
+    element:cnc_01 [asset ot] "5-Achs-Fräszentrum"
+    element:cnc_02 [asset ot] "Drehzentrum"
+    element:edge_werk_b [asset ot] "Edge-Gateway Werk B"
+--- edges
+element:bde_werk_a -> element:mes [interface] "BDE-Buchungen" {interface:bde_mes}
+element:cad -> element:plm [interface both ways] "CAD-Integration" {interface:cad_plm}
+element:cnc_01 -> element:edge_werk_b [interface] "Maschinendaten" {interface:cnc_01_edge}
+element:cnc_02 -> element:edge_werk_b [interface] "Maschinendaten" {interface:cnc_02_edge}
+element:crm -> element:erp [interface both ways bundle=2] "2" {interface:crm_erp_kunde, interface:erp_crm_kunde}
+element:edge_werk_b -> element:mes [interface] "Maschinendaten" {interface:edge_mes}
+element:edi -> element:lieferant [interface] "Bestellungen (EDIFACT ORDERS)" {interface:edi_lieferant_bestellung}
+element:erp -> element:einkauf.lieferantenbewertung [interface local manual severity=warning] "Umsätze je Lieferant" {interface:einkauf.erp_bewertung}
+element:erp -> element:dms [interface] "Belegarchivierung" {interface:erp_dms_belege}
+element:erp -> element:edi [interface] "Bestellungen" {interface:erp_edi_bestellung}
+element:erp -> element:kunde [interface] "Lieferavis (EDIFACT DESADV)" {interface:erp_kunde_lieferavis}
+element:erp -> element:mes [interface both ways bundle=2] "2" {interface:erp_mes_fa, interface:mes_erp_rm}
+element:erp -> element:webshop [interface manual severity=info] "Artikel und Preise (Excel-Export)" {interface:erp_webshop_preise}
+element:erp -> element:wms [interface both ways bundle=2] "2" {interface:erp_wms, interface:wms_erp}
+element:plm -> element:erp [interface] "Material- und Stücklistenfreigabe" {interface:plm_erp_freigabe}
+element:sps_montage -> element:erp [interface severity=warning] "Stückzahlen (Direktzugriff)" {interface:sps_erp_direkt}
+element:wms -> element:speditionsportal [interface] "Versandaufträge" {interface:wms_spedition}
+element:kunde -> element:webshop [uses] {element:kunde, element:webshop}
+element:spediteur -> element:speditionsportal [uses] {element:spediteur, element:speditionsportal}
+--- badges
+edge:interface:einkauf.erp_bewertung: finding C4V-IF-002 info x1
+edge:interface:einkauf.erp_bewertung: finding C4V-LOC-001 warning x1
+edge:interface:erp_webshop_preise: finding C4V-IF-002 info x1
+edge:interface:sps_erp_direkt: finding C4V-OT-001 warning x1
+element:einkauf.lieferantenbewertung: finding C4V-LOC-001 warning x1
+element:produktion.schichtplan: finding C4V-LOC-001 warning x1
+--- legend
+kind: actor, system, zone, asset
+category: isa4, isa3, ot, external
+status: local, manual
+edge: interface, uses
+severity: warning, info"
+`;
+
+exports[`landscape structure of the example workspace > L1 department Einkauf (Key user) 1`] = `
+"group:org:einkauf [department focus] "Einkauf"
+  data:lieferant [masterData] "Lieferantenstamm"
+  data:material [masterData] "Materialstamm"
+    data:material.einkauf [attributeGroup] "Einkaufsdaten"
+  element:einkauf.lieferantenbewertung [system isa4 local severity=warning] "Lieferantenbewertung.xlsx"
+  process:p2p [process] "Procure-to-Pay"
+  role:einkauf.einkaeufer [role] "Einkäufer/in"
+group:org:it [department] "IT"
+  element:dms [system isa4] "DMS"
+  element:edi [system isa4] "EDI-Konverter"
+  element:erp [system isa4] "ERP"
+    element:erp.einkauf [module isa4] "Einkauf & Materialwirtschaft"
+    element:erp.fibu [module isa4] "Finanzbuchhaltung"
+    element:erp.pps [module isa4] "Produktionsplanung (PPS)"
+group:org:logistik [department] "Logistik"
+  element:wms [system isa3] "Lagerverwaltung (LVS)"
+--- edges
+element:erp -> element:einkauf.lieferantenbewertung [interface local manual severity=warning] "Umsätze je Lieferant" {interface:einkauf.erp_bewertung}
+element:erp -> element:dms [interface] "Belegarchivierung" {interface:erp_dms_belege}
+element:erp -> element:edi [interface] "Bestellungen" {interface:erp_edi_bestellung}
+element:erp -> element:wms [interface both ways bundle=2] "2" {interface:erp_wms, interface:wms_erp}
+data:lieferant -> element:erp [leading] {data:lieferant, element:erp}
+data:material.einkauf -> element:erp [leading] {data:material.einkauf, element:erp}
+process:p2p -> element:edi [process] {element:edi, process:p2p}
+process:p2p -> element:erp [process bundle=3] "3" {element:erp.einkauf, element:erp.fibu, element:erp.pps, process:p2p}
+process:p2p -> element:wms [process] {element:wms, process:p2p}
+role:einkauf.einkaeufer -> element:dms [uses] {element:dms, role:einkauf.einkaeufer}
+role:einkauf.einkaeufer -> element:einkauf.lieferantenbewertung [uses] {element:einkauf.lieferantenbewertung, role:einkauf.einkaeufer}
+role:einkauf.einkaeufer -> element:erp.einkauf [uses] {element:erp.einkauf, role:einkauf.einkaeufer}
+--- badges
+edge:interface:einkauf.erp_bewertung: finding C4V-IF-002 info x1
+edge:interface:einkauf.erp_bewertung: finding C4V-LOC-001 warning x1
+element:einkauf.lieferantenbewertung: finding C4V-LOC-001 warning x1
+--- legend
+kind: system, module, masterData, attributeGroup, process, role
+category: isa4, isa3
+status: local, manual
+emphasis: focus
+edge: interface, uses, process, leading
+severity: warning"
+`;
+
+exports[`landscape structure of the example workspace > L1 department Vertrieb (Management) 1`] = `
+"group:org:it [department] "IT"
+  element:dms [system isa4] "DMS"
+  element:erp [system isa4] "ERP"
+    element:erp.fibu [module isa4] "Finanzbuchhaltung"
+    element:erp.vertrieb [module isa4] "Vertrieb"
+group:org:logistik [department] "Logistik"
+  element:wms [system isa3] "Lagerverwaltung (LVS)"
+group:org:vertrieb [department focus] "Vertrieb"
+  data:kunde [masterData severity=warning] "Kundenstamm"
+  data:material [masterData] "Materialstamm"
+  element:crm [system isa4] "CRM"
+  process:o2c [process severity=warning] "Order-to-Cash"
+--- edges
+element:crm -> element:erp [interface both ways] <views.landscape.edge.interfaces {"count":2}> {interface:crm_erp_kunde, interface:erp_crm_kunde}
+element:erp -> element:dms [interface] "Belegarchivierung" {interface:erp_dms_belege}
+element:erp -> element:wms [interface both ways] <views.landscape.edge.interfaces {"count":2}> {interface:erp_wms, interface:wms_erp}
+data:kunde -> element:crm [leading] {data:kunde.kontakt, element:crm}
+data:kunde -> element:erp [leading] {data:kunde.kaufmaennisch, element:erp}
+data:material -> element:erp [leading] {data:material.vertrieb, element:erp}
+process:o2c -> element:crm [process] {element:crm, process:o2c}
+process:o2c -> element:erp [process bundle=2] "2" {element:erp.fibu, element:erp.vertrieb, process:o2c}
+process:o2c -> element:wms [process] {element:wms, process:o2c}
+group:org:vertrieb -> element:dms [uses] {element:dms, org:vertrieb, role:vertrieb.innendienst}
+group:org:vertrieb -> element:erp [uses bundle=2] "2" {element:erp.fibu, element:erp.vertrieb, role:vertrieb.innendienst}
+--- badges
+data:kunde: findings C4V-MD-003 warning x1
+process:o2c: findings C4V-PR-003 warning x1
+--- legend
+kind: system, module, masterData, process
+category: isa4, isa3
+emphasis: focus
+edge: interface, uses, process, leading
+severity: warning"
+`;
+
+exports[`landscape structure of the example workspace > L1 site Werk B (Key user) 1`] = `
+"group:companyWide [companyWide] <views.landscape.group.companyWide>
+  element:crm [system isa4 context] "CRM"
+  element:dms [system isa4 context] "DMS"
+  element:edi [system isa4 context] "EDI-Konverter"
+  element:einkauf.lieferantenbewertung [system isa4 local context severity=warning] "Lieferantenbewertung.xlsx"
+  element:erp [system isa4] "ERP"
+  element:mes [system isa3] "MES"
+  element:plm [system isa4 context] "PLM"
+  element:webshop [system isa4 context] "Ersatzteil-Webshop"
+group:external [external external] <views.landscape.group.external>
+  element:kunde [actor external context] "Kunde"
+group:org:werk_a [site] "Werk A"
+  element:ot_werk_a [zone ot context] "Fertigungsnetz Werk A"
+    element:bde_werk_a [asset ot context] "BDE-Terminals Montage"
+    element:sps_montage [asset ot context] "SPS Montagelinie"
+  element:wms [system isa3 context] "Lagerverwaltung (LVS)"
+group:org:werk_b [site focus] "Werk B"
+  element:ot_werk_b [zone ot] "Fertigungsnetz Werk B"
+    element:cnc_01 [asset ot] "5-Achs-Fräszentrum"
+    element:cnc_02 [asset ot] "Drehzentrum"
+    element:edge_werk_b [asset ot] "Edge-Gateway Werk B"
+--- edges
+element:bde_werk_a -> element:mes [interface] "BDE-Buchungen" {interface:bde_mes}
+element:cnc_01 -> element:edge_werk_b [interface] "Maschinendaten" {interface:cnc_01_edge}
+element:cnc_02 -> element:edge_werk_b [interface] "Maschinendaten" {interface:cnc_02_edge}
+element:crm -> element:erp [interface both ways bundle=2] "2" {interface:crm_erp_kunde, interface:erp_crm_kunde}
+element:edge_werk_b -> element:mes [interface] "Maschinendaten" {interface:edge_mes}
+element:erp -> element:einkauf.lieferantenbewertung [interface local manual severity=warning] "Umsätze je Lieferant" {interface:einkauf.erp_bewertung}
+element:erp -> element:dms [interface] "Belegarchivierung" {interface:erp_dms_belege}
+element:erp -> element:edi [interface] "Bestellungen" {interface:erp_edi_bestellung}
+element:erp -> element:kunde [interface] "Lieferavis (EDIFACT DESADV)" {interface:erp_kunde_lieferavis}
+element:erp -> element:mes [interface both ways bundle=2] "2" {interface:erp_mes_fa, interface:mes_erp_rm}
+element:erp -> element:webshop [interface manual severity=info] "Artikel und Preise (Excel-Export)" {interface:erp_webshop_preise}
+element:erp -> element:wms [interface both ways bundle=2] "2" {interface:erp_wms, interface:wms_erp}
+element:plm -> element:erp [interface] "Material- und Stücklistenfreigabe" {interface:plm_erp_freigabe}
+element:sps_montage -> element:erp [interface severity=warning] "Stückzahlen (Direktzugriff)" {interface:sps_erp_direkt}
+--- badges
+edge:interface:einkauf.erp_bewertung: finding C4V-IF-002 info x1
+edge:interface:einkauf.erp_bewertung: finding C4V-LOC-001 warning x1
+edge:interface:erp_webshop_preise: finding C4V-IF-002 info x1
+edge:interface:sps_erp_direkt: finding C4V-OT-001 warning x1
+element:einkauf.lieferantenbewertung: finding C4V-LOC-001 warning x1
+--- legend
+kind: actor, system, zone, asset
+category: isa4, isa3, ot, external
+status: local, manual
+emphasis: focus, context
+edge: interface
+severity: warning, info"
+`;
+
+exports[`landscape structure of the example workspace > L2 system context ERP (Expert, ISA-95) 1`] = `
+"data:bestellung [transactionData] "Bestellung"
+data:eingangsrechnung [transactionData] "Eingangsrechnung"
+data:fertigungsauftrag [transactionData] "Fertigungsauftrag"
+data:kundenauftrag [transactionData] "Kundenauftrag"
+data:rechnung [transactionData severity=info] "Ausgangsrechnung"
+group:external [external external] <views.landscape.group.external>
+  element:kunde [actor external] "Kunde"
+group:level:isa3 [level isa3] <views.landscape.group.level.isa3>
+  element:mes [system isa3] "MES"
+  element:wms [system isa3] "Lagerverwaltung (LVS)"
+group:level:isa4 [level isa4] <views.landscape.group.level.isa4>
+  element:crm [system isa4] "CRM"
+  element:dms [system isa4] "DMS"
+  element:edi [system isa4] "EDI-Konverter"
+  element:einkauf.lieferantenbewertung [system isa4 local severity=warning] "Lieferantenbewertung.xlsx"
+  element:erp [system isa4 focus] "ERP"
+  element:plm [system isa4] "PLM"
+  element:webshop [system isa4] "Ersatzteil-Webshop"
+group:level:ot [level ot] <views.landscape.group.level.ot>
+  element:ot_werk_a [zone ot] "Fertigungsnetz Werk A"
+    element:sps_montage [asset ot] "SPS Montagelinie"
+group:org:einkauf [department] "Einkauf"
+  role:einkauf.einkaeufer [role] "Einkäufer/in"
+group:org:produktion [department] "Produktion"
+  role:produktion.fertigungsplaner [role] "Fertigungsplaner/in"
+group:org:vertrieb [department severity=warning] "Vertrieb"
+  role:vertrieb.innendienst [role] "Vertriebsinnendienst"
+summary:leadingData [masterData severity=warning] <views.landscape.summary.leadingData {"count":5}> folds=data:arbeitsplan,data:kunde.kaufmaennisch,data:lieferant,data:material.dispo,data:material.einkauf,data:material.vertrieb,data:stueckliste.fertigung
+--- edges
+element:crm -> summary:leadingData [consumes] {data:kunde.kontakt, element:crm}
+element:plm -> summary:leadingData [consumes] {data:material.konstruktion, data:stueckliste.konstruktion, element:plm}
+element:crm -> element:erp [interface both ways bundle=2] "2" {interface:crm_erp_kunde, interface:erp_crm_kunde}
+element:erp -> element:einkauf.lieferantenbewertung [interface local manual severity=warning] "Umsätze je Lieferant" {interface:einkauf.erp_bewertung}
+element:erp -> element:dms [interface] "Belegarchivierung" {interface:erp_dms_belege}
+element:erp -> element:edi [interface] "Bestellungen" {interface:erp_edi_bestellung}
+element:erp -> element:kunde [interface] "Lieferavis (EDIFACT DESADV)" {interface:erp_kunde_lieferavis}
+element:erp -> element:mes [interface both ways bundle=2] "2" {interface:erp_mes_fa, interface:mes_erp_rm}
+element:erp -> element:webshop [interface manual severity=info] "Artikel und Preise (Excel-Export)" {interface:erp_webshop_preise}
+element:erp -> element:wms [interface both ways bundle=2] "2" {interface:erp_wms, interface:wms_erp}
+element:plm -> element:erp [interface] "Material- und Stücklistenfreigabe" {interface:plm_erp_freigabe}
+element:sps_montage -> element:erp [interface severity=warning] "Stückzahlen (Direktzugriff)" {interface:sps_erp_direkt}
+summary:leadingData -> element:erp [leading] {data:arbeitsplan, data:kunde.kaufmaennisch, data:lieferant, data:material.dispo, data:material.einkauf, data:material.vertrieb, data:stueckliste.fertigung, element:erp}
+data:bestellung -> element:erp [origin] {data:bestellung, element:erp}
+data:eingangsrechnung -> element:erp [origin] {data:eingangsrechnung, element:erp}
+data:fertigungsauftrag -> element:erp [origin] {data:fertigungsauftrag, element:erp}
+data:kundenauftrag -> element:erp [origin] {data:kundenauftrag, element:erp}
+data:rechnung -> element:erp [origin] {data:rechnung, element:erp}
+role:einkauf.einkaeufer -> element:erp [uses] {element:erp.einkauf, role:einkauf.einkaeufer}
+role:produktion.fertigungsplaner -> element:erp [uses] {element:erp.pps, role:produktion.fertigungsplaner}
+role:vertrieb.innendienst -> element:erp [uses] {element:erp.fibu, element:erp.vertrieb, role:vertrieb.innendienst}
+--- badges
+data:rechnung: finding C4V-SRC-009 info x1
+edge:interface:einkauf.erp_bewertung: finding C4V-IF-002 info x1
+edge:interface:einkauf.erp_bewertung: finding C4V-LOC-001 warning x1
+edge:interface:erp_webshop_preise: finding C4V-IF-002 info x1
+edge:interface:sps_erp_direkt: finding C4V-OT-001 warning x1
+element:einkauf.lieferantenbewertung: finding C4V-LOC-001 warning x1
+group:org:vertrieb: finding C4V-PR-003 warning x1
+summary:leadingData: finding C4V-MD-003 warning x1
+--- legend
+kind: actor, system, zone, asset, masterData, transactionData, role
+category: isa4, isa3, ot, external
+status: local, manual
+emphasis: focus
+edge: interface, uses, leading, consumes, origin
+severity: warning, info"
+`;
+
+exports[`landscape structure of the example workspace > L2 system context MES (Key user) 1`] = `
+"data:arbeitsplan [masterData] "Arbeitsplan"
+data:material [masterData] "Materialstamm"
+data:stueckliste [masterData] "Stückliste"
+group:level:ot [level ot] <views.landscape.group.level.ot>
+  element:ot_werk_a [zone ot] "Fertigungsnetz Werk A"
+    element:bde_werk_a [asset ot] "BDE-Terminals Montage"
+  element:ot_werk_b [zone ot] "Fertigungsnetz Werk B"
+    element:edge_werk_b [asset ot] "Edge-Gateway Werk B"
+group:org:it [department] "IT"
+  element:erp [system isa4] "ERP"
+group:org:produktion [department] "Produktion"
+  element:mes [system isa3 focus] "MES"
+  role:produktion.fertigungsplaner [role] "Fertigungsplaner/in"
+  role:produktion.maschinenbediener [role] "Maschinenbediener/in"
+--- edges
+data:arbeitsplan -> element:mes [consumes] {data:arbeitsplan, element:mes}
+data:material -> element:mes [consumes] {data:material, element:mes}
+data:stueckliste -> element:mes [consumes] {data:stueckliste, element:mes}
+element:bde_werk_a -> element:mes [interface] "BDE-Buchungen" {interface:bde_mes}
+element:edge_werk_b -> element:mes [interface] "Maschinendaten" {interface:edge_mes}
+element:erp -> element:mes [interface both ways bundle=2] "2" {interface:erp_mes_fa, interface:mes_erp_rm}
+role:produktion.fertigungsplaner -> element:mes [uses] {element:mes, role:produktion.fertigungsplaner}
+role:produktion.maschinenbediener -> element:mes [uses] {element:mes, role:produktion.maschinenbediener}
+--- badges
+--- legend
+kind: system, zone, asset, masterData, role
+category: isa4, isa3, ot
+emphasis: focus
+edge: interface, uses, consumes"
+`;
+
+exports[`landscape structure of the example workspace > L3 ERP containers (Expert) 1`] = `
+"group:external [external external] <views.landscape.group.external>
+  element:kunde [actor external context] "Kunde"
+group:level:isa3 [level isa3] <views.landscape.group.level.isa3>
+  element:mes [system isa3 context] "MES"
+  element:wms [system isa3 context] "Lagerverwaltung (LVS)"
+group:level:isa4 [level isa4] <views.landscape.group.level.isa4>
+  element:crm [system isa4 context] "CRM"
+  element:dms [system isa4 context] "DMS"
+  element:edi [system isa4 context] "EDI-Konverter"
+  element:einkauf.lieferantenbewertung [system isa4 local context severity=warning] "Lieferantenbewertung.xlsx"
+  element:erp [system isa4 focus] "ERP"
+    element:erp.app [container isa4] "ERP-Applikationsserver"
+      element:erp.app.api [component isa4] "REST-API"
+    element:erp.db [container isa4] "ERP-Datenbank"
+  element:plm [system isa4 context] "PLM"
+  element:webshop [system isa4 context] "Ersatzteil-Webshop"
+group:level:ot [level ot] <views.landscape.group.level.ot>
+  element:ot_werk_a [zone ot context] "Fertigungsnetz Werk A"
+    element:sps_montage [asset ot context] "SPS Montagelinie"
+group:org:einkauf [department] "Einkauf"
+  role:einkauf.einkaeufer [role] "Einkäufer/in"
+group:org:produktion [department] "Produktion"
+  role:produktion.fertigungsplaner [role] "Fertigungsplaner/in"
+group:org:vertrieb [department severity=warning] "Vertrieb"
+  role:vertrieb.innendienst [role] "Vertriebsinnendienst"
+--- edges
+element:crm -> element:erp [interface both ways bundle=2] "2" {interface:crm_erp_kunde, interface:erp_crm_kunde}
+element:erp -> element:einkauf.lieferantenbewertung [interface local manual severity=warning] "Umsätze je Lieferant" {interface:einkauf.erp_bewertung}
+element:erp -> element:dms [interface] "Belegarchivierung" {interface:erp_dms_belege}
+element:erp -> element:edi [interface] "Bestellungen" {interface:erp_edi_bestellung}
+element:erp -> element:kunde [interface] "Lieferavis (EDIFACT DESADV)" {interface:erp_kunde_lieferavis}
+element:erp -> element:mes [interface both ways bundle=2] "2" {interface:erp_mes_fa, interface:mes_erp_rm}
+element:erp -> element:webshop [interface manual severity=info] "Artikel und Preise (Excel-Export)" {interface:erp_webshop_preise}
+element:erp -> element:wms [interface both ways bundle=2] "2" {interface:erp_wms, interface:wms_erp}
+element:plm -> element:erp [interface] "Material- und Stücklistenfreigabe" {interface:plm_erp_freigabe}
+element:sps_montage -> element:erp [interface severity=warning] "Stückzahlen (Direktzugriff)" {interface:sps_erp_direkt}
+element:erp.app -> element:erp.db [relationship] "liest und schreibt" {element:erp.app, element:erp.db}
+role:einkauf.einkaeufer -> element:erp [uses] {element:erp.einkauf, role:einkauf.einkaeufer}
+role:produktion.fertigungsplaner -> element:erp [uses] {element:erp.pps, role:produktion.fertigungsplaner}
+role:vertrieb.innendienst -> element:erp [uses] {element:erp.fibu, element:erp.vertrieb, role:vertrieb.innendienst}
+--- badges
+edge:interface:einkauf.erp_bewertung: finding C4V-IF-002 info x1
+edge:interface:einkauf.erp_bewertung: finding C4V-LOC-001 warning x1
+edge:interface:erp_webshop_preise: finding C4V-IF-002 info x1
+edge:interface:sps_erp_direkt: finding C4V-OT-001 warning x1
+element:einkauf.lieferantenbewertung: finding C4V-LOC-001 warning x1
+group:org:vertrieb: finding C4V-PR-003 warning x1
+--- legend
+kind: actor, system, container, component, zone, asset, role
+category: isa4, isa3, ot, external
+status: local, manual
+emphasis: focus, context
+edge: interface, uses, relationship
+severity: warning, info"
+`;
+
+exports[`landscape structure of the example workspace > L3 ERP modules (Key user) 1`] = `
+"group:external [external external] <views.landscape.group.external>
+  element:kunde [actor external context] "Kunde"
+group:level:ot [level ot] <views.landscape.group.level.ot>
+  element:ot_werk_a [zone ot context] "Fertigungsnetz Werk A"
+    element:sps_montage [asset ot context] "SPS Montagelinie"
+group:org:einkauf [department] "Einkauf"
+  element:einkauf.lieferantenbewertung [system isa4 local context severity=warning] "Lieferantenbewertung.xlsx"
+  role:einkauf.einkaeufer [role] "Einkäufer/in"
+group:org:it [department] "IT"
+  element:dms [system isa4 context] "DMS"
+  element:edi [system isa4 context] "EDI-Konverter"
+  element:erp [system isa4 focus] "ERP"
+    element:erp.einkauf [module isa4] "Einkauf & Materialwirtschaft"
+    element:erp.fibu [module isa4] "Finanzbuchhaltung"
+    element:erp.pps [module isa4] "Produktionsplanung (PPS)"
+    element:erp.vertrieb [module isa4] "Vertrieb"
+group:org:konstruktion [department] "Konstruktion"
+  element:plm [system isa4 context] "PLM"
+group:org:logistik [department] "Logistik"
+  element:wms [system isa3 context] "Lagerverwaltung (LVS)"
+group:org:produktion [department] "Produktion"
+  element:mes [system isa3 context] "MES"
+  role:produktion.fertigungsplaner [role] "Fertigungsplaner/in"
+group:org:vertrieb [department severity=warning] "Vertrieb"
+  element:crm [system isa4 context] "CRM"
+  element:webshop [system isa4 context] "Ersatzteil-Webshop"
+  role:vertrieb.innendienst [role] "Vertriebsinnendienst"
+--- edges
+element:crm -> element:erp [interface both ways bundle=2] "2" {interface:crm_erp_kunde, interface:erp_crm_kunde}
+element:erp -> element:einkauf.lieferantenbewertung [interface local manual severity=warning] "Umsätze je Lieferant" {interface:einkauf.erp_bewertung}
+element:erp -> element:dms [interface] "Belegarchivierung" {interface:erp_dms_belege}
+element:erp -> element:edi [interface] "Bestellungen" {interface:erp_edi_bestellung}
+element:erp -> element:kunde [interface] "Lieferavis (EDIFACT DESADV)" {interface:erp_kunde_lieferavis}
+element:erp -> element:mes [interface both ways bundle=2] "2" {interface:erp_mes_fa, interface:mes_erp_rm}
+element:erp -> element:webshop [interface manual severity=info] "Artikel und Preise (Excel-Export)" {interface:erp_webshop_preise}
+element:erp -> element:wms [interface both ways bundle=2] "2" {interface:erp_wms, interface:wms_erp}
+element:plm -> element:erp [interface] "Material- und Stücklistenfreigabe" {interface:plm_erp_freigabe}
+element:sps_montage -> element:erp [interface severity=warning] "Stückzahlen (Direktzugriff)" {interface:sps_erp_direkt}
+role:einkauf.einkaeufer -> element:erp.einkauf [uses] {element:erp.einkauf, role:einkauf.einkaeufer}
+role:produktion.fertigungsplaner -> element:erp.pps [uses] {element:erp.pps, role:produktion.fertigungsplaner}
+role:vertrieb.innendienst -> element:erp.fibu [uses] {element:erp.fibu, role:vertrieb.innendienst}
+role:vertrieb.innendienst -> element:erp.vertrieb [uses] {element:erp.vertrieb, role:vertrieb.innendienst}
+--- badges
+edge:interface:einkauf.erp_bewertung: finding C4V-IF-002 info x1
+edge:interface:einkauf.erp_bewertung: finding C4V-LOC-001 warning x1
+edge:interface:erp_webshop_preise: finding C4V-IF-002 info x1
+edge:interface:sps_erp_direkt: finding C4V-OT-001 warning x1
+element:einkauf.lieferantenbewertung: finding C4V-LOC-001 warning x1
+group:org:vertrieb: finding C4V-PR-003 warning x1
+--- legend
+kind: actor, system, module, zone, asset, role
+category: isa4, isa3, ot, external
+status: local, manual
+emphasis: focus, context
+edge: interface, uses
+severity: warning, info"
+`;

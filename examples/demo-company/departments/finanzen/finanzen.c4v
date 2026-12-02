@@ -1,0 +1,129 @@
+department finanzen "Finanzen" {
+  description "Finanzbuchhaltung, Debitoren, Kreditoren und Zahlungsverkehr beider Gesellschaften"
+  partOf geschaeftsfuehrung
+  sites stammwerk
+
+  role finanzleitung "Finanzleitung" {
+    count 1
+    uses erp.fibu, bi, banking
+  }
+  role finanzbuchhalter "Finanzbuchhalter/in" {
+    count 4
+    uses erp.fibu, dms
+  }
+  role debitorenbuchhalter "Debitorenbuchhalter/in" {
+    count 2
+    uses erp.fibu, banking, auskunftei
+  }
+  role kreditorenbuchhalter "Kreditorenbuchhalter/in" {
+    count 2
+    uses erp.fibu, erechnung, banking
+  }
+
+  process mahnwesen "Zahlungseingang überwachen und mahnen" {
+    category core
+    bpmn "processes/mahnwesen.bpmn"
+    capabilities forderungsmanagement, zahlungsverkehr
+
+    lane Lane_Debitoren { role debitorenbuchhalter }
+    lane Lane_Innendienst { role vertrieb.innendienst }
+    lane Lane_Finanzleitung { role finanzleitung }
+
+    step Task_Kontoauszug {
+      system banking
+      reads zahlungseingang
+      via bank_banking
+    }
+    step Task_Ausgleichen {
+      system erp.fibu
+      reads zahlungseingang, rechnung
+      via banking_erp
+    }
+    step Task_Mahnvorschlag {
+      system erp.fibu
+      reads rechnung
+      writes mahnung
+    }
+    step Task_Klaeren {
+      manual
+    }
+    step Task_Sperren {
+      system erp.fibu
+      writes kunde.kaufmaennisch
+    }
+    step Task_Mahnen {
+      system erp.fibu
+      reads mahnung
+    }
+  }
+
+  process monatsabschluss "Monatsabschluss" {
+    category management
+    capabilities finanzbuchhaltung
+
+    step abgrenzen "Abgrenzungen und Rückstellungen buchen" {
+      system erp.fibu
+      writes abschlussbuchung
+      role finanzbuchhalter
+    }
+    step abstimmen "Konten abstimmen" {
+      system erp.fibu
+      reads abschlussbuchung, sachkonto
+      role finanzbuchhalter
+    }
+    step berichten "Abschlussberichte erstellen" {
+      system bi
+      reads abschlussbuchung, sachkonto
+      via erp_bi
+      role controlling.controller
+    }
+    step freigeben "Monatsabschluss freigeben" {
+      manual
+      role finanzleitung
+    }
+  }
+
+  process eingangsrechnung "Eingangsrechnungen erfassen und freigeben" {
+    category support
+    capabilities finanzbuchhaltung
+
+    step empfangen "Rechnung empfangen und auslesen" {
+      system erechnung
+      writes eingangsrechnung
+      via lieferant_erechnung
+      role kreditorenbuchhalter
+    }
+    step kontieren "Rechnung kontieren und gegen die Bestellung prüfen" {
+      system erp.fibu
+      reads eingangsrechnung, bestellung
+      via erechnung_erp
+      role kreditorenbuchhalter
+    }
+    step freigeben "Preisabweichung freigeben" {
+      manual
+      role einkauf.einkaeufer
+    }
+  }
+
+  process zahlungslauf "Zahlungslauf Kreditoren" {
+    category support
+    capabilities zahlungsverkehr
+
+    step vorschlag "Zahlungsvorschlag erstellen" {
+      system erp.fibu
+      reads eingangsrechnung
+      writes zahlung
+      role kreditorenbuchhalter
+    }
+    step freigeben "Zahlungen freigeben (Vier-Augen-Prinzip)" {
+      manual
+      role finanzleitung
+    }
+    step senden "Zahlungsdatei an die Bank senden" {
+      system banking
+      reads zahlung
+      via erp_banking, banking_bank
+      role kreditorenbuchhalter
+    }
+  }
+}

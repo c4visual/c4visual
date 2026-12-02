@@ -1,0 +1,115 @@
+# ADR-0009: First-class domain concepts
+
+- **Status:** Accepted
+- **Date:** 2026-11-04
+- **Updated:** 2026-11-29: the well-known property `code` of sites and legal entities (see [Update 2026-11-29](#update-2026-11-29-the-org-code-code)).
+
+## Context
+
+Beyond systems, roles, departments, processes and Stammdaten, several concepts could be built in
+or left as generic properties. Built-in concepts get grammar, validation and views; generic ones are
+cheap but carry no semantics.
+
+## Decision
+
+Built in from the start:
+
+- **Org structure + capabilities:** company, legal entities, sites (Werke), the department hierarchy
+  (`partOf`) and a nested business capability map (`capability`, `supports`).
+- **Interfaces as objects:** id, direction, protocol, format, trigger, middleware, owner and carried
+  data. Manual interfaces are explicit.
+- **OT / shop floor:** zones, assets (machines, PLCs, terminals, gateways, …) and ISA-95 levels
+  on systems and assets.
+
+Generic `properties` for now: **portfolio and compliance data** (lifecycle, costs, criticality,
+keep/invest/migrate/retire, GDPR, NIS2). `vendor` is the one exception and is a typed attribute.
+
+## Consequences
+
+- Grammar, rules (CAP, IF, OT) and views (ISA-95 layered landscape, capability heatmap) cover these
+  concepts.
+- Typing portfolio attributes later must keep existing `properties` working (migration warning, not
+  an error).
+
+## Alternatives considered
+
+- Making portfolio and compliance first-class now: valuable for Management, but it pulls the
+  product towards a full enterprise-architecture tool before the core works.
+
+## Update 2026-11-14 (well-known property keys)
+
+Update 2026-11-14 ("build the missing pieces", after the competitor
+analysis ranked lifecycle, owners and cost as needed before the first public release).
+
+Portfolio data stays `properties`: no grammar change, every existing workspace stays valid. A
+documented set of **well-known property keys** is typed by convention instead:
+`lifecycle`, `lifecycle_until`, `criticality`, `hosting`, `business_owner`, `it_owner`,
+`vendor_support_until`, `contract_end`, `notice_period_months`, `cost_per_year`, `users` and
+`disposition`. [Spec §5](../reference/language-specification.md#5-common-attributes) lists what each holds and on which
+element kinds it is well-known.
+
+- **One table.** `WELL_KNOWN_PROPERTIES` in `packages/model` names the keys, their types, values
+  and aliases. The validation (`dsl`), the labels (`enums:wellKnownProperty` and one `enums` set
+  per value key in `packages/i18n`), the spreadsheet import, the element panel, the Architektur
+  overview and the landscape filters read it; nothing else knows the keys.
+- **Checked, never refused.** A malformed date or number is C4V-VAL-005, a value outside a key's
+  values C4V-VAL-006, both warnings: the migration warning this ADR's consequences asked for.
+  The value is kept as written. The German words of `criticality` (`niedrig`, `mittel`, `hoch`,
+  `kritisch`) are aliases, so the reference workspace stays valid.
+- **A company's own words win.** A `propertyScale` declared for a well-known key replaces the
+  built-in values of that key: its values are checked (C4V-VAL-003) and shown as written.
+- **No clock in the pipeline.** A compile reports what the files say (C4V-VAL-007: a system
+  marked `end_of_life` that process steps still use). The two findings that depend on the day
+  (C4V-VAL-008 vendor support ended, C4V-VAL-009 contract end within the notice period) are
+  computed by `portfolioDateFindings(model, today)` for a date the caller passes in: the CLI's
+  `validate --today` (default: the current date) and the web app (the viewer's current day, on
+  the element panel and the Architektur overview). They are not part of the cached compile, the
+  diagnostics list, its counts or the "no new errors" gate, so those stay a function of the
+  commit alone (core invariant 2).
+- **Currency.** `cost_per_year` is a plain number in the workspace's currency: `c4visual.json`
+  gets an optional `currency` (ISO 4217, default EUR), which the compile hands on as
+  `CompanyModel.currency`.
+- **Writing.** Experts write the keys in the DSL (completion offers the keys and values inside
+  `properties`); the spreadsheet import's systems sheet has one column per key
+  ([ADR-0032 update](0032-spreadsheet-import.md#update-2026-11-14-well-known-property-columns));
+  every channel uses the existing `setProperty` operation. The guided form „Beschreibung
+  korrigieren“ is not extended.
+- **Not decided here.** Colouring the landscape by these keys is a separate story. The capability
+  heatmap's colour-by options keep the keys with values and leave out the ones that hold a date,
+  a number or an owner's name (following the heatmap's legend, which lists a
+  handful of values: a value per system gives no legend).
+
+The element kinds per key in spec §5 ("on systems;
+where noted also on modules, interfaces, capabilities, assets"): every key is well-known on
+systems; contract, support and cost keys also on assets (machines have contracts); `users` and
+`disposition` also on modules; `hosting` on systems only.
+
+## Update 2026-11-29 (the org code `code`)
+
+Update 2026-11-29 ("Org dimensions", with [ADR-0042](0042-physical-sources-and-dwh.md) §5): the
+key `code` is in `WELL_KNOWN_PROPERTIES`.
+
+A DWH's org dimension (a table that `holds site` or `holds legalEntity`) is keyed by the org
+element's **physical code**, the value the source systems store (a plant number, a company
+code), not by its DSL id. That code becomes the well-known property **`code`**:
+
+| Key | Holds | Well-known on |
+|---|---|---|
+| `code` | text: the code under which the source systems store the org element (a Werk's plant number, a legal entity's company code) | site, legalEntity |
+
+- **One table, as above:** the key is a row of `WELL_KNOWN_PROPERTIES` (type `text`, kinds
+  `site` and `legalEntity`), with its label in `enums:wellKnownProperty`; spec §5's table
+  gains the row. On every other element kind `code` stays a free property, so existing
+  workspaces keep their meaning.
+- **Checked, never refused:** a text value takes any string, so `code` adds no new diagnostic.
+  It is never derived from the id and never guessed.
+- **What it is for:** the join itself pairs the fact's column with the org dimension's key
+  column (ADR-0042 §5) and reads no value; `code` documents which value of that column stands
+  for which Werk or legal entity, for the people and the AI clients that read the model. It is a
+  declared code, never a data row (ADR-0040 §9).
+- **Writing:** Experts write it in `properties` like every key (completion offers it on sites
+  and legal entities); every channel uses the existing `setProperty` operation, which addresses
+  the org structure.
+
+Following the rule "Org dimensions" and this ADR's "one
+table" rule (a well-known key instead of a new statement, so no grammar change).

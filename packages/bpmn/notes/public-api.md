@@ -1,0 +1,109 @@
+# Public API
+
+Everything is exported from `src/index.ts`; `test/index.test.ts` pins the runtime exports.
+
+- **`generateBpmn(description: ProcessDescription): BpmnGenerationResult`** (synchronous, pure):
+  `{ ok: true, xml }` or `{ ok: false, issues }` from the model's structural validator, with no
+  partial XML on refusal. Shape decoding belongs to `api-contract.ProcessDescriptionSchema`;
+  workspace reference resolution/authorization lives elsewhere. This creates one collaboration,
+  participant/process, lanes, none events, plain tasks, exclusive split/join gateways, parallel
+  split/join gateways and loops (an exclusive converging gateway, the repeated part and an
+  exclusive diverging gateway whose named repeat flow goes back), plus DI for every
+  pool/lane/node/flow. Task links (`system`, data, manual, interfaces) and open points
+  remain outside BPMN; there are no extension attributes, BPMN data objects or manual-task
+  subtypes. Every authored attribute is XML-escaped. All supplied IDs stay unchanged; a local
+  deterministic allocator reserves them before synthetic definitions/collaboration/lane-set/
+  diagram/plane/shape/edge/label IDs, including collisions caused by the 100-character crop.
+  Given the same input arrays the output bytes match, without clock/randomness/IO/dependencies.
+  Lane and branch order remain intentional. Longest-path columns advance left to right; bounded
+  structured branch tracks give each lane separate rows, including empty-branch corridors.
+  Plain sequences use compact node/label-envelope columns and occupied single-track lane
+  space; diagrams with any gateway retain branch-sized columns/corridors. Columns and tracks
+  follow the forward flows (a loop's repeat flow left out); the repeated part stays on the loop's
+  track. The repeat flow leaves the loop split upwards into an empty corridor row just above that
+  track (an enclosing loop's above a nested one's), crosses lanes in the gap left of the split's
+  column band and enters the loop join from above; its answer label sits under the corridor,
+  right of the rising segment, and the loop split's name below the gateway. This keeps small
+  generated processes readable at their normal initial fit without changing imported files.
+  Labels have explicit room and DI bounds. Vertical split/target approaches use gaps outside the
+  complete column bands, accounting for every sibling's width/track offset across lanes; neither
+  shorter branches nor crossed lane changes may cut through another task. Layout helpers
+  are internal. Real browser modeler/visual proof is recorded with the story before completion.
+  Shared diagram-ui labels use geometric precision so Linux Chromium's fit-scale glyph hinting
+  cannot widen canvas-measured text past its shape; this rendering fix does not change XML/DI.
+- **`parseBpmn(xml) → Promise<BpmnParseResult>`**: `{ ok: true, document, warnings }` or
+  `{ ok: false, error: { reason: "doctype" | "invalid" | "notBpmn", message }, warnings }`; never
+  throws. `invalid`: not well-formed XML (also an empty file or one without a root element);
+  `notBpmn`: well-formed XML whose root is not BPMN 2.0 `definitions` (moddle-xml's `failed to
+  parse document as <…>` after a start tag, pinned in `test/parse.test.ts`). Async only because
+  bpmn-moddle is (the work is synchronous). `warnings` and `message` are the parser's English
+  text, not user-facing.
+- **`BpmnDocument`**: `processes`, `participants`, `lanes`, `flowNodes`, `sequenceFlows`,
+  `messageFlows`, each sorted by id, absent values omitted. Flow nodes carry `type` as in bpmn-js (`bpmn:UserTask`),
+  `category` (`activity`/`event`/`gateway`/`other`), `task` (counts for coverage), `name`
+  (whitespace collapsed), `process`, `subProcess`, innermost `lane` (sub-process contents inherit
+  the sub-process's lane), `attachedTo` (boundary events), `triggeredByEvent: true` (event
+  sub-processes), `link` (link events, `BpmnLink { name, end: "throw" | "catch" }`: the name of
+  the first `linkEventDefinition`, else the event's own name; a link event without either has
+  none) and `bounds` (first diagram showing it).
+  Lanes have `parent` and their own sorted `flowNodes`; participants have `process` unless they
+  are black-box pools. Message flows (`BpmnMessageFlow`: `id`, `name`, `source`, `target`) come
+  from every collaboration; each end is a flow node or a participant id as written.
+- **`parseBpmnFiles(files, paths) → Promise<BpmnFiles>`**: parses the given paths of a `FileSet`;
+  paths not in it are left out (= missing for PR-001). **`bpmnFilePaths(model)`**: the sorted
+  `bpmnFile` paths of all processes. The engine does
+  `checkBpmnLinks(model, await parseBpmnFiles(files, bpmnFilePaths(model)))`.
+- **`stepOrder(document, processId?) → readonly string[]`**: every flow node id exactly once. The
+  display order: the journey numbers its steps in it; the journey/Medienbruch analysis looks for
+  writers in it only for a step no start event reaches (filter it to the mapped steps).
+- **`flowGraph(document) → StepFlow`** (type from `model`; all pools): `successors` per flow node
+  (sorted ids; nodes without an edge have no entry), `pools` (the BPMN process of every node) and
+  `unreached` (sorted). The edges: sequence flows (loop flows included), an activity to its
+  boundary events, a throwing link event to every catching link event of the same link name in
+  its process or sub-process (`linkEdges` in `link-events.ts`, shared with `stepOrder`; never
+  across a pool or sub-process border), an expanded sub-process to the nodes directly
+  inside it that nothing leads to (start events and other nodes without an incoming flow; every
+  node directly inside when there are none), every node inside one (at any depth) to its boundary
+  events, the nodes where it completes (those directly inside that lead on by no flow, a
+  sub-process inside through where that one completes) to its flow targets, and not the
+  sub-process itself to them (reaching definitions follow these edges, so none may pass a
+  write inside it), and every node of the
+  process or sub-process an event sub-process sits in (at any depth, its own contents excepted) to
+  the event sub-process, and the message flows between pools: an end on a pool's border (a
+  participant with a process) stands for every node of that process, a source on an expanded
+  sub-process's border for it and every node inside it; a black-box pool's message flows and a
+  message flow inside one process add no edge. No self edges, no edges to unknown ids. Not read:
+  the association from a compensation boundary event to its handler, so the handler is a
+  fragment (spec §13).
+  `unreached`: the nodes no start event at the top level of their process reaches along these
+  edges without the message flows (a message flow only adds paths). No DI input, every record in
+  id order, so moving shapes never changes it. The engine puts it into `StepSequence.flow`;
+  `flowReaches` in `model` is the check over it (the rules run on the serialized sequence, so the
+  check lives where they do).
+- **`processCoverage(process, document)`**: `{ process, total, mapped, unmapped }`, task ids in
+  step order.
+- **`unknownLinkIds(process, document) → { steps, lanes }`**: the step and lane ids of a process
+  that point at nothing in its parsed file (PR-002), each sorted in code-unit order without
+  duplicates. PR-002 reports each declaration of these ids; the step-linking panel uses it to
+  mark broken links.
+- **`diffBpmn(before, after) → BpmnDiff`**: what a diagram change did, matched by BPMN id (an id
+  change is a removal plus an addition). `flowNodes`: `added`/`removed` (the whole `BpmnFlowNode`
+  of its side), `renamed` (`BpmnRename`), `retyped` (`BpmnRetype`, bpmn-js type before and after)
+  and `moved` (`BpmnLaneMove`: innermost lane before and after; a side outside every lane has no
+  `before`/`after`, sub-process contents move with it). `lanes`: `added`, `removed`, `renamed`.
+  `sequenceFlows`: `added`, `removed` and `reconnected` (`BpmnReconnect`: same id, other
+  `source`/`target`, which bpmn-js does when an end is dragged). `messageFlows`: the same three
+  lists for the message flows between pools (`BpmnMessageFlowDiff`; an end is a flow node
+  or a participant id): they are reachability edges (`flowGraph`), so a save that only draws,
+  deletes or reconnects one is not "only the layout". A name set or cleared is a rename
+  without `before` or `after`. Every list is sorted by id; equal documents give only empty lists.
+  Not compared: DI (shapes moved on the canvas), pools and processes, sub-process
+  nesting, boundary attachments, lane nesting, flow names, link names. Link events are
+  reachability edges too, so a link added, removed or renamed without a change of the
+  event's type or label still reads as "only the layout": a known gap (`diffBpmn` reports
+  a changed `link`, as it does message flows). Step links
+  are diffed by the model's `diff`, not here.
+- **`checkBpmnLinks(model, files) → { diagnostics, coverage }`**: runs `bpmnLinkRules` (one module
+  per code in `src/rules/`, `{ code, severity, check(context) }` like the model rules) over every
+  process with a `bpmnFile`. Diagnostics are sorted with `compareDiagnostics`; coverage is per
+  parsed process, by key.

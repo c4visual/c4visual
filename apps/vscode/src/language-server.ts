@@ -1,0 +1,321 @@
+/**
+ * The extension's language server on a local checkout: the dsl LSP services
+ * (`@c4visual/dsl/lsp`) on the compiler's workspace session, as the web editor's worker runs them
+ * (`apps/web/src/features/working-copy/worker/language-server.ts`, written again here: an app does
+ * not import an app), with the checkout on disk instead of the page's working copy.
+ *
+ * - **Reading.** On `initialize` the server reads the checkout once (`FolderWorkspace.readFiles()`
+ *   of `initializationOptions.root`, skipping nested workspaces: a checkout root inside it is
+ *   read by its own server) into an in-memory file system (`CheckoutFileSystem`) and
+ *   loads it into the compiler (`createCompiler({ session })`). Without a root it serves an empty
+ *   workspace. Documents are `c4visual:/<path>`; the client's URI converters map them to the files.
+ * - **Changes.** An open buffer's text (`didOpen`, `didChange`) is the file's text for the compile:
+ *   open buffers win. A file event (`workspace/didChangeWatchedFiles`, the client's
+ *   `synchronize.fileEvents`) reads that one file again (`FolderWorkspace.readFile`), unless a
+ *   buffer holds it; closing a buffer reads its file again. An event for a folder (deleted, created
+ *   or renamed: VS Code reports the folder, not its files) reads the checkout again and takes what
+ *   changed. The server registers no file watcher of its own (Langium's watches every file of the
+ *   VS Code workspace): the client's watchers under the root send the events. Events inside
+ *   `node_modules` and dot-folders (`.git`) are ignored, as `FolderWorkspace` skips them. Changes
+ *   are debounced (`UPDATE_DEBOUNCE_MS`) and compiled together with `compiler.update`: a `.c4v`, a
+ *   `.bpmn` and `c4visual.json` alike.
+ * - **Findings.** Langium's validation is off. After every compile, once the client is
+ *   initialized, the server publishes the engine's findings per file
+ *   (`textDocument/publishDiagnostics`, only files whose findings changed) with the CLI's messages
+ *   in the VS Code language (`initializationOptions.locale`): `@c4visual/diagnostic-text`, element
+ *   keys as DSL paths.
+ * - **Words.** Hover labels, the reason of a refused rename and the quick fixes' titles (to
+ *   promote or map a local element, a reference's suggestion) come from `packages/i18n` in the
+ *   same language; a refusal is a `ResponseError` (`RequestFailed`, the `RenameFailure` as `data`).
+ * - **Preview**. After every compile the server sends `c4v/modelChanged` with the
+ *   compile's version; `c4v/view` answers the laid-out view of a declaration from the newest
+ *   compile (`PreviewViews`, `preview-views.ts`).
+ *
+ * `src/server.ts` passes a Node IPC or stdio connection; tests pass one over in-memory streams.
+ */
+import { stat } from "node:fs/promises";
+import { join } from "node:path";
+import { dslPath, renderDiagnosticWith } from "@c4visual/diagnostic-text";
+import { createWorkspaceSession } from "@c4visual/dsl";
+import {
+  createC4visualLspServices,
+  diagnosticsByFile,
+  hoverMarkdown,
+  quickFixTitle,
+  startC4visualLanguageServer,
+} from "@c4visual/dsl/lsp";
+import { type CompileResult, createCompiler } from "@c4visual/engine";
+import type { Locale } from "@c4visual/i18n";
+import { FolderWorkspace, isNormalizedWorkspacePath, isWorkspaceFile } from "@c4visual/workspace";
+import { type Connection, LSPErrorCodes, ResponseError } from "vscode-languageserver";
+import { CheckoutFileSystem, checkoutUriPath } from "./checkout-file-system";
+import {
+  diagnosticTextsOf,
+  hoverLabels,
+  quickFixTitleText,
+  renameRefusalMessage,
+} from "./language-texts";
+import { PreviewViews } from "./preview-views";
+import {
+  isSkippedFolder,
+  MODEL_CHANGED_NOTIFICATION,
+  type ModelChangedParams,
+  readInitOptions,
+  UPDATE_DEBOUNCE_MS,
+  VIEW_REQUEST,
+} from "./protocol";
+
+export interface CheckoutLanguageServerOptions {
+  /** How long a change waits for the next one (default `UPDATE_DEBOUNCE_MS`). */
+  readonly debounceMs?: number;
+}
+
+export interface CheckoutLanguageServer {
+  /** The in-memory file system: the checkout as the compiler has it (open buffers included). */
+  readonly files: CheckoutFileSystem;
+  /**
+   * Resolves once every change the server has received is compiled and published; a waiting
+   * change is compiled at once, without the rest of its debounce. For tests and callers that
+   * answer from the compiled model.
+   */
+  idle(): Promise<void>;
+  /** Drops waiting changes and stops listening to the session. */
+  dispose(): void;
+}
+
+/**
+ * What a URI the client sent names in the checkout: a workspace `file` that
+ * `FolderWorkspace.readFiles()` would list, another `path` (maybe a folder) outside skipped
+ * folders, or `undefined` (not `c4visual:/`, the root, not normalized, skipped).
+ */
+function checkoutEntry(uri: string): { file?: string; path?: string } | undefined {
+  const path = checkoutUriPath(uri);
+  if (path === undefined || !isNormalizedWorkspacePath(path)) return undefined;
+  const segments = path.split("/");
+  if (segments.slice(0, -1).some(isSkippedFolder)) return undefined;
+  if (isWorkspaceFile(path)) return { file: path };
+  return isSkippedFolder(segments.at(-1) ?? "") ? undefined : { path };
+}
+
+/** The workspace file a document URI names, or `undefined`. */
+function checkoutFile(uri: string): string | undefined {
+  return checkoutEntry(uri)?.file;
+}
+
+/** Starts the language server on `connection`. */
+export function startCheckoutLanguageServer(
+  connection: Connection,
+  options: CheckoutLanguageServerOptions = {},
+): CheckoutLanguageServer {
+  const debounceMs = options.debounceMs ?? UPDATE_DEBOUNCE_MS;
+  const files = new CheckoutFileSystem();
+  let locale: Locale = "en";
+  let checkout: FolderWorkspace | undefined;
+  /** A folder event's re-read of the checkout is waiting (one is enough for any number). */
+  let rescanning = false;
+
+  const { shared, publishWorkspaceDiagnostics } = createC4visualLspServices({
+    connection,
+    fileSystemProvider: () => files,
+    // The client's watchers under the root report the files: Langium's own `**/*` would
+    // bring every file change in the VS Code workspace, of every root.
+    fileWatchers: [],
+    diagnosticMessage: (diagnostic) =>
+      renderDiagnosticWith(diagnostic, diagnosticTextsOf(locale), dslPath),
+    formatHover: (info) => hoverMarkdown(info, hoverLabels(locale)),
+    renameRefusal: (failure) =>
+      new ResponseError(
+        LSPErrorCodes.RequestFailed,
+        renameRefusalMessage(locale, failure),
+        failure,
+      ),
+    codeActionTitle: (fix) => quickFixTitleText(locale, fix) ?? quickFixTitle(fix),
+  });
+  const session = createWorkspaceSession({ shared });
+  const compiler = createCompiler({ session });
+  const documents = shared.workspace.TextDocuments;
+
+  let initialized = false;
+  let disposed = false;
+  let last: CompileResult | undefined;
+  /** Counts the compiles: `PreviewGraph.version`. */
+  let version = 0;
+  const views = new PreviewViews();
+  /** Every step (the first read, file reads, compiles) runs after the ones before it. */
+  let work: Promise<void> = Promise.resolve();
+  /** Changes waiting for the debounce: path → text, `undefined` for a deleted file. */
+  const pending = new Map<string, string | undefined>();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  function enqueue(step: () => Promise<void>): void {
+    work = work.then(step).catch((error: unknown) => {
+      connection.console.error(`C4visual: ${error instanceof Error ? error.message : error}`);
+    });
+  }
+
+  function show(result: CompileResult): void {
+    if (result !== last) {
+      last = result;
+      version += 1;
+    }
+    if (initialized && !disposed) {
+      publishWorkspaceDiagnostics(diagnosticsByFile(result.diagnostics));
+      const params: ModelChangedParams = { version };
+      void connection.sendNotification(MODEL_CHANGED_NOTIFICATION, params);
+    }
+  }
+
+  async function load(root: string | undefined): Promise<void> {
+    let read: ReadonlyMap<string, string> = new Map();
+    if (root !== undefined) {
+      checkout = new FolderWorkspace(root, { skipNestedWorkspaces: true });
+      try {
+        read = await checkout.readFiles();
+      } catch (error) {
+        connection.console.error(
+          `C4visual: ${root}: ${error instanceof Error ? error.message : error}`,
+        );
+      }
+    }
+    files.replace(read);
+    show(await compiler.load(read));
+  }
+
+  /** Compiles the waiting changes that differ from what the compiler has. */
+  async function flush(): Promise<void> {
+    const upsert: [string, string][] = [];
+    const deleted: string[] = [];
+    for (const [path, text] of pending) {
+      if (files.text(path) === text) continue;
+      if (text === undefined) deleted.push(path);
+      else upsert.push([path, text]);
+      files.set(path, text);
+    }
+    pending.clear();
+    if (upsert.length + deleted.length === 0) return;
+    show(await compiler.update({ upsert, delete: deleted }));
+  }
+
+  /** Records a change of `path` for the next compile and restarts the debounce. */
+  function change(path: string, text: string | undefined): void {
+    if (disposed) return;
+    pending.set(path, text);
+    if (timer !== undefined) clearTimeout(timer);
+    timer = setTimeout(() => {
+      timer = undefined;
+      enqueue(flush);
+    }, debounceMs);
+  }
+
+  /** Reads `path` from disk again, unless an open buffer holds it (open buffers win). */
+  function reread(path: string): void {
+    enqueue(async () => {
+      if (documents.keys().some((uri) => checkoutFile(uri) === path)) return;
+      let text: string | undefined;
+      try {
+        text = await checkout?.readFile(path);
+      } catch (error) {
+        // Not UTF-8 (`invalid-encoding`): the compiler keeps what it had.
+        connection.console.error(`C4visual: ${error instanceof Error ? error.message : error}`);
+        return;
+      }
+      change(path, text);
+    });
+  }
+
+  /** True for a folder the checkout has files in or that is on disk now. */
+  async function isFolder(path: string): Promise<boolean> {
+    if (files.paths().some((file) => file.startsWith(`${path}/`))) return true;
+    if (checkout === undefined) return false;
+    const info = await stat(join(checkout.root, ...path.split("/"))).catch(() => undefined);
+    return info?.isDirectory() ?? false;
+  }
+
+  /** A folder changed: reads the checkout again and takes every file a buffer does not hold. */
+  function rescan(path: string): void {
+    enqueue(async () => {
+      if (rescanning || checkout === undefined || !(await isFolder(path))) return;
+      rescanning = true;
+      enqueue(async () => {
+        rescanning = false;
+        let read: ReadonlyMap<string, string>;
+        try {
+          read = (await checkout?.readFiles()) ?? new Map();
+        } catch (error) {
+          connection.console.error(`C4visual: ${error instanceof Error ? error.message : error}`);
+          return;
+        }
+        const open = new Set(documents.keys().map(checkoutFile));
+        for (const file of new Set([...files.paths(), ...read.keys()])) {
+          if (!open.has(file)) change(file, read.get(file));
+        }
+      });
+    });
+  }
+
+  const subscriptions = [
+    connection.onRequest(VIEW_REQUEST, (params: unknown) =>
+      views.view(
+        last === undefined ? undefined : { version, result: last },
+        (params as { key?: unknown } | null)?.key,
+        (params as { collapsed?: unknown } | null)?.collapsed,
+      ),
+    ),
+    shared.lsp.LanguageServer.onInitialize((params) => {
+      const init = readInitOptions(params.initializationOptions);
+      if (init.locale !== undefined) locale = init.locale;
+      enqueue(() => load(init.root));
+    }),
+    shared.lsp.LanguageServer.onInitialized(() => {
+      initialized = true;
+      if (last !== undefined) show(last);
+    }),
+    // `onDidChangeContent` also fires when a buffer opens.
+    documents.onDidChangeContent(({ document }) => {
+      const path = checkoutFile(document.uri);
+      if (path?.endsWith(".c4v")) change(path, document.getText());
+    }),
+    documents.onDidClose(({ document }) => {
+      const path = checkoutFile(document.uri);
+      if (path !== undefined) reread(path);
+    }),
+    shared.lsp.DocumentUpdateHandler.onWatchedFilesChange(({ changes }) => {
+      const seen = new Set<string>();
+      for (const { uri } of changes) {
+        const entry = checkoutEntry(uri);
+        const path = entry?.file ?? entry?.path;
+        if (path === undefined || seen.has(path)) continue;
+        seen.add(path);
+        if (entry?.file !== undefined) reread(entry.file);
+        else rescan(path);
+      }
+    }),
+  ];
+
+  startC4visualLanguageServer(shared);
+
+  return {
+    files,
+    async idle() {
+      for (;;) {
+        const current = work;
+        await current;
+        if (timer !== undefined) {
+          clearTimeout(timer);
+          timer = undefined;
+          enqueue(flush);
+          continue;
+        }
+        if (current === work) return;
+      }
+    },
+    dispose() {
+      disposed = true;
+      if (timer !== undefined) clearTimeout(timer);
+      timer = undefined;
+      pending.clear();
+      for (const subscription of subscriptions) subscription.dispose();
+      session.dispose();
+    },
+  };
+}

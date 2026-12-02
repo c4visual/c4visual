@@ -1,0 +1,550 @@
+# ADR-0017: Interview assistant for non-technical users
+
+- **Status:** Accepted; invitations made transport-bound grants by
+  [ADR-0021](0021-one-write-path.md) (`read` and `propose` on one department over the `interview`
+  transport, admitted by `grantAware` routes; the submit passes the "no new errors" gate); amended
+  by [ADR-0022](0022-semantic-edit-operations.md) (AI may write DSL text in its own department's
+  files as a marked fallback); the submitted proposal extended by
+  [ADR-0023](0023-change-proposal-workflow.md)
+- **Date:** 2026-11-04
+- **Updated:** 2026-11-08: the layout, post-submit access and configuration policy.
+- **Updated:** 2026-11-09: the evaluation rules of the drafts' quality.
+- **Updated:** 2026-11-11: other departments' existing roles may be referenced read-only as performers and lanes.
+- **Updated:** 2026-11-11: merge and decline are an interview proposal's closures; withdrawal is legacy only, per ADR-0023.
+- **Updated:** 2026-11-14: generated drafts also draw loops and parallel split/join.
+- **Updated:** 2026-11-14: beside the data notice a participant may agree to a mail about a
+  Rückfrage on their proposal, default off and offered only while mail is configured
+  ([ADR-0036](0036-email-notifications.md)); the notice itself and its version are unchanged.
+- **Updated:** 2026-11-17: token limits sized from the measured cost of a live interview, catalog
+  and department excerpt repeated only when changed, admission before anything is sent, budget
+  warnings and the assistant's opening reply (the earlier defaults were too small).
+- **Updated:** 2026-11-17 (second): one draft step per answer and change sets of the excerpt, the
+  last call without tools, diagrams kept consistent (a drawn one never redrawn), the assistant's own
+  open points and process names, shorter replies.
+- **Updated:** 2026-11-28: the focus `kpis-and-reports` „Kennzahlen und Berichte“, its KPI,
+  report and field operations, what other departments' KPIs send, and live runs only with
+  the maintainer's cost approval.
+- **Updated:** 2026-11-29: another department may be named read-only as a report's recipient,
+  and other departments' names reach the provider (notice version 5); the sentence on
+  Begin names everything the opening sends.
+- **Narrows:** [ADR-0013](0013-mcp-server-and-ai-assistance.md) (AI drafting: provider, milestone).
+  **Extends:** [ADR-0008](0008-roles-department-scope-oidc.md) (interview invitations).
+
+## Context
+
+Filling the department areas is the biggest effort in getting a company model. The guided forms
+(ADR-0007) still assume people who know the model's concepts (systems, Stammdaten groups, `local`
+elements, BPMN). Department heads and many KeyUsers are not technical, but they can explain their
+work well in a conversation. ADR-0013 planned AI drafting from interview notes, which still needs
+an Expert to run the interview and type the notes.
+
+We want the app to interview these people itself and turn their answers into a reviewable change,
+without them learning the DSL, the editor or the BPMN modeler.
+
+## Decision
+
+### Interviews
+
+- An **interview** is a chat in the web app. The assistant asks one person about one department and
+  turns the answers into **one change proposal** for that department (`proposal/*`, ADR-0004).
+- **Who can run one:**
+  - An Expert or Admin **invites** a named person (any account known through OIDC, no role
+    needed, e.g. a department head) to an interview for one department.
+  - A **KeyUser** starts an interview for a department in their scope.
+- **An invitation grants** proposal rights for `departments/<id>/**` of that one department, only
+  through the interview, until it is submitted, cancelled or expired (default 14 days). The server
+  enforces this like the KeyUser scope in ADR-0008; invitations are app data in PostgreSQL.
+- **Gap-driven agenda:** the assistant starts from what is missing for the department: empty areas
+  and its diagnostics (no leading system, Medienbruch, unlinked BPMN steps, unreviewed `local`
+  elements). It asks one question at a time, in the user's UI language (DE/EN), in plain words
+  without DSL terms.
+- **Topics:** roles and org units; systems used and what for; local tools (Excel, Access, paper),
+  which become `local` elements (ADR-0003); Stammdaten the department maintains; processes.
+- **Live preview:** next to the chat the person sees their department filling in (Key-User view:
+  roles, systems, local tools, process drafts) plus the open points. They correct things by saying
+  so or by editing the draft entries.
+- **Submit:** the person confirms a plain-language summary. The result is a proposal authored
+  "C4visual AI on behalf of <user>" that links the transcript. Experts review it like any proposal
+  (semantic diff, diagnostics). AI never commits (invariant 10).
+- Interviews can be paused and resumed. At most one open interview per person and department.
+- **Notes become a starting point:** pasted notes or documents (the ADR-0013 drafting use case)
+  seed the draft, and the assistant asks only about what remains unclear.
+
+### BPMN drafts
+
+- For each process the assistant collects "who does what, in which order, in which system, with
+  which data". It returns a **structured process description** (lanes = roles, ordered tasks,
+  simple exclusive gateways, start/end events, per task: system and data read/written), never XML.
+- `packages/bpmn` turns that description into **plain BPMN 2.0** with diagram interchange and a
+  deterministic layout. No extension attributes (invariant 7); readable, stable element IDs.
+- The system and data links go into the department's DSL file by BPMN element ID through the `dsl`
+  edit API (ADR-0006). Experts refine the drawing later in the modeler.
+- A layout library for `packages/bpmn` (isomorphic) is chosen in its story and needs the maintainer's
+  approval (root `CLAUDE.md`).
+
+### Agent
+
+- Runs in `apps/server`; the isomorphic packages never call an LLM (ADR-0013).
+- Claude Messages API via `@anthropic-ai/sdk`, a server-side tool-use loop, responses streamed to
+  the web app. Default model and settings follow ADR-0013 and `apps/server/CLAUDE.md`.
+- **Tools:** the read tools of `packages/mcp` (same definitions and permission checks as the MCP
+  endpoint) plus **draft tools** whose inputs are the semantic edit operations of the guided forms
+  (add role, record system usage, add local tool, set process steps, …), validated with zod.
+- The draft is a list of these operations, applied to a working copy through the `dsl` edit API and
+  compiled by the engine after every change, so preview and diagnostics are always real. The model
+  never writes files directly, and DSL text only through the free-text fallback of
+  [ADR-0022](0022-semantic-edit-operations.md): for what no operation covers, in new or existing
+  `.c4v` files of its own department (`departments/<id>/**`), never the catalog or other
+  departments, marked "Freitext" / "free text" in the proposal's summaries.
+- Stable prompt prefix (instructions, concepts, catalog summary) is cached; refusals and API errors
+  end the turn with a clear message and leave the interview resumable.
+
+### Provider, settings and data
+
+- **Anthropic API key only.** The admin provides the key and enables AI; it is off by default.
+  Access through a company cloud contract (Microsoft Foundry, Amazon Bedrock), mentioned as "later"
+  in ADR-0013, is not planned; adding it needs a new ADR.
+- Admin settings: model, per-interview and monthly token limits, current usage, and a notice of
+  which data is sent (answers, the department's current model excerpt, catalog summary).
+- Interview sessions, drafts and transcripts are app data in PostgreSQL, not architecture facts
+  (invariant 1). Transcripts are kept while the proposal is open and deleted a configurable time
+  after merge or close (default 90 days).
+
+### Channels and timing
+
+- **Web app only** in the first release. External assistants keep the MCP tools of ADR-0013; an
+  MCP interview prompt may follow later.
+- **AI drafting is the interview assistant's**; MCP keeps `propose_change` as its one write tool.
+
+## Update 2026-11-08 — the implementation policy
+
+The layout of generated drafts, the access after submit and the configuration policy.
+
+- **Layout:** use our own deterministic lane-and-column layout in the isomorphic
+  `packages/bpmn`, with no new runtime dependency. This resolves the layout choice above;
+  `bpmn-auto-layout` and `elkjs` are not added for generation. Generate one pool with role
+  lanes, plain tasks, one none start, none ends and structured XOR branches/joins. Unsupported
+  constructs become open points, not silently flattened diagrams. The supported subset still
+  has ADR-0030's multi-writer approximation after joins; surface and evaluate it.
+- **After submit (reference read-only):** only successful, recoverably linked submission ends the interview's
+  propose grant. The invitee then has separately revocable, session-only REST read/comment
+  access to that one proposal until it closes. This grants no department-wide browse or file
+  edit permission. A Rückfrage is answered in its comment thread; it does not reopen the draft
+  or restore propose rights. An Expert amends the files. Another departmental KeyUser uses a
+  separate form proposal; department membership alone grants no append permission. Closure
+  (merge or decline) or revocation ends this scoped access. Independent ordinary role
+  permissions continue to follow ADR-0008. Nobody withdraws an interview proposal
+  ([ADR-0023](0023-change-proposal-workflow.md#permissions), note "Nobody withdraws an
+  interview proposal"): a withdrawn one exists only from, and its closure
+  ends the access the same way. A clarification, no new decision.
+- **Secrets and settings:** the Anthropic API key comes only from the server environment or
+  its `_FILE` secret-file variant. It is never stored in PostgreSQL, sent to the browser or
+  returned by tools/logs. Persist only nonsecret AI configuration and usage. The admin's
+  authenticated configuration page/API remains reachable while AI is disabled or no key is
+  present; interview controls require both enablement and a key. Model selection has one
+  configurable server default, following the ADR-0013 update below and server guidance;
+  tools and browser code do not copy a model id. The API implementation must verify current
+  provider guidance before making calls.
+- **Fail-closed budgets:** count each frozen model request and reserve input plus the full
+  configured output/thinking allowance atomically against the interview and monthly token
+  limits before generation. A failed counter makes no generation call; the session remains
+  resumable. The counter is an estimate, so use a documented conservative margin, not a
+  claimed UTF-8-byte upper bound. Reserve without speculative cache discounts and settle
+  idempotently from actual usage in the reservation's month. Missing usage, aborted streams
+  and expired/crashed reservations are charged conservatively, never silently released.
+- **Sessions that never submit:** starting an invitation does not create an indefinite grant
+  or retention exemption. Started/paused sessions require finite inactivity and absolute
+  expiry; expired/cancelled/abandoned drafts and transcripts require finite cleanup deadlines
+  independent of proposal closure. The settings/session stories must choose,
+  validate, document and test their exact finite defaults before they are done. The existing
+  unstarted invitation default remains 14 days; submitted transcripts remain deletable at
+  the configurable default of 90 days after proposal closure. A daily cleanup job covers
+  every lifecycle, with deadlines listed in the deployment guide. Revocation/expiry prevents
+  further tool application and grants, including stale in-flight session generations.
+- **Screens and quality:** the interview's screens follow
+  [docs/design/interview.md](../design/interview.md); the drafts' quality is measured against the
+  quality gates of the update below.
+
+## Update 2026-11-09 — the quality gates
+
+The measurement and gate rules of the drafts' quality (`apps/server/notes/offline-interview-workflow-scoring.md`)
+are authoritative; this update records them without changing the scorer's formulas or inference limits.
+
+The rules decide no run by themselves: a live persona outcome is `not_run` until a paid run
+measures it, and the rules authorize no paid run, model, key or allowance. Version-1 reports
+still emit raw metrics without an automated quality-gate pass.
+
+Passing automated gates are no acceptance of the interview: the Freitext padding review stays
+manual.
+
+## Update 2026-11-11 — other departments' roles as read-only performers
+
+The maintainer decided **“Reference read-only”**. The live baseline eval of
+that day (21 runs, interview-d4/2) and an offline diagnosis with the real `applyOperations` found
+that a department's process often has a step another department performs: in Vertrieb's
+Order-to-Cash, Kommissionieren and Versand are performed by `logistik.versand`. The interview's
+read scope (own department plus catalog) could not draw such a lane faithfully.
+
+- The interview agent may read other departments' **roles**, key and display name only. Its
+  search returns them as key/kind/name summaries; no description, tag, count, usage or property of
+  such a role, and no other element, file or finding of another department, is offered.
+- Such an existing role may be referenced as a step performer (`linkStep`) or a lane performer
+  (`setLanePerformer`, a `draft_process` lane), as the DSL already allows (`role logistik.versand`,
+  spec §13). A role that does not exist is refused; another department's role is never a target,
+  so it cannot be added, renamed, described, removed or given usages.
+- Nothing in another department's files changes. The write scope stays the own department
+  ([ADR-0022](0022-semantic-edit-operations.md)): the planned paths, the "no new errors" gate and
+  the submit are unchanged.
+- These role names become part of the context sent to the provider when the agent searches. The
+  participant's data notice names them (notice version 2); an interview that accepted
+  the older notice accepts the current one before its next turn.
+
+## Update 2026-11-14 — loops and parallel branches in generated drafts
+
+Following ADR-0030 (loops and parallel gateways were left for later). The generated subset of
+the layout grows; the
+layout choice, the open-point rule and the approximation rule do not change.
+
+- **Parallel split/join:** a `parallelSplit` with 2–3 unlabelled branches that all run, always
+  paired with its `parallelJoin` (BPMN parallel gateways). Branches never end separately.
+- **Loops:** a `loopJoin` where the repeated part begins and, after that part, a `loopSplit` whose
+  labelled `repeat` flow goes back to the loop join and whose labelled `exit` flow continues (BPMN
+  exclusive gateways). The repeat flow is the only cycle a description may have; the repeated part
+  has at least one step and no end. Other loop shapes, inclusive and event-based gateways stay open
+  points (`loop`, `unsupported_gateway`).
+- **Nesting:** XOR, parallel and loop blocks together nest at most one level, as XOR alone did.
+- **Handovers stay under ADR-0030:** the analysis is unchanged. Generated drafts carry two more
+  typed approximation points: `parallel_branch_writers` (parallel branches that write the same data
+  race before the join) and `loop_writers` (a write in the repeated part that an earlier step of
+  that part reads in the next pass). Full multi-writer handovers and message flows
+  stay separate.
+- **Eval:** the quality gates are unchanged. The scorer still records cyclic BPMN as `not_run/unsupported_cycle`,
+  so an expected or drafted loop blocks `structure.measurable`; measuring loops would be a
+  versioned change of the quality gates. The golden fixture has no loop.
+
+## Update 2026-11-16 — no approximation points in new drafts
+
+Follows [ADR-0030's update of 2026-11-16](0030-handovers-follow-sequence-flow-reachability.md#update-2026-11-16):
+the analysis counts every writer whose write reaches a
+step, after joins, in parallel branches and over loop flows, so the three typed approximation
+points (`multiple_branch_writers`, `parallel_branch_writers`, `loop_writers`) describe no case any
+more and new drafts carry none (`approximate: false`). The types, their reasons and the review's
+texts for them stay, so a session or proposal stored before shows its points as recorded.
+
+## Update 2026-11-16 — a project briefing for the interviewers
+
+The interviews are also an onboarding tool (for
+example a new owner's first weeks, in which the department leads are interviewed), so admins give
+the interviewer guidance from a project briefing. Until then the interviewer knew only the
+department excerpt, the catalog names and the answers.
+
+- **What:** Administration → KI-Assistent → „Projektbriefing“ holds one Markdown or plain-text
+  briefing (pasted or loaded from one `.md`/`.txt` file, at most 20,000 UTF-8 bytes, no new parser)
+  about the company, products, sites, the project's goal, vocabulary, focus areas, known systems
+  and what to watch for, and an optional short note per department (at most 2,000 bytes each).
+- **How the interviewer uses it:** as background and focus only. It steers which gaps the
+  interviewer asks about first and which words it uses. It never overrides the fixed instructions
+  or the safety rules and never counts as a fact about the department: nothing from it is drafted
+  unless the participant confirms it in an answer. It is untrusted business data like the answers
+  (it cannot change instructions, authorize, enable tools or reveal secrets), and the interviewer
+  neither quotes nor summarizes it to the participant.
+- **Where it goes in the request:** a second system block after the fixed instructions, as one
+  JSON object behind a fixed lead line, with its own cache marker. The fixed block (instructions
+  and tools) stays byte-identical, so every interview of the install shares its cache; every later
+  call of one interview reads the briefing from the cache too. The block is part of the
+  interview's stored history prefix from its first answer, so a running interview keeps the
+  briefing it began with and a change reaches new interviews only. It is sent once per request,
+  not once per answer, and its bytes count in the 2,000,000-byte history and in every token count
+  that admission reserves from. The alternative, the participant's message, would have repeated it
+  with every answer (up to 80 times) and moved the rules about it away from the fixed instructions.
+- **Who sees it:** admins only, from a login session (no API token). The interview reads it on the
+  server; no participant, KeyUser or Expert route returns it, and a public demo visitor cannot
+  write it. Participants are told in the data notice that a project briefing of the administration
+  guides the questions, but are not shown its text: it is the project's working text (the goals of
+  an acquisition, what to watch for), and what they consent to is how their own answers are used.
+- **Control:** stored in PostgreSQL as app data, one row per version (the newest 50 are kept): a
+  history with date and admin, viewing an old version, restoring it as a new version, and reset to
+  empty. Each new version records one `interview-briefing-change` audit event with the action and
+  the version, never the text. A save that changes nothing records nothing.
+- **Data notice:** version 3 names the project briefing; a session that accepted version 2
+  accepts the current notice before its next answer.
+
+## Update 2026-11-17 — token limits sized from measured cost; the assistant opens
+
+A live interview (`claude-opus-5-5`, the
+demo company's Einkauf) used 177,590 tokens for its first two replies, about 89,000 per reply,
+so the default of 200,000 per interview allowed two replies. One reply is 4 to 5 provider calls
+(look up, draft, reply), and every call sends the whole conversation again: the fixed
+instructions and tool schemas (about 10,000 tokens) and, until this update, the catalog summary
+and the department excerpt with every answer, so each answer added both to every later call.
+
+- **What a call repeats.** A later answer's message repeats the catalog and the department's
+  elements only when they changed since their last copy in the conversation (`"unchanged"`
+  otherwise; the instructions say so). The history stays append-only; a session stored before
+  keeps its copies. A 40-answer interview of a mid-size department is then estimated at about
+  12 million tokens (about 15,000 for the first call, about 3,000 more per answer, 4 calls per
+  answer).
+- **Defaults.** 18,000,000 tokens per interview (about 1.5 times that estimate), 200,000,000 per
+  month (about 15 such interviews) and a reply allowance of 16,000 (the one the 2026-11-11
+  quality evidence was measured with). The schema maxima stay. Defaults fill only a settings row
+  that does not exist yet: an install whose settings were saved keeps its values.
+- **Cache reads keep full weight.** Settlement still counts every input category alike, cache
+  reads included, as the budget bullet above requires ("without speculative cache discounts").
+  The pre-call count cannot know cache hits, so a reservation is full weight anyway; a discount
+  is a per-model price ratio that changes; and the counts stay comparable with the provider's
+  usage report. Token admission stays an application limit, not an invoice; the admin guide
+  gives a dated cost estimate instead.
+- **Admission before anything is sent.** A turn is refused from the database alone, before the
+  turn-start draft check, before its answer is published and before any provider request, when
+  the lower bound of its first call (the largest input counted so far, its margin and the reply
+  allowance) no longer fits a limit. The participant's text stays in the field. The locked
+  reservation of every call stays the authoritative check.
+- **Warnings.** The participant's session and the admin page carry the interview's use: from
+  80 % of the per-interview limit the participant reads "Budget fast aufgebraucht", a refused
+  next answer shows before sending, and the admin page lists the open interviews at 80 % or more.
+- **Opening reply.** After "Interview beginnen" (the accepted data notice) the assistant opens an
+  empty conversation with one budgeted turn: a short greeting, what the department excerpt
+  holds and its first question. It sends the department excerpt, the catalog summary and other
+  departments' role names, data the notice already names, so the notice version is unchanged;
+  its text now says that Begin sends them. The server accepts an opening only while the
+  conversation and the provider history are empty.
+
+## Update 2026-11-17 — the inviter's focus, a plainer data notice, explicit consent
+
+The opening reply of the token update above carries the same interview context: it is the interview's first call, so its prefix is the one the conversation keeps.
+
+- **Focus:** whoever invites (an Expert or admin) may set a focus for that one interview: any of
+  Prozesse prüfen, Stammdaten, Systeme, Werkzeuge und Excel-Dateien, Rollen und Personen,
+  Fähigkeiten (none: the general interview as before) and an optional note of at most 500
+  characters. It is stored with the invitation and shown in the interview list, on the
+  participant's start screen („Heute geht es vor allem um …“) and in the proposal's review. The
+  interviewer gets it in the same delimited block as the briefing, under the same rules:
+  background guidance, data, never facts. It asks about the gaps in the focus areas first and goes
+  deeper there, then checks other big gaps only briefly while turns and budget allow, and says so.
+  The fixed instructions define each area (process review walks the existing processes step by
+  step for confirmation or correction; tools and spreadsheets finds local tools, who feeds them and
+  which system data they copy; and so on). A KeyUser's own interview has no focus.
+- **People and skills:** the model holds roles with headcounts and capabilities, not people's
+  skills. „Rollen und Personen“ covers roles, headcounts, responsibilities and who performs which
+  step; skills or competences the model cannot hold are recorded as open points, never as a new
+  DSL concept.
+- **Data notice and consent:** the participant's notice is written in plain language and keeps
+  every fact it carried (what is sent to Anthropic and when, including that a sent answer has
+  reached the provider even if no reply follows, the limits, what is kept and for how long). It
+  adds that a project briefing and the inviter's focus guide the questions and that nothing
+  reaches the model without the participant's confirmation and a reviewer. Consent is an explicit
+  checkbox („Ich habe die Hinweise gelesen und möchte das Interview beginnen“) that enables
+  „Interview beginnen“; the button alone no longer counts as consent. The notice stays version 3:
+  it names no data beyond the briefing's update.
+
+## Update 2026-11-17 — one draft step per answer, consistent diagrams, own open points
+
+A live run (demo company, Einkauf, briefing and focus, 13 answers, 8.95 million tokens; answer 6
+ended after about 4.5 minutes as incomplete) showed what follows. Within the bounds above; the
+token update's estimate is replaced.
+
+- **Why it cost so much.** Every provider call sends the whole conversation, and the assistant
+  drafted one operation per call (parallel tool use was off), so an answer with eight changes took
+  nine calls. Every answer also repeated the department's elements in full: their source line
+  ranges moved with every edit and the stored draft came back from JSONB with reordered keys, so
+  the excerpt never read as unchanged. A scripted replay of 16 such answers on the demo company sent
+  12.0 MB of requests (556 KB in its last call); with the changes below 3.4 MB (129 KB).
+- **One draft step per answer.** A new tool `draft_operations` applies up to 25 operations of one
+  answer in order, accepted together or not at all, with one plan instead of one per operation; a
+  refusal names the operation (`operations.<n>`). Parallel tool use is allowed. A new interview's
+  prefix no longer advertises `draft_operation` (the operation schema is sent once); it stays
+  runnable for interviews whose frozen prefix names it.
+- **Change sets.** A later answer carries each part of the department context (elements, step
+  sequences, open points, catalog) as `"unchanged"`, as a change set `{changed, removed}` against
+  what the conversation holds, or in full when that is not clearly smaller. Parts are compared with
+  sorted keys and the elements sent without line ranges, which the model never needed. The history
+  stays append-only, as the provider's cache and preserved thinking require.
+- **The last call has no tools.** The failed answer hit the bound of 8 calls with one tool per
+  call: a role reassignment across eight processes needed more, and the turn stopped with
+  `turn_limit` and no log line. The last call an answer may make, and any call after its 16th tool
+  step, is sent with `tool_choice: none`; a use past the 16th is answered „limit reached“, not run.
+  The assistant then replies with what it drafted and what is missing. Every stopped turn logs its
+  reason and counts, never text. The bounds themselves are unchanged.
+- **Diagrams (with [ADR-0025](0025-bpmn-modeler-saves.md#update-2026-11-17)).** A diagram the
+  interview generated is held as its structured description: `linkStep` (name, performer, links),
+  `setLanePerformer`, `removeStep` (a step with one flow in and one out) and a process rename on it
+  change the description and the diagram is generated again, so labels follow renamed steps, lanes
+  follow performers and lane labels follow a renamed role. Adding, reordering or branching steps
+  stays `draft_process` with the whole description. A diagram drawn before the interview is never
+  rewritten: links and performers of its existing steps and lanes stay DSL edits, while a renamed,
+  new or removed step is refused with its reason and recorded as an open point (`drawn_diagram`)
+  for the Expert who maintains the drawing, instead of a DSL step name the drawing does not show.
+- **Roles still referred to.** Removing a role that steps or lanes still name is refused with what
+  names it: its own steps and lanes, to reassign first, and how many steps or lanes of other
+  departments' processes name it (the live run's blocker: four departments perform with the old
+  role). Those are outside the interview, so the role stays (a head count of 0 is allowed) with an
+  open point. Of the other departments only that count is told.
+- **Own open points and names.** `note_open_point` records an open point of the draft (the reasons
+  `clarification` and `drawn_diagram` join the open-point reasons), `resolve_open_point` removes
+  one by its exact statement (a generated process's point from its description), and
+  `rename_process` sets a process's name through the new edit operation `renameProcess` (added to
+  ADR-0022's vocabulary, additively). The assistant no longer asks the participant to strike points.
+- **Replies.** The fixed instructions ask for short replies (what changed in one or two sentences,
+  then one question), never to mention tools, refusals or limits to the participant, and never to
+  put notes or conditions into names. They change once with this release; the cached prefix stays
+  stable within it.
+- **Estimate.** About 25,000 tokens for the first call, about 4,000 more per answer and about 2
+  calls per answer: a 40-answer interview is about 8 million tokens, so the default of 18 million
+  leaves about twice that.
+
+## Update 2026-11-28 — the focus „Kennzahlen und Berichte“
+
+Key users describe and add fields, KPIs and reports live only in department folders; the details
+below follow this ADR's earlier updates, [ADR-0040](0040-business-data-model.md) and
+[ADR-0041](0041-keyuser-fields-of-department-data.md).
+
+- **A seventh focus area:** `kpis-and-reports`, „Kennzahlen und Berichte“ (en "KPIs and
+  reports"), appended to the focus areas of the
+  [update of 2026-11-17](#update-2026-11-17--the-inviters-focus-a-plainer-data-notice-explicit-consent)
+  under the same rules (set by the inviter, shown in the list, on the start screen and in the
+  review; background guidance, never facts). Existing invitations keep their focus. The fixed
+  instructions define the area: which KPIs the department owns and reads, what each means (its
+  definition), its unit, which way is better, its target, the other names people use for it, its
+  pitfalls and the questions it answers; which reports show them, on which tool, for whom and how
+  often; and for the data the department maintains or creates, what its fields mean and which
+  codes they take.
+- **Its operations, in the own department's files**
+  ([ADR-0022](0022-semantic-edit-operations.md)): `addMeasure`, `addReport`,
+  `setMeasureField` and `setReportField` for the business statements of a KPI (`description`,
+  `unit`, `direction`, `target`, `aliases`, `caveat`, `question`) and of a report (`system`,
+  `measures`, `recipients`, `trigger schedule`, `description`, `aliases`). The planned paths, the
+  "no new errors" gate, the 1–200 confirmed submit and the review are unchanged. A KPI's data
+  links (`from`, `aggregation`, `time`, `overTime`, `by`, `where`, `formula`) are not drafted by
+  the interview: they are modelling work, the Expert's; what the participant says about how a
+  figure is computed goes into `description`
+  or `caveat`, or becomes an open point.
+- **Fields per ADR-0041:** the interview may add fields with name and meaning and describe existing
+  ones exactly where a KeyUser of the department may, through the key-user field exception of
+  ADR-0041 (with its server authorization): master-data groups the department
+  `maintainedBy` and transaction data that the department's own process steps `writes`. It sets
+  only what ADR-0041 allows key users (name, meaning, code list, aliases, caveat), never `type`, `key`,
+  `references`, the leading system or structure (`grain`, `partOf`, `snapshot`), and no other
+  catalog element. Beside [ADR-0026](0026-keyuser-maintained-by.md)'s `setMaintainedBy`, these
+  are the only catalog changes an interview plans.
+- **What other departments' KPIs send** (the roles precedent of the
+  [update of 2026-11-11](#update-2026-11-11--other-departments-roles-as-read-only-performers)):
+  the agent may read other departments' measures as key, display name and aliases only, so it can
+  name an existing KPI instead of drafting a duplicate (C4V-KPI-008) and list it in its own
+  report's `measures`. No definition, target, data link, report, file or finding of another
+  department is offered, and another department's KPI is never a target. The catalog summary
+  carries fields only of the groups and transaction data the ADR-0041 exception opens to the
+  department.
+- **The data notice** names the new data (other departments' KPI names and aliases, the fields
+  of the department's data) and its version goes from 3 to 4; an interview that accepted an older
+  notice accepts the current one before its next turn, as in the update of 2026-11-11. The token
+  limits and budgets are unchanged.
+- **Acceptance on scripted tests:** scripted server tests prove the focus (a scripted
+  provider, no provider contact): the focus drafts a KPI and a report and describes a field of a
+  group the department maintains, while a field of another group, another department's KPI and a
+  data link are refused. These tests are the focus' acceptance.
+- **Live runs only with the maintainer's cost approval:** the live quality-gate evidence for the
+  new focus (five runs) runs only after the maintainer explicitly approves its cost at that time,
+  never in CI (`pnpm eval-interview` refuses CI) and never on a standing approval. Without that
+  approval the evidence names the runs as not run.
+
+Following ADR-0041 (type, key, references and the leading system stay with IT) and
+leaving data links to Experts; following
+the update of 2026-11-11 for reading other departments' KPIs as key, name and aliases and for the
+notice version; following invariant 10 and ADR-0013: the interview's output stays one department
+proposal.
+
+## Update 2026-11-29 — another department as a report's recipient
+
+The live evaluation of 2026-11-29 found the recipients of the focus' reports
+wrong in every run of Geschäftsführung and Produktion: a report that goes to another department
+as a whole (`recipients gf, vertrieb`, the golden's `recipients fertigungsplaner,
+geschaeftsfuehrung`) could not be drafted. The interview's references reached another
+department's roles and KPIs, never the department itself, so the server refused `org:vertrieb`;
+the assistant then dropped that recipient or wrote a role of that department instead.
+
+- **Read-only recipient.** Another department, declared in its own folder, may be named as a
+  report's recipient (`addReport`, `setReportField` `recipients`), as the DSL allows (spec §12,
+  Reports). It is never a target and no other reference: not a step or lane performer, not a
+  parent, not a usage. Nothing in another department's files changes; the write scope, the planned paths, the
+  "no new errors" gate and the submit are unchanged.
+- **What it sends.** The agent reads other departments as key, kind and display name only (no
+  description, parent, sites, usages or properties), in its search and in the catalog summary of
+  every message, as it reads other departments' KPIs (update of 2026-11-28).
+- **The data notice** names other departments' names (`other-department-names`), and its
+  version goes from 4 to 5; an interview that accepted an older notice accepts the current one
+  before its next turn, as in the update of 2026-11-11.
+- **The fixed instructions** say that a report's recipients are whom the participant names,
+  every one named: a named department is that department, a named role or a person's function
+  is that role, an outside party is a catalog actor, and the assistant asks once when a
+  department and a role share the name.
+
+A named department is the department; following the
+spec's report recipients (departments, roles, actors) and the golden example; following the
+updates of 2026-11-11 and 2026-11-28 for read-only key-and-name references to another department
+and for the notice version.
+
+## Update 2026-11-29 — a department's own KPI beside a similar one
+
+The fourth live evaluation of 2026-11-29 found one run of Vertrieb without its
+KPI „Umsatz“: the catalog summary showed the Geschäftsführung's „Nettoumsatz“, also called
+„Umsatz“, and the fixed instructions said to name an existing KPI instead of drafting a
+duplicate. The update of 2026-11-28 sends other departments' KPIs so that a report can list the
+one the participant means, not so that a department's own KPI is held back.
+
+- **The fixed instructions** say that a KPI the participant names as this department's own is
+  drafted in this department with the name the participant uses, also when another department's
+  KPI has a similar name or alias, never left out and never replaced by the other one. Only when
+  the participant says they mean another department's KPI is that KPI listed in an own report's
+  `measures`; it is never changed or copied. Two departments' KPIs with the same name are a review
+  item (C4V-KPI-008, a warning), as the spec intends: agree on one definition, or tell the names
+  apart.
+- Nothing else changes: what is sent, the data notice (version 5), the write scope and the gate.
+
+Decided by the maintainer; the wording follows the spec's C4V-KPI-008.
+
+## Update 2026-11-29 — the sentence on Begin names what the opening sends
+
+The participant's notice listed everything an interview sends (version 5), but its sentence on
+„Interview beginnen“ still named only the version-4 items of the opening call. The opening call
+sends every field of the notice except the answers and the pasted notes: the department excerpt,
+the catalog entries with the fields of the department's data, other departments' names, role
+names and KPI names with their aliases, and the project briefing with the department's note and
+the inviter's focus when they are set.
+
+- **The sentence on Begin** (`interview.dataNotice.counting`) names exactly these. A server test
+  sorts every part of the opening request and its token count into a field of the notice and pins
+  the sentence to each of them, so a new part of the request needs a field and a sentence.
+- **The notice version stays 5:** the notice names no data it did not name before, as for the
+  opening reply of the token update of 2026-11-17.
+- The unused participant texts of the notice (`interview.dataNotice.provider` and three more) are
+  removed.
+
+Following the notice-version rule of the update of
+2026-11-17 (a version names new data; a sentence that says when named data is sent keeps it).
+
+## Consequences
+
+- Department heads and KeyUsers contribute by talking; Experts review instead of typing.
+- One interview yields one proposal for one department, which keeps reviews small. Review load
+  still grows, so the review queue must show interview proposals clearly.
+- New server work: invitations (an extension of the ADR-0008 permission model), interview sessions,
+  a streaming chat endpoint, AI settings with limits and usage.
+- `packages/bpmn` gains BPMN generation with layout, which later import features can reuse.
+- Interview quality depends on prompts and tools. An **interview eval** replays the Muster Fertigung
+  departments as personas; the resulting proposals must come close to the golden
+  fixture.
+- The admin documentation must cover data sent to Anthropic, retention, and cost limits; companies
+  may need to inform their works council.
+- Without an API key the feature is hidden; guided forms and the editor remain the non-AI path.
+
+## Alternatives considered
+
+- **KeyUsers only:** no permission change, but every department head would need a role first.
+- **Any logged-in user:** widest reach, but unclear ownership and a flooded review queue.
+- **Processes as step lists only, or structure only:** leaves the hardest part to Experts.
+- **Claude through a company cloud contract, or any provider including local models:** more data
+  sovereignty, but more integration and testing; the agentic interview is tuned for one model line.
+- **MCP interview prompt in the first release:** lets people use their own Claude subscription, but
+  splits the UX before the in-app flow is proven.
+- **Inside the editing work / after scenarios:** the editing work would become too large; after
+  the scenarios delays the main effort driver.

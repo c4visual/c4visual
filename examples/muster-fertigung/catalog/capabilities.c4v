@@ -1,0 +1,39 @@
+// Business capability map (L1 → L2). Capability ids are global, without dot paths.
+
+capability vertrieb_service "Vertrieb & Service" {
+  capability kundenbetreuung "Kundenbetreuung"
+  capability angebotserstellung "Angebotserstellung"
+  capability auftragsabwicklung "Auftragsabwicklung" { properties { criticality "hoch" } }
+  capability ersatzteilverkauf "Ersatzteilverkauf" { properties { criticality "mittel" } }
+}
+
+capability entwicklung "Entwicklung & Konstruktion" {
+  capability produktentwicklung "Produktentwicklung"
+  capability aenderungswesen "Änderungswesen"
+}
+
+capability supply_chain "Supply Chain" {
+  capability beschaffung "Beschaffung"
+  capability bestandsfuehrung "Bestandsführung" { properties { criticality "mittel" } }
+  capability versandabwicklung "Versandabwicklung"
+}
+
+capability fertigung "Produktion" {
+  capability produktionsplanung "Produktionsplanung"
+  capability fertigungssteuerung "Fertigungssteuerung" { properties { criticality "hoch" } }
+  capability bde_mde "Betriebs- und Maschinendatenerfassung"
+  // Expected finding C4V-CAP-001: inspections are documented on paper, no system supports this.
+  capability qualitaetspruefung "Qualitätsprüfung" { properties { criticality "hoch" } }
+}
+
+capability finanzen_verwaltung "Finanzen & Verwaltung" {
+  capability finanzbuchhaltung "Finanzbuchhaltung"
+  capability archivierung "Dokumentenarchivierung" { properties { criticality "niedrig" } }
+}
+
+// `criticality` feeds the heatmap's colour-by property facet. The `properties` blocks stay on one
+// line so the expected C4V-CAP-001 finding keeps its position (golden test, README "Try it").
+
+// The values of `criticality` from lowest to highest: the heatmap grades its tiles by this order,
+// and a value outside it would be C4V-VAL-003.
+propertyScale criticality "niedrig", "mittel", "hoch"

@@ -1,0 +1,170 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Leads aus Kampagnen und Messen gewinnen, Muster Antriebstechnik GmbH (fictional example).
+     Plain BPMN 2.0 without extensions. Systems and data are linked in ../marketing.c4v
+     (process lead_gewinnen) by element id. -->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  id="Definitions_LeadGewinnen"
+                  targetNamespace="urn:c4visual:example:demo-company">
+  <bpmn:collaboration id="Collaboration_LeadGewinnen">
+    <bpmn:participant id="Participant_LeadGewinnen" name="Leads aus Kampagnen und Messen gewinnen" processRef="Process_LeadGewinnen" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_LeadGewinnen" name="Leads aus Kampagnen und Messen gewinnen" isExecutable="false">
+    <bpmn:laneSet id="LaneSet_LeadGewinnen">
+      <bpmn:lane id="Lane_Marketing" name="Marketingmanager/in">
+        <bpmn:flowNodeRef>StartEvent_Kampagne</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Ausspielen</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Bewerten</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_Reif</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>EndEvent_Nurturing</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Uebergeben</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Aussendienst" name="Gebietsverkäufer/in">
+        <bpmn:flowNodeRef>Task_Messe</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Lead_Crm</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>EndEvent_Lead</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="StartEvent_Kampagne" name="Kampagne gestartet">
+      <bpmn:outgoing>Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="Task_Ausspielen" name="Kampagne in der Marketing-Automation ausspielen">
+      <bpmn:incoming>Flow_1</bpmn:incoming>
+      <bpmn:outgoing>Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Task_Messe" name="Kontakte am Messestand erfassen">
+      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:outgoing>Flow_3</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Task_Bewerten" name="Leads zusammenführen und bewerten">
+      <bpmn:incoming>Flow_3</bpmn:incoming>
+      <bpmn:outgoing>Flow_4</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Gateway_Reif" name="Lead vertriebsreif?">
+      <bpmn:incoming>Flow_4</bpmn:incoming>
+      <bpmn:outgoing>Flow_5</bpmn:outgoing>
+      <bpmn:outgoing>Flow_6</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="EndEvent_Nurturing" name="Lead im Nurturing">
+      <bpmn:incoming>Flow_5</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sendTask id="Task_Uebergeben" name="Lead an den Vertrieb übergeben">
+      <bpmn:incoming>Flow_6</bpmn:incoming>
+      <bpmn:outgoing>Flow_7</bpmn:outgoing>
+    </bpmn:sendTask>
+    <bpmn:userTask id="Task_Lead_Crm" name="Lead im CRM übernehmen">
+      <bpmn:incoming>Flow_7</bpmn:incoming>
+      <bpmn:outgoing>Flow_8</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="EndEvent_Lead" name="Lead beim Vertrieb">
+      <bpmn:incoming>Flow_8</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="StartEvent_Kampagne" targetRef="Task_Ausspielen" />
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="Task_Ausspielen" targetRef="Task_Messe" />
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Task_Messe" targetRef="Task_Bewerten" />
+    <bpmn:sequenceFlow id="Flow_4" sourceRef="Task_Bewerten" targetRef="Gateway_Reif" />
+    <bpmn:sequenceFlow id="Flow_5" name="Nein" sourceRef="Gateway_Reif" targetRef="EndEvent_Nurturing" />
+    <bpmn:sequenceFlow id="Flow_6" name="Ja" sourceRef="Gateway_Reif" targetRef="Task_Uebergeben" />
+    <bpmn:sequenceFlow id="Flow_7" sourceRef="Task_Uebergeben" targetRef="Task_Lead_Crm" />
+    <bpmn:sequenceFlow id="Flow_8" sourceRef="Task_Lead_Crm" targetRef="EndEvent_Lead" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_LeadGewinnen">
+    <bpmndi:BPMNPlane id="BPMNPlane_LeadGewinnen" bpmnElement="Collaboration_LeadGewinnen">
+      <bpmndi:BPMNShape id="Participant_LeadGewinnen_di" bpmnElement="Participant_LeadGewinnen" isHorizontal="true">
+        <dc:Bounds x="160" y="60" width="1480" height="370" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Marketing_di" bpmnElement="Lane_Marketing" isHorizontal="true">
+        <dc:Bounds x="190" y="60" width="1450" height="240" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Aussendienst_di" bpmnElement="Lane_Aussendienst" isHorizontal="true">
+        <dc:Bounds x="190" y="300" width="1450" height="130" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="StartEvent_Kampagne_di" bpmnElement="StartEvent_Kampagne">
+        <dc:Bounds x="287" y="107" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="250" y="149" width="110" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Ausspielen_di" bpmnElement="Task_Ausspielen">
+        <dc:Bounds x="415" y="85" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Messe_di" bpmnElement="Task_Messe">
+        <dc:Bounds x="590" y="325" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Bewerten_di" bpmnElement="Task_Bewerten">
+        <dc:Bounds x="765" y="85" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_Reif_di" bpmnElement="Gateway_Reif" isMarkerVisible="true">
+        <dc:Bounds x="980" y="100" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="950" y="60" width="110" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_Nurturing_di" bpmnElement="EndEvent_Nurturing">
+        <dc:Bounds x="1162" y="212" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1125" y="254" width="110" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Uebergeben_di" bpmnElement="Task_Uebergeben">
+        <dc:Bounds x="1115" y="85" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Lead_Crm_di" bpmnElement="Task_Lead_Crm">
+        <dc:Bounds x="1290" y="325" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_Lead_di" bpmnElement="EndEvent_Lead">
+        <dc:Bounds x="1512" y="347" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1475" y="389" width="110" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
+        <di:waypoint x="323" y="125" />
+        <di:waypoint x="415" y="125" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
+        <di:waypoint x="545" y="125" />
+        <di:waypoint x="568" y="125" />
+        <di:waypoint x="568" y="365" />
+        <di:waypoint x="590" y="365" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
+        <di:waypoint x="720" y="365" />
+        <di:waypoint x="743" y="365" />
+        <di:waypoint x="743" y="125" />
+        <di:waypoint x="765" y="125" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
+        <di:waypoint x="895" y="125" />
+        <di:waypoint x="980" y="125" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
+        <di:waypoint x="1005" y="150" />
+        <di:waypoint x="1005" y="230" />
+        <di:waypoint x="1162" y="230" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1011" y="180" width="30" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
+        <di:waypoint x="1030" y="125" />
+        <di:waypoint x="1115" y="125" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1058" y="103" width="30" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
+        <di:waypoint x="1245" y="125" />
+        <di:waypoint x="1268" y="125" />
+        <di:waypoint x="1268" y="365" />
+        <di:waypoint x="1290" y="365" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
+        <di:waypoint x="1420" y="365" />
+        <di:waypoint x="1512" y="365" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

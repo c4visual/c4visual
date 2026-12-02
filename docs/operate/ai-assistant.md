@@ -1,0 +1,427 @@
+# AI assistant
+
+<p class="lead">Decide whether to switch on the interview assistant, and how: what is sent to the provider, what it costs, what is kept and for how long, and who should agree first.</p>
+
+The interview assistant lets a department describe its work in a chat instead of writing
+architecture files. An AI model (Anthropic's Claude) asks questions and drafts the department's
+roles, tools and processes; the person checks the draft and sends it. It arrives as one change
+proposal for that department, which an Expert reviews and merges or declines like any other
+([reviewing interview proposals](../use/review-and-decide.md#review-interview-proposals)). The AI never
+changes the architecture by itself.
+
+The assistant is **off** after the install.
+
+The switch and the key cover the interview assistant only: an MCP client that people connect to
+C4visual (Claude Code, Claude Desktop, VS Code) runs on their own AI provider, neither this switch
+nor this key allows or stops it, and what it reads within its person's rights may go to that
+provider ([Which AI an MCP client uses](../model/expert-tools.md#which-ai-an-mcp-client-uses),
+[What leaves with people](security.md#trust-boundaries)).
+
+## Before you switch it on
+
+Switching the assistant on sends business information, and what people say about their work, to
+an external provider. Decide it together with the people who answer for that in your company:
+
+- **Data protection.** Your data protection officer or security owner checks the arrangement with
+  the provider: the contract or data processing agreement, where the data is processed and how
+  long the provider itself keeps it. C4visual's settings control only what C4visual keeps; they
+  say nothing about the provider's retention and do not by themselves make the use compliant.
+- **Works council.** Where there is one (Betriebsrat, employee representatives), involve it before
+  the first interview. In Germany a works council usually has a say on technical systems that
+  record what employees say or do. Give it the facts from this page: what is sent, who can read a
+  conversation and when it is deleted. This page is not legal advice.
+- **The people interviewed.** Tell them what the interview is for and who reviews the result. The
+  app shows them a data notice and the retention periods before their first answer; nothing is
+  sent before they accept it.
+
+Agree on what must not be typed into an interview: passwords and other credentials, personal or
+sensitive information about colleagues or customers, and anything else your company has not
+approved for this use. The assistant cannot tell what is confidential.
+
+**Who can read a conversation**
+
+| Who | What | How long |
+|---|---|---|
+| The interviewed person | Their own conversation and draft | While the interview runs; after sending, they read and comment on its proposal while it is open |
+| Experts and admins | The conversation in the proposal's review panel („Interview transcript (read only)“) | Until it is deleted, by default 90 days after the proposal is merged or declined |
+| Other KeyUsers and viewers of the department | Nothing of the conversation; the proposal like any other | — |
+
+The audit log records who invited whom for which department, cancellations, revoked proposal
+access, changes to the AI settings (who and when, not the values), every saved, restored or reset
+version of the project briefing (who, when and the version, not the text) and every connection
+check (who, when and its answer). It records no conversation content and never the key.
+
+## What is sent to Anthropic
+
+Nothing is sent when you switch the assistant on, change its settings or invite someone, and
+nothing when a person opens an invitation or pastes notes. A request goes out only after the person
+has accepted the data notice: once when they choose Begin („Interview beginnen“), so the assistant
+opens the conversation with a short greeting, what the department excerpt already holds and its
+first question (no answers or notes yet), and then each time they explicitly send an answer (Send,
+or Ctrl/Command + Enter). The one other request is an admin's „Check connection“
+([below](#after-adding-a-key-or-changing-the-model)), which carries the model's name and a fixed
+sentence, nothing of your company. Begin stays disabled until the person ticks „I have read the
+notice and want to begin the interview“.
+
+Each request carries:
+
+- the person's answers and pasted notes so far: the whole conversation, not only the last answer
+  (notes are plain text, up to 16,000 bytes per answer; no file uploads);
+- an excerpt of the department's own architecture, from the current `main`;
+- a short summary of the shared catalog: the keys, kinds and names of its elements (of its
+  fields only those of the data the department maintains or its own process steps write, so the
+  assistant can describe them);
+- other departments' role names, so a process step can name who does it;
+- other departments' KPI names and their other names (aliases), so a report can list an existing
+  KPI instead of a duplicate: no definition, target, data link or report of another department;
+- other departments' names, so a report can go to a department as a whole: no description,
+  parent, site or anything else of another department;
+- the project briefing with the department's note, and the interview's focus, when an admin or
+  the inviter set them ([below](#project-briefing-and-focus)): background for the questions;
+- what the assistant looked up while answering: text from the department's own files and the
+  keys and names listed above;
+- C4visual's fixed instructions and the descriptions of the assistant's tools.
+
+Not sent: other departments' files, the API key, user accounts, and anything outside the
+department and the catalog summary.
+
+Before each call to the model, C4visual asks the provider to count the request's tokens, so it can
+check the limits below. That count is itself a request with the same content. If a limit or a
+check then stops the reply, the answer has still been sent once: a stopped reply does not mean
+nothing left the server.
+
+The admin page **Administration · AI assistant** (German: „KI-Assistent“,
+`<C4V_PUBLIC_URL>/admin/ai-settings`) shows the same list under „Data notice“.
+
+## Project briefing and focus
+
+Without guidance the assistant knows only the department's excerpt, the catalog names and the
+answers. Two settings let you steer it, for example when the interviews are part of getting to
+know a company (a new owner's first 100 days, a reorganisation, an ERP selection):
+
+- **Project briefing** (Administration · AI assistant, „Project briefing“): one Markdown or
+  plain-text text for every interview, pasted or loaded from a `.md` or `.txt` file of at most
+  20,000 bytes, plus an optional note of at most 2,000 bytes per department. Write the company,
+  products, sites, the project's goal, the words people use, known systems and what to watch for
+  ([writing a good briefing](../getting-started/rollout.md#give-the-interviews-a-project-briefing)).
+- **Focus** of one interview (the invitation dialog): process review, master data, systems, tools
+  and spreadsheets, roles and people, capabilities, KPIs and reports, and a short note of at most 500 characters
+  ([inviting with a focus](../use/interview.md#invite-to-an-interview-experts)).
+
+The assistant uses both as background and focus only: they decide which gaps it asks about first
+and which words it uses. They are not facts about the department: nothing from them is drafted
+unless the person confirms it in an answer. Text in them cannot change the assistant's
+instructions or rights; it is treated like any other business text. The person interviewed sees
+the focus and learns from the data notice that a briefing guides the questions, but does not see
+the briefing itself. A running interview keeps the briefing and focus it started with; a changed
+briefing applies to interviews that have not sent their first answer yet.
+
+The briefing is kept in the database with its history: the newest 50 versions, each with its date
+and the admin who saved it. „Versions“ shows an old version and restores it as a new one; „Reset“
+empties it. Only admins read or change it, from a login session; it is not in any API token's
+reach. Anything typed into it is sent to Anthropic with every interview request, so the same
+rule applies as for interviews: no credentials, no personal or sensitive information about
+colleagues or customers.
+
+## What it costs
+
+The provider charges per token (small pieces of text) sent and received. C4visual limits usage in
+tokens, not in money: it does not know your price.
+
+| Limit | Default | Setting on the admin page |
+|---|---|---|
+| Per interview | 18,000,000 tokens | „Per-interview limit · tokens“ |
+| Per calendar month (UTC), all interviews together | 200,000,000 tokens | „Monthly limit · tokens“ |
+| Per reply, including the model's thinking | 16,000 tokens | not on the page: `maxOutputTokens` (see [Set it up](#set-it-up)) |
+
+The defaults apply to a new install and to one whose settings were never saved. Saved settings
+keep their values: change them on the admin page.
+
+### How many tokens an interview uses
+
+The model keeps no memory between calls, so every call sends the whole conversation again: the
+fixed instructions and tool descriptions, the department excerpt and the catalog summary, and
+every answer, reply and tool step so far. One answer takes about 2 calls: the assistant drafts
+everything the answer says in one step, then replies (an answer that changes nothing takes one).
+A later answer carries only what changed in the department excerpt since the conversation last
+carried it, and the catalog only when it changed. C4visual counts every input token at full
+weight, cache reads included (below).
+
+| Interview | Calls | Tokens (estimate) |
+|---|---|---|
+| First answer | 1 to 2 | about 25,000 to 50,000 |
+| A 13-answer interview | about 26 | about 1.3 million |
+| A 40-answer interview of a mid-size department | about 80 | about 8 million |
+| 15 such interviews in a month | about 1,200 | about 120 million |
+
+The estimate assumes about 25,000 tokens for the first call and about 4,000 more per answer (the
+answer, the change of the draft, the reply and the model's tool steps and thinking, which the
+conversation keeps). A scripted replay of a 16-answer interview of the demo company's Einkauf
+shows the scale: the first call sends about 81 KB, and each later answer adds about 3 KB (the
+model's own thinking comes on top in a real interview). The per-interview default leaves about
+twice the 40-answer estimate, the monthly one about 15 such interviews.
+
+**Cache reads count at full weight.** The provider stores the repeated start of a conversation for
+a few minutes and bills a repeated read of it at a fraction of the input price; most of an
+interview's tokens are such reads. C4visual's limits count them like any input token: the count
+before a call cannot know what the provider will find in its cache, a price ratio differs between
+models and changes over time, and the limits stay comparable with the provider's usage report
+(which lists every input token). So the limits are a cap on what is sent, not a bill. At the list
+prices of `claude-opus-5-5` (USD 4 per million input tokens, USD 0.20 per million
+cache reads, USD 5 per million cache writes, USD 20 per million output tokens) a 40-answer
+interview costs about USD 5 when the person answers within five minutes each time, and up to
+about USD 20 when each answer comes after a longer pause, because the conversation's cache is then
+written anew. Check your provider's current prices.
+
+How the limits hold:
+
+- Before an answer is published or anything is sent, C4visual checks from its own database that
+  the answer's first call can still fit: that call sends at least everything the previous call
+  sent. If it cannot, the answer is refused at once and the person's text stays in the field.
+- Before each call, C4visual reserves the estimated size plus a safety margin and the full reply
+  allowance. If that does not fit both limits, the call is not made.
+- When a reply's real usage is unknown (an interruption, a crash), C4visual counts the full
+  reservation. Usage reported late can push the month over its limit; then no new call starts
+  until the next month or until you raise the limit.
+- „Usage“ on the admin page shows the current month's „Consumed tokens“ and „Reserved tokens“
+  (calls still running or not yet settled). These are C4visual's own counts, not the provider's
+  bill: set a spending limit in your provider account as well.
+
+From 80 % of the per-interview limit the person reads „Budget almost used up.“ („Budget fast
+aufgebraucht“) above the answer field, and the admin page lists the interview under „Interviews
+close to their limit“ (department, person, status, share used, or „Limit reached“). When a limit is
+reached, the person sees „Interview limit reached“ or „Monthly limit reached“ with the advice to
+ask an admin. Their draft is kept; they continue with their next answer once you raise the limit
+on the admin page (it applies to every interview) or the next month starts. Checking and sending a
+finished draft needs no AI call and works without remaining budget.
+
+An interview also has fixed bounds that keep a conversation finite: up to 80 answers, and for one
+answer at most 8 calls to the model and 16 tool steps (lookups and draft edits; one draft step can
+hold up to 25 edits), each call stopped after 60 seconds. The last call an answer may make, and
+any call after its 16th tool step, has no tools: the assistant then replies with what it drafted
+and says what is still missing, so the person continues with their next answer. A stopped answer
+is logged with its reason and counts (never its text); everything accepted is kept.
+
+When the provider answers a call with its rate limit or reports that it is overloaded, C4visual
+waits and sends the same call again, up to two times and inside the call's 60 seconds; it waits as
+long as the provider asks. The person notices at most a longer pause, and the call is counted
+once. Every other failure stops the reply at once: the person reads that the answer could not be
+completed and that their draft is kept, never the provider's message. What failed is on the admin
+page ([After adding a key or changing the model](#after-adding-a-key-or-changing-the-model)).
+
+The model is a setting („Model“, default `claude-opus-5-5`). A smaller model costs less per token,
+but the assistant's quality was measured for the default only: read
+[Switching to another or a newly released model](#switching-to-another-or-a-newly-released-model)
+before you change it.
+
+## What is kept, and for how long
+
+Conversations, drafts and their state are kept in C4visual's PostgreSQL database; the
+architecture itself stays in git. Every period below is configurable from 1 to 3,650 days; no
+conversation or draft is kept forever. What deletion keeps (below) has no deletion period.
+
+| What | Default | Setting |
+|---|---|---|
+| An invitation nobody starts | expires after 14 days | „Unstarted invitation · days“ |
+| A started interview without activity | ends after 7 days („Not continued“) | read only (`retention.activeInactivityDays`) |
+| A paused interview without activity | ends after 30 days („Not continued“) | read only (`retention.pausedInactivityDays`) |
+| Any started interview, paused or not | ends at the latest 90 days after its start („Expired“) | read only (`retention.activeAbsoluteExpiryDays` while running, `retention.pausedAbsoluteExpiryDays` while paused) |
+| The content of a cancelled, expired or not continued interview | deleted 30 days after it ended | read only (`retention.cancelledCleanupDays`, `retention.expiredCleanupDays`, `retention.abandonedCleanupDays` for not continued) |
+| The conversation of a sent interview | deleted 90 days after its proposal is merged or declined | „Conversation after proposal closure · days“ |
+
+Reading an interview or leaving it open in a tab does not extend these periods; only the person's
+own activity (an answer, pausing, resuming) does. The periods also run while the server is down:
+it checks them on every access and cleans up at startup and once a day.
+
+Deletion removes the conversation, the draft, its summaries and open points. It keeps the fact
+that the interview existed (who, which department, when), its proposal with the proposal's
+comments and audit entries, and the token counts. What an Expert merged is part of the
+architecture in git and stays, with its history.
+
+Database backups contain conversations until the backups themselves are rotated out. Back up the
+database together with its git volume, as [Backup and restore](backup.md)
+describes.
+
+To change a read-only period, use the settings API from an admin's login session (API tokens are
+refused): `GET /api/v1/admin/ai` returns the complete policy as `settings`; change the value and
+send the whole `settings` object back with `PUT /api/v1/admin/ai`. The field to change is the one
+named in the table. A shorter period applies to running interviews at once; a longer one applies
+from the person's next activity and does not bring back content already deleted.
+
+## Set it up
+
+**1. Give the server a provider key.** Create an API key in your Anthropic account. The key never
+goes into the app, the browser or the database; the admin page shows only whether one is
+configured. Set exactly one of these in `.env`:
+
+- `ANTHROPIC_API_KEY`: the key itself.
+- `ANTHROPIC_API_KEY_FILE`: the path of a file holding the key, **inside the container**. A host
+  path does not mount anything: add a read-only mount in your own override file, for example
+  `compose.ai.yaml`, and keep the key file outside the checkout:
+
+  ```yaml
+  services:
+    c4visual:
+      volumes:
+        - type: bind
+          source: /absolute/private/path/anthropic-api-key
+          target: /run/secrets/anthropic_api_key
+          read_only: true
+  ```
+
+  Set `ANTHROPIC_API_KEY_FILE=/run/secrets/anthropic_api_key`, leave `ANTHROPIC_API_KEY` empty,
+  make the file readable by the image's `node` user (uid 1000) and start with
+  `docker compose -f compose.yaml -f compose.ai.yaml up -d`.
+
+Restart the service after changing the key or its file. If both variables are set, the file cannot
+be read or the key is malformed, the server does not start and its log names the variable (never
+the key). Without any key it starts normally, and you can prepare the settings.
+
+Then open **Administration · AI assistant** and choose „Check connection“
+([After adding a key or changing the model](#after-adding-a-key-or-changing-the-model)). It shows
+at once whether the provider accepts the key, and it works before the assistant is switched on.
+
+**2. Choose the model (optional).** `C4V_AI_MODEL` in `.env` sets the model only for the first
+start; after that the admin page's „Model“ setting wins.
+
+**3. Switch it on.** Open **Administration · AI assistant**, check the limits and periods, tick
+„Enable AI assistant“ and choose „Save settings“. Experts and admins can now invite people (tab
+„Interviews“ beside the proposals), and KeyUsers can start an interview for their own department.
+
+The reply allowance (`maxOutputTokens`, 16,000 tokens) and the model's effort (`effort`, `medium`;
+one of `low`, `medium`, `high`, `xhigh`, `max`) are not on the page; they can be changed through
+the settings API like the read-only periods above. The reply allowance must fit both token limits.
+
+## After adding a key or changing the model
+
+Choose **„Check connection“** („Verbindung prüfen“) in the „API key“ panel of **Administration ·
+AI assistant**. The server sends one request to the provider with the configured key and the model
+in the „Model“ field, also before you save it, so you can check a new model first. The request
+asks the provider to count the tokens of a fixed sentence, with the model, its effort and the
+thinking mode an interview uses. It generates no answer: it costs no output tokens, counts against
+no interview or monthly limit and carries no company data. The check also works while the
+assistant is switched off, so you can check a key before you enable it; it is the only request
+that reaches the provider then.
+
+What the check shows: the provider accepts the key, knows the model, and accepts these settings
+for a token count. What it cannot show, because nothing is generated: how well the model
+interviews ([next section](#switching-to-another-or-a-newly-released-model)); a setting the
+provider rejects only when the model generates; and free capacity, since the provider limits
+generation separately from counting. Such a cause shows in the first interview answer instead,
+under „Last provider failure of an interview“ (below).
+
+The answer appears under the button:
+
+| Answer | What it means | What to do |
+|---|---|---|
+| „Connection works“ | The provider accepted the key, the model and its settings | Nothing; save the model if you changed it |
+| „No key“ | The server has no key; nothing was sent | Set the key ([Set it up](#set-it-up)) and restart the service |
+| „Key refused“ | The provider rejected the key, or the account may not use it (HTTP 401, 402, 403) | Check in your provider account that the key is valid and active and that the account has credit; set the right key and restart |
+| „Model not available“ | The provider does not know the model, or the key has no access to it (404) | Check the spelling in „Model“ and your account's access to that model |
+| „Request not accepted“ | The model rejects the request (400), for example because it does not support the configured effort | Use a supported model, or change `effort` through the settings API ([Set it up](#set-it-up)) |
+| „Rate limit reached“ | The provider's rate limit for your account (429) | Wait and check again; review the limits in your provider account |
+| „Provider unavailable“ | The provider is overloaded or has a fault (529, 5xx) | Check again later; see the provider's status page |
+| „No answer“ | No answer within 15 seconds | Check again; then check the server's outbound connection |
+| „No connection“ | The server could not reach the provider at all | Allow the server outbound HTTPS to `api.anthropic.com` (firewall, DNS) |
+| „Checked just now“ | A check ran less than 10 seconds ago; nothing was sent | Wait the seconds shown |
+
+One check reaches the provider per 10 seconds for the whole install, whoever presses. A check is
+not retried, so you see a rate limit or an overload as it is. The key never reaches the browser,
+and the provider's own error text is neither shown nor logged.
+
+**When an interview fails.** „Usage“ on the same page shows „Last provider failure of an
+interview“ with one of the answers above and its time, once a reply stopped because of the
+provider (after the retries described under [What it costs](#what-it-costs)). It is kept in the
+server's memory only: it is gone after a restart, and with several server processes each shows its
+own. The person interviewed never sees it. Press „Check connection“ to see whether the cause is
+still there.
+
+## Switching to another or a newly released model
+
+The quality evidence is **per model**. The assistant's drafts were measured with
+`claude-opus-5-5` at effort `medium`: 21 simulated interviews of the seven example
+departments, each compared with the example's architecture. No other model, effort or later
+version was measured. Another model, also a newer or larger one, may ask differently, use the
+drafting tools differently or reject a setting; a passed connection check says nothing about that.
+
+Before you change „Model“ for real interviews:
+
+1. **Check the connection** with the new name in „Model“, without saving. „Model not available“ or
+   „Request not accepted“ ends the attempt here.
+2. **Measure it** with the evaluation the project used. It is a developer tool that runs from a
+   clean source checkout (Node and pnpm, `pnpm install`), not in the Docker image, and it needs
+   no install of yours: it starts its own temporary app and database. It sends only the fictional
+   example company to the provider (one line):
+
+   ```text
+   pnpm eval-interview --ack-api-cost --key-env MY_KEY_VARIABLE --model NEW_MODEL --effort medium --interview-tokens 1500000 --total-tokens 25000000 --max-output-tokens 16000 --max-turns 40 --max-minutes 120
+   ```
+
+   `MY_KEY_VARIABLE` is the name of an environment variable that holds the key (the key itself
+   never goes on the command line). The caps are the ones of the measured run; `pnpm
+   eval-interview --help` explains every argument and sends nothing. The command exits with 0
+   only when every automated quality gate passed in all 21 runs; its report lists each gate.
+3. **Know the cost.** The measured run used about 6.3 million tokens in 270 model calls and took
+   20 minutes; at the list prices of `claude-opus-5-5` that was about USD 5. Most of those tokens
+   were cache reads, which are cheap; a model with other prices, or one that thinks or talks more,
+   costs accordingly more. `--total-tokens` caps what the run may use, in tokens, not in money.
+4. **Then change the setting**: enter the model, check the connection once more, save, and run
+   one real test interview for a department you know before you invite others.
+
+If the new model fails a gate, keep the measured model. A different `effort` is a change of the
+same kind: measure it the same way (`--effort`).
+
+## Switch it off
+
+Clear „Enable AI assistant“ and save; „Disable AI assistant?“ asks first. Running replies stop and
+no new AI call starts. Drafts are kept, people can still read their own interviews, and proposals
+already sent keep their review and comments. When you switch it on again, a stopped reply does not
+resume by itself; the person sends their answer again.
+
+Removing the key and restarting stops new calls as well; the page then shows the key as „Not
+configured“.
+
+## What the assistant drafts
+
+The assistant drafts through the same kinds of edits as the guided forms. The person checks a
+plain summary of every change and confirms it before sending; only what they confirmed becomes
+the proposal.
+
+Processes become a BPMN diagram with one pool, one lane per role, plain tasks, simple either/or
+branches (two or three named branches), parallel branches that all run (two or three, joined
+again) and loops that repeat a part until a question is answered; these blocks nest at most one
+level. Other loop shapes, other gateways, events other than start and end, subprocesses and
+message flows are not drawn; what the assistant cannot express stays an open point for the Expert.
+
+A diagram the assistant generated in the interview follows later changes: a renamed step, another
+performer or a changed system is drawn again. A diagram that was drawn before the interview (by
+an Expert in the modeler) is never redrawn: the assistant links systems, data and performers of
+its steps and lanes, and records a renamed, new, removed or reordered step as an open point for
+the Expert who maintains the drawing. The assistant resolves open points an answer settles and
+renames a process whose name no longer fits; a role it cannot remove because another department's
+processes still name it stays, with an open point.
+
+KPIs (Kennzahlen) and reports (Berichte) are the department's own: the assistant drafts them with
+their definition, unit, direction, target, other names, pitfalls and questions, and a report with
+its tool, its KPIs, its recipients and its rhythm. A KPI the person names as their department's own
+is drafted there with the name they use, also when another department has a similar one; the
+review then shows the two KPIs with the same name (C4V-KPI-008). A report may list another
+department's existing KPI when the person means that one, and the assistant never changes it. It
+does not link a KPI to data (`from`, `aggregation`, `time`, …): what the person says about how a
+figure is computed goes into its description, a pitfall or an open point for the Expert. A KPI's or
+a field's definition, pitfalls, other names and questions hold only what the person said, never the
+interview's own rules: that IT links a figure to its data is no pitfall. For the Stammdaten groups
+the department maintains and the records its own process steps write, the assistant adds fields with a name and meaning and
+describes existing ones (meaning, code list, other names, pitfalls), exactly what a KeyUser of the
+department may propose
+([key users and fields](../adr/0041-keyuser-fields-of-department-data.md)); a field's type, key,
+unit, references, the leading system and the record's structure stay with IT. A field of other
+data is refused.
+
+Where no guided edit fits, the assistant may write text straight into the department's own `.c4v`
+file. The review marks it „Free text — review carefully“, and the Expert reads it line by line
+before merging. Every interview proposal passes the same check as any other: it may not add new
+errors.
+
+If the outcome of sending an interview is unknown (for example after a crash), see
+[Interview submission recovery](interview-submission-recovery.md).

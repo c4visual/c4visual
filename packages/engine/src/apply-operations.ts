@@ -1,0 +1,448 @@
+import { type BpmnFiles, type BpmnParseResult, parseBpmn, stepOrder } from "@c4visual/bpmn";
+import {
+  applyWorkspaceEdit,
+  buildPartialModel,
+  createWorkspaceSession,
+  isEditFailure,
+  type LinkedWorkspace,
+  type ParsedFile,
+  type PlanHints,
+  planOperation,
+  type WorkspaceEdit,
+} from "@c4visual/dsl";
+import {
+  type Diagnostic,
+  diagnosticsDelta,
+  type EditFailure,
+  elementsOfKind,
+  type FileChangeSet,
+  type FileSet,
+  type InterviewOperation,
+  merge,
+  movedPathsOf,
+  type OperationSummary,
+  type OrgKey,
+  type PartialModel,
+  type ProcessKey,
+  type RenamedKeys,
+} from "@c4visual/model";
+import { classifyFile, WORKSPACE_CONFIG_FILE } from "./classify";
+import { type CompileResult, classifyFiles, compileLinked, unsupportedVersion } from "./compile";
+import { summarizeOperation } from "./operation-summary";
+import { planHashOf } from "./plan-hash";
+import { checkDslVersion } from "./workspace-config";
+
+export interface ApplyOptions {
+  /** Trusted session scope, never client input. Replay all draft operations against original files. */
+  readonly interview?: { readonly department: OrgKey };
+  /**
+   * The compile of the input `files`, e.g. the server's cached compile of the head: the "before"
+   * of the findings delta. Only its `diagnostics` are read. Without it, `applyOperations`
+   * compiles the input itself; the result is the same.
+   */
+  readonly base?: Pick<CompileResult, "diagnostics">;
+  /**
+   * Files that come with the operations, applied after them (ADR-0022: generated files such as
+   * the interview's BPMN draft), for files the operations do not plan: upserts replace a
+   * file, deletes of missing paths are skipped. A path both upserted and deleted, or one an
+   * operation edits, creates or deletes, rejects the call (throws).
+   */
+  readonly extraChanges?: FileChangeSet;
+}
+
+/** The operations applied: the changed files, what each operation did, and their compile. */
+export interface AppliedOperations {
+  readonly ok: true;
+  /**
+   * The files the batch writes, new or with changed content (operations and `extraChanges`), by
+   * path. A file that ends up as it was is not listed.
+   */
+  readonly files: FileSet;
+  /** The input files the batch deletes, sorted. With `files`, the batch's `FileChanges`. */
+  readonly deleted: readonly string[];
+  /** Each operation's plan, in operation order, on the files as the operations before left them. */
+  readonly edits: readonly WorkspaceEdit[];
+  /**
+   * Keys the batch renames, from the key in the input to the key in the result (composed across
+   * the operations; a key renamed back is left out), sorted by old key.
+   */
+  readonly renamedKeys: RenamedKeys;
+  /** One summary per operation, in operation order. */
+  readonly summaries: readonly OperationSummary[];
+  /** Stable hash of the batch's `FileChanges` (`files` and `deleted`), 64 hex digits. */
+  readonly planHash: string;
+  /** The compile of the resulting workspace: `compile(files after the batch)`. */
+  readonly result: CompileResult;
+  /** Findings the batch adds: `diagnosticsDelta` with `renamedKeys` and the moved paths. */
+  readonly introduced: readonly Diagnostic[];
+  /** Findings of the input the batch removes. */
+  readonly resolved: readonly Diagnostic[];
+}
+
+/** An operation a planner refused: nothing is applied (all or nothing). */
+export interface RefusedOperation {
+  readonly ok: false;
+  /** The index of the refused operation in `operations`. */
+  readonly index: number;
+  readonly failure: EditFailure;
+}
+
+export type ApplyResult = AppliedOperations | RefusedOperation;
+
+/**
+ * Applies a batch of edit operations to a workspace (ADR-0022), all or nothing:
+ *
+ * 1. Links the `.c4v` files once (a `dsl` workspace session).
+ * 2. Plans each operation in order with `planOperation` (`dsl`) on the workspace as the
+ *    operations before left it, passing the BPMN step order of every process whose `.bpmn` file
+ *    parses as the hint (the `.bpmn` files as they will be, `extraChanges` included, so a step
+ *    linked on a generated BPMN draft lands in its order; computed only when a planner reads it),
+ *    applies the plan and relinks the changed files. The first refusal returns its index and
+ *    `EditFailure`.
+ * 3. Applies `extraChanges` and compiles the result once.
+ * 4. Compares the findings with those of the input (`options.base`, or the input's compile)
+ *    through `diagnosticsDelta`, mapping them through the batch's renamed keys and moved paths.
+ *
+ * The engine orchestrates only: plans come from `dsl`, findings from the compile. Pure and
+ * deterministic: the result depends on the content of `files`, not on the order of its entries.
+ * A planner bug (overlapping edits, an edit of a missing file) throws instead of landing.
+ */
+export async function applyOperations(
+  files: FileSet,
+  operations: readonly InterviewOperation[],
+  options: ApplyOptions = {},
+): Promise<ApplyResult> {
+  const extra = extraChangesOf(options.extraChanges);
+  const pipeline = new Pipeline(files, extra);
+  const session = createWorkspaceSession();
+  try {
+    let linked = (await session.load([...files].filter(([path]) => isSourceFile(path)))).linked;
+    const before = options.base ?? (await pipeline.compile(files, linked));
+
+    let current: ReadonlyMap<string, string> = files;
+    const edits: WorkspaceEdit[] = [];
+    const basePaths = new Set(files.keys());
+    const createdPaths = new Set<string>();
+    const interview: PlanHints["interview"] =
+      options.interview === undefined
+        ? undefined
+        : { department: options.interview.department, basePaths, createdPaths };
+    let renamedKeys: RenamedKeys = {};
+    const inputKeys = pipeline.declaredKeys(linked);
+    await pipeline.parseHintBpmn();
+    for (const [index, operation] of operations.entries()) {
+      const plan = planOperation(linked, operation, pipeline.plannerHints(linked, interview));
+      if (isEditFailure(plan)) return { ok: false, index, failure: plan };
+      edits.push(plan);
+      for (const { file } of plan.creates) if (!basePaths.has(file)) createdPaths.add(file);
+      for (const file of plan.deletes) createdPaths.delete(file);
+      renamedKeys = composeRenames(renamedKeys, plan.renamedKeys, inputKeys);
+      const next = applyWorkspaceEdit(current, plan);
+      // A plan that leaves every `.c4v` file as it was (a link the step already has) keeps the
+      // linked workspace, and with it the planner hints of the next operation.
+      const change = changeBetween(current, next);
+      if (change.upsert.length > 0 || change.delete.length > 0) {
+        linked = (await session.update(change)).linked;
+      }
+      current = next;
+    }
+
+    if (extra !== undefined) {
+      rejectPlannedPaths(extra, edits);
+      const next = new Map(current);
+      for (const path of extra.delete) next.delete(path);
+      for (const [path, content] of extra.upsert) next.set(path, content);
+      linked = (await session.update(changeBetween(current, next))).linked;
+      current = next;
+    }
+
+    const changes = fileChanges(files, current);
+    const result = await pipeline.compile(current, linked);
+    const delta = diagnosticsDelta(before.diagnostics, result.diagnostics, {
+      renamedKeys,
+      movedPaths: movedPathsOf(changes, files),
+    });
+    return {
+      ok: true,
+      files: new Map(changes.upsert.map(({ path, content }) => [path, content])),
+      deleted: changes.delete,
+      edits,
+      renamedKeys,
+      summaries: operations.map(summarizeOperation),
+      planHash: planHashOf(changes),
+      result,
+      introduced: delta.introduced,
+      resolved: delta.resolved,
+    };
+  } finally {
+    // Hints a planner did not read are not computed after the batch, on a relinked workspace.
+    pipeline.retireHints();
+    session.dispose();
+  }
+}
+
+interface ExtraChanges {
+  readonly upsert: ReadonlyMap<string, string>;
+  readonly delete: readonly string[];
+}
+
+function extraChangesOf(changes: FileChangeSet | undefined): ExtraChanges | undefined {
+  if (changes === undefined) return undefined;
+  const upsert = new Map(changes.upsert.map(({ path, content }) => [path, content]));
+  const deleted = [...new Set(changes.delete)];
+  const both = deleted.find((path) => upsert.has(path));
+  if (both !== undefined) throw new Error(`${both} is both upserted and deleted`);
+  return { upsert, delete: deleted };
+}
+
+/**
+ * `extraChanges` are for files the operations do not plan (generated ones): an extra change of a
+ * path an operation edits, creates or deletes would drop that operation's change while its edit
+ * and summary still claim it, so it is a caller bug and throws.
+ */
+function rejectPlannedPaths(extra: ExtraChanges, edits: readonly WorkspaceEdit[]): void {
+  const extraPaths = new Set([...extra.upsert.keys(), ...extra.delete]);
+  for (const [index, edit] of edits.entries()) {
+    const planned = [
+      ...edit.files.map(({ file }) => file),
+      ...edit.creates.map(({ file }) => file),
+      ...edit.deletes,
+    ];
+    const path = planned.find((file) => extraPaths.has(file));
+    if (path !== undefined) {
+      throw new Error(`${path} is planned by operation ${index} and changed by extraChanges`);
+    }
+  }
+}
+
+/** `.c4v` files that the pipeline links: those of the catalog and the departments. */
+function isSourceFile(path: string): boolean {
+  const { kind } = classifyFile(path);
+  return kind === "catalog" || kind === "department";
+}
+
+/** The session change from one state of the files to the next: changed and deleted `.c4v` files. */
+function changeBetween(before: ReadonlyMap<string, string>, after: ReadonlyMap<string, string>) {
+  const upsert: [string, string][] = [];
+  for (const [path, content] of after) {
+    if (isSourceFile(path) && before.get(path) !== content) upsert.push([path, content]);
+  }
+  const deleted = [...before.keys()].filter((path) => isSourceFile(path) && !after.has(path));
+  return { upsert, delete: deleted };
+}
+
+/** The `FileChanges` from `before` to `after`: changed or new files and deleted ones, by path. */
+function fileChanges(
+  before: ReadonlyMap<string, string>,
+  after: ReadonlyMap<string, string>,
+): FileChangeSet {
+  const upsert = [...after]
+    .filter(([path, content]) => before.get(path) !== content)
+    .map(([path, content]) => ({ path, content }))
+    .sort((a, b) => compareStrings(a.path, b.path));
+  const deleted = [...before.keys()].filter((path) => !after.has(path)).sort(compareStrings);
+  return { upsert, delete: deleted };
+}
+
+/**
+ * `renamed` (input key → current key) followed by `next` (one plan's renames): every input key
+ * maps to where `next` takes it, and a key of `next` is added when the input declared it and no
+ * earlier operation renamed it away (a key created meanwhile is no rename of the input). A key
+ * that ends where it started is left out. Sorted by old key.
+ */
+export function composeRenames(
+  renamed: RenamedKeys,
+  next: RenamedKeys,
+  inputKeys: ReadonlySet<string>,
+): RenamedKeys {
+  if (Object.keys(next).length === 0) return renamed;
+  const step: Readonly<Record<string, string>> = next;
+  const composed = new Map<string, string>();
+  for (const [from, to] of Object.entries(renamed)) {
+    composed.set(from, Object.hasOwn(step, to) ? (step[to] as string) : to);
+  }
+  for (const [from, to] of Object.entries(step)) {
+    if (inputKeys.has(from) && !composed.has(from)) composed.set(from, to);
+  }
+  const entries = [...composed]
+    .filter(([from, to]) => from !== to)
+    .sort(([a], [b]) => compareStrings(a, b));
+  return Object.fromEntries(entries) as RenamedKeys;
+}
+
+function compareStrings(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/**
+ * Partial models and BPMN parses shared by the hints of every operation and the two compiles: a
+ * partial model is built once per `ParsedFile` the session hands out (a file the session relinks
+ * gets a new one), a `.bpmn` file parsed once per content and its step order computed once per
+ * parse, and the planner hints of a linked workspace created once (an operation that changes no
+ * `.c4v` file keeps them).
+ *
+ * The hints are lazy: their `stepOrder` builds and merges the partial models and reads the
+ * step orders only when a planner reads it (only `linkStep` does), so the other operations of a
+ * batch plan without that work. A planner reads it while its linked workspace is current; once
+ * the hints are retired (the next operation's hints are created, or the batch ends), a
+ * `stepOrder` not read yet throws when read.
+ */
+class Pipeline {
+  /** The `.bpmn` files the hints read: the input with the `.bpmn` files of `extraChanges`. */
+  readonly #hintBpmn: ReadonlyMap<string, string>;
+  /** The parse of each `#hintBpmn` file, once `parseHintBpmn` has run. */
+  #hintParses: ReadonlyMap<string, BpmnParseResult> = new Map();
+  readonly #partials = new WeakMap<ParsedFile, PartialModel>();
+  readonly #bpmn = new Map<string, { content: string; result: Promise<BpmnParseResult> }>();
+  readonly #stepOrders = new WeakMap<BpmnParseResult, readonly string[]>();
+  #hints: { readonly linked: LinkedWorkspace; readonly lazy: LazyHints } | undefined;
+
+  constructor(files: FileSet, extra: ExtraChanges | undefined) {
+    const bpmn = new Map(classifyFiles(files).bpmnSources);
+    for (const path of extra?.delete ?? []) bpmn.delete(path);
+    for (const [path, content] of extra?.upsert ?? []) {
+      if (classifyFile(path).kind === "bpmn") bpmn.set(path, content);
+    }
+    this.#hintBpmn = bpmn;
+  }
+
+  /**
+   * Parses the `.bpmn` files the hints read, once before the first operation, so that a planner
+   * reading `stepOrder` gets it synchronously. The compiles share these parses.
+   */
+  async parseHintBpmn(): Promise<void> {
+    const paths = [...this.#hintBpmn.keys()];
+    const results = await Promise.all(
+      paths.map((path) => this.#parse(path, this.#hintBpmn.get(path) ?? "")),
+    );
+    this.#hintParses = new Map(paths.map((path, i) => [path, results[i] as BpmnParseResult]));
+  }
+
+  /**
+   * The keys the linked files declare: those of their merged model (`merge` keeps one element per
+   * declared key and adds none), without the merge.
+   */
+  declaredKeys(linked: LinkedWorkspace): ReadonlySet<string> {
+    return new Set(
+      this.#partialModels(linked.files).flatMap(({ elements }) => elements.map(({ key }) => key)),
+    );
+  }
+
+  /**
+   * The planner hints on the linked files: `interview` as given, and `stepOrder`, the BPMN step
+   * order of every process whose `.bpmn` file parses, computed when first read (see the class).
+   */
+  plannerHints(linked: LinkedWorkspace, interview: PlanHints["interview"]): PlanHints {
+    if (this.#hints?.linked !== linked) {
+      this.retireHints();
+      this.#hints = { linked, lazy: lazyHints(() => this.#stepOrderHint(linked), interview) };
+    }
+    return this.#hints.lazy.hints;
+  }
+
+  /**
+   * Ends the current hints: the session relinks (the next hints are for another linked
+   * workspace) or the batch is over. A `stepOrder` not read by then can no longer be computed.
+   */
+  retireHints(): void {
+    this.#hints?.lazy.retire();
+    this.#hints = undefined;
+  }
+
+  /** The merged model of the linked files (no BPMN, no rules) gives each process's `.bpmn` file. */
+  #stepOrderHint(linked: LinkedWorkspace): Record<ProcessKey, readonly string[]> {
+    const { model } = merge(this.#partialModels(linked.files));
+    const order: Record<ProcessKey, readonly string[]> = {};
+    for (const process of elementsOfKind(model, "process")) {
+      const path = process.bpmnFile;
+      const parsed = path === undefined ? undefined : this.#hintParses.get(path);
+      if (parsed?.ok === true) order[process.key] = this.#stepOrder(parsed);
+    }
+    return order;
+  }
+
+  #stepOrder(parsed: Extract<BpmnParseResult, { ok: true }>): readonly string[] {
+    let order = this.#stepOrders.get(parsed);
+    if (order === undefined) {
+      order = stepOrder(parsed.document);
+      this.#stepOrders.set(parsed, order);
+    }
+    return order;
+  }
+
+  /** `compile(files)` on the session's `linked` workspace of those files. */
+  async compile(files: FileSet, linked: LinkedWorkspace): Promise<CompileResult> {
+    const input = classifyFiles(files);
+    const versionError = checkDslVersion(files.get(WORKSPACE_CONFIG_FILE));
+    if (versionError !== undefined) return unsupportedVersion(versionError, input.fileCounts);
+    return compileLinked({
+      linked,
+      partials: this.#partialModels(linked.files),
+      readBpmn: (paths) => this.#readBpmn(input.bpmnSources, paths),
+      classified: input,
+    });
+  }
+
+  #partialModels(files: readonly ParsedFile[]): PartialModel[] {
+    return files.map((parsed) => {
+      let partial = this.#partials.get(parsed);
+      if (partial === undefined) {
+        partial = buildPartialModel(parsed);
+        this.#partials.set(parsed, partial);
+      }
+      return partial;
+    });
+  }
+
+  async #readBpmn(sources: ReadonlyMap<string, string>, paths: readonly string[]) {
+    const present = paths.filter((path) => sources.has(path));
+    const results = await Promise.all(
+      present.map((path) => this.#parse(path, sources.get(path) ?? "")),
+    );
+    return new Map(present.map((path, i) => [path, results[i] as BpmnParseResult])) as BpmnFiles;
+  }
+
+  #parse(path: string, content: string): Promise<BpmnParseResult> {
+    const cached = this.#bpmn.get(path);
+    if (cached !== undefined && cached.content === content) return cached.result;
+    const result = parseBpmn(content);
+    this.#bpmn.set(path, { content, result });
+    return result;
+  }
+}
+
+/** Planner hints that stop computing once retired, before the workspace they read changes. */
+interface LazyHints {
+  readonly hints: PlanHints;
+  retire(): void;
+}
+
+/**
+ * Planner hints whose `stepOrder` is computed on its first read: an enumerable getter, so the
+ * hints read and compare like a plain `PlanHints` object. Once retired, a `stepOrder` not read
+ * yet throws when read, since the linked files it would read have changed.
+ */
+function lazyHints(
+  compute: () => Readonly<Record<ProcessKey, readonly string[]>>,
+  interview: PlanHints["interview"],
+): LazyHints {
+  let stepOrder: Readonly<Record<ProcessKey, readonly string[]>> | undefined;
+  let retired = false;
+  const hints: PlanHints = interview === undefined ? {} : { interview };
+  Object.defineProperty(hints, "stepOrder", {
+    enumerable: true,
+    get: () => {
+      if (stepOrder === undefined) {
+        if (retired) throw new Error("planner hints read after their workspace was relinked");
+        stepOrder = compute();
+      }
+      return stepOrder;
+    },
+  });
+  return {
+    hints,
+    retire: () => {
+      retired = true;
+    },
+  };
+}

@@ -1,0 +1,19 @@
+{
+  "name": "@c4visual/diagnostic-text",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "Renders diagnostics as text in German or English: the one message renderer of mcp, cli, web and server. Pure and isomorphic.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@c4visual/i18n": "workspace:*",
+    "@c4visual/model": "workspace:*"
+  }
+}

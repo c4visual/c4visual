@@ -1,0 +1,93 @@
+department aussendienst "Vertrieb Außendienst" {
+  description "Gebietsverkauf, Key-Account-Management der Serienkunden und Anwendungstechnik"
+  partOf vertrieb
+  sites stammwerk
+
+  role gebietsverkaeufer "Gebietsverkäufer/in" {
+    count 9
+    uses crm, cpq, marketing.messekontakte
+  }
+  role key_account "Key-Account-Manager/in" {
+    count 4
+    uses crm, cpq, bi
+  }
+  role anwendungstechniker "Anwendungstechniker/in" {
+    count 6
+    uses crm, plm
+  }
+
+  process lead_qualifizieren "Lead qualifizieren und Besuch planen" {
+    category core
+    bpmn "processes/lead-qualifizieren.bpmn"
+    capabilities leadmanagement, kundenbetreuung
+
+    lane Lane_Innendienst { role vertrieb.innendienst }
+    lane Lane_Aussendienst { role gebietsverkaeufer }
+
+    step Task_Recherche {
+      system crm
+      reads lead
+    }
+    step Task_Anruf {
+      system crm
+      reads lead
+      writes lead
+    }
+    step Task_Kontakt {
+      system crm
+      writes kunde.kontakt
+    }
+    step Task_Besuch {
+      system crm
+      reads kunde.kontakt
+      writes verkaufschance
+    }
+  }
+
+  process verkaufschance "Verkaufschance bearbeiten" {
+    category core
+    bpmn "processes/verkaufschance.bpmn"
+    capabilities kundenbetreuung, angebotserstellung
+
+    lane Lane_Aussendienst { role gebietsverkaeufer }
+    lane Lane_Anwendungstechnik { role anwendungstechniker }
+    lane Lane_Vertriebsleitung { role vertrieb.vertriebsleitung }
+
+    step Task_Bedarf {
+      system crm
+      reads verkaufschance, kunde
+    }
+    step Task_Machbarkeit {
+      system crm
+      reads verkaufschance
+    }
+    step Task_Forecast {
+      system crm
+      writes verkaufschance
+    }
+    step Task_Budget {
+      system crm
+      reads verkaufschance
+    }
+    step Task_Anfrage {
+      system crm
+      writes anfrage
+    }
+  }
+
+  process kundenbesuch "Kundenbesuch vorbereiten und berichten" {
+    category support
+    capabilities kundenbetreuung
+
+    step vorbereiten "Besuch vorbereiten" {
+      system crm
+      reads kunde, verkaufschance, antrieb
+      role gebietsverkaeufer
+    }
+    step bericht "Besuchsbericht erfassen" {
+      system crm
+      writes verkaufschance
+      role gebietsverkaeufer
+    }
+  }
+}

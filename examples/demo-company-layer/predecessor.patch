@@ -1,0 +1,40 @@
+diff --git a/catalog/interfaces.c4v b/catalog/interfaces.c4v
+--- a/catalog/interfaces.c4v
++++ b/catalog/interfaces.c4v
+@@ -349,14 +349,6 @@ interface erp_kunde_lieferavis erp -> kunde "Lieferavis (EDIFACT DESADV)" {
+   owner it
+ }
+ 
+-interface wms_spedition wms -> speditionsportal "Versandaufträge" {
+-  protocol rest
+-  format json
+-  trigger event
+-  carries lieferschein
+-  owner logistik
+-}
+-
+ interface erp_zoll_material erp -> zollsoftware "Außenhandelsdaten" {
+   protocol file
+   format csv
+diff --git a/departments/versand_export/versand_export.c4v b/departments/versand_export/versand_export.c4v
+--- a/departments/versand_export/versand_export.c4v
++++ b/departments/versand_export/versand_export.c4v
+@@ -49,7 +49,6 @@ department versand_export "Versand und Export" {
+     step Task_Spedition {
+       system wms
+       reads lieferschein
+-      via wms_spedition
+     }
+     step Task_Abholung {
+       manual
+diff --git a/departments/vertrieb/vertrieb.c4v b/departments/vertrieb/vertrieb.c4v
+--- a/departments/vertrieb/vertrieb.c4v
++++ b/departments/vertrieb/vertrieb.c4v
+@@ -120,7 +120,6 @@ department vertrieb "Vertrieb" {
+     step Task_Versand {
+       system wms
+       reads lieferschein
+-      via wms_spedition
+     }
+     step Task_Rechnung {
+       system erp.vertrieb

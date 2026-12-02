@@ -1,0 +1,13 @@
+// Service's KPI (spec 1.1), shown in Controlling's management report.
+department service {
+  // Expected finding C4V-KPI-002: a KPI with an agreed definition but no data yet. The survey
+  // runs in a tool outside the landscape; once its results are modelled, `from` links them.
+  measure kundenzufriedenheit "Kundenzufriedenheit" {
+    description "Weiterempfehlungsbereitschaft (Net Promoter Score) aus der Kundenbefragung nach Service-Einsatz und Reklamation."
+    aliases "NPS", "Net Promoter Score"
+    unit "Punkte"
+    direction up
+    target "≥ 35"
+    caveat "Befragt werden nur Kunden mit Service-Einsatz oder Reklamation im Quartal."
+  }
+}

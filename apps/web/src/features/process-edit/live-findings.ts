@@ -1,0 +1,109 @@
+/**
+ * The live findings of the process editor (web-process-editor-live-findings): what the unsaved
+ * drawing and links do to the findings, before anything is saved. Pure.
+ *
+ * The working copy (the working-copy worker) compiles the edited `.c4v` and `.bpmn` files. A link
+ * whose BPMN element the drawing no longer has (`orphanedLinks`: a step of a deleted task, also
+ * one drawn and linked in this session, or the lane mapping of a deleted lane or pool) is a link
+ * the save removes (web-process-editor-save, "orphaned links"), not a finding: its C4V-PR-002, and
+ * every other finding about such a step, is left out of the working copy's findings before they
+ * are compared with the loaded commit's, so the findings are those of the working copy as the
+ * save will write it. Undoing the deletion brings the link back.
+ */
+import { type BpmnDocument, unknownLinkIds } from "@c4visual/bpmn";
+import {
+  type Diagnostic,
+  type DiagnosticsDelta,
+  diagnosticsDelta,
+  type Process,
+  type ProcessKey,
+} from "@c4visual/model";
+import { stepFindings } from "../process-journey/journey-data";
+
+/** One side of the comparison: a compile's findings. */
+export interface FindingsSide {
+  readonly diagnostics: readonly Diagnostic[];
+}
+
+export interface LiveFindings extends DiagnosticsDelta {
+  /**
+   * The new errors: the "no new errors" gate (ADR-0021) refuses a save, as a proposal or a
+   * commit, while there is one.
+   */
+  readonly blocking: readonly Diagnostic[];
+}
+
+/** Links of a process that point at a BPMN element the drawing no longer has. */
+export interface OrphanedLinks {
+  /** Step ids (BPMN flow-node ids), sorted. */
+  readonly steps: readonly string[];
+  /** Lane ids (BPMN lanes or participants), sorted. */
+  readonly lanes: readonly string[];
+}
+
+export const NO_ORPHANS: OrphanedLinks = { steps: [], lanes: [] };
+
+/** One side of the orphan check: the process and its parsed `.bpmn`. */
+export interface ProcessSide {
+  readonly process: Process | undefined;
+  readonly document: BpmnDocument | undefined;
+}
+
+/**
+ * The links this edit leaves without their BPMN element (C4V-PR-002, `unknownLinkIds`): steps and
+ * lanes of `after`'s process that its drawing does not contain, except those that pointed at
+ * nothing already in the loaded commit (`before`), which the save leaves as they are. A task
+ * deleted on the canvas, also one drawn and linked in this session, makes its step an orphan; a
+ * deleted lane or pool its lane mapping. The save (web-process-editor-save) removes the same ones.
+ */
+export function orphanedLinks(before: ProcessSide, after: ProcessSide): OrphanedLinks {
+  if (after.process === undefined || after.document === undefined) return NO_ORPHANS;
+  const now = unknownLinkIds(after.process, after.document);
+  if (now.steps.length === 0 && now.lanes.length === 0) return NO_ORPHANS;
+  const old =
+    before.process === undefined || before.document === undefined
+      ? NO_ORPHANS
+      : unknownLinkIds(before.process, before.document);
+  return {
+    steps: now.steps.filter((id) => !old.steps.includes(id)),
+    lanes: now.lanes.filter((id) => !old.lanes.includes(id)),
+  };
+}
+
+/** How many links the save removes: the orphaned steps and lanes. */
+export function orphanCount(orphans: OrphanedLinks): number {
+  return orphans.steps.length + orphans.lanes.length;
+}
+
+/**
+ * The findings delta from the loaded commit (`before`) to the working copy (`after`) of the
+ * process editor, without the findings about `orphans` (links the save removes: every finding
+ * about an orphaned step, the C4V-PR-002 of an orphaned lane): the new ones, the fixed ones, and
+ * the new errors that block a save.
+ */
+export function liveFindings(
+  before: FindingsSide,
+  after: FindingsSide,
+  process: ProcessKey,
+  orphans: OrphanedLinks,
+): LiveFindings {
+  const lanes = new Set(orphans.lanes);
+  const dropped = new Set([
+    ...orphans.steps.flatMap((id) => stepFindings(after.diagnostics, process, id)),
+    ...after.diagnostics.filter(
+      (diagnostic) =>
+        diagnostic.code === "C4V-PR-002" &&
+        diagnostic.target === process &&
+        typeof diagnostic.params.bpmnId === "string" &&
+        lanes.has(diagnostic.params.bpmnId),
+    ),
+  ]);
+  const delta = diagnosticsDelta(
+    before.diagnostics,
+    after.diagnostics.filter((diagnostic) => !dropped.has(diagnostic)),
+  );
+  return {
+    ...delta,
+    blocking: delta.introduced.filter((diagnostic) => diagnostic.severity === "error"),
+  };
+}

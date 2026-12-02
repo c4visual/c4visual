@@ -1,0 +1,36 @@
+# Owns
+
+- `createMcpServer(ctx)` on `@modelcontextprotocol/sdk` (`McpServer`). `ctx` (`McpContext`) is
+  the host: refs, compiled models, overlay compiles, workspace files, permission checks and the
+  locale.
+- **Read tools:** `list_refs`, `search_elements`, `get_element`, `list_diagnostics`,
+  `get_process_journey`, `get_masterdata_lineage`, `get_capability_coverage`, `validate_dsl`;
+  **:** `list_files`, `get_file` (the exact file text, for targeted edits);
+  **:** `explain_measure`, `get_data_object`, `get_fact` (the KPIs and the business
+  data model, over `semanticModel` of `@c4visual/model`), served by the server and the CLI; `get_context_pack` (the AI context pack of
+  `@c4visual/context-pack`, the same tools' content as one text), also served by both;
+  **:** `get_join_path` and `find_source` (the physical joins and where a field is
+  stored, over `joinPaths` and `findSource` of `@c4visual/model`), served by both.
+- **Write tool:** `propose_change` checks a change (paths, edits, the "no new errors"
+  gate of ADR-0021) and hands it to `ctx.propose`, which creates a proposal branch (permission
+  `propose`, with every path). It never writes to `main` or scenarios (invariant 10). Registered
+  only when the host implements `propose` (the server, through `ProposalService`); the CLI
+  does not, so stdio serves the read tools only.
+- **Proposal follow-up:** `list_proposals` and `get_proposal` read proposals with
+  their review comments (permission `read`), and `propose_change` with `proposal: <n>` adds the
+  change to that open proposal as one commit (`ProposalService.append` on the server) instead of
+  opening a new one, so an AI client answers a reviewer's Rückfrage on its own proposal. The two
+  read tools are registered only when the host implements `listProposals` and `getProposal` (the
+  server; not the CLI). `get_proposal` also lists the `files` the proposal changes, so a
+  client knows which files to read.
+- **Comparing refs:** `compare_refs` answers the semantic diff of two refs (`base`,
+  default `defaultRef`; `head`; `mode` `fork` or `direct`, default `fork`) through
+  `ctx.compareRefs`, which answers exactly the compare route's `CompareResponse` (server:
+  `compareRefModels` of `GET /api/v1/compare`). Read-only: it creates no ref (ADR-0013).
+  Registered only when the host implements `compareRefs` (the server; not the CLI). Following ADR-0013 (MCP read tools only, never creates refs). Its strict output schema
+  names every key of the model's diff: `diff.propertyScales` (the value scales that
+  differ, optional) is listed there, so a new `ModelDiff` field is added to the schema too.
+- **Comments:** `comment_on_proposal` adds the caller's comment to an open proposal
+  (permission `comment`), through `ctx.commentOnProposal` (server: `ProposalService.addComment`
+  over `mcp`), so an AI client answers a Rückfrage in words; the author's comment resets it
+  (ADR-0023). Registered only when the host implements `commentOnProposal` (the server).

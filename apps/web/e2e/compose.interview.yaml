@@ -1,0 +1,38 @@
+# Explicit interview composition with a scripted stand-in for the AI provider: `pnpm e2e
+# --interview-mock` and the local `pnpm demo` only; never the product's compose.yaml or
+# normal E2E runs.
+services:
+  c4visual:
+    command: ["node", "--import", "${C4V_E2E_PROVIDER_PRELOAD:?Set test preload}", "server.mjs"]
+    environment:
+      MOCK_ANTHROPIC_PORT: ${MOCK_ANTHROPIC_PORT:?Set owned mock port}
+    ports:
+      - "127.0.0.1:${MOCK_ANTHROPIC_PORT:?Set owned mock port}:${MOCK_ANTHROPIC_PORT:?Set owned mock port}"
+
+  mock-anthropic:
+    build:
+      context: apps/web/e2e/support
+      dockerfile_inline: |
+        FROM node:24-trixie-slim
+        WORKDIR /mock
+        COPY interview-provider-server.mjs ./
+        USER node
+        CMD ["node", "interview-provider-server.mjs"]
+    init: true
+    network_mode: service:c4visual
+    environment:
+      MOCK_ANTHROPIC_PORT: ${MOCK_ANTHROPIC_PORT:?Set owned mock port}
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:' + process.env.MOCK_ANTHROPIC_PORT + '/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))",
+        ]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]

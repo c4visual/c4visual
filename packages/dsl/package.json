@@ -1,0 +1,31 @@
+{
+  "name": "@c4visual/dsl",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "The .c4v language: Langium grammar, scoping, language server, AST-to-model builder and text-edit API.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./lsp": "./src/lsp/index.ts",
+    "./monarch": "./src/monarch.ts",
+    "./semantic-tokens": "./src/semantic-tokens.ts",
+    "./source-files": "./src/source-files.ts",
+    "./templates": "./src/templates.ts",
+    "./textmate": "./src/generated/c4visual.tmLanguage.json"
+  },
+  "scripts": {
+    "generate": "node -e \"for(const f of ['c4visual.monarch.ts','c4visual.tmLanguage.json'])require('node:fs').rmSync('src/generated/'+f,{force:true})\" && langium generate && node scripts/soft-keyword-highlighting.mjs && node ../../scripts/normalize-eol.mjs src/generated",
+    "typecheck": "tsc --noEmit -p . && tsc --noEmit -p test",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@c4visual/model": "workspace:*",
+    "langium": "~4.4.2"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "langium-cli": "~4.4.1",
+    "vscode-languageserver": "~10.1.2"
+  }
+}

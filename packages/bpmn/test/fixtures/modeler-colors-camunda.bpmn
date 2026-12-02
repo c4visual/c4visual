@@ -1,0 +1,165 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- bpmn.io / Camunda Modeler style (hand-written test fixture): a process with two lanes whose
+     shapes, edges and labels carry the colours bpmn-js writes (bioc:stroke/fill and
+     color:background-color/border-color/color), and Camunda extension elements (properties,
+     input/output mapping with text, an execution listener) plus Camunda attributes. The file
+     already declares the bioc, color and camunda namespaces, so a save must add none. -->
+<bpmn:definitions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:bioc="http://bpmn.io/schema/bpmn/biocolor/1.0" xmlns:color="http://www.omg.org/spec/BPMN/non-normative/color/1.0" xmlns:camunda="http://camunda.org/schema/1.0/bpmn" id="Definitions_Wartung" targetNamespace="http://bpmn.io/schema/bpmn" exporter="Camunda Modeler" exporterVersion="5.30.0">
+  <bpmn:collaboration id="Collaboration_Wartung">
+    <bpmn:participant id="Participant_Instandhaltung" name="Instandhaltung" processRef="Process_Wartung" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_Wartung" name="Wartungsauftrag" isExecutable="true" camunda:versionTag="2026-11">
+    <bpmn:extensionElements>
+      <camunda:properties>
+        <camunda:property name="owner" value="instandhaltung" />
+        <camunda:property name="werk" value="Werk A" />
+      </camunda:properties>
+    </bpmn:extensionElements>
+    <bpmn:laneSet id="LaneSet_Wartung">
+      <bpmn:lane id="Lane_Meister" name="Meister">
+        <bpmn:flowNodeRef>StartEvent_Stoerung</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_Auftrag</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_Ersatzteil</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_Bestellen</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Techniker" name="Techniker">
+        <bpmn:flowNodeRef>Gateway_Bereit</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activity_Reparieren</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>EndEvent_Behoben</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="StartEvent_Stoerung" name="Störung gemeldet" camunda:formKey="embedded:app:forms/stoerung.html">
+      <bpmn:outgoing>Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="Activity_Auftrag" name="Wartungsauftrag anlegen" camunda:candidateGroups="meister">
+      <bpmn:extensionElements>
+        <camunda:inputOutput>
+          <camunda:inputParameter name="anlage">${anlageId}</camunda:inputParameter>
+          <camunda:outputParameter name="auftrag">${auftragNr}</camunda:outputParameter>
+        </camunda:inputOutput>
+        <camunda:properties>
+          <camunda:property name="system" value="sap_pm" />
+        </camunda:properties>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_1</bpmn:incoming>
+      <bpmn:outgoing>Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Gateway_Ersatzteil" name="Ersatzteil am Lager?">
+      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:outgoing>Flow_Ja</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Nein</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Activity_Bestellen" name="Ersatzteil bestellen" camunda:type="external" camunda:topic="ersatzteil-bestellen">
+      <bpmn:extensionElements>
+        <camunda:executionListener class="de.muster.wartung.BestellListener" event="end" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_Nein</bpmn:incoming>
+      <bpmn:outgoing>Flow_Bestellt</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="Gateway_Bereit">
+      <bpmn:incoming>Flow_Ja</bpmn:incoming>
+      <bpmn:incoming>Flow_Bestellt</bpmn:incoming>
+      <bpmn:outgoing>Flow_3</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="Activity_Reparieren" name="Anlage reparieren" camunda:assignee="${techniker}">
+      <bpmn:incoming>Flow_3</bpmn:incoming>
+      <bpmn:outgoing>Flow_4</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="EndEvent_Behoben" name="Störung behoben">
+      <bpmn:incoming>Flow_4</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="StartEvent_Stoerung" targetRef="Activity_Auftrag" />
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_Auftrag" targetRef="Gateway_Ersatzteil" />
+    <bpmn:sequenceFlow id="Flow_Ja" name="ja" sourceRef="Gateway_Ersatzteil" targetRef="Gateway_Bereit">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${lagerbestand &gt; 0}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Nein" name="nein" sourceRef="Gateway_Ersatzteil" targetRef="Activity_Bestellen" />
+    <bpmn:sequenceFlow id="Flow_Bestellt" sourceRef="Activity_Bestellen" targetRef="Gateway_Bereit" />
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Gateway_Bereit" targetRef="Activity_Reparieren" />
+    <bpmn:sequenceFlow id="Flow_4" sourceRef="Activity_Reparieren" targetRef="EndEvent_Behoben" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="Collaboration_Wartung">
+      <bpmndi:BPMNShape id="Participant_Instandhaltung_di" bpmnElement="Participant_Instandhaltung" isHorizontal="true">
+        <dc:Bounds x="130" y="80" width="840" height="320" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Meister_di" bpmnElement="Lane_Meister" isHorizontal="true" bioc:stroke="#0d4372" bioc:fill="#bbdefb" color:background-color="#bbdefb" color:border-color="#0d4372">
+        <dc:Bounds x="160" y="80" width="810" height="160" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Techniker_di" bpmnElement="Lane_Techniker" isHorizontal="true">
+        <dc:Bounds x="160" y="240" width="810" height="160" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="StartEvent_Stoerung_di" bpmnElement="StartEvent_Stoerung" bioc:stroke="#205022" bioc:fill="#c8e6c9" color:background-color="#c8e6c9" color:border-color="#205022">
+        <dc:Bounds x="212" y="142" width="36" height="36" />
+        <bpmndi:BPMNLabel color:color="#205022">
+          <dc:Bounds x="188" y="185" width="85" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_Auftrag_di" bpmnElement="Activity_Auftrag" bioc:stroke="#831311" bioc:fill="#ffcdd2" color:background-color="#ffcdd2" color:border-color="#831311">
+        <dc:Bounds x="300" y="120" width="100" height="80" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_Ersatzteil_di" bpmnElement="Gateway_Ersatzteil" isMarkerVisible="true">
+        <dc:Bounds x="455" y="135" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="431" y="105" width="98" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_Bestellen_di" bpmnElement="Activity_Bestellen" bioc:stroke="#6b3c00" bioc:fill="#ffe0b2" color:background-color="#ffe0b2" color:border-color="#6b3c00">
+        <dc:Bounds x="560" y="120" width="100" height="80" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_Bereit_di" bpmnElement="Gateway_Bereit" isMarkerVisible="true">
+        <dc:Bounds x="585" y="295" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_Reparieren_di" bpmnElement="Activity_Reparieren">
+        <dc:Bounds x="700" y="280" width="100" height="80" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_Behoben_di" bpmnElement="EndEvent_Behoben" bioc:stroke="#5b176d" bioc:fill="#e1bee7" color:background-color="#e1bee7" color:border-color="#5b176d">
+        <dc:Bounds x="862" y="302" width="36" height="36" />
+        <bpmndi:BPMNLabel color:color="#5b176d">
+          <dc:Bounds x="839" y="345" width="83" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
+        <di:waypoint x="248" y="160" />
+        <di:waypoint x="300" y="160" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
+        <di:waypoint x="400" y="160" />
+        <di:waypoint x="455" y="160" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Ja_di" bpmnElement="Flow_Ja" bioc:stroke="#205022" color:border-color="#205022">
+        <di:waypoint x="480" y="185" />
+        <di:waypoint x="480" y="320" />
+        <di:waypoint x="585" y="320" />
+        <bpmndi:BPMNLabel color:color="#205022">
+          <dc:Bounds x="489" y="250" width="13" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Nein_di" bpmnElement="Flow_Nein" bioc:stroke="#831311" color:border-color="#831311">
+        <di:waypoint x="505" y="160" />
+        <di:waypoint x="560" y="160" />
+        <bpmndi:BPMNLabel color:color="#831311">
+          <dc:Bounds x="521" y="142" width="23" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Bestellt_di" bpmnElement="Flow_Bestellt">
+        <di:waypoint x="610" y="200" />
+        <di:waypoint x="610" y="295" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
+        <di:waypoint x="635" y="320" />
+        <di:waypoint x="700" y="320" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
+        <di:waypoint x="800" y="320" />
+        <di:waypoint x="862" y="320" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

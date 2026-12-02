@@ -1,0 +1,253 @@
+department einkauf "Einkauf" {
+  description "Strategischer und operativer Einkauf für beide Werke"
+  partOf geschaeftsfuehrung
+  sites stammwerk, montagewerk
+
+  role einkaufsleitung "Einkaufsleitung" {
+    count 1
+    uses erp.einkauf, bi, lieferantenportal
+  }
+  role einkaeufer "Einkäufer/in" {
+    count 6
+    uses erp.einkauf, dms, lieferantenportal, lieferantenbewertung
+  }
+
+  uses dms "Lieferantenverträge ablegen"
+
+  // Shadow IT: known to the department, not (yet) in the catalog.
+  // It stays a review item until IT promotes it or maps it to an existing system.
+  local system lieferantenbewertung "Lieferantenbewertung.xlsx" {
+    description "Bewertung je Quartal nach Qualität, Termintreue und Preis"
+    category spreadsheet
+  }
+
+  // Filled by hand: a quarterly export from the ERP, pasted into the workbook.
+  local interface erp_bewertung erp -> lieferantenbewertung "Umsätze je Lieferant" {
+    description "Quartalsweiser Export aus dem ERP, manuell in Excel eingefügt"
+    protocol manual
+    format xlsx
+    trigger manual
+    carries lieferant, bestellung, wareneingang
+  }
+
+  process beschaffung_komponenten "Zukaufkomponenten beschaffen (Lager, Elektronik, Guss)" {
+    category core
+    bpmn "processes/beschaffung-komponenten.bpmn"
+    capabilities beschaffung, lieferantenmanagement
+
+    lane Lane_Einkaeufer { role einkaeufer }
+    lane Lane_Konstrukteur { role konstruktion.konstrukteur_mechanik }
+    lane Lane_Qualitaet { role qualitaet.qm_ingenieur }
+    lane Lane_Projektleitung { role auftragsabwicklung.projektleiter }
+
+    step Task_Spezifikation {
+      system plm
+      reads material.konstruktion
+    }
+    step Task_Anfragen {
+      system erp.einkauf
+      reads bestellanforderung, lieferant
+      writes lieferantenanfrage
+    }
+    step Task_Vergleichen {
+      system lieferantenportal
+      reads lieferantenanfrage
+      via erp_lieferantenportal
+    }
+    step Task_Bemusterung {
+      system qms
+      writes pruefbefund
+    }
+    step Task_Bestellen {
+      system erp.einkauf
+      reads lieferantenanfrage, lieferant
+      writes bestellung
+    }
+    step Task_Senden {
+      system edi
+      reads bestellung
+      via erp_edi_bestellung, edi_lieferant_bestellung
+    }
+    step Task_AB {
+      system erp.einkauf
+      reads auftragsbestaetigung_lieferant, bestellung
+      via edi_erp_ab
+    }
+    step Task_Eskalieren {
+      manual
+    }
+  }
+
+  process p2p "Procure-to-Pay" {
+    category core
+    capabilities beschaffung
+
+    step bedarf "Bedarf ermitteln" {
+      system erp.pps
+      reads material
+      role einkaeufer
+    }
+    step bestellen "Bestellung anlegen" {
+      system erp.einkauf
+      reads lieferant, material
+      writes bestellung
+      role einkaeufer
+    }
+    step freigabe "Bestellung freigeben (Unterschrift)" {
+      manual
+      role einkaufsleitung
+    }
+    step versenden "Bestellung an Lieferanten senden" {
+      system edi
+      reads bestellung
+      via erp_edi_bestellung, edi_lieferant_bestellung
+    }
+    step wareneingang "Wareneingang buchen" {
+      system wms
+      reads bestellung
+      writes wareneingang
+      via erp_wms
+      role logistik.wareneingang
+    }
+    step rechnungspruefung "Rechnung prüfen und buchen" {
+      system erp.fibu
+      reads wareneingang, bestellung, eingangsrechnung
+      via wms_erp
+      role finanzen.kreditorenbuchhalter
+    }
+  }
+
+  process lieferant_anlegen "Neue Lieferanten anlegen und freigeben" {
+    category support
+    capabilities lieferantenmanagement
+
+    step selbstauskunft "Selbstauskunft im Lieferantenportal anfordern" {
+      system lieferantenportal
+      role einkaeufer
+    }
+    step anlegen "Lieferanten im ERP anlegen" {
+      system erp.einkauf
+      writes lieferant
+      role einkaeufer
+    }
+    step bank "Bankverbindung prüfen" {
+      system erp.fibu
+      reads lieferant
+      role finanzen.kreditorenbuchhalter
+    }
+    step freigeben "Lieferanten freigeben" {
+      system erp.einkauf
+      writes lieferant
+      role einkaufsleitung
+    }
+  }
+
+  process rahmenvertrag "Rahmenverträge und Abrufe" {
+    category support
+    capabilities beschaffung
+
+    step vertrag "Rahmenvertrag anlegen" {
+      system erp.einkauf
+      reads lieferant
+      writes bestellung
+      role einkaufsleitung
+    }
+    step abruf "Abruf aus dem Rahmenvertrag erzeugen" {
+      system erp.einkauf
+      reads bestellung
+      writes bestellung
+      role einkaeufer
+    }
+    step senden "Abruf per EDI senden" {
+      system edi
+      reads bestellung
+      via erp_edi_bestellung, edi_lieferant_bestellung
+    }
+  }
+
+  process auftragsbestaetigungen "Auftragsbestätigungen der Lieferanten erfassen" {
+    category support
+    capabilities beschaffung
+
+    step empfangen "Auftragsbestätigung per EDI empfangen" {
+      system edi
+      writes auftragsbestaetigung_lieferant
+      via lieferant_edi_ab
+    }
+    step abtippen "Auftragsbestätigungen aus E-Mails prüfen" {
+      manual
+      role einkaeufer
+    }
+    step abgleichen "Termine und Preise mit der Bestellung abgleichen" {
+      system erp.einkauf
+      reads auftragsbestaetigung_lieferant, bestellung
+      writes bestellung
+      via edi_erp_ab
+      role einkaeufer
+    }
+  }
+
+  process liefermahnung "Liefermahnung" {
+    category support
+    capabilities beschaffung
+
+    step liste "Überfällige Bestellungen auswerten" {
+      system bi
+      reads bestellung
+      via erp_bi
+      role einkaeufer
+    }
+    step mahnen "Lieferanten mahnen" {
+      system erp.einkauf
+      reads bestellung
+      role einkaeufer
+    }
+    step eskalieren "Mit dem Lieferanten eskalieren" {
+      manual
+      role einkaufsleitung
+    }
+  }
+
+  process bestellvorschlaege "Bestellvorschläge der Disposition bearbeiten" {
+    category core
+    capabilities beschaffung, bestandsfuehrung
+
+    step pruefen "Bestellvorschläge prüfen" {
+      system erp.einkauf
+      reads bestellanforderung
+      role einkaeufer
+    }
+    step umsetzen "Bestellungen erzeugen" {
+      system erp.einkauf
+      reads bestellanforderung, lieferant
+      writes bestellung
+      role einkaeufer
+    }
+    step senden "Bestellungen senden" {
+      system edi
+      reads bestellung
+      via erp_edi_bestellung, edi_lieferant_bestellung
+    }
+  }
+
+  process sonderbedarf "Sonderbedarf erfassen und freigeben" {
+    category support
+    capabilities beschaffung
+
+    step erfassen "Bestellanforderung für den Sonderbedarf erfassen" {
+      system erp.einkauf
+      writes bestellanforderung
+      role montage.montagemeister
+    }
+    step freigeben "Sonderbedarf freigeben" {
+      manual
+      role controlling.controller
+    }
+    step bestellen "Sonderbedarf bestellen" {
+      system erp.einkauf
+      reads bestellanforderung
+      writes bestellung
+      role einkaeufer
+    }
+  }
+}

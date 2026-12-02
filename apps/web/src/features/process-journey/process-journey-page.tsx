@@ -1,0 +1,838 @@
+/**
+ * Process journey (docs/product/views.md §2; Journey design): the BPMN pane with system and data
+ * badges and findings per task, the selected step's details with its findings (Medienbruch), and
+ * the journey pane (systems and interfaces in step order). Selecting a task selects its system in
+ * the journey pane, and selecting a system or interface there highlights its tasks. For those who
+ * may edit the process, the step details carry "Verknüpfung bearbeiten" (ProcessEntry design): a
+ * BPMN task deep-links to the process editor, a step of a process without BPMN turns the details
+ * into the step-link form (`StepLinkEdit`); another step over its input asks
+ * "Änderungen verwerfen?" (`one-form.tsx`). On a compared ref (a scenario, or with
+ * `compare`), "Änderungen zeigen" draws the change overlay on the journey pane and the
+ * ProcessReview change marks on the Flow pane (`flow-changes.ts`). Opened
+ * from a cell of "Prozesse × Systeme" (`?system=`), the steps on that system are
+ * highlighted and the first of them is shown, until a step or an item is chosen.
+ */
+import { BpmnView, type BpmnViewChanges, type BpmnViewHandle } from "@c4visual/diagram-ui";
+import type { Diagnostic, Process, ProcessKey } from "@c4visual/model";
+import {
+  drawnItem,
+  type ProcessJourneyRequest,
+  type ViewGraph,
+  type ViewJourney,
+  type ViewJourneyStep,
+} from "@c4visual/views";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { PageHeader } from "../../components/shell/page-header";
+import { Button } from "../../components/ui/button";
+import { useLocale } from "../../i18n/use-locale";
+import { useSession } from "../../lib/api";
+import { useBpmnPane } from "../../lib/bpmn-pane";
+import { refDisplayName } from "../../lib/refs";
+import { cn } from "../../lib/utils";
+import { showsEditEntries } from "../../preferences/audience";
+import { useAudience } from "../../preferences/audience-provider";
+import { diagnosticLabels, diagnosticMessage } from "../diagnostics/render";
+import { OneFormProvider, useOneFormHost } from "../edit/one-form";
+import { SectionSentLine } from "../edit/section-edit";
+import type { EditSubmitted } from "../edit/submit";
+import { type JourneyDrawing, JourneyExportMenu } from "../export/journey-export-menu";
+import { isGhost } from "../landscape/drill-down";
+// Only the diagram entry and the proposal author (the access rule lives in journey-access.ts): the
+// journey never imports the process editor's modeler (a source test).
+import { diagramEntry } from "../process-edit/new-diagram";
+import { useProposalAuthor } from "../process-edit/proposal-author";
+import type { ProcessChanges } from "../proposals/process-changes";
+import {
+  ProcessChangeCounts,
+  ProcessChangeLines,
+  useProcessChanges,
+} from "../proposals/process-changes-panel";
+import {
+  ChangeOverlayProblem,
+  ShowChangesButton,
+  useChangeOverlay,
+  useRefCompare,
+} from "../scenarios/change-overlay";
+import { type Compiled, useCompiled, useWorkspaceFile } from "../views/compiled";
+import { dslPath, enumLabel, findElement, nameOf, type Translate, usePlainT } from "../views/text";
+import { Chip, FINDING_CARD, Label, Panel, PanelMessage, SEVERITY_TEXT } from "../views/ui/panel";
+import { useViewGraph, viewAudience } from "../views/use-view-graph";
+import { DiagramPanel, StateMessage } from "../views/view-frame";
+import { type FlowNoteReason, flowComparison } from "./flow-changes";
+import { journeyEditAccess } from "./journey-access";
+import {
+  bpmnTasks,
+  findingChipLabel,
+  processSummary,
+  refLabel,
+  stepById,
+  stepFindings,
+  stepsOfItem,
+} from "./journey-data";
+import { type JourneySystem, NO_SYSTEM, stepsOnSystem } from "./journey-search";
+import { CoverageChip } from "./process-list-page";
+import { StepLinkEdit } from "./step-link-edit";
+import { type StepLinkEntry, stepLinkEntry } from "./step-links";
+
+/**
+ * `changes`: "Änderungen zeigen" is on (`?changes=true`). `system`: the system whose steps open
+ * highlighted (`?system=`, a cell of "Prozesse × Systeme").
+ */
+export function ProcessJourneyPage(props: {
+  readonly currentRef: string;
+  readonly id: string;
+  readonly changes?: boolean;
+  readonly system?: JourneySystem;
+}) {
+  const { currentRef } = props;
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const { audience } = useAudience();
+  const technical = audience === "expert";
+  const [drawing, setDrawing] = useState<JourneyDrawing | undefined>();
+  const key = `process:${props.id}` as ProcessKey;
+  const compiled = useCompiled(currentRef);
+  const element = compiled.data === undefined ? undefined : findElement(compiled.data.model, key);
+  const process = element?.kind === "process" ? element : undefined;
+
+  const request = useMemo(
+    (): ProcessJourneyRequest => ({
+      type: "processJourney",
+      focus: key,
+      audience: viewAudience(audience),
+      filters: {},
+      ref: currentRef,
+    }),
+    [key, audience, currentRef],
+  );
+  const overlay = useChangeOverlay(
+    currentRef,
+    compiled.data,
+    useRefCompare(),
+    props.changes === true,
+  );
+  const view = useViewGraph(
+    compiled.data,
+    process === undefined ? undefined : request,
+    overlay.changes === undefined ? {} : { changes: overlay.changes },
+  );
+  const graph = view.data?.journey?.process === key ? view.data : undefined;
+  const toggle =
+    overlay.comparison === undefined ? undefined : (
+      <ShowChangesButton
+        pressed={overlay.showChanges}
+        onToggle={() =>
+          void navigate({
+            to: "/r/$ref/process/$id",
+            params: { ref: currentRef, id: props.id },
+            search: (previous) => ({
+              ...previous,
+              changes: overlay.showChanges ? undefined : true,
+            }),
+          })
+        }
+      />
+    );
+
+  return (
+    <>
+      <JourneyHeader
+        compiled={compiled.data}
+        currentRef={currentRef}
+        processKey={key}
+        technical={technical}
+        toggle={toggle}
+        exportMenu={
+          <JourneyExportMenu
+            compiled={compiled.data}
+            currentRef={currentRef}
+            graph={graph}
+            process={process}
+            drawing={drawing}
+            disabled={view.isPlaceholderData || view.error !== null || compiled.error !== null}
+          />
+        }
+      />
+      <ChangeOverlayProblem overlay={overlay} currentRef={currentRef} />
+      <StateMessage
+        loading={compiled.isPending}
+        error={compiled.error}
+        step="model"
+        currentRef={currentRef}
+      />
+      {compiled.data !== undefined && process === undefined && (
+        <div className="rounded-xl border border-border bg-surface">
+          <PanelMessage>{t("explore.state.notFound")}</PanelMessage>
+        </div>
+      )}
+      {compiled.data !== undefined && process !== undefined && (
+        <>
+          <StateMessage loading={view.isPending} error={view.error} step="view" />
+          {graph?.journey !== undefined && (
+            <Journey
+              compiled={compiled.data}
+              graph={graph}
+              journey={graph.journey}
+              process={process}
+              currentRef={currentRef}
+              overlay={overlay}
+              onDrawing={setDrawing}
+              {...(props.system === undefined ? {} : { system: props.system })}
+            />
+          )}
+        </>
+      )}
+    </>
+  );
+}
+
+function JourneyHeader(props: {
+  readonly compiled: Compiled | undefined;
+  readonly currentRef: string;
+  readonly processKey: ProcessKey;
+  readonly technical: boolean;
+  /** "Änderungen zeigen", on a compared ref. */
+  readonly toggle?: ReactNode;
+  readonly exportMenu: ReactNode;
+}) {
+  const { t } = useTranslation();
+  const pt = usePlainT();
+  const session = useSession();
+  const proposal = useProposalAuthor(session.data, props.currentRef);
+  const element =
+    props.compiled === undefined ? undefined : findElement(props.compiled.model, props.processKey);
+  const process = element?.kind === "process" ? element : undefined;
+  const { audience } = useAudience();
+  // The entries (ProcessEntry design), for those who may edit the process here (on a proposal ref,
+  // a keyuser only on their own, never on an interview proposal: `journeyEditAccess`) and not in
+  // Management mode: "BPMN bearbeiten" with BPMN, "Diagramm anlegen" without BPMN and
+  // steps (the editor starts from the template), and with DSL steps "Diagramm erzeugen" opens an
+  // explicit preview in that same editor.
+  const entry = process === undefined ? undefined : diagramEntry(process);
+  const editable =
+    showsEditEntries(audience) &&
+    process !== undefined &&
+    props.compiled !== undefined &&
+    journeyEditAccess({
+      session: session.data,
+      ref: props.currentRef,
+      process,
+      model: props.compiled.model,
+      proposal,
+    }).writable;
+  const summary =
+    props.compiled !== undefined && process !== undefined
+      ? processSummary(props.compiled.model, props.compiled.diagnostics, props.compiled, process)
+      : undefined;
+  const eyebrow = (
+    <>
+      <Link
+        to="/r/$ref/process"
+        params={{ ref: props.currentRef }}
+        className="text-text-muted no-underline hover:text-text hover:underline"
+      >
+        {t("nav.processes")}
+      </Link>
+      {process !== undefined &&
+        props.compiled !== undefined &&
+        ` · ${nameOf(props.compiled.model, process.department)}`}
+    </>
+  );
+  return (
+    <PageHeader
+      eyebrow={eyebrow}
+      documentTitle={process?.name ?? t("shell.pages.processJourney")}
+      title={
+        <>
+          {process?.name ?? t("shell.pages.processJourney")}
+          {props.technical && (
+            <span className="ml-2 font-mono font-normal text-[15px] text-text-muted tracking-normal">
+              <span className="sr-only">{" · "}</span>
+              {props.processKey}
+            </span>
+          )}
+        </>
+      }
+      subtitle={
+        summary === undefined ? undefined : (
+          <span className="mt-1 flex flex-wrap gap-2">
+            {summary.process.category !== undefined && (
+              <Chip tone="accent">
+                {enumLabel(pt, "processCategory", summary.process.category)}
+              </Chip>
+            )}
+            <Chip>
+              {t(
+                summary.process.bpmnFile === undefined
+                  ? "explore.journey.noBpmn"
+                  : "explore.journey.bpmn",
+              )}
+            </Chip>
+            {summary.coverage !== undefined && <CoverageChip coverage={summary.coverage} />}
+            {summary.medienbrueche > 0 && (
+              <Chip tone="warning">
+                {t("explore.journey.medienbrueche", { count: summary.medienbrueche })}
+              </Chip>
+            )}
+          </span>
+        )
+      }
+      actions={
+        <>
+          {props.exportMenu}
+          {props.toggle}
+          {editable && (
+            <Button asChild>
+              <Link
+                to="/r/$ref/process/$id/edit"
+                params={{ ref: props.currentRef, id: dslPath(props.processKey) }}
+                className="font-semibold"
+              >
+                {t(
+                  entry === "create"
+                    ? "processEdit.entry.create"
+                    : entry === "generator"
+                      ? "processEdit.entry.generator"
+                      : "processEdit.entry.edit",
+                )}
+              </Link>
+            </Button>
+          )}
+        </>
+      }
+    />
+  );
+}
+
+/** The step to show first: the first with a finding, else the first. */
+function initialStep(journey: ViewJourney): number | undefined {
+  return (journey.steps.find((step) => step.severity !== undefined) ?? journey.steps[0])?.number;
+}
+
+/** "Verknüpfung bearbeiten" in the step details for the session at `ref` (`stepLinkEntry`). */
+function useStepLinkEntry(ref: string, process: Process): StepLinkEntry | undefined {
+  const session = useSession();
+  const proposal = useProposalAuthor(session.data, ref);
+  const { audience } = useAudience();
+  return stepLinkEntry({
+    session: session.data,
+    ref,
+    audience,
+    process,
+    proposalAuthor: proposal.author,
+    interviewProposal: proposal.interview,
+  });
+}
+
+/** What the Flow pane shows of the comparison: change marks, a neutral note, or neither. */
+interface FlowMarks {
+  readonly changes?: BpmnViewChanges;
+  readonly details?: ProcessChanges;
+  readonly note?: FlowNoteReason;
+}
+
+const NO_MARKS: FlowMarks = {};
+
+/**
+ * The Flow pane's marks while "Änderungen zeigen" is on: the ProcessReview markers of
+ * `flowComparison`, against the comparison's immutable head (`CompareResponse.head.commit`, the
+ * commit shown) and `from`; while the ref shown moved on, or the drawings load, none. A drawing
+ * that could not be read or parsed shows the `unavailable` note, never invented marks.
+ */
+function useFlowMarks(
+  overlay: ReturnType<typeof useChangeOverlay>,
+  compiled: Compiled,
+  process: Process,
+  currentRef: string,
+): FlowMarks {
+  const answer = overlay.showChanges ? overlay.query.data : undefined;
+  const current = answer !== undefined && answer.head.commit === compiled.commit;
+  const flow = useMemo(
+    () =>
+      current && answer !== undefined
+        ? flowComparison(answer, process, compiled.model, currentRef)
+        : undefined,
+    [current, answer, process, compiled.model, currentRef],
+  );
+  const entry = flow?.kind === "marks" ? flow.entry : undefined;
+  const drawn = useProcessChanges(entry, compiled.commit, answer?.from ?? null);
+  const against = overlay.comparison === undefined ? "" : refDisplayName(overlay.comparison.base);
+  const elements = drawn.changes?.elements;
+  const changes = useMemo(
+    (): BpmnViewChanges | undefined => (elements === undefined ? undefined : { elements, against }),
+    [elements, against],
+  );
+  if (flow === undefined || flow.kind === "unchanged") return NO_MARKS;
+  if (flow.kind === "note") return { note: flow.reason };
+  if (drawn.failed) return { note: "unavailable" };
+  if (drawn.changes === undefined || changes === undefined) return NO_MARKS;
+  return { changes, details: drawn.changes };
+}
+
+/** The Flow pane's neutral note: why it shows no change marks. */
+function FlowNote(props: { readonly reason: FlowNoteReason }) {
+  const { t } = useTranslation();
+  return (
+    <p
+      role="status"
+      data-flow-note={props.reason}
+      className="m-0 border-border border-b px-[18px] py-2.5 text-[13px] text-text-3 leading-[19px]"
+    >
+      {t(`explore.journey.flowChanges.${props.reason}`)}
+    </p>
+  );
+}
+
+function Journey(props: {
+  readonly compiled: Compiled;
+  readonly graph: ViewGraph;
+  readonly journey: ViewJourney;
+  readonly process: Process;
+  readonly currentRef: string;
+  /** The comparison of "Änderungen zeigen", for the Flow pane's marks. */
+  readonly overlay: ReturnType<typeof useChangeOverlay>;
+  /** The steps on this system open highlighted (`?system=`). */
+  readonly system?: JourneySystem;
+  readonly onDrawing: (drawing: JourneyDrawing | undefined) => void;
+}) {
+  const { compiled, graph, journey, currentRef, onDrawing } = props;
+  const { t } = useTranslation();
+  const pt = usePlainT();
+  const { audience } = useAudience();
+  const technical = audience === "expert";
+  const xml = useWorkspaceFile(compiled.commit, journey.bpmnFile);
+  // The Flow pane follows the drawing's lanes (`useBpmnPane`): 400 px at least, as it was.
+  const pane = useBpmnPane(xml.data, { min: FLOW_PANE_MIN, chrome: FLOW_PANE_CHROME });
+  const { locale } = useLocale();
+  const [exportHandle, setExportHandle] = useState<BpmnViewHandle | null>(null);
+  useEffect(() => {
+    onDrawing(
+      exportHandle === null ? undefined : { compiled, graph, locale, handle: exportHandle },
+    );
+    return () => onDrawing(undefined);
+  }, [compiled, graph, locale, exportHandle, onDrawing]);
+  const session = useSession();
+  const entry = useStepLinkEntry(currentRef, props.process);
+  const marks = useFlowMarks(props.overlay, compiled, props.process, currentRef);
+  const markLabels = useMemo(
+    () => diagnosticLabels(compiled.model, audience, props.overlay.query.data),
+    [compiled.model, audience, props.overlay.query.data],
+  );
+
+  const [chosenStep, setChosenStep] = useState<number | undefined>(undefined);
+  // The step whose form is open, and the last submit's status line (step id, what it wrote).
+  const [editing, setEditing] = useState<string | undefined>(undefined);
+  const [sent, setSent] = useState<
+    { readonly step: string; readonly submitted: EditSubmitted } | undefined
+  >(undefined);
+  // Focus goes back to "Verknüpfung bearbeiten" when the form closes.
+  const [returnFocus, setReturnFocus] = useState(false);
+  // The step-link form with input asks "Änderungen verwerfen?" before another step shows.
+  const { oneForm, dialog } = useOneFormHost();
+  const [canvasItem, setCanvasItem] = useState<string | null>(null);
+  const [hoveredTask, setHoveredTask] = useState<string | null>(null);
+  // The steps a matrix cell stands for, until a step or an item of the pane is chosen.
+  const systemSteps = useMemo(
+    () => (props.system === undefined ? NO_STEPS : stepsOnSystem(journey, props.system)),
+    [journey, props.system],
+  );
+  const preset = chosenStep === undefined && canvasItem === null ? systemSteps : NO_STEPS;
+  const stepNumber = chosenStep ?? systemSteps[0] ?? initialStep(journey);
+  const step = journey.steps.find((candidate) => candidate.number === stepNumber);
+  // Another step closes the form, silently or after "Verwerfen"; the step shown keeps it open.
+  const showStep = (number: number, then?: () => void) => {
+    if (number === stepNumber) {
+      // Choosing the step shown ends the matrix cell's highlight of the other steps.
+      if (chosenStep === undefined && systemSteps.length > 0) setChosenStep(number);
+      then?.();
+      return;
+    }
+    oneForm.claim(STEP_CHOICE, () => {
+      setChosenStep(number);
+      setEditing(undefined);
+      then?.();
+    });
+  };
+  const setStep = (number: number) => showStep(number);
+  const stepLinkForm = useMemo(
+    () => ({
+      id: STEP_LINK_FORM,
+      label: t("edit.forms.stepLinks.label"),
+      close: () => setEditing(undefined),
+    }),
+    [t],
+  );
+
+  const tasks = useMemo(
+    () => bpmnTasks(journey, compiled.diagnostics, pt, technical),
+    [journey, compiled.diagnostics, pt, technical],
+  );
+  const hovered = hoveredTask === null ? undefined : stepById(journey, hoveredTask);
+  // A matrix cell selects its system in the journey pane (a system with modules: its own card).
+  const presetNode =
+    preset.length === 0 || props.system === undefined || props.system === NO_SYSTEM
+      ? null
+      : drawnItem(graph, props.system);
+  const selection = hovered?.node ?? canvasItem ?? presetNode ?? step?.node ?? null;
+  const highlightedSteps = useMemo(
+    () =>
+      canvasItem !== null
+        ? stepsOfItem(graph, canvasItem)
+        : preset.length > 0
+          ? preset
+          : step
+            ? [step.number]
+            : [],
+    [canvasItem, graph, preset, step],
+  );
+  const highlighted = useMemo(
+    () => journey.steps.filter((s) => highlightedSteps.includes(s.number)).map((s) => s.id),
+    [journey, highlightedSteps],
+  );
+
+  const selectTask = (id: string) => {
+    const found = stepById(journey, id);
+    if (found === undefined) return;
+    showStep(found.number, () => setCanvasItem(null));
+  };
+  // A ghost of the change overlay is only in the base: it selects nothing.
+  const selectItem = (chosen: string | null) => {
+    const id = chosen !== null && isGhost(graph, chosen) ? null : chosen;
+    const first = id === null ? undefined : stepsOfItem(graph, id)[0];
+    if (first === undefined) setCanvasItem(id);
+    else showStep(first, () => setCanvasItem(id));
+  };
+
+  return (
+    <OneFormProvider value={oneForm}>
+      <Panel
+        aria-label={t("explore.journey.flow")}
+        title={t("explore.journey.flow")}
+        hint={t(
+          journey.bpmnFile === undefined
+            ? "explore.journey.flowHintSteps"
+            : "explore.journey.flowHint",
+        )}
+        actions={
+          marks.details === undefined ? undefined : <ProcessChangeCounts changes={marks.details} />
+        }
+      >
+        {marks.note !== undefined && <FlowNote reason={marks.note} />}
+        {journey.bpmnFile === undefined ? (
+          <StepList
+            journey={journey}
+            selected={stepNumber}
+            highlighted={highlightedSteps}
+            onSelect={setStep}
+            technical={technical}
+          />
+        ) : xml.data !== undefined ? (
+          // Marked, the diagram keeps its height and the removed tasks and the legend's change line
+          // grow the pane; unmarked the pane follows the drawing (at least 400px).
+          <div
+            ref={pane.ref}
+            className="p-2"
+            {...(marks.changes === undefined ? { style: { height: pane.height } } : {})}
+          >
+            <BpmnView
+              ref={setExportHandle}
+              xml={xml.data}
+              controls
+              minFitZoom={0.8}
+              tasks={tasks}
+              {...(marks.changes === undefined || marks.details === undefined
+                ? {}
+                : {
+                    changes: marks.changes,
+                    details: <ProcessChangeLines changes={marks.details} labels={markLabels} />,
+                    diagramClassName: FLOW_DIAGRAM_HEIGHT,
+                  })}
+              highlighted={highlighted}
+              scrollToHighlighted
+              onTaskHover={setHoveredTask}
+              onTaskSelect={selectTask}
+              label={t("explore.journey.bpmnLabel", {
+                name: nameOf(compiled.model, journey.process),
+              })}
+            />
+          </div>
+        ) : (
+          <StateMessage
+            loading={xml.isPending}
+            error={xml.error}
+            step="model"
+            currentRef={currentRef}
+          />
+        )}
+      </Panel>
+      {step !== undefined &&
+        (entry?.kind === "form" && editing === step.id ? (
+          <StepLinkEdit
+            key={step.id}
+            compiled={compiled}
+            process={props.process}
+            step={step}
+            currentRef={currentRef}
+            modes={entry.modes}
+            role={session.data?.role}
+            onCancel={() => {
+              setEditing(undefined);
+              setReturnFocus(true);
+            }}
+            onSubmitted={(submitted) => {
+              setSent({ step: step.id, submitted });
+              setEditing(undefined);
+              setReturnFocus(false);
+            }}
+            openForm={stepLinkForm}
+          />
+        ) : (
+          <StepDetails
+            step={step}
+            journey={journey}
+            compiled={compiled}
+            technical={technical}
+            t={pt}
+            edit={
+              entry === undefined ? undefined : (
+                <StepLinkButton
+                  entry={entry}
+                  step={step}
+                  journey={journey}
+                  currentRef={currentRef}
+                  focus={returnFocus}
+                  onEdit={() => {
+                    setSent(undefined);
+                    setReturnFocus(false);
+                    setEditing(step.id);
+                  }}
+                />
+              )
+            }
+            sent={
+              sent?.step === step.id ? (
+                <SectionSentLine
+                  submitted={sent.submitted}
+                  currentRef={currentRef}
+                  note={t("edit.forms.stepLinks.sentHint", { ref: currentRef })}
+                />
+              ) : undefined
+            }
+          />
+        ))}
+      <DiagramPanel
+        graph={graph}
+        title={t("explore.journey.path")}
+        hint={t("explore.journey.pathHint")}
+        label={t("explore.journey.path")}
+        selection={selection}
+        onSelect={selectItem}
+        className="flex-none"
+        minHeight={240}
+      />
+      {dialog}
+    </OneFormProvider>
+  );
+}
+
+const NO_STEPS: readonly number[] = [];
+
+/** The marked Flow diagram's height: the unmarked 400px pane less its padding and legend. */
+const FLOW_DIAGRAM_HEIGHT = "basis-[352px]";
+
+/** The Flow pane's least height (its height before it followed the drawing), in px. */
+const FLOW_PANE_MIN = 400;
+
+/** The Flow pane's padding (`p-2`) and the BPMN legend row below the drawing, in px. */
+const FLOW_PANE_CHROME = 48;
+
+/** The journey's open forms (`one-form.tsx`): the step-link form, and choosing a step. */
+const STEP_LINK_FORM = "stepLink";
+const STEP_CHOICE = "step";
+
+/**
+ * The steps in order, for processes without BPMN (docs/product/views.md: auto-generated list).
+ * The highlighted steps (those of the system or interface chosen in the journey pane, or of a
+ * matrix cell) take the 2px accent border of the selected one, as the BPMN pane marks them.
+ */
+function StepList(props: {
+  readonly journey: ViewJourney;
+  readonly selected: number | undefined;
+  readonly highlighted: readonly number[];
+  readonly onSelect: (step: number) => void;
+  readonly technical: boolean;
+}) {
+  const { t } = useTranslation();
+  return (
+    <ol className="m-0 flex list-none flex-col gap-2 p-4">
+      {props.journey.steps.map((step) => (
+        <li key={step.number}>
+          <button
+            type="button"
+            aria-pressed={step.number === props.selected}
+            aria-current={props.highlighted.includes(step.number) ? "true" : undefined}
+            onClick={() => props.onSelect(step.number)}
+            className={cn(
+              "flex w-full cursor-pointer items-center gap-3 rounded-lg border bg-surface px-3 py-2.5 text-left text-sm",
+              step.number === props.selected || props.highlighted.includes(step.number)
+                ? "border-2 border-accent"
+                : step.severity === "warning" || step.severity === "error"
+                  ? "border-[1.5px] border-warning-line"
+                  : "border-border-control",
+            )}
+          >
+            <span className="font-semibold text-text-muted">{step.number}</span>
+            <span className="min-w-0 flex-1">
+              <b>{step.name ?? step.id}</b>
+              {step.element !== undefined && (
+                <span className="text-text-3 text-xs">
+                  {" · "}
+                  {refLabel(props.journey.refs, step.element, props.technical)}
+                </span>
+              )}
+            </span>
+            {step.severity !== undefined && (
+              <span className="sr-only">{t(`diagnostics.severity.${step.severity}`)}</span>
+            )}
+          </button>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/**
+ * "Verknüpfung bearbeiten" (ProcessEntry design): for a BPMN task a link to the process editor with
+ * the task selected (`?task=`), for a step of a process without BPMN the button that opens the
+ * step-link form. `focus`: it takes the focus when it appears (the form closed).
+ */
+function StepLinkButton(props: {
+  readonly entry: StepLinkEntry;
+  readonly step: ViewJourneyStep;
+  readonly journey: ViewJourney;
+  readonly currentRef: string;
+  readonly focus: boolean;
+  readonly onEdit: () => void;
+}) {
+  const { t } = useTranslation();
+  const button = useRef<HTMLButtonElement>(null);
+  const { focus } = props;
+  useEffect(() => {
+    if (focus) button.current?.focus();
+  }, [focus]);
+  if (props.entry.kind === "editor") {
+    return (
+      <Button asChild className="min-h-9">
+        <Link
+          to="/r/$ref/process/$id/edit"
+          params={{ ref: props.currentRef, id: dslPath(props.journey.process) }}
+          search={{ task: props.step.id }}
+          className="no-underline"
+        >
+          {t("edit.forms.stepLinks.edit")}
+        </Link>
+      </Button>
+    );
+  }
+  return (
+    <Button ref={button} className="min-h-9" onClick={props.onEdit}>
+      {t("edit.forms.stepLinks.edit")}
+    </Button>
+  );
+}
+
+/**
+ * "Schritt n": system, role, reads, writes, via; the step's findings as cards beside it. `edit` is
+ * "Verknüpfung bearbeiten" beside the heading, `sent` the status line of the last submit.
+ */
+function StepDetails(props: {
+  readonly step: ViewJourneyStep;
+  readonly journey: ViewJourney;
+  readonly compiled: Compiled;
+  readonly technical: boolean;
+  readonly t: Translate;
+  readonly edit?: ReactNode;
+  readonly sent?: ReactNode;
+}) {
+  const { step, journey, technical, t } = props;
+  const { locale } = useLocale();
+  const { audience } = useAudience();
+  const labels = diagnosticLabels(props.compiled.model, audience);
+  const label = (key: string) => refLabel(journey.refs, key, technical);
+  const list = (keys: readonly string[]) => (keys.length === 0 ? "–" : keys.map(label).join(", "));
+  const findings: Diagnostic[] = stepFindings(props.compiled.diagnostics, journey.process, step.id);
+  const heading = (
+    <>
+      <Label>{t("explore.journey.step.number", { number: step.number })}</Label>
+      <h2 className="font-semibold text-lg">
+        {step.name ?? step.id}
+        {technical && (
+          <span className="ml-2 font-mono font-normal text-text-muted text-xs">{step.id}</span>
+        )}
+      </h2>
+    </>
+  );
+  const rows: [string, string, boolean][] = [
+    [
+      t("explore.journey.step.system"),
+      step.element === undefined ? "–" : label(step.element),
+      true,
+    ],
+    [
+      t("explore.journey.step.role"),
+      step.performer === undefined ? "–" : label(step.performer),
+      false,
+    ],
+    [t("explore.journey.step.reads"), list(step.reads), false],
+    [t("explore.journey.step.writes"), list(step.writes), false],
+    [t("explore.journey.step.via"), list(step.via), false],
+  ];
+  return (
+    <section
+      aria-label={t("explore.journey.step.label")}
+      className="flex flex-wrap items-start gap-x-8 gap-y-4 rounded-xl border border-border bg-surface px-5 py-[18px]"
+    >
+      <div className="flex min-w-0 flex-[1_1_360px] flex-col gap-3">
+        {props.edit === undefined ? (
+          heading
+        ) : (
+          <div className="flex flex-wrap items-start gap-3">
+            <div className="flex min-w-0 flex-[1_1_160px] flex-col gap-3">{heading}</div>
+            {props.edit}
+          </div>
+        )}
+        {props.sent}
+        <dl className="m-0 grid grid-cols-[96px_minmax(0,1fr)] gap-x-3 gap-y-2 text-[13px]">
+          {rows.map(([name, value, strong]) => (
+            <div key={name} className="contents">
+              <dt className="text-text-muted">{name}</dt>
+              <dd className={cn("m-0", strong && "font-semibold")}>{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+      <div className="flex min-w-0 flex-[1_1_360px] flex-col gap-3">
+        {findings.map((diagnostic, index) => (
+          <div
+            // biome-ignore lint/suspicious/noArrayIndexKey: findings have no id; the order is stable
+            key={index}
+            data-code={diagnostic.code}
+            className={cn(
+              "rounded-lg border p-3 text-[13px] leading-[19px]",
+              FINDING_CARD[diagnostic.severity],
+            )}
+          >
+            <b className={SEVERITY_TEXT[diagnostic.severity]}>{findingChipLabel(t, diagnostic)}</b>
+            {technical && (
+              <span className="ml-2 font-mono text-text-muted text-xs">{diagnostic.code}</span>
+            )}
+            <br />
+            {diagnosticMessage(locale, diagnostic, labels)}
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}

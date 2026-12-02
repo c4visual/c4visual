@@ -1,0 +1,108 @@
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import type { McpContext } from "./context";
+import { commentOnProposalTool } from "./tools/comment-on-proposal";
+import { compareRefsTool } from "./tools/compare-refs";
+import { explainMeasureTool } from "./tools/explain-measure";
+import { findSourceTool } from "./tools/find-source";
+import { getCapabilityCoverageTool } from "./tools/get-capability-coverage";
+import { getContextPackTool } from "./tools/get-context-pack";
+import { getDataObjectTool } from "./tools/get-data-object";
+import { getElementTool } from "./tools/get-element";
+import { getFactTool } from "./tools/get-fact";
+import { getFileTool } from "./tools/get-file";
+import { getJoinPathTool } from "./tools/get-join-path";
+import { getMasterDataLineageTool } from "./tools/get-masterdata-lineage";
+import { getProcessJourneyTool } from "./tools/get-process-journey";
+import { getProposalTool } from "./tools/get-proposal";
+import { listDiagnosticsTool } from "./tools/list-diagnostics";
+import { listFilesTool } from "./tools/list-files";
+import { listProposalsTool } from "./tools/list-proposals";
+import { listRefsTool } from "./tools/list-refs";
+import { proposeChangeTool } from "./tools/propose-change";
+import { searchElementsTool } from "./tools/search-elements";
+import type { RegistrableTool } from "./tools/tool";
+import { validateDslTool } from "./tools/validate-dsl";
+
+/** The read tools, in `READ_TOOL_NAMES` order. */
+const READ_TOOLS: readonly RegistrableTool[] = [
+  listRefsTool,
+  searchElementsTool,
+  getElementTool,
+  listDiagnosticsTool,
+  getProcessJourneyTool,
+  getMasterDataLineageTool,
+  getCapabilityCoverageTool,
+  validateDslTool,
+  listFilesTool,
+  getFileTool,
+  explainMeasureTool,
+  getDataObjectTool,
+  getFactTool,
+  getContextPackTool,
+  getJoinPathTool,
+  findSourceTool,
+];
+
+/**
+ * The proposal read tools, in `PROPOSAL_TOOL_NAMES` order: registered only for a host with
+ * `listProposals` and `getProposal`.
+ */
+const PROPOSAL_TOOLS: readonly RegistrableTool[] = [listProposalsTool, getProposalTool];
+
+/** The comparison read tools, in `COMPARE_TOOL_NAMES` order: only for a host with `compareRefs`. */
+const COMPARE_TOOLS: readonly RegistrableTool[] = [compareRefsTool];
+
+/**
+ * The write tools, in `WRITE_TOOL_NAMES` order, each with the host method it needs: registered
+ * only for a host that implements it.
+ */
+const WRITE_TOOLS: ReadonlyArray<readonly [RegistrableTool, (ctx: McpContext) => boolean]> = [
+  [proposeChangeTool, (ctx) => typeof ctx.propose === "function"],
+  [commentOnProposalTool, (ctx) => typeof ctx.commentOnProposal === "function"],
+];
+
+/** What the server tells clients during `initialize`, for their system prompt. Keep it stable. */
+export const SERVER_INSTRUCTIONS = [
+  "C4visual holds the company architecture of a manufacturing company: organization (company, sites, departments, roles), the IT and OT landscape (systems with modules, interfaces, shop-floor assets), Stammdaten (master data with attribute groups and exactly one leading system each), transaction data, business capabilities and processes (with BPMN), and the business data model: KPIs (Kennzahlen) and reports of the departments, and the fields of Stammdaten and transaction data.",
+  "Every element has a stable key '<namespace>:<path>' with the namespaces org, element (systems, modules, actors, OT), data, interface, capability, process, role, measure (KPIs), report, field and schema (physical schemas with their tables and columns), e.g. element:erp.vertrieb (module vertrieb of the ERP), data:material.dispo, role:vertrieb.innendienst, measure:nettoumsatz, field:kunde.branche (field branche of data:kunde), schema:erp_dbo.rechnungsposition.nettowert (column nettowert of table rechnungsposition). Answers contain keys for follow-up calls plus a `names` map from key to display name; show users the names.",
+  "Start with search_elements to find keys, then get_element, get_process_journey, get_masterdata_lineage or get_capability_coverage; list_diagnostics lists the gaps the model check found (Medienbruch = data re-typed by hand between systems, missing interfaces, shadow IT, OT bypassing the MES). Everything reads the default ref unless you pass `ref` (list_refs).",
+  "For reports and data questions, explain_measure gives a KPI's agreed definition, how it is computed (fact, time, breakdowns, filter or formula) and where its number comes from; get_data_object gives an object's fields with their meaning and codes, its leading systems and consumers; get_fact gives a fact's grain, dimensions and KPIs; get_context_pack gives all of it at once as the AI context pack (Markdown or JSON, the whole pack or one chunk). They return declared meaning only, never data records. For SQL against the company's databases, get_join_path gives a fact's physical joins per role and system (the 'ON …' fragment in the schema's dialect, or the column pairs without one; a join the files do not determine is marked, never guess it) and find_source where a field is stored in the source systems and the data warehouse, with the lineage between them; explain_measure, get_fact and get_data_object name those tables and columns too.",
+  "Answers are compact JSON: absent lists are empty and absent flags are false. Diagnostic and error messages are already in the user's language. Errors come as {error:{code,message,candidates?,diagnostics?}}; branch on code, which never changes with the language.",
+  "Nothing here changes the model directly. To draft a change, read the exact text of a workspace file with get_file (paths from list_files or get_element's source.file), edit only what has to change and check the edited files with validate_dsl, which saves nothing. Where the server lists propose_change, it submits the change as a proposal that an Expert reviews and merges; it is never applied to main or a scenario directly. Pass it the `commit` get_file answered as `base`, so a file someone changed since you read it is refused (ref_changed) instead of overwritten.",
+  "Where the server lists compare_refs, it shows what a scenario, proposal or snapshot changes against another ref (`base`, the default ref unless you pass one): the elements added, removed and changed, field by field, the value scales that differ, and the findings that brings or resolves; mode fork (the default) counts only the head's changes since the branch point, mode direct compares the two as they are.",
+  "Where the server lists list_proposals and get_proposal, follow up on proposals: list_proposals (mine, changesRequested) finds yours, get_proposal shows the reviewers' comments (a 'Rückfrage' asks you for changes) and the files the proposal changes, and propose_change with `proposal` answers them with a commit on that proposal instead of opening a new one; where the server lists comment_on_proposal, it answers them in words.",
+].join("\n\n");
+
+export interface McpServerOptions {
+  /** `serverInfo.name` (default `c4visual`). */
+  readonly name?: string;
+  /** `serverInfo.version` (default `0.0.0`); hosts pass their release. */
+  readonly version?: string;
+}
+
+/**
+ * An MCP server with the read tools of ADR-0013, bound to `ctx`, plus the proposal read tools
+ * (`list_proposals`, `get_proposal`) when `ctx` implements `listProposals` and `getProposal`,
+ * `compare_refs` when it implements `compareRefs`, and the write tools when `ctx`
+ * implements their write: `propose_change` for `propose`, `comment_on_proposal` for
+ * `commentOnProposal`. Transport-agnostic: the host
+ * connects it (`await server.connect(transport)`), e.g. to a Streamable HTTP transport in
+ * `apps/server` or stdio in `apps/cli`. Create one per `ctx`, i.e. per caller.
+ */
+export function createMcpServer(ctx: McpContext, options: McpServerOptions = {}): McpServer {
+  const server = new McpServer(
+    { name: options.name ?? "c4visual", version: options.version ?? "0.0.0" },
+    { instructions: SERVER_INSTRUCTIONS },
+  );
+  for (const tool of READ_TOOLS) tool.register(server, ctx);
+  if (typeof ctx.listProposals === "function" && typeof ctx.getProposal === "function") {
+    for (const tool of PROPOSAL_TOOLS) tool.register(server, ctx);
+  }
+  if (typeof ctx.compareRefs === "function") {
+    for (const tool of COMPARE_TOOLS) tool.register(server, ctx);
+  }
+  for (const [tool, hosted] of WRITE_TOOLS) {
+    if (hosted(ctx)) tool.register(server, ctx);
+  }
+  return server;
+}

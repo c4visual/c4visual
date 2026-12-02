@@ -1,0 +1,36 @@
+{
+  "name": "@c4visual/cli",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "The c4visual command line: validate, build, init and serve MCP (stdio) for a local workspace folder or a git ref; diff two refs; import a spreadsheet into a folder.",
+  "bin": {
+    "c4visual": "./dist/c4visual.mjs"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "build": "vite build",
+    "typecheck": "tsc --noEmit -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@c4visual/api-contract": "workspace:*",
+    "@c4visual/context-pack": "workspace:*",
+    "@c4visual/diagnostic-text": "workspace:*",
+    "@c4visual/engine": "workspace:*",
+    "@c4visual/i18n": "workspace:*",
+    "@c4visual/import": "workspace:*",
+    "@c4visual/mcp": "workspace:*",
+    "@c4visual/model": "workspace:*",
+    "@c4visual/views": "workspace:*",
+    "@c4visual/workspace": "workspace:*",
+    "@modelcontextprotocol/sdk": "^1.32.2"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "vite": "^8.4.0"
+  }
+}

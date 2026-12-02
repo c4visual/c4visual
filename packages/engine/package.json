@@ -1,0 +1,24 @@
+{
+  "name": "@c4visual/engine",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "Pure compile pipeline: FileSet -> company model + diagnostics. Runs in browser workers, server, CLI and VS Code.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./classify": "./src/classify.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p . && tsc --noEmit -p test",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@c4visual/bpmn": "workspace:*",
+    "@c4visual/dsl": "workspace:*",
+    "@c4visual/model": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2"
+  }
+}
