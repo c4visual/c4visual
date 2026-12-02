@@ -186,9 +186,7 @@ export function fieldHolderDepartments(model: CompanyModel, holder: string): str
     case "attributeGroup":
       return departmentIds(element.maintainedBy);
     case "masterData":
-      return holderIndex(model).grouped.has(element.key)
-        ? []
-        : departmentIds(element.maintainedBy);
+      return holderIndex(model).grouped.has(element.key) ? [] : departmentIds(element.maintainedBy);
     case "transactionData":
       return writingDepartments(model, element.key);
     default:
