@@ -403,7 +403,12 @@ byte-identical.
     `from`, a path's start, a column's `maps`) it gets the reference text of the target's field
     (`from liste.lieferant` → `from bestellung.lieferant`, never the bare id, which would name a
     namesake object or nothing); a field that only moves into the target is not declared there
-    yet, so such a reference to it is `part_references`. Inside a moved field `references` to the
+    yet, so such a reference to it is `part_references`. An id looked up through a record's
+    headers (a hop, a `unit`; `recordFields`) must reach the same field after the map, where the
+    target takes the local's place in every header chain with its own headers behind it and gets
+    the moving fields (`switchedField`): one that would reach another field (the target's header's
+    namesake: an order date turning into the archive date, with no finding) refuses the map with
+    `shadowed_reference` (`element` = the field it names now, by its key after the map). Inside a moved field `references` to the
     local becomes the target, other references are written from the target holder, one to
     another department-scoped element is `depends_on_local`. `renamedKeys` holds every carried
     field (`field:<department>.<local>.<id>` → `field:<target>.<id>`). `promoteLocal` moves the

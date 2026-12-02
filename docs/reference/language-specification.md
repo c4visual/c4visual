@@ -1544,7 +1544,8 @@ several writers; new drafts carry none, because these cases are exact.
    `field:kunde.nr`). The map is refused if a part of the local (a module, container, component,
    attribute group, or a field the map does not carry) is referenced from outside it, also by a reference of the wrong kind, if a
    field that only moves into the target is named by its object's path (it is not declared there
-   before the map), if a
+   before the map), if a field id that a hop or a `unit` looks up through the headers would then
+   name another field (the target's header has a field of that id), if a
    department-local id hides the catalog
    element at a reference (for a reference of the wrong kind: if an element its position accepts
    has the catalog element's path), or if the local is declared more than once (C4V-ID-001). Whether the catalog element fits every position (C4V-REF-002) is left
