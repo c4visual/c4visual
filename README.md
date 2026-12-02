@@ -5,11 +5,9 @@
   </picture>
 </h1>
 
-<!-- at publish: the badges the maintainer picks (they work once the repository is public), for example:
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Latest release](https://img.shields.io/github/v/release/c4visual/c4visual)](https://github.com/c4visual/c4visual/releases/latest)
 [![CI](https://github.com/c4visual/c4visual/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/c4visual/c4visual/actions/workflows/ci.yml)
--->
 
 **One living map of your company's systems, processes and master data, from the ERP down to the
 shop floor, kept current by the departments themselves.**
@@ -137,14 +135,10 @@ Inspired by, not affiliated with, the C4 model by Simon Brown.
 
 ## Status
 
-> **Status:** pre-release. There is no release yet: every build is version `0.0.0`, and the
-> [changelog](CHANGELOG.md) collects the changes under "Unreleased". The `.c4v` language is
-> spec 1.0, the language of the first release, with a compatibility promise. The
+> **Status:** version 0.1.1, released 2026-12-02, the first release
+> ([releases](https://github.com/c4visual/c4visual/releases), [changelog](CHANGELOG.md)). The
+> `.c4v` language is at version 1.2 with a compatibility promise: minor versions only add. The
 > [roadmap](docs/product/roadmap.md) records what is built.
-
-<!-- at publish: replace the status line with the release, for example:
-> **Status:** version x.y.z, released YYYY-MM-DD ([changelog](CHANGELOG.md)). The `.c4v` language is spec 1.0 with a compatibility promise.
--->
 
 ## Maintenance
 

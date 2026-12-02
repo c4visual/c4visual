@@ -24,7 +24,9 @@ It adapts the C4 model idea ("one model, many views", inspired by Structurizr) b
 
 ## Status
 
-C4visual has no release tag yet; every build is version `0.0.0`. The language is at spec 1.2
+C4visual's current release is 0.1.1 (tag `v0.1.1`, 2026-12-02, the first release;
+[releases](https://github.com/c4visual/c4visual/releases), [CHANGELOG.md](CHANGELOG.md)); the
+root `package.json` carries the released version. The language is at spec 1.2
 ([ADR-0002](docs/adr/0002-own-dsl-with-langium.md), [ADR-0042](docs/adr/0042-physical-sources-and-dwh.md)):
 minor versions only add, and the reserved-word list stays at 57 words. The product covers the
 company landscape, process journeys, Stammdaten, capabilities, KPIs and reports, the business data
@@ -32,9 +34,9 @@ model, physical sources and the declared DWH; editing through the DSL editor, gu
 process editor, uploads, git and MCP, always on the one write path; change proposals with review;
 scenarios and snapshots; the optional interview assistant; the spreadsheet import; the CLI and
 the VS Code extension; the demo company. [docs/product/roadmap.md](docs/product/roadmap.md) says
-what it covers and lists ideas for later. Open before the first release: the release itself
-([docs/process/release.md](docs/process/release.md)), drizzle-kit 1.0, the IIS and AD FS checks
-on real hosts, and stronger ordered-scale tints for the capability heatmap.
+what it covers and lists ideas for later; [docs/process/release.md](docs/process/release.md) is
+the release runbook. Still open: drizzle-kit 1.0, the IIS and AD FS checks on real hosts, and
+stronger ordered-scale tints for the capability heatmap.
 
 ## Read before changing things
 
