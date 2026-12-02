@@ -148,6 +148,10 @@ function briefingServer(options: { readonly failWrite?: boolean } = {}) {
     routes,
     requests,
     failing,
+    /** Another admin saves meanwhile. */
+    saveElsewhere: (briefing: string, notes: InterviewBriefingVersion["departmentNotes"]) => {
+      add(briefing, notes, {});
+    },
     writes: () => requests.filter((item) => item.method !== "GET"),
   };
 }
@@ -363,6 +367,37 @@ describe("the project briefing on Administration · KI-Assistent", () => {
     await user.click(within(panel).getByRole("button", { name: "Erneut versuchen" }));
     await holds(() => screen.queryByText(/konnte nicht neu geladen werden/) === null);
     expect(briefingField().value).toBe(`${V3.briefing} Ergänzung`);
+  });
+
+  test("a reload after a failed one brings another admin's texts into untouched fields only", async () => {
+    const { user, server, queryClient } = await openPage();
+    const note = (name: string) =>
+      screen.getByRole("textbox", { name: `Hinweis für ${name}` }) as HTMLTextAreaElement;
+    await user.click(note("Vertrieb"));
+    await user.paste("Angebote im CRM");
+    server.failing.read = true;
+    await queryClient.refetchQueries({ queryKey: ["admin", "interviewBriefing"], exact: true });
+    await shown(() => screen.queryByText(/konnte nicht neu geladen werden/));
+    server.saveElsewhere("# Projekt Nordlicht\nFassung der Kollegin.", [
+      { department: "org:einkauf", note: "Neue Einkaufsnotiz" },
+    ]);
+    server.failing.read = false;
+    const panel = briefingField().closest("section") as HTMLElement;
+    await user.click(within(panel).getByRole("button", { name: "Erneut versuchen" }));
+    await holds(() => briefingField().value === "# Projekt Nordlicht\nFassung der Kollegin.");
+    expect(note("Einkauf").value).toBe("Neue Einkaufsnotiz");
+    // The admin's own note stays; the other admin's dropped note leaves the form.
+    expect(note("Vertrieb").value).toBe("Angebote im CRM");
+    expect(screen.queryByRole("textbox", { name: /nicht mehr im Hauptstand/ })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Briefing speichern" }));
+    await shown(() => screen.queryByText("Projektbriefing gespeichert."));
+    expect(server.writes().at(-1)?.body).toEqual({
+      briefing: "# Projekt Nordlicht\nFassung der Kollegin.",
+      departmentNotes: [
+        { department: "org:einkauf", note: "Neue Einkaufsnotiz" },
+        { department: "org:vertrieb", note: "Angebote im CRM" },
+      ],
+    });
   });
 
   test("each failed action shows only its own error", async () => {

@@ -23,7 +23,9 @@ the reader's language (`de/operate/ai-assistant#einrichten` and
 `#was-an-anthropic-gesendet-wird`, else the English page), as literals that
 `scripts/docs.test.mjs` checks. The table „Interviews nahe am Limit“ names each department as
 `main` does (`useMainDepartments`, `lookUpDepartment`), else by its id. Once loaded, the form
-stays: a failed background reload shows `reloadError` with „Erneut versuchen“ and keeps the draft. Usage shows actual UTC
+stays: a failed background reload shows `reloadError` with „Erneut versuchen“ and keeps the draft;
+when the saved settings change under the form (a reload, a retry, another admin's save),
+`rebaseSettingsDraft` gives untouched fields the new values and keeps the edited ones. Usage shows actual UTC
 month, consumed and reserved tokens, with unknown/pending charges and the billing limitation.
 The data notice renders only the fields in the server response and the named provider.
 

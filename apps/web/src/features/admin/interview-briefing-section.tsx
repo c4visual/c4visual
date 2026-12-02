@@ -27,6 +27,7 @@ import {
   briefingRequest,
   briefingUnchanged,
   readBriefingFile,
+  rebaseBriefingDraft,
 } from "./interview-briefing";
 import {
   type BriefingWrite,
@@ -98,6 +99,13 @@ function BriefingForm(props: {
   const { t, i18n } = useTranslation();
   const { data } = props;
   const [draft, setDraft] = useState<BriefingDraft>(() => briefingDraft(data.current));
+  // The saved version the draft starts from. When it changes (a reload, a retry after a failed
+  // one, another admin's save), the untouched texts follow, so a save never writes old ones back.
+  const [loaded, setLoaded] = useState(data.current);
+  if (loaded !== data.current) {
+    setLoaded(data.current);
+    setDraft((old) => rebaseBriefingDraft(old, loaded, data.current));
+  }
   const [errors, setErrors] = useState<BriefingErrors>({ notes: {} });
   const [done, setDone] = useState<Done>();
   const [fileError, setFileError] = useState<BriefingFileError>();

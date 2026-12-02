@@ -75,7 +75,15 @@ function server(initial = settings(), options: { failSave?: boolean } = {}) {
     }
     return undefined;
   };
-  return { auth, routes, requests };
+  return {
+    auth,
+    routes,
+    requests,
+    /** What another admin saved meanwhile. */
+    replace: (next: AiSettingsResponse) => {
+      current = next;
+    },
+  };
 }
 
 test("AI-off/key-missing administration stays reachable and renders actual nonsecret settings/notices", async () => {
@@ -531,6 +539,54 @@ test("a failed background reload keeps the form and the draft and offers another
   expect((screen.getByRole("textbox", { name: "Modell" }) as HTMLInputElement).value).toBe(
     "claude-draft-model",
   );
+});
+
+test("a reload after a failed one brings another admin's values into untouched fields only", async () => {
+  const initial = settings({ key: true });
+  const api = server(initial);
+  let failReads = false;
+  const { user, queryClient } = await renderApp({
+    url: URL,
+    session: api.auth,
+    routes: (request) =>
+      failReads && request.url === API && request.method === "GET"
+        ? apiErrorResponse(500, "internal_error")
+        : api.routes(request),
+  });
+  const monthly = (await screen.findByRole("spinbutton", {
+    name: "Monatsgrenze · Tokens",
+  })) as HTMLInputElement;
+  await user.clear(monthly);
+  await user.type(monthly, "900000");
+  failReads = true;
+  await queryClient.refetchQueries({ queryKey: aiSettingsQuery.queryKey, exact: true });
+  await screen.findByText(/konnten nicht neu geladen werden/);
+  // Another admin saves meanwhile; the retry reads it.
+  api.replace({
+    ...initial,
+    settings: { ...initial.settings, model: "claude-other-model", interviewTokenLimit: 50000 },
+  });
+  failReads = false;
+  await user.click(screen.getAllByRole("button", { name: "Erneut versuchen" })[0] as HTMLElement);
+  await waitFor(() =>
+    expect((screen.getByRole("textbox", { name: "Modell" }) as HTMLInputElement).value).toBe(
+      "claude-other-model",
+    ),
+  );
+  expect(
+    (screen.getByRole("spinbutton", { name: "Grenze je Interview · Tokens" }) as HTMLInputElement)
+      .value,
+  ).toBe("50000");
+  // The admin's own edit stays, and saving writes the other admin's values, not the old ones.
+  expect(monthly.value).toBe("900000");
+  await user.click(screen.getByRole("button", { name: "Einstellungen speichern" }));
+  await screen.findByText("Einstellungen gespeichert.");
+  const put = api.requests.find((request) => request.method === "PUT")?.body as
+    | UpdateAiSettingsRequest
+    | undefined;
+  expect(put?.model).toBe("claude-other-model");
+  expect(put?.interviewTokenLimit).toBe(50000);
+  expect(put?.monthlyTokenLimit).toBe(900000);
 });
 
 test("without interviews near their limit no such panel shows", async () => {

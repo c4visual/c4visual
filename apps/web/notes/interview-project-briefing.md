@@ -7,7 +7,10 @@ queries in `interview-briefing-query.ts`, the form's rules in `interview-briefin
 renders them for admins only (`AdminPage`), so a non-admin fetches nothing. Once the briefing
 has loaded, the form stays: a failed background reload (TanStack keeps the data, `isError`) shows
 `reloadError` with „Erneut versuchen“ above the form and keeps the draft, which lives only in the
-form; the load error replaces the panel only before any data.
+form; the load error replaces the panel only before any data. When the saved version changes
+under the form (a reload, a retry, another admin's save), `rebaseBriefingDraft` gives the briefing
+and each note the admin left as loaded the new text and keeps the edited ones, so a save never
+writes an old text back.
 
 - **Form.** One textarea „Briefing (Markdown oder Text)“ (`min-h-[16rem]`) with a live counter
   „n von 20.000 Bytes“ (`utf8Bytes` of the contract, `INTERVIEW_BRIEFING_MAX_BYTES`), then

@@ -19,6 +19,7 @@ import { Chip, Panel } from "../views/ui/panel";
 import { AdminPage, useIsAdmin, useReloadSessionWhenForbidden } from "./admin-page";
 import {
   type FieldErrors,
+  rebaseSettingsDraft,
   type SettingsDraft,
   settingsDraft,
   settingsRequest,
@@ -95,6 +96,13 @@ function SettingsForm({
 }) {
   const { t, i18n } = useTranslation();
   const [draft, setDraft] = useState(() => settingsDraft(data.settings));
+  // The saved settings the draft starts from. When they change (a reload, a retry after a failed
+  // one, another admin's save), untouched fields follow, so a save never writes old values back.
+  const [loaded, setLoaded] = useState(data.settings);
+  if (loaded !== data.settings) {
+    setLoaded(data.settings);
+    setDraft((old) => rebaseSettingsDraft(old, loaded, data.settings));
+  }
   const [errors, setErrors] = useState<FieldErrors>({});
   const [saved, setSaved] = useState(false);
   const [confirmation, setConfirmation] = useState<UpdateAiSettingsRequest>();
