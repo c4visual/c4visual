@@ -14,7 +14,7 @@ import {
   type UserPreferences,
   type UserRole,
 } from "@c4visual/api-contract";
-import { queryOptions } from "@tanstack/react-query";
+import { type QueryClient, queryOptions } from "@tanstack/react-query";
 import { callApi } from "../lib/api";
 import { readPreference, writePreference } from "./storage";
 
@@ -65,6 +65,20 @@ export function userPreferencesQuery(userId: string) {
     queryFn: ({ signal }) => callApi(ROUTES.userPreferences, { signal }),
     staleTime: 5 * 60_000,
   });
+}
+
+/**
+ * The user's preferences as the server stores them now, the start of every preference write.
+ * The route replaces the whole set, so a write never starts from a cached read, however young:
+ * another tab or device may have changed a field since (a mail switch turned off), and that change
+ * would be overwritten. A read still under way is shared. Fails without an answer, so nothing is
+ * written then.
+ */
+export function readUserPreferencesForWrite(
+  client: QueryClient,
+  userId: string,
+): Promise<UserPreferences> {
+  return client.query({ ...userPreferencesQuery(userId), staleTime: 0 });
 }
 
 /** Stores `preferences` as the user's whole set (the route replaces it); answers them as stored. */

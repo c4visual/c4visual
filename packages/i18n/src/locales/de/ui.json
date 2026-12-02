@@ -92,6 +92,7 @@
     "notifications": {
       "activity": "Aktivität zu meinen Vorschlägen",
       "activityHint": "Eine Rückfrage, ein Kommentar, die Übernahme, die Ablehnung oder eine Aktualisierung Ihres Vorschlags.",
+      "activityHintInterview": "Eine Rückfrage zu Ihrem Vorschlag aus dem Interview.",
       "address": "E-Mails gehen an <b>{{address}}</b>, die Adresse aus Ihrer Anmeldung.",
       "group": "Wozu Sie E-Mails erhalten",
       "hint": "Ereignisse zu einem Vorschlag kommen gebündelt: höchstens eine E-Mail je Vorschlag in 10 Minuten. Über Ihre eigenen Aktionen erhalten Sie keine E-Mail.",
@@ -132,6 +133,8 @@
       "submitting": "Passwort wird geändert …",
       "subtitle": "Das Passwort Ihres lokalen Kontos. Nach der Änderung sind Sie in allen anderen Browsern abgemeldet.",
       "title": "Passwort ändern",
+      "tooManyAttempts_one": "Zu viele Versuche. Versuchen Sie es in {{count}} Minute erneut.",
+      "tooManyAttempts_other": "Zu viele Versuche. Versuchen Sie es in {{count}} Minuten erneut.",
       "wrongCurrent": "Das aktuelle Passwort ist falsch."
     },
     "revoke": {
@@ -2672,7 +2675,7 @@
       }
     },
     "quickOpen": {
-      "close": "Dateisuche schließen",
+      "close": "{{key}} – Dateisuche schließen",
       "closeHint": "Esc",
       "description": "Eine Datei der Arbeitskopie über ihren Pfad öffnen",
       "empty": "Keine Datei passt.",
@@ -6429,6 +6432,7 @@
     "account": {
       "administration": "Administration",
       "apiTokens": "API-Tokens",
+      "avatar": "{{initials}} – Angemeldet als {{name}}",
       "notifications": "Benachrichtigungen",
       "password": "Passwort ändern",
       "signOut": "Abmelden",
@@ -6462,7 +6466,7 @@
         "de": "DE",
         "en": "EN"
       },
-      "switchTo": "Sprache wechseln: {{language}}"
+      "switchTo": "{{current}} / {{next}} – Sprache wechseln: {{language}}"
     },
     "mode": {
       "label": "Ansichtsmodus"
@@ -6530,7 +6534,7 @@
       "apiTokensHint": "Tokens für MCP-Clients und git",
       "audit": "Protokoll",
       "auditHint": "Wer was über welchen Weg geändert hat",
-      "close": "Befehlspalette schließen",
+      "close": "{{key}} – Befehlspalette schließen",
       "closeHint": "Esc",
       "description": "Elemente finden, Ansichten öffnen, Ansichtsmodus, Design und Sprache wechseln",
       "diagnosticAliases": {

@@ -19,7 +19,9 @@ the change overlay's (`ViewChanges` of `@c4visual/views`, `packages/diagram-ui`)
   ref drops it too (`otherRefSearch(from, to)` or `useOtherRefSearch()` in its `search`): a save
   that opens the new proposal, the review's links to the proposal's views and editor, the
   Interviews tab and redirect to `main`, the archive dialog's proposal link, the severity chips'
-  `linkRef` and "Zur Landschaft" on the not-found page. A new link to another ref does the same.
+  `linkRef`, "Zur Landschaft" on the not-found page and the landscape that the demo loads
+  ("Beispielunternehmen laden", "… daneben laden") and "Eigenes Unternehmen anlegen" open. A new
+  link to another ref does the same.
 - **Chip** (`comparison-chip.tsx`, in `TopBar` after the ref switcher, on every page of a compared
   ref): "Szenario · N Änderungen gegenüber main" (`refKindWord`: "Ist-Stand" on `main`; `_one` /
   `_other`), N = `changeCount`, the base `comparisonBase` ("main" for the branch point, "main

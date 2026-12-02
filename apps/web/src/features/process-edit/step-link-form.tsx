@@ -382,9 +382,12 @@ export function ChipsField(props: {
   /** The menu's text while every option is listed. */
   readonly none: string;
   readonly empty?: string;
+  /** While the form is sent: no chip can be removed and the menu does not open. */
+  readonly disabled?: boolean;
   readonly onChange: (keys: readonly string[]) => void;
 }) {
   const { keys, t } = props;
+  const disabled = props.disabled === true;
   const id = useId();
   const add = useRef<HTMLButtonElement>(null);
   const listed = new Set<string>(keys);
@@ -426,12 +429,13 @@ export function ChipsField(props: {
               <button
                 type="button"
                 aria-label={t("processEdit.link.remove", { name })}
+                disabled={disabled}
                 onClick={() => {
                   props.onChange(keys.filter((other) => other !== key));
                   // The chip goes; keyboard focus stays in the field.
                   add.current?.focus();
                 }}
-                className="inline-flex size-5 cursor-pointer items-center justify-center rounded border-0 bg-transparent text-sm text-text-2 hover:bg-surface-subtle"
+                className="inline-flex size-5 cursor-pointer items-center justify-center rounded border-0 bg-transparent text-sm text-text-2 hover:bg-surface-subtle disabled:cursor-default disabled:opacity-50"
               >
                 ×
               </button>
@@ -443,8 +447,9 @@ export function ChipsField(props: {
             <button
               ref={add}
               type="button"
+              disabled={disabled}
               aria-describedby={`${id}-label`}
-              className="inline-flex min-h-7 cursor-pointer items-center gap-1.5 rounded-lg border border-border-control bg-surface px-2 text-[13px] text-text hover:bg-surface-subtle"
+              className="inline-flex min-h-7 cursor-pointer items-center gap-1.5 rounded-lg border border-border-control bg-surface px-2 text-[13px] text-text hover:bg-surface-subtle disabled:cursor-default disabled:opacity-50"
             >
               <PlusIcon aria-hidden="true" className="size-3.5" strokeWidth={1.8} />
               {props.add}

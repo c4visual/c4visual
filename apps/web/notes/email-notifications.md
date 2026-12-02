@@ -11,9 +11,12 @@ Built from approved parts only (docs/design/README.md "Konto · Benachrichtigung
   does not, the page says so and shows no switch. An account without a role and without
   `interviewConsent` sees the `noConsent` line instead of the switches.
   "Prüfanfragen" only for the reviewing roles (`ROUTES.mergeProposal.role`), "Aktivität zu
-  meinen Vorschlägen" for everyone. A switch is on unless the stored preference is `false`
+  meinen Vorschlägen" for everyone; its hint names what the server sends: every kind of activity
+  (`activityHint`) with a role, only the Rückfrage on the interview's proposal
+  (`activityHintInterview`) without one. A switch is on unless the stored preference is `false`
   (`mailSwitchOn`); `useSetMailSwitch` writes through the preferences route from the stored set
-  (the audience provider's rule and mutation scope `user-preferences`), storing "on" as
+  (`readUserPreferencesForWrite`, the audience provider's rule and mutation scope
+  `user-preferences`), storing "on" as
   the missing field.
 - **Administration · E-Mail** (`features/admin/mail-page.tsx`, `mail-query.ts`; `/admin/mail`,
   the last tab): the mirror page's parts: the off note with the variables still to set

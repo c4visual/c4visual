@@ -6,7 +6,14 @@
   the no-access page with sign-out instead of the shell (no error boundary, so nothing on the
   console); other failures throw → the route's error page. A 401 from any later call resets
   the session query (`createQueryClient`), and the layout then opens the sign-in with the current
-  href. New pages that need a session go under `/r/$ref`; pages that show no model data (account,
+  href. `callApi` stamps every request (`requestStamp`, `ApiRequestError.sentAt`), and
+  `sessionQuery` notes when its newest read started and when the session it holds was confirmed
+  (`sessionStamps`). A 401 resets the session only for a request sent with that session: while a
+  read sent after the request is under way the 401 waits for it and then asks its query once
+  more (a burst of 401s asks once); a read sent before it is cancelled by the reset, so its late
+  answer cannot leave the old user cached; a request sent before the session was confirmed or
+  renewed is asked once more instead. A session already failed with a 401 is left alone
+  (`test/session-ended.test.tsx`). New pages that need a session go under `/r/$ref`; pages that show no model data (account,
   administration) go under their own layout with the same guard and `RefFreeLayout`
   (`routes/account.tsx`).
 - **`/login`** reads `GET /api/v1/auth/methods` (contract `authMethods`: `AuthMethods`,

@@ -23,6 +23,7 @@ import { cn } from "../../lib/utils";
 import { useBranding } from "../../theme/branding-provider";
 import { DialogNote } from "../account/dialog-parts";
 import { INPUT, LABEL } from "../scenarios/create-ref-dialogs";
+import { useOtherRefSearch } from "../scenarios/ref-search";
 import { companyName, companyNameProblem, offersOwnStart, startProblem } from "./start-workspace";
 
 /** True when the empty landscape offers "Eigenes Unternehmen anlegen" (`offersOwnStart`). */
@@ -64,6 +65,8 @@ export function StartWorkspaceDialog(props: {
   const branding = useBranding();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  // A comparison names the ref it was picked on: another ref opens without it.
+  const otherRefSearch = useOtherRefSearch();
   const landscape = useMatch({ from: "/r/$ref/landscape", shouldThrow: false });
   const id = useId();
   const [typed, setTyped] = useState(branding.name ?? "");
@@ -102,7 +105,11 @@ export function StartWorkspaceDialog(props: {
       void queryClient.invalidateQueries();
       props.onOpenChange(false);
       if (landscape?.params.ref !== DEFAULT_REF) {
-        await navigate({ to: "/r/$ref/landscape", params: { ref: DEFAULT_REF } });
+        await navigate({
+          to: "/r/$ref/landscape",
+          params: { ref: DEFAULT_REF },
+          search: otherRefSearch(DEFAULT_REF),
+        });
       }
     },
   });

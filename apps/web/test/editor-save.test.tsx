@@ -961,7 +961,7 @@ function unmarkedTexts(root: HTMLElement): string[] {
 describe("i18n", () => {
   test("English texts", async () => {
     const { user } = await openEditor();
-    await user.click(screen.getByRole("button", { name: "Sprache wechseln: English" }));
+    await user.click(screen.getByRole("button", { name: "DE / EN – Sprache wechseln: English" }));
     edit(SYSTEMS, CRM);
     expect(screen.getByText("Ctrl S")).toBeTruthy();
     await workingCopySettled();

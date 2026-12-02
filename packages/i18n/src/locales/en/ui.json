@@ -92,6 +92,7 @@
     "notifications": {
       "activity": "Activity on my proposals",
       "activityHint": "Requested changes, a comment, the acceptance, the decline or an update of your proposal.",
+      "activityHintInterview": "Requested changes on your proposal from the interview.",
       "address": "Emails go to <b>{{address}}</b>, the address from your sign-in.",
       "group": "What you get emails about",
       "hint": "Events of one proposal arrive bundled: at most one email per proposal in 10 minutes. You get no email about your own actions.",
@@ -132,6 +133,8 @@
       "submitting": "Changing password …",
       "subtitle": "The password of your local account. After the change you are signed out in every other browser.",
       "title": "Change password",
+      "tooManyAttempts_one": "Too many attempts. Try again in {{count}} minute.",
+      "tooManyAttempts_other": "Too many attempts. Try again in {{count}} minutes.",
       "wrongCurrent": "The current password is wrong."
     },
     "revoke": {
@@ -2672,7 +2675,7 @@
       }
     },
     "quickOpen": {
-      "close": "Close the file search",
+      "close": "{{key}} – Close the file search",
       "closeHint": "Esc",
       "description": "Open a file of the working copy by its path",
       "empty": "No file matches.",
@@ -6429,6 +6432,7 @@
     "account": {
       "administration": "Administration",
       "apiTokens": "API tokens",
+      "avatar": "{{initials}} – Signed in as {{name}}",
       "notifications": "Notifications",
       "password": "Change password",
       "signOut": "Sign out",
@@ -6462,7 +6466,7 @@
         "de": "DE",
         "en": "EN"
       },
-      "switchTo": "Switch language: {{language}}"
+      "switchTo": "{{current}} / {{next}} – Switch language: {{language}}"
     },
     "mode": {
       "label": "View mode"
@@ -6530,7 +6534,7 @@
       "apiTokensHint": "Tokens for MCP clients and git",
       "audit": "Audit log",
       "auditHint": "Who changed what, through which channel",
-      "close": "Close command palette",
+      "close": "{{key}} – Close command palette",
       "closeHint": "Esc",
       "description": "Find elements, open views, switch view mode, theme and language",
       "diagnosticAliases": {

@@ -44,6 +44,10 @@ let handover: Element | null = null;
  * the control gets the focus only while nothing else took it (what the choice opened, a page
  * that left) and while it is still in the document. A dialog opened from a closing dialog returns
  * the focus to that dialog's opener (`handover`).
+ *
+ * The panel never grows past the window: Radix locks the page's scrolling and the panel is
+ * fixed, so a taller panel scrolls itself (its button row stays reachable). A caller with its
+ * own flex layout and inner scrolling sets its own height classes, which `cn` merges over these.
  */
 export function DialogContent({
   className,
@@ -62,7 +66,7 @@ export function DialogContent({
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(
-          "fixed top-[84px] left-1/2 z-50 w-[640px] max-w-[calc(100%-32px)] -translate-x-1/2 overflow-hidden rounded-xl border border-border-control bg-surface text-text shadow-[0_24px_64px_var(--c4v-shadow)] outline-none",
+          "fixed top-[84px] left-1/2 z-50 max-h-[calc(100dvh-108px)] w-[640px] max-w-[calc(100%-32px)] -translate-x-1/2 overflow-x-hidden overflow-y-auto rounded-xl border border-border-control bg-surface text-text shadow-[0_24px_64px_var(--c4v-shadow)] outline-none",
           className,
         )}
         onOpenAutoFocus={(event) => {

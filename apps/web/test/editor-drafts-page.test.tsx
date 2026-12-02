@@ -292,7 +292,7 @@ function pageHide() {
 
 /** "Abmelden" in the account menu. */
 async function signOutFromMenu(app: Awaited<ReturnType<typeof openEditor>>) {
-  const trigger = screen.getByRole("button", { name: /^Angemeldet als/ });
+  const trigger = screen.getByRole("button", { name: /^\S+ – Angemeldet als / });
   trigger.focus();
   await app.user.keyboard("{Enter}");
   const menu = await shown(() => screen.queryByRole("menu"));
@@ -953,7 +953,7 @@ describe("another tab on the same ref", () => {
 describe("i18n", () => {
   test("English texts", async () => {
     const { user } = await openEditor({ stored: [draft()] });
-    await user.click(screen.getByRole("button", { name: "Sprache wechseln: English" }));
+    await user.click(screen.getByRole("button", { name: "DE / EN – Sprache wechseln: English" }));
     const note = await noteShown("Draft restored.");
     expect(note.firstElementChild?.textContent).toBe(
       "Draft restored. Unsaved changes to 1 file, kept in this browser (saved 20 min ago).",
