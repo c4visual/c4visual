@@ -92,6 +92,18 @@ ProposalKeyUser designs, docs/design/README.md "Prüfung". Texts: `proposals.ref
   ("Entscheidungen verwerfen?", `proposals.refresh.dialog.discard.*`, "Weiter bearbeiten"
   focused); without a change they close at once. A success or a refusal that reloads closes
   without asking.
+- **New heads under work** (`RefreshDialogBody`): the conflicts answer the dialog works on stays
+  while a choice or a text changed; an answer for other heads (a reconnect's refetch, "Konflikte
+  neu laden", or the refetch a preview or refresh refused for a moved head starts: `headsMoved`,
+  with `useRefresh.run(…, keepMoved)` returning such a refusal to the dialog) does not remount
+  `ResolveFlow`. The note `data-heads-moved` (`proposals.refresh.dialog.moved.*`) says the state
+  changed; meanwhile nothing is checked or sent (`outdated`). "Meine Entscheidungen behalten"
+  carries the work to the new heads (`carryOverWork`: a path still in conflict keeps its choice
+  and text when the new conflict offers that choice, an edit of a path no longer in conflict
+  becomes an edit of the merge result, the merged files' edits stay); "Verwerfen und neu laden"
+  asks with the `LeaveDialog` (`discard.reloadDescription`) and starts on the new heads. Without
+  work new heads take over at once; a moved-head refusal whose refetch names the same heads
+  closes and reloads as before.
 - **Monaco when present, else a textarea** (`ConflictTextEditor`): the edit lazy-loads
   `conflict-compare-editor.tsx` (Monaco's diff editor: the target's version read-only on the
   left, the edited text on the right, always side by side, with the revert arrows of the hunk

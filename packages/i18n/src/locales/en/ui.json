@@ -5580,6 +5580,7 @@
           "description": "The versions you chose and your edits in this dialog will be lost. When it opens again, it starts from the conflicts as git merged them.",
           "discard": "Discard",
           "keep": "Keep editing",
+          "reloadDescription": "The versions you chose and your edits will be lost; the dialog loads the conflicts of the new state.",
           "title": "Discard your choices?"
         },
         "editLabel": "Merged version of {{path}}",
@@ -5607,6 +5608,11 @@
         "markers": "The text still holds conflict markers (lines with <<<<<<<, ||||||| or >>>>>>>). It is not saved like this.",
         "markersLeft_one": "{{count}} file still holds conflict markers: the update waits until they are removed.",
         "markersLeft_other": "{{count}} files still hold conflict markers: the update waits until they are removed.",
+        "moved": {
+          "discard": "Discard and reload",
+          "keep": "Keep my choices",
+          "text": "<b>The state has changed.</b> Since you opened the dialog, {{ref}} or {{target}} has changed. Your choices still refer to the old state; nothing is checked or updated until you keep or discard them."
+        },
         "noConflicts": "No conflicts any more: “Update” merges {{target}} without further questions.",
         "notUnicode": "{{path}} contains characters that are not valid Unicode text, so it cannot be saved as UTF-8.",
         "notUnicodeLeft_one": "{{count}} file holds characters that are not valid Unicode text: the update waits until they are removed.",

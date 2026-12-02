@@ -5580,6 +5580,7 @@
           "description": "Ihre gewählten Fassungen und Bearbeitungen in diesem Dialog gehen verloren. Beim nächsten Öffnen beginnt er wieder bei den Konflikten, wie git sie zusammengeführt hat.",
           "discard": "Verwerfen",
           "keep": "Weiter bearbeiten",
+          "reloadDescription": "Ihre gewählten Fassungen und Bearbeitungen gehen verloren; der Dialog lädt die Konflikte des neuen Stands.",
           "title": "Entscheidungen verwerfen?"
         },
         "editLabel": "Zusammengeführte Fassung von {{path}}",
@@ -5607,6 +5608,11 @@
         "markers": "Der Text enthält noch Konfliktmarker (Zeilen mit <<<<<<<, ||||||| oder >>>>>>>). So wird er nicht gespeichert.",
         "markersLeft_one": "In {{count}} Datei stehen noch Konfliktmarker: Aktualisieren geht erst, wenn sie entfernt sind.",
         "markersLeft_other": "In {{count}} Dateien stehen noch Konfliktmarker: Aktualisieren geht erst, wenn sie entfernt sind.",
+        "moved": {
+          "discard": "Verwerfen und neu laden",
+          "keep": "Meine Entscheidungen behalten",
+          "text": "<b>Der Stand hat sich geändert.</b> Seit Sie den Dialog geöffnet haben, hat sich {{ref}} oder {{target}} geändert. Ihre Entscheidungen beziehen sich noch auf den alten Stand; geprüft und aktualisiert wird erst, wenn Sie sie behalten oder verwerfen."
+        },
         "noConflicts": "Keine Konflikte mehr: „Aktualisieren“ übernimmt {{target}} ohne weitere Fragen.",
         "notUnicode": "{{path}} enthält Zeichen, die kein gültiger Unicode-Text sind, und lässt sich so nicht als UTF-8 speichern.",
         "notUnicodeLeft_one": "In {{count}} Datei stehen Zeichen, die kein gültiger Unicode-Text sind: Aktualisieren geht erst, wenn sie entfernt sind.",

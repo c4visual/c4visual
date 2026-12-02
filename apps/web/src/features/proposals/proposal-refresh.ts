@@ -557,9 +557,56 @@ export function conflictsLoadKey(
     : "proposals.refresh.dialog.loadError";
 }
 
+/**
+ * Whether a refusal says a head moved since the dialog loaded its conflicts: the proposal's
+ * branch or its target (`proposal_changed`, `ref_changed`), or a scenario's (`moved`). The
+ * conflict dialog then keeps its work and loads the conflicts of the new heads.
+ */
+export function headsMoved(problem: Pick<RefreshProblem, "key">): boolean {
+  return (
+    problem.key === "proposals.actions.problem.proposalChanged" ||
+    problem.key === "proposals.actions.problem.targetChanged" ||
+    problem.key === "scenarios.refresh.problem.moved"
+  );
+}
+
 /** Whether a refusal means the dialog's conflicts are out of date (reload them, keep the dialog). */
 export function reloadsConflicts(problem: RefreshProblem): boolean {
   return problem.key === "proposals.refresh.problem.resolutionsStale";
+}
+
+/** The conflict dialog's work: the choice and text per conflict, the edits of merged files. */
+export interface RefreshWork {
+  readonly states: ConflictStates;
+  readonly mergedFiles: MergedFileStates;
+}
+
+/**
+ * The work of earlier heads on the conflicts of new heads ("Meine Entscheidungen behalten"): a
+ * path that still conflicts keeps its choice and text where the new conflict offers that choice
+ * (else it starts at `initial`); an edited text of a path that no longer conflicts becomes an
+ * edit of the merge result (with no first text, so it counts as work); the merged files' edits
+ * stay. The gate checks all of it again on the new heads.
+ */
+export function carryOverWork(
+  work: RefreshWork,
+  conflicts: readonly ProposalConflict[],
+  initial: ConflictStates,
+): RefreshWork {
+  const byPath = new Map(conflicts.map((conflict) => [conflict.path, conflict]));
+  const states: Record<string, ConflictState> = { ...initial };
+  const mergedFiles: Record<string, MergedFileState> = { ...work.mergedFiles };
+  for (const [path, state] of Object.entries(work.states)) {
+    const conflict = byPath.get(path);
+    if (conflict !== undefined) {
+      if (state.choice !== undefined && conflictChoices(conflict).includes(state.choice)) {
+        states[path] = state;
+      }
+    } else if (state.choice === "edit" && mergedFiles[path] === undefined) {
+      mergedFiles[path] = { choice: "edit", merged: "", target: null, text: state.text };
+    }
+  }
+  return { states, mergedFiles };
 }
 
 // --- The gate's verdict before sending -----------------------------------------------

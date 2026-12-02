@@ -268,6 +268,18 @@ async function openDialog(user: { click: (element: Element) => Promise<void> }) 
   return dialog;
 }
 
+/** A head the conflicts answer after someone else's commit (a reconnect, a reload). */
+const MOVED_HEAD = "0123456789abcdef0123456789abcdef01234567";
+
+/** The dialog's note that the heads moved while it holds work. */
+async function movedNotice(dialog: HTMLElement): Promise<HTMLElement> {
+  return waitFor(() => {
+    const found = dialog.querySelector("[data-heads-moved]");
+    if (!(found instanceof HTMLElement)) throw new Error("no note that the heads moved");
+    return found;
+  });
+}
+
 function updateButton(dialog: HTMLElement): HTMLButtonElement {
   const buttons = within(dialog).getAllByRole("button", { name: "Aktualisieren" });
   return buttons[buttons.length - 1] as HTMLButtonElement;
@@ -642,6 +654,149 @@ describe("the conflict dialog (Experts)", () => {
     await user.click(within(discard).getByRole("button", { name: "Verwerfen" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect([server.refreshes, server.writes]).toEqual([[], []]);
+  });
+
+  test("new heads while a text is edited: the text stays, the dialog says so, the choices carry over", async () => {
+    compare.mode = "unavailable";
+    const server = refreshServer({ review: conflicted() });
+    // The conflicts answer the heads of `moved`: after a reconnect someone else's commit is there.
+    let moved = false;
+    const previews: unknown[] = [];
+    const routes = (request: ApiRequest) => {
+      const path = new URL(request.url, "http://localhost").pathname;
+      if (moved && request.method === "GET" && path === "/api/v1/proposals/10/conflicts") {
+        return json(200, { ...conflictsOf([textConflict()]), head: MOVED_HEAD });
+      }
+      if (request.method === "POST" && path === "/api/v1/proposals/10/refresh/preview") {
+        previews.push(request.body);
+      }
+      return server.routes(request);
+    };
+    const { user, queryClient } = await open(EXPERT, { ...server, routes });
+    const dialog = await openDialog(user);
+    const field = async () =>
+      (await within(dialog).findByRole("textbox", {
+        name: `Zusammengeführte Fassung von ${INTERFACES}`,
+      })) as HTMLTextAreaElement;
+    await user.clear(await field());
+    await user.type(await field(), RESOLVED.replaceAll("{", "{{"));
+
+    moved = true;
+    await queryClient.refetchQueries({ queryKey: ["proposals", 10, "conflicts"] });
+    const notice = await movedNotice(dialog);
+    expect(notice.textContent).toContain("Der Stand hat sich geändert.");
+    expect(notice.textContent).toContain("proposal/10 oder main geändert");
+    // The text stays; nothing is checked or sent on the old heads meanwhile.
+    expect((await field()).value).toBe(RESOLVED);
+    expect(updateButton(dialog).disabled).toBe(true);
+    const asked = previews.length;
+    await user.type(await field(), " ");
+    await user.type(await field(), "{Backspace}");
+    expect(previews).toHaveLength(asked);
+
+    // "Meine Entscheidungen behalten": the text on the new heads, checked and sent with them.
+    await user.click(within(notice).getByRole("button", { name: "Meine Entscheidungen behalten" }));
+    await waitFor(() => expect(dialog.querySelector("[data-heads-moved]")).toBeNull());
+    expect((await field()).value).toBe(RESOLVED);
+    await waitFor(() => expect(updateButton(dialog).disabled).toBe(false));
+    await user.click(updateButton(dialog));
+    await waitFor(() => expect(server.refreshes).toHaveLength(1));
+    expect(server.refreshes[0]).toEqual({
+      expectedHead: MOVED_HEAD,
+      expectedTargetHead: TARGET_HEAD,
+      resolutions: [{ path: INTERFACES, content: RESOLVED }],
+    });
+  });
+
+  test("new heads with work: 'Verwerfen und neu laden' asks, then starts on the new heads", async () => {
+    compare.mode = "unavailable";
+    const server = refreshServer({ review: conflicted() });
+    let moved = false;
+    const routes = (request: ApiRequest) => {
+      const path = new URL(request.url, "http://localhost").pathname;
+      if (moved && request.method === "GET" && path === "/api/v1/proposals/10/conflicts") {
+        return json(200, { ...conflictsOf([textConflict()]), head: MOVED_HEAD });
+      }
+      return server.routes(request);
+    };
+    const { user, queryClient } = await open(EXPERT, { ...server, routes });
+    const dialog = await openDialog(user);
+    const field = async () =>
+      (await within(dialog).findByRole("textbox", {
+        name: `Zusammengeführte Fassung von ${INTERFACES}`,
+      })) as HTMLTextAreaElement;
+    await user.clear(await field());
+    await user.type(await field(), RESOLVED.replaceAll("{", "{{"));
+    moved = true;
+    await queryClient.refetchQueries({ queryKey: ["proposals", 10, "conflicts"] });
+    const notice = await movedNotice(dialog);
+
+    // "Weiter bearbeiten" keeps everything as it was.
+    await user.click(within(notice).getByRole("button", { name: "Verwerfen und neu laden" }));
+    let ask = await screen.findByRole("dialog", { name: "Entscheidungen verwerfen?" });
+    expect(ask.textContent).toContain("der Dialog lädt die Konflikte des neuen Stands");
+    await user.click(within(ask).getByRole("button", { name: "Weiter bearbeiten" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Entscheidungen verwerfen?" })).toBeNull(),
+    );
+    expect((await field()).value).toBe(RESOLVED);
+    expect(dialog.querySelector("[data-heads-moved]")).not.toBeNull();
+
+    // "Verwerfen": the new heads' conflicts from the start.
+    await user.click(within(notice).getByRole("button", { name: "Verwerfen und neu laden" }));
+    ask = await screen.findByRole("dialog", { name: "Entscheidungen verwerfen?" });
+    await user.click(within(ask).getByRole("button", { name: "Verwerfen" }));
+    await waitFor(() => expect(dialog.querySelector("[data-heads-moved]")).toBeNull());
+    expect((await field()).value).toBe(MARKED);
+    expect(screen.getByRole("dialog", { name: "Vorschlag #10 aktualisieren" })).toBe(dialog);
+  });
+
+  test("new heads without work replace the conflicts at once; a preview refused for a moved head keeps the work", async () => {
+    compare.mode = "unavailable";
+    let moved = false;
+    const server = refreshServer({ review: conflicted() });
+    const routes = (request: ApiRequest) => {
+      const path = new URL(request.url, "http://localhost").pathname;
+      if (moved && request.method === "GET" && path === "/api/v1/proposals/10/conflicts") {
+        return json(200, { ...conflictsOf([textConflict()]), head: MOVED_HEAD });
+      }
+      if (
+        moved &&
+        request.method === "POST" &&
+        path === "/api/v1/proposals/10/refresh/preview" &&
+        (request.body as { expectedHead: string }).expectedHead !== MOVED_HEAD
+      ) {
+        return json(409, { code: "proposal_changed", message: "moved" });
+      }
+      return server.routes(request);
+    };
+    const { user, queryClient } = await open(EXPERT, { ...server, routes });
+    let dialog = await openDialog(user);
+    const field = async () =>
+      (await within(dialog).findByRole("textbox", {
+        name: `Zusammengeführte Fassung von ${INTERFACES}`,
+      })) as HTMLTextAreaElement;
+
+    // Untouched: the new heads simply take over.
+    moved = true;
+    await queryClient.refetchQueries({ queryKey: ["proposals", 10, "conflicts"] });
+    await waitFor(() => expect(dialog.textContent).toContain(`Gemeinsamer Stand`));
+    expect(dialog.querySelector("[data-heads-moved]")).toBeNull();
+    expect((await field()).value).toBe(MARKED);
+    await user.click(within(dialog).getByRole("button", { name: "Abbrechen" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    // Opened on the old heads; the head moves while a text is edited, found by the preview: the
+    // dialog stays with the text and loads the new heads beside it.
+    moved = false;
+    dialog = await openDialog(user);
+    await user.clear(await field());
+    moved = true;
+    await user.type(await field(), RESOLVED.replaceAll("{", "{{"));
+    await movedNotice(dialog);
+    expect(screen.getByRole("dialog", { name: "Vorschlag #10 aktualisieren" })).toBe(dialog);
+    expect((await field()).value).toBe(RESOLVED);
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   test("Escape without a changed choice closes at once; inside Monaco it stays", async () => {

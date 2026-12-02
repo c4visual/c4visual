@@ -166,6 +166,9 @@ Once you have chosen or edited something in the dialog, **Cancel**, Esc and a cl
 dialog ask **Discard your choices?** first; **Keep editing** stays in the dialog. Esc inside the
 comparison only closes its search or suggestion list, never the dialog. When the edited versions
 are larger than the server accepts, the dialog names the limit; trying again changes nothing.
+When the proposal or the target changes while you work in the dialog, your work stays and the
+dialog says **The state has changed.**: **Keep my choices** carries it over to the new state,
+**Discard and reload** starts there from the beginning.
 
 ::: tip Two proposals on the same file
 Two proposals that add to the same place of one department file conflict as soon as the first is

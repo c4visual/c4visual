@@ -5,12 +5,14 @@
 import type { ConflictFileType, ProposalConflict, RefreshPreview } from "@c4visual/api-contract";
 import { describe, expect, test } from "vitest";
 import {
+  carryOverWork,
   choiceHint,
   conflictChoices,
   conflictResolutions,
   conflictsLoadKey,
   defaultChoice,
   editsInDialog,
+  headsMoved,
   initialStates,
   introducedErrorsOf,
   isCompileErrors,
@@ -549,5 +551,46 @@ describe("edits of the merge result", () => {
         },
       ),
     ).toBe(false);
+  });
+});
+
+describe("new heads under the conflict dialog's work", () => {
+  test("a moved head: the branch, the target or a scenario's", () => {
+    const error = (status: number, code: string) =>
+      new ApiRequestError(code as never, status, code);
+    expect(headsMoved(refreshProblem(error(409, "proposal_changed"), "main"))).toBe(true);
+    expect(headsMoved(refreshProblem(error(409, "ref_changed"), "main"))).toBe(true);
+    expect(headsMoved({ key: "scenarios.refresh.problem.moved" })).toBe(true);
+    expect(headsMoved(refreshProblem(error(409, "proposal_not_open"), "main"))).toBe(false);
+  });
+
+  test("the work carries over: a path still in conflict keeps its choice and text, an edit of one no longer in conflict edits the merge result", () => {
+    const text = conflict();
+    const other = conflict({ path: "catalog/systems.c4v" });
+    const diagram = conflict({
+      path: "departments/vertrieb/o2c.bpmn",
+      wholeFile: true,
+      marked: null,
+    });
+    const merged = { choice: "edit" as const, merged: "m\n", target: "t\n", text: "edited\n" };
+    const work = {
+      states: {
+        [text.path]: { choice: "edit" as const, text: "mine\n" },
+        [other.path]: { choice: "edit" as const, text: "gone\n" },
+        // A choice the new conflict does not offer (a diagram only takes a side).
+        [diagram.path]: { choice: "edit" as const, text: "x" },
+      },
+      mergedFiles: { "departments/vertrieb/vertrieb.c4v": merged },
+    };
+    const initial = initialStates([text, diagram]);
+    const carried = carryOverWork(work, [text, diagram], initial);
+    expect(carried.states).toEqual({
+      [text.path]: { choice: "edit", text: "mine\n" },
+      [diagram.path]: initial[diagram.path],
+    });
+    expect(carried.mergedFiles).toEqual({
+      "departments/vertrieb/vertrieb.c4v": merged,
+      [other.path]: { choice: "edit", merged: "", target: null, text: "gone\n" },
+    });
   });
 });
