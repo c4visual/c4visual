@@ -103,8 +103,12 @@ export function BlocksPanel(props: {
   readonly canInsert: boolean;
   readonly onInsertTemplate: (template: DeclarationTemplate) => void;
   readonly onInsertElement: (element: PaletteElement) => void;
-  /** Focuses the tab's input when it changes (a click on the rail's buttons). */
-  readonly focusRequest?: number;
+  /**
+   * The tab's input takes the focus (a click on the rail's buttons); `onFocusTaken` ends the
+   * request, so a later mount (after full screen, a tab switch, a ref switch) leaves the focus.
+   */
+  readonly focusRequest?: boolean;
+  readonly onFocusTaken?: () => void;
 }) {
   const { t } = useTranslation();
   return (
@@ -144,6 +148,7 @@ export function BlocksPanel(props: {
           canInsert={props.canInsert}
           onInsert={props.onInsertTemplate}
           focusRequest={props.focusRequest}
+          onFocusTaken={props.onFocusTaken}
         />
       ) : (
         <ElementsTabContent
@@ -152,6 +157,7 @@ export function BlocksPanel(props: {
           canInsert={props.canInsert}
           onInsert={props.onInsertElement}
           focusRequest={props.focusRequest}
+          onFocusTaken={props.onFocusTaken}
         />
       )}
     </aside>
@@ -191,15 +197,20 @@ export function BlocksRail(props: {
   );
 }
 
-/** The input of a tab takes the focus when `request` changes. */
-function useFocusRequest(input: RefObject<HTMLInputElement | null>, request: number | undefined) {
-  // Only a request made after the panel mounted: a page that loads with it open keeps its focus.
-  const seen = useRef(0);
+/**
+ * The input of a tab takes the focus while `request` is set, once: `onTaken` ends the request (the
+ * page holds it), so a remount of the panel or of a tab never takes the focus again.
+ */
+function useFocusRequest(
+  input: RefObject<HTMLInputElement | null>,
+  request: boolean | undefined,
+  onTaken: (() => void) | undefined,
+) {
   useLayoutEffect(() => {
-    if (request === undefined || seen.current === request) return;
-    seen.current = request;
+    if (request !== true) return;
     input.current?.focus();
-  }, [input, request]);
+    onTaken?.();
+  }, [input, request, onTaken]);
 }
 
 /** „Am Cursor: …“ of the Bausteine: the file's top level, the block, or no C4V file. */
@@ -240,7 +251,8 @@ function BlocksTabContent(props: {
   readonly place: DeclarationPlace | undefined;
   readonly canInsert: boolean;
   readonly onInsert: (template: DeclarationTemplate) => void;
-  readonly focusRequest: number | undefined;
+  readonly focusRequest: boolean | undefined;
+  readonly onFocusTaken: (() => void) | undefined;
 }) {
   const t = usePlainT();
   const [filter, setFilter] = useState("");
@@ -248,7 +260,7 @@ function BlocksTabContent(props: {
   const [showCard, setShowCard] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
-  useFocusRequest(input, props.focusRequest);
+  useFocusRequest(input, props.focusRequest, props.onFocusTaken);
   const label = (template: DeclarationTemplate) =>
     `${t(`editor.blocks.templates.${template.id}.name`)}\n${t(`editor.blocks.templates.${template.id}.line`)}`;
   const groups = blockGroups(props.place?.place, filter, label);
@@ -466,13 +478,14 @@ function ElementsTabContent(props: {
   readonly elements: readonly PaletteElement[];
   readonly canInsert: boolean;
   readonly onInsert: (element: PaletteElement) => void;
-  readonly focusRequest: number | undefined;
+  readonly focusRequest: boolean | undefined;
+  readonly onFocusTaken: (() => void) | undefined;
 }) {
   const t = usePlainT();
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState("");
   const input = useRef<HTMLInputElement>(null);
-  useFocusRequest(input, props.focusRequest);
+  useFocusRequest(input, props.focusRequest, props.onFocusTaken);
   const accepts = props.reference?.accepts;
   const results = useMemo(
     () => elementResults(props.elements, search, accepts ?? []),

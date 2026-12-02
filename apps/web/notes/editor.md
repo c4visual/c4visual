@@ -566,8 +566,10 @@ the layouts in `editor-layout.ts`.
 - **State:** `c4v.editorBlocks` (`open` | `closed`, `readPreference`), set by the collapse button
   and the rail; without one the panel opens where the wide layout fits (content from 1452, read
   once from the workspace's width), else it starts as the rail (at 1280). A rail button opens the
-  panel on its tab and focuses that tab's input (a request counter; a page that loads with the
-  panel open keeps its focus).
+  panel on its tab and focuses that tab's input (a one-shot request the page holds and the
+  panel ends with `onFocusTaken`, as `CodeEditor`'s `focusRequest`: a page that loads with the
+  panel open keeps its focus, and a later mount of the panel or a tab (full screen left, a tab
+  switch, a ref switch) takes none).
 - **Header:** the tabs are `Segmented` („Bausteine | Elemente“, the diagnostics panel's), the
   collapse button (lucide `PanelLeftClose`, `aria-expanded`) at the right.
 - **Bausteine:** „Am Cursor: …“ (`editor.blocks.at.*`: the file's top level, „im Block

@@ -118,6 +118,41 @@ describe("the „Bausteine | Elemente“ panel", () => {
     expect(screen.getByRole("navigation", { name: "Bausteine und Elemente" })).toBeDefined();
   });
 
+  test("a rail button's focus is taken once: a tab switch or leaving full screen keeps the focus", async () => {
+    const { user, router } = await openEditor(SYSTEMS);
+    const rail = screen.getByRole("navigation", { name: "Bausteine und Elemente" });
+    await user.click(within(rail).getByRole("button", { name: "Bausteine öffnen" }));
+    expect(document.activeElement).toBe(
+      within(panel()).getByRole("combobox", { name: "Bausteine filtern" }),
+    );
+    // The tab toggle keeps the focus on itself.
+    const elementsTab = within(panel()).getByRole("button", { name: "Elemente" });
+    await user.click(elementsTab);
+    expect(document.activeElement).toBe(elementsTab);
+    const blocksTab = within(panel()).getByRole("button", { name: "Bausteine" });
+    await user.click(blocksTab);
+    expect(document.activeElement).toBe(blocksTab);
+
+    // Full screen from the keys and back: the focus stays in the editor.
+    const source = screen.getByRole("textbox", { name: /^Quelltext / });
+    act(() => source.focus());
+    const shiftAltV = () =>
+      fireEvent.keyDown(document.activeElement ?? document.body, {
+        key: "V",
+        code: "KeyV",
+        shiftKey: true,
+        altKey: true,
+      });
+    shiftAltV();
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ full: 1 }));
+    expect(screen.queryByRole("complementary", { name: "Bausteine und Elemente" })).toBeNull();
+    shiftAltV();
+    await waitFor(() => expect(router.state.location.search).not.toHaveProperty("full"));
+    expect(document.activeElement).not.toBe(
+      within(panel()).getByRole("combobox", { name: "Bausteine filtern" }),
+    );
+  });
+
   test("at a catalog file's top level: what fits there, a note where the rest belongs", async () => {
     localStorage.setItem(STORAGE_KEY, "open");
     await openEditor(SYSTEMS);

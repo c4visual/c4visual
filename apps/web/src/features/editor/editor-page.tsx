@@ -895,7 +895,10 @@ function EditorWorkspace(props: {
   }, [blocksShown, blocks]);
   const layout = blocksShown ? editorLayoutClasses(false, blocks ?? "closed") : props.layout;
   const [blocksTab, setBlocksTab] = useState<BlocksTab>("blocks");
-  const [blocksFocus, setBlocksFocus] = useState(0);
+  // A rail button's request that the panel's input take the focus; it ends once taken, so a
+  // remount (full screen left, a ref switch) never takes the focus again.
+  const [blocksFocus, setBlocksFocus] = useState(false);
+  const onBlocksFocusTaken = useCallback(() => setBlocksFocus(false), []);
   const [position, setPosition] = useState<CursorPosition>({ line: 1, column: 1 });
   const [insertRequest, setInsertRequest] = useState<InsertRequest>();
   // „Elemente“ lists the working copy's elements, every kind as in Expert mode; built only while
@@ -964,7 +967,7 @@ function EditorWorkspace(props: {
     saveBlocksState(next);
     if (tab !== undefined) {
       setBlocksTab(tab);
-      setBlocksFocus((current) => current + 1);
+      setBlocksFocus(true);
     }
   };
   const insertTemplate = (template: DeclarationTemplate) => {
@@ -1113,6 +1116,7 @@ function EditorWorkspace(props: {
               onInsertTemplate={insertTemplate}
               onInsertElement={insertElement}
               focusRequest={blocksFocus}
+              onFocusTaken={onBlocksFocusTaken}
             />
           ) : (
             <BlocksRail className={layout.blocks} onOpen={(tab) => changeBlocks("open", tab)} />
