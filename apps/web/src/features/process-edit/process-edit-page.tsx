@@ -1608,7 +1608,9 @@ function Editor(props: {
   const lane = selection === null ? undefined : drawing?.lanes.get(selection);
   const unlinked = coverage === undefined ? 0 : coverage.unmapped.length;
   const taskName = (id: string) =>
-    drawing?.task(id)?.name ?? process.steps.find((other) => other.id === id)?.name ?? id;
+    drawing?.task(id)?.name ??
+    process.steps.find((other) => other.id === id)?.name ??
+    (technical ? id : t("processEdit.link.unnamed"));
   // A new tool of the process's department, linked to the task in the same apply (ADR-0003: it
   // raises C4V-LOC-001 and enters the shadow-IT review), of the dialog's Art.
   const createTool = (task: string, name: string, kind: LocalToolKind) => {
