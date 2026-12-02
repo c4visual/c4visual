@@ -14,8 +14,9 @@ import { finding, type Rule } from "../rule";
  * receives through an interface the attribute group that holds the master data's key field (ADR-0040
  * §7, ADR-0005). The records name a customer or an article whose number the system cannot know:
  * the dimension does not conform, the facts cannot be joined to it. Declare the system as a
- * consumer of the group and the interface that delivers it. Transaction data without origin,
- * master data without key field and a key field beside groups (C4V-MD-006) are not checked.
+ * consumer of the group and the interface that delivers it. Transaction data without origin (or
+ * whose origin, its own or its header's, does not resolve: C4V-REF-001), master data without key
+ * field and a key field beside groups (C4V-MD-006) are not checked.
  *
  * Params: `field` (the referencing field), `data` (its transaction data), `group` (the key group:
  * an attribute group, or the object of an object without groups) and `system` (the origin as
@@ -29,7 +30,8 @@ export const kpi011: Rule = {
     const found: Diagnostic[] = [];
     for (const fact of index.facts) {
       const origin = factOrigin(model, fact.key);
-      if (origin === undefined) continue;
+      // An origin that does not resolve (C4V-REF-001) is no origin.
+      if (origin === undefined || model.elements[origin] === undefined) continue;
       const system = systemOf(model, origin);
       for (const field of index.fieldsByObject.get(fact.key) ?? []) {
         const object =

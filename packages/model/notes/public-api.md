@@ -212,7 +212,10 @@ change there is deliberate and updates this section.
   key of the declaration a wrong-kind reference names), `prefix` (C4V-REF-001: the
   key the longest resolving prefix of an unknown dot path names, which an added or removed
   element shifts) and `suggestion` (which a rename or an added element shifts); messages never
-  interpolate a hint param. The `before`
+  interpolate a hint param. The cycle findings (C4V-ORG-001, C4V-MD-007, C4V-KPI-005,
+  C4V-SRC-006, `CYCLE_CODES`, not exported) are compared without their `cycle`: the path shown
+  changes with the rest of the component and with renames, the finding stays (ADR-0021 update
+  2026-12-02). The `before`
   findings are first mapped through `RenamedKeys` (old → new key, every renamed key listed, parts
   included; one step, so swaps work) on the target and on every param value or list item that
   is a renamed key (a sorted list is sorted again; the hint param `named` too), on the

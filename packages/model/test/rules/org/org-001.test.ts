@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { MAX_CYCLE_KEYS } from "../../../src/rules/cycles";
 import { org001 } from "../../../src/rules/org/org-001";
 import { department, model, range, site } from "../../builders";
 
@@ -68,5 +69,18 @@ describe("C4V-ORG-001: cycle in the partOf hierarchy", () => {
       ),
     );
     expect(findings).toEqual([]);
+  });
+
+  test(`a long ring: linear, each cycle capped at ${MAX_CYCLE_KEYS} keys`, () => {
+    const id = (index: number) => `d${String(index).padStart(5, "0")}`;
+    const length = 16_000;
+    const ring = Array.from({ length }, (_, index) =>
+      department(id(index), { partOf: id((index + 1) % length) }),
+    );
+    const findings = org001.check(model(...ring));
+    expect(findings).toHaveLength(length);
+    expect(findings.find((d) => d.target === `org:${id(10)}`)?.params.cycle).toEqual(
+      Array.from({ length: MAX_CYCLE_KEYS }, (_, index) => `org:${id(10 + index)}`),
+    );
   });
 });

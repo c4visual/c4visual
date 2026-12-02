@@ -1427,7 +1427,10 @@ documents the handover but does not resolve it: C4V-PR-003 is still reported and
 documenting interfaces as a hint (the optional param `manualInterfaces`, which a diagnostics delta
 ignores; a manual hop of a chain is not named), and C4V-IF-002 is raised on the interface as
 before. If the read has no writer (typically master data, data written only on another branch, or
-data written only by hand), `S`'s system must be a leading system or consumer of `d` (C4V-PR-005).
+data written only by hand), `S`'s system must be a leading system or consumer of `d` (C4V-PR-005;
+for transaction data, a system that creates it, its `origin` or its `partOf` header's, or receives
+it through an interface carrying it or one of its headers, as target, bidirectional source or
+middleware, as C4V-KPI-012 reads it).
 C4V-PR-005 means "no writer reaches `S` on any path": a path to `S` on which no step writes `d` is
 not reported while another path has a writer.
 
@@ -1631,6 +1634,17 @@ several writers; new drafts carry none, because these cases are exact.
 Every diagnostic has a stable code, severity, params and source range. Messages are localized in
 `packages/i18n` (`diagnostics.<code>`). The audience mode filters what is shown: KeyUsers see their
 department's items, Management sees aggregated counts, Experts see everything.
+
+The `cycle` of C4V-ORG-001, C4V-MD-007, C4V-KPI-005 and C4V-SRC-006 holds at most 64 keys: a
+cycle of up to 64 keys (from the element back to it) is given whole, a longer one by its first 64
+keys. A cut path does not end with the element (or is the element alone); the message shows it
+with a final ellipsis (`a → b → c → …`, in German and English alike). For C4V-KPI-005 and C4V-SRC-006 it is
+the element itself twice when the element names itself, else its shortest cycle (of several, the first in key
+order) when that has up to 64 keys and the search for it stays within a fixed number of steps,
+else the keys every cycle through the element starts with (as long as each has only one next key
+on the cycle; at least the element itself). The path is an explanation: a change compares these
+findings by code and element, never by the path, so fixing one cycle or renaming a member leaves
+the findings of the other elements on a cycle as they are.
 
 | Code | Severity | Rule |
 |---|---|---|
