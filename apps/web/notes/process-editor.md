@@ -182,7 +182,9 @@ below) are in; the save with "Speichern" and `Strg S` builds on them.
   session until an equivalent one (`sameGrants`: user, role, department set) arrives or `release`
   runs. Under unsaved work (`touched`, passed in as `useHeldSession(work)`) a session with other
   grants is held the same way when it comes without a 401 in between (a refetch answering the
-  same user's reduced role): `lost` without `ended`, so no "Sitzung beendet" note. While the
+  same user's reduced role): `lost` without `ended`, so no "Sitzung beendet" note. Once nothing is
+  unsaved any more (undone too, not only saved or discarded), the page calls `release` and takes
+  the current session and its access. While the
   session is lost the Editor keeps the selection out of the URL (`holdTask`):
   every navigation, a `?task=` replace included, runs the `/r/$ref` guard, which without a session
   redirects to the sign-in with `ignoreBlocker` (no leave question); the selection goes into the
@@ -271,7 +273,10 @@ below) are in; the save with "Speichern" and `Strg S` builds on them.
     (`LinkWorkingCopy.applying`) until the new commit's files are in and they applied, so the page
     stays dirty (the leave guard armed, "Speichern" off) meanwhile; "Verwerfen" (`reset`) drops
     them too. The ref's refetch may still name the old head after the move: `useLoadedDiagram`
-    never follows it from `ownCommit.to` back to `ownCommit.from`. Then the modeler keeps the drawing (`base` =
+    does not follow it from `ownCommit.to` back to `ownCommit.from`, only while the page waits for
+    the refetch: once the ref named the page's own commit, or a save was refused because the head
+    is another (`ref_changed`, `proposal_changed`), `ownCommit` is cleared, and a head at the parent
+    (a proposal rewound to it) is a move like any other (rebase dialog, or followed when clean). Then the modeler keeps the drawing (`base` =
     the saved `.bpmn` when the drawing changed meanwhile), `carry(bpmn, saved)` applies only the
     link changes made after the submit again (`savedBatches`: the batches whose operations start the
     saved ones; a new tool never twice), neither the commit left nor the new one counts as someone

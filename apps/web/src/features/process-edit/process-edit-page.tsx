@@ -471,6 +471,11 @@ export function ProcessEditPage(props: {
   const rebasing = upstreamKey !== undefined && dismissed !== upstreamKey;
 
   const { lost: sessionLost, check: checkSession, release: releaseSession } = held;
+  // Nothing unsaved any more (undone, saved or discarded): nothing is left to hold a session for,
+  // so the page takes the current one and its access (a reduced role reads from here on).
+  useEffect(() => {
+    if (!touched) releaseSession();
+  }, [touched, releaseSession]);
   // An open save dialog is the save in progress: "Speichern" (Ctrl+S) again leaves it as it is,
   // the title and description typed and its preparation running, instead of opening a new one.
   const savingNow = useRef(saving);
@@ -673,7 +678,17 @@ export function ProcessEditPage(props: {
   const onRefChanged = () => {
     setSaving(undefined);
     setDismissed(undefined);
+    // The server read the head and it is not the page's own commit: the ref really moved (also
+    // back to the commit the page's own one was made on), and the page follows it from here.
+    setOwnCommit(undefined);
   };
+  // The ref's refetch caught up with the page's own commit: from here on a head at its parent is a
+  // real move (a proposal rewound to it), not a late answer, and the page follows it as any other.
+  useEffect(() => {
+    if (ownCommit !== undefined && head === ownCommit.to && diagram?.commit === ownCommit.to) {
+      setOwnCommit(undefined);
+    }
+  }, [ownCommit, head, diagram?.commit]);
   // The drawing as it is when the dialog opens (each opening reads it again: after "Abbrechen"
   // the canvas may have changed).
   const [rebase, setRebase] = useState<{

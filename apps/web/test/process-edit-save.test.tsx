@@ -1797,6 +1797,27 @@ describe("errors", () => {
     expect(document.querySelectorAll('[data-testid="bpmn-modeler"]')).toHaveLength(0);
   });
 
+  test("a session refreshed to fewer grants under a drawing change: undone, the work is clean and the page takes the current access", async () => {
+    const app = await openEditor({ session: EXPERT });
+    const { queryClient } = app;
+    draw(RENAMED);
+    await drawn();
+    const viewer = session({ user: EXPERT.user, role: "viewer" });
+    app.startSession(viewer);
+    await act(() => queryClient.refetchQueries({ queryKey: ["session"], exact: true }));
+    await idle();
+    expect(document.querySelectorAll('[data-testid="bpmn-modeler"]')).toHaveLength(1);
+    expect(document.body.textContent).not.toContain("Nur lesen");
+
+    // Undo on the canvas: the drawing is as loaded again, nothing is left to hold the session for.
+    surfaces.drawing = undefined;
+    act(() => modeler().onChange?.({ dirty: false, flowNodeIds: [], laneIds: [] }));
+    await shown(() => (document.body.textContent?.includes("Nur lesen") ? true : null));
+    await idle();
+    expect(document.querySelectorAll('[data-testid="bpmn-modeler"]')).toHaveLength(0);
+    expect(document.querySelector('section[aria-label="Ungespeicherte Änderungen"]')).toBeNull();
+  });
+
   test("signing out under unsaved work asks first: staying keeps the session and the work, 'Verwerfen und abmelden' signs out", async () => {
     const app = await openEditor({ session: EXPERT });
     const { user, router, fetchMock } = app;

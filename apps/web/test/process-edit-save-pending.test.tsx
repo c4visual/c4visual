@@ -13,13 +13,18 @@
 // every wait ends on the page's state (the modeler, the working copy, the requests, the document),
 // not on `waitFor`'s one second. The page's regions are found by selector, not by a role query
 // over the whole page.
-import type { CommitChangesRequest, CreateProposalRequest } from "@c4visual/api-contract";
+import type {
+  CommitChangesRequest,
+  CommitToProposalRequest,
+  CreateProposalRequest,
+} from "@c4visual/api-contract";
 import { type CompileResult, compile } from "@c4visual/engine";
 import type { FileSet } from "@c4visual/model";
 import type { QueryClient } from "@tanstack/react-query";
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, test, vi } from "vitest";
 import { newDiagramTemplate } from "../src/features/process-edit/new-diagram";
+import { refQueryKey } from "../src/lib/api";
 import { APP_VERSION } from "../src/lib/version";
 import { warmUpSettled } from "./editor-warm-up";
 import { compiledExample, EXAMPLE_COMMIT, EXAMPLE_FILES } from "./example";
@@ -110,6 +115,7 @@ const XML = EXAMPLE_FILES.get(BPMN_FILE) ?? "";
 const KEYUSER = session({ role: "keyuser", departments: ["org:vertrieb"] });
 const EXPERT = session({ role: "expert" });
 const EDIT_PATH = "/r/main/process/o2c/edit";
+const PROPOSAL_EDIT_PATH = "/r/proposal%2F12/process/o2c/edit";
 const OWN_COMMIT = "a".repeat(40);
 
 /** The drawing with one task renamed on the canvas: the work done after the submit. */
@@ -536,6 +542,60 @@ describe("a process save answered after the dialog was closed", () => {
     expect(within(panel()).queryByRole("button", { name: "Entfernen: Kundenstamm" })).toBeNull();
     const save = within(saveBar()).getByRole("button", { name: "Speichern" }) as HTMLButtonElement;
     expect(save.disabled).toBe(false);
+  });
+
+  test("a proposal rewound to the parent of the page's own commit after the ref caught up: the page offers the update, and the next save goes through", async () => {
+    const pending = deferred();
+    const sent: CommitToProposalRequest[] = [];
+    const { router, queryClient } = await openEditor({
+      session: EXPERT,
+      url: `${PROPOSAL_EDIT_PATH}?task=Task_Auftrag`,
+      save: (request) => {
+        if (request.url !== "/api/v1/proposals/12/commits") return undefined;
+        const body = request.body as CommitToProposalRequest;
+        sent.push(body);
+        if (sent.length === 1) return pending.answer;
+        const head = surfaces.head ?? EXAMPLE_COMMIT;
+        return Promise.resolve(
+          body.expectedHead === head
+            ? json(200, proposal(12, { head: "b".repeat(40) }))
+            : json(409, { code: "proposal_changed", message: "x" }),
+        );
+      },
+    });
+    await unlinkAngebot();
+    const dialog = await openDialog("Änderungen speichern");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Speichern" }));
+    await holds(() => sent.length === 1);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Abbrechen" }));
+    await dialogClosed();
+    draw(RENAMED);
+    await saveBarSays("1 Aufgabe umbenannt");
+
+    // The commit is the proposal's head, and the ref's refetch says so.
+    const change = sent[0]?.changes.upsert[0];
+    if (change === undefined) throw new Error("nothing was sent");
+    served.commits.set(OWN_COMMIT, new Map(EXAMPLE_FILES).set(change.path, change.content));
+    surfaces.head = OWN_COMMIT;
+    pending.release(json(200, proposal(12, { head: OWN_COMMIT })));
+    await headerSays("aaaaaaa");
+    await pageSettled(queryClient);
+    await settle();
+
+    // Someone rewinds the proposal to the commit the page's own one was made on: a real move.
+    surfaces.head = undefined;
+    await act(() => queryClient.invalidateQueries({ queryKey: refQueryKey("proposal/12") }));
+    const rebase = await shown(() => document.querySelector<HTMLElement>('[role="dialog"]'));
+    fireEvent.click(within(rebase).getByRole("button", { name: "Aktualisieren" }));
+    await dialogClosed();
+    await pageSettled(queryClient);
+
+    // The next save goes onto the rewound head and goes through.
+    const again = await openDialog("Änderungen speichern");
+    fireEvent.click(within(again).getByRole("button", { name: "Speichern" }));
+    await holds(() => currentPath(router) === "/r/proposal%2F12/process/o2c");
+    expect(sent).toHaveLength(2);
+    expect(sent[1]?.expectedHead).toBe(EXAMPLE_COMMIT);
   });
 
   test("an Expert's commit without later changes: the late answer opens the journey", async () => {
