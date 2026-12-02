@@ -76,7 +76,11 @@ of three scopes:
   `affected`.
 - **Docs a test reads are not docs only.** The files the tests in `scripts/` name (the root
   `CLAUDE.md` and `README.md`, `docs/process/workflow.md`, `docs/adr/` …) give the scope
-  `affected`, so docker and e2e still run.
+  `affected`, so docker and e2e still run. So do Markdown files inside a package that its own
+  code or tests name in a quoted string (`apps/vscode/README.md`, which the extension packs), and
+  the help pages that `apps/web/e2e`, `scripts/docker-smoke.mjs` and
+  `scripts/quick-start-smoke.mjs` open (`/help/operate/accessibility` →
+  `docs/operate/accessibility.md`).
 - **Skipped steps report success.** Every job (`verify`, `server`, `docker`, `e2e`) computes the
   scope in its own first step `Scope`, so no job waits for another one in the runner queue. On a
   docs-only PR, server, docker and e2e skip their other steps and end green after a few seconds;

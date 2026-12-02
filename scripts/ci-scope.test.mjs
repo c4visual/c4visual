@@ -61,6 +61,24 @@ test("a doc a test in scripts/ pins is not docs only, but needs no full run", ()
   expect(scope("docs/img/landscape-de.png")).toBe("affected");
 });
 
+test("Markdown a package reads, and help pages the docker and e2e jobs open, are not docs only", () => {
+  // The VS Code extension packs its README (apps/vscode/packaging); its own tests check the .vsix.
+  expect(reads.pinned).toContain("apps/vscode/README.md");
+  expect(scope("apps/vscode/README.md")).toBe("affected");
+  // A package's CLAUDE.md and notes/ are read by no code.
+  expect(scope("apps/vscode/CLAUDE.md", "packages/model/notes/fixture.md")).toBe("docs");
+  // apps/web/e2e opens /help/operate/accessibility; docker-smoke reads both read-the-architecture pages.
+  for (const page of [
+    "docs/operate/accessibility.md",
+    "docs/operate/ai-assistant.md",
+    "docs/use/read-the-architecture.md",
+    "docs/de/use/read-the-architecture.md",
+  ]) {
+    expect(reads.pinned).toContain(page);
+    expect(scope(page)).toBe("affected");
+  }
+});
+
 test("changes in packages, apps, scripts/ and .github/ test the affected packages", () => {
   expect(scope("packages/model/src/index.ts")).toBe("affected");
   expect(scope("apps/web/src/app.tsx", "docs/product/views.md")).toBe("affected");
