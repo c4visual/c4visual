@@ -113,6 +113,14 @@ test("evaluates SPDX expressions and exceptions", () => {
     ["@ibm/plex-serif", "OFL-1.1"],
   ];
   entries.push(...otherFonts);
+  // The bpmn.io exception names bpmn-js alone (with its bpmn.io LICENSE), not every package whose
+  // name starts like it: the rest of the family is MIT and goes through the allowlist.
+  const otherBpmn = [
+    ["bpmn-js-fixture-plugin", "GPL-3.0"],
+    ["@bpmn-io/fixture", "AGPL-3.0"],
+    ["@bpmn-io/fixture-unknown", "Unknown"],
+  ];
+  entries.push(...otherBpmn);
   const dir = mkdtempSync(path.join(tmpdir(), "c4v-licenses-"));
   workspaces.push(dir);
   // bpmn-js's BPMN icon font is a named file exception, found in the package folder.
@@ -138,6 +146,7 @@ test("evaluates SPDX expressions and exceptions", () => {
     [
       ...entries.map(([name]) => name).filter((n) => n.startsWith("bad-")),
       ...otherFonts.map(([name]) => name),
+      ...otherBpmn.map(([name]) => name),
     ].sort(),
   );
 });
@@ -173,18 +182,25 @@ function monacoFolder(dir, version, { withFont }) {
   return folder;
 }
 
+const BPMN_IO_LICENSE =
+  "The source code responsible for displaying the bpmn.io project watermark that\nlinks back to https://bpmn.io as part of rendered diagrams MUST NOT be\nremoved or changed.\n";
+
 const BPMN_FONT = ["eot", "svg", "ttf", "woff", "woff2"].map(
   (format) => `dist/assets/bpmn-font/font/bpmn.${format}`,
 );
 
-/** A bpmn-js package folder, with the BPMN icon font where its entries name it or without. */
-function bpmnJsFolder(dir, version, { withFont }) {
+/**
+ * A bpmn-js package folder, with the BPMN icon font where its entries name it or without, and
+ * its LICENSE: the bpmn.io license (watermark clause) unless `license` gives another text.
+ */
+function bpmnJsFolder(dir, version, { withFont, license = BPMN_IO_LICENSE }) {
   const folder = path.join(dir, `bpmn-js-${version}`);
   writeJson(folder, "package.json", {
     name: "bpmn-js",
     version,
     license: "SEE LICENSE IN LICENSE",
   });
+  writeFileSync(path.join(folder, "LICENSE"), license);
   if (withFont) {
     for (const file of BPMN_FONT) {
       const font = path.join(folder, ...file.split("/"));
@@ -270,4 +286,29 @@ test("fails when the named codicon font is missing, and covers no other CC-BY pa
   expect(result.stderr).toContain("monaco-editor@0.59.0 file");
   expect(result.stderr).toContain("package folder unknown");
   expect(result.stdout).not.toContain("allowed by exception: monaco-editor");
+});
+
+test("bpmn-js passes only with the bpmn.io license text in its LICENSE", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "c4v-licenses-"));
+  workspaces.push(dir);
+  const file = writeList(dir, [
+    ["bpmn-js", "18.31.1", "Unknown", bpmnJsFolder(dir, "18.31.1", { withFont: true })],
+    [
+      "bpmn-js",
+      "20.0.0",
+      "GPL-3.0",
+      bpmnJsFolder(dir, "20.0.0", { withFont: true, license: "GNU GENERAL PUBLIC LICENSE\n" }),
+    ],
+    // Without a package folder the license text cannot be read either.
+    ["bpmn-js", "21.0.0", "Unknown", undefined],
+  ]);
+
+  const result = checkLicenses(dir, [file]);
+
+  expect(result.status).toBe(1);
+  expect(result.stdout).toContain("allowed by exception: bpmn-js@18.31.1 (Unknown): ADR-0014");
+  expect(result.stderr).toContain(
+    "bpmn-js@20.0.0 (GPL-3.0): LICENSE is not the license its exception names",
+  );
+  expect(result.stderr).toContain("bpmn-js@21.0.0 (Unknown)");
 });
