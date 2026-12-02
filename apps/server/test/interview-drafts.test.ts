@@ -730,6 +730,26 @@ test("a correction renaming a step of a generated diagram generates the diagram 
   ).toMatchObject({ name: "Check the order" });
 });
 
+test("a step rename regenerates the diagram alongside a plain performer removal", async () => {
+  const s = await setup();
+  expect((await s.process(graph("flow", true), 0)).statusCode).toBe(200);
+  const rename = {
+    op: "linkStep",
+    process: "process:flow",
+    step: "Work",
+    name: "Check the order",
+  } as const;
+  const clear = { op: "linkStep", process: "process:flow", step: "Next", performer: null } as const;
+
+  const response = await s.correction([rename, clear], 1);
+  expect(response.statusCode, response.body).toBe(200);
+  const { content } = await s.current();
+  expect(content.generatedBpmn[0]?.content).toContain(
+    '<bpmn:task id="Work" name="Check the order"',
+  );
+  expect(content.operations).toContainEqual(clear);
+});
+
 test("the actual host cursor advances across successful tools, provider-history publish and a later refused tool", async () => {
   const s = await setup();
   const claim = await s.store.claimTurn(s.id, s.owner.userId, s.writer, {

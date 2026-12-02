@@ -172,14 +172,17 @@ function redrawsGenerated(
   );
   return operations.some((operation) => {
     const target = diagramTarget(operation);
-    if (target === undefined || !generated.has(target)) return false;
-    if (operation.op === "linkStep")
-      return operation.name !== undefined || (operation.performer ?? null) !== null;
-    // A performer taken off a lane leaves the drawing as it is (the lane stays drawn).
-    if (operation.op === "setLanePerformer") return operation.performer !== null;
-    return true;
+    return target !== undefined && generated.has(target) && changesDiagram(operation);
   });
 }
+
+function changesDiagram(operation: InterviewOperation): boolean {
+  if (operation.op === "linkStep")
+    return operation.name !== undefined || (operation.performer ?? null) !== null;
+  if (operation.op === "setLanePerformer") return operation.performer !== null;
+  return true;
+}
+
 /** Whether `binding` is a drawn segment (`draw_process_diagram`), not a described process. */
 const drawnBinding = (content: InterviewSessionContent, binding: InterviewProcessBinding) =>
   content.operations[binding.start]?.op === "setProcessBpmn";
@@ -673,6 +676,12 @@ export class InterviewDraftService {
           ? undefined
           : (undrawn.get(target) ??
             (binding !== undefined && drawnBinding(content, binding) ? binding : undefined));
+      // Route each correction independently, even when a sibling operation needs a redraw.
+      if ((binding !== undefined || drawn !== undefined) && !changesDiagram(operation)) {
+        if (pending === undefined) pending = { start: index, operations: [] };
+        pending.operations.push(operation);
+        continue;
+      }
       if (drawn !== undefined) {
         await undraw(drawn, index);
         if (operation.op !== "setLanePerformer") {
