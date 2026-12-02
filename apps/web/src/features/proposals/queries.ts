@@ -203,7 +203,8 @@ export function activityCount(activity: ProposalActivity): number {
  * activity behind the badge is fetched again. When a cleared dot was on one of the viewer's own
  * proposals, the cached activity's `mineWithNews` is lowered by one first, so the refetch matches
  * it and does not refresh the lists again (`refreshListsOnActivityChange`): their dots are
- * already right.
+ * already right. Only an answer that held an unread entry of `number` is written, keeping its
+ * age and its invalidation: a list a proposal write just invalidated still fetches when shown.
  */
 export function markProposalRead(client: QueryClient, number: ProposalNumber): void {
   const viewer = client.getQueryData(sessionQuery.queryKey)?.user.id;
@@ -215,13 +216,11 @@ export function markProposalRead(client: QueryClient, number: ProposalNumber): v
     }
     return next;
   };
-  client.setQueriesData<InfiniteData<ProposalsResponse, string | null>>(
-    { queryKey: [...PROPOSALS_QUERY_KEY, "list"] },
-    (data) => (data === undefined ? data : { ...data, pages: data.pages.map(read) }),
-  );
-  client.setQueriesData<MyProposals>({ queryKey: [...PROPOSALS_QUERY_KEY, "mine"] }, (data) =>
-    data === undefined ? data : read(data),
-  );
+  writeRead<InfiniteData<ProposalsResponse, string | null>>(client, "list", (data) => {
+    const pages = data.pages.map(read);
+    return pages.every((next, index) => next === data.pages[index]) ? data : { ...data, pages };
+  });
+  writeRead<MyProposals>(client, "mine", read);
   if (ownNews) {
     client.setQueryData<ProposalActivity>(PROPOSAL_ACTIVITY_QUERY_KEY, (activity) =>
       activity === undefined || activity.mineWithNews === 0
@@ -230,6 +229,32 @@ export function markProposalRead(client: QueryClient, number: ProposalNumber): v
     );
   }
   void client.invalidateQueries({ queryKey: PROPOSAL_ACTIVITY_QUERY_KEY });
+}
+
+/**
+ * Writes `update`'s answer into every cached query under `[...PROPOSALS_QUERY_KEY, kind]` whose
+ * answer it changed (a new object), with the query's own `dataUpdatedAt`, and marks one that was
+ * invalidated invalidated again (a write resets both): reading a proposal never makes a stale
+ * list fresh.
+ */
+function writeRead<T>(client: QueryClient, kind: "list" | "mine", update: (data: T) => T): void {
+  for (const query of client
+    .getQueryCache()
+    .findAll({ queryKey: [...PROPOSALS_QUERY_KEY, kind] })) {
+    const data = query.state.data as T | undefined;
+    if (data === undefined) continue;
+    const next = update(data);
+    if (next === data) continue;
+    const { dataUpdatedAt, isInvalidated } = query.state;
+    client.setQueryData<T>(query.queryKey, next, { updatedAt: dataUpdatedAt });
+    if (isInvalidated) {
+      void client.invalidateQueries({
+        queryKey: query.queryKey,
+        exact: true,
+        refetchType: "none",
+      });
+    }
+  }
 }
 
 /** True when `item` is proposal `number` and the `viewer` created it. */
