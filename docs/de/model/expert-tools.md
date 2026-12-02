@@ -454,15 +454,18 @@ Die Erweiterung ist eine Datei, `c4visual-vscode-<version>.vsix`. Sie steht wede
 Marketplace noch in Open VSX; Ihr Admin gibt sie möglicherweise aus (siehe
 [VS-Code-Erweiterung](../operate/git-and-mirror.md#vs-code-erweiterung)).
 
-- **Aus der CI:** Jeder abgeschlossene CI-Lauf auf `main` des C4visual-Repositorys baut sie, sobald
-  jede Prüfung bestanden ist, und behält sie 7 Tage als Artefakt `c4visual-vscode` des Laufs (ein
-  Lauf, den ein neuerer Merge abbricht, behält keines) (Actions → Workflow CI → ein Lauf auf `main`
-  → Artifacts). GitHub gibt ein Artefakt als Zip mit der `.vsix` darin aus. Mit der GitHub-CLI:
-  `gh run list --workflow CI --branch main` zeigt die Läufe, `gh run download <run id> --name
-  c4visual-vscode` entpackt die `.vsix` in den aktuellen Ordner. Zum Herunterladen brauchen Sie
-  Lesezugriff auf das C4visual-Repository.
-- **Aus einem Release:** Sobald C4visual Release-Tags hat, trägt jedes GitHub-Release die `.vsix`
-  seiner Version; installieren Sie die, die zu Ihrem Server passt.
+- **Aus einem Release:** Jedes [GitHub-Release](https://github.com/c4visual/c4visual/releases)
+  trägt die `.vsix` seiner Version, abgedeckt von der signierten `SHA256SUMS` des Release
+  ([Das Image prüfen](../operate/install.md#das-image-prüfen) zeigt die Prüfung); installieren Sie
+  die, die zu Ihrem Server passt. Mit der GitHub-CLI: `gh release download v<version> --repo
+  c4visual/c4visual --pattern '*.vsix'`.
+- **Aus der CI:** Für einen Commit von `main` zwischen zwei Releases baut jeder abgeschlossene
+  CI-Lauf auf `main` des C4visual-Repositorys sie, sobald jede Prüfung bestanden ist, und behält sie
+  7 Tage als Artefakt `c4visual-vscode` des Laufs (ein Lauf, den ein neuerer Merge abbricht, behält
+  keines) (Actions → Workflow CI → ein Lauf auf `main` → Artifacts). GitHub gibt ein Artefakt als
+  Zip mit der `.vsix` darin aus. Mit der GitHub-CLI: `gh run list --workflow CI --branch main`
+  zeigt die Läufe, `gh run download <run id> --name c4visual-vscode` entpackt die `.vsix` in den
+  aktuellen Ordner.
 - **Aus dem Quellcode:** In einem Checkout von C4visual schreiben `pnpm install` und
   `pnpm --filter c4visual-vscode build` sie nach `apps/vscode/dist/`.
 
@@ -476,9 +479,9 @@ code --install-extension c4visual-vscode-<version>.vsix
 ```
 
 Die ID der Erweiterung ist `c4visual.c4visual-vscode`. VS Code aktualisiert sie nie von selbst:
-Installieren Sie die neuere `.vsix` auf demselben Weg. Bis zum ersten Release ist jeder Build
-Version `0.0.0`; fügen Sie deshalb `--force` hinzu, um einen installierten Build durch einen
-neueren zu ersetzen. Deinstallieren Sie sie wie jede andere Erweiterung.
+Installieren Sie die neuere `.vsix` auf demselben Weg. Ein CI-Build zwischen zwei Releases trägt
+die Version des letzten Release; fügen Sie deshalb `--force` hinzu, um einen installierten Build
+derselben Version zu ersetzen. Deinstallieren Sie sie wie jede andere Erweiterung.
 
 ### Einen Klon öffnen
 
@@ -539,23 +542,25 @@ die Datei enthält, mit ihren Lizenzen (geben Sie sie mit `c4visual.mjs` weiter)
 `c4visual-cli.cdx.json` listet dieselben Pakete als CycloneDX-Inventar für einen
 Abhängigkeitsscanner. Sie ist nicht als npm-Paket veröffentlicht.
 
-- **Aus der CI:** Jeder abgeschlossene CI-Lauf auf `main` des C4visual-Repositorys baut sie, sobald
-  jede Prüfung bestanden ist, und behält die drei Dateien 7 Tage als Artefakt `c4visual-cli` des
-  Laufs (ein Lauf, den ein neuerer Merge abbricht, behält keines) (Actions → Workflow CI → ein Lauf
-  auf `main` → Artifacts). GitHub gibt ein Artefakt als Zip mit den drei Dateien darin aus. Mit der
-  GitHub-CLI: `gh run list --workflow CI --branch main` zeigt die Läufe, `gh run download <run id>
-  --name c4visual-cli` entpackt sie in den aktuellen Ordner. Zum Herunterladen brauchen Sie
-  Lesezugriff auf das C4visual-Repository.
-- **Aus einem Release:** Sobald C4visual Release-Tags hat, trägt jedes GitHub-Release
-  `c4visual.mjs`, `c4visual-cli-NOTICES.txt` (die Hinweisdatei, umbenannt) und
-  `c4visual-cli.cdx.json` seiner Version.
+- **Aus einem Release:** Jedes [GitHub-Release](https://github.com/c4visual/c4visual/releases)
+  trägt `c4visual.mjs`, `c4visual-cli-NOTICES.txt` (die Hinweisdatei, umbenannt) und
+  `c4visual-cli.cdx.json` seiner Version, abgedeckt von der signierten `SHA256SUMS` des Release
+  ([Das Image prüfen](../operate/install.md#das-image-prüfen) zeigt die Prüfung). Mit der
+  GitHub-CLI: `gh release download v<version> --repo c4visual/c4visual --pattern 'c4visual*'`.
+- **Aus der CI:** Für einen Commit von `main` zwischen zwei Releases baut jeder abgeschlossene
+  CI-Lauf auf `main` des C4visual-Repositorys sie, sobald jede Prüfung bestanden ist, und behält die
+  drei Dateien 7 Tage als Artefakt `c4visual-cli` des Laufs (ein Lauf, den ein neuerer Merge
+  abbricht, behält keines) (Actions → Workflow CI → ein Lauf auf `main` → Artifacts). GitHub gibt
+  ein Artefakt als Zip mit den drei Dateien darin aus. Mit der GitHub-CLI: `gh run list --workflow
+  CI --branch main` zeigt die Läufe, `gh run download <run id> --name c4visual-cli` entpackt sie in
+  den aktuellen Ordner.
 - **Aus dem Quellcode:** In einem Checkout des C4visual-Repositorys schreiben `pnpm install` und
   `pnpm --filter @c4visual/cli build` sie nach `apps/cli/dist/`.
 
 Nehmen Sie die der C4visual-Version, die Ihr Server ausführt, damit sie dieselben Befunde meldet:
-„Über C4visual“ im Kontomenü zeigt Version und Commit des Servers; nehmen Sie den CI-Lauf dieses
-Commits, oder, wenn sein Artefakt nach 7 Tagen weg ist, das Release dieser Version oder einen Build
-dieses Commits. Kopieren Sie die Dateien, wohin Sie sie brauchen. Diese Seite schreibt `c4visual`
+„Über C4visual“ im Kontomenü zeigt Version und Commit des Servers; nehmen Sie das Release dieser
+Version, oder für einen Build von `main` den CI-Lauf dieses Commits (oder, wenn sein Artefakt nach
+7 Tagen weg ist, einen Build dieses Commits). Kopieren Sie die Dateien, wohin Sie sie brauchen. Diese Seite schreibt `c4visual`
 für `node <path>/c4visual.mjs` (legen Sie einen Alias an, wie das
 [Tutorial](tutorial.md#1-die-kommandozeile-besorgen) zeigt).
 

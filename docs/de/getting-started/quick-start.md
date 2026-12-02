@@ -15,28 +15,31 @@ Sonst nichts: kein Node, keine Datenbank, kein Konto.
 
 ## C4visual starten
 
-*1. Den Code holen.*
+*1. Die Datei des Schnellstarts holen.*
 
 ```sh
-git clone https://github.com/c4visual/c4visual.git c4visual && cd c4visual
+curl -fsSLO https://raw.githubusercontent.com/c4visual/c4visual/main/compose.quickstart.yaml
 ```
+
+Diese eine Datei ist alles, was der Schnellstart braucht; kein Checkout. In Windows PowerShell 5
+schreiben Sie `curl.exe` statt `curl`.
 
 *2. Starten.*
 
 ```sh
-docker compose -f compose.quickstart.yaml up -d --build
+docker compose -f compose.quickstart.yaml up -d
 ```
 
-Der erste Start baut das Image aus dem Quellcode. Das dauert je nach Rechner und Netz einige Minuten
-(etwa eine Minute auf einer schnellen Workstation); spätere Starts dauern Sekunden. Er schreibt auch
-seine Geheimnisse (das Sitzungsgeheimnis, das Datenbankpasswort, das Passwort des Administrators und
-ein Passwort je [Anmeldung](#als-jemand-anderes-anmelden)) in ein Docker-Volume und behält sie. Es
-gibt keine `.env`-Datei zu bearbeiten.
+Der erste Start lädt das veröffentlichte Image herunter, `ghcr.io/c4visual/c4visual` in der Version,
+die die Datei nennt, und PostgreSQL; spätere Starts dauern Sekunden. Er schreibt auch seine
+Geheimnisse (das Sitzungsgeheimnis, das Datenbankpasswort, das Passwort des Administrators und ein
+Passwort je [Anmeldung](#als-jemand-anderes-anmelden)) in ein Docker-Volume und behält sie. Es gibt
+keine `.env`-Datei zu bearbeiten.
 
-::: info Bis ein Image veröffentlicht ist
-Der Schnellstart baut das Image aus dem Repository, deshalb holt der erste Befehl es. Sobald ein
-Release das Image veröffentlicht, lädt der erste Befehl nur noch `compose.quickstart.yaml` herunter,
-und `--build` fällt aus dem zweiten weg.
+::: info Ein signiertes Image
+Jedes Release-Image ist signiert. Ob das Image, das Sie starten, das vom Projekt veröffentlichte ist,
+prüfen Sie wie in [Das Image prüfen](../operate/install.md#das-image-prüfen). Um es stattdessen aus
+dem Quellcode zu bauen, siehe [Aus dem Quellcode bauen](#aus-dem-quellcode-bauen).
 :::
 
 *3. Nach Adresse und Passwörtern fragen.*
@@ -65,12 +68,6 @@ Die App antwortet nur auf diesem Rechner (`127.0.0.1`).
 ::: tip Port 3000 belegt?
 Setzen Sie für beide Befehle einen anderen Port, etwa `C4V_HTTP_PORT=3100` (PowerShell:
 `$env:C4V_HTTP_PORT = "3100"`).
-:::
-
-::: tip Den gebauten Commit anzeigen
-**Über C4visual** im Kontomenü nennt die Version und sagt, dass der Commit unbekannt ist. Damit es den
-Commit nennt, setzen Sie ihn in derselben Shell vor dem zweiten Befehl:
-`export C4V_COMMIT=$(git rev-parse HEAD)` (PowerShell: `$env:C4V_COMMIT = git rev-parse HEAD`).
 :::
 
 ## Das Beispielunternehmen laden
@@ -158,10 +155,11 @@ Schlüssel auf dem Server zu hinterlegen. Geben Sie ihm einen über eine Overrid
    ```
 
 3. Starten Sie mit beiden Dateien. Jedes spätere `up` braucht beide; `logs`, `ps` und `down` gehen mit
-   der ersten allein.
+   der ersten allein. (Aus dem [Quellcode gebaut](#aus-dem-quellcode-bauen), bekommt `up` auch
+   `-f compose.build.yaml`.)
 
    ```sh
-   docker compose -f compose.quickstart.yaml -f compose.ai.local.yaml up -d --build
+   docker compose -f compose.quickstart.yaml -f compose.ai.local.yaml up -d
    ```
 
 4. Öffnen Sie als `admin` **Administration**, **KI-Assistent** und drücken Sie **Verbindung prüfen**:
@@ -172,7 +170,7 @@ Schlüssel auf dem Server zu hinterlegen. Geben Sie ihm einen über eine Overrid
 
 Der Schlüssel bleibt in seiner Datei: Er steht weder in einer Compose-Datei noch in der Shell-Historie
 noch im Log. Ein Interview sendet den Teil des Beispielunternehmens, der die Abteilung betrifft, und
-die Antworten an Anthropic ([was gesendet wird](../operate/ai-assistant.md#was-an-anthropic-gesendet-wird)). Hinter einem Proxy, der TLS prüft, brauchen Build und Server zusätzlich die CA Ihres
+die Antworten an Anthropic ([was gesendet wird](../operate/ai-assistant.md#was-an-anthropic-gesendet-wird)). Hinter einem Proxy, der TLS prüft, braucht der Server zusätzlich die CA Ihres
 Unternehmens: Ergänzen Sie die Zeilen aus
 [Hinter einem TLS-prüfenden Proxy](../operate/install.md#hinter-einem-tls-prüfenden-proxy) in
 derselben Override-Datei.
@@ -186,6 +184,27 @@ docker compose -f compose.quickstart.yaml down -v    # anhalten und Daten und Ge
 ```
 
 Nach `down -v` ist der nächste Start eine neue, leere Installation mit neuen Passwörtern.
+
+## Aus dem Quellcode bauen
+
+Um den Code eines Checkouts statt des veröffentlichten Images zu starten (einen Branch, eine eigene
+Änderung), holen Sie den Code und starten den Schnellstart mit `compose.build.yaml` als zweiter
+Datei, die das Image aus dem Checkout baut:
+
+```sh
+git clone https://github.com/c4visual/c4visual.git c4visual && cd c4visual
+docker compose -f compose.quickstart.yaml -f compose.build.yaml up -d --build
+```
+
+Der Build dauert je nach Rechner und Netz einige Minuten (etwa eine Minute auf einer schnellen
+Workstation). Jedes spätere `up` braucht beide Dateien; `logs`, `ps` und `down` gehen mit der ersten
+allein. **Über C4visual** im Kontomenü sagt dann, dass der Commit unbekannt ist. Damit es den Commit
+nennt, bauen Sie zuerst mit ihm und starten dann:
+
+```sh
+docker compose -f compose.quickstart.yaml -f compose.build.yaml build --build-arg C4V_COMMIT=$(git rev-parse HEAD)
+docker compose -f compose.quickstart.yaml -f compose.build.yaml up -d
+```
 
 ## Was der Schnellstart nicht ist
 

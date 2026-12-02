@@ -38,13 +38,13 @@ Sicherungen haben eine eigene Seite: [Sichern und wiederherstellen](backup.md).
 
 | Was | Unterstützt |
 |---|---|
-| Host | Ein Linux-Server oder eine Linux-VM auf x86-64 (amd64), etwa Ubuntu 24.04 LTS, Debian 12 oder 13 oder RHEL 9, mit Docker Engine 23 oder neuer (das `Dockerfile` braucht BuildKit) und dem Docker-Compose-Plugin v2. Das Image wird auf x86-64-Linux gebaut und getestet. Dasselbe `Dockerfile` baut auch ein linux/arm64-Image; ein nativer arm64-Host ist ungetestet |
+| Host | Ein Linux-Server oder eine Linux-VM auf x86-64 (amd64), etwa Ubuntu 24.04 LTS, Debian 12 oder 13 oder RHEL 9, mit Docker Engine 23 oder neuer (ein Build aus dem Quellcode braucht ihr BuildKit) und dem Docker-Compose-Plugin v2. Das veröffentlichte Image gibt es für linux/amd64 und linux/arm64, getestet auf x86-64-Linux; ein nativer arm64-Host ist ungetestet |
 | Windows Server | Seine eigene Container-Laufzeit führt nur Windows-Container aus, nicht das Linux-Image: Betreiben Sie C4visual in einer Linux-VM (Hyper-V, VMware) und, wenn Sie möchten, IIS unter Windows als [Reverse Proxy](#iis) davor |
 | Docker Desktop (Windows, macOS) | Zum Ausprobieren von C4visual und für die Entwicklung, nicht für den Produktivbetrieb. Docker Desktop braucht in Unternehmen oberhalb seiner Größe für die kostenlose Nutzung ein bezahltes Abonnement |
 | Instanzen | Genau ein Container `c4visual` je Installation (vorbereitete Uploads und der Status des Spiegels liegen in seinem Arbeitsspeicher), mit dem Dienst `postgres` aus `compose.yaml`. Kubernetes, Podman, Swarm und ein externes PostgreSQL gehören nicht zur Referenzinstallation und sind ungetestet |
 | Reverse Proxy | Jeder Proxy, der TLS terminiert und HTTP/1.1 an Port 3000 weiterleitet, dabei Anfrage- und Antwortinhalte auf `/git` streamt und Antworten vom Typ `text/event-stream` ungepuffert durchreicht: [Caddy, Traefik, nginx und IIS](#reverse-proxy) weiter unten |
 | Browser | Aktuelle Versionen von Edge, Chrome, Firefox und Safari. Die End-to-End-Tests laufen in Chromium |
-| Netz, Build | Das Image wird aus dem Quellcode gebaut: Der Build-Host braucht HTTPS zu Docker Hub (die Images `node` und `postgres`), zu `registry.npmjs.org` (pnpm und die npm-Pakete) und zu `deb.debian.org` (git und die CA-Zertifikate). Hinter einem Unternehmensproxy richten Sie ihn in den Proxy-Einstellungen von Docker für den Daemon (Image-Downloads) und für den Build ein; ein Proxy, der TLS prüft, braucht zusätzlich seine CA im Build ([Hinter einem TLS-prüfenden Proxy](#hinter-einem-tls-prüfenden-proxy)) |
+| Netz, Installation | Der Host lädt das veröffentlichte Image von `ghcr.io` und das Image `postgres` von Docker Hub über HTTPS. Ein [Build aus dem Quellcode](#das-image-aus-dem-quellcode-bauen) braucht zusätzlich Docker Hub (das Image `node`), `registry.npmjs.org` (pnpm und die npm-Pakete) und `deb.debian.org` (git und die CA-Zertifikate). Hinter einem Unternehmensproxy richten Sie ihn in den Proxy-Einstellungen von Docker für den Daemon (Image-Downloads) und für einen Build ein; ein Proxy, der TLS prüft, braucht zusätzlich seine CA in einem Build ([Hinter einem TLS-prüfenden Proxy](#hinter-einem-tls-prüfenden-proxy)) |
 | Netz, Betrieb | Die Benutzer erreichen den Reverse Proxy über HTTPS. Der Server verbindet sich nach außen nur mit dem OIDC-Anbieter und, wenn eingerichtet, mit dem KI-Anbieter, dem Git-Host des Push-Spiegels und Ihrem SMTP-Server ([E-Mail-Benachrichtigungen](email-notifications.md)). Der Spiegel kann seinen Git-Host über einen ausgehenden HTTP-Proxy erreichen: `C4V_MIRROR_PROXY` ([Über einen ausgehenden Proxy](git-and-mirror.md#über-einen-ausgehenden-proxy)) |
 
 ### Dimensionierung
@@ -110,19 +110,20 @@ braucht kleinere, gemessene Budgets, nicht diese Beispiele für 4 GB.
 ## Installieren
 
 Sie brauchen einen Host wie oben und einen DNS-Namen mit einem TLS-Zertifikat an Ihrem Reverse
-Proxy. Solange keine versionierten Images veröffentlicht sind, baut Compose das Image aus einem
-Checkout eines Release-Tags.
+Proxy. Die Installation führt das veröffentlichte, signierte Image
+`ghcr.io/c4visual/c4visual:<version>` aus der GitHub Container Registry aus; es stattdessen
+[aus dem Quellcode zu bauen](#das-image-aus-dem-quellcode-bauen), ist möglich.
 
-1. **Das Release holen**
+1. **Das Release holen.** Der Checkout eines Release-Tags enthält `compose.yaml`, `.env.example` und
+   die Dateien, die die [Sicherung](backup.md) verwendet. Die
+   [Releases](https://github.com/c4visual/c4visual/releases) listen die Tags mit ihren Notizen;
+   `<version>` unten ist der Tag ohne sein `v`.
 
    ```sh
    git clone https://github.com/c4visual/c4visual.git c4visual
    cd c4visual
    git checkout <release tag>
    ```
-
-   Solange es noch keinen Release-Tag gibt, checken Sie den Commit von `main` aus, den Sie genannt
-   bekommen haben.
 
 2. **Einrichten.** Kopieren Sie das Beispiel und füllen Sie die drei Pflichtwerte aus; jede Variable
    ist in [`.env.example`](../../../.env.example) erklärt. Halten Sie `.env` vertraulich.
@@ -140,19 +141,16 @@ Checkout eines Release-Tags.
 
    Compose verweigert den Start, solange einer dieser Werte leer ist.
 
-   Für ein Release setzen Sie `C4V_VERSION` auf die passende Version aus der `package.json` im
-   Wurzelverzeichnis (oder ihren `v`-Tag); für einen Entwicklungs-Build lassen Sie `dev` stehen.
-   Der Server lehnt eine widersprüchliche Release-Version ab und nennt sie in seiner Liste der
-   Konfigurationsfehler.
+   Setzen Sie außerdem `C4V_IMAGE` auf das Release, das Sie installieren,
+   `ghcr.io/c4visual/c4visual:<version>`: `.env` nennt dann die Version, die Sie betreiben, und
+   eine Aktualisierung ändert sie dort.
 
-3. **Das Image bauen.** Der Build-Befehl stempelt den ausgecheckten Commit ein (`C4V_COMMIT`),
-   sodass der Dialog „Über C4visual“, `/api/v1/health` und die Logzeile `server ready` genau diesen
-   Build nennen. Docker schließt `.git` aus, deshalb ist der Commit ein Build-Argument und nichts,
-   was das Image selbst herausfindet; er steht nicht in `.env`, wo er nach einer Aktualisierung
-   noch den vorherigen Checkout nennen würde. Derselbe Befehl funktioniert in PowerShell.
+3. **Das Image laden** und seine Signatur prüfen wie unter [Das Image prüfen](#das-image-prüfen)
+   unten. Das Image trägt seine Version und seinen Commit, sodass der Dialog „Über C4visual“,
+   `/api/v1/health` und die Logzeile `server ready` genau dieses Release nennen.
 
    ```sh
-   docker compose build --build-arg C4V_COMMIT=$(git rev-parse HEAD)
+   docker compose pull
    ```
 
 4. **Den lokalen Administrator einrichten** (Ersteinrichtung und Notfallzugang,
@@ -288,6 +286,64 @@ Checkout eines Release-Tags.
 
    Fahren Sie dann mit Schritt 7 fort. Als Nächstes: [Anmeldung und Rollen](sign-in.md)
    bindet Ihren Identitätsanbieter an und ordnet Gruppen Rollen und Abteilungen zu.
+
+### Das Image prüfen
+
+Der Release-Workflow signiert jedes Image und die Prüfsummendatei des Release mit der schlüssellosen
+Signatur von Sigstore: Die Signatur nennt den Workflow und den Tag, der veröffentlicht hat. Prüfen
+Sie das Image mit [cosign](https://docs.sigstore.dev/cosign/system_config/installation/) 3 (cosign 2
+kann das Bundle-Format nicht lesen), bevor Sie es starten:
+
+```sh
+cosign verify \
+  --certificate-identity "https://github.com/c4visual/c4visual/.github/workflows/release.yml@refs/tags/v<version>" \
+  --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+  ghcr.io/c4visual/c4visual:<version>
+```
+
+Es gibt die geprüfte Signatur mit dem Digest des Images aus, demselben wie im Release-Asset
+`IMAGE-DIGEST`. Um genau diesen Digest zu betreiben, nennen Sie ihn in `.env`:
+`C4V_IMAGE=ghcr.io/c4visual/c4visual:<version>@sha256:<digest>`. Ein Release-Tag wird nie
+verschoben oder wiederverwendet.
+
+Die Kommandozeile `c4visual.mjs` und die VS-Code-Erweiterung `c4visual-vscode-<version>.vsix` sind
+Assets desselben Release, mit ihren Hinweisen und Inventaren
+([Experten-Werkzeuge](../model/expert-tools.md#die-erweiterung-beschaffen)). `SHA256SUMS` listet
+jedes Asset; prüfen Sie seine Signatur und dann die Dateien, die Sie daneben heruntergeladen haben:
+
+```sh
+gh release download v<version> --repo c4visual/c4visual   # or from the releases page
+cosign verify-blob --bundle SHA256SUMS.sigstore.json \
+  --certificate-identity "https://github.com/c4visual/c4visual/.github/workflows/release.yml@refs/tags/v<version>" \
+  --certificate-oidc-issuer "https://token.actions.githubusercontent.com" SHA256SUMS
+sha256sum --check --ignore-missing SHA256SUMS
+```
+
+### Das Image aus dem Quellcode bauen
+
+Um den Code eines Checkouts statt des veröffentlichten Images zu betreiben (eine eigene Korrektur,
+oder Debians neueste Sicherheitsupdates zwischen zwei Releases, siehe
+[Aktualisieren](#aktualisieren)), bauen Sie das Image mit `compose.build.yaml` über `compose.yaml`.
+Setzen Sie `C4V_IMAGE=c4visual:local` in `.env`, damit jeder andere Befehl das gebaute Image
+ausführt. Für den Checkout eines Release-Tags setzen Sie `C4V_VERSION` auf die passende Version aus
+der `package.json` im Wurzelverzeichnis (oder ihren `v`-Tag); sonst lassen Sie `dev` stehen. Der
+Server lehnt eine widersprüchliche Release-Version ab und nennt sie in seiner Liste der
+Konfigurationsfehler.
+
+Der Build-Befehl stempelt den ausgecheckten Commit ein (`C4V_COMMIT`), sodass der Dialog „Über
+C4visual“, `/api/v1/health` und die Logzeile `server ready` genau diesen Build nennen. Docker
+schließt `.git` aus, deshalb ist der Commit ein Build-Argument und nichts, was das Image selbst
+herausfindet; er steht nicht in `.env`, wo er nach einer Aktualisierung noch den vorherigen
+Checkout nennen würde. Derselbe Befehl funktioniert in PowerShell. Führen Sie ihn anstelle von
+Schritt 3 aus:
+
+```sh
+docker compose -f compose.yaml -f compose.build.yaml build --build-arg C4V_COMMIT=$(git rev-parse HEAD)
+```
+
+Der Build dauert einige Minuten und braucht das Netz aus [Plattformen](#plattformen). Im Checkout
+von `v0.1.1` enthält `compose.yaml` den Build noch selbst, und es gibt keine `compose.build.yaml`:
+Lassen Sie dort beide Optionen `-f` weg.
 
 ## Reverse Proxy
 
@@ -720,7 +776,7 @@ CA des Unternehmens kennen:
 
 | Was | Wie es fehlschlägt |
 |---|---|
-| Das Image bauen | `pnpm fetch` bricht mit `UNABLE_TO_GET_ISSUER_CERT_LOCALLY` (oder `SELF_SIGNED_CERT_IN_CHAIN`) ab |
+| Das Image [aus dem Quellcode](#das-image-aus-dem-quellcode-bauen) bauen | `pnpm fetch` bricht mit `UNABLE_TO_GET_ISSUER_CERT_LOCALLY` (oder `SELF_SIGNED_CERT_IN_CHAIN`) ab |
 | Ein lokales `pnpm install`, um die Kommandozeile oder die VS-Code-Erweiterung aus dem Quellcode zu bauen | Derselbe Fehler auf Ihrem Rechner |
 | Die ausgehenden Verbindungen des Servers | „Verbindung prüfen“ unter „Administration“ · „KI-Assistent“ antwortet „Keine Verbindung“; die OIDC-Anmeldung, eine Testmail oder ein Push des Spiegels scheitert mit einem Zertifikatsfehler in `docker compose logs c4visual` |
 
@@ -729,15 +785,16 @@ Wo Ihre Richtlinien es erlauben, ist es einfacher, diese Hosts von der Prüfung 
 Andernfalls bitten Sie Ihr Netzwerkteam um das CA-Zertifikat des Proxys im PEM-Format: eine
 Textdatei, die mit `-----BEGIN CERTIFICATE-----` beginnt, mit der Root-CA und allen
 Zwischen-CAs nacheinander. Sie enthält keinen geheimen Schlüssel, aber legen Sie sie außerhalb des
-Checkouts ab, zum Beispiel unter `/etc/c4visual/company-ca.pem`. Image-Downloads von Docker Hub
-erledigt der Docker-Daemon: Docker Desktop nutzt den Zertifikatspeicher von Windows oder macOS;
-unter Linux fügen Sie die CA dem Speicher des Hosts hinzu (`update-ca-certificates` unter Debian
-und Ubuntu) und starten Docker neu. Die Debian-Pakete des Images kommen über einfaches http, das
-die Prüfung nicht berührt.
+Checkouts ab, zum Beispiel unter `/etc/c4visual/company-ca.pem`. Image-Downloads von `ghcr.io`
+und Docker Hub erledigt der Docker-Daemon: Docker Desktop nutzt den Zertifikatspeicher von Windows
+oder macOS; unter Linux fügen Sie die CA dem Speicher des Hosts hinzu (`update-ca-certificates`
+unter Debian und Ubuntu) und starten Docker neu. Die Debian-Pakete eines Builds kommen über
+einfaches http, das die Prüfung nicht berührt.
 
-**Mit der CA bauen und betreiben.** Eine `compose.override.yaml` neben `compose.yaml` (Compose liest
+**Mit der CA betreiben und bauen.** Eine `compose.override.yaml` neben `compose.yaml` (Compose liest
 sie automatisch, sodass die Befehle aus [Installieren](#installieren) und [Aktualisieren](#aktualisieren)
-bleiben, wie sie sind) gibt die CA an beide:
+bleiben, wie sie sind) gibt die CA an den Server und, für einen Build aus dem Quellcode, an den
+Build. Mit dem veröffentlichten Image lassen Sie die Teile `build` und `secrets` weg:
 
 ```yaml
 services:
@@ -757,7 +814,11 @@ secrets:
     file: /etc/c4visual/company-ca.pem
 ```
 
-- **Der Build** erhält die CA als optionales Build-Secret `company_ca`. Das `Dockerfile` setzt
+- **Der Build aus dem Quellcode** erhält die CA als optionales Build-Secret `company_ca`. Ein Build
+  nennt die Override-Datei selbst, denn Optionen `-f` schalten ihr Lesen ab:
+  `docker compose -f compose.yaml -f compose.build.yaml -f compose.override.yaml build`, mit dem
+  Commit wie unter [Das Image aus dem Quellcode bauen](#das-image-aus-dem-quellcode-bauen). Das
+  `Dockerfile` setzt
   `NODE_EXTRA_CA_CERTS` für seinen einen Download-Schritt darauf (`pnpm fetch`, der auch pnpm
   holt), nur in der Build-Stufe. Ein Build-Secret wird für diesen Schritt eingehängt und nirgends
   gespeichert: Weder eine Schicht noch der Build-Cache noch das Image tragen die CA, und ein Build
@@ -776,8 +837,9 @@ secrets:
   in `.env`. Diese Datei ersetzt dann für die Pushes des Spiegels die öffentlichen CAs
   ([Einschalten](git-and-mirror.md#einschalten)).
 
-Der [Schnellstart](../getting-started/quick-start.md) baut und läuft genauso: Legen Sie diese
-Zeilen in eine eigene Override-Datei und starten Sie ihn mit beiden Dateien, wie es sein
+Der [Schnellstart](../getting-started/quick-start.md) läuft genauso: Legen Sie die Zeilen
+`environment` und `volumes` in eine eigene Override-Datei und starten Sie ihn mit beiden Dateien,
+wie es sein
 [Hinweis zum KI-Assistenten](../getting-started/quick-start.md#den-ki-assistenten-ausprobieren) zeigt.
 
 **Ein lokales `pnpm install`.** Wer die Kommandozeile oder die VS-Code-Erweiterung aus einem
@@ -808,20 +870,24 @@ Was das Vertrauen in eine Unternehmens-CA für die Verbindungen der Installation
    `docker compose logs c4visual` zeigt `startup failed` mit
    `The database was migrated by a newer C4visual than this build`. Starten Sie wieder die neuere
    Version, oder stellen Sie die Sicherung wieder her.
-2. Holen Sie das neue Release und bauen Sie neu:
+2. Holen Sie das neue Release, setzen Sie `C4V_IMAGE` in `.env` auf seine Version
+   (`ghcr.io/c4visual/c4visual:<new version>`), laden Sie sein Image,
+   [prüfen](#das-image-prüfen) Sie es und starten Sie es:
 
    ```sh
    git fetch --tags
    git checkout <new release tag>
+   docker compose pull
+   docker compose up -d
    ```
 
-   Vor dem ersten Release-Tag checken Sie stattdessen den neueren Commit von `main` aus. Für ein
-   Release setzen Sie `C4V_VERSION` in `.env` auf die neue Version (oder ihren Tag); vor dem ersten
-   Release bleibt dort `dev`. Bauen Sie dann neu: Der Build-Befehl stempelt den neuen Commit ein.
-   Eine Zeile `C4V_COMMIT` in `.env` wirkt nicht; Sie können sie löschen.
+   [Aus dem Quellcode](#das-image-aus-dem-quellcode-bauen) gebaut: Setzen Sie `C4V_VERSION` in
+   `.env` auf die neue Version (oder ihren Tag) und bauen Sie neu, statt zu laden; der Build-Befehl
+   stempelt den neuen Commit ein. Eine Zeile `C4V_COMMIT` in `.env` wirkt nicht; Sie können sie
+   löschen.
 
    ```sh
-   docker compose build --build-arg C4V_COMMIT=$(git rev-parse HEAD)
+   docker compose -f compose.yaml -f compose.build.yaml build --build-arg C4V_COMMIT=$(git rev-parse HEAD)
    docker compose up -d
    ```
 
@@ -832,8 +898,9 @@ Was das Vertrauen in eine Unternehmens-CA für die Verbindungen der Installation
    öffentliche `/api/v1/health` und der Dialog „Über C4visual“ im Kontomenü nennen dieselbe laufende
    Version und den vollständigen Commit; die MCP-Initialisierung meldet diese Version. Ein
    Entwicklungs-Image lautet `<root version>-dev+<12 commit digits>`; ein Build ohne Stempel lautet
-   ausdrücklich `dev+unknown` und meldet einen leeren Commit (null). Alte Images und Build-Cache
-   bleiben auf der Festplatte, bis `docker image prune` und `docker builder prune` sie entfernen.
+   ausdrücklich `dev+unknown` und meldet einen leeren Commit (null). Alte Images (und der Cache
+   eines Builds aus dem Quellcode) bleiben auf der Festplatte, bis `docker image prune` (und
+   `docker builder prune`) sie entfernen.
 
 **Ihre Architekturdateien.** Eine Aktualisierung schreibt die `.c4v`- und `.bpmn`-Dateien im
 Git-Repository nie um. Ein Arbeitsbereich, der kompiliert, kompiliert auch mit späteren Releases;
@@ -842,25 +909,28 @@ ein Release, das die Sprache ändert, sagt das in seinen Release Notes, und eine
 Dateien (das [Kompatibilitätsversprechen](../../reference/language-specification.md) der
 Sprachreferenz).
 
-**Wie oft.** Aktualisieren Sie mindestens einmal im Monat, und innerhalb einer Woche nach einem
-Release oder einem Commit auf `main`, der eine Sicherheitskorrektur nennt. Die Basis-Images sind
+**Wie oft.** Aktualisieren Sie auf jedes Release, mindestens einmal im Monat und innerhalb einer
+Woche nach einem Release, das eine Sicherheitskorrektur nennt
+([Sicherheitsrichtlinie](../../../SECURITY.md): nur das neueste Release bekommt Korrekturen). Die
+Basis-Images sind
 per Digest festgelegt: das Node-24-Image des Dockerfiles (`node:24-trixie-slim@sha256:…`) und das
 PostgreSQL-17-Image aus `compose.yaml` (`postgres:17@sha256:…`). Zwischen zwei Aktualisierungen
 ändert sich nichts an Ihrer Installation. Wenn Debian, Node oder PostgreSQL Korrekturen
 veröffentlichen, schlägt Dependabot dem Projekt innerhalb einer Woche die neuen Digests vor, und ein
-wöchentlicher Neubau prüft das Image auf bekannte Schwachstellen (Trivy); sobald sie übernommen
-sind, bringt die Aktualisierung oben die Korrekturen. Bauen Sie außerdem einmal im Monat ohne den
-Schicht-Cache neu, damit das Image die Debian-Sicherheitsupdates auf die Basispakete der Laufzeit
-anwendet und git und seine Zertifikate neu installiert. Das schließt Korrekturen ein, die
-veröffentlicht werden, bevor das Node-Image der Herausgeber neu gebaut ist:
+wöchentlicher Neubau prüft das Image auf bekannte Schwachstellen (Trivy); das nächste Release
+bringt die Korrekturen. Ein aus dem Quellcode gebautes Image kann die Debian-Sicherheitsupdates
+zwischen zwei Releases übernehmen: Bauen Sie es einmal im Monat ohne den Schicht-Cache neu, damit
+das Image sie auf die Basispakete der Laufzeit anwendet und git und seine Zertifikate neu
+installiert. Das schließt Korrekturen ein, die veröffentlicht werden, bevor das Node-Image der
+Herausgeber neu gebaut ist:
 
 ```sh
-docker compose build --no-cache --build-arg C4V_COMMIT=$(git rev-parse HEAD) c4visual
+docker compose -f compose.yaml -f compose.build.yaml build --no-cache --build-arg C4V_COMMIT=$(git rev-parse HEAD) c4visual
 docker compose up -d
 ```
 
-Eine neue Node-Hauptversion kommt mit C4visual selbst: Ein neueres Release oder ein neuerer Commit
-ändert das Dockerfile, und die Aktualisierung oben wendet es an.
+Eine neue Node-Hauptversion kommt mit C4visual selbst: Ein neueres Release ändert das Dockerfile,
+und die Aktualisierung oben wendet es an.
 
 **PostgreSQL-Hauptversionen** (z. B. 17 → 18) brauchen einen Dump und ein Wiederherstellen:
 Sichern Sie, ändern Sie das Image in `compose.yaml` (Tag und Digest;

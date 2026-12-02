@@ -5,6 +5,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import {
+  BUILD_FILE,
   composeEnv,
   createStack,
   envFileContents,
@@ -368,9 +369,50 @@ test("source image builds stamp the exact commit excluded from Docker's context"
       `C4V_COMMIT=${commit}`,
       "c4visual",
     ]);
+    // The build from this checkout: compose.build.yaml over compose.yaml, which pulls the release.
+    expect(calls[1][1].slice(0, 7)).toEqual([
+      "compose",
+      "-p",
+      defaults.project,
+      "-f",
+      "compose.yaml",
+      "-f",
+      BUILD_FILE,
+    ]);
+    // Every other command runs the built tag of the env file, without the build file.
+    await stack.up();
+    expect(calls[2][1]).not.toContain(BUILD_FILE);
+    expect(readFileSync(stack.envFile, "utf8")).toMatch(/^C4V_IMAGE=c4visual:test$/m);
   } finally {
     stack.dispose();
   }
+});
+
+test("the build layers the stack's own compose files after the build file", async () => {
+  const calls = [];
+  const stack = createStack({
+    ...defaults,
+    files: ["apps/web/e2e/compose.oidc.yaml"],
+    runner: async (command, args) => {
+      calls.push([command, args]);
+      return { stdout: Buffer.from("1234567890abcdef1234567890abcdef12345678\n") };
+    },
+  });
+  try {
+    await stack.build();
+    const files = calls[1][1].filter((_, i) => calls[1][1][i - 1] === "-f");
+    expect(files).toEqual(["compose.yaml", BUILD_FILE, "apps/web/e2e/compose.oidc.yaml"]);
+  } finally {
+    stack.dispose();
+  }
+});
+
+test("compose.build.yaml builds the c4visual service from this checkout and names the local tag", () => {
+  const build = readFileSync(new URL(`../${BUILD_FILE}`, import.meta.url), "utf8");
+  // Its image name, c4visual:local by default, is held by scripts/quick-start.test.mjs.
+  expect(build).toMatch(/^ {2}c4visual:\n {4}image: .+\n {4}build:\n {6}context: \.\n/m);
+  // The commit only from the build command, never from .env (scripts/deployment.test.mjs).
+  expect(build).not.toContain("${C4V_COMMIT");
 });
 
 test("an invalid source stamp refuses before the image build", async () => {

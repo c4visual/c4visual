@@ -299,8 +299,12 @@ pnpm --filter @c4visual/<pkg> <script>   # run a script in one package
   `scripts/docker-smoke.mjs`): change them together.
 - `scripts/quick-start.test.mjs` pins [docs/getting-started/quick-start.md](docs/getting-started/quick-start.md) to
   `compose.quickstart.yaml` (the commands' file and services, 127.0.0.1, no required variable,
-  the image's command, `compose.yaml`'s PostgreSQL digest and hardening) and the README's quick
-  start section: change them together. `scripts/quick-start-smoke.mjs` runs the quick start
+  the image's command, `compose.yaml`'s PostgreSQL digest, image and hardening, the build from a
+  checkout with `compose.build.yaml`) and the README's quick start section: change them together.
+  `compose.yaml` and `compose.quickstart.yaml` pull `ghcr.io/c4visual/c4visual:<root version>` by
+  default (`scripts/version.test.mjs`); `compose.build.yaml` layered over either builds from the
+  checkout, as `pnpm docker-smoke`, `pnpm e2e` and `pnpm demo` do (`scripts/compose-stack.mjs`,
+  for the build only: every other command runs the stack's own tag and never pulls). `scripts/quick-start-smoke.mjs` runs the quick start
   (CI job `docker`, after `docker-smoke`'s own checks).
 - `scripts/docs.test.mjs` checks that every relative link in `README.md` and `docs/` resolves (with
   its heading anchor), that no user doc links into a `CLAUDE.md`, `docs/process/`

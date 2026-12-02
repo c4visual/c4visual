@@ -280,9 +280,10 @@ Mit den Standardwerten aus `.env.example` verbindet sich der Server mit PostgreS
   den Postfächern der Empfänger, außerhalb der Rollen, Schwärzungen und Aufbewahrungsregeln von
   C4visual ([Verschlüsselung und die Anmeldung](email-notifications.md#verschlüsselung-und-die-anmeldedaten)).
   Die Benachrichtigungen in der App funktionieren mit und ohne Mail.
-- **Beim Bauen** braucht der Host, der das Image baut, Docker Hub, `registry.npmjs.org` und
-  `deb.debian.org` ([Plattformen](install.md#plattformen)). Der laufende Server braucht
-  keinen davon.
+- **Beim Installieren** lädt der Host das veröffentlichte Image von `ghcr.io` und PostgreSQL von
+  Docker Hub; ein Host, der das Image aus dem Quellcode baut, braucht Docker Hub,
+  `registry.npmjs.org` und `deb.debian.org` ([Plattformen](install.md#plattformen)). Der laufende
+  Server braucht keinen davon.
 - **Eine Unternehmens-CA ist zusätzliches Vertrauen.** Hinter einem Proxy, der TLS aufbricht, kann
   der Server angewiesen werden, neben den öffentlichen CAs der CA Ihres Unternehmens zu vertrauen:
   `NODE_EXTRA_CA_CERTS` mit einer schreibgeschützt eingebundenen Datei für seine eigenen Verbindungen
@@ -609,11 +610,13 @@ Für eine produktive Installation, über die Standardwerte von `compose.yaml` hi
 - [ ] Tägliche Sicherungen des zusammengehörigen Paars, außerhalb des Checkouts und des Build-Kontexts
   und außerhalb des Hosts, mit eingeschränktem Zugriff; eine Wiederherstellung einmal erprobt
   ([Sicherung und Wiederherstellung](backup.md)).
-- [ ] Upgrades mindestens monatlich, innerhalb einer Woche nach einer Sicherheitskorrektur, und ein
-  monatlicher Neubau ohne den Layer-Cache ([Upgrade](install.md#aktualisieren)). Das Projekt
-  pinnt die Basis-Images per Digest, baut das Image jede Woche neu und prüft es auf bekannte
-  Schwachstellen; eine behebbare Schwachstelle der Stufe hoch oder kritisch lässt diesen Lauf
-  fehlschlagen.
+- [ ] Die Signatur des veröffentlichten Images geprüft, bevor es läuft
+  ([Das Image prüfen](install.md#das-image-prüfen)).
+- [ ] Upgrades auf jedes Release, mindestens monatlich und innerhalb einer Woche nach einer
+  Sicherheitskorrektur; ein aus dem Quellcode gebautes Image wird außerdem monatlich ohne den
+  Layer-Cache neu gebaut ([Upgrade](install.md#aktualisieren)). Das Projekt pinnt die
+  Basis-Images per Digest, baut das Image jede Woche neu und prüft es auf bekannte Schwachstellen;
+  eine behebbare Schwachstelle der Stufe hoch oder kritisch lässt diesen Lauf fehlschlagen.
 - [ ] Alarme auf die Logzeilen, die unter [Logs](running.md#logs) genannt sind, und eine
   Überwachung der [Zustandsprüfung](running.md#zustand).
 - [ ] Aufbewahrung und Zweck des Audit-Logs mit dem Betriebsrat abgestimmt
@@ -676,7 +679,8 @@ Was C4visual heute nicht tut. Planen Sie damit.
   funktionieren dort weiter. Um den Endpunkt zu schließen, weisen Sie `/mcp` am Proxy ab.
 - **Ein KI-Anbieter.** Der Assistent spricht mit Ihrem Schlüssel mit der API von Anthropic; ein
   Cloud-Vertrag des Unternehmens (Amazon Bedrock, Microsoft Foundry) wird nicht unterstützt.
-- **Noch keine Release-Artefakte.** Es gibt kein veröffentlichtes oder signiertes Image und keine
-  Software-Stückliste (SBOM): Das Image wird aus dem Quellcode gebaut
-  ([Installation](install.md#installieren)). Bis zum ersten Release-Tag erhält nur `main`
-  Sicherheitskorrekturen ([Sicherheitsrichtlinie](../../../SECURITY.md)).
+- **Nur das neueste Release bekommt Korrekturen.** Eine Sicherheitskorrektur kommt als neues
+  Patch-Release; ältere Releases bekommen keine ([Sicherheitsrichtlinie](../../../SECURITY.md)).
+  Image, Kommandozeile und VS-Code-Erweiterung erscheinen nur auf GitHub (`ghcr.io` und die
+  Releases), nicht auf Docker Hub, npm, im Visual Studio Marketplace oder in Open VSX
+  ([Das Image prüfen](install.md#das-image-prüfen)).

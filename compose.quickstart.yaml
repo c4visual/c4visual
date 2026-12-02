@@ -2,8 +2,12 @@
 # to edit. For trying C4visual, not for running it: an install for a company follows
 # docs/operate/install.md with compose.yaml.
 #
-#   docker compose -f compose.quickstart.yaml up -d --build
+#   docker compose -f compose.quickstart.yaml up -d
 #   docker compose -f compose.quickstart.yaml logs quickstart    # the address and the logins
+#
+# It runs the released image and needs no checkout: this file alone is enough. To run an image
+# built from a checkout instead, layer compose.build.yaml over it:
+#   docker compose -f compose.quickstart.yaml -f compose.build.yaml up -d --build
 #
 # No .env: the first start writes the secrets (session secret, database password, the local
 # admin's password, one password per login of the demo's people) into the `secrets` volume, and
@@ -60,13 +64,8 @@ services:
       - no-new-privileges:true
 
   c4visual:
-    image: ${C4V_IMAGE:-c4visual:local}
-    build:
-      context: .
-      args:
-        C4V_VERSION: ${C4V_VERSION:-dev}
-        # Unset: the About dialog says the commit is unknown (docs/getting-started/quick-start.md).
-        C4V_COMMIT: ${C4V_COMMIT:-}
+    # The image of compose.yaml: the released one, by the same tag (scripts/version.test.mjs).
+    image: ${C4V_IMAGE:-ghcr.io/c4visual/c4visual:0.1.1}
     restart: unless-stopped
     init: true
     depends_on:

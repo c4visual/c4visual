@@ -96,11 +96,12 @@ company repository until the Expert pushes with git. Getting, installing and usi
 Expert tools guide, [VS Code](../model/expert-tools.md#3-vs-code).
 
 It is one file, `c4visual-vscode-<version>.vsix`, not on the Visual Studio Marketplace or Open
-VSX: the CI artifact of a run on `main`, later the `.vsix` of each release, or built from source.
-VS Code never updates it by itself. To roll it out to many machines, distribute the file the way
-your company distributes other VS Code extensions: your software distribution running
-`code --install-extension c4visual-vscode-<version>.vsix` (add `--force` while every build is
-version `0.0.0`), or a private extension gallery if you run one. Hand out the build that matches
+VSX: an asset of each [release](https://github.com/c4visual/c4visual/releases), covered by its
+signed `SHA256SUMS` ([Verify the image](install.md#verify-the-image)), the CI artifact of a run on
+`main`, or built from source. VS Code never updates it by itself. To roll it out to many machines,
+distribute the file the way your company distributes other VS Code extensions: your software
+distribution running `code --install-extension c4visual-vscode-<version>.vsix` (add `--force` to
+replace a build of the same version), or a private extension gallery if you run one. Hand out the build that matches
 your server's version, so the extension reports the same findings.
 
 ## Push mirror

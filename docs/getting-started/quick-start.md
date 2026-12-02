@@ -15,28 +15,31 @@ Nothing else: no Node, no database, no account.
 
 ## Start C4visual
 
-*1. Get the code.*
+*1. Get the quick start's file.*
 
 ```sh
-git clone https://github.com/c4visual/c4visual.git c4visual && cd c4visual
+curl -fsSLO https://raw.githubusercontent.com/c4visual/c4visual/main/compose.quickstart.yaml
 ```
+
+This one file is all the quick start needs; no checkout. In Windows PowerShell 5, write `curl.exe`
+instead of `curl`.
 
 *2. Start it.*
 
 ```sh
-docker compose -f compose.quickstart.yaml up -d --build
+docker compose -f compose.quickstart.yaml up -d
 ```
 
-The first start builds the image from the source code. That takes a few minutes, depending on your
-machine and network (about one minute on a fast workstation); later starts take seconds. It also
-writes its secrets (the session secret, the database password, the administrator's password and
-one password per [login](#sign-in-as-someone-else)) into a Docker volume and keeps them. There is
-no `.env` file to edit.
+The first start downloads the released image, `ghcr.io/c4visual/c4visual` in the version the file
+names, and PostgreSQL; later starts take seconds. It also writes its secrets (the session secret,
+the database password, the administrator's password and one password per
+[login](#sign-in-as-someone-else)) into a Docker volume and keeps them. There is no `.env` file to
+edit.
 
-::: info Until an image is published
-The quick start builds the image from the repository, which is why the first command fetches it.
-Once a release publishes the image, the first command only downloads `compose.quickstart.yaml`, and
-`--build` drops out of the second.
+::: info A signed image
+Every release image is signed. To check that the image you run is the one the project published,
+see [Verify the image](../operate/install.md#verify-the-image). To build it from the source code
+instead, see [Build it from the source code](#build-it-from-the-source-code).
 :::
 
 *3. Ask for the address and the passwords.*
@@ -65,12 +68,6 @@ The app answers on this machine only (`127.0.0.1`).
 ::: tip Port 3000 taken?
 Set another port for both commands, for example `C4V_HTTP_PORT=3100` (PowerShell:
 `$env:C4V_HTTP_PORT = "3100"`).
-:::
-
-::: tip Name the commit you built
-The account menu's **About C4visual** names the version and says the commit is unknown. To have it
-name the commit, set it in the same shell before the second command:
-`export C4V_COMMIT=$(git rev-parse HEAD)` (PowerShell: `$env:C4V_COMMIT = git rev-parse HEAD`).
 :::
 
 ## Load the demo company
@@ -154,10 +151,11 @@ one with an override file:
    ```
 
 3. Start with both files. Every later `up` needs both; `logs`, `ps` and `down` work with the first
-   alone.
+   alone. (Built [from the source code](#build-it-from-the-source-code), `up` takes
+   `-f compose.build.yaml` as well.)
 
    ```sh
-   docker compose -f compose.quickstart.yaml -f compose.ai.local.yaml up -d --build
+   docker compose -f compose.quickstart.yaml -f compose.ai.local.yaml up -d
    ```
 
 4. As `admin`, open **Administration**, **AI assistant** and press **Check connection**: it answers
@@ -168,7 +166,7 @@ one with an override file:
 The key stays in its file: it is not in a compose file, the shell's history or the log. An interview
 sends the department's part of the demo company and the answers to Anthropic
 ([what is sent](../operate/ai-assistant.md#what-is-sent-to-anthropic)). Behind a proxy that inspects
-TLS, the build and the server need your company's CA as well: add the lines of
+TLS, the server needs your company's CA as well: add the lines of
 [Behind a TLS-inspecting proxy](../operate/install.md#behind-a-tls-inspecting-proxy) to the same
 override file.
 
@@ -181,6 +179,27 @@ docker compose -f compose.quickstart.yaml down -v    # stop and remove the data 
 ```
 
 After `down -v` the next start is a new, empty install with new passwords.
+
+## Build it from the source code
+
+To run the code of a checkout instead of the released image (a branch, a change of your own), get
+the code and start the quick start with `compose.build.yaml` as a second file, which builds the
+image from the checkout:
+
+```sh
+git clone https://github.com/c4visual/c4visual.git c4visual && cd c4visual
+docker compose -f compose.quickstart.yaml -f compose.build.yaml up -d --build
+```
+
+The build takes a few minutes, depending on your machine and network (about one minute on a fast
+workstation). Every later `up` needs both files; `logs`, `ps` and `down` work with the first alone.
+**About C4visual** in the account menu then says the commit is unknown. To have it name the commit,
+build with it first, then start:
+
+```sh
+docker compose -f compose.quickstart.yaml -f compose.build.yaml build --build-arg C4V_COMMIT=$(git rev-parse HEAD)
+docker compose -f compose.quickstart.yaml -f compose.build.yaml up -d
+```
 
 ## What the quick start is not
 

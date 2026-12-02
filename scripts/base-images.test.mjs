@@ -45,9 +45,11 @@ test("the Dockerfile pins its one base image by digest, and both stages start fr
   expect(dockerfile).not.toMatch(/^ARG NODE_IMAGE/m);
 });
 
-test("compose.yaml pins PostgreSQL by digest; the C4visual image is built from the Dockerfile", () => {
+test("compose.yaml pins PostgreSQL by digest; the C4visual image is the release's", () => {
+  // The project's own image by its release tag, which is never moved (scripts/version.test.mjs
+  // holds it to the root version); compose.build.yaml builds it from the Dockerfile instead.
   expect(composeImages()).toEqual([
-    expect.stringMatching(/^\$\{C4V_IMAGE:-c4visual:local\}$/),
+    expect.stringMatching(/^\$\{C4V_IMAGE:-ghcr\.io\/c4visual\/c4visual:[0-9][^}]*\}$/),
     expect.stringMatching(new RegExp(`^${POSTGRES}${DIGEST}$`)),
   ]);
 });

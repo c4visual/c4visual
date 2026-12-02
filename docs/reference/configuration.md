@@ -31,9 +31,9 @@ C4visual reads its configuration from the environment at startup. With the refer
 
 | Variable | Default | What it does |
 |---|---|---|
-| `C4V_IMAGE` | `c4visual:local` | The image to run. The default is the one `docker compose build` builds from your checkout. |
-| `C4V_VERSION` | `dev` | The version the image reports: for a release, its version or tag. A build argument, not a runtime setting. |
-| `C4V_COMMIT` | – | The commit the image reports. Never in `.env`: the build command passes it, `docker compose build --build-arg C4V_COMMIT=$(git rev-parse HEAD)`. |
+| `C4V_IMAGE` | `ghcr.io/c4visual/c4visual:<version>` | The image to run. The default is the released image of the version the `compose.yaml` belongs to; set the version you install, or `c4visual:local` for an image built from your checkout with `compose.build.yaml` ([Build the image from source](../operate/install.md#build-the-image-from-source)). |
+| `C4V_VERSION` | `dev` | The version an image built from your checkout reports: for a release tag, its version or tag. A build argument of `compose.build.yaml`, not a runtime setting; a released image carries its own. |
+| `C4V_COMMIT` | – | The commit an image built from your checkout reports. Never in `.env`: the build command passes it, `docker compose -f compose.yaml -f compose.build.yaml build --build-arg C4V_COMMIT=$(git rev-parse HEAD)`. A released image carries its own. |
 | `C4V_BIND_ADDRESS` | `127.0.0.1` | The host address Docker publishes the server on. Keep `127.0.0.1` when the reverse proxy runs on the same host. |
 | `C4V_HTTP_PORT` | `3000` | The host port Docker publishes the server on. |
 

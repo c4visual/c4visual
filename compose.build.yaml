@@ -1,0 +1,20 @@
+# Builds the C4visual image from this checkout instead of pulling the released one. Layered over
+# compose.yaml or compose.quickstart.yaml; it adds the build and names the built image.
+#
+#   install (docs/operate/install.md, "Build the image from source"), with C4V_IMAGE=c4visual:local
+#   in .env so that every other command runs the built image:
+#     docker compose -f compose.yaml -f compose.build.yaml build --build-arg C4V_COMMIT=$(git rev-parse HEAD)
+#   quick start (docs/getting-started/quick-start.md):
+#     docker compose -f compose.quickstart.yaml -f compose.build.yaml up -d --build
+#
+# scripts/docker-smoke.mjs, scripts/e2e.mjs and `pnpm demo` build with it too (scripts/compose-stack.mjs).
+services:
+  c4visual:
+    image: ${C4V_IMAGE:-c4visual:local}
+    build:
+      context: .
+      args:
+        C4V_VERSION: ${C4V_VERSION:-dev}
+        # C4V_COMMIT comes from the build command (--build-arg, above), never from .env, where it
+        # would name the previous checkout after an upgrade. Without it the About dialog says the
+        # commit is unknown.

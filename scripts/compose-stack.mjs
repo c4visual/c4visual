@@ -1,5 +1,7 @@
 // The compose stack of scripts/docker-smoke.mjs (`pnpm docker-smoke`), scripts/e2e.mjs (`pnpm e2e`)
-// and scripts/demo.mjs (`pnpm demo`): compose.yaml started as its own compose project with a
+// and scripts/demo.mjs (`pnpm demo`): compose.yaml started as its own compose project, from an
+// image built from this checkout (compose.build.yaml, for the build alone: every other command
+// runs the stack's tag from the env file and never pulls compose.yaml's released image), with a
 // throwaway configuration (random secrets, the local admin with a hash from the image's
 // hash-password.mjs) in a temporary env file; the demo keeps its secrets and env file in a lasting
 // directory instead (`work`, `secrets`). A change to how the deployment is started is made here,
@@ -23,6 +25,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const ROOT = fileURLToPath(new URL("..", import.meta.url));
+
+/** The compose file that builds the image from this checkout, layered over compose.yaml. */
+export const BUILD_FILE = "compose.build.yaml";
 
 /**
  * The environment of the compose commands, without the deployment's variables (and the E2E's mock
@@ -225,6 +230,9 @@ export function createStack({
 
   // Without additional files, compose finds compose.yaml in the repository by itself.
   const fileArgs = files.length === 0 ? [] : ["compose.yaml", ...files].flatMap((f) => ["-f", f]);
+  // The build adds compose.build.yaml, the build from this checkout (compose.yaml pulls the
+  // released image), after compose.yaml and before the stack's own files.
+  const buildFileArgs = ["compose.yaml", BUILD_FILE, ...files].flatMap((f) => ["-f", f]);
   /** `docker compose -p <project> [-f …] --env-file <envFile> …args` (options as for `run`). */
   const compose = (args, extra) =>
     runner(
@@ -244,13 +252,28 @@ export function createStack({
     work,
     envFile,
     compose,
-    /** Builds `image` from the Dockerfile. */
+    /** Builds `image` from the Dockerfile of this checkout (compose.build.yaml). */
     async build(extra) {
       // .git is deliberately outside Docker's context; stamp the exact checked-out source here.
       const source = await runner("git", ["rev-parse", "HEAD"]);
       const commit = source.stdout.toString("utf8").trim();
       if (!/^[0-9a-f]{40}$/.test(commit)) throw new Error("git did not return a source commit");
-      return compose(["build", "--build-arg", `C4V_COMMIT=${commit}`, "c4visual"], extra);
+      return runner(
+        "docker",
+        [
+          "compose",
+          "-p",
+          project,
+          ...buildFileArgs,
+          "--env-file",
+          envFile,
+          "build",
+          "--build-arg",
+          `C4V_COMMIT=${commit}`,
+          "c4visual",
+        ],
+        extra,
+      );
     },
     /** Hashes the admin's password with the image's hash-password.mjs, into the env file. */
     async hashAdmin(extra) {

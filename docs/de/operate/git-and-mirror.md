@@ -107,12 +107,14 @@ mit Git pusht. Bezug, Installation und Nutzung stehen im Leitfaden zu den Expert
 [VS Code](../model/expert-tools.md#3-vs-code).
 
 Sie ist eine Datei, `c4visual-vscode-<version>.vsix`, nicht im Visual Studio Marketplace oder in
-Open VSX: das CI-Artefakt eines Laufs auf `main`, später die `.vsix` jedes Release, oder aus dem
-Quellcode gebaut. VS Code aktualisiert sie nie von selbst. Um sie auf viele Rechner zu verteilen,
-verteilen Sie die Datei so, wie Ihr Unternehmen andere VS-Code-Erweiterungen verteilt: Ihre
-Softwareverteilung führt `code --install-extension c4visual-vscode-<version>.vsix` aus (ergänzen
-Sie `--force`, solange jeder Build die Version `0.0.0` hat), oder eine private Erweiterungsgalerie,
-falls Sie eine betreiben. Geben Sie den Build aus, der zur Version Ihres Servers passt, damit die
+Open VSX: ein Asset jedes [Release](https://github.com/c4visual/c4visual/releases), abgedeckt von
+seiner signierten `SHA256SUMS` ([Das Image prüfen](install.md#das-image-prüfen)), das CI-Artefakt
+eines Laufs auf `main` oder aus dem Quellcode gebaut. VS Code aktualisiert sie nie von selbst. Um
+sie auf viele Rechner zu verteilen, verteilen Sie die Datei so, wie Ihr Unternehmen andere
+VS-Code-Erweiterungen verteilt: Ihre Softwareverteilung führt
+`code --install-extension c4visual-vscode-<version>.vsix` aus (ergänzen Sie `--force`, um einen
+Build derselben Version zu ersetzen), oder eine private Erweiterungsgalerie, falls Sie eine
+betreiben. Geben Sie den Build aus, der zur Version Ihres Servers passt, damit die
 Erweiterung dieselben Befunde meldet.
 
 ## Push-Spiegelung
