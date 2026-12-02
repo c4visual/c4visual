@@ -37,7 +37,7 @@ import {
 import { ROUTES as SERVER_ROUTES } from "../src/routes/descriptors.ts";
 import { NOINDEX_META, withNoindex } from "../src/web/spa.ts";
 import type { AuditEvent } from "../src/write/audit.ts";
-import { type SeedEntry, useSeededRepository, writeCommits } from "./git-seed.ts";
+import { refsMovedOutside, type SeedEntry, useSeededRepository, writeCommits } from "./git-seed.ts";
 import { ADMIN, login, type TestServerOptions, useTestServer } from "./helpers.ts";
 import { EXAMPLE_UPLOAD_TIMEOUT } from "./model-fixtures.ts";
 
@@ -668,6 +668,10 @@ describe("what the visitor may call", () => {
       { ref: "refs/archive/scenario/alt", parent: null, files: { "c4visual.json": "{}\n" } },
     ]);
     expect((await read(`/api/v1/refs/${later}/workspace`)).statusCode).toBe(200);
+    // Replacing the runtime head also updates a previously cached lookup.
+    await processGitRunner.run("git", repoPath, ["update-ref", "refs/heads/main", mainHead]);
+    refsMovedOutside(repoPath);
+    expect((await read(`/api/v1/refs/${later}/workspace`)).statusCode).toBe(404);
     expect((await read(`/api/v1/refs/${elsewhere}/workspace`)).statusCode).toBe(404);
     expect((await read(`/api/v1/refs/${kept}/workspace`)).statusCode).toBe(404);
   });

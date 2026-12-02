@@ -550,8 +550,9 @@ export class ModelService {
     if (demo.commits.has(commit)) return commit;
     if (this.written.demo !== demo) this.written = { demo, commits: new Set() };
     const written = this.written;
-    if (written.commits.has(commit)) return commit;
+    // Ancestry is immutable, but the refs reaching a runtime commit can change.
     if ((await this.reachedByRef(commit)) === null) return null;
+    if (written.commits.has(commit)) return commit;
     const workspace = await this.workspace();
     for (const root of demo.roots) {
       if (await workspace.isAncestor(root, commit)) {

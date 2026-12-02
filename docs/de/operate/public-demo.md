@@ -105,10 +105,10 @@ Der Server begrenzt, was Besucher von ihm verlangen können, je Client-Adresse:
   `limit_req`; Traefik: die Middleware `rateLimit`; IIS: Dynamic IP Restrictions), oder schalten
   Sie ein CDN mit DDoS-Schutz davor. Die Einrichtung des Proxys selbst ist die aus der
   [Installationsanleitung](install.md#reverse-proxy).
-- **Das Kompilieren ist durch die Demo begrenzt.** Besucher lesen nur die Refs und Commits der
-  Demo (eine Commit-ID außerhalb der Historie der Demo, wie der Start sie geprüft hat, wird nicht gefunden), und jeder
-  davon wird einmal kompiliert und behalten, sodass keine Anfrage den Server etwas Neues
-  kompilieren lässt.
+- **Lesen per Commit-ID.** Besucher können die beim Start oder Laden der Demo geprüften Commits
+  lesen. Spätere Änderungen eines Admins sind ebenfalls lesbar, solange ein aktueller Ref auf den
+  Commit oder einen seiner Nachfolger zeigt und der Commit von einer geprüften Demo-Wurzel
+  abstammt. Der Server verwendet bereits kompilierte Modelle wieder.
 - **Dimensionierung:** Das Minimum der [Installationsanleitung](install.md#dimensionierung)
   genügt; eine öffentliche Demo tut kaum etwas außer zwischengespeicherte Modelle auszuliefern.
 
