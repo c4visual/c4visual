@@ -18,7 +18,10 @@ no React) only hide what the server refuses; the server decides (invariant 8).
   (`canDeleteComment`), only while the proposal is open; admins also delete any comment on a
   merged, declined or withdrawn proposal, where editing stays hidden. Edit in place
   ("Abbrechen" / "Speichern"); delete after an inline "Kommentar löschen? Löschen · Abbrechen". A
-  deleted comment keeps its place with "Dieser Kommentar wurde gelöscht." and no chips.
+  deleted comment keeps its place with "Dieser Kommentar wurde gelöscht." and no chips. The
+  focus follows each inline step, never falling to the page: the edit box's text and the
+  question's "Löschen" take it when they open (`useFocusOnMount`), "Bearbeiten" or "Löschen"
+  again when they close, the comment itself (`tabIndex -1`) once it is deleted.
 - **Box** (every role with a session, viewers included, while open; a closed proposal shows a
   note instead): "Kommentar", "Bezieht sich auf" (`anchorOptions(review)`: the whole proposal and
   every changed element in diff order, by name), for Experts and admins other than the author
