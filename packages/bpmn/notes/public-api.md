@@ -80,7 +80,9 @@ Everything is exported from `src/index.ts`; `test/index.test.ts` pins the runtim
   message flow inside one process add no edge. No self edges, no edges to unknown ids. Not read:
   the association from a compensation boundary event to its handler, so the handler is a
   fragment (spec §13).
-  **Connectors** keep the graph linear in the file: a set that stands for its members is one
+  **Connectors** keep the graph linear in the file, except for link events with several catching
+  events of one name (not valid BPMN; `linkEdges` pairs every throw with every catch, open in
+  #148): a set that stands for its members is one
   `successors` key that is no flow node (not in `pools`), id `#<kind>:<process or sub-process
   id>` with as many `#` as needed so no flow-node id starts with them. Kinds: `all` (every node
   inside a sub-process: its children and the `all` of each child sub-process; leads to its
@@ -93,7 +95,7 @@ Everything is exported from `src/index.ts`; `test/index.test.ts` pins the runtim
   never writes or reads, so paths and reaching definitions are those of the pairwise edges;
   `test/pairwise-flow.ts` keeps the pairwise construction as the oracle (fixtures, a crafted
   document, random documents). `flowGraph` has no recursion and stays linear in the nesting
-  depth too.
+  depth too (that link-event case aside).
   `unreached`: the nodes no start event at the top level of their process reaches along these
   edges without the message flows (a message flow only adds paths). No DI input, every record in
   id order, so moving shapes never changes it. The engine puts it into `StepSequence.flow`;

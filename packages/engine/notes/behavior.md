@@ -44,7 +44,8 @@
   C4V-PR-001, an unreadable one C4V-PR-007 (both from `bpmn`), so the user learns why. A BPMN file
   built to stop the compile is a finding too (`test/hostile-files.test.ts`): nested deeper than
   100 elements it is C4V-PR-007 `tooDeep` in every runtime, and its flow graph grows with the
-  file (connectors, `bpmn`), never with the product of two node sets.
+  file (connectors, `bpmn`), not with the product of two node sets, except for link events with
+  several catching events of one name (open in #148).
 
 - **Applying operations** (`applyOperations`): one workspace session (`dsl`) links the input's
   `.c4v` files once; the input's declared keys (for composing renames) come from its partial

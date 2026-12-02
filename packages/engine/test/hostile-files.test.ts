@@ -61,7 +61,8 @@ describe("compile() of hostile .c4v files", () => {
 });
 
 // The same for BPMN files: a diagram built to stop the compile is C4V-PR-007 or compiles, with the
-// flow graph growing with the file, never with the product of its node sets.
+// flow graph growing with the file, not with the product of its node sets (link events with several
+// catches of one name aside, #148).
 
 const VERTRIEB = [
   `department vertrieb "Vertrieb" {`,

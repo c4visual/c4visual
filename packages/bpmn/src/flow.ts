@@ -27,7 +27,9 @@ import type { BpmnDocument, BpmnFlowNode } from "./types";
  *   sub-process, where a sub-process completes, the event sub-processes of one process or
  *   sub-process) and both the set and what it leads to have more than one member, the edges pass
  *   through a connector instead of being written out pairwise, so the graph grows with the file,
- *   never with the product of two node sets or with the nesting depth. A connector is a
+ *   not with the product of two node sets or with the nesting depth. The one exception, still
+ *   open (#148): link events, whose throws each lead to every catch of their name (`linkEdges`),
+ *   so several catches of one name (not valid BPMN) add throws × catches edges. A connector is a
  *   `successors` key that is no flow node (not in `pools`); its id starts with `#` (repeated until
  *   no flow-node id starts with it), then its kind and the id of its pool's process or
  *   sub-process. It never writes or reads, so every path and every reaching definition is the
