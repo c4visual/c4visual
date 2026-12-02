@@ -566,6 +566,7 @@ test("the package exports exactly the documented runtime API", () => {
     "diffChangeCount",
     "encodeAuthorizationRequest",
     "fileChangesSchema",
+    "fileListsTooLong",
     "hasConflictMarkers",
     "hasRole",
     "isOidcLoginError",

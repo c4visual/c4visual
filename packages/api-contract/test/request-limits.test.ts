@@ -2,6 +2,7 @@ import {
   COLOUR_PROFILE_MAX_PROPERTIES,
   FILE_CHANGES_MAX,
   FileChangesShape,
+  fileListsTooLong,
   MovedPathsSchema,
   ProfileColours,
   parseRequest,
@@ -122,5 +123,51 @@ describe("list and record bounds", () => {
     );
     expect(ProfileColours.safeParse(properties).error?.issues).toHaveLength(1);
     expect(ProfileColours.safeParse({ hosting: { saas: "blue" } }).success).toBe(true);
+  });
+});
+
+describe("fileListsTooLong", () => {
+  const limits = { maxBytes: 1024, maxFiles: 2000 };
+  const problem = {
+    code: "payload_too_large",
+    message: "The change set exceeds 2000 files",
+    details: { limit: "maxFiles", maxBytes: 1024, maxFiles: 2000 },
+  };
+  /** A list of `length` entries that throws when an entry is read: only its length may be. */
+  const unread = (length: number) =>
+    new Proxy(new Array(length), {
+      get(target, key, receiver) {
+        if (typeof key === "string" && /^\d+$/.test(key)) throw new Error(`entry ${key} read`);
+        return Reflect.get(target, key, receiver);
+      },
+    });
+
+  test("a file list longer than FILE_CHANGES_MAX is a size problem, read by its length", () => {
+    const over = () => unread(FILE_CHANGES_MAX + 1);
+    for (const body of [
+      { changes: { upsert: over() } },
+      { changes: { delete: over() } },
+      { operations: [], extraChanges: { upsert: over() } },
+      { operations: [], extraChanges: { delete: over() } },
+      { kind: "files", files: over() },
+    ]) {
+      expect(fileListsTooLong(body, limits)).toEqual(problem);
+    }
+  });
+
+  test("shorter lists and other bodies are left to the schemas", () => {
+    const at = () => unread(FILE_CHANGES_MAX);
+    for (const body of [
+      { changes: { upsert: at(), delete: at() } },
+      { kind: "files", files: at() },
+      { changes: "x" },
+      { changes: null },
+      [],
+      null,
+      undefined,
+      "body",
+    ]) {
+      expect(fileListsTooLong(body, limits)).toBeUndefined();
+    }
   });
 });

@@ -172,7 +172,7 @@ export function registerProposalRoutes(
         movedPaths: body.movedPaths,
       });
     },
-    { bodyLimit },
+    { bodyLimit, fileLimits: deps.limits },
   );
 
   addContractRoute(
@@ -212,7 +212,7 @@ export function registerProposalRoutes(
         movedPaths: body.movedPaths,
       });
     },
-    { bodyLimit },
+    { bodyLimit, fileLimits: deps.limits },
   );
 
   // The service logs every write (numbers and commit ids only).

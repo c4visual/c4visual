@@ -2,6 +2,8 @@ import {
   type ApiErrorCode,
   type RouteDescriptor as ContractRoute,
   EDIT_LIMITS,
+  type FileChangesLimits,
+  fileListsTooLong,
   type ParsedRequest,
   parseRequest,
   type RouteResponse,
@@ -193,6 +195,12 @@ export type ContractHandler<R extends ContractRoute> = (
 export interface ContractRouteOptions extends RouteOptions {
   /** The route's transport (ADR-0021); contract routes are `rest` unless they say otherwise. */
   readonly transport?: Transport;
+  /**
+   * The configured file limits of a route that takes a change set or an upload: a file list
+   * longer than `FILE_CHANGES_MAX` answers 413 `payload_too_large` with them before the schemas
+   * run (`fileListsTooLong`, read from the lists' lengths alone), never `bad_request`.
+   */
+  readonly fileLimits?: FileChangesLimits;
 }
 
 /**
@@ -258,6 +266,13 @@ export function addContractRoute<R extends ContractRoute>(
     },
     ...routeOptions(options),
     handler: async (request, reply) => {
+      const tooLong =
+        options.fileLimits === undefined
+          ? undefined
+          : fileListsTooLong(request.body, options.fileLimits);
+      if (tooLong !== undefined) {
+        throw new ApiProblem(tooLong.code, tooLong.message, tooLong.details);
+      }
       const parsed = parseRequest(route, {
         params: request.params,
         query: request.query,

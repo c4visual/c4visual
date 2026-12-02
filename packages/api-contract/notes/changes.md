@@ -29,7 +29,12 @@ push, interview) changes the workspace with one shape and names itself from one 
   of `RenamedKeysSchema` and `MovedPathsSchema` in the schema itself: zod refuses a longer array
   with one issue before it reads the items, and `boundedRecord` (`src/primitives.ts`) counts a
   record's entries before `z.record` reads them (also `ProfileColours` and `PropertyColours`).
-  Below it the configured limit is `checkFileChanges`'s 413.
+  Below it the configured limit is `checkFileChanges`'s 413. A longer list stays a 413 too:
+  `fileListsTooLong(body, limits)` reads the lengths of `changes` and `extraChanges` (`upsert`,
+  `delete`) and of an upload's `files`, never an entry, and gives the `payload_too_large`
+  problem (`maxFiles`, the server's limits) for a list over `FILE_CHANGES_MAX`; the server runs it
+  before `parseRequest` on the routes that take a change set or an upload, so a size limit is
+  never `bad_request`.
 - `RenamedKeysSchema`: keys a change renames, element key → element key (the editor's rename
   refactoring), on `CommitChangesRequest`, `CreateProposalRequest` and `CommitToProposalRequest`.
   The server takes genuine renames only (`invalid_changes` `invalid-renamed-key`).
