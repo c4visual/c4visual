@@ -7,7 +7,7 @@ import { type ProposalSummary, ROUTES, roleAllows } from "@c4visual/api-contract
 import type { Diagnostic } from "@c4visual/model";
 import type { TFunction } from "i18next";
 import { ApiRequestError } from "../../lib/api";
-import { PROPOSAL_TITLE_MAX } from "../scenarios/propose-scenario";
+import { proposalTitle } from "../editor/save";
 import type { ActionViewer } from "./proposal-actions";
 import { isRedacted } from "./proposal-redact";
 import { introducedErrorsOf } from "./proposal-refresh";
@@ -29,8 +29,8 @@ export function offersCounterChange(
 }
 
 /**
- * The prefilled title, "Gegenänderung zu #12: <title>", cut to the title's 120 characters; only
- * the number while the original's title is redacted.
+ * The prefilled title, "Gegenänderung zu #12: <title>", cut to the title's 120 characters as every
+ * proposal title is (`proposalTitle`); only the number while the original's title is redacted.
  */
 export function counterChangeTitle(
   proposal: Pick<ProposalSummary, "number" | "title" | "redacted">,
@@ -39,7 +39,7 @@ export function counterChangeTitle(
   const title = isRedacted(proposal, "title")
     ? t("proposals.counterChange.prefillRedacted", { number: proposal.number })
     : t("proposals.counterChange.prefill", { number: proposal.number, title: proposal.title });
-  return title.length <= PROPOSAL_TITLE_MAX ? title : `${title.slice(0, PROPOSAL_TITLE_MAX - 1)}…`;
+  return proposalTitle(title, "");
 }
 
 /**

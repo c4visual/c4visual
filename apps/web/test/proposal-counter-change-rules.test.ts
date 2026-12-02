@@ -37,6 +37,17 @@ describe("counterChangeTitle", () => {
       "Gegenänderung zu #12",
     );
   });
+
+  test("cut as every proposal title: never inside a surrogate pair, no space before the …", () => {
+    // "Gegenänderung zu #12: " is 22 characters: the cut after 119 lands on index 118.
+    const prefix = `Gegenänderung zu #12: ${"x".repeat(96)}`;
+    expect(
+      counterChangeTitle({ number: 12, title: `${"x".repeat(96)}😀${"y".repeat(10)}` }, t),
+    ).toBe(`${prefix}…`);
+    expect(
+      counterChangeTitle({ number: 12, title: `${"x".repeat(96)} ${"y".repeat(10)}` }, t),
+    ).toBe(`${prefix}…`);
+  });
 });
 
 describe("counterChangeProblem", () => {

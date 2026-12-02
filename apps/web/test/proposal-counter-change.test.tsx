@@ -160,6 +160,34 @@ describe("the dialog", () => {
     ]);
   });
 
+  test("while the create runs the dialog stays; afterwards the ref list is read again", async () => {
+    const server = counterServer();
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const routes = (request: ApiRequest): Response | undefined => {
+      const answer = server.routes(request);
+      if (request.method !== "POST" || !request.url.endsWith("/counter-change")) return answer;
+      // The create answers once the test releases it (`renderApp` awaits a route's promise).
+      return held.then(() => answer) as unknown as Response;
+    };
+    const { user, router, queryClient } = await open(EXPERT, { ...server, routes });
+    const dialog = await openDialog(user);
+    await within(dialog).findByText("1 Datei ändert sich:");
+    await user.click(within(dialog).getByRole("button", { name: "Vorschlag anlegen" }));
+    const cancel = within(dialog).getByRole("button", { name: "Abbrechen" });
+    await waitFor(() => expect(cancel).toHaveProperty("disabled", true));
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("dialog")).toBe(dialog);
+
+    const refsRead = queryClient.getQueryState(["refs"])?.dataUpdatedAt ?? 0;
+    release();
+    await waitFor(() => expect(router.state.location.pathname).toBe("/r/main/review/proposals/11"));
+    const refs = queryClient.getQueryState(["refs"]);
+    expect(refs?.isInvalidated === true || (refs?.dataUpdatedAt ?? 0) > refsRead).toBe(true);
+  });
+
   test("a conflict with later changes: the files named, nothing to send", async () => {
     const server = counterServer({
       previews: [preview({ files: [], conflicts: [{ path: FILE, kind: "content" }] })],
