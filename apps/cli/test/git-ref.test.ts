@@ -530,6 +530,37 @@ describe("gitMcpContext", () => {
     }
   });
 
+  test("listRefs reads every ref and its date with one for-each-ref, not a git process per commit", async () => {
+    const commands: string[] = [];
+    const runner = {
+      run: (...args: Parameters<typeof processGitRunner.run>) => {
+        commands.push(args[2][0] ?? "");
+        return processGitRunner.run(...args);
+      },
+      start: (...args: Parameters<typeof processGitRunner.start>) => {
+        commands.push(args[2][0] ?? "");
+        return processGitRunner.start(...args);
+      },
+    };
+    // The clone: local `main`, remote-tracking scenarios and proposals, an annotated tag.
+    const workspace = await GitWorkspace.open(cloneDir, { nonBare: true, runner });
+    const ctx = gitMcpContext({ workspace, defaultRef: "main", locale: "en" });
+    commands.length = 0;
+    const refs = await ctx.listRefs();
+    expect(commands).toEqual(["for-each-ref", "cat-file"]);
+    expect(refs.map((ref) => ref.name)).toEqual([
+      "main",
+      "scenario/erp-2027",
+      "proposal/7",
+      "snapshot/ist-2026",
+    ]);
+    // The same dates as each commit's committer.
+    for (const ref of refs) {
+      const commit = await bare.readCommit(ref.commit as string);
+      expect(ref.committedAt).toBe(commit?.committer.date);
+    }
+  });
+
   test("the tools read the default ref, any listed ref and any revision", async () => {
     const { client, close } = await connect();
 
