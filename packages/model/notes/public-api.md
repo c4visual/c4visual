@@ -334,8 +334,9 @@ change there is deliberate and updates this section.
   `TakenIds`: the id a planner gives a new declaration without one (the rules: `packages/dsl`
   CLAUDE.md, which re-exports it for its planners). Here, on `DSL_RESERVED_WORDS`, so the
   server's spreadsheet import (ADR-0032) suggests the same ids without the compiler.
-  `transliterate(text)` is its first step on its own (umlauts → `ae`, `ß` → `ss`, other accents
-  dropped, case and other characters kept): `dsl`'s C4V-SYN-003 suggestion.
+  `transliterate(text)` is its first step on its own (NFKC first, so decomposed umlauts, ligatures
+  such as `ﬁ` and fullwidth letters read as their plain letters; umlauts → `ae`, `ß` → `ss`, other
+  accents dropped, case and other characters kept): `dsl`'s C4V-SYN-003 suggestion.
 - **Edit operations** (`edit.ts`, ADR-0022): `EditOperation`, a closed union of plain JSON objects
   discriminated by `op`, one interface per variant (`SetDescription`, `EnsureDepartment`,
   `AddRole`, `UpdateRole`, `AddUsage`, `RemoveUsage`, `AddLocalSystem`, `AddLocalInterface`,

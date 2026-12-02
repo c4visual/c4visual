@@ -55,3 +55,9 @@ test("decomposed umlauts (NFD) are transliterated as composed ones", () => {
   expect(transliterate(decomposed)).toBe("Stueckliste Einkaeufer/in");
   expect(suggestId("Einkäufer/in".normalize("NFD"))).toBe("einkaeufer_in");
 });
+
+test("compatibility forms (ligatures, fullwidth letters) are written plainly (NFKC)", () => {
+  expect(transliterate("ﬁnanz ＡＧ")).toBe("finanz AG");
+  expect(suggestId("ﬁnanz ＡＧ")).toBe("finanz_ag");
+  expect(suggestId("Ｍüller")).toBe("mueller");
+});
