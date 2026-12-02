@@ -45,6 +45,13 @@ export interface WorkingCopyStore {
   readonly moves: MovedPaths;
   /** Keys the rename refactoring renamed, old → new (the save's `renamedKeys`). */
   readonly renamedKeys: RenamedKeys;
+  /**
+   * New files (the loaded commit lacks them) that moved since they were created: the path each
+   * was created at → its path now, `""` once it is deleted (`createdAt`). No save sends them (a new
+   * file is an upsert wherever it is); they let `committedStore` record a file the save added and
+   * that moved after the submit as a move of the new commit. Absent when there are none.
+   */
+  readonly addedMoves?: MovedPaths;
 }
 
 /** Why a path cannot be created or be the target of a move. */
@@ -173,6 +180,25 @@ function originOf(store: WorkingCopyStore, path: string): string | undefined {
   return store.baseFiles.has(path) && !Object.hasOwn(store.moves, path) ? path : undefined;
 }
 
+/**
+ * The key of the new file now at `path` in `addedMoves`: the path it was created at. None for a
+ * file of the loaded commit, and none where the key would be ambiguous: the path is a loaded one
+ * (its file moved away) or the key of another new file (moved away or deleted).
+ */
+export function createdAt(store: WorkingCopyStore, path: string): string | undefined {
+  const added = store.addedMoves ?? {};
+  for (const [created, to] of Object.entries(added)) if (to === path) return created;
+  if (originOf(store, path) !== undefined) return undefined;
+  if (store.baseFiles.has(path) || Object.hasOwn(added, path)) return undefined;
+  return path;
+}
+
+/** The store with `added` as its `addedMoves` (left out while there are none). */
+function withAddedMoves(store: WorkingCopyStore, added: Map<string, string>): WorkingCopyStore {
+  const { addedMoves: _, ...rest } = store;
+  return added.size === 0 ? rest : { ...rest, addedMoves: sortedRecord(added) };
+}
+
 function withoutMoveTo(moves: MovedPaths, path: string): Record<string, string> {
   return Object.fromEntries(Object.entries(moves).filter(([, to]) => to !== path));
 }
@@ -205,22 +231,37 @@ function relocate(
 ): WorkingCopyStore {
   const sources = new Set(pairs.map(([from]) => from));
   const moves = new Map(Object.entries(store.moves).filter(([, to]) => !sources.has(to)));
+  const added = new Map(Object.entries(store.addedMoves ?? {}));
   for (const [from, to] of pairs) {
     const origin = originOf(store, from);
-    if (origin !== undefined && origin !== to) moves.set(origin, to);
+    if (origin !== undefined) {
+      if (origin !== to) moves.set(origin, to);
+      continue;
+    }
+    // A new file: recorded from where it was created; back there, the record goes.
+    const created = createdAt(store, from);
+    if (created === to) added.delete(created);
+    else if (created !== undefined) added.set(created, to);
   }
   const files = sortedFiles([
     ...[...store.files].filter(([path]) => !sources.has(path)),
     ...pairs.map(([from, to]) => [to, store.files.get(from) as string] as const),
   ]);
-  return { ...store, files, moves: sortedRecord(moves) };
+  return withAddedMoves({ ...store, files, moves: sortedRecord(moves) }, added);
 }
 
 /** Deletes the file `path`; a moved file is then a deletion of its loaded path. */
 export function deleteFile(store: WorkingCopyStore, path: string): WorkingCopyStore {
   if (!store.files.has(path)) return store;
   const files = new Map([...store.files].filter(([existing]) => existing !== path));
-  return { ...store, files, moves: withoutMoveTo(store.moves, path) };
+  const deleted = { ...store, files, moves: withoutMoveTo(store.moves, path) };
+  // A deleted new file keeps its key (`""`): another new file created there later is not it.
+  const created = createdAt(store, path);
+  if (created === undefined) return deleted;
+  return withAddedMoves(
+    deleted,
+    new Map([...Object.entries(store.addedMoves ?? {}), [created, ""]]),
+  );
 }
 
 /** The files of the working copy below the folder `folder` (at any depth), sorted by path. */
@@ -379,7 +420,7 @@ function ownerKey(key: string): string {
 export function discardChanges(store: WorkingCopyStore): WorkingCopyStore {
   return changedFiles(store).length === 0 && Object.keys(store.renamedKeys).length === 0
     ? store
-    : { ...store, files: store.baseFiles, moves: {}, renamedKeys: {} };
+    : withAddedMoves({ ...store, files: store.baseFiles, moves: {}, renamedKeys: {} }, new Map());
 }
 
 /**

@@ -35,6 +35,7 @@ import { ApiRequestError } from "../../lib/api";
 import { refusalOf } from "../../lib/refusal";
 import { HEAD_MISSING_KEY } from "../proposals/proposal-text";
 import {
+  createdAt,
   fileChanges,
   movedPaths,
   recordedMoves,
@@ -296,23 +297,31 @@ export function committedStore(
   saved: WorkingCopyStore,
   commit: string,
 ): WorkingCopyStore {
+  const { moves, addedMoves } = laterMoves(current, saved);
+  const { addedMoves: _, ...rest } = current;
   return {
-    ...current,
+    ...rest,
     base: commit,
     baseFiles: saved.files,
-    moves: laterMoves(current, saved),
+    moves,
     renamedKeys: laterRenamedKeys(current.renamedKeys, saved.renamedKeys),
+    ...(Object.keys(addedMoves).length === 0 ? {} : { addedMoves }),
   };
 }
 
 /**
- * The moves of `current` against the saved files: a file's path in the new commit (where the save
- * moved it, else its loaded path) → its path now. A file moved back after the submit moves from
- * the saved path to the loaded one. Only moves that still fit: the new commit has the source, the
- * working copy has the target and no longer the source. A new file the save added and that moved
- * after it has no record (as any new file); the gate pairs it by content (`movedPathsOf`).
+ * The moves of `current` against the saved files: a file's path in the new commit → its path now.
+ * For a file of the loaded commit that path is where the save moved it, else its loaded path; for
+ * a new file the save added, where the save had it (`addedMoves`, checked against the saved
+ * store's own record, so another new file at that path later is not taken for it). A file moved
+ * back after the submit moves from the saved path to the earlier one. Only moves that still fit:
+ * the new commit has the source, the working copy has the target and no longer the source. A new
+ * file created after the submit stays new (`addedMoves`, its record kept).
  */
-function laterMoves(current: WorkingCopyStore, saved: WorkingCopyStore): MovedPaths {
+function laterMoves(
+  current: WorkingCopyStore,
+  saved: WorkingCopyStore,
+): { readonly moves: MovedPaths; readonly addedMoves: MovedPaths } {
   const moves = new Map<string, string>();
   for (const [origin, to] of Object.entries(current.moves)) {
     moves.set(saved.moves[origin] ?? origin, to);
@@ -320,13 +329,28 @@ function laterMoves(current: WorkingCopyStore, saved: WorkingCopyStore): MovedPa
   for (const [origin, at] of Object.entries(saved.moves)) {
     if (!Object.hasOwn(current.moves, origin) && current.files.has(origin)) moves.set(at, origin);
   }
+  const added = current.addedMoves ?? {};
+  const savedAdded = saved.addedMoves ?? {};
+  const stillNew = new Map<string, string>();
+  for (const [created, to] of Object.entries(added)) {
+    if (to === "") continue;
+    const at = savedAdded[created] ?? created;
+    if (saved.files.has(at) && createdAt(saved, at) === created) moves.set(at, to);
+    else if (!saved.files.has(created)) stillNew.set(created, to);
+  }
+  for (const [created, at] of Object.entries(savedAdded)) {
+    if (at !== "" && !Object.hasOwn(added, created) && current.files.has(created)) {
+      moves.set(at, created);
+    }
+  }
   const kept = [...moves]
     .filter(
       ([from, to]) =>
         from !== to && saved.files.has(from) && !current.files.has(from) && current.files.has(to),
     )
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-  return Object.fromEntries(kept);
+  const sortedNew = [...stillNew].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  return { moves: Object.fromEntries(kept), addedMoves: Object.fromEntries(sortedNew) };
 }
 
 /**
