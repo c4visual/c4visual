@@ -4,7 +4,8 @@
 No production route/bundle imports it. All live cost/model/token/turn/time arguments are explicit;
 CI and missing acknowledgement refuse before reading the one named key variable, and so does a
 `--max-turns` below a selected persona's answer count (one participant turn per answer). Require clean
-versioned source and the actual installed locked SDK; never discover a demo/installation key or
+versioned source (no changed tracked file, and no untracked or ignored file in the fixture folder,
+which the fixture reader reads from the working tree: `sourceDirty`) and the actual installed locked SDK; never discover a demo/installation key or
 run a paid evaluation while implementing/tests. Concrete SDK/local-HTTP injection is test-only.
 
 The owned serial PGlite/Git/app runtime uses real authenticated routes, worker plans, ledger and

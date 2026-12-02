@@ -38,6 +38,21 @@ export interface PersonaCliDependencies {
   readonly versions?: Readonly<Record<string, string>>;
   readonly print?: (text: string) => void;
 }
+const FIXTURE = "examples/muster-fertigung";
+/**
+ * Whether the checkout at `root` is no clean versioned source for an evaluation of `fixture`: a
+ * tracked file differs from HEAD, or the fixture folder holds an untracked or ignored file (the
+ * fixture reader reads the working tree, tracked or not).
+ */
+export async function sourceDirty(root: string, fixture: string): Promise<boolean> {
+  const run = promisify(execFile);
+  const status = async (...args: string[]) =>
+    (await run("git", ["status", "--porcelain", ...args], { cwd: root })).stdout.trim();
+  return (
+    (await status("--untracked-files=no")) !== "" ||
+    (await status("--untracked-files=all", "--ignored", "--", fixture)) !== ""
+  );
+}
 async function sourceVersions(): Promise<Readonly<Record<string, string>>> {
   const { engineVersion } = await import("../../model/engine-version.ts");
   const serverPackage = JSON.parse(
@@ -56,11 +71,7 @@ async function sourceVersions(): Promise<Readonly<Record<string, string>>> {
   try {
     const run = promisify(execFile);
     source = (await run("git", ["rev-parse", "HEAD"], { cwd: REPOSITORY_ROOT })).stdout.trim();
-    dirty = (
-      await run("git", ["status", "--porcelain", "--untracked-files=no"], { cwd: REPOSITORY_ROOT })
-    ).stdout.trim()
-      ? "true"
-      : "false";
+    dirty = (await sourceDirty(REPOSITORY_ROOT, FIXTURE)) ? "true" : "false";
   } catch {}
   return {
     sourceCommit: source,
@@ -101,8 +112,7 @@ export async function executePersonaCli(
   const personas = options.departments.length
     ? all.filter((p) => options.departments.includes(p.department.slice(4)))
     : all;
-  const fixture =
-    deps.fixture ?? (await readPersonaFixture(join(REPOSITORY_ROOT, "examples/muster-fertigung")));
+  const fixture = deps.fixture ?? (await readPersonaFixture(join(REPOSITORY_ROOT, FIXTURE)));
   for (const persona of personas) controlledPersonaBase(fixture, persona);
   // Each persona gives its fixed answers, one participant turn each: a lower turn cap stops every
   // run of that persona before submission, after its turns were paid, so it is refused here.
