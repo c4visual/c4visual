@@ -79,14 +79,34 @@ const WINDOWS_DEVICE_NAME = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9]|conin\$|conou
 const WINDOWS_FORBIDDEN_CHARACTER = /[<>"|?*]/;
 
 /**
- * True for a file or folder name that every checkout can create, Windows included: no
- * Windows device name ({@link WINDOWS_DEVICE_NAME}: `con`, `aux.c4v`, `COM1.bpmn`), none of
- * `< > " | ? *`, and no dot or space at its end. A DSL identifier is such a name unless it is a
- * device name (`con`, `aux`, `nul`, `prn`, `com1`, …): check an id that becomes a folder
+ * Longest file or folder name a checkout can create (UTF-8 bytes): ext4, XFS and APFS allow 255
+ * bytes per name, NTFS 255 UTF-16 code units, which a name of at most 255 UTF-8 bytes never
+ * exceeds. Git stores longer names, but no clone on these file systems can check them out.
+ */
+export const MAX_PATH_SEGMENT_BYTES = 255;
+
+/** The UTF-8 length of `text` in bytes (a lone surrogate counts as 3, as WTF-8 writes it). */
+function utf8Length(text: string): number {
+  let bytes = 0;
+  for (const character of text) {
+    const code = character.codePointAt(0) as number;
+    bytes += code < 0x80 ? 1 : code < 0x800 ? 2 : code < 0x10000 ? 3 : 4;
+  }
+  return bytes;
+}
+
+/**
+ * True for a file or folder name that every checkout can create, Windows included: at most
+ * {@link MAX_PATH_SEGMENT_BYTES} UTF-8 bytes, no Windows device name
+ * ({@link WINDOWS_DEVICE_NAME}: `con`, `aux.c4v`, `COM1.bpmn`), none of `< > " | ? *`, and no dot
+ * or space at its end. A DSL identifier is such a name unless it is a device name (`con`, `aux`,
+ * `nul`, `prn`, `com1`, …) or longer than the limit: check an id that becomes a folder
  * (`departments/<id>/`) or a file name with this.
  */
 export function isPortablePathSegment(segment: string): boolean {
   return (
+    segment.length <= MAX_PATH_SEGMENT_BYTES &&
+    utf8Length(segment) <= MAX_PATH_SEGMENT_BYTES &&
     !WINDOWS_DEVICE_NAME.test(segment) &&
     !WINDOWS_FORBIDDEN_CHARACTER.test(segment) &&
     !segment.endsWith(".") &&
@@ -109,12 +129,15 @@ export function isPortableWorkspacePath(path: string): boolean {
 }
 
 /**
- * How a case-insensitive file system compares names: Unicode lower case of the NFC form (macOS
- * also treats composed and decomposed letters as one name). Two paths with the same folded form
- * are one file on Windows and macOS; a path derived for a new file compares with it.
+ * How a case-insensitive file system compares names: the NFC form (macOS also treats composed and
+ * decomposed letters as one name), upper-cased and then lower-cased, NFC again. Lower case alone
+ * keeps letters apart that share one upper case, which NTFS (comparing upper case) and APFS (case
+ * folding) treat as one: `ſ` and `s`, `ı` and `i`, `µ` and `μ`, `ς` and `σ`. Two paths with the
+ * same folded form are one file on Windows or macOS; a path derived for a new file compares with
+ * it. Folding a pair that only one of them joins (`ß` and `ss`) is the safe direction.
  */
 export function caseFoldedPath(name: string): string {
-  return name.normalize("NFC").toLowerCase();
+  return name.normalize("NFC").toUpperCase().toLowerCase().normalize("NFC");
 }
 
 const foldedName = caseFoldedPath;
@@ -166,7 +189,8 @@ export function findCaseTwin(
 /**
  * A case collision introduced by combining two heads, including folder spellings.
  * A spelling pair already coexisting in either parent is legacy, not a new merge error.
- * Uses the same NFC/lower-case prefixes as findCaseTwin; no OS-dependent path/safety rule.
+ * Uses the same folded prefixes (`caseFoldedPath`) as findCaseTwin; no OS-dependent path/safety
+ * rule.
  * Four membership classes (neither, ours, theirs, both) keep this linear in path prefixes:
  * two spellings are new together exactly when their parent memberships do not intersect.
  */

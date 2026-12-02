@@ -293,9 +293,10 @@ and the rule, if one branch breaks a rule:
   UTF-8 files (no symlinks or submodules), within the upload limits your admin set.
 - Only names every colleague can check out. A file or folder you add or change must not be a
   Windows device name (`con`, `prn`, `aux`, `nul`, `com1`–`com9`, `lpt1`–`lpt9`, also with an
-  extension such as `aux.c4v`), contain `< > " | ? *`, end in a dot or a space, or differ from
-  another path only in upper and lower case. On Linux and macOS git lets you commit such names;
-  on Windows `git clone` then fails with `error: invalid path`. The push is refused with the
+  extension such as `aux.c4v`), contain `< > " | ? *`, end in a dot or a space, be longer than
+  255 bytes (UTF-8), or differ from another path only in upper and lower case. On Linux and macOS
+  git lets you commit such names; on Windows `git clone` then fails with `error: invalid path`,
+  and no file system creates a name longer than 255 bytes. The push is refused with the
   rule `unsafe-path` and the path. Deleting or moving such a file away is always allowed.
   A proposal merge or an update from another version refuses a new case collision too, naming
   both paths. Rename one file or folder on its branch before trying again. A legacy collision

@@ -186,7 +186,7 @@ departments/<id>/**/*.bpmn       BPMN 2.0 files of that department's processes
 - **File and folder names** must be ones every checkout can create, Windows and macOS included:
   no Windows device name (`con`, `prn`, `aux`, `nul`, `com1`–`com9`, `lpt1`–`lpt9`, in any
   letter case, also before an extension: `aux.c4v`), none of `< > " | ? *`, no dot or space at
-  the end of a name, and no two paths that differ only in upper and lower case
+  the end of a name, no name longer than 255 bytes in UTF-8, and no two paths that differ only in upper and lower case
   (`catalog/Actors.c4v` beside `catalog/actors.c4v`). Git for Windows refuses to check out a
   tree with such a name, and a case-insensitive file system keeps one file of two. A department
   folder is named after its id, so a department cannot be called `con` or `aux`. This is a rule

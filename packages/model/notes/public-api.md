@@ -293,12 +293,15 @@ change there is deliberate and updates this section.
   `lpt1`-`lpt9`, `conin$`, `conout$` in any letter case, alone or before spaces and a `.`:
   `aux.c4v`, `COM1.bpmn`; `auxiliary`, `aux-2.bpmn` and `com10` are ordinary names), none of
   `< > " | ? *`, no dot or space at its end: what Git for Windows refuses at checkout
-  (`error: invalid path`, which empties the working tree of every clone there).
+  (`error: invalid path`, which empties the working tree of every clone there); and at most
+  `MAX_PATH_SEGMENT_BYTES` (255) UTF-8 bytes per name, the limit of ext4, XFS, APFS and (in UTF-16
+  units) NTFS, past which no clone checks the file out.
   `findCaseTwin(written, tree)` = the first written path that equals another path of the
-  resulting tree, or one of its folders, but for letter case (Unicode lower case of the NFC form),
+  resulting tree, or one of its folders, but for letter case (the NFC form upper-cased, then
+  lower-cased: `ſ`/`s`, `ı`/`i`, `µ`/`μ`, `ς`/`σ` are one name on NTFS and APFS),
   with that twin: `catalog/Actors.c4v` beside `catalog/actors.c4v`, `departments/Sales/…` beside
-  `departments/sales/…`; Windows and macOS check out one of the two. `caseFoldedPath(path)` (NFC +
-  lower case) is that comparison, exported for callers that derive a new path (the web app's
+  `departments/sales/…`; Windows and macOS check out one of the two. `caseFoldedPath(path)` is that
+  comparison, exported for callers that derive a new path (the web app's
   `newDiagramPath`, the engine's `draftDiagramPath`). Both judge only what a change
   **writes** (the upserts of `checkFileChanges`, an upload's workspace files, the added and
   modified paths of a push, the editor's new path, the server's commits): reads, deletes and the

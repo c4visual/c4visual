@@ -6,6 +6,7 @@ import {
   isSafeRelativePath,
   isSafeWorkspacePath,
   MAX_PATH_LENGTH,
+  MAX_PATH_SEGMENT_BYTES,
 } from "@c4visual/model";
 import { describe, expect, test } from "vitest";
 
@@ -206,6 +207,20 @@ describe("isPortableWorkspacePath", () => {
       expect(isPortablePathSegment(id), id).toBe(true);
     }
   });
+
+  test("refuses a name longer than MAX_PATH_SEGMENT_BYTES UTF-8 bytes, the path still safe", () => {
+    const name = (length: number, letter = "x") => `${letter.repeat(length - 4)}.c4v`;
+    expect(isPortablePathSegment(name(MAX_PATH_SEGMENT_BYTES))).toBe(true);
+    expect(isPortablePathSegment(name(MAX_PATH_SEGMENT_BYTES + 1))).toBe(false);
+    const long = `catalog/${name(260)}`;
+    expect(isSafeWorkspacePath(long)).toBe(true);
+    expect(isPortableWorkspacePath(long)).toBe(false);
+    // Bytes, not characters: 127 umlauts are 254 bytes, 128 are 256; 64 emoji are 256 bytes.
+    expect(isPortablePathSegment("ü".repeat(127))).toBe(true);
+    expect(isPortablePathSegment("ü".repeat(128))).toBe(false);
+    expect(isPortablePathSegment("😀".repeat(63))).toBe(true);
+    expect(isPortablePathSegment("😀".repeat(64))).toBe(false);
+  });
 });
 
 describe("findCaseTwin", () => {
@@ -255,6 +270,25 @@ describe("findCaseTwin", () => {
       "catalog/stückliste.c4v",
     );
     expect(twin(["catalog/STÜCKLISTE.c4v"], ["catalog/stückliste.c4v"])).toBeDefined();
+  });
+
+  test("folds letters that share one upper case, as NTFS and APFS do", () => {
+    for (const [a, b] of [
+      ["ſ", "s"],
+      ["ı", "i"],
+      ["µ", "μ"],
+      ["ς", "σ"],
+    ]) {
+      expect(twin([`catalog/${a}ystem.c4v`], [`catalog/${b}ystem.c4v`]), a).toBeDefined();
+      expect(
+        findMergeCaseTwin(
+          [`catalog/${a}.c4v`, `catalog/${b}.c4v`],
+          [`catalog/${a}.c4v`],
+          [`catalog/${b}.c4v`],
+        ),
+        a,
+      ).toBeDefined();
+    }
   });
 
   test("a path is no twin of itself, and other names are none either", () => {
