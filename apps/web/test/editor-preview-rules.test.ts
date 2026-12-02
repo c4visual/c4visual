@@ -4,15 +4,22 @@
 // synthetic commit of a compile, the panel's rows and where a row opens, and the declaration
 // tracker on a fake client (only the newest answer counts). The request against the real language
 // server is in test/editor-language-client.test.ts, the page in test/editor-preview.test.tsx.
+import { PassThrough } from "node:stream";
 import { DECLARATION_AT_REQUEST as DSL_DECLARATION_AT } from "@c4visual/dsl/lsp";
 import type { CompanyModel, Diagnostic, ElementKey } from "@c4visual/model";
 import { deriveView, drawnItem } from "@c4visual/views";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import {
   LSPErrorCodes,
+  type Message,
   type ProtocolConnection,
   ResponseError,
 } from "vscode-languageserver-protocol";
+import {
+  createProtocolConnection,
+  StreamMessageReader,
+  StreamMessageWriter,
+} from "vscode-languageserver-protocol/node";
 import { deltaCounts, findingPlace, findingRows } from "../src/features/editor/findings-delta";
 import {
   type CursorDeclaration,
@@ -296,6 +303,37 @@ describe("the declaration tracker", () => {
     answer = ERP;
     expect(await client.declarationAt("c4visual:/catalog/systems.c4v", position)).toEqual(ERP);
     client.dispose();
+  });
+
+  test("the request without a token sends its position params as one object", async () => {
+    vi.useRealTimers();
+    const toServer = new PassThrough();
+    const toClient = new PassThrough();
+    const reader = new StreamMessageReader(toServer);
+    const writer = new StreamMessageWriter(toClient);
+    const sent: { method: string; params: unknown }[] = [];
+    reader.listen((message) => {
+      const request = message as { id?: number; method: string; params: unknown };
+      if (request.id === undefined) return;
+      sent.push({ method: request.method, params: request.params });
+      const result = request.method === DECLARATION_AT_REQUEST ? ERP : { capabilities: {} };
+      void writer.write({ jsonrpc: "2.0", id: request.id, result } as Message);
+    });
+    const client = createLanguageClient(
+      createProtocolConnection(
+        new StreamMessageReader(toClient),
+        new StreamMessageWriter(toServer),
+      ),
+    );
+    const position = { line: 3, character: 4 };
+    expect(await client.declarationAt("c4visual:/catalog/systems.c4v", position)).toEqual(ERP);
+    expect(sent.find(({ method }) => method === DECLARATION_AT_REQUEST)?.params).toEqual({
+      textDocument: { uri: "c4visual:/catalog/systems.c4v" },
+      position,
+    });
+    client.dispose();
+    reader.dispose();
+    writer.dispose();
   });
 
   test("the page's request name is the language server's", () => {
