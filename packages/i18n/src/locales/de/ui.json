@@ -1623,13 +1623,13 @@
       "scaleAdded": "Werteskala „{{property}}“ hinzufügen",
       "scaleChanged": "Werteskala „{{property}}“ ändern",
       "scaleRemoved": "Werteskala „{{property}}“ entfernen",
+      "stepAdded": "Schritt „{{step}}“ in {{name}} hinzufügen",
+      "stepRemoved": "Schritt „{{step}}“ aus {{name}} entfernen",
+      "stepRenamed": "Schritt „{{from}}“ in {{name}} in „{{step}}“ umbenennen",
       "workspaceSettingChanged": {
         "currency": "Währung des Arbeitsbereichs von {{before}} auf {{after}} ändern",
         "fiscalYearStart": "Geschäftsjahresbeginn von Monat {{before}} auf Monat {{after}} verschieben"
-      },
-      "stepAdded": "Schritt „{{step}}“ in {{name}} hinzufügen",
-      "stepRemoved": "Schritt „{{step}}“ aus {{name}} entfernen",
-      "stepRenamed": "Schritt „{{from}}“ in {{name}} in „{{step}}“ umbenennen"
+      }
     },
     "errors": {
       "badRequest": "Eine Angabe passt so nicht. Prüfen Sie das markierte Feld.",
@@ -5729,11 +5729,6 @@
         "none": "Keine Änderungen am Modell.",
         "order": "neue Reihenfolge",
         "propertyScale": "Werteskala",
-        "workspaceSettings": {
-          "currency": "Währung",
-          "fiscalYearStart": "Geschäftsjahresbeginn",
-          "title": "Arbeitsbereichseinstellungen"
-        },
         "removed": "Entfernt",
         "title": "Änderungen am Modell",
         "titleKeyUser": "Was sich ändert",
@@ -5746,6 +5741,11 @@
           "no": "nein",
           "removed": "entfernt",
           "yes": "ja"
+        },
+        "workspaceSettings": {
+          "currency": "Währung",
+          "fiscalYearStart": "Geschäftsjahresbeginn",
+          "title": "Arbeitsbereichseinstellungen"
         }
       },
       "closed": {

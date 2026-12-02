@@ -1623,13 +1623,13 @@
       "scaleAdded": "Add the value scale “{{property}}”",
       "scaleChanged": "Change the value scale “{{property}}”",
       "scaleRemoved": "Remove the value scale “{{property}}”",
+      "stepAdded": "Add the step “{{step}}” to {{name}}",
+      "stepRemoved": "Remove the step “{{step}}” from {{name}}",
+      "stepRenamed": "Rename the step “{{from}}” in {{name}} to “{{step}}”",
       "workspaceSettingChanged": {
         "currency": "Change workspace currency from {{before}} to {{after}}",
         "fiscalYearStart": "Move the fiscal-year start from month {{before}} to month {{after}}"
-      },
-      "stepAdded": "Add the step “{{step}}” to {{name}}",
-      "stepRemoved": "Remove the step “{{step}}” from {{name}}",
-      "stepRenamed": "Rename the step “{{from}}” in {{name}} to “{{step}}”"
+      }
     },
     "errors": {
       "badRequest": "A value does not fit. Check the marked field.",
@@ -5729,11 +5729,6 @@
         "none": "No changes to the model.",
         "order": "new order",
         "propertyScale": "Value scale",
-        "workspaceSettings": {
-          "currency": "Currency",
-          "fiscalYearStart": "Fiscal-year start",
-          "title": "Workspace settings"
-        },
         "removed": "Removed",
         "title": "Changes to the model",
         "titleKeyUser": "What changes",
@@ -5746,6 +5741,11 @@
           "no": "no",
           "removed": "removed",
           "yes": "yes"
+        },
+        "workspaceSettings": {
+          "currency": "Currency",
+          "fiscalYearStart": "Fiscal-year start",
+          "title": "Workspace settings"
         }
       },
       "closed": {
