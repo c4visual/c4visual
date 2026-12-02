@@ -1,5 +1,3 @@
-# syntax=docker/dockerfile:1
-#
 # C4visual: one image with the API server, the web app (SPA) and the MCP endpoint, plus git
 # (ADR-0001, overview §9). The reference deployment is compose.yaml; see
 # docs/operate/install.md.

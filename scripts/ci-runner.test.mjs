@@ -8,7 +8,7 @@
 
 import { readdirSync, readFileSync } from "node:fs";
 import { expect, test } from "vitest";
-import { cacheLimit, parseSize, usageLines } from "./ci-runner.mjs";
+import { cacheLimit, parseSize, privateRepository, usageLines } from "./ci-runner.mjs";
 
 const compose = readFileSync(new URL("../.github/runner/compose.yaml", import.meta.url), "utf8");
 const lines = compose.split("\n");
@@ -214,5 +214,31 @@ test("usage: up, status, prune, down, remove", () => {
   expect(script).toContain('"usage: pnpm ci-runner up|status|prune|down|remove"');
   for (const command of ["up", "status", "prune", "down", "remove"]) {
     expect(script).toMatch(new RegExp(`^ {2}(async )?${command}\\(\\) \\{$`, "m"));
+  }
+});
+
+test("the runners serve a private repository only", () => {
+  const view = (body) => JSON.stringify(body);
+  expect(privateRepository(view({ nameWithOwner: "owner/archive", visibility: "PRIVATE" }))).toBe(
+    "owner/archive",
+  );
+  for (const visibility of ["PUBLIC", "INTERNAL", undefined]) {
+    expect(() => privateRepository(view({ nameWithOwner: "owner/repo", visibility }))).toThrow(
+      /not private/,
+    );
+  }
+  for (const output of ["", "owner/repo", view({ visibility: "PRIVATE" }), "null"]) {
+    expect(() => privateRepository(output)).toThrow(/no repository/);
+  }
+});
+
+test("every command that registers, stops or lists runners checks the repository first", () => {
+  const script = readFileSync(new URL("./ci-runner.mjs", import.meta.url), "utf8");
+  expect(script).toContain('gh(["repo", "view", "--json", "nameWithOwner,visibility"])');
+  for (const command of ["up", "status", "down", "remove"]) {
+    const body = new RegExp(String.raw`^ {2}(?:async )?${command}\(\) \{\n(.*)$`, "m").exec(
+      script,
+    )?.[1];
+    expect(body, command).toMatch(/^ {4}(?:const repository = )?repo\(\);$/);
   }
 });

@@ -8,10 +8,10 @@
 // Pass a JSON file produced by that command as the first argument to check that instead.
 // Tests: scripts/check-licenses.test.mjs.
 
-import { execFileSync, execSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { embeddedFilesOf } from "./embedded-licenses.mjs";
+import { pnpmLicensesList } from "./license-notices.mjs";
 
 /**
  * Licenses allowed for any dependency (ADR-0014; CC0-1.0 per ADR-0016; MIT-0, Unlicense and
@@ -32,7 +32,9 @@ const ALLOWED = new Set([
 
 /**
  * Packages allowed despite their license. `licenses: null` accepts any license string (the
- * bpmn.io license is a custom text, not an SPDX id).
+ * bpmn.io license is a custom text, not an SPDX id) when the package's own `licenseText` file
+ * matches: only bpmn-js itself carries the bpmn.io license; the rest of the bpmn.io family
+ * (`@bpmn-io/*`, diagram-js, bpmn-moddle) is MIT and goes through the allowlist like any package.
  */
 const EXCEPTIONS = [
   {
@@ -41,8 +43,9 @@ const EXCEPTIONS = [
     reason: "ADR-0014: elkjs is used unmodified",
   },
   {
-    name: /^(bpmn-js|bpmn-js-.+|@bpmn-io\/.+)$/,
+    name: /^bpmn-js$/,
     licenses: null,
+    licenseText: { file: "LICENSE", pattern: /the bpmn\.io project watermark/ },
     reason: "ADR-0014: bpmn.io license, the watermark stays visible",
   },
   {
@@ -66,18 +69,17 @@ const EXCEPTIONS = [
 function readLicenseList() {
   const file = process.argv[2];
   if (file) return readFileSync(file, "utf8");
-  const options = { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 };
-  // Inside `pnpm run`, npm_execpath is the pnpm binary (or its JS entry point).
-  // biome-ignore lint/suspicious/noUndeclaredEnvVars: a root script, not a turbo task
-  const pnpm = process.env.npm_execpath;
-  if (pnpm) {
-    const args = ["licenses", "list", "--json", "--recursive"];
-    return /\.[cm]?js$/.test(pnpm)
-      ? execFileSync(process.execPath, [pnpm, ...args], options)
-      : execFileSync(pnpm, args, options);
+  return pnpmLicensesList(["--recursive"]);
+}
+
+/** Whether the package's own license file carries the text an exception expects. */
+function hasLicenseText(pkg, { file, pattern }) {
+  if (typeof pkg.path !== "string") return false;
+  try {
+    return pattern.test(readFileSync(path.join(pkg.path, file), "utf8"));
+  } catch {
+    return false;
   }
-  // Started directly with node: resolve pnpm through the shell (pnpm.cmd on Windows).
-  return execSync("pnpm licenses list --json --recursive", options);
 }
 
 /** Splits an SPDX expression into ids, operators and parentheses. */
@@ -149,7 +151,9 @@ function check(pkg) {
   if (allows([])) return { ok: true };
   const exception = EXCEPTIONS.find((candidate) => candidate.name.test(pkg.name));
   if (exception && (exception.licenses === null || allows(exception.licenses))) {
-    return { ok: true, exception };
+    if (!exception.licenseText || hasLicenseText(pkg, exception.licenseText))
+      return { ok: true, exception };
+    problem = `${exception.licenseText.file} is not the license its exception names`;
   }
   return { ok: false, problem };
 }
