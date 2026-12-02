@@ -50,6 +50,8 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
       setting: "auto",
       enabled: (overrides.oidc ?? null) === null && (overrides.publicDemo ?? null) === null,
     },
+    // A placeholder: an app that gets ready opens (creates) its repository, so a test that
+    // readies one without `useTestServer` passes a repoPath of its own and removes it.
     repoPath: join(tmpdir(), "c4v-test-unused-repo"),
     upload: { maxBytes: 20 * 1024 * 1024, maxFiles: 2000 },
     compileWorkers: 1,
@@ -399,14 +401,21 @@ export function useTestServer(hooks: UseTestServerOptions = {}): StartTestServer
   if (hooks.warm) {
     beforeAll(async () => {
       const { db } = await newDatabase();
-      const app = await buildApp(testConfig(), {
+      // Its ready hook opens (creates) the repository: one of its own, removed after.
+      const repoPath = join(tmpdir(), `c4v-test-repo-${randomUUID()}`);
+      const app = await buildApp(testConfig({ repoPath }), {
         ...compiler,
         db,
+        gitRunner: unflushed(),
         scryptParams: FAST_SCRYPT,
         logStream: { write: () => {} },
       });
-      await app.ready();
-      await app.close();
+      try {
+        await app.ready();
+        await app.close();
+      } finally {
+        await removeRepository(repoPath);
+      }
       await newDatabase.recycle();
     });
   }

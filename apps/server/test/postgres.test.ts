@@ -6,6 +6,9 @@
 // CI machine the two alone took most of the test's five seconds.
 
 import { randomBytes } from "node:crypto";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { FastifyInstance } from "fastify";
 import { Client } from "pg";
 import { afterAll, beforeAll, expect, test } from "vitest";
@@ -22,6 +25,8 @@ const adminUrl = process.env.C4V_TEST_DATABASE_URL;
 const name = `c4v_test_${randomBytes(6).toString("hex")}`;
 let connection: DatabaseConnection | undefined;
 let app: FastifyInstance | undefined;
+// The app's own repository (its ready hook creates it), removed after the file.
+let repoPath: string | undefined;
 
 async function admin(statement: string): Promise<void> {
   const client = new Client({ connectionString: adminUrl });
@@ -44,7 +49,8 @@ beforeAll(async () => {
 
 beforeAll(async () => {
   if (!connection) return;
-  app = await buildApp(testConfig({ logLevel: "silent" }), {
+  repoPath = await mkdtemp(join(tmpdir(), "c4v-test-postgres-"));
+  app = await buildApp(testConfig({ logLevel: "silent", repoPath }), {
     db: connection.db,
     scryptParams: FAST_SCRYPT,
   });
@@ -54,6 +60,7 @@ afterAll(async () => {
   if (!adminUrl) return;
   await app?.close();
   await connection?.close();
+  if (repoPath) await rm(repoPath, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   await dropOwnedPostgresDatabase(adminUrl, name);
 });
 
