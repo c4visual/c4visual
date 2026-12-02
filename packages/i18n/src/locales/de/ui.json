@@ -6884,6 +6884,7 @@
         "maintainedBy": "gepflegt von",
         "system": "System"
       },
+      "empty": "Dieser Stand beschreibt noch keine Stammdaten.",
       "filter": {
         "empty": "Keine Zeile passt zu diesen Filtern.",
         "leadingOnly": "Nur führende Systeme",

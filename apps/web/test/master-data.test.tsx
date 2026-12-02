@@ -2,6 +2,7 @@
 // the Object | Matrix switch. The check result's links into the editor in Expert mode
 // are tested on their own, in master-data-check-result.test.tsx.
 
+import { compile } from "@c4visual/engine";
 import { deriveMasterDataMatrix, leadingCounts } from "@c4visual/views";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
@@ -141,6 +142,31 @@ describe("Datenhoheitsmatrix", () => {
     await screen.findByRole("button", { name: "Object", pressed: true });
     await viewsSettled(queryClient);
   });
+
+  test.each([
+    ["de", "Datenhoheitsmatrix", "Dieser Stand beschreibt noch keine Stammdaten."],
+    ["en", "Data ownership matrix", "This version describes no master data yet."],
+  ] as const)(
+    "a model without Stammdaten says so (%s); there is no object to switch to",
+    async (locale, title, empty) => {
+      const files = new Map([
+        ["c4visual.json", '{ "dslVersion": "0" }\n'],
+        ["catalog/organization.c4v", 'company acme "Acme" {\n}\n'],
+        ["catalog/systems.c4v", 'system erp "ERP" {}\n'],
+      ]);
+      await renderApp({
+        url: "/r/main/masterdata/data-ownership",
+        workspace: { result: await compile(files), files, commit: EXAMPLE_COMMIT },
+        locale,
+      });
+      const matrix = await screen.findByRole("region", { name: title });
+      expect(matrix.textContent).toContain(empty);
+      expect(within(matrix).queryByRole("table")).toBeNull();
+      expect(
+        screen.queryByRole("button", { name: locale === "de" ? "Objekt" : "Object" }),
+      ).toBeNull();
+    },
+  );
 });
 
 /** The system columns of the matrix, in their order: every header after the first two. */

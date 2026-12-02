@@ -255,7 +255,9 @@ export function MasterDataPage(props: {
         }
       />
     ) : undefined;
-  const modeSwitch = (
+  // Without Stammdaten there is no object to show: the matrix says so and leaves out the switch.
+  const noObjects = mode === "matrix" && compiled.data !== undefined && objects.length === 0;
+  const modeSwitch = noObjects ? undefined : (
     <Segmented
       label={t("explore.masterData.mode.label")}
       options={[
@@ -388,7 +390,11 @@ export function MasterDataPage(props: {
                 </span>
               }
             >
-              {foldedMatrix.rows.length === 0 && matrix.rows.length > 0 ? (
+              {matrix.rows.length === 0 ? (
+                <PanelMessage>
+                  <span role="status">{t("views.matrix.empty")}</span>
+                </PanelMessage>
+              ) : foldedMatrix.rows.length === 0 ? (
                 <PanelMessage
                   action={
                     <Button onClick={() => setMatrixFilter({})}>
