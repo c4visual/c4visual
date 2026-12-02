@@ -4,7 +4,7 @@ Append only; `test/errors.test.ts` pins that every code has a status.
 
 | Code | Status | When | `details` |
 |---|---|---|---|
-| `bad_request` | 400 | request does not match the route's schemas | `{ issues: ValidationIssue[] }` |
+| `bad_request` | 400 | request does not match the route's schemas | `{ issues: ValidationIssue[], issueCount? }`: at most `REQUEST_ISSUES_MAX` (100) issues; `issueCount` the total when there were more |
 | `request_failed` | 4xx | any other 4xx the server did not map (sent with that status) | |
 | `unauthenticated` | 401 | no valid session or API token | |
 | `invalid_credentials` | 401 | local login: unknown user or wrong password, also a disabled local account; `changePassword`: the current password is wrong | |

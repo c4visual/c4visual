@@ -118,7 +118,10 @@
     name from that `for-each-ref` (`%(committerdate:unix)`, `%(authorname)`, peeled for an
     annotated tag) and each annotated tag's tagger and message from one `cat-file --batch` (the
     server's ref list). A prefix is a full ref name with a trailing `/` (`invalid-ref`
-    otherwise).
+    otherwise). Every date read from git (`committedAt`, a `RecordedSignature`'s `date`) is
+    ISO 8601 in UTC with a four-digit year: git stores any 64-bit timestamp, and one outside
+    0000-9999 (milliseconds written as seconds) is unknown and reads as the epoch, never an
+    extended-year string or a thrown `RangeError` (`test/git-dates.test.ts`).
   - `archiveBranch(name, archive, expected, annotation?)` → `{ status: "archived", ref, archive, commit }` or a
     `RefConflict`: create-only archive ref at `expected` (or an optional annotated object peeling
     to it) and `deleteBranch(name, expected)` in one `update-ref --stdin` transaction, both

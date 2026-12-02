@@ -76,18 +76,26 @@ export const ProposalReviewState = z.enum(PROPOSAL_REVIEW_STATES);
 export type ProposalReviewState = z.infer<typeof ProposalReviewState>;
 
 /**
- * A proposal's title: 1-120 characters (UTF-16 code units) after trimming, one line. Used as the
- * subject of its merge commit.
+ * No NUL character: the proposal texts land in PostgreSQL text columns and git messages, which
+ * hold none (as `SnapshotNote`). Refused before anything is written, so a close never stops
+ * between its git step and its database step.
+ */
+const NO_NUL = /^[^\0]*$/;
+
+/**
+ * A proposal's title: 1-120 characters (UTF-16 code units) after trimming, one line, no NUL. Used
+ * as the subject of its merge commit.
  */
 export const ProposalTitle = z
   .string()
   .trim()
   .min(1)
   .max(120)
-  .regex(/^[^\r\n]*$/, "A title is one line");
+  .regex(/^[^\r\n]*$/, "A title is one line")
+  .regex(NO_NUL, "No NUL character");
 
-/** A proposal's description: plain text, at most 4000 characters, never rendered as HTML. */
-export const ProposalDescription = z.string().max(4000);
+/** A proposal's description: plain text, at most 4000 characters, no NUL, never rendered as HTML. */
+export const ProposalDescription = z.string().max(4000).regex(NO_NUL, "No NUL character");
 
 /**
  * A proposal's own texts its author or a reviewer changes while it is open (`editProposal`): its
@@ -475,11 +483,11 @@ export const ProposalActivity = z.object({
 export type ProposalActivity = z.infer<typeof ProposalActivity>;
 
 /**
- * A commit message, trimmed, 1-4000 characters; optional on every write that commits
- * (`commitChanges`, proposals, uploads, edits, imports): the server writes a default and adds the
- * trailers. No route has a limit of its own.
+ * A commit message, trimmed, 1-4000 characters, no NUL (git refuses it); optional on every write
+ * that commits (`commitChanges`, proposals, uploads, edits, imports): the server writes a default
+ * and adds the trailers. No route has a limit of its own.
  */
-export const CommitMessage = z.string().trim().min(1).max(4000);
+export const CommitMessage = z.string().trim().min(1).max(4000).regex(NO_NUL, "No NUL character");
 
 /**
  * Body of `POST /api/v1/proposals`: a change set on `baseCommit`, a commit on the head of
@@ -527,9 +535,12 @@ export const CommitToProposalRequest = z.strictObject({
 
 export type CommitToProposalRequest = z.infer<typeof CommitToProposalRequest>;
 
-/** Body of `POST /api/v1/proposals/:number/decline`: the reviewer's reason, shown to the author. */
+/**
+ * Body of `POST /api/v1/proposals/:number/decline`: the reviewer's reason, shown to the author;
+ * trimmed, 1-4000 characters, no NUL.
+ */
 export const DeclineProposalRequest = z.strictObject({
-  reason: z.string().trim().min(1).max(4000),
+  reason: z.string().trim().min(1).max(4000).regex(NO_NUL, "No NUL character"),
 });
 
 export type DeclineProposalRequest = z.infer<typeof DeclineProposalRequest>;
@@ -589,13 +600,14 @@ export const MergeProposalResponse = z.object({
 export type MergeProposalResponse = z.infer<typeof MergeProposalResponse>;
 
 /**
- * A comment's text: plain text, 1-4000 characters, not only whitespace. Kept as written (no
- * trimming) and never rendered as HTML.
+ * A comment's text: plain text, 1-4000 characters, not only whitespace, no NUL. Kept as written
+ * (no trimming) and never rendered as HTML.
  */
 export const CommentBody = z
   .string()
   .min(1)
   .max(4000)
+  .regex(NO_NUL, "No NUL character")
   .refine((body) => body.trim() !== "", "A comment needs text");
 
 /**

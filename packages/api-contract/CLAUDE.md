@@ -81,7 +81,8 @@ also holds the MCP draft tools' schemas (ADR-0022). It depends only on zod (4.x)
 - `src/payloads.ts`, `src/compiled.ts`, `src/compile-pool.ts`: payload checks, model,
   diagnostics, element answers, pool stats.
 - Write path: `src/changes.ts`, `src/commits.ts`, `src/edits.ts`, `src/edit-summaries.ts`,
-  `src/upload.ts`, `src/import.ts`.
+  `src/upload.ts`, `src/import.ts`, `src/file-lists.ts` (the file entries per route, before
+  `parseRequest`).
 - Proposals and scenarios: `src/proposals.ts`, `src/proposal-review.ts`,
   `src/proposal-refresh.ts`, `src/review-additions.ts`, `src/scenarios.ts`.
 - Access and admin: `src/auth.ts`, `src/sign-in.ts`, `src/oauth.ts`, `src/api-tokens.ts`,
