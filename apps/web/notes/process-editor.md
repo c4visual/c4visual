@@ -431,7 +431,7 @@ below) are in; the save with "Speichern" and `Strg S` builds on them.
     worker, off the main thread), one change after another; no server call per change. The
     drawing goes with it as the apply's `change` when it changed (`saveXML`), so a step for a
     task drawn in this session lands at its place in the flow. The worker's newest compile
-    (synthetic commit `<commit>+links.<n>`, `n` its version; applies and drawing updates alike) is what the journey view, the badges, the coverage chip and the panel show; meanwhile the form shows the value it asked for (`pending`). A
+    (synthetic commit `<commit>+links.<instance>.<n>`, `n` its version and `instance` the mounted page's `useId`, since a reopened editor counts its versions from 1 again and must not get an earlier session's cached views; applies and drawing updates alike) is what the journey view, the badges, the coverage chip and the panel show; meanwhile the form shows the value it asked for (`pending`). A
     refusal (`refused`, `file_has_errors`: "<file> hat einen Syntaxfehler …", else a general
     note; Experts see the reason) leaves the working copy as it was; it is that step's (or lane's)
     entry in `refusals` (by `LinkRefusal.step`), shown in its panel until a change of the same

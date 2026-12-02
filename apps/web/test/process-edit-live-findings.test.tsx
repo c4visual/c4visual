@@ -4,10 +4,11 @@
 // `.c4v` and `.bpmn` go to the working-copy worker (in jsdom its handler on the main thread), and
 // the badges, the coverage chip and the save bar's live check follow its compile: removing a system
 // changes the findings, a link whose element the drawing deleted (a loaded task, a task drawn and
-// linked in this session, a lane) is a link that will be removed (Undo brings it back), and a new
-// error is marked as blocking the save, never after a stale OK. The worker's compiler adds a
-// synthetic error for a drawing marked `BLOCKED`: no edit in this editor makes a new error of its
-// own that is not a link the save removes. A test waits for the work, not a deadline: the
+// linked in this session, also when undone to the drawing as loaded, a lane) is a link that will be
+// removed (Undo brings it back), a new error is marked as blocking the save, never after a stale
+// OK, and a reopened editor never shows an earlier session's cached badges. The worker's
+// compiler adds a synthetic error for a drawing marked `BLOCKED`: no edit in this editor makes a
+// new error of its own that is not a link the save removes. A test waits for the work, not a deadline: the
 // drawing's read after its debounce (`drawingSettled`), the working copy's compile
 // (`workingCopySettled`) and the views of that compile (`viewsSettled`, the badges); an open menu
 // is awaited on every change of the document (`shown`) and the panels are found by selector, not
@@ -31,6 +32,7 @@ import {
   orphanedLinks,
 } from "../src/features/process-edit/live-findings";
 import { findElement } from "../src/features/views/names";
+import { discardConfirmed } from "./discard";
 import { drawingSettled } from "./drawing-probe";
 import { compiledExample, EXAMPLE_COMMIT, EXAMPLE_FILES } from "./example";
 import { apiCalls, renderApp, session } from "./helpers";
@@ -478,6 +480,37 @@ describe("live findings in the process editor", () => {
     expect(modelerSurface.reads.every((options) => options?.keepLabelEdit === true)).toBe(true);
     // The read drawing's compile, so it does not run on into the next test.
     await workingCopySettled();
+  });
+
+  test("a reopened editor's badges follow its own changes, never an earlier session's", async () => {
+    const { user, router } = await openEditor({ task: "Task_Auftrag" });
+    const systems = () => modeler().tasks?.Task_Auftrag?.systems.map((item) => item.label);
+    let menu = await openMenu(user, within(panel()).getByRole("button", { name: /^System/ }));
+    await user.click(within(menu).getByRole("menuitemradio", { name: "Kein System" }));
+    await compiled();
+    expect(systems()).toEqual([]);
+
+    // Discarded and left: the views of that compile stay cached.
+    discardConfirmed(within(saveBar()).getByRole("button", { name: "Verwerfen" }));
+    await act(() =>
+      router.navigate({ to: "/r/$ref/process/$id", params: { ref: "main", id: "o2c" } }),
+    );
+    resetModeler();
+    await act(() =>
+      router.navigate({
+        to: "/r/$ref/process/$id/edit",
+        params: { ref: "main", id: "o2c" },
+        search: { task: "Task_Auftrag" },
+      }),
+    );
+    await modelerMounted();
+    await compiled();
+
+    // The new working copy's first change has the same version as the earlier one.
+    menu = await openMenu(user, within(panel()).getByRole("button", { name: /^System/ }));
+    await user.click(within(menu).getByRole("menuitemradio", { name: /^CRM/ }));
+    await compiled();
+    expect(systems()).toHaveLength(1);
   });
 
   test("in English", async () => {

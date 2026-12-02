@@ -57,7 +57,7 @@ import type {
   SetProcessBpmn,
 } from "@c4visual/model";
 import { useQuery } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { type Compiled, commitFilesQuery } from "../views/compiled";
 import { findElement } from "../views/names";
 import type { WorkerFactory } from "../working-copy/client";
@@ -115,7 +115,7 @@ export interface DrawingState {
 export interface LinkWorkingCopy {
   /**
    * The working copy's newest compile (the worker's), at a synthetic commit id
-   * (`<commit>+links.<n>`, so the views derive it anew); `undefined` while neither the links nor
+   * (`linksCommit`, so the views derive it anew); `undefined` while neither the links nor
    * the drawing differ from the loaded commit.
    */
   readonly compiled: Compiled | undefined;
@@ -310,6 +310,8 @@ function linkApply(operation: LinkStep): Batch {
 
 export function useLinkWorkingCopy(options: UseLinkWorkingCopyOptions): LinkWorkingCopy {
   const { commit, process, bpmnFile, newDiagram, enabled, audience, factory } = options;
+  // Per mounted page, as its working copy (whose versions start again at each mount).
+  const instance = useId();
   const base = options.base?.commit === commit ? options.base : undefined;
   // Loaded with the page, so no change waits for (or causes) a server call.
   const loaded = useQuery({
@@ -642,13 +644,13 @@ export function useLinkWorkingCopy(options: UseLinkWorkingCopyOptions): LinkWork
     if (newest === undefined || commit === undefined) return undefined;
     const { result } = newest;
     return {
-      commit: `${commit}+links.${newest.version}`,
+      commit: linksCommit(commit, instance, newest.version),
       model: result.model,
       diagnostics: result.diagnostics,
       stepSequences: result.stepSequences,
       bpmnCoverage: result.bpmnCoverage as readonly BpmnCoverage[],
     };
-  }, [newest, commit]);
+  }, [newest, commit, instance]);
 
   const changes = useMemo(
     () => (loadedFiles === undefined ? [] : c4vChanges(loadedFiles, state.files)),
@@ -728,6 +730,15 @@ export function useLinkWorkingCopy(options: UseLinkWorkingCopyOptions): LinkWork
     operations,
     carry,
   };
+}
+
+/**
+ * The view cache's commit of a working-copy compile (`<commit>+links.<instance>.<version>`): per
+ * mounted page and compile version, since a reopened editor's working copy counts its versions
+ * from the start again, so two editors on one commit never share a cached view (their badges).
+ */
+function linksCommit(commit: string, instance: string, version: number): string {
+  return `${commit}+links.${instance}.${version}`;
 }
 
 /**
