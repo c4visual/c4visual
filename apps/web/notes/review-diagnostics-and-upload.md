@@ -72,7 +72,8 @@
   title, "Schließen" and the link "Vorschlag öffnen" (`/r/$ref/review/proposals/$number`); it
   invalidates the ref list and `PROPOSALS_QUERY_KEY` (onto a proposal ref also the ref's queries).
   Steps: pick one zip (base64 body) or `.c4v`/`.bpmn` files placed into a workspace folder
-  (files outside the layout are flagged, a zip mixed with files is refused) → stage → preview
+  (files outside the layout are flagged, a zip mixed with files is refused; the folder counts
+  only for single files, so one typed before never holds a zip back) → stage → preview
   (base commit, count chips, file changes, ignored paths, element diff with at most 24 chips per
   group; DIAGNOSEN as the findings delta of the ProposalKeyUser design, the upload's new
   findings (`UploadPreview.delta.introduced`) in the editor's `DeltaTable` with an empty state
@@ -91,7 +92,10 @@
   API errors map to `review.upload.errors.*` (`uploadProblem`); `ref_changed`,
   `upload_not_found`, `proposal_changed` and `invalid_changes` `base-not-on-target` offer
   "Erneut prüfen" with the same files; `invalid_changes` `not-unicode` says the `notUtf8` text
-  of `invalid_upload`; `forbidden` names its `details.reason` (`ForbiddenDetails`, every
+  of `invalid_upload`. `readUploadRequest` decodes each single workspace file strictly as UTF-8
+  (`TextDecoder` `fatal`, a byte order mark dropped), as the server decodes a zip's entries: other
+  bytes throw `NotUtf8Error` with the planned path, which `uploadProblem` reads as the same
+  `notUtf8` text, and nothing is staged (`Blob.text()` would turn them into U+FFFD); `forbidden` names its `details.reason` (`ForbiddenDetails`, every
   `RefusalReason` of `authorizeChange` its own text: role, on a proposal ref the proposal's
   author-or-reviewer rule, the KeyUser's department scope, the token's missing permission named
   by `scope.<name>`, also the access hook's bare `scope`, ref, path, transport; no reason: the
