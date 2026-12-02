@@ -29,7 +29,8 @@ when the saved settings change under the form (a reload, a retry, another admin'
 month, consumed and reserved tokens, with unknown/pending charges and the billing limitation.
 The data notice renders only the fields in the server response and the named provider.
 
-Disabling requires the standard Radix dialog: cancellation writes nothing, focus returns to Save,
+Disabling requires the standard Radix dialog: cancellation writes nothing, confirming builds the
+request from the draft at that moment (a reload while the dialog is open has rebased it), focus returns to Save,
 and pending writes prevent duplicate submissions/dismissal. Existing drafts/proposal rights stay
 intact. Active-answer cancellation is the interview agent's;
 the settings UI alone does not implement it. Expiry/deletion execution belongs to the interview

@@ -182,6 +182,40 @@ test("deactivation asks for confirmation and keeps the standard keyboard/dialog 
   expect(queryClient.getQueryData(sessionQuery.queryKey)).toMatchObject({ aiAvailable: false });
 });
 
+test("confirming a deactivation sends the draft as it is then, with a reload's newer values", async () => {
+  const initial = settings({ enabled: true, key: true });
+  const api = server(initial);
+  const { user, queryClient } = await renderApp({
+    url: URL,
+    session: api.auth,
+    routes: api.routes,
+  });
+  await user.click(await screen.findByRole("checkbox", { name: "KI-Assistent aktivieren" }));
+  await user.click(screen.getByRole("button", { name: "Einstellungen speichern" }));
+  const dialog = await screen.findByRole("dialog", { name: "KI-Assistent deaktivieren?" });
+  // Another admin saves while the dialog is open, and the page reloads it.
+  api.replace({
+    ...initial,
+    settings: { ...initial.settings, model: "claude-other-model", interviewTokenLimit: 50000 },
+  });
+  await queryClient.refetchQueries({ queryKey: aiSettingsQuery.queryKey, exact: true });
+  await waitFor(() =>
+    expect(
+      (screen.getByRole("textbox", { name: "Modell", hidden: true }) as HTMLInputElement).value,
+    ).toBe("claude-other-model"),
+  );
+  await user.click(within(dialog).getByRole("button", { name: "Deaktivieren" }));
+  await screen.findByText("Einstellungen gespeichert.");
+  const put = api.requests.find((request) => request.method === "PUT")?.body as
+    | UpdateAiSettingsRequest
+    | undefined;
+  expect(put).toMatchObject({
+    enabled: false,
+    model: "claude-other-model",
+    interviewTokenLimit: 50000,
+  });
+});
+
 test.each([
   [
     "de",

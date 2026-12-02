@@ -105,7 +105,9 @@ function SettingsForm({
   }
   const [errors, setErrors] = useState<FieldErrors>({});
   const [saved, setSaved] = useState(false);
-  const [confirmation, setConfirmation] = useState<UpdateAiSettingsRequest>();
+  // „KI-Assistent deaktivieren?“ is open. It holds no copy of the request: confirming builds it
+  // from the draft then, which a reload meanwhile may have brought up to date.
+  const [confirming, setConfirming] = useState(false);
   const mutation = useUpdateAiSettings();
   // "Verbindung prüfen": the last answer for the model it checked, or that the check
   // itself did not run. Shown until the next check; nothing of it is saved.
@@ -143,7 +145,7 @@ function SettingsForm({
       const result = await mutation.mutateAsync(body);
       setDraft(settingsDraft(result.settings));
       setSaved(true);
-      setConfirmation(undefined);
+      setConfirming(false);
     } catch (error) {
       if (isForbidden(error)) onForbidden();
     }
@@ -167,7 +169,7 @@ function SettingsForm({
   }
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (mutation.isPending || confirmation !== undefined) return;
+    if (mutation.isPending || confirming) return;
     const result = settingsRequest(data.settings, draft);
     if (result.errors) {
       focusErrors.current = true;
@@ -175,8 +177,19 @@ function SettingsForm({
       setSaved(false);
       return;
     }
-    if (data.settings.enabled && !result.settings.enabled) setConfirmation(result.settings);
+    if (data.settings.enabled && !result.settings.enabled) setConfirming(true);
     else void save(result.settings);
+  }
+  /** „Deaktivieren“: the request from the draft and the saved settings as they are now. */
+  function confirmDisable() {
+    const result = settingsRequest(data.settings, draft);
+    if (result.errors) {
+      setConfirming(false);
+      focusErrors.current = true;
+      setErrors(result.errors);
+      return;
+    }
+    void save(result.settings);
   }
   function field(key: Exclude<keyof SettingsDraft, "enabled">) {
     const error = errors[key];
@@ -267,7 +280,7 @@ function SettingsForm({
                 {saved ? t("admin.aiSettings.saved") : ""}
               </span>
             </div>
-            {mutation.isError && confirmation === undefined && (
+            {mutation.isError && !confirming && (
               <p role="alert" className="text-sm text-error-text">
                 {t("admin.aiSettings.saveError")}
               </p>
@@ -452,9 +465,9 @@ function SettingsForm({
         </Panel>
       </form>
       <Dialog
-        open={confirmation !== undefined}
+        open={confirming}
         onOpenChange={(open) => {
-          if (!open && !mutation.isPending) setConfirmation(undefined);
+          if (!open && !mutation.isPending) setConfirming(false);
         }}
       >
         <DialogContent
@@ -480,16 +493,10 @@ function SettingsForm({
             </p>
           )}
           <div className="mt-5 flex justify-end gap-2">
-            <Button disabled={mutation.isPending} onClick={() => setConfirmation(undefined)}>
+            <Button disabled={mutation.isPending} onClick={() => setConfirming(false)}>
               {t("admin.aiSettings.back")}
             </Button>
-            <Button
-              variant="primary"
-              disabled={mutation.isPending}
-              onClick={() => {
-                if (confirmation) void save(confirmation);
-              }}
-            >
+            <Button variant="primary" disabled={mutation.isPending} onClick={confirmDisable}>
               {t(mutation.isPending ? "admin.aiSettings.saving" : "admin.aiSettings.disable")}
             </Button>
           </div>
