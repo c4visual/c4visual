@@ -22,6 +22,7 @@ import {
   inline,
   interpolate,
   item,
+  oneLine,
   path,
   type Render,
   ref,
@@ -103,13 +104,17 @@ function tableLines(render: Render, table: PhysicalTableData): string[] {
 // ---------------------------------------------------------------------------------------------
 // FROM and JOIN
 
-/** The FROM and JOIN lines as one SQL block; a line that is not derivable is a comment. */
+/**
+ * The FROM and JOIN lines as one SQL block; a line that is not derivable is a comment. Comments
+ * set keys and column names without code spans (`inline`), so names stand as written.
+ */
 function sqlBlock(render: Render, table: PhysicalTableData, fact: PhysicalAliasData): string[] {
+  const comments: Render = { ...render, span: inline };
   const sql = [`FROM ${fact.sql} f`];
   for (const line of table.joins) {
-    const comment = plain(lineComment(render, line));
+    const comment = lineComment(comments, line);
     if (line.derivable !== true) {
-      sql.push(`-- ${comment}: ${plain(blockedText(render, line))}`);
+      sql.push(`-- ${comment}: ${blockedText(comments, line)}`);
       continue;
     }
     const steps = line.steps ?? [];
@@ -119,7 +124,7 @@ function sqlBlock(render: Render, table: PhysicalTableData, fact: PhysicalAliasD
       const target = table.from.find((entry) => entry.alias === step.alias);
       if (step.on === undefined || target?.sql === undefined) {
         sql.push(
-          `-- ${target?.physicalName.join(".") ?? step.to} ${step.alias}: ${plain(pairText(table, step))}${tail}`,
+          `-- ${target?.physicalName.join(".") ?? step.to} ${step.alias}: ${pairText(table, step, inline)}${tail}`,
         );
       } else {
         sql.push(`LEFT JOIN ${target.sql} ${step.alias} ${step.on}${tail}`);
@@ -178,11 +183,15 @@ function blockedText(render: Render, line: PhysicalJoinData): string {
 }
 
 /** The column pairs of a step: `f.KUNDEN_NR` = `d1.ACCOUNT_NO` (physical names as written). */
-function pairText(table: PhysicalTableData, step: PhysicalStepData): string {
+function pairText(
+  table: PhysicalTableData,
+  step: PhysicalStepData,
+  span: (text: string) => string = code,
+): string {
   return step.pairs
     .map(
       (pair) =>
-        `${columnRef(table, step.fromAlias, pair.from)} = ${columnRef(table, step.alias, pair.to)}`,
+        `${columnRef(table, step.fromAlias, pair.from, span)} = ${columnRef(table, step.alias, pair.to, span)}`,
     )
     .join(", ");
 }
@@ -209,29 +218,35 @@ function historyText(
 }
 
 /** `` `alias.NAME` `` of a column of the FROM: its SQL name, else its physical name. */
-function columnRef(table: PhysicalTableData, alias: string, key: string | undefined): string {
+function columnRef(
+  table: PhysicalTableData,
+  alias: string,
+  key: string | undefined,
+  span: (text: string) => string = code,
+): string {
   const entry = table.from.find((candidate) => candidate.alias === alias);
   const column = entry?.columns.find((candidate) => candidate.column === key);
-  if (column === undefined) return code(key ?? "");
-  return code(`${alias}.${column.sql ?? column.name}`);
+  if (column === undefined) return span(key ?? "");
+  return span(`${alias}.${column.sql ?? column.name}`);
 }
 
-/** Markdown text without its code spans, for an SQL comment (the block shows backticks as is). */
-function plain(text: string): string {
-  return text.replace(
-    /``\s(.*?)\s``|`([^`]*)`/g,
-    (_whole, wide?: string, single?: string) => wide ?? single ?? "",
-  );
-}
-
-/** An SQL block whose fence is longer than any backtick run inside it. */
+/**
+ * An SQL block whose fence is longer than any backtick run inside it; a line break in a line
+ * becomes a space. Both in linear time: the runs are counted in a loop (a spread of every run
+ * overflows the call's arguments), each run of white space is matched once (`oneLine`).
+ */
 function fenced(lines: readonly string[]): string[] {
-  const longest = Math.max(
-    0,
-    ...lines.flatMap((line) => (line.match(/`+/g) ?? []).map((run) => run.length)),
-  );
+  const body = lines.map(oneLine);
+  let longest = 0;
+  for (const line of body) {
+    let run = 0;
+    for (let index = 0; index < line.length; index += 1) {
+      run = line.charCodeAt(index) === 96 ? run + 1 : 0;
+      if (run > longest) longest = run;
+    }
+  }
   const fence = "`".repeat(Math.max(3, longest + 1));
-  return [`${fence}sql`, ...lines.map((line) => line.replace(/\s*\r?\n\s*/g, " ")), fence];
+  return [`${fence}sql`, ...body, fence];
 }
 
 // ---------------------------------------------------------------------------------------------

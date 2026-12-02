@@ -357,4 +357,32 @@ describe("Markdown safety", () => {
     expect(markdown).toContain("\n\\# Keine Überschrift\nZweite Zeile\n");
     expect(markdown.match(/^#{1,2} /gm)).toEqual(["# ", "## "]);
   });
+
+  test("a setext underline or a code fence in a declared text opens no block of its own", async () => {
+    const { model: tiny } = await compile(
+      new Map([
+        ["c4visual.json", `{ "dslVersion": "0" }`],
+        [
+          "catalog/data.c4v",
+          [
+            'masterData artikel "Artikel" {',
+            '  description """',
+            "    Keine Überschrift",
+            "    ===",
+            "    ```",
+            "    Kein Code",
+            '    """',
+            "}",
+            'masterData kunde "Kunde" {}',
+            "",
+          ].join("\n"),
+        ],
+      ]),
+    );
+    const markdown = contextPackMarkdown(contextPack(tiny, { locale: "de" }));
+    expect(markdown).toContain("\nKeine Überschrift\n\\===\n\\```\nKein Code\n");
+    // No line opens a fence, so the next chunk's heading is one.
+    expect(markdown).not.toMatch(/^```/m);
+    expect(markdown.match(/^#{1,2} /gm)).toEqual(["# ", "## ", "## "]);
+  });
 });
