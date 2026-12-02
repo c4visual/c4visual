@@ -59,9 +59,19 @@ export function code(text: string): string {
   return `\`\` ${single} \`\``;
 }
 
-/** Declared text on one line: line breaks become spaces. */
+/**
+ * Declared text on one line: a run of white space with a line break becomes one space. Each run
+ * is matched once (`\s+`), so a long run without a line break takes linear time, not quadratic.
+ */
 export function inline(text: string): string {
-  return text.replace(/\s*\r?\n\s*/g, " ").trim();
+  return text.replace(/\s+/g, (space) => (space.includes("\n") ? " " : space)).trim();
+}
+
+/** `text` without its trailing line breaks, in linear time (`/\n+$/` is quadratic on `\n`s). */
+export function withoutTrailingNewlines(text: string): string {
+  let end = text.length;
+  while (end > 0 && text.charCodeAt(end - 1) === 10) end -= 1;
+  return text.slice(0, end);
 }
 
 /**

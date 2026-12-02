@@ -30,6 +30,7 @@ import {
   refs,
   type Texts,
   textList,
+  withoutTrailingNewlines,
 } from "./render";
 
 /** The title of a chunk as its heading shows it (the header's is a label). */
@@ -67,7 +68,7 @@ export function chunkMarkdown(chunk: ChunkContent, locale: Locale): string {
         ];
   // One blank line between blocks, none at the end.
   const text = lines.filter((line, index) => line !== "" || lines[index - 1] !== "").join("\n");
-  return `${text.replace(/\n+$/, "")}\n`;
+  return `${withoutTrailingNewlines(text)}\n`;
 }
 
 // ---------------------------------------------------------------------------------------------
