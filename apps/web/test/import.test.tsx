@@ -781,6 +781,25 @@ describe("answers that come after another choice", () => {
     ]);
   });
 
+  test("a CSV check keeps the content kind displayed in the chooser", async () => {
+    const held = heldAnswer();
+    const { user, calls } = await openPage({
+      api: { preview: (_body, call) => (call === 1 ? json(200, csvPreview()) : held.answer) },
+    });
+    const dialog = await openDialog(user);
+    await user.upload(fileInput(dialog), csvFile());
+    const select = await within(dialog).findByRole("combobox", { name: "Inhalt" });
+    const validate = await within(dialog).findByRole("button", { name: "Prüfen" });
+    await waitFor(() => expect(select.hasAttribute("disabled")).toBe(false));
+    await user.selectOptions(select, "systems");
+    await user.click(validate);
+    await within(dialog).findByRole("button", { name: /^Wird geprüft/ });
+    expect(select.hasAttribute("disabled")).toBe(true);
+    held.release(json(200, importPreview()));
+    expect(await within(dialog).findByText("Vorschau")).toBeTruthy();
+    expect(calls[1]?.body).toMatchObject({ content: "systems" });
+  });
+
   test("a department's check keeps its department: the select waits, the proposal follows the preview", async () => {
     const held = heldAnswer();
     const { user, calls } = await openPage({

@@ -687,7 +687,7 @@ function SelectStep(props: {
           <select
             id={`${id}-content`}
             value={props.content ?? ""}
-            disabled={props.detecting}
+            disabled={props.busy}
             aria-describedby={`${id}-content-hint`}
             onChange={(event) => {
               const value = event.currentTarget.value;
