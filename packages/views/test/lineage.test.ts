@@ -22,6 +22,7 @@ import {
   expectLaneLabelsFit,
   expectOrthogonalRoutes,
   expectRoutesBetweenEndpoints,
+  expectRoutesClearOf,
   expectRoutesClearOfLaneLabels,
   overlaps,
 } from "./layout-checks";
@@ -224,6 +225,53 @@ function expectLabelsClearOfCards(graph: ViewGraph): void {
 }
 
 const middle = (box: ViewBox | undefined) => (box === undefined ? 0 : box.y + box.height / 2);
+
+describe("source-only KPI lineage", () => {
+  test("a source column and a record count each link directly to their source table", async () => {
+    const files = demoFiles();
+    expect(files.delete(BI)).toBe(true);
+    const { model, diagnostics } = await compile(files);
+    for (const [focus, table, column] of [
+      ["measure:nettoumsatz", RECHNUNGSPOS, `${RECHNUNGSPOS}.nettowert`],
+      ["measure:lieferpositionen", "schema:erp_dbo.lieferscheinposition", undefined],
+    ] as const) {
+      const graph = deriveView(model, lineage({ focus }), diagnostics);
+      expect(lane(graph, "dwh")).toEqual([]);
+      expect(lane(graph, "source")).toEqual([table]);
+      expect(node(graph, focus).details.meta).toEqual({ key: "views.lineage.traced" });
+      const basis = edge(graph, `edge:basisFor:${table}|${focus}`);
+      expect(basis.elements).toEqual(
+        column === undefined ? [focus, table] : [focus, table, column],
+      );
+    }
+  });
+
+  test("a report's direct source lines stay clear of DWH table cards", async () => {
+    const { model, diagnostics } = await demoCompanyWith(BI, (text) =>
+      text.replace("  maps rechnungsposition.nettowert", ""),
+    );
+    const focus = "measure:nettoumsatz";
+    const graph = await layoutView(deriveView(model, lineage(), diagnostics), {
+      labelText: exportLabelText("de"),
+    });
+    expect(lane(graph, "dwh")).toContain(FACT_SALES);
+    const inputs = graph.edges.filter((line) => line.kind === "basisFor" && line.target === focus);
+    expect(inputs.map((line) => line.source)).toEqual([RECHNUNGSPOS]);
+    const direct = graph.edges.filter(
+      (line) => line.kind === "basisFor" && line.source === RECHNUNGSPOS,
+    );
+    expect(direct.map((line) => line.target)).toContain("measure:deckungsbeitrag");
+    expect(direct.some((line) => line.layout?.label !== undefined)).toBe(true);
+    for (const line of direct) expect(line.layout?.points.length).toBeGreaterThan(2);
+    expectOrthogonalRoutes(graph);
+    expectRoutesClearOf(
+      { ...graph, edges: direct },
+      graph.nodes.flatMap((card) =>
+        card.layout === undefined ? [] : [{ name: card.id, box: card.layout }],
+      ),
+    );
+  });
+});
 
 describe("the lineage diagram of the demo's Monatsbericht (8a and 8b)", () => {
   test("Expert: four lanes, the traced KPIs with their tables, the untraced ones collapsed", async () => {

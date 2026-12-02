@@ -1691,8 +1691,9 @@ and the join paths and declares nothing. A KPI is traced when it reaches a sourc
 date dimension of its `time` and the dimension tables of its breakdowns, each through a derivable
 join of the DWH layer from a table that stores its data. So the demo's Nettoumsatz also reads
 DIM_MATERIAL („Sparte“) and DIM_COMPANY („Gesellschaft“). The source
-tables are those the drawn DWH tables load from. An untraced KPI reads no table in the diagram; a
-KPI focus that is untraced is its own card. The DWH tables stand in the order the KPIs read them
+tables are those the drawn DWH tables load from and the tables that feed a KPI directly. A value
+stored only at the source links to the source column. A record count without a DWH table links
+to its source table. An untraced focus KPI is its own card without tables. The DWH tables stand in the order the KPIs read them
 (value, time, breakdowns), the source tables beside the first table they load. The Management
 names are what a table holds and where, „<Daten> · <System>“ for a source table and „<Daten> · DWH“ for a DWH table („Kalender“
 for the date dimension, „Gesellschaften“ or „Werke“ for an org table), the grain line the record's
