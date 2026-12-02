@@ -33,7 +33,14 @@ function fixture({ width = 390, height = 420, whole = 0.1 } = {}) {
     inner: { x: 100, y: 50, width: 4000, height: 1500 },
     outer: { width, height },
   }));
-  const canvas = { getSize: () => ({ width, height }), zoom: vi.fn(() => whole), viewbox };
+  const plane = { id: "Process_1" };
+  const canvas = {
+    getSize: () => ({ width, height }),
+    zoom: vi.fn(() => whole),
+    viewbox,
+    getRootElement: () => plane,
+    findRoot: () => plane,
+  };
   const task = (id: string, x: number, y: number) => ({
     id,
     type: "bpmn:Task",
@@ -41,6 +48,7 @@ function fixture({ width = 390, height = 420, whole = 0.1 } = {}) {
     y,
     width: 300,
     height: 100,
+    parent: plane,
     businessObject: {
       $instanceOf: (kind: string) => kind === "bpmn:Task" || kind === "bpmn:FlowNode",
       name: id,
