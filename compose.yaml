@@ -3,8 +3,12 @@
 # company repository and the database.
 #
 #   cp .env.example .env           # then set the values marked "Required"
-#   docker compose build --build-arg C4V_COMMIT=$(git rev-parse HEAD)
+#   docker compose pull            # the released image, ghcr.io/c4visual/c4visual:<version>
 #   docker compose up -d
+#
+# To build the image from this checkout instead, set C4V_IMAGE=c4visual:local in .env and build
+# with compose.build.yaml layered over this file (it adds the build; every other command stays):
+#   docker compose -f compose.yaml -f compose.build.yaml build --build-arg C4V_COMMIT=$(git rev-parse HEAD)
 #
 # TLS terminates at your reverse proxy, which forwards to 127.0.0.1:${C4V_HTTP_PORT}. Install,
 # configuration, upgrades and backups: docs/operate/install.md. Configuration comes from
@@ -14,13 +18,10 @@ name: c4visual
 
 services:
   c4visual:
-    image: ${C4V_IMAGE:-c4visual:local}
-    build:
-      context: .
-      args:
-        C4V_VERSION: ${C4V_VERSION:-dev}
-        # C4V_COMMIT comes from the build command (--build-arg, above), never from .env, where it
-        # would name the previous checkout after an upgrade.
+    # The released, signed image of this version (amd64 and arm64; docs/operate/install.md,
+    # "Verify the image"). A release moves the tag with the root package.json version
+    # (scripts/version.test.mjs); C4V_IMAGE in .env names another one, e.g. c4visual:local.
+    image: ${C4V_IMAGE:-ghcr.io/c4visual/c4visual:0.1.1}
     logging:
       driver: local
     restart: unless-stopped

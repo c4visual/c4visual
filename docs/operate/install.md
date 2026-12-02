@@ -35,13 +35,13 @@ have a page of their own: [Backup and restore](backup.md).
 
 | What | Supported |
 |---|---|
-| Host | A Linux server or VM on x86-64 (amd64), for example Ubuntu 24.04 LTS, Debian 12 or 13, or RHEL 9, with Docker Engine 23 or newer (the `Dockerfile` needs BuildKit) and the Docker Compose plugin v2. The image is built and tested on x86-64 Linux. The same `Dockerfile` also builds a linux/arm64 image; a native arm64 host is untested |
+| Host | A Linux server or VM on x86-64 (amd64), for example Ubuntu 24.04 LTS, Debian 12 or 13, or RHEL 9, with Docker Engine 23 or newer (a build from source needs its BuildKit) and the Docker Compose plugin v2. The released image is published for linux/amd64 and linux/arm64 and tested on x86-64 Linux; a native arm64 host is untested |
 | Windows Server | Its own container runtime runs Windows containers only, not the Linux image: run C4visual in a Linux VM (Hyper-V, VMware) and, if you like, IIS on Windows as the [reverse proxy](#iis) in front of it |
 | Docker Desktop (Windows, macOS) | For trying C4visual and for development, not for production. Docker Desktop needs a paid subscription in companies above its free-use size |
 | Instances | Exactly one `c4visual` container per install (staged uploads and the mirror status live in its memory), with the `postgres` service of `compose.yaml`. Kubernetes, Podman, Swarm and an external PostgreSQL are not part of the reference deployment and are untested |
 | Reverse proxy | Any proxy that terminates TLS and forwards HTTP/1.1 to port 3000, streaming request and response bodies on `/git` and passing `text/event-stream` answers unbuffered: [Caddy, Traefik, nginx and IIS](#reverse-proxy) below |
 | Browsers | Current Edge, Chrome, Firefox and Safari. The end-to-end tests run in Chromium |
-| Network, build | The image builds from source: the build host needs HTTPS to Docker Hub (the `node` and `postgres` images), `registry.npmjs.org` (pnpm and the npm packages) and `deb.debian.org` (git and the CA certificates). Behind a company proxy, configure it in Docker's proxy settings for the daemon (image pulls) and for the build; a proxy that inspects TLS also needs its CA in the build ([Behind a TLS-inspecting proxy](#behind-a-tls-inspecting-proxy)) |
+| Network, install | The host pulls the released image from `ghcr.io` and the `postgres` image from Docker Hub over HTTPS. A [build from source](#build-the-image-from-source) also needs Docker Hub (the `node` image), `registry.npmjs.org` (pnpm and the npm packages) and `deb.debian.org` (git and the CA certificates). Behind a company proxy, configure it in Docker's proxy settings for the daemon (image pulls) and for a build; a proxy that inspects TLS also needs its CA in a build ([Behind a TLS-inspecting proxy](#behind-a-tls-inspecting-proxy)) |
 | Network, runtime | Users reach the reverse proxy over HTTPS. The server connects out only to the OIDC provider and, when configured, the AI provider, the push mirror's git host and your SMTP server ([Email notifications](email-notifications.md)). The mirror can reach its git host through an outbound HTTP proxy: `C4V_MIRROR_PROXY` ([Through an outbound proxy](git-and-mirror.md#through-an-outbound-proxy)) |
 
 ### Sizing
@@ -100,19 +100,19 @@ failures. A minimum 2 GB host needs smaller measured budgets, not these 4 GB exa
 
 ## Install
 
-Needs a host as above and a DNS name with a TLS certificate at your reverse proxy. Until versioned
-images are published, Compose builds
-the image from a checkout of a release tag.
+Needs a host as above and a DNS name with a TLS certificate at your reverse proxy. The install
+runs the released, signed image `ghcr.io/c4visual/c4visual:<version>` from the GitHub Container
+Registry; [building it from source](#build-the-image-from-source) instead is possible.
 
-1. **Get the release**
+1. **Get the release.** The checkout of a release tag holds `compose.yaml`, `.env.example` and the
+   files the [backup](backup.md) uses. The [releases](https://github.com/c4visual/c4visual/releases)
+   list the tags with their notes; `<version>` below is the tag without its `v`.
 
    ```sh
    git clone https://github.com/c4visual/c4visual.git c4visual
    cd c4visual
    git checkout <release tag>
    ```
-
-   Before the first release tag exists, check out the commit of `main` you were given.
 
 2. **Configure.** Copy the example and fill in the three required values; every variable is
    explained in [`.env.example`](../../.env.example). Keep `.env` private.
@@ -130,18 +130,15 @@ the image from a checkout of a release tag.
 
    Compose refuses to start while one of them is empty.
 
-   For a release set `C4V_VERSION` to the matching root `package.json` version (or its `v` tag);
-   for a development build leave it as `dev`. The server refuses a conflicting release version
-   and names it in its list of configuration errors.
+   Also set `C4V_IMAGE` to the release you install, `ghcr.io/c4visual/c4visual:<version>`:
+   `.env` then names the version you run, and an upgrade changes it there.
 
-3. **Build the image.** The build command stamps the commit you checked out
-   (`C4V_COMMIT`), so the About dialog, `/api/v1/health` and the `server ready` log name exactly
-   this build. Docker excludes `.git`, so the commit is a build argument, not something the
-   image finds out; it is not kept in `.env`, where it would still name the previous checkout
-   after an upgrade. The same command works in PowerShell.
+3. **Pull the image** and check its signature as in [Verify the image](#verify-the-image) below.
+   The image carries its version and commit, so the About dialog, `/api/v1/health` and the
+   `server ready` log name exactly this release.
 
    ```sh
-   docker compose build --build-arg C4V_COMMIT=$(git rev-parse HEAD)
+   docker compose pull
    ```
 
 4. **Set up the local admin** (first setup and break-glass access, [ADR-0008](../adr/0008-roles-department-scope-oidc.md)).
@@ -265,6 +262,61 @@ the image from a checkout of a release tag.
 
    Then continue with step 7. Next: [Sign-in and roles](sign-in.md) connects your identity provider
    and maps groups to roles and departments.
+
+### Verify the image
+
+The release workflow signs each image and the release's checksum file with Sigstore's keyless
+signing: the signature names the workflow and the tag that published it. Check the image with
+[cosign](https://docs.sigstore.dev/cosign/system_config/installation/) 3 (cosign 2 cannot read the
+bundle format) before you start it:
+
+```sh
+cosign verify \
+  --certificate-identity "https://github.com/c4visual/c4visual/.github/workflows/release.yml@refs/tags/v<version>" \
+  --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+  ghcr.io/c4visual/c4visual:<version>
+```
+
+It prints the verified signature with the image's digest, the same as the release's asset
+`IMAGE-DIGEST`. To run exactly that digest, name it in `.env`:
+`C4V_IMAGE=ghcr.io/c4visual/c4visual:<version>@sha256:<digest>`. A release tag is never moved
+or reused.
+
+The command line `c4visual.mjs` and the VS Code extension `c4visual-vscode-<version>.vsix` are
+assets of the same release, with their notices and inventories
+([Expert tools](../model/expert-tools.md#get-the-extension)). `SHA256SUMS` lists every
+asset; check its signature, then the files you downloaded beside it:
+
+```sh
+gh release download v<version> --repo c4visual/c4visual   # or from the releases page
+cosign verify-blob --bundle SHA256SUMS.sigstore.json \
+  --certificate-identity "https://github.com/c4visual/c4visual/.github/workflows/release.yml@refs/tags/v<version>" \
+  --certificate-oidc-issuer "https://token.actions.githubusercontent.com" SHA256SUMS
+sha256sum --check --ignore-missing SHA256SUMS
+```
+
+### Build the image from source
+
+To run the code of a checkout instead of the released image (a patch of your own, or Debian's
+newest security updates between two releases, see [Upgrade](#upgrade)), build the image with
+`compose.build.yaml` over `compose.yaml`. Set `C4V_IMAGE=c4visual:local` in `.env`, so that every
+other command runs the image you built. For a release tag's checkout set `C4V_VERSION` to the
+matching root `package.json` version (or its `v` tag); otherwise leave it as `dev`. The server
+refuses a conflicting release version and names it in its list of configuration errors.
+
+The build command stamps the commit you checked out (`C4V_COMMIT`), so the About dialog,
+`/api/v1/health` and the `server ready` log name exactly this build. Docker excludes `.git`, so the
+commit is a build argument, not something the image finds out; it is not kept in `.env`, where it
+would still name the previous checkout after an upgrade. The same command works in PowerShell. Run
+it in place of step 3:
+
+```sh
+docker compose -f compose.yaml -f compose.build.yaml build --build-arg C4V_COMMIT=$(git rev-parse HEAD)
+```
+
+The build takes a few minutes and needs the network of [Platforms](#platforms). In the checkout
+of `v0.1.1`, `compose.yaml` still carries the build itself and there is no `compose.build.yaml`:
+there, leave out both `-f` options.
 
 ## Reverse proxy
 
@@ -678,7 +730,7 @@ ships with, so three things fail until they know the company CA:
 
 | What | How it fails |
 |---|---|
-| Building the image | `pnpm fetch` stops with `UNABLE_TO_GET_ISSUER_CERT_LOCALLY` (or `SELF_SIGNED_CERT_IN_CHAIN`) |
+| Building the image [from source](#build-the-image-from-source) | `pnpm fetch` stops with `UNABLE_TO_GET_ISSUER_CERT_LOCALLY` (or `SELF_SIGNED_CERT_IN_CHAIN`) |
 | A local `pnpm install`, to build the command line or the VS Code extension from source | The same error on your machine |
 | The server's outbound connections | „Check connection“ on Administration · AI assistant answers „No connection“; the OIDC sign-in, a test mail or a mirror push fails with a certificate error in `docker compose logs c4visual` |
 
@@ -687,14 +739,15 @@ Where your policy allows, exempting these hosts from the inspection (`registry.n
 Otherwise ask your network team for the proxy's CA certificate in PEM form: a text file that
 begins with `-----BEGIN CERTIFICATE-----`, with the root and any intermediate CAs one after the
 other. It holds no secret key, but keep it outside the checkout, for example at
-`/etc/c4visual/company-ca.pem`. Image pulls from Docker Hub are the Docker daemon's: Docker
-Desktop uses the Windows or macOS certificate store; on Linux add the CA to the host's store
-(`update-ca-certificates` on Debian and Ubuntu) and restart Docker. The Debian packages of the
-image come over plain http, which the inspection does not touch.
+`/etc/c4visual/company-ca.pem`. Image pulls from `ghcr.io` and Docker Hub are the Docker
+daemon's: Docker Desktop uses the Windows or macOS certificate store; on Linux add the CA to the
+host's store (`update-ca-certificates` on Debian and Ubuntu) and restart Docker. The Debian
+packages of a build come over plain http, which the inspection does not touch.
 
-**Build and run with the CA.** One `compose.override.yaml` next to `compose.yaml` (Compose reads
+**Run and build with the CA.** One `compose.override.yaml` next to `compose.yaml` (Compose reads
 it automatically, so the commands of [Install](#install) and [Upgrade](#upgrade) stay as they
-are) gives the CA to both:
+are) gives the CA to the server and, for a build from source, to the build. With the released
+image, leave out the `build` and `secrets` parts:
 
 ```yaml
 services:
@@ -714,7 +767,10 @@ secrets:
     file: /etc/c4visual/company-ca.pem
 ```
 
-- **The build** takes the CA as the optional build secret `company_ca`. The `Dockerfile` sets
+- **The build from source** takes the CA as the optional build secret `company_ca`. A build names
+  the override file itself, since `-f` options switch off reading it:
+  `docker compose -f compose.yaml -f compose.build.yaml -f compose.override.yaml build`, with the
+  commit as in [Build the image from source](#build-the-image-from-source). The `Dockerfile` sets
   `NODE_EXTRA_CA_CERTS` to it for its one download step (`pnpm fetch`, which also fetches pnpm),
   in the build stage only. A build secret is mounted for that step and stored nowhere: no layer,
   no build cache and not the image carry the CA, and a build without the secret runs exactly as
@@ -731,8 +787,8 @@ secrets:
   in `.env`. That file then replaces the public CAs for the mirror's pushes
   ([Turn it on](git-and-mirror.md#turn-it-on)).
 
-The [quick start](../getting-started/quick-start.md) builds and runs the same way: put these lines into an
-override file of its own and start it with both files, as its
+The [quick start](../getting-started/quick-start.md) runs the same way: put the `environment` and
+`volumes` lines into an override file of its own and start it with both files, as its
 [AI assistant note](../getting-started/quick-start.md#trying-the-ai-assistant) shows.
 
 **A local `pnpm install`.** Building the command line or the VS Code extension from a checkout
@@ -759,20 +815,23 @@ What trusting a company CA means for the install's connections:
    newer version migrated: with `restart: unless-stopped` its container then restarts in a loop,
    and `docker compose logs c4visual` shows `startup failed` with `The database was migrated by a
    newer C4visual than this build`. Start the newer version again, or restore the backup.
-2. Get the new release and rebuild:
+2. Get the new release, set `C4V_IMAGE` in `.env` to its version
+   (`ghcr.io/c4visual/c4visual:<new version>`), pull its image and
+   [verify](#verify-the-image) it, then start it:
 
    ```sh
    git fetch --tags
    git checkout <new release tag>
+   docker compose pull
+   docker compose up -d
    ```
 
-   Before the first release tag, check out the newer commit of `main` instead.
-   For a release, set `C4V_VERSION` in `.env` to the new version (or its tag); before the first
-   release it stays `dev`. Then rebuild: the build command stamps the new commit. A
-   `C4V_COMMIT` line in `.env` has no effect; you can delete it.
+   Built [from source](#build-the-image-from-source): set `C4V_VERSION` in `.env` to the new
+   version (or its tag) and rebuild instead of pulling; the build command stamps the new commit.
+   A `C4V_COMMIT` line in `.env` has no effect; you can delete it.
 
    ```sh
-   docker compose build --build-arg C4V_COMMIT=$(git rev-parse HEAD)
+   docker compose -f compose.yaml -f compose.build.yaml build --build-arg C4V_COMMIT=$(git rev-parse HEAD)
    docker compose up -d
    ```
 
@@ -782,8 +841,9 @@ What trusting a company CA means for the install's connections:
 3. Check `docker compose ps` and `docker compose logs c4visual`. The `server ready` line,
    public `/api/v1/health` and account menu’s About dialog identify the same running version and
    full commit; MCP initialization reports that version. A development image reads `<root version>-dev+<12 commit digits>`;
-   an unstamped build explicitly reads `dev+unknown` and reports a null commit. Old images and build cache stay
-   on the disk until `docker image prune` and `docker builder prune` remove them.
+   an unstamped build explicitly reads `dev+unknown` and reports a null commit. Old images (and a
+   source build's cache) stay on the disk until `docker image prune` (and `docker builder prune`)
+   remove them.
 
 **Your architecture files.** An upgrade never rewrites the `.c4v` and `.bpmn` files in the git
 repository. A workspace that compiles keeps compiling with later releases; a release that changes
@@ -791,23 +851,25 @@ the language says so in its release notes, and a breaking change comes with a ne
 of the language and a migration note for existing files (the
 [compatibility promise](../reference/language-specification.md) of the language reference).
 
-**How often.** Upgrade at least once a month, and within a week of a release or a commit on `main`
-that names a security fix. The base images are pinned by digest: the Dockerfile's Node 24 image
+**How often.** Upgrade to each release, at least once a month, and within a week of a release
+that names a security fix ([security policy](../../SECURITY.md): only the latest release gets
+fixes). The base images are pinned by digest: the Dockerfile's Node 24 image
 (`node:24-trixie-slim@sha256:…`) and `compose.yaml`'s PostgreSQL 17 image
 (`postgres:17@sha256:…`). Nothing in your install changes between upgrades. When Debian, Node or
 PostgreSQL publish fixes, Dependabot proposes the new digests to the project within a week, and a
-weekly rebuild scans the image for known vulnerabilities (Trivy); once they are merged, the
-upgrade above brings the fixes. Once a month, also rebuild without the layer cache, so the image
-applies Debian security updates to the runtime base packages, as well as reinstalling git and
-its certificates. This includes fixes published before the upstream Node image is rebuilt:
+weekly rebuild scans the image for known vulnerabilities (Trivy); the next release brings the
+fixes. An image built from source can take Debian's security updates between releases: once a
+month, rebuild it without the layer cache, so the image applies them to the runtime base
+packages, as well as reinstalling git and its certificates. This includes fixes published before
+the upstream Node image is rebuilt:
 
 ```sh
-docker compose build --no-cache --build-arg C4V_COMMIT=$(git rev-parse HEAD) c4visual
+docker compose -f compose.yaml -f compose.build.yaml build --no-cache --build-arg C4V_COMMIT=$(git rev-parse HEAD) c4visual
 docker compose up -d
 ```
 
-A new Node major comes with C4visual itself: a newer release or commit changes the Dockerfile, and
-the upgrade above applies it.
+A new Node major comes with C4visual itself: a newer release changes the Dockerfile, and the
+upgrade above applies it.
 
 **PostgreSQL major versions** (e.g. 17 → 18) need a dump and restore: back up, change the image
 in `compose.yaml` (tag and digest; `docker buildx imagetools inspect postgres:18` prints the

@@ -62,13 +62,12 @@ link here, before the quick start, for example:
 -->
 
 The quick start runs C4visual with the demo company on your own machine. It needs Docker,
-nothing else. Until a release publishes the image, the first start builds it from the source
-code: a few minutes, depending on the machine and the network (about one minute on a fast
-workstation). Later starts take seconds.
+nothing else, not even a checkout: one file, and the first start pulls the released, signed image
+`ghcr.io/c4visual/c4visual`. Later starts take seconds.
 
 ```sh
-git clone https://github.com/c4visual/c4visual.git c4visual && cd c4visual
-docker compose -f compose.quickstart.yaml up -d --build
+curl -fsSLO https://raw.githubusercontent.com/c4visual/c4visual/main/compose.quickstart.yaml
+docker compose -f compose.quickstart.yaml up -d
 docker compose -f compose.quickstart.yaml logs quickstart   # the address and the logins
 ```
 
@@ -78,8 +77,8 @@ German UI). With the demo company come its people, one ready login per role besi
 `einkauf` (Markus Becker, Key user of Einkauf) and `management` (Dr. Klaus Richter, Viewer, read
 only). Their passwords are random per install and come from `logs quickstart`; `admin` can reset
 one under „Administration → Lokale Konten“ ("Local accounts"). The
-[quick start](docs/getting-started/quick-start.md) has every step, a two-minute look around and how to remove it
-again.
+[quick start](docs/getting-started/quick-start.md) has every step, a two-minute look around, how to build it from
+the source code and how to remove it again.
 
 ## How it works
 

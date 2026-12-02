@@ -62,9 +62,17 @@ const imageVariables = (() => {
   return [...instructions.join("\n").matchAll(/\b(C4V_[A-Z0-9_]+)=/g)].map(([, name]) => name);
 })();
 
-/** Every `${NAME}`, `${NAME:-…}` or `${NAME:?…}` interpolated in compose.yaml. */
+/** The build from a checkout, layered over compose.yaml (which pulls the released image). */
+const composeBuild = read("compose.build.yaml");
+
+/**
+ * Every `${NAME}`, `${NAME:-…}` or `${NAME:?…}` interpolated in compose.yaml or its build file
+ * (the build's C4V_VERSION).
+ */
 const interpolated = [
-  ...new Set([...compose.matchAll(/\$\{([A-Z][A-Z0-9_]*)/g)].map(([, name]) => name)),
+  ...new Set(
+    [...`${compose}${composeBuild}`.matchAll(/\$\{([A-Z][A-Z0-9_]*)/g)].map(([, name]) => name),
+  ),
 ];
 
 /** Variables the root .env.example assigns (`NAME=` at the start of a line). */
@@ -91,21 +99,30 @@ test("the patterns find the variables", () => {
 
 test("every image build stamps the commit it builds; .env never holds it", () => {
   // A commit in .env would still name the previous checkout after an upgrade.
-  expect(compose).not.toContain("${C4V_COMMIT");
+  for (const file of ["compose.yaml", "compose.build.yaml", "compose.quickstart.yaml"]) {
+    expect(read(file), file).not.toContain("${C4V_COMMIT");
+  }
   expect(envExample).not.toMatch(/^C4V_COMMIT=/m);
   expect(dockerfile).toContain("ARG C4V_COMMIT\n");
   const stamp = "--build-arg C4V_COMMIT=$(git rev-parse HEAD)";
+  const build = "docker compose -f compose.yaml -f compose.build.yaml build";
   const guide = read("docs/operate/install.md");
-  const builds = [...guide.matchAll(/^ *(docker compose build\b.*)$/gm)].map(([, line]) => line);
-  // Install, upgrade and the monthly rebuild without the layer cache.
+  const builds = [...guide.matchAll(/^ *(docker compose (?:-f \S+ )*build\b.*)$/gm)].map(
+    ([, line]) => line,
+  );
+  // The build from source, its upgrade and the monthly rebuild without the layer cache: always
+  // with compose.build.yaml over compose.yaml, which pulls the released image.
   expect(builds).toHaveLength(3);
-  for (const build of builds) expect(build).toContain(stamp);
-  expect(compose).toContain(`#   docker compose build ${stamp}\n`);
-  expect(envExample).toContain(`# \`docker compose build ${stamp}\``);
-  // The quick start takes it from the shell, as its page explains.
-  expect(read("compose.quickstart.yaml")).toMatch(/^ {8}C4V_COMMIT: \$\{C4V_COMMIT:-\}$/m);
+  for (const line of builds) {
+    expect(line).toContain(stamp);
+    expect(line.startsWith(build), line).toBe(true);
+  }
+  expect(compose).toContain(`#   ${build} ${stamp}\n`);
+  expect(composeBuild).toContain(`#     ${build} ${stamp}\n`);
+  expect(envExample).toContain(`# \`${build} ${stamp}\``);
+  // The quick start's build from a checkout passes it on the command line as well.
   expect(read("docs/getting-started/quick-start.md")).toContain(
-    "`export C4V_COMMIT=$(git rev-parse HEAD)`",
+    `docker compose -f compose.quickstart.yaml -f compose.build.yaml build ${stamp}\n`,
   );
 });
 

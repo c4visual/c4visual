@@ -71,7 +71,9 @@ partial result, suppress the finding or increase a budget to make it pass.
    fork-workflow approval and the owner's account privacy setting. These are owner actions, not
    side effects of a rehearsal.
 2. **Version and notes.** The root `package.json` version is canonical. Use its version
-   consistently in package manifests and the `.vsix`; keep the version consistency tests green.
+   consistently in package manifests and the `.vsix`, and as the default image tag of
+   `compose.yaml` and `compose.quickstart.yaml` (`ghcr.io/c4visual/c4visual:<version>`, which the
+   quick start's readers download from `main`); keep the version consistency tests green.
    Add the real `## [x.y.z] - YYYY-MM-DD` section to [CHANGELOG.md](../../CHANGELOG.md), with upgrade
    steps and language compatibility notes. A tag must be exactly `v<root-version>`; placeholder
    `0.0.0`, mismatches and empty notes are refused. Numeric prerelease identifiers obey SemVer

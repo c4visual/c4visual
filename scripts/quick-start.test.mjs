@@ -64,10 +64,11 @@ test("every documented compose command names the quick start's file, which exist
   expect(exists(QUICK_START_FILE)).toBe(true);
   const pageCommands = shellLines(page).filter((line) => line.startsWith("docker compose "));
   expect(pageCommands.length).toBeGreaterThanOrEqual(5);
-  // A second file is one of the reader's own, which git ignores (the AI assistant's key).
+  // A second file is one of the reader's own, which git ignores (the AI assistant's key), or
+  // compose.build.yaml, the build from a checkout.
   for (const command of composeCommands) {
     expect(command, command).toMatch(
-      /^docker compose -f compose\.quickstart\.yaml (?:-f compose\.[\w-]+\.local\.yaml )?(up|logs|down|ps)\b/,
+      /^docker compose -f compose\.quickstart\.yaml (?:-f compose\.(?:[\w-]+\.local|build)\.yaml )?(up|logs|down|ps|build)\b/,
     );
   }
   // Inline commands in the prose too.
@@ -76,11 +77,13 @@ test("every documented compose command names the quick start's file, which exist
   }
 });
 
-test("the three commands: get it, start it, ask for the address and the password", () => {
+test("the three commands: get the file, start it, ask for the address and the password", () => {
   const commands = shellLines(page);
+  // The file of `main`, which pulls the latest release (scripts/version.test.mjs): no checkout,
+  // no build.
   expect(commands.slice(0, 3)).toEqual([
-    "git clone https://github.com/c4visual/c4visual.git c4visual && cd c4visual",
-    "docker compose -f compose.quickstart.yaml up -d --build",
+    `curl -fsSLO https://raw.githubusercontent.com/c4visual/c4visual/main/${QUICK_START_FILE}`,
+    "docker compose -f compose.quickstart.yaml up -d",
     "docker compose -f compose.quickstart.yaml logs quickstart",
   ]);
   // The README shows the same three, the third with a comment.
@@ -216,16 +219,15 @@ test("only the quick start names the list; the server creates the logins on the 
 test("the file needs no edits: no required variable, no env file, generated secrets", () => {
   expect(quickStart).not.toMatch(/\$\{[A-Z0-9_]+:\?/);
   expect(quickStart).not.toMatch(/^\s*env_file:/m);
-  // Every variable it reads has a default; they are the port and the image of a local build, and
-  // its build stamps: the version and the commit, as compose.yaml's build command passes it.
+  // Every variable it reads has a default; they are the port and the image (the released one, or
+  // the smoke test's). It builds nothing: the build from a checkout is compose.build.yaml.
   const variables = [...quickStart.matchAll(/(?<!\$)\$\{([A-Z0-9_]+)(:-[^}]*)?\}/g)];
   expect(variables.every(([, , fallback]) => fallback !== undefined)).toBe(true);
   expect([...new Set(variables.map(([, name]) => name))].sort()).toEqual([
-    "C4V_COMMIT",
     "C4V_HTTP_PORT",
     "C4V_IMAGE",
-    "C4V_VERSION",
   ]);
+  expect(quickStart).not.toMatch(/^ {4}build:/m);
   const init = service(quickStart, "quickstart");
   for (const secret of ["session-secret 32", "postgres-password 24", "admin-password 12"]) {
     expect(init).toContain(`secret ${secret}`);
@@ -261,7 +263,28 @@ test("the server starts with the image's own command and compose.yaml's hardenin
   const hardening = (text) => text.slice(text.indexOf("    read_only: true")).trimEnd();
   expect(hardening(server)).toBe(hardening(service(compose, "c4visual")));
   expect(server).toContain("init: true");
-  expect(server).toContain(`image: ${variable("C4V_IMAGE", "c4visual:local")}`);
+  // compose.yaml's image: the release (scripts/version.test.mjs); compose.build.yaml builds one.
+  const image = (text) => /^ {4}image: (.+)$/m.exec(text)?.[1];
+  expect(image(server)).toMatch(/^\$\{C4V_IMAGE:-ghcr\.io\/c4visual\/c4visual:\S+\}$/);
+  expect(image(server)).toBe(image(service(compose, "c4visual")));
+});
+
+test("compose.build.yaml builds the quick start's server from a checkout", () => {
+  const build = read("compose.build.yaml");
+  expect(quickStartServices(build)).toEqual(["c4visual"]);
+  expect(build).toContain(`image: ${variable("C4V_IMAGE", "c4visual:local")}`);
+  // The page shows the build with and without the commit, after the three commands.
+  const commands = shellLines(page);
+  const start = commands.indexOf(
+    "docker compose -f compose.quickstart.yaml -f compose.build.yaml up -d --build",
+  );
+  expect(start).toBeGreaterThan(2);
+  expect(commands[start - 1]).toBe(
+    "git clone https://github.com/c4visual/c4visual.git c4visual && cd c4visual",
+  );
+  expect(commands).toContain(
+    "docker compose -f compose.quickstart.yaml -f compose.build.yaml build --build-arg C4V_COMMIT=$(git rev-parse HEAD)",
+  );
 });
 
 test("PostgreSQL is compose.yaml's image and health check", () => {
@@ -308,13 +331,12 @@ test("the README's Try it follows what you get and links the quick start", () =>
   expect(hero).toBeGreaterThan(-1);
   expect(pointer).toBeGreaterThan(hero);
   expect(pointer).toBeLessThan(readme.indexOf("\n## What you get\n"));
-  // Its one page is the quick start. It keeps the build in the commands until a release
-  // publishes the image (the page's box) and says how long the first start takes.
+  // Its one page is the quick start. It names the released image the first start pulls.
   const pages = [...section.matchAll(/\]\((docs\/[^)#]+)/g)].map(([, target]) => target);
   expect(pages).toEqual(["docs/getting-started/quick-start.md"]);
   expect(exists("docs/getting-started/quick-start.md")).toBe(true);
-  expect(section).toContain("Until a release publishes the image, the first start builds it");
-  expect(page).toContain("::: info Until an image is published\n");
+  expect(section).toContain("the first start pulls the released, signed image");
+  expect(section).toContain("`ghcr.io/c4visual/c4visual`");
 });
 
 test("the page names its limits and the pages that go further", () => {
@@ -327,8 +349,10 @@ test("the page names its limits and the pages that go further", () => {
     expect(page, target).toContain(`](${target}`);
     expect(exists(`docs/getting-started/${target}`), target).toBe(true);
   }
-  // The box that the release story replaces with the image's name.
-  expect(page).toContain("::: info Until an image is published\n");
+  // The image it pulls, how to verify it, and the build from a checkout.
+  expect(page).toContain("`ghcr.io/c4visual/c4visual`");
+  expect(page).toContain("](../operate/install.md#verify-the-image)");
+  expect(page).toContain("](#build-it-from-the-source-code)");
   // The demo load's button, as the app names it (a label in bold, as the reader guides set it).
   const ui = (locale) => JSON.parse(read(`packages/i18n/src/locales/${locale}/ui.json`));
   const find = (node, text) =>
@@ -356,9 +380,7 @@ test("the AI assistant's key comes from an ignored override file, never from the
   const [file] = note
     .split("\n")
     .map((line) => line.trim())
-    .map((line) =>
-      /^docker compose -f compose\.quickstart\.yaml -f (\S+) up -d --build$/.exec(line),
-    )
+    .map((line) => /^docker compose -f compose\.quickstart\.yaml -f (\S+) up -d$/.exec(line))
     .filter(Boolean)
     .map(([, name]) => name);
   expect(note).toContain(`Write \`${file}\``);

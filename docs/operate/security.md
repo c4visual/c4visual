@@ -254,7 +254,8 @@ With the defaults of `.env.example`, the server connects to PostgreSQL and to no
   mailboxes, outside C4visual's roles, redactions and retention
   ([Encryption and the login](email-notifications.md#encryption-and-the-login)). The
   notifications inside the app work with or without mail.
-- **At build time** the host that builds the image needs Docker Hub, `registry.npmjs.org` and
+- **At install time** the host pulls the released image from `ghcr.io` and PostgreSQL from Docker
+  Hub; a host that builds the image from source needs Docker Hub, `registry.npmjs.org` and
   `deb.debian.org` ([Platforms](install.md#platforms)). The running server needs none of them.
 - **A company CA is extra trust.** Behind a proxy that inspects TLS, the server can be told to
   trust your company's CA besides the public ones: `NODE_EXTRA_CA_CERTS` with a read-only
@@ -564,10 +565,13 @@ For a production install, beyond the defaults of `compose.yaml`.
 
 - [ ] Daily backups of the matching pair, outside the checkout/build context and off the host, access-restricted; a restore tried once
   ([Backup and restore](backup.md)).
-- [ ] Upgrades at least monthly, within a week of a security fix, and a monthly rebuild without
-  the layer cache ([Upgrade](install.md#upgrade)). The project pins the base images by
-  digest, rebuilds the image every week and scans it for known vulnerabilities; a fixable high
-  or critical one fails that run.
+- [ ] The released image's signature verified before it runs
+  ([Verify the image](install.md#verify-the-image)).
+- [ ] Upgrades to each release, at least monthly and within a week of a security fix; an image
+  built from source is also rebuilt monthly without the layer cache
+  ([Upgrade](install.md#upgrade)). The project pins the base images by digest, rebuilds the
+  image every week and scans it for known vulnerabilities; a fixable high or critical one fails
+  that run.
 - [ ] Alerts on the log lines named in [Logs](running.md#logs) and a monitor on
   [the health check](running.md#health).
 - [ ] The audit log's retention and purpose agreed with the works council
@@ -626,6 +630,8 @@ What C4visual does not do today. Plan around these.
   working there. To close the endpoint, refuse `/mcp` at the proxy.
 - **One AI provider.** The assistant talks to Anthropic's API with your key; a company cloud
   contract (Amazon Bedrock, Microsoft Foundry) is not supported.
-- **No release artefacts yet.** There is no published or signed image and no software bill of
-  materials: the image is built from source ([Install](install.md#install)). Until the first
-  release tag, only `main` receives security fixes ([security policy](../../SECURITY.md)).
+- **Only the latest release gets fixes.** A security fix comes as a new patch release; older
+  releases get none ([security policy](../../SECURITY.md)). The image, the command line and the
+  VS Code extension are published on GitHub only (`ghcr.io` and the releases), not on Docker
+  Hub, npm, the Visual Studio Marketplace or Open VSX
+  ([Verify the image](install.md#verify-the-image)).

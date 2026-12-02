@@ -401,15 +401,17 @@ The extension is one file, `c4visual-vscode-<version>.vsix`. It is not on the Vi
 Marketplace or Open VSX; your admin may hand it out (see
 [VS Code extension](../operate/git-and-mirror.md#vs-code-extension)).
 
-- **From CI:** every completed CI run on `main` of the C4visual repository builds it, once every
-  check passed, and keeps it for 7 days as the run's artifact `c4visual-vscode` (a run cancelled
-  by a newer merge keeps none) (Actions → workflow `CI` → a run on `main`
-  → Artifacts). GitHub hands an artifact out as a zip with the `.vsix` inside. With the GitHub
-  CLI: `gh run list --workflow CI --branch main` shows the runs, `gh run download <run id> --name
-  c4visual-vscode` unpacks the `.vsix` into the current folder. Downloading needs read access to
-  the C4visual repository.
-- **From a release:** once C4visual has release tags, each GitHub release carries the `.vsix` of
-  its version; install the one that matches your server.
+- **From a release:** each [GitHub release](https://github.com/c4visual/c4visual/releases)
+  carries the `.vsix` of its version, covered by the release's signed `SHA256SUMS`
+  ([Verify the image](../operate/install.md#verify-the-image) shows the check); install the one
+  that matches your server. With the GitHub CLI: `gh release download v<version> --repo
+  c4visual/c4visual --pattern '*.vsix'`.
+- **From CI:** for a commit of `main` between releases, every completed CI run on `main` of the
+  C4visual repository builds it, once every check passed, and keeps it for 7 days as the run's
+  artifact `c4visual-vscode` (a run cancelled by a newer merge keeps none) (Actions → workflow
+  `CI` → a run on `main` → Artifacts). GitHub hands an artifact out as a zip with the `.vsix`
+  inside. With the GitHub CLI: `gh run list --workflow CI --branch main` shows the runs,
+  `gh run download <run id> --name c4visual-vscode` unpacks the `.vsix` into the current folder.
 - **From source:** in a C4visual checkout, `pnpm install` and `pnpm --filter c4visual-vscode build`
   write it to `apps/vscode/dist/`.
 
@@ -422,8 +424,9 @@ code --install-extension c4visual-vscode-<version>.vsix
 ```
 
 The extension id is `c4visual.c4visual-vscode`. VS Code never updates it by itself: install the
-newer `.vsix` the same way. Until the first release every build is version `0.0.0`, so add
-`--force` to replace an installed build with a newer one. Uninstall it like any other extension.
+newer `.vsix` the same way. A CI build between two releases carries the version of the last
+release, so add `--force` to replace an installed build of the same version. Uninstall it like
+any other extension.
 
 ### Open a clone
 
@@ -477,23 +480,24 @@ contains with their licenses (pass it on with `c4visual.mjs`), and `c4visual-cli
 the same packages as a CycloneDX inventory for a dependency scanner. It is not published as an npm
 package.
 
-- **From CI:** every completed CI run on `main` of the C4visual repository builds it, once every
-  check passed, and keeps the three files for 7 days as the run's artifact `c4visual-cli` (a run
-  cancelled by a newer merge keeps none) (Actions → workflow `CI` → a run on `main` → Artifacts).
-  GitHub hands an artifact out as a zip with the three files inside. With the GitHub CLI:
-  `gh run list --workflow CI --branch main` shows the runs, `gh run download <run id> --name
-  c4visual-cli` unpacks them into the current folder. Downloading needs read access to the
-  C4visual repository.
-- **From a release:** once C4visual has release tags, each GitHub release carries `c4visual.mjs`,
-  `c4visual-cli-NOTICES.txt` (the notices file, renamed) and `c4visual-cli.cdx.json` for its
-  version.
+- **From a release:** each [GitHub release](https://github.com/c4visual/c4visual/releases)
+  carries `c4visual.mjs`, `c4visual-cli-NOTICES.txt` (the notices file, renamed) and
+  `c4visual-cli.cdx.json` for its version, covered by the release's signed `SHA256SUMS`
+  ([Verify the image](../operate/install.md#verify-the-image) shows the check). With the GitHub
+  CLI: `gh release download v<version> --repo c4visual/c4visual --pattern 'c4visual*'`.
+- **From CI:** for a commit of `main` between releases, every completed CI run on `main` of the
+  C4visual repository builds it, once every check passed, and keeps the three files for 7 days as
+  the run's artifact `c4visual-cli` (a run cancelled by a newer merge keeps none) (Actions →
+  workflow `CI` → a run on `main` → Artifacts). GitHub hands an artifact out as a zip with the
+  three files inside. With the GitHub CLI: `gh run list --workflow CI --branch main` shows the
+  runs, `gh run download <run id> --name c4visual-cli` unpacks them into the current folder.
 - **From source:** in a checkout of the C4visual repository, `pnpm install` and
   `pnpm --filter @c4visual/cli build` write them to `apps/cli/dist/`.
 
 Take the one of the C4visual version your server runs, so it reports the same findings: „About
-C4visual“ („Über C4visual“) in the account menu shows the server's version and commit; take the
-CI run of that commit, or, once its artifact is gone after 7 days, that version's release or a
-build of that commit. Copy the files wherever you need them. This page
+C4visual“ („Über C4visual“) in the account menu shows the server's version and commit; take that
+version's release, or for a build of `main`, the CI run of that commit (or, once its artifact is
+gone after 7 days, a build of that commit). Copy the files wherever you need them. This page
 writes `c4visual` for `node <path>/c4visual.mjs` (define an alias, as the
 [tutorial](tutorial.md#1-get-the-command-line) shows).
 

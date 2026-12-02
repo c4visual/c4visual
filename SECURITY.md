@@ -6,12 +6,14 @@ connections. That map is useful to attackers too, so we take reports about weakn
 ## Supported versions
 
 Security fixes go into the **latest release** only; an older release gets none, so please upgrade
-([Deployment, upgrades and backups](docs/operate/install.md)). Until the first release, the
-latest `main` is the supported version.
+([Deployment, upgrades and backups](docs/operate/install.md#upgrade)). A fix comes as a new patch
+release with a signed image, `ghcr.io/c4visual/c4visual:<version>`
+([releases](https://github.com/c4visual/c4visual/releases)).
 
 | Version | Supported |
 |---|---|
-| The latest release | Yes |
+| 0.1.x, the latest release (0.1.1) | Yes |
+| 0.1.0-rc.1 and other release candidates | No |
 | Older releases | No |
 
 ## Reporting a vulnerability

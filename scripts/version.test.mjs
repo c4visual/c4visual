@@ -15,6 +15,19 @@ test("all workspace manifests share the root release version", () => {
   }
 });
 
+test("compose.yaml and the quick start pull the image of the root version by default", () => {
+  if (version === "0.0.0") return; // Placeholder until the owner's first release decision.
+  // The publisher's version tag: a `+build` suffix becomes `_` (docs/process/release.md, step 2).
+  const image = `ghcr.io/c4visual/c4visual:${version.replaceAll("+", "_")}`;
+  for (const file of ["compose.yaml", "compose.quickstart.yaml"]) {
+    const images = [...read(file).matchAll(/^ {4}image: \$\{C4V_IMAGE:-([^}]+)\}$/gm)];
+    expect(
+      images.map(([, reference]) => reference),
+      file,
+    ).toEqual([image]);
+  }
+});
+
 test("a chosen release version has its own changelog heading", () => {
   if (version === "0.0.0") return; // Placeholder until the owner's first release decision.
   expect(
