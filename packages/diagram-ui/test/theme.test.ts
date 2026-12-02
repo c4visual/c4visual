@@ -95,7 +95,8 @@ describe("@c4visual/diagram-ui/theme.css", () => {
     const css = String(sheets[0]?.[1]);
 
     // Every face's file is emitted and the stylesheet points at it; no url() is left unresolved.
-    expect(fonts).toHaveLength(14);
+    expect(fonts).toHaveLength(21);
+    expect(fonts.filter((name) => name.includes("-Pi-"))).toHaveLength(7);
     const urls = [...css.matchAll(/url\(\s*"?([^")]+)"?\s*\)/g)].map(([, url]) => url as string);
     expect(urls.sort()).toEqual(fonts.map((name) => `/${name}`).sort());
     expect(css).not.toContain("@ibm/");

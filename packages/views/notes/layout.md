@@ -447,7 +447,7 @@ Change both sides together, and the tests in `test/layout-room.test.ts`.
   tile line; `"semibold"` (the default, the wider of 600 and 400 per glyph and pair) for titles,
   badges, step chips, lane labels, headings and text drawn in either weight (edge labels are 600 in
   a warning or error tone, bucket text with some looks). The table holds every glyph of the faces
-  the canvas bundles (the Latin1 and Latin2 subsets: ASCII, Latin-1, Latin Extended-A, „‰“, „™“,
+  the canvas bundles (Latin1, Latin2 and UI arrows from Pi: ASCII, Latin-1, Latin Extended-A, „‰“, „™“,
   the typographic marks; a glyph wider than an em, „‰“ at 1.31–1.36 em, has its own advance).
   Other letters count as their base letter (é → e), anything else (the `system-ui` fallback,
   e.g. "→") as 1 em. Ids: IBM Plex Mono, 0.6 em a
