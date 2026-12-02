@@ -253,6 +253,24 @@ export interface ModelServiceOptions {
   readonly recordAppCommit?: RecordAppCommit;
   /** Logs a failed audit or app-commit record (the write stands). Default: `console.error`. */
   readonly log?: ErrorLog;
+  /**
+   * The public demo (ADR-0037): a full commit id resolves only when it is one of the commits its
+   * content check verified commit by commit against the demo layer, or a commit a ref reaches
+   * that descends from a verified root: what the app wrote on top of the demo since
+   * ({@link ModelService.resolve}). Nothing else the object store keeps resolves. While
+   * `verified()` is `null` (the repository held no demo at startup), a commit a ref reaches
+   * resolves, so the demo load itself works. Default: none, any commit git has.
+   */
+  readonly verifiedCommits?: VerifiedCommits;
+}
+
+/** The commits a public demo serves by id (`PublicDemoCommits`); `null`: none verified yet. */
+export interface VerifiedCommits {
+  verified(): {
+    readonly commits: ReadonlySet<string>;
+    /** The verified roots: every verified commit descends from one. */
+    readonly roots: readonly string[];
+  } | null;
 }
 
 /**
@@ -348,6 +366,25 @@ export class ModelService {
   private readonly fileReads: ByteLruCache<string, FileRead>;
   /** `readFiles` of a commit in flight: concurrent reads share one. */
   private readonly pendingFileReads = new Map<string, Promise<FileSet>>();
+  /** {@link ModelServiceOptions.verifiedCommits}. */
+  private readonly verifiedCommits: VerifiedCommits | undefined;
+  /**
+   * The commits {@link onVerifiedDemo} found descending from the verified roots of `demo`, for
+   * that answer of `verifiedCommits`; starts over with another.
+   */
+  private written: { readonly demo: object | null; readonly commits: Set<string> } = {
+    demo: null,
+    commits: new Set(),
+  };
+  /**
+   * The commits found reachable from the ref heads `heads` (sorted, comma-joined): the heads
+   * themselves and each commit {@link reachedByRef} found below one. Starts over when the heads
+   * change.
+   */
+  private reachable: { readonly heads: string; readonly commits: Set<string> } = {
+    heads: "",
+    commits: new Set(),
+  };
 
   constructor(options: ModelServiceOptions) {
     this.workspace = options.workspace;
@@ -360,6 +397,7 @@ export class ModelService {
     this.log = options.log ?? { error: (object, message) => console.error(message, object) };
     this.merges = new LruCache(options.mergeCacheSize ?? DEFAULT_MERGE_CACHE_SIZE);
     this.fileReads = new ByteLruCache(options.fileCacheBytes ?? DEFAULT_FILE_CACHE_BYTES);
+    this.verifiedCommits = options.verifiedCommits;
   }
 
   /** Empty comparisons need no worker; all selected XML parsing runs through the injected pool. */
@@ -489,15 +527,76 @@ export class ModelService {
     return [...branches, ...tags, ...demos].map(({ commit }) => commit);
   }
 
-  /** The commit a ref name or commit id points to, or `null` if there is none. */
+  /**
+   * The commit a ref name or commit id points to, or `null` if there is none. With
+   * `verifiedCommits` (the public demo), a commit id is `null` as well, also when git or the
+   * compile cache still has it, unless it is verified or a ref reaches it and it descends from a
+   * verified root ({@link onVerifiedDemo}); before any are verified, unless a ref reaches it.
+   */
   async resolve(ref: string): Promise<string | null> {
     if (CommitId.safeParse(ref).success) {
+      if (this.verifiedCommits !== undefined) {
+        const verified = this.verifiedCommits.verified();
+        if (verified === null) return this.reachedByRef(ref);
+        return this.onVerifiedDemo(ref, verified);
+      }
       if (this.cache.has(ref)) return ref;
       return (await this.workspace()).resolve(ref);
     }
     const full = fullRefName(ref);
     if (full === null) return null;
     return (await this.workspace()).resolve(full);
+  }
+
+  /**
+   * `commit` if the public demo's check verified it, or if a ref reaches it ({@link reachedByRef})
+   * and it descends from a verified root: a commit the app wrote on top of the demo after the
+   * check (a save of the local admin). A commit no ref reaches, or one on another root, is `null`.
+   */
+  private async onVerifiedDemo(
+    commit: string,
+    demo: NonNullable<ReturnType<VerifiedCommits["verified"]>>,
+  ): Promise<string | null> {
+    if (demo.commits.has(commit)) return commit;
+    if (this.written.demo !== demo) this.written = { demo, commits: new Set() };
+    const written = this.written;
+    // Ancestry is immutable, but the refs reaching a runtime commit can change.
+    if ((await this.reachedByRef(commit)) === null) return null;
+    if (written.commits.has(commit)) return commit;
+    const workspace = await this.workspace();
+    for (const root of demo.roots) {
+      if (await workspace.isAncestor(root, commit)) {
+        written.commits.add(commit);
+        return commit;
+      }
+    }
+    return null;
+  }
+
+  /**
+   * `commit` if a ref below `refs/` (any namespace: `GitWorkspace.listAllRefs`) points to it or
+   * to a descendant of it, else `null`: one `for-each-ref`, and for a commit that is no head and
+   * not found before under the same heads, `isAncestor` per head until one reaches it.
+   */
+  private async reachedByRef(commit: string): Promise<string | null> {
+    const workspace = await this.workspace();
+    const heads = [
+      ...new Set(
+        (await workspace.listAllRefs()).flatMap((ref) => (ref.commit === null ? [] : [ref.commit])),
+      ),
+    ].sort();
+    const key = heads.join(",");
+    if (this.reachable.heads !== key) this.reachable = { heads: key, commits: new Set(heads) };
+    const found = this.reachable;
+    if (found.commits.has(commit)) return commit;
+    if ((await workspace.resolve(commit)) === null) return null;
+    for (const head of heads) {
+      if (await workspace.isAncestor(commit, head)) {
+        found.commits.add(commit);
+        return commit;
+      }
+    }
+    return null;
   }
 
   /** The compiled workspace at a ref name or commit id, or `null` if the ref does not exist. */

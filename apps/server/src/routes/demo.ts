@@ -7,6 +7,7 @@ import type { LoginThrottle } from "../auth/login-throttle.ts";
 import type { Database } from "../db/client.ts";
 import { createDemoLoader, DEMO_TRANSPORT, type DemoDependencies } from "../demo/load-demo.ts";
 import { loadDemoRefs } from "../demo/load-demo-refs.ts";
+import { type PublicDemoCommits, publicDemoContent } from "../demo/public-demo-content.ts";
 import type { QuickStartLogin } from "../quickstart/logins-list.ts";
 import { createQuickStartLogins } from "../quickstart/quickstart-logins.ts";
 import type { RecordAudit } from "../write/audit.ts";
@@ -27,6 +28,11 @@ export interface DemoRouteDependencies extends DemoDependencies {
   /** Hashes the quick start's passwords (ADR-0038's one place for password work). */
   readonly credentials: Credentials;
   readonly loginThrottle: LoginThrottle;
+  /**
+   * The public demo's verified commits (ADR-0037), checked again after a load so that visitors
+   * read the loaded demo; `null` without the mode.
+   */
+  readonly publicDemoCommits: PublicDemoCommits | null;
 }
 
 /**
@@ -49,6 +55,14 @@ export function registerDemoRoutes(app: FastifyInstance, deps: DemoRouteDependen
       request.log,
     );
     request.log.info({ refs: refs.map((ref) => ref.name) }, "demo loaded");
+    if (deps.publicDemoCommits !== null) {
+      // A public demo serves by id only what the content check verifies, as at startup.
+      const content = await publicDemoContent(await deps.workspace(), deps.demoDir);
+      deps.publicDemoCommits.update(content);
+      if (content.kind === "other") {
+        request.log.error({ reason: content.reason }, "public demo: the load is not the demo");
+      }
+    }
     if (deps.quickStartLogins !== null) {
       // The quick start's logins (ADR-0038 amendment): the demo company's people, only now
       // that `main` holds it, as the admin who loaded it. The demo stands whatever happens here:
