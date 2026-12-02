@@ -232,6 +232,30 @@ test.each(["refusal", "max_tokens"] as const)(
   },
 );
 
+test("a refusal after an accepted tool round keeps the recorded answer and recovers without replay", async () => {
+  script = (_body, index) =>
+    index === 0
+      ? useTool(
+          { operation: { op: "addRole", department: "org:sales", id: "kept", name: "Kept" } },
+          index,
+        )
+      : anthropicEvents({ stop: "refusal" });
+  const requestId = randomUUID();
+  const text = "Keep the role we agreed on";
+  const result = await s.turn({ requestId, text });
+  expect(result).toMatchObject({ kind: "stopped", reason: "refusal" });
+  const row = await s.current();
+  expect(row.content.operations).toHaveLength(1);
+  expect(row.content.transcript).toContainEqual(
+    expect.objectContaining({ id: result.turnId, role: "user", text }),
+  );
+  expect(await s.turn({ requestId, text })).toMatchObject({
+    kind: "duplicate",
+    reason: "request_not_completed",
+  });
+  expect(generated).toBe(2);
+});
+
 test("exhausted capacity counts but never generates and keeps the session resumable", async () => {
   await s.server.db
     .update(aiSettings)
