@@ -7,7 +7,7 @@ src/
   starter-workspace.ts starterWorkspace, STARTER_ORGANIZATION_FILE: c4visual.json and the company
   scaffold.ts          scaffoldFiles, identifierOf, dslString: the four files of a new workspace
   step-names.ts        withBpmnStepNames (internal): BPMN flow-node names for unnamed steps
-  step-sequences.ts    stepSequencesOf (internal): BPMN order and lanes per process
+  step-sequences.ts    stepSequencesOf (internal): BPMN order and flow per file, lanes per process
   compile.ts           compile, CompileResult, CompileStats; classifyFiles, compileLinked,
                        unsupportedVersion (internal)
   compiler.ts          createCompiler, Compiler, CompilerOptions, CompilerChange (incremental)

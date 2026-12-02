@@ -23,8 +23,8 @@ let moddle: BpmnModdleInstance | undefined;
 
 /**
  * Reads a BPMN 2.0 XML document into plain data. Never throws for bad input: a document that is
- * not well-formed (`invalid`), not BPMN (`notBpmn`) or declares a document type (`doctype`) comes
- * back with `ok: false`.
+ * not well-formed (`invalid`), not BPMN (`notBpmn`), declares a document type (`doctype`) or
+ * nests its elements deeper than `MAX_ELEMENT_DEPTH` (`tooDeep`) comes back with `ok: false`.
  *
  * Asynchronous only because bpmn-moddle's API is; the work itself is synchronous. External
  * entities are never resolved: documents with a `<!DOCTYPE …>` are refused up front, and the
@@ -35,6 +35,16 @@ export async function parseBpmn(xml: string): Promise<BpmnParseResult> {
     return {
       ok: false,
       error: { reason: "doctype", message: "BPMN files must not declare a document type" },
+      warnings: [],
+    };
+  }
+  if (nestedDeeperThan(xml, MAX_ELEMENT_DEPTH)) {
+    return {
+      ok: false,
+      error: {
+        reason: "tooDeep",
+        message: `BPMN elements must not be nested deeper than ${MAX_ELEMENT_DEPTH} levels`,
+      },
       warnings: [],
     };
   }
@@ -58,6 +68,64 @@ export async function parseBpmn(xml: string): Promise<BpmnParseResult> {
     };
   }
 }
+
+/**
+ * The deepest element nesting `parseBpmn` reads: root `definitions` at level 1, each process,
+ * sub-process, lane set, lane and extension element one level more. Real diagrams stay far below
+ * it; a file nested deeper is refused before parsing, in every runtime alike, so no pass over the
+ * tree (the parser's, `stepOrder`'s, the reader's) can run into the call stack, whose size differs
+ * between the main thread, a worker and the browser.
+ */
+const MAX_ELEMENT_DEPTH = 100;
+
+/**
+ * True if an element of `xml` is nested more than `max` levels deep. A linear scan of the tags
+ * that skips comments, CDATA sections, processing instructions and declarations and the quoted
+ * attribute values of start tags; it does not check well-formedness (the parser does).
+ */
+function nestedDeeperThan(xml: string, max: number): boolean {
+  let depth = 0;
+  for (let i = xml.indexOf("<"); i >= 0; i = xml.indexOf("<", i)) {
+    const skip = SKIPPED.find(([open]) => xml.startsWith(open, i));
+    if (skip !== undefined) {
+      const [open, close] = skip;
+      const end = xml.indexOf(close, i + open.length);
+      if (end < 0) return false;
+      i = end + close.length;
+      continue;
+    }
+    if (xml.startsWith("</", i)) {
+      depth = Math.max(0, depth - 1);
+      i += 2;
+      continue;
+    }
+    // A start tag: up to its `>` outside quoted attribute values; `/>` closes it at once.
+    let quote = 0;
+    let j = i + 1;
+    for (; j < xml.length; j++) {
+      const code = xml.charCodeAt(j);
+      if (quote !== 0) {
+        if (code === quote) quote = 0;
+      } else if (code === 0x22 /* " */ || code === 0x27 /* ' */) {
+        quote = code;
+      } else if (code === 0x3e /* > */) {
+        break;
+      }
+    }
+    if (j >= xml.length) return false;
+    if (xml.charCodeAt(j - 1) !== 0x2f /* / */ && ++depth > max) return true;
+    i = j + 1;
+  }
+  return false;
+}
+
+/** What the depth scan skips: comments, CDATA sections, processing instructions, declarations. */
+const SKIPPED: readonly (readonly [string, string])[] = [
+  ["<!--", "-->"],
+  ["<![CDATA[", "]]>"],
+  ["<?", "?>"],
+  ["<!", ">"],
+];
 
 /**
  * How moddle-xml reports a document it read to the end without an XML error but whose root is not
@@ -198,7 +266,12 @@ function readDefinitions(definitions: ModdleElement): BpmnDocument {
     processes.push({ id, ...nameOf(process) });
     const laneOf = new Map<string, string>();
     readLanes(children(process, "laneSets"), id, undefined, shapes, collected.lanes, laneOf);
-    readFlowElements(process, { process: id, laneOf, shapes, collected });
+    readFlowElements(process, {
+      process: id,
+      laneOf: (node) => laneOf.get(node),
+      shapes,
+      collected,
+    });
   }
 
   const participants = collected.participants.sort(byId);
@@ -251,7 +324,8 @@ interface ContainerScope {
   readonly subProcess?: string;
   /** The lane of the enclosing sub-process. */
   readonly lane?: string;
-  readonly laneOf: ReadonlyMap<string, string>;
+  /** The innermost lane listing a node: the sub-processes' own lanes first, then the process's. */
+  readonly laneOf: (node: string) => string | undefined;
   readonly shapes: ReadonlyMap<string, BpmnBounds>;
   readonly collected: Collected;
 }
@@ -283,7 +357,7 @@ function readFlowElements(container: ModdleElement, scope: ContainerScope): void
     const expanded =
       element.$instanceOf("bpmn:SubProcess") &&
       children(element, "flowElements").some((nested) => nested.$instanceOf("bpmn:FlowNode"));
-    const lane = scope.laneOf.get(id) ?? scope.lane;
+    const lane = scope.laneOf(id) ?? scope.lane;
     const attachedTo = idOf(child(element, "attachedToRef"));
     const triggeredByEvent =
       element.$instanceOf("bpmn:SubProcess") && element.triggeredByEvent === true;
@@ -303,10 +377,16 @@ function readFlowElements(container: ModdleElement, scope: ContainerScope): void
       ...boundsOf(scope.shapes, id),
     });
     if (element.$instanceOf("bpmn:SubProcess")) {
+      // A sub-process may have lanes of its own, inside the lane it sits in.
+      const own = new Map<string, string>();
+      readLanes(children(element, "laneSets"), process, lane, scope.shapes, collected.lanes, own);
       readFlowElements(element, {
         ...scope,
         subProcess: id,
         ...(lane === undefined ? {} : { lane }),
+        ...(own.size === 0
+          ? {}
+          : { laneOf: (node: string) => own.get(node) ?? scope.laneOf(node) }),
       });
     }
   }

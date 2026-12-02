@@ -431,6 +431,7 @@ describe("enum params (diagnosticEnumParams)", () => {
         "doctype",
         "invalid",
         "notBpmn",
+        "tooDeep",
       ]);
     }
   });
