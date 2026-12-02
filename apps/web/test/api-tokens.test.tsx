@@ -60,7 +60,7 @@ function tokenServer(
   initial: readonly ApiToken[] = [],
   options: {
     readonly list?: () => Response | Promise<Response> | undefined;
-    readonly create?: (body: unknown) => Response | undefined;
+    readonly create?: (body: unknown) => Response | Promise<Response> | undefined;
     readonly revoke?: (id: string) => Response | undefined;
   } = {},
 ): TokenServer {
@@ -311,6 +311,50 @@ describe("API token page", () => {
       "",
     );
     expect(within(dialog).queryByText(SECRET)).toBeNull();
+  });
+
+  test("while the token is created the dialog stays open: its answer is the only copy", async () => {
+    let release: () => void = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const answer = tokenServer();
+    const server = tokenServer([], {
+      // The default answer, once released.
+      create: () =>
+        held.then(
+          () =>
+            answer.routes({
+              method: "POST",
+              url: "/api/v1/api-tokens",
+              body: { name: "Laptop", expiresInDays: 90, scopes: ["read"] },
+            }) as Response,
+        ),
+    });
+    const { user } = await openPage({ server });
+    const dialog = await openCreate(user);
+    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "Laptop");
+    await user.click(within(dialog).getByRole("button", { name: "Token anlegen" }));
+    await waitFor(() =>
+      expect(
+        (within(dialog).getByRole("button", { name: "Token anlegen" }) as HTMLButtonElement)
+          .disabled,
+      ).toBe(true),
+    );
+    expect(
+      (within(dialog).getByRole("button", { name: "Abbrechen" }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+    // Neither Esc nor a click outside closes it.
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("dialog", { name: "API-Token anlegen" })).toBeTruthy();
+    await user.click(
+      document.querySelector<HTMLElement>("[data-slot='dialog-overlay']") ?? document.body,
+    );
+    expect(screen.getByRole("dialog", { name: "API-Token anlegen" })).toBeTruthy();
+
+    release();
+    const shown = await screen.findByRole("dialog", { name: "Token angelegt" });
+    expect(within(shown).getByText(SECRET)).toBeTruthy();
   });
 
   test("without git over HTTP (C4V_GIT_HTTP=false), an expert gets no git hints or lines", async () => {
