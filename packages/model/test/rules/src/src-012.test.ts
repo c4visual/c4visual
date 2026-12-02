@@ -111,23 +111,39 @@ describe("C4V-SRC-012 a dimension with a surrogate key and no business-key colum
       "schema:bi_mart.dim_werk",
     ]);
     // A mixed dimension: the customer's mapped key beside one unmapped plant key, the org code.
-    expect(
+    const mixed = (...columns: ReturnType<typeof column>[]) =>
       src012
         .check(
           model(
             ...DATA,
-            table("bi_mart.dim_werk", {
-              name: "DIM_WERK",
-              holds: ["kunde"],
-              holdsOrg: ["site"],
-            }),
+            table("bi_mart.dim_werk", { name: "DIM_WERK", holds: ["kunde"], holdsOrg: ["site"] }),
             column("bi_mart.dim_werk.sk", { name: "SK", key: true, surrogate: true }),
-            column("bi_mart.dim_werk.kunde", { name: "KNR", key: true, maps: "kunde.nummer" }),
-            column("bi_mart.dim_werk.werk", { name: "WERK_NR", key: true }),
+            ...columns,
           ),
         )
-        .map((d) => d.target),
+        .map((d) => d.target);
+    const customerKey = column("bi_mart.dim_werk.kunde", {
+      name: "KNR",
+      key: true,
+      maps: "kunde.nummer",
+    });
+    expect(
+      mixed(customerKey, column("bi_mart.dim_werk.werk", { name: "WERK_NR", key: true })),
     ).toEqual([]);
+    // The customer's mapped key does not stand in for the org code: with no eligible plant key,
+    // or two, the org join is not derivable, and the table is reported.
+    expect(mixed(customerKey)).toEqual(["schema:bi_mart.dim_werk"]);
+    expect(
+      mixed(
+        customerKey,
+        column("bi_mart.dim_werk.werk", { name: "WERK_NR", key: true }),
+        column("bi_mart.dim_werk.werk2", { name: "WERK_ALT", key: true }),
+      ),
+    ).toEqual(["schema:bi_mart.dim_werk"]);
+    // Nor does the org code stand in for the customer's business key.
+    expect(mixed(column("bi_mart.dim_werk.werk", { name: "WERK_NR", key: true }))).toEqual([
+      "schema:bi_mart.dim_werk",
+    ]);
     // Two non-surrogate key columns: no single org code.
     expect(
       plant(

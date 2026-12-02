@@ -837,11 +837,12 @@ schema bi_mart "mart" {
   without `references` (`INVOICE_DATE` beside `DATE_KEY`).
 - **`surrogate`** (a flag) marks a `key` column that maps nothing: a key the DWH generates
   (`surrogate` together with `maps` is C4V-SRC-017). A **dimension** (a DWH table that holds
-  master data or an org dimension and no transaction data, below) with a surrogate key and no **business-key column** is C4V-SRC-012 (info): no column without
-  `surrogate` and `references` maps a key field of what it holds (in an org dimension: it has no
-  org code, the single non-surrogate `key` column that maps nothing, so its org join is not
-  derivable; a plain column that is no key never counts), so its rows cannot be matched to the
-  source records. Not reported for the date dimension.
+  master data or an org dimension and no transaction data, below) with a surrogate key and no **business-key column** for a part of what it holds is C4V-SRC-012 (info): no column without
+  `surrogate` and `references` maps a key field of the master data it holds, or, for an org
+  dimension it holds, it has no org code (the single column that is a `key`, not `surrogate` and
+  maps nothing), so its org join is not derivable, whatever mapped key columns stand beside (a
+  table that also holds the customer); a plain column that is no key never counts. Its rows cannot
+  be matched to the source records. Not reported for the date dimension.
 - **`history from | to | current`** marks a dimension's **validity columns**, a closed value set
   (C4V-VAL-001 otherwise; single-valued): `from` and `to` bound a half-open interval [from, to),
   `current` flags the current version. Joins derived from business keys add the validity
@@ -1716,7 +1717,7 @@ department's items, Management sees aggregated counts, Experts see everything.
 | C4V-SRC-009 | info | A field a measure uses (its `from` field, every field of its `time`, `by`, `where` and `unit` paths) has no column (without `references`, its `maps` ending at the field) in a table of the system that leads its attribute group or creates its records, though a table of that system already stores its object; compared at system level; one per measure and field, reported at the object, the measure as a param (§8, spec 1.2) |
 | C4V-SRC-010 | info | A DWH fact table has no column (a `references` column counts) that maps a role of the transaction data it holds, or a part of the role's path from its start (in canonical form), so the role's dimension cannot be joined; only the shortest such roles, the role's path as a param; reported at the table (§8, spec 1.2) |
 | C4V-SRC-011 | warning | A DWH fact table has no column without `references` that maps the `time` path (in canonical form) of a measure over the transaction data it holds; one per table and measure (at most 64 per table, the first by key), the measure as a param (§8, spec 1.2) |
-| C4V-SRC-012 | info | A dimension (a DWH table that holds master data or an org dimension and no transaction data; not `kind date`) has a `surrogate` key and no business-key column: none without `surrogate` and `references` maps a key field of what it holds (in an org dimension: it has no org code, the single non-surrogate `key` column that maps nothing); reported at the table (§8, spec 1.2) |
+| C4V-SRC-012 | info | A dimension (a DWH table that holds master data or an org dimension and no transaction data; not `kind date`) has a `surrogate` key and no business-key column for a part of what it holds: none without `surrogate` and `references` maps a key field of the master data it holds, or the org dimension it holds has no org code (the single column that is a `key`, not `surrogate` and maps nothing, whatever mapped key columns stand beside); reported at the table (§8, spec 1.2) |
 | C4V-SRC-013 | warning | Two columns of one table map the same field (the same mapping identity: `rechnung.kunde -> nummer` is `rechnung.kunde` when `nummer` is the single key field of `kunde`); reported at the later one; a column with `references` maps a role and is never compared (§8, spec 1.2) |
 | C4V-SRC-014 | error | Two `schema` blocks for the same `system`, database and schema name; reported at the later one (§8, spec 1.2) |
 | C4V-SRC-015 | info | A column's `maps` path is not in its canonical form (through a line's header, or ending with a hop to the single key field of the referenced object); the canonical one as a param (§8, spec 1.2) |

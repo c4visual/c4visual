@@ -25,9 +25,12 @@ import { finding, type Rule } from "../rule";
  * checked, nor is a source table. Its surrogate key is a `key`
  * column with `surrogate`. A business-key column is one without `surrogate` and `references`
  * whose `maps` ends (canonically, `canonicalMapping`) at a key field of an object the table holds,
- * or, in an org dimension, its org code (`orgCodeColumn`, ADR-0042 §5: the single non-surrogate
- * `key` column that maps nothing). So an org dimension is reported exactly when its org join is not
- * derivable; a plain column that is no key (a name) is no org code. Reported at the table.
+ * or, in an org dimension, its org code (`orgCodeColumn`, ADR-0042 §5: the single column that is
+ * a `key`, not `surrogate` and maps nothing). Each part of what the table holds needs its own: an
+ * org dimension is reported exactly when its org join is not derivable, whatever mapped key
+ * columns it has beside (a mixed table that also holds the customer), and the master data it
+ * holds when no column maps a key field of it. A plain column that is no key (a name) is no org
+ * code. One finding per table, at the table.
  *
  * Params: `table`.
  */
@@ -40,9 +43,11 @@ export const src012: Rule = {
         if (table.tableKind === "date" || !isDimension(model, table)) return [];
         const columns = tableColumns(model, table);
         if (!columns.some((column) => column.keyColumn && column.surrogate)) return [];
-        if (orgCodeColumn(model, table) !== undefined) return [];
+        const orgMissing = table.holdsOrg.length > 0 && orgCodeColumn(model, table) === undefined;
         const held = tableHeldObjects(model, table);
-        if (columns.some((column) => isBusinessKeyColumn(model, held, column))) return [];
+        const masterMissing =
+          held.length > 0 && !columns.some((column) => isBusinessKeyColumn(model, held, column));
+        if (!orgMissing && !masterMissing) return [];
         return [finding(src012, table, { table: table.key })];
       })
       .sort(compareDiagnostics);

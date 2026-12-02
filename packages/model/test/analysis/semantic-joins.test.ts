@@ -700,6 +700,48 @@ describe("joinPaths: org codes and days, never a surrogate or a timestamp", () =
     ]);
   });
 
+  test("per role the join names its own column: a KPI's customer role and its site on one table", () => {
+    // A table holding both customers and sites: the customer role joins on the customer key, the
+    // site role on the plant code (a consumer such as the lineage diagram asks per role).
+    const m = model(
+      system("bi"),
+      masterData("kunde", { leading: "bi" }),
+      field("kunde.nummer", { key: true }),
+      transactionData("rechnung", { origin: "bi" }),
+      field("rechnung.nummer", { key: true }),
+      field("rechnung.kunde", { references: "kunde" }),
+      field("rechnung.werk", { type: "site" }),
+      schema("s", { system: "bi", dialect: "tsql" }),
+      table("s.quelle", {}),
+      table("s.fakt", { holds: ["rechnung"], loadsFrom: ["s.quelle"] }),
+      column("s.fakt.nr", { name: "NR", key: true, maps: "rechnung.nummer" }),
+      column("s.fakt.kunde", { name: "CUSTOMER_KEY", maps: "rechnung.kunde" }),
+      column("s.fakt.werk", { name: "PLANT", maps: "rechnung.werk" }),
+      table("s.dim", { holds: ["kunde"], holdsOrg: ["site"], loadsFrom: ["s.quelle"] }),
+      column("s.dim.sk", { name: "SK", key: true, surrogate: true }),
+      column("s.dim.kunde", { name: "CUSTOMER_KEY", key: true, maps: "kunde.nummer" }),
+      column("s.dim.werk", { name: "PLANT_CODE", key: true }),
+    );
+    const joinFor = (role: string) => {
+      const [join, ...rest] = joinPaths(m, {
+        fact: "data:rechnung",
+        role: [`field:${role}`],
+      }).joins.filter((j) => j.factTable === "schema:s.fakt");
+      expect(rest).toEqual([]);
+      return join;
+    };
+    expect(joinFor("rechnung.kunde")?.steps.map((s) => [s.kind, s.to, s.pairs])).toEqual([
+      [
+        "businessKey",
+        "schema:s.dim",
+        [{ from: "schema:s.fakt.kunde", to: "schema:s.dim.kunde", field: "field:kunde.nummer" }],
+      ],
+    ]);
+    expect(joinFor("rechnung.werk")?.steps.map((s) => [s.kind, s.to, s.pairs])).toEqual([
+      ["org", "schema:s.dim", [{ from: "schema:s.fakt.werk", to: "schema:s.dim.werk" }]],
+    ]);
+  });
+
   const timed = (fieldType: "date" | "datetime", datatype?: string, dialect?: SqlDialect) =>
     joinPaths(
       model(

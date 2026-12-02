@@ -38,7 +38,8 @@ applied). Pure, plain JSON, every list sorted.
   on either side; the pairs found are kept), `noKey` (master data without key fields, an org table
   without a single code column, a date table without a date column), `factDate`, `history`.
   C4V-SRC-012 reads the same `orgCodeColumn`: a surrogate-keyed org dimension is reported exactly
-  when its org join is `noKey`. A
+  when its org join is `noKey`, also on a mixed table whose mapped customer key would not stand in
+  for the code. A
   path that is not derivable keeps the steps derived so far and has no `fragment`.
 - **Two columns for one field** (C4V-SRC-013): the first by key is taken; the rule reports them.
 - **The date dimension** is only joined where the system and layer have a `kind date` table or
