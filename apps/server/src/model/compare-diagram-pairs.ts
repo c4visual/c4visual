@@ -100,32 +100,79 @@ function attributesOf(body: string, at: number): [string, string][] | null {
 }
 const XML_NAMESPACE = "http://www.w3.org/XML/1998/namespace";
 const XSI_TYPE = "{http://www.w3.org/2001/XMLSchema-instance}type";
-/**
- * The unprefixed BPMN attributes whose values are QNames (BPMN 2.0 XSD): their values count by
- * namespace URI, the default namespace included. Any other value written `prefix:local` with a
- * declared prefix counts by its namespace URI too.
- */
-const QNAME_ATTRIBUTES: ReadonlySet<string> = new Set(
-  [
-    "calledElement",
-    "dataStoreRef",
-    "definitionalCollaborationRef",
-    "errorRef",
-    "escalationRef",
-    "evaluatesToTypeRef",
-    "implementationRef",
-    "inMessageRef",
-    "itemSubjectRef",
-    "messageRef",
-    "operationRef",
-    "outMessageRef",
-    "processRef",
-    "signalRef",
-    "structureRef",
-    "typeRef",
-  ].map((name) => `{}${name}`),
-);
-const PREFIXED = /^[^\s:]+:[^\s:]+$/;
+const BPMN = "{http://www.omg.org/spec/BPMN/20100524/MODEL}";
+/** QName attributes and element text in the BPMN semantic schema. */
+const QNAME_ATTRIBUTES = new Set([
+  "activityRef",
+  "attachedToRef",
+  "calledChoreographyRef",
+  "calledCollaborationRef",
+  "calledElement",
+  "categoryValueRef",
+  "correlationKeyRef",
+  "correlationPropertyRef",
+  "dataStoreRef",
+  "definition",
+  "definitionalCollaborationRef",
+  "errorRef",
+  "escalationRef",
+  "evaluatesToTypeRef",
+  "implementationRef",
+  "initiatingParticipantRef",
+  "innerConversationNodeRef",
+  "innerMessageFlowRef",
+  "itemRef",
+  "itemSubjectRef",
+  "messageRef",
+  "noneBehaviorEventRef",
+  "oneBehaviorEventRef",
+  "operationRef",
+  "outerConversationNodeRef",
+  "outerMessageFlowRef",
+  "parameterRef",
+  "partitionElementRef",
+  "processRef",
+  "signalRef",
+  "sourceRef",
+  "structureRef",
+  "targetRef",
+]);
+const QNAME_ELEMENTS = new Set([
+  "categoryValueRef",
+  "choreographyRef",
+  "correlationPropertyRef",
+  "endPointRef",
+  "errorRef",
+  "eventDefinitionRef",
+  "incoming",
+  "inMessageRef",
+  "innerParticipantRef",
+  "interfaceRef",
+  "loopDataInputRef",
+  "loopDataOutputRef",
+  "messageFlowRef",
+  "operationRef",
+  "outerParticipantRef",
+  "outgoing",
+  "outMessageRef",
+  "participantRef",
+  "resourceRef",
+  "source",
+  "supportedInterfaceRef",
+  "supports",
+  "target",
+]);
+
+function isQNameAttribute(element: string, attribute: string): boolean {
+  if (attribute === XSI_TYPE) return true;
+  if (!element.startsWith(BPMN) || !attribute.startsWith("{}")) return false;
+  const name = attribute.slice(2);
+  if (name === "type")
+    return element === BPMN + "correlationProperty" || element === BPMN + "resourceParameter";
+  if (name === "sourceRef" || name === "targetRef") return element !== BPMN + "sequenceFlow";
+  return QNAME_ATTRIBUTES.has(name);
+}
+
 const BPMN_DIAGRAM = "{http://www.omg.org/spec/BPMN/20100524/DI}BPMNDiagram";
 /** Prefix → namespace URI in scope (`""`: the default namespace). */
 type Scope = ReadonlyMap<string, string>;
@@ -141,56 +188,56 @@ function resolve(name: string, scope: Scope, element: boolean): string | null {
   return uri === undefined ? null : `{${uri}}${name.slice(colon + 1)}`;
 }
 interface XmlElement {
+  readonly name: string;
   readonly start: string;
   readonly scope: Scope;
-  /** The digests of its child elements, in any order. */
-  readonly parts: string[];
-  /** Its character data: text and CDATA sections joined in document order. */
-  text: string;
-  /** Whether a CDATA section is part of it: then whitespace-only text counts too. */
-  cdata: boolean;
+  readonly children: string[];
+  /** Text immediately before each child, then after the last child. */
+  readonly text: string[];
 }
 const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
+function digestOf(element: XmlElement): string {
+  const { name, scope, start, children, text } = element;
+  if (children.length === 0) {
+    const value = text[0] ?? "";
+    const qualified = name.startsWith(BPMN) && QNAME_ELEMENTS.has(name.slice(BPMN.length));
+    const normalized = value.trim().replace(/\s+/g, " ");
+    return sha256(
+      JSON.stringify([start, qualified ? (resolve(normalized, scope, true) ?? normalized) : value]),
+    );
+  }
+  if (text.some((part) => part.trim() !== "")) {
+    // When markup and text are mixed, preserve both positions and child order.
+    return sha256(JSON.stringify([start, text, children]));
+  }
+  return sha256(JSON.stringify([start, children.sort()]));
+}
+function addChild(parent: XmlElement, child: XmlElement): void {
+  parent.children.push(digestOf(child));
+  parent.text.push("");
+}
+
 /**
- * An element's digest: its name, attributes, text and the set of its children's digests, a
- * fixed size per element. Whitespace-only text between elements is formatting; any other text
- * counts as written.
- */
-const digestOf = (element: XmlElement) => {
-  const text = element.cdata || element.text.trim() !== "" ? element.text : "";
-  return sha256(
-    `element ${element.start}\n${JSON.stringify(text)}\n${element.parts.sort().join("\n")}`,
-  );
-};
-/**
- * The XML outside the BPMN diagram interchange (`BPMNDiagram`) as one digest, or `null` when it
- * does not read as namespace-well-formed elements: everything the parsed `BpmnDocument` leaves
- * out but a modeler keeps (event definitions and their timers, conditions, default flows,
- * documentation, extensions). Elements and attributes count by namespace URI and local name, so
- * a namespace's URI counts and its prefix does not, also in QName values (`structureRef`,
- * `xsi:type`, any `prefix:local` value). Attribute values count as written after XML's own
- * line-break and attribute-value normalization; an element's text counts as one string, its
- * text and CDATA sections joined in document order. Comments, the prolog,
- * namespace declarations, whitespace-only text between elements, attribute order and the order
- * of sibling elements do not count. Linear in the input (each element is hashed once, over its
- * children's fixed-size digests).
+ * Digest the content outside BPMN diagram interchange. Namespace declarations, prefixes and
+ * formatting between elements do not count. Schema-defined QNames count by namespace URI.
+ * Extension attribute strings and mixed content retain their literal meaning.
  */
 function nonDiXml(source: string): string | null {
   // XML's end-of-line handling: a parser reads CRLF and a lone CR as LF.
   const xml = source.replace(/\r\n?/g, "\n");
-  const root: XmlElement = { start: "", scope: new Map(), parts: [], text: "", cdata: false };
+  const root: XmlElement = { name: "", start: "", scope: new Map(), children: [], text: [""] };
   const open: XmlElement[] = [root];
   let skipped = 0; // depth inside a BPMNDiagram
   let at = 0;
-  const text = (value: string, cdata: boolean) => {
+  const text = (value: string) => {
     const element = open[open.length - 1];
     if (skipped > 0 || element === undefined) return;
-    element.text += value;
-    if (cdata) element.cdata = true;
+    const last = element.text.length - 1;
+    element.text[last] = (element.text[last] ?? "") + value;
   };
   while (at < xml.length) {
     const lt = xml.indexOf("<", at);
-    text(decodeXml(xml.slice(at, lt === -1 ? xml.length : lt)), false);
+    text(decodeXml(xml.slice(at, lt === -1 ? xml.length : lt)));
     if (lt === -1) break;
     const close = (marker: string, from: number) => {
       const end = xml.indexOf(marker, from);
@@ -204,7 +251,7 @@ function nonDiXml(source: string): string | null {
     if (xml.startsWith("<![CDATA[", lt)) {
       at = close("]]>", lt + 9);
       if (at === -1) return null;
-      text(xml.slice(lt + 9, at - 3), true);
+      text(xml.slice(lt + 9, at - 3));
       continue;
     }
     if (xml.startsWith("<!", lt)) return null;
@@ -228,7 +275,7 @@ function nonDiXml(source: string): string | null {
       const element = open.pop();
       const parent = open[open.length - 1];
       if (element === undefined || parent === undefined) return null;
-      parent.parts.push(digestOf(element));
+      addChild(parent, element);
       continue;
     }
     const empty = body.endsWith("/");
@@ -259,20 +306,20 @@ function nonDiXml(source: string): string | null {
       if (key === "xmlns" || key.startsWith("xmlns:")) continue;
       const attribute = resolve(key, scope, false);
       if (attribute === null) return null;
-      // A QName value counts by its namespace URI, not its prefix.
-      const qualified =
-        attribute === XSI_TYPE || QNAME_ATTRIBUTES.has(attribute) || PREFIXED.test(raw);
-      const value = qualified ? (resolve(raw, scope, true) ?? raw) : raw;
+      const normalized = raw.trim().replace(/\s+/g, " ");
+      const value = isQNameAttribute(identity, attribute)
+        ? (resolve(normalized, scope, true) ?? normalized)
+        : raw;
       entries.push(`${attribute}=${JSON.stringify(value)}`);
     }
     const element: XmlElement = {
+      name: identity,
       start: `${identity} ${entries.sort().join(" ")}`,
       scope,
-      parts: [],
-      text: "",
-      cdata: false,
+      children: [],
+      text: [""],
     };
-    if (empty) parent.parts.push(digestOf(element));
+    if (empty) addChild(parent, element);
     else open.push(element);
   }
   return open.length === 1 && skipped === 0 ? digestOf(root) : null;

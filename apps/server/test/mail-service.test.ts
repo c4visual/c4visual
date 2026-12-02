@@ -12,6 +12,7 @@ import {
   mailOutbox,
   mailScannedEvents,
   proposalComments,
+  proposalEvents,
   proposals,
   roleAssignments,
   roleMappings,
@@ -209,6 +210,16 @@ async function digest(h: Harness): Promise<MailMessage[]> {
   return h.sent.slice(before);
 }
 
+/** Takes a sequence id without committing an event, as an open or rolled-back writer would. */
+async function reserveEventId(db: Database, number: number): Promise<number> {
+  const [row] = await db
+    .select({ id: sql`nextval(pg_get_serial_sequence('proposal_events', 'id'))`.mapWith(Number) })
+    .from(proposals)
+    .where(eq(proposals.number, number));
+  if (!row) throw new Error("no proposal");
+  return row.id;
+}
+
 async function addressOf(db: Database, userId: string): Promise<string> {
   const [user] = await db.select({ email: users.email }).from(users).where(eq(users.id, userId));
   return user?.email ?? "";
@@ -319,8 +330,12 @@ describe("who gets what (ADR-0036)", () => {
     await h.event(number, "committed", expert, { commit: COMMIT });
     await h.event(number, "withdrawn", author);
     expect(await h.queued()).toEqual([]);
-    // Both are read: the next round does not read them again.
-    expect(await h.db.select().from(mailScannedEvents)).toHaveLength(2);
+    const [last] = await h.db
+      .select({ id: sql`max(${proposalEvents.id})`.mapWith(Number) })
+      .from(proposalEvents);
+    const [cursor] = await h.db.select().from(mailCursor);
+    expect(cursor?.lastEventId).toBe(last?.id);
+    expect(await h.db.select().from(mailScannedEvents)).toEqual([]);
   });
 
   test("no address from sign-in, no mail", async () => {
@@ -642,11 +657,7 @@ describe("reading the timeline", () => {
     const first = await h.proposal(author);
     const second = await h.proposal(author);
     // A transaction takes its id first and commits after a later one: the later one is read.
-    const [reserved] = await h.db
-      .select({ id: sql`nextval(pg_get_serial_sequence('proposal_events', 'id'))`.mapWith(Number) })
-      .from(proposals)
-      .where(eq(proposals.number, first));
-    const id = reserved?.id ?? 0;
+    const id = await reserveEventId(h.db, first);
     await h.event(second, "merged", expert, { commit: COMMIT });
     expect(await h.queued()).toEqual([{ userId: author, kind: "merged" }]);
     await h.db.execute(
@@ -681,24 +692,51 @@ describe("reading the timeline", () => {
     expect(await h.queued()).toEqual([{ userId: author, kind: "merged" }]);
   });
 
-  test("the cursor moves past events beyond the drop limit, and their read rows go", async () => {
+  test("a backdated repair stays behind a reserved id until its writer commits", async () => {
     const h = await harness();
     const author = await h.person({ role: "keyuser", department: "vertrieb" });
     const expert = await h.person({ role: "expert" });
     const number = await h.proposal(author);
-    await h.event(number, "merged", expert, { commit: COMMIT });
-    await h.event(number, "declined", expert, { reason: "" });
-    await h.mail.tick();
-    expect(await h.db.select().from(mailScannedEvents)).toHaveLength(2);
-    h.advance(MAIL_DROP_AFTER_MS + MINUTE);
-    await h.event(number, "refreshed", expert, { commit: COMMIT, targetHead: COMMIT });
-    await h.mail.tick();
+    const gap = await reserveEventId(h.db, number);
+    const repair = await insertEvent(h.db, {
+      number,
+      type: "merged",
+      actor: expert,
+      data: { commit: COMMIT },
+      at: new Date(h.now() - MAIL_DROP_AFTER_MS - MINUTE),
+    });
+    expect(repair).toBe(gap + 1);
+    expect(await h.queued()).toEqual([]);
     const [cursor] = await h.db.select().from(mailCursor);
-    const ids = (await h.db.select({ id: mailScannedEvents.eventId }).from(mailScannedEvents)).map(
-      (row) => row.id,
+    expect(cursor?.lastEventId).toBeLessThan(gap);
+    await h.db.execute(
+      sql`insert into proposal_events (id, number, type, actor, data, at) overriding system value
+          values (${gap}, ${number}, 'declined', ${expert}, '{}'::json, ${new Date(h.now())})`,
     );
-    expect(ids).toHaveLength(1);
-    expect(cursor?.lastEventId).toBe((ids[0] ?? 0) - 1);
+    expect(await h.queued()).toEqual([{ userId: author, kind: "declined" }]);
+    expect(await h.mail.scan()).toBe(0);
+    expect(await h.db.select().from(mailScannedEvents)).toEqual([]);
+  });
+
+  test("an unused id is passed only after the following event has been read for the drop window", async () => {
+    const h = await harness();
+    const author = await h.person({ role: "keyuser", department: "vertrieb" });
+    const number = await h.proposal(author);
+    const gap = await reserveEventId(h.db, number);
+    await h.event(number, "withdrawn", author);
+    await h.mail.scan();
+    const [seen] = await h.db.select().from(mailScannedEvents);
+    expect(seen).toEqual({ eventId: gap + 1, readAt: new Date(h.now()) });
+
+    h.advance(MAIL_DROP_AFTER_MS);
+    await h.mail.scan();
+    const [waiting] = await h.db.select().from(mailCursor);
+    expect(waiting?.lastEventId).toBe(gap - 1);
+    h.advance(1);
+    await h.mail.scan();
+    const [finished] = await h.db.select().from(mailCursor);
+    expect(finished?.lastEventId).toBe(gap + 1);
+    expect(await h.db.select().from(mailScannedEvents)).toEqual([]);
   });
 });
 

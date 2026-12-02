@@ -76,5 +76,7 @@ test("the cursor of an upgraded install still marks what was read", async () => 
     .select({ proposal: mailOutbox.proposal, userId: mailOutbox.userId })
     .from(mailOutbox);
   expect(queued).toEqual([{ proposal: 2, userId: expert }]);
-  expect(await db.select().from(mailScannedEvents)).toEqual([{ eventId: events[1] }]);
+  expect(await db.select().from(mailScannedEvents)).toEqual([]);
+  const [cursor] = await db.select().from(mailCursor);
+  expect(cursor?.lastEventId).toBe(events[1]);
 });

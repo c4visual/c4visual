@@ -60,7 +60,7 @@ tool's answer against the route's, both modes; the contract in
   value, a condition, a default flow, documentation, extensions): `nonDiXml` digests each file
   without its `BPMNDiagram` (linear, hand-written scanner). Elements and attributes count by
   namespace URI and local name (a prefix does not, a URI does), and so do QName values
-  (`xsi:type`, BPMN's QName attributes such as `structureRef`, any `prefix:local` value with a
+  (`xsi:type`, BPMN's QName attributes such as `structureRef`, schema-defined QName values with a
   declared prefix); attribute values count as written after XML's own normalization (line
   breaks, a tab or line break in an attribute value), and an element's text as one string, its
   text and CDATA sections joined in order, so whitespace inside a condition and the order of its

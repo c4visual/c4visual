@@ -64,3 +64,52 @@ test("the drawing, formatting, attribute order and prefixes (also in QName value
     .replace('structureRef="xsd:string"', 'structureRef="xs:string"');
   expect(await compare(xml(), after)).toEqual([]);
 });
+
+test("moving an inline element across documentation text changes its meaning", async () => {
+  const withText = (body: string) =>
+    xml().replace(
+      "<bpmn:extensionElements>",
+      `<bpmn:documentation>${body}</bpmn:documentation><bpmn:extensionElements>`,
+    );
+  expect(await compare(withText("ab<ext:em/>cd"), withText("a<ext:em/>bcd"))).toEqual(UNAVAILABLE);
+  expect(
+    await compare(withText("ab<ext:em/>cd"), withText("a<![CDATA[b]]><ext:em/>c<!-- note -->d")),
+  ).toEqual([]);
+  expect(await compare(withText(" "), withText(""))).toEqual(UNAVAILABLE);
+  expect(await compare(withText(" "), withText("<![CDATA[ ]]>"))).toEqual([]);
+});
+
+test("names and extension strings keep their literal prefixes", async () => {
+  const before = xml()
+    .replace(
+      "targetNamespace=",
+      'xmlns:ops="urn:labels" xmlns:service="urn:labels" targetNamespace=',
+    )
+    .replace("<bpmn:process", '<bpmn:resource id="Worker" name="ops:level1"/><bpmn:process')
+    .replace('level="1"', 'messageRef="ops:level2"');
+  expect(await compare(before, before.replace("ops:level1", "service:level1"))).toEqual(
+    UNAVAILABLE,
+  );
+  expect(await compare(before, before.replace("ops:level2", "service:level2"))).toEqual(
+    UNAVAILABLE,
+  );
+  expect(
+    await compare(before, before.replace('xmlns:ops="urn:labels"', 'xmlns:ops="urn:other"')),
+  ).toEqual([]);
+});
+
+test("a resourceRef element names a resource by its namespace and local name", async () => {
+  const before = xml()
+    .replace("targetNamespace=", 'xmlns:res="urn:staff" targetNamespace=')
+    .replace(
+      "</bpmn:task>",
+      '<bpmn:performer id="Responsible"><bpmn:resourceRef>res:Worker</bpmn:resourceRef></bpmn:performer></bpmn:task>',
+    );
+  expect(await compare(before, before.replace("urn:staff", "urn:staff-v2"))).toEqual(UNAVAILABLE);
+  expect(
+    await compare(
+      before,
+      before.replace("xmlns:res=", "xmlns:team=").replace("res:Worker", " team:Worker "),
+    ),
+  ).toEqual([]);
+});
