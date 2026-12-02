@@ -34,8 +34,10 @@ the drawn order top to bottom.
   keeps its customer join's column for a customer breakdown), else the column storing the field). Only joins from the
   tables that store the KPI's data. Then the DWH tables these
   load from (bounded).
-- **Quelltabellen:** the source tables the drawn DWH tables load from (`deriveLoadTable`), in the
-  DWH order, by physical name.
+- **Quelltabellen:** direct sources first, then the source tables the drawn DWH tables load from
+  (`deriveLoadTable`), in DWH order by physical name. A field without a DWH column reads its
+  source columns. A record count without a DWH table reads its source tables. Formula operands
+  follow the same rules.
 - **Berichte:** the focus report, or the reports whose `measures` list the focus KPI.
 - **Lines:** `loadedInto` (from → into) labelled Expert „erp_bi · nächtlich“, others „nächtlich
   geladen“ (`views.lineage.load.scheduled`), „ohne Schnittstelle“ with `severity: "warning"` when
@@ -68,7 +70,8 @@ and enter the next lane's left side; a load's label sits on the row of its DWH t
 on the row of their source; a line changes height in a channel of its source (left of the label
 column) or target (right of it), one per card, so lines into or out of one card join. The label box
 goes on the bundle's last line (drawn last, nothing runs over it). A load between two DWH tables
-runs left of the lane's cards, without a label box. The collapsed card is `LINEAGE_COLLAPSED_HEIGHT`
+runs left of the lane's cards, without a label box. Direct source-to-KPI lines use their own
+channels and cross the DWH lane below its cards. The collapsed card is `LINEAGE_COLLAPSED_HEIGHT`
 high: its title wraps to two lines in the SVG export.
 
 ## Export and CLI

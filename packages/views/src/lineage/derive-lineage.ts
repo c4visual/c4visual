@@ -118,7 +118,8 @@ interface ReadColumn {
  *   labelled with the columns the table gives the drawn KPIs.
  * - **Quelltabellen:** the source tables the drawn DWH tables load from, a `loadedInto` line each,
  *   labelled with the interfaces and their rhythm; a load no interface carries is the warning
- *   line „ohne Schnittstelle“ (its finding C4V-SRC-005 stays on the DWH table).
+ *   line „ohne Schnittstelle“ (its finding C4V-SRC-005 stays on the DWH table). A KPI whose value
+ *   has only source storage gets a direct `basisFor` line from its source table.
  * - **Berichte:** for a report itself; for a KPI the reports that show it. A `shownIn` line from
  *   each drawn KPI (and the collapsed card) to its reports.
  *
@@ -162,7 +163,7 @@ class Lineage {
   private readonly order = new Map<LineageStage, string[]>(
     LINEAGE_STAGES.map((stage) => [stage, []]),
   );
-  /** Per DWH table, per KPI it feeds: the columns read, in reading order. */
+  /** Per table, per KPI it feeds: the columns read, in reading order. */
   private readonly feeds = new Map<SchemaKey, Map<MeasureKey, ReadColumn[]>>();
   /** The loads drawn: `loadedInto` lines whose load no interface carries (whole or part). */
   private readonly uncovered = new Set<string>();
@@ -397,7 +398,7 @@ class Lineage {
   /** The tables a traced KPI reads, in reading order: its value, its time, its breakdowns. */
   private readTables(key: MeasureKey): void {
     for (const read of this.valueColumns(key, new Set(), 0))
-      this.feed(read.table, key, read.column);
+      this.feed(read.table, key, read.column, read.stage);
     const measure = this.model.elements[key];
     const semantic = this.measures.get(key);
     if (
@@ -406,9 +407,10 @@ class Lineage {
       measure.formula !== undefined
     )
       return;
-    const factTables = new Set<SchemaKey>(
-      this.originOf(key)?.dwhTables.map((entry) => entry.table) ?? [],
-    );
+    const origin = this.originOf(key);
+    if (origin === undefined || (origin.field !== undefined && origin.dwhColumns.length === 0))
+      return;
+    const factTables = new Set(origin.dwhTables.map((entry) => entry.table));
     if (factTables.size === 0) return;
     if (measure.time !== undefined) {
       for (const { table: join } of this.joins(semantic.fact, measure.time, factTables)) {
@@ -456,14 +458,14 @@ class Lineage {
   }
 
   /**
-   * The DWH columns a KPI's number is summed from: its `from` field's, a formula's operands'
-   * (followed down, bounded), each with its table.
+   * Where the KPI's value comes from. Follow formula operands to their leaves and prefer DWH
+   * storage when it exists for that value. A record count reads a whole table.
    */
   private valueColumns(
     key: MeasureKey,
     seen: Set<MeasureKey>,
     depth: number,
-  ): { table: SchemaKey; column: ReadColumn }[] {
+  ): { table: SchemaKey; column: ReadColumn; stage: "source" | "dwh" }[] {
     if (seen.has(key) || depth > MAX_FORMULA_DEPTH) return [];
     seen.add(key);
     const semantic = this.measures.get(key);
@@ -472,13 +474,19 @@ class Lineage {
       return semantic.operands.flatMap((operand) => this.valueColumns(operand, seen, depth + 1));
     const origin = this.originOf(key);
     if (origin === undefined) return [];
-    if (origin.dwhColumns.length > 0)
-      return origin.dwhColumns.map((entry) => ({
+    if (origin.field !== undefined) {
+      const stage = origin.dwhColumns.length > 0 ? "dwh" : "source";
+      const columns = stage === "dwh" ? origin.dwhColumns : origin.sourceColumns;
+      return columns.map((entry) => ({
+        stage,
         table: entry.table,
         column: this.readColumn(entry.column, origin.field),
       }));
-    // A record count reads its data's DWH tables, no column.
-    return origin.dwhTables.map((entry) => ({
+    }
+    const stage = origin.dwhTables.length > 0 ? "dwh" : "source";
+    const tables = stage === "dwh" ? origin.dwhTables : origin.sourceTables;
+    return tables.map((entry) => ({
+      stage,
       table: entry.table,
       column: { column: entry.table, physical: "", business: "" },
     }));
@@ -527,8 +535,13 @@ class Lineage {
     };
   }
 
-  private feed(table: SchemaKey, measure: MeasureKey, column: ReadColumn): void {
-    if (!this.addTable(table, "dwh")) return;
+  private feed(
+    table: SchemaKey,
+    measure: MeasureKey,
+    column: ReadColumn,
+    stage: "source" | "dwh" = "dwh",
+  ): void {
+    if (!this.addTable(table, stage)) return;
     const byMeasure = this.feeds.get(table) ?? new Map<MeasureKey, ReadColumn[]>();
     const columns = byMeasure.get(measure) ?? [];
     if (!columns.some((entry) => entry.column === column.column)) columns.push(column);
