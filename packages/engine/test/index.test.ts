@@ -20,6 +20,7 @@ test("the package exports exactly the documented runtime API", () => {
     "planHashOf",
     "planProcessDiagram",
     "planProcessDraft",
+    "plannedDeclarations",
     "scaffoldFiles",
     "starterWorkspace",
     "summarizeOperation",

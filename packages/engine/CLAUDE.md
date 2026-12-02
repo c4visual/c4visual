@@ -85,6 +85,7 @@ src/
 - [Rules](notes/rules.md): the package's original rules section, in full.
 - [Public API](notes/public-api.md): read before changing any export: `compile`, `CompileResult`,
   `createCompiler`/`Compiler`/`CompilerChange`, `applyOperations`/`ApplyOptions`/`ApplyResult`,
+  `plannedDeclarations`,
   `planHashOf`, `summarizeOperation`, `classifyFile`, `checkDslVersion`, `starterWorkspace`,
   `closestAllowedValue`.
 - [Structured process drafts](notes/structured-process-drafts.md): read before changing

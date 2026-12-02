@@ -69,10 +69,14 @@ here.
   `applyOperations`, which accepts them together or not at all. `operationAllowed` checks each in
   order, a later one may target what an earlier one declares, and a refusal names
   `operations.<n>` (the host outcome's `index`, read only for this tool). The declared key is the
-  `id`'s, or without one the planner's `suggestId(name)` over the ids the whole draft's keys and
-  the call's earlier declarations take (`declaredKey`); a derived key that already exists is never
-  declared, so an approximation only refuses a later reference, it never opens another element
-  (the description's example, an `addRole` without `id`, is tested). A host may refuse with
+  `id`'s (`declaredKey`); an operation that declares without an `id` (`addRole`, `addProcess`,
+  `addLocalSystem`, `addLocalInterface`, `addMeasure`, `addReport`) declares what its planner
+  allocates. The tool never predicts that id: when the check refuses an operation after such a
+  one, it asks the engine's `plannedDeclarations` (the planners `applyOperations` runs, on the
+  snapshot's files) for the keys the operations before it add and checks again; a planner refusal
+  there is the answer (`planner_refused` at its index, nothing applied). Tests:
+  `test/interview-batch-declarations.test.ts` (one case per id-less planner, `role:d.sales` beside
+  an unused catalog system `sales`). A host may refuse with
   its own fixed words (`{ refused: { field, reason } }`, mapped to `planner_refused`): a drawn
   diagram, a role still referred to, an unknown open point. `note_open_point {statement, reason?}`
   (default `clarification`) and `resolve_open_point {statement}` call the host's `noteOpenPoint`
