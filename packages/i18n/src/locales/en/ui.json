@@ -5402,6 +5402,7 @@
           "not_department_owned": "{{element}} is not a local element of a department and cannot be mapped.",
           "not_found": "{{element}} no longer exists on {{ref}}. Reload the page and choose again.",
           "part_references": "Cannot map: {{part}} is a part of {{element}} and is still used in {{file}}. The local declaration goes with its parts; change these references first.",
+          "shadowed_field": "Cannot map: a reference to the field {{element}} would afterwards reach another field of the same name, or none.",
           "shadowed_reference": "Cannot map: at one reference another element with the same name hides {{element}}; the new reference would hit the wrong element.",
           "wrong_kind": "Cannot map: {{element}} is no catalog element of the same kind. A local element maps only onto a catalog element of its kind."
         },
@@ -5463,6 +5464,7 @@
           "hint": "Available. If the id is taken, the dialog suggests another one.",
           "invalid": "Letters, digits and _ only, not starting with a digit.",
           "label": "Id in the catalog",
+          "reserved": "{{id}} is a reserved word of the language and not a valid id.",
           "suggested": "Available. {{taken}} is already taken in the catalog.",
           "taken": "Taken. {{suggestion}} would be available."
         },

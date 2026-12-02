@@ -5402,6 +5402,7 @@
           "not_department_owned": "{{element}} ist kein lokales Element einer Abteilung und lässt sich nicht zuordnen.",
           "not_found": "{{element}} gibt es auf {{ref}} nicht mehr. Die Seite neu laden und erneut wählen.",
           "part_references": "Zuordnen nicht möglich: {{part}} ist ein Teil von {{element}} und wird in {{file}} noch verwendet. Die lokale Deklaration entfällt mit ihren Teilen; erst diese Verweise ändern.",
+          "shadowed_field": "Zuordnen nicht möglich: Ein Verweis auf das Feld {{element}} träfe danach ein anderes gleichnamiges Feld oder keines mehr.",
           "shadowed_reference": "Zuordnen nicht möglich: An einem Verweis verdeckt ein anderes gleichnamiges Element {{element}}; der neue Verweis träfe das falsche Element.",
           "wrong_kind": "Zuordnen nicht möglich: {{element}} ist kein Katalog-Element derselben Art. Ein lokales Element lässt sich nur einem Element derselben Art aus dem Katalog zuordnen."
         },
@@ -5463,6 +5464,7 @@
           "hint": "Frei. Ist die ID vergeben, schlägt der Dialog eine andere vor.",
           "invalid": "Nur Buchstaben, Ziffern und _, nicht mit einer Ziffer am Anfang.",
           "label": "ID im Katalog",
+          "reserved": "{{id}} ist ein reserviertes Wort der Sprache und keine gültige ID.",
           "suggested": "Frei. {{taken}} ist im Katalog schon vergeben.",
           "taken": "Vergeben. Frei wäre {{suggestion}}."
         },

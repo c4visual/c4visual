@@ -12,7 +12,7 @@
  * while the change would add an error.
  */
 import type { EditPreview } from "@c4visual/api-contract";
-import { type CompanyModel, type ElementKey, parseElementKey } from "@c4visual/model";
+import type { CompanyModel, ElementKey } from "@c4visual/model";
 import { useId, useMemo, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
@@ -38,6 +38,7 @@ import {
   hasOwner,
   initialPromoteForm,
   isCatalogFile,
+  localIdOf,
   type PromoteForm,
   type PromoteIdState,
   promotedKey,
@@ -86,6 +87,8 @@ export function PromoteDialog(props: {
   readonly currentRef: string;
   readonly target: PromoteTarget;
   readonly onClose: () => void;
+  /** Where the focus goes once the dialog has closed (its opener may have left the page). */
+  readonly onCloseAutoFocus?: (event: Event) => void;
 }) {
   const { t } = useTranslation();
   const { locale } = useLocale();
@@ -117,7 +120,7 @@ export function PromoteDialog(props: {
     () => ({ role: session?.role ?? null, technical: true }),
     [session?.role],
   );
-  const { state, retry } = useEditPreview({
+  const { state, retry: retryPreview } = useEditPreview({
     ref: currentRef,
     operations: sendable ? batch.operations : [],
     context,
@@ -161,11 +164,16 @@ export function PromoteDialog(props: {
         : { kind, operations, preview: planned, title: shownTitle, suggested: suggestedTitle },
     );
   };
+  // "Erneut versuchen": a failed commit or proposal is sent again, a failed preview fetched again.
+  const retry = () => (submit.problem === undefined ? retryPreview() : send(sending));
   const department = element.provenance.department;
 
   return (
     <Dialog open onOpenChange={(open) => !open && close()}>
-      <DialogContent className="flex max-h-[calc(100vh-108px)] w-[680px] flex-col">
+      <DialogContent
+        onCloseAutoFocus={props.onCloseAutoFocus}
+        className="flex max-h-[calc(100vh-108px)] w-[680px] flex-col"
+      >
         <div className="border-border border-b px-[18px] py-3.5">
           <DialogTitle>{t("proposals.local.action.promote")}</DialogTitle>
           <DialogDescription className="mt-1 text-text-2">
@@ -264,7 +272,7 @@ export function PromoteDialog(props: {
                     id={`${id}-id-hint`}
                     className={cn("text-xs", idError ? "text-error-text" : "text-text-muted")}
                   >
-                    <IdHint state={idState} localKey={element.key} id={form.id} />
+                    <IdHint state={idState} model={model} localKey={element.key} id={form.id} />
                   </span>
                 </div>
               </div>
@@ -394,24 +402,34 @@ export function Gate(props: {
   );
 }
 
-/** The id field's 12px line: free, the suggestion for a taken local id, or the refusal. */
+/**
+ * The id field's 12px line: free (with "<own> ist im Katalog schon vergeben." when the local's
+ * own id is taken there), the suggestion for a taken id, or the refusal (no identifier, a
+ * reserved word).
+ */
 function IdHint(props: {
   readonly state: PromoteIdState;
+  readonly model: CompanyModel;
   readonly localKey: ElementKey;
   readonly id: string;
 }) {
   const { t } = useTranslation();
   const { state } = props;
   if (state.status === "invalid") return <>{t("proposals.local.promote.id.invalid")}</>;
+  if (state.status === "reserved") {
+    return <>{t("proposals.local.promote.id.reserved", { id: props.id })}</>;
+  }
   if (state.status === "taken") {
     return <>{t("proposals.local.promote.id.taken", { suggestion: state.suggestion })}</>;
   }
-  const own = parseElementKey(props.localKey)?.segments.at(-1);
+  const own = localIdOf(props.localKey);
+  const ownTaken =
+    own !== props.id && promoteIdState(props.model, props.localKey, own).status === "taken";
   return (
     <>
-      {own === undefined || own === props.id
-        ? t("proposals.local.promote.id.hint")
-        : t("proposals.local.promote.id.suggested", { taken: own })}
+      {ownTaken
+        ? t("proposals.local.promote.id.suggested", { taken: own })
+        : t("proposals.local.promote.id.hint")}
     </>
   );
 }

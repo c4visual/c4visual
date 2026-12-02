@@ -22,6 +22,12 @@ import { findElement } from "../views/names";
 /** The code of a local element that looks like a catalog element (spec §12). */
 export const SIMILAR_CODE = "C4V-LOC-002";
 
+/**
+ * The tab's heading "Lokale Elemente" (focusable with `tabIndex={-1}`): where the focus goes when
+ * a promote or map dialog closes after its element (and the button that opened it) left the list.
+ */
+export const LOCAL_HEADING = "[data-local-heading]";
+
 /** The kinds a department may declare `local` (spec §12), as the rules list them. */
 export type LocalElementKind = "system" | "interface" | "masterData" | "transactionData";
 
@@ -42,7 +48,8 @@ export interface LocalReviewItem {
   readonly users: readonly LocalUser[];
   /**
    * Every other element whose fields refer to it or one of its parts (roles, interfaces,
-   * processes, …), sorted by key. Its own parts are not counted.
+   * processes, …), sorted by key. Its own parts (its fields too, `ownerOf`) are not counted; a
+   * field of another object that refers to it is.
    */
   readonly references: readonly ModelElement[];
   /** The catalog element C4V-LOC-002 names as similar. */
@@ -73,8 +80,17 @@ function isLocalElement(element: ModelElement | undefined): element is LocalElem
 }
 
 /** The key itself or a part of it (`element:einkauf.tool` → `element:einkauf.tool.modul`). */
-function within(key: string, of: string): boolean {
+export function within(key: string, of: string): boolean {
   return key === of || key.startsWith(`${of}.`);
+}
+
+/**
+ * The key an element belongs to: a field's object (`field:einkauf.liste.nr` → its `parent`
+ * `data:einkauf.liste`; spec §14 step 7 counts fields among the parts), else its own key. A field
+ * lives in its own namespace, so the key text alone never shows that it is a part.
+ */
+export function ownerOf(element: ModelElement): string {
+  return element.kind === "field" ? element.parent : element.key;
 }
 
 /** Every string inside an element's fields, except its own key and its provenance. */
@@ -151,7 +167,7 @@ export function localReviewQueue(
   for (const { element } of locals) {
     const key = element.key;
     const references = elements.filter((other) => {
-      if (within(other.key, key)) return false;
+      if (within(ownerOf(other), key)) return false;
       for (const value of strings.get(other.key) ?? []) if (within(value, key)) return true;
       return false;
     });
