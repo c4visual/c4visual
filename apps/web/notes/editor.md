@@ -94,8 +94,10 @@ the DSL path), as the designs' breadcrumb does.
     compile or the working copy's compile failed) a neutral note says so and the server decides.
   - **Commit** (`saveRequest`): `commitChanges` with `expectedParent` = the loaded commit,
     `fileChanges`, origin `editor`, `renamedKeys` when any, the trimmed message when any. On 201
-    the store becomes `committedStore` (the saved files are the loaded ones at the new commit, no
-    moves or renamed keys; later edits stay unsaved), the dialog closes, a polite status says
+    the store becomes `committedStore` (the saved files are the loaded ones at the new commit;
+    later edits stay unsaved, and so do the moves and renamed keys recorded after the submit,
+    against the new commit: a later move from the file's saved path, a later rename of a saved
+    key from its new key, a move or rename back as one from the saved path or key), the dialog closes, a polite status says
     "Gespeichert: … steht jetzt auf …", and `refQueryKey(ref)` and `refsQuery` are invalidated.
     On a proposal ref (`proposalCommitRequest`): `commitToProposal` with `expectedHead` = the
     loaded head, `fileChanges`, origin `editor`, `renamedKeys` when any, the message when any; on

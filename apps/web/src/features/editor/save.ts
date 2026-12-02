@@ -287,15 +287,65 @@ export function findingsDelta(
 }
 
 /**
- * The working copy after its save became `commit`: the saved files are the loaded ones now, and
- * the store keeps no moves or renamed keys. Edits made after the save started stay unsaved.
+ * The working copy after its save became `commit`: the saved files are the loaded ones now. Edits
+ * made after the save started stay unsaved, and so do the moves and renamed keys recorded after it
+ * (`laterMoves`, `laterRenamedKeys`); what the save sent is in the commit.
  */
 export function committedStore(
   current: WorkingCopyStore,
   saved: WorkingCopyStore,
   commit: string,
 ): WorkingCopyStore {
-  return { ...current, base: commit, baseFiles: saved.files, moves: {}, renamedKeys: {} };
+  return {
+    ...current,
+    base: commit,
+    baseFiles: saved.files,
+    moves: laterMoves(current, saved),
+    renamedKeys: laterRenamedKeys(current.renamedKeys, saved.renamedKeys),
+  };
+}
+
+/**
+ * The moves of `current` against the saved files: a file's path in the new commit (where the save
+ * moved it, else its loaded path) → its path now. A file moved back after the submit moves from
+ * the saved path to the loaded one. Only moves that still fit: the new commit has the source, the
+ * working copy has the target and no longer the source. A new file the save added and that moved
+ * after it has no record (as any new file); the gate pairs it by content (`movedPathsOf`).
+ */
+function laterMoves(current: WorkingCopyStore, saved: WorkingCopyStore): MovedPaths {
+  const moves = new Map<string, string>();
+  for (const [origin, to] of Object.entries(current.moves)) {
+    moves.set(saved.moves[origin] ?? origin, to);
+  }
+  for (const [origin, at] of Object.entries(saved.moves)) {
+    if (!Object.hasOwn(current.moves, origin) && current.files.has(origin)) moves.set(at, origin);
+  }
+  const kept = [...moves]
+    .filter(
+      ([from, to]) =>
+        from !== to && saved.files.has(from) && !current.files.has(from) && current.files.has(to),
+    )
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  return Object.fromEntries(kept);
+}
+
+/**
+ * The renamed keys of `current` against the saved ones: a rename the save sent is in the commit, a
+ * later rename of its new key is a rename from that key (`a → b` saved, `a → c` now: `b → c`), a
+ * rename back is one from the saved key to the loaded one, and other renames stay as they are.
+ */
+function laterRenamedKeys(current: RenamedKeys, saved: RenamedKeys): RenamedKeys {
+  const later = new Map<string, string>();
+  const savedTo = new Map<string, string>(Object.entries(saved));
+  for (const [from, to] of Object.entries(current)) {
+    const at = savedTo.get(from) ?? from;
+    if (at !== to) later.set(at, to);
+  }
+  for (const [from, at] of savedTo) {
+    if (!Object.hasOwn(current, from) && !later.has(at)) later.set(at, from);
+  }
+  const sorted = [...later].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  return Object.fromEntries(sorted) as RenamedKeys;
 }
 
 /**

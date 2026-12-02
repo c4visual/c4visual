@@ -488,6 +488,55 @@ describe("committedStore", () => {
     });
     expect(saveRequest(kept, "").expectedParent).toBe(NEXT);
   });
+
+  test("renames recorded after the submit stay, chained onto the saved ones", () => {
+    const keys = (entries: Record<string, string>) => entries as Record<ElementKey, ElementKey>;
+    const saved = recordRenamedKeys(loaded(), keys({ "element:erp": "element:sap" }));
+    // After the submit: the saved rename goes on (sap → s4), and another key is renamed.
+    const later = recordRenamedKeys(
+      saved,
+      keys({ "element:sap": "element:s4", "actor:kunde": "actor:client" }),
+    );
+    expect(committedStore(later, saved, NEXT).renamedKeys).toEqual({
+      "actor:kunde": "actor:client",
+      "element:sap": "element:s4",
+    });
+    // Renamed back after the submit: the new commit's key goes back to the old one.
+    const back = recordRenamedKeys(saved, keys({ "element:sap": "element:erp" }));
+    expect(committedStore(back, saved, NEXT).renamedKeys).toEqual({
+      "element:sap": "element:erp",
+    });
+    // Nothing after the submit: nothing to record.
+    expect(committedStore(saved, saved, NEXT).renamedKeys).toEqual({});
+  });
+
+  test("moves made after the submit stay, from the file's path in the new commit", () => {
+    const move = (store: WorkingCopyStore, from: string, to: string) => {
+      const edit = moveFile(store, from, to);
+      if (!edit.ok) throw new Error(edit.problem);
+      return edit.store;
+    };
+    const saved = move(loaded(), "catalog/actors.c4v", "catalog/people.c4v");
+    // After the submit: the moved file moves on, another file moves.
+    const later = move(
+      move(saved, "catalog/people.c4v", "catalog/persons.c4v"),
+      "catalog/systems.c4v",
+      "catalog/it.c4v",
+    );
+    const after = committedStore(later, saved, NEXT);
+    expect(after.moves).toEqual({
+      "catalog/people.c4v": "catalog/persons.c4v",
+      "catalog/systems.c4v": "catalog/it.c4v",
+    });
+    expect(saveRequest(after, "").movedPaths).toEqual(after.moves);
+    // Moved back after the submit: from the new commit's path back to the old one.
+    const back = move(saved, "catalog/people.c4v", "catalog/actors.c4v");
+    expect(committedStore(back, saved, NEXT).moves).toEqual({
+      "catalog/people.c4v": "catalog/actors.c4v",
+    });
+    // Nothing after the submit: no moves.
+    expect(committedStore(saved, saved, NEXT).moves).toEqual({});
+  });
 });
 
 describe("a save's late answer", () => {
