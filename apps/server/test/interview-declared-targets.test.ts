@@ -36,7 +36,7 @@ test("an id-less declaration renamed or removed later in the draft stays resolve
   expect(base.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
   const department = "org:einkauf" as const;
   const applied = await applyOperations(BASE, OPERATIONS, { interview: { department } });
-  if (!applied.ok) throw new Error(`refused at ${applied.index}: ${applied.failure.code}`);
+  if (!applied.ok) throw new Error(`refused at ${applied.index}: ${applied.failure.reason}`);
   const actual = applied.result.model;
 
   // By name in the final model, the renamed role, the removed system, the renamed process and
@@ -100,7 +100,7 @@ test("a declaration whose prefix the planner refuses falls back to the name", as
     apply: async () => ({
       ok: false,
       index: 0,
-      failure: { code: "not_found", params: {} },
+      failure: { reason: "not_found" as const, params: {} },
     }),
   });
   expect(targets.size).toBe(0);
