@@ -12,13 +12,16 @@ const WHITESPACE = /\s/;
 /**
  * Where `saved` ends when it continues `stream` at `from`, comparing all but whitespace (the
  * server joins a call's text blocks with a line break the stream does not carry, and the live
- * text separates the calls with a blank line); `null` when it does not continue there.
+ * text separates the calls with a blank line); `null` when it does not continue there. A stream
+ * that ends inside `saved` is covered by it: a poll can read a saved reply before the slower
+ * stream has delivered all of it.
  */
 function continues(stream: string, from: number, saved: string): number | null {
   let position = from;
   for (const char of saved) {
     if (WHITESPACE.test(char)) continue;
     while (position < stream.length && WHITESPACE.test(stream[position] ?? "")) position++;
+    if (position >= stream.length) return stream.length;
     if (!stream.startsWith(char, position)) return null;
     position += char.length;
   }
@@ -29,7 +32,8 @@ function continues(stream: string, from: number, saved: string): number | null {
  * The part of the streamed text the saved conversation does not hold yet. The server saves each
  * provider call's text as an assistant entry as soon as the call ends, while the stream carries
  * every call of the turn: the entries after this turn's user entry (after none for the opening,
- * whose conversation was empty) are cut from the front of the stream, in order.
+ * whose conversation was empty) are cut from the front of the stream, in order, also where the
+ * stream has delivered only the start of a saved entry.
  */
 export function unsavedStreamText(
   streamText: string,

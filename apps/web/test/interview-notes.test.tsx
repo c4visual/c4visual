@@ -1066,3 +1066,54 @@ test("the read-back after a turn starts after its end, not with a read already i
   await waitFor(() => expect(field.value).toBe(""));
   expect(logRows().at(-1)).toEqual({ name: "Assistent", chip: null, text: [QUESTION] });
 });
+
+test("live answer, saved entry ahead of the stream: a stream that is only the start of the first saved reply shows nothing again", () => {
+  const transcript = [
+    { id: "turn", role: "user", text: NOTES },
+    { id: "call-0", role: "assistant", text: "Thanks for the details." },
+  ];
+  expect(unsavedStreamText("Thanks", transcript, "turn", false)).toBe("");
+  expect(unsavedStreamText("Thanks for the", transcript, "turn", false)).toBe("");
+  expect(unsavedStreamText("Thanks for the details.", transcript, "turn", false)).toBe("");
+  // A stream that departs from the saved reply is not covered by it.
+  expect(unsavedStreamText("Thank you", transcript, "turn", false)).toBe("Thank you");
+});
+
+test("live answer, saved entry ahead of the stream: a stream that is only the start of the second saved reply shows nothing again", () => {
+  const transcript = [
+    { id: "turn", role: "user", text: NOTES },
+    { id: "call-0", role: "assistant", text: FIRST_CALL },
+    { id: "call-1", role: "assistant", text: "Thanks for the details." },
+  ];
+  expect(
+    unsavedStreamText(
+      `${FIRST_CALL}
+
+Thanks`,
+      transcript,
+      "turn",
+      false,
+    ),
+  ).toBe("");
+  expect(
+    unsavedStreamText(
+      `${FIRST_CALL}
+
+`,
+      transcript,
+      "turn",
+      false,
+    ),
+  ).toBe("");
+  // Only the first call saved: the second call's streamed start stays live.
+  expect(
+    unsavedStreamText(
+      `${FIRST_CALL}
+
+Thanks`,
+      transcript.slice(0, 2),
+      "turn",
+      false,
+    ),
+  ).toBe("Thanks");
+});
