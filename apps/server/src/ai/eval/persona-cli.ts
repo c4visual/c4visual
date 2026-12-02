@@ -104,6 +104,13 @@ export async function executePersonaCli(
   const fixture =
     deps.fixture ?? (await readPersonaFixture(join(REPOSITORY_ROOT, "examples/muster-fertigung")));
   for (const persona of personas) controlledPersonaBase(fixture, persona);
+  // Each persona gives its fixed answers, one participant turn each: a lower turn cap stops every
+  // run of that persona before submission, after its turns were paid, so it is refused here.
+  for (const persona of personas)
+    if (persona.answers.length > options.settings.maxTurns)
+      throw new Error(
+        `--max-turns ${options.settings.maxTurns} is below the ${persona.answers.length} answers of persona ${persona.department.slice(4)}`,
+      );
   const baselinePath = options.baseline;
   const baseline = baselinePath
     ? await (async () => {
