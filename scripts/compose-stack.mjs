@@ -44,7 +44,9 @@ export function composeEnv(env = process.env) {
 /**
  * Runs a command without a shell; resolves with its output, rejects on a non-zero exit (with the
  * last `detailLines` lines of stderr). `inherit` passes stdout and stderr through; `echo` writes
- * stderr through while still collecting it.
+ * stderr through while still collecting it. A child that exits before it has read all of `input`
+ * makes its stdin fail (EPIPE, or EOF on Windows): that is kept, never thrown, and the run rejects
+ * also when the child exits with 0, because the command never saw its whole input.
  */
 export function run(
   command,
@@ -59,6 +61,10 @@ export function run(
     });
     const stdout = [];
     const stderr = [];
+    let stdinError;
+    child.stdin?.on("error", (error) => {
+      stdinError = error;
+    });
     child.stdout?.on("data", (chunk) => stdout.push(chunk));
     child.stderr?.on("data", (chunk) => {
       stderr.push(chunk);
@@ -67,7 +73,11 @@ export function run(
     child.on("error", reject);
     child.on("close", (code, signal) => {
       const result = { code, stdout: Buffer.concat(stdout), stderr: Buffer.concat(stderr) };
-      if (code === 0) resolve(result);
+      // The input counts as read only when stdin took all of it without an error.
+      const unwritten =
+        stdinError !== undefined ||
+        (input !== undefined && child.stdin !== null && !child.stdin.writableFinished);
+      if (code === 0 && !unwritten) resolve(result);
       else {
         const detail = result.stderr
           .toString("utf8")
@@ -75,7 +85,14 @@ export function run(
           .split("\n")
           .slice(-detailLines)
           .join("\n");
-        reject(new Error(`${command} ${args.join(" ")} exited with ${code ?? signal}\n${detail}`));
+        const unread = unwritten
+          ? ` (its input not read: ${stdinError?.code ?? stdinError?.message ?? "not all written"})`
+          : "";
+        reject(
+          new Error(
+            `${command} ${args.join(" ")} exited with ${code ?? signal}${unread}\n${detail}`,
+          ),
+        );
       }
     });
     child.stdin?.end(input);

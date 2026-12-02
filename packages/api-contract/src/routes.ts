@@ -388,8 +388,11 @@ export const ROUTES = {
     errors: ["ref_not_found"],
   },
   // Change proposals (ADR-0023). Every role reads and comments. The reads and the comment routes
-  // are grantAware (ADR-0021): they also admit a grant-only principal (an ADR-0017 invitee) for
-  // its own grant's proposals. Token scopes (ADR-0024): reads `read`; create, append, withdraw
+  // are grantAware (ADR-0021): they also admit a grant-only principal with a grant bound to `rest`
+  // for its own grant's proposals. No grant source binds one to `rest` today: an ADR-0017 invitee's
+  // grants are bound to `interview`, and the invitee reads and comments on its proposal through
+  // the session-only interview routes (`interviewProposal`, `interviewProposalComments`, ...).
+  // The flag stays so a `rest`-bound grant needs no route change. Token scopes (ADR-0024): reads `read`; create, append, withdraw
   // and comments `propose`; decline (like merge and a refresh with resolutions) `commit`.
   /**
    * Proposals, newest number first or `sort=updated`, filtered and paged, with the totals per

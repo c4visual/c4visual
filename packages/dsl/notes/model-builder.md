@@ -39,7 +39,9 @@
   declared and its references resolve), or the parser **skipped a token** to reach it
   (single-token deletion: `fast` of `system 2fast`, the next line's id after a lone `system`; the
   skipped token is no CST leaf, so its parser error starts between the identifier and the node
-  before it, the declaration's keyword). Such a declaration, step, lane, department block
+  before it, the declaration's keyword). The errors are indexed once per file (span ends and
+  cutting span starts as sets, the skipped offsets sorted for a binary search), so a call never
+  scans every error. Such a declaration, step, lane, department block
   (declaration or contribution) or `propertyScale` counts as one without an identifier: the
   builder leaves it out with everything inside it, and the linking checks of a declared id
   (C4V-ID-002, C4V-ID-003, C4V-FILE-001, C4V-FILE-002) skip it. A finding inside such a

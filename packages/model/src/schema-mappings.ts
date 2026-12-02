@@ -146,18 +146,21 @@ export function tableHeldGroups(model: CompanyModel, table: PhysicalTable): Data
 
 /**
  * The org code column of an org dimension table (ADR-0042 §5): in a table that `holds site` or
- * `holds legalEntity`, its single `key` column, which maps nothing (the code is the org element's
- * well-known property `code`, ADR-0009). `undefined` for any other table, for a table with no or
- * several key columns, and when that column has `maps`.
+ * `holds legalEntity`, its single column that is a `key`, not `surrogate` and maps nothing (the
+ * code is the org element's well-known property `code`, ADR-0009). Only such columns count: a
+ * `surrogate`, a column that is no key and a key column with `maps` (a customer key on a mixed
+ * dimension) are never the code and never compete with it. `undefined` for any other table and
+ * for a table with no or several such columns: the join is then not derivable, never guessed.
  */
 export function orgCodeColumn(
   model: CompanyModel,
   table: PhysicalTable,
 ): PhysicalColumn | undefined {
   if (table.holdsOrg.length === 0) return undefined;
-  const keys = tableColumns(model, table).filter((column) => column.keyColumn);
-  const [only] = keys;
-  return keys.length === 1 && only?.maps === undefined ? only : undefined;
+  const codes = tableColumns(model, table).filter(
+    (column) => column.keyColumn && !column.surrogate && column.maps === undefined,
+  );
+  return codes.length === 1 ? codes[0] : undefined;
 }
 
 /**

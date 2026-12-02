@@ -141,6 +141,11 @@ describe("messageParams", () => {
     expect(messageParams(twoLeaders, byName).systems).toBe("CRM, ERP");
     expect(messageParams(cycle, byName).cycle).toBe("Vertrieb → Einkauf → Vertrieb");
     expect(messageParams(cycle, dslPath).cycle).toBe("vertrieb → einkauf → vertrieb");
+    // A path cut at the cap does not end where it starts: it ends with an ellipsis.
+    const cut: Diagnostic = { ...cycle, params: { cycle: ["org:vertrieb", "org:einkauf"] } };
+    expect(messageParams(cut, byName).cycle).toBe("Vertrieb → Einkauf → …");
+    const alone: Diagnostic = { ...cycle, params: { cycle: ["org:vertrieb"] } };
+    expect(messageParams(alone, dslPath).cycle).toBe("vertrieb → …");
   });
 });
 
@@ -168,6 +173,17 @@ describe("renderDiagnostic", () => {
         dslPath,
       ),
     ).toBe("Zirkelbezug in der Abteilungshierarchie (partOf): a → b → a.");
+  });
+
+  test("a cycle cut at the cap ends with an ellipsis, in German and English", () => {
+    const cut = { code: "C4V-KPI-005", params: { cycle: ["measure:a", "measure:b"] } } as const;
+    expect(renderDiagnostic(cut, "en", dslPath)).toBe(
+      "Cycle in the formulas of the KPIs: a → b → …. A KPI cannot be computed from itself.",
+    );
+    expect(renderDiagnostic(cut, "de", dslPath)).toBe(
+      "Zirkelbezug in den Formeln der Kennzahlen: a → b → …. Eine Kennzahl kann nicht aus sich " +
+        "selbst berechnet werden.",
+    );
   });
 
   test("a suggestion appends ui:diagnostics.didYouMean", () => {
@@ -451,6 +467,7 @@ describe("enum params (diagnosticEnumParams)", () => {
         "doctype",
         "invalid",
         "notBpmn",
+        "tooDeep",
       ]);
     }
   });

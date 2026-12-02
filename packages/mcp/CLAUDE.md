@@ -19,8 +19,9 @@ creates or appends to a proposal branch, never writes to `main` or scenarios (in
   compiler entry; the host supplies `compiled`/`compileOverlay` (the server runs them in workers).
 - **Authorization first:** every tool calls `ctx.authorize` exactly once, before it reads
   anything, like the REST API (viewer for reads, keyuser/expert for proposals within their scope).
-  A denied call (anything but `true`, or a throw) answers `forbidden` and calls no other `ctx`
-  method. `comment_on_proposal` asks `comment`, not `propose` (ADR-0023 lets viewers comment).
+  A denied call (anything but `true`) answers `forbidden`; a throwing `authorize` denies too, as
+  `internal_error` with the error sent to `onError` (a host failure, `test/permissions.test.ts`).
+  Either way no other `ctx` method is called. `comment_on_proposal` asks `comment`, not `propose` (ADR-0023 lets viewers comment).
 - **Inputs:** zod raw shapes (the SDK validates and lists them as JSON Schema).
 - **Outputs:** compact JSON with element keys and a `names` map (key → display name); messages and
   kind labels in the `ctx` locale. Keep them small: paginate lists, drop empty lists, `false`

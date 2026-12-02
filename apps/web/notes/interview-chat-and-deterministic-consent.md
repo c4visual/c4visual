@@ -43,6 +43,18 @@ the field and preserves the accepted preview. Correcting one usage preserves the
 of that same target. Unknown delivery freezes the UUID/revision/operations for a same-request
 retry; it cannot silently resend a different correction. Writer loss, an active turn, changed
 revision or replan state disables correction. Named edit actions identify their actual subject.
+Every correction sends only what differs from the selection; with no difference Check and apply
+sends nothing and says so (`interview.chat.correctionUnchanged`, a status note, no field mark). A
+step's correction is the journey's `stepLinkOperations` (system, manual, reads, writes) plus a
+changed `name`, and never a name for a process with a `bpmnFile`: its step names are the
+diagram's labels, which the engine copies into unnamed steps, so the Name field is read-only
+there with `interview.chat.nameFromDiagram`. A step without a diagram needs a name: a cleared one
+is marked on the client. `invalid_edit`, `compile_errors` and `invalid_changes` refusals all go
+through `editProblem` (a `no-changes` one reads as the unchanged note). The server admits a
+correction only in an active interview while the assistant is available (`checkWriter`), so the
+page passes `corrections` (AI available and status `active`): without it the draft shows no Edit
+actions and `interview.chat.correctionsNeedAssistant`, and a 503 `disabled`/`missing_key`
+reads as `interview.participant.unavailable`.
 
 `use-review.ts` prepares the server-owned frozen summary and records human `accepted:true` only
 from the explicit Send action after its checkbox. `confirmation-panel.tsx` renders its actual
@@ -55,7 +67,9 @@ show the explicit unavailable explanation. Do not invent a zero comparison for o
 Human review uses `acquireInterviewReviewWriter` when AI is off or a session is confirmed, and
 keeps its lease heartbeating independently of provider availability. Its prepare/confirm/reopen/
 submit routes do not require a key or available token budget. Another writer invalidates local
-consent and late responses. The server remains authority for every revision/hash/lease check.
+consent and late responses; it also drops a `reconfirmation_required` or `refused` submission,
+so the workspace returns to the conversation instead of showing neither it nor a review. The
+server remains authority for every revision/hash/lease check.
 
 An uncertain submit retains its state and offers GET status for the same interview, never another
 POST/create. `submission-recovery.tsx` provides that same capability after reload without a browser
@@ -76,13 +90,18 @@ left alone. Assistant text, live and saved and in the proposal's transcript, ren
 `assistant-markdown.tsx`: a small Markdown subset to React elements (paragraphs, breaks, bold,
 italic, code, lists, headings as bold text, fenced code), never HTML; `_` emphasises only beside
 non-word characters so DSL ids stay; a link shows its label and its http(s) address as text, no
-anchor (a steered label could hide its target). Participant text stays plain.
+anchor (a steered label could hide its target). Participant text stays plain. The parser is
+linear in the text: a heading's closing hashes are cut with string operations (a closing run
+counts only after a space), and an emphasis marker's search for its closing shares its result with
+the openings before it; `assistant-markdown.test.tsx` holds a 10,000-space heading line.
 
 With `session.canOpen` (notice accepted, nothing sent yet) the participant page sends one opening
 turn (`opening: true`, no text) after „Interview beginnen“; it has no user row and leaves no
 attempt, and a failed one shows `interview.answer.openingFailed`. `session.budget` drives
 „Budget fast aufgebraucht“ (80 %) and, with `blocked`, InterviewStates D/E before sending; a
-`budget_exhausted` stop of an unpublished answer (the server's admission) keeps the text editable.
+`budget_exhausted` stop of an unpublished answer (the server's admission) keeps the text editable;
+a session read after that stop (`sessionReadAt`, the query's `dataUpdatedAt`) whose budget no
+longer blocks ends the stop, so Send is offered again once an administrator raised the limit.
 The draft query is not refetched while a turn runs (revision effect, `draft` marker, window
 focus): reads during the turn's tools meet a moving revision (409); it is read once the turn ends.
 

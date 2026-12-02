@@ -32,8 +32,12 @@ Everything is exported from `src/index.ts`; `test/index.test.ts` pins the runtim
   Shared diagram-ui labels use geometric precision so Linux Chromium's fit-scale glyph hinting
   cannot widen canvas-measured text past its shape; this rendering fix does not change XML/DI.
 - **`parseBpmn(xml) → Promise<BpmnParseResult>`**: `{ ok: true, document, warnings }` or
-  `{ ok: false, error: { reason: "doctype" | "invalid" | "notBpmn", message }, warnings }`; never
-  throws. `invalid`: not well-formed XML (also an empty file or one without a root element);
+  `{ ok: false, error: { reason: "doctype" | "invalid" | "notBpmn" | "tooDeep", message }, warnings }`;
+  never throws. `tooDeep`: an element nested more than 100 levels deep (`MAX_ELEMENT_DEPTH`),
+  found by a linear scan of the tags before parsing (comments, CDATA, processing instructions,
+  declarations and quoted attribute values skipped; an empty element `<x/>` counts as deep as
+  `<x></x>`), so every runtime refuses the same files and
+  no pass over the tree reaches the call stack. `invalid`: not well-formed XML (also an empty file or one without a root element);
   `notBpmn`: well-formed XML whose root is not BPMN 2.0 `definitions` (moddle-xml's `failed to
   parse document as <…>` after a start tag, pinned in `test/parse.test.ts`). Async only because
   bpmn-moddle is (the work is synchronous). `warnings` and `message` are the parser's English
@@ -41,12 +45,13 @@ Everything is exported from `src/index.ts`; `test/index.test.ts` pins the runtim
 - **`BpmnDocument`**: `processes`, `participants`, `lanes`, `flowNodes`, `sequenceFlows`,
   `messageFlows`, each sorted by id, absent values omitted. Flow nodes carry `type` as in bpmn-js (`bpmn:UserTask`),
   `category` (`activity`/`event`/`gateway`/`other`), `task` (counts for coverage), `name`
-  (whitespace collapsed), `process`, `subProcess`, innermost `lane` (sub-process contents inherit
-  the sub-process's lane), `attachedTo` (boundary events), `triggeredByEvent: true` (event
+  (whitespace collapsed), `process`, `subProcess`, innermost `lane` (a sub-process's own lanes
+  list its contents; a node none of them lists inherits the sub-process's lane), `attachedTo` (boundary events), `triggeredByEvent: true` (event
   sub-processes), `link` (link events, `BpmnLink { name, end: "throw" | "catch" }`: the name of
   the first `linkEventDefinition`, else the event's own name; a link event without either has
   none) and `bounds` (first diagram showing it).
-  Lanes have `parent` and their own sorted `flowNodes`; participants have `process` unless they
+  Lanes have `parent` (the enclosing lane of a `childLaneSet`; for a sub-process's top lanes the
+  lane of the sub-process) and their own sorted `flowNodes`; participants have `process` unless they
   are black-box pools. Message flows (`BpmnMessageFlow`: `id`, `name`, `source`, `target`) come
   from every collaboration; each end is a flow node or a participant id as written.
 - **`parseBpmnFiles(files, paths) → Promise<BpmnFiles>`**: parses the given paths of a `FileSet`;
@@ -75,6 +80,22 @@ Everything is exported from `src/index.ts`; `test/index.test.ts` pins the runtim
   message flow inside one process add no edge. No self edges, no edges to unknown ids. Not read:
   the association from a compensation boundary event to its handler, so the handler is a
   fragment (spec §13).
+  **Connectors** keep the graph linear in the file, except for link events with several catching
+  events of one name (not valid BPMN; `linkEdges` pairs every throw with every catch, open in
+  #148): a set that stands for its members is one
+  `successors` key that is no flow node (not in `pools`), id `#<kind>:<process or sub-process
+  id>` with as many `#` as needed so no flow-node id starts with them. Kinds: `all` (every node
+  inside a sub-process: its children and the `all` of each child sub-process; leads to its
+  boundary events, its border's message targets, the event sub-processes around it), `done`
+  (where a sub-process completes; a child sub-process relays through its own), `upTo`/`downFrom`
+  (several event sub-processes in one place: `upTo` i leads to 0..i, `downFrom` i to i..last, so
+  the nodes of event sub-process i reach all others with two edges), `out`/`in` (a pool's
+  border). A last pass replaces every connector with at most one edge in or out by its edges
+  (never more edges than before), so a diagram without many-to-many sets has none. A connector
+  never writes or reads, so paths and reaching definitions are those of the pairwise edges;
+  `test/pairwise-flow.ts` keeps the pairwise construction as the oracle (fixtures, a crafted
+  document, random documents). `flowGraph` has no recursion and stays linear in the nesting
+  depth too (that link-event case aside).
   `unreached`: the nodes no start event at the top level of their process reaches along these
   edges without the message flows (a message flow only adds paths). No DI input, every record in
   id order, so moving shapes never changes it. The engine puts it into `StepSequence.flow`;

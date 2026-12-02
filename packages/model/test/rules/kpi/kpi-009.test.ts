@@ -94,4 +94,16 @@ describe("C4V-KPI-009: a sum or average over a row-level unit, not broken down b
     const none = measure("ohne", { ...CONTROLLING, from: "field:rechnungsposition.nettowert" });
     expect(kpi009.check(model(...DATA, literal, ...others, object, none))).toEqual([]);
   });
+
+  test("a unit field that does not resolve (C4V-REF-001) is not reported", () => {
+    const typo = [
+      field("rechnungsposition.betrag", { type: "amount", unitField: "waehrungg" }),
+      measure("summe", {
+        ...CONTROLLING,
+        from: "field:rechnungsposition.betrag",
+        aggregation: "sum",
+      }),
+    ];
+    expect(kpi009.check(model(...DATA, ...typo))).toEqual([]);
+  });
 });

@@ -12,9 +12,11 @@
  *   and never lineage (ADR-0042 §2).
  * - **Table lineage** along `loadsFrom`, read transitively; nothing else makes a load.
  * - **Column lineage:** a DWH column is loaded from the non-`references` columns that store the
- *   same field in the nearest tables its table loads from, preferring the tables of the system
- *   that leads the field's group, then of the system that creates its records (the origin), then
- *   the tables whose declared `holds` names the field's object or group. Two or more left are ambiguous (C4V-SRC-016).
+ *   same field in the nearest tables its table loads from, preferring the columns with the same
+ *   mapping identity (`canonicalMapping`: the role chain and the field, so two roles ending at one
+ *   field stay apart), then the tables of the system that leads the field's group, then of the
+ *   system that creates its records (the origin), then the tables whose declared `holds` names the
+ *   field's object or group. Two or more left are ambiguous (C4V-SRC-016).
  * - **The KPI origin to the column** ("Woher kommt die Zahl?"): a measure's field → its source
  *   columns → its DWH columns, and the tables that store the measure's data.
  * - **Coverage:** KPIs reaching a source column, facts with a fact table, dimensions with a
@@ -27,7 +29,7 @@
  * at most `MAX_LINEAGE_TABLES` tables or columns.
  */
 
-import { ancestorsOf, fieldPathReach } from "../field-paths";
+import { fieldPathReach, recordOrigin } from "../field-paths";
 import { formulaOperands } from "../formula";
 import {
   compareElementKeys,
@@ -261,7 +263,14 @@ interface TableEntry {
   readonly system?: LandscapeKey;
   readonly role: TableRole;
   /** Its non-`references` columns with a `maps` that resolves, and the field each stores. */
-  readonly stored: readonly { readonly column: PhysicalColumn; readonly field: FieldKey }[];
+  readonly stored: readonly StoredMapping[];
+}
+
+/** A column that stores a field, with its mapping's identity (its canonical path, as text). */
+interface StoredMapping {
+  readonly column: PhysicalColumn;
+  readonly field: FieldKey;
+  readonly identity: string;
 }
 
 function buildIndex(model: CompanyModel): PhysicalIndex {
@@ -309,12 +318,15 @@ function buildIndex(model: CompanyModel): PhysicalIndex {
 
   const entries = new Map<SchemaKey, TableEntry>();
   for (const table of read) {
-    const stored: { column: PhysicalColumn; field: FieldKey }[] = [];
+    const stored: StoredMapping[] = [];
     for (const column of columnsOf.get(table.key) ?? []) {
       if (column.references !== undefined || column.maps === undefined) continue;
       if (fieldPathReach(model, column.maps) === undefined) continue;
-      const end = canonicalMapping(model, column.maps).at(-1);
-      if (end !== undefined && fields.has(end)) stored.push({ column, field: end });
+      const canonical = canonicalMapping(model, column.maps);
+      const end = canonical.at(-1);
+      if (end !== undefined && fields.has(end)) {
+        stored.push({ column, field: end, identity: canonical.join(" ") });
+      }
     }
     const system = tableSystem(model, table);
     entries.set(table.key, {
@@ -433,17 +445,17 @@ function buildIndex(model: CompanyModel): PhysicalIndex {
     const group = groupOf(field);
     return entry.table.holds.some((key) => key === field.parent || key === group);
   };
-  const byTableField = new Map<SchemaKey, Map<FieldKey, PhysicalColumn[]>>();
+  const byTableField = new Map<SchemaKey, Map<FieldKey, StoredMapping[]>>();
   for (const entry of entries.values()) {
-    const map = new Map<FieldKey, PhysicalColumn[]>();
-    for (const { column, field } of entry.stored) push(map, field, column);
+    const map = new Map<FieldKey, StoredMapping[]>();
+    for (const stored of entry.stored) push(map, stored.field, stored);
     byTableField.set(entry.table.key, map);
   }
-  type Candidate = { readonly column: PhysicalColumn; readonly entry: TableEntry };
+  type Candidate = { readonly stored: StoredMapping; readonly entry: TableEntry };
   const sourcesOf = new Map<SchemaKey, { field: FieldKey; sources: SchemaKey[] }>();
   for (const entry of entries.values()) {
     if (entry.role === "source") continue;
-    for (const { column, field: key } of entry.stored) {
+    for (const { column, field: key, identity } of entry.stored) {
       const field = fields.get(key) as DataField;
       let candidates: Candidate[] = [];
       for (const level of levels.get(entry.table.key) ?? []) {
@@ -451,15 +463,17 @@ function buildIndex(model: CompanyModel): PhysicalIndex {
           for (const found of byTableField.get(table)?.get(key) ?? []) {
             // The candidates are bounded too.
             if (candidates.length >= MAX_LINEAGE_TABLES) break;
-            candidates.push({ column: found, entry: entries.get(table) as TableEntry });
+            candidates.push({ stored: found, entry: entries.get(table) as TableEntry });
           }
         }
         if (candidates.length > 0) break;
       }
-      // Leading system (master data), then origin (transaction data), then a holding table.
+      // The same mapping (role chain and field), then the leading system (master data), then
+      // the origin (transaction data), then a holding table.
       const claims = fieldAuthority(field);
       const master = model.elements[field.parent]?.kind === "masterData";
       const preferences: ((c: Candidate) => boolean)[] = [
+        (c) => c.stored.identity === identity,
         (c) => master && c.entry.system !== undefined && claims.has(c.entry.system),
         (c) => !master && c.entry.system !== undefined && claims.has(c.entry.system),
         (c) => holdsData(c.entry, field),
@@ -471,7 +485,7 @@ function buildIndex(model: CompanyModel): PhysicalIndex {
       }
       sourcesOf.set(column.key, {
         field: key,
-        sources: candidates.map((c) => c.column.key).sort(compareElementKeys),
+        sources: candidates.map((c) => c.stored.column.key).sort(compareElementKeys),
       });
     }
   }
@@ -532,15 +546,13 @@ function authorities(
   return result;
 }
 
-/** The system that creates transaction data's records: its origin, else its nearest header's. */
+/**
+ * The system that creates transaction data's records: its origin, else its nearest header's
+ * (`recordOrigin`, resolved once per record).
+ */
 function originSystemsOfObject(model: CompanyModel, object: DataKey): Set<LandscapeKey> {
-  for (const key of ancestorsOf(model, object)) {
-    const element = model.elements[key];
-    if (element?.kind === "transactionData" && element.origin !== undefined) {
-      return new Set([systemOf(model, element.origin)]);
-    }
-  }
-  return new Set();
+  const origin = recordOrigin(model, object);
+  return origin === undefined ? new Set() : new Set([systemOf(model, origin)]);
 }
 
 /**
@@ -698,19 +710,12 @@ function physicalCoverage(
         : origin.data !== undefined && origin.sourceTables.length > 0;
     if (reaches) sourced.add(origin.measure);
   }
-  // A formula reaches a source column when all its operands do: a fixpoint, at most one round
-  // per measure.
-  for (let changed = true; changed; ) {
-    changed = false;
-    for (const measure of measures) {
-      if (measure.formula === undefined || sourced.has(measure.key)) continue;
-      const operands = formulaOperands(measure.formula);
-      if (operands.length > 0 && operands.every((operand) => sourced.has(operand))) {
-        sourced.add(measure.key);
-        changed = true;
-      }
-    }
-  }
+  // A formula reaches a source column when all its operands do.
+  const reached = closeOverFormulas(
+    measures,
+    (measure) => (measure.formula === undefined ? [] : formulaOperands(measure.formula)),
+    sourced,
+  );
   const factTables = new Map<DataKey, SchemaKey[]>();
   const dimensionTables = new Map<DataKey | OrgDimension, SchemaKey[]>();
   for (const lineage of index.tables) {
@@ -730,13 +735,54 @@ function physicalCoverage(
     }
   }
   return {
-    sourced: measures.filter((m) => sourced.has(m.key)).map((m) => m.key),
+    sourced: measures.filter((m) => reached.has(m.key)).map((m) => m.key),
     facts: facts.map((fact) => ({ fact, tables: factTables.get(fact) ?? [] })),
     dimensions: dimensions.map((dimension) => ({
       dimension,
       tables: dimensionTables.get(dimension) ?? [],
     })),
   };
+}
+
+/**
+ * `base` and every formula measure whose operands are all in the result, transitively (the least
+ * such set): how far a property of the measures (a time field, a source column) carries through
+ * formulas. A formula without operands, or with one that names no measure, never joins; nor does a
+ * formula cycle. A worklist over the operands' dependents, each formula's operands read once:
+ * linear in the measures and their operands, whatever the order of a formula chain. Not public
+ * API (`semantic-model.ts` uses it too).
+ */
+export function closeOverFormulas(
+  measures: readonly Measure[],
+  operandsOf: (measure: Measure) => readonly MeasureKey[],
+  base: ReadonlySet<MeasureKey>,
+): Set<MeasureKey> {
+  const result = new Set(base);
+  const waiting = new Map<MeasureKey, number>();
+  const dependents = new Map<MeasureKey, MeasureKey[]>();
+  const ready: MeasureKey[] = [];
+  for (const measure of measures) {
+    if (measure.formula === undefined || result.has(measure.key)) continue;
+    const operands = new Set(operandsOf(measure));
+    if (operands.size === 0) continue;
+    let open = 0;
+    for (const operand of operands) {
+      if (result.has(operand)) continue;
+      open++;
+      push(dependents, operand, measure.key);
+    }
+    if (open === 0) ready.push(measure.key);
+    else waiting.set(measure.key, open);
+  }
+  for (let key = ready.pop(); key !== undefined; key = ready.pop()) {
+    result.add(key);
+    for (const dependent of dependents.get(key) ?? []) {
+      const open = (waiting.get(dependent) ?? 0) - 1;
+      waiting.set(dependent, open);
+      if (open === 0) ready.push(dependent);
+    }
+  }
+  return result;
 }
 
 // ---------------------------------------------------------------------------------------------

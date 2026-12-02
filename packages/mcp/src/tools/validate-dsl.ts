@@ -69,6 +69,10 @@ export const validateDslTool = defineTool({
     if (result === undefined) throw unknownRef(call.ref);
     // A refusal names a deleted path, and validate_dsl deletes nothing: a host error.
     if ("refused" in result) throw new Error("compileOverlay refused an overlay without deletes");
+    // Both compiles resolve the ref on their own: findings of two commits are not compared.
+    if (base.commit !== result.commit) {
+      throw new McpToolError("ref_changed", { key: "refMovedWhileValidating" });
+    }
     const { model, diagnostics, stats } = result.result;
     const delta = diagnosticsDelta(base.result.diagnostics, diagnostics);
     const introduced = new Set(delta.introduced);

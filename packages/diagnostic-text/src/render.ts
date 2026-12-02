@@ -31,6 +31,9 @@ export type RenderableDiagnostic = Pick<Diagnostic, "code" | "params" | "target"
 export const STEP_PARAMS: readonly string[] = ["fromStep", "step", "toStep"];
 
 const KEY_PARAMS: ReadonlySet<string> = new Set(diagnosticKeyParams);
+
+/** What ends a `cycle` path that is cut at the cap (the same in every locale). */
+const CUT = "…";
 const STEPS: ReadonlySet<string> = new Set(STEP_PARAMS);
 
 /** The DSL path of an element key (`element:erp.pps` → `erp.pps`); other text as it is. */
@@ -40,7 +43,9 @@ export function dslPath(key: string): string {
 
 /**
  * The interpolation values of a diagnostic, every param as text: element keys resolved with
- * `resolveKey`, step ids with `resolveStep`, lists joined with `", "` (`cycle` with `" → "`),
+ * `resolveKey`, step ids with `resolveStep`, lists joined with `", "` (`cycle` with `" → "`, and
+ * a final `" → …"` when the path is cut: it does not end with the key it starts with, or holds
+ * one key only, spec §15),
  * numbers and other text as they are. `id` is the identifier as written: C4V-ID-001 passes the
  * duplicate declaration's key, which becomes its DSL path for every reader (`element:erp` →
  * `erp`), never a display name. The hint params (`suggestion`, `manualInterfaces`) are
@@ -65,10 +70,18 @@ export function messageParams(
   };
   const values: Record<string, string> = {};
   for (const [name, value] of Object.entries(params) as [string, DiagnosticParam][]) {
-    values[name] =
-      typeof value === "string" || typeof value === "number"
-        ? text(name, value)
-        : value.map((item) => text(name, item)).join(name === "cycle" ? " → " : ", ");
+    if (typeof value === "string" || typeof value === "number") {
+      values[name] = text(name, value);
+    } else if (name === "cycle") {
+      // A whole cycle has two keys or more and ends where it starts; one cut at the cap does not
+      // (spec §15): "a → b → …".
+      const whole = value.length >= 2 && value.at(-1) === value[0];
+      values[name] = [...value.map((item) => text(name, item)), ...(whole ? [] : [CUT])].join(
+        " → ",
+      );
+    } else {
+      values[name] = value.map((item) => text(name, item)).join(", ");
+    }
   }
   return values;
 }

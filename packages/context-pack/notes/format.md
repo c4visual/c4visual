@@ -29,9 +29,10 @@ own. Lists and flags that are empty or false are left out, like the MCP answers.
 - A physical chunk: `## <kind label>: <fact> · <system>`, its id, then its lines and one `###`
   section per table with an `sql` block or the column pairs ([physical chunks](physical.md)).
 - Every other chunk: `## <kind label>: <display name>`, the key in backticks on its own line, the
-  description as a paragraph (a KPI's as `Definition`), then `- **Label:** value` lines and `###`
-  sections (Datengruppe, Felder, Dimensionen, Geschrieben von, Woher kommt die Zahl?). An implicit
-  group's lines stand at the object level.
+  description as a paragraph (a KPI's as `Definition`; a line that would open a heading, a setext
+  underline, a code fence or an HTML block escaped with a backslash), then `- **Label:** value`
+  lines and `###` sections (Datengruppe, Felder, Dimensionen, Geschrieben von, Woher kommt die
+  Zahl?). An implicit group's lines stand at the object level.
 - A reference reads ``Kundenstamm (`data:kunde`)``, a field path
   ``Rechnungsempfänger → Branche (`field:rechnung.kunde` → `field:kunde.branche`)``, codes in
   backticks; enum values by their `enums` label in the locale. Blank lines collapse to one; every

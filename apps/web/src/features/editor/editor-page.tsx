@@ -171,18 +171,21 @@ export function EditorPage(props: { readonly currentRef: string; readonly search
   const loaded = useLoadedWorkspace(mode, workspace);
   const [store, setStore, upstream] = useWorkingCopyStore(
     currentRef,
+    user,
     loaded.data,
     restoreOf(mode),
     workspace.data,
   );
   // A stale draft whose own commit cannot be loaded: "Verwerfen" removes it, and the ref's
-  // commit opens (there is no working copy to discard).
+  // commit opens (there is no working copy to discard). Its commit, for the panel's message.
   const unloadable =
     mode.kind === "stale" &&
     store === undefined &&
     loaded.error !== null &&
     loaded.error !== undefined &&
-    workspace.error === null;
+    workspace.data !== undefined
+      ? (mode.found.draft.base ?? "")
+      : undefined;
   const keepsDrafts =
     access.writable && mode.kind !== "pending" && (mode.kind !== "none" || mode.available);
   const autosave = useDraftAutosave({ drafts, user, store, enabled: keepsDrafts });
@@ -237,6 +240,16 @@ export function EditorPage(props: { readonly currentRef: string; readonly search
   const [saving, setSaving] = useState<WorkingCopyStore>();
   const [status, setStatus] = useState<string>();
   const ready = savable && store !== undefined && hasFileChanges(store);
+  // The page stays mounted across a ref switch: the save dialog with its working copy, the
+  // comparisons and the last status belong to the ref left (a pending save's answer is matched
+  // to its own ref, `answersStore`).
+  const [shownRef, setShownRef] = useState(currentRef);
+  if (shownRef !== currentRef) {
+    setShownRef(currentRef);
+    setSaving(undefined);
+    setComparing(NO_PATHS);
+    setStatus(undefined);
+  }
 
   // The ref moved under unsaved work: the dialog opens once per new head; "Abbrechen" keeps
   // everything, and "Speichern" opens it again instead of the save dialog.
@@ -358,7 +371,7 @@ export function EditorPage(props: { readonly currentRef: string; readonly search
                 onToggle={fullScreen.toggle}
                 takesFocus={fullScreen.takesFocus}
               />
-              {unloadable ? (
+              {unloadable !== undefined ? (
                 <Button onClick={dropStale}>{t("editor.actions.discard")}</Button>
               ) : (
                 saveActions
@@ -372,7 +385,7 @@ export function EditorPage(props: { readonly currentRef: string; readonly search
           title={t("editor.page.title")}
           subtitle={<Subtitle currentRef={currentRef} access={access} store={store} />}
           actions={
-            unloadable ? (
+            unloadable !== undefined ? (
               <Button onClick={dropStale}>{t("editor.actions.discard")}</Button>
             ) : store !== undefined ? (
               <div className="flex flex-wrap items-center gap-2">
@@ -398,6 +411,9 @@ export function EditorPage(props: { readonly currentRef: string; readonly search
         {proposed !== undefined && proposed.ref === currentRef && (
           <ProposedNote currentRef={currentRef} number={proposed.number} />
         )}
+        {workspace.isRefetchError && (
+          <RefetchNote currentRef={currentRef} onRetry={() => void workspace.refetch()} />
+        )}
       </div>
       <p role="status" className="sr-only">
         {status}
@@ -419,6 +435,7 @@ export function EditorPage(props: { readonly currentRef: string; readonly search
         workingCopy={workingCopy}
         loading={loaded.loading}
         error={loaded.error}
+        unloadable={unloadable}
         allowUnload={leave.allowUnload}
       />
       {target !== undefined && (
@@ -491,7 +508,9 @@ const EMPTY_WORKSPACE: WorkspaceResponse = { commit: null, files: [] };
 /**
  * The files the working copy is made of: the ref's (`head`), or for a stale draft those of its
  * own base commit, so the draft applies to what it changed; the ref's head is then the upstream
- * of the "Stand geändert" dialog. Nothing while the drafts are looked up.
+ * of the "Stand geändert" dialog. Nothing while the drafts are looked up. Only a first load
+ * fails: a refetch that fails keeps the files it had (TanStack keeps `data` beside the `error`),
+ * and the editor with them (`RefetchNote`).
  */
 function useLoadedWorkspace(
   mode: DraftMode,
@@ -499,11 +518,17 @@ function useLoadedWorkspace(
 ): { readonly data?: WorkspaceResponse; readonly loading: boolean; readonly error: unknown } {
   const base = mode.kind === "stale" ? mode.found.draft.base : null;
   const ofBase = useQuery({ ...workspaceQuery(base ?? ""), enabled: base !== null });
-  if (head.error !== null && head.error !== undefined) return { loading: false, error: head.error };
+  const headError = firstLoadError(head);
+  if (headError !== null) return { loading: false, error: headError };
   if (mode.kind === "pending") return { loading: true, error: null };
   if (mode.kind !== "stale") return { data: head.data, loading: head.isPending, error: null };
   if (base === null) return { data: EMPTY_WORKSPACE, loading: false, error: null };
-  return { data: ofBase.data, loading: ofBase.isPending, error: ofBase.error };
+  return { data: ofBase.data, loading: ofBase.isPending, error: firstLoadError(ofBase) };
+}
+
+/** A query's error while it has no data (its first load failed); `null` otherwise. */
+function firstLoadError(query: { readonly data?: unknown; readonly error: unknown }): unknown {
+  return query.data === undefined ? (query.error ?? null) : null;
 }
 
 const NO_PATHS: ReadonlySet<string> = new Set();
@@ -513,9 +538,9 @@ type SetStore = (
 ) => void;
 
 /**
- * The working copy of `ref`: created from the loaded files (`data`) plus the work stashed before
- * a language reload, else the draft's (`restore`, only when the working copy of the ref is first
- * made; `undefined` while the drafts are looked up), and following a newer commit of the ref
+ * The working copy of `ref`: created from the loaded files (`data`) plus the work `user` stashed
+ * before a language reload, else the draft's (`restore`, only when the working copy of the ref is
+ * first made; `undefined` while the drafts are looked up), and following a newer commit of the ref
  * (`head`) only while nothing is unsaved. With unsaved work, a newer commit is `upstream`, for the
  * "Stand geändert" dialog. `data` is `head` except for a stale draft, whose working
  * copy starts on its own commit and has the head as upstream right away. A commit the
@@ -524,6 +549,7 @@ type SetStore = (
  */
 function useWorkingCopyStore(
   ref: string,
+  user: string | undefined,
   data: WorkspaceResponse | undefined,
   restore: StoreChanges | undefined,
   head: WorkspaceResponse | undefined,
@@ -552,7 +578,12 @@ function useWorkingCopyStore(
     if (left.current.has(key)) return;
     void clean;
     const taken =
-      stash.current?.key === key ? stash.current : { key, changes: takeStash(ref, source.commit) };
+      stash.current?.key === key
+        ? stash.current
+        : {
+            key,
+            changes: user === undefined ? NO_CHANGES : takeStash(ref, source.commit, user),
+          };
     stash.current = taken;
     setStore((current) => {
       const first = current === undefined || current.ref !== ref;
@@ -564,7 +595,7 @@ function useWorkingCopyStore(
         : taken.changes;
       return withChanges(createWorkingCopyStore(ref, source), changes);
     });
-  }, [ref, source, restore, clean, setStore]);
+  }, [ref, user, source, restore, clean, setStore]);
   const current = store?.ref === ref ? store : undefined;
   const upstream =
     current !== undefined &&
@@ -761,6 +792,21 @@ function ProposedNote(props: { readonly currentRef: string; readonly number: num
   );
 }
 
+/**
+ * A refetch of the ref's files failed (offline, a server restart): the editor stays on the files it
+ * loaded, with its models and undo, and the note offers to fetch them again. A first load that
+ * fails is the panel's message instead (`useLoadedWorkspace`).
+ */
+function RefetchNote(props: { readonly currentRef: string; readonly onRetry: () => void }) {
+  const { t } = useTranslation();
+  const ref = useRefName(props.currentRef);
+  return (
+    <Note action={<Button onClick={props.onRetry}>{t("editor.state.retry")}</Button>}>
+      {t("editor.state.refetchFailed", { ref })}
+    </Note>
+  );
+}
+
 function ReadOnlyNote(props: { readonly reason: ReadOnlyReason; readonly currentRef: string }) {
   const { t } = useTranslation();
   const switchRef = useRefNavigation();
@@ -812,18 +858,35 @@ function LanguageNote(props: {
   readonly allowUnload: () => void;
 }) {
   const { t } = useTranslation();
-  const reload = () => {
-    const { store } = props;
-    if (store !== undefined && hasChanges(store) && !stashForReload(store)) return;
-    // The work is stashed: the browser does not ask "leave the page?" for this reload.
-    props.allowUnload();
-    browserNavigation.reload();
-  };
+  const reload = useReloadKeepingWork(props.store, props.allowUnload);
   return (
     <Note action={<Button onClick={reload}>{t("editor.language.reload")}</Button>}>
       {t("editor.language.notice")}
     </Note>
   );
+}
+
+/**
+ * Reloads the page and keeps the unsaved work (`stashForReload`, for the signed-in user); does
+ * nothing when the browser refuses to stash it.
+ */
+function useReloadKeepingWork(
+  store: WorkingCopyStore | undefined,
+  allowUnload: () => void,
+): () => void {
+  const user = useSession().data?.user.id;
+  return () => {
+    if (
+      store !== undefined &&
+      hasChanges(store) &&
+      (user === undefined || !stashForReload(store, user))
+    ) {
+      return;
+    }
+    // The work is stashed: the browser does not ask "leave the page?" for this reload.
+    allowUnload();
+    browserNavigation.reload();
+  };
 }
 
 /** Severities in the order the tree's chips and the announcement name them. */
@@ -874,6 +937,8 @@ function EditorWorkspace(props: {
   readonly workingCopy: WorkingCopy;
   readonly loading: boolean;
   readonly error: unknown;
+  /** The commit of a stale draft that cannot be loaded (`""` for an empty `main`); else none. */
+  readonly unloadable: string | undefined;
   readonly allowUnload: () => void;
 }) {
   const { store, search, setStore, openTabs, setTabs, show } = props;
@@ -1130,6 +1195,7 @@ function EditorWorkspace(props: {
           onCloseCompare={props.onCloseCompare}
           loading={props.loading}
           error={props.error}
+          unloadable={props.unloadable}
           onSelect={open}
           onClose={onClose}
           onEdit={(path, text) => setStore((current) => current && editFile(current, path, text))}
@@ -1229,6 +1295,8 @@ function EditorPanel(props: {
   readonly onCloseCompare: (path: string) => void;
   readonly loading: boolean;
   readonly error: unknown;
+  /** The commit of a stale draft that cannot be loaded: the panel says so, not "not found". */
+  readonly unloadable: string | undefined;
   readonly onSelect: (path: string) => void;
   readonly onClose: (path: string) => void;
   readonly onEdit: (path: string, text: string) => void;
@@ -1262,6 +1330,9 @@ function EditorPanel(props: {
   const { setOpen } = useCommandPalette();
   const [cursor, setCursor] = useState<CursorPosition>({ line: 1, column: 1 });
   const [monacoLocale, setMonacoLocale] = useState<string>();
+  // Monaco could not be loaded: the panel says so and offers a reload that keeps the work.
+  const [monacoFailed, setMonacoFailed] = useState(false);
+  const reloadEditor = useReloadKeepingWork(props.store, props.allowUnload);
   const id = useId();
   const { store, search, target, tabs, layout } = props;
   const reveal = useRevealRequest();
@@ -1286,7 +1357,18 @@ function EditorPanel(props: {
   };
 
   let body: ReactNode;
-  if (props.error !== null && props.error !== undefined) {
+  if (props.unloadable !== undefined) {
+    body = (
+      <PanelMessage>
+        <b className="text-text">{t("editor.drafts.unloadable.label")}</b>{" "}
+        <Trans
+          i18nKey="editor.drafts.unloadable.text"
+          values={{ ref, commit: shortCommit(props.unloadable) }}
+          components={{ commit: <span className="font-mono text-xs" /> }}
+        />
+      </PanelMessage>
+    );
+  } else if (props.error !== null && props.error !== undefined) {
     body = (
       <PanelMessage>
         {props.error instanceof ApiRequestError && props.error.code === "ref_not_found"
@@ -1366,51 +1448,62 @@ function EditorPanel(props: {
             </div>
           )}
           <div className={cn("min-h-0", layout.source)}>
-            <Suspense
-              fallback={
-                <PanelMessage>
-                  <span role="status">{t("editor.panel.loading")}</span>
-                </PanelMessage>
-              }
-            >
-              <CodeEditor
-                files={store.files}
-                path={path}
-                line={target.path === path ? search.line : undefined}
-                column={search.column}
-                endLine={search.endLine}
-                endColumn={search.endColumn}
-                reveal={reveal}
-                revealFocus={revealFocus}
-                {...(props.focusRequest === undefined ? {} : { focusRequest: props.focusRequest })}
-                onFocusTaken={props.onFocusTaken}
-                readOnly={!props.access.writable}
-                compare={
-                  original === undefined
-                    ? undefined
-                    : { text: original, ariaLabel: t("editor.compare.original", { ref, path }) }
+            {monacoFailed ? (
+              <PanelMessage
+                action={<Button onClick={reloadEditor}>{t("editor.panel.reload")}</Button>}
+              >
+                <span role="alert">{t("editor.panel.failed")}</span>
+              </PanelMessage>
+            ) : (
+              <Suspense
+                fallback={
+                  <PanelMessage>
+                    <span role="status">{t("editor.panel.loading")}</span>
+                  </PanelMessage>
                 }
-                readOnlyMessage={t("editor.panel.readOnlyMessage")}
-                ariaLabel={t("editor.panel.source", { path })}
-                describedBy={`${id}-tab-hint`}
-                locale={locale}
-                onChange={props.onEdit}
-                onCursor={(position) => {
-                  setCursor(position);
-                  props.onCursor(position);
-                }}
-                {...(props.insertRequest === undefined
-                  ? {}
-                  : { insertRequest: props.insertRequest })}
-                onReady={(info) => setMonacoLocale(info.locale)}
-                languageServer={props.languageServer}
-                onOpenFile={props.onOpenFile}
-                onRenamed={props.onRenamed}
-                onCreateFile={props.onCreateFile}
-                onDeclaration={props.onDeclaration}
-                onProblemNavigation={onProblemNavigation}
-              />
-            </Suspense>
+              >
+                <CodeEditor
+                  files={store.files}
+                  path={path}
+                  line={target.path === path ? search.line : undefined}
+                  column={search.column}
+                  endLine={search.endLine}
+                  endColumn={search.endColumn}
+                  reveal={reveal}
+                  revealFocus={revealFocus}
+                  {...(props.focusRequest === undefined
+                    ? {}
+                    : { focusRequest: props.focusRequest })}
+                  onFocusTaken={props.onFocusTaken}
+                  readOnly={!props.access.writable}
+                  compare={
+                    original === undefined
+                      ? undefined
+                      : { text: original, ariaLabel: t("editor.compare.original", { ref, path }) }
+                  }
+                  readOnlyMessage={t("editor.panel.readOnlyMessage")}
+                  ariaLabel={t("editor.panel.source", { path })}
+                  describedBy={`${id}-tab-hint`}
+                  locale={locale}
+                  onChange={props.onEdit}
+                  onCursor={(position) => {
+                    setCursor(position);
+                    props.onCursor(position);
+                  }}
+                  {...(props.insertRequest === undefined
+                    ? {}
+                    : { insertRequest: props.insertRequest })}
+                  onReady={(info) => setMonacoLocale(info.locale)}
+                  onUnavailable={() => setMonacoFailed(true)}
+                  languageServer={props.languageServer}
+                  onOpenFile={props.onOpenFile}
+                  onRenamed={props.onRenamed}
+                  onCreateFile={props.onCreateFile}
+                  onDeclaration={props.onDeclaration}
+                  onProblemNavigation={onProblemNavigation}
+                />
+              </Suspense>
+            )}
           </div>
           {/*
             A container and one line: below 1200px of editor the tab hint shortens, and

@@ -4,7 +4,8 @@
   before parsing; BPMN never needs one. Underneath, saxen has no DTD support and no IO: declared
   entities are never expanded (`&xxe;` stays literal text), so no file or network access and no
   entity expansion attacks. Both layers are tested in `test/xxe.test.ts`.
-- **Parse failures** (`ok: false`: not well-formed XML, not BPMN 2.0, `<!DOCTYPE`, empty file) are
+- **Parse failures** (`ok: false`: not well-formed XML, not BPMN 2.0, `<!DOCTYPE`, empty file,
+  elements nested more than 100 levels deep) are
   C4V-PR-007 (error) at the process id, one per process linking the file, and get no
   PR-002/PR-004 and no coverage. The parser's `reason` is the `reason` param, an enum value the
   renderer labels with `enums:bpmnParseError.<reason>`; its `message` (English, technical)

@@ -18,7 +18,8 @@ DWH covers the fact.
   `factAvailableIn` (`analysis/semantic-model.ts`, shared with C4V-KPI-012): the origin, else the
   header's, or an interface carrying the data or a `partOf` header to the system's target,
   bidirectional source or middleware. A group without a leading system (C4V-MD-001) and
-  transaction data without an origin are not checked (as C4V-KPI-011).
+  transaction data without an origin are not checked (as C4V-KPI-011); a `leading` or `origin`
+  that does not resolve (C4V-REF-001) counts as none.
 - **C4V-SRC-009** reads every field a measure uses (`from`, and every field of the `time`, `by`,
   `where`, `unit` paths that resolve). The field's systems are its group's leading systems or its
   object's origin (else its header's); the check fires only when a table of one of them stores the
@@ -48,7 +49,7 @@ DWH covers the fact.
   consumer that no interface delivers to. The rule's severity is `warning`; the info is the same
   code with `severity: "info"` (the first code of two severities, as reserved). A
   group without a leading system and transaction data without an origin are not checked (as
-  C4V-SRC-001).
+  C4V-SRC-001, a `leading` or `origin` that does not resolve counting as none).
 - **C4V-SRC-004** reads dimensions with two or more direct loads and the master-data objects they
   `holds` (an object or a group's object). Each table they load from needs a column without
   `references` whose canonical `maps` ends at each key field; for a single key field a column
@@ -88,6 +89,7 @@ where one finding is a pair of two unbounded sets:
 | Cap | Value | What happens beyond it |
 |---|---|---|
 | `MAX_SRC011_MEASURES_PER_TABLE` (`rules/src/src-011.ts`) | 64 | a fact table is checked for the first 64 measures over its data (by key); a fact's measures are sorted once, so many fact tables cost 64 per table |
+| `MAX_CYCLE_KEYS` (`rules/cycles.ts`) | 64 | a C4V-SRC-006 `cycle` (as C4V-KPI-005's, C4V-MD-007's and C4V-ORG-001's) holds the first 64 keys; each table's search takes at most `MAX_CYCLE_SEARCH_STEPS` (1024) steps |
 
 C4V-SRC-001 is one finding per table and held group, C4V-SRC-009 one per measure and used field:
 both bounded by the text that declares them. `test/rules/src/src-011.test.ts` holds the cap.
