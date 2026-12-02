@@ -16,7 +16,7 @@
   Findings per page: the element's own plus its date-relative ones (`useElementFindings`), a
   KPI's or report's own (`target === key`; findings on a chain row stay in the card), a
   table's and its columns' (`tableFindings`), a record's and its fields' (`recordFindings`), an
-  object's, its groups' and its carrying interfaces' (`objectFindings`; `CheckResult` is that
+  object's, its groups', its fields' and its carrying interfaces' (`objectFindings`; `CheckResult` is that
   rail). On the Stammdaten map a selected element's `ElementPanel` takes the rail's place
   (`flex-[1_1_360px]`).
 - **Header buttons:** `PageHeader`'s `actions`, `Button` secondary (`asChild` over the `Link`),

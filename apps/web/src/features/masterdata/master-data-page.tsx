@@ -446,14 +446,17 @@ function ObjectHeader(props: {
 }
 
 /**
- * The findings about an object: on the object, on its attribute groups, and on the interfaces
- * that carry its data (a manual interface, C4V-IF-002, as on the Stammdaten design).
+ * The findings about an object: on the object, on its attribute groups and its fields, and on the
+ * interfaces that carry its data (a manual interface, C4V-IF-002, as on the Stammdaten design).
  */
 export function objectFindings(compiled: Compiled, object: MasterData): Diagnostic[] {
   const own = (key: string) => {
     if (key === object.key) return true;
     const element = findElement(compiled.model, key);
-    return element?.kind === "attributeGroup" && element.parent === object.key;
+    return (
+      (element?.kind === "attributeGroup" || element?.kind === "field") &&
+      element.parent === object.key
+    );
   };
   return compiled.diagnostics.filter((diagnostic) => {
     if (diagnostic.target === undefined) return false;
