@@ -30,8 +30,9 @@ import type { BpmnDocument, BpmnFlowNode } from "./types";
  *   not with the product of two node sets or with the nesting depth. Link events with several
  *   throws and catches of the same name also use a connector. A connector is a
  *   `successors` key that is no flow node (not in `pools`); its id starts with `#` (repeated until
- *   no flow-node id starts with it), then its kind and the id of its pool's process or
- *   sub-process. It never writes or reads, so every path and every reaching definition is the
+ *   no flow-node id starts with it), then its kind and a node or process id. A link connector
+ *   uses the first throw event's id in sorted order. It never writes or reads, so every path
+ *   and every reaching definition is the
  *   same as with the edges written out pairwise.
  * - **`pools`**: the BPMN process of every flow node.
  * - **`unreached`**: the nodes that no start event at the top level of their process reaches along

@@ -82,8 +82,10 @@ Everything is exported from `src/index.ts`; `test/index.test.ts` pins the runtim
   fragment (spec §13).
   **Connectors** keep the graph linear in the file, including link names with multiple throws
   and catches. A set that stands for its members is one
-  `successors` key that is no flow node (not in `pools`), id `#<kind>:<process or sub-process
-  id>` with as many `#` as needed so no flow-node id starts with them. Kinds: `all` (every node
+  `successors` key that is absent from `pools`. Its id starts with as many `#` as needed to
+  distinguish it from every flow node, then its kind and a node or process id. Kinds include
+  `link` (from matching throws to matching catches, keyed by the first throw id in sorted order),
+  `all` (every node
   inside a sub-process: its children and the `all` of each child sub-process; leads to its
   boundary events, its border's message targets, the event sub-processes around it), `done`
   (where a sub-process completes; a child sub-process relays through its own), `upTo`/`downFrom`
