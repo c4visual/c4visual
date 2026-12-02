@@ -52,7 +52,7 @@ Everything is exported from `src/index.ts`; `test/index.test.ts` pins the runtim
 | `contextPackChunkJson(chunk)` | One chunk's JSON text, as it stands in the pack's list |
 | `yamlDocument(value, { comments? })` | The YAML text of a value: `# ` comment lines first, two-space indentation, final newline |
 | `yamlMap(entries)`, `yamlPlain(token)` | A mapping in the entries' order (`undefined` values left out); a token of the export's own vocabulary, unquoted when safe |
-| `` yamlTemplate`…` ``, `sqlLiteral(code)`, `templateName(name)` | A generated Jinja template (a MetricFlow filter) whose interpolations are SQL-quoted workspace codes or identifiers |
+| `` yamlTemplate`…` ``, `sqlLiteral(code, dialect?)`, `templateName(name)` | A generated Jinja template (a MetricFlow filter) whose interpolations are SQL-quoted workspace codes or identifiers |
 | `exportDbt(model, { system, locale, commit?, prefix?, metricPrefix? })` | The text of `models/_c4visual.yml` (`DBT_EXPORT_PATH`) for one target system: the header comment with the skipped KPIs, `version: 2`, the sources (every table outside the target's dbt models) with descriptions, meta and `data_tests`, the reports' `exposures` ([dbt export](notes/dbt.md)), the `semantic_models` and `metrics` ([MetricFlow export](notes/metricflow.md)) |
 | `isDbtPrefix(text)` | Whether `text` is a valid `prefix` or `metricPrefix` (empty, or a name start): the CLI's check of `--prefix` and `--metric-prefix` |
 | `DBT_EXPORT_PATH`, `DBT_SUPPORTED_RANGE`, `DBT_DEFAULT_PREFIX` | `"models/_c4visual.yml"`, `">=1.12.0, <1.13.0"`, `"c4v_"` |
@@ -73,6 +73,7 @@ src/
   markdown.ts   one chunk's Markdown and title in a locale
   physical-markdown.ts  a physical chunk's Markdown: the SQL block or the column pairs
   render.ts     the Markdown pieces: items, references, paths, code spans, declared text
+  sql.ts        SQL string literals of workspace codes per dialect (KPI SQL, filters, accepted_values)
   yaml.ts       the YAML writer of the dbt export (no dependency)
   dbt.ts        the dbt export for one target system: sources, descriptions, meta, data_tests
                 (relationships from the joins), exposures from the reports
@@ -82,7 +83,8 @@ test/           index, isomorphic, pack (determinism, de/en, no records, Markdow
                 (the hazard table, read back with a YAML 1.1 reader), dbt (golden bytes, the
                 fixture's quoting, tests, relationships and exposures, the demo's), metricflow (semantic
                 models, metrics, the skip reasons, the resolution and parity tests), dbt-fixture
-                (the demo's export in the dbt project `test/dbt-fixture/`, a file snapshot); helpers
+                (the demo's export in the dbt project `test/dbt-fixture/`, a file snapshot), sql
+                (each dialect's code literals in the KPI SQL, filters and accepted_values); helpers
 ```
 
 ## Notes

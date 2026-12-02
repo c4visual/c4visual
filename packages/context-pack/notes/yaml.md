@@ -47,7 +47,10 @@ the package takes no external runtime dependency (`test/isomorphic.test.ts`).
 of the export, never from the workspace) and stays as written, `{{ Dimension('…') }}` included.
 Every interpolation is one of two typed parts, anything else throws:
 
-- `sqlLiteral(code)`: a workspace code as a SQL literal, `'` doubled, the Jinja openers escaped.
+- `sqlLiteral(code, dialect?)`: a workspace code as the dialect's SQL string literal
+  (`sqlStringLiteral` in `src/sql.ts`: `'` doubled in standard SQL and an unknown dialect, `\`
+  doubled too in Snowflake, `\`, `'` and line breaks backslash-escaped in BigQuery and
+  Databricks), the Jinja openers escaped.
   Jinja renders first (MetricFlow renders the filter), so `'a{{ '{{' }}b'` becomes `'a{{b'`.
 - `templateName(name)`: a generated identifier (`[A-Za-z_][A-Za-z0-9_]*`, an entity path such as
   `rechnung__kunde__branche`); anything else throws, so a caller checks names first (SRC-018
