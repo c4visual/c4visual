@@ -103,12 +103,26 @@ and no scale) is `cli.diff.none`. `--json` prints a `DiffJson` (`changeCount` =
 same code as the server: `readImportFile` with `DEFAULT_IMPORT_READ_LIMITS` (the server's default
 `C4V_UPLOAD_MAX_MB`), `planImport` of `@c4visual/import` on the folder's compile with the
 engine's `applyOperations` in process, then the submit's checks in the server's order
-(`requireSubmittable`, then the gate): more than `IMPORT_LIMITS.maxOperations` operations is
-`tooManyOperations`, no operation or no changed file `nothing`, an introduced error
-`introducedErrors`, else `ready`; `--apply` writes a `ready` plan (`written`). The change-set
-limits of a request body (`checkFileChanges`) do not apply to a folder. Files are written with the
-line endings and byte order mark they had on disk (`FolderWorkspace` reads CRLF as LF and drops a
-BOM; the planner works on LF), new files with LF; nothing is committed, and there is no role check
+(`requireSubmittable`, the gate, then `commitFiles`' case twin): more than
+`IMPORT_LIMITS.maxOperations` operations is `tooManyOperations`, no operation or no changed file
+`nothing`, a path `checkFileChanges` refuses `unsafePath`, an introduced error
+`introducedErrors`, a written path with a case twin in the resulting tree (the folder's files less
+the deleted plus the written, the server's `caseTwinOf` over `findCaseTwin` of
+`@c4visual/model`) `unsafePath`, else `ready`; `--apply` writes a `ready` plan (`written`).
+Only `checkFileChanges`' size limits (those of a request body) do not apply to a folder: its path
+rules do (`isSafeWorkspacePath`, `isPortableWorkspacePath`, no twins among the written paths),
+because a folder on Windows or macOS is a case-insensitive file system where a planned new
+`catalog/schemas/sap.c4v` would open an existing `SAP.c4v`. `unsafePath` is exit code 1 with
+the web dialog's text (`import.errors.caseTwin` or `import.errors.unsafePath`) in
+`cli.import.unsafePath` and `pathProblem` in the JSON. `writePlannedFiles`
+(`src/import-write.ts`) writes all or nothing as far as a folder allows: it first checks that every
+changed or deleted file still has the text of the plan's snapshot (`cli.error.importChanged`) and
+that no new file exists (`cli.error.importExists`), then stages changed files into temporary
+`<file>.import-<pid>-<n>.tmp` files beside them and creates new ones with `wx`, then renames and
+deletes; a failure removes what was staged or writes the old bytes back (`cli.error.importWrite`,
+or `cli.error.importPartial` naming a file it could not restore), exit code 2. Files are written
+with the line endings and byte order mark they had on disk (`FolderWorkspace` reads CRLF as LF
+and drops a BOM; the planner works on LF), new files with LF; nothing is committed, and there is no role check
 (the local user, as `init`). The language is `--lang`, else the folder's `defaultLocale`, else the
 environment. Human output: `cli.import.read`, then per content sheet `cli.import.sheet_*` (the kind
 `import.sheet.*` in parentheses unless the sheet's name is the kind's label) and one line per row
@@ -120,7 +134,7 @@ them together, `test/import-refusal.test.ts` pins the keys) and note
 (`import.info.*`) indented by six spaces; the file's notes; `cli.import.summary`; the files
 (`+`, `~`, `-`, paths as `validate` prints them); the new findings as `validate`'s lines; the
 resolved count; and the outcome (`cli.import.preview`, `wrote_*`, `nothing`,
-`introducedErrors_*`, `tooMany`). The texts the web app has are shared through
+`introducedErrors_*`, `tooMany`, `unsafePath`). The texts the web app has are shared through
 `Messages.ui` (`import.*`, `edit.errors.invalid.*`). A file the import refuses is
 `cli.error.import` with the web app's reason (`import.errors.*`), exit code 2. `--json` prints an
 `ImportJson`. No row exclusion (the dialog's unticking): the Expert edits the file. A preview, then apply, with the same results as the server import and

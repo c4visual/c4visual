@@ -1275,7 +1275,11 @@
       "fileExists": "“{{path}}” already exists. init never overwrites files.",
       "fileName": "Unsupported file name: “{{path}}”.",
       "import": "Could not import “{{path}}”: {{reason}}",
+      "importChanged": "“{{path}}” has changed since the import was planned. Nothing was written: run the import again.",
+      "importExists": "“{{path}}” exists already, but the import planned it as a new file (created in the meantime, or a name that differs from it only in upper and lower case, which Windows and macOS treat as the same file). Nothing was written.",
       "importFile": "import reads a spreadsheet: c4visual import <file> [folder].",
+      "importPartial": "Could not write “{{path}}”: {{reason}}. The import could not be undone completely: check {{files}}.",
+      "importWrite": "Could not write “{{path}}”: {{reason}}. Nothing was written: every file is as it was.",
       "lang": "Unknown language “{{value}}”. Use de or en.",
       "lineageFocus": "export lineage needs exactly one of --measure <id> and --report <id>.",
       "lineageNotFound": "--measure and --report name a KPI or a report of the workspace (given: {{focus}}).",
@@ -1315,7 +1319,7 @@
       "diffRepository": "The folder is a git repository (bare, a clone or its .git folder) or a folder inside a clone, by default the current one; <base> and <head> are any git revisions. An element renamed with C4visual between them (a C4visual-Renamed-Key trailer on a commit) is one changed element.",
       "exitCodes": "Exit codes: 0 no errors, 1 errors found (or more warnings than --max-warnings), 2 usage or IO failure.",
       "exportViews": "Views: landscape, processJourney, masterDataMap, capabilityHeatmap, data-model, lineage (where the numbers of a KPI with --measure or of a report with --report come from). context writes the AI context pack instead: the business data model (Stammdaten, facts, KPIs) for an AI assistant, no data records. dbt writes the dbt file models/_c4visual.yml for the DWH system that --system names: its sources with tests, the reports as exposures, semantic models and metrics.",
-      "importExitCodes": "Exit codes: 0 previewed or written (also when nothing changes), 1 refused (new errors or too many operations), 2 usage or IO failure, or a file the import cannot read or refuses (no known columns, more than 1000 rows in a sheet, too large).",
+      "importExitCodes": "Exit codes: 0 previewed or written (also when nothing changes), 1 refused (new errors, too many operations, or a path Windows cannot check out or that differs from another only in upper and lower case), 2 usage or IO failure, or a file the import cannot read or refuses (no known columns, more than 1000 rows in a sheet, too large).",
       "importFolder": "The folder is the workspace, by default the current one. The rows are matched and planned as the server's import does them: additive, at most 500 operations, no new errors.",
       "mcpAccess": "There is no sign-in: every MCP tool may read the folder (with --ref: every ref of the repository). Logs go to stderr.",
       "option": {
@@ -1395,6 +1399,7 @@
       "summary": "Rows: {{new}} new, {{changed}} changed, {{unchanged}} unchanged, {{skipped}} skipped. Operations: {{operations}}.",
       "tab": "tab",
       "tooMany": "{{count}} operations; one import writes at most {{max}}. Split the file. Nothing was written.",
+      "unsafePath": "{{reason}} Nothing was written.",
       "wrote_one": "Wrote {{count}} file in “{{path}}”.",
       "wrote_other": "Wrote {{count}} files in “{{path}}”."
     },
