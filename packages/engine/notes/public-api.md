@@ -109,8 +109,11 @@ the shared `@c4visual/dsl/source-files` folder rule; do not import the DSL root 
   `c4visual init` writes it; the web's "Eigenes Unternehmen anlegen" commits it as the first
   commit of `main` (`commitChanges`, `expectedParent: null`).
 - **`identifierOf(name) → string | undefined`**: a display name as a `lower_snake_case` DSL
-  identifier (umlauts transliterated, accents dropped); `undefined` when nothing usable is left.
-  **`dslString(text)`**: a DSL string literal (escapes `\"` and `\\`).
+  identifier, transliterated by `model`'s `transliterate` like `suggestId` (umlauts, `ø`, `ł`,
+  `æ` …; accents dropped; compatibility forms such as `ﬁ` unfolded first with NFKC, which also composes a decomposed name, so NFD and NFC give the
+  same id); `undefined`
+  when nothing usable is left. The scaffold writes its names with `dsl`'s `stringLiteral`, the
+  one literal writer (line breaks as `\n`), like `starterWorkspace`.
 - **`closestAllowedValue(written, values) → string | undefined`**, re-exported from `dsl`:
   the compiler's "did you mean …?" for a value of a value set (C4V-VAL-001, C4V-VAL-002): the
   closest value within 40 % edit distance, case-insensitive, unless it would replace every

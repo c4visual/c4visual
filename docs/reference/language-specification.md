@@ -1692,7 +1692,7 @@ the findings of the other elements on a cycle as they are.
 | C4V-PR-004 | info | BPMN tasks without a step mapping (coverage below 100 %) |
 | C4V-PR-005 | warning | Step reads data in a system that is neither leading nor consumer of it |
 | C4V-PR-006 | error | Step of a process without BPMN has no name |
-| C4V-PR-007 | error | BPMN file cannot be read; the message names the reason (`invalid`: not well-formed XML, also an empty file or one without a root element; `notBpmn`: XML, but not BPMN 2.0; `doctype`: declares a `<!DOCTYPE`); the process uses its written step order |
+| C4V-PR-007 | error | BPMN file cannot be read; the message names the reason (`invalid`: not well-formed XML, also an empty file or one without a root element; `notBpmn`: XML, but not BPMN 2.0; `doctype`: declares a `<!DOCTYPE`; `tooDeep`: elements nested more than 100 levels deep, refused before parsing); the process uses its written step order |
 | C4V-PR-008 | info | BPMN file below `departments/<id>/` is not named by any process (§13) |
 | C4V-PR-009 | error | Step id or lane id used more than once in one process; reported at each copy after the first (§13) |
 | C4V-SYS-001 | warning | Internal system without `owner` |

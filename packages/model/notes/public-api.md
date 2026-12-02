@@ -568,7 +568,9 @@ change there is deliberate and updates this section.
     modelled as two interfaces; breadth-first over the interfaces in key order), so the hub
     shows in `elements`. With `medienbruch` every interface listed is manual and direct.
     `StepSequence { order, lanes?, flow? }` is the BPMN order plus the flow graph
-    (`StepFlow { successors, pools, unreached }`, both computed by `bpmn`); without a sequence the
+    (`StepFlow { successors, pools, unreached }`, both computed by `bpmn`; a `successors` key that
+    is no flow node, not in `pools`, is a connector standing for many edges, which every walk
+    passes through and which never writes); without a sequence the
     written order is used, without a `flow` every earlier step reaches. `flowReaches(flow)` is the
     reachability check of spec §13 (ADR-0030): a path of `successors` (across pools along message
     flows), or the same node, an `unreached` or unknown reader. Memoized per reader; build it

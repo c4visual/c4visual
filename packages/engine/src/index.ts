@@ -44,7 +44,6 @@ export {
   validateProcessDraftResult,
 } from "./process-draft";
 export {
-  dslString,
   identifierOf,
   type ScaffoldInput,
   type ScaffoldTexts,

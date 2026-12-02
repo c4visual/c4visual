@@ -53,6 +53,9 @@ export interface StepFlow {
    * sub-process to the nodes inside it, every node inside one to where the sub-process leads,
    * every node around an event sub-process to it, and the message flows between pools (an end on
    * a pool's border stands for every node of its process). Nodes without an edge have no entry.
+   * A key that is no flow node (not in `pools`) is a connector: it stands for the edges from
+   * everything that leads to it to everything it leads to, so a path passes through it; it never
+   * writes or reads.
    */
   readonly successors: Readonly<Record<string, readonly string[]>>;
   /** The BPMN process (pool) of every flow node: which ids are flow nodes of the file. */
