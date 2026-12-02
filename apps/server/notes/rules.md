@@ -32,7 +32,8 @@
   route's `errors` in the same change. A `WorkspaceError` `git-failed` becomes 503
   `service_unavailable`. A handler that returns `undefined` answers 204 (logout: `NoContent` or
   200 `{ endSessionUrl }`); a 302 route's handler (the OIDC redirects) returns the reply it
-  redirected. Server-only routes (the MCP endpoint, git over smart HTTP, the OAuth endpoints, the
+  redirected. A response that has started (headers sent or the socket destroyed: a stream whose
+  client went away never ends) counts as answered, never followed by a 204. Server-only routes (the MCP endpoint, git over smart HTTP, the OAuth endpoints, the
   web app's assets, the logo) keep the local `RouteDescriptor` table and `addRoute`; the auth
   routes are contract routes. The app serves every contract route
   (`test/contract-routes.test.ts`).

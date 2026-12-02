@@ -281,7 +281,10 @@ export function addContractRoute<R extends ContractRoute>(
       }
       const answer = await handler(parsed.data, request, reply);
       // A returned reply resolves to `undefined` (a reply is thenable): `sent` tells it apart.
-      if (answer === reply || reply.sent) return reply;
+      // A started response is answered too: a stream whose client went away mid-response never
+      // ended (`sent` stays false), yet its headers and frames are already on the wire.
+      if (answer === reply || reply.sent || reply.raw.headersSent || reply.raw.destroyed)
+        return reply;
       // A route whose answer may be empty (logout: `NoContent` or a body) answers 204 for none.
       if (route.status === 204 || answer === undefined) return reply.code(204).send();
       reply.code(route.status);
