@@ -1167,6 +1167,7 @@ export class GitWorkspace {
         ? null
         : assertObjectId(request.expectedParent, "expectedParent");
     const written = await this.writeCommitObject({ ...request, parent });
+    await request.beforeRefUpdate?.(written.commit);
     const conflict = await this.compareAndSwap(ref, written.commit, parent);
     return conflict ?? { status: "committed", ref, ...written };
   }
@@ -1322,6 +1323,7 @@ export class GitWorkspace {
       .toString("utf8")
       .trim();
     this.remember("commit", commit);
+    await request.beforeRefUpdate?.(commit);
 
     const conflict =
       verifyRef === null

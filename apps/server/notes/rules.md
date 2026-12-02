@@ -1009,8 +1009,9 @@
   base (the new merge base with `main`), `source_head` (so `scenarioAppCommits` counts the
   scenario's renames up to it), scope and, for the creator, the reset 'Rückfrage', with a
   `committed` event (origin `scenario`, as a fast-forward push records one). A follow whose
-  transaction failed is recorded by the next write (`recordedRow`) or the reconcile
-  (`recordUnrecordedHead`, [proposals.md](proposals.md) "Unrecorded heads"); the same follow sent
+  transaction failed is finished from the write intent it recorded before the fast-forward, by
+  the next read or write or the reconcile (`finishWriteIntents`, [proposals.md](proposals.md)
+  "Write intents"); the same follow sent
   again (branch, row and `source_head` at the scenario head, `expectedProposalHead` an earlier
   head) answers 200 with the summary and writes nothing. Tests:
   `test/scenario-proposal-follow.test.ts`.

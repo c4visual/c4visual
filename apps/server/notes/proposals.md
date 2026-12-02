@@ -109,23 +109,30 @@
   recomputed from `changedPaths(mergeBase, newHead)` and the stored operations
   (`proposalScope`); the author's commit resets the review state. `staged?` as on create, used
   when its base is the head. The operations, the row and the `committed` event are one database
-  transaction, after the commit (see "Unrecorded heads").
-- **Unrecorded heads** (`recordUnrecordedHead`): an append, a refresh (row and `refreshed`
-  event, one transaction) or a follow whose transaction fails after git moved the branch leaves
-  the branch ahead of the row's `head_commit`, with no event. The next append, refresh, merge,
-  follow or close (`recordedRow`, under the lock, once it read the branch head: no git process
-  while the heads agree; a failure is logged and the write goes on) and the startup reconcile (open rows with a branch and a `created` event, no archive ref, no close
-  intent) record it: for a proposal made from a scenario, a head between the stored head and the
-  scenario's head is a follow (`committed`, origin `scenario`, `sourceHead`, base = merge base
-  with the target); one commit on the stored head that `app_commits` names as the app's is an
-  append (one parent: `committed` with its `C4visual-Origin`) or a refresh (two parents, origin
-  `merge`: `refreshed`, base = the second parent, `resolved` when the commit's tree is not the
-  clean `mergeTree` of its parents, `.bpmn` whole). Row (head, base, scope) and event in one
-  transaction, the event by nobody (`actor: null`), the review state unchanged; the ref update's
-  audit as the server's when `refUpdateRecorded` misses it; the change summary as an append
-  stores it. The append's operations were in the lost transaction and are not restored. Any
-  other head (a push whose `recordPush` failed: the next push records it, a pushed commit's
-  trailers are never trusted) is left alone. `test/proposal-recoverable-writes.test.ts`.
+  transaction, after the commit, with its write intent recorded before (see "Write intents").
+- **Write intents** (`proposal_write_intents`, migration `0040_proposal_write_intents`; ADR-0023
+  update 2026-12-02): an append, a refresh and a follow record their intent before the branch
+  moves, as a close records its `close_intent`: `recordWriteIntent` (kind, `parent` = the head it
+  starts from, `commit` = the head it moves to, `actor`, and in `data` the origin, token id,
+  transport, the review-state reset, an append's operations, a refresh's target head and
+  `resolved`, a follow's base). An append and a refresh write it in `beforeRefUpdate` (the
+  `GitWorkspace.commit`/`commitMerge` hook, passed through `ModelService.commitFiles` and
+  `commitMerge`: the commit object exists, the branch has not moved, a throw leaves it), a follow
+  before `fastForwardBranch`. After the ref moved, `storeWrite` stores the operations, the row
+  (head, scope, the reset; a refresh's base, a follow's base and source head) and the event as
+  the intent's actor, and deletes the intent, in one transaction. A lost compare-and-swap drops the
+  intent. One left behind (that transaction failed, the process stopped) is finished from it by
+  `finishWriteIntents` under the proposal's lock: every write (`requireOpen`, `requireCommenter`),
+  every read and listing that finds one (`finishMergeOnRead`, `finishMergesOnList`, one query
+  each, and `finishMergeLocked`, which shares the listings' backoff), a push's `pre-receive`
+  (`pushedStatus`) and the startup reconcile (before an open row's other cases). Its commit on
+  the branch: the records exactly as the write would have stored them (actor, operations,
+  review-state reset, the event at the intent's time), the ref update's audit as the actor's when
+  `refUpdateRecorded` misses it, the change summary as the write stores it. Its commit not on the
+  branch (never reached git): the intent is removed. The scope is computed again from the
+  commits and the intent's operations. `test/proposal-recoverable-writes.test.ts`,
+  `test/append-operations.test.ts` (a KeyUser's `setMaintainedBy` append finished by a read, and
+  the replay lets the KeyUser go on), `test/scenario-proposal-follow.test.ts`.
 - **`authorizeAppend({ principal, transport, number, paths })`** → `{ head, target }`: the rights
   checks of `append` alone (open, author or reviewer, the scope on what the proposal changes plus
   `paths`), for a channel that stages or plans a change before it appends it (uploads onto a
@@ -617,9 +624,9 @@
   added as the server's (none → head, the changed paths) when the log misses it; stored
   operations, the change summary and an `app_commits` row are not restored (the review shows the
   files; the commit's rename trailers stay unread); any other head without a `created` event is
-  an error for an admin, and an interview proposal is left to the submission recovery; a
-  `created` event, no archive ref, no close intent and the branch ahead of `head_commit` →
-  `recordUnrecordedHead` ("Unrecorded heads"); an archive ref that matches
+  an error for an admin, and an interview proposal is left to the submission recovery; an
+  open row's write intents are finished before these cases ("Write intents"); an archive ref
+  that matches
   neither is logged as an error and left for an admin. Every case takes the newest
   `close_intent`, as `loadLatestCloseIntent` does, also when later events follow it (a comment
   may follow a half-done close). That is enough: a merge that reached the target

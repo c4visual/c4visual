@@ -30,8 +30,9 @@
 - **Updated:** 2026-11-16, edits of non-conflicted files of a refresh's merge result after the gate
   refused it for new errors (see [Update 2026-11-16](#update-2026-11-16))
 - **Updated:** 2026-12-02, writes a failure can leave halfway: the archive ref and the branch
-  deletion in one ref transaction, each write's database records in one transaction, a head
-  whose records failed recorded later, a push never moves a half-merged proposal, and a reconcile
+  deletion in one ref transaction, each write's database records in one transaction, a write
+  intent before an append, refresh or follow moves the branch, a push never moves a half-merged
+  proposal, and a reconcile
   that repairs each row on its own (a clarification of the write order; see
   [Update 2026-12-02](#update-2026-12-02))
 
@@ -759,13 +760,17 @@ The write order above stays; this update closes the gaps a failure in the middle
   operations, row and `committed` event, a refresh's row and `refreshed` event, and a follow's
   row and event (its audit event right after the ref moved, before them). A failed close leaves
   the row open with its intent, which the existing repairs finish.
-- **Unrecorded heads:** when that transaction fails after git moved the branch, the next write
-  under the proposal's lock and the startup reconcile record the head: a follow (a head on the
-  scenario's history), or one commit of the app (`app_commits`) on the stored head, an append or
-  a refresh by its shape and `C4visual-Origin` trailer. The event names nobody, as a
-  `reconciled` one; the ref update's audit is added when the log misses it. An append's
-  operations were in the lost transaction and stay lost. A pushed head is never taken for one of
-  the app's (ADR-0024: its trailers are the client's); its next push records it.
+- **Write intents:** an append, a refresh and a follow record a **write intent** before the
+  branch moves (`proposal_write_intents`: the head it starts from and the head it moves to, the
+  actor, origin, token and transport, the review-state reset, an append's operations, a
+  refresh's target head, a follow's base), as a close records its close intent; an append's and a
+  refresh's once the commit object exists (`beforeRefUpdate`). Their records then delete it in
+  the same transaction. One left behind is finished from it by the next read or write of the
+  proposal, a push's `pre-receive` or the startup reconcile: the records exactly as the write would
+  have stored them (who made it, the operations, the review-state reset, so the ADR-0026/0041
+  replay and the reviewers' queue stay right), and the audit when the log misses it. One whose
+  head never reached the branch is removed. Nothing is guessed from a commit's shape or
+  trailers.
 - **Pushes:** a push onto a proposal whose newest close intent is a merge's finishes that close
   first, as an app write does, and is refused as onto a closed proposal when it finished or
   cannot finish now: moving the branch would make the close impossible.
@@ -781,6 +786,7 @@ Alternatives:
 
 - Replacing an archive ref left at another commit: archive refs are create-only, and which head
   a closed proposal keeps must not depend on a repair's guess; the leftover stays for an admin.
-- A durable "commit intent" written before each append: it would restore an append's operations
-  too, but needs a new event type and a migration for a failure that needs a database fault right
-  after the commit.
+- Recording a lost head from its shape (one app commit on the stored head, a head on the
+  scenario's history) after the fact: it cannot know who wrote it or the operations it was planned
+  from, so a KeyUser's replay and the review state would be lost. The intent costs a table and
+  a migration, as the close intent's guarantee did.

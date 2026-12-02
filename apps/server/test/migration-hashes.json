@@ -158,5 +158,9 @@
   "0039_interview_kpi_focus": {
     "when": 1795890448837,
     "sha256": "6d1a644de5d306e163312e46d029e8dd5b719605fc162ae91a56fa43f2582a6a"
+  },
+  "0040_proposal_write_intents": {
+    "when": 1796236971072,
+    "sha256": "e340bba782cd9192a19db4eee96137fb62d18d7c377a01bc79f773f68d842065"
   }
 }

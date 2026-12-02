@@ -39,6 +39,12 @@ export interface CommitRequest {
   /** Defaults to `author`. */
   readonly committer?: Signature;
   readonly message: string;
+  /**
+   * Called with the new commit once its object is written and before the branch moves; the
+   * branch moves only after it resolves, and stays where it was if it throws (the error is the
+   * call's). A caller records what it is about to write there (a proposal's write intent).
+   */
+  readonly beforeRefUpdate?: (commit: string) => Promise<void>;
 }
 
 /**
@@ -388,6 +394,12 @@ export type MergeResolution =
 export interface CommitMergeRequest {
   /** Branch to move: `main`, `proposal/7`, … or a full name `refs/heads/…`. */
   readonly ref: string;
+  /**
+   * Called with the new commit once its object is written and before the branch moves; the
+   * branch moves only after it resolves, and stays where it was if it throws (the error is the
+   * call's). A caller records what it is about to write there (a proposal's write intent).
+   */
+  readonly beforeRefUpdate?: (commit: string) => Promise<void>;
   /** The commit the branch must point to now (compare-and-swap); the first parent, `merge.ours`. */
   readonly expectedParent: string;
   /** The second parent, `merge.theirs`. */

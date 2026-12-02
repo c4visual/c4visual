@@ -63,9 +63,13 @@
     --quiet --end-of-options <rev>^{commit}`, so a `rev` is never read as an option. An empty
     `rev` or one with a control character is `null` without git. For revisions a person types
     (the CLI's `--ref`); the server keeps `resolve`.
-  - `commit({ ref, expectedParent, changes: { upsert, delete }, author, committer?, message })` →
+  - `commit({ ref, expectedParent, changes: { upsert, delete }, author, committer?, message,
+    beforeRefUpdate? })` →
     `{ status: "committed", commit, tree }` or a `RefConflict` (`{ status: "conflict", ref,
     expected, actual }`, where `ref` is the full name of the ref that did not match).
+    `beforeRefUpdate(commit)` (also on `commitMerge`) runs once the commit object is written and
+    before the ref moves; a throw is the call's and leaves the ref (the server records a
+    proposal's write intent there).
     `expectedParent: null` = the branch must not exist yet (first commit).
     A `RefConflict` always means a ref holds another value. A lock file in the way of a
     ref update (`refs/heads/main.lock`, `packed-refs.lock`: another git process writes, or a

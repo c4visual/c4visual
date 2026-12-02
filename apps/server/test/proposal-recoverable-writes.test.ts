@@ -1,6 +1,7 @@
 // A close, merge, append or refresh that fails halfway leaves a state the next write or the
 // startup reconcile repairs: the archive ref and the branch deletion are one ref transaction, each
-// set of database records is one transaction, a head whose records failed is recorded later, a
+// set of database records is one transaction, a write whose records failed after its branch
+// moved is finished from the intent it recorded before (actor, operations, review state), a
 // push never moves a half-merged proposal, and the reconcile goes on past a row it cannot repair.
 // On real git and PGlite; a database failure is a trigger that refuses one event type.
 
@@ -271,7 +272,7 @@ test("a close whose database transaction fails stays open with its intent; the r
   });
 });
 
-test("an append whose records fail is recorded by the next write: its event, head and audit once", async () => {
+test("an append whose records fail is finished from its intent by the next write: its author, head, Rückfrage and audit once", async () => {
   const fixture = await setup();
   const { server } = fixture;
   const author = await fixture.person([{ role: "keyuser", department: "vertrieb" }]);
@@ -286,6 +287,11 @@ test("an append whose records fail is recorded by the next write: its event, hea
       origin: "editor",
       changes: upsert({ [VERTRIEB_FILE]: VERTRIEB(name) }),
     });
+  // A Rückfrage the author answers with this append.
+  await server.db
+    .update(proposals)
+    .set({ reviewState: "changes_requested" })
+    .where(eq(proposals.number, 1));
   const allow = await refuseEvents(server, "committed");
   try {
     await expect(append(head, "Vertrieb und Service")).rejects.toThrow(/proposal_events/);
@@ -295,15 +301,22 @@ test("an append whose records fail is recorded by the next write: its event, hea
   const lost = (await refsOf(server.repoPath)).get("refs/heads/proposal/1") as string;
   expect(lost).not.toBe(head);
   // Nothing of the transaction stayed: the row still names the old head.
-  expect((await rowOf(server, 1))?.headCommit).toBe(head);
+  expect(await rowOf(server, 1)).toMatchObject({
+    headCommit: head,
+    reviewState: "changes_requested",
+  });
   expect((await storedEvents(server, 1)).map((event) => event.type)).toEqual(["created"]);
+
+  // A listing finishes it: the proposal is back in the reviewers' queue.
+  await server.app.proposals.list();
+  expect(await rowOf(server, 1)).toMatchObject({ headCommit: lost, reviewState: null });
 
   const next = await append(lost, "Vertrieb, Service und Innendienst");
   expect(
     (await storedEvents(server, 1)).map(({ type, actor, data }) => [type, actor, data]),
   ).toEqual([
     ["created", author.userId, { commit: head }],
-    ["committed", null, { commit: lost, origin: "editor" }],
+    ["committed", author.userId, { commit: lost, origin: "editor" }],
     ["committed", author.userId, { commit: next.head, origin: "editor" }],
   ]);
   expect((await rowOf(server, 1))?.headCommit).toBe(next.head);
@@ -314,7 +327,7 @@ test("an append whose records fail is recorded by the next write: its event, hea
   ]);
 });
 
-test("a refresh whose records fail is recorded by the startup reconcile: its event and the new base", async () => {
+test("a refresh whose records fail is finished from its intent by the startup reconcile: its author's event and the new base", async () => {
   const fixture = await setup();
   const { server, main } = fixture;
   const author = await fixture.person([{ role: "keyuser", department: "vertrieb" }]);
@@ -348,7 +361,7 @@ test("a refresh whose records fail is recorded by the startup reconcile: its eve
   expect(await rowOf(server, 1)).toMatchObject({ headCommit: merged, baseCommit: target });
   expect((await storedEvents(server, 1)).at(-1)).toEqual({
     type: "refreshed",
-    actor: null,
+    actor: author.userId,
     data: { commit: merged, targetHead: target, resolved: false },
   });
   expect(await refUpdates(server, "proposal/1")).toEqual([

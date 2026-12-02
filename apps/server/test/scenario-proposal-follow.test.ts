@@ -276,10 +276,10 @@ describe("POST /api/v1/scenarios/:slug/proposal/follow", () => {
   );
 
   test(
-    "a follow whose records fail: audited when the branch moved, recorded by the next write, the same follow again answers as the first",
+    "a follow whose records fail: audited when the branch moved, finished from its intent by the next write, the same follow again answers as the first",
     async () => {
       const { server, repoPath } = await serverOn();
-      const { cookie } = await sessionFor(server, [{ role: "expert" }]);
+      const { cookie, userId } = await sessionFor(server, [{ role: "expert" }]);
       const headers = { cookie };
       const mes = await headOf(server.app, "scenario/mes");
       const created = await post(server.app, "/api/v1/scenarios/mes/proposals", headers, {
@@ -334,13 +334,18 @@ describe("POST /api/v1/scenarios/:slug/proposal/follow", () => {
       const [row] = await server.db.select().from(proposals).where(eq(proposals.number, 1));
       expect(row).toMatchObject({ headCommit: later, sourceHead: later });
       const events = await server.db
-        .select({ type: proposalEvents.type, data: proposalEvents.data })
+        .select({
+          type: proposalEvents.type,
+          actor: proposalEvents.actor,
+          data: proposalEvents.data,
+        })
         .from(proposalEvents)
         .where(eq(proposalEvents.number, 1))
         .orderBy(proposalEvents.id);
+      // Finished from the follow's intent: by the Expert who followed.
       expect(events).toEqual([
-        { type: "created", data: { commit: mes } },
-        { type: "committed", data: { commit: later, origin: "scenario" } },
+        { type: "created", actor: userId, data: { commit: mes } },
+        { type: "committed", actor: userId, data: { commit: later, origin: "scenario" } },
       ]);
       expect(await audited()).toHaveLength(2);
       expect(await noteOf(server.app, headers)).toMatchObject({
