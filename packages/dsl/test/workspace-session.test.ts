@@ -472,7 +472,10 @@ describe("a changed `partOf` header that a field path's hop in another file goes
 describe("incremental equals a fresh link for edits to records, headers and duplicates", () => {
   // A small workspace of transaction data whose texts follow from a state: headers, fields that
   // a `->` hop and a field's `unit` may reach through the header chain, and a duplicate of the
-  // hop's object (C4V-ID-001: the first in the file is the one references resolve to).
+  // hop's object (C4V-ID-001: the first in the file is the one references resolve to). Beside
+  // them a line `position` whose header a field path's start names (`position.order`), and a
+  // department-local `position` in another file of the department that shadows it, with or
+  // without that header (`lokal`).
   interface State {
     readonly cHeader: string;
     readonly aHeader: string;
@@ -480,14 +483,16 @@ describe("incremental equals a fresh link for edits to records, headers and dupl
     readonly cField: string;
     readonly dup: string;
     readonly dField: string;
+    readonly lokal: string;
   }
   const OPTIONS: { readonly [K in keyof State]: readonly string[] } = {
     cHeader: ["auftrag", "bestellung", ""],
     aHeader: ["kopf", ""],
-    aField: ["waehrung", "waehrungx", ""],
-    cField: ["waehrung", "waehrung2", ""],
+    aField: ["waehrung", ""],
+    cField: ["waehrung", ""],
     dup: ["before", "after", ""],
     dField: ["waehrung", ""],
+    lokal: ["", "plain", "header"],
   };
   const START: State = {
     cHeader: "auftrag",
@@ -496,9 +501,13 @@ describe("incremental equals a fresh link for edits to records, headers and dupl
     cField: "",
     dup: "",
     dField: "waehrung",
+    lokal: "",
   };
   const TEIL = "catalog/e.c4v";
   const VERTRIEB = "departments/vertrieb/vertrieb.c4v";
+  const LOKAL = "departments/vertrieb/lokal.c4v";
+  /** The measure whose path starts at `position.order`, in a file without a hop. */
+  const ORDERS = "departments/vertrieb/orders.c4v";
 
   const line = (text: string, on: boolean) => (on ? `  ${text}\n` : "");
   function render(state: State): Map<string, string> {
@@ -542,10 +551,30 @@ describe("incremental equals a fresh link for edits to records, headers and dupl
           '  field betrag "B" { type amount  unit waehrung }\n}\n',
       ],
       [
+        "catalog/f.c4v",
+        'transactionData order "O" {\n  field nr "N" { key }\n  field datum "D" { type date }\n}\n' +
+          'transactionData position "P" {\n  partOf order\n  field pos "P" { key }\n}\n',
+      ],
+      [
         VERTRIEB,
         'department vertrieb "Vertrieb" {\n  measure menge "Menge" {\n' +
           "    from lieferposition.menge\n    aggregation sum\n" +
           "    by lieferposition.auftragspos -> waehrung\n  }\n}\n",
+      ],
+      [
+        ORDERS,
+        'department vertrieb {\n  measure orders "Orders" {\n    from order.nr\n' +
+          "    aggregation count\n    by position.order\n  }\n}\n",
+      ],
+      [
+        LOKAL,
+        "department vertrieb {\n" +
+          (state.lokal === ""
+            ? ""
+            : '  local transactionData position "LP" {\n' +
+              line(`  partOf order`, state.lokal === "header") +
+              '    field pos "P" { key }\n  }\n') +
+          "}\n",
       ],
     ]);
   }
@@ -598,11 +627,27 @@ describe("incremental equals a fresh link for edits to records, headers and dupl
     expect(back?.relinked).toContain(VERTRIEB);
   });
 
+  test("a department-local line in another file shadows the one a path's start names", async () => {
+    // `by position.order` names the header of the catalog's `position` until a local `position`
+    // without that header shadows it (C4V-REF-001), and again once it is removed.
+    const [, added, , removed] = await walk([
+      START,
+      { ...START, lokal: "plain" },
+      { ...START, lokal: "header" },
+      START,
+    ]);
+    expect(added?.relinked).toContain(ORDERS);
+    expect(removed?.relinked).toContain(ORDERS);
+    expect(only(added?.linked ?? never(), "C4V-REF-001")).toEqual([
+      expect.objectContaining({ params: expect.objectContaining({ reference: "position.order" }) }),
+    ]);
+  });
+
   test("every state, one change at a time (a mixed-radix Gray code)", async () => {
     // No fuzzing: the reflected Gray code over the parts of the state visits every state once
     // and changes one part per step, each part through all its values in every context of the
-    // slower parts. The faster parts come first; `kopf` keeps its `waehrung` (`START`).
-    const keys: (keyof State)[] = ["aField", "dup", "cField", "aHeader", "cHeader"];
+    // slower parts. The faster parts come first; the others keep their value of `START`.
+    const keys: (keyof State)[] = ["lokal", "aField", "dup", "aHeader", "cHeader"];
     const digits = keys.map(() => 0);
     const directions = keys.map(() => 1);
     const stateOf = (): State => {

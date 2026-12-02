@@ -62,7 +62,9 @@
   and whether one is master or transaction data; `C4visualDocumentBuilder`
   (Langium 4.4's `buildDocuments` plus one step) then resets and links, in the same build, every
   linked document that `isAffectedByNames` selects: a reference whose text or
-  `<department>.<text>` is a changed name, a hop or a field's `unit` whose id ends one, a department whose id is one,
+  `<department>.<text>` is a changed name, a hop or a field's `unit` whose id ends one, a field
+  path's start whose `<line>` of `<line>.<header id>` is one (a department-local line in another
+  file shadows the catalog's), a department whose id is one,
   or any unresolved or wrong-kind reference; and when an object with a record changed (added,
   removed, another header), every document with a `->` hop or a field's `unit`: they walk the
   header chain (`recordFields`), whose files the document may not refer into (a line's `partOf`

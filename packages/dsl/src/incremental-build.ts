@@ -25,6 +25,7 @@ import * as ast from "./generated/ast.js";
 import { declarationKeyword, enclosingDepartment, isIdentifier } from "./names.js";
 import { referencePosition } from "./reference-positions.js";
 import type { C4visualDescription } from "./scope-computation.js";
+import { headerText } from "./scope-levels.js";
 
 /** One exported symbol for comparing a document's exports before and after a change. */
 interface ExportSignature {
@@ -100,7 +101,7 @@ export class C4visualIndexManager extends DefaultIndexManager {
    * reference that may resolve to one of them now (by its text, or relative to its department), a
    * department whose id is one of them (C4V-ID-002/003 go to its first block and look for top-level
    * elements of that id), a field path's hop or a field's `unit` whose id ends one of them (spec
-   * 1.1), or a reference
+   * 1.1), a field path's start whose `<line>` (the `header` level) is one of them, or a reference
    * finding whose suggestion depends on every visible name (C4V-REF-001, C4V-REF-002). When an
    * object with a record changed (`records`: added, removed, or another `partOf` header), also
    * every `->` hop and every field's `unit`: they resolve among the fields of an object
@@ -124,7 +125,13 @@ export class C4visualIndexManager extends DefaultIndexManager {
         // object and of its header chain (spec 1.1), which may lie in files not referred into.
         if (walksRecords(container) && endsWithSegment(names, text)) return true;
         const department = enclosingDepartment(container)?.name;
-        if (isIdentifier(department) && names.has(`${department}.${text}`)) return true;
+        const named = (name: string) =>
+          names.has(name) || (isIdentifier(department) && names.has(`${department}.${name}`));
+        if (named(text)) return true;
+        // A field path's start `<line>.<header id>` resolves through the data `<line>` names
+        // (the `header` level, spec §4), also a department-local one in another file.
+        const line = ast.isFieldPath(container) ? headerText(text)?.line : undefined;
+        if (line !== undefined && named(line)) return true;
         const target = reference.ref;
         if (target === undefined) return true;
         const kind = declarationKeyword(target);
