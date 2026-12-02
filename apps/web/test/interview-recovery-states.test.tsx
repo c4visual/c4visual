@@ -448,3 +448,72 @@ test.each(["D", "E"] as const)("%s shows the draft and never resends", async (st
   expect(send).not.toHaveBeenCalled();
   expect(clear).not.toHaveBeenCalled();
 });
+
+// An answer the provider declined at once was not taken (the server kept nothing of it): it stays
+// in the field to change and send as a new answer, without the discard step of B.
+test.each([
+  [
+    "de",
+    "Der Assistent konnte diese Antwort nicht übernehmen",
+    "Nicht übernommen",
+    "Ihre Antwort wurde nicht ins Gespräch übernommen und nicht gespeichert. Sie steht noch im Feld: Ändern Sie sie und senden Sie sie erneut.",
+    ["Senden", "Pausieren"],
+  ],
+  [
+    "en",
+    "The assistant could not take this answer",
+    "Not taken",
+    "Your answer was not taken into the conversation and nothing of it was saved. It is still in the field: change it and send it again.",
+    ["Send", "Pause"],
+  ],
+] as const)(
+  "%s: a declined answer stays editable in the field",
+  (locale, heading, chip, notice, actions) => {
+    render(
+      <I18nextProvider i18n={createI18n(locale)}>
+        <AnswerComposer
+          answer={
+            {
+              attempt: null,
+              pending: false,
+              checking: false,
+              checked: true,
+              recorded: false,
+              failed: false,
+              refusal: undefined,
+              terminal: undefined,
+              draftStop: "notTaken",
+              text: "Notizen",
+              bytes: 7,
+              fieldError: null,
+              change: vi.fn(),
+              stop: vi.fn(),
+              send: vi.fn(),
+              clear: vi.fn(),
+              reload: vi.fn(),
+            } as unknown as InterviewAnswerState
+          }
+          enabled
+          turnRunning={false}
+          explanation={createRef()}
+          onPause={vi.fn()}
+        />
+      </I18nextProvider>,
+    );
+    const region = screen.getByRole("region", { name: heading });
+    expect(within(region).getByText(chip)).toBeTruthy();
+    expect(within(region).getByRole("status").textContent).toBe(notice);
+    const form = screen.getByRole("form", {
+      name: locale === "de" ? "Ihre Antwort" : "Your answer",
+    });
+    const field = within(form).getByRole("textbox") as HTMLTextAreaElement;
+    expect(field.value).toBe("Notizen");
+    expect(field.disabled).toBe(false);
+    expect(
+      within(form)
+        .getAllByRole("button")
+        .map((button) => button.textContent),
+    ).toEqual(actions);
+    expect((within(form).getAllByRole("button")[0] as HTMLButtonElement).disabled).toBe(false);
+  },
+);

@@ -60,6 +60,23 @@ test("a refused first call takes the answer out of the conversation; the next an
   ]);
 });
 
+test("a refused first answer stays the participant's: unsaved, editable and sent again as a new answer", async () => {
+  script = (index) => anthropicEvents(index === 0 ? { stop: "refusal" } : {});
+  // The client keeps the text in the field when the turn stops with `refusal` and its answer is
+  // not saved (apps/web use-answer.ts): nothing on the server holds it any more.
+  expect(await s.turn({ text: "Refused notes" })).toMatchObject({
+    kind: "stopped",
+    reason: "refusal",
+  });
+  const row = await s.current();
+  expect(row.content.transcript.some((entry) => entry.role === "user")).toBe(false);
+  expect(JSON.stringify(row.content.providerHistory)).not.toContain("Refused notes");
+  // The edited text goes as a new answer, the only one the conversation holds.
+  expect(await s.turn({ text: "Refused notes, rephrased" })).toMatchObject({ kind: "complete" });
+  expect(answersOf(1)).toEqual(["Refused notes, rephrased"]);
+  expect(JSON.stringify(bodies[1])).not.toContain('"Refused notes"');
+});
+
 test("a call refused after a tool round takes its turn out of the conversation, the transcript stays", async () => {
   script = (index) =>
     index === 0

@@ -209,8 +209,9 @@ the detail here. The engineering detail:
 - **Recoverable outcomes:** refusal, failed counting and budget exhaustion end a turn resumably;
   none is a successful new draft. A refused call takes its turn out of the provider history
   (`withoutInterviewTurn`), so the refused content is not sent again with the next answer; a
-  refusal of the turn's first call also takes the answer out of the transcript (the participant
-  gets it back in the field), after a tool round the transcript and the draft changes stay. A
+  refusal of the turn's first call also takes the answer out of the transcript: the turn ends
+  `stopped`/`refusal` with the answer unsaved, and the web keeps it in the field to change and send
+  as a new answer (`draftStop: "notTaken"`), after a tool round the transcript and the draft changes stay. A
   history no request can be built from (`freezeBudgetRequest` fails) stops as `invalid_history`. Existing own history and proposal outcomes stay reachable while
   AI is disabled; deterministic review, confirmation and submit need no model call, key or token
   budget. The budget ledger itself (10%/256-token margin, full output allowance,
