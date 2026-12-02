@@ -679,6 +679,27 @@ describe("joinPaths: org codes and days, never a surrogate or a timestamp", () =
     }
   });
 
+  test("a mixed dimension's mapped customer key does not keep its plant key from being the code", () => {
+    const mixed = joinPaths(
+      model(
+        ...invoiceElements().filter(
+          (element) =>
+            element.key !== "schema:bi_mart.dim_werk" &&
+            element.key !== "schema:bi_mart.dim_werk.code",
+        ),
+        table("bi_mart.dim_werk", { holds: ["kunde"], holdsOrg: ["site"] }),
+        column("bi_mart.dim_werk.sk", { name: "SK", key: true, surrogate: true }),
+        column("bi_mart.dim_werk.kunde", { name: "CUSTOMER_NO", key: true, maps: "kunde.nummer" }),
+        column("bi_mart.dim_werk.code", { name: "PLANT_CODE", key: true }),
+      ),
+    );
+    const plant = joinOf(mixed.joins, "bi_mart.fact_sales", ["rechnung.werk"], "site");
+    expect(plant.derivable).toBe(true);
+    expect(plant.steps.map((s) => [s.kind, s.fragment])).toEqual([
+      ["org", "ON f.PLANT = d.PLANT_CODE"],
+    ]);
+  });
+
   const timed = (fieldType: "date" | "datetime", datatype?: string, dialect?: SqlDialect) =>
     joinPaths(
       model(

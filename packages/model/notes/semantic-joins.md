@@ -24,7 +24,7 @@ applied). Pure, plain JSON, every list sorted.
   2. the table's **own columns** for the role: business-key pairs (the column mapping R → Kᵢ in
      canonical form, so a single key is the column mapping R itself; the dimension's
      non-`references` column mapping O.Kᵢ) over every key field of O; the org code (the column
-     mapping the `type site` field, `orgCodeColumn`: the single non-surrogate key column that maps
+     mapping the `type site` field, `orgCodeColumn`: the single key column, not surrogate, that maps
      nothing; a surrogate or a column that is no key never); the date (the day column mapping
      the date field, `dateDimensionColumn`);
   3. the **header**: a role that starts at a header field, from a line's table with no column

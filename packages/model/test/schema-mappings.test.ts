@@ -189,6 +189,25 @@ describe("what a table holds", () => {
     expect(orgCodeColumn(m, tableOf(m, "schema:bi.frei"))).toBeUndefined();
     expect(orgCodeColumn(m, tableOf(m, "schema:bi.zwei"))).toBeUndefined();
   });
+
+  test("a mapped key column neither counts nor competes: the one unmapped plant key is the code", () => {
+    const m = model(
+      ...DATA,
+      // A mixed dimension: a surrogate, the customer's mapped key and the plant's unmapped key.
+      table("bi.gemischt", { name: "DIM_MIXED", holds: ["kunde"], holdsOrg: ["site"] }),
+      column("bi.gemischt.sk", { name: "SK", key: true, surrogate: true }),
+      column("bi.gemischt.kunde", { name: "CUSTOMER_NO", key: true, maps: "kunde.nummer" }),
+      column("bi.gemischt.werk", { name: "PLANT", key: true }),
+      // Without a surrogate too.
+      table("erp_dbo.gemischt", { name: "MIXED", holds: ["kunde"], holdsOrg: ["site"] }),
+      column("erp_dbo.gemischt.kunde", { name: "KUNDE", key: true, maps: "kunde.nummer" }),
+      column("erp_dbo.gemischt.werk", { name: "WERK", key: true }),
+    );
+    expect(orgCodeColumn(m, tableOf(m, "schema:bi.gemischt"))?.key).toBe("schema:bi.gemischt.werk");
+    expect(orgCodeColumn(m, tableOf(m, "schema:erp_dbo.gemischt"))?.key).toBe(
+      "schema:erp_dbo.gemischt.werk",
+    );
+  });
 });
 
 describe("the date dimension (ADR-0042 §6)", () => {

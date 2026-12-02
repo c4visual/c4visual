@@ -110,6 +110,24 @@ describe("C4V-SRC-012 a dimension with a surrogate key and no business-key colum
     expect(plant(column("bi_mart.dim_werk.von", { name: "VON", history: "from" }))).toEqual([
       "schema:bi_mart.dim_werk",
     ]);
+    // A mixed dimension: the customer's mapped key beside one unmapped plant key, the org code.
+    expect(
+      src012
+        .check(
+          model(
+            ...DATA,
+            table("bi_mart.dim_werk", {
+              name: "DIM_WERK",
+              holds: ["kunde"],
+              holdsOrg: ["site"],
+            }),
+            column("bi_mart.dim_werk.sk", { name: "SK", key: true, surrogate: true }),
+            column("bi_mart.dim_werk.kunde", { name: "KNR", key: true, maps: "kunde.nummer" }),
+            column("bi_mart.dim_werk.werk", { name: "WERK_NR", key: true }),
+          ),
+        )
+        .map((d) => d.target),
+    ).toEqual([]);
     // Two non-surrogate key columns: no single org code.
     expect(
       plant(

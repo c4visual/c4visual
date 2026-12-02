@@ -785,10 +785,11 @@ schema crm_dbo "dbo" {
 - **Checks:** a `maps` path that does not start at what the table holds or at the header of a
   line it holds is C4V-SRC-002 (warning; a table without `holds` starts nowhere); two columns of
   one table with the same mapping identity are C4V-SRC-013 (warning, at the later one).
-- **Org dimension tables:** in a table that `holds site` or `holds legalEntity` the single `key`
-  column that is not `surrogate` is the **org code**: it maps nothing, and its values are the codes
-  the org elements carry as the well-known property **`code`** (§5, `properties { code "1000" }` on
-  a site).
+- **Org dimension tables:** in a table that `holds site` or `holds legalEntity` the single column
+  that is a `key`, not `surrogate` and maps nothing is the **org code** (a key column with `maps`,
+  such as a customer key beside it, neither counts nor competes); its values are the codes the
+  org elements carry as the well-known property **`code`** (§5, `properties { code "1000" }` on a
+  site).
 
 **How a DWH table is keyed and versioned (spec 1.2,
 [ADR-0042](../adr/0042-physical-sources-and-dwh.md) §2, §4, §6).**
