@@ -58,7 +58,6 @@ export function ScenarioForkNotice() {
   const { audience } = useAudience();
   const role = useSession().data?.role;
   if (ref === undefined || slug === undefined) return null;
-  if (count === undefined || count === 0) return null;
   return (
     <ForkNotice
       key={ref}
@@ -100,38 +99,42 @@ export function scenarioRefreshSubject(
 function ForkNotice(props: {
   readonly scenario: string;
   readonly slug: string;
-  readonly count: number;
+  readonly count: number | undefined;
   readonly action: ScenarioRefreshAction;
 }) {
   const { t } = useTranslation();
   const refresh = useScenarioRefresh(props.scenario, props.slug);
   const { problem } = refresh;
+  const hasCommits = props.count !== undefined && props.count > 0;
+  if (!hasCommits && !refresh.dialog) return null;
   return (
     <>
-      <div
-        role="status"
-        className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-surface-subtle px-3 py-2.5 text-[13px] text-text-2 leading-[19px]"
-      >
-        <span className="flex-[1_1_360px]">
-          <Trans
-            i18nKey="scenarios.forkNotice"
-            count={props.count}
-            components={{ b: <b className="text-text" /> }}
-          />
-          {props.action === "note" && <> {t("scenarios.refresh.expertNeeded")}</>}
-        </span>
-        {props.action === "refresh" && (
-          <Button
-            className="min-h-9"
-            disabled={refresh.pending}
-            onClick={() => void refresh.start()}
-          >
-            {refresh.pending && !refresh.dialog
-              ? t("proposals.refresh.pending")
-              : t("scenarios.refresh.button")}
-          </Button>
-        )}
-      </div>
+      {hasCommits && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-surface-subtle px-3 py-2.5 text-[13px] text-text-2 leading-[19px]"
+        >
+          <span className="flex-[1_1_360px]">
+            <Trans
+              i18nKey="scenarios.forkNotice"
+              count={props.count}
+              components={{ b: <b className="text-text" /> }}
+            />
+            {props.action === "note" && <> {t("scenarios.refresh.expertNeeded")}</>}
+          </span>
+          {props.action === "refresh" && (
+            <Button
+              className="min-h-9"
+              disabled={refresh.pending}
+              onClick={() => void refresh.start()}
+            >
+              {refresh.pending && !refresh.dialog
+                ? t("proposals.refresh.pending")
+                : t("scenarios.refresh.button")}
+            </Button>
+          )}
+        </div>
+      )}
       {problem !== undefined && (
         <div
           role="alert"
@@ -234,7 +237,7 @@ export function useScenarioRefresh(
         setDialog(true);
         return undefined;
       }
-      if (!refused.reload) return refused;
+      if (!direct || !refused.reload) return refused;
       await reload(refused);
       return undefined;
     }
@@ -266,7 +269,7 @@ export function useScenarioRefresh(
   };
   const resolve = async (body: RefreshSend) => {
     const refused = await send(body, false);
-    // Done, or refused in a way that reloads: the dialog closes either way.
+    // The conflict dialog owns refusals because it may have unsaved resolutions.
     if (refused === undefined) setDialog(false);
     return refused;
   };

@@ -532,11 +532,17 @@ function ResolveFlow(
   loadNewHeads.current = props.loadNewHeads;
   const ownHeads = headsOf(conflicts);
   const movedOrReload = useRef(async (refused: RefreshProblem) => {
-    if (headsMoved(refused) && changedNow.current) {
-      const next = await loadNewHeads.current();
-      // A failed reload keeps the dialog and the work; the dialog shows the error and a retry.
-      if (next === "failed") return;
-      if (next !== undefined && headsOf(next) !== ownHeads) return;
+    if (changedNow.current) {
+      if (headsMoved(refused)) {
+        const next = await loadNewHeads.current();
+        // Keep the edits while the dialog offers the new heads or a retry.
+        if (next === "failed") return;
+        if (next !== undefined && headsOf(next) !== ownHeads) return;
+      }
+      if (subject.kind === "scenario") {
+        setProblem(refused);
+        return;
+      }
     }
     onLoadProblem.current(refused);
   });
@@ -573,7 +579,7 @@ function ResolveFlow(
     if (refused === undefined) return;
     // A head moved meanwhile (returned only by a caller that keeps the dialog for it): with work
     // the new heads' conflicts load beside it, without any the page reloads as before.
-    if (headsMoved(refused)) {
+    if (headsMoved(refused) || (subject.kind === "scenario" && refused.reload)) {
       await movedOrReload.current(refused);
       return;
     }
@@ -686,7 +692,11 @@ function ResolveFlow(
           >
             <p>
               <Trans
-                i18nKey={shown.key}
+                i18nKey={
+                  shown.key === "scenarios.refresh.problem.moved"
+                    ? "scenarios.refresh.from.moved"
+                    : shown.key
+                }
                 values={problemValues(shown.params, t)}
                 components={{ b: <b className="font-semibold" />, mono: <span className={MONO} /> }}
               />

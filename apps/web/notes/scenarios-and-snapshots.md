@@ -120,6 +120,9 @@ The ScenarioRefs and Scenario designs (docs/design/README.md "Szenarien und Snap
   list of the errors under it (`scenarios.refresh.problem.compileErrors`, `NewErrorList`);
   the note is the bordered neutral one under the notice
   (`data-refresh-notice`). A conflict refusal of the button's refresh opens the dialog instead.
+  Refusals in a conflict dialog keep unsaved resolutions. A moved head checks the new heads and
+  lets the author carry their choices forward. The open dialog remains mounted when the fork
+  count disappears.
 - **"Aktualisieren aus …"** (ADR-0023 update 2026-11-14;
   `features/scenarios/refresh-scenario-dialog.tsx`): the first row button of a scenario in the
   ref switcher for Experts and admins (`canManageRefs`, every mode, as the row's other buttons).
