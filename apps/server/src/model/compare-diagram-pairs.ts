@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { CompareDiagramChange } from "@c4visual/api-contract";
 import {
   type BpmnDiff,
@@ -34,6 +35,157 @@ function canonicalNonDi(value: unknown): string {
   }
   return JSON.stringify(value) ?? "null";
 }
+const ENTITIES: Readonly<Record<string, string>> = {
+  amp: "&",
+  apos: "'",
+  gt: ">",
+  lt: "<",
+  quot: '"',
+};
+/** The text of XML character data: the predefined entities and character references decoded. */
+function decodeXml(text: string): string {
+  let out = "";
+  let at = 0;
+  for (;;) {
+    const start = text.indexOf("&", at);
+    if (start === -1) return out + text.slice(at);
+    const end = text.indexOf(";", start);
+    if (end === -1 || end - start > 12) {
+      out += text.slice(at, start + 1);
+      at = start + 1;
+      continue;
+    }
+    const name = text.slice(start + 1, end);
+    const code = name.startsWith("#x")
+      ? Number.parseInt(name.slice(2), 16)
+      : name.startsWith("#")
+        ? Number.parseInt(name.slice(1), 10)
+        : Number.NaN;
+    const decoded =
+      ENTITIES[name] ??
+      (Number.isInteger(code) && code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : null);
+    out += text.slice(at, start) + (decoded ?? `&${name};`);
+    at = end + 1;
+  }
+}
+const isSpace = (char: string | undefined) =>
+  char === " " || char === "\t" || char === "\n" || char === "\r";
+/**
+ * The attributes of a start tag's text from `at` on, as sorted `name="value"` entries without the
+ * namespace declarations; `null` when they do not read as attributes. Linear in the input.
+ */
+function attributesOf(body: string, at: number): string[] | null {
+  const attributes: string[] = [];
+  let index = at;
+  const skipSpace = () => {
+    while (isSpace(body[index])) index += 1;
+  };
+  for (;;) {
+    skipSpace();
+    if (index >= body.length) return attributes.sort();
+    const keyStart = index;
+    while (index < body.length && !isSpace(body[index]) && body[index] !== "=") index += 1;
+    const key = body.slice(keyStart, index);
+    skipSpace();
+    if (body[index] !== "=") return null;
+    index += 1;
+    skipSpace();
+    const quote = body[index];
+    if (quote !== '"' && quote !== "'") return null;
+    const end = body.indexOf(quote, index + 1);
+    if (end === -1) return null;
+    const value = decodeXml(body.slice(index + 1, end)).replace(/[\t\n\r]/g, " ");
+    index = end + 1;
+    if (key !== "xmlns" && !key.startsWith("xmlns:")) {
+      attributes.push(`${key}=${JSON.stringify(value)}`);
+    }
+  }
+}
+interface XmlElement {
+  readonly start: string;
+  /** The digests of its child elements and text, in any order. */
+  readonly parts: string[];
+}
+const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
+const textDigest = (text: string) => sha256(`text ${text}`);
+/** An element's digest: its name, attributes and the set of its parts, a fixed size per element. */
+const digestOf = (element: XmlElement) =>
+  sha256(`element ${element.start}\n${element.parts.sort().join("\n")}`);
+/**
+ * The XML outside the BPMN diagram interchange (`BPMNDiagram`) as one digest, or `null` when it
+ * does not read as elements: everything the parsed `BpmnDocument` leaves out but a modeler keeps
+ * (event definitions and their timers, conditions, default flows, documentation, extensions),
+ * without comments, the prolog, namespace declarations, formatting, attribute order and the
+ * order of sibling elements, which do not count. Linear in the input (each element is hashed
+ * once, over its children's fixed-size digests).
+ */
+function nonDiXml(xml: string): string | null {
+  const root: XmlElement = { start: "", parts: [] };
+  const open: XmlElement[] = [root];
+  let skipped = 0; // depth inside a BPMNDiagram
+  let at = 0;
+  const text = (value: string) => {
+    const content = value.replace(/\s+/g, " ").trim();
+    if (content !== "" && skipped === 0) open[open.length - 1]?.parts.push(textDigest(content));
+  };
+  while (at < xml.length) {
+    const lt = xml.indexOf("<", at);
+    text(decodeXml(xml.slice(at, lt === -1 ? xml.length : lt)));
+    if (lt === -1) break;
+    const close = (marker: string, from: number) => {
+      const end = xml.indexOf(marker, from);
+      return end === -1 ? -1 : end + marker.length;
+    };
+    if (xml.startsWith("<!--", lt) || xml.startsWith("<?", lt)) {
+      at = close(xml.startsWith("<?", lt) ? "?>" : "-->", lt + 2);
+      if (at === -1) return null;
+      continue;
+    }
+    if (xml.startsWith("<![CDATA[", lt)) {
+      at = close("]]>", lt + 9);
+      if (at === -1) return null;
+      text(xml.slice(lt + 9, at - 3));
+      continue;
+    }
+    if (xml.startsWith("<!", lt)) return null;
+    let end = lt + 1;
+    let quote = "";
+    for (; end < xml.length; end++) {
+      const char = xml[end];
+      if (quote !== "") {
+        if (char === quote) quote = "";
+      } else if (char === '"' || char === "'") quote = char;
+      else if (char === ">") break;
+    }
+    if (end >= xml.length) return null;
+    at = end + 1;
+    let body = xml.slice(lt + 1, end).trim();
+    if (body.startsWith("/")) {
+      if (skipped > 0) {
+        skipped -= 1;
+        continue;
+      }
+      const element = open.pop();
+      const parent = open[open.length - 1];
+      if (element === undefined || parent === undefined) return null;
+      parent.parts.push(digestOf(element));
+      continue;
+    }
+    const empty = body.endsWith("/");
+    if (empty) body = body.slice(0, -1);
+    const name = body.match(/^[^\s]+/)?.[0] ?? "";
+    if (skipped > 0 || name === "BPMNDiagram" || name.endsWith(":BPMNDiagram")) {
+      if (!empty) skipped += 1;
+      continue;
+    }
+    const attributes = attributesOf(body, name.length);
+    if (attributes === null) return null;
+    const element: XmlElement = { start: `${name} ${attributes.join(" ")}`, parts: [] };
+    if (empty) open[open.length - 1]?.parts.push(digestOf(element));
+    else open.push(element);
+  }
+  return open.length === 1 && skipped === 0 ? digestOf(root) : null;
+}
 /** Worker-only: one bounded task parses only the selected immutable XML pairs, without compiling. */
 export async function compareDiagramPairs(
   pairs: readonly CompareDiagramPair[],
@@ -48,6 +200,16 @@ export async function compareDiagramPairs(
     return result;
   };
   const result: CompareDiagramChange[] = [];
+  const outsideDi = new Map<string, string | null>();
+  const nonDi = (xml: string) => {
+    let value = outsideDi.get(xml);
+    if (value === undefined) {
+      // An unreadable form never compares equal: the change stays visible.
+      value = nonDiXml(xml) ?? `unreadable:${xml}`;
+      outsideDi.set(xml, value);
+    }
+    return value;
+  };
   const canonical = new WeakMap<BpmnDocument, string>();
   const shape = (document: BpmnDocument) => {
     let value = canonical.get(document);
@@ -84,8 +246,12 @@ export async function compareDiagramPairs(
     }
     const beforeDocument = old?.ok ? old.document : EMPTY;
     if (!structural(diffBpmn(beforeDocument, next.document))) {
-      if (shape(beforeDocument) !== shape(next.document)) {
-        // The existing diff cannot describe this parsed non-DI change. No fabricated marks/zero.
+      if (
+        shape(beforeDocument) !== shape(next.document) ||
+        (from !== undefined && to !== undefined && nonDi(from) !== nonDi(to))
+      ) {
+        // The existing diff cannot describe this non-DI change: a parsed one, or one the parsed
+        // document leaves out (a timer, a condition). No fabricated marks/zero.
         result.push({
           ...common,
           bpmnFile: bpmnFile,

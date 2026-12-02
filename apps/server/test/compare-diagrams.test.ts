@@ -21,10 +21,11 @@ const xml = ({
   name = "Prüfen",
   x = 10,
   flowName = "",
+  timer = "",
 } = {}) => `<?xml version="1.0" encoding="UTF-8"?>
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" targetNamespace="urn:compare">
   <bpmn:process id="Order">
-    <bpmn:startEvent id="Start"/>
+    ${timer ? `<bpmn:startEvent id="Start"><bpmn:timerEventDefinition id="Timer"><bpmn:timeDuration>${timer}</bpmn:timeDuration></bpmn:timerEventDefinition></bpmn:startEvent>` : '<bpmn:startEvent id="Start"/>'}
     ${removed ? "" : `<bpmn:task id="Base" name="${name}"/>`}
     ${extra ? '<bpmn:task id="Extra" name="Zusätzliche Prüfung"/>' : ""}
     <bpmn:endEvent id="End"/>
@@ -80,6 +81,23 @@ const seed = useSeededRepository(
       parent: 0,
       files: { [DSL]: department(false, "../../../outside.bpmn") },
     },
+    // 11 and its children: a timer whose value alone changes, with and without a shape moved.
+    { ref: "scenario/timer", parent: 0, files: { [PATH]: xml({ timer: "PT1H" }) } },
+    { ref: "scenario/timer-week", parent: 11, files: { [PATH]: xml({ timer: "P7D" }) } },
+    { ref: "scenario/timer-moved", parent: 11, files: { [PATH]: xml({ timer: "P7D", x: 200 }) } },
+    {
+      ref: "scenario/timer-layout",
+      parent: 11,
+      files: {
+        [PATH]: xml({ timer: "PT1H", x: 200 })
+          .replace(">PT1H<", ">  PT1H  <")
+          .replace('id="Timer"', "id='Timer'")
+          .replace(
+            '<bpmn:task id="Base" name="Prüfen"/>',
+            '<bpmn:task name="Prüfen" id="Base"></bpmn:task>',
+          ),
+      },
+    },
     { ref: "main", parent: 0, files: { "catalog/plm.c4v": 'system plm "PLM" { category plm }\n' } },
   ],
   { answerRepeats: true, followRefs: true },
@@ -93,11 +111,11 @@ beforeEach(async () => {
   app = server.app;
   cookie = (await sessionFor(server, [{ role: "viewer" }])).cookie;
 });
-async function compare(head: string, mode = "fork") {
+async function compare(head: string, mode = "fork", base = "main") {
   const response = await app.inject({
     method: "GET",
     url: "/api/v1/compare",
-    query: { base: "main", head, mode },
+    query: { base, head, mode },
     headers: { cookie },
   });
   expect(response.statusCode, response.body).toBe(200);
@@ -174,6 +192,21 @@ test("flow-name metadata outside diffBpmn coverage is explicitly unavailable, ne
   expect(answer.diagrams).toEqual([
     { process: "process:order", bpmnFile: PATH, file: "modified", comparison: "unavailable" },
   ]);
+});
+test.each(["scenario/timer-week", "scenario/timer-moved"])(
+  "%s: a timer value outside the parsed document is explicitly unavailable, never a false zero",
+  async (head) => {
+    const answer = await compare(head, "fork", "scenario/timer");
+    expect(answer.changeCount).toBe(1);
+    expect(answer.diagrams).toEqual([
+      { process: "process:order", bpmnFile: PATH, file: "modified", comparison: "unavailable" },
+    ]);
+  },
+);
+test("a shape moved beside a reformatted, unchanged timer is no drawing change", async () => {
+  const answer = await compare("scenario/timer-layout", "fork", "scenario/timer");
+  expect(answer.changeCount).toBe(0);
+  expect(answer.diagrams).toEqual([]);
 });
 test("incidental XML attribute and child ordering is not a structural drawing change", async () => {
   const answer = await compare("scenario/xml-order");

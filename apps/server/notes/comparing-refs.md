@@ -55,7 +55,12 @@ tool's answer against the route's, both modes; the contract in
   fake zero/unavailable success. Heap crashes propagate through the existing safe 500 handler
   (not a new retryable-refusal policy). Malformed/missing XML is explicit `comparison: unavailable`.
   `diffBpmn` is unchanged: if its delta is empty but canonical parsed non-DI data differs, mark
-  comparison unavailable; bounds/XML/property/collection order alone do not count. Safe fetchable
+  comparison unavailable; bounds/XML/property/collection order alone do not count. The same
+  holds for XML outside the diagram interchange that the parsed document leaves out (a timer
+  value, a condition, a default flow, documentation, extensions): `nonDiXml` digests each file
+  without its `BPMNDiagram`, comments, prolog, namespace declarations, formatting, attribute and
+  sibling order (linear, hand-written scanner), and a difference there is unavailable too, never
+  a false layout-only zero. A file it cannot read counts as changed. Safe fetchable
   paths only are returned. Each drawing process counts once unless already in the element diff.
   Focused tests: `test/compare-diagrams.test.ts`, `test/compare-diagrams-worker.test.ts` (including
   a real production worker operation and controlled queue/deadline/heap failures).
