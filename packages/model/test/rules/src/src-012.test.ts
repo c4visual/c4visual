@@ -85,21 +85,72 @@ describe("C4V-SRC-012 a dimension with a surrogate key and no business-key colum
     expect(src012.check(m).map((d) => d.target)).toEqual(["schema:bi_mart.dim_kunde"]);
   });
 
-  test("an org dimension's business key is its code column, which maps nothing", () => {
-    const withCode = model(
-      ...DATA,
-      table("bi_mart.dim_werk", { name: "DIM_WERK", holdsOrg: ["site"] }),
-      column("bi_mart.dim_werk.sk", { name: "SK", key: true, surrogate: true }),
-      column("bi_mart.dim_werk.werk", { name: "WERK_NR" }),
-    );
-    expect(src012.check(withCode)).toEqual([]);
-    const without = model(
-      ...DATA,
-      table("bi_mart.dim_werk", { name: "DIM_WERK", holdsOrg: ["site"] }),
-      column("bi_mart.dim_werk.sk", { name: "SK", key: true, surrogate: true }),
-      column("bi_mart.dim_werk.von", { name: "VON", history: "from" }),
-    );
-    expect(src012.check(without).map((d) => d.target)).toEqual(["schema:bi_mart.dim_werk"]);
+  test("an org dimension's business key is its org code: the single non-surrogate key column", () => {
+    const plant = (...columns: ReturnType<typeof column>[]) =>
+      src012
+        .check(
+          model(
+            ...DATA,
+            table("bi_mart.dim_werk", { name: "DIM_WERK", holdsOrg: ["site"] }),
+            column("bi_mart.dim_werk.sk", { name: "SK", key: true, surrogate: true }),
+            ...columns,
+          ),
+        )
+        .map((d) => d.target);
+    // A key column that maps nothing beside the surrogate: the org code (ADR-0042 §5).
+    expect(plant(column("bi_mart.dim_werk.werk", { name: "WERK_NR", key: true }))).toEqual([]);
+    // A plain column that is no key, a name or a code alike, is no org code: the org join is not
+    // derivable, so the dimension is reported.
+    expect(plant(column("bi_mart.dim_werk.werk", { name: "WERK_NR" }))).toEqual([
+      "schema:bi_mart.dim_werk",
+    ]);
+    expect(plant(column("bi_mart.dim_werk.name", { name: "PLANT_NAME" }))).toEqual([
+      "schema:bi_mart.dim_werk",
+    ]);
+    expect(plant(column("bi_mart.dim_werk.von", { name: "VON", history: "from" }))).toEqual([
+      "schema:bi_mart.dim_werk",
+    ]);
+    // A mixed dimension: the customer's mapped key beside one unmapped plant key, the org code.
+    const mixed = (...columns: ReturnType<typeof column>[]) =>
+      src012
+        .check(
+          model(
+            ...DATA,
+            table("bi_mart.dim_werk", { name: "DIM_WERK", holds: ["kunde"], holdsOrg: ["site"] }),
+            column("bi_mart.dim_werk.sk", { name: "SK", key: true, surrogate: true }),
+            ...columns,
+          ),
+        )
+        .map((d) => d.target);
+    const customerKey = column("bi_mart.dim_werk.kunde", {
+      name: "KNR",
+      key: true,
+      maps: "kunde.nummer",
+    });
+    expect(
+      mixed(customerKey, column("bi_mart.dim_werk.werk", { name: "WERK_NR", key: true })),
+    ).toEqual([]);
+    // The customer's mapped key does not stand in for the org code: with no eligible plant key,
+    // or two, the org join is not derivable, and the table is reported.
+    expect(mixed(customerKey)).toEqual(["schema:bi_mart.dim_werk"]);
+    expect(
+      mixed(
+        customerKey,
+        column("bi_mart.dim_werk.werk", { name: "WERK_NR", key: true }),
+        column("bi_mart.dim_werk.werk2", { name: "WERK_ALT", key: true }),
+      ),
+    ).toEqual(["schema:bi_mart.dim_werk"]);
+    // Nor does the org code stand in for the customer's business key.
+    expect(mixed(column("bi_mart.dim_werk.werk", { name: "WERK_NR", key: true }))).toEqual([
+      "schema:bi_mart.dim_werk",
+    ]);
+    // Two non-surrogate key columns: no single org code.
+    expect(
+      plant(
+        column("bi_mart.dim_werk.a", { name: "A", key: true }),
+        column("bi_mart.dim_werk.b", { name: "B", key: true }),
+      ),
+    ).toEqual(["schema:bi_mart.dim_werk"]);
   });
 
   test("no finding for the date dimension, a fact, a natural key or a table that holds nothing", () => {

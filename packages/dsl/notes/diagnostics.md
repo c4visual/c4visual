@@ -31,7 +31,9 @@
   is C4V-REF-002 `{ kind: transactionData, keyword, expected: [field], named }` (`headerWithoutHop`).
 - **C4V-REF-001** `{ reference }` as written, plus `suggestion` (`closestCandidate`: edit distance
   at most 40 %, case-insensitive, also against trailing path parts, among the visible names of
-  accepted kinds) when one is close, and the hint param `prefix` (`resolvedPrefix`): the key
+  accepted kinds; every distance banded and bounded, `boundedEditDistance`: the case-insensitive
+  one by the limit and the best so far, the tie-breaks only on a tie and by the best's values, so a
+  single or clearly closer candidate costs one bounded comparison, `test/suggestions.test.ts`) when one is close, and the hint param `prefix` (`resolvedPrefix`): the key
   of the declaration that the longest proper prefix of the dot path names in the reference's
   scope (`element:erp` for `erp.fehlt`, `element:erp.app` for `app.fehlt` inside `erp`), absent
   for a bare name or when no prefix resolves; a field path's start (`time`, `by`, `where`, a
@@ -179,9 +181,14 @@
     parser's errors at that end of the tokens. A new self-nesting rule needs no code here.
   - **C4V-SYN-006** (error) `{}`: `sharedLangiumParser` catches a parse that runs out of stack
     (`RangeError`, SpiderMonkey's `InternalError`), drops the parser as after any throw and
-    returns the parse of an empty text with one lexer error at the file's start. What reaches
-    it today: V8's regular expression engine on one `STRING` of about 5 million characters.
-    Any other error is still thrown.
+    returns the parse of an empty text with one lexer error at the file's start. No known
+    input reaches it: the one that did, V8's regular expression engine on one `STRING` of about
+    5 million characters, is gone (below). Any other error is still thrown.
+  - **A string literal** is one scan of its characters (`C4visualTokenBuilder` replaces the
+    `STRING` terminal's pattern by `stringLiteral`, `START_CHARS_HINT` `"`), matching exactly
+    what the grammar's regular expression matches (`test/hostile-files.test.ts` compares both).
+    The regular expression kept one backtracking entry per character and ran out of stack at a
+    length that depends on the runtime.
   - **At most `MAX_SYNTAX_DIAGNOSTICS` (100) per file**, the first by position
     (`syntaxDiagnostics`): only the first 100 lexer errors are turned into diagnostics (each
     one costs a transliteration and a scan of the words), then the list is cut after sorting.

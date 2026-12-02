@@ -144,6 +144,28 @@ test("comparison ghosts, additions and changes are retained in the exported show
     expect(svg).toContain(`data-node="${node.id}"`);
 });
 
+test("a removed handover (a fixed Medienbruch) is exported as the canvas draws it: a connector ghost", async () => {
+  const graph = await layoutView(deriveView(exampleModel(), landscape()), { labelText });
+  const [first] = graph.edges;
+  if (first === undefined) throw new Error("Missing edge");
+  const ghost = {
+    ...first,
+    kind: "handover" as const,
+    change: "removed" as const,
+    severity: undefined,
+    status: [],
+  };
+  const svg = renderViewSvg(
+    { ...graph, edges: [ghost, ...graph.edges.slice(1)] },
+    { metadata, labelText },
+  ).svg;
+  const segment = svg.split(`data-edge="${ghost.id}"`)[1]?.split("</g>")[0] ?? "";
+  expect(segment).toContain(`stroke="${EXPORT_THEMES.light.connector}"`);
+  expect(segment).toContain('stroke-dasharray="6 6"');
+  expect(segment).toContain("c4v-arrow-connector");
+  expect(segment).not.toContain(EXPORT_THEMES.light["warning-line"]);
+});
+
 test("all untrusted labels and metadata remain XML text, including table formula-looking cells", () => {
   const injected = '"><script>alert(1)</script>&';
   const out = renderTableSvg({

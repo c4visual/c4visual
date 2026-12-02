@@ -31,11 +31,17 @@ Shared session-only routes: Expert/admin create/list/pick-known-users under
 `/:id/cancel`. Cancellation remains grant-aware; own list uses explicit authenticated identity
 access and owner filtering, including empty/history reads without live grants. Cancellation
 additionally permits Experts/admins, never merely a departmental KeyUser. `submitting` cannot be
-blindly cancelled: the durable submission coordinates it. Roleless own metadata confers no
+blindly cancelled: the durable submission coordinates it. Cancellation locks only its own
+identity, then the policy FOR SHARE, and materializes that identity's expiry with the canonical
+helper (never a global update of other rows, which would lock them outside identity order); a
+lapsed invitation or ended started session is refused with 409 after its expiry commits. Roleless own metadata confers no
 workspace read/propose rights. Both lists page by UUID with
 limit 1–200 and an explicit nextCursor. The picker returns known UUID/displayName plus `login`
 (the sign-in email, else a local account's or the local admin's user name; never an OIDC `sub`), so namesakes read apart without showing the UUID.
 AI availability gates new invitations/starts; listing/cancellation remain reachable while off.
+
+`invitationOut` names the contract's fields one by one, never spreads the row: the
+participant's mail consent (`mailNotifications`) and any later column stay off the wire.
 
 Create/cancel audit events carry actor, interview UUID, person and department, never draft or
 transcript. Existing audit presentation has DE/EN sentences. Route tests use actual disposable Git

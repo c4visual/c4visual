@@ -79,7 +79,13 @@ other recovery states show it again), and `LiveAnswer` draws the attempt's text 
 user rows) unless the transcript already holds a user entry with
 `answer.turnId`, then the assistant row at once with the `interview.answer.preparingChip` chip,
 any `streamText` and `interview.answer.notComplete`. After the turn it draws only leftover
-`streamText` with `interview.answer.provisional`. The `role="status"` line above the form is
+`streamText` with `interview.answer.provisional`. The server saves each provider call's text as
+an assistant entry when the call ends, while the stream carries all calls of the turn: the live
+row draws only `unsavedStreamText`, the stream without this turn's saved assistant entries (after
+its user entry, or all for the opening), matched from the front ignoring whitespace. A tool event
+between two texts starts the next call's text on a paragraph of its own. The read-back after a
+turn cancels a session or metadata read already in flight before it reads (a poll started before
+the turn's end would otherwise answer it with the older state). The `role="status"` line above the form is
 `sr-only` (the design draws none). Tests: `interview-notes.test.tsx` (state A, F, H).
 
 The controlled composer rejects an excessive input without truncating or replacing previous

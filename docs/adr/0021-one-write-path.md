@@ -95,7 +95,9 @@ decides what reaches `main`.
   [Update 2026-11-14](#update-2026-11-14)) and `named` (C4V-REF-002,
   [Update 2026-11-14 (wrong-kind references)](#update-2026-11-14-wrong-kind-references),
   [Update 2026-11-14 (promote and map)](#update-2026-11-14-promote-and-map)); they are listed in `HINT_PARAMS`
-  (`packages/model/src/diagnostics-delta.ts`) and never make a finding new or resolve one.
+  (`packages/model/src/diagnostics-delta.ts`) and never make a finding new or resolve one. The
+  `cycle` of a cycle finding is not compared either
+  ([Update 2026-12-02 (cycle findings)](#update-2026-12-02-cycle-findings)).
 - Before comparing, the base findings are mapped through the change's **`renamedKeys`** (target
   and key params) and **moved paths** (a deleted path paired with an upserted path of identical
   content, plus the moves a client recorded: [Update 2026-11-12](#update-2026-11-12)), so a rename
@@ -513,3 +515,23 @@ ADR.
 - Alternatives: refusing every promote or map of a local that a wrong-kind reference names (the
   reviewer would have to fix an unrelated finding first); a second mapping rule that guesses the
   new text (the delta has no scopes, and the text depends on the reference's place).
+
+## Update 2026-12-02 (cycle findings)
+
+Update 2026-12-02: the cycle findings (C4V-ORG-001, C4V-MD-007, C4V-KPI-005, C4V-SRC-006) report
+each element on a cycle with one path through it in the param `cycle`. That path changes with the
+rest of the cycle's component: fixing a side cycle of a long ring of KPIs changed the path shown
+at every other KPI of the ring, and the gate counted their findings as new, so the repair was
+refused; renaming one member (F2) changed which of two equally short cycles another member shows,
+so a pure rename introduced an error. It changes no decision of this ADR.
+
+- **The comparison:** a cycle finding is compared by code, severity, target and file (and
+  otherwise as every finding), without its `cycle`: it is the same finding as long as its element
+  is on a cycle (`CYCLE_CODES` in `packages/model/src/diagnostics-delta.ts`). A rename maps the
+  target as before, so a renamed member keeps its finding. The path is still shown.
+- Why: the finding says "this element is on a cycle"; the path is an explanation, chosen among
+  many, and must not decide whether a change introduces an error.
+- Alternatives: making the shown path depend on nothing but the element (no canonical choice
+  survives every change of the other cycles through it, and a rename changes key order); a hint
+  param (`HINT_PARAMS` are optional params no message interpolates; `cycle` is interpolated).
+

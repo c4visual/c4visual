@@ -139,3 +139,12 @@ test("the demo files check: the checkout's two demo folders against sha256sum's 
   });
   expect(() => parseChecksums(`${hash}  /app/web/index.html`)).toThrow(/Unexpected/);
 });
+
+test("each run starts from fresh volumes, and Ctrl+C still reaches the teardown", () => {
+  const source = readFileSync(new URL("./docker-smoke.mjs", import.meta.url), "utf8");
+  const main = source.slice(source.indexOf("async function main("));
+  const down = main.indexOf("await stack.down();");
+  expect(down).toBeGreaterThan(-1);
+  expect(down).toBeLessThan(main.indexOf("await waitHealthy();"));
+  expect(source).toContain('process.on("SIGINT", ');
+});

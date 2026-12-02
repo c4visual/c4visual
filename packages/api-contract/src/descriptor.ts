@@ -60,7 +60,8 @@ export interface RouteDescriptor {
   /**
    * Error codes specific to this route. Not listed, possible on every route: `bad_request`,
    * `request_failed`, `internal_error`, and on role routes `unauthenticated` and `forbidden`
-   * (on `tokenScope: none` routes also `session_required`); on routes with a body also
+   * (on `tokenScope: none` routes also `session_required`); on public routes other than `GET`
+   * `forbidden` (a request from another origin, which the server refuses); on routes with a body also
    * `payload_too_large` and `unsupported_media_type` (`routeErrorCodes` lists them all). The
    * server answers a thrown code a route does not list as 500 in tests and development.
    * An infrastructure failure the server maps itself (the compiler, git, the interview storage)
@@ -83,6 +84,9 @@ export function routeErrorCodes(route: RouteDescriptor): readonly ApiErrorCode[]
     codes.add("unauthenticated");
     codes.add("forbidden");
     if (route.tokenScope === "none") codes.add("session_required");
+  } else if (route.method !== "GET") {
+    // The server's `Origin` check of a public write (the sign-in routes set the session cookie).
+    codes.add("forbidden");
   }
   if (route.request?.body !== undefined) {
     codes.add("payload_too_large");

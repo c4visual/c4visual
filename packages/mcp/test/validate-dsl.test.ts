@@ -127,6 +127,24 @@ describe("validate_dsl", () => {
     });
   });
 
+  test("the ref moving between the two compiles gives ref_changed, never a mixed comparison", async () => {
+    const ctx = exampleContext();
+    const moved = await connect({
+      ...ctx,
+      async compileOverlay(ref, files, deleted) {
+        const result = await ctx.compileOverlay(ref, files, deleted);
+        return result && !("refused" in result) ? { ...result, commit: "0".repeat(40) } : result;
+      },
+    });
+    const content = EXAMPLE_FILES.get(EINKAUF) as string;
+    const { json } = await moved.call("validate_dsl", { files: [{ path: EINKAUF, content }] });
+    await moved.close();
+    expect(json.error).toMatchObject({
+      code: "ref_changed",
+      message: expect.stringMatching(/validate_dsl/),
+    });
+  });
+
   test("needs at least one file", async () => {
     const outcome = await session.call("validate_dsl", { files: [] });
     expect(outcome.isError).toBe(true);

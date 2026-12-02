@@ -253,7 +253,8 @@ function checkRelationshipEndpoint(
   const element = elementKeyOf(target);
   if (system === undefined || element === undefined || element.startsWith(`${system}.`)) return;
   const other = reference === relationship.source ? relationship.target : relationship.source;
-  const suggestion = ownPart(relationship.$container, element, other.ref);
+  // Error recovery may leave the other endpoint out (`crm.app ->` and nothing after it).
+  const suggestion = ownPart(relationship.$container, element, other?.ref);
   report(
     {
       code: FOREIGN_PART,

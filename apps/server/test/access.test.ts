@@ -508,6 +508,60 @@ describe("Origin of requests with a session cookie", () => {
     }
   });
 
+  // The sign-in routes are public but set or clear the session cookie: a page of another origin
+  // (a plain form of any site, a fetch of a sibling host) must not sign anyone in or out.
+  test("the public sign-in routes take writes from the app's own pages only", async () => {
+    const server = await startServer();
+    const { cookie } = await sessionFor(server, [{ role: "viewer" }]);
+    const post = (url: string, headers: Record<string, string>, payload?: string) =>
+      server.app.inject({
+        method: "POST",
+        url,
+        headers,
+        ...(payload === undefined ? {} : { payload }),
+      });
+    const foreignHeaders: Array<Record<string, string>> = [
+      { origin: "https://evil.example", "content-type": "text/plain" },
+      { origin: "http://wiki.localhost:3000", cookie },
+    ];
+    for (const url of [
+      "/api/v1/auth/logout",
+      "/api/v1/auth/demo-session",
+      "/api/v1/auth/login",
+      "/api/v1/auth/login/password",
+    ]) {
+      for (const headers of foreignHeaders) {
+        const foreign = await post(url, headers, "x=1");
+        expect([foreign.statusCode, foreign.json().code], url).toEqual([403, "forbidden"]);
+        expect(foreign.cookies, url).toEqual([]);
+      }
+    }
+    // The session is untouched by the sibling's logout.
+    const session = await server.app.inject({
+      method: "GET",
+      url: "/api/v1/session",
+      headers: { cookie },
+    });
+    expect(session.statusCode).toBe(200);
+    // The app's own pages and clients without Origin (curl, the CLI) pass: the handlers run.
+    expect((await post("/api/v1/auth/demo-session", { origin: OWN })).statusCode).toBe(404);
+    expect((await post("/api/v1/auth/logout", { origin: OWN, cookie })).statusCode).toBe(204);
+    // The OAuth endpoints are posted by MCP clients from anywhere.
+    const token = await post(
+      "/oauth/token",
+      { origin: "https://claude.ai", "content-type": "application/x-www-form-urlencoded" },
+      "grant_type=password",
+    );
+    expect([token.statusCode, token.json().error]).toEqual([400, "unsupported_grant_type"]);
+  });
+
+  test("a logout without a session cookie clears none", async () => {
+    const server = await startServer();
+    const response = await server.app.inject({ method: "POST", url: "/api/v1/auth/logout" });
+    expect(response.statusCode).toBe(204);
+    expect(response.headers["set-cookie"]).toBeUndefined();
+  });
+
   test("sameOriginRequest: an https install takes no plain-http page of its host, except on this machine", () => {
     const request = (origin: string | undefined, host: string) =>
       ({ headers: origin === undefined ? {} : { origin }, host }) as unknown as FastifyRequest;

@@ -24,9 +24,15 @@ export interface LoadedMonaco {
 
 let loading: Promise<LoadedMonaco> | undefined;
 
-/** Monaco with the `.c4v` language registered; the first call's `locale` decides its texts. */
+/**
+ * Monaco with the `.c4v` language registered; the first call's `locale` decides its texts. A load
+ * that failed (a chunk did not download) is not kept: the next call tries again.
+ */
 export function loadMonaco(locale: Locale): Promise<LoadedMonaco> {
-  loading ??= load(locale);
+  loading ??= load(locale).catch((error: unknown) => {
+    loading = undefined;
+    throw error;
+  });
   return loading;
 }
 
@@ -93,7 +99,12 @@ export function forgetRulerMarkColors(models: readonly RulerMarkModel[]): void {
     }
 }
 
+/** Whether the page ignores Monaco's cancellations already (a failed load runs `load` again). */
+let ignoring = false;
+
 function ignoreCancellations(): void {
+  if (ignoring) return;
+  ignoring = true;
   globalThis.addEventListener?.("unhandledrejection", (event: PromiseRejectionEvent) => {
     if (isMonacoCancellation(event.reason)) event.preventDefault();
   });

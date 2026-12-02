@@ -162,6 +162,52 @@ describe("what a table holds", () => {
       "nummer",
     ]);
   });
+
+  test("a surrogate key is never the org code: beside it only a single plain key column is", () => {
+    const m = model(
+      ...DATA,
+      // A surrogate and a non-surrogate key column that maps nothing: that one is the code.
+      table("bi.werk", { name: "DIM_PLANT", holdsOrg: ["site"] }),
+      column("bi.werk.sk", { name: "PLANT_KEY", key: true, surrogate: true, datatype: "INT" }),
+      column("bi.werk.code", { name: "PLANT_CODE", key: true, datatype: "NCHAR(4)" }),
+      column("bi.werk.von", { name: "VALID_FROM", history: "from" }),
+      // Only a surrogate key: no code.
+      table("bi.nur", { name: "DIM_PLANT_SK", holdsOrg: ["site"] }),
+      column("bi.nur.sk", { name: "PLANT_KEY", key: true, surrogate: true }),
+      // A surrogate key and a plain column that is no key: no code, never picked by elimination.
+      table("bi.frei", { name: "DIM_PLANT_FREE", holdsOrg: ["site"] }),
+      column("bi.frei.sk", { name: "PLANT_KEY", key: true, surrogate: true }),
+      column("bi.frei.code", { name: "PLANT_CODE" }),
+      // Two non-surrogate key columns beside the surrogate: no code.
+      table("bi.zwei", { name: "DIM_PLANT_2", holdsOrg: ["site"] }),
+      column("bi.zwei.sk", { name: "PLANT_KEY", key: true, surrogate: true }),
+      column("bi.zwei.code", { name: "PLANT_CODE", key: true }),
+      column("bi.zwei.name", { name: "PLANT_NAME", key: true }),
+    );
+    expect(orgCodeColumn(m, tableOf(m, "schema:bi.werk"))?.key).toBe("schema:bi.werk.code");
+    expect(orgCodeColumn(m, tableOf(m, "schema:bi.nur"))).toBeUndefined();
+    expect(orgCodeColumn(m, tableOf(m, "schema:bi.frei"))).toBeUndefined();
+    expect(orgCodeColumn(m, tableOf(m, "schema:bi.zwei"))).toBeUndefined();
+  });
+
+  test("a mapped key column neither counts nor competes: the one unmapped plant key is the code", () => {
+    const m = model(
+      ...DATA,
+      // A mixed dimension: a surrogate, the customer's mapped key and the plant's unmapped key.
+      table("bi.gemischt", { name: "DIM_MIXED", holds: ["kunde"], holdsOrg: ["site"] }),
+      column("bi.gemischt.sk", { name: "SK", key: true, surrogate: true }),
+      column("bi.gemischt.kunde", { name: "CUSTOMER_NO", key: true, maps: "kunde.nummer" }),
+      column("bi.gemischt.werk", { name: "PLANT", key: true }),
+      // Without a surrogate too.
+      table("erp_dbo.gemischt", { name: "MIXED", holds: ["kunde"], holdsOrg: ["site"] }),
+      column("erp_dbo.gemischt.kunde", { name: "KUNDE", key: true, maps: "kunde.nummer" }),
+      column("erp_dbo.gemischt.werk", { name: "WERK", key: true }),
+    );
+    expect(orgCodeColumn(m, tableOf(m, "schema:bi.gemischt"))?.key).toBe("schema:bi.gemischt.werk");
+    expect(orgCodeColumn(m, tableOf(m, "schema:erp_dbo.gemischt"))?.key).toBe(
+      "schema:erp_dbo.gemischt.werk",
+    );
+  });
 });
 
 describe("the date dimension (ADR-0042 §6)", () => {

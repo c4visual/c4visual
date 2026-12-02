@@ -360,6 +360,27 @@ describe("hover on the golden example's schemas", () => {
     });
     expect(markdown).toContain("`name` `` s.a`b ``");
   });
+
+  test("line breaks in a physical name, datatype or dbt name stay inside one code span", () => {
+    const facts = (["physicalName", "datatype", "dbt"] as const).map((name) => ({
+      name,
+      values: [{ code: "dbo\r\n\n[link](https://example.test)\r\u2028\u2029x" }],
+    }));
+    const markdown = hoverMarkdown({
+      name: "T",
+      kind: "table",
+      key: "schema:s.t",
+      facts,
+      file: SCHEMAS,
+    });
+    const paragraphs = markdown.split("\n\n");
+    expect(paragraphs).toHaveLength(2);
+    expect(paragraphs[1]?.split("  \n").slice(0, 3)).toEqual([
+      "`name` `dbo  [link](https://example.test)   x`",
+      "`datatype` `dbo  [link](https://example.test)   x`",
+      "`dbt` `dbo  [link](https://example.test)   x`",
+    ]);
+  });
 });
 
 describe("outline of the golden example's schemas", () => {

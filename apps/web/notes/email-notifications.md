@@ -17,7 +17,8 @@ Built from approved parts only (docs/design/README.md "Konto · Benachrichtigung
   the missing field.
 - **Administration · E-Mail** (`features/admin/mail-page.tsx`, `mail-query.ts`; `/admin/mail`,
   the last tab): the mirror page's parts: the off note with the variables still to set
-  (`MAIL_VARIABLES`) and the guide link, the Status panel's facts (state chip, SMTP host, sender,
+  (`MAIL_VARIABLES`) and the guide link (the installed help in the reader's language,
+  `docsUrl`, a new tab), the Status panel's facts (state chip, SMTP host, sender,
   link base, waiting notifications, last success), the failing note. "Testmail an mich senden" is
   the header's primary action while configured, disabled without an address of one's own
   (`recipientAddress`); the answer shows as the status line, the SMTP server's sanitised message

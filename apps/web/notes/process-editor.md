@@ -133,10 +133,15 @@ below) are in; the save with "Speichern" and `Strg S` builds on them.
   `key`), which imports the loaded diagram again, and resets the links' working copy; after a
   rebase that kept "Meine Fassung" the loaded diagram is the new head's (`LoadedDiagram.base`),
   imported by that one remount, never the old commit's first. The loaded
-  diagram (`.bpmn` text and commit) follows a new commit of the ref only while nothing is unsaved.
+  diagram (`.bpmn` text and commit) follows a new commit of the ref only while nothing is unsaved,
+  and never from the page's own commit back to its parent (`ownCommit`, below).
   Leaving for another path while dirty opens "Änderungen verwerfen?" (`useBlocker`, also
   `beforeunload`): "Verwerfen" leaves, "Weiter bearbeiten" stays; a search change (`?task=`) never
-  asks. Its footer has the 1px `border-t` of the `ProcessReview` design. It is the one
+  asks. Signing out asks too (a `SignOutGuard` while `touched`, `lib/drafts-context.tsx`): its
+  navigation passes every blocker, so the same `LeaveDialog` says "Ungespeicherte Änderungen an
+  <Prozess> gehen verloren, wenn Sie sich abmelden." (`processEdit.signOut.*`, "Verwerfen und
+  abmelden" / "Weiter bearbeiten"); staying keeps the session and the work (the account menu
+  stays open, as in the Editor). Its footer has the 1px `border-t` of the `ProcessReview` design. It is the one
   `LeaveDialog` of `components/leave-dialog.tsx` (title, description, leave and keep labels,
   `onLeave`, `onKeep`), which the Editor's `LeaveDialog` (`draft-notes.tsx`) and the forms'
   `DiscardDialog` (`one-form.tsx`) also render with their own texts: a look change happens there
@@ -169,8 +174,21 @@ below) are in; the save with "Speichern" and `Strg S` builds on them.
   set becomes the app's (`adoptSession`; order and duplicates do not change that set). Another
   user's session or changed grants are not taken over: either could close the modeler over the
   work. Every save still answers as the current caller. Once a save went through and the page
-  leaves for the journey, or the user explicitly confirms "Verwerfen", `release` resets the
-  session query while it is still empty, adopting the current account and grants. Mounted-modeler tests
+  leaves for the journey, or the user explicitly confirms "Verwerfen", `release` ends the hold:
+  it resets the session query while it is still empty, or takes the session it has, adopting the
+  current account and grants. The hold does not depend on the path a session takes into the
+  session query: a route guard's `ensureQueryData`, the refetch when the network is back or a
+  link's preload may fill it with another user's or changed grants, and the page keeps the held
+  session until an equivalent one (`sameGrants`: user, role, department set) arrives or `release`
+  runs. Under unsaved work (`touched`, passed in as `useHeldSession(work)`) a session with other
+  grants is held the same way when it comes without a 401 in between (a refetch answering the
+  same user's reduced role): `lost` without `ended`, so no "Sitzung beendet" note. Once nothing is
+  unsaved any more (undone too, not only saved or discarded), the page calls `release` and takes
+  the current session and its access. While the
+  session is lost the Editor keeps the selection out of the URL (`holdTask`):
+  every navigation, a `?task=` replace included, runs the `/r/$ref` guard, which without a session
+  redirects to the sign-in with `ignoreBlocker` (no leave question); the selection goes into the
+  URL once the session is back. Mounted-modeler tests
   cover both same-user role/scope losses and verify release after discard, alongside other-user
   save and discard coverage.
   Without unsaved work the sign-in opens as on every page.
@@ -187,7 +205,9 @@ below) are in; the save with "Speichern" and `Strg S` builds on them.
   names a save and enabled while something is unsaved, no link change is applying, the live check
   has no new error (`findings.blocking`, the same gate the dialog applies) and the loaded commit's
   compile and files are there. Ctrl+S anywhere on the page does the same, never
-  the browser's "Save page".
+  the browser's "Save page"; not while a dialog is open (the save dialog itself keeps its title,
+  description and preparation; "Neues Werkzeug", a leave question), and not for a held key's
+  repeats (`event.repeat`).
 - **Save** (ADR-0021/0023/0025, ProcessReview design; `save.ts` pure, `save-prepare.ts`,
   `save-dialog.tsx`): one `FileChanges` on the loaded commit, origin `bpmn`.
   - **Mode** (`processSaveMode`): a keyuser on `main` or a scenario `propose`s
@@ -249,7 +269,14 @@ below) are in; the save with "Speichern" and `Strg S` builds on them.
     or "Verwerfen". A kept commit (also one more commit of a proposal: `ProcessSaved.commit`) moves
     the page to its own commit as the rebase dialog's "Meine Fassung" does, without the dialog.
     While a link change is still applying, the answer waits (`waiting`) and is read again once it
-    has applied, since the move's reload would drop it. Then the modeler keeps the drawing (`base` =
+    has applied, since the move's reload would drop it. Changes `carry` keeps count as applying
+    (`LinkWorkingCopy.applying`) until the new commit's files are in and they applied, so the page
+    stays dirty (the leave guard armed, "Speichern" off) meanwhile; "Verwerfen" (`reset`) drops
+    them too. The ref's refetch may still name the old head after the move: `useLoadedDiagram`
+    does not follow it from `ownCommit.to` back to `ownCommit.from`, only while the page waits for
+    the refetch: once the ref named the page's own commit, or a save was refused because the head
+    is another (`ref_changed`, `proposal_changed`), `ownCommit` is cleared, and a head at the parent
+    (a proposal rewound to it) is a move like any other (rebase dialog, or followed when clean). Then the modeler keeps the drawing (`base` =
     the saved `.bpmn` when the drawing changed meanwhile), `carry(bpmn, saved)` applies only the
     link changes made after the submit again (`savedBatches`: the batches whose operations start the
     saved ones; a new tool never twice), neither the commit left nor the new one counts as someone
@@ -268,6 +295,16 @@ below) are in; the save with "Speichern" and `Strg S` builds on them.
     `ref_changed` and `proposal_changed` close the dialog and refetch the ref. A gone head commit
     (404 `proposal_head_missing`) says
     `HEAD_MISSING_KEY` in the open dialog and reloads nothing.
+  - **The process is gone**: when the ref's newer head no longer has the process (an F2 id rename
+    or a deletion) while the page holds unsaved work (`touched`), the page keeps the process as it
+    last found it (`gone`), so the modeler and the work stay, offers no rebase (nothing on that
+    head to move the work to) and shows the note "**Prozess nicht mehr vorhanden.** In <ref> hat
+    jemand <Prozess> inzwischen umbenannt oder gelöscht. …" (`processEdit.gone.*`). The save
+    (`goneSaveMode`): a commit or one more commit of the proposal would go onto that head and be
+    refused every time, so on `main` or a scenario the save becomes "Als Vorschlag speichern" for
+    everyone (a proposal on the loaded commit, which still has the process; `gone.propose`), and
+    on a proposal ref the page offers no save (`gone.noSave`). After "Verwerfen" nothing is held,
+    and the page says the element is not there.
   - **Rebase**: when the ref has a newer head than the loaded commit while something
     is unsaved (a refetch, or a save refused as above), **"<ref> wurde inzwischen geändert"**
     (`ProcessRebaseDialog`, 520px) opens once per new head, as the Editor's "Stand geändert"

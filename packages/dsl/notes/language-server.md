@@ -30,6 +30,9 @@ Isomorphic like the rest: `EmptyFileSystem` by default, no Node APIs.
   in its system, a role or local system in its department block, a step or lane gives its
   process; `kind` is the declaration keyword, `range` the whole declaration. `undefined` between
   top-level declarations and for declarations without an identifier after a syntax error.
+  Its `reference` (`referenceAt`) is the reference position at the offset: of an interface or
+  relationship only its header, up to the target, or up to the block's `{` when error recovery
+  left the target out; inside the block each statement has its own position or none.
   A cancelled or failed request reaches the client as a JSON-RPC error, never as a result:
  Langium's `createRequestHandler` returns its `ResponseError` instead of throwing it, and
   the connection sends a returned value as an error only when it is a `ResponseError` of its own
@@ -113,7 +116,9 @@ Isomorphic like the rest: `EmptyFileSystem` by default, no Node APIs.
     snippet<n>`), so the completion and the panel offer the same: a statement with the same
     keyword (a step's `system`) gets none, because no template fits inside a step. `measure` has
     two (from data, as a formula), `local` one per local declaration (`local system …`), and after
-    a written `local` the four come without it. Each item names its template in `data.template`
+    a written `local` the four come without it. The place and the token before (`local`) are
+    found once per completion context (`#placeOf`), and only for a keyword a template starts
+    with (`TEMPLATE_WORDS`), never once per offered keyword. Each item names its template in `data.template`
     (`deduplicateItems` keeps two of one keyword); the web client shows the template's name beside
     the keyword's row („Kennzahl aus Daten“; "Vorlage" for an item without). Placeholders
     carry the words of `placeholderText` (`createC4visualLspServices`; the web worker passes the
@@ -151,7 +156,8 @@ Isomorphic like the rest: `EmptyFileSystem` by default, no Node APIs.
   (`key`, `owner`, `file`, `facts.<name>` from `ui:editor.hover`, optional `kind(keyword)`) in
   the UI language, read at hover time so a language switch applies. The default is
   `hoverMarkdown(info)` without words, a fact named by its DSL statement (`` `aggregation` `sum` ``). Free text is
-  escaped (`escapeMarkdown`). No hover for BPMN ids, keywords, strings or unresolved references;
+  escaped (`escapeMarkdown`); a code value (a physical name, `datatype`, `dbt`) is one code span with
+  its line terminators as spaces, so no line break ends it. No hover for BPMN ids, keywords, strings or unresolved references;
   `/** … */` comments are not shown (the spec has no doc comments). The schemas' completion,
   hover, outline and navigation are tested on the golden example itself
   (`test/lsp-schemas.test.ts`, its cursors found by searching the example's text).

@@ -78,6 +78,15 @@ passes. Work is a count (`SHORTCUT_BUDGET`, 60 000 candidate checks per pass,
 in `readLayout` after `withoutBacktracks`/`withoutStubs` and before `clearHeaders`, which keeps
 its rules for header text and lane labels.
 
+The straight drop is weighed wherever the leg from the source reaches the last 8 px grid point
+before the target (`reach` steps on the grid and never passes the end) and the whole run is free;
+the gap between the ends need not be a multiple of the grid (before 2026-12-02 it had to be, so
+most drops took a 4–8 px jog just above the target). Measured on the example: the Stammdaten
+map's export golden lost such a jog; two families' crossing budgets rose (L1 by ISA-95 level,
+Management, 4 → 6: the Vertrieb's line to the FiBu now drops straight, so the Kundenstamm's
+leading line beside it no longer joins it in a trunk and jogs across; L3 by site, Expert, 0 → 1:
+the ERP's line to the WMS drops straight across one line instead of five runs).
+
 ## Effect on the example (234 views of the size budget)
 
 Crossings 477 → 309, bends 6128 → 4079, total route length 910 000 → 754 000 px, route ends on a
@@ -125,7 +134,8 @@ them left-aligned in a filled box, so a label beside its line looked up to 30 px
 After `clearHeaders`, before the labels. Route ends on a box's top or bottom (a vertical end run)
 are grouped by box and side; within a side, neighbours (sorted by x) with the same key and at
 most `STRAND_GAP` (24 px) apart form a group. The key is the drawn look (`trunkEnds` in
-`layout-view.ts`: the tone as the canvas maps it, a removed comparison line) and whether the line
+`layout-view.ts`: the tone as the canvas maps it, neutral for a removed comparison line whatever
+its kind, and a removed comparison line's dashes) and whether the line
 has a head at that end (kind, steps, `bidirectional`, none on a bundle; turned edges swapped). A
 group joins at the farthest height (on the 8 px grid from the box, at most `HEIGHTS` tried) where
 every member still comes steadily towards the box, the crossing points lie within the box's width
@@ -145,7 +155,8 @@ A shape's score is `length + BEND × bends + CROSSING × crossings` (`CROSSING` 
 replaces the route when that is at least `MIN_GAIN` lower; round one took no shape that crossed
 more routes. Other routes' labels are no hard obstacle any more (they are placed afterwards): a
 shape through one counts `LABEL_CROSSINGS` (1) more and is taken only where that label still finds
-a free place on or beside its own route (`labelBeside`, else `freePlaceOnLine` from `labels.ts`);
+a free place on or beside its own route (`labelBeside`, else `freePlaceOnLine` from `labels.ts`;
+a check only: the places found are not kept, `placeLabels` places every label afterwards);
 the route's own label must still find room beside the new shape, as before. 240 px per crossing
 was tried: the landscape by ISA-95 level kept its detours around the level-4 band.
 

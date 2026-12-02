@@ -24,7 +24,7 @@
  * with a depth and a size limit, so a hostile file cannot make them slow.
  */
 
-import { ancestorsOf, fieldPathReach } from "../field-paths";
+import { ancestorsOf, fieldPathReach, recordOrigin } from "../field-paths";
 import { formulaOperands } from "../formula";
 import {
   compareElementKeys,
@@ -38,7 +38,7 @@ import {
   type ReportKey,
 } from "../keys";
 import { measureFact, measureField, measureObject } from "../measure-data";
-import { type CompanyModel, elementsOfKind } from "../model";
+import { type CompanyModel, elementsOfKind, type ModelElement } from "../model";
 import type { DataField, MasterData, TransactionData } from "../types/data";
 import type { Interface } from "../types/interface";
 import type { DataPath, Measure } from "../types/measure";
@@ -49,7 +49,7 @@ import {
   type MasterDataLineage,
   masterDataLineage,
 } from "./lineage";
-import { type SemanticPhysical, semanticPhysical } from "./semantic-physical";
+import { closeOverFormulas, type SemanticPhysical, semanticPhysical } from "./semantic-physical";
 import { systemOf } from "./system-of";
 
 // ---------------------------------------------------------------------------------------------
@@ -135,6 +135,11 @@ export interface SemanticFact {
   readonly writtenBy: readonly WritingStep[];
   /** The measures over it (`measureFact`), by key. */
   readonly measures: readonly MeasureKey[];
+  /**
+   * Its `partOf` chain is longer than `MAX_FACT_HEADERS` headers (a hostile depth): its grain,
+   * roles, time roles and writing steps take only its nearest `MAX_FACT_HEADERS` headers.
+   */
+  readonly headersTruncated?: true;
 }
 
 /** A level of a dimension's hierarchy: a reference out of it, or the org hierarchy above a site. */
@@ -325,15 +330,128 @@ export const MAX_ROLES_PER_FACT = 500;
 /** The most fields one fact's walk visits. */
 const MAX_VISITS_PER_FACT = MAX_ROLES_PER_FACT * 8;
 
+/**
+ * The most `partOf` headers a fact inherits from: a bound for hostile depth only (real chains are
+ * two or three deep). A fact inherits its grain, roles, time roles and writing steps along its
+ * whole chain up to there; a longer chain is cut there and the fact says so
+ * (`SemanticFact.headersTruncated`), and the rules that read the chain (C4V-SRC-007, -010) read
+ * the same `factChain`.
+ */
+export const MAX_FACT_HEADERS = 64;
+
+/** A record's chain as the derived model reads it (`factChain`). */
+interface RecordChain {
+  /** The record and its headers, the record first, at most `1 + MAX_FACT_HEADERS`. */
+  readonly chain: readonly DataKey[];
+  /** The length of the whole chain (`ancestorsOf`), the record included. */
+  readonly length: number;
+}
+
+const CHAINS = new WeakMap<CompanyModel, Map<DataKey, RecordChain>>();
+
+/**
+ * A record's chain, resolved once per record and model and built from its header's (the record,
+ * then its header's chain), so the chains of a long `partOf` chain cost one walk; the records of
+ * a `partOf` cycle (C4V-MD-007) each walk the cycle once, as `ancestorsOf` does.
+ */
+function recordChain(model: CompanyModel, object: DataKey): RecordChain {
+  let memo = CHAINS.get(model);
+  if (memo === undefined) {
+    memo = new Map();
+    CHAINS.set(model, memo);
+  }
+  const known = memo.get(object);
+  if (known !== undefined) return known;
+  const limit = 1 + MAX_FACT_HEADERS;
+  // The chain up to a record already resolved, its end or a record seen again.
+  const pending: DataKey[] = [];
+  const position = new Map<DataKey, number>();
+  let tail: RecordChain | undefined;
+  let cycleStart: number | undefined;
+  for (let key: DataKey | undefined = object; key !== undefined; ) {
+    const done = memo.get(key);
+    if (done !== undefined) {
+      tail = done;
+      break;
+    }
+    const seen = position.get(key);
+    if (seen !== undefined) {
+      cycleStart = seen;
+      break;
+    }
+    position.set(key, pending.length);
+    pending.push(key);
+    key = headerOf(model, key);
+  }
+  let end = pending.length;
+  if (cycleStart !== undefined) {
+    const cycle = pending.slice(cycleStart);
+    for (const key of cycle) {
+      memo.set(key, { chain: ancestorsOf(model, key, limit), length: cycle.length });
+    }
+    tail = memo.get(cycle[0] as DataKey);
+    end = cycleStart;
+  }
+  for (let at = end - 1; at >= 0; at--) {
+    const key = pending[at] as DataKey;
+    const resolved: RecordChain =
+      tail === undefined
+        ? { chain: [key], length: 1 }
+        : { chain: [key, ...tail.chain.slice(0, limit - 1)], length: 1 + tail.length };
+    memo.set(key, resolved);
+    tail = resolved;
+  }
+  return memo.get(object) as RecordChain;
+}
+
+/** The header of transaction data (`partOf`) when it is transaction data. */
+function headerOf(model: CompanyModel, object: DataKey): DataKey | undefined {
+  const element: ModelElement | undefined = model.elements[object];
+  if (element?.kind !== "transactionData" || element.partOf === undefined) return undefined;
+  const header: ModelElement | undefined = model.elements[element.partOf];
+  return header?.kind === "transactionData" ? header.key : undefined;
+}
+
+/**
+ * A fact and its headers, the fact first, as the derived model and its rules read them: the
+ * whole `partOf` chain, cut after `MAX_FACT_HEADERS` headers only for a hostile depth
+ * (`factChainTruncated`).
+ */
+export function factChain(model: CompanyModel, fact: DataKey): readonly DataKey[] {
+  return recordChain(model, fact).chain;
+}
+
+/** `true` if the fact's `partOf` chain is longer than `factChain` reads (`MAX_FACT_HEADERS`). */
+export function factChainTruncated(model: CompanyModel, fact: DataKey): boolean {
+  const resolved = recordChain(model, fact);
+  return resolved.length > resolved.chain.length;
+}
+
 const ORG_DIMENSIONS: readonly OrgDimension[] = ["legalEntity", "site"];
 
-/** The derived business model of `model` (a compiled model: `withMeasureTimes` applied). */
+const MODELS = new WeakMap<CompanyModel, SemanticModel>();
+
+/**
+ * The derived business model of `model` (a compiled model: `withMeasureTimes` applied). Computed
+ * once per model (models are never changed); callers share the result and never change it.
+ */
 export function semanticModel(model: CompanyModel): SemanticModel {
+  const known = MODELS.get(model);
+  if (known !== undefined) return known;
+  const result = computeSemanticModel(model);
+  MODELS.set(model, result);
+  return result;
+}
+
+function computeSemanticModel(model: CompanyModel): SemanticModel {
   const index = semanticIndex(model);
   const facts = index.facts.map((fact) => semanticFact(index, fact));
   const dimensions = semanticDimensions(index, facts);
   const declared = elementsOfKind(model, "measure");
-  const measures = declared.map((measure) => semanticMeasure(index, measure));
+  const factsOf = allMeasureFacts(model, declared);
+  const measures = declared.map((measure) =>
+    semanticMeasure(index, measure, factsOf.get(measure.key) ?? []),
+  );
   return {
     facts,
     dimensions,
@@ -421,14 +539,11 @@ export function semanticIndex(model: CompanyModel): SemanticIndex {
 
 /**
  * Where the records of transaction data are created: its `origin`, else the nearest `partOf`
- * header's (a line is created with its header).
+ * header's (a line is created with its header). Resolved once per record and model
+ * (`recordOrigin`), so a long chain is walked once.
  */
 export function factOrigin(model: CompanyModel, fact: DataKey): LandscapeKey | undefined {
-  for (const key of ancestorsOf(model, fact)) {
-    const element = model.elements[key];
-    if (element?.kind === "transactionData" && element.origin !== undefined) return element.origin;
-  }
-  return undefined;
+  return recordOrigin(model, fact);
 }
 
 /**
@@ -493,7 +608,7 @@ export function factAvailableIn(
  * check of C4V-SRC-010.
  */
 export function factRoles(index: SemanticIndex, fact: TransactionData): readonly DimensionRole[] {
-  const chain = ancestorsOf(index.model, fact.key);
+  const chain = factChain(index.model, fact.key);
   const chainFields = chain.flatMap((key) => index.fieldsByObject.get(key) ?? []);
   return walkRoles(index, chainFields, new Set(chain)).roles;
 }
@@ -503,7 +618,7 @@ export function factRoles(index: SemanticIndex, fact: TransactionData): readonly
 
 function semanticFact(index: SemanticIndex, fact: TransactionData): SemanticFact {
   const { model } = index;
-  const chain = ancestorsOf(model, fact.key);
+  const chain = factChain(model, fact.key);
   const chainFields = chain.flatMap((key) => index.fieldsByObject.get(key) ?? []);
   const keyFields = chainFields.filter((field) => field.keyField);
   const header = chain[1];
@@ -535,6 +650,7 @@ function semanticFact(index: SemanticIndex, fact: TransactionData): SemanticFact
     relatedFacts: related,
     writtenBy: writersOf(index, chain),
     measures: index.measuresByFact.get(fact.key) ?? [],
+    ...(factChainTruncated(model, fact.key) ? { headersTruncated: true as const } : {}),
   };
 }
 
@@ -713,7 +829,11 @@ function busMatrix(
 // ---------------------------------------------------------------------------------------------
 // Measures and coverage
 
-function semanticMeasure(index: SemanticIndex, measure: Measure): SemanticMeasure {
+function semanticMeasure(
+  index: SemanticIndex,
+  measure: Measure,
+  facts: readonly DataKey[],
+): SemanticMeasure {
   const { model } = index;
   const additivity = measureAdditivity(measure);
   const fact = measureFact(model, measure);
@@ -731,7 +851,7 @@ function semanticMeasure(index: SemanticIndex, measure: Measure): SemanticMeasur
       return { path, ...(dimension === undefined ? {} : { dimension }) };
     }),
     operands,
-    facts: measureFacts(model, measure),
+    facts,
     origin: originOf(index, measure),
   };
 }
@@ -748,12 +868,23 @@ function breakdownDimension(model: CompanyModel, path: DataPath): DimensionRef |
 
 /**
  * The facts a measure's number comes from, by key: its own (`measureFact`) and, through
- * `formula`, its operands', transitively. A loop over a stack, each measure once.
+ * `formula`, its operands', transitively (`factsOfMeasures` of the one measure). One walk over
+ * the measures it reaches, each once, into one set: asking for one KPI copies no intermediate
+ * list.
  */
 export function measureFacts(model: CompanyModel, measure: Measure): DataKey[] {
+  return factsOfMeasures(model, [measure]);
+}
+
+/**
+ * The facts the numbers of `measures` come from together, by key: one loop over a stack through
+ * every measure they reach, each once, so a report's KPIs cost one walk (C4V-KPI-012). A measure
+ * given that is not the model's own (a caller's copy) is read as given.
+ */
+export function factsOfMeasures(model: CompanyModel, measures: readonly Measure[]): DataKey[] {
   const facts = new Set<DataKey>();
-  const seen = new Set<MeasureKey>([measure.key]);
-  const stack: Measure[] = [measure];
+  const seen = new Set<MeasureKey>(measures.map((measure) => measure.key));
+  const stack: Measure[] = [...measures];
   for (let current = stack.pop(); current !== undefined; current = stack.pop()) {
     const fact = measureFact(model, current);
     if (fact !== undefined) facts.add(fact.key);
@@ -766,6 +897,127 @@ export function measureFacts(model: CompanyModel, measure: Measure): DataKey[] {
     }
   }
   return distinctSorted(facts);
+}
+
+interface MeasureFrame {
+  readonly measure: Measure;
+  /** The next operand to visit. */
+  at: number;
+}
+
+/**
+ * `measureFacts` of every measure of the model at once (the derived model's `facts` per measure),
+ * by key: Tarjan's strongly connected components over a loop (no recursion), each component once,
+ * its operands' components first. A component's list is built once and shared by its measures;
+ * one that adds nothing to its largest operand list shares that list (a long chain of formulas
+ * over one fact holds one list), so only a component that adds facts allocates its own.
+ */
+function allMeasureFacts(
+  model: CompanyModel,
+  measures: readonly Measure[],
+): Map<MeasureKey, readonly DataKey[]> {
+  const memo = new Map<MeasureKey, readonly DataKey[]>();
+  const order = new Map<MeasureKey, number>();
+  const low = new Map<MeasureKey, number>();
+  const operandsOf = new Map<MeasureKey, readonly MeasureKey[]>();
+  const stack: Measure[] = [];
+  const onStack = new Set<MeasureKey>();
+  const frames: MeasureFrame[] = [];
+  const open = (measure: Measure): void => {
+    low.set(measure.key, order.size);
+    order.set(measure.key, order.size);
+    operandsOf.set(
+      measure.key,
+      measure.formula === undefined ? [] : distinctSorted(formulaOperands(measure.formula)),
+    );
+    stack.push(measure);
+    onStack.add(measure.key);
+    frames.push({ measure, at: 0 });
+  };
+  for (const root of measures) {
+    if (order.has(root.key)) continue;
+    open(root);
+    for (let frame = frames.at(-1); frame !== undefined; frame = frames.at(-1)) {
+      const key = frame.measure.key;
+      const operand = (operandsOf.get(key) ?? [])[frame.at];
+      if (operand !== undefined) {
+        frame.at++;
+        if (memo.has(operand)) continue;
+        const element = model.elements[operand];
+        if (element?.kind !== "measure") continue;
+        if (!order.has(operand)) open(element);
+        else if (onStack.has(operand)) {
+          low.set(key, Math.min(low.get(key) ?? 0, order.get(operand) ?? 0));
+        }
+        continue;
+      }
+      frames.pop();
+      const parent = frames.at(-1);
+      if (parent !== undefined) {
+        const parentKey = parent.measure.key;
+        low.set(parentKey, Math.min(low.get(parentKey) ?? 0, low.get(key) ?? 0));
+      }
+      if (low.get(key) !== order.get(key)) continue;
+      // A component: every measure it reaches outside of it is resolved already.
+      const members: Measure[] = [];
+      for (let member = stack.pop(); member !== undefined; member = stack.pop()) {
+        onStack.delete(member.key);
+        members.push(member);
+        if (member.key === key) break;
+      }
+      const resolved = componentFacts(model, members, operandsOf, memo);
+      for (const member of members) memo.set(member.key, resolved);
+    }
+  }
+  return memo;
+}
+
+/**
+ * The facts of one component: its members' own and its operands' resolved lists. Shares the
+ * largest operand list when everything else is in it (looked up by binary search, nothing
+ * copied); else one new sorted list.
+ */
+function componentFacts(
+  model: CompanyModel,
+  members: readonly Measure[],
+  operandsOf: ReadonlyMap<MeasureKey, readonly MeasureKey[]>,
+  memo: ReadonlyMap<MeasureKey, readonly DataKey[]>,
+): readonly DataKey[] {
+  const own: DataKey[] = [];
+  const lists = new Set<readonly DataKey[]>();
+  for (const member of members) {
+    const fact = measureFact(model, member);
+    if (fact !== undefined) own.push(fact.key);
+    for (const operand of operandsOf.get(member.key) ?? []) {
+      const list = memo.get(operand);
+      if (list !== undefined && list.length > 0) lists.add(list);
+    }
+  }
+  let largest: readonly DataKey[] | undefined;
+  for (const list of lists)
+    if (largest === undefined || list.length > largest.length) largest = list;
+  if (largest !== undefined) {
+    const base = largest;
+    const inBase = (key: DataKey) => sortedIncludes(base, key);
+    if (own.every(inBase) && [...lists].every((list) => list === base || list.every(inBase))) {
+      return base;
+    }
+  }
+  return distinctSorted([...own, ...[...lists].flat()]);
+}
+
+/** `true` if `key` is in `list`, sorted with `compareElementKeys` (binary search). */
+function sortedIncludes(list: readonly DataKey[], key: DataKey): boolean {
+  let low = 0;
+  let high = list.length - 1;
+  while (low <= high) {
+    const middle = (low + high) >> 1;
+    const order = compareElementKeys(list[middle] as DataKey, key);
+    if (order === 0) return true;
+    if (order < 0) low = middle + 1;
+    else high = middle - 1;
+  }
+  return false;
 }
 
 function originOf(index: SemanticIndex, measure: Measure): MeasureOrigin {
@@ -783,7 +1035,7 @@ function originOf(index: SemanticIndex, measure: Measure): MeasureOrigin {
       ...base,
       leading: [],
       ...(origin === undefined ? {} : { origin }),
-      writtenBy: writersOf(index, ancestorsOf(model, data.key)),
+      writtenBy: writersOf(index, factChain(model, data.key)),
       reports: distinctSorted(reports),
     };
   }
@@ -815,26 +1067,17 @@ function originOf(index: SemanticIndex, measure: Measure): MeasureOrigin {
 
 function coverage(index: SemanticIndex, measures: readonly SemanticMeasure[]): SemanticCoverage {
   const all = elementsOfKind(index.model, "measure");
-  const timed = new Set<MeasureKey>(
-    all.filter((m) => m.formula === undefined && m.time !== undefined).map((m) => m.key),
-  );
-  // A formula measure has a time field when all its operands have one: a fixpoint, at most one
-  // round per measure.
+  // A formula measure has a time field when all its operands have one.
   const operands = new Map(measures.map((m) => [m.measure, m.operands]));
-  for (let changed = true; changed; ) {
-    changed = false;
-    for (const measure of all) {
-      if (measure.formula === undefined || timed.has(measure.key)) continue;
-      const of = operands.get(measure.key) ?? [];
-      if (of.length > 0 && of.every((operand) => timed.has(operand))) {
-        timed.add(measure.key);
-        changed = true;
-      }
-    }
-  }
+  const timed = closeOverFormulas(
+    all,
+    (measure) => operands.get(measure.key) ?? [],
+    new Set(all.filter((m) => m.formula === undefined && m.time !== undefined).map((m) => m.key)),
+  );
   return {
     measures: all.map((m) => m.key),
-    defined: all.filter((m) => m.description !== undefined).map((m) => m.key),
+    // A blank description counts as none (as C4V-KPI-001 reads it).
+    defined: all.filter((m) => hasText(m.description)).map((m) => m.key),
     linked: all.filter((m) => m.from !== undefined || m.formula !== undefined).map((m) => m.key),
     timed: all.filter((m) => timed.has(m.key)).map((m) => m.key),
     facts: index.facts.map((fact) => {
@@ -842,7 +1085,7 @@ function coverage(index: SemanticIndex, measures: readonly SemanticMeasure[]): S
       return {
         fact: fact.key,
         fields: fields.length,
-        described: fields.filter((field) => field.description !== undefined).length,
+        described: fields.filter((field) => hasText(field.description)).length,
       };
     }),
   };
@@ -850,6 +1093,10 @@ function coverage(index: SemanticIndex, measures: readonly SemanticMeasure[]): S
 
 // ---------------------------------------------------------------------------------------------
 // Helpers
+
+function hasText(text: string | undefined): boolean {
+  return (text ?? "").trim() !== "";
+}
 
 function keyFieldsOf(index: SemanticIndex, object: DataKey): DataField[] {
   return (index.fieldsByObject.get(object) ?? []).filter((field) => field.keyField);

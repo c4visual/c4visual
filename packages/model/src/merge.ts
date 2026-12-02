@@ -96,11 +96,11 @@ function propertyScales(
       source: { file: scale.provenance.file, range: scale.provenance.selectionRange },
     });
   }
-  const result: Record<string, PropertyScale> = {};
-  for (const property of [...kept.keys()].sort(compareStrings)) {
-    result[property] = kept.get(property) as PropertyScale;
-  }
-  return result;
+  // Own data properties also for free-text keys such as `__proto__` (an assignment would set the
+  // prototype instead).
+  return Object.fromEntries(
+    [...kept.keys()].sort(compareStrings).map((property) => [property, kept.get(property)]),
+  ) as Record<string, PropertyScale>;
 }
 
 // ---------------------------------------------------------------------------------------------

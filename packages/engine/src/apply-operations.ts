@@ -9,6 +9,7 @@ import {
   type PlanHints,
   planOperation,
   type WorkspaceEdit,
+  type WorkspaceSession,
 } from "@c4visual/dsl";
 import {
   type Diagnostic,
@@ -119,33 +120,24 @@ export async function applyOperations(
     let linked = (await session.load([...files].filter(([path]) => isSourceFile(path)))).linked;
     const before = options.base ?? (await pipeline.compile(files, linked));
 
-    let current: ReadonlyMap<string, string> = files;
     const edits: WorkspaceEdit[] = [];
-    const basePaths = new Set(files.keys());
-    const createdPaths = new Set<string>();
-    const interview: PlanHints["interview"] =
-      options.interview === undefined
-        ? undefined
-        : { department: options.interview.department, basePaths, createdPaths };
     let renamedKeys: RenamedKeys = {};
     const inputKeys = pipeline.declaredKeys(linked);
-    await pipeline.parseHintBpmn();
-    for (const [index, operation] of operations.entries()) {
-      const plan = planOperation(linked, operation, pipeline.plannerHints(linked, interview));
-      if (isEditFailure(plan)) return { ok: false, index, failure: plan };
-      edits.push(plan);
-      for (const { file } of plan.creates) if (!basePaths.has(file)) createdPaths.add(file);
-      for (const file of plan.deletes) createdPaths.delete(file);
-      renamedKeys = composeRenames(renamedKeys, plan.renamedKeys, inputKeys);
-      const next = applyWorkspaceEdit(current, plan);
-      // A plan that leaves every `.c4v` file as it was (a link the step already has) keeps the
-      // linked workspace, and with it the planner hints of the next operation.
-      const change = changeBetween(current, next);
-      if (change.upsert.length > 0 || change.delete.length > 0) {
-        linked = (await session.update(change)).linked;
-      }
-      current = next;
-    }
+    const planned = await planInOrder(
+      session,
+      pipeline,
+      files,
+      linked,
+      operations,
+      options,
+      (plan) => {
+        edits.push(plan);
+        renamedKeys = composeRenames(renamedKeys, plan.renamedKeys, inputKeys);
+      },
+    );
+    if (!planned.ok) return planned;
+    let { current } = planned;
+    linked = planned.linked;
 
     if (extra !== undefined) {
       rejectPlannedPaths(extra, edits);
@@ -179,6 +171,107 @@ export async function applyOperations(
     pipeline.retireHints();
     session.dispose();
   }
+}
+
+/**
+ * The keys each operation of a batch declares, as the planners allocate them, and the first
+ * refusal if there is one. Without an `id`, a planner derives one from the name over the ids
+ * taken in the workspace as the operations before left it (`suggestId`); this answers the keys it
+ * chose.
+ */
+export type PlannedDeclarations =
+  | {
+      readonly ok: true;
+      /** Per operation, in operation order: the element keys it adds, sorted. */
+      readonly declared: readonly (readonly string[])[];
+    }
+  | (RefusedOperation & {
+      /** Per operation before the refused one (`index` entries), as for a planned batch. */
+      readonly declared: readonly (readonly string[])[];
+    });
+
+/**
+ * Plans `operations` in order exactly as `applyOperations` does (the same planners, hints and
+ * interview scope) and answers which element keys each one adds, without compiling: what an
+ * earlier operation of a batch creates for the later ones to name (the interview's scope check).
+ * Renames count as adding their new key. Pure and deterministic like `applyOperations`.
+ */
+export async function plannedDeclarations(
+  files: FileSet,
+  operations: readonly InterviewOperation[],
+  options: Pick<ApplyOptions, "interview"> = {},
+): Promise<PlannedDeclarations> {
+  const pipeline = new Pipeline(files, undefined);
+  const session = createWorkspaceSession();
+  try {
+    const linked = (await session.load([...files].filter(([path]) => isSourceFile(path)))).linked;
+    let keys = pipeline.declaredKeys(linked);
+    const declared: string[][] = [];
+    const planned = await planInOrder(
+      session,
+      pipeline,
+      files,
+      linked,
+      operations,
+      options,
+      (_plan, after) => {
+        const next = pipeline.declaredKeys(after);
+        declared.push([...next].filter((key) => !keys.has(key)).sort(compareStrings));
+        keys = next;
+      },
+    );
+    return planned.ok ? { ok: true, declared } : { ...planned, declared };
+  } finally {
+    pipeline.retireHints();
+    session.dispose();
+  }
+}
+
+/**
+ * Plans each operation in order with `planOperation` (`dsl`) on the workspace as the operations
+ * before left it, applies the plan and relinks the changed files; `planned` sees each plan and the
+ * linked workspace after it. The first refusal returns its index and `EditFailure`.
+ */
+async function planInOrder(
+  session: WorkspaceSession,
+  pipeline: Pipeline,
+  files: FileSet,
+  linked: LinkedWorkspace,
+  operations: readonly InterviewOperation[],
+  options: Pick<ApplyOptions, "interview">,
+  planned: (plan: WorkspaceEdit, linked: LinkedWorkspace) => void,
+): Promise<
+  | {
+      readonly ok: true;
+      readonly current: ReadonlyMap<string, string>;
+      readonly linked: LinkedWorkspace;
+    }
+  | RefusedOperation
+> {
+  let current: ReadonlyMap<string, string> = files;
+  const basePaths = new Set(files.keys());
+  const createdPaths = new Set<string>();
+  const interview: PlanHints["interview"] =
+    options.interview === undefined
+      ? undefined
+      : { department: options.interview.department, basePaths, createdPaths };
+  await pipeline.parseHintBpmn();
+  for (const [index, operation] of operations.entries()) {
+    const plan = planOperation(linked, operation, pipeline.plannerHints(linked, interview));
+    if (isEditFailure(plan)) return { ok: false, index, failure: plan };
+    for (const { file } of plan.creates) if (!basePaths.has(file)) createdPaths.add(file);
+    for (const file of plan.deletes) createdPaths.delete(file);
+    const next = applyWorkspaceEdit(current, plan);
+    // A plan that leaves every `.c4v` file as it was (a link the step already has) keeps the
+    // linked workspace, and with it the planner hints of the next operation.
+    const change = changeBetween(current, next);
+    if (change.upsert.length > 0 || change.delete.length > 0) {
+      linked = (await session.update(change)).linked;
+    }
+    current = next;
+    planned(plan, linked);
+  }
+  return { ok: true, current, linked };
 }
 
 interface ExtraChanges {

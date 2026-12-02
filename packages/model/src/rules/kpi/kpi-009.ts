@@ -12,7 +12,8 @@ const ADDING_AGGREGATIONS: readonly MeasureAggregation[] = ["sum", "average"];
  * record, row by row (`unit waehrung`, spec §8), and no `by` path ends at that unit field (spec
  * §12, spec 1.1). Euros and dollars, pieces and kilograms would be added up into one number: break
  * the measure down by the unit (`by rechnung.waehrung`). A field with a literal unit (`unit
- * "EUR"`) or none is not reported, nor are `count`, `distinct`, `min` and `max`.
+ * "EUR"`) or none is not reported, nor are `count`, `distinct`, `min` and `max`, nor a unit field
+ * that does not resolve (C4V-REF-001).
  *
  * Params: `measure`, `aggregation` (as written), `field` (the `from` field) and `unitField` (the
  * field that holds its unit).
@@ -27,7 +28,9 @@ export const kpi009: Rule = {
         if (aggregation === undefined || !ADDING_AGGREGATIONS.includes(aggregation)) return [];
         const field = measureField(model, measure);
         const unitField = field?.unitField;
+        // A unit field that does not resolve is C4V-REF-001's (spec §14), not a unit to break down by.
         if (field === undefined || unitField === undefined) return [];
+        if (model.elements[unitField]?.kind !== "field") return [];
         if (measure.by.some((path) => path.at(-1) === unitField)) return [];
         return [
           finding(kpi009, measure, {

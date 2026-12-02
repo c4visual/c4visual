@@ -163,7 +163,10 @@ export class PreviewSession {
     return this.pinned ?? this.followed;
   }
 
-  /** Asks for the current declaration's view; only the newest answer counts. */
+  /**
+   * Asks for the current declaration's view; only the newest answer counts, and only while its
+   * declaration is still the current one: a pin or a stopped server (`forget`) meanwhile drops it.
+   */
   private async refresh(): Promise<void> {
     const current = this.current;
     if (current === undefined) return;
@@ -175,6 +178,8 @@ export class PreviewSession {
       view = null;
     }
     if (asked !== this.viewAsked || view === null) return;
+    const now = this.current;
+    if (now?.source !== current.source || now.key !== current.key) return;
     this.shown = { ...current, view };
     this.publish(this.state);
   }

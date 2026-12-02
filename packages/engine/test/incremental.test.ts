@@ -179,6 +179,41 @@ describe("a scripted sequence of edits on the example", () => {
   });
 });
 
+describe("a changed `partOf` header that a hop in another file goes through", () => {
+  // The measure's file refers only into `a.c4v` and `b.c4v`; the line whose header changes is in
+  // `c.c4v`, and no exported name changes (spec §4: a hop reaches the header's fields).
+  const LINE = "catalog/c.c4v";
+  const files = fileSet({
+    "catalog/a.c4v":
+      'transactionData auftrag "A" {\n  field nummer "N" { key }\n  field waehrung "W" { type code }\n}\n' +
+      'transactionData bestellung "B" {\n  field nummer "N" { key }\n}\n',
+    "catalog/b.c4v":
+      'transactionData lieferposition "L" {\n  field pos "P" { key }\n' +
+      '  field auftragspos "AP" { references auftragsposition }\n' +
+      '  field menge "M" { type quantity }\n}\n',
+    [LINE]:
+      'transactionData auftragsposition "AP" {\n  partOf auftrag\n  field pos "P" { key }\n}\n',
+    "departments/vertrieb/vertrieb.c4v":
+      'department vertrieb "Vertrieb" {\n  measure menge "Menge" {\n' +
+      "    from lieferposition.menge\n    aggregation sum\n" +
+      "    by lieferposition.auftragspos -> waehrung\n  }\n}\n",
+  });
+
+  test.each([
+    ["another header", "partOf auftrag", "partOf bestellung"],
+    ["the header removed", "  partOf auftrag\n", ""],
+  ])("%s: the update equals compile() (C4V-REF-001 at the hop)", async (_, search, by) => {
+    const compiler = createCompiler();
+    const loaded = await compiler.load(files);
+    expect(loaded).toStrictEqual(await compile(files));
+    expect(codes(loaded)).not.toContain("C4V-REF-001");
+    const line = replaced(files.get(LINE) ?? "", search, by);
+    const result = await compiler.update({ upsert: [[LINE, line]] });
+    expect(result).toStrictEqual(await compile(new Map([...files, [LINE, line]])));
+    expect(codes(result)).toContain("C4V-REF-001");
+  });
+});
+
 describe("createCompiler", () => {
   test("files() is a copy", async () => {
     const compiler = createCompiler();

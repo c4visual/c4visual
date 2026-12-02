@@ -19,6 +19,12 @@
   folder again or skips it), stopping before starting. Runs (refresh, restart, stopAll)
   go one after the other; the requests that arrive during a run share one more. A client that
   does not start stays listed, so the next run stops it; its own notification reports the failure.
+  Stopping never throws (`stopLanguageClient`): `vscode-languageclient` 11's `stop()` throws
+  unless the client runs, so a starting client is awaited first and only a running one is
+  stopped; a stop that fails (the 2 s timeout) is in the client's output channel. `restart` takes
+  the clients off the list before stopping them, and the stops run as `Promise.allSettled`, so one
+  failed stop leaves no other server stopped but listed and keeps no new client from starting.
+  `activate` does not fail on a client that does not start.
   After `stopAll` (`deactivate`) nothing starts. A deleted folder holds a root when the root's
   `c4visual.json` lies inside it (`checkoutPath`, so `/C:/…` from the watcher matches `/c:/…` from
   `findFiles`, and a UNC server in any case). and its

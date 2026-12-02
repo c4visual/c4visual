@@ -35,11 +35,17 @@
   the journey shows BPMN names without the BPMN file.
 - **Step sequences:** for each process whose `bpmnFile` parsed: `order` = `stepOrder(document)`
   (every flow node of every pool, the display order); `flow` = `flowGraph(document)`, which the
-  handovers, PR-003 and PR-005 follow (ADR-0030); `lanes` = per flow node the closest lane the
-  process maps with a `lane` statement, looking at the node's innermost lane, its enclosing lanes,
-  then its pool (participant); without a mapped one, the innermost lane, else the pool. A missing or
+  handovers, PR-003 and PR-005 follow (ADR-0030); both computed once per file and the same
+  objects in every process naming it; `lanes` = per flow node the closest lane the
+  process maps with a `lane` statement, looking at the node's innermost lane, its enclosing lanes
+  (a sub-process's own lanes sit in the sub-process's lane), then its pool (participant); without
+  a mapped one, the innermost lane, else the pool. A missing or
   unreadable BPMN file gives no sequence, so the rules use the written order. A missing file is
-  C4V-PR-001, an unreadable one C4V-PR-007 (both from `bpmn`), so the user learns why.
+  C4V-PR-001, an unreadable one C4V-PR-007 (both from `bpmn`), so the user learns why. A BPMN file
+  built to stop the compile is a finding too (`test/hostile-files.test.ts`): nested deeper than
+  100 elements it is C4V-PR-007 `tooDeep` in every runtime, and its flow graph grows with the
+  file (connectors, `bpmn`), not with the product of two node sets, except for link events with
+  several catching events of one name (open in #148).
 
 - **Applying operations** (`applyOperations`): one workspace session (`dsl`) links the input's
   `.c4v` files once; the input's declared keys (for composing renames) come from its partial
@@ -57,6 +63,8 @@
   `ParsedFile`, BPMN parses by path and content, step orders by parse. An operation that changes
   no `.c4v` file (a link the step already has) is not relinked: the next one gets the same linked
   workspace and hints.
+  The planning loop (`planInOrder`) is shared with `plannedDeclarations`, which runs it without a
+  compile and answers per operation the keys its partial models gain.
 - **Summaries** (`summarizeOperation`): `{ op, params }` for `edit.summary.<op>` in
   `packages/i18n`. `params` are the operation's present fields except `op`, by name in name
   order: strings, numbers, booleans and key lists as they are; `uses` → the target keys; `steps`
