@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { MAX_CYCLE_KEYS } from "../../../src/rules/cycles";
 import { kpi005 } from "../../../src/rules/kpi/kpi-005";
 import type { MeasureFormula } from "../../../src/types/measure";
 import { department, measure, model, range } from "../../builders";
@@ -124,7 +125,33 @@ describe("C4V-KPI-005: formula cycle", () => {
     );
     const found = kpi005.check(model(...ring, ...chain));
     expect(found).toHaveLength(length);
-    expect(found[0]?.params.cycle).toHaveLength(length + 1);
+    expect(found[0]?.params.cycle).toHaveLength(MAX_CYCLE_KEYS);
+  });
+
+  test(`a cycle of more than ${MAX_CYCLE_KEYS} keys is reported by its first ${MAX_CYCLE_KEYS}`, () => {
+    const id = (index: number) => `m${String(index).padStart(5, "0")}`;
+    const short = Array.from({ length: MAX_CYCLE_KEYS - 1 }, (_, index) =>
+      computed(`k${index}`, sum(`k${(index + 1) % (MAX_CYCLE_KEYS - 1)}`)),
+    );
+    const length = 16_000;
+    const ring = Array.from({ length }, (_, index) =>
+      computed(id(index), sum(id((index + 1) % length))),
+    );
+    const found = kpi005.check(model(...short, ...ring));
+    expect(found).toHaveLength(length + MAX_CYCLE_KEYS - 1);
+    // A cycle that fits is whole: from the measure back to it.
+    const k0 = found.find((d) => d.target === "measure:k0")?.params.cycle;
+    expect(k0).toHaveLength(MAX_CYCLE_KEYS);
+    expect((k0 as readonly string[]).at(-1)).toBe("measure:k0");
+    // One that does not: its first keys, along the formulas, from the measure.
+    const last = found.find((d) => d.target === `measure:${id(length - 1)}`)?.params.cycle;
+    expect(last).toEqual([
+      `measure:${id(length - 1)}`,
+      ...Array.from({ length: MAX_CYCLE_KEYS - 1 }, (_, index) => `measure:${id(index)}`),
+    ]);
+    for (const diagnostic of found) {
+      expect(diagnostic.params.cycle).toHaveLength(MAX_CYCLE_KEYS);
+    }
   });
 
   test("the same model gives the same findings, whatever the element order", () => {

@@ -88,6 +88,7 @@ where one finding is a pair of two unbounded sets:
 | Cap | Value | What happens beyond it |
 |---|---|---|
 | `MAX_SRC011_MEASURES_PER_TABLE` (`rules/src/src-011.ts`) | 64 | a fact table is checked for the first 64 measures over its data (by key); a fact's measures are sorted once, so many fact tables cost 64 per table |
+| `MAX_CYCLE_KEYS` (`rules/cycles.ts`) | 64 | a C4V-SRC-006 `cycle` (as C4V-KPI-005's, C4V-MD-007's and C4V-ORG-001's) holds the first 64 keys; the searches of a component share a budget of 64 steps per table and load |
 
 C4V-SRC-001 is one finding per table and held group, C4V-SRC-009 one per measure and used field:
 both bounded by the text that declares them. `test/rules/src/src-011.test.ts` holds the cap.

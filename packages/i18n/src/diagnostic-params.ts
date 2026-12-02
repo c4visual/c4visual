@@ -103,7 +103,7 @@ export const diagnosticParams = {
   "C4V-KPI-004": ["measure", "keyword", "field", "start", "data"],
   /**
    * `cycle`: the measures of a formula cycle (spec 1.1), a list of keys from the measure the
-   * finding is at back to it (`measure:a`, `measure:b`, `measure:a`).
+   * finding is at back to it (`measure:a`, `measure:b`, `measure:a`); at most 64 keys (spec §15).
    */
   "C4V-KPI-005": ["cycle"],
   /** `measure`: a measure without `overTime` over the periodic snapshot `data` (spec 1.1). */
@@ -174,7 +174,7 @@ export const diagnosticParams = {
   "C4V-MD-006": ["field", "data"],
   /**
    * `cycle`: transaction data keys along the `partOf` cycle, ending where it started (list,
-   * joined with →; spec 1.1).
+   * joined with →; spec 1.1); at most 64 keys (spec §15).
    */
   "C4V-MD-007": ["cycle"],
   /** `data`: the transaction data with fields, none of them a key field of its own (spec 1.1). */
@@ -189,7 +189,10 @@ export const diagnosticParams = {
    * `attribute`: the entry as written; `field`: the object's field of that display name (spec 1.1).
    */
   "C4V-MD-010": ["data", "attribute", "field"],
-  /** `cycle`: department keys along the cycle, ending where it started (list, joined with →). */
+  /**
+   * `cycle`: department keys along the cycle, ending where it started (list, joined with →); at
+   * most 64 keys (spec §15).
+   */
   "C4V-ORG-001": ["cycle"],
   /** `companies`: number of `company` declarations found. */
   "C4V-ORG-002": ["companies"],
@@ -269,7 +272,7 @@ export const diagnosticParams = {
   "C4V-SRC-005": ["table", "from", "data", "fromSystem", "toSystem"],
   /**
    * `cycle`: a shortest `loadsFrom` cycle through the reported table, from it back to it (keys); a
-   * self-load is no cycle.
+   * self-load is no cycle; at most 64 keys (spec §15).
    */
   "C4V-SRC-006": ["cycle"],
   /**
