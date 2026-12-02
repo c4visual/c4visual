@@ -253,9 +253,11 @@ async function openDialog(options: {
   readonly baseFiles?: ReadonlyMap<string, string>;
   /** With proposal #12 of the Key-User (`PROPOSAL_REFS`). */
   readonly onProposal?: boolean;
+  /** The proposal routes answer once this settles (a submit that is still running). */
+  readonly held?: Promise<void>;
 }) {
   const sent: Sent = { previews: [], proposals: [], commits: [], appends: [] };
-  const routes = (request: ApiRequest) => {
+  const answer = (request: ApiRequest) => {
     if (request.method === "GET" && request.url === BASE_WORKSPACE_URL && options.baseFiles) {
       const files = [...options.baseFiles]
         .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
@@ -294,6 +296,10 @@ async function openDialog(options: {
       return json(200, proposal(number, { title: "Messeleads", createdBy: KEYUSER.user }));
     }
     return undefined;
+  };
+  const routes = async (request: ApiRequest) => {
+    if (options.held !== undefined && request.url.startsWith(PROPOSALS_URL)) await options.held;
+    return answer(request);
   };
   const app = await renderApp({
     url: options.url ?? "/r/main/my-area",
@@ -590,6 +596,49 @@ describe("the dialog", () => {
     expect(sent.appends).toEqual([
       { number: 12, source: "operations", expectedHead: BASE_COMMIT, ...drawn(NEW_FILE) },
     ]);
+  });
+
+  test("on the author's proposal ref, 'Schritte auflisten' added: the sent state opens the proposal", async () => {
+    const url = "/r/proposal%2F12/my-area?department=org%3Avertrieb";
+    const { dialog, user, sent } = await openDialog({ url, onProposal: true });
+    await user.type(field(dialog, "Name"), "Reklamation");
+    await user.click(within(dialog).getByRole("radio", { name: "Schritte auflisten" }));
+    await user.type(field(dialog, "Schritt 1"), "Reklamation erfassen");
+    await previewSettled();
+    await waitFor(() => expect(button(dialog, "Zum Vorschlag hinzufügen").disabled).toBe(false));
+    await user.click(button(dialog, "Zum Vorschlag hinzufügen"));
+    const status = await within(dialog).findByRole("status");
+    expect(within(status).getByText("Zum Vorschlag hinzugefügt")).toBeTruthy();
+    // The panel's sent state: the outcome has the focus, and the proposal opens from here.
+    await waitFor(() => expect(document.activeElement).toBe(status));
+    expect(
+      within(dialog).getByRole("link", { name: "Vorschlag öffnen" }).getAttribute("href"),
+    ).toBe("/r/proposal%2F12/review/proposals/12");
+    expect(sent.appends.map((body) => body.number)).toEqual([12]);
+  });
+
+  test("while its submit runs the dialog stays open, also on Escape", async () => {
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const { dialog, user } = await openDialog({ held });
+    await user.type(field(dialog, "Name"), "Reklamation");
+    await user.click(within(dialog).getByRole("radio", { name: "Schritte auflisten" }));
+    await user.type(field(dialog, "Schritt 1"), "Reklamation erfassen");
+    await previewSettled();
+    await waitFor(() => expect(button(dialog, "Vorschlag senden").disabled).toBe(false));
+    await user.click(button(dialog, "Vorschlag senden"));
+    await within(dialog).findByRole("button", { name: "Wird gesendet …" });
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("dialog", { name: "Neuer Prozess" })).toBe(dialog);
+
+    release();
+    const status = await within(dialog).findByRole("status");
+    expect(within(status).getByText("Vorschlag gesendet")).toBeTruthy();
+    // Sent, the dialog closes again.
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
   test("on a proposal ref the Expert commits; not for a Key-User who is not the author", async () => {

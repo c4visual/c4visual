@@ -6,7 +6,7 @@
  * about: a schema issue (the client's, or the server's 400 `bad_request`) or a planner's
  * `invalid_edit` (`InvalidEditDetails`).
  */
-import { PreviewEditsRequest, type ValidationIssue } from "@c4visual/api-contract";
+import { EDIT_LIMITS, PreviewEditsRequest, type ValidationIssue } from "@c4visual/api-contract";
 import type { EditFailure, EditOperation, EditParam } from "@c4visual/model";
 
 /** A field of one operation in the batch that is refused: the form marks it. */
@@ -19,18 +19,32 @@ export interface EditFieldIssue {
 
 export type CheckedOperations =
   | { readonly ok: true; readonly operations: readonly EditOperation[] }
-  | { readonly ok: false; readonly issues: readonly EditFieldIssue[] };
+  | {
+      readonly ok: false;
+      readonly issues: readonly EditFieldIssue[];
+      /**
+       * The batch holds more operations than one request takes: the most it takes
+       * (`EDIT_LIMITS.operations`). No field is wrong, so the form says so in a note.
+       */
+      readonly tooMany?: number;
+    };
 
 /**
  * The batch as `previewEdits` and the submit routes take it: 1 to 50 operations that pass
  * `EditOperationSchema` (parsed, so frozen). Otherwise the fields to mark, one entry per refused
- * field in the schema's order; an empty batch has no issue (there is nothing to send yet).
+ * field in the schema's order, and `tooMany` for a batch over the limit; an empty batch has no
+ * issue (there is nothing to send yet).
  */
 export function checkOperations(operations: readonly EditOperation[]): CheckedOperations {
   if (operations.length === 0) return { ok: false, issues: [] };
   const parsed = PreviewEditsRequest.safeParse({ operations });
   if (parsed.success) return { ok: true, operations: parsed.data.operations };
-  return { ok: false, issues: uniqueIssues(parsed.error.issues.map((issue) => issue.path)) };
+  const issues = uniqueIssues(parsed.error.issues.map((issue) => issue.path));
+  const tooMany = parsed.error.issues.some(
+    (issue) =>
+      issue.code === "too_big" && issue.path.length === 1 && issue.path[0] === "operations",
+  );
+  return tooMany ? { ok: false, issues, tooMany: EDIT_LIMITS.operations } : { ok: false, issues };
 }
 
 /**

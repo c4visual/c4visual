@@ -13,7 +13,14 @@ has no UI of its own; the forms render its state.
 - **Form state → operations.** A form builds `EditOperation`s (`@c4visual/model`) from its
   fields. `checkOperations` validates them with `EditOperationSchema` (via
   `PreviewEditsRequest`) before anything is sent; refused fields come back as
-  `EditFieldIssue { index, field }`. An empty batch is "nothing to preview".
+  `EditFieldIssue { index, field }`. An empty batch is "nothing to preview"; a batch over
+  `EDIT_LIMITS.operations` is `tooMany` (no field is wrong): `place` makes it the note
+  `edit.errors.tooMany` ("Höchstens 50 Änderungen auf einmal …", `tooManyProblem`), in the panel,
+  the sections, "Wer nutzt was" and "Neuer Prozess".
+- **Seeds.** A form filled from the model ("Beschreibung korrigieren", „Feld beschreiben“,
+  "Pflege ändern") keeps what it was filled from and compares its input with that, never with a
+  newer model: a refetch or a commit elsewhere while it is open turns no untouched field into a
+  change back.
 - **Preview.** `useEditPreview({ ref, operations, context, enabled?, delay? })` waits until the
   input rests (`EDIT_PREVIEW_DELAY_MS`, 300 ms; no button) and calls `previewEdits`
   (`editPreviewQuery`, key `["edit-preview", ref, operations]`, outside `refQueryKey` so a
@@ -53,7 +60,13 @@ has no UI of its own; the forms render its state.
   `expectedHead`; the number from the ref list, `proposalNumberAt` of `features/editor/save.ts`).
   Success marks the ref's previews stale without re-planning and refreshes the refs, the proposal
   queries and, after a commit or an append, the ref's queries. A moved proposal
-  (`proposal_changed`) plans the preview again.
+  (`proposal_changed`) plans the preview again, and so does a refusal of the plan the server made
+  at submit on the target's head (`replansPreview`: 422 `compile_errors`, `invalid_edit`, nothing
+  to change): the preview shows that plan, and the button follows it. A propose whose answer got
+  lost (a network or server failure, `retry`) may have made the proposal, as `createProposal` has
+  no compare-and-swap: `useEditSubmit` looks for it among the user's open proposals at the target
+  (same title, created since the click, 5 minutes of clock skew allowed) and shows it as sent;
+  else "Erneut versuchen" looks again before it sends, so a lost answer makes no second proposal.
   `submitBlocker` gives the 12px reason of a disabled button ("Erst nach der Vorschau", "Erst
   den Fehler beheben"); `submittedText` the sent chip and line.
 - **Errors** (`editProblem`, `editProblemText`): 403 `forbidden` per `details.reason` (in
@@ -212,8 +225,10 @@ Bereich").
   submit). A new input clears a refused submit's note.
 - **Footer and sent state.** "Abbrechen" (the form afresh; on Mein Bereich it also closes the panel,
   `onCancel`), "Vorschlag senden" or "Als Vorschlag speichern" and "Speichern", the 12px reason
-  of a disabled button. Sent: "Vorschlag gesendet" with `edit.sent.proposalDescription`, "Weitere
-  Änderung" and "Vorschlag öffnen"; after a commit "Gespeichert" and "main steht jetzt auf …".
+  of a disabled button. While a submit runs the segments are disabled. Sent (`SentOutcome`, also
+  "Neuer Prozess"'s): "Vorschlag gesendet" with `edit.sent.proposalDescription`, "Weitere
+  Änderung" and "Vorschlag öffnen" (every outcome but a commit); after a commit "Gespeichert" and
+  "main steht jetzt auf …".
 - Tests: `test/edit-panel.test.tsx` (visibility, the description flow, the refusals, adding to
   the author's own proposal), `test/edit-local-tool.test.tsx` (the local tool form, "Änderungen
   verwerfen?"),
@@ -265,6 +280,10 @@ Bereich", Who and where): Mein Bereich (`MyArea`) and the journey (`Journey`) ca
   Personen "010" for 10). "Pflege ändern" and the step-link form don't: each box and each pick is
   a whole change (one `setMaintainedBy`, one field of `linkStep`), and one set back is the group or
   step as it is, so their input is their operations.
+- **A running submit** (`OpenFormEntry.busy`: the panel's and every `useSectionEdit` form's)
+  is neither closed nor discarded: `claim` and `claimInput` do nothing while another form's submit
+  runs, and the panel's own `chooseForm` neither. The write happens on the server either way; the
+  form stays until its outcome shows.
 - Selecting the step already shown keeps the journey's form open (it used to close it).
 - Texts: `edit.panel.discard.*`. Tests: `test/edit-one-form.test.tsx` (both cases across the
   panel, both sections and the header button, typing, focus, English, no hard-coded strings),
@@ -322,7 +341,9 @@ The sections:
 - **"Wer nutzt was"** (`features/my-area/usage-edit.tsx` with `useSectionEdit`,
   `SectionEditFooter` and `SectionErrorNote`; pure part `forms/roles-usage.ts`): "Bearbeiten"
   (focus on the form's first input or button, back on "Bearbeiten" when it closes)
-  opens one box per role (Name, Personen 88px, Systeme as the step-link form's `ChipsField` with
+  opens one box per role (Name, Personen 88px (a text field with `inputMode="numeric"`: a number
+  field would empty text that is no number, read as "no head count"; `parseCount` makes it `-1`,
+  refused under Personen), Systeme as the step-link form's `ChipsField` with
   "System hinzufügen": `usageOptions`, the catalog's systems, modules, containers and assets by
   kind, then the department's own local tools, never another department's), "Rolle entfernen" (a
   role of the department stays as one `text-3` line with "wird entfernt" and "Rückgängig"; a new
@@ -412,8 +433,10 @@ adds the ID (made from the name, editable) and the files in Plex Mono. The texts
   Namen eingeben"); the proposal's title is the suggested one.
 - **Schritte auflisten:** "Vorschlag senden" (Experts "Als Vorschlag speichern" and "Speichern",
   `commitEdits`; the author Key-User on their proposal's ref "Zum Vorschlag hinzufügen",
-  `commitToProposal`); then the panel's sent state inside the dialog with "Schließen" and
-  "Vorschlag öffnen".
+  `commitToProposal`); then the panel's sent state inside the dialog (`SentOutcome` with
+  `dialog`: the outcome takes the focus) with "Schließen" and "Vorschlag öffnen" (also after an
+  append). The dialog reuses the panel's `place`, `blocker` (the name first) and `choiceClass`;
+  while its submit runs, Escape and a click outside do not close it.
 - **Diagramm zeichnen:** "Weiter zum Diagramm" sends the footer's primary kind: a
   Key-User's operation proposal, an Expert's `commitEdits` onto `main` or a scenario ("Als
   Vorschlag speichern" beside it proposes instead, as in "Schritte auflisten"; following the Expert footers of docs/design/README.md), or on a proposal ref one more commit of

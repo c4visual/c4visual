@@ -129,6 +129,7 @@ export function useSectionEdit(input: SectionEditInput): SectionEditState {
           label: openForm.label,
           hasInput:
             (operations.length > 0 || input.changed === true) && submit.submitted === undefined,
+          busy: submit.submitting,
           close: openForm.close,
           ...(openForm.focus === undefined ? {} : { focus: openForm.focus }),
         },

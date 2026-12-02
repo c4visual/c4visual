@@ -225,7 +225,7 @@ describe("a form with input that is no change yet asks first", () => {
     // The rail holds one form: "Bearbeiten" puts the section's form in the panel's place.
     await user.click(within(usage).getByRole("button", { name: "Bearbeiten" }));
     const form = screen.getByRole("region", { name: "Wer nutzt was" });
-    const count = within(form).getAllByRole("spinbutton", { name: "Personen" })[0];
+    const count = within(form).getAllByRole("textbox", { name: "Personen" })[0];
     if (count === undefined) throw new Error("no role box");
     await user.clear(count);
     await user.type(count, "14");
@@ -294,7 +294,7 @@ describe("a sent form has no input left", () => {
     await user.click(within(usage).getByRole("button", { name: "Bearbeiten" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     const form = screen.getByRole("region", { name: "Wer nutzt was" });
-    expect(within(form).getAllByRole("spinbutton", { name: "Personen" }).length).toBeGreaterThan(0);
+    expect(within(form).getAllByRole("textbox", { name: "Personen" }).length).toBeGreaterThan(0);
     // The section's form took the panel's place at the top of the rail.
     expect(panel.isConnected).toBe(false);
 

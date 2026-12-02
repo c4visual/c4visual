@@ -25,6 +25,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
+import { DialogDescription } from "../../components/ui/dialog";
 import { useLocale } from "../../i18n/use-locale";
 import { cn } from "../../lib/utils";
 import { useAudience } from "../../preferences/audience-provider";
@@ -34,7 +35,7 @@ import { usePlainT } from "../views/text";
 import { Chip, FINDING_CARD, SEVERITY_TEXT } from "../views/ui/panel";
 import type { DataFieldStart, EditFormDefinition } from "./edit-form";
 import { EDIT_FORMS } from "./edit-forms";
-import { type EditProblem, editProblemText } from "./errors";
+import { type EditProblem, editProblemText, replansPreview, tooManyProblem } from "./errors";
 import { choiceClass, fieldClass, LABEL } from "./fields";
 import { type EditTextOptions, NO_NAMES, plannedLabels } from "./labels";
 import { DiscardDialog, InputWatch, useOneForm, useOpenForm } from "./one-form";
@@ -224,6 +225,8 @@ export function EditPanel(props: EditPanelProps) {
   // The panel asks first for its own input, and only then claims the page: "Weiter bearbeiten"
   // keeps every form as it was.
   const chooseForm = (next: EditPanelOpen) => {
+    // A running submit writes either way: its answer shows before another form opens.
+    if (submit.submitting) return;
     if (hasInput) setSwitchTo(next);
     else oneForm.claim(PANEL_FORM, () => openForm(next));
   };
@@ -244,6 +247,7 @@ export function EditPanel(props: EditPanelProps) {
       ? {
           label: t(form.label),
           hasInput: true,
+          busy: submit.submitting,
           close: start,
           focus: () =>
             section.current?.querySelector<HTMLElement>("input[type='radio']:checked")?.focus(),
@@ -312,6 +316,7 @@ export function EditPanel(props: EditPanelProps) {
                     name={`${id}-form`}
                     value={entry.id}
                     checked={checked}
+                    disabled={submit.submitting}
                     onChange={() => chooseForm({ form: entry.id })}
                     className="sr-only"
                   />
@@ -403,7 +408,11 @@ export function EditPanel(props: EditPanelProps) {
           />
         </>
       ) : (
-        <Sent submitted={submit.submitted} currentRef={currentRef} onAnother={start} />
+        <SentOutcome
+          submitted={submit.submitted}
+          currentRef={currentRef}
+          action={{ label: t("edit.panel.another"), onClick: start }}
+        />
       )}
       <DiscardDialog
         open={switchTo !== undefined}
@@ -446,6 +455,8 @@ export function place(
     const fields = new Map(
       shown.map((issue) => [fieldId(issue.index, issue.field ?? ""), text] as const),
     );
+    // Too many operations for one request: no field is wrong, the note says what to do.
+    if (state.tooMany !== undefined) return { fields, note: tooManyProblem(state.tooMany) };
     return { fields, invalidNote: hidden && shown.length === 0 };
   }
   return { fields: new Map() };
@@ -759,7 +770,13 @@ export function blocker(
     case "ready": {
       const found = submitBlocker(state.preview);
       if (found !== undefined) return found;
-      if (problem !== undefined && problem.stale !== true && problem.retry !== true) {
+      // A refusal the preview was planned again for is the plan's to show (`replansPreview`).
+      if (
+        problem !== undefined &&
+        problem.stale !== true &&
+        problem.retry !== true &&
+        !replansPreview(problem)
+      ) {
         return "edit.submit.fixError" as const;
       }
       return titleMissing ? ("edit.submit.titleMissing" as const) : undefined;
@@ -768,22 +785,29 @@ export function blocker(
 }
 
 /**
- * The sent state: "Vorschlag gesendet" (or "Gespeichert", "Zum Vorschlag hinzugefügt"), the line,
- * "Weitere Änderung" and, for a proposal, "Vorschlag öffnen".
+ * The sent state of the panel and of "Neuer Prozess" (`dialog`): "Vorschlag gesendet" (or
+ * "Gespeichert", "Zum Vorschlag hinzugefügt"), the line, the form's `action` ("Weitere Änderung",
+ * the dialog's "Schließen") and, for every outcome but a commit, "Vorschlag öffnen". The status
+ * takes the focus once the form that was sent is gone (in the panel only when nothing else has it).
  */
-function Sent(props: {
+export function SentOutcome(props: {
   readonly submitted: EditSubmitted;
   readonly currentRef: string;
-  readonly onAnother: () => void;
+  /** The button before "Vorschlag öffnen". */
+  readonly action: { readonly label: string; readonly onClick: () => void };
+  /** Inside the dialog: its padding, and the line as the dialog's description. */
+  readonly dialog?: boolean;
 }) {
   const { t } = useTranslation();
   const { submitted } = props;
+  const dialog = props.dialog === true;
   const status = useRef<HTMLDivElement>(null);
   useEffect(() => {
     // The submitted form disappeared. Respect a newer explicit focus choice while it was saving
-    // or when a retained note mounts again after selecting another process step.
-    if (document.activeElement === document.body) status.current?.focus();
-  }, []);
+    // or when a retained note mounts again after selecting another process step; in the dialog
+    // the whole body changed, so the focus goes to the outcome.
+    if (dialog || document.activeElement === document.body) status.current?.focus();
+  }, [dialog]);
   const shown = submittedText(submitted, t);
   const description =
     submitted.kind === "proposal"
@@ -800,15 +824,24 @@ function Sent(props: {
         tabIndex={-1}
         role="status"
         aria-atomic="true"
-        className="flex flex-col items-start gap-2"
+        className={cn("flex flex-col items-start gap-2", dialog && "px-[18px] py-4")}
       >
         <Chip tone="ok" className="whitespace-nowrap py-0.5">
           {shown.chip}
         </Chip>
-        <p className="m-0 text-sm text-text-2 leading-5">{description}</p>
+        {dialog ? (
+          <DialogDescription className="m-0 text-text-2 leading-5">{description}</DialogDescription>
+        ) : (
+          <p className="m-0 text-sm text-text-2 leading-5">{description}</p>
+        )}
       </div>
-      <div className="flex flex-wrap justify-end gap-2">
-        <Button onClick={props.onAnother}>{t("edit.panel.another")}</Button>
+      <div
+        className={cn(
+          "flex flex-wrap justify-end gap-2",
+          dialog && "border-border border-t px-[18px] py-3",
+        )}
+      >
+        <Button onClick={props.action.onClick}>{props.action.label}</Button>
         {submitted.kind !== "commit" && (
           <Button variant="primary" asChild>
             <Link

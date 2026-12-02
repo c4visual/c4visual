@@ -25,7 +25,7 @@ import { Button } from "../../components/ui/button";
 import { useLocale } from "../../i18n/use-locale";
 import type { DiagnosticLabels } from "../diagnostics/render";
 import { ProblemNote } from "../edit/edit-panel";
-import { editProblemText } from "../edit/errors";
+import { editProblemText, tooManyProblem } from "../edit/errors";
 import { FieldError, fieldClass, LABEL } from "../edit/fields";
 import {
   brokenLanes,
@@ -184,10 +184,15 @@ export function UsageEdit(props: UsageEditProps) {
       ? t("edit.forms.roles.usedBy", { element, role: labels.element(role) })
       : t("edit.forms.roles.usedByLane", { element, role: labels.element(role), lane });
   };
+  // Too many operations for one request: no field is wrong, the note says what to do.
+  const tooMany =
+    problem === undefined && state.status === "invalid" && state.tooMany !== undefined
+      ? tooManyProblem(state.tooMany)
+      : undefined;
   const note =
     problem !== undefined && problem.key !== "edit.errors.compileErrors" && placed.hidden
       ? problem
-      : undefined;
+      : tooMany;
   const fieldError = (row: string, field: RoleField) => placed.fields.get(fieldKey(row, field));
 
   return (
@@ -263,9 +268,10 @@ export function UsageEdit(props: UsageEditProps) {
           onRetry={note.retry === true ? edit.retry : undefined}
         />
       )}
-      {problem === undefined && state.status === "invalid" && placed.hidden && (
-        <ProblemNote text={t("edit.errors.badRequest")} />
-      )}
+      {problem === undefined &&
+        state.status === "invalid" &&
+        placed.hidden &&
+        tooMany === undefined && <ProblemNote text={t("edit.errors.badRequest")} />}
       <SectionEditFooter
         modes={props.modes}
         edit={edit}
@@ -368,10 +374,11 @@ function RoleBox(props: {
           </label>
           <input
             id={`${id}-count`}
-            type="number"
+            // Text, not a number field: a browser empties a number field's value for text that
+            // is no number, which would read as "no head count" and remove it (`parseCount`).
+            type="text"
             inputMode="numeric"
-            min={0}
-            step={1}
+            autoComplete="off"
             value={draft.count}
             disabled={props.disabled}
             aria-invalid={countError === undefined ? undefined : true}

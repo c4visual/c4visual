@@ -8,9 +8,11 @@
  * the old one, so the form shows what would be committed now.
  */
 import {
+  type CreateOperationsProposalRequest,
   EditableRef,
   type EditPreview,
   type FileChanges,
+  type ProposalSummary,
   ROUTES,
   WritableRef,
 } from "@c4visual/api-contract";
@@ -22,11 +24,11 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
-import { callApi, refQueryKey, refsQuery } from "../../lib/api";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { callApi, refQueryKey, refsQuery, sessionQuery } from "../../lib/api";
 import { proposalNumberAt } from "../editor/save";
 import { PROPOSALS_QUERY_KEY } from "../proposals/queries";
-import { type EditProblem, type EditProblemContext, editProblem } from "./errors";
+import { type EditProblem, type EditProblemContext, editProblem, replansPreview } from "./errors";
 import { checkOperations, type EditFieldIssue } from "./operations";
 import {
   appendOperationsRequest,
@@ -91,8 +93,15 @@ export function editPreviewQuery(
 export type EditPreviewState =
   /** No operations yet (an untouched form), or a ref forms do not edit. */
   | { readonly status: "idle" }
-  /** The schema refuses fields; nothing is sent until they are fixed. */
-  | { readonly status: "invalid"; readonly fields: readonly EditFieldIssue[] }
+  /**
+   * The schema refuses fields, or the batch holds more operations than one request takes
+   * (`tooMany`: the most it takes); nothing is sent until that is fixed.
+   */
+  | {
+      readonly status: "invalid";
+      readonly fields: readonly EditFieldIssue[];
+      readonly tooMany?: number;
+    }
   /** "Vorschau wird berechnet …": the input changed or the plan is on its way. */
   | { readonly status: "pending" }
   /** The plan of `operations` (the checked ones to submit) with the input's `extraChanges`. */
@@ -164,7 +173,11 @@ export function useEditPreview(input: EditPreviewInput): {
   const state = ((): EditPreviewState => {
     if (!enabled || !ref.success || input.operations.length === 0) return { status: "idle" };
     if (current !== settled) return { status: "pending" };
-    if (!checked.ok) return { status: "invalid", fields: checked.issues };
+    if (!checked.ok) {
+      return checked.tooMany === undefined
+        ? { status: "invalid", fields: checked.issues }
+        : { status: "invalid", fields: checked.issues, tooMany: checked.tooMany };
+    }
     if (query.isFetching) return { status: "pending" };
     if (query.isError) {
       return {
@@ -225,10 +238,100 @@ async function proposalAt(queryClient: QueryClient, ref: string) {
   return number;
 }
 
+/**
+ * How much earlier than the click the server's clock may date a proposal it created for it: the
+ * browser's and the server's clocks need not agree.
+ */
+const CLOCK_SKEW_MS = 5 * 60_000;
+
+/** How many of the user's newest open proposals at the target are looked through. */
+const SENT_LOOKUP_LIMIT = 20;
+
+/**
+ * A propose whose answer got lost: the request may have reached the server and created the
+ * proposal (`createProposal` has no compare-and-swap). The proposal it would have made, by its
+ * author, target, title and creation time: the user's open proposals at the target with that
+ * title, created since the click; the newest one. `undefined` when there is none, or when the
+ * lookup fails too.
+ */
+async function sentProposal(
+  queryClient: QueryClient,
+  body: CreateOperationsProposalRequest,
+  since: number,
+): Promise<ProposalSummary | undefined> {
+  try {
+    const session = await queryClient.fetchQuery(sessionQuery);
+    const answer = await callApi(ROUTES.listProposals, {
+      query: {
+        createdBy: session.user.id,
+        status: ["open"],
+        target: [body.target],
+        limit: SENT_LOOKUP_LIMIT,
+      },
+    });
+    return answer.proposals.find(
+      (proposal) =>
+        proposal.createdBy.id === session.user.id &&
+        proposal.target === body.target &&
+        proposal.title === body.title &&
+        Date.parse(proposal.createdAt) >= since - CLOCK_SKEW_MS,
+    );
+  } catch {
+    return undefined;
+  }
+}
+
+/** The proposes whose answer got lost, by request (`proposeKey`): when each was first sent. */
+type LostProposes = Map<string, number>;
+
+function proposeKey(body: CreateOperationsProposalRequest): string {
+  return JSON.stringify([body.target, body.title, body.base, body.operations, body.extraChanges]);
+}
+
+/**
+ * `createProposal` from operations, with no duplicate for a lost answer: a network or server
+ * failure (`editProblem`'s `retry`) may come after the server created the proposal. Then the
+ * user's proposals are looked through before the failure counts (`sentProposal`), and a retry of
+ * the same request looks again before it sends anything.
+ */
+async function propose(
+  queryClient: QueryClient,
+  body: CreateOperationsProposalRequest,
+  lost: LostProposes,
+  context: EditProblemContext,
+): Promise<EditSubmitted> {
+  const key = proposeKey(body);
+  const first = lost.get(key);
+  if (first !== undefined) {
+    const found = await sentProposal(queryClient, body, first);
+    if (found !== undefined) {
+      lost.delete(key);
+      return { kind: "proposal", proposal: found };
+    }
+  }
+  const since = first ?? Date.now();
+  try {
+    const proposal = await callApi(ROUTES.createProposal, { body });
+    lost.delete(key);
+    return { kind: "proposal", proposal };
+  } catch (error) {
+    if (editProblem(error, context).retry !== true) throw error;
+    const found = await sentProposal(queryClient, body, since);
+    if (found !== undefined) {
+      lost.delete(key);
+      return { kind: "proposal", proposal: found };
+    }
+    lost.set(key, since);
+    throw error;
+  }
+}
+
 async function send(
   queryClient: QueryClient,
   ref: string,
   request: EditSubmitRequest,
+  lost: LostProposes,
+  context: EditProblemContext,
 ): Promise<EditSubmitted> {
   if (request.kind === "append") {
     const proposal = await callApi(ROUTES.commitToProposal, {
@@ -244,10 +347,8 @@ async function send(
     });
     return { kind: "commit", commit };
   }
-  const proposal = await callApi(ROUTES.createProposal, {
-    body: operationsProposalRequest({ ...request, target: WritableRef.parse(ref) }),
-  });
-  return { kind: "proposal", proposal };
+  const body = operationsProposalRequest({ ...request, target: WritableRef.parse(ref) });
+  return propose(queryClient, body, lost, context);
 }
 
 /**
@@ -256,7 +357,10 @@ async function send(
  * (lists, detail, review: an author's commit ends a Rückfrage); the ref's previews are marked
  * stale (not re-planned while the form shows "Gespeichert"). On `ref_changed` with a new preview,
  * that preview replaces the old one under the same operations; on a moved head without one
- * (`proposal_changed`, a reset target) the preview is planned again.
+ * (`proposal_changed`, a reset target) the preview is planned again, and so it is after a refusal
+ * of the plan the server made at submit on the target's head (`replansPreview`). A propose whose
+ * answer got lost is looked for among the user's proposals before it fails or is sent again
+ * (`propose`), so "Erneut versuchen" makes no second proposal.
  */
 export function useEditSubmit(input: { readonly ref: string; readonly context: EditContext }): {
   readonly submit: (request: EditSubmitRequest) => void;
@@ -267,8 +371,14 @@ export function useEditSubmit(input: { readonly ref: string; readonly context: E
 } {
   const queryClient = useQueryClient();
   const { ref, context } = input;
+  const lost = useRef<LostProposes>(new Map());
   const mutation = useMutation({
-    mutationFn: (request: EditSubmitRequest) => send(queryClient, ref, request),
+    mutationFn: (request: EditSubmitRequest) =>
+      send(queryClient, ref, request, lost.current, {
+        ...context,
+        ref,
+        operations: request.operations,
+      }),
     // The sent state shows at once; the refreshes run behind it.
     onSuccess: (submitted) => {
       void queryClient.invalidateQueries({ queryKey: editPreviewsKey(ref), refetchType: "none" });
@@ -282,7 +392,9 @@ export function useEditSubmit(input: { readonly ref: string; readonly context: E
       const found = editProblem(error, { ...context, ref, operations: request.operations });
       const key = editPreviewKey(ref, request.operations, request.extraChanges);
       if (found.preview !== undefined) queryClient.setQueryData(key, found.preview);
-      else if (found.stale === true) await queryClient.invalidateQueries({ queryKey: key });
+      else if (found.stale === true || replansPreview(found)) {
+        await queryClient.invalidateQueries({ queryKey: key });
+      }
     },
   });
   const problem = useMemo(
