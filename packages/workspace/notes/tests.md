@@ -39,6 +39,9 @@
   line that is no trailer and a longer value (`70` for `7`); `trailersBetween` over a range
   (oldest first, several values on one commit, none outside the range); `commitCount` over the
   same history (a range, the whole history, unrelated histories).
+- `test/git-dates.test.ts`: raw commit objects (`hash-object --literally`) with author and
+  committer seconds past year 9999 and past what a `Date` holds read as the epoch in
+  `listRefHeads` and `readCommit`; a date in a four-digit year stays exact.
 - `test/local-repository.test.ts`: one bare repository and a `git clone` of it per file;
   `open` with `nonBare` on the bare repository, the clone's `.git` and its top level (an
   uncommitted file stays out; a recording runner pins the explicit `--git-dir`, also for a folder

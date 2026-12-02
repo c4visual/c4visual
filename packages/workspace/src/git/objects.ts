@@ -78,9 +78,9 @@ const IDENT = /^(.*) <(.*)> (-?\d+) ([+-]\d{4})$/;
 
 function parseIdent(value: string): RecordedSignature {
   const match = IDENT.exec(value);
-  if (!match) return { name: value, email: "", date: new Date(0).toISOString(), timezone: "+0000" };
+  if (!match) return { name: value, email: "", date: dateOfSeconds("0"), timezone: "+0000" };
   const [, name = "", email = "", seconds = "0", timezone = "+0000"] = match;
-  return { name, email, date: new Date(Number(seconds) * 1000).toISOString(), timezone };
+  return { name, email, date: dateOfSeconds(seconds), timezone };
 }
 
 /** Parses a raw commit object (`git cat-file commit`). */
@@ -194,10 +194,20 @@ export function parseRefHeads(output: Buffer): RefHeadRecord[] {
   return records;
 }
 
-/** A date in seconds since the epoch as ISO 8601 in UTC, as {@link parseIdent} gives it. */
+/** 0000-01-01T00:00:00Z and 9999-12-31T23:59:59Z in seconds: the dates with a four-digit year. */
+const FIRST_SECOND = -62_167_219_200;
+const LAST_SECOND = 253_402_300_799;
+
+/**
+ * A date in seconds since the epoch as ISO 8601 in UTC (`YYYY-MM-DDTHH:mm:ss.sssZ`), as
+ * {@link parseIdent} gives it. Git stores any 64-bit timestamp; one outside the four-digit years
+ * (a tool that wrote milliseconds as seconds) is unknown and gives the epoch, never an
+ * extended-year string or a `RangeError`.
+ */
 function dateOfSeconds(seconds: string): string {
   const value = /^-?\d+$/.test(seconds) ? Number(seconds) : 0;
-  return new Date(value * 1000).toISOString();
+  const known = value >= FIRST_SECOND && value <= LAST_SECOND;
+  return new Date(known ? value * 1000 : 0).toISOString();
 }
 
 /** A validated signature with the date in git's raw format (`@<seconds> +0000`). */
