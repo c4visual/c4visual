@@ -378,6 +378,31 @@ describe("actionProblem: texts and reloads", () => {
     });
   });
 
+  test("an archive ref at another commit (conflict) names both commits for an admin and reloads nothing", () => {
+    const ref = "refs/archive/proposal/7";
+    const archived = "a".repeat(40);
+    const head = "b".repeat(40);
+    const problem = actionProblem(
+      error("conflict", { reason: "archive-taken", ref, archived, head }),
+      "main",
+    );
+    expect(problem).toEqual({
+      key: "proposals.actions.problem.archiveTaken",
+      params: { target: "main", ref, archived, head },
+      reload: false,
+    });
+    for (const locale of ["de", "en"] as const) {
+      const i18n = createI18n(locale);
+      const shown = i18n.t(
+        problem.key,
+        problemValues(problem.params, (key) => i18n.t(key)),
+      );
+      for (const value of [ref, archived, head]) expect(shown).toContain(value);
+    }
+    // Other details: the generic text.
+    expect(actionProblem(error("conflict"), "main").key).toBe("proposals.actions.problem.failed");
+  });
+
   test("a gone head commit (proposal_head_missing) names the admin restore and reloads nothing", () => {
     // As the refresh, the conflicts and an anchored comment, not the generic text.
     expect(actionProblem(error("proposal_head_missing"), "main")).toEqual({

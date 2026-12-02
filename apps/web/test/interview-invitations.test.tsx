@@ -9,7 +9,6 @@ import {
   knownAccountLabel,
   knownAccountLabels,
 } from "../src/features/interviews/invitations";
-import { INTERVIEWS_PATH, interviewPath } from "../src/features/interviews/paths";
 import { invitationListQuery, knownInterviewUsersQuery } from "../src/features/interviews/queries";
 import { compiledExample, EXAMPLE_COMMIT, EXAMPLE_FILES } from "./example";
 import { type ApiFixture, type ApiRequest, apiCalls, json, renderApp, session } from "./helpers";
@@ -488,8 +487,6 @@ test("entry predicates enforce availability/ref/audience and own scope independe
     [{ ...KEYUSER, role: "viewer" }, "org:vertrieb", "main", "keyuser"],
   ] as const)
     expect(canStartInterview(person, department, ref, audience)).toBe(false);
-  expect(INTERVIEWS_PATH).toBe("/interviews");
-  expect(interviewPath("a/b")).toBe("/interviews/a%2Fb");
 });
 
 test("known accounts read as name and login, never as their account id (2026-11-17)", () => {

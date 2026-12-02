@@ -49,12 +49,13 @@ export function myProposalRows<
 }
 
 /**
- * The Rückfrage that is open: the latest comment marked as one. The author's comment, commit or
- * refresh resets the review state, so only the latest can be open; once deleted it names no one.
+ * The Rückfrage that is open while the review state is `changes_requested` (every caller checks
+ * it): the latest live comment marked as one, the one the server's list names. The author's
+ * comment, commit or refresh resets the review state; when the latest Rückfrage is deleted, an
+ * older live one newer than that keeps it open (the server's `reviewStateAfterDelete`).
  */
 export function openChangesRequest(
   comments: readonly ProposalComment[],
 ): ProposalComment | undefined {
-  const latest = comments.findLast((comment) => comment.requestsChanges);
-  return latest?.deletedAt === null ? latest : undefined;
+  return comments.findLast((comment) => comment.requestsChanges && comment.deletedAt === null);
 }

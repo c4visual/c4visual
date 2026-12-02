@@ -36,6 +36,7 @@ import {
   proposalOperations,
   proposalReads,
   proposals,
+  proposalWriteIntents,
   type StoredProposalEventType,
   users,
 } from "../db/schema.ts";
@@ -47,6 +48,7 @@ import { appWrittenCommits } from "../model/app-commits.ts";
 export type ProposalRow = typeof proposals.$inferSelect;
 export type NewProposalRow = typeof proposals.$inferInsert;
 export type ProposalEventRow = typeof proposalEvents.$inferSelect;
+export type WriteIntentRow = typeof proposalWriteIntents.$inferSelect;
 
 /** A row with its creator as the API shows them, and its comments that are not deleted. */
 export interface ProposalRecord {
@@ -873,6 +875,46 @@ export async function openProposalsWithMergedIntent(db: Database): Promise<numbe
     .from(proposals)
     .where(and(eq(proposals.status, "open"), sql`${newestStatus} = 'merged'`))
     .orderBy(asc(proposals.number));
+  return rows.map((row) => row.number);
+}
+
+/**
+ * Records a proposal write's intent before its branch moves (`proposal_write_intents`); returns
+ * its id, which the write's records remove in their transaction.
+ */
+export async function insertWriteIntent(
+  db: Database,
+  intent: Omit<typeof proposalWriteIntents.$inferInsert, "id">,
+): Promise<number> {
+  const [inserted] = await db
+    .insert(proposalWriteIntents)
+    .values(intent)
+    .returning({ id: proposalWriteIntents.id });
+  if (!inserted) throw new Error("insert returned no write intent");
+  return inserted.id;
+}
+
+/** The write intents of proposal `number` left behind, oldest first. */
+export async function loadWriteIntents(db: Database, number: number): Promise<WriteIntentRow[]> {
+  return db
+    .select()
+    .from(proposalWriteIntents)
+    .where(eq(proposalWriteIntents.number, number))
+    .orderBy(asc(proposalWriteIntents.id));
+}
+
+export async function deleteWriteIntent(db: Database, id: number): Promise<void> {
+  await db.delete(proposalWriteIntents).where(eq(proposalWriteIntents.id, id));
+}
+
+/** The numbers of the open proposals with a write intent left behind, ascending (one query). */
+export async function openProposalsWithWriteIntent(db: Database): Promise<number[]> {
+  const rows = await db
+    .selectDistinct({ number: proposalWriteIntents.number })
+    .from(proposalWriteIntents)
+    .innerJoin(proposals, eq(proposals.number, proposalWriteIntents.number))
+    .where(eq(proposals.status, "open"))
+    .orderBy(asc(proposalWriteIntents.number));
   return rows.map((row) => row.number);
 }
 

@@ -1,5 +1,5 @@
 {
-  "id": "1688ef57-9808-4ade-985d-acf77a23038f",
+  "id": "16563a27-7e2e-4c18-8123-1c62ba53ffe0",
   "prevId": "a13794a8-7018-47f4-8dfc-a496f95a45d6",
   "version": "7",
   "dialect": "postgresql",
@@ -120,6 +120,27 @@
             },
             {
               "expression": "expires_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ai_budget_calls_interview_input": {
+          "name": "ai_budget_calls_interview_input",
+          "columns": [
+            {
+              "expression": "interview_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "estimated_input_tokens",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -2654,18 +2675,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "request_id": {
-          "name": "request_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "request_hash": {
-          "name": "request_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "source_ref": {
           "name": "source_ref",
           "type": "text",
@@ -2808,28 +2817,6 @@
           "method": "btree",
           "with": {}
         },
-        "proposals_created_by_request_id_unique": {
-          "name": "proposals_created_by_request_id_unique",
-          "columns": [
-            {
-              "expression": "created_by",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "request_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"proposals\".\"request_id\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "proposals_source_ref_idx": {
           "name": "proposals_source_ref_idx",
           "columns": [
@@ -2885,10 +2872,6 @@
       },
       "policies": {},
       "checkConstraints": {
-        "proposals_request_check": {
-          "name": "proposals_request_check",
-          "value": "(\"proposals\".\"request_id\" is null) = (\"proposals\".\"request_hash\" is null)"
-        },
         "proposals_status_check": {
           "name": "proposals_status_check",
           "value": "\"proposals\".\"status\" in ('open', 'merged', 'declined', 'withdrawn')"

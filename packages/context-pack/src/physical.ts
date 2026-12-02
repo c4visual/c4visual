@@ -54,6 +54,7 @@ import {
 } from "@c4visual/model";
 import type { ChunkContent } from "./data";
 import { type ContextPackNames, namesOf } from "./names";
+import { sqlStringLiteral } from "./sql";
 
 // ---------------------------------------------------------------------------------------------
 // Caps per chunk: a hostile workspace cannot make one chunk unbounded
@@ -887,8 +888,8 @@ function aggregateSql(aggregation: MeasureAggregation, value: Found | undefined)
 /**
  * A filter as SQL: `col IN (…)`; `not in` keeps the records without a value
  * (`(col IS NULL OR col NOT IN (…))`), as the filter drops only the codes it names. Codes are
- * string literals with `'` doubled; `true` and `false` on a `boolean` field the dialect's
- * literals.
+ * the dialect's string literals (`sqlStringLiteral`); `true` and `false` on a `boolean` field the
+ * dialect's flag literals.
  */
 function filterSql(
   column: string,
@@ -901,7 +902,7 @@ function filterSql(
     if (data.type === "boolean" && (value === "true" || value === "false")) {
       return value === "true" ? (trueLiteral(dialect) as string) : falseLiteral(dialect);
     }
-    return `'${value.replaceAll("'", "''")}'`;
+    return sqlStringLiteral(value, dialect);
   };
   const list = values.map(literal).join(", ");
   return operator === "in"

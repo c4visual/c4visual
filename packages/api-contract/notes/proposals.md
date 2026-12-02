@@ -98,7 +98,9 @@ git holds the content and the heads.
   `movedPaths` (`MovedPathsSchema`) as on `CommitChangesRequest`. `ProposalTitle` is
   trimmed, one line, 1-120 characters; `ProposalDescription` at most 4000; `message` trimmed,
   1-4000 (`CommitMessage`: the one limit of every write that commits, also `commitUpload` and
-  `commitEdits`). `expectedHead` is the CAS on the proposal head
+  `commitEdits`). None of these texts, the decline reason and `CommentBody` holds a NUL
+  character (PostgreSQL text and git messages hold none; refused as `bad_request` before a
+  write, so a decline never archives the branch and then fails on `close_reason`). `expectedHead` is the CAS on the proposal head
   (`proposal_changed`). `createProposal`'s body is `CreateProposalBody`, a discriminated union
   on `source`: a change set (`source` left out or `"changes"`) or
   `CreateOperationsProposalRequest { source: "operations", title, target, base, operations,
@@ -114,7 +116,7 @@ git holds the content and the heads.
   gives the same plan); `extraChanges` the generated files that come with them (the template of
   "Neuer Prozess"), authorized and stored as `extraPaths` (ADR-0022); its errors add
   `invalid_edit`.
-  Withdraw takes no body; `DeclineProposalRequest { reason }` (trimmed, 1-4000).
+  Withdraw takes no body; `DeclineProposalRequest { reason }` (trimmed, 1-4000, no NUL).
 - **Comments:** one thread per proposal. `CreateCommentRequest { body, elementKey?,
   requestsChanges? }` and `EditCommentRequest { body }` (text only). `CommentBody` is plain text,
   1-4000 characters and not only whitespace, kept as written and never rendered as HTML.

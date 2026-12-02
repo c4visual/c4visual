@@ -1,11 +1,14 @@
 // The contract lists only routes the server serves: no descriptor without a handler. The
 // view route left the contract for this reason (apps/server/CLAUDE.md, "No view route").
+
+import { request as httpRequest } from "node:http";
+import { PassThrough } from "node:stream";
 import { ROUTES as API, NoContent, type RouteDescriptor } from "@c4visual/api-contract";
 import type { FastifyInstance } from "fastify";
 import { expect, test } from "vitest";
 import { ApiProblem } from "../src/errors.ts";
 import { addContractRoute } from "../src/routes/descriptors.ts";
-import { useTestServer } from "./helpers.ts";
+import { eventually, useTestServer } from "./helpers.ts";
 
 const startServer = useTestServer();
 
@@ -74,4 +77,49 @@ test("in production (log) an undeclared error code is logged at warn and answere
     .map((line) => JSON.parse(line))
     .find((line) => String(line.msg).includes("does not declare"));
   expect(logged).toMatchObject({ level: 40, code: "ref_changed" });
+});
+
+// A stream handler returns its reply after the frames; when the client went away mid-stream the
+// response never ended (`reply.sent` is false), yet its headers and frames are on the wire.
+const STREAMS = {
+  method: "GET",
+  path: "/api/v1/test/streams",
+  role: "public",
+  tokenScope: "none",
+  status: 200,
+  response: NoContent,
+  errors: [],
+} as const satisfies RouteDescriptor;
+
+test("a stream whose client went away mid-response is answered, never followed by a 204", async () => {
+  let entered!: () => void;
+  const streaming = new Promise<void>((resolve) => {
+    entered = resolve;
+  });
+  let after: { sent: boolean; headersSent: boolean } | undefined;
+  const { app, logs } = await startServer({
+    routes: (app) =>
+      addContractRoute(app, STREAMS, async (_input, _request, reply) => {
+        const output = new PassThrough();
+        const closed = new Promise<void>((resolve) => reply.raw.once("close", () => resolve()));
+        reply.type("text/event-stream; charset=utf-8").send(output);
+        output.write("data: {}\n\n");
+        entered();
+        await closed;
+        after = { sent: reply.sent, headersSent: reply.raw.headersSent };
+        return reply;
+      }),
+  });
+  const address = await app.listen({ host: "127.0.0.1", port: 0 });
+  const http = httpRequest(`${address}/api/v1/test/streams`);
+  http.on("error", () => {}); // Expected client-side socket closure.
+  http.on("response", (response) => response.resume());
+  http.end();
+  await streaming;
+  http.destroy();
+  await eventually(() => after !== undefined);
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  // The response never ended, yet it was answered: the wrapper must not send a second one.
+  expect(after).toEqual({ sent: false, headersSent: true });
+  expect(logs.join("")).not.toMatch(/ERR_HTTP_HEADERS_SENT|already sent|"level":50/);
 });

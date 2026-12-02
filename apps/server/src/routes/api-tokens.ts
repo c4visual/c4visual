@@ -1,7 +1,7 @@
 import { ROUTES as API, allowedTokenScopes } from "@c4visual/api-contract";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { requireAuth, transportOf } from "../auth/access.ts";
+import { livePrincipalOf, requireAuth, transportOf } from "../auth/access.ts";
 import {
   type AdminApiTokenInfo,
   type ApiTokenInfo,
@@ -104,6 +104,13 @@ export function registerApiTokenRoutes(
       throw new ApiProblem("bad_request", "A scope exceeds your role", { issues: above, allowed });
     }
     const { token, info } = await createApiToken(db, { userId: auth.userId, ...body }, now());
+    // The login is checked again after the insert: an offboarding or a disable ends sessions
+    // before it revokes tokens, so a token stored before that revoke is deleted by it, and one
+    // whose login ended meanwhile is withdrawn here.
+    if ((await livePrincipalOf(request, db, undefined, now)) === null) {
+      await revokeApiToken(db, auth.userId, info.id);
+      throw new ApiProblem("unauthenticated", "Login session ended");
+    }
     request.log.info({ tokenId: info.id, scopes: info.scopes }, "api token created");
     await recordAuditSafely(
       recordAudit,

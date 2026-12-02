@@ -13,7 +13,8 @@
 //
 // Needs Docker with Compose v2 and the GitHub CLI (`gh`, logged in with admin rights on the
 // repository that `gh repo view` finds here). Runners are named `<host name>-<n>`. No shell, so it
-// runs on Windows too.
+// runs on Windows too. Every command but `prune` refuses unless that repository is private
+// (ADR-0020: a public repository runs on GitHub-hosted runners only).
 
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -136,7 +137,34 @@ const inDaemon = (n, args, env, options) =>
     options,
   );
 
-const repo = () => gh(["repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"]);
+/**
+ * The repository of `gh repo view --json nameWithOwner,visibility`, only when it is private: the
+ * runners run every pull request's code on this machine, which ADR-0020 allows for the private
+ * repository alone. The compose project is the same in every checkout, so a command against
+ * another repository would also act on this machine's runners.
+ */
+export function privateRepository(view) {
+  let parsed;
+  try {
+    parsed = JSON.parse(view);
+  } catch {
+    throw new Error("gh repo view gave no repository");
+  }
+  const { nameWithOwner, visibility } = parsed ?? {};
+  if (
+    typeof nameWithOwner !== "string" ||
+    !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(nameWithOwner)
+  )
+    throw new Error("gh repo view gave no repository");
+  if (visibility !== "PRIVATE") {
+    throw new Error(
+      `${nameWithOwner} is not private (${String(visibility).toLowerCase()}): the self-hosted runners serve a private repository only, a public one runs on GitHub-hosted runners (ADR-0020, docs/process/ci-runner.md)`,
+    );
+  }
+  return nameWithOwner;
+}
+
+const repo = () => privateRepository(gh(["repo", "view", "--json", "nameWithOwner,visibility"]));
 
 /** This machine's runners as GitHub knows them. */
 function githubRunners(repository) {
@@ -261,6 +289,7 @@ const commands = {
   },
 
   down() {
+    repo();
     compose(["down"], composeEnv());
   },
 

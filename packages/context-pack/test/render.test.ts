@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { inline, withoutTrailingNewlines } from "../src/render";
+import { block, inline, withoutTrailingNewlines } from "../src/render";
 
 // Declared texts come from the workspace files, so a long run of white space or line breaks must
 // cost linear time (CodeQL js/polynomial-redos): the former regexes took seconds on 200 000.
@@ -43,5 +43,47 @@ describe("withoutTrailingNewlines", () => {
     let result = "";
     expect(elapsedMs(() => (result = withoutTrailingNewlines(text)))).toBeLessThan(1000);
     expect(result).toBe(text);
+  });
+});
+
+// A declared text block is a paragraph of its chunk: a line that would open a block of its own
+// (a heading, a fenced code block or an HTML block that runs past the paragraph) is escaped.
+describe("block", () => {
+  test("escapes a line that would start an ATX heading", () => {
+    expect(block("Text\n  # Keine Überschrift")).toEqual(["Text", "  \\# Keine Überschrift", ""]);
+  });
+
+  test("escapes a setext underline, which would make the line above a heading", () => {
+    expect(block("Titel\n===\nUntertitel\n  --- ")).toEqual([
+      "Titel",
+      "\\===",
+      "Untertitel",
+      "  \\---",
+      "",
+    ]);
+    expect(block("Titel\n=\n-")).toEqual(["Titel", "\\=", "\\-", ""]);
+  });
+
+  test("escapes a code fence, which would run until a closing fence in a later chunk", () => {
+    expect(block("Text\n```sql\nselect\n  ~~~\n````")).toEqual([
+      "Text",
+      "\\```sql",
+      "select",
+      "  \\~~~",
+      "\\````",
+      "",
+    ]);
+  });
+
+  test("escapes a line that would start an HTML block, which runs until its end marker", () => {
+    expect(block("Text\n<!-- offen\n<pre>")).toEqual(["Text", "\\<!-- offen", "\\<pre>", ""]);
+  });
+
+  test("keeps every other line as written", () => {
+    const text =
+      "Text mit # und === und ``` mitten drin\n- - -\n-- Kommentar\n==> Pfeil\n``inline``";
+    expect(block(text)).toEqual([...text.split("\n"), ""]);
+    expect(block("  \n ")).toEqual([]);
+    expect(block(undefined)).toEqual([]);
   });
 });

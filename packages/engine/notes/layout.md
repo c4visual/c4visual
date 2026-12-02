@@ -5,9 +5,9 @@ src/
   classify.ts          classifyFile, FileKind, WORKSPACE_CONFIG_FILE
   workspace-config.ts  checkDslVersion, SUPPORTED_DSL_VERSIONS (C4V-FILE-005), workspaceSettings
   starter-workspace.ts starterWorkspace, STARTER_ORGANIZATION_FILE: c4visual.json and the company
-  scaffold.ts          scaffoldFiles, identifierOf, dslString: the four files of a new workspace
+  scaffold.ts          scaffoldFiles, identifierOf: the four files of a new workspace
   step-names.ts        withBpmnStepNames (internal): BPMN flow-node names for unnamed steps
-  step-sequences.ts    stepSequencesOf (internal): BPMN order and lanes per process
+  step-sequences.ts    stepSequencesOf (internal): BPMN order and flow per file, lanes per process
   compile.ts           compile, CompileResult, CompileStats; classifyFiles, compileLinked,
                        unsupportedVersion (internal)
   compiler.ts          createCompiler, Compiler, CompilerOptions, CompilerChange (incremental)

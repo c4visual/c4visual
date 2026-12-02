@@ -65,7 +65,7 @@ src/
   classify.ts                    classifyFile, FileKind, WORKSPACE_CONFIG_FILE (also the /classify entry)
   workspace-config.ts            checkDslVersion, SUPPORTED_DSL_VERSIONS (C4V-FILE-005), workspaceSettings
   starter-workspace.ts           starterWorkspace: c4visual.json and the company
-  scaffold.ts                    scaffoldFiles, identifierOf, dslString: a new workspace
+  scaffold.ts                    scaffoldFiles, identifierOf: a new workspace
   compile.ts                     compile, CompileResult, CompileStats; classifyFiles, compileLinked
   compiler.ts                    createCompiler (incremental compile)
   step-names.ts                  BPMN flow-node names for unnamed steps (internal)
@@ -85,6 +85,7 @@ src/
 - [Rules](notes/rules.md): the package's original rules section, in full.
 - [Public API](notes/public-api.md): read before changing any export: `compile`, `CompileResult`,
   `createCompiler`/`Compiler`/`CompilerChange`, `applyOperations`/`ApplyOptions`/`ApplyResult`,
+  `plannedDeclarations`,
   `planHashOf`, `summarizeOperation`, `classifyFile`, `checkDslVersion`, `starterWorkspace`,
   `closestAllowedValue`.
 - [Structured process drafts](notes/structured-process-drafts.md): read before changing

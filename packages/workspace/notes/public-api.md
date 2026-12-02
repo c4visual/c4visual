@@ -63,9 +63,13 @@
     --quiet --end-of-options <rev>^{commit}`, so a `rev` is never read as an option. An empty
     `rev` or one with a control character is `null` without git. For revisions a person types
     (the CLI's `--ref`); the server keeps `resolve`.
-  - `commit({ ref, expectedParent, changes: { upsert, delete }, author, committer?, message })` →
+  - `commit({ ref, expectedParent, changes: { upsert, delete }, author, committer?, message,
+    beforeRefUpdate? })` →
     `{ status: "committed", commit, tree }` or a `RefConflict` (`{ status: "conflict", ref,
     expected, actual }`, where `ref` is the full name of the ref that did not match).
+    `beforeRefUpdate(commit)` (also on `commitMerge`) runs once the commit object is written and
+    before the ref moves; a throw is the call's and leaves the ref (the server records a
+    proposal's write intent there).
     `expectedParent: null` = the branch must not exist yet (first commit).
     A `RefConflict` always means a ref holds another value. A lock file in the way of a
     ref update (`refs/heads/main.lock`, `packed-refs.lock`: another git process writes, or a
@@ -118,7 +122,10 @@
     name from that `for-each-ref` (`%(committerdate:unix)`, `%(authorname)`, peeled for an
     annotated tag) and each annotated tag's tagger and message from one `cat-file --batch` (the
     server's ref list). A prefix is a full ref name with a trailing `/` (`invalid-ref`
-    otherwise).
+    otherwise). Every date read from git (`committedAt`, a `RecordedSignature`'s `date`) is
+    ISO 8601 in UTC with a four-digit year: git stores any 64-bit timestamp, and one outside
+    0000-9999 (milliseconds written as seconds) is unknown and reads as the epoch, never an
+    extended-year string or a thrown `RangeError` (`test/git-dates.test.ts`).
   - `archiveBranch(name, archive, expected, annotation?)` → `{ status: "archived", ref, archive, commit }` or a
     `RefConflict`: create-only archive ref at `expected` (or an optional annotated object peeling
     to it) and `deleteBranch(name, expected)` in one `update-ref --stdin` transaction, both
@@ -175,10 +182,23 @@
     `{ mode, oid }`), sorted by path; `kind` is `content`, `add-add`, `modify-delete`,
     `file-directory`, `rename` or `other`. The merged tree is written either way (conflicted files
     hold git's markers; modify/delete keeps the changed side), covers all files, not only
-    workspace files, and has the same id for the same two commits. `wholeFile(path)` names paths
-    never merged line by line (ADR-0025's `.bpmn`): a matching path both sides changed since the
-    merge base, to different versions, is a conflict too (stages from the three commits,
-    `diff-tree --no-renames`), even when git merged it cleanly, and makes the result `conflicted`.
+    workspace files, and has the same id for the same two commits. A conflict without
+    conflicted files (git's directory rename conflicts, e.g. a split with no majority
+    destination: exit 1, a `CONFLICT` message naming only paths without stages) becomes a
+    `rename` conflict per file at or below the named paths that a side changed and the merged
+    tree holds (git leaves it where its side put it; stages from the three commits); only an exit
+    1 with nothing to map is `git-failed` (inconsistent). `wholeFile(path)` names paths never
+    merged line by line (ADR-0025's `.bpmn`): a matching path both sides changed since the merge
+    base, to different versions, is a conflict too (stages from the three commits, `diff-tree
+    --no-renames`), even when git merged it cleanly, and makes the result `conflicted`. A file one
+    side moved and the other changed in place (git pairs the move and merges into the new path)
+    is a `rename` conflict at the new path when both changed the content (stages: base and
+    in-place side at the old path, the moving side at the new one), no conflict when only one
+    did; the old path is no conflict, the move stands. A file both sides moved to the same path
+    is compared with the base version of its old path: one side unchanged takes the other's
+    version without a conflict, both changed is a `content` conflict with that base. The moves
+    come from `diff-tree --find-renames`, run only when a side deleted a path the other changed,
+    or both added a whole-file path to different versions, and git did not report it.
   - `commitMerge({ ref, expectedParent, mergeParent, mergeParentRef?, merge, resolutions?, edits?,
     author, committer?, message })` → `CommitResult`: parents `[expectedParent, mergeParent]` (which must
     be `merge.ours`/`merge.theirs`, else `invalid-changes`), the ref moved with CAS. With

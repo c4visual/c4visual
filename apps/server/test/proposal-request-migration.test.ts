@@ -9,7 +9,7 @@ import { databaseBefore, type TestDatabase } from "./helpers.ts";
 let database: TestDatabase;
 beforeAll(async () => {
   // 0039 is the shared released baseline. Run all later migrations from there.
-  database = await databaseBefore("0040_proposal_request_id");
+  database = await databaseBefore("0040_ai_budget_calls_interview_input");
 });
 afterAll(async () => {
   await database?.client.close();

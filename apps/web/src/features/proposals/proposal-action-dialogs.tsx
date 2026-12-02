@@ -110,8 +110,8 @@ function useCloseAction<T>(
  * "Vorschlag #n in <Ziel> übernehmen?" (520px; the look of the withdraw dialog): the one
  * confirmation before `mergeProposal` writes a merge commit to the target, which the app cannot
  * take back. It names the target (`main` or a scenario) and, while a Rückfrage waits for its
- * author, says so with the reviewer's name (the Gespräch's latest Rückfrage; without a name once
- * that comment is deleted or while the thread is not there). "Abbrechen" takes the focus, so
+ * author, says so with the reviewer's name (the Gespräch's latest live Rückfrage,
+ * `openChangesRequest`; without a name while the thread is not there). "Abbrechen" takes the focus, so
  * Enter on the header's button never merges; the primary "Übernehmen" sends `request`, the two
  * heads the page showed when the header's button was pressed (ADR-0023 "Merge": compare-and-swap
  * on both). A refusal that reloads closes the dialog and goes under the page header, any other
@@ -218,7 +218,9 @@ export function DeclineDialog(props: DialogProps) {
       body: { reason: text.trim() },
     }),
   );
+  // While the decline is sent the dialog stays open (`useCloseAction`), and so does the reason.
   const close = () => {
+    if (action.pending) return;
     action.close();
     setReason("");
   };

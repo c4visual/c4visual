@@ -7,6 +7,10 @@
 //   syntax error at its `/*`. Langium's regular expression for the terminal fails at such a `/*`
 //   only after it has read to the end of the file, and the lexer then tried again at the next
 //   `/*`: quadratic time (240 KB of `/* ` took 7 s).
+// - A string literal (`"…"`) is matched by a scan of its characters, never by the grammar's
+//   regular expression: that keeps one backtracking entry per character, and the engine ran out
+//   of stack on a long literal at a length that depends on the runtime (V8: about 5 million
+//   characters, C4V-SYN-006 for the whole file).
 // - Blocks nest at most `MAX_BLOCK_DEPTH` deep. The parser descends one rule per nested block
 //   (`capability` in `capability`), so a few kilobytes of nested blocks overflowed its stack, at a
 //   depth that depends on the runtime's stack size. The tokens end before the block that is one
@@ -47,6 +51,7 @@ export const MAX_PARENTHESIS_DEPTH = MAX_BLOCK_DEPTH;
 export const UNCLOSED_COMMENT = "unclosed block comment";
 
 const BLOCK_COMMENT = "ML_COMMENT";
+const STRING = "STRING";
 const COMMENT_START = "/*";
 const COMMENT_END = "*/";
 
@@ -64,15 +69,51 @@ function blockComment(text: string, offset: number): [string] | null {
   return [end < 0 ? text.slice(offset) : text.slice(offset, end + COMMENT_END.length)];
 }
 
+const QUOTE = 0x22; // "
+const BACKSLASH = 0x5c;
+const LINE_FEED = 0x0a;
+const CARRIAGE_RETURN = 0x0d;
+
+/** The line terminators of a regular expression's `.`, which never matches one. */
+function isLineTerminator(code: number): boolean {
+  return code === LINE_FEED || code === CARRIAGE_RETURN || code === 0x2028 || code === 0x2029;
+}
+
+/**
+ * A string literal at `offset`, or `null`: what the grammar's `STRING` matches there, found by
+ * one scan. A backslash takes the next character with it unless that is a line terminator; a raw
+ * line feed or carriage return ends the scan without a literal (C4V-SYN-001 at the quote).
+ */
+export function stringLiteral(text: string, offset: number): [string] | null {
+  if (text.charCodeAt(offset) !== QUOTE) return null;
+  for (let index = offset + 1; index < text.length; index++) {
+    const code = text.charCodeAt(index);
+    if (code === QUOTE) return [text.slice(offset, index + 1)];
+    if (code === LINE_FEED || code === CARRIAGE_RETURN) return null;
+    if (code === BACKSLASH) {
+      if (index + 1 >= text.length || isLineTerminator(text.charCodeAt(index + 1))) return null;
+      index++;
+    }
+  }
+  return null;
+}
+
 function isUnclosed(comment: Token): boolean {
   const { image } = comment;
   return image.length < COMMENT_START.length + COMMENT_END.length || !image.endsWith(COMMENT_END);
 }
 
-/** Langium's tokens, with the block comment matched by {@link blockComment}. */
+/**
+ * Langium's tokens, with the block comment matched by {@link blockComment} and the string literal
+ * by {@link stringLiteral}.
+ */
 export class C4visualTokenBuilder extends DefaultTokenBuilder {
   protected override buildTerminalToken(terminal: GrammarAST.TerminalRule): TokenType {
     const token = super.buildTerminalToken(terminal);
+    if (terminal.name === STRING) {
+      // A string holds no raw line break; its first character is always `"`.
+      return { ...token, PATTERN: stringLiteral, LINE_BREAKS: false, START_CHARS_HINT: ['"'] };
+    }
     if (terminal.name !== BLOCK_COMMENT) return token;
     return {
       ...token,

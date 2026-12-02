@@ -23,7 +23,7 @@ the `.vsix` with the config of `pnpm build` into a temporary folder once per run
   class, the request name against the dsl's, `declarationKey`, the message guards, `isDarkTheme`,
   `uiLocale`. `preview-session.test.ts`: following, keeping the view between declarations and
   while a compile lacks the key, the pin across cursor moves and compiles, newest answers only,
-  a stopped server. `preview-webview.test.tsx` (jsdom): `startPreview` on a stand-in API renders
+  a stopped server, a view on its way dropped after a pin or its server's stop. `preview-webview.test.tsx` (jsdom): `startPreview` on a stand-in API renders
   the laid-out graph of `PreviewViews` (a tiny compiled workspace): empty state, header, meta
   line, the canvas filling the column, the selected node and edge, `ready` and `togglePin`, the
   pinned meta line, `theme`, foreign messages, English.
@@ -55,7 +55,10 @@ the `.vsix` with the config of `pnpm build` into a temporary folder once per run
 - `checkout-clients.test.ts`: `CheckoutClients` on a stand-in host (roots set by the test,
   real `checkoutClientOptions`): a root added and removed, the outer client restarted when a
   nested root comes and goes (not for a root inside the nested one), restart, waiting requests
-  sharing one run, a failed start, `stopAll`; `watchCheckoutRoots` on the stub's watcher events
+  sharing one run, a failed start, a failed stop holding up neither a restart nor a refresh,
+  `stopAll`; `stopLanguageClient` on a client that throws as `vscode-languageclient` 11's does
+  (running, starting, start failed, stopped, a timed-out stop); `clientAt` (the innermost root,
+  drive letter and folders in another case); `watchCheckoutRoots` on the stub's watcher events
   (`fire`) and `workspaceFoldersChanged`, and both together. Created folders on fake
   timers and the stub's disk (`onDisk`, `statted`): one lookup after a burst of folders, a
   `stat` and no lookup for a file, no `stat` in `node_modules` and `.git`, nothing after a

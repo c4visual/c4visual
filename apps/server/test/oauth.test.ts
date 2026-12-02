@@ -9,9 +9,18 @@ import { LATEST_PROTOCOL_VERSION } from "@modelcontextprotocol/sdk/types.js";
 import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { describe, expect, test } from "vitest";
-import { ACCESS_TOKEN_TTL_SECONDS, CONNECTION_TTL_DAYS } from "../src/auth/oauth.ts";
+import {
+  ACCESS_TOKEN_TTL_SECONDS,
+  CONNECTION_TTL_DAYS,
+  IDLE_CLIENT_TTL_DAYS,
+  issueCode,
+  OAuthError,
+  redeemCode,
+} from "../src/auth/oauth.ts";
 import type { Role } from "../src/auth/roles.ts";
-import { apiTokens, oauthClients } from "../src/db/schema.ts";
+import { createSession, deleteUnlinkedOAuthCodes } from "../src/auth/sessions.ts";
+import type { Database } from "../src/db/client.ts";
+import { apiTokens, oauthClients, oauthCodes } from "../src/db/schema.ts";
 import type { AuditEvent } from "../src/write/audit.ts";
 import { sessionFor, type TestServer, type TestServerOptions, useTestServer } from "./helpers.ts";
 
@@ -41,6 +50,11 @@ async function oauthServer(options: TestServerOptions = {}) {
     events,
     advance(ms: number) {
       clock += ms;
+    },
+    /** A new login session of `userId` on the test's clock. */
+    async sessionOf(userId: string): Promise<string> {
+      const { token } = await createSession(server.db, { userId, ttlHours: 1 }, new Date(clock));
+      return `c4v_session=${server.app.signCookie(token)}`;
     },
   };
 }
@@ -640,6 +654,123 @@ describe("POST /oauth/token", () => {
   });
 });
 
+describe("approving a client again", () => {
+  /** Approves `client` as the user of `cookie` and redeems the code: the token answer. */
+  async function reconnect(server: TestServer, cookie: string, client: string) {
+    const { verifier, challenge } = pkce();
+    const code = await approve(server.app, cookie, authorization(client, challenge));
+    return tokenRequest(server.app, {
+      grant_type: "authorization_code",
+      code,
+      client_id: client,
+      redirect_uri: CLAUDE_REDIRECT,
+      code_verifier: verifier,
+      resource: RESOURCE,
+    });
+  }
+
+  test("after the connection ended at 90 days, also when a prune ran in between", async () => {
+    const server = await oauthServer();
+    const connected = await connect(server);
+    server.advance((CONNECTION_TTL_DAYS + 1) * DAY_MS);
+    // Someone else's registration prunes the ended connection meanwhile.
+    await clientId(server.app);
+    const cookie = await server.sessionOf(connected.userId);
+    const again = await reconnect(server, cookie, connected.client);
+    expect(again.statusCode, again.body).toBe(200);
+    expect((await mcp(server.app, again.json().access_token)).statusCode).toBe(200);
+  });
+
+  test("a registration approved for the first time after more than a day", async () => {
+    const server = await oauthServer();
+    const { userId } = await sessionFor(server, [{ role: "viewer" }]);
+    const client = await clientId(server.app);
+    server.advance(DAY_MS + 1000);
+    const first = await reconnect(server, await server.sessionOf(userId), client);
+    expect(first.statusCode, first.body).toBe(200);
+  });
+
+  test("a client without a connection is pruned 30 days after its connection would have ended", async () => {
+    const server = await oauthServer();
+    const connected = await connect(server);
+    const ids = async () =>
+      (await server.db.select({ id: oauthClients.id }).from(oauthClients)).map((row) => row.id);
+    server.advance((CONNECTION_TTL_DAYS + IDLE_CLIENT_TTL_DAYS - 1) * DAY_MS);
+    await clientId(server.app);
+    expect(await ids()).toContain(connected.client);
+    server.advance(2 * DAY_MS);
+    await clientId(server.app);
+    expect(await ids()).not.toContain(connected.client);
+  });
+
+  // The consent route checks the client first; one deleted after that check gets no code (the
+  // route then answers `invalid_client`) instead of a failed insert.
+  test("issueCode stores no code for a client deleted since the request was checked", async () => {
+    const server = await oauthServer();
+    const { userId } = await sessionFor(server, [{ role: "viewer" }]);
+    const client = await clientId(server.app);
+    await server.db.delete(oauthClients).where(eq(oauthClients.id, client));
+    const code = await issueCode(server.db, {
+      clientId: client,
+      userId,
+      redirectUri: CLAUDE_REDIRECT,
+      codeChallenge: pkce().challenge,
+      scopes: ["read"],
+    });
+    expect(code).toBeNull();
+    expect(await server.db.select().from(oauthCodes)).toEqual([]);
+  });
+});
+
+describe("the token endpoint's form", () => {
+  test("a value that is not text is invalid_request, not a server error", async () => {
+    const server = await oauthServer();
+    const connected = await connect(server);
+    for (const body of [
+      { grant_type: "refresh_token", refresh_token: [connected.refreshToken], client_id: "x" },
+      { grant_type: "refresh_token", refresh_token: 1, client_id: connected.client },
+      { grant_type: ["authorization_code"], code: { a: 1 } },
+    ]) {
+      const response = await server.app.inject({
+        method: "POST",
+        url: "/oauth/token",
+        headers: { "content-type": "application/json" },
+        payload: body,
+      });
+      expect([response.statusCode, response.json().error], JSON.stringify(body)).toEqual([
+        400,
+        "invalid_request",
+      ]);
+    }
+    const revoke = await server.app.inject({
+      method: "POST",
+      url: "/oauth/revoke",
+      headers: { "content-type": "application/json" },
+      payload: { token: [connected.refreshToken], client_id: connected.client },
+    });
+    expect([revoke.statusCode, revoke.json().error]).toEqual([400, "invalid_request"]);
+    // The connection is untouched.
+    expect((await mcp(server.app, connected.accessToken)).statusCode).toBe(200);
+  });
+
+  test("resource: trailing slashes are ignored, any other text names another resource", async () => {
+    const server = await oauthServer();
+    const connected = await connect(server);
+    const refresh = (resource: string, refreshToken: string) =>
+      tokenRequest(server.app, {
+        grant_type: "refresh_token",
+        refresh_token: refreshToken,
+        client_id: connected.client,
+        resource,
+      });
+    const slashes = await refresh(`${RESOURCE}///`, connected.refreshToken);
+    expect(slashes.statusCode, slashes.body).toBe(200);
+    // A long run of slashes before other text: refused, as any other resource.
+    const other = await refresh(`${ISSUER}/${"/".repeat(4_000)}x`, slashes.json().refresh_token);
+    expect([other.statusCode, other.json().error]).toEqual([400, "invalid_target"]);
+  });
+});
+
 describe("revocation", () => {
   test("the owner revokes the connection in the token list", async () => {
     const server = await oauthServer();
@@ -697,6 +828,133 @@ describe("revocation", () => {
     expect(server.events.at(-1)).toMatchObject({ type: "token-revoke", ownerId: connected.userId });
   });
 
+  test("a re-approval whose code an admin cancels before the exchange keeps the existing connection", async () => {
+    const server = await oauthServer();
+    const admin = await sessionFor(server, [{ role: "admin" }]);
+    const connected = await connect(server);
+    const { verifier, challenge } = pkce();
+    const code = await approve(
+      server.app,
+      connected.cookie,
+      authorization(connected.client, challenge),
+    );
+    const ended = await server.app.inject({
+      method: "DELETE",
+      url: `/api/v1/admin/users/${connected.userId}/sessions`,
+      headers: { cookie: admin.cookie },
+    });
+    expect(ended.statusCode).toBe(200);
+    const exchange = await tokenRequest(server.app, {
+      grant_type: "authorization_code",
+      code,
+      client_id: connected.client,
+      redirect_uri: CLAUDE_REDIRECT,
+      code_verifier: verifier,
+    });
+    expect([exchange.statusCode, exchange.json().error]).toEqual([400, "invalid_grant"]);
+    expect((await mcp(server.app, connected.accessToken)).statusCode).toBe(200);
+    expect(server.events.filter((event) => event.type === "token-revoke")).toEqual([]);
+  });
+
+  test("a code cancelled after it was marked used gives no connection and replaces none", async () => {
+    const server = await oauthServer();
+    const connected = await connect(server);
+    const { verifier, challenge } = pkce();
+    const code = await approve(
+      server.app,
+      connected.cookie,
+      authorization(connected.client, challenge),
+    );
+    // An offboarding lands between marking the code used and making the connection.
+    const db = new Proxy(server.db, {
+      get(target, property, receiver) {
+        if (property !== "transaction") return Reflect.get(target, property, receiver);
+        return async (...args: Parameters<Database["transaction"]>) => {
+          await deleteUnlinkedOAuthCodes(server.db, connected.userId);
+          return target.transaction(...args);
+        };
+      },
+    });
+    const redeemed = redeemCode(
+      db,
+      {
+        code,
+        clientId: connected.client,
+        redirectUri: CLAUDE_REDIRECT,
+        codeVerifier: verifier,
+        resource: undefined,
+      },
+      { issuer: ISSUER, resource: RESOURCE },
+    );
+    await expect(redeemed).rejects.toMatchObject({ error: "invalid_grant" });
+    await expect(redeemed).rejects.toBeInstanceOf(OAuthError);
+    expect(await server.db.select({ id: apiTokens.id }).from(apiTokens)).toHaveLength(1);
+    expect((await mcp(server.app, connected.accessToken)).statusCode).toBe(200);
+  });
+
+  test("after an admin ends the person's sessions, a redeemed code presented again still ends its connection", async () => {
+    const server = await oauthServer();
+    const admin = await sessionFor(server, [{ role: "admin" }]);
+    const { cookie, userId } = await sessionFor(server, [{ role: "viewer" }]);
+    const client = await clientId(server.app);
+    const { verifier, challenge } = pkce();
+    const code = await approve(server.app, cookie, authorization(client, challenge));
+    const redeem = () =>
+      tokenRequest(server.app, {
+        grant_type: "authorization_code",
+        code,
+        client_id: client,
+        redirect_uri: CLAUDE_REDIRECT,
+        code_verifier: verifier,
+      });
+    const first = await redeem();
+    expect(first.statusCode, first.body).toBe(200);
+    const ended = await server.app.inject({
+      method: "DELETE",
+      url: `/api/v1/admin/users/${userId}/sessions`,
+      headers: { cookie: admin.cookie },
+    });
+    expect(ended.statusCode).toBe(200);
+    // The connection outlives the sessions (its own step revokes it), and so does its code.
+    expect((await mcp(server.app, first.json().access_token)).statusCode).toBe(200);
+    const second = await redeem();
+    expect([second.statusCode, second.json().error]).toEqual([400, "invalid_grant"]);
+    expect((await mcp(server.app, first.json().access_token)).statusCode).toBe(401);
+    expect(server.events.at(-1)).toMatchObject({ type: "token-revoke", actor: null });
+  });
+
+  test("a pending code is void once an admin revokes the person's tokens or ends their sessions", async () => {
+    const server = await oauthServer();
+    const admin = await sessionFor(server, [{ role: "admin" }]);
+    for (const offboarding of ["api-tokens", "sessions"] as const) {
+      const { cookie, userId } = await sessionFor(server, [{ role: "viewer" }]);
+      const client = await clientId(server.app);
+      const { verifier, challenge } = pkce();
+      const code = await approve(server.app, cookie, authorization(client, challenge));
+      const ended = await server.app.inject({
+        method: "DELETE",
+        url: `/api/v1/admin/users/${userId}/${offboarding}`,
+        headers: { cookie: admin.cookie },
+      });
+      expect(ended.statusCode, offboarding).toBeLessThan(300);
+      const codes = await server.db.select().from(oauthCodes).where(eq(oauthCodes.userId, userId));
+      expect(codes, offboarding).toEqual([]);
+      const redeemed = await tokenRequest(server.app, {
+        grant_type: "authorization_code",
+        code,
+        client_id: client,
+        redirect_uri: CLAUDE_REDIRECT,
+        code_verifier: verifier,
+      });
+      expect([redeemed.statusCode, redeemed.json().error], offboarding).toEqual([
+        400,
+        "invalid_grant",
+      ]);
+      const tokens = await server.db.select().from(apiTokens).where(eq(apiTokens.userId, userId));
+      expect(tokens, offboarding).toEqual([]);
+    }
+  });
+
   test("approving the client again replaces the user's earlier connection", async () => {
     const server = await oauthServer();
     const first = await connect(server);
@@ -713,5 +971,53 @@ describe("revocation", () => {
     expect(await server.db.select({ id: apiTokens.id }).from(apiTokens)).toHaveLength(1);
     expect((await mcp(server.app, first.accessToken)).statusCode).toBe(401);
     expect((await mcp(server.app, second.json().access_token)).statusCode).toBe(200);
+  });
+
+  // Two approvals of the same client by the same user, their codes exchanged one after the other:
+  // one connection stays, and the one it replaced is audited. PGlite runs one transaction at a
+  // time; the exchanges at the same time are test/oauth-exchange-postgres.test.ts (opt-in).
+  test("two codes of one user and client exchanged in sequence leave one connection", async () => {
+    const server = await oauthServer();
+    const { cookie, userId } = await sessionFor(server, [{ role: "viewer" }]);
+    const client = await clientId(server.app);
+    const approvals = [];
+    for (let index = 0; index < 2; index += 1) {
+      const { verifier, challenge } = pkce();
+      const code = await approve(server.app, cookie, authorization(client, challenge));
+      approvals.push({ code, verifier });
+    }
+    const exchange = ({ code, verifier }: { code: string; verifier: string }) =>
+      tokenRequest(server.app, {
+        grant_type: "authorization_code",
+        code,
+        client_id: client,
+        redirect_uri: CLAUDE_REDIRECT,
+        code_verifier: verifier,
+      });
+    const answers = await approvals.reduce(
+      async (done, approval) => [...(await done), await exchange(approval)],
+      Promise.resolve([] as Awaited<ReturnType<typeof exchange>>[]),
+    );
+    for (const answer of answers) expect(answer.statusCode, answer.body).toBe(200);
+    const live = await server.db
+      .select({ id: apiTokens.id })
+      .from(apiTokens)
+      .where(eq(apiTokens.userId, userId));
+    expect(live).toHaveLength(1);
+    const created = server.events.filter((event) => event.type === "token-create");
+    const revoked = server.events.filter((event) => event.type === "token-revoke");
+    expect(created).toHaveLength(2);
+    expect(revoked).toHaveLength(1);
+    // The one revoked is the one not left, with the user as the actor.
+    const ids = created.map((event) => ("tokenId" in event ? event.tokenId : null));
+    expect(ids).toContain(live[0]?.id);
+    expect(revoked[0]).toMatchObject({
+      tokenId: ids.find((id) => id !== live[0]?.id),
+      actor: { userId, tokenId: null, transport: "rest" },
+    });
+    const statuses = await Promise.all(
+      answers.map(async (answer) => (await mcp(server.app, answer.json().access_token)).statusCode),
+    );
+    expect(statuses.sort()).toEqual([200, 401]);
   });
 });

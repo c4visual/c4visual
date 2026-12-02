@@ -215,6 +215,7 @@
         "notesTitle": "Abteilungshinweise",
         "participants": "Die Befragten erfahren im Datenhinweis, dass ein Projektbriefing die Fragen lenkt; den Text selbst sehen sie nicht. Er geht mit jeder Anfrage des Interviews an Anthropic. Ein laufendes Interview behält das Briefing, mit dem es begonnen hat.",
         "placeholder": "# Projekt\nZiel, Unternehmen, Standorte, Begriffe, bekannte Systeme, Schwerpunkte …",
+        "reloadError": "Das Projektbriefing konnte nicht neu geladen werden. Ihre Eingaben bleiben erhalten.",
         "reset": "Zurücksetzen",
         "resetConfirm": "Zurücksetzen",
         "resetDescription": "Briefing und alle Abteilungshinweise werden geleert. Die bisherigen Versionen bleiben in der Liste und lassen sich wiederherstellen.",
@@ -371,6 +372,7 @@
         "used": "Verbraucht"
       },
       "provider": "Bei einem Interview werden die folgenden Daten an {{provider}} übermittelt:",
+      "reloadError": "Die Einstellungen konnten nicht neu geladen werden. Ihre Eingaben bleiben erhalten.",
       "reserved": "Reservierte Tokens",
       "retention": "Einladungen und Aufbewahrung",
       "retentionHint": "Für begonnene und pausierte Interviews gelten die weiteren konfigurierten Fristen unten. Diese sind hier schreibgeschützt.",
@@ -419,7 +421,7 @@
         "roles": "Direkt zugewiesene Rollen der Person entfernen und ihre Sitzungen beenden Sie unter <a>Direkte Rollen</a>.",
         "title": "Alle Tokens von {{owner}} widerrufen?"
       },
-      "revokeAllNamed": "Alle Tokens von {{owner}} widerrufen",
+      "revokeAllNamed": "Alle Tokens widerrufen: {{owner}}",
       "revokeNamed": "Token „{{name}}“ von {{owner}} widerrufen",
       "revoked": "Token „{{name}}“ von {{owner}} widerrufen.",
       "revokedAll_one": "{{count}} Token von {{owner}} widerrufen.",
@@ -682,7 +684,7 @@
         "enable": "Aktivieren",
         "enableNamed": "Konto von {{person}} aktivieren",
         "reset": "Passwort zurücksetzen",
-        "resetNamed": "Passwort von {{person}} zurücksetzen"
+        "resetNamed": "Passwort zurücksetzen: {{person}}"
       },
       "add": "Konto anlegen",
       "column": {
@@ -1275,7 +1277,12 @@
       "fileExists": "„{{path}}“ gibt es bereits. init überschreibt keine Dateien.",
       "fileName": "Nicht unterstützter Dateiname: „{{path}}“.",
       "import": "„{{path}}“ konnte nicht importiert werden: {{reason}}",
+      "importChanged": "„{{path}}“ hat sich geändert, seit der Import geplant wurde. Es wurde nichts geschrieben: Führen Sie den Import erneut aus.",
+      "importChangedPartial": "„{{path}}“ hat sich geändert, während der Import geschrieben wurde. Der Import wurde rückgängig gemacht, außer für diese Dateien, die so bleiben, wie sie sind, weil sie inzwischen gespeichert wurden oder sich nicht wiederherstellen ließen: {{files}}.",
+      "importExists": "„{{path}}“ gibt es schon, der Import hat die Datei aber als neue geplant (inzwischen angelegt, oder ein Name, der sich nur in Groß- und Kleinschreibung unterscheidet und den Windows und macOS als dieselbe Datei behandeln). Es wurde nichts geschrieben.",
       "importFile": "import liest eine Tabelle: c4visual import <Datei> [Ordner].",
+      "importPartial": "„{{path}}“ konnte nicht geschrieben werden: {{reason}}. Der Import wurde rückgängig gemacht, außer für diese Dateien, die so bleiben, wie sie sind, weil sie inzwischen gespeichert wurden oder sich nicht wiederherstellen ließen: {{files}}.",
+      "importWrite": "„{{path}}“ konnte nicht geschrieben werden: {{reason}}. Es wurde nichts geschrieben: Alle Dateien sind wie zuvor.",
       "lang": "Unbekannte Sprache „{{value}}“. Möglich sind de und en.",
       "lineageFocus": "export lineage braucht genau eine der Optionen --measure <ID> und --report <ID>.",
       "lineageNotFound": "--measure und --report nennen eine Kennzahl oder einen Bericht des Arbeitsbereichs (gegeben: {{focus}}).",
@@ -1315,7 +1322,7 @@
       "diffRepository": "Der Ordner ist ein Git-Repository (Bare, ein Klon oder dessen .git-Ordner) oder ein Ordner in einem Klon, standardmäßig der aktuelle; <Basis> und <Ziel> sind beliebige Git-Revisionen. Ein Element, das dazwischen mit C4visual umbenannt wurde (ein Trailer C4visual-Renamed-Key an einem Commit), ist ein geändertes Element.",
       "exitCodes": "Exit-Codes: 0 keine Fehler, 1 Fehler gefunden (oder mehr Warnungen als --max-warnings), 2 Bedien- oder Ein-/Ausgabefehler.",
       "exportViews": "Ansichten: landscape, processJourney, masterDataMap, capabilityHeatmap, data-model, lineage (die Herkunft der Zahlen einer Kennzahl mit --measure oder eines Berichts mit --report). context schreibt stattdessen das KI-Kontextpaket: das fachliche Datenmodell (Stammdaten, Bewegungsdaten, Kennzahlen) für einen KI-Assistenten, keine Datensätze. dbt schreibt die dbt-Datei models/_c4visual.yml für das DWH-System, das --system nennt: seine Quellen mit Tests, die Berichte als Exposures, Semantic Models und Metriken.",
-      "importExitCodes": "Exit-Codes: 0 Vorschau oder geschrieben (auch wenn sich nichts ändert), 1 abgelehnt (neue Fehler oder zu viele Operationen), 2 Bedien- oder Ein-/Ausgabefehler oder eine Datei, die der Import nicht lesen kann oder ablehnt (keine bekannten Spalten, mehr als 1000 Zeilen in einem Blatt, zu groß).",
+      "importExitCodes": "Exit-Codes: 0 Vorschau oder geschrieben (auch wenn sich nichts ändert), 1 abgelehnt (neue Fehler, zu viele Operationen oder ein Pfad, den Windows nicht auschecken kann oder der sich von einem anderen nur in Groß- und Kleinschreibung unterscheidet), 2 Bedien- oder Ein-/Ausgabefehler oder eine Datei, die der Import nicht lesen kann oder ablehnt (keine bekannten Spalten, mehr als 1000 Zeilen in einem Blatt, zu groß).",
       "importFolder": "Der Ordner ist der Workspace, standardmäßig der aktuelle. Die Zeilen werden zugeordnet und geplant wie beim Import des Servers: additiv, höchstens 500 Operationen, keine neuen Fehler.",
       "mcpAccess": "Es gibt keine Anmeldung: Jedes MCP-Werkzeug darf den Ordner lesen (mit --ref: jede Ref des Repositorys). Protokollausgaben gehen nach stderr.",
       "option": {
@@ -1395,6 +1402,7 @@
       "summary": "Zeilen: {{new}} neu, {{changed}} geändert, {{unchanged}} unverändert, {{skipped}} übersprungen. Operationen: {{operations}}.",
       "tab": "Tabulator",
       "tooMany": "{{count}} Operationen; ein Import schreibt höchstens {{max}}. Teilen Sie die Datei. Es wurde nichts geschrieben.",
+      "unsafePath": "{{reason}} Es wurde nichts geschrieben.",
       "wrote_one": "{{count}} Datei in „{{path}}“ geschrieben.",
       "wrote_other": "{{count}} Dateien in „{{path}}“ geschrieben."
     },
@@ -2475,6 +2483,10 @@
         "label": "Entwurf wiederhergestellt.",
         "text_one": "Ungespeicherte Änderungen an {{count}} Datei, in diesem Browser aufbewahrt (zuletzt {{time}}).",
         "text_other": "Ungespeicherte Änderungen an {{count}} Dateien, in diesem Browser aufbewahrt (zuletzt {{time}})."
+      },
+      "unloadable": {
+        "label": "Entwurf lässt sich nicht öffnen.",
+        "text": "Ein Entwurf dieses Browsers beruht auf dem Stand <commit>{{commit}}</commit> von {{ref}}, der sich nicht laden lässt. „Verwerfen“ entfernt den Entwurf; dann öffnet {{ref}} wie gewohnt."
       }
     },
     "fileDialog": {
@@ -2626,9 +2638,11 @@
       "open": "Editor öffnen"
     },
     "panel": {
+      "failed": "Der Editor konnte nicht geladen werden. „Neu laden“ versucht es noch einmal; Ihre Änderungen bleiben erhalten.",
       "label": "Editor",
       "loading": "Editor wird geladen …",
       "readOnlyMessage": "Nur lesen: Diese Datei lässt sich hier nicht bearbeiten.",
+      "reload": "Neu laden",
       "source": "Quelltext {{path}}"
     },
     "preview": {
@@ -2835,7 +2849,9 @@
       "failed": "Die Dateien konnten nicht geladen werden.",
       "fileMissing": "Die Datei <path>{{path}}</path> gibt es in {{ref}} nicht.",
       "loading": "Dateien werden geladen …",
-      "notFound": "Die Version {{ref}} gibt es nicht."
+      "notFound": "Die Version {{ref}} gibt es nicht.",
+      "refetchFailed": "Der neueste Stand von {{ref}} ließ sich nicht laden. Der Editor bleibt beim geladenen Stand.",
+      "retry": "Erneut versuchen"
     },
     "status": {
       "encoding": "UTF-8",
@@ -4428,7 +4444,9 @@
       "correctionNote": "Die Korrektur wird geprüft, bevor sie den angenommenen Entwurf ersetzt. Sie ruft den Assistenten nicht auf und veröffentlicht das Modell nicht.",
       "correctionSaved": "Korrektur geprüft und im Entwurf gespeichert.",
       "correctionTitle": "Entwurfseintrag korrigieren",
+      "correctionUnchanged": "Sie haben nichts geändert. Ändern Sie ein Feld oder schließen Sie das Formular.",
       "correctionUnknown": "Die Antwort auf die Korrektur wurde unterbrochen. Wiederholen Sie dieselbe Korrektur, um das Ergebnis zu prüfen; senden Sie sie nicht als neue Änderung.",
+      "correctionsNeedAssistant": "Korrekturen am Entwurf sind nur im laufenden Interview möglich, solange der KI-Assistent verfügbar ist.",
       "count": "Personenzahl",
       "definition": "Definition",
       "description": "Beschreibung",
@@ -4460,6 +4478,7 @@
       "manual": "Ohne IT",
       "measures": "Kennzahlen",
       "name": "Name",
+      "nameFromDiagram": "Der Name kommt aus dem Prozessdiagramm und wird hier nicht geändert.",
       "noLocal": "Noch keine lokalen Werkzeuge erfasst.",
       "noProcesses": "Noch keine Prozesse erfasst.",
       "noRoles": "Noch keine Rollen erfasst.",
@@ -4873,6 +4892,7 @@
       "proposalOtherRef": "Vorschlag #{{number}} liegt auf „{{ref}}“ und zielt auf „{{target}}“; lassen Sie `ref` neben `proposal` weg.",
       "refMissing": "Die Ref „{{ref}}“ gibt es nicht; list_refs nennt die Refs.",
       "refMoved": "Die Ref hat sich während der Prüfung geändert; nichts wurde vorgeschlagen. Rufen Sie propose_change erneut auf.",
+      "refMovedWhileValidating": "Die Ref hat sich während der Prüfung der Dateien geändert; rufen Sie validate_dsl erneut auf.",
       "unknownBase": "Base {{base}} ist kein Commit dieses Workspaces; nichts wurde vorgeschlagen. Übergeben Sie den `commit`, den get_file oder list_files genannt hat.",
       "unknownRef": "Unbekannte Ref „{{ref}}“. list_refs nennt die Refs.",
       "unrelatedHistories": "„{{base}}“ und „{{head}}“ haben keine gemeinsame Geschichte und damit keinen Abzweig; vergleichen Sie sie mit mode „direct“.",
@@ -4921,6 +4941,12 @@
       "occupied": "Für diesen Prozess ist bereits ein Diagramm oder eine belegte Zieldatei vorhanden. Bitte den aktuellen Stand laden. Die vorhandene Datei bleibt erhalten.",
       "performer": "Mindestens einem Schritt fehlt eine unterstützte Zuständigkeit. Bitte zuerst die Zuständigkeiten der vorhandenen Schritte ergänzen. Es wurde nichts gespeichert.",
       "unsupported": "Die vorhandenen Schritte lassen sich nicht eindeutig als unterstützten Ablauf zeichnen. Bitte Schritte, Namen und Verknüpfungen prüfen. Es wurde nichts gespeichert."
+    },
+    "gone": {
+      "label": "Prozess nicht mehr vorhanden.",
+      "noSave": "Speichern lassen sie sich hier nicht mehr.",
+      "propose": "Speichern erstellt einen Vorschlag auf dem Stand, den Sie geladen haben.",
+      "text": "In {{ref}} hat jemand {{name}} inzwischen umbenannt oder gelöscht. Ihre Änderungen bleiben auf dieser Seite, bis Sie sie verwerfen oder die Seite verlassen."
     },
     "lane": {
       "appliesTo_one": "Gilt für {{count}} Aufgabe ohne eigene Rolle.",
@@ -5136,6 +5162,10 @@
       "signIn": "Verwerfen und anmelden",
       "title": "Sitzung beendet"
     },
+    "signOut": {
+      "description": "Ungespeicherte Änderungen an {{name}} gehen verloren, wenn Sie sich abmelden.",
+      "leave": "Verwerfen und abmelden"
+    },
     "state": {
       "generator": "{{name}} hat noch kein Diagramm. Aus den vorhandenen Schritten und Zuständigkeiten lässt sich eine Vorschau erzeugen. Erst Speichern übernimmt sie.",
       "noBpmn": "{{name}} hat noch kein BPMN-Diagramm."
@@ -5176,6 +5206,7 @@
         "noReview": "Wartet auf die Prüfung"
       },
       "problem": {
+        "archiveTaken": "<b>Der Vorschlag lässt sich nicht abschließen.</b> Seine Archiv-Referenz {{ref}} zeigt schon auf einen anderen Commit ({{archived}}) als sein aktueller Stand ({{head}}). Beide bleiben erhalten; ein Admin muss sie prüfen und den Fall lösen.",
         "caseTwin": "Windows und macOS behandeln {{path}} und {{twin}} als denselben Datei- oder Ordnernamen. Benennen Sie einen der beiden vor dem Übernehmen oder Speichern um.",
         "compileErrors_one": "<b>Neue Fehler auf {{target}}.</b> Die Übernahme brächte inzwischen {{count}} neuen Fehler; die Seite zeigt jetzt die aktuelle Prüfung.",
         "compileErrors_other": "<b>Neue Fehler auf {{target}}.</b> Die Übernahme brächte inzwischen {{count}} neue Fehler; die Seite zeigt jetzt die aktuelle Prüfung.",
@@ -5578,6 +5609,13 @@
         "checkedAgainst": "Ergebnis geprüft gegen {{target}}, Stand <commit>{{commit}}</commit>",
         "checking": "Wird geprüft …",
         "description": "{{target}} wird in den Vorschlag übernommen: ein Merge-Commit auf <mono>{{ref}}</mono>, kein Rebase.",
+        "discard": {
+          "description": "Ihre gewählten Fassungen und Bearbeitungen in diesem Dialog gehen verloren. Beim nächsten Öffnen beginnt er wieder bei den Konflikten, wie git sie zusammengeführt hat.",
+          "discard": "Verwerfen",
+          "keep": "Weiter bearbeiten",
+          "reloadDescription": "Ihre gewählten Fassungen und Bearbeitungen gehen verloren; der Dialog lädt die Konflikte des neuen Stands.",
+          "title": "Entscheidungen verwerfen?"
+        },
         "editLabel": "Zusammengeführte Fassung von {{path}}",
         "files": "Dateien",
         "gate": "Das Ergebnis wird beim Aktualisieren gegen {{target}}, Stand <commit>{{commit}}</commit> geprüft; neue Fehler verhindern es.",
@@ -5603,6 +5641,11 @@
         "markers": "Der Text enthält noch Konfliktmarker (Zeilen mit <<<<<<<, ||||||| oder >>>>>>>). So wird er nicht gespeichert.",
         "markersLeft_one": "In {{count}} Datei stehen noch Konfliktmarker: Aktualisieren geht erst, wenn sie entfernt sind.",
         "markersLeft_other": "In {{count}} Dateien stehen noch Konfliktmarker: Aktualisieren geht erst, wenn sie entfernt sind.",
+        "moved": {
+          "discard": "Verwerfen und neu laden",
+          "keep": "Meine Entscheidungen behalten",
+          "text": "<b>Der Stand hat sich geändert.</b> Seit Sie den Dialog geöffnet haben, hat sich {{ref}} oder {{target}} geändert. Ihre Entscheidungen beziehen sich noch auf den alten Stand; geprüft und aktualisiert wird erst, wenn Sie sie behalten oder verwerfen."
+        },
         "noConflicts": "Keine Konflikte mehr: „Aktualisieren“ übernimmt {{target}} ohne weitere Fragen.",
         "notUnicode": "{{path}} enthält Zeichen, die kein gültiger Unicode-Text sind, und lässt sich so nicht als UTF-8 speichern.",
         "notUnicodeLeft_one": "In {{count}} Datei stehen Zeichen, die kein gültiger Unicode-Text sind: Aktualisieren geht erst, wenn sie entfernt sind.",
@@ -5615,6 +5658,7 @@
           "target": "wird übernommen"
         },
         "reload": "Konflikte neu laden",
+        "reloadError": "<b>Die Konflikte ließen sich nicht neu laden.</b> Ihre Entscheidungen bleiben im Dialog; versuchen Sie es noch einmal.",
         "resolution": {
           "edit": "Im Vergleich bearbeiten",
           "merged": "Ergebnis der Zusammenführung",
@@ -5622,6 +5666,7 @@
           "target": "Fassung aus {{target}}"
         },
         "resolutionGroup": "Fassung für {{path}}",
+        "retry": "Erneut versuchen",
         "title": "Vorschlag #{{number}} aktualisieren",
         "unresolved": "Wählen Sie für jede Datei, die auf beiden Seiten geändert wurde, eine Fassung."
       },
@@ -5636,6 +5681,9 @@
         "notText": "<b><mono>{{path}}</mono> hat keinen Text zum Zusammenführen.</b> Eine Fassung ist eine Binärdatei oder ein symbolischer Link: Wählen Sie eine Fassung.",
         "notUnicode": "<b><mono>{{path}}</mono> enthält Zeichen, die kein gültiger Unicode-Text sind.</b> So lässt sich die Datei nicht als UTF-8 speichern.",
         "resolutionsStale": "<b>Die Konflikte haben sich geändert.</b> Laden Sie sie neu und entscheiden Sie noch einmal.",
+        "tooLarge": "<b>Die Fassungen sind zu groß für eine Aktualisierung.</b> Ein neuer Versuch ändert daran nichts: Bearbeiten Sie weniger im Vergleich.",
+        "tooLargeBytes": "<b>Die Fassungen sind zu groß für eine Aktualisierung (höchstens {{max}} MB).</b> Ein neuer Versuch ändert daran nichts: Bearbeiten Sie weniger im Vergleich, oder die Administration hebt die Grenze an.",
+        "tooManyFiles": "<b>Zu viele bearbeitete Dateien für eine Aktualisierung (höchstens {{max}}).</b> Ein neuer Versuch ändert daran nichts: Bearbeiten Sie weniger Dateien im Vergleich, oder die Administration hebt die Grenze an.",
         "unrelatedHistories": "<b>Keine gemeinsame Geschichte mit {{target}}.</b> Der Vorschlag lässt sich nicht aktualisieren.",
         "upToDate": "<b>Schon aktuell.</b> Der Vorschlag enthält den Stand von {{target}} bereits; die Seite zeigt jetzt die aktuelle Prüfung.",
         "wholeFile": "<b><mono>{{path}}</mono> ist ein Diagramm.</b> Es wird nicht als Text zusammengeführt: Wählen Sie eine Fassung."

@@ -388,8 +388,11 @@ export const ROUTES = {
     errors: ["ref_not_found"],
   },
   // Change proposals (ADR-0023). Every role reads and comments. The reads and the comment routes
-  // are grantAware (ADR-0021): they also admit a grant-only principal (an ADR-0017 invitee) for
-  // its own grant's proposals. Token scopes (ADR-0024): reads `read`; create, append, withdraw
+  // are grantAware (ADR-0021): they also admit a grant-only principal with a grant bound to `rest`
+  // for its own grant's proposals. No grant source binds one to `rest` today: an ADR-0017 invitee's
+  // grants are bound to `interview`, and the invitee reads and comments on its proposal through
+  // the session-only interview routes (`interviewProposal`, `interviewProposalComments`, ...).
+  // The flag stays so a `rest`-bound grant needs no route change. Token scopes (ADR-0024): reads `read`; create, append, withdraw
   // and comments `propose`; decline (like merge and a refresh with resolutions) `commit`.
   /**
    * Proposals, newest number first or `sort=updated`, filtered and paged, with the totals per
@@ -485,7 +488,8 @@ export const ROUTES = {
    * (ADR-0023 "Permissions").
    * `proposal_changed`: the branch is gone (only after a crash, until the startup reconcile closes
    * it) or moved while it was deleted; `proposal_head_missing`: the branch is gone together with
-   * the head commit (a partial restore), so there is no head to archive.
+   * the head commit (a partial restore), so there is no head to archive; `conflict`
+   * (`ProposalArchiveConflictDetails`): its archive ref holds another commit, nothing is written.
    */
   withdrawProposal: {
     method: "POST",
@@ -500,11 +504,12 @@ export const ROUTES = {
       "proposal_not_open",
       "proposal_changed",
       "proposal_head_missing",
+      "conflict",
     ],
   },
   /**
    * A reviewer closes an open proposal with a reason; its head is archived, the branch deleted.
-   * `proposal_changed` and `proposal_head_missing` as on withdraw.
+   * `proposal_changed`, `proposal_head_missing` and `conflict` as on withdraw.
    */
   declineProposal: {
     method: "POST",
@@ -519,6 +524,7 @@ export const ROUTES = {
       "proposal_not_open",
       "proposal_changed",
       "proposal_head_missing",
+      "conflict",
     ],
   },
   /**
@@ -952,7 +958,9 @@ export const ROUTES = {
    * retries). Refused on conflicts (`merge_conflict`, `MergeConflictDetails`), when the merge
    * result introduces errors against the target head (`compile_errors`), and when the target
    * already holds the proposal head (`invalid_changes`, `no-changes`). A branch that is gone
-   * together with the head commit (a partial restore) is `proposal_head_missing`.
+   * together with the head commit (a partial restore) is `proposal_head_missing`; an archive ref
+   * that holds another commit is `conflict` (`ProposalArchiveConflictDetails`), before the target
+   * moves.
    */
   mergeProposal: {
     method: "POST",
@@ -972,6 +980,7 @@ export const ROUTES = {
       "compile_errors",
       "invalid_changes",
       "proposal_head_missing",
+      "conflict",
     ],
   },
   /**

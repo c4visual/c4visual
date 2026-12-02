@@ -176,7 +176,10 @@ Proxy. Die Installation führt das veröffentlichte, signierte Image
    ```
 
    Der Hash enthält kein `$` und braucht deshalb keine Anführungszeichen. (`C4V_ADMIN_PASSWORD` mit
-   dem Klartextpasswort funktioniert auch, lässt das Passwort aber in `.env` stehen.) Alle anderen
+   dem Klartextpasswort funktioniert auch, lässt das Passwort aber in `.env` stehen. Compose ersetzt
+   `$NAME` in einem Wert ohne Anführungszeichen, deshalb steht ein Passwort mit `$` in einfachen
+   Anführungszeichen, die Compose wörtlich nimmt: `C4V_ADMIN_PASSWORD='…'`. Das gilt auch für ein
+   Passwort in `C4V_SMTP_URL` oder `C4V_MIRROR_PROXY`.) Alle anderen
    erhalten ihre Anmeldung später, unter [Anmeldung und Rollen](sign-in.md): über
    Ihren Identitätsanbieter oder, in einem Unternehmen ohne einen solchen, mit
    [lokalen Konten](sign-in.md#ohne-firmen-login), die Sie in der App anlegen

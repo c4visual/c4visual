@@ -22,7 +22,7 @@ designs; ADR-0023 "Permissions"). Texts: `proposals.actions.*` of `ui.json`.
 - **Übernehmen** asks once (`MergeDialog`, 520px, the withdraw dialog's look): "Vorschlag #n in <Ziel> übernehmen?" names `proposal.target` (a
   scenario too) and that the app cannot take the merge back; while a Rückfrage is open
   (`hasOpenChangesRequest`) a neutral note names who asked (`openChangesRequest` of the Gespräch's
-  query, loaded only then; no name once that comment is deleted), and it describes the confirming
+  query, loaded only then: the latest live Rückfrage, the one the server's list names), and it describes the confirming
   button (`aria-describedby`). "Abbrechen" takes the focus (`onOpenAutoFocus`), so Enter on the
   header's button never merges. The dialog's "Übernehmen" sends both reviewed heads
   (`mergeRequest`: `head`, `targetHead`; ADR-0023 compare-and-swap) as the page showed them when
@@ -57,7 +57,10 @@ designs; ADR-0023 "Permissions"). Texts: `proposals.actions.*` of `ui.json`.
   missing permission by `scope.<name>` through `problemValues`, also the access hook's bare
   `scope`, ref, path, transport; no reason: the general refusal); the refresh shares these. So does
   a gone head commit (404 `proposal_head_missing`, `HEAD_MISSING_KEY`): reloading cannot
-  bring it back, an admin's restore does.
+  bring it back, an admin's restore does. And a close refused for its archive ref (409
+  `conflict`, `ProposalArchiveConflictDetails`: `proposals.actions.problem.archiveTaken` with the
+  ref, the archived commit and the head): an admin looks at both commits, a reload changes
+  nothing.
 - **After a close** (`invalidateClosedProposal`): every proposal query (lists, Mein Bereich, the
   detail and review), the ref list, the proposal branch's compile and, after a merge, the target's
   (views, diagnostics, editor). The page then shows the closed note.

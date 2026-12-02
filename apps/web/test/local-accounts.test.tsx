@@ -167,7 +167,7 @@ describe("Administration · Lokale Konten", () => {
       "Passwort zurücksetzen",
       "Deaktivieren",
     ]);
-    expect(anna.getByRole("button", { name: "Passwort von Anna Weber zurücksetzen" })).toBeTruthy();
+    expect(anna.getByRole("button", { name: "Passwort zurücksetzen: Anna Weber" })).toBeTruthy();
     // No fixed minimum width that hides the row's buttons off a 1024px card: the table
     // fits its card, the buttons wrap, and their column stays at the scroller's right edge.
     expect(screen.getByRole("table").className).not.toMatch(/min-w-/);
@@ -262,7 +262,7 @@ describe("Administration · Lokale Konten", () => {
     const app = await openPage();
     await app.user.click(
       within(await rowOf("Anna Weber")).getByRole("button", {
-        name: "Passwort von Anna Weber zurücksetzen",
+        name: "Passwort zurücksetzen: Anna Weber",
       }),
     );
     const dialog = within(await screen.findByRole("dialog"));
@@ -283,6 +283,53 @@ describe("Administration · Lokale Konten", () => {
       ),
     ).toBeTruthy();
     expect(within(await rowOf("Anna Weber")).getByText("Einmalpasswort offen")).toBeTruthy();
+  });
+
+  test("while a reset or a create runs, nothing closes the dialog and loses its password", async () => {
+    const server = accountServer();
+    // Each POST waits until the test lets it answer.
+    let release = () => {};
+    const app = await renderApp({
+      url: "/admin/local-accounts",
+      session: session({ role: "admin" }),
+      workspace: { result: await compiledExample(), files: EXAMPLE_FILES, commit: EXAMPLE_COMMIT },
+      routes: async (request) => {
+        if (request.method === "POST")
+          await new Promise<void>((resolve) => {
+            release = resolve;
+          });
+        return server.routes(request);
+      },
+    });
+    const triesToClose = async (dialog: HTMLElement) => {
+      expect(
+        (within(dialog).getByRole("button", { name: "Abbrechen" }) as HTMLButtonElement).disabled,
+      ).toBe(true);
+      await app.user.keyboard("{Escape}");
+      expect(screen.getByRole("dialog")).toBe(dialog);
+    };
+
+    await app.user.click(
+      within(await rowOf("Anna Weber")).getByRole("button", {
+        name: "Passwort zurücksetzen: Anna Weber",
+      }),
+    );
+    let dialog = await screen.findByRole("dialog");
+    await app.user.click(within(dialog).getByRole("button", { name: "Passwort zurücksetzen" }));
+    await triesToClose(dialog);
+    release();
+    expect(await within(dialog).findByText("n3wpw-n3wpw-n3wpw-n3wpw")).toBeTruthy();
+    await app.user.click(within(dialog).getByRole("button", { name: "Fertig" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    await app.user.click(screen.getByRole("button", { name: "Konto anlegen" }));
+    dialog = await screen.findByRole("dialog");
+    await app.user.type(within(dialog).getByLabelText("Benutzername"), "kai.berg");
+    await app.user.type(within(dialog).getByLabelText("Name"), "Kai Berg");
+    await app.user.click(within(dialog).getByRole("button", { name: "Konto anlegen" }));
+    await triesToClose(dialog);
+    release();
+    expect(await within(dialog).findByText(ONE_TIME)).toBeTruthy();
   });
 
   test("Deaktivieren and Aktivieren ask first and change the row", async () => {
