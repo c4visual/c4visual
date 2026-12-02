@@ -160,7 +160,12 @@ export function LocalElementsPage(props: {
         />
         <section aria-labelledby={headingId} className="rounded-xl border border-border bg-surface">
           <div className="flex flex-wrap items-center gap-3 border-border border-b px-4 py-3">
-            <h2 id={headingId} className="font-semibold text-base">
+            <h2
+              id={headingId}
+              data-local-heading
+              tabIndex={-1}
+              className="font-semibold text-base outline-none"
+            >
               {t("proposals.local.heading")}
             </h2>
             {shown > 0 && (

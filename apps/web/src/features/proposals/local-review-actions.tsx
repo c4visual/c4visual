@@ -3,13 +3,16 @@
  * Katalog übernehmen" (web-review-queue-promote) and "Vorhandenem Element zuordnen"
  * (web-review-queue-map), enabled where an Expert commits (`main`, scenarios and proposal refs),
  * plus the open dialog. A dialog keeps what it was opened on: after the commit the element leaves
- * the list, and the dialog still shows what happened.
+ * the list, and the dialog still shows what happened. Its row and the button that opened it go
+ * with it, so on close the focus moves to the heading "Lokale Elemente" (`LOCAL_HEADING`) instead
+ * of falling to `<body>`; while the button is still there, the dialog returns the focus to it.
  */
-import { type ReactNode, useId, useState } from "react";
+import { type MouseEvent, type ReactNode, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { useSession } from "../../lib/api";
 import { editSubmitModes } from "../edit/submit";
+import { LOCAL_HEADING } from "./local-elements";
 import type { LocalElementActions } from "./local-elements-page";
 import { MapDialog } from "./map-local-dialog";
 import { PromoteDialog, type PromoteTarget } from "./promote-local-dialog";
@@ -23,15 +26,28 @@ export function useLocalReviewActions(currentRef: string): {
 } {
   const session = useSession().data;
   const [open, setOpen] = useState<OpenAction | undefined>(undefined);
+  /** The button that opened the dialog. */
+  const opener = useRef<HTMLElement | null>(null);
   const commits = editSubmitModes(session?.role, currentRef)?.primary === "commit";
+  const show = (next: OpenAction) => (event: MouseEvent<HTMLElement>) => {
+    opener.current = event.currentTarget;
+    setOpen(next);
+  };
   const actions: LocalElementActions = (item, context) => (
     <ActionButtons
       enabled={commits}
-      onPromote={() => setOpen({ action: "promote", target: { item, ...context } })}
-      onMap={() => setOpen({ action: "map", target: { item, ...context } })}
+      onPromote={show({ action: "promote", target: { item, ...context } })}
+      onMap={show({ action: "map", target: { item, ...context } })}
     />
   );
   const close = () => setOpen(undefined);
+  const onCloseAutoFocus = (event: Event) => {
+    const from = opener.current;
+    opener.current = null;
+    if (from === null || from.isConnected) return;
+    event.preventDefault();
+    document.querySelector<HTMLElement>(LOCAL_HEADING)?.focus();
+  };
   let dialog: ReactNode = null;
   if (open?.action === "promote") {
     dialog = (
@@ -40,6 +56,7 @@ export function useLocalReviewActions(currentRef: string): {
         currentRef={currentRef}
         target={open.target}
         onClose={close}
+        onCloseAutoFocus={onCloseAutoFocus}
       />
     );
   } else if (open?.action === "map") {
@@ -49,6 +66,7 @@ export function useLocalReviewActions(currentRef: string): {
         currentRef={currentRef}
         target={open.target}
         onClose={close}
+        onCloseAutoFocus={onCloseAutoFocus}
       />
     );
   }
@@ -61,8 +79,8 @@ export function useLocalReviewActions(currentRef: string): {
  */
 function ActionButtons(props: {
   readonly enabled: boolean;
-  readonly onPromote: () => void;
-  readonly onMap: () => void;
+  readonly onPromote: (event: MouseEvent<HTMLElement>) => void;
+  readonly onMap: (event: MouseEvent<HTMLElement>) => void;
 }) {
   const { t } = useTranslation();
   const id = useId();

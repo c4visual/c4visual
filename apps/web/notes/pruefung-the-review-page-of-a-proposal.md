@@ -152,7 +152,9 @@ Texts:
   `changes` (against the target), the journey's badges and findings from the "to" side
   (`reviewTasks`), `diagramClassName basis-[412px]`, and as `details` the lines "Entfernt: <Aufgabe>
   (<Lane>) · Verknüpfung mit … entfernt; Lane …" and "Umbenannt: … · Verschoben: … · Neu verknüpft:
-  …" (the tasks, then "Lane <Name>, Rolle jetzt <Rolle>" or "Lane <Name>, keine Rolle mehr"), then one sentence each for `flows` ("Die Verbindungen im Ablauf haben sich geändert (n):
+  …" (the tasks, then "Lane <Name>, Rolle jetzt <Rolle>" or "Lane <Name>, keine Rolle mehr"; a
+  lane without a name, `LaneRef` without `name`, is "Unbenannte Lane" outside Expert mode and its
+  BPMN id only in Expert mode, also where a task or node moved from or to it), then one sentence each for `flows` ("Die Verbindungen im Ablauf haben sich geändert (n):
   A → B, C → D (neu)", the save dialog's `flowsSentence`), `messageFlows` ("Die Nachrichtenflüsse
   zwischen den Pools haben sich geändert (n): Bestellen → Lager (neu)", `messageFlowsSentence`,
   `data-changes="messageFlows"`; a pool by its name, unnamed "Unbenannter Pool") and `others` ("Weitere Elemente im

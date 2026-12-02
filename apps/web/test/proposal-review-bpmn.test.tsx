@@ -291,7 +291,7 @@ describe("Änderungen im Ablauf: the rules", () => {
       {
         id: "Task_Lieferavis",
         name: "Lieferavis senden",
-        lane: "Logistik",
+        lane: { id: "Lane_Versand", name: "Logistik" },
         links: [
           { kind: "system", key: "element:erp.vertrieb" },
           { kind: "reads", keys: ["data:kundenauftrag"] },
@@ -311,8 +311,8 @@ describe("Änderungen im Ablauf: the rules", () => {
       {
         id: "Task_Kommissionieren",
         name: "Kommissionieren",
-        before: "Vertriebsinnendienst",
-        after: "Versand",
+        before: { id: "Lane_Innendienst", name: "Vertriebsinnendienst" },
+        after: { id: "Lane_Versand", name: "Versand" },
       },
     ]);
     expect(changes.relinked).toEqual([

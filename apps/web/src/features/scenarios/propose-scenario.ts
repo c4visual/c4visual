@@ -6,8 +6,8 @@
 import type { CompareResponse, ScenarioProposalResponse } from "@c4visual/api-contract";
 import { ApiRequestError } from "../../lib/api";
 
-/** At most this many characters of a proposal title (`ProposalTitle`). */
-export const PROPOSAL_TITLE_MAX = 120;
+/** At most this many characters of a proposal title (`ProposalTitle`): the one constant. */
+export { PROPOSAL_TITLE_MAX } from "../editor/save";
 
 /** At most this many characters of a proposal description (`ProposalDescription`). */
 export const PROPOSAL_DESCRIPTION_MAX = 4000;
