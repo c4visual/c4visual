@@ -2473,6 +2473,10 @@
         "label": "Entwurf wiederhergestellt.",
         "text_one": "Ungespeicherte Änderungen an {{count}} Datei, in diesem Browser aufbewahrt (zuletzt {{time}}).",
         "text_other": "Ungespeicherte Änderungen an {{count}} Dateien, in diesem Browser aufbewahrt (zuletzt {{time}})."
+      },
+      "unloadable": {
+        "label": "Entwurf lässt sich nicht öffnen.",
+        "text": "Ein Entwurf dieses Browsers beruht auf dem Stand <commit>{{commit}}</commit> von {{ref}}, der sich nicht laden lässt. „Verwerfen“ entfernt den Entwurf; dann öffnet {{ref}} wie gewohnt."
       }
     },
     "fileDialog": {
@@ -2624,9 +2628,11 @@
       "open": "Editor öffnen"
     },
     "panel": {
+      "failed": "Der Editor konnte nicht geladen werden. „Neu laden“ versucht es noch einmal; Ihre Änderungen bleiben erhalten.",
       "label": "Editor",
       "loading": "Editor wird geladen …",
       "readOnlyMessage": "Nur lesen: Diese Datei lässt sich hier nicht bearbeiten.",
+      "reload": "Neu laden",
       "source": "Quelltext {{path}}"
     },
     "preview": {
@@ -2833,7 +2839,9 @@
       "failed": "Die Dateien konnten nicht geladen werden.",
       "fileMissing": "Die Datei <path>{{path}}</path> gibt es in {{ref}} nicht.",
       "loading": "Dateien werden geladen …",
-      "notFound": "Die Version {{ref}} gibt es nicht."
+      "notFound": "Die Version {{ref}} gibt es nicht.",
+      "refetchFailed": "Der neueste Stand von {{ref}} ließ sich nicht laden. Der Editor bleibt beim geladenen Stand.",
+      "retry": "Erneut versuchen"
     },
     "status": {
       "encoding": "UTF-8",

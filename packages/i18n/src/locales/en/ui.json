@@ -2473,6 +2473,10 @@
         "label": "Draft restored.",
         "text_one": "Unsaved changes to {{count}} file, kept in this browser (saved {{time}}).",
         "text_other": "Unsaved changes to {{count}} files, kept in this browser (saved {{time}})."
+      },
+      "unloadable": {
+        "label": "Draft cannot be opened.",
+        "text": "A draft in this browser is based on version <commit>{{commit}}</commit> of {{ref}}, which cannot be loaded. “Discard” removes the draft; {{ref}} then opens as usual."
       }
     },
     "fileDialog": {
@@ -2624,9 +2628,11 @@
       "open": "Open editor"
     },
     "panel": {
+      "failed": "The editor could not be loaded. “Reload” tries again; your changes are kept.",
       "label": "Editor",
       "loading": "Loading the editor …",
       "readOnlyMessage": "Read-only: this file cannot be edited here.",
+      "reload": "Reload",
       "source": "Source {{path}}"
     },
     "preview": {
@@ -2833,7 +2839,9 @@
       "failed": "The files could not be loaded.",
       "fileMissing": "There is no file <path>{{path}}</path> in {{ref}}.",
       "loading": "Loading files …",
-      "notFound": "Version {{ref}} does not exist."
+      "notFound": "Version {{ref}} does not exist.",
+      "refetchFailed": "The latest version of {{ref}} could not be loaded. The editor stays on the loaded version.",
+      "retry": "Try again"
     },
     "status": {
       "encoding": "UTF-8",
