@@ -4932,6 +4932,12 @@
       "performer": "Mindestens einem Schritt fehlt eine unterstützte Zuständigkeit. Bitte zuerst die Zuständigkeiten der vorhandenen Schritte ergänzen. Es wurde nichts gespeichert.",
       "unsupported": "Die vorhandenen Schritte lassen sich nicht eindeutig als unterstützten Ablauf zeichnen. Bitte Schritte, Namen und Verknüpfungen prüfen. Es wurde nichts gespeichert."
     },
+    "gone": {
+      "label": "Prozess nicht mehr vorhanden.",
+      "noSave": "Speichern lassen sie sich hier nicht mehr.",
+      "propose": "Speichern erstellt einen Vorschlag auf dem Stand, den Sie geladen haben.",
+      "text": "In {{ref}} hat jemand {{name}} inzwischen umbenannt oder gelöscht. Ihre Änderungen bleiben auf dieser Seite, bis Sie sie verwerfen oder die Seite verlassen."
+    },
     "lane": {
       "appliesTo_one": "Gilt für {{count}} Aufgabe ohne eigene Rolle.",
       "appliesTo_other": "Gilt für {{count}} Aufgaben ohne eigene Rolle.",
@@ -5145,6 +5151,10 @@
       "openSignIn": "In neuem Tab anmelden",
       "signIn": "Verwerfen und anmelden",
       "title": "Sitzung beendet"
+    },
+    "signOut": {
+      "description": "Ungespeicherte Änderungen an {{name}} gehen verloren, wenn Sie sich abmelden.",
+      "leave": "Verwerfen und abmelden"
     },
     "state": {
       "generator": "{{name}} hat noch kein Diagramm. Aus den vorhandenen Schritten und Zuständigkeiten lässt sich eine Vorschau erzeugen. Erst Speichern übernimmt sie.",

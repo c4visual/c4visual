@@ -4932,6 +4932,12 @@
       "performer": "At least one step lacks a supported performer. Please complete the existing steps’ performers first. Nothing was saved.",
       "unsupported": "The existing steps cannot be drawn unambiguously as a supported process. Please check their steps, names and links. Nothing was saved."
     },
+    "gone": {
+      "label": "Process no longer there.",
+      "noSave": "They can no longer be saved here.",
+      "propose": "Saving creates a proposal on the version you loaded.",
+      "text": "Someone renamed or deleted {{name}} in {{ref}} meanwhile. Your changes stay on this page until you discard them or leave the page."
+    },
     "lane": {
       "appliesTo_one": "Applies to {{count}} task without a role of its own.",
       "appliesTo_other": "Applies to {{count}} tasks without a role of their own.",
@@ -5145,6 +5151,10 @@
       "openSignIn": "Sign in in a new tab",
       "signIn": "Discard and sign in",
       "title": "Session ended"
+    },
+    "signOut": {
+      "description": "Unsaved changes to {{name}} are lost if you sign out.",
+      "leave": "Discard and sign out"
     },
     "state": {
       "generator": "{{name}} has no diagram yet. Generate a preview from its existing steps and performers. Saving applies it.",
