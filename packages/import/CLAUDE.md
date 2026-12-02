@@ -104,11 +104,13 @@ attributes that hold `,` or `;`, and the `invalid_value` row of an item with a l
 and the `.xlsx` of cells in column XFD, each refused without being expanded). The reader's, rows' and template's tests stay in `apps/server/test/import-*.test.ts`, because they exercise the server's import route; they import this package. `apps/cli/test/import.test.ts`
 runs the demo company's samples through `c4visual import`.
 `test/system-level.test.ts` covers a systems row that changes the category and fills the level
-(compared with the level after the category change, `levelAfter`: the model has no declared
-flag); `test/line-breaks.test.ts` a multi-line cell with `\r\n` or `\r` (`RowReader.text` with
+(`planLevel`: the model has no declared flag, so a level equal to the old category's default is
+always written when the default moves, and one import is final); `test/line-breaks.test.ts` a multi-line cell with `\r\n` or `\r` (`RowReader.text` with
 `lines` reads them as `\n`, as the CSV and `.xls` readers hand them over);
-`test/group-rows.test.ts` a group row matched by "Gruppen-ID" that renames the group, the group
-ID's length and `validateOperations`' `too_long` (the schema's limit as `max`, the column per
+`test/group-rows.test.ts` a group row matched by "Gruppen-ID" that renames the group (a planned
+rename reaches the later rows' name lookups, `Registry.rename`: two groups that swap names; the
+old name finds the element while no other has it, `Registry.named` and `withName`),
+the group ID's length and `validateOperations`' `too_long` (the schema's limit as `max`, the column per
 operation kind: `operationColumn`); `test/date-system.test.ts` the 1904 date system.
 
 ## Well-known property columns (ADR-0032 update 2026-11-14)

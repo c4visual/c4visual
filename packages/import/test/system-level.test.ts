@@ -85,10 +85,41 @@ describe("a level cell beside a changed category", () => {
     expect(again.rows.map((row) => row.action)).toEqual(["unchanged", "unchanged", "unchanged"]);
   });
 
-  test("a level equal to the new category's default plans the category alone", async () => {
-    const { model } = await compile(FILES);
-    expect(plan(model, workbook([["lager", "MES", "3"]])).operations).toEqual([
-      { op: "setElementField", element: "element:lager", category: "mes" },
+  test("a level the model cannot tell declared from default is written: one import is final", async () => {
+    // `erp` declares `level 4`, the ERP default: the model sees the same level as for `lager`,
+    // which declares none. Both rows plan the cell's level, so after one import both are on it.
+    const files = new Map([
+      ...FILES,
+      ["catalog/erp.c4v", 'system erp "ERP" {\n  category erp\n  level 4\n}\n'],
     ]);
+    const base = await compile(files);
+    expect(base.model.elements["element:erp"]).toMatchObject({ level: 4 });
+    const file = workbook([
+      ["erp", "MES", "3"],
+      ["lager", "MES", "3"],
+    ]);
+    const { rows, applied } = await planImport({
+      model: base.model,
+      workbook: file,
+      apply: (operations) => applyOperations(files, operations, { base }),
+    });
+    expect(rows.operations).toEqual([
+      { op: "setElementField", element: "element:erp", category: "mes" },
+      { op: "setElementField", element: "element:erp", level: 3 },
+      { op: "setElementField", element: "element:lager", category: "mes" },
+      { op: "setElementField", element: "element:lager", level: 3 },
+    ]);
+    expect(rows.rows.find((row) => row.element === "element:erp")?.changes).toContainEqual({
+      field: "level",
+      column: "Level",
+      old: "4",
+      new: "3",
+    });
+    const after = await compile(new Map([...files, ...(applied?.files ?? new Map())]));
+    expect(after.model.elements["element:erp"]).toMatchObject({ category: "mes", level: 3 });
+    expect(after.model.elements["element:lager"]).toMatchObject({ category: "mes", level: 3 });
+    const again = plan(after.model, file);
+    expect(again.operations).toEqual([]);
+    expect(again.rows.map((row) => row.action)).toEqual(["unchanged", "unchanged"]);
   });
 });

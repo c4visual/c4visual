@@ -80,6 +80,107 @@ describe("a group row matched by its group ID", () => {
     });
     expect(rows.operations).toEqual([]);
   });
+
+  test("after two groups swap their names, a later row's group name finds the renamed group", async () => {
+    const files = new Map([
+      ...FILES,
+      [
+        "catalog/masterdata.c4v",
+        [
+          'masterData material "Materialstamm" {',
+          '  group billing "Billing" {',
+          "    leading erp",
+          "  }",
+          '  group shipping "Shipping" {',
+          "    leading erp",
+          "  }",
+          "}",
+          "",
+        ].join("\n"),
+      ],
+    ]);
+    const base = await compile(files);
+    const file: ImportWorkbook = {
+      format: "xlsx",
+      sheets: [
+        {
+          name: "Master data",
+          overLimit: false,
+          rows: [
+            { number: 1, cells: HEADER },
+            { number: 2, cells: ["material", "Materialstamm", "billing", "Shipping", "L"] },
+            { number: 3, cells: ["material", "Materialstamm", "shipping", "Billing", "L"] },
+          ],
+        },
+        {
+          name: "Fields",
+          overLimit: false,
+          rows: [
+            { number: 1, cells: ["Data object", "Group", "ID", "Field"] },
+            { number: 2, cells: ["material", "Shipping", "gewicht", "Gewicht"] },
+          ],
+        },
+      ],
+      hiddenSheets: [],
+    };
+    const { rows, applied } = await planImport({
+      model: base.model,
+      workbook: file,
+      apply: (operations) => applyOperations(files, operations, { base }),
+    });
+    expect(rows.rows.filter((row) => row.issues.length > 0)).toEqual([]);
+    expect(rows.operations.slice(0, 2)).toEqual([
+      { op: "setElementField", element: "data:material.billing", name: "Shipping" },
+      { op: "setElementField", element: "data:material.shipping", name: "Billing" },
+    ]);
+    const after = await compile(new Map([...files, ...(applied?.files ?? new Map())]));
+    expect(after.model.elements["data:material.billing"]).toMatchObject({ name: "Shipping" });
+    expect(after.model.elements["field:material.gewicht"]).toMatchObject({
+      group: "data:material.billing",
+    });
+    const again = importRows({
+      model: after.model,
+      workbook: file,
+      excluded: new Set(),
+      failed: new Map(),
+    });
+    expect(again.operations).toEqual([]);
+  });
+});
+
+describe("a later row naming a renamed group by its old name", () => {
+  test("finds the group while no other group has that name now", async () => {
+    const { model } = await compile(FILES);
+    const rows = importRows({
+      model,
+      workbook: {
+        format: "xlsx",
+        sheets: [
+          {
+            name: "Master data",
+            overLimit: false,
+            rows: [
+              { number: 1, cells: HEADER },
+              { number: 2, cells: ["material", "Materialstamm", "basis", "Basisdaten", "L"] },
+            ],
+          },
+          {
+            name: "Fields",
+            overLimit: false,
+            rows: [
+              { number: 1, cells: ["Data object", "Group", "ID", "Field"] },
+              { number: 2, cells: ["material", "Grunddaten", "gewicht", "Gewicht"] },
+            ],
+          },
+        ],
+        hiddenSheets: [],
+      },
+      excluded: new Set(),
+      failed: new Map(),
+    });
+    expect(rows.rows.filter((row) => row.issues.length > 0)).toEqual([]);
+    expect(rows.operations[1]).toMatchObject({ op: "addField", data: "data:material.basis" });
+  });
 });
 
 describe("too long values of a group row", () => {

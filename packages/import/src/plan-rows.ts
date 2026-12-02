@@ -273,6 +273,8 @@ class Registry {
   readonly #claimed = new Map<ElementKey, number>();
   readonly #groups = new Map<DataKey, Entry[]>();
   readonly #fields = new Map<DataKey, Entry[]>();
+  /** Per namespace and normalized name: the elements a planned rename took that name from. */
+  readonly #former = new Map<string, ElementKey[]>();
   /** Per system: the departments and roles whose `uses` name it, sorted by key. */
   readonly #users = new Map<LandscapeKey, (OrgKey | RoleKey)[]>();
   /** Per capability: the catalog systems and modules that `support` it, sorted by key. */
@@ -396,6 +398,37 @@ class Registry {
     }
   }
 
+  /**
+   * Gives a registered element the display name a planned row renames it to, so the later rows'
+   * name lookups (`named`, `withName`) see the name the commit will declare: after two groups
+   * swap their names, a field row naming one of them gets the group that has the name now. The
+   * old name still finds the element while no element has it as its current name.
+   */
+  rename(key: ElementKey, name: string): void {
+    const old = this.#byKey.get(key);
+    if (old === undefined || old.name === name) return;
+    const entry: Entry = { ...old, name };
+    this.#byKey.set(key, entry);
+    const oldName = `${namespaceOf(key)}\u0000${normalizedName(old.name)}`;
+    const rest = (this.#byName.get(oldName) ?? []).filter((each) => each.key !== key);
+    if (rest.length === 0) this.#byName.delete(oldName);
+    else this.#byName.set(oldName, rest);
+    const newName = `${namespaceOf(key)}\u0000${normalizedName(name)}`;
+    this.#byName.set(newName, [...(this.#byName.get(newName) ?? []), entry]);
+    const former = this.#former.get(oldName) ?? [];
+    if (!former.includes(key)) this.#former.set(oldName, [...former, key]);
+    if (old.parent === undefined) return;
+    for (const lists of [this.#groups, this.#fields]) {
+      const list = lists.get(old.parent);
+      if (list !== undefined) {
+        lists.set(
+          old.parent,
+          list.map((each) => (each.key === key ? entry : each)),
+        );
+      }
+    }
+  }
+
   /** The fields of a Stammdaten object or transaction data: the model's, then the planned rows'. */
   fieldsOf(object: DataKey): readonly Entry[] {
     return this.#fields.get(object) ?? [];
@@ -406,9 +439,25 @@ class Registry {
     return this.#groups.get(object) ?? [];
   }
 
-  /** The entries of a namespace with the normalized name. */
+  /**
+   * The entries of a namespace with the normalized name: by their current names (a rename the
+   * rows planned included), else by a name such a rename replaced.
+   */
   named(namespace: Namespace, name: string): readonly Entry[] {
-    return this.#byName.get(`${namespace}\u0000${normalizedName(name)}`) ?? [];
+    const key = `${namespace}\u0000${normalizedName(name)}`;
+    const current = this.#byName.get(key);
+    if (current !== undefined && current.length > 0) return current;
+    return (this.#former.get(key) ?? []).flatMap((each) => this.#byKey.get(each) ?? []);
+  }
+
+  /** The `entries` with the normalized name, as `named` finds them: current names first. */
+  withName(entries: readonly Entry[], name: string): readonly Entry[] {
+    const wanted = normalizedName(name);
+    const current = entries.filter((entry) => normalizedName(entry.name) === wanted);
+    if (current.length > 0) return current;
+    return entries.filter((entry) =>
+      this.#former.get(`${namespaceOf(entry.key)}\u0000${wanted}`)?.includes(entry.key),
+    );
   }
 
   /** The `local` elements of a namespace with the normalized name (for the `local_name` note). */
@@ -786,6 +835,10 @@ export function importRows(input: ImportRowsInput): ImportRows {
         for (const operation of read.operations) {
           operations.push(operation);
           rowOfOperation.push(id);
+          // The later rows look names up as the commit will declare them.
+          if (operation.op === "setElementField" && typeof operation.name === "string") {
+            registry.rename(operation.element, operation.name);
+          }
         }
       }
       const name = read.name;
@@ -1327,19 +1380,34 @@ function setField<F extends string, V extends string | number | boolean | Trigge
 }
 
 /**
- * The level an existing system has once the row's category is set: the model keeps no declared
- * flag, so a level equal to the old category's default is undeclared and moves to the new
- * category's default. The row's level cell is compared with this, never with the old level, so
- * a filled cell is written whenever the category change would move the system off it.
+ * Plans an existing system's level cell beside the row's category (ADR-0032: a filled cell sets
+ * its field). The model keeps no declared flag: a level that differs from the old category's
+ * default is declared and stays, but one equal to it may be declared (it stays) or the default
+ * (it moves to the new category's). When the category change moves the default, such a level
+ * is unknown after the commit, so a filled cell is always written: one import plans the final
+ * level, and the same file re-imports unchanged.
  */
-function levelAfter(
+function planLevel(
+  read: RowReader,
+  key: LandscapeKey,
   system: ElementOfKind<"system">,
   category: string | undefined,
-): ElementOfKind<"system">["level"] {
-  if (category === undefined || category === system.category) return system.level;
-  return system.level === defaultSystemLevel(system.category)
-    ? defaultSystemLevel(category)
-    : system.level;
+  level: ElementOfKind<"system">["level"] | undefined,
+): void {
+  const before = defaultSystemLevel(system.category);
+  const after = category === undefined ? before : defaultSystemLevel(category);
+  if (level === undefined || system.level !== before || before === after) {
+    setField(read, key, "level", "level", level, system.level);
+    return;
+  }
+  read.operations.push({ op: "setElementField", element: key, level });
+  // The old level shown: the current one, or the new default it would otherwise move to.
+  read.change(
+    "level",
+    "level",
+    String(level),
+    String(system.level !== level ? system.level : after),
+  );
 }
 
 function sameValue(a: unknown, b: unknown): boolean {
@@ -1625,7 +1693,7 @@ class SystemsReader extends BaseReader {
       setField(read, key, "category", "category", category, system.category);
       setField(read, key, "vendor", "vendor", vendor, system.vendor);
       setField(read, key, "owner", "owner", owner, system.owner);
-      setField(read, key, "level", "level", level, levelAfter(system, category));
+      planLevel(read, key, system, category, level);
       unionField(read, key, "sites", "sites", sites, system.sites);
       setField(read, key, "external", "external", external, system.external);
       setField(read, key, "url", "url", url, system.url);
@@ -2478,9 +2546,7 @@ class MasterDataReader extends BaseReader {
   ): Entry | undefined | null {
     if (id !== undefined) return this.registry.get(`${object}.${id}`);
     if (name === undefined) return undefined;
-    const matches = this.registry
-      .groupsOf(object)
-      .filter((entry) => normalizedName(entry.name) === normalizedName(name));
+    const matches = this.registry.withName(this.registry.groupsOf(object), name);
     if (matches.length > 1) {
       read.issue("ambiguous_name", "group", {
         value: clip(name),
@@ -2933,7 +2999,7 @@ class FieldsReader extends BaseReader {
     const groups = this.registry.groupsOf(object);
     const byId = groups.find((group) => group.key === `${object}.${cell}`);
     if (byId !== undefined) return byId.key as DataKey;
-    const named = groups.filter((group) => normalizedName(group.name) === normalizedName(cell));
+    const named = this.registry.withName(groups, cell);
     if (named.length === 1) return (named[0] as Entry).key as DataKey;
     if (named.length > 1) {
       read.issue("ambiguous_name", "group", {
@@ -3019,9 +3085,7 @@ class FieldsReader extends BaseReader {
         read.issue("missing_required", "name");
         return undefined;
       }
-      const matches = this.registry
-        .fieldsOf(object)
-        .filter((entry) => normalizedName(entry.name) === normalizedName(name));
+      const matches = this.registry.withName(this.registry.fieldsOf(object), name);
       if (matches.length > 1) {
         read.issue("ambiguous_name", "name", {
           value: clip(name),
