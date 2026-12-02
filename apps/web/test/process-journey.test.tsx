@@ -2,11 +2,13 @@
 // the step details and the journey pane, kept in sync both ways. BpmnView is replaced by a stub
 // that records its props: bpmn-js needs SVG layout that jsdom lacks (diagram-ui tests it).
 import type { BpmnViewProps } from "@c4visual/diagram-ui";
+import type { ViewGraph, ViewRequest } from "@c4visual/views";
 import type { QueryClient } from "@tanstack/react-query";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { bpmnTasks, processSummary } from "../src/features/process-journey/journey-data";
 import type { Translate } from "../src/features/views/text";
+import { viewWorker } from "../src/features/views/worker/client";
 import { deriveAndLayout } from "../src/features/views/worker/derive";
 import { createI18n } from "../src/i18n";
 import { compiledExample, EXAMPLE_COMMIT, EXAMPLE_FILES, exampleCompiled } from "./example";
@@ -296,6 +298,101 @@ describe("process journey page", () => {
     await renderApp({ url: "/r/main/process/nope", workspace: await workspace() });
     expect(await screen.findByText("Dieses Element gibt es in diesem Stand nicht.")).toBeTruthy();
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Prozess-Journey");
+  });
+});
+
+describe("the journey after a switch to another process or ref", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  /** The status "Ansicht wird berechnet …" on the page, or null. */
+  function computing(): HTMLElement | null {
+    return (
+      screen
+        .queryAllByRole("status")
+        .find((status) => status.textContent?.startsWith("Ansicht wird berechnet …")) ?? null
+    );
+  }
+
+  /** Derives every view as the worker does, but never answers those `held` names. */
+  function holdJourney(held: (request: ViewRequest) => boolean): void {
+    const worker = viewWorker();
+    const real = worker.derive.bind(worker);
+    vi.spyOn(worker, "derive").mockImplementation((source, request, options, signal) =>
+      held(request)
+        ? new Promise<ViewGraph>((_, reject) => {
+            signal?.addEventListener("abort", () => reject(signal.reason));
+          })
+        : real(source, request, options, signal),
+    );
+  }
+
+  function goTo(router: Awaited<ReturnType<typeof renderApp>>["router"], ref: string, id: string) {
+    return act(() => router.navigate({ to: "/r/$ref/process/$id", params: { ref, id } }));
+  }
+
+  /** The heading of the step details shown. */
+  function stepShown(): string | null {
+    const details = screen.getByRole("region", { name: "Schritt-Details" });
+    return within(details).getByRole("heading", { level: 2 }).textContent;
+  }
+
+  test("another process's journey says „Ansicht wird berechnet …“ while it is derived", async () => {
+    holdJourney(
+      (request) => request.type === "processJourney" && request.focus === "process:plan_to_produce",
+    );
+    const { queryClient, router } = await renderApp({
+      url: "/r/main/process/p2p",
+      workspace: await workspace(),
+    });
+    await journeyShown(queryClient);
+    await goTo(router, "main", "plan_to_produce");
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Plan-to-Produce"),
+    );
+    // The previous process's graph stands in, but it is not this journey: the status shows.
+    expect(computing()).not.toBeNull();
+    expect(screen.queryByRole("region", { name: "Schritt-Details" })).toBeNull();
+  });
+
+  test("a journey opened again starts at its first step, not at the step chosen elsewhere", async () => {
+    const { queryClient, router, user } = await renderApp({
+      url: "/r/main/process/p2p",
+      workspace: await workspace(),
+    });
+    await journeyShown(queryClient);
+    const first = stepShown();
+    await goTo(router, "main", "plan_to_produce");
+    await journeyShown(queryClient);
+    // Step 4 there; p2p's step 4 is another step than its first.
+    await user.click(screen.getByRole("button", { name: /Auftrag im ERP abschließen/ }));
+    expect(stepShown()).toBe("Auftrag im ERP abschließen");
+    expect(first).not.toBe("Bestellung an Lieferanten senden");
+    // Back to p2p, whose graph is cached: its first step again.
+    await goTo(router, "main", "p2p");
+    await journeyShown(queryClient);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Procure-to-Pay");
+    expect(stepShown()).toBe(first);
+  });
+
+  test("another ref's journey is not shown with this ref's graph while it is derived", async () => {
+    holdJourney((request) => request.type === "processJourney" && request.ref !== "main");
+    const { queryClient, router } = await renderApp({
+      url: "/r/main/process/p2p",
+      workspace: await workspace(),
+    });
+    await journeyShown(queryClient);
+    // The scenario's model is loaded (its process list), its journey not yet derived.
+    await act(() =>
+      router.navigate({ to: "/r/$ref/process", params: { ref: "scenario/erp-2027" } }),
+    );
+    await queriesSettled(queryClient);
+    await goTo(router, "main", "p2p");
+    await journeyShown(queryClient);
+    await goTo(router, "scenario/erp-2027", "p2p");
+    await waitFor(() => expect(computing()).not.toBeNull());
+    expect(screen.queryByRole("region", { name: "Schritt-Details" })).toBeNull();
   });
 });
 
