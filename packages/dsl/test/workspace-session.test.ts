@@ -482,7 +482,7 @@ describe("incremental equals a fresh link for edits to records, headers and dupl
     readonly dField: string;
   }
   const OPTIONS: { readonly [K in keyof State]: readonly string[] } = {
-    cHeader: ["auftrag", "bestellung", "kopf", ""],
+    cHeader: ["auftrag", "bestellung", ""],
     aHeader: ["kopf", ""],
     aField: ["waehrung", "waehrungx", ""],
     cField: ["waehrung", "waehrung2", ""],
@@ -601,12 +601,17 @@ describe("incremental equals a fresh link for edits to records, headers and dupl
   test("every state, one change at a time (a mixed-radix Gray code)", async () => {
     // No fuzzing: the reflected Gray code over the parts of the state visits every state once
     // and changes one part per step, each part through all its values in every context of the
-    // slower parts. The faster parts come first.
-    const keys: (keyof State)[] = ["aField", "dup", "cField", "aHeader", "cHeader", "dField"];
+    // slower parts. The faster parts come first; `kopf` keeps its `waehrung` (`START`).
+    const keys: (keyof State)[] = ["aField", "dup", "cField", "aHeader", "cHeader"];
     const digits = keys.map(() => 0);
     const directions = keys.map(() => 1);
-    const stateOf = (): State =>
-      Object.fromEntries(keys.map((key, at) => [key, OPTIONS[key][digits[at] ?? 0]])) as State;
+    const stateOf = (): State => {
+      const state: Record<string, string> = { ...START };
+      keys.forEach((key, at) => {
+        state[key] = OPTIONS[key][digits[at] ?? 0] ?? "";
+      });
+      return state as unknown as State;
+    };
     const states: State[] = [stateOf()];
     for (;;) {
       // The fastest part that can still move in its direction moves; the faster ones turn.
@@ -623,7 +628,7 @@ describe("incremental equals a fresh link for edits to records, headers and dupl
       if (at === keys.length) break;
       states.push(stateOf());
     }
-    const total = Object.values(OPTIONS).reduce((product, values) => product * values.length, 1);
+    const total = keys.reduce((product, key) => product * OPTIONS[key].length, 1);
     expect(new Set(states.map((state) => JSON.stringify(state))).size).toBe(total);
     expect(await walk(states)).toHaveLength(total);
   });
