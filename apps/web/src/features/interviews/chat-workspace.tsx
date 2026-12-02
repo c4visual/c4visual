@@ -65,6 +65,11 @@ export function InterviewChatWorkspace(props: {
   readonly writable: boolean;
   readonly unsent: boolean;
   readonly answerPending: boolean;
+  /**
+   * Draft corrections are admitted only in an active interview while the assistant is available
+   * (the server checks both): otherwise the draft offers no Edit actions and says why.
+   */
+  readonly corrections: boolean;
   /** The conversation pane; `showDraft` brings the draft into view (the Draft tab when narrow). */
   readonly children: (controls: { readonly showDraft: () => void }) => ReactNode;
   readonly onForbidden: () => void;
@@ -284,21 +289,28 @@ export function InterviewChatWorkspace(props: {
                   </Panel>
                 ) : (
                   <>
+                    {!props.corrections && (
+                      <DialogNote>{t("interview.chat.correctionsNeedAssistant")}</DialogNote>
+                    )}
                     <InterviewDraftCards
                       preview={draft}
                       summaries={props.session.summaries}
                       disabled={locked}
-                      onEdit={(selection) => {
-                        opener.current =
-                          document.activeElement instanceof HTMLElement
-                            ? document.activeElement
-                            : null;
-                        setSelected({
-                          selection,
-                          revision: props.session.revision,
-                          operationCount: props.session.summaries.length,
-                        });
-                      }}
+                      {...(props.corrections
+                        ? {
+                            onEdit: (selection: DraftCorrectionSelection["selection"]) => {
+                              opener.current =
+                                document.activeElement instanceof HTMLElement
+                                  ? document.activeElement
+                                  : null;
+                              setSelected({
+                                selection,
+                                revision: props.session.revision,
+                                operationCount: props.session.summaries.length,
+                              });
+                            },
+                          }
+                        : {})}
                     />
                     <InterviewDraftFindings preview={draft} />
                   </>
@@ -358,7 +370,9 @@ export function InterviewChatWorkspace(props: {
           preview={draft}
           writer={props.writer}
           revision={props.session.revision}
-          disabled={!props.writable || busy || props.session.replanState !== "ready"}
+          disabled={
+            !props.writable || !props.corrections || busy || props.session.replanState !== "ready"
+          }
           onClose={closeCorrection}
           onForbidden={forbid}
           onSaved={async () => {
