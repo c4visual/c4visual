@@ -67,7 +67,6 @@ import type { StepLinkValue } from "./link-options";
 import {
   type LiveFindings,
   liveFindings,
-  NO_ORPHANS,
   type OrphanedLinks,
   orphanedLinks,
 } from "./live-findings";
@@ -678,18 +677,18 @@ export function useLinkWorkingCopy(options: UseLinkWorkingCopyOptions): LinkWork
     newDiagram === undefined ? undefined : processOf(base, process)?.bpmnFile,
     loadedFiles,
   );
+  // Also for a drawing as loaded, as the save does (`prepareProcessSave`): a link added in this
+  // session can name a task the drawing no longer has (drawn, linked, then undone). A new diagram
+  // that replaces the loaded one is compared with the drawing the loaded links point into.
   const removed = useMemo(
     () =>
-      // A new diagram that replaces the loaded one differs from it even as the template left it.
-      drawn.changed || linked.found
-        ? orphanedLinks(
-            {
-              process: processOf(base, process),
-              document: linked.found ? linked.document : drawn.base,
-            },
-            { process: processOf(shown ?? base, process), document: drawn.document },
-          )
-        : NO_ORPHANS,
+      orphanedLinks(
+        {
+          process: processOf(base, process),
+          document: linked.found ? linked.document : drawn.base,
+        },
+        { process: processOf(shown ?? base, process), document: drawn.document },
+      ),
     [base, shown, process, drawn, linked],
   );
   // The check waits for the compile of the newest drawing and links: none while a modeler change

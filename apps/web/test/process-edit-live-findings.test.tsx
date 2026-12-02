@@ -426,6 +426,29 @@ describe("live findings in the process editor", () => {
     ]);
   });
 
+  test("a task drawn and linked, then undone to the loaded drawing, is a link that will be removed", async () => {
+    const { user } = await openEditor();
+    draw(WITH_NEW_TASK);
+    await compiled();
+    act(() => modeler().onSelect?.("Task_Neu"));
+    const menu = await openMenu(user, within(panel()).getByRole("button", { name: /^System/ }));
+    await user.click(within(menu).getByRole("menuitemradio", { name: "ERP · Vertrieb" }));
+    await compiled();
+    expect(modeler().tasks?.Task_Neu?.mapped).toBe(true);
+
+    // Undone to the drawing as loaded (nothing left to undo, so no drawing text): the new step's
+    // C4V-PR-002 is no new error, since the save removes the step.
+    draw(undefined);
+    await compiled();
+    expect(chips()).toEqual([
+      ["1 Verknüpfung geändert", "neutral"],
+      ["1 Verknüpfung wird entfernt", "neutral"],
+      ["0 neue Fehler", "ok"],
+    ]);
+    const save = within(saveBar()).getByRole("button", { name: "Speichern" });
+    expect((save as HTMLButtonElement).disabled).toBe(false);
+  });
+
   test("a new error is marked as blocking the save, never after a stale OK", async () => {
     await openEditor();
     // Every state of the save bar's chips from the change on.

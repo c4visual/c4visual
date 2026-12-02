@@ -469,7 +469,9 @@ below) are in; the save with "Speichern" and `Strg S` builds on them.
   `unknownLinkIds` of the working copy's process in the drawing, minus those already unknown at
   the loaded commit): the steps whose task the drawing deleted (also a task drawn and linked in
   this session) and the mappings of deleted lanes or pools, the links the save removes (the save's
-  preparation calls the same `orphanedLinks` on the files it writes); Undo (the element back) brings them back, since
+  preparation calls the same `orphanedLinks` on the files it writes), worked out also while the
+  drawing is as loaded (a task drawn, linked and undone again, or links carried onto a head
+  whose drawing lacks the task: the gate is never stricter than the save); Undo (the element back) brings them back, since
   nothing is removed before the save. `LinkWorkingCopy.findings`
   (`liveFindings(base, compiled, process, removedLinks)`): `diagnosticsDelta` from the loaded
   commit's compile to the working copy's without the findings about removed links (a step's
