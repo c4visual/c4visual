@@ -950,6 +950,11 @@ c4visual import schnittstellen.csv . --content interfaces --json
 - `--apply` schreibt die Dateien. Jede Datei behält ihre Zeilenenden. Nichts wird committet: Prüfen
   Sie die Änderung mit `git diff`, dann committen und pushen Sie sie (oder öffnen Sie einen Vorschlag
   per Push, [Vorschlagen per Push](expert-tools.md#per-push-vorschlagen)).
+- `--apply` schreibt alle Dateien oder keine. Er schreibt nichts, wenn sich eine Datei seit der
+  geplanten Vorschau geändert hat, wenn eine Datei, die er anlegen würde, schon existiert, oder wenn
+  ein Pfad gegen die Pfadregeln der App verstößt: ein Name, den Windows nicht auschecken kann, oder
+  einer, der sich von einem anderen nur in Groß- und Kleinschreibung unterscheidet (Windows und macOS
+  halten nur einen der beiden). Der Befehl endet dann mit 1 oder 2 und nennt die Datei.
 - `--content systems|masterData|interfaces|capabilities|measures|fields|tables` legt fest, was eine
   CSV-Datei enthält, wie die Inhaltsauswahl des Dialogs (`measures`: das Kennzahlenhandbuch,
   `fields`: die Felder, `tables`: die physischen Spalten); standardmäßig ergibt es sich aus den

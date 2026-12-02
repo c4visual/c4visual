@@ -69,8 +69,10 @@ ProposalKeyUser designs, docs/design/README.md "Prüfung". Texts: `proposals.ref
   (`refreshProblem`): one that reloads closes the dialog with its note, the others stay in it.
 - **Edits of the merge result** (ADR-0023 update 2026-11-16): the preview's `editable`
   (the non-conflicted files the blocking errors point to, with the merge result's and the
-  target's text) joins the dialog's `MergedFileStates` at "merged" (`offerMergedFiles`; a known
-  file keeps its first texts, since a later preview's merged text holds the edit).
+  target's text) joins the dialog's `MergedFileStates` at "merged". For a known file,
+  `offerMergedFiles` updates the target side of the comparison from the preview. It keeps the
+  user's edit and the text it started from because later previews already include the edit
+  in the merge result.
   `shownMergedFiles` lists those the latest preview offers and those being edited; each is a
   `MergedFileBox` (`data-merged-file`): the conflict's bordered box with the side's chip (from
   `bothChanged`, `proposalOnly`, `targetOnly`), "Ergebnis der Zusammenführung | Im Vergleich
@@ -83,6 +85,33 @@ ProposalKeyUser designs, docs/design/README.md "Prüfung". Texts: `proposals.ref
   mode (`editsInDialog`; `useActionNotice().setNotice(problem, onEdit)` for a proposal, whose
   `RefreshMergeAction` then also holds the dialog; `useScenarioRefresh().openDialog` in the fork
   notice and "Aktualisieren aus …"). `not-in-merge` reads as `proposals.refresh.problem.notInMerge`.
+- **Closing** (`RefreshDialog`): Escape whose target is in the comparison (`data-surface`,
+  `.monaco-editor`, Monaco's quick input and context views: `inEditor`) belongs to Monaco's find,
+  suggest, command and multi-cursor widgets or the textarea and never closes the dialog
+  (`onEscapeKeyDown`, `onInteractOutside` prevented there). Once a choice or a text differs from
+  how the dialog opened (`ResolveFlow`'s `initialStates`, a merged file's text against its
+  `merged`), "Abbrechen", Escape and a click outside ask first with the shared `LeaveDialog`
+  ("Entscheidungen verwerfen?", `proposals.refresh.dialog.discard.*`, "Weiter bearbeiten"
+  focused); without a change they close at once. A success or a refusal that reloads closes
+  without asking.
+- **New heads under work** (`RefreshDialogBody`): the conflicts answer the dialog works on stays
+  while a choice or a text changed; an answer for other heads (a reconnect's refetch, "Konflikte
+  neu laden", or the refetch a preview or refresh refused for a moved head starts: `headsMoved`,
+  with `useRefresh.run(…, keepMoved)` returning such a refusal to the dialog) does not remount
+  `ResolveFlow`. The note `data-heads-moved` (`proposals.refresh.dialog.moved.*`) says the state
+  changed; meanwhile nothing is checked or sent (`outdated`). "Meine Entscheidungen behalten"
+  carries changed choices and edits to the new heads. A conflict's edit is measured against
+  `start` (initially its opening text), and a merged file's edit against `merged`. Clearing a
+  nonempty file counts as an edit. Restoring its starting text removes the edit. A path still in
+  conflict keeps any changed choice the new conflict offers. If an edited conflict merges
+  cleanly, `carryOverWork` uses `RefreshWork.targets` for the comparison until a new preview
+  supplies that path's current target text. If an edited merged file becomes a conflict, the
+  edit moves to that conflict. `ResolveFlow` sends one resolution per path. "Verwerfen und neu laden"
+  asks with the `LeaveDialog` (`discard.reloadDescription`) and starts on the new heads. Without
+  work new heads take over at once; a moved-head refusal whose refetch names the same heads
+  closes and reloads as before. A reload that fails under work (a refusal that would reload the
+  page included) keeps the dialog and the work: the note `data-reload-failed`
+  (`dialog.reloadError`, role alert) with "Erneut versuchen" (`dialog.retry`).
 - **Monaco when present, else a textarea** (`ConflictTextEditor`): the edit lazy-loads
   `conflict-compare-editor.tsx` (Monaco's diff editor: the target's version read-only on the
   left, the edited text on the right, always side by side, with the revert arrows of the hunk
@@ -95,7 +124,10 @@ ProposalKeyUser designs, docs/design/README.md "Prüfung". Texts: `proposals.ref
   (`invalid_changes`) close the dialog, show their note under the header (the actions' notice,
   `useActionNotice`) and reload the proposal; new errors (`compile_errors`, with the error chip in
   the dialog's gate line), unusable resolutions (`invalid_resolution`: markers, `.bpmn`, text that
-  is not valid Unicode (`not-unicode`), a text for a binary file or a symlink (`not-text`), or conflicts that changed, with "Konflikte neu laden")
+  is not valid Unicode (`not-unicode`), a text for a binary file or a symlink (`not-text`), or conflicts that changed, with "Konflikte neu laden"),
+  resolutions past the server's limits (`payload_too_large`: `tooLargeBytes` with the MB of
+  `C4V_UPLOAD_MAX_MB`, `tooManyFiles` with `C4V_UPLOAD_MAX_FILES`, `tooLarge` without details;
+  no retry helps, so a refused preview reads as refused, not as "checked on Aktualisieren")
   and the rest stay in the dialog, or under the header for a direct refresh. New errors are
   named: `refreshProblem` keeps the 422's `details.introduced` errors
   (`RefreshProblem.errors`, `introducedErrorsOf`), and every place that shows the note lists them
@@ -113,7 +145,9 @@ ProposalKeyUser designs, docs/design/README.md "Prüfung". Texts: `proposals.ref
   brings it back: its text (`HEAD_MISSING_KEY`; `conflictsLoadKey` for the conflicts) stays in the
   dialog, or under the header for a direct refresh. A success invalidates
   `invalidateRefreshedProposal`: the proposal queries, the ref list and the branch's compile (the
-  target did not move).
+  target did not move), but not the proposal's conflicts: asked again while the dialog still
+  waits for the reload, they would answer the new head, remount the dialog and send a preview
+  the server refuses as up to date ("Schon aktuell" under the header after a refresh that worked).
 - **Key-User and Management** see the plain notice "**Dieser Vorschlag muss aktualisiert
   werden.** … Sie müssen nichts tun." instead of the Übernahme panel when the merge conflicts
   (`proposal-review-page.tsx`).

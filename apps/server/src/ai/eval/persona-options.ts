@@ -53,7 +53,7 @@ export interface PersonaCliOptions {
   readonly baseline?: string;
 }
 export const PERSONA_COST_NOTICE =
-  "This opt-in evaluation sends fictional fixture answers, the controlled department excerpt and catalog names to Anthropic. Each selected persona runs THREE times. Count requests can transmit data too. Token caps bound application admission, not a provider invoice; overshoot/unknown usage remain explicit. No paid run is enabled in CI. Quality gates in force; live quality not measured.";
+  "This opt-in evaluation sends fictional fixture answers, the controlled department excerpt and catalog names to Anthropic. Each selected persona runs THREE times. Count requests can transmit data too. Token caps bound application admission, not a provider invoice; overshoot/unknown usage remain explicit. No paid run is enabled in CI. Quality gates in force; this run measures its own live quality.";
 const ARGUMENTS = new Set([
   "model",
   "effort",

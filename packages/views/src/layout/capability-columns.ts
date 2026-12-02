@@ -115,12 +115,6 @@ export function layoutCapabilityMap(
   const columnMin = Math.max(0, ...domains.map(neededWidth));
   const width = given(options.width);
   const height = given(options.height);
-  /** The domains' heights in columns at their narrowest, and the drawing's size with `count`. */
-  const narrowest = domains.map((domain) => heightOf(domain, columnMin));
-  const sizeAt = (count: number) => ({
-    width: mapWidth(count, columnMin),
-    height: mapHeight(flowColumns(narrowest, count, CAPABILITY_COLUMN_GAP), narrowest),
-  });
   /** As many columns as fit the width at the readable zoom, the rest panned down to. */
   const acrossOnly = (room: number) => {
     const count = capabilityColumnCount(
@@ -128,11 +122,21 @@ export function layoutCapabilityMap(
       columnMin,
       Math.floor(room / CAPABILITY_READABLE_ZOOM) - 2 * CAPABILITY_MAP_PADDING,
     );
-    return { count, zoom: Math.min(CAPABILITY_MAX_ZOOM, room / sizeAt(count).width) };
+    return { count, zoom: Math.min(CAPABILITY_MAX_ZOOM, room / mapWidth(count, columnMin)) };
   };
   const plan = (): { readonly count: number; readonly zoom: number } => {
     if (domains.length === 0) return { count: 0, zoom: 1 };
     if (width !== undefined && height === undefined) return acrossOnly(width);
+    /**
+     * The domains' heights in columns at their narrowest, and the drawing's size with `count`: its
+     * tallest column for every count from one table (`tallestColumns`), not one flow per count.
+     */
+    const narrowest = domains.map((domain) => heightOf(domain, columnMin));
+    const { tallest } = tallestColumns(narrowest, CAPABILITY_COLUMN_GAP);
+    const sizeAt = (count: number) => ({
+      width: mapWidth(count, columnMin),
+      height: 2 * CAPABILITY_MAP_PADDING + (tallest[Math.min(count, narrowest.length) - 1] ?? 0),
+    });
     const best = capabilityColumnPlan(domains.length, sizeAt, {
       width: width ?? CAPABILITY_MAP_WIDTH,
       height: height ?? CAPABILITY_MAP_HEIGHT,
@@ -211,19 +215,6 @@ function mapWidth(count: number, columnWidth: number): number {
   );
 }
 
-/** The height of a map whose columns hold `columns` (positions in `heights`), padding included. */
-function mapHeight(columns: readonly (readonly number[])[], heights: readonly number[]): number {
-  const tallest = Math.max(
-    0,
-    ...columns.map(
-      (column) =>
-        column.reduce((sum, position) => sum + (heights[position] ?? 0), 0) +
-        Math.max(0, column.length - 1) * CAPABILITY_COLUMN_GAP,
-    ),
-  );
-  return 2 * CAPABILITY_MAP_PADDING + tallest;
-}
-
 /**
  * The column count (1 to `domains`) whose drawing (`sizeAt`) fits `canvas` at the largest zoom,
  * the one whose shape matches the canvas's best; a tie goes to more columns. The zoom is
@@ -263,25 +254,7 @@ export function flowColumns(heights: readonly number[], count: number, gap: numb
   const n = heights.length;
   if (n === 0 || count <= 0) return [];
   const columns = Math.min(count, n);
-  const before = [0];
-  for (const height of heights) before.push((before[before.length - 1] as number) + height);
-  /** The height of the domains `from` up to `to` (excluded) in one column. */
-  const span = (from: number, to: number) =>
-    (before[to] as number) - (before[from] as number) + (to - from - 1) * gap;
-  // The lowest tallest column of the first i domains in j columns.
-  const best: number[][] = Array.from({ length: n + 1 }, () =>
-    Array<number>(columns + 1).fill(Number.POSITIVE_INFINITY),
-  );
-  (best[0] as number[])[0] = 0;
-  for (let j = 1; j <= columns; j++) {
-    for (let i = j; i <= n; i++) {
-      let lowest = Number.POSITIVE_INFINITY;
-      for (let k = j - 1; k < i; k++) {
-        lowest = Math.min(lowest, Math.max((best[k] as number[])[j - 1] as number, span(k, i)));
-      }
-      (best[i] as number[])[j] = lowest;
-    }
-  }
+  const { best, span } = lowestTallest(heights, columns, gap);
   const tallest = (best[n] as number[])[columns] as number;
   const result: number[][] = [];
   let current: number[] = [];
@@ -296,6 +269,60 @@ export function flowColumns(heights: readonly number[], count: number, gap: numb
   }
   result.push(current);
   return result;
+}
+
+/**
+ * The lowest tallest column of the first i domains (`heights`) in j columns, `gap` apart in a
+ * column, for every i and j up to `columns` (`best[i][j]`), a linear partition: O(columns · n²)
+ * steps (`steps`, the inner loop's), so the table for every count at once costs what one count's
+ * flow costs, n³/6.
+ */
+function lowestTallest(
+  heights: readonly number[],
+  columns: number,
+  gap: number,
+): {
+  readonly best: number[][];
+  readonly span: (from: number, to: number) => number;
+  readonly steps: number;
+} {
+  const n = heights.length;
+  const before = [0];
+  for (const height of heights) before.push((before[before.length - 1] as number) + height);
+  /** The height of the domains `from` up to `to` (excluded) in one column. */
+  const span = (from: number, to: number) =>
+    (before[to] as number) - (before[from] as number) + (to - from - 1) * gap;
+  const best: number[][] = Array.from({ length: n + 1 }, () =>
+    Array<number>(columns + 1).fill(Number.POSITIVE_INFINITY),
+  );
+  (best[0] as number[])[0] = 0;
+  let steps = 0;
+  for (let j = 1; j <= columns; j++) {
+    for (let i = j; i <= n; i++) {
+      let lowest = Number.POSITIVE_INFINITY;
+      for (let k = j - 1; k < i; k++) {
+        steps++;
+        lowest = Math.min(lowest, Math.max((best[k] as number[])[j - 1] as number, span(k, i)));
+      }
+      (best[i] as number[])[j] = lowest;
+    }
+  }
+  return { best, span, steps };
+}
+
+/**
+ * The tallest column of the domains (`heights`) flowed into 1, 2, … up to one column per domain
+ * (`flowColumns`): `tallest[count - 1]`, from one table, and the steps it took. The capability
+ * map weighs every column count by it.
+ */
+export function tallestColumns(
+  heights: readonly number[],
+  gap: number,
+): { readonly tallest: readonly number[]; readonly steps: number } {
+  const n = heights.length;
+  const { best, steps } = lowestTallest(heights, n, gap);
+  const last = best[n] ?? [];
+  return { tallest: Array.from({ length: n }, (_, i) => last[i + 1] as number), steps };
 }
 
 /** The narrowest `item` may be with all it contains: its own minimum, its children's and insets. */

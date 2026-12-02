@@ -103,6 +103,16 @@ export interface LayoutWork {
   readonly labelWork: number;
   /** The candidate joins its trunk passes weighed (`TRUNK_BUDGET` at most per pass). */
   readonly trunkWork: number;
+  /**
+   * The expansions its centred arrangement's ways took (`centred.ts`, at most its own budget over
+   * every attempt); 0 for a layered layout.
+   */
+  readonly gridWork: number;
+}
+
+/** No work yet. */
+function noWork(): Layouter["work"] {
+  return { elkRuns: 0, detourWork: 0, shortcutWork: 0, labelWork: 0, trunkWork: 0, gridWork: 0 };
 }
 
 /** What every ELK run of one `layoutView` call uses: the engine and the labels' texts. */
@@ -116,6 +126,7 @@ interface Layouter {
     shortcutWork: number;
     labelWork: number;
     trunkWork: number;
+    gridWork: number;
   };
 }
 
@@ -380,7 +391,7 @@ export async function layoutView(
       ...(options.height === undefined ? {} : { height: options.height }),
       ...(options.labelText === undefined ? {} : { labelText: options.labelText }),
     });
-    options.onWork?.({ elkRuns: 0, detourWork: 0, shortcutWork: 0, labelWork: 0, trunkWork: 0 });
+    options.onWork?.(noWork());
     return laidOut;
   }
   // The lineage diagram: four fixed lanes, laid out without ELK.
@@ -388,22 +399,34 @@ export async function layoutView(
     const laidOut = layoutLineage(graph, {
       ...(options.labelText === undefined ? {} : { labelText: options.labelText }),
     });
-    options.onWork?.({ elkRuns: 0, detourWork: 0, shortcutWork: 0, labelWork: 0, trunkWork: 0 });
+    options.onWork?.(noWork());
     return laidOut;
   }
+  // The whole call's work: a centred arrangement's sub-layouts and its own, then (when it falls
+  // back) the layered layout's; reported once, when the call is done.
+  const work = noWork();
   if (
     options.arrangement === "centred" &&
     (graph.type === "landscape" || graph.type === "dataModel")
   ) {
-    const parts = { ...options, arrangement: "layered" as const };
+    const parts: LayoutViewOptions = {
+      ...options,
+      arrangement: "layered",
+      onWork: (done) => {
+        for (const key of Object.keys(work) as (keyof LayoutWork)[]) work[key] += done[key];
+      },
+    };
     const centred = await centredLayout(
       graph,
       (part) => layoutView(part, parts),
       options.labelText,
+      work,
     );
-    if (centred !== undefined) return centred;
+    if (centred !== undefined) {
+      options.onWork?.({ ...work });
+      return centred;
+    }
   }
-  const work = { elkRuns: 0, detourWork: 0, shortcutWork: 0, labelWork: 0, trunkWork: 0 };
   const layouter: Layouter = {
     engine: withRetry(options.engine ?? (await bundledEngine()), () => {
       work.elkRuns++;

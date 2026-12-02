@@ -32,3 +32,5 @@ IT's attributes. KPIs and reports join the element matching; fields match within
 gates are binding since `interview-d4/8` (the maintainer approved them); since
 `interview-d4/9` their completeness gates bind only with the focus `kpis-and-reports`.
 The evaluation workflow owns provenance, gates, findings parity and repeated personas. Expected answers never enter interview prompts.
+
+`interview-score/7` gives repeated process step names distinct planner IDs when scoring the free-text share.

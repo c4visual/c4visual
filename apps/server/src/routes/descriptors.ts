@@ -1,6 +1,10 @@
 import {
   type ApiErrorCode,
   type RouteDescriptor as ContractRoute,
+  EDIT_LIMITS,
+  type FileChangesLimits,
+  fileListsTooLarge,
+  hasFileLists,
   type ParsedRequest,
   parseRequest,
   type RouteResponse,
@@ -222,6 +226,13 @@ export type ContractHandler<R extends ContractRoute> = (
 export interface ContractRouteOptions extends RouteOptions {
   /** The route's transport (ADR-0021); contract routes are `rest` unless they say otherwise. */
   readonly transport?: Transport;
+  /**
+   * The configured file limits of a route that takes a change set or an upload (`hasFileLists`):
+   * more entries than `maxFiles` in the lists the route's schema defines (upserts plus deletes, or
+   * an upload's files) answer 413 `payload_too_large` with them before the schemas and the value
+   * budget run (`fileListsTooLarge`, read from the lists' lengths alone), never `bad_request`.
+   */
+  readonly fileLimits?: FileChangesLimits;
 }
 
 /**
@@ -232,7 +243,9 @@ export interface ContractRouteOptions extends RouteOptions {
  * thrown as `ApiProblem`.
  */
 /** Classify a forbidden fallback only if replacing it with an ordinary operation makes the
- * entire original request valid. Unknown flags/malformed operations/params retain normal400. */
+ * entire original request valid. Unknown flags/malformed operations/params retain normal400.
+ * A list longer than a batch (`EDIT_LIMITS.operations`) could never become valid, so its entries
+ * are never looked at: the error path does no per-entry work on an oversized request. */
 function forbiddenFallback<R extends ContractRoute>(
   route: R,
   request: { params: unknown; query: unknown; body: unknown },
@@ -241,7 +254,7 @@ function forbiddenFallback<R extends ContractRoute>(
   if (typeof body !== "object" || body === null || !Object.hasOwn(body, "operations"))
     return undefined;
   const operations = Reflect.get(body, "operations");
-  if (!Array.isArray(operations)) return undefined;
+  if (!Array.isArray(operations) || operations.length > EDIT_LIMITS.operations) return undefined;
   let first: number | undefined;
   const ordinary: unknown[] = [];
   for (const [index, operation] of operations.entries()) {
@@ -271,6 +284,10 @@ export function addContractRoute<R extends ContractRoute>(
   handler: ContractHandler<R>,
   options: ContractRouteOptions = {},
 ): void {
+  const { fileLimits } = options;
+  if (fileLimits !== undefined && !hasFileLists(route)) {
+    throw new Error(`${route.method} ${route.path} takes no file lists to limit`);
+  }
   app.route({
     method: route.method,
     url: route.path,
@@ -285,17 +302,25 @@ export function addContractRoute<R extends ContractRoute>(
     },
     ...routeOptions(options),
     handler: async (request, reply) => {
+      const tooLarge =
+        fileLimits === undefined ? undefined : fileListsTooLarge(route, request.body, fileLimits);
+      if (tooLarge !== undefined) {
+        throw new ApiProblem(tooLarge.code, tooLarge.message, tooLarge.details);
+      }
       const parsed = parseRequest(route, {
         params: request.params,
         query: request.query,
         body: request.body,
       });
       if (!parsed.success) {
-        const index = forbiddenFallback(route, {
-          params: request.params,
-          query: request.query,
-          body: request.body,
-        });
+        // A request refused for its size alone gets no second look at its entries.
+        const index = parsed.oversized
+          ? undefined
+          : forbiddenFallback(route, {
+              params: request.params,
+              query: request.query,
+              body: request.body,
+            });
         // Thrown, so the error handler checks it against the route's errors like any other.
         if (index !== undefined)
           throw new ApiProblem(

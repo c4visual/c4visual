@@ -124,6 +124,26 @@ export const DiagnosticCodeSchema = z.custom<DiagnosticCode>(
 );
 
 /**
+ * A record of at most `max` entries, counted before any entry is read: zod checks a record's
+ * size only after it has parsed every entry, so a long record would cost one issue per entry.
+ * Anything that is no plain object passes on to the record, which refuses it with its own message.
+ */
+export function boundedRecord<Output extends Record<string, unknown>, Input>(
+  record: z.ZodType<Output, Input>,
+  max: number,
+  message: string,
+) {
+  return z
+    .custom<Input>((value) => {
+      if (typeof value !== "object" || value === null || Array.isArray(value)) return true;
+      let count = 0;
+      for (const _key in value) if (++count > max) return false;
+      return true;
+    }, message)
+    .pipe(record);
+}
+
+/**
  * A query parameter that may repeat (`?code=a&code=b`, any one value matches). Accepts one value
  * or an array, as query-string parsers produce, and parses to an array.
  */

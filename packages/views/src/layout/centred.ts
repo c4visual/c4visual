@@ -118,14 +118,22 @@ interface Arranged {
 
 type Gaps = Readonly<Record<Side | "mateLeft" | "mateRight" | "spacing", number>>;
 
+/** The centred pass's own work (`LayoutWork`): the ways' expansions and the label places weighed. */
+export interface CentredWork {
+  gridWork: number;
+  labelWork: number;
+}
+
 /**
  * The view laid out centred on its focus, or undefined when it has none or nothing around it
- * (then the layered layout stands). `layout` lays out one unit as the layered layout does.
+ * (then the layered layout stands). `layout` lays out one unit as the layered layout does (and
+ * counts its own work); the centred pass adds its own to `work`.
  */
 export async function centredLayout(
   graph: ViewGraph,
   layout: (part: ViewGraph) => Promise<ViewGraph>,
   labelText: LabelText | undefined,
+  work?: CentredWork,
 ): Promise<ViewGraph | undefined> {
   const groups = new Map(graph.groups.map((group) => [group.id, group]));
   const parents = new Map<string, string>();
@@ -396,6 +404,8 @@ export async function centredLayout(
 
   /** The expansions the ways have taken so far (`CENTRED_WORK` at most, then plain shapes). */
   let spent = 0;
+  /** The label places weighed so far, over every attempt. */
+  let labelWork = 0;
   let best: { graph: ViewGraph; problems: number } | undefined;
   for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
     const more = attempt * GROW;
@@ -405,6 +415,10 @@ export async function centredLayout(
     const result = arrange(gaps);
     if (best === undefined || result.problems < best.problems) best = result;
     if (result.problems === 0 || spent >= CENTRED_WORK) break;
+  }
+  if (work !== undefined) {
+    work.gridWork += spent;
+    work.labelWork += labelWork;
   }
   return best?.graph;
 
@@ -707,11 +721,35 @@ export async function centredLayout(
     // Keep-out: card header text and lane label rows, as the layered layout keeps them.
     const withMembers = new Set(parents.values());
     const keepOut: ViewBox[] = [];
+    // A compound card's badge box, which reaches above its top edge: no line ends below it.
+    const badgeBoxes = new Map<string, ViewBox>();
     for (const node of graph.nodes) {
       const box = boxes.get(node.id);
-      if (box !== undefined && withMembers.has(node.id) && node.kind !== "capability")
-        keepOut.push(...compoundHeaderBoxes(node, badgesOf.get(node.id) ?? [], box, labelText));
+      if (box !== undefined && withMembers.has(node.id) && node.kind !== "capability") {
+        const header = compoundHeaderBoxes(node, badgesOf.get(node.id) ?? [], box, labelText);
+        keepOut.push(...header);
+        const badges = header[1];
+        if (badges !== undefined) badgeBoxes.set(node.id, badges);
+      }
     }
+    /**
+     * How far along a card's side, from its start, the stretch reaches that lines may end on: a
+     * compound card's top only up to its badges (their box reaches above the card, and the line's
+     * last stub runs straight out of the port), else the whole side. The ends keep a port's inset
+     * from either end of it.
+     */
+    const stretchOf = (id: string, box: ViewBox, side: Side): number => {
+      const size = side === "top" || side === "bottom" ? box.width : box.height;
+      const badges = side === "top" ? badgeBoxes.get(id) : undefined;
+      if (badges === undefined) return size;
+      return Math.max(2 * PORT_INSET, Math.min(size, badges.x - box.x));
+    };
+    /**
+     * Whether an end `offset` along a card's side lies clear of its badges: at most where their
+     * box starts (as a route the header detours end on a card's top, `endX`).
+     */
+    const clearOfBadges = (id: string, box: ViewBox, side: Side, offset: number): boolean =>
+      offset <= stretchOf(id, box, side);
     for (const group of graph.groups) {
       const box = boxes.get(group.id);
       if (box !== undefined)
@@ -958,8 +996,14 @@ export async function centredLayout(
         list.sort(
           (a, b) => compareKeys(a.key, b.key) || compareStrings(a.line.edge.id, b.line.edge.id),
         );
-        const length =
-          (side === "top" || side === "bottom" ? box.width : box.height) - 2 * PORT_INSET;
+        // Spread over the whole side; where the last end would lie under the badges, only up to
+        // them.
+        const size = side === "top" || side === "bottom" ? box.width : box.height;
+        const whole = size - 2 * PORT_INSET;
+        const last = PORT_INSET + (whole * list.length) / (list.length + 1);
+        const length = clearOfBadges(id, box, side, last)
+          ? whole
+          : stretchOf(id, box, side) - 2 * PORT_INSET;
         for (const [i, entry] of list.entries())
           ports.set(
             `${entry.line.edge.id}|${entry.end}`,
@@ -976,11 +1020,23 @@ export async function centredLayout(
         const b = boxes.get(line.to) as ViewBox;
         const across = sidesOf.from === "top" || sidesOf.from === "bottom";
         const low = Math.max(alongSide(sidesOf.from, a), alongSide(sidesOf.from, b)) + PORT_INSET;
-        const high =
+        const whole =
           Math.min(
             alongSide(sidesOf.from, a) + (across ? a.width : a.height),
             alongSide(sidesOf.from, b) + (across ? b.width : b.height),
           ) - PORT_INSET;
+        // The middle of the common stretch; where an end would lie under badges, of the stretch
+        // left of them.
+        const middle = Math.round((low + whole) / 2);
+        const clear =
+          clearOfBadges(line.from, a, sidesOf.from, middle - alongSide(sidesOf.from, a)) &&
+          clearOfBadges(line.to, b, sidesOf.to, middle - alongSide(sidesOf.to, b));
+        const high = clear
+          ? whole
+          : Math.min(
+              alongSide(sidesOf.from, a) + stretchOf(line.from, a, sidesOf.from),
+              alongSide(sidesOf.to, b) + stretchOf(line.to, b, sidesOf.to),
+            ) - PORT_INSET;
         if (low > high) continue;
         const at = Math.round((low + high) / 2);
         ports.set(`${line.edge.id}|from`, portAt(a, sidesOf.from, at - alongSide(sidesOf.from, a)));
@@ -1205,6 +1261,7 @@ export async function centredLayout(
       clearance: LABEL_CLEARANCE,
       borders,
     });
+    labelWork += labelled.work;
     // A label that still touches a card, a lane's border or another label is a problem.
     const placedLabels = [...labelled.labels].sort(([a], [b]) => compareStrings(a, b));
     for (const [i, [id, box]] of placedLabels.entries()) {

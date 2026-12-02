@@ -2,6 +2,7 @@ import type { AuditEntry, AuditEventsResponse, AuditUser, UserRole } from "@c4vi
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
 import { formatDateTime } from "../src/features/account/api-tokens";
+import { compiledExample, EXAMPLE_COMMIT, EXAMPLE_FILES } from "./example";
 import {
   type ApiRequest,
   apiErrorResponse,
@@ -150,6 +151,8 @@ async function openPage(
     readonly server?: AuditServer;
     readonly url?: string;
     readonly locale?: "de" | "en";
+    /** Serve the example on every ref, so `main`'s departments have names. */
+    readonly example?: boolean;
   } = {},
 ) {
   const server = options.server ?? auditServer();
@@ -158,6 +161,9 @@ async function openPage(
     locale: options.locale,
     session: session({ role: options.role ?? "admin" }),
     routes: server.routes,
+    workspace: options.example
+      ? { result: await compiledExample(), files: EXAMPLE_FILES, commit: EXAMPLE_COMMIT }
+      : undefined,
   });
   return { ...app, server };
 }
@@ -404,6 +410,8 @@ describe("audit log page", () => {
     expect(
       within(table).getByRole("link", { name: "scenario/erp-2027" }).getAttribute("href"),
     ).toBe("/r/scenario%2Ferp-2027/landscape");
+    // The proposal's branch is not among the refs any more (closed): its name is not linked.
+    expect(within(table).getByText("proposal/12").closest("a")).toBeNull();
 
     // The changed paths open from the disclosure.
     const files = within(table).getByRole("button", { name: "3 Dateien" });
@@ -554,6 +562,29 @@ describe("audit log page", () => {
       "Direkte Rollen",
     );
     await waitFor(() => expect(search(router)).toEqual({ kind: "role-assignments" }));
+  });
+
+  test("an interview event names the department as main does, else by its id", async () => {
+    const interview = (n: number, department: string) =>
+      entry(n, {
+        type: "interview-invite",
+        origin: null,
+        ref: null,
+        old: null,
+        new: null,
+        interview: { id: UUID(40 + n), user: BEN, department },
+      });
+    await openPage({
+      server: auditServer([interview(1, "vertrieb"), interview(2, "alt")]),
+      example: true,
+    });
+    await screen.findByRole("table");
+    await waitFor(() =>
+      expect(rows().map((row) => row[2])).toEqual([
+        "hat Ben Krause zu einem Interview für Vertrieb eingeladen",
+        "hat Ben Krause zu einem Interview für alt eingeladen",
+      ]),
+    );
   });
 
   test("ending a person's sessions names the person and the count", async () => {

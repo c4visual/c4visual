@@ -4,7 +4,7 @@ Append only; `test/errors.test.ts` pins that every code has a status.
 
 | Code | Status | When | `details` |
 |---|---|---|---|
-| `bad_request` | 400 | request does not match the route's schemas | `{ issues: ValidationIssue[] }` |
+| `bad_request` | 400 | request does not match the route's schemas | `{ issues: ValidationIssue[], issueCount? }`: at most `REQUEST_ISSUES_MAX` (100) issues; `issueCount` the total when there were more |
 | `request_failed` | 4xx | any other 4xx the server did not map (sent with that status) | |
 | `unauthenticated` | 401 | no valid session or API token | |
 | `invalid_credentials` | 401 | local login: unknown user or wrong password, also a disabled local account; `changePassword`: the current password is wrong | |
@@ -29,7 +29,7 @@ Append only; `test/errors.test.ts` pins that every code has a status.
 | `comment_not_found` | 404 | the comment id does not exist on that proposal | |
 | `invalid_edit` | 422 | a planner refused an edit operation (the whole batch) | `InvalidEditDetails { index, reason, params }`, reason in `EDIT_FAILURE_REASONS` |
 | `session_required` | 403 | an API token on a session-only route (`tokenScope: none`) | |
-| `conflict` | 409 | the resource exists already (a duplicate role mapping or role assignment; `createScenario` onto an existing `scenario/<name>`, `createSnapshot` onto an existing `snapshot/<name>`; `archiveScenario` when its archive name was taken by a different raw object meanwhile (also an annotation at the same peeled head; only raw same-head commits are reused)) | `createScenario`, `createSnapshot`, `archiveScenario`: `{ ref }` |
+| `conflict` | 409 | the resource exists already (a duplicate role mapping or role assignment; `createScenario` onto an existing `scenario/<name>`, `createSnapshot` onto an existing `snapshot/<name>`; `archiveScenario` when its archive name was taken by a different raw object meanwhile (also an annotation at the same peeled head; only raw same-head commits are reused)) ; also a withdraw, decline or merge whose proposal's archive ref holds another commit than its head (nothing written, both commits kept) | `createScenario`, `createSnapshot`, `archiveScenario`: `{ ref }`; `withdrawProposal`, `declineProposal`, `mergeProposal`: `ProposalArchiveConflictDetails { reason: "archive-taken", ref, archived, head }` |
 | `proposal_head_missing` | 404 | the proposal's head commit is not in the repository (a partial restore): review, conflicts, refresh, an anchored comment, an append, an upload staged onto or proposed to the proposal, a merge, `commitEdits` on its ref, a withdraw or decline, `previewEdits` on its ref | |
 | `invalid_resolution` | 422 | a refresh's conflict resolutions are unusable | `InvalidResolutionDetails { reason, path }`, reason in `INVALID_RESOLUTION_REASONS` |
 | `proposal_open` | 409 | `redactProposal` on an open proposal (only merged, declined or withdrawn ones are redacted); `archiveScenario` while open proposals target the scenario | `archiveScenario`: `ScenarioProposalsOpenDetails { ref, proposals }` |

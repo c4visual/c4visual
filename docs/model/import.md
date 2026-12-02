@@ -896,6 +896,11 @@ c4visual import schnittstellen.csv . --content interfaces --json
 - `--apply` writes the files. Each file keeps the line endings it had. Nothing is committed:
   review the change with `git diff`, then commit and push it (or open a proposal by push,
   [Propose by push](expert-tools.md#propose-by-push)).
+- `--apply` writes all files or none. It writes nothing when a file has changed since the
+  preview was planned, when a file it would add exists already, or when a path breaks the app's
+  path rules: a name Windows cannot check out, or one that differs from another only in upper and
+  lower case (Windows and macOS keep only one of the two). The command then exits with 1 or 2
+  and names the file.
 - `--content systems|masterData|interfaces|capabilities|measures|fields|tables` sets what a CSV
   file contains, as the dialog's content choice does (`measures`: the Kennzahlenhandbuch,
   `fields`: the fields, `tables`: the physical columns); by default it comes from the columns.

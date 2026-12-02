@@ -186,14 +186,18 @@ describe("'Meine Vorschläge' rules", () => {
     );
   });
 
-  test("the open Rückfrage is the latest, unless it was deleted", () => {
+  test("the open Rückfrage is the latest live one", () => {
     expect(openChangesRequest(THREAD)?.id).toBe("c2");
     expect(openChangesRequest([])).toBeUndefined();
+    // The latest was deleted: an older live one keeps the review state, as on the server.
     expect(
       openChangesRequest([
         comment("a", { requestsChanges: true }),
         comment("b", { requestsChanges: true, deletedAt: ago(1), body: "" }),
-      ]),
+      ])?.id,
+    ).toBe("a");
+    expect(
+      openChangesRequest([comment("b", { requestsChanges: true, deletedAt: ago(1), body: "" })]),
     ).toBeUndefined();
   });
 

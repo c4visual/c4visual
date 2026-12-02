@@ -120,7 +120,10 @@ export function withdrawnDetail(): ProposalDetail {
 /** The review page of proposal 10 (on `main`, or on the ref of `url`), once its review is there. */
 export async function open(
   user: Session,
-  server: ReturnType<typeof proposalServer> = proposalServer({}),
+  // A test may hold an answer back: its routes then answer with a promise.
+  server: Omit<ReturnType<typeof proposalServer>, "routes"> & {
+    readonly routes: (request: ApiRequest) => Response | Promise<Response | undefined> | undefined;
+  } = proposalServer({}),
   locale: "de" | "en" = "de",
   url = "/r/main/review/proposals/10",
 ) {

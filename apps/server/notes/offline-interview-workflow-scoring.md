@@ -20,8 +20,16 @@ builds that check. `checks.ownership` replays `setMaintainedBy` and the key-user
 on the base model (`replayMaintainedBy` with `baseModel`) and accepts a catalog path whose
 change is the department's own `maintainedBy` or ADR-0041 field change alone; it asks the server's own
 department check (`pathsOutsideDepartments` in `auth/permissions.ts`), never a copy of
-its rule, and `test/interview-ownership.test.ts` pins both to the same cases. The report version
-(`interview-workflow/5`, in `workflow-version.ts` so the CLI
+its rule, and `test/interview-ownership.test.ts` pins both to the same cases. The free-text
+share resolves a declaration without an explicit `id` (and an `addProcess` step without one) by the
+key the planner gave it: `replayDeclaredTargets` (`ai/eval/declared-targets.ts`) starts with the base and the batch's
+generated diagrams, then advances the files in chunks through each declaration. It retains only
+the previous and current models. A refused chunk retries from the original base to preserve
+same-batch file creation semantics. The scorer receives the added key and the planner's
+ordered step IDs (including distinct IDs for repeated names) as `declaredTargets`, so a later rename or removal in the same draft never
+makes it unresolved; only without that key does the scorer match by name in the final model
+(`test/interview-declared-targets.test.ts`). The report version
+(`interview-workflow/6`, in `workflow-version.ts` so the CLI
 and the evaluator need no DB imports) changes with any check semantics. Later review commits do not
 replace the initial AI result. `ProposalService.verifyCompletedInterviewSubmission` exposes
 only the existing historical verifier, without writes or synthetic participant authority.
@@ -31,14 +39,14 @@ totals. It never calls a provider or invents currency/zero unknown usage. The qu
 and the live quality evidence was measured (every automated gate
 passes, padding review passed). The workflow report stays raw
 (`d4: "applied_by_interview_d4"`); `ai/eval/interview-d4.ts` (`applyD4Run`, `applyD4`,
-`interview-d4/9`) applies the approved gates per run and per department, without weights or a
+`interview-d4/10`) applies the approved gates per run and per department, without weights or a
 combined grade: a failed gate fails, a not_run/unavailable/missing gate blocks, and the Freitext
 padding review stays a manual flag (best outcome `awaiting_manual_review`). A gate that a
 `checks.*` field states reads only that field (`bpmn.coverage` from `checks.bpmn`,
 `errors.introduced` from `checks.initialGate`, `merge.findingsParity` with
 `verified_with_aliases:<n>`, `verified_with_remapped_steps:<n>`,
 `verified_with_kpi_findings_left_out:<n>` or those parts comma-joined), and only
-`interview-workflow/5` reports with `interview-score/6` scoring are evaluated. The KPI, report
+`interview-workflow/6` reports with `interview-score/7` scoring are evaluated. The KPI, report
 and field populations (`D4_KPI_CATEGORIES`) have the same `claims.*` and `fidelity.*` gates as
 the others, binding since `interview-d4/8` (the maintainer approved them; before,
 `/7` reported them as `proposed` without deciding anything). Since `interview-d4/9` (the maintainer's decision) the completeness gates (`fidelity.*`, `structure.*.falseNegatives`)

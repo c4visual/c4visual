@@ -249,9 +249,9 @@ export function ColoursPage() {
         onClose={() => setDialog(undefined)}
         onDone={(stored, mode) => {
           setDialog(undefined);
-          // A rename keeps the draft of the profile it renamed; the others open the new one.
-          if (mode === "rename") setSelected(stored.id);
-          else select(stored.id);
+          // A rename keeps the profile's id: the selection and its draft stay as they are. The
+          // others open the new profile (they asked first, while a draft was open).
+          if (mode !== "rename") select(stored.id);
           setStatus(
             t(
               mode === "rename"

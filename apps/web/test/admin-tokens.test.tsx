@@ -1,8 +1,9 @@
 import type { AdminApiToken, UserRole } from "@c4visual/api-contract";
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
 import { formatDate } from "../src/features/account/api-tokens";
 import { type ApiRequest, apiErrorResponse, json, renderApp, session } from "./helpers";
+import { holds } from "./settle";
 
 const URL = "/admin/api-tokens";
 const ROUTE = "/api/v1/admin/api-tokens";
@@ -248,10 +249,8 @@ describe("all API tokens page", () => {
     const { user, server, router } = await openPage();
     await screen.findByRole("table");
     // Ben has one token: its own "Widerrufen" does it.
-    expect(
-      screen.queryByRole("button", { name: "Alle Tokens von Ben Krause widerrufen" }),
-    ).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Alle Tokens von Anna Weber widerrufen" }));
+    expect(screen.queryByRole("button", { name: "Alle Tokens widerrufen: Ben Krause" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Alle Tokens widerrufen: Anna Weber" }));
     const dialog = screen.getByRole("dialog", { name: "Alle Tokens von Anna Weber widerrufen?" });
     expect(
       within(dialog).getByText(
@@ -284,7 +283,7 @@ describe("all API tokens page", () => {
     let answer: Response | undefined = apiErrorResponse(500, "internal_error");
     const { user } = await openPage({ server: tokenServer(tokens(), { revokeAll: () => answer }) });
     await screen.findByRole("table");
-    await user.click(screen.getByRole("button", { name: "Alle Tokens von Anna Weber widerrufen" }));
+    await user.click(screen.getByRole("button", { name: "Alle Tokens widerrufen: Anna Weber" }));
     const dialog = screen.getByRole("dialog");
     await user.click(within(dialog).getByRole("button", { name: "Alle widerrufen" }));
     expect(
@@ -303,9 +302,22 @@ describe("all API tokens page", () => {
     const { user, server } = await openPage();
     await screen.findByRole("table");
     await user.click(screen.getByRole("button", { name: "Token „Alt“ von Anna Weber entfernen" }));
-    expect(await within(panel()).findByText("Token „Alt“ von Anna Weber entfernt.")).toBeTruthy();
+    const status = await within(panel()).findByText("Token „Alt“ von Anna Weber entfernt.");
+    // The focused button left with its row: the status line has the focus.
+    expect(document.activeElement).toBe(status);
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(server.requests.some((request) => request.url === `${ROUTE}/${UUID(3)}`)).toBe(true);
+  });
+
+  test("removing an expired token leaves the focus in the filter where it was", async () => {
+    await openPage();
+    await screen.findByRole("table");
+    const filter = screen.getByRole("searchbox");
+    filter.focus();
+    // A click that gives the button no focus (as in Safari): the focus stays in the filter.
+    fireEvent.click(screen.getByRole("button", { name: "Token „Alt“ von Anna Weber entfernen" }));
+    expect(await within(panel()).findByText("Token „Alt“ von Anna Weber entfernt.")).toBeTruthy();
+    await holds(() => document.activeElement === filter);
   });
 
   test("empty, and the load error with a retry", async () => {

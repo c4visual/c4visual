@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { FILE_CHANGES_MAX } from "./changes";
 import { CommitId, IsoDateTime, RefName, RefSlug, refKind } from "./primitives";
 import { ConflictResolution, RefreshConflicts, RefreshVerdict } from "./proposal-refresh";
 
@@ -193,7 +194,7 @@ export const RefreshScenarioRequest = z.strictObject({
   from: ScenarioRefreshSource.optional(),
   expectedHead: CommitId,
   expectedMainHead: CommitId,
-  resolutions: z.array(ConflictResolution).min(1).optional(),
+  resolutions: z.array(ConflictResolution).max(FILE_CHANGES_MAX).min(1).optional(),
 });
 
 export type RefreshScenarioRequest = z.infer<typeof RefreshScenarioRequest>;
