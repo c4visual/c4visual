@@ -39,11 +39,11 @@ test("an id-less declaration renamed or removed later in the draft stays resolve
   if (!applied.ok) throw new Error(`refused at ${applied.index}: ${applied.failure.reason}`);
   const actual = applied.result.model;
 
-  // By name in the final model, the renamed role, the removed system, the renamed process and
-  // the renamed step are not found.
+  // The final model alone cannot identify the renamed role, removed system or renamed process.
+  // The explicitly named process still contains the original step ID after its step is renamed.
   const byName = scoreOperationShare(OPERATIONS, actual, department);
   expect(byName.complete).toBe(false);
-  expect(byName.unresolved.map((u) => u.index)).toEqual([0, 2, 5, 8]);
+  expect(byName.unresolved.map((u) => u.index)).toEqual([0, 2, 5]);
 
   const applies: number[] = [];
   const targets = await replayDeclaredTargets({
@@ -63,8 +63,8 @@ test("an id-less declaration renamed or removed later in the draft stays resolve
     [5, { key: "process:bestellen", steps: ["anfrage"] }],
     [8, { key: "process:pruefen", steps: ["sichten"] }],
   ]);
-  // Each prefix is planned once; the empty one is the base's compile.
-  expect(applies).toEqual([1, 2, 3, 4, 5, 6, 8, 9]);
+  // The nine operations through the last declaration are each planned once.
+  expect(applies.reduce((total, count) => total + count, 0)).toBe(9);
 
   const share = scoreOperationShare(OPERATIONS, actual, department, targets);
   expect(share.complete).toBe(true);
@@ -104,4 +104,75 @@ test("a declaration whose prefix the planner refuses falls back to the name", as
     }),
   });
   expect(targets.size).toBe(0);
+});
+
+test("equally named process steps keep their distinct planner IDs with or without replay", async () => {
+  const department = "org:einkauf";
+  const operations: InterviewOperation[] = [
+    {
+      op: "addProcess",
+      department,
+      name: "Prüfen",
+      steps: [{ name: "Review" }, { name: "Review" }],
+    },
+  ];
+  const base = await compile(BASE);
+  const applied = await applyOperations(BASE, operations, { interview: { department } });
+  if (!applied.ok) throw new Error(applied.failure.reason);
+  const targets = await replayDeclaredTargets({
+    base: BASE,
+    baseModel: base.model,
+    operations,
+    department,
+    apply: applyOperations,
+  });
+  const key = "process:pruefen";
+  expect(targets.get(0)).toEqual({ key, steps: ["review", "review_2"] });
+  for (const replay of [undefined, targets]) {
+    const share = scoreOperationShare(operations, applied.result.model, department, replay);
+    expect(share.complete).toBe(true);
+    expect(share.units.map((unit) => unit.target)).toEqual([
+      JSON.stringify(["element", key]),
+      JSON.stringify(["step", key, "review"]),
+      JSON.stringify(["step", key, "review_2"]),
+    ]);
+  }
+});
+
+test("replay retries the whole prefix when a chunk replaces a file created by this batch", async () => {
+  const department = "org:einkauf";
+  const path = "departments/einkauf/notes.c4v";
+  const operations: InterviewOperation[] = [
+    {
+      op: "writeDepartmentText",
+      path,
+      mode: "create",
+      text: 'department einkauf { role temp "Temp" }',
+    },
+    { op: "addRole", department, name: "First" },
+    {
+      op: "writeDepartmentText",
+      path,
+      mode: "create",
+      text: 'department einkauf { role final "Final" }',
+    },
+    { op: "addRole", department, name: "Second" },
+  ];
+  const base = await compile(BASE);
+  const planned: number[] = [];
+  const targets = await replayDeclaredTargets({
+    base: BASE,
+    baseModel: base.model,
+    operations,
+    department,
+    apply: (files, chunk, options) => {
+      planned.push(chunk.length);
+      return applyOperations(files, chunk, options);
+    },
+  });
+  expect(planned).toEqual([1, 1, 1, 3, 1]);
+  expect([...targets]).toEqual([
+    [1, { key: "role:einkauf.first" }],
+    [3, { key: "role:einkauf.second" }],
+  ]);
 });

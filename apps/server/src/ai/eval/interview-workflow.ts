@@ -408,8 +408,7 @@ export class InterviewWorkflowEvaluator {
           )
           .map((e) => (e.kind === "process" ? (e.bpmnFile ?? "") : "")),
       );
-      // The keys of the id-less declarations, read where the batch planned them: the batch's
-      // prefixes on the base with its generated diagrams (no planner writes a `.bpmn` file).
+      // Replay declarations on the base with the generated diagrams; the planner does not write BPMN.
       const generatedBpmn = paths.flatMap((path) => {
         const content = path.endsWith(".bpmn") ? actualFiles.get(path) : undefined;
         return content === undefined ? [] : [{ path, content }];

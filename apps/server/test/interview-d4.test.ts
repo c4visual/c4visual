@@ -148,7 +148,7 @@ const gateOf = (gates: readonly { id: string }[], id: string) => {
   return found;
 };
 
-describe("applyD4 (interview-d4/9)", () => {
+describe("applyD4 (interview-d4/10)", () => {
   test("the scripted partial result (roles recall 0.5) fails the gates although every run was measured", () => {
     const d4 = applyD4({
       runs: three(() => workflow(golden, partial)),

@@ -120,7 +120,8 @@ export async function replayDeclaredTargets(
   const lengths = [
     ...new Set(wanted.flatMap(({ index }) => [index, index + 1]).filter((length) => length > 0)),
   ].sort((a, b) => a - b);
-  const models = new Map<number, CompanyModel>([[0, input.baseModel]]);
+  const endingAt = new Map(wanted.map(({ declaration, index }) => [index + 1, declaration]));
+  const targets = new Map<number, DeclaredTarget>();
   const start = new Map(input.base);
   for (const { path, content } of input.extraChanges?.upsert ?? []) start.set(path, content);
   for (const path of input.extraChanges?.delete ?? []) start.delete(path);
@@ -133,34 +134,41 @@ export async function replayDeclaredTargets(
     });
     return applied.ok ? { files: overlay(files, applied), applied } : undefined;
   };
-  let files: FileSet = start,
-    done = 0;
+  let files: FileSet = start;
+  let previous = input.baseModel;
+  let done = 0;
   for (const length of lengths) {
-    const next = (await plan(files, done, length)) ?? (await plan(start, 0, length));
+    let next = await plan(files, done, length);
+    if (next === undefined && done > 0) next = await plan(start, 0, length);
     if (next === undefined) break;
-    files = next.files;
-    done = length;
-    models.set(length, next.applied.result.model);
-  }
-  const targets = new Map<number, DeclaredTarget>();
-  for (const { declaration, index } of wanted) {
-    const before = models.get(index);
-    const after = models.get(index + 1);
-    if (before === undefined || after === undefined) continue;
-    const known = declaredKeys(before, declaration, input.department);
-    const added = [...declaredKeys(after, declaration, input.department)].filter(
-      (key) => !known.has(key),
-    );
-    const key = added.length === 1 ? added[0] : undefined;
-    if (key === undefined) continue;
-    if (declaration.op !== "addProcess" || declaration.steps === undefined) {
-      targets.set(index, { key });
-      continue;
+    const current = next.applied.result.model;
+    const declaration = endingAt.get(length);
+    if (declaration !== undefined) {
+      const known = declaredKeys(previous, declaration, input.department);
+      const added = [...declaredKeys(current, declaration, input.department)].filter(
+        (key) => !known.has(key),
+      );
+      const key = added.length === 1 ? added[0] : undefined;
+      if (key !== undefined) {
+        const process = current.elements[key];
+        if (
+          declaration.op === "addProcess" &&
+          declaration.steps !== undefined &&
+          process?.kind === "process"
+        ) {
+          const present = new Set(process.steps.map((step) => step.id));
+          const steps = plannedStepIds(declaration.steps).map((id) =>
+            present.has(id) ? id : undefined,
+          );
+          targets.set(length - 1, { key, steps });
+        } else {
+          targets.set(length - 1, { key });
+        }
+      }
     }
-    const process = after.elements[key as keyof typeof after.elements];
-    const present = new Set(process?.kind === "process" ? process.steps.map((s) => s.id) : []);
-    const steps = plannedStepIds(declaration.steps).map((id) => (present.has(id) ? id : undefined));
-    targets.set(index, { key, steps });
+    files = next.files;
+    previous = current;
+    done = length;
   }
   return targets;
 }

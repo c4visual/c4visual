@@ -27,6 +27,7 @@ import {
 import { type DeclaredTargets, scoreOperationShare } from "./score-operations.ts";
 
 /**
+ * /7: free-text share distinguishes equally named steps by planner ID.
  * /6: the department's KPIs (`measures`) and reports (`reports`) with their business
  * statements, and the fields of the data the key-user field exception (ADR-0041) opens to the
  * department (`fields`), are three further populations (`KPI_SCORE_CATEGORIES`); `measures` and
@@ -39,7 +40,7 @@ import { type DeclaredTargets, scoreOperationShare } from "./score-operations.ts
  * by field name, with aliased keys, and the differing fields of same-identity pairs).
  * /2: `integration.d4` is `applied_by_interview_d4` (/1 reports carry `"pending"`).
  */
-export const INTERVIEW_SCORE_VERSION = "interview-score/6" as const;
+export const INTERVIEW_SCORE_VERSION = "interview-score/7" as const;
 export const SCORE_CATEGORIES = [
   "roles",
   "usages",
