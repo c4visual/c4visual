@@ -2585,7 +2585,8 @@ export class ProposalService {
    */
   async decline(input: DeclineProposalInput): Promise<ProposalSummary> {
     const reason = input.reason.trim();
-    if (reason === "" || reason.length > 4000)
+    // No NUL: `close_reason` is PostgreSQL text, written only after the branch is archived.
+    if (reason === "" || reason.length > 4000 || reason.includes("\u0000"))
       throw new ApiProblem("bad_request", "Invalid reason");
     return this.lock.run(String(input.number), async () => {
       const record = await this.requireOpen(input.number);
