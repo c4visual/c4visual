@@ -384,6 +384,10 @@ pnpm --filter @c4visual/<pkg> <script>   # run a script in one package
   `~3.18.5`, Langium's protocol: `vscode-languageserver` 10.1.2 pins 3.18.4, which brings a second
   `vscode-jsonrpc`, and Langium's `ResponseError`s then reach clients as results (`packages/dsl/test/lsp-request-errors.test.ts` fails when the copies split again). Drop the
   override once Langium's `vscode-languageserver` and `vscode-languageserver-protocol` agree.
+- `pnpm-workspace.yaml` overrides `vitepress>vite` to `^6.4.4`: VitePress 1.6.4 asks for vite ^5.4
+  (with esbuild 0.21), whose development server has nine Dependabot alerts fixed only in vite 6.4.4;
+  vite 6 builds the same site and modules and runs `pnpm --filter c4visual-docs dev`. Drop the
+  override once VitePress depends on vite ≥ 6.4.4.
 - `apps/docs` builds with VitePress 1 (MIT), a dev dependency: its tree is MIT, ISC, BSD and
   Apache-2.0 plus the CC0-1.0 icon set `@iconify-json/simple-icons` (2026-12-01, all on the
   allowlist). The browser bundle the image ships as the help (Vue, VitePress's client,

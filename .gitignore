@@ -63,5 +63,5 @@ compose.backup.yaml
 .claude/*.local.*
 
 # The docs site's caches (apps/docs, VitePress)
-.vitepress/cache/
-.vitepress/.temp/
+apps/docs/.vitepress/cache/
+apps/docs/.vitepress/.temp/

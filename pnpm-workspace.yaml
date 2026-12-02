@@ -11,5 +11,6 @@ overrides:
   '@ibm/telemetry-js': '-'
   vscode-languageclient>minimatch: ^11.0.8
   vscode-languageserver>vscode-languageserver-protocol: ~3.18.5
+  vitepress>vite: ^6.4.4
 patchedDependencies:
   vscode-languageclient@11.0.0: patches/vscode-languageclient@11.0.0.patch
