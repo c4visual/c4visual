@@ -10,14 +10,18 @@ the design's 216–360 px; the list under it keeps its height.
 
 - **Following** (`PreviewSession`, no `vscode`, tested on fakes): `DECLARATION_DELAY_MS` (50, the
   web editor's) after a selection change or a newly active `.c4v` editor, the extension asks the
-  language server of the document's checkout (`clientFor`: the innermost root) `c4v/declarationAt`
+  language server of the document's checkout (`clientFor`: the innermost root, `clientAt`, compared
+  as the URI converters compare with `checkoutPath`, so a path in another case on Windows and
+  macOS reaches the server that serves the document) `c4v/declarationAt`
   (`DECLARATION_AT_REQUEST`, the dsl's, spelled out; `declarationKey` drops anything that is no
   declaration: a cancelled request's error object can arrive as a result fixes the
   server, the guard stays). Only the newest answer counts. A declaration becomes the followed key;
   outside every declaration or checkout the last one stays. "Anheften" (`togglePin`) pins the
   shown declaration; pressed again, the preview follows the cursor's last declaration. After a
   restart (`forget`) the stopped server's view stays on screen untied from it: "Anheften" pins
-  nothing until the new server shows a view.
+  nothing until the new server shows a view. A view still on its way counts only while its
+  declaration is still the followed or pinned one: one that arrives after a pin or after its
+  server stopped is dropped.
 - **The view** (`c4v/view`, `VIEW_REQUEST`, `{ key, collapsed? }` → `PreviewGraph { version, target,
   focusName?, graph, facts }` or `null`): the server answers from its newest compile (`PreviewViews` in
   `preview-views.ts`): `previewTarget(model, key, { audience: "expert", ref: "checkout" })` of
