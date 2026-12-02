@@ -60,7 +60,8 @@ afterAll(async () => {
   if (!adminUrl) return;
   await app?.close();
   await connection?.close();
-  if (repoPath) await rm(repoPath, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  if (repoPath)
+    await rm(repoPath, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   await dropOwnedPostgresDatabase(adminUrl, name);
 });
 

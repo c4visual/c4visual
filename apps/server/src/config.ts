@@ -387,12 +387,7 @@ function isOriginUrl(value: string): boolean {
   } catch {
     return true; // reported by `httpUrl`
   }
-  return (
-    url.pathname === "/" &&
-    !/[?#]/.test(value) &&
-    url.username === "" &&
-    url.password === ""
-  );
+  return url.pathname === "/" && !/[?#]/.test(value) && url.username === "" && url.password === "";
 }
 
 /**

@@ -2,14 +2,9 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 import packageJson from "../../../package.json" with { type: "json" };
 import { hashPassword } from "../src/auth/password.ts";
-import {
-  ConfigError,
-  configErrorReport,
-  loadConfig,
-  UPLOAD_MAX_MB_LIMIT,
-} from "../src/config.ts";
-import { BODY_OVERHEAD } from "../src/routes/descriptors.ts";
+import { ConfigError, configErrorReport, loadConfig, UPLOAD_MAX_MB_LIMIT } from "../src/config.ts";
 import { defaultCompileWorkers } from "../src/model/compile-pool.ts";
+import { BODY_OVERHEAD } from "../src/routes/descriptors.ts";
 import { FAST_SCRYPT } from "./helpers.ts";
 
 const REQUIRED = {
