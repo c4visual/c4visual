@@ -174,9 +174,9 @@ const TEST_AFFECTED =
 const TEST_READS =
   "pnpm turbo run test $FILTER --concurrency=2 --filter=!@c4visual/server -- --maxWorkers=4";
 const TEST_SCRIPTS = "pnpm exec vitest run --dir scripts --maxWorkers=4";
-const TEST_SERVER = "pnpm turbo run test --filter=@c4visual/server -- --maxWorkers=8";
+const TEST_SERVER = "pnpm turbo run test --filter=@c4visual/server -- --maxWorkers=4";
 const TEST_SERVER_AFFECTED =
-  "pnpm turbo run test --affected --filter=@c4visual/server -- --maxWorkers=8";
+  "pnpm turbo run test --affected --filter=@c4visual/server -- --maxWorkers=4";
 
 test("main runs what `pnpm typecheck` and `pnpm test` run, also when the scope is missing", () => {
   const verify = job("verify");
