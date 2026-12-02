@@ -3,7 +3,8 @@
 // instead of staying empty with an unhandled rejection. The page's message is editor.test.tsx's.
 import { render, waitFor } from "@testing-library/react";
 import { describe, expect, test, vi } from "vitest";
-import type { CodeEditorProps } from "../src/features/editor/monaco/code-editor";
+import { CodeEditor, type CodeEditorProps } from "../src/features/editor/monaco/code-editor";
+import { ThemeProvider } from "../src/theme/theme-provider";
 
 const chunks = vi.hoisted(() => ({ failing: true, imported: 0 }));
 
@@ -32,7 +33,6 @@ describe("Monaco that cannot be loaded", () => {
   });
 
   test("the editor surface reports it, without an unhandled rejection", async () => {
-    const { CodeEditor } = await import("../src/features/editor/monaco/code-editor");
     const onUnavailable = vi.fn();
     const onReady = vi.fn();
     const props: CodeEditorProps = {
@@ -52,7 +52,6 @@ describe("Monaco that cannot be loaded", () => {
       onCreateFile: () => undefined,
       onDeclaration: () => undefined,
     };
-    const { ThemeProvider } = await import("../src/theme/theme-provider");
     const view = render(
       <ThemeProvider>
         <CodeEditor {...props} />

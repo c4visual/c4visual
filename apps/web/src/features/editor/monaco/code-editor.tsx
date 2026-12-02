@@ -265,7 +265,13 @@ export function CodeEditor(props: CodeEditorProps) {
   useEffect(() => {
     if (session === undefined) return;
     const features = bindLanguageFeatures(session.monaco, () => session.session.editors(), {
-      onOpen: (path, position) => latest.current.onOpenFile(path, position),
+      // Monaco goes on in the editor it opened from at once (F8 into another file looks for the
+      // marker at its cursor), so the file shows at the place now; the page's tab and URL follow
+      // and reveal the same place again.
+      onOpen: (path, position) => {
+        session.session.open(path, { line: position.line, column: position.column });
+        latest.current.onOpenFile(path, position);
+      },
       onRenamed: (renamedKeys) => latest.current.onRenamed(renamedKeys),
       onCreateFile: (path, text) => latest.current.onCreateFile(path, text),
       kindLabel: (keyword) => kindLabel.current(keyword),

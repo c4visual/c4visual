@@ -673,8 +673,12 @@ port that ends disposes its client; the next one opens every `.c4v` model again.
 
 - **Definition and references:** Monaco's `LocationLink`s (origin = the segment under the
   cursor). A target in another file goes through `registerEditorOpener` to `onOpenFile(path,
-  position)`: the page opens the tab and navigates to `?file=&line=&column=`. The shown file is
-  Monaco's own (the opener returns `false`).
+  position)`: the page opens the tab and navigates to `?file=&line=&column=`. Before that the
+  surface shows the file at the place itself (`EditorSession.open`), because Monaco goes on in the
+  editor it opened from at once: F8 and Umschalt+F8 into another file look for the marker at that
+  editor's cursor, so a file shown only after the page's render took the marker before or after
+  the right one (or wrapped on to another file). The shown file is Monaco's own (the opener
+  returns `false`).
 - **Document highlights and the outline**: `registerDocumentHighlightProvider` asks the
   server's `textDocument/documentHighlight` (`C4visualReferences`: per dot-path segment, so `erp`
   in `erp.vertrieb` marks the system's uses and the last segment the whole path's), so Monaco's
