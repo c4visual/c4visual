@@ -1,4 +1,11 @@
-import { deriveView, EDGE_KINDS, layoutView, propertyFacetParts } from "@c4visual/views";
+import {
+  deriveView,
+  EDGE_KINDS,
+  layoutView,
+  propertyFacetParts,
+  type ViewEdge,
+  type ViewGraph,
+} from "@c4visual/views";
 import {
   EXPORT_THEMES,
   type ExportMetadata,
@@ -469,11 +476,13 @@ test("an edge label too long for two lines keeps its spaces on the second line",
   const edge = graph.edges.find((e) => e.elements.includes("interface:mes_erp"));
   if (edge === undefined) throw new Error("Missing edge");
   // Shown on the line, as the canvas shows a selected edge's label.
-  const shown = {
+  const shown: ViewGraph = {
     ...graph,
-    edges: graph.edges.map((e) =>
-      e.id === edge.id ? { ...e, label: { text: name }, labelOnDemand: false } : e,
-    ),
+    edges: graph.edges.map((e): ViewEdge => {
+      if (e.id !== edge.id) return e;
+      const { labelOnDemand: _onDemand, ...rest } = e;
+      return { ...rest, label: { text: name } };
+    }),
   };
   const svg = renderViewSvg(shown, { metadata, labelText }).svg;
   const segment = svg.split(`data-edge="${edge.id}"`)[1]?.split("</g>")[0] ?? "";
