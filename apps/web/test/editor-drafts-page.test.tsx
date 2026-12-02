@@ -565,6 +565,35 @@ describe("a stale draft", () => {
     expect(await adapter.list(USER, "main")).toHaveLength(1);
   });
 
+  test("a stale draft and a newer head that change the same file can be reconciled in the comparison editor", async () => {
+    const mine = 'system erp "ERP Suite"\n';
+    const merged = FILES.get(SYSTEMS)?.replace('"ERP"', '"ERP Suite"');
+    if (merged === undefined) throw new Error("Missing systems fixture");
+    const { adapter, fetchMock, user } = await openEditor({
+      stored: [
+        staleDraft({
+          changes: { upsert: [[SYSTEMS, mine]], delete: [], moves: [], renamedKeys: [] },
+        }),
+      ],
+      settled: false,
+    });
+    const dialog = await rebaseShown();
+    expect(within(dialog).getByRole("group", { name: `Fassung für ${SYSTEMS}` })).toBeTruthy();
+    await clickWhenReady(user, within(dialog).getByRole("button", { name: "Aktualisieren" }));
+    await dialogClosed();
+
+    expect(editorProps().path).toBe(SYSTEMS);
+    expect(editorProps().files.get(SYSTEMS)).toBe(mine);
+    expect(editorProps().compare?.text).toBe(FILES.get(SYSTEMS));
+    edit(SYSTEMS, merged);
+    pageHide();
+    expect(await draftWhere(adapter, (kept) => kept.base === COMMIT)).toMatchObject({
+      base: COMMIT,
+      changes: { upsert: [[SYSTEMS, merged]], delete: [], moves: [], renamedKeys: [] },
+    });
+    expect(apiCalls(fetchMock)).not.toContain("POST /api/v1/refs/main/commits");
+  });
+
   test("“Abbrechen” keeps working on its own commit: the draft stays there, “Speichern” asks again", async () => {
     const { adapter, user } = await openEditor({
       stored: [staleDraft()],
