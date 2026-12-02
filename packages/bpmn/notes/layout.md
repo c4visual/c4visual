@@ -7,7 +7,7 @@ src/
   parse.ts           parseBpmn, parseBpmnFiles, bpmnFilePaths, DOCTYPE guard
   order.ts           stepOrder
   flow.ts            flowGraph (successors, pools, unreached; ADR-0030)
-  link-events.ts     linkEdges: throwing → catching link events of one name and process level
+  link-events.ts     connectLinks: throwing → catching link events of one name and process level
   coverage.ts        processCoverage
   rules/             rule.ts (BpmnLinkRule), pr-001.ts, pr-002.ts, pr-004.ts, pr-007.ts
   unknown-link-ids.ts unknownLinkIds (step and lane ids missing from a file; used by PR-002)
