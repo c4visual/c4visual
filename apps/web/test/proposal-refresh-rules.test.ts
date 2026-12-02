@@ -16,6 +16,8 @@ import {
   initialStates,
   introducedErrorsOf,
   isCompileErrors,
+  isEditedConflict,
+  isEditedMergedFile,
   isValidUnicode,
   type MergedFileStates,
   mergedFileEdits,
@@ -598,13 +600,13 @@ describe("new heads under the conflict dialog's work", () => {
     const initial = initialStates(fresh);
     const carried = carryOverWork(work, fresh, initial);
     expect(carried.states).toEqual({
-      [text.path]: { choice: "edit", text: "mine\n" },
+      [text.path]: { choice: "edit", text: "mine\n", edited: true },
       [taken.path]: { choice: "proposal", text: "new taken\n" },
       [diagram.path]: initial[diagram.path],
     });
     // The untouched file's old start text is never sent: only the edited one carries over.
     expect(carried.mergedFiles).toEqual({
-      [other.path]: { choice: "edit", merged: "", target: null, text: "gone\n" },
+      [other.path]: { choice: "edit", merged: "", target: null, text: "gone\n", edited: true },
     });
     expect(carried.initial).toBe(initial);
   });
@@ -627,12 +629,51 @@ describe("new heads under the conflict dialog's work", () => {
     };
     const fresh = [conflict({ path: VERTRIEB })];
     const carried = carryOverWork(work, fresh, initialStates(fresh));
-    expect(carried.states).toEqual({ [VERTRIEB]: { choice: "edit", text: "fixed\n" } });
-    expect(carried.mergedFiles).toEqual({ [EINKAUF]: { ...edited, text: "einkauf\n" } });
+    expect(carried.states).toEqual({
+      [VERTRIEB]: { choice: "edit", text: "fixed\n", edited: true },
+    });
+    expect(carried.mergedFiles).toEqual({
+      [EINKAUF]: { ...edited, text: "einkauf\n", edited: true },
+    });
     // A new conflict without an edit (a diagram) starts at its own choice.
     const diagram = [conflict({ path: VERTRIEB, wholeFile: true, marked: null })];
     const sides = carryOverWork(work, diagram, initialStates(diagram));
     expect(sides.states).toEqual(initialStates(diagram));
     expect(Object.keys(sides.mergedFiles)).toEqual([EINKAUF]);
+  });
+
+  test("an emptied file is an edit: it carries over and stays work across a second carry-over", () => {
+    const VERTRIEB = "departments/vertrieb/vertrieb.c4v";
+    const text = conflict();
+    const first = initialStates([text]);
+    // The interfaces emptied on purpose; on the new heads they no longer conflict.
+    const emptied = carryOverWork(
+      {
+        initial: first,
+        states: { [text.path]: { choice: "edit", text: "", edited: true } },
+        mergedFiles: {},
+      },
+      [],
+      {},
+    );
+    const carried = emptied.mergedFiles[text.path];
+    expect(carried).toEqual({ choice: "edit", merged: "", target: null, text: "", edited: true });
+    expect(carried !== undefined && isEditedMergedFile(carried)).toBe(true);
+    // A second change of heads keeps it again.
+    const again = carryOverWork(emptied, [], {});
+    expect(again.mergedFiles[text.path]).toEqual(carried);
+    // Still in conflict: an empty text whose start was empty too is an edit by its mark.
+    const blank = conflict({ path: VERTRIEB, marked: null, proposal: "", target: "x\n" });
+    const start = initialStates([blank]);
+    const state = { choice: "edit" as const, text: "", edited: true };
+    expect(start[VERTRIEB]?.text).toBe("");
+    expect(isEditedConflict(state, start[VERTRIEB])).toBe(true);
+    expect(isEditedConflict({ choice: "edit", text: "" }, start[VERTRIEB])).toBe(false);
+    const kept = carryOverWork(
+      { initial: start, states: { [VERTRIEB]: state }, mergedFiles: {} },
+      [blank],
+      start,
+    );
+    expect(kept.states[VERTRIEB]).toEqual(state);
   });
 });

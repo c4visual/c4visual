@@ -99,7 +99,9 @@ ProposalKeyUser designs, docs/design/README.md "Prüfung". Texts: `proposals.ref
   `ResolveFlow`. The note `data-heads-moved` (`proposals.refresh.dialog.moved.*`) says the state
   changed; meanwhile nothing is checked or sent (`outdated`). "Meine Entscheidungen behalten"
   carries the work to the new heads (`carryOverWork`, against `RefreshWork.initial`: only what
-  the user changed, never an old head's text left as it was; a path still in conflict keeps a
+  the user changed, never an old head's text left as it was; an edit is marked `edited` on the
+  state, so an emptied file stays work (the discard question, the next carry-over) whatever its
+  text (`isEditedConflict`, `isEditedMergedFile`); a path still in conflict keeps a
   changed choice the new conflict offers and a changed text, an edited text of a path no longer
   in conflict becomes an edit of the merge result, an edited merged file stays one or, where it
   now conflicts, becomes that conflict's edit; one resolution per path, which `ResolveFlow` also

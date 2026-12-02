@@ -30,6 +30,8 @@ import {
   headsMoved,
   initialStates,
   isCompileErrors,
+  isEditedConflict,
+  isEditedMergedFile,
   isValidUnicode,
   type MergedFileChoice,
   type MergedFileState,
@@ -483,11 +485,12 @@ function ResolveFlow(
     setOffered(editable.map((file) => file.path));
   }, [previewed]);
   // Whether closing would drop work: a choice or a text that differs from how the dialog opened.
+  // An edit counts whatever its text, an emptied file included (`edited`).
   const changed =
     Object.entries(states).some(
       ([path, state]) =>
-        state.choice !== initial[path]?.choice || state.text !== initial[path]?.text,
-    ) || Object.values(mergedFiles).some((file) => file.text !== file.merged);
+        state.choice !== initial[path]?.choice || isEditedConflict(state, initial[path]),
+    ) || Object.values(mergedFiles).some(isEditedMergedFile);
   const onChanged = useRef(props.onChanged);
   onChanged.current = props.onChanged;
   useEffect(() => {
@@ -590,7 +593,7 @@ function ResolveFlow(
                 target={target}
                 state={states[conflict.path]}
                 onChoose={(choice) => update(conflict.path, { choice })}
-                onEdit={(text) => update(conflict.path, { text })}
+                onEdit={(text) => update(conflict.path, { text, edited: true })}
               />
             ))}
             {shownFiles.map((path) => {
@@ -605,7 +608,7 @@ function ResolveFlow(
                   target={target}
                   state={state}
                   onChoose={(choice) => updateMerged(path, { choice })}
-                  onEdit={(text) => updateMerged(path, { text })}
+                  onEdit={(text) => updateMerged(path, { text, edited: true })}
                 />
               );
             })}

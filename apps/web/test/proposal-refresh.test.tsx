@@ -985,6 +985,66 @@ describe("the conflict dialog (Experts)", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
+  test("an emptied file stays work across head changes: closing asks, a second change keeps it", async () => {
+    compare.mode = "unavailable";
+    const systems: ProposalConflict = { ...textConflict(), path: SYSTEMS };
+    const server = refreshServer({ review: conflicted(), conflicts: [textConflict(), systems] });
+    let head = HEAD;
+    const routes = (request: ApiRequest) => {
+      const path = new URL(request.url, "http://localhost").pathname;
+      // After each colleague's commit the systems file merges cleanly: only the interfaces conflict.
+      if (head !== HEAD && request.method === "GET" && path === "/api/v1/proposals/10/conflicts") {
+        return json(200, { ...conflictsOf([textConflict()]), head });
+      }
+      return server.routes(request);
+    };
+    const { user, queryClient } = await open(EXPERT, { ...server, routes });
+    const dialog = await openDialog(user);
+    const textOf = async (path: string) =>
+      (await within(dialog).findByRole("textbox", {
+        name: `Zusammengeführte Fassung von ${path}`,
+      })) as HTMLTextAreaElement;
+    // The systems file emptied on purpose; the interfaces stay untouched.
+    fireEvent.change(await textOf(SYSTEMS), { target: { value: "" } });
+
+    const moveTo = async (next: string) => {
+      head = next;
+      await queryClient.refetchQueries({ queryKey: ["proposals", 10, "conflicts"] });
+      const notice = await movedNotice(dialog);
+      await user.click(
+        within(notice).getByRole("button", { name: "Meine Entscheidungen behalten" }),
+      );
+      await waitFor(() => expect(dialog.querySelector("[data-heads-moved]")).toBeNull());
+    };
+    await moveTo(MOVED_HEAD);
+    expect(dialog.querySelector(`[data-merged-file="${SYSTEMS}"]`)).not.toBeNull();
+    expect((await textOf(SYSTEMS)).value).toBe("");
+
+    // Still work: "Abbrechen" asks; "Weiter bearbeiten" stays.
+    await user.click(within(dialog).getByRole("button", { name: "Abbrechen" }));
+    const ask = await screen.findByRole("dialog", { name: "Entscheidungen verwerfen?" });
+    await user.click(within(ask).getByRole("button", { name: "Weiter bearbeiten" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Entscheidungen verwerfen?" })).toBeNull(),
+    );
+
+    // A second change of heads asks again and keeps the emptied file.
+    await moveTo("89abcdef0123456789abcdef0123456789abcdef");
+    expect((await textOf(SYSTEMS)).value).toBe("");
+    fireEvent.change(await textOf(INTERFACES), { target: { value: RESOLVED } });
+    await waitFor(() => expect(updateButton(dialog).disabled).toBe(false));
+    await user.click(updateButton(dialog));
+    await waitFor(() => expect(server.refreshes).toHaveLength(1));
+    expect(server.refreshes[0]).toEqual({
+      expectedHead: "89abcdef0123456789abcdef0123456789abcdef",
+      expectedTargetHead: TARGET_HEAD,
+      resolutions: [
+        { path: INTERFACES, content: RESOLVED },
+        { path: SYSTEMS, content: "" },
+      ],
+    });
+  });
+
   test("Escape without a changed choice closes at once; inside Monaco it stays", async () => {
     compare.mode = "monaco";
     const { user } = await open(EXPERT, refreshServer({ review: conflicted() }));
