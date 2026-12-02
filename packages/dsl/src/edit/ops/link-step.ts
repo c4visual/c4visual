@@ -18,11 +18,13 @@ import {
   removeNodes,
   removeValue,
   replaceListItems,
+  replaceNodes,
   replaceValue,
   valueTexts,
 } from "../primitives.js";
 import type { ReferenceType } from "../reference-text.js";
 import { blockSnippet, type SnippetLine } from "../snippet.js";
+import { sourceTextOf } from "../source-text.js";
 import { createWorkspaceEdit, type TextEdit } from "../text-edit.js";
 import type { PlanHints } from "./index.js";
 import { bpmnIdText, hasBpmn, processToEdit } from "./process.js";
@@ -70,8 +72,7 @@ export function planLinkStep(
   const edits = [
     ...nameEdits(step, operation.name),
     ...change.edits,
-    ...removeNodes([...change.removed]),
-    ...insertEdits(step, change),
+    ...statementEdits(step, change),
   ];
   return createWorkspaceEdit({ files: [{ file, edits }] });
 }
@@ -285,32 +286,48 @@ function nameEdits(step: ast.Step, name: string | null | undefined): TextEdit[] 
 }
 
 /**
- * The new statements of an existing step: a brace-less step gets a block with all of them;
- * otherwise each goes after the last staying statement that comes before it in the order, else
- * before the first staying one, else after the last removed one (the block's place), else into
- * the empty block.
+ * The removed and new statements of an existing step: a brace-less step gets a block with all
+ * new ones; otherwise each goes after the last staying statement that comes before it in the
+ * order, else before the first staying one. When no statement stays, the new ones take the place
+ * of the last removed one (`replaceNodes`, so no insertion lands inside a removal, as next to a
+ * `}` on the same line), else they go into the empty block.
  */
-function insertEdits(step: ast.Step, change: StatementChange): TextEdit[] {
+function statementEdits(step: ast.Step, change: StatementChange): TextEdit[] {
+  const removed = step.statements.filter((statement) => change.removed.has(statement));
   const added = [...change.added].sort((a, b) => a.rank - b.rank);
-  if (added.length === 0) return [];
+  if (added.length === 0) return removeNodes(removed);
   if (bracesOf(step) === undefined) return expandDeclaration(step, lines(added));
   const kept = step.statements.filter((statement) => !change.removed.has(statement));
-  const lastRemoved = step.statements.filter((statement) => change.removed.has(statement)).at(-1);
-  if (kept.length === 0 && lastRemoved === undefined) {
+  if (kept.length === 0) {
+    if (removed.length > 0) {
+      // A one-line block stays on its line (`{ manual }` → `{ system erp reads b }`).
+      const texts = added.map(({ text }) => text);
+      return replaceNodes(
+        removed,
+        isOneLineBlock(step) ? [texts.join(" ")] : texts,
+        removed.at(-1),
+      );
+    }
     const [only] = added;
     return insertStatement(step, added.length === 1 && only ? only.text : lines(added), "start");
   }
-  return added.flatMap(({ rank, text }) => {
-    const after = kept.filter((statement) => rankOf(statement) <= rank).at(-1);
-    const before = kept.find((statement) => rankOf(statement) > rank);
-    const anchor: InsertAnchor =
-      after !== undefined
-        ? { after }
-        : before !== undefined
-          ? { before }
-          : { after: lastRemoved as AstNode };
-    return insertStatement(step, text, anchor);
-  });
+  return [
+    ...removeNodes(removed),
+    ...added.flatMap(({ rank, text }) => {
+      const after = kept.filter((statement) => rankOf(statement) <= rank).at(-1);
+      const before = kept.find((statement) => rankOf(statement) > rank);
+      const anchor: InsertAnchor = after !== undefined ? { after } : { before: before as AstNode };
+      return insertStatement(step, text, anchor);
+    }),
+  ];
+}
+
+/** `true` for a block whose braces share a line (`step Task_D { manual }`). */
+function isOneLineBlock(node: AstNode): boolean {
+  const braces = bracesOf(node);
+  if (braces === undefined) return false;
+  const source = sourceTextOf(node);
+  return source.lineAt(braces.open.offset) === source.lineAt(braces.close.offset);
 }
 
 function lines(added: readonly { readonly text: string }[]): SnippetLine[] {

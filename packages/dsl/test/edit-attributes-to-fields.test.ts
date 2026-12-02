@@ -118,6 +118,25 @@ describe("attributesToFields", () => {
     );
   });
 
+  test("opening a one-line block keeps the comments between its braces", async () => {
+    const files = {
+      [DATA]:
+        'masterData kunde "Kunde" { /* a */ leading erp /* b */ attributes "Branche", "Größe" /* c */ }\n',
+      "catalog/systems.c4v": 'system erp "ERP" {}\n',
+    };
+    const result = await roundTrip(files, planned(convert("data:kunde")));
+    expect(result.files[DATA]).toBe(
+      [
+        'masterData kunde "Kunde" {',
+        "  /* a */ leading erp /* b */",
+        '  field branche "Branche"',
+        '  field groesse "Größe" /* c */',
+        "}",
+        "",
+      ].join("\n"),
+    );
+  });
+
   test("refuses transaction data and an object with groups", () => {
     expect(planOperation(before, convert("data:rechnung"))).toEqual({
       reason: "wrong_kind",

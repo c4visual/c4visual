@@ -49,6 +49,8 @@ byte-identical.
     on separate lines. Only the gaps between existing child spans change (comment text stays),
     with the file's indentation/line break and unchanged anchors. Existing multi-line blocks and
     ordinary statement insertion keep their layout; insertion ordering stays separate.
+    `separator` (default one space) is the text between a one-line snippet and its neighbour on
+    a shared line: a one-line column's two spaces (`setColumnField`).
     For `addLocalSystem.usedBy`, opening a compact block without department statements combines
     a new department usage with the local declaration insertion. New usage lines in a bare role
     move one indentation unit with that role; existing child text remains untouched.
@@ -89,7 +91,21 @@ byte-identical.
     the rules of `removeNode` applied to the whole run. Planners that remove more than one node
     (repeated `description`s and `count`s, `linkStep`'s cleared statements, every step or lane
     with an id, every copy of a duplicated declaration in `removeDeclaration`) use it; never
-    `flatMap` `removeNode` over several nodes.
+    `flatMap` `removeNode` over several nodes. `oneLineBlock: "compact"` (a one-line column's
+    statements): the separators between the children that stay stay as written (a removed child
+    takes the spaces after it, a run up to `}` the spaces before it), and a block left without
+    children loses its braces with the spaces before `{` (`column a "A" { key }` → `column a
+    "A"`), unless a comment stays in it.
+  - `replaceNodes(nodes, lines, at?)`: several statements of one block become new lines, in
+    place of `at` (default the first): in a one-line block several lines open it
+    (`openOneLineBlock`), else `at` and the nodes only spaces separate from it are replaced as
+    `replaceNode` replaces a node (on its line with its indentation, a trailing comment and the
+    rest of the line stay) and the others go as `removeNodes` removes them, so no insertion lands
+    inside a removal. `attributesToFields`, `lineEdits` (`by`, `where`, `holds`) and `linkStep`
+    (no statement stays) use it. `openOneLineBlock(block, replacements)` rewrites a one-line
+    block as a multi-line one in one edit (every child on its own line, replaced children by
+    their lines); the block comments between its braces stay, one before the first child in
+    front of the first line, any other at the end of the line before it.
   - `addListItem(statement, property, itemText)`: after the last item, with the author's
     separator between the last two items (a comma with spaces on one line), else `, `; a
     `uses` purpose stays after the list. `removeListItem(statement, property, index)`: the item
@@ -103,7 +119,9 @@ byte-identical.
   - `replaceListItems(statement, property, items)`: the list becomes `items` (texts); only the
     part between the unchanged leading and trailing items is edited (a pure append inserts, a
     pure removal is `removeListItems`), new items get the author's separator; no edit for the
-    same texts; throws for an empty `items` (remove the statement).
+    same texts; throws for an empty `items` (remove the statement). Where comments lie in the
+    differing part, items are replaced one by one (separators and comments stay), surplus old
+    ones go as `removeListItems` removes them, surplus new ones follow the last replaced one.
   - `insertAfterValue(node, property, text)`: ` text` right after a property's value, after the
     last item of a list (a display name after a step or department id, a `uses` purpose after its
     targets); the caller checks that the optional value is missing. `removeValue(node, property)`: an optional value with the spaces in
@@ -227,7 +245,9 @@ byte-identical.
   and those operand texts. The same keys, however written (`writtenPath` reads a statement's
   keys, `formulaOf` of the model builder its formula), are no edit. `by` and `where` are one line
   per item (`lineEdits`): lines whose path (operator and values) the list holds stay as written,
-  the others go, missing ones follow the last kept line, else the field's rank. A formula beside
+  the others go, missing ones follow the last kept line, else the field's rank; where that place
+  is a line that goes (nothing kept, or the line after the last kept one), the new lines take
+  its place (`replaceNodes`: `{ by a }` → `{ by b }`, never an insertion inside a removal). A formula beside
   `from` is C4V-KPI-014: the server's gate refuses it, the planner does not.
 - **Field and record structure operations** (ADR-0022 update 2026-11-28, ADR-0040):
   `addField` and `attributesToFields` (`ops/field.ts`) write a record's fields in its holder
@@ -292,7 +312,9 @@ byte-identical.
   `repeatedEdits` for `caveats`, `lineEdits` of `set-measure-field.ts` for `holds`, one line per
   item) in the orders `SCHEMA_ORDER`, `TABLE_ORDER`, `COLUMN_ORDER`, before the nested tables or
   columns; the flags `key` and `surrogate` add their statement or (`false`) remove every one, and
-  a `maps` path with the same keys is no edit. The adds are not idempotent (a second plan finds
+  a `maps` path with the same keys is no edit. In a one-line column a new statement goes in with
+  two spaces (`insertStatement`'s `separator`) and removed ones leave neither a double space nor
+  an empty `{ }` (`removeNodes`' `oneLineBlock: "compact"`). The adds are not idempotent (a second plan finds
   the id taken, or suggests the next one), the setters are. What a schema's rules check
   (C4V-SRC-002, -008, -013, -014, -017, -019, -020) is the gate's. Tests:
   `test/edit-schema.test.ts` (a small catalog, then each operation on the golden example with no

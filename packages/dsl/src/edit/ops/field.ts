@@ -29,10 +29,9 @@ import {
   type InsertAnchor,
   insertAfterValue,
   insertStatement,
-  openOneLineBlock,
   removeNodes,
   removeValue,
-  replaceNode,
+  replaceNodes,
   replaceValue,
 } from "../primitives.js";
 import { reservedWords } from "../rename.js";
@@ -280,7 +279,7 @@ export function planAttributesToFields(
   const { file, holder, object } = match;
   if (ast.isTransactionData(holder)) return editFailure("wrong_kind", { element: operation.data });
   const statements = statementsOf(holder, ast.isAttributesStatement);
-  const [first, ...rest] = statements;
+  const [first] = statements;
   if (first === undefined) return createWorkspaceEdit();
 
   const fields = ownFields(object);
@@ -299,25 +298,14 @@ export function planAttributesToFields(
     lines.push({ depth: 0, text: `field ${id} ${stringLiteral(entry)}` });
   }
   // Several new lines in a one-line block open it (as `addField` does), in one edit.
-  const opened =
-    lines.length > 1
-      ? openOneLineBlock(
-          holder,
-          new Map<AstNode, readonly string[]>([
-            [first, lines.map((line) => line.text)],
-            ...rest.map((statement): [AstNode, readonly string[]] => [statement, []]),
-          ]),
-        )
-      : undefined;
   const edits =
-    opened !== undefined
-      ? opened
-      : lines.length === 0
-        ? removeNodes(statements)
-        : [
-            ...replaceNode(first, lines.length === 1 ? (lines[0]?.text ?? "") : lines),
-            ...removeNodes(rest),
-          ];
+    lines.length === 0
+      ? removeNodes(statements)
+      : replaceNodes(
+          statements,
+          lines.map((line) => line.text),
+          first,
+        );
   return createWorkspaceEdit({ files: [{ file, edits }] });
 }
 

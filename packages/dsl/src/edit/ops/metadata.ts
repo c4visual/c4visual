@@ -23,6 +23,7 @@ import { editFailure, isEditFailure, type PlanResult } from "../failure.js";
 import { stringLiteral } from "../literals.js";
 import {
   type InsertAnchor,
+  type InsertOptions,
   insertStatement,
   removeNodes,
   replaceListItems,
@@ -70,7 +71,8 @@ function edited(match: DeclarationMatch, edits: TextEdit[]): PlanResult {
 }
 /**
  * One value statement: removed (`text` null), replaced in the first statement unless `same`, or
- * inserted at `anchor` (default `statementAnchor`). Shared with `set-element-field.ts`.
+ * inserted at `anchor` (default `statementAnchor`) with `options`. Shared with
+ * `set-element-field.ts`.
  */
 export function scalar(
   node: AstNode,
@@ -80,10 +82,11 @@ export function scalar(
   keyword: string,
   same: boolean,
   anchor?: InsertAnchor,
+  options?: InsertOptions,
 ): TextEdit[] {
   if (text === null) return removeNodes(statements);
   const [first] = statements;
-  if (first === undefined) return insertStatement(node, `${keyword} ${text}`, anchor);
+  if (first === undefined) return insertStatement(node, `${keyword} ${text}`, anchor, options);
   return same ? [] : replaceValue(first, property, text);
 }
 /** A statement with a list of references (`sites`, `capabilities`, `carries`, `consumers`). */
@@ -273,7 +276,7 @@ export function repeatedEdits(
   keyword: "caveat" | "question",
   values: readonly string[],
   anchor: InsertAnchor,
-  options: { readonly multilineBlock?: boolean } = {},
+  options: InsertOptions = {},
 ): TextEdit[] {
   const edits: TextEdit[] = [];
   statements.forEach((statement, index) => {
@@ -292,7 +295,7 @@ export function repeatedEdits(
         node,
         lines.length === 1 ? (lines[0]?.text ?? "") : lines,
         last === undefined ? anchor : { after: last },
-        { multilineBlock: options.multilineBlock === true && lines.length > 1 },
+        { ...options, multilineBlock: options.multilineBlock === true && lines.length > 1 },
       ),
     );
   }
