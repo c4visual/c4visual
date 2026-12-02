@@ -53,6 +53,12 @@ export interface RouteDescriptor {
    * handler must call `authorizeChange`. Every other route answers them 403.
    */
   readonly grantAware?: boolean;
+  /**
+   * A public route that other sites call by design (the OAuth token, registration and revocation
+   * endpoints, ADR-0034): its writes skip the `Origin` check every other public write gets
+   * (auth/access.ts). It reads and sets no session cookie.
+   */
+  readonly crossOrigin?: true;
 }
 
 export const ROUTES = {
@@ -117,9 +123,28 @@ export const ROUTES = {
     tokenScope: "none",
   },
   oauthAuthorize: { method: "GET", url: "/oauth/authorize", role: "public", tokenScope: "none" },
-  oauthRegister: { method: "POST", url: "/oauth/register", role: "public", tokenScope: "none" },
-  oauthToken: { method: "POST", url: "/oauth/token", role: "public", tokenScope: "none" },
-  oauthRevoke: { method: "POST", url: "/oauth/revoke", role: "public", tokenScope: "none" },
+  // MCP clients post these from anywhere: no `Origin` check (`crossOrigin`).
+  oauthRegister: {
+    method: "POST",
+    url: "/oauth/register",
+    role: "public",
+    tokenScope: "none",
+    crossOrigin: true,
+  },
+  oauthToken: {
+    method: "POST",
+    url: "/oauth/token",
+    role: "public",
+    tokenScope: "none",
+    crossOrigin: true,
+  },
+  oauthRevoke: {
+    method: "POST",
+    url: "/oauth/revoke",
+    role: "public",
+    tokenScope: "none",
+    crossOrigin: true,
+  },
   // The web app's hashed build output; the app shell itself needs no session (it shows the login).
   webAssets: { method: "GET", url: "/assets/*", role: "public", tokenScope: "none" },
   // The company logo (`BRAND_LOGO_PATH`): public like the branding, for the sign-in page.
@@ -142,18 +167,23 @@ export interface RouteOptions {
   readonly compress?: false;
 }
 
-/** The access settings of a route (auth/access.ts): role, token scope, transport, grantAware. */
+/**
+ * The access settings of a route (auth/access.ts): role, token scope, transport, grantAware,
+ * crossOrigin.
+ */
 function accessConfig(access: {
   readonly role: RouteRole;
   readonly tokenScope: RouteTokenScope;
   readonly transport?: Transport | undefined;
   readonly grantAware?: boolean | undefined;
+  readonly crossOrigin?: true | undefined;
 }) {
   return {
     role: access.role,
     tokenScope: access.tokenScope,
     ...(access.transport === undefined ? {} : { transport: access.transport }),
     ...(access.grantAware === true ? { grantAware: true } : {}),
+    ...(access.crossOrigin === true ? { crossOrigin: true } : {}),
   };
 }
 

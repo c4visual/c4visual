@@ -348,11 +348,13 @@ describe("route table", () => {
       "internal_error",
       "service_unavailable",
     ]);
-    // Public with a body: the body's codes, no sign-in codes.
+    // Public with a body: the body's codes, no sign-in codes; a write: `forbidden` from another
+    // origin.
     expect(routeErrorCodes(ROUTES.login)).toEqual([
       "bad_request",
       "request_failed",
       "internal_error",
+      "forbidden",
       "payload_too_large",
       "unsupported_media_type",
       "invalid_credentials",
@@ -365,7 +367,9 @@ describe("route table", () => {
       const codes = routeErrorCodes(route);
       expect(new Set(codes).size, name).toBe(codes.length);
       expect(codes, name).toEqual(expect.arrayContaining([...route.errors]));
-      expect(codes.includes("forbidden"), name).toBe(route.role !== "public");
+      expect(codes.includes("forbidden"), name).toBe(
+        route.role !== "public" || route.method !== "GET",
+      );
       expect(codes.includes("session_required"), name).toBe(
         route.role !== "public" && route.tokenScope === "none",
       );
