@@ -48,6 +48,12 @@ details *following invariant 8*.
   `requireNoProposals(db)`: any row in `proposals` refuses the start too. The visitor reads
   proposals, comments and authors from PostgreSQL, the load creates none, and the reconcile
   that follows keeps closed rows of another install's database (only the repository replaced).
+- **Reads by commit id.** `ModelService` runs with `reachableCommitsOnly` in the mode (app.ts):
+  `resolve` answers a full commit id only when a ref below `refs/` reaches it
+  (`listAllRefs`, then `isAncestor` per head, remembered while the heads stay the same), before
+  the compile cache is asked. The content rule compares the refs, not the object store, so a
+  commit left in git without a ref (a reused volume) stays `ref_not_found` on every read route,
+  the compare and MCP.
 - **What the app is told.** `AuthMethods.publicDemo` and `Session.publicDemo` (every session of
   the install), `Session.visitor` (the visitor's). The branding answer has no field for it.
   With `noindex`, `registerSpa` reads `index.html` once and answers the app shell from memory
@@ -56,6 +62,7 @@ details *following invariant 8*.
   refusals, also of a database with a proposal; the session, its lifetime and its limits; `visitorMayCall` over every descriptor of
   the contract and of `routes/descriptors.ts`, then the same routes on a running demo with a
   visitor's cookie: `VISITOR_READS` names the reads, everything else must answer 403, git 401,
-  and the public routes are named, so a new route fails the test until it is classified; the
+  and the public routes are named, so a new route fails the test until it is classified; reads
+  by commit id of a commit no ref reaches; the
   admin's flag; the robots meta), `test/config.test.ts` (the refusals). E2E:
   `apps/web/e2e/public-demo/` on a stack of its own (`pnpm e2e --public-demo`).

@@ -100,8 +100,9 @@ The server limits what visitors can ask of it, per client address:
   address in front of the server (nginx: `limit_req_zone` and `limit_req`; Traefik: the
   `rateLimit` middleware; IIS: Dynamic IP Restrictions), or put a CDN with DDoS protection in
   front. The proxy setup itself is the one of the [install guide](install.md#reverse-proxy).
-- **Compiling is bounded by the demo.** Visitors read only the demo's refs and commits, and each
-  is compiled once and kept, so no request makes the server compile something new.
+- **Compiling is bounded by the demo.** Visitors read only the demo's refs and commits (a commit
+  id that none of the demo's refs reaches is not found), and each is compiled once and kept, so
+  no request makes the server compile something new.
 - **Sizing:** the minimum of the [install guide](install.md#sizing) is enough; a public demo
   does little besides serving cached models.
 

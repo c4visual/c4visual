@@ -106,8 +106,9 @@ Der Server begrenzt, was Besucher von ihm verlangen können, je Client-Adresse:
   Sie ein CDN mit DDoS-Schutz davor. Die Einrichtung des Proxys selbst ist die aus der
   [Installationsanleitung](install.md#reverse-proxy).
 - **Das Kompilieren ist durch die Demo begrenzt.** Besucher lesen nur die Refs und Commits der
-  Demo, und jeder davon wird einmal kompiliert und behalten, sodass keine Anfrage den Server etwas
-  Neues kompilieren lässt.
+  Demo (eine Commit-ID, die keiner der Refs der Demo erreicht, wird nicht gefunden), und jeder
+  davon wird einmal kompiliert und behalten, sodass keine Anfrage den Server etwas Neues
+  kompilieren lässt.
 - **Dimensionierung:** Das Minimum der [Installationsanleitung](install.md#dimensionierung)
   genügt; eine öffentliche Demo tut kaum etwas außer zwischengespeicherte Modelle auszuliefern.
 

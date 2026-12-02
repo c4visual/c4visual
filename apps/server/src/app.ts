@@ -474,6 +474,8 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     recordAudit,
     recordAppCommit: databaseAppCommits(db),
     log: app.log,
+    // A public demo serves only the commits its refs reach (ADR-0037).
+    reachableCommitsOnly: config.publicDemo !== null,
   });
   app.decorate("models", models);
   const cachePrune = scheduleCachePrune({

@@ -243,6 +243,12 @@ export interface ModelServiceOptions {
   readonly recordAppCommit?: RecordAppCommit;
   /** Logs a failed audit or app-commit record (the write stands). Default: `console.error`. */
   readonly log?: ErrorLog;
+  /**
+   * A full commit id resolves only when a ref of the repository reaches it ({@link
+   * ModelService.resolve}): the public demo (ADR-0037), whose startup check verifies what its
+   * refs hold, not what else the object store keeps. Default: `false`, any commit git has.
+   */
+  readonly reachableCommitsOnly?: boolean;
 }
 
 /**
@@ -338,6 +344,17 @@ export class ModelService {
   private readonly fileReads: ByteLruCache<string, FileRead>;
   /** `readFiles` of a commit in flight: concurrent reads share one. */
   private readonly pendingFileReads = new Map<string, Promise<FileSet>>();
+  /** {@link ModelServiceOptions.reachableCommitsOnly}. */
+  private readonly reachableCommitsOnly: boolean;
+  /**
+   * The commits found reachable from the ref heads `heads` (sorted, comma-joined): the heads
+   * themselves and each commit {@link reachedByRef} found below one. Starts over when the heads
+   * change.
+   */
+  private reachable: { readonly heads: string; readonly commits: Set<string> } = {
+    heads: "",
+    commits: new Set(),
+  };
 
   constructor(options: ModelServiceOptions) {
     this.workspace = options.workspace;
@@ -350,6 +367,7 @@ export class ModelService {
     this.log = options.log ?? { error: (object, message) => console.error(message, object) };
     this.merges = new LruCache(options.mergeCacheSize ?? DEFAULT_MERGE_CACHE_SIZE);
     this.fileReads = new ByteLruCache(options.fileCacheBytes ?? DEFAULT_FILE_CACHE_BYTES);
+    this.reachableCommitsOnly = options.reachableCommitsOnly ?? false;
   }
 
   /** Empty comparisons need no worker; all selected XML parsing runs through the injected pool. */
@@ -479,15 +497,46 @@ export class ModelService {
     return [...branches, ...tags, ...demos].map(({ commit }) => commit);
   }
 
-  /** The commit a ref name or commit id points to, or `null` if there is none. */
+  /**
+   * The commit a ref name or commit id points to, or `null` if there is none. With
+   * `reachableCommitsOnly` (the public demo), a commit id no ref reaches is `null` as well, also
+   * when git or the compile cache still has it.
+   */
   async resolve(ref: string): Promise<string | null> {
     if (CommitId.safeParse(ref).success) {
+      if (this.reachableCommitsOnly) return this.reachedByRef(ref);
       if (this.cache.has(ref)) return ref;
       return (await this.workspace()).resolve(ref);
     }
     const full = fullRefName(ref);
     if (full === null) return null;
     return (await this.workspace()).resolve(full);
+  }
+
+  /**
+   * `commit` if a ref below `refs/` (any namespace: `GitWorkspace.listAllRefs`) points to it or
+   * to a descendant of it, else `null`: one `for-each-ref`, and for a commit that is no head and
+   * not found before under the same heads, `isAncestor` per head until one reaches it.
+   */
+  private async reachedByRef(commit: string): Promise<string | null> {
+    const workspace = await this.workspace();
+    const heads = [
+      ...new Set(
+        (await workspace.listAllRefs()).flatMap((ref) => (ref.commit === null ? [] : [ref.commit])),
+      ),
+    ].sort();
+    const key = heads.join(",");
+    if (this.reachable.heads !== key) this.reachable = { heads: key, commits: new Set(heads) };
+    const found = this.reachable;
+    if (found.commits.has(commit)) return commit;
+    if ((await workspace.resolve(commit)) === null) return null;
+    for (const head of heads) {
+      if (await workspace.isAncestor(commit, head)) {
+        found.commits.add(commit);
+        return commit;
+      }
+    }
+    return null;
   }
 
   /** The compiled workspace at a ref name or commit id, or `null` if the ref does not exist. */

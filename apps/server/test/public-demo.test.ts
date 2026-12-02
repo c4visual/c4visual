@@ -572,6 +572,46 @@ describe("what the visitor may call", () => {
     expect(await publicDemoContent(demo().shared.workspace, DEMO_DIR)).toEqual({ kind: "demo" });
   });
 
+  test("reads by commit id serve only commits the demo's refs reach, not others git still keeps", async () => {
+    // A commit on no ref (left in the object store), beside the demo company: the content rule
+    // passes, as it compares the refs.
+    const { repoPath, workspace } = await demo().copy();
+    const [kept] = await writeCommits(repoPath, [
+      {
+        ref: null,
+        parent: null,
+        files: {
+          "c4visual.json": '{ "dslVersion": "0" }\n',
+          "catalog/systems.c4v": 'system erp "ERP" {\n  category erp\n}\n',
+        },
+      },
+    ]);
+    const server = await startServer({
+      config: { publicDemo: VISITORS_ONLY, localAdmin: null, repoPath },
+      deps: { workspace },
+    });
+    await server.app.ready();
+    const { cookie } = await visit(server.app);
+    const read = (url: string) => server.app.inject({ method: "GET", url, headers: { cookie } });
+    const [predecessor, , mainHead] = demo().commits as [string, string, string];
+
+    for (const url of [
+      `/api/v1/refs/${kept}/workspace`,
+      `/api/v1/refs/${kept}/model`,
+      `/api/v1/compare?base=main&head=${kept}`,
+    ]) {
+      const response = await read(url);
+      expect(response.statusCode, url).toBe(404);
+      expect(response.json().code, url).toBe("ref_not_found");
+    }
+    // A ref's head reads; so does a commit in a ref's history, once main moved past it.
+    expect((await read(`/api/v1/refs/${predecessor}/workspace`)).statusCode).toBe(200);
+    expect((await read(`/api/v1/refs/${mainHead}/workspace`)).statusCode).toBe(200);
+    await writeCommits(repoPath, [{ ref: "main", parent: mainHead, files: { "NOTES.md": "x\n" } }]);
+    expect((await read(`/api/v1/refs/${mainHead}/workspace`)).statusCode).toBe(200);
+    expect((await read(`/api/v1/refs/${kept}/workspace`)).statusCode).toBe(404);
+  });
+
   test("the public routes are the ones the contract names; the visitor needs none of them to write", () => {
     const publicRoutes = EVERY_ROUTE.filter((route) => route.role === "public").map((r) => r.name);
     expect(publicRoutes.sort()).toEqual([
