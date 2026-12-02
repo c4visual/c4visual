@@ -15,11 +15,14 @@ export function lineageColoring(search: LineageSearch): "system" | undefined {
   return search.colorBy === "standard" ? undefined : "system";
 }
 
+/**
+ * `validateSearch` of the route. Every key is in the result, `undefined` when invalid: the router
+ * lays the validated search over the raw one, so a missing key would keep the raw value.
+ */
 export function parseLineageSearch(search: Record<string, unknown>): LineageSearch {
   return {
-    ...(search.colorBy === "system" || search.colorBy === "standard"
-      ? { colorBy: search.colorBy }
-      : {}),
-    ...(search.untraced === "expanded" ? { untraced: "expanded" } : {}),
+    colorBy:
+      search.colorBy === "system" || search.colorBy === "standard" ? search.colorBy : undefined,
+    untraced: search.untraced === "expanded" ? "expanded" : undefined,
   };
 }
