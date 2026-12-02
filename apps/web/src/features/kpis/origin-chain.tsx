@@ -160,10 +160,11 @@ function Hop(props: {
           {...(hop.steps.length === 0 ? { empty: t("explore.kpis.page.origin.noSteps") } : {})}
         >
           <ul className="m-0 flex list-none flex-col gap-1 p-0">
-            {hop.steps.map((step) => (
+            {stepLines(hop.steps).map(({ step, writes }) => (
               <StepItem
                 key={`${step.process} ${step.step}`}
                 step={step}
+                writes={writes}
                 data={hop.data}
                 {...links}
                 management={management}
@@ -251,9 +252,29 @@ function Hop(props: {
 }
 
 /** A writing step: its name · its process (to the journey) · the process's department. */
+/**
+ * One line per step, in the chain's order: `writtenBy` holds one entry per data a step writes
+ * (a line and its header, an object and its group), so a step that writes two of them is one
+ * line with both.
+ */
+function stepLines(
+  steps: readonly WritingStep[],
+): { readonly step: WritingStep; readonly writes: DataKey[] }[] {
+  const lines = new Map<string, { readonly step: WritingStep; readonly writes: DataKey[] }>();
+  for (const step of steps) {
+    const id = `${step.process} ${step.step}`;
+    const line = lines.get(id);
+    if (line === undefined) lines.set(id, { step, writes: [step.data] });
+    else if (!line.writes.includes(step.data)) line.writes.push(step.data);
+  }
+  return [...lines.values()];
+}
+
 function StepItem(props: {
   readonly step: WritingStep;
-  /** The KPI's data: a step that writes other data (its header) says so. */
+  /** What the step writes of the chain, in its order. */
+  readonly writes: readonly DataKey[];
+  /** The KPI's data: a step that writes only other data (its header) says so. */
   readonly data: DataKey | undefined;
   readonly model: CompanyModel;
   readonly currentRef: string;
@@ -287,8 +308,13 @@ function StepItem(props: {
           <KpiLink model={model} currentRef={currentRef} element={declared.department} />
         </>
       )}
-      {!props.management && step.data !== props.data && model.elements[step.data] !== undefined && (
-        <WritesOther step={step} model={model} currentRef={currentRef} t={t} />
+      {!props.management && (
+        <WritesOther
+          writes={props.data !== undefined && props.writes.includes(props.data) ? [] : props.writes}
+          model={model}
+          currentRef={currentRef}
+          t={t}
+        />
       )}
       {props.technical && (
         <>
@@ -301,21 +327,28 @@ function StepItem(props: {
 }
 
 /**
- * „· schreibt Ausgangsrechnung“: the step writes the header of the KPI's data (a line is created
- * with its header), shown only then.
+ * „· schreibt Ausgangsrechnung“: the step writes the header of the KPI's data but not the data
+ * itself (a line is created with its header), shown only then; nothing for no data the model has.
  */
 function WritesOther(props: {
-  readonly step: WritingStep;
+  readonly writes: readonly DataKey[];
   readonly model: CompanyModel;
   readonly currentRef: string;
   readonly t: Translate;
 }) {
-  const { step, model, currentRef, t } = props;
+  const { model, currentRef, t } = props;
+  const writes = props.writes.filter((data) => model.elements[data] !== undefined);
+  if (writes.length === 0) return null;
   return (
-    <span className="text-text-muted" data-writes={step.data}>
+    <span className="text-text-muted" data-writes={writes.join(" ")}>
       {" · "}
       {t("explore.kpis.page.origin.writes")}{" "}
-      <DataLink model={model} currentRef={currentRef} data={step.data} />
+      {writes.map((data, index) => (
+        <Fragment key={data}>
+          {index > 0 && ", "}
+          <DataLink model={model} currentRef={currentRef} data={data} />
+        </Fragment>
+      ))}
     </span>
   );
 }

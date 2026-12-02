@@ -43,7 +43,8 @@ What the words leave open is in
   `formula`, `none`) and the findings on the chain's field, data, group and reports.
 - `origin-chain.tsx`: `OriginChainSection`, the section under the definition list of
   `kpi-page.tsx` (`section[data-origin=<linked>]`, rows `[data-hop=<kind>]`, steps
-  `li[data-step=<id>]`); `semanticModel` is computed once per model in `KpiDetails`.
+  `li[data-step=<id>]`, one per step: `stepLines` groups `writtenBy`, which holds one entry per
+  data a step writes); `semanticModel` is computed once per model in `KpiDetails`.
 - `reporting-overview.tsx`: `reportingOverview(model)` (the counts, from
   `semanticModel(model).coverage` and the reports' `local` tools), `linkedShare` (`Intl` percent)
   and `ReportingOverviewSection` (`section[data-reporting]`, three `Kpi` tiles of

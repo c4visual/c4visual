@@ -1234,7 +1234,8 @@ palette lists „Datenmodell“ after „Bewegungsdaten“ in KeyUser and Expert
   for a KPI that counts whole records), „Entsteht in“ (the system that creates the records) or
   „Führendes System“ (the attribute group's leading systems), „Erfasst in“ (each writing step, one
   per line: the step's name · its process, a link to the journey · the process's department; „·
-  schreibt Ausgangsrechnung“ when the step writes the record's header) and „Gezeigt in“ (the
+  schreibt Ausgangsrechnung“ when the step writes the record's header but not the record; a step
+  that writes both is one line) and „Gezeigt in“ (the
   reports). A row without a value reads „kein führendes System angegeben“ (for „Entsteht in“: „kein Ursprungssystem angegeben“), „kein Prozessschritt
   schreibt diese Daten“ or „in keinem Bericht“ in `text-muted`. A formula reads „Berechnet aus“ (its
   KPIs, each with its own chain on its page), a KPI without data „Diese Kennzahl ist noch mit keinen
