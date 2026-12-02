@@ -1122,8 +1122,10 @@ them; DSL paths, source links, keys and codes only in Expert mode.
   of the element page's look whose uppercase label is the kind („Kennzahl“, „Bericht“), then the
   definition list with the 152px label column. Definition, Einheit, Richtung, Ziel,
   Verantwortlich (the owning department) and Berichte always show, an unset one reads „nicht
-  angegeben“ in `text-muted`, no report „in keinem Bericht“; Hinweise and Beispielfragen show when
-  set, one item per line. Zeitbezug, Aufgliederung and Filter and
+  angegeben“ in `text-muted`, no report „in keinem Bericht“; a unit given row by row by a field
+  (`unit <field path>`) reads as that path, as Zeitbezug does (in the KPI catalogue and its
+  download the field the path ends at; Experts the path as written); Hinweise and
+  Beispielfragen show when set, one item per line. Zeitbezug, Aufgliederung and Filter and
   Formel show when the KPI has one (the formula as written, each operand a link to its KPI page); „Woher kommt die Zahl?“ follows the list. Then „Befunde“ as
   the element page lists them; Experts get the key beside the title, the source line and „Im
   Editor öffnen“.

@@ -1,10 +1,12 @@
 import {
   type CompanyModel,
   compareElementKeys,
+  type DataPath,
   type Diagnostic,
   type DiagnosticCode,
   type ElementKey,
   elementsOfKind,
+  fieldPathText,
   type Measure,
   type MeasureKey,
   type OrgKey,
@@ -57,6 +59,11 @@ export interface MeasureCatalogRow {
   readonly department: OrgKey;
   /** `unit`, as written. */
   readonly unit?: string;
+  /**
+   * `unit <field path>` (spec 1.1): the unit is given row by row by the field the path ends at.
+   * At most one of `unit` and `unitPath` is present.
+   */
+  readonly unitPath?: DataPath;
   /** `target`, free text („≥ 95 %“), never checked against data. */
   readonly targetValue?: string;
   /** The reports whose `measures` name it, by name, then key. */
@@ -132,6 +139,7 @@ export function deriveMeasureCatalog(
     row.measure,
     row.department,
     ...row.reports,
+    ...(row.unitPath ?? []).slice(-1),
   ]);
   return { rows, refs: elementRefs(model, referenced) };
 }
@@ -148,6 +156,7 @@ function catalogRow(
     aliases: measure.aliases,
     department: measure.department,
     unit: measure.unit,
+    unitPath: measure.unitPath,
     targetValue: measure.targetValue,
     reports,
     linked: linkedToData(measure),
@@ -187,6 +196,18 @@ export const MEASURE_CATALOG_COLUMNS = [
   "findings",
 ] as const;
 
+/**
+ * The Einheit cell: the literal unit, or for a unit path the name of the field it ends at (Experts
+ * the path as written, `rechnungsposition.mengeneinheit`); empty without a unit.
+ */
+function measureUnitText(row: MeasureCatalogRow, refs: ViewElementRefs, technical = false): string {
+  const path = row.unitPath;
+  if (path === undefined) return row.unit ?? "";
+  if (technical) return fieldPathText(path);
+  const end = path[path.length - 1];
+  return end === undefined ? "" : nameOf(refs, end);
+}
+
 /** The number of findings, empty for none (the table shows the severity chips). */
 function findingCount(row: MeasureCatalogRow): ViewLabel {
   const total = row.findings.error + row.findings.warning + row.findings.info;
@@ -213,7 +234,7 @@ export function measureCatalogLabels(
     ...rows.map((row) => [
       text(row.name),
       text(nameOf(refs, row.department)),
-      text(row.unit ?? ""),
+      text(measureUnitText(row, refs, technical)),
       text(row.targetValue ?? ""),
       namesOf(refs, row.reports),
       key(`views.table.measures.data.${row.linked ? "linked" : "missing"}`),

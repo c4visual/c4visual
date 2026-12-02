@@ -15,7 +15,16 @@ import {
   type ViewLabel,
 } from "@c4visual/views";
 import { describe, expect, test } from "vitest";
-import { department, finding, measure, model, report, system } from "./builders";
+import {
+  department,
+  field,
+  finding,
+  measure,
+  model,
+  report,
+  system,
+  transactionData,
+} from "./builders";
 import { exampleDiagnostics, exampleElements, exampleModel } from "./example";
 
 // The two tables of „Kennzahlen“: the KPI catalogue and the report
@@ -220,6 +229,29 @@ describe("KPI catalogue", () => {
       ],
     ]);
     expect(MEASURE_CATALOG_COLUMNS).toHaveLength(7);
+  });
+});
+
+describe("KPI catalogue: a unit path", () => {
+  // `unit rechnung.waehrung` (spec 1.1): the unit is given row by row by the currency field.
+  const withPath = model(
+    department("controlling"),
+    transactionData("rechnung"),
+    field("rechnung.waehrung", { name: "Währung" }),
+    measure("umsatz", "controlling", { name: "Umsatz", unitPath: ["field:rechnung.waehrung"] }),
+  );
+
+  test("the row keeps the path and its field's name; the download names the field", () => {
+    const built = deriveMeasureCatalog(withPath);
+    const [row] = built.rows;
+    expect(row?.unitPath).toEqual(["field:rechnung.waehrung"]);
+    expect(row).not.toHaveProperty("unit");
+    expect(built.refs["field:rechnung.waehrung"]?.name).toBe("Währung");
+    const t = translator("de");
+    expect(tableTexts(measureCatalogLabels(built), t)[1]?.[2]).toBe("Währung");
+    expect(tableTexts(measureCatalogLabels(built, built.rows, true), t)[1]?.[2]).toBe(
+      "rechnung.waehrung",
+    );
   });
 });
 

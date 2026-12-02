@@ -28,7 +28,9 @@
 - `kpi-page.tsx`: the page of one KPI or report, laid out as `element/element-page.tsx` (a card
   plus a rail, [element-pages.md](element-pages.md); `--element-label-width: 152px`); the rows are
   `[data-fact=<name>]`; findings through `FindingList` in `element/element-rail.tsx`. The rows Zeitbezug, Aufgliederung and Filter (`[data-fact=time|breakdowns|filters]`, `PathText` and `FilterText`: names joined by „→“,
-  Experts `fieldPathText` / `measureFilterText`) and Formel show when set.
+  Experts `fieldPathText` / `measureFilterText`) and Formel show when set. Einheit reads a
+  `unitPath` through `PathText` too; the catalogue's Einheit cell (`UnitText` in
+  `measures-page.tsx`) shows the field the path ends at, Experts the path.
 
 ## „Woher kommt die Zahl?“ and „Berichtswesen“
 
