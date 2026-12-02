@@ -5095,6 +5095,7 @@
       "diagramRemoved": "Removed",
       "diagramRenamed": "Renamed",
       "diagramRetyped": "Type changed",
+      "diagramUnlisted": "Connection labels, attached events or the assignment to sub-processes changed.",
       "diagramWas": "was {{name}}",
       "failed": "The changes could not be prepared in the browser. Please try again.",
       "fallbackTitle": "Changes to {{name}}",

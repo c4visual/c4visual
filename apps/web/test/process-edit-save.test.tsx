@@ -861,6 +861,38 @@ describe("the save's rules", () => {
     });
   });
 
+  test("a renamed pool, a flow's label and an event's attachment are not only the layout", async () => {
+    const parsed = async (xml: string) => {
+      const result = await parseBpmn(xml);
+      if (!result.ok) throw new Error("unparsable fixture");
+      return result.document;
+    };
+    const attached = (task: string) =>
+      XML.replace(
+        "</bpmn:process>",
+        `<bpmn:boundaryEvent id="Event_Frist" attachedToRef="${task}" /></bpmn:process>`,
+      );
+    const before = await parsed(XML);
+
+    const pool = diagramChanges(
+      before,
+      await parsed(XML.replace('name="Order-to-Cash" processRef', "processRef")),
+    );
+    expect(pool.renamed).toEqual([{ id: "Participant_O2C", before: "Order-to-Cash" }]);
+    expect(pool).toMatchObject({ unlisted: false, layoutOnly: false });
+    const label = diagramChanges(
+      before,
+      await parsed(XML.replace('id="Flow_2" sourceRef', 'id="Flow_2" name="ja" sourceRef')),
+    );
+    expect(label).toMatchObject({ renamed: [], flows: [], unlisted: true, layoutOnly: false });
+    const moved = diagramChanges(
+      await parsed(attached("Task_Angebot")),
+      await parsed(attached("Task_Auftrag")),
+    );
+    expect(moved).toMatchObject({ added: [], unlisted: true, layoutOnly: false });
+    expect(diagramChanges(before, before)).toMatchObject({ unlisted: false, layoutOnly: true });
+  });
+
   test("the save bar counts retyped tasks, not other retyped flow nodes", async () => {
     const before = await parseBpmn(XML);
     // Task_Auftrag a plain task, Task_Angebot a gateway: both were tasks.
@@ -1209,6 +1241,35 @@ describe("saving", () => {
         "Die Verbindungen im Ablauf haben sich geändert (1): Rechnung stellen → Endereignis (neu)",
     );
     expect(dialog.textContent).not.toContain("Aufgabe ohne Namen");
+  });
+
+  test("unnamed lanes and events by their kind; a renamed pool and a flow's label are listed", async () => {
+    await openEditor();
+    draw(
+      XML.replace(
+        'id="Participant_O2C" name="Order-to-Cash"',
+        'id="Participant_O2C" name="Aufträge"',
+      )
+        .replace('id="Lane_Versand" name="Versand"', 'id="Lane_Versand"')
+        .replace("    </bpmn:laneSet>", '      <bpmn:lane id="Lane_Neu" />\n    </bpmn:laneSet>')
+        .replace(
+          'id="EndEvent_Abgeschlossen" name="Auftrag abgeschlossen"',
+          'id="EndEvent_Abgeschlossen"',
+        )
+        .replace('id="Flow_2" sourceRef', 'id="Flow_2" name="ja" sourceRef'),
+    );
+    await drawn();
+
+    const dialog = await openDialog("Als Vorschlag speichern");
+    expect(sectionText(dialog, "Änderungen am Diagramm")).toBe(
+      "Neu · 1Unbenannte Lane" +
+        "Umbenannt · 3Auftrag abgeschlossen → Endereignis; Versand → Unbenannte Lane; " +
+        "Order-to-Cash → Aufträge" +
+        "Beschriftungen von Verbindungen, angeheftete Ereignisse oder die Zuordnung zu " +
+        "Teilprozessen haben sich geändert.",
+    );
+    expect(dialog.textContent).not.toContain("Aufgabe ohne Namen");
+    expect(dialog.textContent).not.toContain("Nur die Anordnung");
   });
 
   test("renamed and retyped in English: Renamed, then Type changed", async () => {

@@ -216,7 +216,9 @@ below) are in; the save with "Speichern" and `Strg S` builds on them.
     (Expert mode: `editor.save.base` with the commit) with the gate chip or the error note;
     DATEIEN (Expert mode: the upserted paths, and the ADR-0025 note when the `.bpmn` is
     rewritten); ÄNDERUNGEN AM DIAGRAMM when the drawing changed (`diagramChanges`: Neu, Entfernt
-    as chips (flow nodes, then lanes), Umbenannt as "alt → neu", Typ geändert (every
+    as chips (flow nodes, then lanes, then pools), Umbenannt as "alt → neu" (an unnamed side
+    by its kind: "Aufgabe ohne Namen", the type of an event or gateway, "Unbenannte Lane",
+    "Unbenannter Pool"; the id in Expert mode), Typ geändert (every
     retyped flow node, as the review's chip) and Verschoben as chips, in that order, then "Die
     Verbindungen im Ablauf haben sich geändert (n): A → B, …" when sequence flows were drawn,
     deleted or reconnected (`flows`, also beside the rows; each flow by its ends, "(neu)" or
@@ -224,8 +226,12 @@ below) are in; the save with "Speichern" and `Strg S` builds on them.
     in Plex Mono, the review's `idMarks`), then "Die Nachrichtenflüsse zwischen den Pools
     haben sich geändert (n): …" when message flows were drawn, deleted or reconnected
     (`messageFlows`, the same names and ids, an end on a pool's border by the pool's name),
+    then "Beschriftungen von Verbindungen, angeheftete Ereignisse oder die Zuordnung zu
+    Teilprozessen haben sich geändert." when what `diffBpmn` does not compare changed (`unlisted`:
+    a flow's label, a boundary event's `attachedTo`, a `subProcess`),
     or "Nur die Anordnung …" when only the
-    diagram interchange changed (`layoutOnly`: shapes moved, edges re-routed)); VERKNÜPFUNGEN
+    diagram interchange changed (`layoutOnly`: shapes moved, edges re-routed, nothing
+    `unlisted`)); VERKNÜPFUNGEN
     (`linkChanges`: the task's name as a chip and the change in words: "ERP · Vertrieb, liest
     Kundenstamm" for a new step, "liest jetzt auch …", "System jetzt …" for a changed one; then
     `laneChanges`: "Lane <name>" and "Rolle jetzt …" or "keine Rolle mehr", orphaned lanes apart);

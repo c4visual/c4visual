@@ -5095,6 +5095,7 @@
       "diagramRemoved": "Entfernt",
       "diagramRenamed": "Umbenannt",
       "diagramRetyped": "Typ geändert",
+      "diagramUnlisted": "Beschriftungen von Verbindungen, angeheftete Ereignisse oder die Zuordnung zu Teilprozessen haben sich geändert.",
       "diagramWas": "vorher {{name}}",
       "failed": "Die Änderungen ließen sich im Browser nicht vorbereiten. Versuchen Sie es erneut.",
       "fallbackTitle": "Änderungen an {{name}}",
