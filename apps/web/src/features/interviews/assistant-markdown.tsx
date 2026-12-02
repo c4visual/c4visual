@@ -33,7 +33,8 @@ type Block =
 
 const BULLET = /^\s{0,3}[-*+]\s+(.*)$/;
 const NUMBERED = /^\s{0,3}(\d{1,9})[.)]\s+(.*)$/;
-const HEADING = /^\s{0,3}#{1,6}\s+(.*?)\s*#*\s*$/;
+/** Only the heading's opening; its text and closing hashes are cut with string operations. */
+const HEADING = /^\s{0,3}#{1,6}\s/;
 const FENCE = /^\s{0,3}(```|~~~)/;
 
 /** Lines into blocks; a list item's indented continuation lines join the item. */
@@ -67,7 +68,7 @@ export function parseBlocks(text: string): Block[] {
     const heading = HEADING.exec(line);
     if (heading) {
       close();
-      blocks.push({ kind: "heading", text: heading[1] ?? "" });
+      blocks.push({ kind: "heading", text: headingText(line.slice(heading[0].length)) });
       continue;
     }
     const bullet = BULLET.exec(line);
@@ -96,6 +97,20 @@ export function parseBlocks(text: string): Block[] {
   }
   close();
   return blocks;
+}
+
+/**
+ * A heading's text without its optional closing sequence: a run of `#` at the end that stands
+ * alone or after a space (`## C#` keeps its hash). String operations, linear in the line: a
+ * backtracking pattern over the spaces around the closing hashes is cubic in a long run of them.
+ */
+function headingText(rest: string): string {
+  const text = rest.trim();
+  let end = text.length;
+  while (end > 0 && text[end - 1] === "#") end--;
+  if (end === text.length) return text;
+  if (end === 0) return "";
+  return SPACE.test(text[end - 1] ?? "") ? text.slice(0, end).trimEnd() : text;
 }
 
 function markdownBlocks(text: string): ReactNode[] {
@@ -165,6 +180,37 @@ export function inlineMarkdown(text: string): ReactNode[] {
     if (plain) out.push(plain);
     plain = "";
   };
+  // The closing marker found from each candidate position, per marker: a search that reaches a
+  // candidate an earlier search already passed takes its result, so many unclosed markers cost
+  // one scan of the text, not one scan per marker.
+  const closings = new Map<string, number>();
+  const closingOf = (marker: string, from: number): number => {
+    const char = marker[0] ?? "";
+    const double = marker.length === 2;
+    const passed: number[] = [];
+    let end = text.indexOf(marker, from);
+    let found = -1;
+    while (end !== -1) {
+      const known = closings.get(`${marker}@${end}`);
+      if (known !== undefined) {
+        found = known;
+        break;
+      }
+      passed.push(end);
+      const closes =
+        !SPACE.test(text[end - 1] ?? "") &&
+        (char === "*" || !WORD.test(text[end + marker.length] ?? "")) &&
+        // A `**` is not the end of a single-`*` span.
+        (double || text[end + 1] !== char);
+      if (closes) {
+        found = end;
+        break;
+      }
+      end = text.indexOf(marker, end + (double ? 1 : 2));
+    }
+    for (const candidate of passed) closings.set(`${marker}@${candidate}`, found);
+    return found;
+  };
   let index = 0;
   while (index < text.length) {
     const char = text[index] ?? "";
@@ -206,16 +252,7 @@ export function inlineMarkdown(text: string): ReactNode[] {
         !SPACE.test(first) &&
         (char === "*" || !WORD.test(text[index - 1] ?? ""));
       if (opens) {
-        let end = text.indexOf(marker, index + marker.length);
-        while (end !== -1) {
-          const closes =
-            !SPACE.test(text[end - 1] ?? "") &&
-            (char === "*" || !WORD.test(text[end + marker.length] ?? "")) &&
-            // A `**` is not the end of a single-`*` span.
-            (double || text[end + 1] !== char);
-          if (closes) break;
-          end = text.indexOf(marker, end + (double ? 1 : 2));
-        }
+        const end = closingOf(marker, index + marker.length);
         if (end > index + marker.length) {
           flush();
           const inner = inlineMarkdown(text.slice(index + marker.length, end));
