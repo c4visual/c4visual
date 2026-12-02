@@ -944,7 +944,8 @@ describe("semanticModel: shared per model, blank texts and long chains", () => {
   const pad = (at: number) => String(at).padStart(5, "0");
 
   test("a long partOf chain: the whole chain up to MAX_FACT_HEADERS headers, marked beyond; the origin the top's", () => {
-    const length = 20_000;
+    // Long enough to pass the bound many times over; each chain is resolved once from its header's.
+    const length = 3_000;
     const result = semanticModel(
       model(
         system("erp"),
