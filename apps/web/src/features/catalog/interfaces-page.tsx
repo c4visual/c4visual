@@ -4,7 +4,8 @@
  * protocol, format, trigger, direction, owner or department and its findings; Experts also see
  * the DSL path and the source link. The filters live in the URL (`tables-search.ts`); the rows
  * come from `@c4visual/views` (`deriveInterfaceCatalog`, `filterInterfaceCatalog`), sorted by
- * name in the page's language. "CSV herunterladen" saves exactly the shown rows and columns.
+ * name in the page's language. The header's export menu (`TableExportMenu`) saves exactly the
+ * shown rows and columns as CSV or `.xlsx`.
  */
 import type { CompanyModel, LandscapeKey, OrgKey } from "@c4visual/model";
 import { isElementKey } from "@c4visual/model";
@@ -55,9 +56,6 @@ const CELL = "py-2.5 align-top";
 const FIRST = "pr-1.5 pl-4";
 const MIDDLE = "px-1.5";
 const LAST = "pr-4 pl-1.5";
-
-/** The CSV file's media type; the text itself starts with the byte order mark Excel needs. */
-export const CSV_TYPE = "text/csv;charset=utf-8";
 
 export function InterfacesPage(props: {
   readonly currentRef: string;
