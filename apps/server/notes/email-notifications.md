@@ -14,9 +14,12 @@ error names the variable, never a value). nodemailer 10 (MIT-0), a server depend
   first run only sets the cursor to the newest event.
 - **Per event, not one position:** ids are taken when an event is written and become visible at
   commit, so an event can commit after one with a higher id was read; it is still read in a later
-  round. The cursor moves only up to the newest event older than 24 hours (never mailed), and the
-  `mail_scanned_events` rows at or below it are deleted: an event that commits later below it
-  would need a transaction about as long. An event younger than `MAIL_SETTLE_MS` (2 s) is left
+  round. The cursor moves only over the events at its front, in id order, that are read and
+  older than 24 hours (never mailed), and the `mail_scanned_events` rows at or below it are
+  deleted. It stops at the first unread event (a later batch or one still settling) or one not
+  yet that old, whatever follows: an old event written beside a settling one (a repair) never
+  carries it past the settling one. An event that commits later below the cursor would need a
+  transaction about as long as 24 hours. An event younger than `MAIL_SETTLE_MS` (2 s) is left
   for a later round, with the rest of its transaction.
 - **Who** (`mail/recipients.ts`): `created` → the accounts whose effective role is Expert or
   admin, without the actor; `commented` by someone else → the author (`changes-requested` or

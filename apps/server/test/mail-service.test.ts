@@ -76,7 +76,12 @@ interface Harness {
 }
 
 async function harness(
-  options: { config?: MailConfig; locale?: "de" | "en"; product?: string | null } = {},
+  options: {
+    config?: MailConfig;
+    locale?: "de" | "en";
+    product?: string | null;
+    settleMs?: number;
+  } = {},
 ): Promise<Harness> {
   const { db } = await newDatabase();
   let now = new Date("2026-11-14T08:00:00.000Z").getTime();
@@ -104,7 +109,7 @@ async function harness(
       sent.push(message);
     },
     now: () => new Date(now),
-    settleMs: 0,
+    settleMs: options.settleMs ?? 0,
   });
   // The first round only sets the cursor (nothing from before is mailed).
   await mail.tick();
@@ -654,6 +659,26 @@ describe("reading the timeline", () => {
     ]);
     // Read once: a further round queues nothing more.
     expect(await h.queued()).toHaveLength(2);
+  });
+
+  test("an old event read beside a settling one never moves the cursor past the settling one", async () => {
+    const h = await harness({ settleMs: 2_000 });
+    const author = await h.person({ role: "keyuser", department: "vertrieb" });
+    const expert = await h.person({ role: "expert" });
+    const number = await h.proposal(author);
+    // A fresh merge, still settling, then an event written with a time past the drop limit
+    // (a repair of an old one): the round reads the old one only.
+    await h.event(number, "merged", expert, { commit: COMMIT });
+    await insertEvent(h.db, {
+      number,
+      type: "committed",
+      actor: expert,
+      data: { commit: COMMIT },
+      at: new Date(h.now() - MAIL_DROP_AFTER_MS - MINUTE),
+    });
+    expect(await h.queued()).toEqual([]);
+    h.advance(3_000);
+    expect(await h.queued()).toEqual([{ userId: author, kind: "merged" }]);
   });
 
   test("the cursor moves past events beyond the drop limit, and their read rows go", async () => {

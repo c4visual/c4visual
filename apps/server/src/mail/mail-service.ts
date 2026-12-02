@@ -198,8 +198,8 @@ export class MailService {
   /**
    * Reads the events after the cursor not read yet and queues one notification per recipient;
    * answers how many it queued. The first run only sets the cursor to the newest event: nothing
-   * from before mail was configured is sent. An event older than the drop limit is skipped, and
-   * the cursor moves up to the newest such event: the events at or below it are never mailed.
+   * from before mail was configured is sent. An event older than the drop limit is skipped; the
+   * cursor moves over the read events past that limit at its front.
    */
   async scan(): Promise<number> {
     const now = this.now();
@@ -279,20 +279,28 @@ export class MailService {
           );
         }
       }
-      // The cursor moves up to the newest event past the drop limit, and the read rows at or
-      // below it go. An event that commits later with an id at or below it is past the limit
-      // too, unless its transaction or that event's ran about as long as the limit.
-      const [past] = await tx
-        .select({ id: sql<number | null>`max(${proposalEvents.id})`.mapWith(Number) })
+      // The cursor moves over the read events past the drop limit at its front, in id order, and
+      // their read rows go. It stops at the first event that is unread (a later batch, or still
+      // in its settling time) or not yet past the limit, whatever comes after it. An event that
+      // commits later with an id below the new cursor is past the limit too, unless its
+      // transaction or that of the event after it ran about as long as the limit.
+      const cutoff = now.getTime() - this.dropAfterMs;
+      const front = await tx
+        .select({
+          id: proposalEvents.id,
+          at: proposalEvents.at,
+          read: sql<boolean>`exists (select 1 from ${mailScannedEvents} where ${mailScannedEvents.eventId} = ${proposalEvents.id})`,
+        })
         .from(proposalEvents)
-        .where(
-          and(
-            gt(proposalEvents.id, cursor.lastEventId),
-            lt(proposalEvents.at, new Date(now.getTime() - this.dropAfterMs)),
-          ),
-        );
-      const last = past?.id ?? null;
-      if (last !== null && last > cursor.lastEventId) {
+        .where(gt(proposalEvents.id, cursor.lastEventId))
+        .orderBy(asc(proposalEvents.id))
+        .limit(BATCH);
+      let last = cursor.lastEventId;
+      for (const event of front) {
+        if (!event.read || event.at.getTime() >= cutoff) break;
+        last = event.id;
+      }
+      if (last > cursor.lastEventId) {
         await tx.update(mailCursor).set({ lastEventId: last });
         await tx.delete(mailScannedEvents).where(lte(mailScannedEvents.eventId, last));
       }
