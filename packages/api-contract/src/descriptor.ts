@@ -193,8 +193,10 @@ const PARTS = ["params", "query", "body"] as const;
 /**
  * At most this many values in one part of a request (the part itself, every array item and every
  * object entry, nested ones included), counted before its schema runs: a schema reports one issue
- * per invalid value, so the count bounds the work and memory of a refusal. The largest valid
- * request, an upload of `FILE_CHANGES_MAX` files, holds about 300 000.
+ * per invalid value, so the count bounds the work and memory of a refusal. A limit of its own,
+ * not implied by the others: every change set and upload within the server's `maxFiles` fits
+ * (the largest holds about 400 000), but an edit batch within every per-operation, step and read
+ * limit can still count more and is then `bad_request` by this cap alone.
  */
 export const REQUEST_VALUES_MAX = 500_000;
 

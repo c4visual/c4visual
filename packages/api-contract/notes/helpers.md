@@ -20,8 +20,11 @@
 - `parseRequest(route, { params, query, body })`: validates all parts and returns the data or one
   `bad_request` `ApiError` with `details.issues: ValidationIssue[]`. A validation's work stays
   bounded: a part with more than `REQUEST_VALUES_MAX` (500 000) values, every array item and
-  object entry counted without recursion, is one issue at its root and its schema never runs (the
-  largest valid request, an upload of `FILE_CHANGES_MAX` files, holds about 300 000); the answer
+  object entry counted without recursion, is one issue at its root and its schema never runs. The
+  cap is a limit of its own, not implied by the others: every change set and upload within
+  `maxFiles` fits (the largest, `maxFiles` upserts with `FILE_CHANGES_MAX` renamed keys, holds
+  about 400 000), but an edit batch within every per-operation, step and read limit can still
+  count more than 500 000 values and is then refused by this cap alone; the answer
   carries at most `REQUEST_ISSUES_MAX` (100) issues, with `details.issueCount` the total when
   there were more. A failure carries `oversized` (a part over the value budget), so a caller
   skips any second look at the entries (the server's `writeDepartmentText` fallback in

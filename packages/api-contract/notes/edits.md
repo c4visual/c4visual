@@ -10,6 +10,9 @@ identifier only when none fits; the set stays open. The interview agent's tool s
 Structured schema refusals carry the field path and expected syntax or enum values for retries;
 they are not DSL-text `C4V-VAL-001` diagnostics. Planner refusals append `invalid_id` (with `id`,
 optional `suggestion`) and `name_required` (with `process`, `step`).
+`EDIT_LIMITS` (1-50 operations, steps, reads and the other per-operation bounds) do not imply
+`parseRequest`'s value cap (`REQUEST_VALUES_MAX`, 500 000, [helpers](helpers.md)): a batch within
+every one of them can still count more values and is then `bad_request` by that cap alone.
 `addProcess.steps[].id` is optional and uses the same strict DSL `Identifier` (ASCII identifier,
 up to `EDIT_LIMITS.identifier`, no reserved words), preserving supplied case. This additive field
 does not open other nested fields or change `linkStep`'s broader BPMN XML-id contract; duplicate
