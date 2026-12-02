@@ -60,8 +60,10 @@ wall-clock deadline (60 seconds by default, at most 120 seconds through this int
 extends through body consumption and awaited asynchronous text delivery. Only text deltas reach
 that callback, never thinking or tool JSON. It must independently fence current session/actor
 before emitting; abort cannot undo an already-performed callback. The application validates
-raw per-block tool JSON strictly before accepting the SDK's tolerant object, rejects duplicate
-IDs/unclosed or inconsistent blocks, and preserves native content/thinking/signatures while
+raw per-block tool JSON strictly before accepting the SDK's tolerant object (an object within
+the interview tools' depth and node limits, `INTERVIEW_TOOL_LIMITS`: a deeper input, kept in the
+history, would make every later request unbuildable), rejects duplicate IDs/unclosed or
+inconsistent blocks, and preserves native content/thinking/signatures while
 removing SDK-only helper properties. Stream content is bounded at 16 MiB; an internal `responseByteLimit` may only lower that
 ceiling (small local fixtures use the identical SDK/accounting path). Overflowing input is refused,
 not truncated into executable content.
