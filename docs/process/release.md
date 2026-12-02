@@ -114,8 +114,9 @@ partial result, suppress the finding or increase a budget to make it pass.
    and assets again, then the isolated publishing job rechecks the gates and hashes before it
    obtains registry credentials or requests a signature. A pre-existing GitHub release is refused
    before publication. The final publisher's existing `contents: write` token also lists releases,
-   including pending drafts and prereleases, through every page to an explicit empty page. A
-   matching tag, malformed response, repeated entry or incomplete pagination stops publication;
+   including pending drafts and prereleases, through every page to an explicit empty page (ten
+   releases per page, because each entry carries its notes and assets; a page over 4 MiB is
+   refused). A matching tag, malformed response, repeated entry or incomplete pagination stops publication;
    the build job keeps read-only permissions and does not claim draft visibility. Immediately
    before copying, the publisher also refuses an existing registry
    version tag, including a previous publication that got as far as the tag. GitHub absence requires the authenticated
