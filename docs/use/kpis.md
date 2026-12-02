@@ -183,7 +183,7 @@ card's open button opens **Origin of the KPIs** on **Not traced**, filtered to t
   the diagram; a double-click or <kbd>Enter</kbd> opens its page.
 - In **Management** and **Key user** mode a table is named by what it holds and where, such as
   *Rechnungsposition · DWH*; in **Expert** mode by its physical name.
-- **Color by** **System**, the default, colours the tables and the report by their system, with
+- **Colour by** **System**, the default, colours the tables and the report by their system, with
   the colour profiles of the landscape; **Standard** shows the plain cards.
 - **Present** shows the diagram full screen, and **Export** saves it as SVG, PNG or PDF.
 
@@ -273,7 +273,7 @@ model** tab, reaches it too.
   master data with every role, its header and lines, and the records it refers to. **Data model**
   in the path above the title, or the browser's back button, returns to the overview. A click on
   master data or a KPI shows its details beside the diagram.
-- **Color by** **Leading system**, the default, colours a record by the system it is created in and
+- **Colour by** **Leading system**, the default, colours a record by the system it is created in and
   master data by the system that leads it. **Standard** shows plain cards; a saved colour profile
   picks its own colours.
 - **Present** and **Export** work as on the landscape.

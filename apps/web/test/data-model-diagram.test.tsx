@@ -128,7 +128,7 @@ describe("the diagram", () => {
     });
     expect(await screen.findByRole("region", { name: "Data model diagram" })).toBeTruthy();
     await viewsSettled(queryClient);
-    const select = screen.getByRole("combobox", { name: "Color by" });
+    const select = screen.getByRole("combobox", { name: "Colour by" });
     expect(select).toHaveProperty("value", "leadingSystem");
     const facet = () =>
       card("data:rechnung")
