@@ -632,7 +632,7 @@ describe("language", () => {
     vi.spyOn(browserNavigation, "reload").mockImplementation(() => {});
     const { user } = await openEditor({ url: "/r/main/editor?file=catalog%2Fsystems.c4v" });
     act(() => editorProps().onChange("catalog/systems.c4v", "// draft\n"));
-    await user.click(screen.getByRole("button", { name: "Sprache wechseln: English" }));
+    await user.click(screen.getByRole("button", { name: "DE / EN – Sprache wechseln: English" }));
     await user.click(screen.getByRole("button", { name: "Reload" }));
     expect(sessionStorage.length).toBe(1);
 

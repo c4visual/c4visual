@@ -601,7 +601,7 @@ function describedBy(dialog: HTMLElement): string {
 async function signOutFromMenu(app: Awaited<ReturnType<typeof renderApp>>): Promise<void> {
   const open = () => document.querySelector<HTMLElement>('[role="menu"][data-state="open"]');
   if (open() === null) {
-    selected('button[aria-label^="Angemeldet als"]').focus();
+    screen.getByRole("button", { name: / – Angemeldet als / }).focus();
     await app.user.keyboard("{Enter}");
   }
   const menu = await shown(open);
