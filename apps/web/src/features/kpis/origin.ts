@@ -27,6 +27,7 @@ import {
   type SemanticMeasure,
   type SemanticPhysical,
   systemOf,
+  type TableLineage,
   type TableLoad,
   type Trigger,
   tableLoads,
@@ -183,6 +184,7 @@ function physicalHops(
   const loads = new Map<string, TableLoad>(
     tableLoads(model).map((load) => [`${load.table} ${load.from}`, load]),
   );
+  const tables = new Map(physical.tables.map((entry) => [entry.table, entry]));
   if (origin.field !== undefined) {
     const lineage = new Map(physical.columns.map((entry) => [entry.column, entry]));
     return [
@@ -203,7 +205,7 @@ function physicalHops(
             for (const source of step.sources) {
               const from = model.elements[source];
               if (from?.kind !== "column") continue;
-              edges.push([step.table, from.parent]);
+              edges.push(...loadsBetween(tables, step.table, from.parent));
               if (!seen.has(source) && seen.size < MAX_WAY) {
                 seen.add(source);
                 queue.push(source);
@@ -219,7 +221,6 @@ function physicalHops(
       },
     ];
   }
-  const tables = new Map(physical.tables.map((entry) => [entry.table, entry]));
   return [
     { kind: "stored", places: origin.sourceTables.map((table) => placeOf(model, table.table)) },
     {
@@ -237,6 +238,28 @@ function physicalHops(
       }),
     },
   ];
+}
+
+/**
+ * The direct loads (loading table, source table) on the ways from `into` to `source`. A column's
+ * lineage names the columns of the nearest tables that store its field, so a table between that
+ * stores none (a staging table) is skipped and `source` may lie several loads away. Every table
+ * on a way reaches `source` through its `sources`; without one, the pair itself.
+ */
+function loadsBetween(
+  tables: ReadonlyMap<SchemaKey, TableLineage>,
+  into: SchemaKey,
+  source: SchemaKey,
+): [SchemaKey, SchemaKey][] {
+  const reaches = (table: SchemaKey) =>
+    table === source || (tables.get(table)?.sources.includes(source) ?? false);
+  const way = [into, ...(tables.get(into)?.sources ?? [])].slice(0, MAX_WAY).filter(reaches);
+  const edges = way.flatMap((table) =>
+    (tables.get(table)?.loadsFrom ?? [])
+      .filter(reaches)
+      .map((from): [SchemaKey, SchemaKey] => [table, from]),
+  );
+  return edges.length === 0 ? [[into, source]] : edges;
 }
 
 /** A DWH place with the interfaces and caveats of its way (`edges`: loading table, source table). */
