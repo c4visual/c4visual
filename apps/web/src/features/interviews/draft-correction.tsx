@@ -6,7 +6,7 @@ import {
   ROUTES,
 } from "@c4visual/api-contract";
 import type { DataKey, EditOperation, LandscapeKey, OrgKey } from "@c4visual/model";
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
@@ -15,11 +15,18 @@ import { ApiRequestError, callApi } from "../../lib/api";
 import { DialogNote } from "../account/dialog-parts";
 import { editProblem, editProblemText } from "../edit/errors";
 import { FieldError, fieldClass, LABEL } from "../edit/fields";
+import { stepLinkValue } from "../process-edit/link-options";
 import { ChipsField } from "../process-edit/step-link-form";
+import { stepLinkOperations } from "../process-journey/step-links";
 import { usePlainT } from "../views/text";
 import type { DraftSelection } from "./draft-cards";
 import { interviewElementName, interviewPreviewNames } from "./draft-names";
 import { interviewReviewProblem } from "./use-review";
+
+const detailOf = (error: ApiRequestError, key: string): unknown =>
+  error.details !== null && typeof error.details === "object"
+    ? Reflect.get(error.details, key)
+    : undefined;
 
 export interface DraftCorrectionSelection {
   readonly selection: DraftSelection;
@@ -44,6 +51,9 @@ export function DraftCorrection(props: {
   const { selection } = props.selected;
   const element = selection.kind === "element" ? selection.element : undefined;
   const step = selection.kind === "step" ? selection.step : undefined;
+  // A drawn process's step names are its diagram's labels (the engine copies them into unnamed
+  // steps): a correction never writes them into the DSL, so the name is shown, not edited.
+  const drawn = selection.kind === "step" && selection.process.bpmnFile !== undefined;
   const [name, setName] = useState(element?.name ?? step?.name ?? "");
   const [count, setCount] = useState(
     element?.kind === "role" && element.count !== undefined ? String(element.count) : "",
@@ -76,12 +86,15 @@ export function DraftCorrection(props: {
   const [maintains, setMaintains] = useState(
     selection.kind === "maintenance" ? selection.maintains : true,
   );
+  const nameHint = useId();
   const [pending, setPending] = useState(false);
   const pendingRef = useRef(false);
   const [failure, setFailure] = useState<unknown>();
   const [uncertain, setUncertain] = useState(false);
   const frozen = useRef<ReturnType<typeof CorrectInterviewDraftRequest.parse> | null>(null);
   const [invalid, setInvalid] = useState<readonly string[]>([]);
+  // Save pressed while every field still shows the selection: a neutral note, no field marks.
+  const [unchanged, setUnchanged] = useState(false);
   const changed = props.selected.revision !== props.revision;
   const locked = props.disabled || !props.writer || pending || uncertain || changed;
   const label = (key: string) =>
@@ -119,19 +132,30 @@ export function DraftCorrection(props: {
         });
       return edits;
     }
-    if (selection.kind === "step")
+    if (selection.kind === "step") {
+      // Only the fields that differ from the step, as the journey's step form sends them.
+      const before = stepLinkValue(selection.step);
+      const { system: _, ...kept } = before;
+      const [link] = stepLinkOperations(selection.process.key, selection.step.id, before, {
+        ...kept,
+        ...(system ? { system: system as LandscapeKey } : {}),
+        manual,
+        reads: reads as readonly DataKey[],
+        writes: writes as readonly DataKey[],
+      });
+      const renamed = !drawn && name !== (selection.step.name ?? "");
+      if (!renamed) return link === undefined ? [] : [link];
       return [
         {
-          op: "linkStep",
-          process: selection.process.key,
-          step: selection.step.id,
-          name: name || null,
-          system: system ? (system as LandscapeKey) : null,
-          manual,
-          reads: reads as readonly DataKey[],
-          writes: writes as readonly DataKey[],
+          ...(link ?? {
+            op: "linkStep" as const,
+            process: selection.process.key,
+            step: selection.step.id,
+          }),
+          name,
         },
       ];
+    }
     if (selection.kind === "measure") {
       const { measure } = selection;
       const text = (value: string) => (value.trim() === "" ? null : value);
@@ -174,14 +198,16 @@ export function DraftCorrection(props: {
             },
           ];
     if (selection.kind === "maintenance")
-      return [
-        {
-          op: "setMaintainedBy",
-          department: props.preview.department as OrgKey,
-          group: selection.group,
-          maintains,
-        },
-      ];
+      return maintains === selection.maintains
+        ? []
+        : [
+            {
+              op: "setMaintainedBy",
+              department: props.preview.department as OrgKey,
+              group: selection.group,
+              maintains,
+            },
+          ];
     if (system === selection.target && purpose === (selection.purpose ?? "")) return [];
     const by = props.preview.elements.find((item) => item.key === selection.by);
     // Removing a target removes ALL its purposes. Re-add the other actual statements unchanged.
@@ -211,6 +237,18 @@ export function DraftCorrection(props: {
     )
       return;
     const edits = frozen.current?.operations ?? operations();
+    if (edits.length === 0) {
+      setInvalid([]);
+      setFailure(undefined);
+      setUnchanged(true);
+      return;
+    }
+    // A step of a process without a diagram needs a name (C4V-PR-006): marked here, not refused
+    // by the server's compile.
+    if (frozen.current === null && selection.kind === "step" && !drawn && name.trim() === "") {
+      setInvalid(["name"]);
+      return;
+    }
     const parsed = CorrectInterviewDraftRequest.safeParse(
       frozen.current ?? {
         writer: props.writer,
@@ -257,7 +295,17 @@ export function DraftCorrection(props: {
   const localError = invalid.length ? t("interview.chat.correctionInvalid") : undefined;
   let problemText: string | undefined;
   let errorFields: readonly string[] = invalid;
-  if (failure instanceof ApiRequestError && failure.code === "invalid_edit") {
+  const noChange =
+    failure instanceof ApiRequestError &&
+    failure.code === "invalid_changes" &&
+    ["no-changes", "up-to-date"].includes(String(detailOf(failure, "reason")));
+  if (noChange) problemText = t("interview.chat.correctionUnchanged");
+  else if (
+    failure instanceof ApiRequestError &&
+    (failure.code === "invalid_edit" ||
+      failure.code === "compile_errors" ||
+      failure.code === "invalid_changes")
+  ) {
     const details =
       failure.details !== null && typeof failure.details === "object" ? failure.details : {};
     const absolute = Reflect.get(details, "index");
@@ -268,7 +316,7 @@ export function DraftCorrection(props: {
     const problem = editProblem(
       new ApiRequestError(failure.code, failure.status, "Draft correction refused", {
         ...details,
-        index: normalized,
+        ...(typeof absolute === "number" ? { index: normalized } : {}),
       }),
       {
         ref: "main",
@@ -308,6 +356,9 @@ export function DraftCorrection(props: {
             {uncertain && (
               <DialogNote role="status">{t("interview.chat.correctionUnknown")}</DialogNote>
             )}
+            {unchanged && operations().length === 0 && !failure && !localError && (
+              <DialogNote role="status">{t("interview.chat.correctionUnchanged")}</DialogNote>
+            )}
             {(failure || localError) && (
               <DialogNote role="alert">
                 {problemText ?? localError ?? t(interviewReviewProblem(failure))}
@@ -315,17 +366,26 @@ export function DraftCorrection(props: {
             )}
             <fieldset disabled={locked} className="min-w-0 space-y-3 border-0 p-0">
               {(element?.kind === "role" || selection.kind === "step") && (
-                <label className={`flex flex-col gap-1.5 ${LABEL}`}>
-                  {t("interview.chat.name")}
-                  <input
-                    value={name}
-                    onChange={(event) => setName(event.currentTarget.value)}
-                    maxLength={EDIT_LIMITS.name}
-                    aria-invalid={fieldError("name") !== undefined}
-                    className={fieldClass(fieldError("name"), "min-h-10 px-2.5")}
-                  />
-                  <FieldError id="correction-name-error" text={fieldError("name")} />
-                </label>
+                <div className="flex flex-col gap-1.5">
+                  <label className={`flex flex-col gap-1.5 ${LABEL}`}>
+                    {t("interview.chat.name")}
+                    <input
+                      value={name}
+                      onChange={(event) => setName(event.currentTarget.value)}
+                      maxLength={EDIT_LIMITS.name}
+                      readOnly={drawn}
+                      aria-describedby={drawn ? nameHint : undefined}
+                      aria-invalid={fieldError("name") !== undefined}
+                      className={fieldClass(fieldError("name"), "min-h-10 px-2.5")}
+                    />
+                    <FieldError id="correction-name-error" text={fieldError("name")} />
+                  </label>
+                  {drawn && (
+                    <p id={nameHint} className="text-[13px] text-text-3">
+                      {t("interview.chat.nameFromDiagram")}
+                    </p>
+                  )}
+                </div>
               )}
               {element?.kind === "role" && (
                 <label className={`flex flex-col gap-1.5 ${LABEL}`}>
