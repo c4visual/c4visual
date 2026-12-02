@@ -1427,7 +1427,10 @@ documents the handover but does not resolve it: C4V-PR-003 is still reported and
 documenting interfaces as a hint (the optional param `manualInterfaces`, which a diagnostics delta
 ignores; a manual hop of a chain is not named), and C4V-IF-002 is raised on the interface as
 before. If the read has no writer (typically master data, data written only on another branch, or
-data written only by hand), `S`'s system must be a leading system or consumer of `d` (C4V-PR-005).
+data written only by hand), `S`'s system must be a leading system or consumer of `d` (C4V-PR-005;
+for transaction data, a system that creates it, its `origin` or its `partOf` header's, or receives
+it through an interface carrying it or one of its headers, as target, bidirectional source or
+middleware, as C4V-KPI-012 reads it).
 C4V-PR-005 means "no writer reaches `S` on any path": a path to `S` on which no step writes `d` is
 not reported while another path has a writer.
 
