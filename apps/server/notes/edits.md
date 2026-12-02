@@ -157,7 +157,11 @@ Guided forms and the review queue send edit operations (`EditOperationSchema`), 
   `authorizeAppend`), where the replay of its later saves reads it
   (`ProposalService.ownMaintainedBy`), never the proposal's head: a step that `writes` a record
   or a `setMaintainedBy` of an earlier save opens no field before an Expert merged it (ADR-0041
-  "Once an Expert merged it"); compiled only for a batch with a field operation. Without `model` no field operation
+  "Once an Expert merged it"); compiled only for a batch with a field operation. A field that
+  an earlier save of the proposal added is looked up on the head the batch is planned on
+  (`FieldContext.declaredOn`; `fieldOperationDepartments`' `declaredOn`, in the replay
+  `headModel`): only its group or object comes from there, the group's maintainers are read at
+  the merge base, and a field the merge base declares keeps its group there. Without `model` no field operation
   counts. `authorizeChange` needs every `setMaintainedBy` department and one department of every
   field list in the scope checked (`exceptionAllows`). An attribute that stays with IT makes the
   operation an ordinary catalog edit: refused `department` below `expert` (no reason of its own:
@@ -176,7 +180,9 @@ Guided forms and the review queue send edit operations (`EditOperationSchema`), 
   Tests: `test/maintained-by.test.ts` (the rules on a compiled model),
   `test/maintained-by-fields.test.ts` (over `inject`: own group and record, add operations to
   the proposal, the relation at a proposal's merge base, a proposal ref's preview rights,
-  refusals, viewer, editor, MCP, interview, KPIs).
+  a field an earlier save added (its group read on the proposal's head, the group's maintainers
+  at the merge base: `FieldContext.declaredOn`, the replay's `headModel`), refusals, viewer,
+  editor, MCP, interview, KPIs).
 - The schema operations (`addSchema`, `addTable`, `addColumn`, `setSchemaField`,
   `setTableField`, `setColumnField`) are "IT only" (ADR-0042): they plan
   `catalog/` paths and no exception counts them, so the ordinary planned-path check refuses them

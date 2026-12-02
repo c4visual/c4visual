@@ -4155,19 +4155,21 @@ export class ProposalService {
     );
     if (!operations.some(isReplayedOperation)) return [];
     const fields = operations.some((operation) => fieldOperation(operation) !== undefined);
-    const [base, headFiles] = await Promise.all([
+    const read = (commit: string) =>
       fields
-        ? this.models.readCompiled(mergeBase)
-        : this.models.readFiles(mergeBase).then((files) => ({ files, result: undefined })),
-      this.models.readFiles(head),
-    ]);
+        ? this.models.readCompiled(commit)
+        : this.models.readFiles(commit).then((files) => ({ files, result: undefined }));
+    const [base, headFiles] = await Promise.all([read(mergeBase), read(head)]);
     return replayMaintainedBy({
       base: base.files,
-      head: headFiles,
+      head: headFiles.files,
       paths: own,
       operations,
       apply: (files, ops, options) => this.models.applyOperations(files, ops, options),
       baseModel: base.result?.model,
+      // A field an earlier save added is declared on the head; its group's maintainers are
+      // read at the merge base.
+      headModel: headFiles.result?.model,
     });
   }
 

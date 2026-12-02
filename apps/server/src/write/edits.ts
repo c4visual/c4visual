@@ -398,7 +398,7 @@ export async function previewEdits(
   const context =
     onProposal === undefined
       ? { model: plan.base.model }
-      : await fieldContextAt(deps.models, onProposal.mergeBase, input.operations);
+      : await fieldContextAt(deps.models, onProposal.mergeBase, plan, input.operations);
   authorizePlan(
     principal,
     { action: "propose", target: writeTarget(ref) },
@@ -502,7 +502,7 @@ export async function commitEdits(
             input.operations,
             plan.applied,
             extra?.paths,
-            await fieldContextAt(deps.models, onProposal.mergeBase, input.operations),
+            await fieldContextAt(deps.models, onProposal.mergeBase, plan, input.operations),
           ),
           staged: stagedOf(plan),
           operations: {
@@ -693,7 +693,7 @@ export async function appendOperations(
     input.operations,
     plan.applied,
     extra?.paths,
-    await fieldContextAt(deps.models, mergeBase, input.operations),
+    await fieldContextAt(deps.models, mergeBase, plan, input.operations),
   );
   requireOneDepartment(
     principal,
@@ -852,21 +852,24 @@ async function proposalHead(
 }
 
 /**
- * What a batch added to a proposal reads the key-user field exception on (ADR-0041): the compile
- * of the proposal's merge base with its target, where the replay of its later saves reads it
- * (`ProposalService.ownMaintainedBy`), never its head, which holds the proposal's own unmerged
- * changes: a step that `writes` a record or a `setMaintainedBy` of an earlier save opens no field
- * before an Expert merged it. Without a merge base no field operation counts; without a field
- * operation nothing is compiled.
+ * What a batch added to a proposal reads the key-user field exception on (ADR-0041): whose data
+ * a group or record is, on the compile of the proposal's merge base with its target, where the
+ * replay of its later saves reads it (`ProposalService.ownMaintainedBy`), never on its head,
+ * which holds the proposal's own unmerged changes: a step that `writes` a record or a
+ * `setMaintainedBy` of an earlier save opens no field before an Expert merged it. A field that
+ * an earlier save added is found on the head the batch is planned on (`declaredOn`, the plan's
+ * base), so its group is read there and the group's maintainers at the merge base. Without a
+ * merge base no field operation counts; without a field operation nothing is compiled.
  */
 async function fieldContextAt(
   models: ModelService,
   mergeBase: string | null,
+  plan: Pick<EditPlan, "base">,
   operations: readonly EditOperation[],
 ): Promise<FieldContext> {
   if (mergeBase === null) return {};
   if (!operations.some((operation) => fieldOperation(operation) !== undefined)) return {};
-  return { model: (await models.compiledCommit(mergeBase)).model };
+  return { model: (await models.compiledCommit(mergeBase)).model, declaredOn: plan.base.model };
 }
 
 /** The number of the open proposal on a proposal branch. */

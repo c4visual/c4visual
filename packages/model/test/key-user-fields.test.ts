@@ -88,6 +88,23 @@ describe("fieldOperationDepartments", () => {
       }),
     ).toEqual(["vertrieb"]);
   });
+  test("a field `model` lacks takes its holder from `declaredOn`, its departments from `model`", () => {
+    const added = model(
+      masterData("kunde", { maintainedBy: ["einkauf"] }),
+      field("kunde.name"),
+      masterData("material"),
+      group("material.dispo", { maintainedBy: ["einkauf", "vertrieb"] }),
+      field("material.neu", { group: "dispo" }),
+      group("material.neu", { maintainedBy: ["vertrieb"] }),
+      field("material.anders", { group: "neu" }),
+    );
+    const ofField = (element: `field:${string}`) =>
+      fieldOperationDepartments(m, { op: "setElementField", element, description: "x" }, added);
+    expect(ofField("field:material.neu")).toEqual(["einkauf", "vertrieb"]);
+    // A field `model` declares keeps its holder there; a holder `model` lacks is nobody's.
+    expect(ofField("field:kunde.name")).toEqual(["vertrieb"]);
+    expect(ofField("field:material.anders")).toEqual([]);
+  });
   test("an unknown field is nobody's", () => {
     expect(
       fieldOperationDepartments(m, {

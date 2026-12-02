@@ -324,6 +324,84 @@ describe("key-user field operations (ADR-0041)", () => {
   );
 
   test(
+    "a field an earlier save added: its group is read on the proposal, its maintainers at the merge base",
+    async () => {
+      const { server, main } = await setup();
+      const vertrieb = await sessionFor(server, [{ role: "keyuser", department: "vertrieb" }]);
+      const expert = await sessionFor(server, [{ role: "expert" }]);
+      const preview = (number: number, operations: readonly EditOperation[]) =>
+        post(
+          server.app,
+          vertrieb.cookie,
+          `/api/v1/refs/${encodeURIComponent(`proposal/${number}`)}/edits/preview`,
+          { operations },
+        );
+      const append = (cookie: string, number: number, head: unknown, ops: EditOperation[]) =>
+        post(server.app, cookie, `/api/v1/proposals/${number}/commits`, {
+          source: "operations",
+          expectedHead: head,
+          operations: ops,
+        });
+
+      // Save 1 adds a field to Vertrieb's own group; saves 2 and 3 describe it.
+      const created = await proposeOf(server.app, vertrieb.cookie, main, [
+        { op: "addField", data: "data:kunde.allgemein", name: "Kundengruppe" },
+      ]);
+      expect(created.status, JSON.stringify(created.body)).toBe(201);
+      const number = created.body.number as number;
+      const describeGruppe: EditOperation = {
+        op: "setElementField",
+        element: "field:kunde.kundengruppe",
+        description: "Wie der Vertrieb den Kunden betreut.",
+      };
+      expect((await preview(number, [describeGruppe])).status).toBe(200);
+      const second = await append(vertrieb.cookie, number, created.body.head, [describeGruppe]);
+      expect(second.status, JSON.stringify(second.body)).toBe(200);
+      // The replay of both stored operations on the merge base gives the head's file.
+      const third = await append(vertrieb.cookie, number, second.body.head, [
+        { op: "setElementField", element: "field:kunde.kundengruppe", aliases: ["Klasse"] },
+      ]);
+      expect(third.status, JSON.stringify(third.body)).toBe(200);
+      expect(third.body).toMatchObject({ departments: ["org:vertrieb"] });
+
+      // A field of a group Vertrieb maintains only in the proposal: Vertrieb added itself to
+      // Einkauf's group, an Expert added the field there. At the merge base the group is
+      // Einkauf's alone, so describing the field is refused (already by the proposal's own
+      // change, which the replay of Vertrieb's stored operations does not give).
+      const joined = await proposeOf(server.app, vertrieb.cookie, main, [
+        {
+          op: "setMaintainedBy",
+          group: "data:kunde.buchhaltung",
+          department: "org:vertrieb",
+          maintains: true,
+        },
+      ]);
+      expect(joined.status, JSON.stringify(joined.body)).toBe(201);
+      const joinedNumber = joined.body.number as number;
+      const byExpert = await append(expert.cookie, joinedNumber, joined.body.head, [
+        { op: "addField", data: "data:kunde.buchhaltung", name: "Skonto" },
+      ]);
+      expect(byExpert.status, JSON.stringify(byExpert.body)).toBe(200);
+      const describeSkonto: EditOperation = {
+        op: "setElementField",
+        element: "field:kunde.skonto",
+        description: "Prozent bei Zahlung in 10 Tagen",
+      };
+      for (const answer of [
+        await preview(joinedNumber, [describeSkonto]),
+        await append(vertrieb.cookie, joinedNumber, byExpert.body.head, [describeSkonto]),
+      ]) {
+        expect([answer.status, answer.body.code, answer.body.details]).toMatchObject([
+          403,
+          "forbidden",
+          { reason: "department" },
+        ]);
+      }
+    },
+    UPLOAD_TIMEOUT,
+  );
+
+  test(
     "a preview on a proposal's ref checks the append's rights: only its author or a reviewer",
     async () => {
       const { server, main } = await setup();
