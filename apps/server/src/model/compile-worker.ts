@@ -3,7 +3,13 @@
 // (vite.config.ts, mode `compile-worker`), which the engine version hashes; from the sources it
 // starts through compile-worker-source.ts.
 
-import { applyOperations, compile, planProcessDiagram, planProcessDraft } from "@c4visual/engine";
+import {
+  applyOperations,
+  compile,
+  plannedDeclarations,
+  planProcessDiagram,
+  planProcessDraft,
+} from "@c4visual/engine";
 import { compareDiagramPairs } from "./compare-diagram-pairs.ts";
 import { serveCompiles } from "./compile-pool.ts";
 
@@ -12,6 +18,7 @@ serveCompiles(
   applyOperations,
   {
     apply: applyOperations,
+    declarations: plannedDeclarations,
     processDraft: planProcessDraft,
     processDiagram: planProcessDiagram,
   },

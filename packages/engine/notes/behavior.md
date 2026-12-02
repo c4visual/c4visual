@@ -57,6 +57,8 @@
   `ParsedFile`, BPMN parses by path and content, step orders by parse. An operation that changes
   no `.c4v` file (a link the step already has) is not relinked: the next one gets the same linked
   workspace and hints.
+  The planning loop (`planInOrder`) is shared with `plannedDeclarations`, which runs it without a
+  compile and answers per operation the keys its partial models gain.
 - **Summaries** (`summarizeOperation`): `{ op, params }` for `edit.summary.<op>` in
   `packages/i18n`. `params` are the operation's present fields except `op`, by name in name
   order: strings, numbers, booleans and key lists as they are; `uses` → the target keys; `steps`

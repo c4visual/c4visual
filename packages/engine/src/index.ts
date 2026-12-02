@@ -11,6 +11,8 @@ export {
   type ApplyOptions,
   type ApplyResult,
   applyOperations,
+  type PlannedDeclarations,
+  plannedDeclarations,
   type RefusedOperation,
 } from "./apply-operations";
 export {

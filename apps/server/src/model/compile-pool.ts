@@ -6,12 +6,14 @@ import type {
   ApplyOptions,
   ApplyResult,
   CompileResult,
+  PlannedDeclarations,
   ProcessDraftOptions,
   ProcessDraftResult,
 } from "@c4visual/engine";
 import type {
   EditOperation,
   InterviewOperation,
+  OrgKey,
   ProcessDescription,
   ProcessKey,
 } from "@c4visual/model";
@@ -78,6 +80,12 @@ export type WorkerRequest =
       readonly options: ApplyOptions;
     }
   | {
+      readonly kind: "interviewDeclarations";
+      readonly files: FileSet;
+      readonly operations: readonly InterviewOperation[];
+      readonly options: Pick<ApplyOptions, "interview">;
+    }
+  | {
       readonly kind: "interviewReplay";
       readonly files: FileSet;
       readonly operations: readonly InterviewOperation[];
@@ -108,6 +116,12 @@ export interface InterviewReplayResult {
 }
 export interface InterviewWorkerFunctions {
   readonly apply: InterviewApplyOperationsFunction;
+  /** The engine's `plannedDeclarations`: the keys each operation of a batch adds. */
+  readonly declarations?: (
+    files: FileSet,
+    operations: readonly InterviewOperation[],
+    options: Pick<ApplyOptions, "interview">,
+  ) => Promise<PlannedDeclarations>;
   readonly processDraft?: (
     files: FileSet,
     description: ProcessDescription,
@@ -183,6 +197,11 @@ export function serveCompiles(
         } satisfies InterviewReplayResult;
       }
       return interview.apply(request.files, request.operations, request.options);
+    }
+    if (request.kind === "interviewDeclarations") {
+      if (interview?.declarations === undefined)
+        throw new Error("this worker does not plan interview declarations");
+      return interview.declarations(request.files, request.operations, request.options);
     }
     if (request.kind === "processDraft") {
       if (interview?.processDraft === undefined)
@@ -489,6 +508,31 @@ export class CompilePool {
       signal,
       admission,
     ) as Promise<InterviewReplayResult>;
+  }
+  /**
+   * The keys each operation of an interview batch adds, as the planners allocate them (the
+   * engine's `plannedDeclarations`): the interview tool's scope check reads them. One task under
+   * the session's key, like the other interview tasks.
+   */
+  planInterviewDeclarations(
+    sessionId: string,
+    files: FileSet,
+    operations: readonly InterviewOperation[],
+    department: OrgKey,
+    signal?: AbortSignal,
+    admission: SessionAdmission = "refuse",
+  ): Promise<PlannedDeclarations> {
+    return this.run(
+      {
+        kind: "interviewDeclarations",
+        files,
+        operations,
+        options: { interview: { department } },
+      },
+      sessionId,
+      signal,
+      admission,
+    ) as Promise<PlannedDeclarations>;
   }
   planInterviewProcess(
     sessionId: string,
