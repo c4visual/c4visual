@@ -8,7 +8,7 @@ expected, a bare id is accepted when it is unique across the allowed namespaces 
 |---|---|---|
 | `list_refs` | — | `defaultRef`, `refs` |
 | `search_elements` | `query?`, `kinds?`, `department?`, `local?`, `limit` (20, ≤ 50), `cursor?` | `total`, `items: { key, kind, name, local? }`, `nextCursor?` |
-| `get_element` | `key` | `element` (compacted model fields), `kindLabel`, `source { file, line, department?, local? }`, `parts?`, `interfaces?`, `usedBy?` (systems), `measures?`, `reports?`, `steps?`, `diagnostics?` |
+| `get_element` | `key` | `element` (compacted model fields), `kindLabel`, `source { file, line, department?, local? }`, `parts?`, `interfaces?`, `usedBy?` (systems), `measures?`, `reports?`, `steps?` (a performer by its step `role`, else its BPMN lane, as the journey resolves it), `diagnostics?` |
 | `list_diagnostics` | `severity?`, `code?`, `target?`, `department?`, `file?` (trailing `/` = folder), `limit` (50, ≤ 200), `cursor?` | `counts` (whole model), `total`, `items: DiagnosticOutput[]`, `nextCursor?` |
 | `get_process_journey` | `process` | `process { key, department, bpmnFile?, order }`, `systems`, `interfaces`, `steps`, `flows`, `unplacedSteps?`, `diagnostics?` |
 | `get_masterdata_lineage` | `data?` (object or group) | overview `objects`; or `object`, `owner?`, `focus?`, `groups`, `consumers`, `gaps`, `diagnostics?` |

@@ -9,14 +9,19 @@ import {
   type MeasureKey,
   type ModelElement,
   measurePaths,
+  type PerformerKey,
   type PhysicalElement,
+  type Process,
   type SchemaKey,
   SQL_DIALECTS,
+  type StepSequence,
   schemaDialect,
+  sequenceOf,
   systemOf,
   systemUsers,
 } from "@c4visual/model";
 import { z } from "zod";
+import type { McpCompiled } from "../context";
 import { semanticOf } from "../format/business";
 import { compact } from "../format/compact";
 import { diagnosticOutput } from "../format/diagnostics";
@@ -131,7 +136,7 @@ export const getElementTool = defineTool({
     "Returns one element of the company architecture model with everything connected to it.",
     "`key` is a full key from search_elements (e.g. element:erp, element:erp.vertrieb, data:material.dispo, interface:erp_wms, process:o2c, org:einkauf, role:vertrieb.innendienst, measure:nettoumsatz, report:monatsbericht, field:kunde.branche) or a bare id/path such as 'erp' when it is unique across namespaces (else the error lists candidates).",
     "Returns { ref, commit?, element, kindLabel, source: { file, line, department?, local? }, parts?, interfaces?, usedBy?, measures?, reports?, steps?, physical?, diagnostics?, names }:",
-    "element = the element's own fields (references are keys; absent lists are empty, absent flags false); parts = modules/containers/attribute groups/sub-capabilities/fields whose parent or group it is; interfaces = interfaces from/to a system (its parts included) or carrying a data element; usedBy = departments, roles, actors and processes using a system; measures = for data or a field the KPIs that use it, for a KPI the KPIs whose formula uses it; reports = the reports that show a KPI (explain_measure explains a KPI in full, get_data_object a data object's fields); steps = process steps running on, reading, writing or calling it; physical = for a schema, table or column (schema:<schema>, schema:<schema>.<table>, schema:<schema>.<table>.<column>) its qualified physical name as written and as its SQL dialect writes it, its system, a table's role (source, fact, dimension, dwh), what it stores and its loads, a column's field and lineage (find_source and get_join_path give more); diagnostics = findings about it, with localized messages; names = display name per key in the answer.",
+    "element = the element's own fields (references are keys; absent lists are empty, absent flags false); parts = modules/containers/attribute groups/sub-capabilities/fields whose parent or group it is; interfaces = interfaces from/to a system (its parts included) or carrying a data element; usedBy = departments, roles, actors and processes using a system; measures = for data or a field the KPIs that use it, for a KPI the KPIs whose formula uses it; reports = the reports that show a KPI (explain_measure explains a KPI in full, get_data_object a data object's fields); steps = process steps running on, reading, writing or calling it, or performed by it (a step's role or its BPMN lane); physical = for a schema, table or column (schema:<schema>, schema:<schema>.<table>, schema:<schema>.<table>.<column>) its qualified physical name as written and as its SQL dialect writes it, its system, a table's role (source, fact, dimension, dwh), what it stores and its loads, a column's field and lineage (find_source and get_join_path give more); diagnostics = findings about it, with localized messages; names = display name per key in the answer.",
     'Example: get_element {"key":"element:crm"} -> {"element":{"kind":"system","key":"element:crm","id":"crm","name":"CRM","category":"crm","owner":"org:vertrieb","level":4,…},"interfaces":[{"key":"interface:crm_erp_kunde","source":"element:crm","target":"element:erp",…}],"usedBy":["process:o2c","role:vertrieb.aussendienst",…],"names":{…}}',
   ].join("\n"),
   input: {
@@ -162,7 +167,7 @@ export const getElementTool = defineTool({
         ? (semanticOf(model).measures.find((entry) => entry.measure === element.key)?.origin
             .reports ?? [])
         : [];
-    const steps = stepsUsing(model, element);
+    const steps = stepsUsing(compiled.result, element);
     const physical = physicalOf(model, element);
     const findings = diagnostics
       .filter((diagnostic) => diagnostic.target === element.key)
@@ -293,10 +298,16 @@ function interfacesOf(model: CompanyModel, element: ModelElement) {
   }));
 }
 
-/** Process steps referencing `element`: by process key, then in written order. */
-function stepsUsing(model: CompanyModel, element: ModelElement) {
-  const result: { process: string; step: string; uses: StepUse[] }[] = [];
+/**
+ * Process steps referencing `element`: by process key, then in written order. A step's performer
+ * is its own `role`, else its BPMN lane's performer (`stepSequences`' lanes), as the journey
+ * resolves it.
+ */
+function stepsUsing(result: McpCompiled["result"], element: ModelElement) {
+  const { model } = result;
+  const found: { process: string; step: string; uses: StepUse[] }[] = [];
   for (const process of elementsOfKind(model, "process")) {
+    const sequence = sequenceOf(result, process.key);
     for (const step of process.steps) {
       const uses: StepUse[] = [];
       if (
@@ -309,11 +320,24 @@ function stepsUsing(model: CompanyModel, element: ModelElement) {
       if ((step.reads as readonly string[]).includes(element.key)) uses.push("reads");
       if ((step.writes as readonly string[]).includes(element.key)) uses.push("writes");
       if ((step.via as readonly string[]).includes(element.key)) uses.push("via");
-      if (step.performer === element.key) uses.push("performer");
-      if (uses.length > 0) result.push({ process: process.key, step: step.id, uses });
+      const performer = step.performer ?? lanePerformer(process, step.id, sequence);
+      if (performer === element.key) uses.push("performer");
+      if (uses.length > 0) found.push({ process: process.key, step: step.id, uses });
     }
   }
-  return result;
+  return found;
+}
+
+/** The performer of the lane holding `stepId` in the process's BPMN diagram, if any. */
+function lanePerformer(
+  process: Process,
+  stepId: string,
+  sequence: StepSequence | undefined,
+): PerformerKey | undefined {
+  const lanes = sequence?.lanes;
+  if (lanes === undefined || !Object.hasOwn(lanes, stepId)) return undefined;
+  const lane = lanes[stepId];
+  return process.lanes.find((entry) => entry.id === lane)?.performer;
 }
 
 /**
