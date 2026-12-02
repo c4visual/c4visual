@@ -248,9 +248,7 @@ describe("all API tokens page", () => {
     const { user, server, router } = await openPage();
     await screen.findByRole("table");
     // Ben has one token: its own "Widerrufen" does it.
-    expect(
-      screen.queryByRole("button", { name: "Alle Tokens widerrufen: Ben Krause" }),
-    ).toBeNull();
+    expect(screen.queryByRole("button", { name: "Alle Tokens widerrufen: Ben Krause" })).toBeNull();
     await user.click(screen.getByRole("button", { name: "Alle Tokens widerrufen: Anna Weber" }));
     const dialog = screen.getByRole("dialog", { name: "Alle Tokens von Anna Weber widerrufen?" });
     expect(
