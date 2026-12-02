@@ -323,6 +323,20 @@ describe("loadConfig", () => {
     ]);
   });
 
+  test("C4V_PUBLIC_URL is the origin users open, without a path, query or fragment", () => {
+    expect(issuesOf({ ...REQUIRED, C4V_PUBLIC_URL: "https://example.com/arch/" })).toEqual([
+      "C4V_PUBLIC_URL: must be the address users open, without a path, query or fragment",
+    ]);
+    for (const value of ["https://C4V.example.com/", "https://c4v.example.com:443"]) {
+      expect(loadConfig({ ...REQUIRED, C4V_PUBLIC_URL: value }).publicUrl).toBe(
+        "https://c4v.example.com",
+      );
+    }
+    expect(loadConfig({ ...REQUIRED, C4V_PUBLIC_URL: "http://10.0.0.5:8080" }).publicUrl).toBe(
+      "http://10.0.0.5:8080",
+    );
+  });
+
   test("says which variables are missing", () => {
     expect(issuesOf({})).toEqual(["C4V_SESSION_SECRET: is required", "DATABASE_URL: is required"]);
     expect(issuesOf({ ...REQUIRED, DATABASE_URL: "not a url" })).toEqual([
@@ -334,6 +348,10 @@ describe("loadConfig", () => {
     ["C4V_PORT", { C4V_PORT: "http" }],
     ["C4V_PORT", { C4V_PORT: "70000" }],
     ["C4V_PUBLIC_URL", { C4V_PUBLIC_URL: "ftp://example.com" }],
+    ["C4V_PUBLIC_URL", { C4V_PUBLIC_URL: "https://example.com/c4visual" }],
+    ["C4V_PUBLIC_URL", { C4V_PUBLIC_URL: "https://example.com/?tenant=werk" }],
+    ["C4V_PUBLIC_URL", { C4V_PUBLIC_URL: "https://example.com/#start" }],
+    ["C4V_PUBLIC_URL", { C4V_PUBLIC_URL: "https://user:secret@example.com" }],
     ["C4V_LOG_LEVEL", { C4V_LOG_LEVEL: "verbose" }],
     ["C4V_SESSION_TTL_HOURS", { C4V_SESSION_TTL_HOURS: "0" }],
     ["DATABASE_URL", { DATABASE_URL: "mysql://localhost/c4visual" }],

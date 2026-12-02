@@ -371,6 +371,32 @@ const required = (invalid?: string) => ({
 
 const httpUrl = () => z.url({ protocol: /^https?$/, error: "must be an http(s) URL" });
 
+/** Whether an http(s) URL is an origin alone: no path but `/`, no query, fragment or user info. */
+function isOriginUrl(value: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return true; // reported by `httpUrl`
+  }
+  return (
+    url.pathname === "/" &&
+    !/[?#]/.test(value) &&
+    url.username === "" &&
+    url.password === ""
+  );
+}
+
+/**
+ * C4V_PUBLIC_URL: the address users open. Every consumer appends its own path (OIDC, OAuth, mail
+ * links, push messages, MCP) and the SPA and API are served at the origin only, so a path, query
+ * or fragment is refused, not carried into each of them; the value is normalized to the origin.
+ */
+const publicUrlSchema = () =>
+  httpUrl()
+    .refine(isOriginUrl, "must be the address users open, without a path, query or fragment")
+    .transform((value) => new URL(value).origin);
+
 /** What `GitWorkspace.pushMirror` accepts: https, a host, no user info, query or fragment. */
 function isMirrorUrl(value: string): boolean {
   try {
@@ -477,7 +503,7 @@ const envSchema = z
       .default(DEFAULT_AI_MODEL),
     C4V_HOST: z.string().default("127.0.0.1"),
     C4V_PORT: z.coerce.number().int().min(1).max(65535).default(3000),
-    C4V_PUBLIC_URL: httpUrl().optional(),
+    C4V_PUBLIC_URL: publicUrlSchema().optional(),
     C4V_LOG_LEVEL: z.enum(LOG_LEVELS).default("info"),
     // Not a C4V_ variable: the Docker image sets `production` (Config.undeclaredErrors).
     NODE_ENV: z.string().optional(),

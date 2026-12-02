@@ -23,7 +23,7 @@ C4visual reads its configuration from the environment at startup. With the refer
 
 | Variable | What it is |
 |---|---|
-| `C4V_PUBLIC_URL` | The address users open, through your reverse proxy, without a path: `https://c4visual.example.com`. With `https`, the session cookie is `Secure`. The sign-in's redirect addresses, the MCP endpoint (`<C4V_PUBLIC_URL>/mcp`) and the links in mails start with it. |
+| `C4V_PUBLIC_URL` | The address users open, through your reverse proxy, without a path, query or fragment: `https://c4visual.example.com` (C4visual refuses to start otherwise; a trailing `/` is fine). With `https`, the session cookie is `Secure`. The sign-in's redirect addresses, the MCP endpoint (`<C4V_PUBLIC_URL>/mcp`) and the links in mails start with it. |
 | `POSTGRES_PASSWORD` | The password of the PostgreSQL user `c4visual`, set when the database volume is created. Letters, digits, `-` and `_`. Changing it later needs `ALTER USER` in the database. |
 | `C4V_SESSION_SECRET` | Signs the session cookie: at least 32 characters. Changing it signs everyone out. |
 
