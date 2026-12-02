@@ -25,6 +25,7 @@ src/
   rules/
     rule.ts          Rule, RuleContext, finding
     index.ts         RULES, runRules
+    cycles.ts        the cycle helpers of ORG-001, MD-007, KPI-005, SRC-006 (capped `cycle`)
     <area>/          one file per diagnostic code (cap, if, kpi, loc, md, org, ot, pr, src, sys,
                      val)
   analysis/          system-of.ts, lineage.ts, journey.ts, coverage.ts, ot-boundary.ts,

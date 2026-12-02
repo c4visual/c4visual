@@ -312,7 +312,7 @@ describe("person access page", () => {
     // Only her tokens, by name; Ben's "Skript" is not hers.
     expect(rows(tokens).map((row) => row[0])).toEqual(["CI-Pipeline", "Laptop"]);
     expect(
-      within(tokens).getByRole("button", { name: "Alle Tokens von Anna Weber widerrufen" }),
+      within(tokens).getByRole("button", { name: "Alle Tokens widerrufen: Anna Weber" }),
     ).toBeTruthy();
   });
 
@@ -379,7 +379,7 @@ describe("person access page", () => {
     const tokens = await screen.findByRole("region", { name: "API-Tokens" });
     await within(tokens).findByText("Laptop");
     await user.click(
-      within(tokens).getByRole("button", { name: "Alle Tokens von Anna Weber widerrufen" }),
+      within(tokens).getByRole("button", { name: "Alle Tokens widerrufen: Anna Weber" }),
     );
     const dialog = screen.getByRole("dialog", { name: "Alle Tokens von Anna Weber widerrufen?" });
     await user.click(within(dialog).getByRole("button", { name: "Alle widerrufen" }));

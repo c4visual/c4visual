@@ -25,7 +25,11 @@ share the work. Pure, plain JSON, every list sorted.
   `source`): the candidates are the storing columns of the **same field** in the **nearest
   level** of load sources that has any (a chain of loads through a staging table is no
   ambiguity). Then the preferences narrow them, each only when it keeps at least one candidate:
-  the tables of the leading system (master data), of the origin system (transaction data), and a
+  the columns with the **same mapping identity** (ADR-0042 §2: the canonical `maps`, role chain
+  and field, so `rechnung.auftraggeber -> branche` loads from the client's column, never the
+  recipient's, which C4V-SRC-013 accepts beside it; without such a column, e.g. `kunde.branche`
+  feeding `rechnung.kunde -> branche`, every column storing the field stays a candidate), the
+  tables of the leading system (master data), of the origin system (transaction data), and a
   table that `holds` the field's object or group (so a fact loading from the invoice header and
   line tables takes the header's key from the header table; following
   ADR-0042 §2 and the demo rows, where `FACT_SALES` has no C4V-SRC-016). Two or more left:
@@ -34,7 +38,9 @@ share the work. Pure, plain JSON, every list sorted.
   columns; its data (`measureObject`) → the source and DWH tables storing it. A formula has
   neither; its coverage comes from its operands.
 - **Coverage:** `sourced` = a field measure with a source column, a record count whose data a
-  source table stores, a formula whose operands are all sourced (a fixpoint). `facts` = the
+  source table stores, a formula whose operands are all sourced (`closeOverFormulas`, a
+  worklist over the operands' dependents, linear also for a long formula chain; shared with the
+  coverage's `timed`). `facts` = the
   derived facts with the `fact` tables that `holds` them directly (a header is not covered by its
   lines' fact table); `dimensions` = the derived dimensions with the `dimension` tables that hold
   the object or one of its groups, or `holds site | legalEntity`.
@@ -49,5 +55,8 @@ share the work. Pure, plain JSON, every list sorted.
 | `MAX_LINEAGE_TABLES` | 256 | the tables one lineage walk visits, the candidates of one column, the columns one `origins` walk visits |
 
 The rules (`tableLoadSources`, the SRC checks) read every table; only this analysis is capped.
+The origin of transaction data (`recordOrigin` in `field-paths.ts`, also `factOrigin`) is resolved
+once per record and model along its `partOf` chain, so a long chain is walked once, not once per
+record.
 `test/analysis/semantic-model.test.ts` ("semanticModel: physical caps against hostile files")
 holds each cap.

@@ -1,5 +1,6 @@
+import { factChain } from "../../analysis/semantic-model";
 import { compareDiagnostics, type Diagnostic } from "../../diagnostic";
-import { ancestorsOf, fieldPathReach } from "../../field-paths";
+import { fieldPathReach } from "../../field-paths";
 import { compareElementKeys, type DataKey, type FieldKey } from "../../keys";
 import { type CompanyModel, elementsOfKind } from "../../model";
 import { canonicalMapping, tableColumns } from "../../schema-mappings";
@@ -16,7 +17,9 @@ import { finding, type Rule } from "../rule";
  * (`canonicalMapping`: `rechnung.nummer` for the header's number; a key field that references
  * master data also as `lagerbestand.material -> nummer`); a `references` column counts (a
  * `STICHTAG_KEY` keeps the Stichtag's grain). Transaction data without key fields is not checked
- * (C4V-MD-008 reports a fact without a key of its own).
+ * (C4V-MD-008 reports a fact without a key of its own). The grain is read along the chain the
+ * derived model reads (`factChain`: the whole chain, cut only at a hostile depth, where the fact
+ * says `headersTruncated`), so the rule and `get_fact` name the same grain.
  *
  * Params: `table`, `data` (the transaction data) and `fields` (the key fields without a column, by
  * key). One finding per table and data, at the table.
@@ -37,7 +40,7 @@ export const src007: Rule = {
       }
       for (const data of [...new Set(table.holds)].sort(compareElementKeys)) {
         if (model.elements[data]?.kind !== "transactionData") continue;
-        const grain = ancestorsOf(model, data).flatMap((key) => keyFields.get(key) ?? []);
+        const grain = factChain(model, data).flatMap((key) => keyFields.get(key) ?? []);
         const missing = grain.filter((field) => !kept.has(field)).sort(compareElementKeys);
         if (missing.length === 0) continue;
         found.push(finding(src007, table, { table: table.key, data, fields: missing }));

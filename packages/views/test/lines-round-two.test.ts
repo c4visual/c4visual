@@ -208,38 +208,42 @@ describe("trunks: lines of one look that end side by side on one box", () => {
 });
 
 describe("the short way across a band, also where it crosses a line", () => {
-  test("a line that runs far around takes the straight way down across one other line", () => {
-    const boxes = new Map([
-      ["top", box(400, 0, 120, 40)],
-      ["bottom", box(400, 600, 120, 40)],
-    ]);
-    // Far around the right side of a band, back to below the top box.
-    const around = route("around", "top", "bottom", [
-      { x: 460, y: 40 },
-      { x: 460, y: 60 },
-      { x: 900, y: 60 },
-      { x: 900, y: 560 },
-      { x: 460, y: 560 },
-      { x: 460, y: 600 },
-    ]);
-    const across = route("across", "x", "y", [
-      { x: 100, y: 300 },
-      { x: 800, y: 300 },
-    ]);
-    const result = shortcutRoutes([around, across], {
-      boxes,
-      solid: new Set(boxes.keys()),
-      keepOut: [],
-      labels: new Map(),
-      labelGap: 4,
-      parents: noParents,
-      bounds,
-    });
-    expect(result.routes[0]?.points).toEqual([
-      { x: 460, y: 40 },
-      { x: 460, y: 600 },
-    ]);
-  });
+  // The drop is 560 px (a multiple of the 8 px grid) or 563 px (not one): straight either way.
+  test.each([600, 603])(
+    "a line that runs far around takes the straight way down across one other line (target at %i)",
+    (bottom) => {
+      const boxes = new Map([
+        ["top", box(400, 0, 120, 40)],
+        ["bottom", box(400, bottom, 120, 40)],
+      ]);
+      // Far around the right side of a band, back to below the top box.
+      const around = route("around", "top", "bottom", [
+        { x: 460, y: 40 },
+        { x: 460, y: 60 },
+        { x: 900, y: 60 },
+        { x: 900, y: bottom - 40 },
+        { x: 460, y: bottom - 40 },
+        { x: 460, y: bottom },
+      ]);
+      const across = route("across", "x", "y", [
+        { x: 100, y: 300 },
+        { x: 800, y: 300 },
+      ]);
+      const result = shortcutRoutes([around, across], {
+        boxes,
+        solid: new Set(boxes.keys()),
+        keepOut: [],
+        labels: new Map(),
+        labelGap: 4,
+        parents: noParents,
+        bounds,
+      });
+      expect(result.routes[0]?.points).toEqual([
+        { x: 460, y: 40 },
+        { x: 460, y: bottom },
+      ]);
+    },
+  );
 
   test("not through another line's label that would find no other place", () => {
     const boxes = new Map([

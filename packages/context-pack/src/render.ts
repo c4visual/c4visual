@@ -15,6 +15,11 @@ export interface Render {
   readonly texts: Texts;
   readonly enums: Enums;
   readonly names: ContextPackNames;
+  /**
+   * How a key is set: a code span (`code`, the default), or `inline` for text without Markdown
+   * (an SQL comment, where a code span's backticks would stand as written).
+   */
+  readonly span?: (text: string) => string;
 }
 
 /** `- **Label:** value`. */
@@ -29,8 +34,9 @@ export function textList(label: string, values: readonly string[] | undefined): 
 
 /** A display name and its key: `Kundenstamm (`data:kunde`)`, or the key alone. */
 export function ref(render: Render, key: string): string {
+  const span = render.span ?? code;
   const name = Object.hasOwn(render.names, key) ? render.names[key] : undefined;
-  return name === undefined ? code(key) : `${inline(name)} (${code(key)})`;
+  return name === undefined ? span(key) : `${inline(name)} (${span(key)})`;
 }
 
 export function refs(render: Render, keys: readonly string[]): string {
@@ -39,10 +45,11 @@ export function refs(render: Render, keys: readonly string[]): string {
 
 /** A field path: the names joined by arrows, then the keys. */
 export function path(render: Render, keys: readonly string[]): string {
+  const span = render.span ?? code;
   const names = keys.map((key) =>
-    Object.hasOwn(render.names, key) ? inline(render.names[key] as string) : code(key),
+    Object.hasOwn(render.names, key) ? inline(render.names[key] as string) : span(key),
   );
-  return `${names.join(" → ")} (${keys.map(code).join(" → ")})`;
+  return `${names.join(" → ")} (${keys.map((key) => span(key)).join(" → ")})`;
 }
 
 /** A dimension: master data by name and key, an org dimension by its kind's label. */
@@ -64,7 +71,12 @@ export function code(text: string): string {
  * is matched once (`\s+`), so a long run without a line break takes linear time, not quadratic.
  */
 export function inline(text: string): string {
-  return text.replace(/\s+/g, (space) => (space.includes("\n") ? " " : space)).trim();
+  return oneLine(text).trim();
+}
+
+/** `text` with each run of white space that holds a line break as one space, in linear time. */
+export function oneLine(text: string): string {
+  return text.replace(/\s+/g, (space) => (space.includes("\n") ? " " : space));
 }
 
 /** `text` without its trailing line breaks, in linear time (`/\n+$/` is quadratic on `\n`s). */
@@ -75,8 +87,16 @@ export function withoutTrailingNewlines(text: string): string {
 }
 
 /**
+ * A line of a declared text block that would open a block of its own (CommonMark): an ATX
+ * heading (`#`), a setext underline (only `=` or only `-`, which makes the line above a heading),
+ * a code fence (`` ``` ``, `~~~`) or an HTML block (`<`), both of which run past the paragraph.
+ */
+const BLOCK_OPENER = /^(\s*)(#|=+$|-+$|```|~~~|<)/;
+
+/**
  * A declared text block (a description) as its own paragraph, line by line: a line that would
- * start a heading gets its `#` escaped, so a description never opens a chunk of its own.
+ * open a heading, a code fence or an HTML block gets its first character backslash-escaped
+ * (`BLOCK_OPENER`), so a description never opens a chunk of its own or swallows the next one.
  */
 export function block(text: string | undefined): string[] {
   if (text === undefined || text.trim() === "") return [];
@@ -85,7 +105,7 @@ export function block(text: string | undefined): string[] {
       .replace(/\r\n?/g, "\n")
       .trim()
       .split("\n")
-      .map((line) => line.trimEnd().replace(/^(\s*)#/, "$1\\#")),
+      .map((line) => line.trimEnd().replace(BLOCK_OPENER, "$1\\$2")),
     "",
   ];
 }

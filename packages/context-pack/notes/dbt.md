@@ -56,7 +56,11 @@ runs `dbt parse` on it.
   column, and on a `surrogate` also in a compound key; then the `relationships`; then
   `accepted_values` with `arguments: {values}` from the mapped field's code list, never on a
   `references` column (its `maps` names the role it stands for, not its value: "Surrogate foreign
-  keys"). Each with `config: {severity: warn}`.
+  keys"). dbt's macro writes each value as `'{{ value }}'` without escaping, so when one code
+  would read differently there (a `'`, a `\` or line break in BigQuery, Databricks or
+  Snowflake, a character outside ASCII on SQL Server, which needs `N'…'`) the values are the read dialect's string literals (`sqlStringLiteral` in `src/sql.ts`,
+  as the KPI filters) with `quote: false`; otherwise the codes as they are. Each with
+  `config: {severity: warn}`.
 - **`relationships`** (ADR-0042 §11, "only within one schema or landing"): from the derived joins
   (`joinPaths`), every step of a derivable join path or header join that has
   exactly one column pair (a composite pair has no single-column test) and goes from a source

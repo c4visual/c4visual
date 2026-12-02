@@ -35,7 +35,10 @@ scenario is a branch of the same workspace):
 - **removed:** no counterpart.
 
 Each kind has its "depends on" systems (its anchors, the table above), so the compare is the same
-rule for every kind. A DWH table or an interface gone from the scenario is looked up by what
+rule for every kind. A report's anchors on either side are those of both report kinds: its tool's
+system and, when the tool is local, the systems feeding it. So a report that switches between a
+local tool and a system keeps the system it depends on: an Excel report rebuilt in the ERP that fed
+it stays, and so does a BI report moved onto an Excel the BI feeds. A DWH table or an interface gone from the scenario is looked up by what
 replaces it: a DWH table with the same `dbt` name, or with the same role and what it stores
 (`holds`, `holdsOrg`, `kind`), anywhere; an interface from the same source system carrying some of
 the same data. Only what the scenario adds counts as a replacement: an element main already had

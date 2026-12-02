@@ -67,6 +67,9 @@ export const GetFactOutputSchema = z.strictObject({
     .describe("Other transaction data its fields reference: related facts, never dimensions."),
   writtenBy: z.array(out.writingStep).optional().describe("The process steps that write it."),
   measures: out.keys.optional().describe("The KPIs computed over it (explain_measure)."),
+  headersTruncated: out.flag.describe(
+    "Its partOf chain is deeper than the derived model reads (64 headers): keyFields, dimensions, timeRoles and writtenBy take only its nearest headers.",
+  ),
   physical: z
     .strictObject({
       tables: z
@@ -97,8 +100,8 @@ export const getFactTool = defineTool({
   description: [
     "Returns one fact of the derived business model: transaction data with fields (Bewegungsdaten such as Rechnungsposition), as a report or data-warehouse star sees it. Use it to know what one record is, which dimensions it can be broken down by and which KPIs are computed over it. Only declared structure, never data records.",
     "`fact` is a transaction-data key or id (e.g. 'data:rechnungsposition' or 'rechnungsposition'); transaction data without fields is no fact yet (not_found).",
-    "Returns { ref, commit?, fact, grain?, keyFields, degenerateDimensions?, header?, lines?, snapshot?, origin?, fields, dimensions, timeRoles?, fiscalYearStart?, relatedFacts?, writtenBy?, measures?, physical?, diagnostics?, names }:",
-    "keyFields = the grain (its key fields plus its headers'); header and lines = the header-line structure (partOf); snapshot periodic = never summed over time; dimensions = master data (data:<key>) or the org dimensions 'site' and 'legalEntity', each with its roles (field paths, one key per '->' hop) and conformed when shared with other facts; timeRoles = the date fields; writtenBy = the process steps that write it or its header; measures = the KPIs over it; fiscalYearStart = the month the fiscal year starts (1-12); physical = the tables that store it (with qualified physical names) and their joins per role, each with its SQL 'ON …' fragments or why it is not derivable (get_join_path gives the column pairs).",
+    "Returns { ref, commit?, fact, grain?, keyFields, degenerateDimensions?, header?, lines?, snapshot?, origin?, fields, dimensions, timeRoles?, fiscalYearStart?, relatedFacts?, writtenBy?, measures?, headersTruncated?, physical?, diagnostics?, names }:",
+    "keyFields = the grain (its key fields plus its headers'); header and lines = the header-line structure (partOf); snapshot periodic = never summed over time; dimensions = master data (data:<key>) or the org dimensions 'site' and 'legalEntity', each with its roles (field paths, one key per '->' hop) and conformed when shared with other facts; timeRoles = the date fields; writtenBy = the process steps that write it or its header; measures = the KPIs over it; headersTruncated = a chain of headers deeper than the model reads (64), so the inherited lists are cut; fiscalYearStart = the month the fiscal year starts (1-12); physical = the tables that store it (with qualified physical names) and their joins per role, each with its SQL 'ON …' fragments or why it is not derivable (get_join_path gives the column pairs).",
     'Example: get_fact {"fact":"rechnungsposition"} -> {"fact":"data:rechnungsposition","grain":"Eine Zeile je Rechnungsposition","keyFields":["field:rechnung.nummer","field:rechnungsposition.position"],"header":"data:rechnung","origin":"element:erp","dimensions":[{"dimension":"data:kunde","roles":[["field:rechnung.kunde"]]},{"dimension":"data:material","roles":[["field:rechnungsposition.material"]]},{"dimension":"site","roles":[["field:rechnung.werk"]]}],"timeRoles":[["field:rechnung.datum"]],"measures":["measure:nettoumsatz"],…}',
   ].join("\n"),
   input: {
@@ -142,6 +145,7 @@ export const getFactTool = defineTool({
         ? {}
         : { writtenBy: fact.writtenBy.map((step) => writingStepOutput(model, step)) }),
       ...(fact.measures.length === 0 ? {} : { measures: fact.measures }),
+      ...(fact.headersTruncated === true ? { headersTruncated: true as const } : {}),
       ...physicalOutput(model, fact.fact),
       ...(findings.length === 0 ? {} : { diagnostics: findings }),
     };

@@ -91,9 +91,11 @@ describe("Administration · E-Mail", () => {
     expect(note?.textContent).toContain(
       "Setzen Sie in der Umgebung des Servers C4V_SMTP_URL (oder C4V_SMTP_URL_FILE) und C4V_MAIL_FROM und starten Sie ihn neu.",
     );
-    expect(screen.getByRole("link", { name: "Anleitung" }).getAttribute("href")).toContain(
-      "docs/operate/email-notifications.md",
-    );
+    // The installed help in the reader's language, in a new tab.
+    const guide = screen.getByRole("link", { name: "Anleitung" });
+    expect(guide.getAttribute("href")).toBe("/help/de/operate/email-notifications");
+    expect(guide.getAttribute("target")).toBe("_blank");
+    expect(guide.getAttribute("rel")).toBe("noopener noreferrer");
     expect(within(fact("Zustand")).getByText("Aus")).toBeTruthy();
     expect(fact("SMTP-Server").textContent).toBe("nicht gesetzt");
     expect(fact("Absender").textContent).toBe("nicht gesetzt");

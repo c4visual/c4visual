@@ -13,6 +13,9 @@ export function interviewReviewProblem(error: unknown) {
   if (!(error instanceof ApiRequestError)) return "interview.confirmation.failed" as const;
   const detail = error.details !== null && typeof error.details === "object" ? error.details : {};
   const reason = Reflect.get(detail, "reason");
+  // The assistant was switched off or has no key: the server admits no draft write without it.
+  if (error.code === "service_unavailable" && (reason === "disabled" || reason === "missing_key"))
+    return "interview.participant.unavailable" as const;
   if (reason === "overloaded" || reason === "session_busy" || reason === "queue_timeout")
     return "interview.confirmation.overloaded" as const;
   if (reason === "execution_timeout") return "interview.confirmation.timeout" as const;
@@ -77,7 +80,13 @@ export function useInterviewReview(input: {
     ) {
       epoch.current++;
       setConfirmation(null);
-      // An uncertain write still requires canonical GET status, even after ownership changes.
+      // A submission that waited for this writer's renewed consent goes with the confirmation:
+      // without it the workspace would show neither the review nor the conversation. An
+      // uncertain or running write still requires canonical GET status, even after ownership
+      // changes.
+      setSubmission((value) =>
+        value?.state === "reconfirmation_required" || value?.state === "refused" ? null : value,
+      );
       setError(undefined);
     }
   }, [input.writer]);

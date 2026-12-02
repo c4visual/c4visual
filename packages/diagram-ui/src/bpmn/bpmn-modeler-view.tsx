@@ -58,11 +58,13 @@ export const BPMN_EXPORTER = "C4visual";
 /**
  * The drawing of a modeler a language switch replaced, for the next one: the XML with the user's
  * unsaved changes (`undefined` when it had none, so the next modeler imports `from` as it is),
- * the viewbox and the selection. `from` is the `xml` prop the drawing started from.
+ * the plane shown (its root's id), the viewbox on it and the selection. `from` is the `xml` prop
+ * the drawing started from.
  */
 interface CarriedDrawing {
   readonly from: string;
   readonly xml: string | undefined;
+  readonly root: string | undefined;
   readonly viewbox: Viewbox;
   readonly selected: readonly string[];
 }
@@ -88,7 +90,7 @@ function firstFit(
   host: HTMLElement,
   minFitZoom: number | undefined,
 ): boolean {
-  const first = firstTask(modeler.get<ElementRegistryService>("elementRegistry"));
+  const first = firstTask(modeler.get<ElementRegistryService>("elementRegistry"), canvas);
   return fitBesidePalette(canvas, host, minFitZoom, first);
 }
 
@@ -340,6 +342,7 @@ export function BpmnModelerView({
       if (directEditing.isActive()) directEditing.complete();
       const dirty = changeOf(old, carriedDirty.current).dirty;
       const viewbox = old.get<ModelerCanvas>("canvas").viewbox();
+      const root = shownRoot(old.get<CanvasService>("canvas"));
       const selected = old
         .get<SelectionService>("selection")
         .get()
@@ -348,7 +351,7 @@ export function BpmnModelerView({
       importChain.current = importChain.current.then(async () => {
         try {
           const xml = dirty ? (await old.saveXML()).xml : undefined;
-          carried.current = { from, xml, viewbox, selected };
+          carried.current = { from, xml, root, viewbox, selected };
         } catch {
           // The next modeler imports `from`.
         } finally {
@@ -372,17 +375,22 @@ export function BpmnModelerView({
       const carry = carried.current?.from === xml ? carried.current : null;
       carried.current = null;
       const viewbox = carry?.viewbox ?? (shown.current ? canvas.viewbox() : undefined);
+      // The viewbox belongs to the plane shown; every import shows the main plane again.
+      const root = carry === null ? (shown.current ? shownRoot(canvas) : undefined) : carry.root;
       importing.current = true;
       try {
         importedXml.current = xml;
         carriedDirty.current = carry?.xml !== undefined;
         await modeler.importXML(carry?.xml ?? xml);
         if (!current) return;
-        if (viewbox === undefined) {
+        // A viewbox is kept only on its own plane: when the import no longer has that plane (a
+        // sub-process expanded or removed), the main plane gets its first fit instead.
+        if (viewbox !== undefined && showRoot(modeler, canvas, root)) canvas.viewbox(viewbox);
+        else {
           fitPending.current = firstFit(modeler, canvas, host, initialMinimum.current)
             ? undefined
             : "first";
-        } else canvas.viewbox(viewbox);
+        }
         shown.current = true;
         loaded.current = modeler;
         reported.current = carry === null ? null : restoreSelection(modeler, carry.selected);
@@ -629,6 +637,28 @@ function restoreSelection(instance: BpmnJsInstance, ids: readonly string[]): str
   const service = instance.get<SelectionService>("selection");
   if (elements.length > 0) service.select(elements);
   return selectedId(service.get());
+}
+
+/** The id of the plane's root shown now (a collapsed sub-process's `<id>_plane` when drilled in). */
+function shownRoot(canvas: CanvasService): string | undefined {
+  const root = canvas.getRootElement() as Partial<ViewerElement> | undefined;
+  return typeof root?.id === "string" ? root.id : undefined;
+}
+
+/**
+ * Shows the plane of the root `id` again after an import. False when the diagram no longer has
+ * that plane (the main plane stays shown); without an id the main plane counts as it.
+ */
+function showRoot(
+  instance: BpmnJsInstance,
+  canvas: CanvasService,
+  id: string | undefined,
+): boolean {
+  if (id === undefined) return true;
+  const root = instance.get<ElementRegistryService>("elementRegistry").get(id);
+  if (root === undefined || canvas.findRoot(id) !== root) return false;
+  if (root !== canvas.getRootElement()) canvas.setRootElement(root);
+  return true;
 }
 
 function isSelectable(element: ViewerElement): boolean {

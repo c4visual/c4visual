@@ -33,7 +33,8 @@ const Email = z.email().max(320);
  * shown-once dialog): BENUTZERNAME, NAME, E-MAIL (optional), then ROLLE, ABTEILUNG and ANDERE
  * ABTEILUNG as in "Rolle zuweisen"; then, in the same dialog, the one-time password the server
  * generated, shown once. While it shows, only × and "Fertig" close the dialog (not Esc, not a
- * click outside), and closing drops it: nothing keeps it. A 409 marks the user name as taken, a
+ * click outside), and closing drops it: nothing keeps it. While the request runs, nothing closes
+ * it: a close then would drop the answer, and with it the password, though the account exists. A 409 marks the user name as taken, a
  * 400 marks its field; the dialog stays open.
  */
 export function CreateLocalAccountDialog(props: {
@@ -53,7 +54,7 @@ export function CreateLocalAccountDialog(props: {
     props.onClose();
   };
   const keepOpen = (event: Event) => {
-    if (created !== undefined) event.preventDefault();
+    if (created !== undefined || create.isPending) event.preventDefault();
   };
   return (
     <Dialog open={props.open} onOpenChange={(open) => !open && close()}>
@@ -267,7 +268,9 @@ function AccountForm(props: {
         {note !== undefined && <DialogNote role="alert">{note}</DialogNote>}
       </div>
       <div className="flex flex-wrap justify-end gap-2 border-border border-t px-[18px] py-3">
-        <Button onClick={props.onCancel}>{t("admin.localAccounts.create.cancel")}</Button>
+        <Button disabled={create.isPending} onClick={props.onCancel}>
+          {t("admin.localAccounts.create.cancel")}
+        </Button>
         <Button type="submit" variant="primary" disabled={create.isPending}>
           {t("admin.localAccounts.create.submit")}
         </Button>
@@ -407,7 +410,8 @@ export interface AccountActionRequest {
  * The confirmation of a row action (520px, the look of "Rolle entfernen?"): "Passwort
  * zurücksetzen?", "Konto deaktivieren?", "Konto aktivieren?" or "Konto löschen?", each with what
  * it does and that it is audited. After a reset the same dialog shows the new one-time password
- * once (as after "Konto anlegen"). A 404 means the account is gone: the dialog closes and the
+ * once (as after "Konto anlegen"); while the request runs nothing closes the dialog, whose answer
+ * (a reset's password) would be lost though the server acted. A 404 means the account is gone: the dialog closes and the
  * page says so (`gone`). A delete refused because the person signed in meanwhile says to disable
  * instead; other failures stay as a note. The confirming button is the normal primary one: red is
  * for errors.
@@ -430,7 +434,7 @@ export function LocalAccountActionDialog(props: {
     props.onClose();
   };
   const keepOpen = (event: Event) => {
-    if (reset !== undefined) event.preventDefault();
+    if (reset !== undefined || act.isPending) event.preventDefault();
   };
   const confirm = (target: AccountActionRequest) =>
     act.mutate(
@@ -497,7 +501,9 @@ export function LocalAccountActionDialog(props: {
                 </div>
               )}
               <div className="flex flex-wrap justify-end gap-2 border-border border-t px-[18px] py-3">
-                <Button onClick={close}>{t("admin.localAccounts.confirm.cancel")}</Button>
+                <Button disabled={act.isPending} onClick={close}>
+                  {t("admin.localAccounts.confirm.cancel")}
+                </Button>
                 <Button
                   variant="primary"
                   disabled={act.isPending || problem === "signedIn"}

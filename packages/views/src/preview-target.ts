@@ -259,13 +259,22 @@ export function drawnItem(graph: ViewGraph, id: string): string | null {
  * The element a drawn item stands for: a node's or group's element (none for a summary node,
  * which stands for several); an interface edge's interface, an aggregated or derived edge's
  * first key. Both previews list its details as "Auswahl" (moved from apps/web for the VS Code
- * preview); the web app's view pages open it.
+ * preview); the web app's view pages open it. `prefer` (the previews pass the declaration's
+ * key) is the answer when the item is an edge that stands for it among others: a line drawn
+ * for several interfaces (`bundleEdges`) keeps its first edge's id, and its first element is
+ * then another interface than the declaration's.
  */
-export function itemElement(graph: ViewGraph, id: string): ElementKey | undefined {
+export function itemElement(
+  graph: ViewGraph,
+  id: string,
+  prefer?: ElementKey,
+): ElementKey | undefined {
   const node = graph.nodes.find((candidate) => candidate.id === id);
   if (node !== undefined) return node.summary === undefined ? node.element : undefined;
   const group = graph.groups.find((candidate) => candidate.id === id);
   if (group !== undefined) return group.element;
   const edge = graph.edges.find((candidate) => candidate.id === id);
-  return edge?.elements[0];
+  if (edge === undefined) return undefined;
+  if (prefer !== undefined && edge.elements.includes(prefer)) return prefer;
+  return edge.elements[0];
 }

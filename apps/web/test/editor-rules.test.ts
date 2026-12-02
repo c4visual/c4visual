@@ -691,7 +691,7 @@ describe("working-copy store", () => {
     ).toEqual({ upsert: [["c", "3"]], delete: ["b"] });
   });
 
-  test("the reload stash restores the work once, for the same ref and commit only", () => {
+  test("the reload stash restores the work once, for the same user, ref and commit only", () => {
     let edited = editFile(
       createWorkingCopyStore("main", workspace),
       "c4visual.json",
@@ -700,15 +700,20 @@ describe("working-copy store", () => {
     edited = moved(created(edited, "catalog/new.c4v", "x"), SYSTEMS, "catalog/it.c4v");
     edited = deleteFile(edited, VERTRIEB);
     edited = recordRenamedKeys(edited, { "element:a": "element:b" } as RenamedKeys);
-    expect(stashForReload(edited)).toBe(true);
+    expect(stashForReload(edited, "u-anna")).toBe(true);
 
     const nothing = { upsert: [], delete: [], moves: [], renamedKeys: [] };
-    expect(takeStash("scenario/x", COMMIT)).toEqual(nothing);
-    expect(takeStash("main", COMMIT)).toEqual(nothing);
+    expect(takeStash("scenario/x", COMMIT, "u-anna")).toEqual(nothing);
+    expect(takeStash("main", COMMIT, "u-anna")).toEqual(nothing);
 
-    expect(stashForReload(edited)).toBe(true);
-    const changes = takeStash("main", COMMIT);
-    expect(takeStash("main", COMMIT)).toEqual(nothing);
+    // Another account signed in in this tab before the reload came back: not its work.
+    expect(stashForReload(edited, "u-anna")).toBe(true);
+    expect(takeStash("main", COMMIT, "u-bernd")).toEqual(nothing);
+    expect(takeStash("main", COMMIT, "u-anna")).toEqual(nothing);
+
+    expect(stashForReload(edited, "u-anna")).toBe(true);
+    const changes = takeStash("main", COMMIT, "u-anna");
+    expect(takeStash("main", COMMIT, "u-anna")).toEqual(nothing);
     const restored = withChanges(createWorkingCopyStore("main", workspace), changes);
     expect(restored.files).toEqual(edited.files);
     expect([...restored.files.keys()]).toEqual([...edited.files.keys()]);
@@ -720,21 +725,22 @@ describe("working-copy store", () => {
   test("a broken or foreign stash is nothing, unusable entries are dropped", () => {
     const nothing = { upsert: [], delete: [], moves: [], renamedKeys: [] };
     sessionStorage.setItem("c4v.editor.reload", "{not json");
-    expect(takeStash("main", COMMIT)).toEqual(nothing);
+    expect(takeStash("main", COMMIT, "u-anna")).toEqual(nothing);
     sessionStorage.setItem(
       "c4v.editor.reload",
-      JSON.stringify({ ref: "main", base: COMMIT, changes: null }),
+      JSON.stringify({ user: "u-anna", ref: "main", base: COMMIT, changes: null }),
     );
-    expect(takeStash("main", COMMIT)).toEqual(nothing);
+    expect(takeStash("main", COMMIT, "u-anna")).toEqual(nothing);
     sessionStorage.setItem(
       "c4v.editor.reload",
       JSON.stringify({
+        user: "u-anna",
         ref: "main",
         base: COMMIT,
         changes: { upsert: [["a", 1], "b", ["c4visual.json", "{}"]], delete: [1, "x"] },
       }),
     );
-    const changes = takeStash("main", COMMIT);
+    const changes = takeStash("main", COMMIT, "u-anna");
     expect(changes).toEqual({
       upsert: [["c4visual.json", "{}"]],
       delete: ["x"],

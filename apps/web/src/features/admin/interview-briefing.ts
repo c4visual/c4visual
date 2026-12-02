@@ -32,6 +32,33 @@ export function briefingDraft(current: InterviewBriefingVersion | null): Briefin
   };
 }
 
+/**
+ * The draft once the saved briefing changed from `before` to `after` (a reload, another admin's
+ * save): the briefing and each department's note the admin left as loaded take the new text, an
+ * edited one stays.
+ */
+export function rebaseBriefingDraft(
+  draft: BriefingDraft,
+  before: InterviewBriefingVersion | null,
+  after: InterviewBriefingVersion | null,
+): BriefingDraft {
+  const old = briefingDraft(before);
+  const next = briefingDraft(after);
+  const notes: Record<string, string> = {};
+  const departments = new Set([...Object.keys(draft.notes), ...Object.keys(next.notes)]);
+  for (const department of [...departments].sort()) {
+    const mine = draft.notes[department] ?? "";
+    const edited = mine !== (old.notes[department] ?? "");
+    // A note the saved version dropped leaves the form unless the admin edited it.
+    if (edited) notes[department] = mine;
+    else if (department in next.notes) notes[department] = next.notes[department] ?? "";
+  }
+  return {
+    briefing: draft.briefing === old.briefing ? next.briefing : draft.briefing,
+    notes,
+  };
+}
+
 function fieldError(text: string, max: number): BriefingFieldError | undefined {
   if (text.includes("\u0000")) return "nul";
   return utf8Bytes(text) > max ? "tooLong" : undefined;
@@ -90,7 +117,9 @@ export async function readBriefingFile(
   file: File,
 ): Promise<{ readonly text: string } | { readonly error: BriefingFileError }> {
   if (!/\.(md|txt)$/i.test(file.name)) return { error: "type" };
-  if (file.size > INTERVIEW_BRIEFING_MAX_BYTES + 3) return { error: "size" };
+  // Only a cap on what is read: CRLF line ends and a byte order mark count here but not in the
+  // stored text, which is checked once normalised below.
+  if (file.size > 2 * INTERVIEW_BRIEFING_MAX_BYTES + 3) return { error: "size" };
   let bytes: ArrayBuffer;
   try {
     bytes = await file.arrayBuffer();

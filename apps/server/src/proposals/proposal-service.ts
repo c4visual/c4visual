@@ -741,7 +741,8 @@ function targetHeads(branches: readonly BranchInfo[]): string[] {
  * all of them: every role reads every proposal; a grant-only principal (no role, e.g. an ADR-0017
  * invitee) only the proposals whose `originRef` one of its `read` grants bound to `transport`
  * names. Grants are transport-bound (ADR-0021), as in `authorizeChange`: a grant of another
- * transport reveals nothing here.
+ * transport reveals nothing here. An ADR-0017 invitation's grants are bound to `interview`, so
+ * they open its proposal on the interview routes and nothing on the REST proposal routes.
  */
 export function readableOriginRefs(
   principal: Principal,

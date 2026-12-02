@@ -130,6 +130,18 @@ describe("readXlsx", () => {
     expect(() => readXlsx(zip(missingSheet), LIMITS)).toThrow(damaged);
   });
 
+  test("refuses two sheets of one worksheet part, which it would parse once per sheet", () => {
+    const parts = xlsxParts([
+      { name: "A", data: inlineRows(2) },
+      { name: "B", data: inlineRows(2) },
+    ]);
+    expect(rowsOf(zip(parts))).toHaveLength(2);
+    const workbook = parts["xl/workbook.xml"] ?? "";
+    parts["xl/workbook.xml"] = workbook.replace('r:id="rId2"', 'r:id="rId1"');
+    expect(() => readXlsx(zip(parts), LIMITS)).toThrow(damaged);
+    expect(() => readXlsx(zip(parts), LIMITS)).toThrow("is listed twice");
+  });
+
   test("counts every inflated part against maxBytes", () => {
     const parts = xlsxParts([{ name: "A", data: inlineRows(40) }]);
     const total = Object.entries(parts)

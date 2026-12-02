@@ -609,8 +609,8 @@ passenden Rollen-Zuordnungen und der Zahl der offenen Sitzungen). Die Schritte e
 
 1. **Alle ihre Tokens widerrufen:** Administration · API-Tokens (`/admin/api-tokens`),
    nach der Person suchen, „Alle Tokens widerrufen“ unter ihrem Namen (ein einzelnes Token: sein
-   „Widerrufen“). Das löscht jedes Token der Person, auch abgelaufene; jeder Widerruf ist ein
-   Ereignis `token-revoke` im Protokoll. Mit der Anmeldesitzung eines Admins (API-Tokens bekommen
+   „Widerrufen“). Das löscht jedes Token der Person, auch abgelaufene, und die MCP-Freigaben, aus
+   denen noch keine Verbindung wurde; jeder Widerruf ist ein Ereignis `token-revoke` im Protokoll. Mit der Anmeldesitzung eines Admins (API-Tokens bekommen
    403 `session_required`): `DELETE /api/v1/admin/users/<user id>/api-tokens` antwortet mit
    `{"revoked": <count>}`.
 2. **Ihre direkten Rollen entfernen:** Administration · Direkte Rollen (`/admin/role-assignments`),
@@ -620,8 +620,8 @@ passenden Rollen-Zuordnungen und der Zahl der offenen Sitzungen). Die Schritte e
    „Sitzungen beenden“. Jeder Browser der Person wird ab seiner nächsten Anfrage abgemeldet.
    Ohne diesen Schritt behält eine offene Sitzung die IdP-Gruppen der letzten Anmeldung der Person,
    bis sie abläuft (`C4V_SESSION_TTL_HOURS`, standardmäßig 12 Stunden). Das ist ein Ereignis
-   `sessions-end` im Protokoll, mit der Zahl der beendeten Sitzungen. API-Tokens bleiben unberührt
-   (Schritt 1). Beim IdP meldet es die Person nicht ab: Sobald der IdP sie nicht mehr hineinlässt,
+   `sessions-end` im Protokoll, mit der Zahl der beendeten Sitzungen. MCP-Freigaben, aus denen noch
+   keine Verbindung wurde, enden mit den Sitzungen; API-Tokens bleiben unberührt (Schritt 1). Beim IdP meldet es die Person nicht ab: Sobald der IdP sie nicht mehr hineinlässt,
    kann sie sich nicht wieder anmelden. Es stoppt auch die
    [Benachrichtigungs-Mails](email-notifications.md) der Person, bis sie sich wieder
    anmeldet: Eine Rolle, die eine IdP-Gruppe gibt, bleibt beim Konto, und eine Mail braucht keine

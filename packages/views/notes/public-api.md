@@ -56,9 +56,11 @@ const target = previewTarget(model, key, { audience: "expert", ref });    // syn
 - `drawnItem(graph, id) → string | null`: `id` when the graph draws a node, an edge or a group
   with it, else `null`; both previews select `PreviewTarget.selection` only when it is drawn
   (moved from apps/web for the VS Code preview).
-- `itemElement(graph, id) → ElementKey | undefined`: the element a drawn item stands for (a
+- `itemElement(graph, id, prefer?) → ElementKey | undefined`: the element a drawn item stands for (a
   node's or group's element, an edge's first key: an interface edge's interface). The web app's
-  view pages open it; both previews list its facts (moved from apps/web).
+  view pages open it; both previews list its facts (moved from apps/web). `prefer` is returned
+  when the item is an edge whose `elements` include it: both previews pass the declaration's
+  key, so an interface drawn inside another's line (`bundleEdges`) still lists its own facts.
 - `systemPartsOf(model, system, parts) → ModelElement[]`: the parts a system's L3 view draws
   inside it, its modules (`functional`) or its containers and their components (`technical`).
   The landscape derives L3 with it, and the web app gives the focus system of an L2 its open

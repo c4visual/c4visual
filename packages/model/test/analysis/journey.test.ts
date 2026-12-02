@@ -11,6 +11,7 @@ import {
   sequenceOf,
 } from "@c4visual/model";
 import { describe, expect, test } from "vitest";
+import { relatedData } from "../../src/analysis/journey";
 import {
   actor,
   group,
@@ -603,6 +604,21 @@ describe("handovers follow the flows (spec §13 Reachability, ADR-0030)", () => 
     expect(journey.handovers[0]).toMatchObject({ fromIndex: 0, toIndex: 2 });
   });
 
+  test("an exact writer that does not reach the reader leaves the other granularity", () => {
+    // X writes exactly the read group, but on the other branch; W0's object write reaches Y.
+    const order = ["Start", "W0", "Split", "X", "Y"];
+    const flow = flowOf(order, { Start: ["W0"], W0: ["Split"], Split: ["X", "Y"] });
+    const steps: readonly StepSpec[] = [
+      { id: "W0", system: "a", writes: ["material"] },
+      { id: "X", system: "c", writes: ["material.dispo"] },
+      { id: "Y", system: "b", reads: ["material.dispo"] },
+    ];
+    const grouped = [...elements, masterData("material"), group("material.dispo")];
+    expect(handoversOf(journeyOf(steps, grouped, { order, flow }))).toEqual([
+      "data:material.dispo W0→Y []",
+    ]);
+  });
+
   test("ordinary sequential handovers still count", () => {
     const order = ["Start", "W", "R"];
     const flow = flowOf(order, { Start: ["W"], W: ["R"] });
@@ -862,6 +878,39 @@ describe("handovers follow the flows (spec §13 Reachability, ADR-0030)", () => 
       expect(journeyOf(steps, elements).handovers).toEqual([]);
       expect(journeyOf(steps, elements, { order: ["R", "W"] }).handovers).toEqual([]);
     });
+  });
+});
+
+describe("indexes per model", () => {
+  test("the interface routes and the related data are built once per model object", () => {
+    const steps: readonly StepSpec[] = [
+      { id: "w", system: "a", writes: ["material"] },
+      { id: "r", system: "b", reads: ["material"] },
+    ];
+    const base = model(
+      system("a"),
+      system("b"),
+      masterData("material"),
+      group("material.dispo"),
+      iface("a_b", "a", "b", { carries: ["material"] }),
+      process("p", { department: "d", steps }),
+      process("q", { department: "d", steps }),
+    );
+    let scans = 0;
+    const elements = new Proxy(base.elements, {
+      ownKeys(target) {
+        scans++;
+        return Reflect.ownKeys(target);
+      },
+    });
+    const counted: CompanyModel = { ...base, elements };
+    const first = processJourney(counted, processOf(counted, "process:p"));
+    const afterFirst = scans;
+    const second = processJourney(counted, processOf(counted, "process:q"));
+    expect(afterFirst).toBeGreaterThan(0);
+    expect(scans).toBe(afterFirst);
+    expect(second.handovers).toEqual(first.handovers.map((h) => ({ ...h })));
+    expect(relatedData(counted)).toBe(relatedData(counted));
   });
 });
 

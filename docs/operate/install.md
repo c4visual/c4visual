@@ -162,7 +162,9 @@ Registry; [building it from source](#build-the-image-from-source) instead is pos
    ```
 
    The hash contains no `$`, so it needs no quoting. (`C4V_ADMIN_PASSWORD` with the plain password
-   works too, but leaves the password in `.env`.) Everyone else gets their sign-in later, in
+   works too, but leaves the password in `.env`. Compose replaces `$NAME` in an unquoted value, so
+   a password with a `$` goes in single quotes, which Compose takes literally:
+   `C4V_ADMIN_PASSWORD='…'`. The same holds for a password in `C4V_SMTP_URL` or `C4V_MIRROR_PROXY`.) Everyone else gets their sign-in later, in
    [Sign-in and roles](sign-in.md): through your identity provider, or, in a company without
    one, with [local accounts](sign-in.md#without-a-company-login) that you create in the app
    (`C4V_LOCAL_ACCOUNTS`, on by default while no identity provider is configured).

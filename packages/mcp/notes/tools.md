@@ -8,7 +8,7 @@ expected, a bare id is accepted when it is unique across the allowed namespaces 
 |---|---|---|
 | `list_refs` | — | `defaultRef`, `refs` |
 | `search_elements` | `query?`, `kinds?`, `department?`, `local?`, `limit` (20, ≤ 50), `cursor?` | `total`, `items: { key, kind, name, local? }`, `nextCursor?` |
-| `get_element` | `key` | `element` (compacted model fields), `kindLabel`, `source { file, line, department?, local? }`, `parts?`, `interfaces?`, `usedBy?` (systems), `measures?`, `reports?`, `steps?`, `diagnostics?` |
+| `get_element` | `key` | `element` (compacted model fields), `kindLabel`, `source { file, line, department?, local? }`, `parts?`, `interfaces?`, `usedBy?` (systems), `measures?`, `reports?`, `steps?` (a performer by its step `role`, else its BPMN lane, as the journey resolves it), `diagnostics?` |
 | `list_diagnostics` | `severity?`, `code?`, `target?`, `department?`, `file?` (trailing `/` = folder), `limit` (50, ≤ 200), `cursor?` | `counts` (whole model), `total`, `items: DiagnosticOutput[]`, `nextCursor?` |
 | `get_process_journey` | `process` | `process { key, department, bpmnFile?, order }`, `systems`, `interfaces`, `steps`, `flows`, `unplacedSteps?`, `diagnostics?` |
 | `get_masterdata_lineage` | `data?` (object or group) | overview `objects`; or `object`, `owner?`, `focus?`, `groups`, `consumers`, `gaps`, `diagnostics?` |
@@ -18,7 +18,7 @@ expected, a bare id is accepted when it is unique across the allowed namespaces 
 | `get_file` | `path` | `path`, `size`, `content` (no `names`) |
 | `explain_measure` | `measure` | `measure`, `department`, `description?`, `unit?`, `unitPath?`, `direction?`, `target?`, `additivity?`, `aliases?`, `caveats?`, `questions?`, `from?`, `aggregation?`, `overTime?`, `fact?`, `time?`, `fiscalYearStart?`, `by?: { path, dimension? }`, `where?: { path, operator, values }`, `formula?`, `operands?`, `facts?`, `origin? { field?, data?, group?, leading?, origin?, writtenBy? }`, `reports?`, `diagnostics?` |
 | `get_data_object` | `data` (object, group or transaction data) | `object`, `kind`, `focus?`, `description?`, `aliases?`, `caveats?`, `businessKey?`, `owner?`, `groups?: { data, implicit?, leading, maintainedBy, consumers }`, `consumers?`, `origin?`, `grain?`, `partOf?`, `snapshot?`, `fact?`, `fields?`, `measures?`, `diagnostics?` |
-| `get_fact` | `fact` (transaction data with fields) | `fact`, `grain?`, `keyFields`, `degenerateDimensions?`, `header?`, `lines?`, `snapshot?`, `origin?`, `fields`, `dimensions: { dimension, roles, conformed? }`, `timeRoles?`, `fiscalYearStart?`, `relatedFacts?`, `writtenBy?`, `measures?`, `diagnostics?` |
+| `get_fact` | `fact` (transaction data with fields) | `fact`, `grain?`, `keyFields`, `degenerateDimensions?`, `header?`, `lines?`, `snapshot?`, `origin?`, `fields`, `dimensions: { dimension, roles, conformed? }`, `timeRoles?`, `fiscalYearStart?`, `relatedFacts?`, `writtenBy?`, `measures?`, `headersTruncated?` (a `partOf` chain deeper than `MAX_FACT_HEADERS`), `diagnostics?` |
 | `list_proposals` | `status?` (default `["open"]`), `target?`, `department?` (id or org key), `mine?`, `changesRequested?`, `limit` (20, ≤ 100), `cursor?` | `proposals: ProposalOutput & { unread? }`, `nextCursor?`, `names` (no `ref`) |
 | `get_proposal` | `proposal` (number) | `ProposalOutput`, `base`, `description?`, `files?: { path, change }`, `events`, `comments`, `names` (no `ref`) |
 | `compare_refs` | `head`, `base?` (default `defaultRef`), `mode` (`fork` (default) or `direct`) | `mode`, `base`/`head` `{ ref, commit }`, `mergeBase?`, `from`, `fromCommittedAt`, `changeCount`, `baseCommitsSinceFork?`, `diff` (the `ModelDiff`), `diagnosticsDelta { introduced, resolved }`, `names`, `steps?` (no `ref`) |
@@ -35,11 +35,19 @@ expected, a bare id is accepted when it is unique across the allowed namespaces 
   of the two copies, so the model's tokens stay the same unless a client forwards both.
 
 - **Search:** every query word must occur in key, name, an alias (`aliases` of measures,
-  reports, fields, master and transaction data), description or a tag, folded (case,
-  accents, `ä`→`ae`, `ß`→`ss`). Ranked: exact id/key/name; an exact alias or an id or name
-  prefix; all words in key, name or aliases; the rest; ties by key. So „Umsatz“ finds Vertrieb's
-  `measure:umsatz` (its name) before `measure:nettoumsatz` (its alias). `department` = declared in
-  that department's folder. Cursors are opaque offsets.
+  reports, fields, master and transaction data), description or a tag, folded (NFC first, then
+  case, accents, `ä`→`ae`, `ß`→`ss`, so a decomposed umlaut folds like a precomposed one). Ranked:
+  exact id/key/name; an exact alias or an id or name prefix; all words in key, name or aliases;
+  the rest; ties by key. So „Umsatz“ finds Vertrieb's `measure:umsatz` (its name) before
+  `measure:nettoumsatz` (its alias). `department` = declared in that department's folder. Cursors
+  are opaque offsets. The folded texts are built once per compiled model (a `WeakMap` index in
+  `search.ts`), never per query.
+- **`not_found` candidates** (`candidatesFor`): up to five keys matching the path, else the
+  longest prefix (3 to 64 folded characters) of its first segment that any element contains,
+  ranked like a search for that prefix. One pass over the index whatever the input's length
+  (per element a binary search for its longest prefix), and only elements of the `kinds` and
+  `namespaces` the tool passed to `resolveElement`, so `get_process_journey` suggests processes
+  and `get_capability_coverage` capabilities.
 - **`DiagnosticOutput`** `{ code, severity, message, target?, file?, line? (1-based), params }`:
   `message` is rendered by `@c4visual/diagnostic-text` (ADR-0029) with key params as display
   names (the key when it does not resolve) and step ids as they are; lists joined, `didYouMean`
@@ -62,7 +70,9 @@ expected, a bare id is accepted when it is unique across the allowed namespaces 
   the change introduces (`diagnosticsDelta` from `model` against the ref's findings: without
   ranges and `suggestion`, as multisets); `resolved` = the ref's findings that no longer occur; `ignored` = paths
   outside the layout (`classifyFile`); a `.c4v` or `.bpmn` one among them is also a C4V-FILE-006
-  warning in `diagnostics` (the engine's).
+  warning in `diagnostics` (the engine's). The ref's compile and the overlay's resolve the ref
+  each on their own; when they saw different commits the answer is `ref_changed`
+  (`refMovedWhileValidating`), never a comparison of two versions.
 - **Files:** `list_files` sorts by path (also when the host does not) and keeps the paths that
   start with `prefix` (a plain string prefix; a folder ends with `/`). `size` is in bytes: the
   blob's for a commit (see "`size`" above).
