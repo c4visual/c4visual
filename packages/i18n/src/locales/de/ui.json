@@ -5914,7 +5914,7 @@
         "hint": "Vorgeschlagenes Diagramm gegenüber {{target}}, nur lesen",
         "inLane": "{{name}} ({{lane}})",
         "lane": "Lane {{name}}",
-        "laneRole": "Lane {{name}}, {{role}}",
+        "laneRole": "{{lane}}, {{role}}",
         "linked": "verknüpft mit {{links}}",
         "loading": "Diagramm wird geladen …",
         "move": "{{name}} ({{before}} → {{after}})",

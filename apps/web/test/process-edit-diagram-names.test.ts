@@ -106,7 +106,10 @@ describe("the names in the diagram sentences", () => {
           id: "Gw",
           lane: false,
           type: "bpmn:ExclusiveGateway",
-          changes: [{ kind: "renamed" }, { kind: "moved", after: "Versand" }],
+          changes: [
+            { kind: "renamed" },
+            { kind: "moved", after: { id: "Lane_V", name: "Versand" } },
+          ],
         },
         de,
       ),
