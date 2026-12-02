@@ -35,11 +35,19 @@ expected, a bare id is accepted when it is unique across the allowed namespaces 
   of the two copies, so the model's tokens stay the same unless a client forwards both.
 
 - **Search:** every query word must occur in key, name, an alias (`aliases` of measures,
-  reports, fields, master and transaction data), description or a tag, folded (case,
-  accents, `ä`→`ae`, `ß`→`ss`). Ranked: exact id/key/name; an exact alias or an id or name
-  prefix; all words in key, name or aliases; the rest; ties by key. So „Umsatz“ finds Vertrieb's
-  `measure:umsatz` (its name) before `measure:nettoumsatz` (its alias). `department` = declared in
-  that department's folder. Cursors are opaque offsets.
+  reports, fields, master and transaction data), description or a tag, folded (NFC first, then
+  case, accents, `ä`→`ae`, `ß`→`ss`, so a decomposed umlaut folds like a precomposed one). Ranked:
+  exact id/key/name; an exact alias or an id or name prefix; all words in key, name or aliases;
+  the rest; ties by key. So „Umsatz“ finds Vertrieb's `measure:umsatz` (its name) before
+  `measure:nettoumsatz` (its alias). `department` = declared in that department's folder. Cursors
+  are opaque offsets. The folded texts are built once per compiled model (a `WeakMap` index in
+  `search.ts`), never per query.
+- **`not_found` candidates** (`candidatesFor`): up to five keys matching the path, else the
+  longest prefix (3 to 64 folded characters) of its first segment that any element contains,
+  ranked like a search for that prefix. One pass over the index whatever the input's length
+  (per element a binary search for its longest prefix), and only elements of the `kinds` and
+  `namespaces` the tool passed to `resolveElement`, so `get_process_journey` suggests processes
+  and `get_capability_coverage` capabilities.
 - **`DiagnosticOutput`** `{ code, severity, message, target?, file?, line? (1-based), params }`:
   `message` is rendered by `@c4visual/diagnostic-text` (ADR-0029) with key params as display
   names (the key when it does not resolve) and step ids as they are; lists joined, `didYouMean`
