@@ -1596,6 +1596,8 @@
   "diagnostics": {
     "didYouMean": "Did you mean “{{suggestion}}”?",
     "manualHandover": "The handover is documented as the manual interface “{{manualInterfaces}}”.",
+    "manualHandoverMany": "The handover is documented as the manual interfaces {{manualInterfaces}}.",
+    "manualHandoverName": "“{{manualInterface}}”",
     "severity": {
       "error": "Error",
       "info": "Info",

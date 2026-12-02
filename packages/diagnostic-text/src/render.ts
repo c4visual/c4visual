@@ -84,8 +84,15 @@ export interface DiagnosticTexts {
   readonly diagnostics: Readonly<Record<string, string>>;
   /** `ui:diagnostics.didYouMean`, appended when a `suggestion` is present. */
   readonly didYouMean: string;
-  /** `ui:diagnostics.manualHandover`, appended when `manualInterfaces` lists interfaces. */
+  /** `ui:diagnostics.manualHandover`, appended when `manualInterfaces` lists one interface. */
   readonly manualHandover: string;
+  /**
+   * `ui:diagnostics.manualHandoverMany`, appended instead when `manualInterfaces` lists several;
+   * its `{{manualInterfaces}}` is each name in `manualHandoverName`, joined with `", "`.
+   */
+  readonly manualHandoverMany: string;
+  /** `ui:diagnostics.manualHandoverName`: one interface name in the locale's quotation marks. */
+  readonly manualHandoverName: string;
   /**
    * The `enums` sets the enum params name (`diagnosticEnumParams`), set → value → label: the
    * labels interpolated for those params (`bpmnParseError` for the `reason` of C4V-PR-007).
@@ -107,6 +114,8 @@ export function diagnosticTexts(locale: Locale): DiagnosticTexts {
     diagnostics: getResources(locale, "diagnostics"),
     didYouMean: hints.didYouMean,
     manualHandover: hints.manualHandover,
+    manualHandoverMany: hints.manualHandoverMany,
+    manualHandoverName: hints.manualHandoverName,
     enums: Object.fromEntries(ENUM_SETS.map((set) => [set, enums[set] ?? {}])),
   };
 }
@@ -115,7 +124,8 @@ export function diagnosticTexts(locale: Locale): DiagnosticTexts {
  * The message of a diagnostic in `locale`, as `packages/i18n` describes it: interpolate
  * `diagnostics:<code>` with `messageParams` (enum params as their `enums:<set>.<value>` label),
  * then append `ui:diagnostics.didYouMean` when a `suggestion` is present and
- * `ui:diagnostics.manualHandover` when `manualInterfaces` lists interfaces (C4V-PR-003). An
+ * `ui:diagnostics.manualHandover` when `manualInterfaces` lists one interface (C4V-PR-003),
+ * `ui:diagnostics.manualHandoverMany` with each name quoted when it lists several. An
  * unknown code renders as the code, an unknown enum value as it is; a placeholder without its
  * param stays as written.
  */
@@ -156,7 +166,15 @@ export function renderDiagnosticWith(
     parts.push(interpolate(texts.didYouMean, values));
   }
   // Present only when a manual interface carries the data; an empty list documents nothing.
-  if (values.manualInterfaces !== undefined && values.manualInterfaces !== "") {
+  const manual = diagnostic.params.manualInterfaces;
+  if (Array.isArray(manual) && manual.length > 1) {
+    const names = manual.map((item) =>
+      interpolate(texts.manualHandoverName, {
+        manualInterface: typeof item === "number" ? String(item) : resolveKey(item),
+      }),
+    );
+    parts.push(interpolate(texts.manualHandoverMany, { manualInterfaces: names.join(", ") }));
+  } else if (values.manualInterfaces !== undefined && values.manualInterfaces !== "") {
     parts.push(interpolate(texts.manualHandover, values));
   }
   return parts.join(" ");

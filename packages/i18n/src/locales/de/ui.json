@@ -1596,6 +1596,8 @@
   "diagnostics": {
     "didYouMean": "Meinten Sie „{{suggestion}}“?",
     "manualHandover": "Die Übergabe ist als manuelle Schnittstelle „{{manualInterfaces}}“ dokumentiert.",
+    "manualHandoverMany": "Die Übergabe ist als manuelle Schnittstellen {{manualInterfaces}} dokumentiert.",
+    "manualHandoverName": "„{{manualInterface}}“",
     "severity": {
       "error": "Fehler",
       "info": "Hinweis",

@@ -12,7 +12,7 @@ Everything is exported from `src/index.ts`; `test/index.test.ts` pins the runtim
 |---|---|
 | `renderDiagnostic(diagnostic, locale, resolveKey, options?)` | The message in `"de"` or `"en"` |
 | `renderDiagnosticWith(diagnostic, texts, resolveKey, options?)` | The same over `DiagnosticTexts` the caller holds (a browser worker, from its page) |
-| `diagnosticTexts(locale)` | `DiagnosticTexts`: the `diagnostics` templates, `didYouMean`, `manualHandover` and `enums` (only the sets `diagnosticEnumParams` names), plain data |
+| `diagnosticTexts(locale)` | `DiagnosticTexts`: the `diagnostics` templates, `didYouMean`, `manualHandover`, `manualHandoverMany`, `manualHandoverName` and `enums` (only the sets `diagnosticEnumParams` names), plain data |
 | `messageParams(diagnostic, resolveKey, options?)` | The interpolation values, every param as text (enum params as their value) |
 | `dslPath(key)` | `element:erp.pps` → `erp.pps`; other text as it is (the Expert and CLI `resolveKey`) |
 | `STEP_PARAMS` | `fromStep`, `step`, `toStep`: params holding step ids |
@@ -45,7 +45,8 @@ the resources of both locales out: the web's working-copy worker gets its texts 
    placeholder without its param stays as written.
 4. Hints are appended, separated by a space: `ui:diagnostics.didYouMean` when `suggestion` is a
    string, then `ui:diagnostics.manualHandover` when `manualInterfaces` (C4V-PR-003) lists
-   interfaces.
+   one interface, or `ui:diagnostics.manualHandoverMany` when it lists several: each name in
+   `ui:diagnostics.manualHandoverName` (the locale's quotation marks), joined with `", "`.
 
 `resolveKey` is also called for keys that do not resolve (REF errors), so it needs a fallback,
 typically `dslPath`.
