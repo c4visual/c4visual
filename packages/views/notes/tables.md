@@ -118,7 +118,7 @@ and exports can reuse them.
     `owner?` (the schema's `system` as declared: a container shows „ERP · ERP-Datenbank“),
     `system?`, `role`, `loadsFrom`, `loadedInto` (the physical model's `TableLineage`), `side` (`source` for
     role `source`, else `dwh`: the filter „Quellsysteme | DWH“), `kind?` (`date`), `holds` (the
-    declared targets that resolve) and `holdsOrg`, `stores` (the physical model's `storage.objects` that list
+    declared targets that resolve, each once) and `holdsOrg`, `stores` (the physical model's `storage.objects` that list
     the table), `columns` (its number), `columnNames` (for the search), `dbt?`, `caveats`, the
     findings of the table **and of its columns** (`findings`, `severity?`, `codes?`: the list's
     Befunde is the table page's „Befunde“ (rail)) and `declaredAt`.
