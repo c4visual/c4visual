@@ -21,10 +21,12 @@ Guided forms and the review queue send edit operations (`EditOperationSchema`), 
   writes nothing. The head of `ref` (`main`, `scenario/*`: a missing branch, also an empty `main`,
   is 404 `ref_not_found`; `proposal/*` as `commitEdits` reads it, so a form edit's preview
   answers its commit's codes: `openProposalOf`, a closed proposal's missing branch `ref_not_found`,
-  a branch without an open proposal 409 `proposal_not_open`, then `proposalHead`, an open proposal
-  without its branch 409 `proposal_changed`, 404 `proposal_head_missing` with the stored head commit
-  gone too, `forbidden` `role` there for anyone but its creator or a reviewer; the principal there
-  has every token scope, as below), the plan, then `authorizeChange` `propose` onto the ref (a
+  a branch without an open proposal 409 `proposal_not_open`, then `proposalHead`, which is
+  `ProposalService.authorizeAppend` with the `extraChanges` paths before the plan, as
+  `appendOperations` checks it: `forbidden` `role` for anyone but its creator or a reviewer (an
+  interview proposal: a reviewer), `authorizeChange` on what the proposal already changes, an
+  open proposal without its branch 409 `proposal_changed`, 404 `proposal_head_missing` with the
+  stored head commit gone too; the principal there has every token scope, as below), the plan, then `authorizeChange` `propose` onto the ref (a
   proposal ref: no ref check) on the planned paths, without the token scope (a preview writes
   nothing, like staging an upload). Authorization is on the plan's paths, never on a department an
   operation names (ADR-0022), so `promoteLocal`'s catalog file is checked like any path. Refused:
@@ -146,10 +148,16 @@ Guided forms and the review queue send edit operations (`EditOperationSchema`), 
   `caveats`), each with the departments whose data its target is on `model`
   (`fieldDepartments`: a catalog group's `maintainedBy`, an object without groups at object
   level, catalog transaction data written by a step of the department's own process, directly or
-  through its `partOf` header) as `MaintainedByChange.fields`. `model` is always the compile
-  of the files planned on (`plan.base.model`, the interview's `baseCompiled`, the merge base's
-  `readCompiled` in `ProposalService.ownMaintainedBy`), never the batch's result, so a batch that
-  adds the department to a group cannot open its fields. Without `model` no field operation
+  through its `partOf` header) as `MaintainedByChange.fields`. `model` is the compile of
+  the target's files before the change (`plan.base.model` of `previewEdits` on `main` or a
+  scenario and of `proposeOperations`, the interview's `baseCompiled`), never the batch's
+  result, so a batch that adds the department to a group cannot open its fields. On a proposal
+  (`previewEdits` on its ref, `commitEdits` there, `appendOperations`) it is the compile of the
+  proposal's merge base with its target (`fieldContextAt`, the `mergeBase` of
+  `authorizeAppend`), where the replay of its later saves reads it
+  (`ProposalService.ownMaintainedBy`), never the proposal's head: a step that `writes` a record
+  or a `setMaintainedBy` of an earlier save opens no field before an Expert merged it (ADR-0041
+  "Once an Expert merged it"); compiled only for a batch with a field operation. Without `model` no field operation
   counts. `authorizeChange` needs every `setMaintainedBy` department and one department of every
   field list in the scope checked (`exceptionAllows`). An attribute that stays with IT makes the
   operation an ordinary catalog edit: refused `department` below `expert` (no reason of its own:
@@ -167,7 +175,8 @@ Guided forms and the review queue send edit operations (`EditOperationSchema`), 
   re-exports them under these names.
   Tests: `test/maintained-by.test.ts` (the rules on a compiled model),
   `test/maintained-by-fields.test.ts` (over `inject`: own group and record, add operations to
-  the proposal, refusals, viewer, editor, MCP, interview, KPIs).
+  the proposal, the relation at a proposal's merge base, a proposal ref's preview rights,
+  refusals, viewer, editor, MCP, interview, KPIs).
 - The schema operations (`addSchema`, `addTable`, `addColumn`, `setSchemaField`,
   `setTableField`, `setColumnField`) are "IT only" (ADR-0042): they plan
   `catalog/` paths and no exception counts them, so the ordinary planned-path check refuses them

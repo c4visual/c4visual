@@ -1971,19 +1971,22 @@ export class ProposalService {
    * `propose` onto its target on what it changes since its merge base plus `paths`
    * (`proposal_changed` without the branch, `proposal_head_missing` without its head commit too).
    * The token scope is the principal's: pass one with every scope to leave it to the append.
-   * Returns the head the checks ran on and the proposal's target. Writes nothing; {@link append}
-   * checks everything again.
+   * Returns the head the checks ran on, the proposal's target and their merge base (where the
+   * replay of a later save reads ADR-0041's relation, `null` without shared history). Writes
+   * nothing; {@link append} checks everything again.
    */
-  async authorizeAppend(
-    input: AuthorizeAppendInput,
-  ): Promise<{ readonly head: string; readonly target: string }> {
+  async authorizeAppend(input: AuthorizeAppendInput): Promise<{
+    readonly head: string;
+    readonly target: string;
+    readonly mergeBase: string | null;
+  }> {
     // Outside the lock, so nothing is finished here: the append does that ({@link requireOpen}).
     const { row } = requireStatusOpen(await this.requireRecord(input.number));
     this.requireAuthorOrReviewer(row, input.principal);
     const workspace = await this.workspace();
     const { head, targetHead } = await this.branchAndTarget(workspace, row);
     if (head === null) throw new ApiProblem("proposal_changed", `#${row.number} has no branch`);
-    await this.authorizeAppendPaths(
+    const { mergeBase } = await this.authorizeAppendPaths(
       workspace,
       row,
       input,
@@ -1993,7 +1996,7 @@ export class ProposalService {
         changes: [],
       },
     );
-    return { head, target: row.targetRef };
+    return { head, target: row.targetRef, mergeBase };
   }
 
   /**

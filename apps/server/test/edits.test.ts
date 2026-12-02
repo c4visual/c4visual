@@ -796,6 +796,7 @@ describe("edit routes", () => {
       let appends = 0;
       const proposals = {
         refLabels: async () => new Map([["proposal/7", { number: 7, title: "Disponent" }]]),
+        authorizeAppend: async () => ({ head: main, target: "main", mergeBase: main }),
         append: async () => {
           appends += 1;
           throw new ApiProblem("proposal_changed", "#7 moved");
