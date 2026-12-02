@@ -337,6 +337,81 @@ describe("drill-down on the canvas", () => {
   });
 });
 
+/** A graph without a focus element and without the opened lane: two systems. */
+const OTHER = graph({
+  nodes: [
+    node("element:mes", { x: 40, y: 40, width: 160, height: 56 }),
+    node("element:plm", { x: 300, y: 40, width: 160, height: 56 }),
+  ],
+  layout: { width: 500, height: 140 },
+});
+
+/** The canvas without a selection, the items of `openable` with an open button. */
+function Openable(props: { readonly graph: ViewGraph; readonly openable: readonly string[] }) {
+  return (
+    <ViewCanvas
+      graph={props.graph}
+      selection={null}
+      onOpen={() => {}}
+      openable={new Set(props.openable)}
+      minFitZoom={READABLE_ZOOM}
+      legend={false}
+      minimap={false}
+    />
+  );
+}
+
+function openButton(id: string): HTMLButtonElement {
+  const button = [...document.querySelectorAll<HTMLButtonElement>("button.c4v-open")].find(
+    (candidate) => candidate.dataset.open === id,
+  );
+  if (!button) throw new Error(`no open button for ${id}`);
+  return button;
+}
+
+describe("drill-down through the open button", () => {
+  // The opened item was the Tab stop; it stays the Tab stop at the new level (same id), so React
+  // Flow gets a node with the Tab stop's state, not toFlow's.
+  test("L0 to L1: the open button goes away, the focus lands on the lane, the Tab stop", async () => {
+    stubMotion(true);
+    const lane = "group:department:vertrieb";
+    const { rerender } = renderWithI18n(<Openable graph={L0} openable={[lane]} />, i18n);
+    act(() => nodeElement(lane).focus());
+    const button = openButton(lane);
+    act(() => button.focus());
+    fireEvent.click(button);
+    // The app shows the lane's level: it opens no further, so its button unmounts.
+    rerender(<Openable graph={L1} openable={[]} />);
+    await waitFor(() => expect(document.activeElement).toBe(nodeElement(lane)));
+    expect(nodeElement(lane).tabIndex).toBe(0);
+  });
+
+  test("L1 to L2: the focus lands on the system card, not its open button", async () => {
+    stubMotion(true);
+    const crm = "element:crm";
+    const { rerender } = renderWithI18n(<Openable graph={L1} openable={[crm]} />, i18n);
+    act(() => nodeElement(crm).focus());
+    const button = openButton(crm);
+    act(() => button.focus());
+    fireEvent.click(button);
+    rerender(<Openable graph={L2} openable={[crm]} />);
+    await waitFor(() => expect(document.activeElement).toBe(nodeElement(crm)));
+  });
+
+  test("without a focus element the first item, the default Tab stop, takes the focus", async () => {
+    stubMotion(true);
+    const lane = "group:department:vertrieb";
+    const { rerender } = renderWithI18n(<Openable graph={L0} openable={[lane]} />, i18n);
+    act(() => nodeElement(lane).focus());
+    const button = openButton(lane);
+    act(() => button.focus());
+    fireEvent.click(button);
+    rerender(<Openable graph={OTHER} openable={[]} />);
+    await waitFor(() => expect(document.activeElement).toBe(nodeElement("element:mes")));
+    expect(nodeElement("element:mes").tabIndex).toBe(0);
+  });
+});
+
 /** The canvas beside a toolbar control, as on a page. */
 function Page(props: { readonly graph: ViewGraph }) {
   return (

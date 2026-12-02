@@ -40,7 +40,7 @@ export function registerUploadRoutes(app: FastifyInstance, deps: UploadRouteDepe
       return preview;
     },
     // JSON escaping roughly doubles text at worst; base64 adds a third to a zip.
-    { bodyLimit: deps.limits.maxBytes * 2 + BODY_OVERHEAD },
+    { bodyLimit: deps.limits.maxBytes * 2 + BODY_OVERHEAD, fileLimits: deps.limits },
   );
 
   addContractRoute(app, API.commitUpload, async ({ params, body }, request) => {

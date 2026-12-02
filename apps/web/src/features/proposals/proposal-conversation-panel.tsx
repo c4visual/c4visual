@@ -14,6 +14,7 @@ import {
   type RefObject,
   useCallback,
   useContext,
+  useEffect,
   useId,
   useMemo,
   useRef,
@@ -365,7 +366,26 @@ function Conversation(props: { readonly context: ProposalReviewContext }) {
   );
 }
 
-/** One comment: avatar, name, time, the Rückfrage and anchor chips, the text, own actions. */
+/**
+ * Where the keyboard focus goes when an inline control is replaced: "Bearbeiten" or "Löschen"
+ * after the edit box or the delete question closes, the comment itself once it is deleted.
+ */
+type FocusBack = "edit" | "delete" | "entry";
+
+/**
+ * Focuses `ref`'s element once it is mounted: the first control of an inline step that replaced
+ * the pressed button, so the focus never falls to the page.
+ */
+export function useFocusOnMount(ref: RefObject<HTMLElement | null>): void {
+  useEffect(() => {
+    ref.current?.focus();
+  }, [ref]);
+}
+
+/**
+ * One comment: avatar, name, time, the Rückfrage and anchor chips, the text, own actions. The
+ * focus follows the inline steps (`FocusBack`).
+ */
 function CommentEntry(props: {
   readonly context: ProposalReviewContext;
   readonly comment: ProposalComment;
@@ -379,6 +399,20 @@ function CommentEntry(props: {
   const { comment } = props;
   const { proposal } = props.context;
   const [mode, setMode] = useState<"view" | "edit" | "confirmDelete">("view");
+  const entry = useRef<HTMLElement>(null);
+  const editButton = useRef<HTMLButtonElement>(null);
+  const deleteButton = useRef<HTMLButtonElement>(null);
+  const focusBack = useRef<FocusBack | null>(null);
+  useEffect(() => {
+    if (mode !== "view" || focusBack.current === null) return;
+    const target = { edit: editButton, delete: deleteButton, entry }[focusBack.current];
+    focusBack.current = null;
+    (target.current ?? entry.current)?.focus();
+  }, [mode]);
+  const back = (to: FocusBack) => {
+    focusBack.current = to;
+    setMode("view");
+  };
   const name = userName(comment.author);
   const created = time(comment.createdAt);
   const deleted = comment.deletedAt !== null;
@@ -386,7 +420,9 @@ function CommentEntry(props: {
   const deletable = canDeleteComment(session, proposal, comment);
   return (
     <article
-      className={cn("flex gap-2.5 py-3", !props.first && "border-border border-t")}
+      ref={entry}
+      tabIndex={-1}
+      className={cn("flex gap-2.5 py-3 outline-none", !props.first && "border-border border-t")}
       data-comment={comment.id}
       aria-label={t("proposals.review.conversation.entry", { name, time: created.text })}
     >
@@ -437,7 +473,7 @@ function CommentEntry(props: {
             {t("proposals.review.conversation.deleted")}
           </p>
         ) : mode === "edit" ? (
-          <EditBox context={props.context} comment={comment} onDone={() => setMode("view")} />
+          <EditBox context={props.context} comment={comment} onDone={() => back("edit")} />
         ) : (
           // Plain text, never HTML; line breaks as written.
           <CommentContent comment={comment} />
@@ -445,13 +481,19 @@ function CommentEntry(props: {
         {mode === "view" && (editable || deletable) && (
           <span className="text-text-muted text-xs">
             {editable && (
-              <button type="button" className={LINK_BUTTON} onClick={() => setMode("edit")}>
+              <button
+                ref={editButton}
+                type="button"
+                className={LINK_BUTTON}
+                onClick={() => setMode("edit")}
+              >
                 {t("proposals.review.conversation.edit")}
               </button>
             )}
             {editable && deletable && " · "}
             {deletable && (
               <button
+                ref={deleteButton}
                 type="button"
                 className={LINK_BUTTON}
                 onClick={() => setMode("confirmDelete")}
@@ -462,26 +504,37 @@ function CommentEntry(props: {
           </span>
         )}
         {mode === "confirmDelete" && (
-          <DeleteConfirm context={props.context} comment={comment} onDone={() => setMode("view")} />
+          <DeleteConfirm
+            context={props.context}
+            comment={comment}
+            onCancel={() => back("delete")}
+            onDeleted={() => back("entry")}
+          />
         )}
       </div>
     </article>
   );
 }
 
-/** "Kommentar löschen? Löschen · Abbrechen": a soft delete keeps the comment's place. */
+/**
+ * "Kommentar löschen? Löschen · Abbrechen": a soft delete keeps the comment's place. "Abbrechen"
+ * takes the focus: deleting takes a deliberate move to "Löschen".
+ */
 function DeleteConfirm(props: {
   readonly context: ProposalReviewContext;
   readonly comment: ProposalComment;
-  readonly onDone: () => void;
+  readonly onCancel: () => void;
+  readonly onDeleted: () => void;
 }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
+  const cancel = useRef<HTMLButtonElement>(null);
+  useFocusOnMount(cancel);
   const number = props.context.proposal.number;
   const remove = useMutation({
     mutationFn: () =>
       callApi(ROUTES.deleteComment, { params: { number, commentId: props.comment.id } }),
-    onSuccess: props.onDone,
+    onSuccess: props.onDeleted,
     onSettled: () => refreshAfterWrite(queryClient, number),
   });
   return (
@@ -497,7 +550,7 @@ function DeleteConfirm(props: {
           {t("proposals.review.conversation.delete")}
         </button>
         {" · "}
-        <button type="button" className={LINK_BUTTON} onClick={props.onDone}>
+        <button ref={cancel} type="button" className={LINK_BUTTON} onClick={props.onCancel}>
           {t("proposals.review.conversation.cancel")}
         </button>
       </span>
@@ -506,7 +559,7 @@ function DeleteConfirm(props: {
   );
 }
 
-/** Edits one's own comment in place: the text, "Abbrechen" and "Speichern". */
+/** Edits one's own comment in place: the text (focused), "Abbrechen" and "Speichern". */
 function EditBox(props: {
   readonly context: ProposalReviewContext;
   readonly comment: ProposalComment;
@@ -514,6 +567,8 @@ function EditBox(props: {
 }) {
   const { t } = useTranslation();
   const id = useId();
+  const field = useRef<HTMLTextAreaElement>(null);
+  useFocusOnMount(field);
   const queryClient = useQueryClient();
   const number = props.context.proposal.number;
   const [text, setText] = useState(props.comment.body);
@@ -538,6 +593,7 @@ function EditBox(props: {
         {t("proposals.review.conversation.editLabel")}
       </label>
       <textarea
+        ref={field}
         id={id}
         rows={3}
         value={text}

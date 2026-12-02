@@ -245,6 +245,43 @@ describe("markProposalRead", () => {
     client.clear();
   });
 
+  test("keeps a list's age and invalidation: a list a proposal write made stale stays stale", async () => {
+    const client = new QueryClient();
+    const listKey = [...PROPOSALS_QUERY_KEY, "list", { status: "open" }, { userId: "u" }];
+    const otherKey = [...PROPOSALS_QUERY_KEY, "list", { status: "merged" }, { userId: "u" }];
+    const mineKey = [...PROPOSALS_QUERY_KEY, "mine", "u"];
+    client.setQueryData<InfiniteData<ProposalsResponse, string | null>>(
+      listKey,
+      { pages: [page([proposal(13, { unread: true })])], pageParams: [null] },
+      { updatedAt: 1000 },
+    );
+    client.setQueryData<InfiniteData<ProposalsResponse, string | null>>(
+      otherKey,
+      { pages: [page([proposal(9, { unread: true })])], pageParams: [null] },
+      { updatedAt: 2000 },
+    );
+    client.setQueryData<ProposalsResponse>(mineKey, page([proposal(13, { unread: true })]), {
+      updatedAt: 3000,
+    });
+    // A proposal write invalidated every proposal query (none on screen here).
+    await client.invalidateQueries({ queryKey: PROPOSALS_QUERY_KEY });
+
+    markProposalRead(client, 13);
+
+    const list = client.getQueryData<InfiniteData<ProposalsResponse, string | null>>(listKey);
+    expect(list?.pages[0]?.proposals[0]?.unread).toBe(false);
+    expect(client.getQueryData<ProposalsResponse>(mineKey)?.proposals[0]?.unread).toBe(false);
+    for (const [key, updatedAt] of [
+      [listKey, 1000],
+      [otherKey, 2000],
+      [mineKey, 3000],
+    ] as const) {
+      const state = client.getQueryState(key);
+      expect([state?.isInvalidated, state?.dataUpdatedAt]).toEqual([true, updatedAt]);
+    }
+    client.clear();
+  });
+
   test("lowers the cached mineWithNews once when it cleared a dot of the viewer's own proposal", () => {
     const client = new QueryClient();
     const own = { id: "u-kai", displayName: "Kai Berger" };

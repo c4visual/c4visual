@@ -39,6 +39,12 @@ export interface CommitRequest {
   /** Defaults to `author`. */
   readonly committer?: Signature;
   readonly message: string;
+  /**
+   * Called with the new commit once its object is written and before the branch moves; the
+   * branch moves only after it resolves, and stays where it was if it throws (the error is the
+   * call's). A caller records what it is about to write there (a proposal's write intent).
+   */
+  readonly beforeRefUpdate?: (commit: string) => Promise<void>;
 }
 
 /**
@@ -319,7 +325,9 @@ export interface MergeStage {
  * the same file). `add-add`: both sides added the file with different content. `modify-delete`: one side changed the file, the other deleted
  * it (the changed version is left in the merged tree). `file-directory`: a file where the other
  * side has a directory (git moves the file aside, e.g. to `d~<ours>`). `rename`: a rename on one
- * side collides with a change on the other. `other`: anything else (e.g. a file vs. a symlink).
+ * side collides with a change on the other, also a directory rename git could not apply to a
+ * file the other side added (left where that side put it) and, for a `wholeFile` path, a file
+ * moved and changed on one side and changed in place on the other (at the new path). `other`: anything else (e.g. a file vs. a symlink).
  */
 export type MergeConflictKind =
   | "content"
@@ -362,7 +370,8 @@ export interface MergeTreeOptions {
   /**
    * Paths that are never merged line by line (ADR-0025: `(path) => path.endsWith(".bpmn")`). A
    * matching path that both sides changed since the merge base, to different versions, is a
-   * conflict even when git merged it cleanly; resolve it with `{ take: "ours" | "theirs" }`.
+   * conflict even when git merged it cleanly, also when one side moved it (a `rename` conflict at
+   * the new path); resolve it with `{ take: "ours" | "theirs" }`.
    */
   readonly wholeFile?: (path: string) => boolean;
 }
@@ -388,6 +397,12 @@ export type MergeResolution =
 export interface CommitMergeRequest {
   /** Branch to move: `main`, `proposal/7`, … or a full name `refs/heads/…`. */
   readonly ref: string;
+  /**
+   * Called with the new commit once its object is written and before the branch moves; the
+   * branch moves only after it resolves, and stays where it was if it throws (the error is the
+   * call's). A caller records what it is about to write there (a proposal's write intent).
+   */
+  readonly beforeRefUpdate?: (commit: string) => Promise<void>;
   /** The commit the branch must point to now (compare-and-swap); the first parent, `merge.ours`. */
   readonly expectedParent: string;
   /** The second parent, `merge.theirs`. */

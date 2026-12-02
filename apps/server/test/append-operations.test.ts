@@ -1,11 +1,11 @@
 import { execFileSync } from "node:child_process";
 import { ProposalSummary } from "@c4visual/api-contract";
 import type { EditOperation } from "@c4visual/model";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { describe, expect, test, vi } from "vitest";
 import type { Role } from "../src/auth/roles.ts";
-import { proposals } from "../src/db/schema.ts";
+import { proposalEvents, proposals } from "../src/db/schema.ts";
 import { archiveRefOf } from "../src/proposals/proposal-service.ts";
 import { loadProposalOperations, type StoredOperations } from "../src/proposals/store.ts";
 import { proposalCommit, refsOf, seedProposals, useSeededRepository } from "./git-seed.ts";
@@ -366,5 +366,83 @@ describe("commitToProposal from operations", () => {
     const appended = ProposalSummary.parse(answer.body);
     expect(appended).toMatchObject({ departments: ["org:vertrieb"], touchesCatalog: true });
     expect(await server.app.models.readFile(appended.head, MASTERDATA)).toContain("vertrieb");
+  });
+
+  test("a KeyUser's setMaintainedBy append whose records fail is finished by the next read: actor, operations, Rückfrage ended, and the KeyUser goes on", async () => {
+    const { server, author, proposal } = await onProposal();
+    const expert = await sessionFor(server, [{ role: "expert" }]);
+    const rueckfrage = await call(
+      server.app,
+      expert.cookie,
+      `/api/v1/proposals/${proposal.number}/comments`,
+      { body: "Wer pflegt die Kontaktdaten?", requestsChanges: true },
+    );
+    expect(rueckfrage.status).toBe(201);
+    // The database refuses the append's event: its transaction fails after the branch moved.
+    await server.db.execute(
+      sql.raw(`create or replace function c4v_test_refuse_event() returns trigger
+        language plpgsql as $$ begin
+          if new.type = 'committed' then raise exception 'event refused'; end if;
+          return new;
+        end $$`),
+    );
+    await server.db.execute(
+      sql.raw(`create trigger c4v_test_refuse_event before insert on proposal_events
+        for each row execute function c4v_test_refuse_event()`),
+    );
+    try {
+      const failed = await append(server.app, author.cookie, proposal.number, {
+        expectedHead: proposal.head,
+        operations: [
+          {
+            op: "setMaintainedBy",
+            group: "data:kunde.kontakt",
+            department: "org:vertrieb",
+            maintains: true,
+          },
+        ],
+      });
+      expect(failed.status).toBe(500);
+    } finally {
+      await server.db.execute(
+        sql.raw("drop trigger if exists c4v_test_refuse_event on proposal_events"),
+      );
+    }
+    const moved = (await branchHead(server, proposal.ref)) as string;
+    expect(moved).not.toBe(proposal.head);
+    expect(await reviewState(server, proposal.number)).toBe("changes_requested");
+
+    // An Expert's read of the proposal finishes the write from its intent.
+    const read = await server.app.inject({
+      method: "GET",
+      url: `/api/v1/proposals/${proposal.number}`,
+      headers: { cookie: expert.cookie },
+    });
+    expect(read.statusCode, read.body).toBe(200);
+    expect(await reviewState(server, proposal.number)).toBeUndefined();
+    const events = await server.db
+      .select({ type: proposalEvents.type, actor: proposalEvents.actor, data: proposalEvents.data })
+      .from(proposalEvents)
+      .where(eq(proposalEvents.number, proposal.number))
+      .orderBy(proposalEvents.id);
+    expect(events.filter((event) => event.type === "committed")).toEqual([
+      { type: "committed", actor: author.userId, data: { commit: moved, origin: "form" } },
+    ]);
+    expect(
+      (await loadProposalOperations(server.db, proposal.number)).map((entry) => [
+        entry.commit,
+        entry.operations.map((operation) => operation.op),
+      ]),
+    ).toEqual([
+      [proposal.head, ["addLocalSystem"]],
+      [moved, ["setMaintainedBy"]],
+    ]);
+
+    // The KeyUser goes on: the replay of the stored setMaintainedBy covers the catalog change.
+    const next = await append(server.app, author.cookie, proposal.number, {
+      expectedHead: moved,
+      operations: [describeInnendienst],
+    });
+    expect(next.status, JSON.stringify(next.body)).toBe(200);
   });
 });

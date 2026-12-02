@@ -10,8 +10,11 @@ parent; no edges, no groups; C4V-CAP-001 on its tile.
   code-unit order, label `{ text }`), then "not set" (no `value`); systemProperty = the value of
   `CapabilityCoverage.systems` when all of them set the same one (values in code-unit order),
   then "mixed" (`mixed: true`, no `value`: they differ or only some set it), then "not set" (none
-  sets it, also without systems; docs/product/views.md §4). Every tile is in exactly one
-  bucket. `refs`: the supporting elements and processes of the tiles. `order`: every
+  sets it, also without systems; docs/product/views.md §4). A value of a well-known `value` key
+  on the element's kind is its built-in value (`wellKnownValue`, aliases resolved: `hoch` and
+  `high` are one bucket and agree) while the workspace declares no `propertyScale` for the key,
+  as `portfolioValue` and the landscape's colouring; else the text as written. Every tile is in
+  exactly one bucket. `refs`: the supporting elements and processes of the tiles. `order`: every
   tile in the declared order (`declaredOrder`: by `provenance`, the file's path in code-unit
   order, then the position, so a parent before its nested capabilities; the key breaks a tie);
   the layout's value-chain columns follow it (notes/layout.md), `nodes` stay in key order.

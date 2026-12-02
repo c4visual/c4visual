@@ -16,7 +16,7 @@ import type {
 } from "@c4visual/api-contract";
 import { type LocaleResources, resources } from "@c4visual/i18n";
 import type { Diagnostic, LinkStep, Provenance } from "@c4visual/model";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { createInstance } from "i18next";
 import { initReactI18next } from "react-i18next";
 import { describe, expect, test, vi } from "vitest";
@@ -30,11 +30,12 @@ import {
   stepLinkOperations,
 } from "../src/features/process-journey/step-links";
 import { createI18n } from "../src/i18n";
+import { refQueryKey } from "../src/lib/api";
 import { compiledExample, EXAMPLE_COMMIT, EXAMPLE_FILES, exampleCompiled } from "./example";
 import { type ApiRequest, json, REFS, refInfo, renderApp, session } from "./helpers";
 import { page, proposal } from "./proposal-fixtures";
 import { BASE_COMMIT, REF_ERROR } from "./review-fixtures";
-import { previewSettled } from "./settle";
+import { previewSettled, queriesSettled, viewsSettled } from "./settle";
 
 vi.mock("@c4visual/diagram-ui", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@c4visual/diagram-ui")>();
@@ -655,6 +656,89 @@ describe("the journey", () => {
     expect(commits).toEqual([
       { operations: [FREIGABE], expectedHead: BASE_COMMIT, planHash: "planhash-0363" },
     ]);
+  });
+
+  test("another ref starts afresh: the open form and its picks stay behind", async () => {
+    const previews: string[] = [];
+    // The scenario's journey is cached: it shows at once when the ref switches back to it.
+    const rendered = await renderJourney({
+      ref: "scenario/erp-2027",
+      routes: (request) => {
+        if (request.method !== "POST" || !request.url.endsWith("/edits/preview")) return undefined;
+        previews.push(request.url);
+        return json(200, freigabePreview());
+      },
+    });
+    const { router, queryClient, user } = rendered;
+    const goTo = (ref: string) =>
+      act(() => router.navigate({ to: "/r/$ref/process/$id", params: { ref, id: "p2p" } }));
+    await goTo("main");
+    await viewsSettled(queryClient);
+    const list = await screen.findByRole("region", { name: "Ablauf" });
+    await user.click(within(list).getByRole("button", { name: /Bestellung freigeben/ }));
+    await linkFreigabeToDms({
+      ...rendered,
+      details: screen.getByRole("region", { name: "Schritt-Details" }),
+    });
+    await previewSettled();
+    expect(previews.every((url) => url === PREVIEW_URL)).toBe(true);
+
+    await goTo("scenario/erp-2027");
+    await viewsSettled(queryClient);
+    expect(screen.queryByRole("region", { name: "Schritt verknüpfen" })).toBeNull();
+    expect(screen.getByRole("region", { name: "Schritt-Details" })).toBeTruthy();
+    await queriesSettled(queryClient);
+    // Nothing of main's picks is previewed against the scenario.
+    expect(previews.every((url) => url === PREVIEW_URL)).toBe(true);
+  });
+
+  test("a newer model meanwhile: only the user's own picks become the operation", async () => {
+    const previews: PreviewEditsRequest[] = [];
+    const rendered = await renderJourney({
+      step: /Bestellung freigeben/,
+      routes: (request) => {
+        if (request.method !== "POST" || request.url !== PREVIEW_URL) return undefined;
+        previews.push(request.body as PreviewEditsRequest);
+        return json(200, freigabePreview());
+      },
+    });
+    const { queryClient } = rendered;
+    await linkFreigabeToDms(rendered);
+    await previewSettled();
+    await waitFor(() => expect(previews.at(-1)).toEqual({ operations: [FREIGABE] }));
+    // Someone else adds a read to the step; main's model is refetched at their commit.
+    const compiled = await exampleCompiled();
+    const p2p = compiled.model.elements["process:p2p"];
+    if (p2p?.kind !== "process") throw new Error("no p2p");
+    const newer = {
+      ...compiled,
+      commit: "a1b2c3d".padEnd(40, "0"),
+      model: {
+        ...compiled.model,
+        elements: {
+          ...compiled.model.elements,
+          [p2p.key]: {
+            ...p2p,
+            steps: p2p.steps.map((step) =>
+              step.id === "freigabe" ? { ...step, reads: ["data:bestellung" as const] } : step,
+            ),
+          },
+        },
+      },
+    };
+    act(() => queryClient.setQueryData([...refQueryKey("main"), "compiled"], newer));
+    await viewsSettled(queryClient);
+    expect(screen.getByRole("region", { name: "Schritt verknüpfen" })).toBeTruthy();
+    // A new pick previews again: still only the system, never the other user's read undone.
+    const form = screen.getByRole("region", { name: "Schritt verknüpfen" });
+    await rendered.user.click(within(form).getByRole("button", { name: "Rolle Einkäufer/in" }));
+    const menu = await screen.findByRole("menu");
+    await rendered.user.click(within(menu).getAllByRole("menuitemradio")[0] as HTMLElement);
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    await previewSettled();
+    await waitFor(() =>
+      expect(previews.at(-1)).toEqual({ operations: [{ ...FREIGABE, performer: null }] }),
+    );
   });
 });
 

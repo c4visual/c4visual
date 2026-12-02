@@ -25,8 +25,14 @@ the drawn order top to bottom.
   of the `from` field; a formula's operands' followed down; a record count its data's
   `dwhTables`), its `time` (the date dimension through a derivable DWH join, `joinPaths`, the
   column `dateDimensionColumn`), its breakdowns (the fact role that starts the `by` path, the
-  dimension table of its DWH join, the column storing the path's end field, an org dimension's
-  code column). Only joins from the tables that store the KPI's data. Then the DWH tables these
+  dimension table of its DWH join, the column storing the path's end field; for a breakdown by
+  the dimension itself, whose path ends at the role's field, the dimension table's columns of
+  the last step of this role's joins from every fact table that reaches it (all of them: FACT_SALES
+  by CUSTOMER_KEY and another fact by CUSTOMER_NO give both), labelled with the reference field's
+  name, `by rechnungsposition.material` reads DIM_MATERIAL.MATERIAL_NO; without join columns, an
+  org dimension's code column (only for an org role: a table that holds customers and plants
+  keeps its customer join's column for a customer breakdown), else the column storing the field). Only joins from the
+  tables that store the KPI's data. Then the DWH tables these
   load from (bounded).
 - **Quelltabellen:** the source tables the drawn DWH tables load from (`deriveLoadTable`), in the
   DWH order, by physical name.
@@ -60,7 +66,10 @@ the top, source tables at the middle of what they load, the focus KPI at the mid
 reports at the middle of their KPIs, never above the card before. Lines leave a card's right side
 and enter the next lane's left side; a load's label sits on the row of its DWH table, other labels
 on the row of their source; a line changes height in a channel of its source (left of the label
-column) or target (right of it), one per card, so lines into or out of one card join. The label box
+column) or target (right of it), one per card, so lines into or out of one card join. A card with
+several label rows spreads them 36 px apart around its middle; the rows of a gap then keep apart
+from the top down (each at least 36 px and its label box 8 px below the one above it), so the
+rows of two tables that stand close never meet. The label box
 goes on the bundle's last line (drawn last, nothing runs over it). A load between two DWH tables
 runs left of the lane's cards, without a label box. The collapsed card is `LINEAGE_COLLAPSED_HEIGHT`
 high: its title wraps to two lines in the SVG export.

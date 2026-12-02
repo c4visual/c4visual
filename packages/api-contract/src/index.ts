@@ -118,6 +118,7 @@ export {
   CompileErrorsDetails,
   checkFileChanges,
   FILE_CHANGES_LIMITS,
+  FILE_CHANGES_MAX,
   type FileChanges,
   type FileChangesLimits,
   type FileChangesProblem,
@@ -207,6 +208,8 @@ export {
   type ParseResult,
   parseRequest,
   pathParams,
+  REQUEST_ISSUES_MAX,
+  REQUEST_VALUES_MAX,
   Redirect,
   type RouteDescriptor,
   type RouteInput,
@@ -253,6 +256,7 @@ export {
   ApiErrorCode,
   apiError,
 } from "./errors";
+export { fileListsTooLarge, hasFileLists } from "./file-lists";
 export {
   CommitImportRequest,
   CommitImportResponse,
@@ -541,6 +545,7 @@ export {
   PROPOSAL_STATUSES,
   PROPOSALS_PAGE_MAX,
   ProposalActivity,
+  ProposalArchiveConflictDetails,
   ProposalChangeLine,
   ProposalChangeSummary,
   ProposalChangesRequest,

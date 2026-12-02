@@ -270,6 +270,34 @@ describe("POST /api/v1/admin/demo on an empty repository", () => {
     expect(again.json()).toMatchObject({ code: "conflict", details: { reason: "not-empty" } });
     expect(events).toHaveLength(5);
   });
+
+  test("a scenario may start from a snapshot the load took: it starts at the snapshot's commit", async () => {
+    const dir = await layer(
+      [
+        { kind: "commit", ref: "main", message: "Demo" },
+        { kind: "snapshot", name: "ist", ref: "main" },
+        { kind: "commit", ref: "main", patch: "erp.patch", message: "ERP umbenannt" },
+        { kind: "scenario", name: "soll", from: "snapshot/ist" },
+      ],
+      {
+        "erp.patch": [
+          "--- a/catalog/systems.c4v",
+          "+++ b/catalog/systems.c4v",
+          "@@ -1 +1 @@",
+          '-system erp "ERP" {',
+          '+system erp "ERP-System" {',
+          "",
+        ].join("\n"),
+      },
+    );
+    const { app, repository } = await serverOn(empty, { config: { demoDir: dir } });
+    const response = await loadDemo(app, { cookie: await login(app) });
+    expect(response.statusCode).toBe(201);
+    const snapshot = await repository.resolve("refs/tags/snapshot/ist");
+    expect(snapshot).not.toBeNull();
+    expect(await repository.resolve("scenario/soll")).toBe(snapshot);
+    expect(await repository.resolve("main")).not.toBe(snapshot);
+  });
 });
 
 describe("POST /api/v1/admin/demo is refused", () => {
@@ -500,6 +528,97 @@ describe("POST /api/v1/admin/demo is refused", () => {
       expect(await repository.resolve("main")).not.toBeNull();
     },
   );
+
+  test("when an import creates main after the emptiness check: 409 ref_changed, the import stays", async () => {
+    // Another write lands between the load's emptiness check and its first commit (here: right
+    // after `hasRefs` answered). The demo is never laid over it.
+    const dir = await layer([{ kind: "commit", ref: "main", message: "Demo" }]);
+    const { repoPath, workspace } = await empty().copy();
+    let armed = false;
+    let imported: string | undefined;
+    const hasRefs = workspace.hasRefs.bind(workspace);
+    workspace.hasRefs = async () => {
+      const answer = await hasRefs();
+      if (!armed) return answer;
+      armed = false;
+      const result = await workspace.commit({
+        ref: "main",
+        expectedParent: null,
+        changes: { upsert: new Map(Object.entries(FILES)) },
+        author: { name: "Import", email: "import@example.com", date: new Date(0) },
+        message: "Import",
+      });
+      if (result.status !== "committed") throw new Error("the import did not commit");
+      imported = result.commit;
+      return answer;
+    };
+    const server = await startServer({
+      config: { repoPath, demoDir: dir },
+      deps: { workspace },
+    });
+    const cookie = await login(server.app);
+    armed = true;
+    const response = await loadDemo(server.app, { cookie });
+    expect(imported).toBeDefined();
+    expect(response.statusCode).toBe(409);
+    expect(response.json()).toMatchObject({
+      code: "ref_changed",
+      details: { ref: "main", expected: null, actual: imported },
+    });
+    expect(await workspace.resolve("main")).toBe(imported);
+  });
+
+  test("when another write moves main after the first commit: 409 ref_changed, nothing laid over it", async () => {
+    const dir = await layer(
+      [
+        { kind: "commit", ref: "main", message: "Demo" },
+        { kind: "commit", ref: "main", patch: "erp.patch", message: "ERP umbenannt" },
+      ],
+      {
+        "erp.patch": [
+          "--- a/catalog/systems.c4v",
+          "+++ b/catalog/systems.c4v",
+          "@@ -1 +1 @@",
+          '-system erp "ERP" {',
+          '+system erp "ERP-System" {',
+          "",
+        ].join("\n"),
+      },
+    );
+    let repository: GitWorkspace | undefined;
+    let other: string | undefined;
+    const server = await serverOn(empty, {
+      config: { demoDir: dir },
+      deps: {
+        // Another write moves main right after the load's first commit (its audit event).
+        recordAudit: async (event) => {
+          if (event.type !== "ref-update" || event.origin !== "upload" || event.new === null) {
+            return;
+          }
+          if (repository === undefined) throw new Error("the repository is not open yet");
+          if (other !== undefined) return;
+          const result = await repository.commit({
+            ref: "main",
+            expectedParent: event.new,
+            changes: { upsert: new Map([["catalog/crm.c4v", 'system crm "CRM" {\n}\n']]) },
+            author: { name: "Andere", email: "andere@example.com", date: new Date(0) },
+            message: "Andere",
+          });
+          if (result.status !== "committed") throw new Error("the other write did not commit");
+          other = result.commit;
+        },
+      },
+    });
+    repository = server.repository;
+    const response = await loadDemo(server.app, { cookie: await login(server.app) });
+    expect(other).toBeDefined();
+    expect(response.statusCode).toBe(409);
+    expect(response.json()).toMatchObject({
+      code: "ref_changed",
+      details: { ref: "main", actual: other },
+    });
+    expect(await repository.resolve("main")).toBe(other);
+  });
 
   test("with a broken demo layer: 500 before anything is written", async () => {
     const dir = await tempDir();

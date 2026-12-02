@@ -3,7 +3,7 @@
 // page shows the panel only after the data flow's ELK layout, which on a busy CI runner outlasts
 // the `find*` waits; rendered alone, the test needs no layout at all.
 import type { Session } from "@c4visual/api-contract";
-import type { MasterData } from "@c4visual/model";
+import type { Diagnostic, MasterData } from "@c4visual/model";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -14,7 +14,7 @@ import {
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
 import { describe, expect, test } from "vitest";
-import { CheckResult } from "../src/features/masterdata/master-data-page";
+import { CheckResult, objectFindings } from "../src/features/masterdata/master-data-page";
 import type { Compiled } from "../src/features/views/compiled";
 import { createI18n } from "../src/i18n";
 import { userPreferencesQuery } from "../src/preferences/audience";
@@ -103,6 +103,28 @@ describe("the Stammdaten check result", () => {
       expect(within(check).queryByText("Quelle")).toBeNull();
       cleanup();
     }
+  });
+
+  test("counts the findings on the object's fields, not those on another object's", () => {
+    const finding = (target: `field:${string}`): Diagnostic => ({
+      code: "C4V-ID-001",
+      severity: "error",
+      params: {},
+      target,
+      source: KUNDE.provenance,
+    });
+    expect(compiled.model.elements["field:kunde.branche"]?.kind).toBe("field");
+    expect(compiled.model.elements["field:rechnung.nummer"]?.kind).toBe("field");
+    const own = finding("field:kunde.branche");
+    const other = finding("field:rechnung.nummer");
+    const withFields: Compiled = {
+      ...compiled,
+      diagnostics: [...compiled.diagnostics, own, other],
+    };
+    const found = objectFindings(withFields, KUNDE);
+    expect(found).toContain(own);
+    expect(found).not.toContain(other);
+    expect(found.length).toBe(objectFindings(compiled, KUNDE).length + 1);
   });
 
   test("strings: the Expert's links in English", async () => {

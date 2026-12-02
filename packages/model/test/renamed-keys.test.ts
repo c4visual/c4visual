@@ -1,6 +1,7 @@
 import {
   type CompanyModel,
   composeRenames,
+  diff,
   type RenamedKeys,
   renamedKeysOf,
   renamedKeysProblem,
@@ -361,6 +362,37 @@ describe("renamedKeysOf", () => {
     ).toEqual({ "element:erp": "element:sap", "element:erp.pps": "element:sap.planung" });
   });
 
+  test("a map keeps its target's own rename, in either commit order", () => {
+    // A planned mapLocal of plm onto erp and a client's F2 rename of erp to sap: both end on sap.
+    const map = { values: ["element:plm -> element:erp"], planned: true };
+    const rename = {
+      values: ["element:erp -> element:sap", "element:erp.pps -> element:sap.pps"],
+      planned: false,
+    };
+    const output = after(
+      ["element:plm", "element:erp", "element:erp.pps"],
+      ["element:sap", "element:sap.pps"],
+    );
+    const expected = {
+      "element:erp": "element:sap",
+      "element:erp.pps": "element:sap.pps",
+      "element:plm": "element:sap",
+    };
+    expect(renamedKeysOf([map, rename], input, output)).toEqual(expected);
+    expect(
+      renamedKeysOf([rename, { ...map, values: ["element:plm -> element:sap"] }], input, output),
+    ).toEqual(expected);
+    // A client's rename of the target that is no rename (onto crm, declared before) maps nothing,
+    // and the map that moved with it neither.
+    expect(
+      renamedKeysOf(
+        [map, { values: ["element:erp -> element:crm"], planned: false }],
+        input,
+        after(["element:plm", "element:erp"], []),
+      ),
+    ).toEqual({});
+  });
+
   test("skips malformed values and sorts by the key before", () => {
     expect(
       keysOf(
@@ -398,6 +430,7 @@ describe("composeRenames", () => {
         { "element:crm": "element:salesforce", "element:erp": "element:s4" },
         before,
         after,
+        modelOf("element:erp", "element:crm"),
       ),
     ).toEqual({ "element:crm": "element:salesforce", "element:sap": "element:s4" });
   });
@@ -410,6 +443,7 @@ describe("composeRenames", () => {
         { "element:erp": "element:sap" },
         modelOf("element:sap"),
         modelOf("element:sap"),
+        modelOf("element:erp"),
       ),
     ).toEqual({});
     expect(
@@ -418,7 +452,140 @@ describe("composeRenames", () => {
         { "element:erp": "element:plm" },
         modelOf("element:erp", "element:plm"),
         modelOf("element:plm"),
+        modelOf("element:erp", "element:plm"),
       ),
     ).toEqual({});
+  });
+
+  test("a local mapped onto erp, then erp renamed to sap: composes in both directions", () => {
+    // Merge base: Vertrieb's local Excel and erp. Main maps the Excel onto erp (planned), then a
+    // client renames erp to sap. The scenario adds crm, so both sides moved on.
+    const base = model(
+      department("vertrieb"),
+      system("vertrieb.excel", { name: "Excel", local: true }),
+      system("erp", { name: "ERP" }),
+    );
+    const main = model(department("vertrieb"), system("sap", { name: "ERP" }));
+    const scenario = model(...Object.values(base.elements), system("crm"));
+    const towardMain = renamedKeysOf(
+      [
+        { values: ["element:vertrieb.excel -> element:erp"], planned: true },
+        { values: ["element:erp -> element:sap"], planned: false },
+      ],
+      base,
+      main,
+    );
+    expect(towardMain).toEqual({
+      "element:erp": "element:sap",
+      "element:vertrieb.excel": "element:sap",
+    });
+    const keysOfDiff = (result: ReturnType<typeof diff>) => ({
+      added: result.added.map((entry) => entry.key),
+      removed: result.removed.map((entry) => entry.key),
+      changed: result.changed.map((entry) => [entry.key, entry.fields[0]?.path, entry.fields[0]]),
+    });
+
+    // Scenario → main: erp renamed to sap, the Excel gone (mapped), crm gone.
+    const forward = composeRenames({}, towardMain, scenario, main, base);
+    expect(keysOfDiff(diff(scenario, main, { renamedKeys: forward }))).toEqual({
+      added: [],
+      removed: ["element:crm", "element:vertrieb.excel"],
+      changed: [
+        [
+          "element:sap",
+          ["key"],
+          { type: "value", path: ["key"], before: "element:erp", after: "element:sap" },
+        ],
+      ],
+    });
+    // Main → scenario: sap back to erp only; the map is not undone, so the Excel is added.
+    const backward = composeRenames(towardMain, {}, main, scenario, base);
+    expect(backward).toEqual({ "element:sap": "element:erp" });
+    expect(keysOfDiff(diff(main, scenario, { renamedKeys: backward }))).toEqual({
+      added: ["element:crm", "element:vertrieb.excel"],
+      removed: [],
+      changed: [
+        [
+          "element:erp",
+          ["key"],
+          { type: "value", path: ["key"], before: "element:sap", after: "element:erp" },
+        ],
+      ],
+    });
+  });
+
+  test("histories that converge on one key map each element back to its own original", () => {
+    const base = modelOf("element:a", "element:b");
+    // `before` renamed a to x, `after` renamed b to x: before's x is a, after's x is b.
+    const ab: RenamedKeys = { "element:a": "element:x" };
+    const bx: RenamedKeys = { "element:b": "element:x" };
+    expect(
+      composeRenames(
+        ab,
+        bx,
+        modelOf("element:x", "element:b"),
+        modelOf("element:a", "element:x"),
+        base,
+      ),
+    ).toEqual({ "element:b": "element:x", "element:x": "element:a" });
+    // The other direction.
+    expect(
+      composeRenames(
+        bx,
+        ab,
+        modelOf("element:a", "element:x"),
+        modelOf("element:x", "element:b"),
+        base,
+      ),
+    ).toEqual({ "element:a": "element:x", "element:x": "element:b" });
+    // Chains that meet: `before` a → x; `after` a → y and b → x.
+    const meeting: RenamedKeys = { "element:a": "element:y", "element:b": "element:x" };
+    expect(
+      composeRenames(
+        ab,
+        meeting,
+        modelOf("element:x", "element:b"),
+        modelOf("element:y", "element:x"),
+        base,
+      ),
+    ).toEqual({ "element:b": "element:x", "element:x": "element:y" });
+    expect(
+      composeRenames(
+        meeting,
+        ab,
+        modelOf("element:y", "element:x"),
+        modelOf("element:x", "element:b"),
+        base,
+      ),
+    ).toEqual({ "element:x": "element:b", "element:y": "element:x" });
+    // A swap without an anchor stays none.
+    expect(
+      composeRenames({}, { "element:a": "element:b", "element:b": "element:a" }, base, base, base),
+    ).toEqual({});
+  });
+
+  test("never undoes a map: the merge base declared its target already", () => {
+    // Merge base: erp and the local einkauf.tool. `before` (main) mapped the local onto erp;
+    // `after` (the scenario) still declares it. The local is added, erp is no rename of it.
+    const mergeBase = modelOf("element:erp", "element:einkauf.tool");
+    expect(
+      composeRenames(
+        { "element:einkauf.tool": "element:erp" },
+        {},
+        modelOf("element:erp"),
+        mergeBase,
+        mergeBase,
+      ),
+    ).toEqual({});
+    // `after` renamed the map's target: that rename still applies.
+    expect(
+      composeRenames(
+        { "element:einkauf.tool": "element:erp" },
+        { "element:erp": "element:sap" },
+        modelOf("element:erp"),
+        modelOf("element:sap", "element:einkauf.tool"),
+        mergeBase,
+      ),
+    ).toEqual({ "element:erp": "element:sap" });
   });
 });

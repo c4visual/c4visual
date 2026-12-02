@@ -5,7 +5,7 @@
   missing folder, unreadable or non-UTF-8 file, unwritable `--out`, `init` would overwrite).
   `build` writes its file also when the workspace has errors. `diff`, `init` and `mcp` exit with
   0 or 2. `import` exits with 1 when the import is refused (`introducedErrors`,
-  `tooManyOperations`; nothing is written, also with `--apply`), else 0 or 2.
+  `tooManyOperations`, `unsafePath`; nothing is written, also with `--apply`), else 0 or 2.
 - **Output:** human-readable and localized by default; `--json` prints exactly one JSON document
   on stdout. Logs and error messages go to stderr (`c4visual: <message>`, plus a help hint for
   usage errors) and never mix into stdout. `mcp`'s stdout carries only JSON-RPC (in the real
@@ -43,8 +43,10 @@
   snapshot also with `snapshot { createdAt, createdBy, note? }` from its annotated tag, as the
   server's `list_refs`: the tagger's date and name and the note of the tag message
   (`snapshotNoteOf` of `@c4visual/api-contract`: without the app's subject line and without a
-  signature block, left out when empty), read from `GitWorkspace.listTags` with no extra git
-  call; a lightweight tag has none).
+  signature block, left out when empty); a lightweight tag has none). All of it, the commit dates
+  included, comes from one `GitWorkspace.listRefHeads` (`refs/heads/`, `refs/remotes/`,
+  `refs/tags/`): one `for-each-ref` and one `cat-file --batch` for the annotated tags, never a
+  git process per commit (`listManagedRefs`, `test/git-ref.test.ts` counts them).
   **Which refs it lists:** the local branches `main`, `scenario/*`, `proposal/*`, the tags
   `snapshot/*`, and a clone's remote-tracking `refs/remotes/<remote>/{main,scenario/*,proposal/*}`
   under their short names (`scenario/erp-2027`), so the scenarios and proposals fetched from the

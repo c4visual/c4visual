@@ -132,6 +132,8 @@ function vocabularyKeys(): EmittedKey[] {
     ...keys("views.matrix.fold", ["collapse", "collapseAll", "expand", "expandAll"]),
     { key: "views.matrix.wholeObject", plural: false },
     { key: "views.matrix.title", plural: false },
+    // the matrix without Stammdaten: drawn by the web app instead of the empty table
+    { key: "views.matrix.empty", plural: false },
     // the matrix's filters: drawn by the web app around `filterMasterDataMatrix`
     ...keys("views.matrix.filter", ["empty", "leadingOnly", "search"]),
     ...keys("views.matrix.filter.order", ["label", ...MATRIX_COLUMN_ORDERS]),

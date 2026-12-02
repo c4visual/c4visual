@@ -21,6 +21,22 @@ export function settingsDraft(settings: Settings): SettingsDraft {
     closedProposalTranscriptDays: String(settings.retention.closedProposalTranscriptDays),
   };
 }
+/**
+ * The draft once the saved settings changed from `before` to `after` (a reload, another admin's
+ * save): a field the admin left as it was loaded takes the new value, an edited one stays.
+ */
+export function rebaseSettingsDraft(
+  draft: SettingsDraft,
+  before: Settings,
+  after: Settings,
+): SettingsDraft {
+  const old = settingsDraft(before);
+  const next = settingsDraft(after);
+  const keys = Object.keys(next) as (keyof SettingsDraft)[];
+  return Object.fromEntries(
+    keys.map((key) => [key, draft[key] === old[key] ? next[key] : draft[key]]),
+  ) as SettingsDraft;
+}
 /** Full replacement preserves server-owned policy fields absent from the approved form. */
 export function settingsRequest(
   base: Settings,

@@ -52,6 +52,8 @@ export function ConflictCompareEditor(props: ConflictCompareEditorProps) {
   const themeRef = useRef(theme);
   themeRef.current = theme;
   const [monaco, setMonaco] = useState<MonacoApi>();
+  /** The read-only side's model, which follows a new `original` (a preview naming the target). */
+  const originalModel = useRef<{ getValue(): string; setValue(text: string): void } | null>(null);
 
   useEffect(() => {
     let disposed = false;
@@ -93,12 +95,14 @@ export function ConflictCompareEditor(props: ConflictCompareEditorProps) {
         model.updateOptions({ tabSize: 2, insertSpaces: true });
       }
       diff.setModel({ original, modified });
+      originalModel.current = original;
       diff.getOriginalEditor().updateOptions({ ariaLabel: current.originalLabel });
       diff.getModifiedEditor().updateOptions({ ariaLabel: current.ariaLabel });
       const changes = modified.onDidChangeContent(() =>
         latest.current.onChange(modified.getValue()),
       );
       dispose = () => {
+        originalModel.current = null;
         changes.dispose();
         // Monaco refuses a model disposed while a diff editor still shows it.
         diff.setModel(null);
@@ -114,6 +118,14 @@ export function ConflictCompareEditor(props: ConflictCompareEditorProps) {
       dispose?.();
     };
   }, []);
+
+  // The target's text can arrive after the surface mounted (a preview of new heads): the
+  // read-only side shows it; the edited side is the user's and never replaced.
+  useEffect(() => {
+    const model = originalModel.current;
+    if (monaco === undefined || model === null) return;
+    if (model.getValue() !== props.original) model.setValue(props.original);
+  }, [monaco, props.original]);
 
   useEffect(() => {
     const host = container.current;

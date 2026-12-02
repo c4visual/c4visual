@@ -99,13 +99,18 @@ interface SheetEntry {
   readonly hidden: boolean;
 }
 
-/** The worksheets in tab order, hidden ones marked (chart sheets are left out). */
+/**
+ * The worksheets in tab order, hidden ones marked (chart sheets are left out). Two sheets of one
+ * part are `unsupported_format`: Excel and LibreOffice never write them, and each would parse the
+ * part again.
+ */
 function readSheetList(
   xml: string,
   workbook: string,
   relationships: ReadonlyMap<string, Relationship>,
 ): SheetEntry[] {
   const sheets: SheetEntry[] = [];
+  const parts = new Set<string>();
   parseXml(xml, workbook, {
     open(name, attrs) {
       if (name !== "s:sheet") return;
@@ -113,6 +118,10 @@ function readSheetList(
       if (sheetName === undefined || id === undefined) return;
       const relationship = relationships.get(id);
       if (relationship === undefined || !relationship.type.endsWith(WORKSHEET)) return;
+      if (parts.has(relationship.target)) {
+        throw damaged(`The worksheet part ${relationship.target} is listed twice`);
+      }
+      parts.add(relationship.target);
       const hidden = state === "hidden" || state === "veryHidden";
       sheets.push({ name: sheetName, part: relationship.target, hidden });
     },
@@ -257,7 +266,8 @@ function readWorksheet(
           phonetic--;
           return;
         case "s:c": {
-          if (cells === undefined) return;
+          // Past the row limit no row is kept: its cells are neither read nor padded.
+          if (cells === undefined || rows.full) return;
           const text = cellText();
           if (text === "") return;
           while (cells.length < column) cells.push("");
@@ -267,7 +277,7 @@ function readWorksheet(
           return;
         }
         case "s:row":
-          if (cells !== undefined) rows.add(rowNumber, cells, numeric);
+          if (cells !== undefined && !rows.full) rows.add(rowNumber, cells, numeric);
           cells = undefined;
           return;
         default:
@@ -309,6 +319,7 @@ export function readXlsx(
   const listed = readSheetList(xml, workbook, relationships);
   const sheets = listed.filter((sheet) => !sheet.hidden);
   const hiddenSheets = listed.filter((sheet) => sheet.hidden).map((sheet) => sheet.name);
+  const date1904 = readDate1904(xml, workbook);
   const sharedPart = firstOfType(relationships, SHARED_STRINGS);
   const parts = pkg.read([
     ...(sharedPart === undefined ? [] : [sharedPart]),
@@ -324,5 +335,22 @@ export function readXlsx(
       return readWorksheet(xml, sheet, sharedStrings, budget);
     }),
     hiddenSheets,
+    ...(date1904 ? { date1904 } : {}),
   };
+}
+
+/**
+ * Whether the workbook uses the 1904 date system: `workbookPr date1904`, an `xsd:boolean`, true
+ * for `true` or `1` after its whitespace (spaces, tabs, line breaks) is collapsed.
+ */
+function readDate1904(xml: string, workbook: string): true | undefined {
+  let date1904: true | undefined;
+  parseXml(xml, workbook, {
+    open(name, attrs) {
+      if (name !== "s:workbookPr") return;
+      const tokens = (attrs().date1904 ?? "").split(/[ \t\r\n]+/).filter((token) => token !== "");
+      if (tokens.length === 1 && (tokens[0] === "1" || tokens[0] === "true")) date1904 = true;
+    },
+  });
+  return date1904;
 }

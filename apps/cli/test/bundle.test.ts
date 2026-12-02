@@ -17,6 +17,8 @@ import { callTool, testClient } from "./mcp-helpers";
 // Smoke test of what `pnpm build` ships: the bundle built by test/bundle.setup.ts, run with node.
 const bundle = inject("bundle");
 const modules = inject("modules");
+/** The in-process helper's clock date: the README's findings hold for it, whatever day the test runs. */
+const TODAY = "2026-11-14";
 
 interface Spawned {
   readonly code: number | null;
@@ -112,14 +114,29 @@ describe("bundle", () => {
   });
 
   test("validate examples/muster-fertigung prints the README's diagnostics", async () => {
-    const { code, stdout, stderr } = await runBundle(["validate", EXAMPLE_ARG, "--lang", "en"]);
+    const { code, stdout, stderr } = await runBundle([
+      "validate",
+      EXAMPLE_ARG,
+      "--lang",
+      "en",
+      "--today",
+      TODAY,
+    ]);
     expect(stderr).toBe("");
     expect(code).toBe(0);
     const lines = stdout.trimEnd().split("\n");
     expect(lines.at(-1)).toBe("0 errors, 15 warnings, 11 infos");
     expect(lines.slice(0, -2)).toHaveLength((await expectedDiagnostics()).length);
 
-    const json = await runBundle(["validate", EXAMPLE_ARG, "--json", "--lang", "en"]);
+    const json = await runBundle([
+      "validate",
+      EXAMPLE_ARG,
+      "--json",
+      "--lang",
+      "en",
+      "--today",
+      TODAY,
+    ]);
     expect(json.code).toBe(0);
     const document = JSON.parse(json.stdout) as {
       diagnostics: { severity: string; code: string; target: string }[];

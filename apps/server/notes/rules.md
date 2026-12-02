@@ -11,7 +11,10 @@
   `sameOriginRequest`, see "Sign-in hardening"), 403 `session_required` (a token on a
   `none` route), 403 `forbidden` (role too low), 403 `forbidden` with `details.scope` (the token
   lacks the route's scope; sessions carry every scope). Public routes declare `none` and authenticate
-  nobody. A route whose scope depends on the body (a proposal refresh: `propose` without
+  nobody; a public request other than GET, HEAD or OPTIONS gets the `Origin` check too, with or
+  without a cookie (the sign-in routes set or clear it; the request's own host passes over either
+  scheme), unless its descriptor says `crossOrigin` (the OAuth token, registration and revocation
+  endpoints). A route whose scope depends on the body (a proposal refresh: `propose` without
   conflicts, `commit` with resolutions) declares the lowest scope it needs, and its handler
   refuses the higher case with `requireTokenScope(request, scope)` (`auth/access.ts`): 403
   `forbidden` with `MissingScopeDetails { scope }`, the same answer as the hook. `commitEdits`
@@ -32,7 +35,8 @@
   route's `errors` in the same change. A `WorkspaceError` `git-failed` becomes 503
   `service_unavailable`. A handler that returns `undefined` answers 204 (logout: `NoContent` or
   200 `{ endSessionUrl }`); a 302 route's handler (the OIDC redirects) returns the reply it
-  redirected. Server-only routes (the MCP endpoint, git over smart HTTP, the OAuth endpoints, the
+  redirected. A response that has started (headers sent or the socket destroyed: a stream whose
+  client went away never ends) counts as answered, never followed by a 204. Server-only routes (the MCP endpoint, git over smart HTTP, the OAuth endpoints, the
   web app's assets, the logo) keep the local `RouteDescriptor` table and `addRoute`; the auth
   routes are contract routes. The app serves every contract route
   (`test/contract-routes.test.ts`).
@@ -325,6 +329,12 @@
     `loginWithNewPassword` (`POST /api/v1/auth/login/password`) verifies the same way, applies
     `passwordProblem` (422 `invalid_password`), replaces the hash by compare-and-swap on the hash
     it verified (`replacePassword`), ends the person's other sessions and starts the session;
+    both routes start an account's session only through `signInLocalAccount`: one transaction
+    that holds the account's row (`FOR SHARE`, after the user's row) while the account still has
+    the verified hash (the new one after a change) and is enabled, records the sign-in and inserts
+    the session. A disable, reset or change that came in during the scrypt check updates that row
+    first, so it either waits and then ends the new session, or the sign-in finds the row changed
+    and answers 401 `invalid_credentials` ("local login refused: the account changed", warn);
     the admin's credentials are refused there like wrong ones. A wrong password, an unknown user
     and a disabled account answer the same 401 `invalid_credentials` ("local login failed" at
     warn). `Session.localAccount` and `AuthMethods.localAccounts` are sent only when `true`. In a
@@ -339,8 +349,9 @@
     one-time password from `generateOneTimePassword`: four groups of five characters from an
     alphabet without look-alikes, about 99 bits, in the answer only), reset (new one-time
     password, `endUserSessions`; the admin's own account 409 `conflict`, because the reset would
-    end the session that asks before the password is read), disable (sessions ended, OAuth codes
-    deleted, API tokens revoked with one `token-revoke` event each; the admin's own account
+    end the session that asks before the password is read), disable (in this order: the flag,
+    sessions ended with their unlinked OAuth codes by `endUserSessions`, API tokens revoked with one
+    `token-revoke` event each; the admin's own account
     409), enable, delete
     (only with `last_login_at` null, else 409; the admin's own 409). Every write answers 409
     `local_accounts_disabled` while the setting is off.
@@ -403,7 +414,9 @@
   bits, SHA-256 stored like sessions): every role manages its own from a login session
   (contract routes `listApiTokens`, `createApiToken`, `revokeApiToken`: role `viewer`,
   `tokenScope: none`, so a token never creates, lists or revokes tokens; an unknown id, also one
-  that is not a UUID, is 404 `not_found`). `POST /api/v1/api-tokens` `{ name,
+  that is not a UUID, is 404 `not_found`). A create checks its login again after the insert
+  (`livePrincipalOf`) and withdraws the token with 401 `unauthenticated` when it ended meanwhile:
+  an offboarding or a disable ends sessions before it revokes tokens, so no token outlives it. `POST /api/v1/api-tokens` `{ name,
   expiresInDays? (1-365, default 90), scopes? }`: `scopes` a non-empty list of distinct
   `TokenScope`s, default `[read]`, at most `ROLE_TOKEN_SCOPES` of the caller's role (viewer
   `read`; keyuser `read`, `propose`; expert and admin all), else 400 `bad_request` with
@@ -444,8 +457,10 @@
 - **Offboarding a leaver** (admin, `tokenScope: none`,
   both from the Administration pages):
   - `revokeUserApiTokens` (`DELETE /api/v1/admin/users/:id/api-tokens`, `routes/api-tokens.ts`,
-    `revokeUserApiTokens` in `auth/api-tokens.ts`): deletes every token of one user in one
-    statement and answers `{ revoked }` (0 when there were none); an unknown or non-UUID user is
+    `revokeUserApiTokens` in `auth/api-tokens.ts`): deletes the user's MCP authorization codes
+    that no connection is linked to (`oauth_codes.token_id` null, ADR-0034:
+    `deleteUnlinkedOAuthCodes`), then every token of one user in one
+    statement, and answers `{ revoked }` (0 when there were none); an unknown or non-UUID user is
     404 `not_found`. One `token-revoke` event per token (sorted by id), as revoking them one at a
     time would record; info log `all api tokens of a user revoked by an admin` (owner id, count).
   - Direct role assignments (`routes/role-assignments.ts`; `listRoleAssignments`,
@@ -460,7 +475,9 @@
     admin's assignment comes back at its next sign-in (`upsertLocalAdmin`).
   - `endUserSessions` (`DELETE /api/v1/admin/users/:id/sessions`,
     `routes/role-assignments.ts`, `endUserSessions` in `auth/sessions.ts`): deletes every login
-    session of one user in one statement and answers `{ ended }` (0 when none was open); each
+    session of one user in one statement, then the user's MCP authorization codes that no
+    connection is linked to (`deleteUnlinkedOAuthCodes`: a pending code would still give a
+    connection; a linked one stays, so presenting it again still ends its connection), and answers `{ ended }` (0 when none was open); each
     cookie answers 401 from its next request, so the IdP groups of the last sign-in stop counting
     at once. An unknown or non-UUID user is 404 `not_found`. One `sessions-end` event with the
     count, also for 0; info log `all sessions of a user ended by an admin`. API tokens stay (their
@@ -737,7 +754,9 @@
     `unsupported_format`; CRLF inside quotes becomes LF.
   - Limits: the file within `C4V_UPLOAD_MAX_MB`, and the declared uncompressed sizes of the zip
     entries it inflates (only the parts above) within it before anything is inflated (zip bombs;
-    fflate never writes past a declared size, and a part cut short is malformed XML) → 413
+    `inflateZipEntry` of `packages/import/src/zip.ts` decodes an entry no further than its
+    declared size, and one larger or smaller than declared, a name listed twice and records that
+    share or overlap their data are `unsupported_format`) → 413
     `payload_too_large` (`PayloadTooLargeDetails`, `tooLarge` of `upload/extract.ts`); more than
     `IMPORT_LIMITS.maxRows` (1000) non-blank rows after a sheet's first one: `SheetRows` keeps no
     further row and marks the sheet `overLimit`; a CSV file is then `too_many_rows` (`sheet`,
@@ -747,12 +766,21 @@
     row's cells (column A to its last filled one) count, and past `IMPORT_LIMITS.maxCells`
     (5 million) the file is `unsupported_format`. The bytes do not bound the cells: a repeated
     `.ods` cell in repeated rows, or an `.xlsx` row with one cell in column XFD, is 16384 cells
-    per row, which read as gigabytes of rows on the server's own thread before.
+    per row, which read as gigabytes of rows on the server's own thread before. Past the row
+    limit a sheet's later rows are skipped, their cells neither read nor padded nor filled in.
+    Each part or substream is read once: an `.xlsx` sheet list naming one part twice, two `.xls`
+    BoundSheet8 records of one offset and `.xls` substreams that overlap (a worksheet's records
+    lie after the globals and end before the next sheet's substream starts, hidden and chart
+    sheets included) are `unsupported_format`.
   - saxen reads no DTD, so entities never expand; character references and the five predefined
     entities are decoded by the reader (saxen's own decoder truncates code points above U+FFFF).
-- **Uploads** (`upload/`, overview §7): `files` or `zip` (fflate).
+- **Uploads** (`upload/`, overview §7): `files` or `zip` (`readZipDirectory` and
+  `inflateZipEntry` of `packages/import`, as the import reads a workbook).
   - Limits: `C4V_UPLOAD_MAX_MB` (uncompressed bytes of the workspace files; zip entries are
-    checked by their declared size before anything is inflated, and fflate never writes past it)
+    checked by their declared size before anything is inflated, and each is decoded no further
+    than it; the directory is read no further than the first file past `C4V_UPLOAD_MAX_FILES`;
+    records that share or overlap their data, and an entry larger or smaller than
+    declared, are `invalid-zip`)
     and `C4V_UPLOAD_MAX_FILES` (all entries) → 413 `payload_too_large` with `details.limit`. The
     stage route's body limit is twice the size limit plus 1 MiB.
   - Checks → 422 `invalid_upload` with `details.reason` (`InvalidUploadReason`) and `path`:
@@ -1003,12 +1031,18 @@
   (`ProposalDivergedDetails`, nothing moves); `authorizeChange` (`propose` onto `main` on
   `changedPaths(mergeBase(main, scenario head), scenario head)`). No gate, as at creation (the
   new head is compiled once after the write, for the change summary, see "Change summary of
-  files"). Then
-  `GitWorkspace.fastForwardBranch` (CAS on the head read), and in one transaction the row's head,
+  files"). The scope is read first; then
+  `GitWorkspace.fastForwardBranch` (CAS on the head read), right after it the one audit event
+  (origin `scenario`, no paths), and in one transaction the row's head,
   base (the new merge base with `main`), `source_head` (so `scenarioAppCommits` counts the
   scenario's renames up to it), scope and, for the creator, the reset 'Rückfrage', with a
-  `committed` event (origin `scenario`, as a fast-forward push records one); one audit event
-  origin `scenario`, no paths. Tests: `test/scenario-proposal-follow.test.ts`.
+  `committed` event (origin `scenario`, as a fast-forward push records one). A follow whose
+  transaction failed is finished from the write intent it recorded before the fast-forward, by
+  the next read or write or the reconcile (`finishWriteIntents`, [proposals.md](proposals.md)
+  "Write intents"); the same follow sent
+  again (branch, row and `source_head` at the scenario head, `expectedProposalHead` an earlier
+  head) answers 200 with the summary and writes nothing. Tests:
+  `test/scenario-proposal-follow.test.ts`.
 - Config comes from environment variables, parsed and validated at startup. Secrets are never
   logged. The local bootstrap admin (`C4V_ADMIN_*`) and OIDC (`C4V_OIDC_*`, presets `entra-id`
   and `generic`; Entra ID caveats in `.env.example`) come from env; either can be disabled.
@@ -1268,7 +1302,11 @@
     `main` (`no-main`, `scenario-not-from-main`), a new `main` against the empty tree;
     `authorizeChange` (`commit`, the target, every changed path, transport `git`: `role`,
     `token-scope`, `unsafe-path`, `forbidden`); no symlinks or submodules (`symlink`, `submodule`,
-    from `changedEntries`); readable workspace files within the upload limits (`checkFileChanges`
+    from `changedEntries`); the size limits before any file is read (`sizeProblem`: more changed
+    paths than `maxFiles`, or added and modified blobs whose `blobSizes`, each path counted,
+    bound their texts above `maxBytes`: `too-large`; a blob's text is at least half its bytes
+    after a BOM, as reading turns CRLF into LF, so nothing `checkFileChanges` passes is refused
+    there); readable workspace files within the upload limits (`checkFileChanges`
     with `C4V_UPLOAD_*`: `not-workspace-file`, `too-large`, `unreadable`; an empty change set
     passes; `changeOf`); every added or modified path one each checkout can create (`unsafe-path` with the path): no Windows device name, none of `< > " | ? *`, no dot or space
     at the end of a name (`checkFileChanges`), and no case twin among the tip's workspace files

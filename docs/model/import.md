@@ -201,7 +201,8 @@ label, or the property key.
 | `Number of users` | `Nutzerzahl` | `users` | A whole number: about how many people use the system |
 | `Strategy` | `Strategie` | `disposition` | `keep`, `invest`, `migrate` or `retire`, or the word („Ablösen“, „Retire“) |
 
-- **Dates** are written `2028-12-31` or `31.12.2028`; a date cell of a workbook works too.
+- **Dates** are written `2028-12-31` or `31.12.2028`; a date cell of a workbook works too, also
+  in an `.xlsx` saved in the 1904 date system (Excel for Mac 2008 and older).
 - **Numbers** are written without a thousands separator: `184000`, not `184.000`. A number
   typed as text with points before groups of three digits (`184.000`, `1.250.000`) could mean
   thousands or decimals, so it skips its row as an invalid value. A number cell of a workbook is
@@ -895,6 +896,11 @@ c4visual import schnittstellen.csv . --content interfaces --json
 - `--apply` writes the files. Each file keeps the line endings it had. Nothing is committed:
   review the change with `git diff`, then commit and push it (or open a proposal by push,
   [Propose by push](expert-tools.md#propose-by-push)).
+- `--apply` writes all files or none. It writes nothing when a file has changed since the
+  preview was planned, when a file it would add exists already, or when a path breaks the app's
+  path rules: a name Windows cannot check out, or one that differs from another only in upper and
+  lower case (Windows and macOS keep only one of the two). The command then exits with 1 or 2
+  and names the file.
 - `--content systems|masterData|interfaces|capabilities|measures|fields|tables` sets what a CSV
   file contains, as the dialog's content choice does (`measures`: the Kennzahlenhandbuch,
   `fields`: the fields, `tables`: the physical columns); by default it comes from the columns.

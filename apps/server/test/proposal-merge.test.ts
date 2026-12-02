@@ -87,8 +87,9 @@ const seededWithBpmn = useSeededRepository(
 
 // The half-done merges of "crash", seeded: a real merge to get there costs a test about
 // thirty git processes and two compiles. Proposal 1 changes Vertrieb, its merge commit is on main;
-// in `seededHalfMerged` its head is archived too (the branch deletion failed), in
-// `seededMergedUnarchived` not (the archive ref failed). Proposal 2 (Einkauf) is open beside it.
+// in `seededHalfMerged` its head is archived too (an older version's close, which wrote the
+// archive ref before the branch deletion, failed at the deletion), in `seededMergedUnarchived`
+// not (the close's ref transaction failed). Proposal 2 (Einkauf) is open beside it.
 const HALF_MERGED = { [VERTRIEB_FILE]: VERTRIEB("Vertrieb neu") };
 const halfMergedSeed = (archived: boolean) => [
   { ref: "main", parent: null, files: BASE, author: AUTHOR },
@@ -668,13 +669,14 @@ system ${plm} "PLM" {
  * git error after the target moved would; with `once` set too, only the next such call (a passing
  * failure).
  */
-function failingRunner(fails: (args: readonly string[]) => boolean) {
+function failingRunner(fails: (args: readonly string[], input: string) => boolean) {
   // `commands`: the git subcommand of every call, failed or not.
   const control = { failing: false, once: false, commands: [] as string[] };
   const runner: GitRunner = {
     run: async (binary, gitDir, args, options) => {
       control.commands.push(args[0] ?? "");
-      if (control.failing && fails(args)) {
+      const input = typeof options?.input === "string" ? options.input : "";
+      if (control.failing && fails(args, input)) {
         if (control.once) control.failing = false;
         throw new Error("simulated git failure");
       }
@@ -699,11 +701,20 @@ function movableClock() {
   };
 }
 
-/** `update-ref -d refs/heads/proposal/<n> <old>`: the branch deletion of a close. */
-const deletesProposalBranch = (args: readonly string[]): boolean =>
+/**
+ * The branch deletion of a close: in the one ref transaction that also archives the head
+ * (`update-ref --stdin`, `archiveBranch`), or alone after an archive ref an older version left at
+ * the head (`update-ref -d refs/heads/proposal/<n> <old>`).
+ */
+const deletesProposalBranch = (args: readonly string[], input: string): boolean =>
   args[0] === "update-ref" &&
-  args[1] === "-d" &&
-  (args[2] ?? "").startsWith("refs/heads/proposal/");
+  ((args[1] === "-d" && (args[2] ?? "").startsWith("refs/heads/proposal/")) ||
+    input.includes("delete refs/heads/proposal/"));
+
+/** A write of an archive ref (`refs/archive/…`), alone or in a ref transaction. */
+const writesArchiveRef = (args: readonly string[], input: string): boolean =>
+  args[0] === "update-ref" &&
+  (args.some((arg) => arg.includes("refs/archive/")) || input.includes("refs/archive/"));
 
 /** `POST /api/v1/proposals/<number>/<action>` with a session cookie. */
 async function post(
@@ -723,8 +734,9 @@ async function post(
 }
 
 /**
- * A merge whose branch deletion failed after the target moved: main holds the merge commit
- * and the archive ref the head, the branch and the open row stay. Returns the merge commit.
+ * A merge whose branch deletion failed after the target moved: main holds the merge commit,
+ * the branch and the open row stay, and no archive ref (the archive ref and the branch deletion
+ * are one ref transaction). Returns the merge commit.
  */
 async function mergeWithFailedBranchDeletion(
   fixture: Fixture,
@@ -742,9 +754,10 @@ async function mergeWithFailedBranchDeletion(
   const heads = await fixture.heads(proposal.number);
   const mergeCommit = heads.main as string;
   expect((await repository.readCommit(mergeCommit))?.parents).toEqual([main, proposal.head]);
-  expect(heads).toEqual({ main: mergeCommit, branch: proposal.head, archive: proposal.head });
+  expect(heads).toEqual({ main: mergeCommit, branch: proposal.head, archive: null });
   expect((await rowOf(fixture, proposal.number))?.status).toBe("open");
-  // What `halfDoneMerge` seeds: Erika's merged close intent, naming the merge commit.
+  // What `halfDoneMerge` seeds (there with the archive ref an older version left at the head):
+  // Erika's merged close intent, naming the merge commit.
   expect(await fixture.storedEvents(proposal.number)).toEqual(["created", "close_intent"]);
   const intent = await lastEvent(fixture, proposal.number);
   expect([intent?.actor, intent?.data]).toEqual([fixture.expertId, mergedIntent(mergeCommit)]);
@@ -759,9 +772,10 @@ function mergedIntent(commit: string) {
 /**
  * What {@link mergeWithFailedBranchDeletion} leaves, seeded (the fixture's seed
  * `half-merged`): proposal 1 open at its head with its `created` event and Erika's merged close
- * intent, its merge commit on main, its head archived and still on its branch. Seeding it costs no
- * git process; the merge that gets there costs about thirty and two compiles. The first test of
- * "crash" merges for real and checks the same state.
+ * intent, its merge commit on main, its head still on its branch and also archived (as an older
+ * version's close left it; the finish keeps that archive ref and deletes only the branch). Seeding
+ * it costs no git process; the merge that gets there costs about thirty and two compiles. The
+ * first test of "crash" merges for real and checks the same state but the archive ref.
  */
 async function halfDoneMerge(fixture: Fixture) {
   const [main, head, mergeCommit] = fixture.seeded as [string, string, string];
@@ -1251,11 +1265,8 @@ describe("crash", () => {
     let greps = 0;
     const runner: GitRunner = {
       run: async (binary, gitDir, args, options) => {
-        if (
-          crash &&
-          args[0] === "update-ref" &&
-          args.some((arg) => arg.includes("refs/archive/"))
-        ) {
+        const input = typeof options?.input === "string" ? options.input : "";
+        if (crash && writesArchiveRef(args, input)) {
           throw new Error("simulated crash");
         }
         if (args[0] === "log" && args.some((arg) => arg.startsWith("--grep="))) greps++;
@@ -1605,9 +1616,7 @@ describe("crash", () => {
  * commit.
  */
 async function mergeAfterStaleDecline() {
-  const { runner, control } = failingRunner(
-    (args) => args[0] === "update-ref" && args.some((arg) => arg.includes("refs/archive/")),
-  );
+  const { runner, control } = failingRunner(writesArchiveRef);
   const fixture = await setup({ runner });
   const { repository, main, server, expertId } = fixture;
   const proposal = await fixture.propose({ [VERTRIEB_FILE]: VERTRIEB("Vertrieb neu") });

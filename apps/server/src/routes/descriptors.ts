@@ -1,6 +1,10 @@
 import {
   type ApiErrorCode,
   type RouteDescriptor as ContractRoute,
+  EDIT_LIMITS,
+  type FileChangesLimits,
+  fileListsTooLarge,
+  hasFileLists,
   type ParsedRequest,
   parseRequest,
   type RouteResponse,
@@ -53,6 +57,12 @@ export interface RouteDescriptor {
    * handler must call `authorizeChange`. Every other route answers them 403.
    */
   readonly grantAware?: boolean;
+  /**
+   * A public route that other sites call by design (the OAuth token, registration and revocation
+   * endpoints, ADR-0034): its writes skip the `Origin` check every other public write gets
+   * (auth/access.ts). It reads and sets no session cookie.
+   */
+  readonly crossOrigin?: true;
 }
 
 export const ROUTES = {
@@ -117,9 +127,28 @@ export const ROUTES = {
     tokenScope: "none",
   },
   oauthAuthorize: { method: "GET", url: "/oauth/authorize", role: "public", tokenScope: "none" },
-  oauthRegister: { method: "POST", url: "/oauth/register", role: "public", tokenScope: "none" },
-  oauthToken: { method: "POST", url: "/oauth/token", role: "public", tokenScope: "none" },
-  oauthRevoke: { method: "POST", url: "/oauth/revoke", role: "public", tokenScope: "none" },
+  // MCP clients post these from anywhere: no `Origin` check (`crossOrigin`).
+  oauthRegister: {
+    method: "POST",
+    url: "/oauth/register",
+    role: "public",
+    tokenScope: "none",
+    crossOrigin: true,
+  },
+  oauthToken: {
+    method: "POST",
+    url: "/oauth/token",
+    role: "public",
+    tokenScope: "none",
+    crossOrigin: true,
+  },
+  oauthRevoke: {
+    method: "POST",
+    url: "/oauth/revoke",
+    role: "public",
+    tokenScope: "none",
+    crossOrigin: true,
+  },
   // The web app's hashed build output; the app shell itself needs no session (it shows the login).
   webAssets: { method: "GET", url: "/assets/*", role: "public", tokenScope: "none" },
   // The company logo (`BRAND_LOGO_PATH`): public like the branding, for the sign-in page.
@@ -142,18 +171,23 @@ export interface RouteOptions {
   readonly compress?: false;
 }
 
-/** The access settings of a route (auth/access.ts): role, token scope, transport, grantAware. */
+/**
+ * The access settings of a route (auth/access.ts): role, token scope, transport, grantAware,
+ * crossOrigin.
+ */
 function accessConfig(access: {
   readonly role: RouteRole;
   readonly tokenScope: RouteTokenScope;
   readonly transport?: Transport | undefined;
   readonly grantAware?: boolean | undefined;
+  readonly crossOrigin?: true | undefined;
 }) {
   return {
     role: access.role,
     tokenScope: access.tokenScope,
     ...(access.transport === undefined ? {} : { transport: access.transport }),
     ...(access.grantAware === true ? { grantAware: true } : {}),
+    ...(access.crossOrigin === true ? { crossOrigin: true } : {}),
   };
 }
 
@@ -192,6 +226,13 @@ export type ContractHandler<R extends ContractRoute> = (
 export interface ContractRouteOptions extends RouteOptions {
   /** The route's transport (ADR-0021); contract routes are `rest` unless they say otherwise. */
   readonly transport?: Transport;
+  /**
+   * The configured file limits of a route that takes a change set or an upload (`hasFileLists`):
+   * more entries than `maxFiles` in the lists the route's schema defines (upserts plus deletes, or
+   * an upload's files) answer 413 `payload_too_large` with them before the schemas and the value
+   * budget run (`fileListsTooLarge`, read from the lists' lengths alone), never `bad_request`.
+   */
+  readonly fileLimits?: FileChangesLimits;
 }
 
 /**
@@ -202,7 +243,9 @@ export interface ContractRouteOptions extends RouteOptions {
  * thrown as `ApiProblem`.
  */
 /** Classify a forbidden fallback only if replacing it with an ordinary operation makes the
- * entire original request valid. Unknown flags/malformed operations/params retain normal400. */
+ * entire original request valid. Unknown flags/malformed operations/params retain normal400.
+ * A list longer than a batch (`EDIT_LIMITS.operations`) could never become valid, so its entries
+ * are never looked at: the error path does no per-entry work on an oversized request. */
 function forbiddenFallback<R extends ContractRoute>(
   route: R,
   request: { params: unknown; query: unknown; body: unknown },
@@ -211,7 +254,7 @@ function forbiddenFallback<R extends ContractRoute>(
   if (typeof body !== "object" || body === null || !Object.hasOwn(body, "operations"))
     return undefined;
   const operations = Reflect.get(body, "operations");
-  if (!Array.isArray(operations)) return undefined;
+  if (!Array.isArray(operations) || operations.length > EDIT_LIMITS.operations) return undefined;
   let first: number | undefined;
   const ordinary: unknown[] = [];
   for (const [index, operation] of operations.entries()) {
@@ -241,6 +284,10 @@ export function addContractRoute<R extends ContractRoute>(
   handler: ContractHandler<R>,
   options: ContractRouteOptions = {},
 ): void {
+  const { fileLimits } = options;
+  if (fileLimits !== undefined && !hasFileLists(route)) {
+    throw new Error(`${route.method} ${route.path} takes no file lists to limit`);
+  }
   app.route({
     method: route.method,
     url: route.path,
@@ -255,17 +302,25 @@ export function addContractRoute<R extends ContractRoute>(
     },
     ...routeOptions(options),
     handler: async (request, reply) => {
+      const tooLarge =
+        fileLimits === undefined ? undefined : fileListsTooLarge(route, request.body, fileLimits);
+      if (tooLarge !== undefined) {
+        throw new ApiProblem(tooLarge.code, tooLarge.message, tooLarge.details);
+      }
       const parsed = parseRequest(route, {
         params: request.params,
         query: request.query,
         body: request.body,
       });
       if (!parsed.success) {
-        const index = forbiddenFallback(route, {
-          params: request.params,
-          query: request.query,
-          body: request.body,
-        });
+        // A request refused for its size alone gets no second look at its entries.
+        const index = parsed.oversized
+          ? undefined
+          : forbiddenFallback(route, {
+              params: request.params,
+              query: request.query,
+              body: request.body,
+            });
         // Thrown, so the error handler checks it against the route's errors like any other.
         if (index !== undefined)
           throw new ApiProblem(
@@ -281,7 +336,10 @@ export function addContractRoute<R extends ContractRoute>(
       }
       const answer = await handler(parsed.data, request, reply);
       // A returned reply resolves to `undefined` (a reply is thenable): `sent` tells it apart.
-      if (answer === reply || reply.sent) return reply;
+      // A started response is answered too: a stream whose client went away mid-response never
+      // ended (`sent` stays false), yet its headers and frames are already on the wire.
+      if (answer === reply || reply.sent || reply.raw.headersSent || reply.raw.destroyed)
+        return reply;
       // A route whose answer may be empty (logout: `NoContent` or a body) answers 204 for none.
       if (route.status === 204 || answer === undefined) return reply.code(204).send();
       reply.code(route.status);

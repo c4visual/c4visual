@@ -28,7 +28,9 @@ import { finding, type Rule } from "../rule";
  * Only source tables (`tableRole` `source`): a DWH table is judged by its loads (C4V-SRC-003,
  * C4V-SRC-005). Not checked: a table whose schema names no system that resolves, a group without
  * a leading system (C4V-MD-001 reports it) and transaction data without an origin (as
- * C4V-KPI-011): the Datenhoheit says nothing to compare with.
+ * C4V-KPI-011): the Datenhoheit says nothing to compare with. A `leading` or `origin` that does not
+ * resolve (C4V-REF-001) names no one: a group whose leading systems all dangle has none, transaction
+ * data whose origin (its own, else its header's) dangles has none.
  *
  * Params: `table`, `data` (the group: an attribute group, the object of an object without groups,
  * or transaction data) and `system` (the table's system, at system level). One finding per table
@@ -63,11 +65,17 @@ function mayHold(
   system: LandscapeKey,
 ): boolean {
   if (model.elements[group]?.kind === "transactionData") {
+    const origin = factOrigin(model, group);
     return (
-      factOrigin(model, group) === undefined || factAvailableIn(model, interfaces, group, system)
+      origin === undefined ||
+      model.elements[origin] === undefined ||
+      factAvailableIn(model, interfaces, group, system)
     );
   }
   const lineage = index.groups.get(group);
-  if (lineage === undefined || lineage.leading.length === 0) return true;
+  if (lineage === undefined) return true;
+  if (!lineage.leading.some((leading) => model.elements[leading.element] !== undefined)) {
+    return true;
+  }
   return groupAvailableIn(index, group, system);
 }

@@ -12,7 +12,15 @@ import {
   toLf,
 } from "../file-set";
 import { isNormalizedWorkspacePath, normalizeWorkspacePath } from "../paths";
-import { parseMergeTree, withWholeFileConflicts } from "./merge-tree";
+import {
+  mayMoveWholeFile,
+  parseMergeTree,
+  parseRenames,
+  pathsBelow,
+  type RenamedPath,
+  withUnstagedConflicts,
+  withWholeFileConflicts,
+} from "./merge-tree";
 import {
   checkMirrorUrl,
   DEFAULT_MIRROR_USERNAME,
@@ -98,6 +106,7 @@ import type {
   FastForwardBranchResult,
   FileChanges,
   GitVersion,
+  MergeConflict,
   MergeResolution,
   MergeStage,
   MergeTreeOptions,
@@ -1097,12 +1106,15 @@ export class GitWorkspace {
    * `ours` becomes the first parent in `commitMerge`: the target head for a merge, the proposal
    * head for a refresh. Throws `not-found` for a rev without a commit, and `git-failed` for any
    * other git failure, also for unrelated histories (`details.reason: "unrelated-histories"`).
+   * A conflict git reports without conflicted files (a directory rename it could not apply) is a
+   * `rename` conflict on each file it concerns (`withUnstagedConflicts`), never `git-failed`.
    *
    * `options.wholeFile` names paths that are never merged line by line (ADR-0025: `.bpmn`): each
    * matching path that both sides changed since the merge base, to different versions, is a
    * conflict even when git merged it cleanly, and the result is then `conflicted`. Its stages
    * come from the three commits, and the merged tree keeps git's merge of it, which a resolution
-   * replaces.
+   * replaces. A file one side moved and changed while the other changed it in place is such a
+   * conflict at the new path (`withWholeFileConflicts`).
    */
   async mergeTree(
     ours: string,
@@ -1125,17 +1137,40 @@ export class GitWorkspace {
     // Exit 0: clean, 1: conflicts; anything else is a failure (e.g. a missing object).
     if (result.exitCode !== 0 && result.exitCode !== 1) throw this.failed("merge-tree", result);
     const parsed = parseMergeTree(result.stdout);
-    if (result.exitCode === 1 && parsed.conflicts.length === 0) {
+    this.remember("tree", parsed.tree);
+    let conflicts: MergeConflict[] = parsed.conflicts;
+    const { unstaged } = parsed;
+    const [oursChanges, theirsChanges] =
+      wholeFile !== undefined || unstaged.length > 0
+        ? await Promise.all([
+            this.changesSince(mergeBase, left),
+            this.changesSince(mergeBase, right),
+          ])
+        : [[], []];
+    if (unstaged.length > 0) {
+      // A conflict without conflicted files (a directory rename git could not apply): the files
+      // it concerns, as the merged tree holds them.
+      const changed = [...oursChanges, ...theirsChanges].map((change) => change.path);
+      const merged = await this.readTreeEntries(parsed.tree, pathsBelow(unstaged, changed));
+      conflicts = withUnstagedConflicts(conflicts, unstaged, oursChanges, theirsChanges, merged);
+    }
+    if (result.exitCode === 1 && conflicts.length === 0) {
       throw this.corrupt("merge-tree exit 1 without conflicts");
     }
-    this.remember("tree", parsed.tree);
-    let conflicts = parsed.conflicts;
     if (wholeFile !== undefined) {
-      const [oursChanges, theirsChanges] = await Promise.all([
-        this.changesSince(mergeBase, left),
-        this.changesSince(mergeBase, right),
+      // Moves are asked for only where a side may have moved a file the other changed in place.
+      const renamesOf = (own: DiffTreeEntry[], other: DiffTreeEntry[], to: string) =>
+        mayMoveWholeFile(own, other, conflicts, wholeFile)
+          ? this.renamesSince(mergeBase, to)
+          : Promise.resolve([]);
+      const [ours, theirs] = await Promise.all([
+        renamesOf(oursChanges, theirsChanges, left),
+        renamesOf(theirsChanges, oursChanges, right),
       ]);
-      conflicts = withWholeFileConflicts(conflicts, oursChanges, theirsChanges, wholeFile);
+      conflicts = withWholeFileConflicts(conflicts, oursChanges, theirsChanges, wholeFile, {
+        ours,
+        theirs,
+      });
     }
     const outcome = { ours: left, theirs: right, mergeBase, tree: parsed.tree };
     if (conflicts.length === 0) return { status: "clean", ...outcome };
@@ -1149,6 +1184,15 @@ export class GitWorkspace {
   private async changesSince(from: string, to: string): Promise<DiffTreeEntry[]> {
     const result = await this.readById(["diff-tree", "-r", "-z", "--no-renames", from, to]);
     return parseDiffTreeEntries(result.stdout);
+  }
+
+  /**
+   * The files moved between the commits `from` and `to` (`diff-tree -M`, git's default rename
+   * detection as `merge-tree` uses it).
+   */
+  private async renamesSince(from: string, to: string): Promise<RenamedPath[]> {
+    const args = ["diff-tree", "-r", "-z", "--find-renames", "--diff-filter=R", from, to];
+    return parseRenames((await this.readById(args)).stdout);
   }
 
   // ---------------------------------------------------------------- writing
@@ -1167,6 +1211,7 @@ export class GitWorkspace {
         ? null
         : assertObjectId(request.expectedParent, "expectedParent");
     const written = await this.writeCommitObject({ ...request, parent });
+    await request.beforeRefUpdate?.(written.commit);
     const conflict = await this.compareAndSwap(ref, written.commit, parent);
     return conflict ?? { status: "committed", ref, ...written };
   }
@@ -1322,6 +1367,7 @@ export class GitWorkspace {
       .toString("utf8")
       .trim();
     this.remember("commit", commit);
+    await request.beforeRefUpdate?.(commit);
 
     const conflict =
       verifyRef === null
@@ -1664,6 +1710,7 @@ export class GitWorkspace {
       resolve: (rev) => reader.resolve(rev),
       readCommit: (rev) => reader.readCommit(rev),
       readFiles: (rev) => reader.readFiles(rev),
+      blobSizes: (oids) => reader.blobSizes(oids),
       changedPaths: (from, to) => reader.changedPaths(from, to),
       changedEntries: (from, to) => reader.changedEntries(from, to),
       mergeBase: (a, b) => reader.mergeBase(a, b),
