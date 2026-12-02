@@ -788,7 +788,9 @@
     records that share or overlap their data, and an entry larger or smaller than
     declared, are `invalid-zip`)
     and `C4V_UPLOAD_MAX_FILES` (all entries) → 413 `payload_too_large` with `details.limit`. The
-    stage route's body limit is twice the size limit plus 1 MiB.
+    stage route's body limit is twice the size limit plus 1 MiB. `C4V_UPLOAD_MAX_MB` is at
+    most 200 (`UPLOAD_MAX_MB_LIMIT`): Fastify decodes a JSON body into one string, so the largest
+    body (401 MiB) stays well below Node's longest string (about 512 MiB).
   - Checks → 422 `invalid_upload` with `details.reason` (`InvalidUploadReason`) and `path`:
     `isSafeRelativePath` (zip-slip, absolute, `\`, `:`) and, for workspace files,
     `isSafeWorkspacePath` (no `.git` segment in any letter case, nor its NTFS/HFS+ aliases such as

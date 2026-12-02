@@ -2,6 +2,9 @@
 // on node-postgres's own pool. GET /api/v1/identity waits while every connection of the
 // pool is held, and its entry names that wait and the holders. Creates and drops its own database.
 import { randomBytes } from "node:crypto";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { Client } from "pg";
@@ -22,6 +25,8 @@ const name = `c4v_load_${randomBytes(6).toString("hex")}`;
 const HOLD_MS = 400;
 let connection: DatabaseConnection | undefined;
 let app: FastifyInstance | undefined;
+// The app's own repository (its ready hook creates it), removed after the file.
+let repoPath: string | undefined;
 const lines: { readonly msg: string; readonly [key: string]: unknown }[] = [];
 
 async function admin(statement: string): Promise<void> {
@@ -43,7 +48,8 @@ beforeAll(async () => {
   const monitor = new LoadMonitor({ slowMs: HOLD_MS / 2 });
   connection = connectDatabase(url.toString(), monitor);
   await migrateDatabase(connection.db);
-  app = await buildApp(testConfig({ logLevel: "info" }), {
+  repoPath = await mkdtemp(join(tmpdir(), "c4v-test-load-"));
+  app = await buildApp(testConfig({ logLevel: "info", repoPath }), {
     db: connection.db,
     scryptParams: FAST_SCRYPT,
     loadMonitor: monitor,
@@ -56,6 +62,8 @@ afterAll(async () => {
   if (!adminUrl) return;
   await app?.close();
   await connection?.close();
+  if (repoPath)
+    await rm(repoPath, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   await dropOwnedPostgresDatabase(adminUrl, name);
 });
 

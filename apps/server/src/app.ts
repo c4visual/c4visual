@@ -140,6 +140,12 @@ export interface AppDependencies {
   /** A migrated database (see db/migrate.ts). */
   readonly db: Database;
   /**
+   * Runs once the app's own close hooks have finished: main.ts closes the database pool here, so
+   * the hooks that finish database work at shutdown (the failed-login audit flush, a running
+   * mail round, the submission recovery, the prunes) still reach the database.
+   */
+  readonly afterClose?: () => Promise<void>;
+  /**
    * Logs every answer slower than 1 s (`SLOW_REQUEST_MS`) with what it waited for; main.ts
    * passes the one that watches the database pool. Default: none.
    */
@@ -245,6 +251,11 @@ export interface AppDependencies {
    */
   readonly tokenPruneIntervalMs?: number;
   /**
+   * How often interrupted interview submissions are recovered after the run when the app is
+   * ready. Default: {@link SUBMISSION_RECOVERY_INTERVAL_MS}.
+   */
+  readonly submissionRecoveryIntervalMs?: number;
+  /**
    * Clock of API tokens: creation, expiry, last use and the prune. Default: the system
    * clock. Tests move it to check expiry.
    */
@@ -295,6 +306,9 @@ export interface AppDependencies {
 }
 
 export const DEFAULT_COMPILE_CACHE_SIZE = 16;
+/** How often interrupted interview submissions are recovered once the app is ready. */
+export const SUBMISSION_RECOVERY_INTERVAL_MS = 60_000;
+
 export const DEFAULT_UPLOAD_TTL_MS = 30 * 60_000;
 export const DEFAULT_STAGED_UPLOADS = 16;
 /** Element keys travel in the path, URL-encoded; Fastify's default allows 100 characters. */
@@ -370,6 +384,9 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     // C4V_TRUST_PROXY: the proxies whose X-Forwarded-For names the client (`request.ip`).
     trustProxy: config.trustProxy.length === 0 ? false : [...config.trustProxy],
   });
+  // Close hooks run in reverse order of registration: registered first, this one runs last.
+  const { afterClose } = deps;
+  if (afterClose !== undefined) app.addHook("onClose", () => afterClose());
   const { db } = deps;
   const secure = new URL(config.publicUrl).protocol === "https:";
   const cookie = sessionCookie(secure);
@@ -743,10 +760,15 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     principal: liveInterviewPrincipal,
   });
   const submissionRecoveryController = new AbortController();
-  const submissionRecoveryTimer = setInterval(() => {
-    void recoverSubmissions();
-  }, 60_000);
-  submissionRecoveryTimer.unref();
+  // Started on ready, after the first run: before it the database may not be migrated yet.
+  let submissionRecoveryTimer: NodeJS.Timeout | undefined;
+  function startSubmissionRecovery(): void {
+    if (submissionRecoveryController.signal.aborted || submissionRecoveryTimer) return;
+    submissionRecoveryTimer = setInterval(() => {
+      void recoverSubmissions();
+    }, deps.submissionRecoveryIntervalMs ?? SUBMISSION_RECOVERY_INTERVAL_MS);
+    submissionRecoveryTimer.unref();
+  }
   let submissionRecoveryRunning: Promise<void> | undefined;
   function recoverSubmissions(): Promise<void> {
     if (submissionRecoveryController.signal.aborted) return Promise.resolve();
@@ -974,6 +996,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     budgetExpiry.start();
     // Finish canonical interview content before generic proposal reconciliation/retention.
     await recoverSubmissions();
+    startSubmissionRecovery();
     // Repairs proposals a crash or a partial restore left half written (ADR-0023).
     await proposals.reconcile().catch((error: unknown) => {
       app.log.error({ err: error }, "proposal reconcile failed");

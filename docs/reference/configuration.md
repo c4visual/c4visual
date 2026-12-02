@@ -27,7 +27,7 @@ C4visual reads its configuration from the environment at startup. With the refer
 
 | Variable | What it is |
 |---|---|
-| `C4V_PUBLIC_URL` | The address users open, through your reverse proxy, without a path: `https://c4visual.example.com`. With `https`, the session cookie is `Secure`. The sign-in's redirect addresses, the MCP endpoint (`<C4V_PUBLIC_URL>/mcp`) and the links in mails start with it. |
+| `C4V_PUBLIC_URL` | The address users open, through your reverse proxy, without a path, query or fragment: `https://c4visual.example.com` (C4visual refuses to start otherwise; a trailing `/` is fine). With `https`, the session cookie is `Secure`. The sign-in's redirect addresses, the MCP endpoint (`<C4V_PUBLIC_URL>/mcp`) and the links in mails start with it. |
 | `POSTGRES_PASSWORD` | The password of the PostgreSQL user `c4visual`, set when the database volume is created. Letters, digits, `-` and `_`. Changing it later needs `ALTER USER` in the database. |
 | `C4V_SESSION_SECRET` | Signs the session cookie: at least 32 characters. Changing it signs everyone out. |
 
@@ -53,7 +53,7 @@ C4visual reads its configuration from the environment at startup. With the refer
 | Variable | Default | What it does |
 |---|---|---|
 | `C4V_SESSION_TTL_HOURS` | `12` | How long a session lasts from sign-in, in hours (at most 720). |
-| `C4V_UPLOAD_MAX_MB` | `20` | The largest upload: the uncompressed size of its `.c4v`, `.bpmn` and `c4visual.json` files, in MB (1–1024). The reverse proxy must allow request bodies of twice this plus 1 MB. |
+| `C4V_UPLOAD_MAX_MB` | `20` | The largest upload: the uncompressed size of its `.c4v`, `.bpmn` and `c4visual.json` files, in MB (1–200). The reverse proxy must allow request bodies of twice this plus 1 MB. |
 | `C4V_UPLOAD_MAX_FILES` | `2000` | The most files or zip entries in one upload (1–100000). |
 | `C4V_COMPILE_WORKERS` | CPUs − 1, 1 to 4 | Worker threads that compile workspaces (1–32). Each keeps a compiler in memory. A `cpus:` limit of the container counts. |
 | `C4V_COMPILE_WORKER_MEMORY_MB` | none | Each compile worker's memory limit in MB (64–65536). A compile that needs more fails alone, instead of the whole server. Keep workers × limit below the container's memory. |
