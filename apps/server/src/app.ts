@@ -42,7 +42,11 @@ import { scheduleTokenPrune, TOKEN_PRUNE_INTERVAL_MS } from "./auth/token-prune.
 import type { Config } from "./config.ts";
 import type { Database } from "./db/client.ts";
 import { isDatabaseUnavailableError } from "./db/errors.ts";
-import { requireNoProposals, requirePublicDemoContent } from "./demo/public-demo-content.ts";
+import {
+  PublicDemoCommits,
+  requireNoProposals,
+  requirePublicDemoContent,
+} from "./demo/public-demo-content.ts";
 import { ApiProblem, apiError, codeForStatus } from "./errors.ts";
 import { defaultGitHooks, type GitHooks } from "./git/receive.ts";
 import type { LoadMonitor } from "./load-monitor.ts";
@@ -394,6 +398,9 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
           ...(deps.publicDemoLimits === undefined ? {} : { limits: deps.publicDemoLimits }),
         });
 
+  // The public demo's verified commits: set in `onReady` and after a demo load.
+  const publicDemoCommits = config.publicDemo === null ? null : new PublicDemoCommits();
+
   let repository: Promise<GitWorkspace> | undefined =
     deps.workspace && Promise.resolve(deps.workspace);
   let { compile, applyOperations, compilePool } = deps;
@@ -474,8 +481,8 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     recordAudit,
     recordAppCommit: databaseAppCommits(db),
     log: app.log,
-    // A public demo serves only the commits its refs reach (ADR-0037).
-    reachableCommitsOnly: config.publicDemo !== null,
+    // A public demo serves by id only the commits its content check verified (ADR-0037).
+    ...(publicDemoCommits === null ? {} : { verifiedCommits: publicDemoCommits }),
   });
   app.decorate("models", models);
   const cachePrune = scheduleCachePrune({
@@ -866,6 +873,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     workspace,
     mirrorConfigured: config.mirror.url !== null,
     demoDir: config.demoDir,
+    publicDemoCommits,
     recordAudit,
     quickStartLogins: config.quickStartLogins,
     credentials,
@@ -937,9 +945,14 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
       );
       // Nor on a database with another install's change proposals, which a visitor would read.
       await requireNoProposals(db);
+      publicDemoCommits?.update(content);
       publicDemo.setVisitor(await upsertPublicDemoVisitor(db));
       app.log.warn(
-        { content, adminLogin: config.publicDemo.adminLogin, noindex: config.publicDemo.noindex },
+        {
+          content: content.kind,
+          adminLogin: config.publicDemo.adminLogin,
+          noindex: config.publicDemo.noindex,
+        },
         "public demo: anonymous visitors read this install",
       );
     } else {

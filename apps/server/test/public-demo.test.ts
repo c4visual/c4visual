@@ -15,7 +15,7 @@ import {
   roleAllows,
   Session,
 } from "@c4visual/api-contract";
-import { FolderWorkspace } from "@c4visual/workspace";
+import { FolderWorkspace, processGitRunner } from "@c4visual/workspace";
 import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
@@ -39,6 +39,7 @@ import { NOINDEX_META, withNoindex } from "../src/web/spa.ts";
 import type { AuditEvent } from "../src/write/audit.ts";
 import { type SeedEntry, useSeededRepository, writeCommits } from "./git-seed.ts";
 import { ADMIN, login, type TestServerOptions, useTestServer } from "./helpers.ts";
+import { EXAMPLE_UPLOAD_TIMEOUT } from "./model-fixtures.ts";
 
 const DEMO_DIR = fileURLToPath(new URL("../../../examples/demo-company-layer/", import.meta.url));
 const example = await new FolderWorkspace(join(DEMO_DIR, "../demo-company")).readFiles();
@@ -133,7 +134,9 @@ describe("the content rule", () => {
 
   test("an empty repository is empty, the loaded demo is the demo", async () => {
     expect(await publicDemoContent(empty().shared.workspace, DEMO_DIR)).toEqual({ kind: "empty" });
-    expect(await publicDemoContent(demo().shared.workspace, DEMO_DIR)).toEqual({ kind: "demo" });
+    expect(await publicDemoContent(demo().shared.workspace, DEMO_DIR)).toMatchObject({
+      kind: "demo",
+    });
   });
 
   test("another repository, another ref, another file, a changed file or one more commit is not the demo", async () => {
@@ -175,6 +178,35 @@ describe("the content rule", () => {
         { ref: "main", parent: 0, files: { [file]: example.get(file) as string } },
       ]),
     ).toBe("refs/heads/main has commits beyond the demo company's");
+    // A history of the same length whose older commit held other files.
+    const layerMain = demoRefsOf(await readDemoLayer(DEMO_DIR)).find(
+      (ref) => ref.ref === "refs/heads/main",
+    );
+    const [first, head] = layerMain?.history ?? [];
+    const rewritten = await demo().copy();
+    const [, tip] = await writeCommits(rewritten.repoPath, [
+      {
+        ref: null,
+        parent: null,
+        files: { ...Object.fromEntries(first ?? []), [file]: "// x\n" },
+      },
+      { ref: null, parent: 0, files: Object.fromEntries(head ?? []) },
+    ]);
+    // No fast-forward, which fast-import refuses: main is set by hand.
+    await processGitRunner.run("git", rewritten.repoPath, [
+      "update-ref",
+      "refs/heads/main",
+      tip as string,
+    ]);
+    const same = await publicDemoContent(rewritten.workspace, DEMO_DIR);
+    expect(same.kind === "other" ? same.reason : same.kind).toBe(
+      "the history of refs/heads/main differs from the demo company of this version",
+    );
+    // The verified commits: every commit of the demo's refs.
+    const content = await publicDemoContent(demo().shared.workspace, DEMO_DIR);
+    expect(content.kind === "demo" ? [...content.commits].sort() : []).toEqual(
+      [...new Set(demo().commits)].filter((id) => /^[0-9a-f]{40}$/.test(id)).sort(),
+    );
   });
 });
 
@@ -569,10 +601,12 @@ describe("what the visitor may call", () => {
       expect(answers.get(name)?.status, name).toBe(403);
     }
     // Nothing was written: no token, no comment, no ref beside the demo's.
-    expect(await publicDemoContent(demo().shared.workspace, DEMO_DIR)).toEqual({ kind: "demo" });
+    expect(await publicDemoContent(demo().shared.workspace, DEMO_DIR)).toMatchObject({
+      kind: "demo",
+    });
   });
 
-  test("reads by commit id serve only commits the demo's refs reach, not others git still keeps", async () => {
+  test("reads by commit id serve only the demo's verified commits, not others git still keeps", async () => {
     // A commit on no ref (left in the object store), beside the demo company: the content rule
     // passes, as it compares the refs.
     const { repoPath, workspace } = await demo().copy();
@@ -604,12 +638,41 @@ describe("what the visitor may call", () => {
       expect(response.statusCode, url).toBe(404);
       expect(response.json().code, url).toBe("ref_not_found");
     }
-    // A ref's head reads; so does a commit in a ref's history, once main moved past it.
+    // The verified commits read: a ref's head and a commit in its history.
     expect((await read(`/api/v1/refs/${predecessor}/workspace`)).statusCode).toBe(200);
     expect((await read(`/api/v1/refs/${mainHead}/workspace`)).statusCode).toBe(200);
-    await writeCommits(repoPath, [{ ref: "main", parent: mainHead, files: { "NOTES.md": "x\n" } }]);
+    // A commit written after the start was never verified: not read by id, though main reaches it.
+    const [later] = await writeCommits(repoPath, [
+      { ref: "main", parent: mainHead, files: { "NOTES.md": "x\n" } },
+    ]);
+    expect((await read(`/api/v1/refs/${later}/workspace`)).statusCode).toBe(404);
     expect((await read(`/api/v1/refs/${mainHead}/workspace`)).statusCode).toBe(200);
-    expect((await read(`/api/v1/refs/${kept}/workspace`)).statusCode).toBe(404);
+  });
+
+  test("after the local admin loads the demo into an empty repository, visitors read its commits", {
+    timeout: EXAMPLE_UPLOAD_TIMEOUT,
+  }, async () => {
+    const { repoPath, workspace } = await empty().copy();
+    const server = await startServer({
+      config: { publicDemo: WITH_ADMIN, repoPath },
+      deps: { workspace },
+    });
+    await server.app.ready();
+    const { cookie } = await visit(server.app);
+    const admin = await login(server.app);
+    const loaded = await server.app.inject({
+      method: "POST",
+      url: API.loadDemo.path,
+      headers: { cookie: admin },
+    });
+    expect(loaded.statusCode).toBe(201);
+    const main = await workspace.resolve("main");
+    const read = await server.app.inject({
+      method: "GET",
+      url: `/api/v1/refs/${main}/workspace`,
+      headers: { cookie },
+    });
+    expect(read.statusCode).toBe(200);
   });
 
   test("the public routes are the ones the contract names; the visitor needs none of them to write", () => {

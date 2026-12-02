@@ -33,7 +33,7 @@ With `C4V_PUBLIC_DEMO=true` the server does not start, and says why, when:
 
 | What it finds | Why |
 |---|---|
-| A repository that is not the demo company: another branch, tag or other ref, a changed or added file, a commit beyond the demo's | Nothing but the demo may be public. The repository is compared with the demo company of the running version, ref by ref and file by file |
+| A repository that is not the demo company: another branch, tag or other ref, a changed or added file, a commit beyond the demo's or a history that differs from it | Nothing but the demo may be public. The repository is compared with the demo company of the running version, ref by ref, commit by commit and file by file |
 | An empty repository, without `C4V_PUBLIC_DEMO_ADMIN_LOGIN=true` | Nobody could load the demo company |
 | A database that holds change proposals | The demo company has none, so they belong to another install, and visitors would read their titles, comments and authors. Start the public demo on an empty database |
 | Any `C4V_OIDC_*` variable | Nobody signs in through an identity provider in a public demo |
@@ -101,7 +101,7 @@ The server limits what visitors can ask of it, per client address:
   `rateLimit` middleware; IIS: Dynamic IP Restrictions), or put a CDN with DDoS protection in
   front. The proxy setup itself is the one of the [install guide](install.md#reverse-proxy).
 - **Compiling is bounded by the demo.** Visitors read only the demo's refs and commits (a commit
-  id that none of the demo's refs reaches is not found), and each is compiled once and kept, so
+  id outside the demo's history as the start checked it is not found), and each is compiled once and kept, so
   no request makes the server compile something new.
 - **Sizing:** the minimum of the [install guide](install.md#sizing) is enough; a public demo
   does little besides serving cached models.

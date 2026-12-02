@@ -244,11 +244,18 @@ export interface ModelServiceOptions {
   /** Logs a failed audit or app-commit record (the write stands). Default: `console.error`. */
   readonly log?: ErrorLog;
   /**
-   * A full commit id resolves only when a ref of the repository reaches it ({@link
-   * ModelService.resolve}): the public demo (ADR-0037), whose startup check verifies what its
-   * refs hold, not what else the object store keeps. Default: `false`, any commit git has.
+   * The public demo (ADR-0037): a full commit id resolves only when it is one of `verified()`,
+   * the commits its content check verified commit by commit against the demo layer
+   * ({@link ModelService.resolve}), not what else the object store keeps. While `verified()` is
+   * `null` (the repository held no demo at startup), only a commit a ref reaches resolves, so the
+   * demo load itself works. Default: none, any commit git has.
    */
-  readonly reachableCommitsOnly?: boolean;
+  readonly verifiedCommits?: VerifiedCommits;
+}
+
+/** The commits a public demo serves by id (`PublicDemoCommits`); `null`: none verified yet. */
+export interface VerifiedCommits {
+  verified(): ReadonlySet<string> | null;
 }
 
 /**
@@ -344,8 +351,8 @@ export class ModelService {
   private readonly fileReads: ByteLruCache<string, FileRead>;
   /** `readFiles` of a commit in flight: concurrent reads share one. */
   private readonly pendingFileReads = new Map<string, Promise<FileSet>>();
-  /** {@link ModelServiceOptions.reachableCommitsOnly}. */
-  private readonly reachableCommitsOnly: boolean;
+  /** {@link ModelServiceOptions.verifiedCommits}. */
+  private readonly verifiedCommits: VerifiedCommits | undefined;
   /**
    * The commits found reachable from the ref heads `heads` (sorted, comma-joined): the heads
    * themselves and each commit {@link reachedByRef} found below one. Starts over when the heads
@@ -367,7 +374,7 @@ export class ModelService {
     this.log = options.log ?? { error: (object, message) => console.error(message, object) };
     this.merges = new LruCache(options.mergeCacheSize ?? DEFAULT_MERGE_CACHE_SIZE);
     this.fileReads = new ByteLruCache(options.fileCacheBytes ?? DEFAULT_FILE_CACHE_BYTES);
-    this.reachableCommitsOnly = options.reachableCommitsOnly ?? false;
+    this.verifiedCommits = options.verifiedCommits;
   }
 
   /** Empty comparisons need no worker; all selected XML parsing runs through the injected pool. */
@@ -499,12 +506,17 @@ export class ModelService {
 
   /**
    * The commit a ref name or commit id points to, or `null` if there is none. With
-   * `reachableCommitsOnly` (the public demo), a commit id no ref reaches is `null` as well, also
-   * when git or the compile cache still has it.
+   * `verifiedCommits` (the public demo), a commit id outside the verified commits is `null` as
+   * well, also when git or the compile cache still has it; before any are verified, one no ref
+   * reaches.
    */
   async resolve(ref: string): Promise<string | null> {
     if (CommitId.safeParse(ref).success) {
-      if (this.reachableCommitsOnly) return this.reachedByRef(ref);
+      if (this.verifiedCommits !== undefined) {
+        const verified = this.verifiedCommits.verified();
+        if (verified !== null) return verified.has(ref) ? ref : null;
+        return this.reachedByRef(ref);
+      }
       if (this.cache.has(ref)) return ref;
       return (await this.workspace()).resolve(ref);
     }
