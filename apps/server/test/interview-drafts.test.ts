@@ -750,6 +750,24 @@ test("a step rename regenerates the diagram alongside a plain performer removal"
   expect(content.operations).toContainEqual(clear);
 });
 
+test("one correction can rename a generated task and clear its DSL performer", async () => {
+  const s = await setup();
+  expect((await s.process(graph("flow", true), 0)).statusCode).toBe(200);
+  const response = await s.correction(
+    [{ op: "linkStep", process: "process:flow", step: "Work", name: "Check it", performer: null }],
+    1,
+  );
+  expect(response.statusCode, response.body).toBe(200);
+  const { content } = await s.current();
+  expect(content.generatedBpmn[0]?.content).toContain('<bpmn:task id="Work" name="Check it"');
+  expect(content.operations).toContainEqual({
+    op: "linkStep",
+    process: "process:flow",
+    step: "Work",
+    performer: null,
+  });
+});
+
 test("the actual host cursor advances across successful tools, provider-history publish and a later refused tool", async () => {
   const s = await setup();
   const claim = await s.store.claimTurn(s.id, s.owner.userId, s.writer, {

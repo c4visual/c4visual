@@ -738,9 +738,25 @@ export class InterviewDraftService {
         continue;
       }
       if (binding !== undefined) {
-        const edited = editGeneratedDescription(binding.description, operation, await model());
+        const removePerformer = operation.op === "linkStep" && operation.performer === null;
+        const diagramEdit = removePerformer ? { ...operation, performer: undefined } : operation;
+        const edited = editGeneratedDescription(binding.description, diagramEdit, await model());
         if ("field" in edited) throw new DraftRefusalError(edited, index);
         await describe(edited, index);
+        // A combined edit changes the generated name and clears the separate DSL performer.
+        if (removePerformer) {
+          pending = {
+            start: index,
+            operations: [
+              {
+                op: "linkStep",
+                process: operation.process,
+                step: operation.step,
+                performer: null,
+              },
+            ],
+          };
+        }
         continue;
       }
       if (target !== undefined) {
