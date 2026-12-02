@@ -21,7 +21,8 @@ byte-identical.
   are the statements of one kind in source order (repeats included), `childrenOf(node)` the
   direct children (statements, nested declarations, locals, steps, a lane's performer).
   The lookups that read every file (`findDeclarations`, `referenceText`'s index,
-  `takenTopLevelIds`) are cached per syntax tree: a linked tree never changes (a session replaces
+  `takenTopLevelIds`, `takenIds` of `ops/kpi.ts`: the global measure, report and process ids)
+  are cached per syntax tree: a linked tree never changes (a session replaces
   a changed file's tree), so a batch of operations reads each file once per version (the
   import's 500 operations).
 - **`SourceText`** (`sourceTextOf(node)`, cached per tree): line offsets, the file's line break

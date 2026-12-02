@@ -161,7 +161,7 @@ function newId(
   if (department.declaration === undefined) {
     return editFailure("not_found", { element: operation.department });
   }
-  const taken = takenIds(linked, guard);
+  const taken = takenIds(linked, prefix);
   const applied = (id: string) => {
     const existing = findDeclarations(linked, `${prefix}:${id}`)[0];
     return (
