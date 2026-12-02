@@ -74,7 +74,7 @@ export class C4visualIndexManager extends DefaultIndexManager {
     await super.updateContent(document, cancelToken);
     const key = document.uri.toString();
     this.#remember(key);
-    this.#signatures.set(key, (this.symbolIndex.get(key) ?? []).map(signatureOf));
+    this.#signatures.set(key, signaturesOf(this.symbolIndex.get(key) ?? []));
   }
 
   /**
@@ -99,7 +99,8 @@ export class C4visualIndexManager extends DefaultIndexManager {
    * Whether a linked document has to be relinked because the exports of `names` changed: a
    * reference that may resolve to one of them now (by its text, or relative to its department), a
    * department whose id is one of them (C4V-ID-002/003 go to its first block and look for top-level
-   * elements of that id), a field path's hop whose id ends one of them (spec 1.1), or a reference
+   * elements of that id), a field path's hop or a field's `unit` whose id ends one of them (spec
+   * 1.1), or a reference
    * finding whose suggestion depends on every visible name (C4V-REF-001, C4V-REF-002). When an
    * object with a record changed (`records`: added, removed, or another `partOf` header), also
    * every `->` hop and every field's `unit`: they resolve among the fields of an object
@@ -119,8 +120,9 @@ export class C4visualIndexManager extends DefaultIndexManager {
         if (!isReference(reference)) continue;
         const text = reference.$refText;
         if (names.has(text)) return true;
-        // A field path's hop names a field by its id among another object's fields (spec 1.1).
-        if (ast.isPathHop(container) && endsWithSegment(names, text)) return true;
+        // A field path's hop and a field's `unit` name a field by its id among the fields of an
+        // object and of its header chain (spec 1.1), which may lie in files not referred into.
+        if (walksRecords(container) && endsWithSegment(names, text)) return true;
         const department = enclosingDepartment(container)?.name;
         if (isIdentifier(department) && names.has(`${department}.${text}`)) return true;
         const target = reference.ref;
@@ -152,7 +154,37 @@ function walksRecords(node: AstNode): boolean {
   return ast.isPathHop(node) || ast.isFieldUnitStatement(node);
 }
 
-function signatureOf(description: AstNodeDescription): ExportSignature {
+/**
+ * The signatures of a document's exports, in index order. Each carries its place among the
+ * exports of the same name in the document, and a field the place of its object: of duplicates
+ * (C4V-ID-001) references resolve to the first, so swapping two changes what they reach.
+ */
+function signaturesOf(descriptions: readonly AstNodeDescription[]): ExportSignature[] {
+  const counts = new Map<string, number>();
+  const places = descriptions.map((description) => {
+    const place = counts.get(description.name) ?? 0;
+    counts.set(description.name, place + 1);
+    return place;
+  });
+  const objectPlaces = new Map<AstNode, number>();
+  descriptions.forEach((description, index) => {
+    if (description.node !== undefined) objectPlaces.set(description.node, places[index] ?? 0);
+  });
+  return descriptions.map((description, index) => {
+    const object = recordOf(description.node);
+    const objectPlace = object === undefined ? "" : String(objectPlaces.get(object) ?? "");
+    return signatureOf(description, `${places[index] ?? 0}/${objectPlace}`);
+  });
+}
+
+/** The object whose record holds `node`, if it is a field (also one in an attribute group). */
+function recordOf(node: AstNode | undefined): AstNode | undefined {
+  if (!ast.isDataField(node)) return undefined;
+  const owner = node.$container;
+  return ast.isAttributeGroup(owner) ? owner.$container : owner;
+}
+
+function signatureOf(description: AstNodeDescription, place: string): ExportSignature {
   const department = (description as C4visualDescription).department ?? "";
   // Findings about a department id go to its first block with a display name (C4V-ID-002/003).
   const node = description.node;
@@ -165,7 +197,9 @@ function signatureOf(description: AstNodeDescription): ExportSignature {
   return {
     name: description.name,
     record: ast.isMasterData(node) || ast.isTransactionData(node),
-    signature: [description.name, description.type, department, declared, header].join("\u0000"),
+    signature: [description.name, description.type, department, declared, header, place].join(
+      "\u0000",
+    ),
   };
 }
 
