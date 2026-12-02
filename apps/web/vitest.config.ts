@@ -18,6 +18,7 @@ const MOCKING = [
   "test/editor-save.test.tsx",
   "test/editor-save-pending.test.tsx",
   "test/editor-rebase.test.tsx",
+  "test/interview-answer-declined.test.tsx",
   "test/interview-draft-layout.test.tsx",
   "test/journey-flow-changes.test.tsx",
   "test/process-edit-live-findings.test.tsx",
