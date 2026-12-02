@@ -19,6 +19,7 @@ import {
   PROPOSAL_REDACTED_TEXT,
   PROPOSALS_PAGE_MAX,
   type ProposalActivity,
+  type ProposalArchiveConflictDetails,
   type ProposalComment,
   type ProposalCommentsResponse,
   type ProposalConflicts,
@@ -93,6 +94,7 @@ import {
   interviews,
 } from "../db/schema.ts";
 import { ApiProblem } from "../errors.ts";
+import { type AppCommit, databaseAppCommits } from "../model/app-commits.ts";
 import { LruCache } from "../model/lru.ts";
 import { fullRefName, type ModelService, type OverlayCompile } from "../model/model-service.ts";
 import {
@@ -580,9 +582,24 @@ function proposalChanged(number: number, expected: string, actual: string | null
   return new ApiProblem("proposal_changed", `#${number} moved; reload it`, { expected, actual });
 }
 
-/** An open proposal's archive ref at another commit than its head: no close can finish. */
-function archiveTaken(number: number): Error {
-  return new Error(`The archive ref of #${number} holds another commit`);
+/**
+ * 409 `conflict`: an open proposal's archive ref holds another commit than its head, so no close
+ * can finish. Both commits stay; the details name the archive ref, the commit it holds and the
+ * proposal's head, so an admin can look at both before removing anything.
+ */
+function archiveTaken(number: number, archived: string, head: string): ApiProblem {
+  const ref = archiveRefOf(number);
+  const details: ProposalArchiveConflictDetails = {
+    reason: "archive-taken",
+    ref,
+    archived,
+    head,
+  };
+  return new ApiProblem(
+    "conflict",
+    `The archive ref of #${number} holds another commit: ${ref} is at ${archived}, the proposal head is ${head}; an admin must resolve it`,
+    details,
+  );
 }
 
 function refChanged(ref: string, expected: string, actual: string | null): ApiProblem {
@@ -2615,7 +2632,7 @@ export class ProposalService {
    */
   async withdraw(input: WithdrawProposalInput): Promise<ProposalSummary> {
     return this.lock.run(String(input.number), async () => {
-      const record = await this.requireOpen(input.number);
+      const record = await this.requireOpen(input.number, { closing: true });
       const { principal, transport } = input;
       if (record.row.origin === "interview") {
         throw forbidden("role", "Only a reviewer closes an interview proposal, by declining it");
@@ -2642,7 +2659,7 @@ export class ProposalService {
     if (reason === "" || reason.length > 4000)
       throw new ApiProblem("bad_request", "Invalid reason");
     return this.lock.run(String(input.number), async () => {
-      const record = await this.requireOpen(input.number);
+      const record = await this.requireOpen(input.number, { closing: true });
       this.authorize(input.principal, {
         action: "merge",
         target: record.row.targetRef,
@@ -2681,7 +2698,7 @@ export class ProposalService {
    */
   async merge(input: MergeProposalInput): Promise<MergedProposal> {
     return this.lock.run(String(input.number), async () => {
-      const { row } = await this.requireOpen(input.number);
+      const { row } = await this.requireOpen(input.number, { closing: true });
       const { principal, transport } = input;
       this.authorize(principal, {
         action: "merge",
@@ -4570,7 +4587,7 @@ export class ProposalService {
     const archived = await workspace.archiveBranch(row.ref, archive, head);
     if (archived.status === "archived") return;
     if (archived.ref !== archive) throw proposalChanged(row.number, head, archived.actual);
-    if (archived.actual !== head) throw archiveTaken(row.number);
+    if (archived.actual !== head) throw archiveTaken(row.number, archived.actual ?? "", head);
     const deleted = await workspace.deleteBranch(row.ref, head);
     if (deleted.status === "conflict") throw proposalChanged(row.number, head, deleted.actual);
   }
@@ -4590,10 +4607,10 @@ export class ProposalService {
     const archived = await workspace.resolve(archiveRefOf(row.number));
     if (archived === null || archived === head) return;
     this.log.error(
-      { number: row.number, head, archived },
+      { number: row.number, ref: archiveRefOf(row.number), archived, head },
       "an open proposal's archive ref holds another commit; an admin must resolve it",
     );
-    throw archiveTaken(row.number);
+    throw archiveTaken(row.number, archived, head);
   }
 
   /**
@@ -4820,20 +4837,35 @@ export class ProposalService {
    * whose close did not finish is finished first ({@link finishMergedClose}), so such a
    * proposal answers as merged: never declined, withdrawn, merged again or changed. A merge on the
    * target whose close cannot be finished now (a git error, a moved branch) is refused the same way
-   * and left for a later write, the startup reconcile or an admin.
+   * and left for a later write, the startup reconcile or an admin. Then the writes whose records
+   * failed after the branch moved are finished ({@link finishWriteIntents}). A failure there is
+   * logged and the write goes on, except for a close (`closing`: a withdraw, decline or merge):
+   * a proposal never closes with a saved edit missing from its timeline and its intent left behind,
+   * so the close is refused with the repair's error (503 `service_unavailable` while the database
+   * is down) and nothing of it is written.
    *
    * @throws ApiProblem `proposal_not_found`, `proposal_not_open`
    */
-  private async requireOpen(number: number): Promise<ProposalRecord> {
+  private async requireOpen(
+    number: number,
+    options: { readonly closing?: boolean } = {},
+  ): Promise<ProposalRecord> {
     const record = await this.requireRecord(number);
     if (record.row.status !== "open") return requireStatusOpen(record);
-    if (
-      (await this.finishMergedClose(record.row)) ||
-      (await this.finishWriteIntentsSafely(record.row))
-    ) {
+    if (await this.finishMergedClose(record.row)) {
       return requireStatusOpen(await this.requireRecord(number));
     }
-    return record;
+    const finished =
+      options.closing === true
+        ? await this.finishWriteIntents(record.row).catch((error: unknown) => {
+            this.log.error(
+              { number, err: error },
+              "could not finish a proposal write; the close is refused",
+            );
+            throw error;
+          })
+        : await this.finishWriteIntentsSafely(record.row);
+    return finished ? requireStatusOpen(await this.requireRecord(number)) : record;
   }
 
   /**
@@ -4885,9 +4917,15 @@ export class ProposalService {
    * follow's base and source head) and the event (`committed` with the origin, or `refreshed`),
    * as the intent's actor at the intent's time.
    */
-  private async storeWrite(intent: WriteIntent, scope: ProposalScope): Promise<void> {
+  private async storeWrite(
+    intent: WriteIntent,
+    scope: ProposalScope,
+    /** A finished write's `app_commits` row (an append's or refresh's commit), restored with it. */
+    appCommit?: AppCommit,
+  ): Promise<void> {
     const { data, commit, number } = intent;
     await this.db.transaction(async (tx) => {
+      if (appCommit !== undefined) await databaseAppCommits(tx)(appCommit);
       if (intent.kind === "append" && data.operations !== undefined) {
         await insertProposalOperations(tx, number, commit, data.operations);
       }
@@ -4934,7 +4972,8 @@ export class ProposalService {
    * the proposal's lock (every write, read and listing that finds one takes it, as for a merge's
    * close; the startup reconcile runs before the server listens). An intent whose commit is on
    * the branch gets its records from the intent ({@link storeWrite}: the actor, the operations,
-   * the review-state reset, the event at the write's time), the ref update's audit event as the
+   * the review-state reset, the event at the write's time, an append's or refresh's
+   * `app_commits` row), the ref update's audit event as the
    * actor's when the log misses it, and the change summary as the write stores it. One whose
    * commit the branch never reached (a lost compare-and-swap, a process stopped before the ref
    * moved) is removed. Returns whether it finished one.
@@ -4960,7 +4999,19 @@ export class ProposalService {
         );
         continue;
       }
-      await this.storeWrite(intent, await this.intentScope(workspace, current, intent));
+      // The commit the app wrote (an append's, a refresh's) is the app's again in `app_commits`,
+      // which `commitFiles`/`commitMerge` write after the ref moved: a stop right after the ref
+      // update left it out, and the review and the compare read renames only from app commits.
+      const appCommit: AppCommit | undefined =
+        intent.kind === "follow"
+          ? undefined
+          : {
+              commit: intent.commit,
+              origin: intent.data.origin,
+              ref: current.ref,
+              pathCount: (await workspace.changedPaths(intent.parent, intent.commit)).length,
+            };
+      await this.storeWrite(intent, await this.intentScope(workspace, current, intent), appCommit);
       await this.auditWriteIntent(workspace, current, intent);
       this.log.warn(
         { number: row.number, commit: intent.commit, kind: intent.kind },

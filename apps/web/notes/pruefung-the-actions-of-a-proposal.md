@@ -57,7 +57,10 @@ designs; ADR-0023 "Permissions"). Texts: `proposals.actions.*` of `ui.json`.
   missing permission by `scope.<name>` through `problemValues`, also the access hook's bare
   `scope`, ref, path, transport; no reason: the general refusal); the refresh shares these. So does
   a gone head commit (404 `proposal_head_missing`, `HEAD_MISSING_KEY`): reloading cannot
-  bring it back, an admin's restore does.
+  bring it back, an admin's restore does. And a close refused for its archive ref (409
+  `conflict`, `ProposalArchiveConflictDetails`: `proposals.actions.problem.archiveTaken` with the
+  ref, the archived commit and the head): an admin looks at both commits, a reload changes
+  nothing.
 - **After a close** (`invalidateClosedProposal`): every proposal query (lists, Mein Bereich, the
   detail and review), the ref list, the proposal branch's compile and, after a merge, the target's
   (views, diagnostics, editor). The page then shows the closed note.

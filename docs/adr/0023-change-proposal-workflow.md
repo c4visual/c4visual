@@ -752,8 +752,10 @@ The write order above stays; this update closes the gaps a failure in the middle
   transaction** (`GitWorkspace.archiveBranch`, as a scenario's archive), so a failed close leaves
   no archive ref behind. An archive ref already at the head (left by a close of an earlier
   version) is kept and only the branch deleted; one at another commit, which no write can replace,
-  refuses a close or a merge **before its intent**, so the target never moves for a proposal
-  whose close could not finish. Case (d) of the startup reconcile stays for such leftovers; for a
+  refuses a close or a merge **before its intent** (409 `conflict` naming the archive ref, the
+  commit it holds and the proposal head), so the target never moves for a proposal whose close
+  could not finish; both commits stay for an admin to compare before removing anything (the
+  owner's decision). Case (d) of the startup reconcile stays for such leftovers; for a
   merge's intent it finishes as (f) does, and an intent is never applied as merged without its
   merge commit on the target.
 - **One transaction per set of records:** a close's status and closing event, an append's stored
@@ -768,8 +770,10 @@ The write order above stays; this update closes the gaps a failure in the middle
   the same transaction. One left behind is finished from it by the next read or write of the
   proposal, a push's `pre-receive` or the startup reconcile: the records exactly as the write would
   have stored them (who made it, the operations, the review-state reset, so the ADR-0026/0041
-  replay and the reviewers' queue stay right), and the audit when the log misses it. One whose
-  head never reached the branch is removed. Nothing is guessed from a commit's shape or
+  replay and the reviewers' queue stay right), the commit's `app_commits` row (so its renames
+  count in the review and the compare), and the audit when the log misses it. One whose head
+  never reached the branch is removed. A close (withdraw, decline, merge) finishes them first and
+  is refused when that fails: no proposal closes with a saved edit missing from its timeline. Nothing is guessed from a commit's shape or
   trailers.
 - **Pushes:** a push onto a proposal whose newest close intent is a merge's finishes that close
   first, as an app write does, and is refused as onto a closed proposal when it finished or

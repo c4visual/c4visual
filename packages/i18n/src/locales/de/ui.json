@@ -5174,6 +5174,7 @@
         "noReview": "Wartet auf die Prüfung"
       },
       "problem": {
+        "archiveTaken": "<b>Der Vorschlag lässt sich nicht abschließen.</b> Seine Archiv-Referenz {{ref}} zeigt schon auf einen anderen Commit ({{archived}}) als sein aktueller Stand ({{head}}). Beide bleiben erhalten; ein Admin muss sie prüfen und den Fall lösen.",
         "caseTwin": "Windows und macOS behandeln {{path}} und {{twin}} als denselben Datei- oder Ordnernamen. Benennen Sie einen der beiden vor dem Übernehmen oder Speichern um.",
         "compileErrors_one": "<b>Neue Fehler auf {{target}}.</b> Die Übernahme brächte inzwischen {{count}} neuen Fehler; die Seite zeigt jetzt die aktuelle Prüfung.",
         "compileErrors_other": "<b>Neue Fehler auf {{target}}.</b> Die Übernahme brächte inzwischen {{count}} neue Fehler; die Seite zeigt jetzt die aktuelle Prüfung.",

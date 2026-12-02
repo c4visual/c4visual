@@ -12,7 +12,14 @@ import { expect, test, vi } from "vitest";
 import { loadAuthContext } from "../src/auth/grants.ts";
 import { type Principal, principalFromAuth } from "../src/auth/permissions.ts";
 import type { Role } from "../src/auth/roles.ts";
-import { auditEvents, proposalEvents, proposals } from "../src/db/schema.ts";
+import {
+  appCommits,
+  auditEvents,
+  proposalEvents,
+  proposals,
+  proposalWriteIntents,
+} from "../src/db/schema.ts";
+import { ApiProblem } from "../src/errors.ts";
 import { archiveRefOf } from "../src/proposals/proposal-service.ts";
 import { insertEvent, insertProposal } from "../src/proposals/store.ts";
 import { refsOf, seedProposals, useSeededRepository, writeCommits } from "./git-seed.ts";
@@ -174,7 +181,7 @@ test("a close whose ref transaction fails leaves no archive ref: the proposal ta
   ]);
 });
 
-test("a merge refuses a proposal whose archive ref holds another commit before its intent, and main stays", async () => {
+test("a merge and a decline refuse a proposal whose archive ref holds another commit before their intent: 409 conflict naming the ref and both commits, all kept", async () => {
   const fixture = await setup();
   const { server, main } = fixture;
   const author = await fixture.person([{ role: "keyuser", department: "vertrieb" }]);
@@ -183,18 +190,43 @@ test("a merge refuses a proposal whose archive ref holds another commit before i
   // Left by a failed close of an older version, before the head moved.
   await writeCommits(server.repoPath, [{ ref: archiveRefOf(1), at: main }]);
 
-  await expect(
-    server.app.proposals.merge({
-      principal: expert,
-      transport: "rest",
-      author: AUTHOR,
-      number: 1,
-      expectedHead: head,
-      expectedTargetHead: main,
-    }),
-  ).rejects.toThrow(/archive ref/);
+  const refusals = await Promise.all(
+    [
+      server.app.proposals.merge({
+        principal: expert,
+        transport: "rest",
+        author: AUTHOR,
+        number: 1,
+        expectedHead: head,
+        expectedTargetHead: main,
+      }),
+      server.app.proposals.decline({
+        principal: expert,
+        transport: "rest",
+        number: 1,
+        reason: "Nein",
+      }),
+    ].map((promise) =>
+      promise.then(
+        () => null,
+        (error: unknown) => error,
+      ),
+    ),
+  );
+  for (const refused of refusals) {
+    expect(refused).toBeInstanceOf(ApiProblem);
+    expect([(refused as ApiProblem).code, (refused as ApiProblem).details]).toEqual([
+      "conflict",
+      { reason: "archive-taken", ref: archiveRefOf(1), archived: main, head },
+    ]);
+  }
+  // Nothing removed or moved: an admin compares both commits first.
   const refs = await refsOf(server.repoPath);
-  expect([refs.get("refs/heads/main"), refs.get("refs/heads/proposal/1")]).toEqual([main, head]);
+  expect([
+    refs.get("refs/heads/main"),
+    refs.get("refs/heads/proposal/1"),
+    refs.get(archiveRefOf(1)),
+  ]).toEqual([main, head, main]);
   expect((await storedEvents(server, 1)).map((event) => event.type)).toEqual(["created"]);
   expect((await rowOf(server, 1))?.status).toBe("open");
 });
@@ -307,9 +339,15 @@ test("an append whose records fail is finished from its intent by the next write
   });
   expect((await storedEvents(server, 1)).map((event) => event.type)).toEqual(["created"]);
 
-  // A listing finishes it: the proposal is back in the reviewers' queue.
+  // As after a stop right after the ref moved: the commit's `app_commits` row is missing too.
+  await server.db.delete(appCommits).where(eq(appCommits.commit, lost));
+
+  // A listing finishes it: the proposal is back in the reviewers' queue, the commit the app's.
   await server.app.proposals.list();
   expect(await rowOf(server, 1)).toMatchObject({ headCommit: lost, reviewState: null });
+  expect(await server.db.select().from(appCommits).where(eq(appCommits.commit, lost))).toEqual([
+    { commit: lost, planned: false },
+  ]);
 
   const next = await append(lost, "Vertrieb, Service und Innendienst");
   expect(
@@ -325,6 +363,61 @@ test("an append whose records fail is finished from its intent by the next write
     { old: head, new: lost, origin: "editor" },
     { old: lost, new: next.head, origin: "editor" },
   ]);
+});
+
+test("a close waits for a saved edit's repair: refused while it fails, nothing closed or lost; closed after it", async () => {
+  const fixture = await setup();
+  const { server } = fixture;
+  const author = await fixture.person([{ role: "keyuser", department: "vertrieb" }]);
+  const head = await fixture.seed(1, author.userId);
+  const withdraw = () =>
+    server.app.proposals.withdraw({ principal: author, transport: "rest", number: 1 });
+  const allow = await refuseEvents(server, "committed");
+  let lost: string;
+  try {
+    await expect(
+      server.app.proposals.append({
+        principal: author,
+        transport: "rest",
+        author: AUTHOR,
+        number: 1,
+        expectedHead: head,
+        origin: "editor",
+        changes: upsert({ [VERTRIEB_FILE]: VERTRIEB("Vertrieb und Service") }),
+      }),
+    ).rejects.toThrow(/proposal_events/);
+    lost = (await refsOf(server.repoPath)).get("refs/heads/proposal/1") as string;
+    // The repair of the saved edit still fails: the withdrawal is refused before its intent.
+    await expect(withdraw()).rejects.toThrow(/proposal_events/);
+  } finally {
+    await allow();
+  }
+  expect((await rowOf(server, 1))?.status).toBe("open");
+  expect((await storedEvents(server, 1)).map((event) => event.type)).toEqual(["created"]);
+  expect(
+    await server.db
+      .select({ commit: proposalWriteIntents.commit })
+      .from(proposalWriteIntents)
+      .where(eq(proposalWriteIntents.number, 1)),
+  ).toEqual([{ commit: lost }]);
+  let refs = await refsOf(server.repoPath);
+  expect([refs.get("refs/heads/proposal/1"), refs.get(archiveRefOf(1))]).toEqual([lost, undefined]);
+
+  // Once the repair goes through, the close finishes the edit first and then closes.
+  const withdrawn = await withdraw();
+  expect([withdrawn.status, withdrawn.head]).toEqual(["withdrawn", lost]);
+  expect(
+    (await storedEvents(server, 1))
+      .filter((event) => event.type !== "close_intent")
+      .map(({ type, actor }) => [type, actor]),
+  ).toEqual([
+    ["created", author.userId],
+    ["committed", author.userId],
+    ["withdrawn", author.userId],
+  ]);
+  expect(await server.db.select().from(proposalWriteIntents)).toEqual([]);
+  refs = await refsOf(server.repoPath);
+  expect(refs.get(archiveRefOf(1))).toBe(lost);
 });
 
 test("a refresh whose records fail is finished from its intent by the startup reconcile: its author's event and the new base", async () => {

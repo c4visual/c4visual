@@ -541,6 +541,7 @@ export {
   PROPOSAL_STATUSES,
   PROPOSALS_PAGE_MAX,
   ProposalActivity,
+  ProposalArchiveConflictDetails,
   ProposalChangeLine,
   ProposalChangeSummary,
   ProposalChangesRequest,

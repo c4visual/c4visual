@@ -128,7 +128,11 @@
   (`pushedStatus`) and the startup reconcile (before an open row's other cases). Its commit on
   the branch: the records exactly as the write would have stored them (actor, operations,
   review-state reset, the event at the intent's time), the ref update's audit as the actor's when
-  `refUpdateRecorded` misses it, the change summary as the write stores it. Its commit not on the
+  `refUpdateRecorded` misses it, an append's or refresh's `app_commits` row in the same
+  transaction (`commitFiles`/`commitMerge` write it after the ref moved, so a stop there left it
+  out, and the review and the compare read renames only from app commits), the change summary
+  as the write stores it. A close (withdraw, decline, merge) requires the repair: when it fails,
+  the close is refused with its error and nothing of the close is written. Its commit not on the
   branch (never reached git): the intent is removed. The scope is computed again from the
   commits and the intent's operations. `test/proposal-recoverable-writes.test.ts`,
   `test/append-operations.test.ts` (a KeyUser's `setMaintainedBy` append finished by a read, and
@@ -198,7 +202,11 @@
   event in one transaction (a failure leaves the row open with its intent, for the reconcile's
   (b); a reason loses any U+0000), then the audit port (`origin: review`, `new: null`). An
   archive ref at another commit (such a leftover after the head moved) refuses the close
-  before its intent (`requireArchiveFree`: an error, logged for an admin). A branch that is gone (a crash, before the startup reconcile) or moved meanwhile answers
+  before its intent (`requireArchiveFree`: 409 `conflict` with `ProposalArchiveConflictDetails`
+  `{ reason: "archive-taken", ref, archived, head }`, the same in the log; both commits stay,
+  for an admin to compare before removing anything). A close first finishes the proposal's
+  write intents (`requireOpen` with `closing`, "Write intents") and is refused with the repair's
+  error when that fails, so no proposal closes with a saved edit missing. A branch that is gone (a crash, before the startup reconcile) or moved meanwhile answers
   `proposal_changed`, which both routes declare; the proposal stays open. The head comes
   through `branchHead`: with the stored head commit gone too there is nothing to archive,
   and the answer is 404 `proposal_head_missing`, as for a merge, not a `proposal_changed`
@@ -226,7 +234,8 @@
   merge` and `C4visual-Proposal: <n>`, CAS on both heads: a race is `ref_changed` or
   `proposal_changed`, the merged compile cached, the target's audit with `proposal: <n>`
   through `recordAuditSafely`); a refusal up to here removes the intent. Before the intent,
-  `requireArchiveFree` refuses a proposal whose archive ref holds another commit, so the target
+  `requireArchiveFree` refuses a proposal whose archive ref holds another commit (409 `conflict`
+  as on a close), so the target
   never moves for a proposal whose close could not finish. Then the intent gains `commit` (the
   merge commit), the head is archived and the branch deleted with CAS in one ref transaction,
   the row merged (`mergedAt`, `mergedBy`, `mergeCommit`) with the `merged` event (`{ commit }`)
