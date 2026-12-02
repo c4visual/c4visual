@@ -19,8 +19,9 @@ baseline diagnostics is explicit. Natural-language persona cards remain separate
 Reports exclude credentials/cookies/transcripts/native blocks and retain source/compiler/SDK/
 fixture/persona/requested-and-returned-model/prompt hashes and actual applied settings. Unknown
 usage and admission charges never become invented zero actual spend or currency. Keep scripted
-provider mode, no-net-effect denominator, unsupported semantics and pending live quality evidence
-visible. Since `interview-personas/3` each run keeps `modelCalls`
+provider mode, no-net-effect denominator and unsupported semantics visible. The live quality
+evidence is measured (`interview-quality-evidence.md`); the cost notice (`PERSONA_COST_NOTICE`)
+says that a run measures its own live quality and changes with that evidence. Since `interview-personas/3` each run keeps `modelCalls`
 (`ai/eval/persona-calls.ts`, read from the durable provider history before the runtime is
 deleted): per call the advertised tool names, outcomes, refusal codes and only stable-code
 reasons and field paths, never text, tool input or result data. `--focus AREA` (repeatable) sets that interview focus on every invitation of the batch (`focus` in the report,
