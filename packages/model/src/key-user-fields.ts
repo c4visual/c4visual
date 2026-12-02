@@ -124,6 +124,32 @@ function departmentIds(keys: readonly string[]): string[] {
 }
 
 /**
+ * Two sorted lists of ids merged, each id once, in one pass (never sorted again): `b` itself when
+ * `a` adds nothing to it, so a chain whose records add no writer shares one list.
+ */
+function mergeSorted(a: readonly string[], b: readonly string[]): readonly string[] {
+  if (a.length === 0) return b;
+  if (b.length === 0) return a;
+  const merged: string[] = [];
+  let i = 0;
+  let j = 0;
+  while (i < a.length || j < b.length) {
+    const x = a[i];
+    const y = b[j];
+    const order = x === undefined ? 1 : y === undefined ? -1 : compareStrings(x, y);
+    if (order <= 0) {
+      merged.push(x as string);
+      i++;
+      if (order === 0) j++;
+    } else {
+      merged.push(y as string);
+      j++;
+    }
+  }
+  return merged.length === b.length ? b : merged;
+}
+
+/**
  * The department ids whose own process steps write transaction data `data` or, through its
  * `partOf` chain, one of its headers (a step writing a header writes its lines, ADR-0040 §7),
  * sorted. Reading, carrying or the `origin` do not count (ADR-0041). Each record is resolved once
@@ -132,9 +158,11 @@ function departmentIds(keys: readonly string[]): string[] {
  */
 function writingDepartments(model: CompanyModel, data: string): string[] {
   const index = holderIndex(model);
-  const own = (key: string): string[] => departmentIds(index.writers.get(key) ?? []);
-  const union = (a: readonly string[], b: readonly string[]): string[] =>
-    b.length === 0 ? [...a] : [...new Set([...a, ...b])].sort(compareStrings);
+  // A record's own writers, sorted once; a record without writers sorts nothing.
+  const own = (key: string): readonly string[] => {
+    const writers = index.writers.get(key);
+    return writers === undefined ? [] : departmentIds(writers);
+  };
   // The chain from `data` up to a record already resolved, its end or a record seen again.
   const chain: string[] = [];
   const position = new Map<string, number>();
@@ -159,14 +187,14 @@ function writingDepartments(model: CompanyModel, data: string): string[] {
   }
   let end = chain.length;
   if (cycleStart !== undefined) {
-    let shared: string[] = [];
-    for (const key of chain.slice(cycleStart)) shared = union(shared, own(key));
+    let shared: readonly string[] = [];
+    for (const key of chain.slice(cycleStart)) shared = mergeSorted(own(key), shared);
     for (const key of chain.slice(cycleStart)) index.resolved.set(key, shared);
     tail = shared;
     end = cycleStart;
   }
   for (let at = end - 1; at >= 0; at--) {
-    tail = union(own(chain[at] as string), tail);
+    tail = mergeSorted(own(chain[at] as string), tail);
     index.resolved.set(chain[at] as string, tail);
   }
   return [...(index.resolved.get(data) ?? [])];

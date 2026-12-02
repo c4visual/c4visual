@@ -464,8 +464,9 @@ change there is deliberate and updates this section.
   (`measureAdditivity(measure)`, `Additivity` `additive` · `semiAdditive` · `nonAdditive`,
   ADR-0040 §6; absent without data or without `aggregation`), `fact?`, `time?` (the time path's
   end field), `breakdowns` (`MeasureBreakdown { path, dimension? }`), `operands`, `facts`
-  (`measureFacts(model, measure)`: own and, through formulas, the operands' facts; resolved once
-  per measure and model, a formula cycle's measures share theirs), `origin`
+  (`measureFacts(model, measure)`: own and, through formulas, the operands' facts, one walk into
+  one set, no intermediate list copied; the derived model resolves every measure at once, each
+  formula component once, a component that adds no fact sharing its operand's list), `origin`
   (`MeasureOrigin { field?, data?, group?, leading, origin?, writtenBy, reports }`: "Woher kommt
   die Zahl?"). `SemanticCoverage { measures, defined, linked, timed, facts: FactCoverage[] }`
   (`defined` and `FactCoverage.described`: a description that is not blank, as C4V-KPI-001

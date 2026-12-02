@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import {
   fieldHolderDepartments,
   fieldOperationDepartments,
@@ -90,6 +90,36 @@ describe("fieldHolderDepartments", () => {
     for (let at = 0; at < length; at++) {
       expect(fieldHolderDepartments(long, `data:t${pad(at)}`)).toEqual(["vertrieb"]);
     }
+  });
+  test("inherited writers are sorted once per distinct set, not once per record", () => {
+    // 35 departments write the root of a 48-record chain; no record below adds a writer.
+    const departments = Array.from({ length: 35 }, (_, at) => `d${String(at).padStart(2, "0")}`);
+    const id = (at: number) => `r${String(at).padStart(2, "0")}`;
+    const chain = model(
+      ...Array.from({ length: 48 }, (_, at) =>
+        transactionData(id(at), at === 0 ? {} : { partOf: id(at - 1) }),
+      ),
+      ...departments.map((department) =>
+        process(`p_${department}`, {
+          department,
+          steps: [{ id: "s", name: "S", writes: [id(0)] }],
+        }),
+      ),
+    );
+    const sorts = vi.spyOn(Array.prototype, "sort");
+    let answers: string[][];
+    let sorted: number;
+    try {
+      answers = Array.from({ length: 48 }, (_, at) =>
+        fieldHolderDepartments(chain, `data:${id(at)}`),
+      );
+      sorted = sorts.mock.calls.length;
+    } finally {
+      sorts.mockRestore();
+    }
+    expect(answers.every((answer) => answer.join() === departments.join())).toBe(true);
+    // The root's own writers, sorted once; every record below shares that list.
+    expect(sorted).toBe(1);
   });
 });
 

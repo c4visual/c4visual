@@ -448,7 +448,10 @@ function computeSemanticModel(model: CompanyModel): SemanticModel {
   const facts = index.facts.map((fact) => semanticFact(index, fact));
   const dimensions = semanticDimensions(index, facts);
   const declared = elementsOfKind(model, "measure");
-  const measures = declared.map((measure) => semanticMeasure(index, measure));
+  const factsOf = allMeasureFacts(model, declared);
+  const measures = declared.map((measure) =>
+    semanticMeasure(index, measure, factsOf.get(measure.key) ?? []),
+  );
   return {
     facts,
     dimensions,
@@ -826,7 +829,11 @@ function busMatrix(
 // ---------------------------------------------------------------------------------------------
 // Measures and coverage
 
-function semanticMeasure(index: SemanticIndex, measure: Measure): SemanticMeasure {
+function semanticMeasure(
+  index: SemanticIndex,
+  measure: Measure,
+  facts: readonly DataKey[],
+): SemanticMeasure {
   const { model } = index;
   const additivity = measureAdditivity(measure);
   const fact = measureFact(model, measure);
@@ -844,7 +851,7 @@ function semanticMeasure(index: SemanticIndex, measure: Measure): SemanticMeasur
       return { path, ...(dimension === undefined ? {} : { dimension }) };
     }),
     operands,
-    facts: measureFacts(model, measure),
+    facts,
     origin: originOf(index, measure),
   };
 }
@@ -859,26 +866,37 @@ function breakdownDimension(model: CompanyModel, path: DataPath): DimensionRef |
   return model.elements[end.parent]?.kind === "masterData" ? end.parent : undefined;
 }
 
-/** The resolved `measureFacts` of each measure, per model. */
-const MEASURE_FACTS = new WeakMap<CompanyModel, Map<MeasureKey, readonly DataKey[]>>();
-
 /**
  * The facts a measure's number comes from, by key: its own (`measureFact`) and, through
- * `formula`, its operands', transitively. Resolved once per measure and model: the measures of a
- * formula cycle (C4V-KPI-005) share their facts, every other measure adds its operands' resolved
- * facts to its own (Tarjan's strongly connected components over a loop, no recursion), so a long
- * formula chain is walked once, not once per measure.
+ * `formula`, its operands', transitively (`factsOfMeasures` of the one measure). One walk over
+ * the measures it reaches, each once, into one set: asking for one KPI copies no intermediate
+ * list.
  */
 export function measureFacts(model: CompanyModel, measure: Measure): DataKey[] {
-  // A measure that is not the model's own (a caller's copy) is resolved without the cache.
-  let memo = MEASURE_FACTS.get(model);
-  if (model.elements[measure.key] !== measure) memo = new Map();
-  else if (memo === undefined) {
-    memo = new Map();
-    MEASURE_FACTS.set(model, memo);
+  return factsOfMeasures(model, [measure]);
+}
+
+/**
+ * The facts the numbers of `measures` come from together, by key: one loop over a stack through
+ * every measure they reach, each once, so a report's KPIs cost one walk (C4V-KPI-012). A measure
+ * given that is not the model's own (a caller's copy) is read as given.
+ */
+export function factsOfMeasures(model: CompanyModel, measures: readonly Measure[]): DataKey[] {
+  const facts = new Set<DataKey>();
+  const seen = new Set<MeasureKey>(measures.map((measure) => measure.key));
+  const stack: Measure[] = [...measures];
+  for (let current = stack.pop(); current !== undefined; current = stack.pop()) {
+    const fact = measureFact(model, current);
+    if (fact !== undefined) facts.add(fact.key);
+    if (current.formula === undefined) continue;
+    for (const operand of formulaOperands(current.formula)) {
+      const element = model.elements[operand];
+      if (element?.kind !== "measure" || seen.has(operand)) continue;
+      seen.add(operand);
+      stack.push(element);
+    }
   }
-  resolveMeasureFacts(model, measure, memo);
-  return [...(memo.get(measure.key) ?? [])];
+  return distinctSorted(facts);
 }
 
 interface MeasureFrame {
@@ -887,17 +905,18 @@ interface MeasureFrame {
   at: number;
 }
 
-function resolveMeasureFacts(
+/**
+ * `measureFacts` of every measure of the model at once (the derived model's `facts` per measure),
+ * by key: Tarjan's strongly connected components over a loop (no recursion), each component once,
+ * its operands' components first. A component's list is built once and shared by its measures;
+ * one that adds nothing to its largest operand list shares that list (a long chain of formulas
+ * over one fact holds one list), so only a component that adds facts allocates its own.
+ */
+function allMeasureFacts(
   model: CompanyModel,
-  root: Measure,
-  memo: Map<MeasureKey, readonly DataKey[]>,
-): void {
-  if (memo.has(root.key)) return;
-  const lookup = (key: MeasureKey): Measure | undefined => {
-    if (key === root.key) return root;
-    const element = model.elements[key];
-    return element?.kind === "measure" ? element : undefined;
-  };
+  measures: readonly Measure[],
+): Map<MeasureKey, readonly DataKey[]> {
+  const memo = new Map<MeasureKey, readonly DataKey[]>();
   const order = new Map<MeasureKey, number>();
   const low = new Map<MeasureKey, number>();
   const operandsOf = new Map<MeasureKey, readonly MeasureKey[]>();
@@ -915,47 +934,90 @@ function resolveMeasureFacts(
     onStack.add(measure.key);
     frames.push({ measure, at: 0 });
   };
-  open(root);
-  for (let frame = frames.at(-1); frame !== undefined; frame = frames.at(-1)) {
-    const key = frame.measure.key;
-    const operands = operandsOf.get(key) ?? [];
-    const operand = operands[frame.at];
-    if (operand !== undefined) {
-      frame.at++;
-      if (memo.has(operand)) continue;
-      const next = lookup(operand);
-      if (next === undefined) continue;
-      if (!order.has(operand)) open(next);
-      else if (onStack.has(operand)) {
-        low.set(key, Math.min(low.get(key) ?? 0, order.get(operand) ?? 0));
+  for (const root of measures) {
+    if (order.has(root.key)) continue;
+    open(root);
+    for (let frame = frames.at(-1); frame !== undefined; frame = frames.at(-1)) {
+      const key = frame.measure.key;
+      const operand = (operandsOf.get(key) ?? [])[frame.at];
+      if (operand !== undefined) {
+        frame.at++;
+        if (memo.has(operand)) continue;
+        const element = model.elements[operand];
+        if (element?.kind !== "measure") continue;
+        if (!order.has(operand)) open(element);
+        else if (onStack.has(operand)) {
+          low.set(key, Math.min(low.get(key) ?? 0, order.get(operand) ?? 0));
+        }
+        continue;
       }
-      continue;
-    }
-    frames.pop();
-    const parent = frames.at(-1);
-    if (parent !== undefined) {
-      const parentKey = parent.measure.key;
-      low.set(parentKey, Math.min(low.get(parentKey) ?? 0, low.get(key) ?? 0));
-    }
-    if (low.get(key) !== order.get(key)) continue;
-    // A component: every measure it reaches outside of it is resolved already.
-    const members: Measure[] = [];
-    for (let member = stack.pop(); member !== undefined; member = stack.pop()) {
-      onStack.delete(member.key);
-      members.push(member);
-      if (member.key === key) break;
-    }
-    const facts = new Set<DataKey>();
-    for (const member of members) {
-      const fact = measureFact(model, member);
-      if (fact !== undefined) facts.add(fact.key);
-      for (const reached of operandsOf.get(member.key) ?? []) {
-        for (const reachedFact of memo.get(reached) ?? []) facts.add(reachedFact);
+      frames.pop();
+      const parent = frames.at(-1);
+      if (parent !== undefined) {
+        const parentKey = parent.measure.key;
+        low.set(parentKey, Math.min(low.get(parentKey) ?? 0, low.get(key) ?? 0));
       }
+      if (low.get(key) !== order.get(key)) continue;
+      // A component: every measure it reaches outside of it is resolved already.
+      const members: Measure[] = [];
+      for (let member = stack.pop(); member !== undefined; member = stack.pop()) {
+        onStack.delete(member.key);
+        members.push(member);
+        if (member.key === key) break;
+      }
+      const resolved = componentFacts(model, members, operandsOf, memo);
+      for (const member of members) memo.set(member.key, resolved);
     }
-    const resolved = distinctSorted(facts);
-    for (const member of members) memo.set(member.key, resolved);
   }
+  return memo;
+}
+
+/**
+ * The facts of one component: its members' own and its operands' resolved lists. Shares the
+ * largest operand list when everything else is in it (looked up by binary search, nothing
+ * copied); else one new sorted list.
+ */
+function componentFacts(
+  model: CompanyModel,
+  members: readonly Measure[],
+  operandsOf: ReadonlyMap<MeasureKey, readonly MeasureKey[]>,
+  memo: ReadonlyMap<MeasureKey, readonly DataKey[]>,
+): readonly DataKey[] {
+  const own: DataKey[] = [];
+  const lists = new Set<readonly DataKey[]>();
+  for (const member of members) {
+    const fact = measureFact(model, member);
+    if (fact !== undefined) own.push(fact.key);
+    for (const operand of operandsOf.get(member.key) ?? []) {
+      const list = memo.get(operand);
+      if (list !== undefined && list.length > 0) lists.add(list);
+    }
+  }
+  let largest: readonly DataKey[] | undefined;
+  for (const list of lists)
+    if (largest === undefined || list.length > largest.length) largest = list;
+  if (largest !== undefined) {
+    const base = largest;
+    const inBase = (key: DataKey) => sortedIncludes(base, key);
+    if (own.every(inBase) && [...lists].every((list) => list === base || list.every(inBase))) {
+      return base;
+    }
+  }
+  return distinctSorted([...own, ...[...lists].flat()]);
+}
+
+/** `true` if `key` is in `list`, sorted with `compareElementKeys` (binary search). */
+function sortedIncludes(list: readonly DataKey[], key: DataKey): boolean {
+  let low = 0;
+  let high = list.length - 1;
+  while (low <= high) {
+    const middle = (low + high) >> 1;
+    const order = compareElementKeys(list[middle] as DataKey, key);
+    if (order === 0) return true;
+    if (order < 0) low = middle + 1;
+    else high = middle - 1;
+  }
+  return false;
 }
 
 function originOf(index: SemanticIndex, measure: Measure): MeasureOrigin {

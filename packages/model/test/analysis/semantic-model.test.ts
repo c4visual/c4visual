@@ -4,10 +4,11 @@ import {
   type Measure,
   type ModelElement,
   measureAdditivity,
+  measureFacts,
   type SemanticModel,
   semanticModel,
 } from "@c4visual/model";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import {
   MAX_FACT_HEADERS,
   MAX_ROLE_PATH,
@@ -1032,7 +1033,67 @@ describe("semanticModel: shared per model, blank texts and long chains", () => {
       );
       expect(result.coverage.timed).toHaveLength(length);
       expect(result.physical.coverage.sourced).toHaveLength(length);
+      // One list, shared by every measure of the chain: nothing copied per measure.
+      const [first] = result.measures;
+      expect(result.measures.every((m) => m.facts === first?.facts)).toBe(true);
     }
+  });
+
+  // A cumulative KPI: each measure the next one plus a KPI over a fact of its own, so the facts
+  // accumulate down the chain.
+  const cumulative = (length: number) =>
+    model(
+      ...Array.from({ length }, (_, at) => [
+        transactionData(`t${pad(at)}`, { origin: "erp" }),
+        field(`t${pad(at)}.wert`, { type: "amount" }),
+        measure(`x${pad(at)}`, {
+          department: "controlling",
+          from: `field:t${pad(at)}.wert`,
+          aggregation: "sum",
+        }),
+        measure(`m${pad(at)}`, {
+          department: "controlling",
+          formula:
+            at === length - 1
+              ? { operands: [{ measure: `measure:x${pad(at)}` }], operators: [] }
+              : {
+                  operands: [
+                    { measure: `measure:m${pad(at + 1)}` },
+                    { measure: `measure:x${pad(at)}` },
+                  ],
+                  operators: ["+"],
+                },
+        }),
+      ]).flat(),
+    );
+
+  test("one cumulative KPI is one walk: work linear in the measures it reaches, not quadratic", () => {
+    const length = 2_000;
+    const m = cumulative(length);
+    const top = m.elements["measure:m00000"];
+    if (top?.kind !== "measure") throw new Error("no measure");
+    const adds = vi.spyOn(Set.prototype, "add");
+    const sorts = vi.spyOn(Array.prototype, "sort");
+    let facts: readonly string[];
+    let added: number;
+    let sorted: number;
+    try {
+      facts = measureFacts(m, top);
+      added = adds.mock.calls.length;
+      sorted = sorts.mock.calls.length;
+    } finally {
+      adds.mockRestore();
+      sorts.mockRestore();
+    }
+    expect(facts).toHaveLength(length);
+    // The measures reached (2 per step) and their facts, each added a few times at most: about
+    // 5 × length; copying each intermediate list would be about length² / 2 = 2,000,000.
+    expect(added).toBeGreaterThan(0);
+    expect(added).toBeLessThanOrEqual(6 * length);
+    expect(sorted).toBe(1);
+    // The derived model still lists every measure's own accumulated facts.
+    const all = semanticModel(m).measures;
+    expect(all.find((x) => x.measure === "measure:m01990")?.facts).toHaveLength(10);
   });
 
   test("a formula cycle shares its facts, and is neither timed nor sourced", () => {
