@@ -615,7 +615,7 @@ export async function redeemCode(
     // lock): two codes of the same approval redeemed at once lock different code rows, and with
     // no connection yet neither would see the other's; the second now replaces the first's.
     await tx.execute(
-      sql`select pg_advisory_xact_lock(hashtextextended(${`oauth-connection:${code.userId}:${code.clientId}`}, 0))`,
+      sql`select pg_advisory_xact_lock(hashtextextended(${connectionLockKey(code.userId, code.clientId)}, 0))`,
     );
     const [held] = await tx
       .select({ codeHash: oauthCodes.codeHash })
@@ -665,6 +665,14 @@ export async function redeemCode(
       expiresAt: event.expiresAt ?? expiresAt,
     })),
   };
+}
+
+/**
+ * The key of the advisory lock (`hashtextextended(key, 0)`) that a code exchange holds for its
+ * transaction: one exchange at a time per user and client.
+ */
+export function connectionLockKey(userId: string, clientId: string): string {
+  return `oauth-connection:${userId}:${clientId}`;
 }
 
 /**
