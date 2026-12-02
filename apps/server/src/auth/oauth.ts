@@ -606,44 +606,50 @@ export async function redeemCode(
   const tokens = newTokens(now);
   const expiresAt = new Date(now.getTime() + CONNECTION_TTL_DAYS * DAY_MS);
   const name = connectionName(client?.name ?? null);
-  // One connection per user and client: approving the client again replaces the earlier one.
-  const replaced = await db
-    .delete(apiTokens)
-    .where(and(eq(apiTokens.userId, code.userId), eq(apiTokens.oauthClientId, code.clientId)))
-    .returning({
-      tokenId: apiTokens.id,
-      userId: apiTokens.userId,
-      name: apiTokens.name,
-      scopes: apiTokens.scopes,
-      expiresAt: apiTokens.expiresAt,
-    });
-  const [row] = await db
-    .insert(apiTokens)
-    .values({
-      userId: code.userId,
-      name,
-      tokenHash: hashToken(tokens.accessToken),
-      scopes,
-      createdAt: now,
-      expiresAt,
-      oauthClientId: code.clientId,
-      accessExpiresAt: tokens.accessExpiresAt,
-      refreshTokenHash: hashToken(tokens.refreshToken),
-    })
-    .returning({ id: apiTokens.id });
-  if (!row) throw new Error("insert returned no OAuth connection");
-  const linked = await db
-    .update(oauthCodes)
-    .set({ tokenId: row.id })
-    .where(eq(oauthCodes.codeHash, codeHash))
-    .returning({ codeHash: oauthCodes.codeHash });
-  if (linked.length === 0) {
-    // The code was deleted after it was redeemed above: the user's sessions ended or their
-    // tokens were revoked meanwhile (`endUserSessions`, `revokeUserApiTokens`, which delete the
-    // codes not yet linked to a connection, before tokens). The connection would outlive that revoke, so it ends here.
-    await db.delete(apiTokens).where(eq(apiTokens.id, row.id));
-    throw invalidGrant("Unknown, expired or already used authorization code");
-  }
+  // One transaction, the code's row first: an offboarding that deletes the code
+  // (`deleteUnlinkedOAuthCodes`, ahead of its token revoke) either came first, and nothing here
+  // changes (the existing connection stays), or waits for this to commit and then finds the code
+  // linked to the new connection, which the revoke that follows it ends.
+  const connected = await db.transaction(async (tx) => {
+    const [held] = await tx
+      .select({ codeHash: oauthCodes.codeHash })
+      .from(oauthCodes)
+      .where(and(eq(oauthCodes.codeHash, codeHash), isNull(oauthCodes.tokenId)))
+      .for("update");
+    if (held === undefined) return null;
+    // One connection per user and client: approving the client again replaces the earlier one.
+    const replaced = await tx
+      .delete(apiTokens)
+      .where(and(eq(apiTokens.userId, code.userId), eq(apiTokens.oauthClientId, code.clientId)))
+      .returning({
+        tokenId: apiTokens.id,
+        userId: apiTokens.userId,
+        name: apiTokens.name,
+        scopes: apiTokens.scopes,
+        expiresAt: apiTokens.expiresAt,
+      });
+    const [row] = await tx
+      .insert(apiTokens)
+      .values({
+        userId: code.userId,
+        name,
+        tokenHash: hashToken(tokens.accessToken),
+        scopes,
+        createdAt: now,
+        expiresAt,
+        oauthClientId: code.clientId,
+        accessExpiresAt: tokens.accessExpiresAt,
+        refreshTokenHash: hashToken(tokens.refreshToken),
+      })
+      .returning({ id: apiTokens.id });
+    if (!row) throw new Error("insert returned no OAuth connection");
+    await tx.update(oauthCodes).set({ tokenId: row.id }).where(eq(oauthCodes.codeHash, codeHash));
+    return { row, replaced };
+  });
+  // The code was deleted after it was redeemed above: the user's sessions ended or their tokens
+  // were revoked meanwhile. No connection was made or replaced.
+  if (connected === null) throw invalidGrant("Unknown, expired or already used authorization code");
+  const { row, replaced } = connected;
   return {
     tokens: tokenResponse(tokens, scopes, now, expiresAt),
     created: { tokenId: row.id, userId: code.userId, name, scopes, expiresAt },

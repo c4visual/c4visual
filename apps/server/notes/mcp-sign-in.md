@@ -21,10 +21,11 @@ registered, `/mcp`'s 401s carry no `resource_metadata` and access control refuse
   the consent route answers `invalid_client`; the route checks the approving login again after
   the insert and discards the code with 401 when it ended meanwhile, `discardCode`); `redeemCode`
   (client, redirect URI, PKCE; a second redemption deletes the connection the first created;
-  replaces the user's earlier connection to the client; a code deleted while it was redeemed,
-  by `endUserSessions` or `revokeUserApiTokens`, which delete the user's codes not linked to a
-  connection (`deleteUnlinkedOAuthCodes`, in `auth/sessions.ts`) before tokens, ends the new
-  connection with `invalid_grant`; a linked code stays, so a second redemption after an
+  replaces the user's earlier connection to the client; the replacement, the new connection
+  and the code's link to it are one transaction that locks the code's row first, so a code
+  deleted while it was redeemed, by `endUserSessions` or `revokeUserApiTokens`, which delete the
+  user's codes not linked to a connection (`deleteUnlinkedOAuthCodes`, in `auth/sessions.ts`)
+  before tokens, answers `invalid_grant` and leaves the existing connection as it was; a linked code stays, so a second redemption after an
   offboarding still ends its connection); `refreshConnection` (rotation; the previous refresh
   token again deletes the connection); `revokeConnectionToken` (RFC 7009);
   `resolveOAuthAccessToken` (the owner's current grants, the connection's scopes, `via: "token"`,

@@ -14,9 +14,12 @@ import {
   CONNECTION_TTL_DAYS,
   IDLE_CLIENT_TTL_DAYS,
   issueCode,
+  OAuthError,
+  redeemCode,
 } from "../src/auth/oauth.ts";
 import type { Role } from "../src/auth/roles.ts";
-import { createSession } from "../src/auth/sessions.ts";
+import { createSession, deleteUnlinkedOAuthCodes } from "../src/auth/sessions.ts";
+import type { Database } from "../src/db/client.ts";
 import { apiTokens, oauthClients, oauthCodes } from "../src/db/schema.ts";
 import type { AuditEvent } from "../src/write/audit.ts";
 import { sessionFor, type TestServer, type TestServerOptions, useTestServer } from "./helpers.ts";
@@ -823,6 +826,70 @@ describe("revocation", () => {
     // Unknown or already revoked: 200 all the same.
     expect((await revoke(connected.refreshToken)).statusCode).toBe(200);
     expect(server.events.at(-1)).toMatchObject({ type: "token-revoke", ownerId: connected.userId });
+  });
+
+  test("a re-approval whose code an admin cancels before the exchange keeps the existing connection", async () => {
+    const server = await oauthServer();
+    const admin = await sessionFor(server, [{ role: "admin" }]);
+    const connected = await connect(server);
+    const { verifier, challenge } = pkce();
+    const code = await approve(
+      server.app,
+      connected.cookie,
+      authorization(connected.client, challenge),
+    );
+    const ended = await server.app.inject({
+      method: "DELETE",
+      url: `/api/v1/admin/users/${connected.userId}/sessions`,
+      headers: { cookie: admin.cookie },
+    });
+    expect(ended.statusCode).toBe(200);
+    const exchange = await tokenRequest(server.app, {
+      grant_type: "authorization_code",
+      code,
+      client_id: connected.client,
+      redirect_uri: CLAUDE_REDIRECT,
+      code_verifier: verifier,
+    });
+    expect([exchange.statusCode, exchange.json().error]).toEqual([400, "invalid_grant"]);
+    expect((await mcp(server.app, connected.accessToken)).statusCode).toBe(200);
+    expect(server.events.filter((event) => event.type === "token-revoke")).toEqual([]);
+  });
+
+  test("a code cancelled after it was marked used gives no connection and replaces none", async () => {
+    const server = await oauthServer();
+    const connected = await connect(server);
+    const { verifier, challenge } = pkce();
+    const code = await approve(
+      server.app,
+      connected.cookie,
+      authorization(connected.client, challenge),
+    );
+    // An offboarding lands between marking the code used and making the connection.
+    const db = new Proxy(server.db, {
+      get(target, property, receiver) {
+        if (property !== "transaction") return Reflect.get(target, property, receiver);
+        return async (...args: Parameters<Database["transaction"]>) => {
+          await deleteUnlinkedOAuthCodes(server.db, connected.userId);
+          return target.transaction(...args);
+        };
+      },
+    });
+    const redeemed = redeemCode(
+      db,
+      {
+        code,
+        clientId: connected.client,
+        redirectUri: CLAUDE_REDIRECT,
+        codeVerifier: verifier,
+        resource: undefined,
+      },
+      { issuer: ISSUER, resource: RESOURCE },
+    );
+    await expect(redeemed).rejects.toMatchObject({ error: "invalid_grant" });
+    await expect(redeemed).rejects.toBeInstanceOf(OAuthError);
+    expect(await server.db.select({ id: apiTokens.id }).from(apiTokens)).toHaveLength(1);
+    expect((await mcp(server.app, connected.accessToken)).statusCode).toBe(200);
   });
 
   test("after an admin ends the person's sessions, a redeemed code presented again still ends its connection", async () => {
