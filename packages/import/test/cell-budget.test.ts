@@ -79,6 +79,48 @@ function sparseXlsx(sheets: number, rows: number): Uint8Array {
   return zipSync(parts, { level: 9 });
 }
 
+/** One `.xlsx` sheet of these `<row>` elements (inside `sheetData`). */
+function oneSheetXlsx(rows: string): Uint8Array {
+  const main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+  const relationships = "http://schemas.openxmlformats.org/package/2006/relationships";
+  const office = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+  return zipSync(
+    {
+      "_rels/.rels": strToU8(
+        `<Relationships xmlns="${relationships}"><Relationship Id="rId1" Type="${office}/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
+      ),
+      "xl/workbook.xml": strToU8(
+        `<workbook xmlns="${main}" xmlns:r="${office}"><sheets><sheet name="s" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+      ),
+      "xl/_rels/workbook.xml.rels": strToU8(
+        `<Relationships xmlns="${relationships}"><Relationship Id="rId1" Type="${office}/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`,
+      ),
+      "xl/worksheets/sheet1.xml": strToU8(
+        `<worksheet xmlns="${main}"><sheetData>${rows}</sheetData></worksheet>`,
+      ),
+    },
+    { level: 9 },
+  );
+}
+
+/** One `.ods` table of these `<table:table-row>` elements. */
+function oneTableOds(rows: string): Uint8Array {
+  const content =
+    '<?xml version="1.0" encoding="UTF-8"?><office:document-content' +
+    ' xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"' +
+    ' xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0"' +
+    ' xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0">' +
+    `<office:body><office:spreadsheet><table:table table:name="s">${rows}</table:table>` +
+    "</office:spreadsheet></office:body></office:document-content>";
+  return zipSync({
+    mimetype: [strToU8("application/vnd.oasis.opendocument.spreadsheet"), { level: 0 }],
+    "content.xml": strToU8(content),
+  });
+}
+
+/** The header and `IMPORT_LIMITS.maxRows` data rows, one small cell each: the sheet is full. */
+const KEPT = IMPORT_LIMITS.maxRows + 1;
+
 function expectTooManyCells(result: ImportError | number): void {
   expect(result).toBeInstanceOf(ImportError);
   expect(result).toMatchObject({
@@ -125,6 +167,49 @@ describe("the cell budget of one imported file", () => {
     );
     expect(workbook.sheets[0]?.rows).toHaveLength(IMPORT_LIMITS.maxRows + 1);
     expect(workbook.sheets[0]?.overLimit).toBe(true);
+  });
+
+  test("an .xlsx sheet past the row limit neither reads nor pads the cells of later rows", () => {
+    // The kept rows and one more, which marks the sheet full.
+    const kept = Array.from(
+      { length: KEPT + 1 },
+      (_, index) => `<row r="${index + 1}"><c r="A${index + 1}"><v>1</v></c></row>`,
+    ).join("");
+    // A shared string that does not exist: read, it would refuse the file.
+    const missing = `<row r="${KEPT + 2}"><c r="A${KEPT + 2}" t="s"><v>7</v></c></row>`;
+    const [sheet] = readImportFile(
+      { name: "full.xlsx", data: oneSheetXlsx(kept + missing) },
+      DEFAULT_IMPORT_READ_LIMITS,
+    ).sheets;
+    expect(sheet?.rows).toHaveLength(KEPT);
+    // 20000 rows with one cell in column XFD after the limit: padded, they took seconds.
+    const wide = Array.from({ length: 20_000 }, (_, index) => {
+      const number = KEPT + 3 + index;
+      return `<row r="${number}"><c r="XFD${number}"><v>1</v></c></row>`;
+    }).join("");
+    const data = oneSheetXlsx(kept + missing + wide);
+    const started = performance.now();
+    const [full] = readImportFile({ name: "wide.xlsx", data }, DEFAULT_IMPORT_READ_LIMITS).sheets;
+    expect(performance.now() - started).toBeLessThan(1000);
+    expect(full?.overLimit).toBe(true);
+    expect(full?.rows).toHaveLength(KEPT);
+  });
+
+  test("an .ods sheet past the row limit does not fill in the repeated cells of later rows", () => {
+    const kept =
+      '<table:table-row><table:table-cell office:value-type="float" office:value="1"/></table:table-row>'.repeat(
+        KEPT,
+      );
+    const wide =
+      "<table:table-row>" +
+      '<table:table-cell table:number-columns-repeated="16384" office:value-type="float" office:value="1"/>' +
+      "</table:table-row>";
+    const data = oneTableOds(kept + wide.repeat(4000));
+    const started = performance.now();
+    const [sheet] = readImportFile({ name: "wide.ods", data }, DEFAULT_IMPORT_READ_LIMITS).sheets;
+    expect(performance.now() - started).toBeLessThan(1000);
+    expect(sheet?.overLimit).toBe(true);
+    expect(sheet?.rows).toHaveLength(KEPT);
   });
 
   test("a row counts from column A to its last filled cell; blank rows and trailing empty cells do not", () => {
