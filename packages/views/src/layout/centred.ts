@@ -707,11 +707,28 @@ export async function centredLayout(
     // Keep-out: card header text and lane label rows, as the layered layout keeps them.
     const withMembers = new Set(parents.values());
     const keepOut: ViewBox[] = [];
+    // A compound card's badge box, which reaches above its top edge: no line ends below it.
+    const badgeBoxes = new Map<string, ViewBox>();
     for (const node of graph.nodes) {
       const box = boxes.get(node.id);
-      if (box !== undefined && withMembers.has(node.id) && node.kind !== "capability")
-        keepOut.push(...compoundHeaderBoxes(node, badgesOf.get(node.id) ?? [], box, labelText));
+      if (box !== undefined && withMembers.has(node.id) && node.kind !== "capability") {
+        const header = compoundHeaderBoxes(node, badgesOf.get(node.id) ?? [], box, labelText);
+        keepOut.push(...header);
+        const badges = header[1];
+        if (badges !== undefined) badgeBoxes.set(node.id, badges);
+      }
     }
+    /**
+     * How long the stretch of a card's side is, from its start, along which lines end: a compound
+     * card's top only up to its badges (their box reaches above the card, and the line's last
+     * stub runs straight out of the port); the ends keep a port's inset from either end of it.
+     */
+    const stretchOf = (id: string, box: ViewBox, side: Side): number => {
+      const size = side === "top" || side === "bottom" ? box.width : box.height;
+      const badges = side === "top" ? badgeBoxes.get(id) : undefined;
+      if (badges === undefined) return size;
+      return Math.max(2 * PORT_INSET, Math.min(size, badges.x - box.x));
+    };
     for (const group of graph.groups) {
       const box = boxes.get(group.id);
       if (box !== undefined)
@@ -958,8 +975,7 @@ export async function centredLayout(
         list.sort(
           (a, b) => compareKeys(a.key, b.key) || compareStrings(a.line.edge.id, b.line.edge.id),
         );
-        const length =
-          (side === "top" || side === "bottom" ? box.width : box.height) - 2 * PORT_INSET;
+        const length = stretchOf(id, box, side) - 2 * PORT_INSET;
         for (const [i, entry] of list.entries())
           ports.set(
             `${entry.line.edge.id}|${entry.end}`,
@@ -974,12 +990,11 @@ export async function centredLayout(
         if (onSide.get(`${line.to}|${sidesOf.to}`)?.length !== 1) continue;
         const a = boxes.get(line.from) as ViewBox;
         const b = boxes.get(line.to) as ViewBox;
-        const across = sidesOf.from === "top" || sidesOf.from === "bottom";
         const low = Math.max(alongSide(sidesOf.from, a), alongSide(sidesOf.from, b)) + PORT_INSET;
         const high =
           Math.min(
-            alongSide(sidesOf.from, a) + (across ? a.width : a.height),
-            alongSide(sidesOf.from, b) + (across ? b.width : b.height),
+            alongSide(sidesOf.from, a) + stretchOf(line.from, a, sidesOf.from),
+            alongSide(sidesOf.to, b) + stretchOf(line.to, b, sidesOf.to),
           ) - PORT_INSET;
         if (low > high) continue;
         const at = Math.round((low + high) / 2);

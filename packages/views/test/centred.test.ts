@@ -7,21 +7,25 @@
  * lane it does not connect. One layout per view and case (a slow test does less work).
  */
 
-import type { ModelElement } from "@c4visual/model";
+import type { ElementKey, ModelElement } from "@c4visual/model";
 import {
   contextArrangement,
   deriveView,
   type LandscapeRequest,
   layoutView,
+  type ViewBadge,
   type ViewBox,
   type ViewGraph,
+  type ViewNode,
   type ViewPoint,
 } from "@c4visual/views";
 import { beforeAll, describe, expect, test } from "vitest";
 import { centredLayout } from "../src/layout/centred";
+import { compoundHeaderBoxes } from "../src/layout/sizes";
 import { measureArrangement } from "./arrangement-measure";
 import { company, department, iface, model, system } from "./builders";
 import { exampleDiagnostics, exampleModel, exampleStepSequences } from "./example";
+import { expectRoutesClearOfHeaders } from "./layout-checks";
 import { landscape } from "./request";
 import { warmUpLayout } from "./warm-up";
 
@@ -125,6 +129,62 @@ describe("the centred arrangement of a system's context", () => {
       expect(sides.top).toBeGreaterThan(0);
       expect(sides.bottom).toBeGreaterThan(0);
     }
+  });
+
+  test("lines that end on a compound card's top end left of its badges, clear of them", async () => {
+    // A focus system with two modules and a badge row over most of its top; three roles use it.
+    const item = (id: string, kind: ViewNode["kind"], parent?: string): ViewNode => ({
+      id,
+      element: id as ElementKey,
+      kind,
+      label: id === "element:erp" ? "Warenwirtschaft" : id,
+      ...(parent === undefined ? {} : { parent }),
+      ...(id === "element:erp" ? { emphasis: "focus" as const } : {}),
+      status: [],
+      details: {},
+    });
+    const roles = ["a", "b", "c"].map((name) => item(`role:${name}`, "role"));
+    const finding = (code: `C4V-${string}`, count: number): ViewBadge => ({
+      id: `badge:element:erp:${code}`,
+      target: "element:erp",
+      kind: "finding",
+      code,
+      severity: "warning",
+      count,
+      label: { key: "views.badge.finding", params: { code, count } },
+    });
+    const graph: ViewGraph = {
+      type: "landscape",
+      nodes: [
+        item("element:erp", "system"),
+        item("element:erp.a", "module", "element:erp"),
+        item("element:erp.b", "module", "element:erp"),
+        ...roles,
+      ],
+      edges: roles.map((role) => ({
+        id: `edge:uses:${role.id}|element:erp`,
+        kind: "uses",
+        source: role.id,
+        target: "element:erp",
+        elements: [],
+        bidirectional: false,
+        status: [],
+        details: {},
+      })),
+      groups: [],
+      badges: [finding("C4V-SYS-001", 3), finding("C4V-SYS-002", 2), finding("C4V-SYS-003", 12)],
+      legend: [],
+    };
+    const laidOut = await centred(graph);
+    expect(expectRoutesClearOfHeaders(laidOut)).toBe(1);
+    const erp = laidOut.nodes.find((node) => node.id === "element:erp") as ViewNode;
+    const box = erp.layout as ViewBox;
+    const [, badges] = compoundHeaderBoxes(erp, laidOut.badges, box);
+    const onTop = laidOut.edges
+      .map((edge) => edge.layout?.points.at(-1))
+      .filter((end) => end?.y === box.y);
+    expect(onTop.length).toBeGreaterThan(0);
+    for (const end of onTop) expect(end?.x ?? 0).toBeLessThan(badges?.x ?? 0);
   });
 
   test("a focus with more than 30 lines stays layered", async () => {
