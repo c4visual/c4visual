@@ -43,6 +43,54 @@ describe("fieldHolderDepartments", () => {
     expect(fieldHolderDepartments(m, "data:vertrieb.notiz")).toEqual([]);
     expect(fieldHolderDepartments(m, "data:gibtsnicht")).toEqual([]);
   });
+  test("a chain into a partOf cycle: the same answers in any order of the questions", () => {
+    // t0 → t1 → … → t9 → t5: the cycle t5 … t9; c writes t0, b writes t2, a writes t7.
+    const chain = () =>
+      model(
+        ...Array.from({ length: 10 }, (_, at) =>
+          transactionData(`t${at}`, { partOf: `t${at === 9 ? 5 : at + 1}` }),
+        ),
+        process("a", { department: "a", steps: [{ id: "s", name: "S", writes: ["t7"] }] }),
+        process("b", { department: "b", steps: [{ id: "s", name: "S", writes: ["t2"] }] }),
+        process("c", { department: "c", steps: [{ id: "s", name: "S", writes: ["t0"] }] }),
+      );
+    const expected = [
+      ["a", "b", "c"],
+      ["a", "b"],
+      ["a", "b"],
+      ["a"],
+      ["a"],
+      ["a"],
+      ["a"],
+      ["a"],
+      ["a"],
+      ["a"],
+    ];
+    const forwards = chain();
+    const backwards = chain();
+    const cycleFirst = chain();
+    const ask = (on: typeof m, at: number) => fieldHolderDepartments(on, `data:t${at}`);
+    expect(expected.map((_, at) => ask(forwards, at))).toEqual(expected);
+    expect(expected.map((_, at) => ask(backwards, 9 - at)).reverse()).toEqual(expected);
+    expect(ask(cycleFirst, 7)).toEqual(["a"]);
+    expect(expected.map((_, at) => ask(cycleFirst, at))).toEqual(expected);
+  });
+  test("a long chain is resolved once per model, not once per question", () => {
+    const length = 20_000;
+    const pad = (at: number) => String(at).padStart(5, "0");
+    const long = model(
+      ...Array.from({ length }, (_, at) =>
+        transactionData(`t${pad(at)}`, at + 1 < length ? { partOf: `t${pad(at + 1)}` } : {}),
+      ),
+      process("p", {
+        department: "vertrieb",
+        steps: [{ id: "s", name: "S", writes: [`t${pad(length - 1)}`] }],
+      }),
+    );
+    for (let at = 0; at < length; at++) {
+      expect(fieldHolderDepartments(long, `data:t${pad(at)}`)).toEqual(["vertrieb"]);
+    }
+  });
 });
 
 describe("keyUserFieldOperation", () => {

@@ -75,15 +75,36 @@ function inCatalog(element: ModelElement): boolean {
   return root === "catalog" && rest.length > 0 && element.provenance.department === undefined;
 }
 
-function elementsOf(model: CompanyModel): ModelElement[] {
-  return Object.values(model.elements) as ModelElement[];
+/** What the field-holder questions read from a model, built once per model (never changed). */
+interface HolderIndex {
+  /** The master-data objects with explicit groups (then they have no implicit group, spec §8). */
+  readonly grouped: ReadonlySet<string>;
+  /** The org keys of the departments whose own process steps write each record, by record. */
+  readonly writers: ReadonlyMap<string, readonly string[]>;
+  /** `writingDepartments` per transaction data, filled as the chains are resolved. */
+  readonly resolved: Map<string, readonly string[]>;
 }
 
-/** Whether a master-data object has explicit groups (then it has no implicit group, spec §8). */
-function hasGroups(model: CompanyModel, object: string): boolean {
-  return elementsOf(model).some(
-    (element) => element.kind === "attributeGroup" && element.parent === object,
-  );
+const INDEXES = new WeakMap<CompanyModel, HolderIndex>();
+
+function holderIndex(model: CompanyModel): HolderIndex {
+  const known = INDEXES.get(model);
+  if (known !== undefined) return known;
+  const grouped = new Set<string>();
+  const writers = new Map<string, string[]>();
+  for (const element of Object.values(model.elements) as ModelElement[]) {
+    if (element.kind === "attributeGroup") grouped.add(element.parent);
+    else if (element.kind === "process") {
+      for (const written of new Set(element.steps.flatMap((step) => step.writes))) {
+        const list = writers.get(written);
+        if (list === undefined) writers.set(written, [element.department]);
+        else list.push(element.department);
+      }
+    }
+  }
+  const index: HolderIndex = { grouped, writers, resolved: new Map() };
+  INDEXES.set(model, index);
+  return index;
 }
 
 function compareStrings(a: string, b: string): number {
@@ -105,23 +126,50 @@ function departmentIds(keys: readonly string[]): string[] {
 /**
  * The department ids whose own process steps write transaction data `data` or, through its
  * `partOf` chain, one of its headers (a step writing a header writes its lines, ADR-0040 §7),
- * sorted. Reading, carrying or the `origin` do not count (ADR-0041).
+ * sorted. Reading, carrying or the `origin` do not count (ADR-0041). Each record is resolved once
+ * per model, its header's answer reused: one walk per chain, also for a long one; the records of
+ * a `partOf` cycle (C4V-MD-007) share the cycle's writers.
  */
 function writingDepartments(model: CompanyModel, data: string): string[] {
-  const records = new Set<string>();
-  for (let key: string | undefined = data; key !== undefined && !records.has(key); ) {
+  const index = holderIndex(model);
+  const own = (key: string): string[] => departmentIds(index.writers.get(key) ?? []);
+  const union = (a: readonly string[], b: readonly string[]): string[] =>
+    b.length === 0 ? [...a] : [...new Set([...a, ...b])].sort(compareStrings);
+  // The chain from `data` up to a record already resolved, its end or a record seen again.
+  const chain: string[] = [];
+  const position = new Map<string, number>();
+  let tail: readonly string[] = [];
+  let cycleStart: number | undefined;
+  for (let key: string | undefined = data; key !== undefined; ) {
+    const done = index.resolved.get(key);
+    if (done !== undefined) {
+      tail = done;
+      break;
+    }
+    const seen = position.get(key);
+    if (seen !== undefined) {
+      cycleStart = seen;
+      break;
+    }
     const element = elementOf(model, key);
     if (element?.kind !== "transactionData") break;
-    records.add(key);
+    position.set(key, chain.length);
+    chain.push(key);
     key = element.partOf;
   }
-  const writers: string[] = [];
-  for (const element of elementsOf(model)) {
-    if (element.kind !== "process") continue;
-    if (element.steps.some((step) => step.writes.some((written) => records.has(written))))
-      writers.push(element.department);
+  let end = chain.length;
+  if (cycleStart !== undefined) {
+    let shared: string[] = [];
+    for (const key of chain.slice(cycleStart)) shared = union(shared, own(key));
+    for (const key of chain.slice(cycleStart)) index.resolved.set(key, shared);
+    tail = shared;
+    end = cycleStart;
   }
-  return departmentIds(writers);
+  for (let at = end - 1; at >= 0; at--) {
+    tail = union(own(chain[at] as string), tail);
+    index.resolved.set(chain[at] as string, tail);
+  }
+  return [...(index.resolved.get(data) ?? [])];
 }
 
 /**
@@ -138,7 +186,9 @@ export function fieldHolderDepartments(model: CompanyModel, holder: string): str
     case "attributeGroup":
       return departmentIds(element.maintainedBy);
     case "masterData":
-      return hasGroups(model, element.key) ? [] : departmentIds(element.maintainedBy);
+      return holderIndex(model).grouped.has(element.key)
+        ? []
+        : departmentIds(element.maintainedBy);
     case "transactionData":
       return writingDepartments(model, element.key);
     default:
