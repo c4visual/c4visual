@@ -485,6 +485,20 @@ confirmedTest(
   },
 );
 confirmedTest(
+  "an author name ending in a character git strips is frozen as git stores it and verifies",
+  async (request) => {
+    await s.server.db
+      .update(users)
+      .set({ displayName: 'Bob "The Builder"' })
+      .where(eq(users.id, s.actor.userId));
+    const result = await s.review.submit({ actor: s.actor, id: s.id, request });
+    expect(result.state).toBe("submitted");
+    const [attempt] = await s.server.db.select().from(interviewSubmissionAttempts);
+    expect(attempt?.state).toBe("completed");
+    expect(attempt?.intent?.author.name).toBe('C4visual AI on behalf of Bob "The Builder');
+  },
+);
+confirmedTest(
   "a post-claim Git failure preserves the exact private attempt/row/base branch for recovery",
   async (request) => {
     const failed = vi
