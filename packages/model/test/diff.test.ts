@@ -1281,7 +1281,8 @@ describe("value scales", () => {
     expect(change[0]?.fields).toEqual([
       { type: "value", path: ["properties"], before: undefined, after: properties("b") },
     ]);
-    expect(Object.keys((change[0]?.fields[0] as { after: object }).after)).toEqual(["__proto__"]);
+    const after = (change[0]?.fields[0] as { after?: object } | undefined)?.after ?? {};
+    expect(Object.keys(after)).toEqual(["__proto__"]);
   });
 
   test("equal scales are no change, also when the declaration moved; no entry then", () => {
