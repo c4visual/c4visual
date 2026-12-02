@@ -191,3 +191,107 @@ describe("originChain: a DWH column two loads from its source", () => {
     expect(places[0]?.withoutInterface).toBe(true);
   });
 });
+
+// Two ways from the fact table to the invoice table: only the way the column lineage takes (the
+// fewest loads) is counted, never an alternative way through a staging lake.
+const INTERFACE = `interface erp_bi erp -> bi "Rechnungen" {
+  trigger schedule "nächtlich"
+  carries rechnung
+}
+`;
+
+function twoWays(schemas: string): ReadonlyMap<string, string> {
+  return new Map([
+    ...STAGED,
+    [
+      "catalog/systems.c4v",
+      `${STAGED.get("catalog/systems.c4v") as string}system lake "Datensee" {
+  container store "Ablage" { technology "Microsoft SQL Server" }
+}
+`,
+    ],
+    ["catalog/schemas.c4v", schemas],
+    ["catalog/interfaces.c4v", INTERFACE],
+  ]);
+}
+
+const ERP_SCHEMA = `schema erp_dbo "dbo" {
+  system erp.db
+  table rechnung "RECHNUNG" {
+    holds rechnung
+    column nr "RECHNUNG_NR" { key  maps rechnung.nummer }
+    column betrag "BETRAG" { maps rechnung.betrag }
+  }
+}
+`;
+
+describe("originChain: a DWH column with two ways to its source", () => {
+  test("a direct load carried by an interface is the way; the uncovered lake way is not counted", async () => {
+    const places = await stagedPlace(
+      twoWays(`${ERP_SCHEMA}schema lake_raw "raw" {
+  system lake.store
+  table rechnung "RAW_RECHNUNG" {
+    holds rechnung
+    loadsFrom erp_dbo.rechnung
+    column nr "RECHNUNG_NR" { key  maps rechnung.nummer }
+  }
+}
+schema bi_mart "mart" {
+  system bi.dwh
+  table fakt "FACT_INVOICE" {
+    holds rechnung
+    loadsFrom erp_dbo.rechnung, lake_raw.rechnung
+    column nr "RECHNUNG_NR" { key  maps rechnung.nummer }
+    column betrag "BETRAG" { maps rechnung.betrag }
+  }
+}
+`),
+    );
+    expect(places[0]?.from.map((place) => place.column)).toEqual([
+      "schema:erp_dbo.rechnung.betrag",
+    ]);
+    expect(places[0]?.interfaces.map((entry) => entry.interface)).toEqual(["interface:erp_bi"]);
+    expect(places[0]?.withoutInterface).toBe(false);
+  });
+
+  test("of two staged ways only the shorter one, which the lineage takes, is counted", async () => {
+    const places = await stagedPlace(
+      twoWays(`${ERP_SCHEMA}schema bi_stage "stage" {
+  system bi.dwh
+  table rechnung "STG_RECHNUNG" {
+    holds rechnung
+    loadsFrom erp_dbo.rechnung
+    column nr "RECHNUNG_NR" { key  maps rechnung.nummer }
+  }
+}
+schema lake_raw "raw" {
+  system lake.store
+  table rechnung "RAW_RECHNUNG" {
+    holds rechnung
+    loadsFrom erp_dbo.rechnung
+    column nr "RECHNUNG_NR" { key  maps rechnung.nummer }
+  }
+  table bereinigt "CLEAN_RECHNUNG" {
+    holds rechnung
+    loadsFrom lake_raw.rechnung
+    column nr "RECHNUNG_NR" { key  maps rechnung.nummer }
+  }
+}
+schema bi_mart "mart" {
+  system bi.dwh
+  table fakt "FACT_INVOICE" {
+    holds rechnung
+    loadsFrom bi_stage.rechnung, lake_raw.bereinigt
+    column nr "RECHNUNG_NR" { key  maps rechnung.nummer }
+    column betrag "BETRAG" { maps rechnung.betrag }
+  }
+}
+`),
+    );
+    expect(places[0]?.from.map((place) => place.column)).toEqual([
+      "schema:erp_dbo.rechnung.betrag",
+    ]);
+    expect(places[0]?.interfaces.map((entry) => entry.interface)).toEqual(["interface:erp_bi"]);
+    expect(places[0]?.withoutInterface).toBe(false);
+  });
+});

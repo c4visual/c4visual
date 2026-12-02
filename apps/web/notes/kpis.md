@@ -62,8 +62,10 @@ What the words leave open is in
   source columns of `MeasurePhysicalOrigin`, or its source tables for a record count) and `dwh`
   (`DwhPlace`: each DWH column with `ColumnLineage.origins` as `from`, the interfaces of the
   `tableLoads` on its way back through `ColumnLineage.sources` (a source column in a table
-  several loads away, past a staging table that stores no column of the field, counts every
-  direct load between, `loadsBetween` over `TableLineage`), `withoutInterface` from a load's
+  several loads away, past a staging table that stores no column of the field, counts the direct
+  loads of the one shortest way between, the way the lineage takes: `loadsBetween`, breadth-first
+  over `TableLineage.loadsFrom`; a direct load is the way itself, an alternative or longer way
+  never counts), `withoutInterface` from a load's
   `uncovered`, the table's then the column's caveats) after `steps`. A place carries the schema's
   container when it is not the system itself. `origin-chain.tsx` renders them as
   `[data-hop=stored|dwh]` (`li[data-place]`, `ul[data-place]` with `li[data-loaded]`) in Expert
@@ -75,7 +77,8 @@ What the words leave open is in
   `explore.catalog.overview.reporting.sourced|sourcedMeta`. Tests: `test/data-sources-demo.test.tsx`
   (Nettoumsatz on the demo in Expert, Management and Key-User mode and English; the tile's 4 von
   19), `test/data-model.test.tsx` (the golden example's chain and tiles) and
-  `test/kpi-origin-physical.test.tsx` (a record count; a DWH column past a staging table).
+  `test/kpi-origin-physical.test.tsx` (a record count; a DWH column past a staging table; two
+  ways to the source, of which only the lineage's counts).
 
 Elsewhere: `components/shell/navigation.ts` (`VIEWS` entry `kpis`, `KPI_TABS`, `KPIS_ENTRY_ID`),
 `command-palette.tsx` (a view's tabs after its entry), `element/element-page.tsx` (a measure or
