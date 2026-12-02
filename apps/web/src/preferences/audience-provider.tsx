@@ -5,6 +5,7 @@ import { useSession } from "../lib/api";
 import {
   ANONYMOUS_USER,
   loadAudience,
+  readUserPreferencesForWrite,
   resolveAudience,
   saveAudience,
   saveUserPreferences,
@@ -53,11 +54,11 @@ export function AudienceProvider({ children }: { readonly children: ReactNode })
   // keeps the choice in this page and this browser.
   const { mutate } = useMutation({
     // The route replaces the whole set, so a write starts from the user's preferences as the
-    // server stores them: it waits for a read still under way, and reads again after a failed one
-    // or when the last read is older than the query's `staleTime`. Without a read nothing is
-    // written, since `{ audience }` alone would clear a stored language and theme.
+    // server stores them now (`readUserPreferencesForWrite`): it shares a read still under way and
+    // otherwise reads again, also after a recent read (another tab may have changed them). Without
+    // a read nothing is written, since `{ audience }` alone would clear a stored language and theme.
     mutationFn: async ({ user, audience }: AudienceWrite) => {
-      const stored = await queryClient.query(userPreferencesQuery(user));
+      const stored = await readUserPreferencesForWrite(queryClient, user);
       return saveUserPreferences({ ...stored, audience });
     },
     scope: { id: "user-preferences" },

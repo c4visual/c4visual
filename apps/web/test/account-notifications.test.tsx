@@ -88,6 +88,27 @@ describe("Konto · Benachrichtigungen", () => {
     expect(box("Aktivität zu meinen Vorschlägen").checked).toBe(true);
   });
 
+  test("a switch turned after another tab changed the preferences keeps that change", async () => {
+    const { user, storedPreferences } = await openPage({
+      preferences: { audience: "expert", mailReview: true },
+    });
+    // Another tab turns the review mails off; this page's read is younger than its staleTime.
+    await fetch("/api/v1/me/preferences", {
+      method: "PUT",
+      body: JSON.stringify({ audience: "expert", mailReview: false }),
+    });
+
+    await user.click(box("Aktivität zu meinen Vorschlägen"));
+
+    await waitFor(() =>
+      expect(storedPreferences()).toEqual({
+        audience: "expert",
+        mailReview: false,
+        mailActivity: false,
+      }),
+    );
+  });
+
   test("a stored opt-out shows as off", async () => {
     await openPage({ preferences: { mailReview: false } });
     expect(box("Prüfanfragen").checked).toBe(false);

@@ -7,9 +7,10 @@
   (`userPreferencesQuery`, `GET /api/v1/me/preferences`, TanStack Query key `["preferences",
   userId]`) and `AudienceProvider` writes a choice there (`PUT`, the whole set: the other fields
   as last read go along; one write at a time, mutation scope `user-preferences`) and into this
-  browser's localStorage keyed by user id. The write starts from a read (`queryClient.query` in
-  the mutation: it waits for a read under way and reads again after a failed or stale one) and
-  sends nothing without one, since `{ audience }` alone would clear a stored language and theme;
+  browser's localStorage keyed by user id. The write starts from a fresh read
+  (`readUserPreferencesForWrite`, `staleTime: 0`: it shares a read under way and otherwise reads
+  again, however young the cached read, since another tab or device may have changed a field;
+  the mode, the colour profile and the mail switches all use it) and sends nothing without one, since `{ audience }` alone would clear a stored language and theme;
  a later write of language or theme does the same. The mode shown is the choice made in
   this page, else the server's (`resolveAudience`), else this browser's (the server unreachable,
   or a choice from), else the role's default; a failed write keeps the choice in the
