@@ -184,8 +184,10 @@ export function MasterDataPage(props: {
       id === null || object === undefined ? undefined : { ref: currentRef, object: object.key, id },
     );
   // A ghost of the change overlay is only in the base: it opens no panel and leads nowhere.
-  const selectItem = (id: string | null) =>
+  const selectItem = (id: string | null) => {
+    if (view.isPlaceholderData) return;
     setSelection(id !== null && graph !== undefined && isGhost(graph, id) ? null : id);
+  };
   const selectedKey =
     graph !== undefined && selection !== null ? itemElement(graph, selection) : undefined;
 
@@ -347,7 +349,7 @@ export function MasterDataPage(props: {
                 selection={selection}
                 onSelect={selectItem}
                 onOpen={(id) => {
-                  if (isGhost(graph, id)) return;
+                  if (view.isPlaceholderData || isGhost(graph, id)) return;
                   const target = itemElement(graph, id);
                   if (target !== undefined) void openView({ view: "element", key: target });
                 }}
