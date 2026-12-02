@@ -69,9 +69,10 @@ Markdown or JSON), `export dbt --system <id>` (the dbt file of a DWH system), `i
   `dist/c4visual-cli.cdx.json` (`scripts/sbom.mjs`) from the bundle's modules;
   `test/bundle.test.ts` checks both against the actual modules. `turbo.json` names those root
   scripts and the manifest in `build`'s and `test`'s inputs; `tsconfig.json` sets `allowJs`.
-- **Version:** `src/version.ts` reads the root `package.json`; no test may expect a literal
-  `0.0.0`. `scripts/version.test.mjs` checks every manifest against root. The first bump/tag is
-  the owner's decision.
+- **Version:** `src/version.ts` reads the root `package.json` (0.1.1, the first release, tag
+  `v0.1.1`); no test may expect a literal version. `scripts/version.test.mjs` checks every
+  manifest against root. Each release's bump and tag are the owner's
+  ([docs/process/release.md](../../docs/process/release.md)).
 - **Public API** is `src/index.ts`, pinned by `test/index.test.ts`: change them together
   ([Public API](notes/public-api.md)).
 - **Pinned together:** `scripts/docs.test.mjs` requires
