@@ -1124,6 +1124,59 @@ test("draft_operations applies one answer's operations together and names a refu
   ).toBe("invalid_input");
 });
 
+test("a later operation may refer to what an earlier one creates without an id: the tool's own example", async () => {
+  const { tool, accepted, files } = await setup();
+  const batch = tool("draft_operations");
+  // The description's example, in this fixture's department.
+  expect(
+    data(
+      await batch.run({
+        operations: [
+          { op: "addRole", department: "org:d", name: "Sales" },
+          {
+            op: "linkStep",
+            process: "process:order",
+            step: "check",
+            name: "Check",
+            performer: "role:d.sales",
+          },
+        ],
+      }),
+    ),
+  ).toEqual({ accepted: true, operations: 2 });
+  expect(accepted.map((operation) => operation.op)).toEqual(["addRole", "linkStep"]);
+  expect(files().get(OWN)).toContain("role sales");
+  // A name whose id is taken (the catalog's `erp`) gets the planner's next free id.
+  expect(
+    data(
+      await batch.run({
+        operations: [
+          { op: "addLocalSystem", department: "org:d", name: "ERP" },
+          { ...LOCAL_INTERFACE, source: "element:d.erp_2" },
+        ],
+      }),
+    ),
+  ).toEqual({ accepted: true, operations: 2 });
+  expect(files().get(OWN)).toContain("local system erp_2");
+});
+
+test("an id derived from a name never names an existing element of another department", async () => {
+  const { tool, applyBatch } = await setup();
+  // `Hidden` derives `hidden`, another department's process: the planner takes `hidden_2`, so
+  // the later operation targets the foreign process and is refused before the host.
+  expect(
+    error(
+      await tool("draft_operations").run({
+        operations: [
+          { op: "addProcess", department: "org:d", name: "Hidden" },
+          { op: "setDescription", element: "process:hidden", description: "x" },
+        ],
+      }),
+    ),
+  ).toMatchObject({ code: "forbidden", issues: [{ field: "operations.1" }] });
+  expect(applyBatch).not.toHaveBeenCalled();
+});
+
 test("open points are noted and resolved by the host, processes renamed by an operation", async () => {
   const { tool, noteOpenPoint, resolveOpenPoint, accepted } = await setup();
   expect(data(await tool("note_open_point").run({ statement: "Who approves?" }))).toEqual({
@@ -1250,6 +1303,63 @@ test("a near miss is refused once per value and passes when sent again; every fi
   expect(error(await batch.run({ operations: [both] }))).toMatchObject({
     issues: [{ field: "operations.0.protocol" }, { field: "operations.0.format" }],
   });
+});
+
+test("a near miss repeated in several operations of one call is named in each, and none passes unnamed", async () => {
+  const { tool, accepted } = await setup();
+  const batch = tool("draft_operations");
+  const fax = (id: string, protocol: string) => ({ ...LOCAL_INTERFACE, id, protocol });
+  expect(
+    error(
+      await batch.run({
+        operations: [fax("bestellung_fax", "manuell"), fax("lieferschein_fax", "manuell")],
+      }),
+    ),
+  ).toMatchObject({
+    code: "invalid_input",
+    issues: [{ field: "operations.0.protocol" }, { field: "operations.1.protocol" }],
+  });
+  expect(accepted).toEqual([]);
+  // Both copies were named, so the corrected retry fixes both.
+  expect(
+    data(
+      await batch.run({
+        operations: [fax("bestellung_fax", "manual"), fax("lieferschein_fax", "manual")],
+      }),
+    ),
+  ).toEqual({ accepted: true, operations: 2 });
+  expect(accepted).toHaveLength(2);
+});
+
+test("near misses past the issue limit are named on the next call, not passed", async () => {
+  const { tool, accepted } = await setup();
+  const batch = tool("draft_operations");
+  // Nine operations with two distinct case variants each: 18 near misses, 16 answered at once.
+  const protocols = [
+    "Manual",
+    "MANUAL",
+    "mAnual",
+    "maNual",
+    "manUal",
+    "manuAl",
+    "manuaL",
+    "MAnual",
+  ];
+  const formats = ["Json", "JSON", "jSon", "jsOn", "jsoN", "JSon", "jSON", "JsOn", "jsON"];
+  const operations = formats.map((format, at) => ({
+    ...LOCAL_INTERFACE,
+    id: `fax_${at}`,
+    protocol: protocols[at] ?? "mANUAL",
+    format,
+  }));
+  const first = error(await batch.run({ operations }));
+  expect(first.issues).toHaveLength(INTERVIEW_TOOL_LIMITS.issues);
+  expect(first.issues.at(-1)?.field).toBe("operations.7.format");
+  expect(error(await batch.run({ operations })).issues.map((issue) => issue.field)).toEqual([
+    "operations.8.protocol",
+    "operations.8.format",
+  ]);
+  expect(accepted).toEqual([]);
 });
 
 test("a missing closed-set value is reported as required, not as the string undefined", async () => {

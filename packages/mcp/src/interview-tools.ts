@@ -40,6 +40,7 @@ import {
   type ProcessKey,
   type ProcessOpenPoint,
   type Role,
+  suggestId,
 } from "@c4visual/model";
 import { z } from "zod";
 import type { McpCompiled, McpContext } from "./context";
@@ -410,18 +411,25 @@ const OPEN_VALUE_SETS: Readonly<Record<string, Readonly<Record<string, readonly 
 };
 /** The shortest open-set value checked: shorter ones are the domain's own words (`ftp`, `cpq`). */
 const MIN_CHECKED_OPEN_VALUE = 4;
+/** A refused open-set value and its memo (`<op>.<field>=<value>`). */
+interface OpenValueIssue {
+  readonly issue: z.infer<typeof Issue>;
+  readonly memo: string;
+}
 /**
  * The refusal of an open-set value that is no known value but close to one, such as
  * `protocol manuell` for `manual`, which would lose its Medienbruch. Close is the compiler's rule for C4V-VAL-002 (`closestAllowedValue`), here also a value
  * that differs from a known one only in case (`Manual`); a value close to none (`hausintern`) or
- * shorter than four characters passes, the set stays open.
+ * shorter than four characters passes, the set stays open. `refused` is read only: every
+ * operation of a call is checked against the values refused before the call, and the caller
+ * records the memos of the issues it returns (`refusedOnce`).
  */
 function openValueIssues(
   operation: InterviewOperation,
   prefix: string,
-  refused: Set<string>,
-): z.infer<typeof Issue>[] {
-  const found: z.infer<typeof Issue>[] = [];
+  refused: ReadonlySet<string>,
+): OpenValueIssue[] {
+  const found: OpenValueIssue[] = [];
   const sets = OPEN_VALUE_SETS[operation.op];
   if (sets === undefined) return found;
   for (const [name, known] of Object.entries(sets)) {
@@ -433,21 +441,33 @@ function openValueIssues(
     // Refused once: the same value sent again unchanged is the company's own word (spec §2).
     const memo = `${operation.op}.${name}=${value}`;
     if (refused.has(memo)) continue;
-    refused.add(memo);
     const field = `${prefix}.${name}`;
     found.push({
-      field,
-      reason: renderMcpMessage(
-        {
-          key: "interview.valueNotKnown",
-          params: { field, value: receivedText(value), suggestion, values: known },
-        },
-        "en",
-      ).slice(0, 500),
-      allowedValues: [...known],
+      memo,
+      issue: {
+        field,
+        reason: renderMcpMessage(
+          {
+            key: "interview.valueNotKnown",
+            params: { field, value: receivedText(value), suggestion, values: known },
+          },
+          "en",
+        ).slice(0, 500),
+        allowedValues: [...known],
+      },
     });
   }
   return found;
+}
+/**
+ * The issues a call answers, at most `INTERVIEW_TOOL_LIMITS.issues`, with their memos recorded in
+ * `refused`: only a value the call named counts as refused once, so a copy of it in another
+ * operation of the call, or a near miss past the limit, is named again on the next call.
+ */
+function refusedOnce(found: readonly OpenValueIssue[], refused: Set<string>) {
+  const answered = found.slice(0, INTERVIEW_TOOL_LIMITS.issues);
+  for (const { memo } of answered) refused.add(memo);
+  return answered.map(({ issue }) => issue);
 }
 function schemaIssues(
   error: z.ZodError,
@@ -599,28 +619,97 @@ function plannerResult(
   };
 }
 
-/** The key an operation declares with its explicit id, for the later operations of its batch. */
-function declaredKey(operation: InterviewOperation, department: OrgKey): ElementKey | undefined {
-  const id = "id" in operation ? operation.id : undefined;
-  if (typeof id !== "string") return undefined;
+/**
+ * What an operation that declares an element creates: the key for an id, the keys whose existence
+ * takes that id (the planner's taken ids, read as keys) and the `suggestId` prefix.
+ */
+function declaration(
+  operation: InterviewOperation,
+  department: OrgKey,
+):
+  | {
+      readonly keyOf: (id: string) => ElementKey;
+      readonly takenBy: (id: string) => readonly string[];
+      readonly prefix: string;
+    }
+  | undefined {
   const scope = department.slice(4);
   switch (operation.op) {
     case "addRole":
-      return `role:${scope}.${id}`;
+      // The department's roles and locals (`takenRoleIds`) and what its `role`s resolve.
+      return {
+        keyOf: (id) => `role:${scope}.${id}`,
+        takenBy: (id) => [
+          `role:${scope}.${id}`,
+          `element:${scope}.${id}`,
+          `interface:${scope}.${id}`,
+          `element:${id}`,
+        ],
+        prefix: "role",
+      };
     case "addProcess":
-      return `process:${id}`;
+      return {
+        keyOf: (id) => `process:${id}`,
+        takenBy: (id) => [`process:${id}`],
+        prefix: "process",
+      };
     case "addLocalSystem":
-      return `element:${scope}.${id}`;
+      // What a performer reference in the department resolves (`localIdTaken`).
+      return {
+        keyOf: (id) => `element:${scope}.${id}`,
+        takenBy: (id) => [
+          `element:${scope}.${id}`,
+          `role:${scope}.${id}`,
+          `interface:${scope}.${id}`,
+          `element:${id}`,
+          `org:${id}`,
+        ],
+        prefix: "system",
+      };
     case "addLocalInterface":
-      return `interface:${scope}.${id}`;
+      return {
+        keyOf: (id) => `interface:${scope}.${id}`,
+        takenBy: (id) => [`interface:${scope}.${id}`, `interface:${id}`],
+        prefix: "interface",
+      };
     // Measure and report ids are global (spec §4).
     case "addMeasure":
-      return `measure:${id}`;
+      return {
+        keyOf: (id) => `measure:${id}`,
+        takenBy: (id) => [`measure:${id}`],
+        prefix: "measure",
+      };
     case "addReport":
-      return `report:${id}`;
+      return { keyOf: (id) => `report:${id}`, takenBy: (id) => [`report:${id}`], prefix: "report" };
     default:
       return undefined;
   }
+}
+/**
+ * The key an operation declares, for the later operations of its batch: with its explicit id that
+ * id's key; without one the key the planner derives, `suggestId(name)` over the ids that `exists`
+ * (the whole draft's keys and the batch's earlier declarations) takes. A derived key that already
+ * exists is never returned: the planner picks a free id, so it names nothing new (an approximation
+ * of the planner's taken ids only makes a later reference fail, never reach another element).
+ */
+function declaredKey(
+  operation: InterviewOperation,
+  department: OrgKey,
+  exists: (key: string) => boolean,
+): ElementKey | undefined {
+  const declared = declaration(operation, department);
+  if (declared === undefined) return undefined;
+  const id = "id" in operation ? operation.id : undefined;
+  if (typeof id === "string") return declared.keyOf(id);
+  const name = "name" in operation ? operation.name : undefined;
+  if (typeof name !== "string") return undefined;
+  const derived = suggestId(
+    name,
+    (candidate) => declared.takenBy(candidate).some(exists),
+    declared.prefix,
+  );
+  const key = declared.keyOf(derived);
+  return exists(key) ? undefined : key;
 }
 export function createInterviewDraftTools(host: InterviewDraftHost): readonly InterviewDraftTool[] {
   if (
@@ -670,6 +759,9 @@ export function createInterviewDraftTools(host: InterviewDraftHost): readonly In
           element.provenance.file.startsWith("catalog/") &&
           element.provenance.file.endsWith(".c4v") &&
           element.provenance.department === undefined &&
+          // No physical layer (ADR-0042): no `schema:` key or physical name leaves through the
+          // interview, as in the host's catalog summary (ADR-0022 update 2026-11-29).
+          !element.key.startsWith("schema:") &&
           // A catalog field only of the data the department maintains or writes (ADR-0041).
           (element.kind !== "field" ||
             fieldHolderDepartments(full, element.group ?? element.parent).includes(departmentId))),
@@ -788,6 +880,8 @@ export function createInterviewDraftTools(host: InterviewDraftHost): readonly In
       compiled,
       own,
       keys: new Set(elements.map((e) => e.key)),
+      /** Every key of the whole draft: only for the ids a planner would take, never answered. */
+      draftKeys: new Set<string>(Object.keys(full.elements)),
       foreignRoles: new Set<string>(roles.map((role) => role.key)),
       foreignMeasures: new Set<string>(measures.map((measure) => measure.key)),
       foreignDepartments: new Set<string>(departments.map((other) => other.key)),
@@ -979,7 +1073,10 @@ export function createInterviewDraftTools(host: InterviewDraftHost): readonly In
             "operation",
             "Mutation targets and references must belong to this department or the catalog summary; a performer or report recipient may also be another department's existing role, a report recipient another department and a report's measures another department's KPI; fields only of data this department maintains or writes; catalog promotion/mapping belongs to Expert review",
           );
-        const value = openValueIssues(operation, "operation", refusedValues);
+        const value = refusedOnce(
+          openValueIssues(operation, "operation", refusedValues),
+          refusedValues,
+        );
         if (value.length) return { ok: false, error: { code: "invalid_input", issues: value } };
         return plannerResult(await host.applyOperation(operation), operation, ownPath);
       },
@@ -1079,10 +1176,12 @@ export function createInterviewDraftTools(host: InterviewDraftHost): readonly In
         // A later operation may change what an earlier one of the same call declares.
         const own = new Set(current.own);
         const keys = new Set(current.keys);
+        const exists = (key: string) =>
+          current.draftKeys.has(key) || (keys as ReadonlySet<string>).has(key);
         const index = operations.findIndex((operation) => {
           const allowed = operationAllowed(operation, { ...current, own, keys });
-          const created = declaredKey(operation, department);
-          if (allowed && created !== undefined) {
+          const created = allowed ? declaredKey(operation, department, exists) : undefined;
+          if (created !== undefined) {
             own.add(created);
             keys.add(created);
           }
@@ -1094,9 +1193,12 @@ export function createInterviewDraftTools(host: InterviewDraftHost): readonly In
             `operations.${index}`,
             "Mutation targets and references must belong to this department or the catalog summary; a performer or report recipient may also be another department's existing role, a report recipient another department and a report's measures another department's KPI; fields only of data this department maintains or writes; catalog promotion/mapping belongs to Expert review",
           );
-        const values = operations
-          .flatMap((operation, at) => openValueIssues(operation, `operations.${at}`, refusedValues))
-          .slice(0, INTERVIEW_TOOL_LIMITS.issues);
+        const values = refusedOnce(
+          operations.flatMap((operation, at) =>
+            openValueIssues(operation, `operations.${at}`, refusedValues),
+          ),
+          refusedValues,
+        );
         if (values.length) return { ok: false, error: { code: "invalid_input", issues: values } };
         const result = await host.applyOperations(operations);
         return result.ok

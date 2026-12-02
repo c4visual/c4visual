@@ -67,8 +67,12 @@ here.
 - **One answer, one call (ADR-0017 update):** `draft_operations {operations}` takes
   1 to `INTERVIEW_BATCH_OPERATIONS` (25) department operations for the host's
   `applyOperations`, which accepts them together or not at all. `operationAllowed` checks each in
-  order, a later one may target what an earlier one declares with its `id`, and a refusal names
-  `operations.<n>` (the host outcome's `index`, read only for this tool). A host may refuse with
+  order, a later one may target what an earlier one declares, and a refusal names
+  `operations.<n>` (the host outcome's `index`, read only for this tool). The declared key is the
+  `id`'s, or without one the planner's `suggestId(name)` over the ids the whole draft's keys and
+  the call's earlier declarations take (`declaredKey`); a derived key that already exists is never
+  declared, so an approximation only refuses a later reference, it never opens another element
+  (the description's example, an `addRole` without `id`, is tested). A host may refuse with
   its own fixed words (`{ refused: { field, reason } }`, mapped to `planner_refused`): a drawn
   diagram, a role still referred to, an unknown open point. `note_open_point {statement, reason?}`
   (default `clarification`) and `resolve_open_point {statement}` call the host's `noteOpenPoint`
@@ -106,7 +110,10 @@ here.
   caller's broad MCP context. Their interview-specific descriptions name only available tools,
   the fixed context and the actual smaller bounds; external MCP descriptions remain unchanged.
   Search exposes own department elements plus catalog **key/kind/name**
-  summaries; catalog descriptions/tags are not searched. Other departments contribute their
+  summaries; catalog descriptions/tags are not searched. The catalog's physical layer (namespace
+  `schema`: schemas, tables, columns, ADR-0042) is not in the scope, so no `schema:` key or
+  physical name is searched, answered or counted in the 2,000-element bound, as in the host's
+  catalog summary (`test/interview-physical-scope.test.ts`). Other departments contribute their
   reviewed roles only, reduced to key and name (no description, tags, count, usages or
   properties), counted in the 2,000-element bound. File listing/reading exposes only own
   department `.c4v` files. No ref selection, foreign department file text, global diagnostics,
@@ -127,7 +134,10 @@ here.
   known values), before the host is called, every refused operation of the call named
   (`operations.<n>.protocol`), every matching field of an operation at once. A near miss is
   refused once per value (`<op>.<field>=<value>`, kept for the tool set's life): sent again
-  unchanged it passes, as the company's own word (`smtp` near `sftp`, `xlsm` near `xlsx`). Free
+  unchanged it passes, as the company's own word (`smtp` near `sftp`, `xlsm` near `xlsx`). Every
+  operation of a call is checked against the values refused before the call, so one value in
+  several operations is named in each; only the issues a call answers (at most 16) are recorded,
+  so a near miss past the limit is named on the next call. Free
   text (`write_department_text`) is not checked: it stays the Expert's review item. A value close to none (`hausintern`, `excel`) or shorter than four
   characters (`ftp`, `cpq`) passes. The live eval of 2026-11-29 drafted `protocol
   manuell`, which lost the Medienbruch (C4V-IF-002) and showed up only in the quality-gate scorer. These

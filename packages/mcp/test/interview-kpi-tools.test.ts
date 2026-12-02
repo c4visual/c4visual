@@ -163,6 +163,23 @@ test("one answer drafts an own KPI, a report listing another department's KPI an
   expect(files().get("departments/other/other.c4v")).toBe(BASE.get("departments/other/other.c4v"));
 });
 
+test("a report of the same answer lists a KPI drafted without an id by the id its name gives", async () => {
+  const { tool, files } = await setup();
+  const result = await tool("draft_operations").run({
+    operations: [
+      { op: "addMeasure", department: "org:d", name: "Liefertreue" },
+      {
+        op: "addReport",
+        department: "org:d",
+        name: "Wochenbericht",
+        measures: ["measure:liefertreue"],
+      },
+    ],
+  });
+  expect(result).toEqual({ ok: true, data: { accepted: true, operations: 2 } });
+  expect(files().get(OWN)).toContain('measure liefertreue "Liefertreue"');
+});
+
 test("another department's KPI is read as key, name and aliases only and never a target", async () => {
   const { tool, applyBatch } = await setup();
   const search = await tool("search_elements").run({ query: "umsatz" });
