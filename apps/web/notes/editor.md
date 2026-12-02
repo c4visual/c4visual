@@ -755,7 +755,11 @@ work while no Monaco surface is mounted). No new view types.
   (`ShownPreview { target, source }`) while the newest model lacks the key (an id being typed or
   renamed, a deleted declaration, a file that does not parse), so the request still derives (its
   focus is in that model; against the newest one it would fail with `focusNotFound`), and returns
-  the same target object for an equal target, so the request only changes when the view does. Header, meta line and facts come from the shown compile.
+  the same target object for an equal target, so the request only changes when the view does.
+  The last target is kept only on the ref it was shown for (`LivePreview` keeps the ref beside it),
+  and `useWorkingCopy` never returns a compile of other files, so after a ref switch whose new ref
+  lacks the key the preview is empty, not the old ref's view. Header, meta line and facts come from
+  the shown compile.
 - **Derivation** (`live-preview.tsx`): `useViewGraph` on the compile as a commit of its own
   (`workingCopyCommit(instance, version)` = `working-copy:<useId>:<version>`, never a git id, one
   per mounted preview), so every compile derives again in the view worker, and
@@ -776,10 +780,11 @@ work while no Monaco surface is mounted). No new view types.
   ("Anheften"; pressed `accent-tint`/`accent`, 600, "Angeheftet", `aria-pressed`; the region is
   then "Vorschau, angeheftet"); the 12px meta line "Systemkontext CRM · folgt dem Cursor", pinned
   "· angeheftet, der Cursor steht in <file>"; the canvas; a short list (`dl`, 104px labels):
-  "Auswahl" with the selection's DSL path, then its first six details (`elementFacts` of
-  `@c4visual/views`, the VS Code preview's list too; element
-  values as names, no links: the working copy is unsaved; a maintained `url` comes before the six
-  and is the one link, through the element panel's `ExternalUrl`). Before the first
+  "Auswahl" with the selection's DSL path, then its first six details (`elementDetails` of
+  `@c4visual/views`, memoized on the model and the key: no usage analyses; the VS Code preview's
+  list too; element values as names, no links: the working copy is unsaved; a maintained `url`
+  (the element's own) comes before the six and is the one link, through the element panel's
+  `ExternalUrl`). Before the first
   declaration: "Setzen Sie den Cursor in eine Deklaration …".
 - **Pin:** "Anheften" keeps the shown declaration's key wherever the cursor goes; the view still
   follows every compile. Pressed again, the preview follows the cursor's last declaration.
@@ -973,7 +978,10 @@ ADR-0010's monaco-languageclient).
   - **Hook** (`use-working-copy.ts`): `useWorkingCopy({ files, audience, factory? })` →
     `{ compiled, version, pending, error, update, apply, files }` (`applied` is a compile,
     `refused` keeps the last one; `pending` does not wait for an apply); a new `files` set loads
-    again, the UI language (`useLocale`) and the audience re-render. One worker per mounted hook.
+    again, and until it is loaded (also while `files` is `undefined`) `compiled` and `error` are
+    `undefined`: the state remembers the files they belong to, so no render after a ref switch
+    sees the old ref's compile (preview, diagnostics panel, status line). The UI language
+    (`useLocale`) and the audience re-render. One worker per mounted hook.
     Every answer raises `version`, since the client sends the reload of a replaced worker itself.
   - **Language server** (`worker/language-server.ts`):
     `startWorkingCopyLanguageServer(connection, post, { debounceMs? })` →

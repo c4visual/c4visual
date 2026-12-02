@@ -38,7 +38,10 @@ export interface WorkingCopyError {
 }
 
 export interface WorkingCopy {
-  /** `undefined` until the first compile of the loaded files. */
+  /**
+   * `undefined` until the first compile of the loaded files, and for another set of `files` until
+   * that set is loaded: a compile never outlives the files it belongs to (a ref switch).
+   */
   readonly compiled: WorkingCopyCompiled | undefined;
   /** The newest version sent (load or change). */
   readonly version: number;
@@ -77,6 +80,8 @@ export interface UseWorkingCopyOptions {
 }
 
 interface State {
+  /** The files the worker loaded last: `compiled` and `error` belong to them. */
+  readonly files: FileSet | undefined;
   readonly version: number;
   readonly compiled: WorkingCopyCompiled | undefined;
   readonly error: WorkingCopyError | undefined;
@@ -86,6 +91,7 @@ export function useWorkingCopy({ files, audience, factory }: UseWorkingCopyOptio
   const { locale } = useLocale();
   const [client] = useState<WorkingCopyClient>(() => createWorkingCopyClient(factory));
   const [state, setState] = useState<State>({
+    files: undefined,
     version: 0,
     compiled: undefined,
     error: undefined,
@@ -121,7 +127,7 @@ export function useWorkingCopy({ files, audience, factory }: UseWorkingCopyOptio
           current.error !== undefined && current.error.version > version
             ? current.error
             : undefined;
-        return { version: newest, compiled: { version, result, diagnostics }, error };
+        return { ...current, version: newest, compiled: { version, result, diagnostics }, error };
       });
     });
     return () => {
@@ -133,7 +139,7 @@ export function useWorkingCopy({ files, audience, factory }: UseWorkingCopyOptio
   useEffect(() => {
     if (files === undefined) return;
     const version = client.load(files, renderAtLoad.current);
-    setState({ version, compiled: undefined, error: undefined });
+    setState({ files, version, compiled: undefined, error: undefined });
   }, [client, files]);
 
   useEffect(() => {
@@ -159,15 +165,17 @@ export function useWorkingCopy({ files, audience, factory }: UseWorkingCopyOptio
     [client],
   );
 
+  // Until the load effect has run for new files, the state is the old files': none of it is shown.
+  const loaded = state.files === files;
+  const compiled = loaded ? state.compiled : undefined;
+  const error = loaded ? state.error : undefined;
   return {
-    compiled: state.compiled,
+    compiled,
     version: state.version,
     // A refused change is answered by its error, not by a compile.
     pending:
-      state.version > 0 &&
-      state.compiled?.version !== state.version &&
-      state.error?.version !== state.version,
-    error: state.error,
+      state.version > 0 && compiled?.version !== state.version && error?.version !== state.version,
+    error,
     update,
     apply,
     files: currentFiles,

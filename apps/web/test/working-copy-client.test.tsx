@@ -305,4 +305,38 @@ describe("useWorkingCopy", () => {
     expect(result.current.compiled?.version).toBe(1);
     unmount();
   });
+
+  test("never returns the compile of other files: none while the new ones load or are gone", async () => {
+    const i18n = createI18n("de");
+    const wrapper = ({ children }: { readonly children: ReactNode }) => (
+      <I18nextProvider i18n={i18n}>{children}</I18nextProvider>
+    );
+    const other: FileSet = new Map([...FILES, [SYSTEMS, 'system crm "CRM"\n']]);
+    // Every render's files and compile, as a page reads them while it renders.
+    const renders: { files: FileSet | undefined; erp: boolean | undefined }[] = [];
+    const { result, rerender, unmount } = renderHook(
+      ({ files }: { files: FileSet | undefined }) => {
+        const workingCopy = useWorkingCopy({ files, audience: "expert" });
+        const model = workingCopy.compiled?.result.model;
+        renders.push({
+          files,
+          erp: model === undefined ? undefined : "element:erp" in model.elements,
+        });
+        return workingCopy;
+      },
+      { wrapper, initialProps: { files: FILES as FileSet | undefined } },
+    );
+    await waitFor(() => expect(result.current.compiled).toBeDefined());
+    expect(renders.at(-1)?.erp).toBe(true);
+
+    renders.length = 0;
+    rerender({ files: undefined });
+    expect(result.current.compiled).toBeUndefined();
+    rerender({ files: other });
+    await waitFor(() => expect(result.current.compiled).toBeDefined());
+    // No render after the switch saw `erp` (the first files' compile).
+    expect(renders.some((render) => render.erp === true)).toBe(false);
+    expect(renders.at(-1)).toEqual({ files: other, erp: false });
+    unmount();
+  });
 });

@@ -276,9 +276,7 @@ describe("tabs", () => {
     act(() => tab.focus());
     key(tab, "Delete");
     await waitFor(() => expect(tabs()).toEqual([]));
-    expect(document.activeElement).toBe(
-      tree().querySelector('[role="treeitem"][tabindex="0"]'),
-    );
+    expect(document.activeElement).toBe(tree().querySelector('[role="treeitem"][tabindex="0"]'));
   });
 
   test("a path with a space: the tab panel is still labelled by its tab", async () => {
