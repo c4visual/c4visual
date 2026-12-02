@@ -31,7 +31,8 @@ existing files.
   as an origin where needed. See [Configuration](docs/reference/configuration.md).
 - Operation proposals accept an optional `requestId`. Guided edits and local-element proposals
   reuse it on retry, so a response lost in transit returns the existing proposal.
-- Request validation checks at most 500,000 values and returns up to 100 issues. BPMN process
+- Request validation accepts at most 500,000 values per validated part and returns up to 100
+  issues. BPMN process
   validation reports `C4V-PR-007` when a diagram exceeds 100 nested element levels.
 
 ### Fixed
