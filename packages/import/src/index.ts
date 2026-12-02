@@ -91,7 +91,13 @@ export {
 export { readXls } from "./xls";
 export { readXlsx } from "./xlsx";
 export { columnName, escapeCellText, writeXlsx, type XlsxSheetInput } from "./xlsx-writer";
-export { inflateZipEntry, readZipDirectory, type ZipEntry, ZipFormatError } from "./zip";
+export {
+  inflateZipEntry,
+  readZipDirectory,
+  type ZipEntry,
+  type ZipFileLimit,
+  ZipFormatError,
+} from "./zip";
 export {
   damaged,
   MAX_COLUMN,

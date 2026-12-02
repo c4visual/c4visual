@@ -61,12 +61,14 @@ browser sends the file and shows the server's preview.
   codes and statuses (`invalidImport`, `tooLarge`). The server answers one as the `ApiProblem` of
   the same code and details (`asProblem` in `apps/server/src/write/imports.ts`); the CLI prints
   the web app's text for it (`import.errors.*`).
-- `readZipDirectory(data) → ZipEntry[]` and `inflateZipEntry(data, entry)` (`zip.ts`, on
+- `readZipDirectory(data, limit?) → ZipEntry[]` and `inflateZipEntry(data, entry)` (`zip.ts`, on
   `node:zlib`): the zip reader of `ZipPackage` and of the server's uploads
   (`apps/server/src/upload/extract.ts`). The directory's records must not share or overlap their
   data, and an entry is decoded no further than its declared size (one larger or smaller is
   refused), so reading a zip costs its bytes plus the declared sizes a caller counts; both throw
-  `ZipFormatError`, which each caller answers with its own refusal.
+  `ZipFormatError`, which each caller answers with its own refusal. With `limit`
+  (`ZipFileLimit`: `maxFiles`, `tooMany`) the directory is read no further than the first file
+  past `maxFiles` (folders not counted), as uploads use it.
 - The building blocks the tests use: `columns` (`SHEET_COLUMNS`, `columnOf`, `detectKind`),
   `values` (`cellValue`, the formula guard, `directionValue`, `listItems` and its inverse `listCell`: a list item
   that holds `,` or `;` in double quotes), `csv` (`decodeCsv`, `detectDelimiter`, `parseCsv`),

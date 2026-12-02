@@ -139,11 +139,15 @@ function fromFiles(
 
 function fromZip(base64: string, limits: UploadConfig): Entries {
   const data = Buffer.from(base64, "base64");
-  // Pass 1: the central directory only (nothing is inflated). Its records must not share or
-  // overlap their data, so each byte of the zip is inflated at most once.
+  // Pass 1: the central directory only (nothing is inflated), stopped at the first file past
+  // maxFiles. Its records must not share or overlap their data, so each byte of the zip is
+  // inflated at most once.
   let directory: ZipEntry[];
   try {
-    directory = readZipDirectory(data);
+    directory = readZipDirectory(data, {
+      maxFiles: limits.maxFiles,
+      tooMany: () => tooLarge(limits, "maxFiles"),
+    });
   } catch (error) {
     if (error instanceof ZipFormatError) {
       throw invalid("invalid-zip", "The zip archive is unreadable");
@@ -151,7 +155,6 @@ function fromZip(base64: string, limits: UploadConfig): Entries {
     throw error;
   }
   const listed = directory.filter((entry) => !entry.name.endsWith("/"));
-  if (listed.length > limits.maxFiles) throw tooLarge(limits, "maxFiles");
 
   const names = new Set<string>();
   for (const { name } of listed) {

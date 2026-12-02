@@ -24,8 +24,8 @@ export interface ZipEntry {
 
 /** An archive or entry that cannot be read: no zip, damaged, or records that share data. */
 export class ZipFormatError extends Error {
-  constructor(message: string) {
-    super(message);
+  constructor(message: string, options?: ErrorOptions) {
+    super(message, options);
     this.name = "ZipFormatError";
   }
 }
@@ -105,15 +105,23 @@ function entryName(raw: Uint8Array, flags: number): string {
   }
 }
 
+/** A cap on the files (entries not ending in `/`) `readZipDirectory` lists. */
+export interface ZipFileLimit {
+  readonly maxFiles: number;
+  /** The error to throw as soon as the directory lists more than `maxFiles` files. */
+  readonly tooMany: () => Error;
+}
+
 /**
  * The entries of a zip archive by its central directory (zip64 included), in directory order.
  * Each entry's local header and data must lie inside the archive, and no two entries may share
  * or overlap them: a reader that inflates each entry once then reads every byte of the archive at
- * most once. Nothing is inflated.
+ * most once. Nothing is inflated. With `limit`, reading stops at the first file past
+ * `limit.maxFiles` (folders not counted) and throws `limit.tooMany()`.
  *
- * @throws ZipFormatError
+ * @throws ZipFormatError, or `limit.tooMany()`
  */
-export function readZipDirectory(data: Uint8Array): ZipEntry[] {
+export function readZipDirectory(data: Uint8Array, limit?: ZipFileLimit): ZipEntry[] {
   const bytes = new Bytes(data);
   const end = endOfDirectory(bytes);
   let count = bytes.u16(end + 10);
@@ -130,6 +138,7 @@ export function readZipDirectory(data: Uint8Array): ZipEntry[] {
   }
 
   const entries: ZipEntry[] = [];
+  let files = 0;
   /** Each entry's local header and data, `[start, end)`. */
   const ranges: Array<readonly [number, number]> = [];
   for (let i = 0; i < count; i++) {
@@ -145,6 +154,9 @@ export function readZipDirectory(data: Uint8Array): ZipEntry[] {
     const commentLength = bytes.u16(offset + 32);
     let header = bytes.u32(offset + 42);
     const name = entryName(bytes.slice(offset + 46, nameLength), flags);
+    if (limit !== undefined && !name.endsWith("/") && ++files > limit.maxFiles) {
+      throw limit.tooMany();
+    }
     const extra = offset + 46 + nameLength;
     if (size === UNSET32 || compressedSize === UNSET32 || header === UNSET32) {
       // The zip64 extended information: the 8-byte values of the fields set to 0xFFFFFFFF, in
@@ -208,8 +220,10 @@ export function inflateZipEntry(data: Uint8Array, entry: ZipEntry): Uint8Array {
   try {
     // Node stops decoding as soon as the output passes maxOutputLength (at least 1).
     inflated = inflateRawSync(compressed, { maxOutputLength: Math.max(1, entry.size) });
-  } catch {
-    throw new ZipFormatError(`Zip entry ${name} is damaged or larger than declared`);
+  } catch (error) {
+    throw new ZipFormatError(`Zip entry ${name} is damaged or larger than declared`, {
+      cause: error,
+    });
   }
   if (inflated.byteLength !== entry.size) {
     throw new ZipFormatError(`Zip entry ${name} does not have its declared size`);

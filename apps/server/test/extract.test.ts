@@ -111,6 +111,25 @@ describe("extractUpload", () => {
     );
   });
 
+  test("stops reading the zip's directory at the first file past the file count", () => {
+    const files = Array.from({ length: 12 }, (_, index) => [`docs/${index}.md`, "x"] as const);
+    // The last record points at the first entry's data: read to its end, the zip is unreadable.
+    const data = patchDirectory(zipBase64(files), (record, index, first) => {
+      if (index !== 11) return;
+      record.setUint32(42, first.getUint32(42, true), true);
+    });
+    expect(() => extractUpload(UploadRequest.parse({ kind: "zip", data }), LIMITS)).toThrow(
+      expect.objectContaining({
+        code: "payload_too_large",
+        details: expect.objectContaining({ limit: "maxFiles" }),
+      }),
+    );
+    // Folders do not count.
+    const folders = Array.from({ length: 12 }, (_, index) => [`docs/${index}/`, ""] as const);
+    const extracted = fromZip([["c4visual.json", WORKSPACE_CONFIG], ...folders]);
+    expect([...extracted.files.keys()]).toEqual(["c4visual.json"]);
+  });
+
   test("does not count ignored files against the size limit, but against the file count", () => {
     const docs = new Uint8Array(50_000);
     const extracted = fromZip([

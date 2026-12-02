@@ -212,9 +212,16 @@ describe("readZipDirectory and inflateZipEntry", () => {
     const zip = handZip([deflated("a.xml", new Uint8Array(64 * 1024 * 1024), 1)]);
     const [entry] = readZipDirectory(zip);
     if (entry === undefined) throw new Error("No entry");
-    const started = performance.now();
-    expect(() => inflateZipEntry(zip, entry)).toThrow("larger than declared");
-    expect(performance.now() - started).toBeLessThan(100);
+    let thrown: unknown;
+    try {
+      inflateZipEntry(zip, entry);
+    } catch (error) {
+      thrown = error;
+    }
+    expect(thrown).toBeInstanceOf(ZipFormatError);
+    expect(thrown).toMatchObject({ message: expect.stringContaining("larger than declared") });
+    // zlib stopped at its output limit (maxOutputLength), not at the stream's end.
+    expect((thrown as Error).cause).toMatchObject({ code: "ERR_BUFFER_TOO_LARGE" });
   });
 
   test("refuse an entry smaller than it declares, and a stored one whose sizes differ", () => {
@@ -234,6 +241,23 @@ describe("readZipDirectory and inflateZipEntry", () => {
     if (other === undefined || encrypted === undefined) throw new Error("No entries");
     expect(() => inflateZipEntry(zip, other)).toThrow("compression method 12");
     expect(() => inflateZipEntry(zip, encrypted)).toThrow("encrypted");
+  });
+
+  test("stop at the first file past a limit, folders not counted", () => {
+    const tooMany = () => new Error("too many");
+    const folders = handZip([stored("a/", ""), stored("b/", ""), stored("a/x.txt", "x")]);
+    expect(readZipDirectory(folders, { maxFiles: 1, tooMany })).toHaveLength(3);
+    // The second record shares the first one's data: read to its end, the directory is refused
+    // as damaged; with a limit of one file, reading stops before that.
+    const shared = handZip(
+      [stored("a.txt", "x")],
+      [
+        { name: "a.txt", local: 0 },
+        { name: "b.txt", local: 0 },
+      ],
+    );
+    expect(() => readZipDirectory(shared)).toThrow(ZipFormatError);
+    expect(() => readZipDirectory(shared, { maxFiles: 1, tooMany })).toThrow("too many");
   });
 
   test("refuse what is no zip, and a zip cut off", () => {
