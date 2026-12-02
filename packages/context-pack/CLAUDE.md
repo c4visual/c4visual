@@ -33,7 +33,8 @@ semantic models and metrics), one `models/_c4visual.yml` for one target DWH syst
   `measure:nettoumsatz`), the header's `header`. `CONTEXT_PACK_FORMAT` rises only when a JSON
   reader would break; adding an optional field does not raise it.
 - **Markdown safety:** declared text on one line (`inline`) or as a paragraph whose lines that
-  start with `#` are escaped (`block`), so a description never opens a chunk of its own.
+  would open a block are escaped (`block`: a heading's `#`, a setext underline, a code fence, an
+  HTML block), so a description never opens a chunk of its own or swallows the next one.
 - **YAML is written by `src/yaml.ts` only:** every workspace text double-quoted with escapes and
   the Jinja openers escaped, keys in the caller's order, templates from typed parts; every output
   is read back with a YAML 1.1 reader in the tests ([YAML writer](notes/yaml.md)).

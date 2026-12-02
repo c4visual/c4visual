@@ -87,8 +87,16 @@ export function withoutTrailingNewlines(text: string): string {
 }
 
 /**
+ * A line of a declared text block that would open a block of its own (CommonMark): an ATX
+ * heading (`#`), a setext underline (only `=` or only `-`, which makes the line above a heading),
+ * a code fence (`` ``` ``, `~~~`) or an HTML block (`<`), both of which run past the paragraph.
+ */
+const BLOCK_OPENER = /^(\s*)(#|=+$|-+$|```|~~~|<)/;
+
+/**
  * A declared text block (a description) as its own paragraph, line by line: a line that would
- * start a heading gets its `#` escaped, so a description never opens a chunk of its own.
+ * open a heading, a code fence or an HTML block gets its first character backslash-escaped
+ * (`BLOCK_OPENER`), so a description never opens a chunk of its own or swallows the next one.
  */
 export function block(text: string | undefined): string[] {
   if (text === undefined || text.trim() === "") return [];
@@ -97,7 +105,7 @@ export function block(text: string | undefined): string[] {
       .replace(/\r\n?/g, "\n")
       .trim()
       .split("\n")
-      .map((line) => line.trimEnd().replace(/^(\s*)#/, "$1\\#")),
+      .map((line) => line.trimEnd().replace(BLOCK_OPENER, "$1\\$2")),
     "",
   ];
 }
