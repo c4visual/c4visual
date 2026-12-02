@@ -126,9 +126,11 @@ async function missingFolders(dir: string): Promise<string[]> {
   return missing;
 }
 
-/** Hooks of {@link writePlannedFiles} for tests: a `writeFile` that fails or edits a file meanwhile. */
+/** Hooks of {@link writePlannedFiles} for tests: a `writeFile` that fails, an edit saved meanwhile. */
 export interface WriteOptions {
   readonly writeFile?: typeof writeFile;
+  /** Called in step 3 before each file is compared and put in place or deleted. */
+  readonly beforeApply?: (file: string) => Promise<void>;
 }
 
 /** A file of the plan that existed when it was planned: its bytes and permission bits then. */
@@ -143,6 +145,8 @@ interface Staged {
   readonly temp: string;
   /** `undefined` for a new file. */
   readonly original: Original | undefined;
+  /** The bytes the import writes there. */
+  readonly written: Buffer;
 }
 
 /** A file changed or appeared since the check; the apply step stops and undoes what it did. */
@@ -174,8 +178,12 @@ class Moved extends Error {
  *    `cli.error.importExists`), any other failure too (`cli.error.importWrite`): the files already
  *    replaced or deleted get their old bytes back and the new ones are removed.
  *
- * Whatever the undo cannot remove or restore is named (`cli.error.importPartial`,
- * `cli.error.importChangedPartial`), never dropped silently. A changed file keeps its line endings
+ * The undo touches only what still holds what the import put there: a replaced or new file only
+ * while it has exactly the bytes the import wrote, a deleted file only while its name is free. A
+ * file saved meanwhile keeps that save. Every file the undo leaves as it is (saved meanwhile, or
+ * not restorable) is named (`cli.error.importPartial`, `cli.error.importChangedPartial`), never
+ * dropped silently. A staged replacement is created with the permission bits of the file it
+ * replaces (narrowed by the umask, then set exactly), so it is never wider than that file. A changed file keeps its line endings
  * and byte order mark (`FolderWorkspace` reads CRLF as LF and drops a BOM; the planner works on
  * LF), a new file has LF. Failures are exit code 2.
  */
@@ -218,27 +226,51 @@ export async function writePlannedFiles(
   /** Temporary files that may exist: removed by the undo, and on success. */
   const temps = new Set<string>();
   /** Done in step 3, in order: undone in reverse. */
-  const replaced: { readonly file: string; readonly original: Original }[] = [];
+  const replaced: {
+    readonly file: string;
+    readonly original: Original;
+    readonly written: Buffer;
+  }[] = [];
   const deleted: { readonly file: string; readonly original: Original }[] = [];
-  const created: string[] = [];
-  /** Undoes what was done; returns the files it could not restore or remove. */
+  const created: { readonly file: string; readonly written: Buffer }[] = [];
+  /**
+   * Undoes what was done, only where the file still holds what the import put there; returns the
+   * files it left as they are: saved meanwhile, or not restorable.
+   */
   const undo = async (): Promise<string[]> => {
     const left: string[] = [];
-    const attempt = async (file: string, action: () => Promise<unknown>) => {
-      try {
-        await action();
-      } catch {
-        left.push(show(file));
-      }
+    const attempt = async (file: string, action: () => Promise<boolean>) => {
+      const done = await action().catch(() => false);
+      if (!done) left.push(show(file));
     };
-    for (const file of created) await attempt(file, () => rm(file, { force: true }));
-    for (const { file, original } of [...replaced, ...deleted]) {
+    for (const { file, written } of created) {
       await attempt(file, async () => {
-        await write(file, original.bytes);
-        await chmod(file, original.mode);
+        const now = await currentBytes(file);
+        if (now === undefined) return true;
+        if (!now.equals(written)) return false;
+        await rm(file);
+        return true;
       });
     }
-    for (const temp of temps) await attempt(temp, () => rm(temp, { force: true }));
+    for (const { file, original, written } of replaced) {
+      await attempt(file, async () => {
+        const now = await currentBytes(file);
+        if (now === undefined || !now.equals(written)) return false;
+        await write(file, original.bytes);
+        await chmod(file, original.mode);
+        return true;
+      });
+    }
+    for (const { file, original } of deleted) {
+      await attempt(file, async () => {
+        await write(file, original.bytes, { flag: "wx", mode: original.mode });
+        await chmod(file, original.mode);
+        return true;
+      });
+    }
+    for (const temp of temps) {
+      await attempt(temp, () => rm(temp, { force: true }).then(() => true));
+    }
     for (const folder of [...folders].reverse()) await rmdir(folder).catch(() => undefined);
     return left;
   };
@@ -255,16 +287,19 @@ export async function writePlannedFiles(
         await mkdir(dirname(file), { recursive: true });
       }
       temps.add(temp);
-      await write(temp, textToWrite(content, original?.bytes), {
-        encoding: "utf8",
+      const written = Buffer.from(textToWrite(content, original?.bytes), "utf8");
+      // A replacement is created with its file's permission bits (the umask can only narrow
+      // them), never wider; `chmod` then sets them exactly.
+      await write(temp, written, {
         flag: "wx",
+        ...(original === undefined ? {} : { mode: original.mode }),
       }).catch((error: unknown) => {
         // Not ours to remove: a file of that name was there already.
         if ((error as NodeJS.ErrnoException).code === "EEXIST") temps.delete(temp);
         throw error;
       });
       if (original !== undefined) await chmod(temp, original.mode);
-      staged.push({ file, temp, original });
+      staged.push({ file, temp, original, written });
     } catch (error) {
       const left = await undo();
       throw writeError(error, file, left, show);
@@ -273,13 +308,14 @@ export async function writePlannedFiles(
 
   // 3. Apply.
   try {
-    for (const { file, temp, original } of staged) {
+    for (const { file, temp, original, written } of staged) {
+      await options.beforeApply?.(file);
       if (original === undefined) {
-        await placeNew(temp, file, created);
+        await placeNew(temp, file, written, created);
       } else {
         await requireUnchanged(file, original);
         await rename(temp, file);
-        replaced.push({ file, original });
+        replaced.push({ file, original, written });
       }
       if (original === undefined) {
         // After a link the temporary name is a second name of the new file; it stays listed for
@@ -295,6 +331,7 @@ export async function writePlannedFiles(
     for (const path of plan.deleted) {
       const file = target(path);
       const original = originals.get(path) as Original;
+      await options.beforeApply?.(file);
       await requireUnchanged(file, original);
       await rm(file);
       deleted.push({ file, original });
@@ -341,30 +378,40 @@ async function exists(file: string): Promise<boolean> {
   );
 }
 
-/** Throws {@link Moved} unless `file` still has the bytes of `original`. */
-async function requireUnchanged(file: string, original: Original): Promise<void> {
-  const bytes = await readFile(file).catch((error: unknown) => {
+/** The bytes of `file` now, `undefined` if it is not there. */
+async function currentBytes(file: string): Promise<Buffer | undefined> {
+  return readFile(file).catch((error: unknown) => {
     if (isMissing(error)) return undefined;
     throw error;
   });
+}
+
+/** Throws {@link Moved} unless `file` still has the bytes of `original`. */
+async function requireUnchanged(file: string, original: Original): Promise<void> {
+  const bytes = await currentBytes(file);
   if (bytes === undefined || !bytes.equals(original.bytes)) throw new Moved(file, false);
 }
 
 /**
  * Puts the staged `temp` in place as the new `file`, only if no file has that name (on Windows and
  * macOS also none that differs only in letter case): a hard link, which fails when the name is
- * taken; where the file system has none, an exclusive copy. `file` joins `created` once it may
- * exist. Throws {@link Moved} when the name is taken.
+ * taken; where the file system has none, an exclusive copy. `file` joins `created` with the
+ * bytes `written` once it may exist. Throws {@link Moved} when the name is taken.
  */
-async function placeNew(temp: string, file: string, created: string[]): Promise<void> {
+async function placeNew(
+  temp: string,
+  file: string,
+  written: Buffer,
+  created: { readonly file: string; readonly written: Buffer }[],
+): Promise<void> {
   try {
     await link(temp, file);
-    created.push(file);
+    created.push({ file, written });
     return;
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "EEXIST") throw new Moved(file, true);
   }
-  created.push(file);
+  created.push({ file, written });
   try {
     await copyFile(temp, file, constants.COPYFILE_EXCL);
   } catch (error) {

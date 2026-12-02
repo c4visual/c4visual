@@ -286,4 +286,97 @@ describe("writePlannedFiles", () => {
       );
     },
   );
+
+  test("the undo keeps a save made after the import replaced a file, and names it", async () => {
+    const root = await tempWorkspace(FILES);
+    const snapshot = await new FolderWorkspace(root).readFiles();
+    const organization = join(root, "catalog", "organization.c4v");
+    const systems = join(root, "catalog", "systems.c4v");
+    const savedA = 'company acme "Acme (saved meanwhile)" {\n}\n';
+    const savedB = 'system erp "ERP (saved meanwhile)" {\n}\n';
+    // The import has replaced organization.c4v; an editor then saves both files.
+    const saveBoth = async (file: string) => {
+      if (file !== systems) return;
+      await writeFile(organization, savedA);
+      await writeFile(systems, savedB);
+    };
+    const error = await refusal(
+      writePlannedFiles(
+        root,
+        snapshot,
+        {
+          files: new Map([
+            ["catalog/organization.c4v", 'company acme "Acme AG" {\n}\n'],
+            ["catalog/systems.c4v", 'system erp "ERP" {\n}\nsystem crm "CRM" {\n}\n'],
+          ]),
+          deleted: [],
+        },
+        show,
+        { beforeApply: saveBoth },
+      ),
+    );
+    expect([error.key, error.params]).toEqual([
+      "cli.error.importChangedPartial",
+      { path: systems, files: organization },
+    ]);
+    expect(await readFile(organization, "utf8")).toBe(savedA);
+    expect(await readFile(systems, "utf8")).toBe(savedB);
+    expect(await readdir(join(root, "catalog"))).toEqual(["organization.c4v", "systems.c4v"]);
+  });
+
+  test("the undo restores what still holds the import's bytes", async () => {
+    const root = await tempWorkspace(FILES);
+    const snapshot = await new FolderWorkspace(root).readFiles();
+    const before = await tree(root);
+    const systems = join(root, "catalog", "systems.c4v");
+    // Only the later file is saved meanwhile: the replaced one and the new one are undone.
+    const saveSystems = async (file: string) => {
+      if (file === systems) await writeFile(systems, "// saved meanwhile\n");
+    };
+    const error = await refusal(
+      writePlannedFiles(
+        root,
+        snapshot,
+        {
+          files: new Map([
+            ["catalog/a-new.c4v", "// new\n"],
+            ["catalog/organization.c4v", 'company acme "Acme AG" {\n}\n'],
+            ["catalog/systems.c4v", 'system crm "CRM" {\n}\n'],
+          ]),
+          deleted: [],
+        },
+        show,
+        { beforeApply: saveSystems },
+      ),
+    );
+    expect([error.key, error.params]).toEqual(["cli.error.importChanged", { path: systems }]);
+    expect(await tree(root)).toEqual({ ...before, "catalog/systems.c4v": "// saved meanwhile\n" });
+  });
+
+  test.skipIf(process.platform === "win32")(
+    "a private file's staged replacement is never wider than the file",
+    async () => {
+      const root = await tempWorkspace(FILES);
+      const systems = join(root, "catalog", "systems.c4v");
+      await chmod(systems, 0o600);
+      const snapshot = await new FolderWorkspace(root).readFiles();
+      const modes: number[] = [];
+      const watch: typeof writeFile = async (file, data, options) => {
+        await writeFile(file, data, options);
+        if (String(file).includes("systems.c4v.import-")) {
+          modes.push((await stat(String(file))).mode & 0o777);
+        }
+      };
+      await writePlannedFiles(
+        root,
+        snapshot,
+        { files: new Map([["catalog/systems.c4v", 'system crm "CRM" {\n}\n']]), deleted: [] },
+        show,
+        { writeFile: watch },
+      );
+      expect(modes).toHaveLength(1);
+      expect((modes[0] as number) & ~0o600).toBe(0);
+      expect((await stat(systems)).mode & 0o777).toBe(0o600);
+    },
+  );
 });

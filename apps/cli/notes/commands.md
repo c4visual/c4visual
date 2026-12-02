@@ -124,9 +124,13 @@ defaults). Last, file by file, it compares each changed or deleted file with its
 right before `rename` or `rm`, and puts a new file in place only while its name is free (`link`,
 else an exclusive `copyFile`). A file changed or appeared meanwhile, or any failure, undoes what
 was done (old bytes back, new files and temporary files removed): `cli.error.importChanged`,
-`importExists` or `importWrite`; what the undo cannot restore or remove is named
-(`cli.error.importPartial`, `importChangedPartial`), never dropped; exit code 2. Tests inject
-`writeFile` (`WriteOptions`) to save an edit or fail a write meanwhile. Files are written
+`importExists` or `importWrite`. The undo touches a replaced or new file only while it holds
+exactly the bytes the import wrote, and restores a deleted one only while its name is free, so a
+save made in between is kept; every file it leaves as it is (saved meanwhile, or not restorable) is
+named (`cli.error.importPartial`, `importChangedPartial`), never dropped; exit code 2. A staged
+replacement is created with its file's mode (the umask can only narrow it), then `chmod`ed to it
+exactly, so it is never wider. Tests inject `writeFile` and `beforeApply` (`WriteOptions`) to
+fail a write or save an edit meanwhile. Files are written
 with the line endings and byte order mark they had on disk (`FolderWorkspace` reads CRLF as LF
 and drops a BOM; the planner works on LF), new files with LF; nothing is committed, and there is no role check
 (the local user, as `init`). The language is `--lang`, else the folder's `defaultLocale`, else the
