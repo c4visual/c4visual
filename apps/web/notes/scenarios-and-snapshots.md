@@ -8,7 +8,10 @@ The ScenarioRefs and Scenario designs (docs/design/README.md "Szenarien und Snap
   not the API's); within a group the API's order (`compareRefs` of `@c4visual/api-contract`:
   proposals by number, #2, compared by digits so no number loses precision;
   a ref created here is sorted in with it, `refCreated`); each row's own button (`aria-current` on the ref shown, which also has the
-  `accent-tint` row and a check) opens the same page at that ref. Kinds read "Ist-Stand",
+  `accent-tint` row and a check) opens the same page at that ref, with the page's own search
+  params (`?view=busMatrix`, the editor's `?file=`, the process editor's `?task=`, filters) and
+  without `compare` (`useRefNavigation` updates the search with a function, since an object
+  replaces it whole; `test/ref-switcher.test.tsx`). Kinds read "Ist-Stand",
   "Soll" (`ref.toBe`, the design's word; the landscape's subtitle keeps `ref.scenario`), "Stand",
   "Änderungsvorschlag". A snapshot row shows the tag's date and author (`RefInfo.snapshot`,
   "30. Sept. 2026 · Sabine Krüger"), its note, and "Vergleichen": the landscape of the ref shown
