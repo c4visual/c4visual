@@ -60,6 +60,15 @@ describe("sqlStringLiteral", () => {
     expect(sqlStringLiteral("a\nb", "databricks")).toBe("'a\\nb'");
     expect(sqlStringLiteral("a\nb", "postgres")).toBe("'a\nb'");
   });
+
+  test("SQL Server writes a value outside ASCII as a Unicode literal, an ASCII one plain", () => {
+    expect(sqlStringLiteral("東京", "tsql")).toBe("N'東京'");
+    expect(sqlStringLiteral("Größe'n", "tsql")).toBe("N'Größe''n'");
+    expect(sqlStringLiteral("😀", "tsql")).toBe("N'😀'");
+    expect(sqlStringLiteral("RE", "tsql")).toBe("'RE'");
+    expect(sqlStringLiteral("東京", "postgres")).toBe("'東京'");
+    expect(sqlStringLiteral("東京", undefined)).toBe("'東京'");
+  });
 });
 
 // A DWH with a fact table (a dbt model, so a MetricFlow semantic model) loaded from the ERP's table
@@ -215,6 +224,50 @@ describe("the codes of a KPI filter and a code list in each dialect", () => {
     expect(text).not.toContain("quote: false");
     expect(read(text).metrics).toMatchObject([
       { filter: ["{{ Dimension('rechnung__art') }} IN ('RE', 'GU')"] },
+    ]);
+  });
+
+  test("SQL Server: a code outside ASCII is a Unicode literal in the WHERE, filter and test", async () => {
+    const files = workspace("SQL Server");
+    files.set(
+      "catalog/data.c4v",
+      (files.get("catalog/data.c4v") as string)
+        .replace(`value "O'Hara"`, 'value "東京"')
+        .replace('value "IC\\\\"', 'value "RE"'),
+    );
+    files.set(
+      "departments/controlling/controlling.c4v",
+      (files.get("departments/controlling/controlling.c4v") as string).replace(
+        `"O'Hara", "IC\\\\"`,
+        '"東京", "RE"',
+      ),
+    );
+    const model = (await compile(files)).model;
+    const chunk = contextPack(model, { locale: "en" }).chunks.find(
+      (entry) => entry.kind === "physical",
+    );
+    const table = (chunk?.data as PhysicalData | undefined)?.tables.find(
+      (entry) => entry.table === "schema:mart.fakt",
+    );
+    expect(table?.measures?.[0]?.where?.[0]?.sql).toBe("f.INVOICE_TYPE IN (N'東京', 'RE')");
+    const data = read(exportDbt(model, { system: "element:dwh", locale: "en" }));
+    expect(data.metrics).toMatchObject([
+      { filter: ["{{ Dimension('rechnung__art') }} IN (N'東京', 'RE')"] },
+    ]);
+    const sources = data.sources as {
+      tables: { name: string; columns?: { name: string; data_tests?: unknown[] }[] }[];
+    }[];
+    const column = sources
+      .flatMap((source) => source.tables)
+      .find((entry) => entry.name === "rechnung")
+      ?.columns?.find((entry) => entry.name === "INVOICE_TYPE");
+    expect(column?.data_tests).toEqual([
+      {
+        accepted_values: {
+          arguments: { values: ["N'東京'", "'RE'"], quote: false },
+          config: { severity: "warn" },
+        },
+      },
     ]);
   });
 });

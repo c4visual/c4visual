@@ -50,7 +50,7 @@ Every interpolation is one of two typed parts, anything else throws:
 - `sqlLiteral(code, dialect?)`: a workspace code as the dialect's SQL string literal
   (`sqlStringLiteral` in `src/sql.ts`: `'` doubled in standard SQL and an unknown dialect, `\`
   doubled too in Snowflake, `\`, `'` and line breaks backslash-escaped in BigQuery and
-  Databricks), the Jinja openers escaped.
+  Databricks, `N'…'` on SQL Server for a code outside ASCII), the Jinja openers escaped.
   Jinja renders first (MetricFlow renders the filter), so `'a{{ '{{' }}b'` becomes `'a{{b'`.
 - `templateName(name)`: a generated identifier (`[A-Za-z_][A-Za-z0-9_]*`, an entity path such as
   `rechnung__kunde__branche`); anything else throws, so a caller checks names first (SRC-018
