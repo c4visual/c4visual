@@ -189,7 +189,10 @@
 - **Commits and the audit port:** `ModelService.commitFiles(request, { origin, renamedKeys?,
   movedPaths?, actor })` appends the `C4visual-Origin: <origin>` trailer, one `C4visual-Renamed-Key:
   <from> -> <to>` per renamed key and one `C4visual-Moved-Path: <from> -> <to>` per recorded move
-  (`write/trailers.ts`, each sorted, own last paragraph), and after
+  (`write/trailers.ts`, each sorted, own last paragraph; a line of the client's message that git
+  reads as the end of the message, `# ------------------------ >8 ------------------------`, is
+  indented by one space, so git never reads the client's paragraph before it as the trailers),
+  and after
   a successful compare-and-swap calls the **`recordAudit` port** (`write/audit.ts`,
   `AppDependencies.recordAudit`) once with a `ref-update` event: actor (user, token, transport),
   origin, ref, old → new commit, the changed paths (sorted); `auditOld` overrides `old` when the
