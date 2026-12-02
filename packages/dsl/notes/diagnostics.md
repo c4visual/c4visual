@@ -31,8 +31,9 @@
   is C4V-REF-002 `{ kind: transactionData, keyword, expected: [field], named }` (`headerWithoutHop`).
 - **C4V-REF-001** `{ reference }` as written, plus `suggestion` (`closestCandidate`: edit distance
   at most 40 %, case-insensitive, also against trailing path parts, among the visible names of
-  accepted kinds; a banded distance bounded by the limit and the best so far, `boundedEditDistance`,
-  so a far or much longer name costs no full comparison) when one is close, and the hint param `prefix` (`resolvedPrefix`): the key
+  accepted kinds; every distance banded and bounded, `boundedEditDistance`: the case-insensitive
+  one by the limit and the best so far, the tie-breaks only on a tie and by the best's values, so a
+  single or clearly closer candidate costs one bounded comparison, `test/suggestions.test.ts`) when one is close, and the hint param `prefix` (`resolvedPrefix`): the key
   of the declaration that the longest proper prefix of the dot path names in the reference's
   scope (`element:erp` for `erp.fehlt`, `element:erp.app` for `app.fehlt` inside `erp`), absent
   for a bare name or when no prefix resolves; a field path's start (`time`, `by`, `where`, a

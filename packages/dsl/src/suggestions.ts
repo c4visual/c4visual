@@ -10,53 +10,78 @@ import { compareStrings } from "./names.js";
  * ties); at most 40 % of the written text may differ (at least one character). Ties go to the
  * shorter distance on the whole path, then to the code-unit order of the candidates, so the
  * result is deterministic.
+ *
+ * Every distance is a bounded one (`distance`, by default {@link boundedEditDistance}): the
+ * case-insensitive one by the limit and the best so far, and the tie-breaks only on a tie, each
+ * by the best value so far. A candidate that wins on the case-insensitive distance alone, a single
+ * one included, costs no further comparison.
  */
 export function closestCandidate(
   written: string,
   candidates: Iterable<string>,
+  distance: BoundedDistance = boundedEditDistance,
 ): string | undefined {
   const limit = Math.max(1, Math.floor(written.length * 0.4));
   const lower = written.toLowerCase();
+  /** The exact distance of `a` and `b`, or `cap + 1` when it is more than `cap`. */
+  const capped = (a: string, b: string, cap: number) =>
+    distance(a, b, Math.min(cap, Math.max(a.length, b.length)));
+  /** The smallest case-sensitive distance of `written` to one of `tails`, capped. */
+  const exactOf = (tails: readonly string[], cap: number) =>
+    Math.min(...tails.map((tail) => capped(written, tail, cap)));
   let best: Closest | undefined;
   for (const candidate of new Set(candidates)) {
     if (candidate === written) continue;
     // A candidate farther than the best so far cannot win; one as far can, on the tie-breaks.
     const bound = Math.min(limit, best?.distance ?? limit);
-    let distance = Number.POSITIVE_INFINITY;
-    let exact = Number.POSITIVE_INFINITY;
+    let nearest = Number.POSITIVE_INFINITY;
+    let tails: string[] = [];
     for (const tail of trailingPaths(candidate)) {
-      const d = boundedEditDistance(lower, tail.toLowerCase(), bound);
-      if (d > bound || d > distance) continue;
-      const e = editDistance(written, tail);
-      if (d < distance || e < exact) {
-        distance = d;
-        exact = e;
-      }
+      const d = distance(lower, tail.toLowerCase(), Math.min(bound, nearest));
+      if (d > bound || d > nearest) continue;
+      if (d < nearest) tails = [];
+      nearest = d;
+      tails.push(tail);
     }
-    if (distance > bound) continue;
-    if (best === undefined || distance < best.distance || exact < best.exact) {
-      best = { candidate, distance, exact };
+    if (nearest > bound) continue;
+    if (best === undefined || nearest < best.distance) {
+      best = { candidate, distance: nearest, tails };
       continue;
     }
+    // The same case-insensitive distance: the exact case decides, then the whole path, then
+    // the code-unit order. Each is computed once for the best and bounded by it for the other.
+    best.exact ??= exactOf(best.tails, Number.POSITIVE_INFINITY);
+    const exact = exactOf(tails, best.exact);
     if (exact > best.exact) continue;
-    // The same distance both ways: the whole path decides, then the code-unit order.
-    best.whole ??= editDistance(written, best.candidate);
-    const whole = editDistance(written, candidate);
+    if (exact < best.exact) {
+      best = { candidate, distance: nearest, tails, exact };
+      continue;
+    }
+    best.whole ??= capped(written, best.candidate, Number.POSITIVE_INFINITY);
+    const whole = capped(written, candidate, best.whole);
     if (
       whole < best.whole ||
       (whole === best.whole && compareStrings(candidate, best.candidate) < 0)
     ) {
-      best = { candidate, distance, exact, whole };
+      best = { candidate, distance: nearest, tails, exact, whole };
     }
   }
   return best?.candidate;
 }
 
-/** The closest candidate so far; `whole` (its distance on the whole path) once a tie needs it. */
+/** A distance of `a` and `b` that is exact up to `max` and `max + 1` beyond it. */
+export type BoundedDistance = (a: string, b: string, max: number) => number;
+
+/**
+ * The closest candidate so far: its case-insensitive distance and the tails that reach it; the
+ * tie-breaks `exact` (case-sensitive, over those tails) and `whole` (the whole path) once a tie
+ * needs them.
+ */
 interface Closest {
   readonly candidate: string;
   readonly distance: number;
-  readonly exact: number;
+  readonly tails: readonly string[];
+  exact?: number;
   whole?: number;
 }
 

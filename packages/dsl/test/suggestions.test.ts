@@ -1,12 +1,67 @@
 import { describe, expect, test } from "vitest";
 import { compareStrings } from "../src/names.js";
 import {
+  type BoundedDistance,
   boundedEditDistance,
   closestCandidate,
   editDistance,
   isLowerSnakeCase,
   toLowerSnakeCase,
 } from "../src/suggestions.js";
+
+describe("the work of a suggestion", () => {
+  /**
+   * The bounded distance, counting its work: each call costs at most `a.length × (2 max + 1)`
+   * cells (the band), never more than `a.length × b.length`.
+   */
+  function counting(): { distance: BoundedDistance; calls: number; cells: () => number } {
+    const sizes: number[] = [];
+    const counter = {
+      calls: 0,
+      distance: (a: string, b: string, max: number) => {
+        counter.calls++;
+        sizes.push(Math.min(a.length * (2 * max + 1), a.length * b.length));
+        return boundedEditDistance(a, b, max);
+      },
+      cells: () => sizes.reduce((sum, size) => sum + size, 0),
+    };
+    return counter;
+  }
+
+  const long = "a".repeat(2_000);
+
+  test("a single candidate: one bounded comparison, no tie-break", () => {
+    const work = counting();
+    expect(closestCandidate(`${long}x`, [`${long}y`], work.distance)).toBe(`${long}y`);
+    expect(work.calls).toBe(1);
+    // The band of the 40 % limit (800): less than half of the full 2001 × 2001 table.
+    expect(work.cells()).toBeLessThan(2_001 * 2_001 * 0.81);
+  });
+
+  test("a candidate decided by the case-insensitive distance costs no tie-break", () => {
+    const work = counting();
+    const near = `${long}y`;
+    const far = `${long}yz`;
+    expect(closestCandidate(`${long}x`, [near, far], work.distance)).toBe(near);
+    // One comparison each; the second is bounded by the first's distance (1): a band of 3.
+    expect(work.calls).toBe(2);
+    expect(work.cells()).toBeLessThan(2_001 * (2 * 800 + 1) + 2_001 * 3 + 1);
+  });
+
+  test("a candidate whose length alone is too far costs nothing more than the check", () => {
+    const work = counting();
+    expect(closestCandidate(long, ["a", "b".repeat(5_000)], work.distance)).toBeUndefined();
+    expect(work.calls).toBe(2);
+    expect([boundedEditDistance("a", long, 1), boundedEditDistance(long, "a", 1)]).toEqual([2, 2]);
+  });
+
+  test("a tie: the tie-breaks are bounded by the best candidate's values", () => {
+    const work = counting();
+    // Both differ in one letter ignoring case; the exact case decides for `Erp`.
+    expect(closestCandidate("Erx", ["ERP", "Erp"], work.distance)).toBe("Erp");
+    expect(work.calls).toBeLessThanOrEqual(4);
+  });
+});
 
 describe("closestCandidate (did you mean …?)", () => {
   test.each([
