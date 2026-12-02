@@ -6,6 +6,7 @@ export {
   type FileSet,
   isWorkspaceFile,
   toFileSet,
+  toStoredText,
   WORKSPACE_CONFIG_FILE,
 } from "./file-set";
 export { FolderWorkspace, type FolderWorkspaceOptions } from "./folder-workspace";

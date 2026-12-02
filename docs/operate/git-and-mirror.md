@@ -67,7 +67,10 @@ and how admins revoke them: [API tokens](running.md#api-tokens).
 
 ### Limits, the off switch and the reverse proxy
 
-- **Sizes:** `C4V_GIT_MAX_PUSH_MB` (default 100) caps the size of one push. A clone or fetch
+- **Sizes:** `C4V_GIT_MAX_PUSH_MB` (default 100) caps the size of one push as sent, which git
+  compresses. The files a push changes are checked against the upload limits
+  (`C4V_UPLOAD_MAX_MB`, `C4V_UPLOAD_MAX_FILES`) by their sizes before any of them is read, so a
+  file that compresses well but is far too large is refused without being read. A clone or fetch
   request (the client's wants and haves) may be up to 64 MiB; a larger one answers 413.
 - **The hooks:** the image ships the git hooks that run the push checks (`/app/git-hooks`,
   `/app/git-hook.mjs`); they need nothing writable but the repository volume and `/tmp`, so the

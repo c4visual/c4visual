@@ -2,7 +2,10 @@ import { availableParallelism } from "node:os";
 import react from "@vitejs/plugin-react";
 import { configDefaults, defineConfig } from "vitest/config";
 
-/** Test files that mock a module (`vi.mock`) and therefore need a module graph of their own. */
+/**
+ * Test files that mock a module (`vi.mock`) and therefore need a module graph of their own;
+ * test/shared-workers.test.ts fails on a file with a mock that is missing here.
+ */
 const MOCKING = [
   "test/edit-step-links.test.tsx",
   "test/editor.test.tsx",
@@ -18,6 +21,7 @@ const MOCKING = [
   "test/editor-save.test.tsx",
   "test/editor-save-pending.test.tsx",
   "test/editor-rebase.test.tsx",
+  "test/editor-source-links.test.tsx",
   "test/interview-draft-layout.test.tsx",
   "test/journey-flow-changes.test.tsx",
   "test/process-edit-live-findings.test.tsx",
@@ -30,8 +34,12 @@ const MOCKING = [
   "test/process-generate-state.test.tsx",
   "test/proposal-comments-compose.test.tsx",
   "test/proposal-file-diff.test.tsx",
+  "test/proposal-refresh.test.tsx",
   "test/proposal-review-bpmn.test.tsx",
   "test/scenario-process-comparison.test.tsx",
+  "test/scenario-diff-views.test.tsx",
+  "test/scenario-refresh.test.tsx",
+  "test/scenario-refresh-from.test.tsx",
   "test/step-linking.test.tsx",
   "test/step-linking-lanes.test.tsx",
 ];

@@ -10,7 +10,9 @@ profile (migration `0037_colour_profiles`): `name` (unique without case, index o
 none means „Standard“), timestamps. „Standard“ has no row: `standard` as `:id` is `conflict`, as
 is a name „Standard“ or one another profile has (create: `on conflict do nothing`; update: a
 check, then the unique index as the last word, `23505` → `conflict`). The default switch clears
-and sets in one transaction; deleting the default leaves none, so „Standard“ applies. Every
+and sets in one transaction that first takes `lock table colour_profiles in share row exclusive
+mode`, so two admins' switches run one after the other instead of one ending in the unique
+index's 500 (`test/postgres.test.ts`, real PostgreSQL); deleting the default leaves none, so „Standard“ applies. Every
 write records one `colour-profile` audit event (`recordAuditSafely`) with `action`, `profileId`
 and `name`, never the colours; audit kind `colour-profiles`. `user_preferences.colour_profile`
 holds the user's pick (`standard` or a profile id, no foreign key: a deleted profile falls back

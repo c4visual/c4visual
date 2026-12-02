@@ -357,8 +357,12 @@ describe("quarantined", () => {
     });
     expect(await reader.mergeBase(main, commit)).toBe(main);
     expect(await reader.readCommit(commit)).toMatchObject({ parents: [main] });
+    // A pushed blob's size, without reading it; the repository alone does not have it.
+    expect(await reader.blobSizes([blob])).toEqual(new Map([[blob, 11]]));
+    expect(await workspace.blobSizes([blob])).toEqual(new Map());
     // Read-only: the reader offers no way to write objects or move refs.
     expect(Object.keys(reader).sort()).toEqual([
+      "blobSizes",
       "changedEntries",
       "changedPaths",
       "isAncestor",

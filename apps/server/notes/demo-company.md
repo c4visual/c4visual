@@ -39,7 +39,15 @@ from the demo layer `examples/demo-company-layer` on `examples/demo-company` ([i
   CAS on the staged head, origin `upload`, the manifest's message, `authorOf` the caller); a
   `snapshot` is `authorizeSnapshot` + `ModelService.createSnapshot` (origin `ref`, the caller as
   tagger, the note); a `scenario` is `createScenario` (origin `ref`). So the demo's five
-  `ref-update` events reach the audit log (and would reach a mirror). Each step checks again;
+  `ref-update` events reach the audit log (and would reach a mirror). Every step works on the
+  heads the load itself left: the first commit stages with `stageUpload`'s `expectedBase: null`
+  (`main` must still not exist), each later commit with the commit its ref got from the load's
+  previous step, and a snapshot or scenario takes the load's own commit of its source after
+  checking that the ref still points to it (the scenario is created from that commit id; a
+  snapshot the load took is a source too, at the commit it tagged). A ref
+  another write created or moved meanwhile (an import finishing while the load compiles) is 409
+  `ref_changed` with `{ ref, expected, actual }`: the demo is never laid over someone else's
+  commit. Each step checks again;
   after the check only a concurrent write can refuse one, which propagates with its write path's
   code and details while the steps before it stay: `ref_changed` when another write moved a ref
   meanwhile (also a snapshot or scenario that exists already, with `{ ref }`: the repository was
@@ -47,7 +55,9 @@ from the demo layer `examples/demo-company-layer` on `examples/demo-company` ([i
   non-empty repository are `conflict`, always with `DemoRefusedDetails` (`ROUTES.loadDemo.errors`
   lists every code). Tests: a limit only the scenario commit exceeds, a later commit the gate
   refuses or that changes nothing, the broken chains, a snapshot or scenario created meanwhile
-  (by the test's audit port, right after the first commit).
+  (by the test's audit port, right after the first commit), an import that creates `main` right
+  after the emptiness check, another write that moves `main` after the first commit, and a
+  scenario that starts from a snapshot the load took.
 - **One at a time:** `createDemoLoader` chains the loads of one process, so a second request waits
   and then gets `not-empty`; across processes the first commit's CAS onto an empty `main` lets one
   win. The answer is `ModelService.listRefs()` after the load (`RefsResponse`).

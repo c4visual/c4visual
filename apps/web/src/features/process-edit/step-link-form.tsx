@@ -382,9 +382,9 @@ export function ChipsField(props: {
   /** The menu's text while every option is listed. */
   readonly none: string;
   readonly empty?: string;
-  readonly onChange: (keys: readonly string[]) => void;
-  /** While a submit runs: no chip is removed or added. */
+  /** While the form is sent: no chip can be removed and the menu does not open. */
   readonly disabled?: boolean;
+  readonly onChange: (keys: readonly string[]) => void;
   /** The field is refused: `aria-invalid` on the group, the line under it by `describedBy`. */
   readonly invalid?: boolean;
   /** The id of the field's error line. */
@@ -445,7 +445,7 @@ export function ChipsField(props: {
                   // The chip goes; keyboard focus stays in the field.
                   add.current?.focus();
                 }}
-                className="inline-flex size-5 cursor-pointer items-center justify-center rounded border-0 bg-transparent text-sm text-text-2 hover:bg-surface-subtle disabled:pointer-events-none disabled:opacity-50"
+                className="inline-flex size-5 cursor-pointer items-center justify-center rounded border-0 bg-transparent text-sm text-text-2 hover:bg-surface-subtle disabled:cursor-default disabled:opacity-50"
               >
                 ×
               </button>
@@ -461,7 +461,7 @@ export function ChipsField(props: {
               aria-describedby={
                 props.describedBy === undefined ? `${id}-label` : `${id}-label ${props.describedBy}`
               }
-              className="inline-flex min-h-7 cursor-pointer items-center gap-1.5 rounded-lg border border-border-control bg-surface px-2 text-[13px] text-text hover:bg-surface-subtle disabled:pointer-events-none disabled:opacity-50"
+              className="inline-flex min-h-7 cursor-pointer items-center gap-1.5 rounded-lg border border-border-control bg-surface px-2 text-[13px] text-text hover:bg-surface-subtle disabled:cursor-default disabled:opacity-50"
             >
               <PlusIcon aria-hidden="true" className="size-3.5" strokeWidth={1.8} />
               {props.add}

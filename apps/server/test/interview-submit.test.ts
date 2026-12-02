@@ -2084,6 +2084,22 @@ describe("durable submission recovery", () => {
     },
   );
   confirmedTest(
+    "completed legacy evidence is not backfilled when the attempt's base commit is not the plan's",
+    async (request) => {
+      const result = await s.review.submit({ actor: s.actor, id: s.id, request });
+      if (result.state !== "submitted") throw new Error("No actual completed proposal");
+      await s.server.db
+        .delete(interviewProposalEvidence)
+        .where(eq(interviewProposalEvidence.attemptId, result.attemptId));
+      await s.server.db
+        .update(interviewSubmissionAttempts)
+        .set({ baseCommit: "f".repeat(40) })
+        .where(eq(interviewSubmissionAttempts.id, result.attemptId));
+      expect(await recovery().backfill(result.attemptId)).toBe(false);
+      expect(await readInterviewProposalEvidence(s.server.db, result.proposalNumber)).toBeNull();
+    },
+  );
+  confirmedTest(
     "a missing historical proposal row gets finite raw cleanup and a surviving explicit unavailable marker",
     async (request) => {
       const result = await s.review.submit({ actor: s.actor, id: s.id, request });

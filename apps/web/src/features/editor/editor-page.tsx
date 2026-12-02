@@ -74,7 +74,7 @@ import {
   retainTabs,
 } from "./editor-tabs";
 import { FileDialog, type FileDialogState } from "./file-dialogs";
-import { FileTabs } from "./file-tabs";
+import { FileTabs, fileTabId } from "./file-tabs";
 import { FileTree } from "./file-tree";
 import { findingCounts, type SeverityCounts, totalCounts } from "./file-tree-model";
 import { FullScreenButton, FullScreenHeader, useFullScreen } from "./full-screen";
@@ -960,7 +960,10 @@ function EditorWorkspace(props: {
   }, [blocksShown, blocks]);
   const layout = blocksShown ? editorLayoutClasses(false, blocks ?? "closed") : props.layout;
   const [blocksTab, setBlocksTab] = useState<BlocksTab>("blocks");
-  const [blocksFocus, setBlocksFocus] = useState(0);
+  // A rail button's request that the panel's input take the focus; it ends once taken, so a
+  // remount (full screen left, a ref switch) never takes the focus again.
+  const [blocksFocus, setBlocksFocus] = useState(false);
+  const onBlocksFocusTaken = useCallback(() => setBlocksFocus(false), []);
   const [position, setPosition] = useState<CursorPosition>({ line: 1, column: 1 });
   const [insertRequest, setInsertRequest] = useState<InsertRequest>();
   // „Elemente“ lists the working copy's elements, every kind as in Expert mode; built only while
@@ -1029,7 +1032,7 @@ function EditorWorkspace(props: {
     saveBlocksState(next);
     if (tab !== undefined) {
       setBlocksTab(tab);
-      setBlocksFocus((current) => current + 1);
+      setBlocksFocus(true);
     }
   };
   const insertTemplate = (template: DeclarationTemplate) => {
@@ -1110,6 +1113,14 @@ function EditorWorkspace(props: {
     setTabs(next);
     if (next.active !== undefined && next.active !== tabs.active) show(next.active);
   };
+  // The focus left with what had it (a closed dialog's file, the last tab): the file list's row
+  // takes it.
+  const focusFiles = () => {
+    const item = container.current?.querySelector<HTMLElement>('[role="treeitem"][tabindex="0"]');
+    item?.focus();
+    // In the narrow layout the closed list cannot take the focus: its button does.
+    if (document.activeElement !== item) filesButton.current?.focus();
+  };
 
   // A file picked in the list the narrow layout's "Dateien" button opened closes the list and
   // puts the focus in the editor, as the file search does. Elsewhere the list stays.
@@ -1178,6 +1189,7 @@ function EditorWorkspace(props: {
               onInsertTemplate={insertTemplate}
               onInsertElement={insertElement}
               focusRequest={blocksFocus}
+              onFocusTaken={onBlocksFocusTaken}
             />
           ) : (
             <BlocksRail className={layout.blocks} onOpen={(tab) => changeBlocks("open", tab)} />
@@ -1198,6 +1210,7 @@ function EditorWorkspace(props: {
           unloadable={props.unloadable}
           onSelect={open}
           onClose={onClose}
+          onTabsFocusLost={focusFiles}
           onEdit={(path, text) => setStore((current) => current && editFile(current, path, text))}
           languageServer={props.workingCopy.languageServer}
           onOpenFile={open}
@@ -1269,14 +1282,7 @@ function EditorWorkspace(props: {
         onMoveFolder={onMoveFolder}
         onDeleteFolder={onDeleteFolder}
         onClose={() => setDialog(undefined)}
-        onFocusLost={() => {
-          const item = container.current?.querySelector<HTMLElement>(
-            '[role="treeitem"][tabindex="0"]',
-          );
-          item?.focus();
-          // In the narrow layout the closed list cannot take the focus: its button does.
-          if (document.activeElement !== item) filesButton.current?.focus();
-        }}
+        onFocusLost={focusFiles}
       />
     </div>
   );
@@ -1299,6 +1305,8 @@ function EditorPanel(props: {
   readonly unloadable: string | undefined;
   readonly onSelect: (path: string) => void;
   readonly onClose: (path: string) => void;
+  /** Delete closed the last tab: the file list takes the focus. */
+  readonly onTabsFocusLost: () => void;
   readonly onEdit: (path: string, text: string) => void;
   readonly languageServer: WorkingCopy["languageServer"];
   readonly onOpenFile: (path: string, at: CursorPosition) => void;
@@ -1339,7 +1347,7 @@ function EditorPanel(props: {
   const revealFocus = useRevealFocus();
   const ref = refDisplayName(props.currentRef);
   const unsaved = useMemo(() => new Set(props.unsaved), [props.unsaved]);
-  const tabId = (path: string) => `${id}-tab-${path}`;
+  const tabId = (path: string) => fileTabId(id, path);
   const panelId = `${id}-panel`;
   // Monaco's marker navigation once the surface is shown: the status line's ↑ and ↓.
   const problems = useRef<ProblemNavigation>(undefined);
@@ -1412,6 +1420,7 @@ function EditorPanel(props: {
           tabId={tabId}
           onSelect={props.onSelect}
           onClose={props.onClose}
+          onFocusLost={props.onTabsFocusLost}
         />
         <div
           id={panelId}

@@ -1,5 +1,12 @@
 import { IMPORT_LIMITS } from "@c4visual/api-contract";
-import { compoundFileStream, readXls } from "@c4visual/import";
+import { compile } from "@c4visual/engine";
+import {
+  compoundFileStream,
+  DEFAULT_IMPORT_READ_LIMITS,
+  importRows,
+  readImportFile,
+  readXls,
+} from "@c4visual/import";
 import { describe, expect, test } from "vitest";
 import { importFixture } from "./import-fixtures.ts";
 import {
@@ -142,6 +149,55 @@ describe("readXls", () => {
       [0],
       undefined,
     ]);
+  });
+
+  test("imports the same contract date from either Excel date system", async () => {
+    const { model } = await compile(
+      new Map([
+        ["c4visual.json", '{ "dslVersion": "0" }\n'],
+        ["catalog/organization.c4v", 'company acme "Acme" {\n}\n'],
+        ["catalog/systems.c4v", 'system erp "ERP" {\n}\n'],
+      ]),
+    );
+    for (const [mode, serial] of [
+      [undefined, 47118],
+      [0, 47118],
+      [1, 45656],
+    ] as const) {
+      const data = xls(
+        [
+          {
+            name: "Systeme",
+            records: [
+              labelSst(0, 0, 0),
+              labelSst(0, 1, 1),
+              labelSst(0, 2, 2),
+              labelSst(1, 0, 3),
+              labelSst(1, 1, 4),
+              record(XLS.number, [...at(1, 2), ...f64(serial)]),
+            ],
+          },
+        ],
+        {
+          before: mode === undefined ? [] : [record(XLS.date1904, u16(mode))],
+          sst: [sst(["ID", "Name", "contract_end", "erp", "ERP"])],
+        },
+      );
+      const workbook = readImportFile({ name: "inventory.xls", data }, DEFAULT_IMPORT_READ_LIMITS);
+      expect(
+        importRows({ model, workbook, excluded: new Set(), failed: new Map() }).operations,
+      ).toEqual([
+        { op: "setProperty", element: "element:erp", key: "contract_end", value: "2028-12-31" },
+      ]);
+    }
+  });
+
+  test("refuses a malformed date system record", () => {
+    const sheets = [{ name: "Systeme", records: [] }];
+    for (const bytes of [[1], [2, 0]]) {
+      const data = xls(sheets, { before: [record(XLS.date1904, bytes)] });
+      expect(() => readXls(data)).toThrow(refusal("unsupported_format"));
+    }
   });
 
   test("reads the mini stream of a small workbook and the regular sectors of a large one", () => {

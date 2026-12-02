@@ -1131,10 +1131,10 @@ export const mailOutbox = pgTable(
 );
 
 /**
- * How far the notifications read the proposals' timeline (ADR-0036): the newest
- * `proposal_events` id whose recipients are in the outbox. One row, written with those outbox
- * rows in one transaction, so no event is queued twice. Absent until mail first runs: it then
- * starts at the newest event, so nothing from before is mailed.
+ * How far the notifications read the proposals' timeline (ADR-0036): every `proposal_events` id
+ * up to it is read or past the drop limit. One row, written with the outbox rows in one
+ * transaction. Absent until mail first runs: it then starts at the newest event, so nothing from
+ * before is mailed. Above it, `mail_scanned_events` holds the events already read.
  */
 export const mailCursor = pgTable(
   "mail_cursor",
@@ -1144,3 +1144,20 @@ export const mailCursor = pgTable(
   },
   (table) => [check("mail_cursor_one_row", sql`${table.id}`)],
 );
+
+/**
+ * The events above `mail_cursor` whose recipients are in the outbox (ADR-0036), written with
+ * those outbox rows in one transaction, so no event is queued twice. Per event, not one
+ * position: an event can commit after one with a higher id was read (its transaction took its
+ * id earlier), and it is still read then. Rows at or below the cursor are deleted.
+ */
+export const mailScannedEvents = pgTable("mail_scanned_events", {
+  eventId: bigint("event_id", { mode: "number" })
+    .primaryKey()
+    .references(() => proposalEvents.id, { onDelete: "cascade" }),
+  /**
+   * When the scan read it (the mail clock): a gap in the ids before it is passed a drop limit
+   * later.
+   */
+  readAt: timestamptz("read_at").notNull(),
+});

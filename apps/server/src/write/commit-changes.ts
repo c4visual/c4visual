@@ -134,8 +134,9 @@ export async function commitChanges(
   requireGate(overlay.gate);
 
   const written = new Set(files.map((file) => file.path));
+  // The texts as compared and compiled: without a leading BOM, LF (`compileOverlay`'s `stored`).
   const effective: FileChanges = {
-    upsert: changes.upsert.filter((file) => written.has(file.path)),
+    upsert: overlay.stored.upsert.filter((file) => written.has(file.path)),
     delete: changes.delete,
   };
   const renamedKeys = input.renamedKeys ?? {};

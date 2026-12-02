@@ -114,6 +114,15 @@ const UNDRAWN_FILES = new Map(EXAMPLE_FILES).set(
 );
 const undrawn = await compile(UNDRAWN_FILES);
 
+/** The same without the names of its pool and of the lane "Versand". */
+const UNNAMED_FILES = new Map(UNDRAWN_FILES).set(
+  BPMN_FILE,
+  (UNDRAWN_FILES.get(BPMN_FILE) ?? "")
+    .replace('id="Participant_O2C" name="Order-to-Cash"', 'id="Participant_O2C"')
+    .replace('id="Lane_Versand" name="Versand"', 'id="Lane_Versand"'),
+);
+const unnamed = await compile(UNNAMED_FILES);
+
 /** The example's O2C drawing with one more task, drawn after "Rechnung stellen" in its lane. */
 const DRAWN = BPMN.replace(
   "<bpmn:flowNodeRef>Task_Rechnung</bpmn:flowNodeRef>",
@@ -380,6 +389,48 @@ describe("a .bpmn without a drawing", () => {
     await panelSays("Pool");
     expect(panel().textContent).toContain("Order-to-Cash");
   });
+
+  test.each([
+    [
+      "keyuser",
+      KEYUSER,
+      ["Unbenannter PoolPool", "VertriebsinnendienstLane", "Unbenannte LaneLane"],
+    ],
+    [
+      "expert",
+      EXPERT,
+      ["Participant_O2CPool", "VertriebsinnendienstLane_InnendienstLane", "Lane_VersandLane"],
+    ],
+  ])(
+    "an unnamed pool or lane is named by its kind, its BPMN id only for Experts (%s)",
+    async (role, user, rows) => {
+      resetModeler();
+      const app = await renderApp({
+        url: "/r/main/process/o2c/edit",
+        session: user,
+        workspace: { result: unnamed, files: UNNAMED_FILES, commit: EXAMPLE_COMMIT },
+      });
+      const list = await screen.findByRole("list", { name: "Lanes und Pools" });
+      await workingCopySettled();
+      expect(
+        within(list)
+          .getAllByRole("button")
+          .map((row) => row.textContent),
+      ).toEqual(rows);
+
+      // The task's lane line and the lane panel's heading.
+      const tasks = screen.getByRole("list", { name: "Aufgaben" });
+      await app.user.click(within(tasks).getByRole("button", { name: /^Kommissionieren/ }));
+      await panelSays("Kommissionieren");
+      const keyUser = role === "keyuser";
+      expect(panel().textContent).toContain(keyUser ? "Unbenannte Lane" : "Lane_Versand");
+      if (keyUser) expect(panel().textContent).not.toContain("Lane_Versand");
+      await app.user.click(within(list).getAllByRole("button")[2] as HTMLElement);
+      await panelSays("Gilt für");
+      const heading = panel().querySelector("p.font-semibold");
+      expect(heading?.textContent).toBe(keyUser ? "Unbenannte Lane" : "Lane_Versand");
+    },
+  );
 });
 
 describe("a step's own role", () => {

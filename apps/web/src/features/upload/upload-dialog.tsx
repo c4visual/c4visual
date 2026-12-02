@@ -193,12 +193,15 @@ function UploadFlow({
   };
 
   const validate = async () => {
-    if (!ready || target === undefined) return;
+    // Only single files go into the folder; a zip's entries carry their paths, and its step
+    // shows no folder field, so a folder typed before cannot hold it back.
+    const folderPath = selection.kind === "files" ? target : "";
+    if (!ready || folderPath === undefined) return;
     setProblem(null);
     setReading(true);
     let request: UploadRequest;
     try {
-      request = await readUploadRequest(selection, target);
+      request = await readUploadRequest(selection, folderPath);
     } catch (error) {
       setProblem(uploadProblem(error, currentRef, { interviewProposal }));
       return;

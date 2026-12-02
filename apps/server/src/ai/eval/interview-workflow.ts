@@ -22,6 +22,7 @@ import { freezeInterviewIntent } from "../interview-confirmation.ts";
 import { draftIntentHash, InterviewDraftPlanner } from "../interview-draft-plan.ts";
 import { readInterviewProposalEvidence } from "../interview-proposal-evidence.ts";
 import { emptySessionContent } from "../session-types.ts";
+import { replayDeclaredTargets } from "./declared-targets.ts";
 import { type FindingsParity, findingsParity } from "./findings-parity.ts";
 import { scoreInterview } from "./interview-score.ts";
 import { type IdentityMatch, stableOrder } from "./score-matching.ts";
@@ -407,6 +408,21 @@ export class InterviewWorkflowEvaluator {
           )
           .map((e) => (e.kind === "process" ? (e.bpmnFile ?? "") : "")),
       );
+      // Replay declarations on the base with the generated diagrams; the planner does not write BPMN.
+      const generatedBpmn = paths.flatMap((path) => {
+        const content = path.endsWith(".bpmn") ? actualFiles.get(path) : undefined;
+        return content === undefined ? [] : [{ path, content }];
+      });
+      const declaredTargets = await replayDeclaredTargets({
+        base: baseFiles,
+        baseModel: base.model,
+        operations: operations.data,
+        department: input.department,
+        extraChanges: { upsert: generatedBpmn, delete: [] },
+        apply: (files, ops, options) =>
+          pool.applyInterviewOperations(`eval-${attempt.id}`, files, ops, options, input.signal),
+        between: assertCurrent,
+      });
       accounting = await workflowAccounting(db, identity.id);
       const measured = scoreInterview({
         department: input.department,
@@ -419,6 +435,7 @@ export class InterviewWorkflowEvaluator {
             : {}),
         },
         activeOperations: operations.data,
+        declaredTargets,
         measurements: {
           turns: accounting.turnRecords.length,
           calls: accounting.callCount,

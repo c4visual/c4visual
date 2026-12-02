@@ -546,6 +546,46 @@ describe("upload dialog", () => {
     );
   });
 
+  test("a zip is checked whatever folder was typed for single files before", async () => {
+    const { user, fetchMock } = await openExpertList();
+    const dialog = await openDialog(user);
+    await user.upload(fileInput(dialog), c4v("vertrieb.c4v"));
+    await user.type(within(dialog).getByLabelText("Ordner im Workspace"), "../departments");
+
+    const zip = new File([new Uint8Array([0x50, 0x4b, 0x03, 0x04])], "workspace.zip", {
+      type: "application/zip",
+    });
+    await user.upload(fileInput(dialog), zip);
+    expect(within(dialog).queryByLabelText("Ordner im Workspace")).toBeNull();
+    await user.click(within(dialog).getByRole("button", { name: "Prüfen" }));
+    await within(dialog).findByText("Änderungen am Modell");
+    expect(stageCalls(fetchMock).map((call) => call.body)).toEqual([
+      { kind: "zip", data: "UEsDBA==" },
+    ]);
+  });
+
+  test("a workspace file that is not UTF-8 text is refused before anything is sent", async () => {
+    const { user, fetchMock } = await openExpertList();
+    const dialog = await openDialog(user);
+    // „München“ in Windows-1252: 0xFC is no UTF-8.
+    const latin1 = new File(
+      [new Uint8Array([...new TextEncoder().encode('site muenchen "M'), 0xfc, 0x6e, 0x22, 0x0a])],
+      "werke.c4v",
+      { type: "text/plain" },
+    );
+    await user.upload(fileInput(dialog), latin1);
+    await user.type(within(dialog).getByLabelText("Ordner im Workspace"), "catalog");
+    await user.click(within(dialog).getByRole("button", { name: "Prüfen" }));
+
+    expect((await within(dialog).findByRole("alert")).textContent).toBe(
+      "catalog/werke.c4v ist keine UTF-8-Textdatei.",
+    );
+    expect(stageCalls(fetchMock)).toEqual([]);
+    expect(within(dialog).getByRole("button", { name: "Prüfen" }).hasAttribute("disabled")).toBe(
+      false,
+    );
+  });
+
   test("Cancel closes the dialog and the next one starts empty", async () => {
     const { user } = await openExpertList();
     let dialog = await openDialog(user);

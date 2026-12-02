@@ -7,9 +7,10 @@
   (`userPreferencesQuery`, `GET /api/v1/me/preferences`, TanStack Query key `["preferences",
   userId]`) and `AudienceProvider` writes a choice there (`PUT`, the whole set: the other fields
   as last read go along; one write at a time, mutation scope `user-preferences`) and into this
-  browser's localStorage keyed by user id. The write starts from a read (`queryClient.query` in
-  the mutation: it waits for a read under way and reads again after a failed or stale one) and
-  sends nothing without one, since `{ audience }` alone would clear a stored language and theme;
+  browser's localStorage keyed by user id. The write starts from a fresh read
+  (`readUserPreferencesForWrite`, `staleTime: 0`: it shares a read under way and otherwise reads
+  again, however young the cached read, since another tab or device may have changed a field;
+  the mode, the colour profile and the mail switches all use it) and sends nothing without one, since `{ audience }` alone would clear a stored language and theme;
  a later write of language or theme does the same. The mode shown is the choice made in
   this page, else the server's (`resolveAudience`), else this browser's (the server unreachable,
   or a choice from), else the role's default; a failed write keeps the choice in the
@@ -63,6 +64,11 @@
   `<body>` and takes over the closing dialog's opener (the module's `handover`). A new dialog needs
   no focus code; one that sends the focus elsewhere calls `event.preventDefault()` in its
   `onCloseAutoFocus` (`test/dialog-focus.test.tsx`).
+- **Dialog height**: the `DialogContent` panel is at most `calc(100dvh-108px)` high and scrolls
+  itself (`overflow-y-auto`): Radix locks the page's scrolling and the panel is fixed, so a
+  taller one would hide its button row. A dialog that passes only a width needs nothing more; one
+  with its own flex layout and inner scrolling sets its own `max-h-*`/`h-*` and overflow classes,
+  which replace the base ones (`test/dialog-panel.test.tsx`).
 - **Page titles and the route announcement** (`theme/page-title.ts`): the browser tab
   reads "<page> · C4visual · <name>", with the ref before "C4visual" on a ref other than `main`
   (`refDisplayName`: "Order-to-Cash · scenario/erp-2027 · C4visual"). `PageHeader` and

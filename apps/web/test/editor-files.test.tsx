@@ -268,6 +268,30 @@ describe("tabs", () => {
     await user.click(row(SYSTEMS));
     expect(tabs()).toEqual(["systems.c4v"]);
   });
+
+  test("Delete on the last tab hands the focus to the file list", async () => {
+    await openEditor();
+    expect(tabs()).toEqual(["c4visual.json"]);
+    const tab = screen.getByRole("tab", { selected: true });
+    act(() => tab.focus());
+    key(tab, "Delete");
+    await waitFor(() => expect(tabs()).toEqual([]));
+    expect(document.activeElement).toBe(tree().querySelector('[role="treeitem"][tabindex="0"]'));
+  });
+
+  test("a path with a space: the tab panel is still labelled by its tab", async () => {
+    const spaced = "catalog/Mein System.c4v";
+    await openEditor({
+      url: `/r/main/editor?file=${encodeURIComponent(spaced)}`,
+      workspace: { ...WORKSPACE, files: new Map([...FILES, [spaced, 'system mes "MES"\n']]) },
+    });
+    await waitFor(() => expect(editorProps().path).toBe(spaced));
+    const tab = screen.getByRole("tab", { selected: true });
+    const labelledBy = screen.getByRole("tabpanel").getAttribute("aria-labelledby") ?? "";
+    expect(labelledBy).not.toMatch(/\s/);
+    expect(document.getElementById(labelledBy)).toBe(tab);
+    expect(screen.getByRole("tabpanel", { name: "Mein System.c4v" })).toBeDefined();
+  });
 });
 
 describe("new, rename and delete", () => {

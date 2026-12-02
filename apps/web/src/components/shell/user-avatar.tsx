@@ -77,6 +77,8 @@ export function UserAvatar() {
     : (session.user.displayName ??
       (session.role === null ? t("interview.participant.you") : session.user.id));
   const signedInAs = t("shell.account.signedInAs", { name });
+  // The name starts with the initials the button shows (WCAG 2.5.3).
+  const avatarName = t("shell.account.avatar", { initials: initials(name), name });
   return (
     <>
       <DropdownMenu>
@@ -84,7 +86,7 @@ export function UserAvatar() {
           <button
             ref={avatar}
             type="button"
-            aria-label={signedInAs}
+            aria-label={avatarName}
             className={`${AVATAR} cursor-pointer`}
           >
             {initials(name)}

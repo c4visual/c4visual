@@ -417,11 +417,11 @@ Everything that enters is size-limited and parsed, never executed.
 
 | Input | Limits | Detail |
 |---|---|---|
-| Upload (folder or zip) | `C4V_UPLOAD_MAX_MB` (20 MB of workspace files, uncompressed) and `C4V_UPLOAD_MAX_FILES` (2000 entries). Paths must stay inside the workspace; only `.c4v`, `.bpmn` and `c4visual.json` are kept, as UTF-8 text | [Uploads](customization.md#uploads) |
+| Upload (folder or zip) | `C4V_UPLOAD_MAX_MB` (20 MB of workspace files, uncompressed; at most 200) and `C4V_UPLOAD_MAX_FILES` (2000 entries). Paths must stay inside the workspace; only `.c4v`, `.bpmn` and `c4visual.json` are kept, as UTF-8 text | [Uploads](customization.md#uploads) |
 | BPMN files | Parsed as XML without a document type: a file that declares one is refused, and entities are never resolved | [Security notes](../architecture/overview.md#10-security-notes) |
 | Spreadsheet import | The file within `C4V_UPLOAD_MAX_MB`, also after unpacking; 1000 rows per sheet; 500 changes per import. Formulas are never evaluated and nothing in the file is run; an import only adds and changes, it never deletes | [Import guide](../model/import.md#6-what-an-import-never-does), [ADR-0032](../adr/0032-spreadsheet-import.md) |
 | Forms and interviews | 50 changes per form submit, 200 per interview; an interview answer takes up to 16,000 bytes of pasted notes and no files | [ADR-0022](../adr/0022-semantic-edit-operations.md) |
-| Git push | `C4V_GIT_MAX_PUSH_MB` (100 MB); every object is checked; the workspace files in it within the upload limits | [Limits](git-and-mirror.md#limits-the-off-switch-and-the-reverse-proxy) |
+| Git push | `C4V_GIT_MAX_PUSH_MB` (100 MB) as sent; every object is checked; the changed files within the upload limits, checked by their sizes before any is read | [Limits](git-and-mirror.md#limits-the-off-switch-and-the-reverse-proxy) |
 | Compiling | Runs in worker threads beside the server: at most 30 seconds waiting and 60 seconds running, with an optional memory cap per worker (`C4V_COMPILE_WORKER_MEMORY_MB`) | [Compiling](running.md#compiling) |
 | Company logo | SVG or PNG by content, at most 200 KB, from the server's environment only | [The logo file](customization.md#the-logo-file) |
 

@@ -72,7 +72,8 @@
   title, "Schließen" and the link "Vorschlag öffnen" (`/r/$ref/review/proposals/$number`); it
   invalidates the ref list and `PROPOSALS_QUERY_KEY` (onto a proposal ref also the ref's queries).
   Steps: pick one zip (base64 body) or `.c4v`/`.bpmn` files placed into a workspace folder
-  (files outside the layout are flagged, a zip mixed with files is refused) → stage → preview
+  (files outside the layout are flagged, a zip mixed with files is refused; the folder counts
+  only for single files, so one typed before never holds a zip back) → stage → preview
   (base commit, count chips, file changes, ignored paths, element diff with at most 24 chips per
   group; DIAGNOSEN as the findings delta of the ProposalKeyUser design, the upload's new
   findings (`UploadPreview.delta.introduced`) in the editor's `DeltaTable` with an empty state
@@ -91,7 +92,10 @@
   API errors map to `review.upload.errors.*` (`uploadProblem`); `ref_changed`,
   `upload_not_found`, `proposal_changed` and `invalid_changes` `base-not-on-target` offer
   "Erneut prüfen" with the same files; `invalid_changes` `not-unicode` says the `notUtf8` text
-  of `invalid_upload`; `forbidden` names its `details.reason` (`ForbiddenDetails`, every
+  of `invalid_upload`. `readUploadRequest` decodes each single workspace file strictly as UTF-8
+  (`TextDecoder` `fatal`, a byte order mark dropped), as the server decodes a zip's entries: other
+  bytes throw `NotUtf8Error` with the planned path, which `uploadProblem` reads as the same
+  `notUtf8` text, and nothing is staged (`Blob.text()` would turn them into U+FFFD); `forbidden` names its `details.reason` (`ForbiddenDetails`, every
   `RefusalReason` of `authorizeChange` its own text: role, on a proposal ref the proposal's
   author-or-reviewer rule, the KeyUser's department scope, the token's missing permission named
   by `scope.<name>`, also the access hook's bare `scope`, ref, path, transport; no reason: the
@@ -132,7 +136,12 @@
   its `Content-Disposition`; a refusal is the route's `ApiRequestError`) and previews it as a
   picked `.xlsx`; from there it is any import ("Übernehmen", "Als Vorschlag speichern"). A failure
   is step 1's note and the picker stays; a file picked meanwhile wins (`pickSeq`). `open` clears
-  `start`. Tests: `test/capabilities.test.tsx` ("an Expert adds the standard capability map"). `issueKey`
+  `start`. **Late answers**: every pick (and a new department) raises `pickSeq` and ends
+  `detecting`; a CSV file's detection, the starter's load and "Prüfen" take their answer or error
+  only while their `pickSeq` is still the latest, so an older file never becomes the preview and
+  "Wird geprüft …" never stays behind. A department's import binds its department into the
+  `ImportRequest` when the file is read: the preview, the re-plans and "Als Vorschlag speichern"
+  go to that one, and the select "Abteilung" is disabled while a check runs. Tests: `test/capabilities.test.tsx` ("an Expert adds the standard capability map"). `issueKey`
   picks `unknown_reference_<kind>` for an unknown department or site and `parent_changed_top`. Step 2 "Vorschau": the file's notes (`infos`), one
   `Segmented` tab per content sheet ("Systeme 42", the kind's label and its rows), the table Zeile ·
   ID (DSL path) · Name · Aktion · Details · übernehmen: Neu (`Chip` `accent`), Ändern (neutral

@@ -226,14 +226,22 @@ export function fieldHolderDepartments(model: CompanyModel, holder: string): str
  * The department ids whose data a field operation's target is, on `model` (the files the
  * operation is planned on, never the batch's result, ADR-0041): an `addField`'s `data`, a
  * `setElementField`'s field by the group it is declared in (else its object). Sorted; empty when
- * the field is not declared in the catalog on `model` or its holder is nobody's.
+ * the field is not declared in the catalog or its holder is nobody's.
+ *
+ * `declaredOn` is where a field that `model` lacks is looked up (on a change proposal: its head,
+ * where an earlier save added the field, while `model` is its merge base). Only the field's
+ * holder comes from there; whose data the holder is, is read on `model`, and a field `model`
+ * declares keeps its holder there.
  */
 export function fieldOperationDepartments(
   model: CompanyModel,
   operation: KeyUserFieldOperation,
+  declaredOn?: CompanyModel,
 ): string[] {
   if (operation.op === "addField") return fieldHolderDepartments(model, operation.data);
-  const field = elementOf(model, operation.element);
+  const field =
+    elementOf(model, operation.element) ??
+    (declaredOn === undefined ? undefined : elementOf(declaredOn, operation.element));
   if (field?.kind !== "field" || !inCatalog(field)) return [];
   return fieldHolderDepartments(model, field.group ?? field.parent);
 }

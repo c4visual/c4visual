@@ -118,6 +118,41 @@ describe("the „Bausteine | Elemente“ panel", () => {
     expect(screen.getByRole("navigation", { name: "Bausteine und Elemente" })).toBeDefined();
   });
 
+  test("a rail button's focus is taken once: a tab switch or leaving full screen keeps the focus", async () => {
+    const { user, router } = await openEditor(SYSTEMS);
+    const rail = screen.getByRole("navigation", { name: "Bausteine und Elemente" });
+    await user.click(within(rail).getByRole("button", { name: "Bausteine öffnen" }));
+    expect(document.activeElement).toBe(
+      within(panel()).getByRole("combobox", { name: "Bausteine filtern" }),
+    );
+    // The tab toggle keeps the focus on itself.
+    const elementsTab = within(panel()).getByRole("button", { name: "Elemente" });
+    await user.click(elementsTab);
+    expect(document.activeElement).toBe(elementsTab);
+    const blocksTab = within(panel()).getByRole("button", { name: "Bausteine" });
+    await user.click(blocksTab);
+    expect(document.activeElement).toBe(blocksTab);
+
+    // Full screen from the keys and back: the focus stays in the editor.
+    const source = screen.getByRole("textbox", { name: /^Quelltext / });
+    act(() => source.focus());
+    const shiftAltV = () =>
+      fireEvent.keyDown(document.activeElement ?? document.body, {
+        key: "V",
+        code: "KeyV",
+        shiftKey: true,
+        altKey: true,
+      });
+    shiftAltV();
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ full: 1 }));
+    expect(screen.queryByRole("complementary", { name: "Bausteine und Elemente" })).toBeNull();
+    shiftAltV();
+    await waitFor(() => expect(router.state.location.search).not.toHaveProperty("full"));
+    expect(document.activeElement).not.toBe(
+      within(panel()).getByRole("combobox", { name: "Bausteine filtern" }),
+    );
+  });
+
   test("at a catalog file's top level: what fits there, a note where the rest belongs", async () => {
     localStorage.setItem(STORAGE_KEY, "open");
     await openEditor(SYSTEMS);
@@ -151,6 +186,55 @@ describe("the „Bausteine | Elemente“ panel", () => {
     expect(blockRows()).toContain("Modul");
     expect(blockRows()).toContain("Container");
     expect(blockRows()).not.toContain("System");
+  });
+
+  test("the hover card describes the filter, Esc dismisses it, and the pointer can move onto it", async () => {
+    localStorage.setItem(STORAGE_KEY, "open");
+    const { user } = await openEditor(SYSTEMS);
+    act(() => editorProps().onCursor({ line: 4, column: 1 }));
+    const filter = within(panel()).getByRole("combobox", { name: "Bausteine filtern" });
+    await user.click(filter);
+    const card = await screen.findByRole("tooltip");
+    expect(filter.getAttribute("aria-describedby")).toBe(card.id);
+    expect(card.textContent).toContain("system");
+
+    // Esc hides it; the focus stays in the filter. Another row shows it again.
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    expect(filter.hasAttribute("aria-describedby")).toBe(false);
+    expect(document.activeElement).toBe(filter);
+    await user.keyboard("{ArrowDown}");
+    expect(await screen.findByRole("tooltip")).toBeDefined();
+
+    // With the focus elsewhere, the pointer crosses from the list onto the card: it stays.
+    act(() => screen.getByRole("textbox", { name: /^Quelltext / }).focus());
+    const list = panel().querySelector<HTMLElement>("[cmdk-list]");
+    if (list === null) throw new Error("no list");
+    fireEvent.pointerEnter(list);
+    fireEvent.pointerLeave(list);
+    fireEvent.pointerEnter(screen.getByRole("tooltip"));
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(screen.getByRole("tooltip")).toBeDefined();
+    fireEvent.pointerLeave(screen.getByRole("tooltip"));
+    await waitFor(() => expect(screen.queryByRole("tooltip")).toBeNull());
+  });
+
+  test("Escape dismisses the pointer-opened card with focus in the source editor", async () => {
+    localStorage.setItem(STORAGE_KEY, "open");
+    const { user } = await openEditor(SYSTEMS);
+    act(() => editorProps().onCursor({ line: 4, column: 1 }));
+    const filter = within(panel()).getByRole("combobox", { name: "Bausteine filtern" });
+    await user.click(filter);
+    await screen.findByRole("tooltip");
+    const source = screen.getByRole("textbox", { name: /^Quelltext / });
+    act(() => source.focus());
+    const list = panel().querySelector<HTMLElement>("[cmdk-list]");
+    if (list === null) throw new Error("no list");
+    fireEvent.pointerEnter(list);
+    expect(screen.getByRole("tooltip")).toBeTruthy();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    expect(document.activeElement).toBe(source);
   });
 
   test("in a department block a click inserts the template with its words at the cursor's depth", async () => {

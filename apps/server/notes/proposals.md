@@ -430,7 +430,8 @@
 - **Comments** (ADR-0023, one thread per proposal): `comments(number, reader)` (also closed
   ones; deleted comments in place with an empty body), `addComment`, `editComment` and
   `deleteComment` (`Acting` plus number, the API's comment id, body). Writes run under the
-  proposal's lock and check, in order: `requireReadable` (404, 403), open (`proposal_not_open`:
+  proposal's lock and check, in order: `requireReadable` (404, 403; a token's scopes do not cap
+  this read, `readingToWrite`, as the routes' scope is `propose` alone), open (`proposal_not_open`:
   a closed proposal is read-only, for admins too, except an admin's delete), the `propose` scope
   (`forbidden` `token-scope`), and for a grant-only principal a `propose` grant of the transport
   naming the proposal's `originRef` (`forbidden` `role`). Comments are app data, not workspace
@@ -497,9 +498,12 @@
   `ReviewCache` (`proposals/review-cache.ts`; 64 reviews, least recently used first,
   concurrent requests share one, a failed review is not kept) under `reviewCacheKey`: the number,
   the stored base, the `reviewEtag` and a digest of the app's commits (`appCommits`: two queries,
-  and for a proposal from a scenario its `scenarioAppCommits`, kept by number, base and source
-  head). The app's commits are in the key because `append` moves the branch before it stores the
-  `committed` event: a review read in between must not stand for that head afterwards. So a
+  and for a proposal from a scenario its `scenarioAppCommits`: the scenario's commits with
+  trailers kept by base and source head, `app_commits` asked on every review). The app's commits
+  are in the key because `append` moves the branch before it stores the `committed` event, and a
+  scenario write moves its ref before it records the commit in `app_commits`: a review read in
+  between must not stand for that head afterwards (`test/scenario-proposals.test.ts` holds the
+  record back). So a
   review without a matching ETag (another reader, a cleared browser cache) of unchanged heads runs
   no git process but the heads' ref reads; `reviewCacheStats` counts hits and reviews:
   - open with a target: `mergeTree(targetHead, head, { wholeFile: isWholeFile })` (`.bpmn` files
@@ -540,7 +544,8 @@
     three checks keep it from hiding a new error:
     - Only the app's commits count (`appCommitsOf` of the `created` and `committed` events,
       `loadCommitEvents`, and of the operation batches, `loadOperationCommits`): a proposal
-      registered from a push (origin `git`) and a push's `committed` tip are no app commits. A push carries no renamed keys (ADR-0021, ADR-0024),
+      registered from a push (origin `git`), a push's `committed` tip and the scenario head a
+      follow moved to (origin `scenario`, classified by `app_commits` only) are no app commits. A push carries no renamed keys (ADR-0021, ADR-0024),
       whatever its commit messages say; findings on an element renamed by a push count as
       introduced.
     - An app commit carries a client's `renamedKeys` only after `renamedKeysProblem` of

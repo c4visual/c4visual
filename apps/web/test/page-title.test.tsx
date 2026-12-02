@@ -66,7 +66,7 @@ describe("the browser tab's title", () => {
     await user.click(within(nav).getByRole("link", { name: "Prozesse" }));
     await waitFor(() => expect(document.title).toBe("Prozesse · C4visual"));
 
-    await user.click(screen.getByRole("button", { name: "Sprache wechseln: English" }));
+    await user.click(screen.getByRole("button", { name: "DE / EN – Sprache wechseln: English" }));
     await waitFor(() => expect(document.title).toBe("Processes · C4visual"));
   });
 });

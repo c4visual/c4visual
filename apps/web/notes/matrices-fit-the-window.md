@@ -144,6 +144,9 @@ full-width columns with horizontal headings.
   Objects as rows (`DataRowsTable`): the chevron in the row heading, groups indented under it;
   „gepflegt von“ is a 220px text column.
 - The exports (`masterDataRows`) take the unfolded filtered matrix: every group, as before.
+- A model without Stammdaten: the panel says `views.matrix.empty` („Dieser Stand beschreibt noch
+  keine Stammdaten.“) instead of an empty grid, and the matrix route leaves out „Objekt | Matrix“
+  (no object to open); filters that hide every row say `views.matrix.filter.empty`.
 
 ## Which list goes down
 

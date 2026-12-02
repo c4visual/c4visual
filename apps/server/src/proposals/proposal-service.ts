@@ -65,6 +65,7 @@ import type { InterviewDraftActor } from "../ai/interview-drafts.ts";
 import { requireInterviewSubmissionWrite } from "../ai/interview-submission-fence.ts";
 import type {
   InterviewSubmissionExecution,
+  InterviewSubmissionIntent,
   InterviewSubmissionReceipt,
 } from "../ai/interview-submit-types.ts";
 import {
@@ -630,6 +631,48 @@ function requireCounterChangeRights({ principal, transport }: Acting): void {
   }
 }
 
+/**
+ * `acting` for the read check of a write whose route scope is `propose` (a comment, a
+ * counter-change): the token's scopes do not cap that read, since scopes do not imply each other
+ * (ADR-0024) and the write checks its own `propose` scope. Role, grants and transport still
+ * decide what may be read.
+ */
+function readingToWrite(acting: Acting): Acting {
+  const { principal } = acting;
+  if (principal.scopes.includes("read")) return acting;
+  return { ...acting, principal: { ...principal, scopes: [...principal.scopes, "read"] } };
+}
+
+/**
+ * Whether `planned`, the replay of an interview submission's accepted `intent`, is bound to its
+ * stored `attempt`: the attempt's base commit and its plan, result, confirmation and content
+ * hashes are the intent's, the plan's content hash is that of its base and changes, and the
+ * replay applies exactly the plan's changes, plan and intent. The one binding of the submit
+ * (`createInterview`), the recovery and the evidence backfill.
+ */
+function replayBound(
+  attempt: typeof interviewSubmissionAttempts.$inferSelect,
+  intent: InterviewSubmissionIntent,
+  planned: PlannedInterviewDraft,
+): boolean {
+  const { plan } = intent;
+  const changes = {
+    upsert: [...planned.applied.files].map(([path, content]) => ({ path, content })),
+    delete: [...planned.applied.deleted],
+  };
+  return (
+    attempt.baseCommit === plan.baseCommit &&
+    attempt.planHash === plan.planHash &&
+    attempt.resultHash === plan.resultHash &&
+    attempt.confirmationHash === intent.confirmation.confirmationHash &&
+    attempt.contentHash === plan.contentHash &&
+    plan.contentHash === draftIntentHash({ baseCommit: plan.baseCommit, changes: plan.changes }) &&
+    draftIntentHash(changes) === draftIntentHash(plan.changes) &&
+    planned.applied.planHash === plan.planHash &&
+    draftIntentHash(freezeInterviewIntent(planned.content)) === draftIntentHash(plan.intent)
+  );
+}
+
 function forbidden(reason: RefusalReason, message: string): ApiProblem {
   const details: ForbiddenDetails = { reason };
   return new ApiProblem("forbidden", message, details);
@@ -639,6 +682,20 @@ function forbidden(reason: RefusalReason, message: string): ApiProblem {
 function requireValidChanges(changes: FileChanges, limits: FileChangesLimits): void {
   const problem = checkFileChanges(changes, limits);
   if (problem !== undefined) throw new ApiProblem(problem.code, problem.message, problem.details);
+}
+
+/**
+ * The change set with the texts its compile read: a staged compile's as sent (the caller's plan
+ * or checked upload), an overlay's `stored` ones (`compileOverlay`: no leading BOM, LF, as git
+ * stores them and reads return them), so the commit's blob, its reads and its cached compile
+ * agree.
+ */
+function compiledTexts(
+  sent: FileChanges,
+  staged: StagedCompile | undefined,
+  overlay: StagedCompile | OverlayCompile,
+): FileChanges {
+  return staged === undefined && "stored" in overlay ? overlay.stored : sent;
 }
 
 /** Every path a change set names, sorted. */
@@ -847,10 +904,11 @@ export class ProposalService {
   /** The reviews, cached by both heads, the status and the app's commits. */
   private readonly reviews = new ReviewCache();
   /**
-   * The scenario's app commits of a proposal made from a scenario ({@link scenarioAppCommits}),
-   * by `<number>.<base>.<source head>`.
+   * The scenario's commits with a renamed-key or moved-path trailer of a proposal made from a
+   * scenario ({@link scenarioAppCommits}), by `<base>.<source head>`: what git holds of fixed
+   * commits, never which of them the app wrote.
    */
-  private readonly scenarioCommits = new LruCache<string, AppCommits>(REVIEW_CACHE_MAX);
+  private readonly scenarioCommits = new LruCache<string, readonly string[]>(REVIEW_CACHE_MAX);
 
   constructor(options: ProposalServiceOptions) {
     this.db = options.db;
@@ -1272,22 +1330,7 @@ export class ProposalService {
     requireInterviewSnapshot(intent.confirmation);
     const { plan } = intent,
       { planned } = input;
-    const changes = {
-      upsert: [...planned.applied.files].map(([path, content]) => ({ path, content })),
-      delete: [...planned.applied.deleted],
-    };
-    if (
-      attempt.baseCommit !== plan.baseCommit ||
-      attempt.planHash !== plan.planHash ||
-      attempt.resultHash !== plan.resultHash ||
-      attempt.confirmationHash !== intent.confirmation.confirmationHash ||
-      attempt.contentHash !== plan.contentHash ||
-      plan.contentHash !==
-        draftIntentHash({ baseCommit: plan.baseCommit, changes: plan.changes }) ||
-      draftIntentHash(changes) !== draftIntentHash(plan.changes) ||
-      planned.applied.planHash !== plan.planHash ||
-      draftIntentHash(freezeInterviewIntent(planned.content)) !== draftIntentHash(plan.intent)
-    )
+    if (!replayBound(attempt, intent, planned))
       throw new ApiProblem("conflict", "Interview submission evidence changed", {
         reason: "submission_changed",
       });
@@ -1540,25 +1583,8 @@ export class ProposalService {
       });
     if (!owned || !attempt || attempt.state !== "pending" || !intent) throw refuse();
     requireInterviewSnapshot(intent.confirmation);
-    const { planned } = input,
-      plan = intent.plan;
-    const changes = {
-      upsert: [...planned.applied.files].map(([path, content]) => ({ path, content })),
-      delete: [...planned.applied.deleted],
-    };
-    if (
-      attempt.baseCommit !== plan.baseCommit ||
-      attempt.planHash !== plan.planHash ||
-      attempt.resultHash !== plan.resultHash ||
-      attempt.confirmationHash !== intent.confirmation.confirmationHash ||
-      attempt.contentHash !== plan.contentHash ||
-      plan.contentHash !==
-        draftIntentHash({ baseCommit: plan.baseCommit, changes: plan.changes }) ||
-      draftIntentHash(changes) !== draftIntentHash(plan.changes) ||
-      planned.applied.planHash !== plan.planHash ||
-      draftIntentHash(freezeInterviewIntent(planned.content)) !== draftIntentHash(plan.intent)
-    )
-      throw refuse();
+    const plan = intent.plan;
+    if (!replayBound(attempt, intent, input.planned)) throw refuse();
     if (attempt.proposalNumber === null) return null;
     const number = attempt.proposalNumber;
     const record = await loadProposal(this.db, number);
@@ -1632,23 +1658,10 @@ export class ProposalService {
     )
       return false;
     const { plan } = attempt.intent,
-      planned = input.planned,
       number = attempt.proposalNumber,
       commit = attempt.proposalCommit;
     requireInterviewSnapshot(attempt.intent.confirmation);
-    const changes = {
-      upsert: [...planned.applied.files].map(([path, content]) => ({ path, content })),
-      delete: [...planned.applied.deleted],
-    };
-    if (
-      attempt.planHash !== plan.planHash ||
-      attempt.resultHash !== plan.resultHash ||
-      attempt.confirmationHash !== attempt.intent.confirmation.confirmationHash ||
-      attempt.contentHash !== plan.contentHash ||
-      draftIntentHash(changes) !== draftIntentHash(plan.changes) ||
-      planned.applied.planHash !== plan.planHash ||
-      draftIntentHash(freezeInterviewIntent(planned.content)) !== draftIntentHash(plan.intent)
-    )
+    if (!replayBound(attempt, attempt.intent, input.planned))
       throw new ApiProblem("conflict", "Historical interview evidence is not verified", {
         reason: "evidence_unavailable",
       });
@@ -1820,15 +1833,15 @@ export class ProposalService {
     const targetHead = await this.models.resolve(target);
     if (targetHead === null) throw new ApiProblem("ref_not_found", `No branch ${target}`);
     const base = await this.requireOnTarget(workspace, input.baseCommit, targetHead);
+    const staged = input.staged?.baseCommit === base ? input.staged : undefined;
     const overlay =
-      input.staged?.baseCommit === base
-        ? input.staged
-        : await this.models.compileOverlay(base, input.changes, {
-            renamedKeys: input.renamedKeys,
-            movedPaths: input.movedPaths,
-          });
+      staged ??
+      (await this.models.compileOverlay(base, input.changes, {
+        renamedKeys: input.renamedKeys,
+        movedPaths: input.movedPaths,
+      }));
     if (overlay === null) throw invalidChanges("base-not-on-target", "The base commit is missing");
-    const changes = effectiveChanges(input.changes, overlay);
+    const changes = effectiveChanges(compiledTexts(input.changes, staged, overlay), overlay);
     await this.requireNoCaseTwin(base, changes);
     await this.requireClientRenames(input, base, overlay);
     requireGate(overlay.gate);
@@ -2025,15 +2038,15 @@ export class ProposalService {
           changes: input.maintainedBy ?? [],
         },
       );
+      const staged = input.staged?.baseCommit === head ? input.staged : undefined;
       const overlay =
-        input.staged?.baseCommit === head
-          ? input.staged
-          : await this.models.compileOverlay(head, input.changes, {
-              renamedKeys: input.renamedKeys,
-              movedPaths: input.movedPaths,
-            });
+        staged ??
+        (await this.models.compileOverlay(head, input.changes, {
+          renamedKeys: input.renamedKeys,
+          movedPaths: input.movedPaths,
+        }));
       if (overlay === null) throw new ApiProblem("proposal_changed", `#${row.number} moved`);
-      const changes = effectiveChanges(input.changes, overlay);
+      const changes = effectiveChanges(compiledTexts(input.changes, staged, overlay), overlay);
       await this.requireNoCaseTwin(head, changes);
       await this.requireClientRenames(input, head, overlay);
       requireGate(overlay.gate);
@@ -2096,19 +2109,22 @@ export class ProposalService {
    * `propose` onto its target on what it changes since its merge base plus `paths`
    * (`proposal_changed` without the branch, `proposal_head_missing` without its head commit too).
    * The token scope is the principal's: pass one with every scope to leave it to the append.
-   * Returns the head the checks ran on and the proposal's target. Writes nothing; {@link append}
-   * checks everything again.
+   * Returns the head the checks ran on, the proposal's target and their merge base (where the
+   * replay of a later save reads ADR-0041's relation, `null` without shared history). Writes
+   * nothing; {@link append} checks everything again.
    */
-  async authorizeAppend(
-    input: AuthorizeAppendInput,
-  ): Promise<{ readonly head: string; readonly target: string }> {
+  async authorizeAppend(input: AuthorizeAppendInput): Promise<{
+    readonly head: string;
+    readonly target: string;
+    readonly mergeBase: string | null;
+  }> {
     // Outside the lock, so nothing is finished here: the append does that ({@link requireOpen}).
     const { row } = requireStatusOpen(await this.requireRecord(input.number));
     this.requireAuthorOrReviewer(row, input.principal);
     const workspace = await this.workspace();
     const { head, targetHead } = await this.branchAndTarget(workspace, row);
     if (head === null) throw new ApiProblem("proposal_changed", `#${row.number} has no branch`);
-    await this.authorizeAppendPaths(
+    const { mergeBase } = await this.authorizeAppendPaths(
       workspace,
       row,
       input,
@@ -2118,7 +2134,7 @@ export class ProposalService {
         changes: [],
       },
     );
-    return { head, target: row.targetRef };
+    return { head, target: row.targetRef, mergeBase };
   }
 
   /**
@@ -2300,34 +2316,34 @@ export class ProposalService {
    * compare route's rule). A commit pushed to the scenario is the client's, whatever its message
    * says (ADR-0024). None for any other proposal, or when the source head is gone from the
    * repository (a partial restore): then the scenario's renames count as removals and additions.
+   *
+   * Only the commits with trailers are kept (by base and source head: git's answer for fixed
+   * commits), so a repeated review runs no `git log`; `app_commits` is asked on every call. Git
+   * moves a scenario's ref before its write records the commit there, so a review in between
+   * sees a commit of the app as none, and the next review, after the record, as the app's.
    */
   private async scenarioAppCommits(row: ProposalRow): Promise<AppCommits> {
     const { sourceHead, baseCommit } = row;
     if (row.origin !== "scenario" || sourceHead === null || sourceHead === baseCommit) {
       return new Map();
     }
-    // All three fixed when the proposal is made, and the audit log wrote the scenario's commits
-    // before: kept, so a repeated review runs no `git log`. Not the answer without them.
-    const key = `${row.number}.${baseCommit}.${sourceHead}`;
-    const kept = this.scenarioCommits.get(key);
-    if (kept !== undefined) return kept;
-    const workspace = await this.workspace();
-    let trailers: { readonly commit: string }[];
-    try {
-      const [renames, moves] = await Promise.all([
-        workspace.trailersBetween(baseCommit, sourceHead, RENAMED_KEY_TRAILER),
-        workspace.trailersBetween(baseCommit, sourceHead, MOVED_PATH_TRAILER),
-      ]);
-      trailers = [...renames, ...moves];
-    } catch (error) {
-      if (error instanceof WorkspaceError && error.code === "not-found") return new Map();
-      throw error;
+    const key = `${baseCommit}.${sourceHead}`;
+    let commits = this.scenarioCommits.get(key);
+    if (commits === undefined) {
+      const workspace = await this.workspace();
+      try {
+        const [renames, moves] = await Promise.all([
+          workspace.trailersBetween(baseCommit, sourceHead, RENAMED_KEY_TRAILER),
+          workspace.trailersBetween(baseCommit, sourceHead, MOVED_PATH_TRAILER),
+        ]);
+        commits = [...new Set([...renames, ...moves].map((entry) => entry.commit))];
+      } catch (error) {
+        if (error instanceof WorkspaceError && error.code === "not-found") return new Map();
+        throw error;
+      }
+      this.scenarioCommits.set(key, commits);
     }
-    const commits = await appCommitsAmong(this.db, [
-      ...new Set(trailers.map((entry) => entry.commit)),
-    ]);
-    this.scenarioCommits.set(key, commits);
-    return commits;
+    return appCommitsAmong(this.db, commits);
   }
 
   /**
@@ -2576,7 +2592,9 @@ export class ProposalService {
     );
     const { number } = input;
     return this.lock.run(`counter-change:${number}`, async () => {
-      const { row } = await this.finishMergeOnRead(await this.requireReadable(number, input));
+      const { row } = await this.finishMergeOnRead(
+        await this.requireReadable(number, readingToWrite(input)),
+      );
       const workspace = await this.workspace();
       const heads = await this.counterChangeHeads(workspace, row);
       if (heads.targetHead !== input.expectedTargetHead) {
@@ -4140,7 +4158,8 @@ export class ProposalService {
    * ({@link requireReadable}: `proposal_not_found`, `forbidden`), then open (`proposal_not_open`:
    * a closed proposal is read-only; with `adminOnClosed`, the delete's exception, an admin passes
    * on a closed one too), then the `propose` scope (`forbidden` `token-scope`; viewer
-   * tokens carry `read` only, so viewers comment through a session). A principal with a role
+   * tokens carry `read` only, so viewers comment through a session). The read check asks no
+   * `read` scope of a token ({@link readingToWrite}): the route's scope is `propose` alone. A principal with a role
    * comments on every proposal it reads; a grant-only principal only with a `propose` grant of the
    * transport that names the proposal's `originRef` (`forbidden` `role`). Comments change no
    * workspace content, so this is not an `authorizeChange` question beyond the read. Under the
@@ -4152,10 +4171,11 @@ export class ProposalService {
     acting: Acting,
     options: { readonly adminOnClosed?: boolean } = {},
   ): Promise<ProposalRecord> {
-    const read = await this.requireReadable(number, acting);
+    const readActing = readingToWrite(acting);
+    const read = await this.requireReadable(number, readActing);
     // A comment changes the row (its time, a Rückfrage): pending writes are finished first.
     const readable = (await this.requireWritesFinished(read.row))
-      ? await this.requireReadable(number, acting)
+      ? await this.requireReadable(number, readActing)
       : read;
     // ADR-0017's reference read-only access grants a reply only; it does not revive the department propose scope.
     if (acting.proposalAccess) return readable;
@@ -4354,19 +4374,21 @@ export class ProposalService {
     );
     if (!operations.some(isReplayedOperation)) return [];
     const fields = operations.some((operation) => fieldOperation(operation) !== undefined);
-    const [base, headFiles] = await Promise.all([
+    const read = (commit: string) =>
       fields
-        ? this.models.readCompiled(mergeBase)
-        : this.models.readFiles(mergeBase).then((files) => ({ files, result: undefined })),
-      this.models.readFiles(head),
-    ]);
+        ? this.models.readCompiled(commit)
+        : this.models.readFiles(commit).then((files) => ({ files, result: undefined }));
+    const [base, headFiles] = await Promise.all([read(mergeBase), read(head)]);
     return replayMaintainedBy({
       base: base.files,
-      head: headFiles,
+      head: headFiles.files,
       paths: own,
       operations,
       apply: (files, ops, options) => this.models.applyOperations(files, ops, options),
       baseModel: base.result?.model,
+      // A field an earlier save added is declared on the head; its group's maintainers are
+      // read at the merge base.
+      headModel: headFiles.result?.model,
     });
   }
 

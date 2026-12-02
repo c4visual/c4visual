@@ -1710,6 +1710,7 @@ export class GitWorkspace {
       resolve: (rev) => reader.resolve(rev),
       readCommit: (rev) => reader.readCommit(rev),
       readFiles: (rev) => reader.readFiles(rev),
+      blobSizes: (oids) => reader.blobSizes(oids),
       changedPaths: (from, to) => reader.changedPaths(from, to),
       changedEntries: (from, to) => reader.changedEntries(from, to),
       mergeBase: (a, b) => reader.mergeBase(a, b),

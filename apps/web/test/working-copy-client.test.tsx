@@ -8,7 +8,11 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { I18nextProvider } from "react-i18next";
 import { describe, expect, test } from "vitest";
-import { createWorkingCopyClient } from "../src/features/working-copy/client";
+import {
+  createWorkingCopyClient,
+  MAX_RESTARTS,
+  RESTART_WINDOW_MS,
+} from "../src/features/working-copy/client";
 import { useWorkingCopy } from "../src/features/working-copy/use-working-copy";
 import { createWorkingCopyHandler } from "../src/features/working-copy/worker/handler";
 import {
@@ -33,6 +37,13 @@ const FILES: FileSet = new Map([
 const GERMAN: RenderSettings = { texts: diagnosticTexts("de"), audience: "keyuser" };
 
 const UNRESOLVED = "C4V-REF-001";
+
+/** An edit operation of the example workspace: it rewrites `SYSTEMS`. */
+const DESCRIBE_ERP = {
+  op: "setDescription",
+  element: "element:erp",
+  description: "Das ERP",
+} as const;
 
 /** Whether an answer has a C4V-REF-001 (the tiny workspace has other findings too). */
 function unresolved(response: WorkingCopyResponse | undefined): boolean {
@@ -207,6 +218,82 @@ describe("working-copy client", () => {
     client.terminate();
   });
 
+  test("an apply waits for the first load also when the render settings came first", async () => {
+    const worker = new FakeWorker();
+    const client = createWorkingCopyClient(() => worker as unknown as Worker);
+    // The hook hands over its settings on mount, before the files are there.
+    client.setRender(GERMAN);
+    const first = client.apply([DESCRIBE_ERP]);
+    expect(worker.received).toEqual([]);
+    client.load(EXAMPLE_FILES, GERMAN);
+    expect(worker.received.map((message) => message.type)).toEqual(["load", "apply"]);
+    const answer = await first;
+    if (answer.type !== "applied") throw new Error(`expected applied, got ${answer.type}`);
+    expect(answer.files.get(SYSTEMS)).toContain("Das ERP");
+    client.terminate();
+  });
+
+  test("a late applied answer keeps the text of a change sent after the apply", async () => {
+    const worker = new FakeWorker();
+    const client = createWorkingCopyClient(() => worker as unknown as Worker);
+    const answers = collect(client);
+    client.load(EXAMPLE_FILES, GERMAN);
+    const applied = client.apply([DESCRIBE_ERP]);
+    const typed = `${EXAMPLE_FILES.get(SYSTEMS) ?? ""}// getippt\n`;
+    const update = client.update({ upsert: [[SYSTEMS, typed]] });
+    const answer = await applied;
+    if (answer.type !== "applied") throw new Error(`expected applied, got ${answer.type}`);
+    expect(answer.files.get(SYSTEMS)).toContain("Das ERP");
+    await worker.handler.idle();
+    // The worker ends with the change's text (sent after the apply), and so does the copy here.
+    expect(answers.at(-1)).toMatchObject({ type: "compiled", version: update });
+    expect(client.files().get(SYSTEMS)).toBe(typed);
+    client.terminate();
+  });
+
+  test("a worker that keeps crashing is replaced at most MAX_RESTARTS times, until the next load", async () => {
+    const workers: FakeWorker[] = [];
+    let time = 0;
+    const client = createWorkingCopyClient(
+      () => {
+        const worker = new FakeWorker();
+        workers.push(worker);
+        return worker as unknown as Worker;
+      },
+      { now: () => time },
+    );
+    const answers = collect(client);
+    client.load(FILES, GERMAN);
+    for (let crash = 0; crash < MAX_RESTARTS; crash += 1) workers.at(-1)?.crash();
+    expect(workers).toHaveLength(1 + MAX_RESTARTS);
+    // Crashes older than the window no longer count.
+    time += RESTART_WINDOW_MS;
+    for (let crash = 0; crash < MAX_RESTARTS; crash += 1) workers.at(-1)?.crash();
+    expect(workers).toHaveLength(1 + 2 * MAX_RESTARTS);
+    // One crash more within the window: no new worker.
+    workers.at(-1)?.crash();
+    expect(workers).toHaveLength(1 + 2 * MAX_RESTARTS);
+    expect(workers.every((worker) => worker.terminated)).toBe(true);
+
+    // Without a worker every change and apply is answered `failed` at once; nothing is started.
+    const version = client.update({ delete: [SYSTEMS] });
+    expect(answers.at(-1)).toMatchObject({ type: "error", version, code: "failed" });
+    expect(await client.apply([DESCRIBE_ERP])).toMatchObject({
+      type: "error",
+      version: version + 1,
+      code: "failed",
+    });
+    expect(workers).toHaveLength(1 + 2 * MAX_RESTARTS);
+    expect([...client.files().keys()]).toEqual(["c4visual.json", ACTORS]);
+
+    // A new load starts again.
+    const loaded = client.load(FILES, GERMAN);
+    expect(workers).toHaveLength(2 + 2 * MAX_RESTARTS);
+    await workers.at(-1)?.handler.idle();
+    expect(answers.at(-1)).toMatchObject({ type: "compiled", version: loaded });
+    client.terminate();
+  });
+
   test("runs the handler on the main thread without Worker support", async () => {
     const client = createWorkingCopyClient(() => undefined);
     const answers = collect(client);
@@ -303,6 +390,40 @@ describe("useWorkingCopy", () => {
     await waitFor(() => expect(result.current.error?.code).toBe("invalidChange"));
     expect(result.current.pending).toBe(false);
     expect(result.current.compiled?.version).toBe(1);
+    unmount();
+  });
+
+  test("never returns the compile of other files: none while the new ones load or are gone", async () => {
+    const i18n = createI18n("de");
+    const wrapper = ({ children }: { readonly children: ReactNode }) => (
+      <I18nextProvider i18n={i18n}>{children}</I18nextProvider>
+    );
+    const other: FileSet = new Map([...FILES, [SYSTEMS, 'system crm "CRM"\n']]);
+    // Every render's files and compile, as a page reads them while it renders.
+    const renders: { files: FileSet | undefined; erp: boolean | undefined }[] = [];
+    const { result, rerender, unmount } = renderHook(
+      ({ files }: { files: FileSet | undefined }) => {
+        const workingCopy = useWorkingCopy({ files, audience: "expert" });
+        const model = workingCopy.compiled?.result.model;
+        renders.push({
+          files,
+          erp: model === undefined ? undefined : "element:erp" in model.elements,
+        });
+        return workingCopy;
+      },
+      { wrapper, initialProps: { files: FILES as FileSet | undefined } },
+    );
+    await waitFor(() => expect(result.current.compiled).toBeDefined());
+    expect(renders.at(-1)?.erp).toBe(true);
+
+    renders.length = 0;
+    rerender({ files: undefined });
+    expect(result.current.compiled).toBeUndefined();
+    rerender({ files: other });
+    await waitFor(() => expect(result.current.compiled).toBeDefined());
+    // No render after the switch saw `erp` (the first files' compile).
+    expect(renders.some((render) => render.erp === true)).toBe(false);
+    expect(renders.at(-1)).toEqual({ files: other, erp: false });
     unmount();
   });
 });

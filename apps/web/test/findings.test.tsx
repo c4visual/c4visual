@@ -308,7 +308,9 @@ describe("Präsentieren", () => {
     await user.keyboard("{Control>}k{/Control}");
     const palette = await screen.findByRole("dialog", { name: "Befehlspalette" });
     expect(frame?.contains(palette)).toBe(true);
-    await user.click(within(palette).getByRole("button", { name: "Befehlspalette schließen" }));
+    await user.click(
+      within(palette).getByRole("button", { name: "Esc – Befehlspalette schließen" }),
+    );
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
     const bar = screen.getByRole("group", { name: "Präsentationsleiste" });

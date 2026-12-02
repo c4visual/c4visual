@@ -31,7 +31,8 @@
   [views.md](../../../docs/product/views.md#the-data-model-diagram)): „Diagramm“, the
   default of „Diagramm | Busmatrix“ (`DataModelViewSwitch` in `data-model-links.tsx`, the existing
   segmented control in the page header's actions, as Objekt | Matrix; `data-model-page.tsx`
-  dispatches on `?view=busMatrix`, `data-model-search.ts` parses `view`, `focus`, `colorBy`). The
+  dispatches on `?view=busMatrix`, `data-model-search.ts` parses `view`, `focus`, `colorBy`,
+  each invalid one kept as `undefined` so the router's merge cannot bring the raw value back). The
   view `dataModel` of `packages/views` through `useViewGraph` (the worker lays the star out
   centred), in a `DiagramPanel` (`READABLE_ZOOM` as the landscape; region
   `explore.dataModel.diagram`), inside `ColourProfileProvider` and `PresentationFrame`:

@@ -72,7 +72,9 @@ export function StepLinkEdit(props: StepLinkEditProps) {
   const { audience } = useAudience();
   const technical = audience === "expert";
   const options = useMemo(() => linkOptions(compiled.model, locale), [compiled.model, locale]);
-  const initial = useMemo(() => stepLinkValue(stepOf(process, step.id)), [process, step.id]);
+  // The step as the form opened on it: a model refetched meanwhile (another user's commit) moves
+  // neither the base nor the picks, so only what this user changed becomes the operation.
+  const [initial] = useState(() => stepLinkValue(stepOf(process, step.id)));
   const [value, setValue] = useState<StepLinkValue>(initial);
   const operations = useMemo(
     () => stepLinkOperations(process.key, step.id, initial, value),

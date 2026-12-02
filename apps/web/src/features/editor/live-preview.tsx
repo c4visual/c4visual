@@ -5,17 +5,11 @@
  * and the previous graph stays on screen while the next one is derived (`useViewGraph`). "Anheften"
  * keeps the shown declaration while the cursor moves on; the view still follows every compile
  * that has it. While the newest model lacks the declaration, the preview stays with the compile
- * it was last shown from (`nextPreview`).
+ * it was last shown from (`nextPreview`), never with one of another ref.
  */
 import { READABLE_ZOOM, ViewCanvas } from "@c4visual/diagram-ui";
-import type { CompanyModel, ElementKey } from "@c4visual/model";
-import {
-  drawnItem,
-  type ElementFacts,
-  elementFacts,
-  type FactValue,
-  itemElement,
-} from "@c4visual/views";
+import type { CompanyModel, ElementKey, ModelElement } from "@c4visual/model";
+import { drawnItem, elementDetails, type Fact, type FactValue, itemElement } from "@c4visual/views";
 import { PinIcon } from "lucide-react";
 import { Fragment, useId, useMemo, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
@@ -96,13 +90,20 @@ export function LivePreview(props: LivePreviewProps) {
     () => workingCopyCompiled(instance, props.compiled),
     [instance, props.compiled],
   );
-  // The last target and its compile stay while the newest model lacks the key (being typed).
-  const last = useRef<ShownPreview<Compiled>>(undefined);
+  // The last target and its compile stay while the newest model lacks the key (being typed), but
+  // only on the ref they were shown for: after a ref switch the preview never shows the old one's.
+  const last = useRef<{ readonly ref: string; readonly shown: ShownPreview<Compiled> }>(undefined);
   const shown = useMemo(
-    () => nextPreview(last.current, newest, key, { audience, ref: props.currentRef }),
+    () =>
+      nextPreview(
+        last.current?.ref === props.currentRef ? last.current.shown : undefined,
+        newest,
+        key,
+        { audience, ref: props.currentRef },
+      ),
     [newest, key, audience, props.currentRef],
   );
-  last.current = shown;
+  last.current = shown === undefined ? undefined : { ref: props.currentRef, shown };
   const target = shown?.target;
   const model = shown?.source.model;
   const view = useViewGraph(shown?.source, target?.request, { gcTime: PREVIEW_GC_MS });
@@ -133,6 +134,14 @@ export function LivePreview(props: LivePreviewProps) {
         ? // A line drawn for several interfaces stands for the declaration when it is one of them.
           (itemElement(graph, selection, target.key) ?? target.key)
         : target.key;
+  // Only the details: the usage analyses of `elementFacts` run over the whole model.
+  const details = useMemo(
+    () =>
+      model === undefined || selectedKey === undefined
+        ? undefined
+        : elementDetails(model, selectedKey),
+    [model, selectedKey],
+  );
 
   const togglePin = () => {
     if (isPinned) props.onPin(undefined);
@@ -210,12 +219,7 @@ export function LivePreview(props: LivePreviewProps) {
             </div>
           )}
           {model !== undefined && selectedKey !== undefined && (
-            <PreviewFacts
-              facts={elementFacts(model, shown?.source.diagnostics ?? [], selectedKey)}
-              selected={selectedKey}
-              model={model}
-              t={pt}
-            />
+            <PreviewFacts details={details} selected={selectedKey} model={model} t={pt} />
           )}
         </>
       )}
@@ -251,22 +255,24 @@ export function LivePreview(props: LivePreviewProps) {
 
 /** Selection and first details of the shown working copy; model links stay internal text, URLs are protected external links. */
 function PreviewFacts(props: {
-  readonly facts: ElementFacts | undefined;
+  readonly details: readonly Fact[] | undefined;
   readonly selected: ElementKey;
   readonly model: CompanyModel;
   readonly t: Translate;
 }) {
-  const { facts, model, t } = props;
-  const shown = facts?.details.slice(0, MAX_FACTS) ?? [];
+  const { model, t } = props;
+  const shown = props.details?.slice(0, MAX_FACTS) ?? [];
+  const elements = model.elements as Readonly<Record<string, ModelElement | undefined>>;
+  const url = Object.hasOwn(elements, props.selected) ? elements[props.selected]?.url : undefined;
   return (
     <dl className="m-0 grid grid-cols-[104px_minmax(0,1fr)] gap-x-2.5 gap-y-[7px] px-4 pt-1 pb-4 text-[13px]">
       <dt className="text-text-muted">{t("editor.preview.selection")}</dt>
       <dd className="m-0 min-w-0 break-words font-mono text-xs">{dslPath(props.selected)}</dd>
-      {facts?.element.url !== undefined && (
+      {url !== undefined && (
         <>
           <dt className="text-text-muted">{t("explore.element.link")}</dt>
           <dd className="m-0 min-w-0 break-all">
-            <ExternalUrl value={facts.element.url} />
+            <ExternalUrl value={url} />
           </dd>
         </>
       )}

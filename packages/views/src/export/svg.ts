@@ -353,7 +353,7 @@ function edgeSvg(
   const marker = (side: "start" | "end") => ` marker-${side}="url(#c4v-arrow-${tone})"`;
   const start = edge.bundle === undefined && flow && (leading || edge.bidirectional);
   const end = edge.bundle === undefined && flow && (!leading || edge.bidirectional);
-  let output = `<g data-edge="${xml(edge.id)}"><title>${xml(edge.label === undefined ? edge.kind : label(edge.label))}</title><polyline points="${edge.layout.points.map((v) => `${n(v.x)},${n(v.y)}`).join(" ")}" fill="none" stroke="${color}" stroke-width="1.5"${tone === "info-line" || tone === "warning-line" || edge.change === "removed" ? ' stroke-dasharray="6 6"' : ""}${start ? marker("start") : ""}${end ? marker("end") : ""}/>`;
+  let output = `<g data-edge="${xml(edge.id)}"><title>${xml(label(edge.label ?? { key: `views.legend.edge.${edge.kind}` }))}</title><polyline points="${edge.layout.points.map((v) => `${n(v.x)},${n(v.y)}`).join(" ")}" fill="none" stroke="${color}" stroke-width="1.5"${tone === "info-line" || tone === "warning-line" || edge.change === "removed" ? ' stroke-dasharray="6 6"' : ""}${start ? marker("start") : ""}${end ? marker("end") : ""}/>`;
   const box = edge.layout.label;
   if (box !== undefined) output += labelRow(edge, badges, box, p, label);
   return `${output}</g>`;
@@ -445,9 +445,11 @@ function textLines(value: string): string[] {
   if (lines.length <= 2 && lines.every((line) => textWidth(line, 12, "regular") <= max))
     return lines;
   // Longer than two lines or a word wider than a line: both lines at full width, the last cut.
-  const all = wrap(value, max);
-  const second = all.slice(1).join("");
-  return [all[0] ?? "", fitted(second, max, 12, "regular")].filter((line) => line !== "");
+  // The second line is the text after the first, with its spaces (the canvas's `line-clamp-2`),
+  // never the wrapped lines joined: they lost the spaces they were broken at.
+  const first = wrap(value, max)[0] ?? "";
+  const second = value.trimStart().slice(first.length).trimStart();
+  return [first, fitted(second, max, 12, "regular")].filter((line) => line !== "");
 }
 
 /** Laid-out graph in, standalone SVG out: no DOM, globals, date, mutable state or dependencies. */
@@ -559,6 +561,8 @@ export function renderViewSvg(graph: ViewGraph, options: ViewSvgOptions): SvgExp
     let stroke = border(node, p);
     let dash = node.status.includes("local") || node.change === "removed" ? "6 6" : "";
     let hatch = false;
+    /** A tile look's border width (diagram-ui `TILE_SURFACE`); else the card's. */
+    let width: number | undefined;
     const bucket = graph.heatmap?.buckets.find((b) =>
       b.capabilities.some((key) => key === node.element),
     );
@@ -584,20 +588,17 @@ export function renderViewSvg(graph: ViewGraph, options: ViewSvgOptions): SvgExp
       if (tileColour !== undefined) {
         fill = tileColour.fill;
         stroke = tileColour.stroke;
+        width = tileColour.width;
       } else if (bucket.grade !== undefined) {
-        fill =
-          bucket.grade === 3
-            ? p["info-card-border"]
-            : bucket.grade === 2
-              ? p["info-bg"]
-              : p["info-card"];
-        stroke = p["info-line"];
+        // The graded steps as diagram-ui's `TILE_SURFACE` (`propertyLook`): its border and width.
+        ({ fill, stroke, width } = propertyLook(bucket, p));
       } else if (
         (graph.heatmap?.colorBy === "coverage" && bucket.value === "gap") ||
         (graph.heatmap?.colorBy === "local" && bucket.value === "unsupported")
       ) {
         fill = p["info-card"];
         stroke = p["info-line"];
+        width = 1.5;
         hatch = true;
         dash = "6 6";
       } else if (
@@ -605,13 +606,16 @@ export function renderViewSvg(graph: ViewGraph, options: ViewSvgOptions): SvgExp
         (bucket.value === "some" || bucket.value === "all")
       ) {
         stroke = p["local-border"];
+        width = 1.5;
         dash = "6 6";
         if (bucket.value === "all") fill = p["local-bg"];
-      } else if (graph.heatmap?.colorBy === "coverage" && bucket.value === "overlap")
+      } else if (graph.heatmap?.colorBy === "coverage" && bucket.value === "overlap") {
         stroke = p["card-overlap-border"];
-      else if (bucket.value === undefined && bucket.mixed !== true) fill = p["surface-subtle"];
+        width = 1.5;
+      } else if (bucket.value === undefined && bucket.mixed !== true) fill = p["surface-subtle"];
     }
-    let output = `<g data-node="${xml(node.id)}"><title>${xml(title)}</title>${rect(box, fill, stroke, node.severity !== undefined || node.emphasis === "focus" ? 1.5 : 1, dash)}`;
+    width ??= node.severity !== undefined || node.emphasis === "focus" ? 1.5 : 1;
+    let output = `<g data-node="${xml(node.id)}"><title>${xml(title)}</title>${rect(box, fill, stroke, width, dash)}`;
     if (hatch) output += rect(box, "url(#c4v-hatch)", "none", 0);
     const changed =
       node.change === "added" || node.change === "changed"
@@ -824,36 +828,36 @@ export function renderViewSvg(graph: ViewGraph, options: ViewSvgOptions): SvgExp
     const colorBy = graph.heatmap?.colorBy;
     let fill = p.surface;
     let stroke = p["border-control"];
+    let width = 1;
     let dash = "";
     let hatch = false;
     const coloured = profileLook(bucket, p, tileColours);
     if (coloured !== undefined) {
       fill = coloured.fill;
       stroke = coloured.stroke;
+      width = coloured.width;
     } else if (bucket.grade !== undefined) {
-      fill =
-        bucket.grade === 3
-          ? p["info-card-border"]
-          : bucket.grade === 2
-            ? p["info-bg"]
-            : p["info-card"];
-      stroke = p["info-line"];
+      // The samples follow the tiles (diagram-ui's legend uses `TILE_SURFACE` too).
+      ({ fill, stroke, width } = propertyLook(bucket, p));
     } else if (
       (colorBy === "coverage" && bucket.value === "gap") ||
       (colorBy === "local" && bucket.value === "unsupported")
     ) {
       fill = p["info-card"];
       stroke = p["info-line"];
+      width = 1.5;
       dash = "6 6";
       hatch = true;
     } else if (colorBy === "local" && (bucket.value === "some" || bucket.value === "all")) {
       stroke = p["local-border"];
+      width = 1.5;
       dash = "6 6";
       if (bucket.value === "all") fill = p["local-bg"];
-    } else if (colorBy === "coverage" && bucket.value === "overlap")
+    } else if (colorBy === "coverage" && bucket.value === "overlap") {
       stroke = p["card-overlap-border"];
-    else if (bucket.value === undefined && bucket.mixed !== true) fill = p["surface-subtle"];
-    legend.push({ label: label(bucket.label), fill, stroke, dash, line: false, hatch, width: 1 });
+      width = 1.5;
+    } else if (bucket.value === undefined && bucket.mixed !== true) fill = p["surface-subtle"];
+    legend.push({ label: label(bucket.label), fill, stroke, dash, line: false, hatch, width });
   }
   // The landscape's property buckets, after the property's name (the canvas legend's
   // "Legende · <property>"): one tile sample per drawn value; a system colouring's kinds.

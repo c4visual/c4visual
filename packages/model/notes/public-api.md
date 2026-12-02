@@ -341,6 +341,10 @@ change there is deliberate and updates this section.
   `transliterate(text)` is its first step on its own (NFKC first, so decomposed umlauts, ligatures
   such as `ﬁ` and fullwidth letters read as their plain letters; umlauts → `ae`, `ß` → `ss`, other
   accents dropped, case and other characters kept): `dsl`'s C4V-SYN-003 suggestion.
+  `suggestionCandidates(name, taken?, prefix?)` is the sequence `suggestId` tries, without the
+  reserved words (the taken ids, then the free one it returns: `["key_2", "key_3"]` for `Key`
+  with `key_2` taken), so an idempotent planner (`addField`, `addMeasure`) finds the id an
+  earlier plan suggested.
 - **Edit operations** (`edit.ts`, ADR-0022): `EditOperation`, a closed union of plain JSON objects
   discriminated by `op`, one interface per variant (`SetDescription`, `EnsureDepartment`,
   `AddRole`, `UpdateRole`, `AddUsage`, `RemoveUsage`, `AddLocalSystem`, `AddLocalInterface`,

@@ -31,6 +31,10 @@ attempt confirmation/plan/result hashes and the actual initial commit. It contai
 or provider blocks. `readInterviewProposalEvidence` checks that association, the initial operation
 summaries and recomputed result hash; later review commits/closure never replace the initial fact.
 Completed legacy attempts receive a carrier only after real replay and exact historical proof.
+The submit (`createInterview`), the recovery and this backfill bind the replay to the stored
+attempt with one check, `replayBound` in `proposals/proposal-service.ts`: base commit, plan,
+result, confirmation and content hashes, the plan's content hash of its base and changes, and the
+replay's changes, plan and intent.
 
 Finite cleanup records an explicit unavailable marker if historical evidence cannot be proved;
 it does not manufacture approximation flags. A missing historical proposal row cannot satisfy the
@@ -49,6 +53,12 @@ expiry plus `expiredCleanupDays`; at that finite deadline it records expired ide
 and prunes raw input. A live recovery keeps its consent/input. Eligibility uses the released
 claim, not an assumed counter value, so the first recovery of a migrated 0018/version 0 attempt
 works too. No new propose/proposal-only grant is created by cleanup.
+
+Recovery runs once in `onReady` (before the proposal reconcile), then every
+`SUBMISSION_RECOVERY_INTERVAL_MS` (a minute; `AppDependencies.submissionRecoveryIntervalMs` for
+tests). The interval starts in `onReady` after that first run, like every other schedule, never in
+`buildApp`: `main.ts` builds the app before it waits for and migrates the database
+(`test/submission-recovery-schedule.test.ts`).
 
 Recovery has its own preClose abort controller. Closing stops new pages/attempt admission and
 aborts bounded worker verification before HTTP/worker drain; onClose awaits only the already

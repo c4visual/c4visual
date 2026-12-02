@@ -295,6 +295,20 @@
       "when": 1796244803697,
       "tag": "0041_proposal_write_intents",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1796246567829,
+      "tag": "0042_mail_scanned_events",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1796248261184,
+      "tag": "0043_proposal_request_id",
+      "breakpoints": true
     }
   ]
 }

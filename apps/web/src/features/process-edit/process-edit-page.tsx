@@ -1761,7 +1761,9 @@ function Editor(props: {
   const lane = selection === null ? undefined : drawing?.lanes.get(selection);
   const unlinked = coverage === undefined ? 0 : coverage.unmapped.length;
   const taskName = (id: string) =>
-    drawing?.task(id)?.name ?? process.steps.find((other) => other.id === id)?.name ?? id;
+    drawing?.task(id)?.name ??
+    process.steps.find((other) => other.id === id)?.name ??
+    (technical ? id : t("processEdit.link.unnamed"));
   // A new tool of the process's department, linked to the task in the same apply (ADR-0003: it
   // raises C4V-LOC-001 and enters the shadow-IT review), of the dialog's Art.
   const createTool = (task: string, name: string, kind: LocalToolKind) => {
@@ -1967,7 +1969,12 @@ function TaskList(props: {
   if (drawing === undefined) return null;
   const lanes = [...drawing.lanes.values()];
   if (drawing.tasks.length === 0 && lanes.length === 0) return null;
-  const row = (id: string, name: string | undefined, chip: (selected: boolean) => ReactNode) => {
+  const row = (
+    id: string,
+    name: string | undefined,
+    chip: (selected: boolean) => ReactNode,
+    unnamed = t("processEdit.link.unnamed"),
+  ) => {
     const selected = props.selection === id;
     return (
       <li key={id}>
@@ -1981,7 +1988,7 @@ function TaskList(props: {
           )}
         >
           <span className="min-w-0 flex-1 truncate">
-            {name ?? (props.technical ? id : t("processEdit.link.unnamed"))}
+            {name ?? (props.technical ? id : unnamed)}
             {props.technical && name !== undefined && (
               <span className="ml-2 font-mono text-text-muted text-xs">{id}</span>
             )}
@@ -2024,11 +2031,16 @@ function TaskList(props: {
             className="m-0 flex list-none flex-col p-0"
           >
             {lanes.map((lane) =>
-              row(lane.id, lane.name, () => (
-                <Chip className="py-0.5">
-                  {t(lane.pool ? "processEdit.lane.pool" : "processEdit.lane.lane")}
-                </Chip>
-              )),
+              row(
+                lane.id,
+                lane.name,
+                () => (
+                  <Chip className="py-0.5">
+                    {t(lane.pool ? "processEdit.lane.pool" : "processEdit.lane.lane")}
+                  </Chip>
+                ),
+                t(lane.pool ? "bpmn.unnamedKind.pool" : "bpmn.unnamedKind.lane"),
+              ),
             )}
           </ul>
         </>

@@ -46,6 +46,7 @@ describe("migrations", () => {
       "local_accounts",
       "mail_cursor",
       "mail_outbox",
+      "mail_scanned_events",
       "oauth_clients",
       "oauth_codes",
       "proposal_change_summaries",

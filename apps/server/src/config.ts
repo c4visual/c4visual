@@ -364,12 +364,41 @@ const DEFAULT_DEMO_DIR = fileURLToPath(
 );
 const MEGABYTE = 1024 * 1024;
 
+/**
+ * The largest `C4V_UPLOAD_MAX_MB`. The write routes accept request bodies of twice the upload
+ * size plus 1 MiB (`BODY_OVERHEAD`), which Fastify buffers and decodes into one string before it
+ * parses the JSON: the cap keeps that body well below the longest string Node can hold
+ * (about 512 MiB) and the memory one request holds bounded.
+ */
+export const UPLOAD_MAX_MB_LIMIT = 200;
+
 /** Error message for a required variable: "is required" if unset, else `invalid`. */
 const required = (invalid?: string) => ({
   error: (issue: { input?: unknown }) => (issue.input === undefined ? "is required" : invalid),
 });
 
 const httpUrl = () => z.url({ protocol: /^https?$/, error: "must be an http(s) URL" });
+
+/** Whether an http(s) URL is an origin alone: no path but `/`, no query, fragment or user info. */
+function isOriginUrl(value: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return true; // reported by `httpUrl`
+  }
+  return url.pathname === "/" && !/[?#]/.test(value) && url.username === "" && url.password === "";
+}
+
+/**
+ * C4V_PUBLIC_URL: the address users open. Every consumer appends its own path (OIDC, OAuth, mail
+ * links, push messages, MCP) and the SPA and API are served at the origin only, so a path, query
+ * or fragment is refused, not carried into each of them; the value is normalized to the origin.
+ */
+const publicUrlSchema = () =>
+  httpUrl()
+    .refine(isOriginUrl, "must be the address users open, without a path, query or fragment")
+    .transform((value) => new URL(value).origin);
 
 /** What `GitWorkspace.pushMirror` accepts: https, a host, no user info, query or fragment. */
 function isMirrorUrl(value: string): boolean {
@@ -477,7 +506,7 @@ const envSchema = z
       .default(DEFAULT_AI_MODEL),
     C4V_HOST: z.string().default("127.0.0.1"),
     C4V_PORT: z.coerce.number().int().min(1).max(65535).default(3000),
-    C4V_PUBLIC_URL: httpUrl().optional(),
+    C4V_PUBLIC_URL: publicUrlSchema().optional(),
     C4V_LOG_LEVEL: z.enum(LOG_LEVELS).default("info"),
     // Not a C4V_ variable: the Docker image sets `production` (Config.undeclaredErrors).
     NODE_ENV: z.string().optional(),
@@ -509,8 +538,8 @@ const envSchema = z
     C4V_UPLOAD_MAX_MB: z.coerce
       .number()
       .int("must be a whole number")
-      .min(1, "must be between 1 and 1024")
-      .max(1024, "must be between 1 and 1024")
+      .min(1, `must be between 1 and ${UPLOAD_MAX_MB_LIMIT}`)
+      .max(UPLOAD_MAX_MB_LIMIT, `must be between 1 and ${UPLOAD_MAX_MB_LIMIT}`)
       .default(20),
     C4V_UPLOAD_MAX_FILES: z.coerce
       .number()

@@ -48,6 +48,11 @@ pnpm --filter @c4visual/server build            # dist/: the three bundles and d
   - The migration runs on a pool of its own (`connectDatabase(url, undefined, {
     statementTimeouts: false })`, one connection, closed after): a migration of a large table
     may run longer than a request's statement timeout allows.
+  - The app's pool closes last on shutdown: `main.ts` passes `afterClose: () =>
+    database.close()`, which `buildApp` registers as its first `onClose` hook, so it runs after
+    every other one (Fastify runs close hooks in reverse order). The hooks that still write (the
+    failed-login flush, a running mail round, the submission recovery, the prunes) reach the
+    database; a hook `main.ts` added after `buildApp` would run before them all.
 - **Database timeouts** (`db/client.ts` `DATABASE_TIMEOUTS`): the pool connects within
   5 s (`connectionTimeoutMillis`, also the wait for one of its 10 connections), PostgreSQL
   cancels a statement after 30 s (`statement_timeout`, which also ends a lock wait), node-postgres

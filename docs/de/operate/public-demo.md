@@ -35,7 +35,7 @@ Mit `C4V_PUBLIC_DEMO=true` startet der Server nicht, und sagt warum, wenn:
 
 | Was er vorfindet | Warum |
 |---|---|
-| Ein Repository, das nicht das Beispielunternehmen ist: ein anderer Branch, Tag oder eine andere Ref, eine geänderte oder hinzugefügte Datei, ein Commit über den der Demo hinaus | Nichts außer der Demo darf öffentlich sein. Das Repository wird mit dem Beispielunternehmen der laufenden Version verglichen, Ref für Ref und Datei für Datei |
+| Ein Repository, das nicht das Beispielunternehmen ist: ein anderer Branch, Tag oder eine andere Ref, eine geänderte oder hinzugefügte Datei, ein Commit über den der Demo hinaus oder eine Historie, die von ihr abweicht | Nichts außer der Demo darf öffentlich sein. Das Repository wird mit dem Beispielunternehmen der laufenden Version verglichen, Ref für Ref, Commit für Commit und Datei für Datei |
 | Ein leeres Repository, ohne `C4V_PUBLIC_DEMO_ADMIN_LOGIN=true` | Niemand könnte das Beispielunternehmen laden |
 | Eine Datenbank, die Änderungsvorschläge enthält | Das Beispielunternehmen hat keine, sie gehören also zu einer anderen Installation, und Besucher würden ihre Titel, Kommentare und Verfasser lesen. Starten Sie die öffentliche Demo auf einer leeren Datenbank |
 | Irgendeine `C4V_OIDC_*`-Variable | In einer öffentlichen Demo meldet sich niemand über einen Identity Provider an |
@@ -105,9 +105,10 @@ Der Server begrenzt, was Besucher von ihm verlangen können, je Client-Adresse:
   `limit_req`; Traefik: die Middleware `rateLimit`; IIS: Dynamic IP Restrictions), oder schalten
   Sie ein CDN mit DDoS-Schutz davor. Die Einrichtung des Proxys selbst ist die aus der
   [Installationsanleitung](install.md#reverse-proxy).
-- **Das Kompilieren ist durch die Demo begrenzt.** Besucher lesen nur die Refs und Commits der
-  Demo, und jeder davon wird einmal kompiliert und behalten, sodass keine Anfrage den Server etwas
-  Neues kompilieren lässt.
+- **Lesen per Commit-ID.** Besucher können die beim Start oder Laden der Demo geprüften Commits
+  lesen. Spätere Änderungen eines Admins sind ebenfalls lesbar, solange ein aktueller Ref auf den
+  Commit oder einen seiner Nachfolger zeigt und der Commit von einer geprüften Demo-Wurzel
+  abstammt. Der Server verwendet bereits kompilierte Modelle wieder.
 - **Dimensionierung:** Das Minimum der [Installationsanleitung](install.md#dimensionierung)
   genügt; eine öffentliche Demo tut kaum etwas außer zwischengespeicherte Modelle auszuliefern.
 

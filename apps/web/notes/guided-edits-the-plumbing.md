@@ -346,8 +346,10 @@ The sections:
   kind, then the department's own local tools, never another department's), "Rolle entfernen" (a
   role of the department stays as one `text-3` line with "wird entfernt" and "Rückgängig"; a new
   box just goes), "Rolle hinzufügen", the hint "Nur Rollen und ihre Anzahl, keine Namen von
-  Personen." (spec §12) and the owner line with "Eigentum trägt die IT im Katalog ein.".
-  `rolesUsageOperations` makes one batch, box by box: `removeDeclaration`, `updateRole` (trimmed
+  Personen." (spec §12) and the owner line with "Eigentum trägt die IT im Katalog ein.". While
+  the proposal is sent the whole form is frozen (the sent batch is the preview's): every field
+  and button, the Systeme chips' × and "System hinzufügen" (`ChipsField`'s `disabled`) and a
+  removed role's "Rückgängig". `rolesUsageOperations` makes one batch, box by box: `removeDeclaration`, `updateRole` (trimmed
   name; an emptied count is `null`), `removeUsage`, `addUsage`, and `addRole` with its `uses`.
   Refusals go under Name, Personen or Systeme (`roleFieldOf`). What would break: a new
   C4V-REF-001 on a removed role (`removedRoleOf`) reads "Order-to-Cash nutzt die Rolle „…“
@@ -389,6 +391,10 @@ the process editor page.
   enabled field (System, or "ohne IT" for a manual step). The picks become one `linkStep` with
   only the changed fields (`stepLinkOperations`; lists whole, `null` removes system or role, a
   reordered list is unchanged) through `useSectionEdit` (`features/edit/section-edit.tsx`).
+  The base is the step as the form opened on it: a model refetched meanwhile moves neither the
+  base nor the picks, so another user's change to the step is never sent back as this user's.
+  Another ref or process starts afresh (`Journey` is keyed by both): the open form, its picks
+  and the sent line stay behind, as on Mein Bereich.
 - **Footer:** the sections' `SectionEditFooter`: "Vorschau wird berechnet …", or the change line
   (`sectionChangeLine`, `data-changes-line`), the delta chips and one line
   (`sectionDeltaLine`), then "Abbrechen" and "Vorschlag senden" (Experts: "Als
@@ -406,7 +412,8 @@ the process editor page.
   field the process editor's `processEdit.lane.choose` and `processEdit.lane.none`.
 - Tests: `test/edit-step-links.test.tsx` (project `web-mocking`, `BpmnView` stubbed): the entry
   per role, ref and mode, the operation, the delta line in de and en, the deep link, the
-  Key-User's proposal, "Abbrechen", the gate, the Expert's commit and no hard-coded strings.
+  Key-User's proposal, "Abbrechen", the gate, the Expert's commit, a ref switch with the form
+  open, a model refetched under it and no hard-coded strings.
 
 ### "Neuer Prozess"
 

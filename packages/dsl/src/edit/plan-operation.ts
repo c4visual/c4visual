@@ -16,8 +16,9 @@ import { planWriteDepartmentText } from "./ops/write-department-text.js";
  *
  * Fails with `unsupported_operation` (`{ op }`) for a variant without a planner yet, and with
  * `file_has_errors` (`{ file }`) if the plan would edit or delete a file with a syntax error
- * (`isSyntaxError`): its syntax tree is partial, so no edit there is safe. Other reasons come
- * from the planner.
+ * (`isSyntaxError`): its syntax tree is partial, so no edit there is safe. A planner that throws
+ * while a file has a syntax error (a statement recovered without its value) is
+ * `file_has_errors` too, with the first such file. Other reasons come from the planner.
  */
 export function planOperation(
   linked: Pick<LinkedWorkspace, "files">,
@@ -28,15 +29,23 @@ export function planOperation(
     return planWriteDepartmentText(linked, operation, hints);
   const planner = plannerOf(operation.op);
   if (planner === undefined) return editFailure("unsupported_operation", { op: operation.op });
-  const result = planner(linked, operation, hints);
+  const broken = linked.files
+    .filter(({ diagnostics }) => diagnostics.some(({ code }) => isSyntaxError(code)))
+    .map(({ file }) => file);
+  let result: PlanResult;
+  try {
+    result = planner(linked, operation, hints);
+  } catch (error) {
+    // A file with a syntax error holds statements the parser recovered without their value (a
+    // lone `unit`), which a planner's primitives refuse to edit: the plan is refused as it would
+    // be below, naming the first such file (path order). Without one it is a planner's bug.
+    const [file] = broken;
+    if (file === undefined) throw error;
+    return editFailure("file_has_errors", { file });
+  }
   if (isEditFailure(result)) return result;
-  const broken = new Set(
-    linked.files
-      .filter(({ diagnostics }) => diagnostics.some(({ code }) => isSyntaxError(code)))
-      .map(({ file }) => file),
-  );
   const touched = [...result.files.map(({ file }) => file), ...result.deletes];
-  const file = touched.find((path) => broken.has(path));
+  const file = touched.find((path) => broken.includes(path));
   return file === undefined ? result : editFailure("file_has_errors", { file });
 }
 

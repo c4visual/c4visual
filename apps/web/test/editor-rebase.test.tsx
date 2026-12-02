@@ -576,7 +576,9 @@ function unmarkedTexts(root: HTMLElement): string[] {
 describe("i18n", () => {
   test("English texts", async () => {
     const app = await openEditor();
-    await app.user.click(screen.getByRole("button", { name: "Sprache wechseln: English" }));
+    await app.user.click(
+      screen.getByRole("button", { name: "DE / EN – Sprache wechseln: English" }),
+    );
     await workingCopySettled();
     edit(SYSTEMS, MINE_SYSTEMS);
     edit(VERTRIEB, MINE_VERTRIEB);

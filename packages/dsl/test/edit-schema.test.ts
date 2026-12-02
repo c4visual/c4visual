@@ -425,7 +425,8 @@ describe("the schema operations on a small catalog", () => {
     const surrogate = await set(setColumn({ surrogate: true }, "schema:erp_dbo.kopf.nummer"));
     expect(surrogate.files[SCHEMAS]).toContain('{ key  surrogate  datatype "NVARCHAR(10)"');
     const untyped = await set(setColumn({ datatype: null }));
-    expect(untyped.files[SCHEMAS]).toContain('column datum "RECHNUNGSDATUM"');
+    // The emptied one-line block goes with its braces.
+    expect(untyped.files[SCHEMAS]).toContain('    column datum "RECHNUNGSDATUM"\n');
   });
 
   test("setColumnField opens a block for several caveats and clears them again", async () => {

@@ -71,9 +71,13 @@ function refuse(reason: DemoRefusalReason, message: string): never {
  *    the upload path (`stageUpload`, `commitUpload`: `authorizeChange`, the write gate, CAS on
  *    the head just staged, origin `upload`, audited), a snapshot through `authorizeSnapshot` and
  *    `ModelService.createSnapshot`, a scenario through `createScenario` (both origin `ref`,
- *    audited). Each step checks again; only a concurrent write can still refuse one now, and the
- *    steps before it stay. A snapshot or scenario that exists already was created meanwhile by
- *    another write: `ref_changed`, not `conflict`.
+ *    audited). Each step works on the heads the load itself left ({@link LoadedHeads}): the first
+ *    commit onto a `main` that still does not exist, every later step on the exact commit its ref
+ *    got from the load's previous step. A ref another write created or moved meanwhile refuses the
+ *    step with `ref_changed` (`{ ref, expected, actual }`), so the demo is never laid over or
+ *    beside someone else's commit. Each step checks again; only a concurrent write can still
+ *    refuse one now, and the steps before it stay. A snapshot or scenario that exists already was
+ *    created meanwhile by another write: `ref_changed`, not `conflict`.
  *
  * Returns the ref list after the load. The caller runs one load at a time
  * ({@link createDemoLoader}).
@@ -97,17 +101,26 @@ export async function loadDemo(
   }
   const steps = await readDemoLayer(deps.demoDir);
   await checkDemoSteps(deps, steps);
+  // `main` does not exist yet: the first commit creates it.
+  const heads: LoadedHeads = new Map([["main", null]]);
   for (const step of steps) {
-    if (step.kind === "commit") await commitStep(deps, input, step, log);
-    else if (step.kind === "snapshot") await snapshotStep(deps, input, step, log);
-    else {
+    if (step.kind === "commit") {
+      heads.set(step.ref, await commitStep(deps, input, step, loadedHead(heads, step.ref), log));
+    } else if (step.kind === "snapshot") {
+      const commit = await sourceHead(deps, heads, step.ref);
+      await snapshotStep(deps, input, step, commit, log);
+      // A later scenario may start from the snapshot: it holds the load's commit.
+      heads.set(`snapshot/${step.name}`, commit);
+    } else {
+      const from = await sourceHead(deps, heads, step.from);
       const created = await createScenario(
         deps.scenarios,
         {
           principal: input.principal,
           transport: DEMO_TRANSPORT,
           name: step.name,
-          from: step.from,
+          // The load's own commit, not the ref's name: what the ref holds now may be another's.
+          from,
         },
         log,
       ).catch((error: unknown) => {
@@ -116,10 +129,50 @@ export async function loadDemo(
         }
         throw error;
       });
+      heads.set(created.name, created.commit);
       log.info({ ref: created.name, from: step.from, commit: created.commit }, "demo scenario");
     }
   }
   return deps.models.listRefs();
+}
+
+/**
+ * The head each branch and snapshot got from the load so far, by short name (`main`,
+ * `scenario/<slug>`, `snapshot/<slug>`): `null` for `main` before the first commit (it must not
+ * exist then). A ref the load has not written is absent.
+ */
+type LoadedHeads = Map<string, string | null>;
+
+/**
+ * The head the load left on `ref`.
+ *
+ * @throws Error for a ref the load has not written (`checkDemoSteps` refuses such a layer first)
+ */
+function loadedHead(heads: LoadedHeads, ref: string): string | null {
+  const head = heads.get(ref);
+  if (head === undefined) throw new Error(`The demo load has not written ${ref}`);
+  return head;
+}
+
+/**
+ * The commit the load left on a snapshot's or scenario's source `ref`, checked against the ref's
+ * head now: another head (another write moved the ref meanwhile) is 409 `ref_changed`
+ * (`{ ref, expected, actual }`), a vanished ref `ref_not_found`.
+ *
+ * @throws ApiProblem `ref_changed`, `ref_not_found`
+ */
+async function sourceHead(
+  deps: DemoDependencies,
+  heads: LoadedHeads,
+  ref: string,
+): Promise<string> {
+  const expected = loadedHead(heads, ref);
+  const actual = await deps.models.resolve(ref);
+  if (actual === null) throw new ApiProblem("ref_not_found", `No ref ${ref}`);
+  if (expected === null || actual !== expected) {
+    throw new ApiProblem("ref_changed", `${ref} moved meanwhile`, { ref, expected, actual });
+  }
+  return expected;
 }
 
 /**
@@ -207,17 +260,25 @@ async function checkDemoSteps(deps: DemoDependencies, steps: readonly DemoStep[]
   }
 }
 
-/** One commit through the upload path: stage (authorize, gate, diff), then commit. */
+/**
+ * One commit through the upload path: stage (authorize, gate, diff) on `expected`, the head the
+ * load left on the ref (`null`: `main` must not exist yet), then commit with CAS on it. Returns
+ * the new commit.
+ *
+ * @throws ApiProblem what the upload path throws, `ref_changed` when the ref is not at `expected`
+ */
 async function commitStep(
   deps: DemoDependencies,
   input: LoadDemoInput,
   step: DemoCommit,
+  expected: string | null,
   log: DemoLog,
-): Promise<void> {
+): Promise<string> {
   const preview = await stageUpload(deps.uploads, {
     uploader: input.principal,
     ref: step.ref,
     request: uploadOf(step),
+    expectedBase: expected,
   });
   const committed = await commitUpload(deps.uploads, {
     uploader: input.principal,
@@ -227,13 +288,15 @@ async function commitStep(
     message: step.message,
   });
   log.info({ ref: step.ref, commit: committed.commit, files: preview.files.length }, "demo commit");
+  return committed.commit;
 }
 
-/** One snapshot of the head of `step.ref` through the snapshot service. */
+/** One snapshot of `commit`, the head the load left on `step.ref`, through the snapshot service. */
 async function snapshotStep(
   deps: DemoDependencies,
   input: LoadDemoInput,
   step: DemoSnapshot,
+  commit: string,
   log: DemoLog,
 ): Promise<void> {
   const { principal } = input;
@@ -244,8 +307,6 @@ async function snapshotStep(
       reason: verdict.reason,
     });
   }
-  const commit = await deps.models.resolve(step.ref);
-  if (commit === null) throw new ApiProblem("ref_not_found", `No branch ${step.ref}`);
   const created = await deps.models.createSnapshot(
     { name, commit, tagger: input.author, note: step.note },
     { userId: principal.userId, tokenId: principal.tokenId, transport: DEMO_TRANSPORT },

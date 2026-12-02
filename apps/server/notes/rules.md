@@ -193,7 +193,10 @@
 - **Commits and the audit port:** `ModelService.commitFiles(request, { origin, renamedKeys?,
   movedPaths?, actor })` appends the `C4visual-Origin: <origin>` trailer, one `C4visual-Renamed-Key:
   <from> -> <to>` per renamed key and one `C4visual-Moved-Path: <from> -> <to>` per recorded move
-  (`write/trailers.ts`, each sorted, own last paragraph), and after
+  (`write/trailers.ts`, each sorted, own last paragraph; a line of the client's message that git
+  reads as the end of the message, `# ------------------------ >8 ------------------------`, is
+  indented by one space, so git never reads the client's paragraph before it as the trailers),
+  and after
   a successful compare-and-swap calls the **`recordAudit` port** (`write/audit.ts`,
   `AppDependencies.recordAudit`) once with a `ref-update` event: actor (user, token, transport),
   origin, ref, old → new commit, the changed paths (sorted); `auditOld` overrides `old` when the
@@ -529,9 +532,15 @@
     tree is no commit: a merge stores the result for its merge commit). `mergeCacheStats` =
     `{ hits, compiles }`. Compile only clean merges (conflicted trees hold markers).
   - `compileOverlay(base, changes: FileChanges, { renamedKeys?, movedPaths? }) → { baseCommit,
-    base, files, changes, movedPaths, gate, result } | null`: lays the change set (upserts and
-    deletions) over the tree of `base` (ref, commit id, or `null` for the empty tree), compiles
-    and runs the write gate; nothing is written or cached; `null` if `base` does not exist; a
+    base, files, changes, stored, movedPaths, gate, result } | null`: lays the change set
+    (upserts and deletions) over the tree of `base` (ref, commit id, or `null` for the empty
+    tree), compiles and runs the write gate; every upsert is taken as git stores it and reads
+    return it (`toStoredText` of `@c4visual/workspace`: no leading BOM, LF), so an upsert that
+    differs from the base's file in those alone is `unchanged`, moves (`movedPathsOf`) pair
+    those texts, and the compile is the one of the commit's files; `stored` is that change set,
+    which the callers commit (`commitChanges`,
+    `ProposalService.create` and `append` without a staged compile), so blob, reads, compare and
+    cached compile agree; nothing is written or cached; `null` if `base` does not exist; a
     deleted path the base lacks is 422 `invalid_changes` (`missing-delete`), an entry of a
     client's `movedPaths` that is no move of the set `invalid-moved-path`; `movedPaths` of
     the result is `movedPathsOf` merged with the client's (`withMovedPaths`). Callers check the
@@ -782,7 +791,9 @@
     records that share or overlap their data, and an entry larger or smaller than
     declared, are `invalid-zip`)
     and `C4V_UPLOAD_MAX_FILES` (all entries) → 413 `payload_too_large` with `details.limit`. The
-    stage route's body limit is twice the size limit plus 1 MiB.
+    stage route's body limit is twice the size limit plus 1 MiB. `C4V_UPLOAD_MAX_MB` is at
+    most 200 (`UPLOAD_MAX_MB_LIMIT`): Fastify decodes a JSON body into one string, so the largest
+    body (401 MiB) stays well below Node's longest string (about 512 MiB).
   - Checks → 422 `invalid_upload` with `details.reason` (`InvalidUploadReason`) and `path`:
     `isSafeRelativePath` (zip-slip, absolute, `\`, `:`) and, for workspace files,
     `isSafeWorkspacePath` (no `.git` segment in any letter case, nor its NTFS/HFS+ aliases such as
@@ -965,7 +976,8 @@
   update 2026-11-15): `GET /api/v1/proposals/:number/counter-change` (expert, scope `read`) and
   `POST` (expert, scope `propose`, 201 `ProposalSummary`). Both refuse every transport but `rest`
   and every principal below Expert in the service (`forbidden` `transport` / `role`), then read the
-  proposal (`requireReadable`, a half-done merge finished first) and its heads
+  proposal (`requireReadable`, a half-done merge finished first; for the `POST` a token's scopes
+  do not cap this read, `readingToWrite`: its scope is `propose` alone) and its heads
   (`counterChangeHeads`): open is 409 `proposal_open` `{ proposal }`, declined or withdrawn 422
   `invalid_changes` `no-changes`, the target gone 404 `ref_not_found` `{ ref }`, the merge commit
   (the row's, else the `C4visual-Proposal` trailer on the target) missing 404
@@ -1005,9 +1017,12 @@
   (conflict: row deleted, next number; failure: row deleted), one audit event origin `scenario`,
   no paths. A crash between row and branch is reconcile case (c). The review's renamed keys and
   moves (`appCommits`) add the scenario's app-written commits of `base..sourceHead`
-  (`scenarioAppCommits`: the commits with trailers, then `appCommitsAmong` in
+  (`scenarioAppCommits`: the commits with trailers, kept, then on every review `appCommitsAmong` in
   `proposals/store.ts`, shared with the compare route); `appCommitsOf` skips the `created` commit
-  of a `scenario` proposal, the scenario's head, which may be a pushed commit. Tests:
+  of a `scenario` proposal, the scenario's head, which may be a pushed commit, and every
+  `committed` event of origin `scenario` (the head "Vorschlag nachziehen" moved to): only
+  `app_commits` classifies the scenario's commits, so a pushed one carries no renamed keys and a
+  planned one stays planned after a follow. Tests:
   `test/scenario-proposals.test.ts` (merge commit with the scenario kept, 409/422/404, re-created
   slug, 403s, rename counted once, crash then restart).
   `GET /api/v1/scenarios/:slug/proposal` (`scenarioProposal`, viewer, scope `read`, not
@@ -1302,7 +1317,11 @@
     `main` (`no-main`, `scenario-not-from-main`), a new `main` against the empty tree;
     `authorizeChange` (`commit`, the target, every changed path, transport `git`: `role`,
     `token-scope`, `unsafe-path`, `forbidden`); no symlinks or submodules (`symlink`, `submodule`,
-    from `changedEntries`); readable workspace files within the upload limits (`checkFileChanges`
+    from `changedEntries`); the size limits before any file is read (`sizeProblem`: more changed
+    paths than `maxFiles`, or added and modified blobs whose `blobSizes`, each path counted,
+    bound their texts above `maxBytes`: `too-large`; a blob's text is at least half its bytes
+    after a BOM, as reading turns CRLF into LF, so nothing `checkFileChanges` passes is refused
+    there); readable workspace files within the upload limits (`checkFileChanges`
     with `C4V_UPLOAD_*`: `not-workspace-file`, `too-large`, `unreadable`; an empty change set
     passes; `changeOf`); every added or modified path one each checkout can create (`unsafe-path` with the path): no Windows device name, none of `< > " | ? *`, no dot or space
     at the end of a name (`checkFileChanges`), and no case twin among the tip's workspace files
