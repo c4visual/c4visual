@@ -1,0 +1,468 @@
+// A close, merge, append or refresh that fails halfway leaves a state the next write or the
+// startup reconcile repairs: the archive ref and the branch deletion are one ref transaction, each
+// set of database records is one transaction, a head whose records failed is recorded later, a
+// push never moves a half-merged proposal, and the reconcile goes on past a row it cannot repair.
+// On real git and PGlite; a database failure is a trigger that refuses one event type.
+
+import type { FileChanges } from "@c4visual/api-contract";
+import { type GitRunner, processGitRunner } from "@c4visual/workspace";
+import { and, eq, sql } from "drizzle-orm";
+import { expect, test, vi } from "vitest";
+import { loadAuthContext } from "../src/auth/grants.ts";
+import { type Principal, principalFromAuth } from "../src/auth/permissions.ts";
+import type { Role } from "../src/auth/roles.ts";
+import { auditEvents, proposalEvents, proposals } from "../src/db/schema.ts";
+import { archiveRefOf } from "../src/proposals/proposal-service.ts";
+import { insertEvent, insertProposal } from "../src/proposals/store.ts";
+import { refsOf, seedProposals, useSeededRepository, writeCommits } from "./git-seed.ts";
+import { type TestServer, userWith, useTestServer } from "./helpers.ts";
+import { UPLOAD_TIMEOUT, WORKSPACE_CONFIG } from "./model-fixtures.ts";
+
+vi.setConfig({ testTimeout: UPLOAD_TIMEOUT });
+
+const startServer = useTestServer({ warm: true, compiles: true });
+
+const VERTRIEB_FILE = "departments/vertrieb/vertrieb.c4v";
+const VERTRIEB = (name: string) => `department vertrieb "${name}" {\n  uses erp\n}\n`;
+const BASE: Readonly<Record<string, string>> = {
+  "c4visual.json": WORKSPACE_CONFIG,
+  "catalog/organization.c4v": 'company muster "Muster GmbH" {\n}\n',
+  "catalog/systems.c4v": 'system erp "ERP" {\n  category erp\n}\n',
+  [VERTRIEB_FILE]: VERTRIEB("Vertrieb"),
+};
+const AUTHOR = { name: "Vera Vertrieb", email: "vera@example.invalid" };
+
+const seeded = useSeededRepository([{ ref: "main", parent: null, files: BASE, author: AUTHOR }], {
+  answerRepeats: true,
+});
+
+interface Fixture {
+  readonly server: TestServer;
+  readonly main: string;
+  person(grants: ReadonlyArray<{ role: Role; department?: string }>): Promise<Principal>;
+  /** Proposal `number` by `createdBy` on `main`, as a create leaves it; its head. */
+  seed(number: number, createdBy: string, name?: string): Promise<string>;
+}
+
+async function setup(options: { runner?: GitRunner } = {}): Promise<Fixture> {
+  const { repoPath, workspace } = await seeded().copy(
+    options.runner ? { runner: options.runner } : {},
+  );
+  // The production audit port: the repairs read it to record a ref update only once.
+  const server = await startServer({ config: { repoPath }, deps: { workspace } });
+  // Ready first: the startup reconcile would repair the rows seeded below.
+  await server.app.ready();
+  const [main] = seeded().commits as [string];
+  return {
+    server,
+    main,
+    person: async (grants) =>
+      principalFromAuth(
+        await loadAuthContext(server.db, await userWith(server, grants), "session"),
+        "rest",
+      ),
+    seed: async (number, createdBy, name = `Vertrieb ${number}`) => {
+      const [head] = await seedProposals(server, [
+        {
+          number,
+          createdBy,
+          base: main,
+          author: AUTHOR,
+          files: { [VERTRIEB_FILE]: VERTRIEB(name) },
+        },
+      ]);
+      return head as string;
+    },
+  };
+}
+
+function upsert(files: Record<string, string>): FileChanges {
+  return {
+    upsert: Object.entries(files).map(([path, content]) => ({ path, content })),
+    delete: [],
+  };
+}
+
+/** Lets the database refuse every new event of `type` until `allow` is called. */
+async function refuseEvents(server: TestServer, type: string): Promise<() => Promise<void>> {
+  await server.db.execute(
+    sql.raw(`create or replace function c4v_test_refuse_event() returns trigger
+      language plpgsql as $$ begin
+        if new.type = '${type}' then raise exception 'event refused'; end if;
+        return new;
+      end $$`),
+  );
+  await server.db.execute(
+    sql.raw(`create trigger c4v_test_refuse_event before insert on proposal_events
+      for each row execute function c4v_test_refuse_event()`),
+  );
+  return async () => {
+    await server.db.execute(
+      sql.raw("drop trigger if exists c4v_test_refuse_event on proposal_events"),
+    );
+  };
+}
+
+async function storedEvents(server: TestServer, number: number) {
+  return server.db
+    .select({ type: proposalEvents.type, actor: proposalEvents.actor, data: proposalEvents.data })
+    .from(proposalEvents)
+    .where(eq(proposalEvents.number, number))
+    .orderBy(proposalEvents.id);
+}
+
+async function rowOf(server: TestServer, number: number) {
+  const [row] = await server.db.select().from(proposals).where(eq(proposals.number, number));
+  return row;
+}
+
+async function refUpdates(server: TestServer, ref: string) {
+  return server.db
+    .select({ old: auditEvents.oldCommit, new: auditEvents.newCommit, origin: auditEvents.origin })
+    .from(auditEvents)
+    .where(and(eq(auditEvents.type, "ref-update"), eq(auditEvents.ref, ref)))
+    .orderBy(auditEvents.id);
+}
+
+test("a close whose ref transaction fails leaves no archive ref: the proposal takes commits and closes later", async () => {
+  // The branch deletion fails once (a lock file in the way): the archive ref must not stay.
+  let failing = true;
+  const runner: GitRunner = {
+    run: async (binary, gitDir, args, options) => {
+      const input = typeof options?.input === "string" ? options.input : "";
+      const deletion =
+        input.includes("delete refs/heads/proposal/1") ||
+        (args[0] === "update-ref" && args.includes("-d") && args.includes("refs/heads/proposal/1"));
+      if (failing && deletion) {
+        failing = false;
+        throw new Error("Unable to create packed-refs.lock: File exists");
+      }
+      return processGitRunner.run(binary, gitDir, args, options);
+    },
+    start: processGitRunner.start,
+  };
+  const fixture = await setup({ runner });
+  const { server } = fixture;
+  const author = await fixture.person([{ role: "keyuser", department: "vertrieb" }]);
+  const expert = await fixture.person([{ role: "expert" }]);
+  const head = await fixture.seed(1, author.userId);
+  const decline = { principal: expert, transport: "rest" as const, number: 1, reason: "Nein" };
+
+  await expect(server.app.proposals.decline(decline)).rejects.toThrow(/packed-refs/);
+  expect(failing).toBe(false);
+  let refs = await refsOf(server.repoPath);
+  expect([refs.get("refs/heads/proposal/1"), refs.get(archiveRefOf(1))]).toEqual([head, undefined]);
+  expect((await storedEvents(server, 1)).map((event) => event.type)).toEqual(["created"]);
+
+  // The author goes on; the next decline closes the proposal at its new head.
+  const appended = await server.app.proposals.append({
+    principal: author,
+    transport: "rest",
+    author: AUTHOR,
+    number: 1,
+    expectedHead: head,
+    origin: "editor",
+    changes: upsert({ [VERTRIEB_FILE]: VERTRIEB("Vertrieb und Service") }),
+  });
+  const declined = await server.app.proposals.decline(decline);
+  expect([declined.status, declined.head]).toEqual(["declined", appended.head]);
+  refs = await refsOf(server.repoPath);
+  expect([refs.get("refs/heads/proposal/1"), refs.get(archiveRefOf(1))]).toEqual([
+    undefined,
+    appended.head,
+  ]);
+});
+
+test("a merge refuses a proposal whose archive ref holds another commit before its intent, and main stays", async () => {
+  const fixture = await setup();
+  const { server, main } = fixture;
+  const author = await fixture.person([{ role: "keyuser", department: "vertrieb" }]);
+  const expert = await fixture.person([{ role: "expert" }]);
+  const head = await fixture.seed(1, author.userId);
+  // Left by a failed close of an older version, before the head moved.
+  await writeCommits(server.repoPath, [{ ref: archiveRefOf(1), at: main }]);
+
+  await expect(
+    server.app.proposals.merge({
+      principal: expert,
+      transport: "rest",
+      author: AUTHOR,
+      number: 1,
+      expectedHead: head,
+      expectedTargetHead: main,
+    }),
+  ).rejects.toThrow(/archive ref/);
+  const refs = await refsOf(server.repoPath);
+  expect([refs.get("refs/heads/main"), refs.get("refs/heads/proposal/1")]).toEqual([main, head]);
+  expect((await storedEvents(server, 1)).map((event) => event.type)).toEqual(["created"]);
+  expect((await rowOf(server, 1))?.status).toBe("open");
+});
+
+test("the reconcile never records a merge whose commit is not on the target; the proposal closes later", async () => {
+  const fixture = await setup();
+  const { server } = fixture;
+  const author = await fixture.person([{ role: "keyuser", department: "vertrieb" }]);
+  const expert = await fixture.person([{ role: "expert" }]);
+  const head = await fixture.seed(1, author.userId);
+  // An archive ref at the head (a close of an older version), then a merge that stopped before
+  // the target moved.
+  await writeCommits(server.repoPath, [{ ref: archiveRefOf(1), at: head }]);
+  await insertEvent(server.db, {
+    number: 1,
+    type: "close_intent",
+    actor: expert.userId,
+    data: { status: "merged", tokenId: null, transport: "rest" },
+  });
+
+  expect(await server.app.proposals.reconcile()).toEqual({ deleted: [], closed: [] });
+  expect((await rowOf(server, 1))?.status).toBe("open");
+  expect((await storedEvents(server, 1)).map((event) => event.type)).toEqual(["created"]);
+  expect((await refsOf(server.repoPath)).get("refs/heads/proposal/1")).toBe(head);
+
+  const declined = await server.app.proposals.decline({
+    principal: expert,
+    transport: "rest",
+    number: 1,
+    reason: "Nein",
+  });
+  expect([declined.status, declined.head]).toEqual(["declined", head]);
+});
+
+test("a close whose database transaction fails stays open with its intent; the reconcile closes it with its event", async () => {
+  const fixture = await setup();
+  const { server } = fixture;
+  const author = await fixture.person([{ role: "keyuser", department: "vertrieb" }]);
+  const expert = await fixture.person([{ role: "expert" }]);
+  const head = await fixture.seed(1, author.userId);
+  const allow = await refuseEvents(server, "declined");
+  try {
+    await expect(
+      server.app.proposals.decline({
+        principal: expert,
+        transport: "rest",
+        number: 1,
+        reason: "Doppelt",
+      }),
+    ).rejects.toThrow(/proposal_events/);
+  } finally {
+    await allow();
+  }
+  // Never closed without its event: open, with the intent the reconcile applies.
+  expect((await rowOf(server, 1))?.status).toBe("open");
+  expect((await storedEvents(server, 1)).map((event) => event.type)).toEqual([
+    "created",
+    "close_intent",
+  ]);
+  expect((await refsOf(server.repoPath)).get(archiveRefOf(1))).toBe(head);
+
+  expect(await server.app.proposals.reconcile()).toEqual({
+    deleted: [],
+    closed: [{ number: 1, status: "declined", reconciled: false }],
+  });
+  expect(await rowOf(server, 1)).toMatchObject({
+    status: "declined",
+    closedBy: expert.userId,
+    closeReason: "Doppelt",
+  });
+  expect((await storedEvents(server, 1)).at(-1)).toEqual({
+    type: "declined",
+    actor: expert.userId,
+    data: { reason: "Doppelt" },
+  });
+});
+
+test("an append whose records fail is recorded by the next write: its event, head and audit once", async () => {
+  const fixture = await setup();
+  const { server } = fixture;
+  const author = await fixture.person([{ role: "keyuser", department: "vertrieb" }]);
+  const head = await fixture.seed(1, author.userId);
+  const append = (expectedHead: string, name: string) =>
+    server.app.proposals.append({
+      principal: author,
+      transport: "rest",
+      author: AUTHOR,
+      number: 1,
+      expectedHead,
+      origin: "editor",
+      changes: upsert({ [VERTRIEB_FILE]: VERTRIEB(name) }),
+    });
+  const allow = await refuseEvents(server, "committed");
+  try {
+    await expect(append(head, "Vertrieb und Service")).rejects.toThrow(/proposal_events/);
+  } finally {
+    await allow();
+  }
+  const lost = (await refsOf(server.repoPath)).get("refs/heads/proposal/1") as string;
+  expect(lost).not.toBe(head);
+  // Nothing of the transaction stayed: the row still names the old head.
+  expect((await rowOf(server, 1))?.headCommit).toBe(head);
+  expect((await storedEvents(server, 1)).map((event) => event.type)).toEqual(["created"]);
+
+  const next = await append(lost, "Vertrieb, Service und Innendienst");
+  expect(
+    (await storedEvents(server, 1)).map(({ type, actor, data }) => [type, actor, data]),
+  ).toEqual([
+    ["created", author.userId, { commit: head }],
+    ["committed", null, { commit: lost, origin: "editor" }],
+    ["committed", author.userId, { commit: next.head, origin: "editor" }],
+  ]);
+  expect((await rowOf(server, 1))?.headCommit).toBe(next.head);
+  // The lost commit's ref update was audited when it was written; no second event.
+  expect(await refUpdates(server, "proposal/1")).toEqual([
+    { old: head, new: lost, origin: "editor" },
+    { old: lost, new: next.head, origin: "editor" },
+  ]);
+});
+
+test("a refresh whose records fail is recorded by the startup reconcile: its event and the new base", async () => {
+  const fixture = await setup();
+  const { server, main } = fixture;
+  const author = await fixture.person([{ role: "keyuser", department: "vertrieb" }]);
+  const head = await fixture.seed(1, author.userId);
+  const [target] = (await writeCommits(server.repoPath, [
+    {
+      ref: "main",
+      parent: main,
+      files: { "catalog/plm.c4v": 'system plm "PLM" {\n  category erp\n}\n' },
+    },
+  ])) as [string];
+  const allow = await refuseEvents(server, "refreshed");
+  try {
+    await expect(
+      server.app.proposals.refresh({
+        principal: author,
+        transport: "rest",
+        author: AUTHOR,
+        number: 1,
+        expectedHead: head,
+        expectedTargetHead: target,
+      }),
+    ).rejects.toThrow(/proposal_events/);
+  } finally {
+    await allow();
+  }
+  const merged = (await refsOf(server.repoPath)).get("refs/heads/proposal/1") as string;
+  expect(await rowOf(server, 1)).toMatchObject({ headCommit: head, baseCommit: main });
+
+  expect(await server.app.proposals.reconcile()).toEqual({ deleted: [], closed: [] });
+  expect(await rowOf(server, 1)).toMatchObject({ headCommit: merged, baseCommit: target });
+  expect((await storedEvents(server, 1)).at(-1)).toEqual({
+    type: "refreshed",
+    actor: null,
+    data: { commit: merged, targetHead: target, resolved: false },
+  });
+  expect(await refUpdates(server, "proposal/1")).toEqual([
+    { old: head, new: merged, origin: "merge" },
+  ]);
+});
+
+test("a push onto a proposal whose merge landed finishes its close first and is judged by it", async () => {
+  const fixture = await setup();
+  const { server, main } = fixture;
+  const author = await fixture.person([{ role: "keyuser", department: "vertrieb" }]);
+  const expert = await fixture.person([{ role: "expert" }]);
+  const intent = (number: number, commit: string) =>
+    insertEvent(server.db, {
+      number,
+      type: "close_intent",
+      actor: expert.userId,
+      data: { status: "merged", tokenId: null, transport: "rest", commit },
+    });
+  // 1: merged into main, its close not finished; 2: the same, but its branch moved since.
+  const head1 = await fixture.seed(1, author.userId, "Eins");
+  const head2 = await fixture.seed(2, author.userId, "Zwei");
+  const [merge1, merge2] = (await writeCommits(server.repoPath, [
+    {
+      ref: "main",
+      parent: main,
+      merge: head1,
+      files: { [VERTRIEB_FILE]: VERTRIEB("Eins") },
+      message: "#1\n\nC4visual-Origin: merge\nC4visual-Proposal: 1\n",
+    },
+    {
+      ref: null,
+      parent: main,
+      merge: head2,
+      files: { [VERTRIEB_FILE]: VERTRIEB("Zwei") },
+      message: "#2\n\nC4visual-Origin: merge\nC4visual-Proposal: 2\n",
+    },
+    { ref: "proposal/2", parent: head2, files: { "departments/vertrieb/neu.c4v": "// neu\n" } },
+  ])) as [string, string, string];
+  await intent(1, merge1);
+  await intent(2, merge2);
+
+  // pre-receive holds the proposals' keys (`lockPush`); the push asks for their status there.
+  const release = await server.app.proposals.lockPush(["proposal/1", "proposal/2"]);
+  try {
+    expect((await server.app.proposals.pushedProposal("proposal/1"))?.status).toBe("merged");
+    expect((await server.app.proposals.pushedProposal("proposal/2"))?.status).toBe("merged");
+  } finally {
+    release();
+  }
+  expect(await rowOf(server, 1)).toMatchObject({ status: "merged", mergeCommit: merge1 });
+  const refs = await refsOf(server.repoPath);
+  expect([refs.get("refs/heads/proposal/1"), refs.get(archiveRefOf(1))]).toEqual([
+    undefined,
+    head1,
+  ]);
+  // Its close cannot finish now: still open for an admin, but no push moves it.
+  expect((await rowOf(server, 2))?.status).toBe("open");
+});
+
+test("the reconcile repairs every open row it can: a reason with U+0000 is stored without it, a row that fails is left", async () => {
+  const fixture = await setup();
+  const { server, main } = fixture;
+  const expert = await fixture.person([{ role: "expert" }]);
+  for (const number of [1, 2]) {
+    await insertProposal(server.db, {
+      number,
+      title: `#${number}`,
+      targetRef: "main",
+      ref: `proposal/${number}`,
+      baseCommit: main,
+      headCommit: main,
+      origin: "editor",
+      createdBy: expert.userId,
+    });
+    await insertEvent(server.db, {
+      number,
+      type: "created",
+      actor: expert.userId,
+      data: { commit: main },
+    });
+  }
+  const [head1, head2] = (await writeCommits(server.repoPath, [
+    { ref: archiveRefOf(1), parent: main, files: { "catalog/a.c4v": "// 1\n" } },
+    { ref: archiveRefOf(2), parent: main, files: { "catalog/b.c4v": "// 2\n" } },
+  ])) as [string, string];
+  // 1: a merge's intent without its merge commit on main (no close can apply it); 2: a decline
+  // whose reason a version before the contract's check stored with U+0000.
+  await insertEvent(server.db, {
+    number: 1,
+    type: "close_intent",
+    actor: expert.userId,
+    data: { status: "merged", tokenId: null, transport: "rest" },
+  });
+  await insertEvent(server.db, {
+    number: 2,
+    type: "close_intent",
+    actor: expert.userId,
+    data: { status: "declined", reason: "Dop\u0000pelt", tokenId: null, transport: "rest" },
+  });
+
+  expect(await server.app.proposals.reconcile()).toEqual({
+    deleted: [],
+    closed: [{ number: 2, status: "declined", reconciled: false }],
+  });
+  expect(await rowOf(server, 1)).toMatchObject({ status: "open", headCommit: main });
+  expect(await rowOf(server, 2)).toMatchObject({
+    status: "declined",
+    headCommit: head2,
+    closeReason: "Doppelt",
+  });
+  expect((await storedEvents(server, 2)).at(-1)).toMatchObject({
+    type: "declined",
+    data: { reason: "Doppelt" },
+  });
+  expect((await refsOf(server.repoPath)).get(archiveRefOf(1))).toBe(head1);
+});

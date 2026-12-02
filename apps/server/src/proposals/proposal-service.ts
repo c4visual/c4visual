@@ -13,6 +13,7 @@ import {
   InterviewProposalEvidence,
   type InvalidChangesReason,
   type MergeConflictDetails,
+  ORIGINS,
   type Origin,
   PROPOSAL_EDITABLE_FIELDS,
   PROPOSAL_REDACTABLE_FIELDS,
@@ -116,6 +117,7 @@ import {
 import { type CompiledModel, requireGenuineRenames } from "../write/renamed-keys.ts";
 import {
   MOVED_PATH_TRAILER,
+  ORIGIN_TRAILER,
   PROPOSAL_TRAILER,
   RENAMED_KEY_TRAILER,
   withTrailers,
@@ -147,6 +149,7 @@ import {
   appCommitsOf,
   changesBetween,
   headMissing,
+  isWholeFile,
   mergeOf,
   proposalMoves,
   proposalRenamedKeys,
@@ -573,6 +576,27 @@ export function archiveRefOf(number: number): string {
 
 function proposalChanged(number: number, expected: string, actual: string | null): ApiProblem {
   return new ApiProblem("proposal_changed", `#${number} moved; reload it`, { expected, actual });
+}
+
+/** An open proposal's archive ref at another commit than its head: no close can finish. */
+function archiveTaken(number: number): Error {
+  return new Error(`The archive ref of #${number} holds another commit`);
+}
+
+/**
+ * The origin a commit's message names in its last `C4visual-Origin` trailer, or `null` (none, or
+ * no known origin). Read only from a commit `app_commits` records as the app's.
+ */
+function originOf(message: string): Origin | null {
+  const prefix = `${ORIGIN_TRAILER}: `;
+  const line = message
+    .split("\n")
+    .findLast((candidate) => candidate.startsWith(prefix))
+    ?.slice(prefix.length)
+    .trim();
+  return line !== undefined && (ORIGINS as readonly string[]).includes(line)
+    ? (line as Origin)
+    : null;
 }
 
 function refChanged(ref: string, expected: string, actual: string | null): ApiProblem {
@@ -1049,7 +1073,12 @@ export class ProposalService {
    * (`proposal_changed`); the proposal does not already contain the scenario head
    * (`invalid_changes` `no-changes`); the fast-forward (`proposal_diverged`); `authorizeChange`
    * (`propose` onto `main` on what the proposal then changes against its merge base). The branch
-   * moves with compare-and-swap on the head read under the lock.
+   * moves with compare-and-swap on the head read under the lock; the scope is read before it
+   * moves, the audit event recorded right after, then the row and the event in one transaction.
+   * A follow whose transaction failed is recorded by the next write ({@link recordedRow}) or the
+   * startup reconcile ({@link recordUnrecordedHead}), and the same follow sent again (the
+   * proposal recorded at the scenario head, `expectedProposalHead` an earlier head of it) answers
+   * as the first one did, with no second write.
    *
    * @throws ApiProblem `forbidden`, `ref_not_found`, `ref_changed`, `proposal_not_found`,
    *   `proposal_not_open` (it closed before the lock), `proposal_changed`,
@@ -1083,30 +1112,48 @@ export class ProposalService {
       throw new ApiProblem("proposal_not_found", `No open proposal made from ${source}`);
     }
     return this.lock.run(String(number), async () => {
-      const { row } = await this.requireOpen(number);
+      const open = (await this.requireOpen(number)).row;
       const workspace = await this.workspace();
-      const { head, targetHead } = await this.branchAndTarget(workspace, row);
-      if (head === null || head !== input.expectedProposalHead) {
-        throw proposalChanged(row.number, input.expectedProposalHead, head);
-      }
+      const { head, targetHead } = await this.branchAndTarget(workspace, open);
+      // A follow whose database writes failed after the branch moved is recorded first.
+      const row = await this.recordedRow(workspace, open, head);
+      if (head === null) throw proposalChanged(row.number, input.expectedProposalHead, head);
       if (targetHead === null) {
         throw new ApiProblem("ref_not_found", `No branch ${row.targetRef}`, { ref: row.targetRef });
       }
-      const state = await followState(workspace, head, scenarioHead);
-      if (state === "current") {
-        throw invalidChanges("no-changes", `#${row.number} already contains ${source}`);
+      // The same follow again (its first answer was lost, or its records were written just now):
+      // the proposal is recorded at the scenario head, from a head it had before.
+      const again =
+        head !== input.expectedProposalHead &&
+        head === scenarioHead &&
+        row.headCommit === head &&
+        row.sourceHead === head &&
+        (await this.isEarlierHead(workspace, input.expectedProposalHead, head));
+      if (head !== input.expectedProposalHead && !again) {
+        throw proposalChanged(row.number, input.expectedProposalHead, head);
       }
-      if (state === "diverged") throw diverged(row.number, head, scenarioHead);
+      if (!again) {
+        const state = await followState(workspace, head, scenarioHead);
+        if (state === "current") {
+          throw invalidChanges("no-changes", `#${row.number} already contains ${source}`);
+        }
+        if (state === "diverged") throw diverged(row.number, head, scenarioHead);
+      }
       const base = await workspace.mergeBase(targetHead, scenarioHead);
       // The proposal head shares history with main and is an ancestor of the scenario head.
       if (base === null) throw new Error(`${source} shares no history with ${row.targetRef}`);
       const paths = (await workspace.changedPaths(base, scenarioHead)).map((entry) => entry.path);
       this.authorize(principal, { action: "propose", target: row.targetRef, paths, transport });
+      if (again) return summaryOf(await this.requireRecord(row.number), { head, targetHead });
+      // Everything the records need before the branch moves, so nothing but the database write
+      // itself can fail between the ref update and its records.
+      const scope = await this.storedScope(row, paths, scenarioHead);
       const moved = await workspace.fastForwardBranch(row.ref, head, scenarioHead);
       if (moved.status === "conflict") throw proposalChanged(row.number, head, moved.actual);
       // Checked above on the same commits; only a repository rewritten meanwhile gets here.
       if (moved.status === "not-fast-forward") throw diverged(row.number, head, scenarioHead);
-      const scope = await this.storedScope(row, paths, scenarioHead);
+      // The ref update's one audit event, right after it (ADR-0021), before any database write.
+      await this.audit(refUpdate(input, "scenario", row.ref, head, scenarioHead));
       const now = new Date();
       await this.db.transaction(async (tx) => {
         await updateProposal(tx, row.number, {
@@ -1126,7 +1173,6 @@ export class ProposalService {
           at: now,
         });
       });
-      await this.audit(refUpdate(input, "scenario", row.ref, head, scenarioHead));
       this.log.info(
         { number: row.number, from: head, commit: scenarioHead },
         "proposal followed its scenario",
@@ -1135,6 +1181,23 @@ export class ProposalService {
       await this.storeChangeSummary(record.row);
       return summaryOf(record, { head: scenarioHead, targetHead });
     });
+  }
+
+  /**
+   * Whether `commit` (a client's expected head) is a commit before `head` on its history: `false`
+   * also for a commit the repository does not have.
+   */
+  private async isEarlierHead(
+    workspace: GitWorkspace,
+    commit: string,
+    head: string,
+  ): Promise<boolean> {
+    try {
+      return commit !== head && (await workspace.isAncestor(commit, head));
+    } catch (error) {
+      if (error instanceof WorkspaceError && error.code === "not-found") return false;
+      throw error;
+    }
   }
 
   /**
@@ -1888,13 +1951,15 @@ export class ProposalService {
    */
   async append(input: AppendToProposalInput): Promise<ProposalSummary> {
     return this.lock.run(String(input.number), async () => {
-      const { row } = await this.requireOpen(input.number);
+      const open = (await this.requireOpen(input.number)).row;
       requireValidChanges(input.changes, this.limits);
       const { principal } = input;
-      const isCreator = this.requireAuthorOrReviewer(row, principal);
+      const isCreator = this.requireAuthorOrReviewer(open, principal);
       const workspace = await this.workspace();
-      const branch = await this.branchAndTarget(workspace, row);
+      const branch = await this.branchAndTarget(workspace, open);
       const { head } = branch;
+      // An earlier write whose records failed is recorded before this one adds its own.
+      const row = await this.recordedRow(workspace, open, head);
       if (head === null || head !== input.expectedHead) {
         throw proposalChanged(row.number, input.expectedHead, head);
       }
@@ -1930,28 +1995,34 @@ export class ProposalService {
         overlay,
         input.message ?? `${row.title} (#${row.number})`,
       );
-      if (input.operations !== undefined) {
-        await insertProposalOperations(this.db, row.number, commit, input.operations);
-      }
+      const { operations } = input;
       const scope = await this.storedScope(
         row,
         (await workspace.changedPaths(mergeBase, commit)).map((entry) => entry.path),
         commit,
+        operations === undefined ? [] : [operations],
       );
       const now = new Date();
-      await updateProposal(this.db, row.number, {
-        headCommit: commit,
-        departments: scope.departments,
-        touchesCatalog: scope.touchesCatalog,
-        updatedAt: now,
-        ...(isCreator ? { reviewState: null } : {}),
-      });
-      await insertEvent(this.db, {
-        number: row.number,
-        type: "committed",
-        actor: principal.userId,
-        data: { commit, origin: input.origin },
-        at: now,
+      // One transaction: the commit's operations, the row and its event are stored together or
+      // not at all; without them the next write and the startup reconcile record the commit.
+      await this.db.transaction(async (tx) => {
+        if (operations !== undefined) {
+          await insertProposalOperations(tx, row.number, commit, operations);
+        }
+        await updateProposal(tx, row.number, {
+          headCommit: commit,
+          departments: scope.departments,
+          touchesCatalog: scope.touchesCatalog,
+          updatedAt: now,
+          ...(isCreator ? { reviewState: null } : {}),
+        });
+        await insertEvent(tx, {
+          number: row.number,
+          type: "committed",
+          actor: principal.userId,
+          data: { commit, origin: input.origin },
+          at: now,
+        });
       });
       this.log.info({ number: row.number, commit }, "proposal commit added");
       const record = await this.requireRecord(row.number);
@@ -2613,9 +2684,12 @@ export class ProposalService {
    * Write order: the close intent, then git (the merge commit with the parents [target head,
    * head], the author `input.author` and the trailers `C4visual-Origin: merge` and
    * `C4visual-Proposal: <n>`, compare-and-swap on both heads in one ref transaction, the merged
-   * tree's compile cached, the audit port; then the head archived and the branch deleted), then the
-   * database (the intent gains the merge commit as soon as the target moved; status, merge fields,
-   * the `merged` event) and the audit of the branch deletion. A refusal before the target moved
+   * tree's compile cached, the audit port; then the head archived and the branch deleted in one
+   * ref transaction), then the database (the intent gains the merge commit as soon as the target
+   * moved; status, merge fields and the `merged` event in one transaction) and the audit of the
+   * branch deletion. Before the intent, an archive ref at another commit than the head refuses the
+   * merge ({@link requireArchiveFree}), so the target never moves for a proposal whose close
+   * could not finish. A refusal before the target moved
    * removes the intent. A failure after it (the archive ref, the branch deletion or a database
    * write) leaves the merged intent: the merge retries the close once ({@link finishMergedClose})
    * and answers 200 merged when that finishes it; otherwise it answers its first error, and
@@ -2624,19 +2698,22 @@ export class ProposalService {
    */
   async merge(input: MergeProposalInput): Promise<MergedProposal> {
     return this.lock.run(String(input.number), async () => {
-      const { row } = await this.requireOpen(input.number);
+      const open = (await this.requireOpen(input.number)).row;
       const { principal, transport } = input;
       this.authorize(principal, {
         action: "merge",
-        target: row.targetRef,
+        target: open.targetRef,
         paths: [],
         transport,
       });
       const workspace = await this.workspace();
-      const { head, targetHead } = await this.branchAndTarget(workspace, row);
+      const { head, targetHead } = await this.branchAndTarget(workspace, open);
       if (head === null || head !== input.expectedHead) {
-        throw proposalChanged(row.number, input.expectedHead, head);
+        throw proposalChanged(open.number, input.expectedHead, head);
       }
+      // A head whose records failed is recorded first: the gate trusts the trailers of the
+      // commits the timeline names as the app's.
+      const row = await this.recordedRow(workspace, open, head);
       if (targetHead === null) throw new ApiProblem("ref_not_found", `No branch ${row.targetRef}`);
       if (targetHead !== input.expectedTargetHead) {
         throw refChanged(row.targetRef, input.expectedTargetHead, targetHead);
@@ -2676,6 +2753,8 @@ export class ProposalService {
       const { files, gate } = changesBetween(fromSide, toSide, renamedKeys, moves);
       requireGate(gate);
       await this.models.requireNoMergeCaseTwin(merge, toSide.files.keys());
+      // The target moves only for a proposal whose close can finish.
+      await this.requireArchiveFree(workspace, row, head);
 
       const actor: AuditActor = {
         userId: principal.userId,
@@ -2779,11 +2858,13 @@ export class ProposalService {
    */
   async refresh(input: RefreshProposalInput): Promise<RefreshedProposal> {
     return this.lock.run(String(input.number), async () => {
-      const { row } = await this.requireOpen(input.number);
+      const open = (await this.requireOpen(input.number)).row;
       const { principal, transport } = input;
       const workspace = await this.workspace();
-      const planned = await this.planRefresh(workspace, row, input);
+      const planned = await this.planRefresh(workspace, open, input);
       const { head, targetHead, merge, resolutions, headSide, result, isCreator } = planned;
+      // An earlier write whose records failed is recorded before this one adds its own.
+      const row = await this.recordedRow(workspace, open, head);
       const resolving = resolutions !== undefined;
       requireGate(planned.gate);
 
@@ -2818,20 +2899,24 @@ export class ProposalService {
         commit,
       );
       const now = new Date();
-      await updateProposal(this.db, row.number, {
-        headCommit: commit,
-        baseCommit: targetHead,
-        departments: scope.departments,
-        touchesCatalog: scope.touchesCatalog,
-        updatedAt: now,
-        ...(isCreator ? { reviewState: null } : {}),
-      });
-      await insertEvent(this.db, {
-        number: row.number,
-        type: "refreshed",
-        actor: principal.userId,
-        data: { commit, targetHead, resolved: resolving },
-        at: now,
+      // One transaction, as an append's: without it the next write and the startup reconcile
+      // record the merge commit.
+      await this.db.transaction(async (tx) => {
+        await updateProposal(tx, row.number, {
+          headCommit: commit,
+          baseCommit: targetHead,
+          departments: scope.departments,
+          touchesCatalog: scope.touchesCatalog,
+          updatedAt: now,
+          ...(isCreator ? { reviewState: null } : {}),
+        });
+        await insertEvent(tx, {
+          number: row.number,
+          type: "refreshed",
+          actor: principal.userId,
+          data: { commit, targetHead, resolved: resolving },
+          at: now,
+        });
       });
       this.log.info({ number: row.number, commit, targetHead }, "proposal refreshed");
       const record = await this.requireRecord(row.number);
@@ -3304,9 +3389,11 @@ export class ProposalService {
    * that names nobody; without an archive ref the newest head the repository still has is
    * archived ({@link archiveSurvivingHead}: after a partial restore the stored head may be
    * missing; the base never stands in for it). For an open row whose branch still exists: (d)
-   * the archive ref holds the branch head and the row has a close intent (a close crashed
-   * between archiving and deleting): the branch is deleted with compare-and-swap and the intent
-   * applied as in (b); (e) no archive ref, no `created` event and the branch at the base (a create
+   * the archive ref holds the branch head and the row has a close intent (a close of an older
+   * version crashed between archiving and deleting; a close now writes both in one ref
+   * transaction): a decline's or withdraw's branch is deleted with compare-and-swap and the intent
+   * applied as in (b), a merge's intent is finished as in (f), never applied without its merge
+   * commit on the target; (e) no archive ref, no `created` event and the branch at the base (a create
    * crashed before its first commit): the branch and the row are deleted, the branch deletion
    * audited as the server's; the same with the branch ahead of the base (a create crashed
    * after its first commit): the create is finished ({@link finishCrashedCreate}: the
@@ -3320,9 +3407,12 @@ export class ProposalService {
    * a comment could follow a half-done close); a merge that reached the target always holds
    * the newest intent ({@link finishMergedClose} says why). An applied merge intent also
    * records the target's ref update when the audit log misses it (a crash right after the target
-   * moved, {@link recordCrashedMerge}). Then (g), every closed row
-   * without its archive ref gets it back ({@link archiveClosedHeads}).
-   * Run before the server listens.
+   * moved, {@link recordCrashedMerge}). An open row with its `created` event, its branch, no
+   * archive ref and no close intent whose branch head is not its stored head gets the records of
+   * an append, refresh or follow whose transaction failed ({@link recordUnrecordedHead}). Then
+   * (g), every closed row without its archive ref gets it back ({@link archiveClosedHeads}).
+   * Each row is repaired on its own: one whose repair throws is logged at error and left as it
+   * is, and the reconcile goes on with the next. Run before the server listens.
    */
   async reconcile(): Promise<ReconcileReport> {
     const report: ReconcileReport = { deleted: [], closed: [] };
@@ -3365,106 +3455,139 @@ export class ProposalService {
         );
       }
     }
+    // Each proposal on its own: one whose repair fails is logged and left as it is, and the
+    // others are still repaired.
     for (const { row } of open.reverse()) {
-      const archived = archives.get(archiveRefOf(row.number)) ?? null;
-      const events = await loadEvents(this.db, row.number);
-      const created = events.some((event) => event.row.type === "created");
-      const targetHead = branches.get(row.targetRef);
-      const mergeCommitOf = async () =>
-        targetHead === undefined
-          ? null
-          : workspace.findTrailer([targetHead], PROPOSAL_TRAILER, String(row.number));
-      // The newest close intent, also when later events follow it.
-      const intentEvent = events.findLast((event) => event.row.type === "close_intent");
-      const branchHead = branches.get(row.ref);
-      if (branchHead !== undefined) {
-        if (archived === null && intentEvent !== undefined) {
-          const outcome = await this.finishCrashedMerge(
-            workspace,
-            row,
-            branchHead,
-            intentEvent,
-            mergeCommitOf,
-          );
-          if (outcome === "finished") {
-            report.closed.push({ number: row.number, status: "merged", reconciled: false });
-          }
-        } else if (archived !== null) {
-          if (archived !== branchHead || intentEvent === undefined) {
-            this.log.error(
-              { number: row.number },
-              "reconcile: an open proposal's archive ref does not match its branch; an admin must resolve it",
-            );
-            continue;
-          }
-          const deleted = await workspace.deleteBranch(row.ref, branchHead);
-          if (deleted.status === "conflict") {
-            this.log.error({ number: row.number }, "reconcile: the branch moved; left open");
-            continue;
-          }
-          const intent = closeIntentOf(intentEvent);
-          await this.applyCloseIntent(row, intent, archived, mergeCommitOf);
-          report.closed.push({ number: row.number, status: intent.status, reconciled: false });
-          this.log.warn({ number: row.number }, "reconcile: finished a close that crashed");
-        } else if (!created && branchHead === row.baseCommit) {
-          const deleted = await workspace.deleteBranch(row.ref, branchHead);
-          if (deleted.status === "conflict") continue;
-          await deleteProposal(this.db, row.number);
-          report.deleted.push(row.number);
-          // The server's ref update: the create audits only at its end, so its branch
-          // never was; the deletion is the one event of the repair.
-          await this.audit(serverRefDeletion(row.origin, row.ref, branchHead));
-          this.log.warn(
-            { number: row.number },
-            "reconcile: deleted a proposal whose create stopped before its first commit",
-          );
-        } else if (!created && intentEvent === undefined && row.origin !== "interview") {
-          // An interview's partial create belongs to the submission recovery, which ran
-          // before this reconcile and verifies far more than one commit on the base.
-          await this.finishCrashedCreate(workspace, row, branchHead);
-        }
-        continue;
-      }
-      if (archived === null && !created) {
-        await deleteProposal(this.db, row.number);
-        report.deleted.push(row.number);
-        this.log.warn(
-          { number: row.number },
-          "reconcile: deleted a proposal that never reached git",
+      try {
+        await this.reconcileOpen(workspace, row, branches, archives, report);
+      } catch (error) {
+        this.log.error(
+          { number: row.number, err: error },
+          "reconcile: could not repair an open proposal; left as it is",
         );
-        continue;
       }
-      if (intentEvent !== undefined && archived !== null) {
+    }
+    // The rows closed above are not in `closed`: their heads were archived (or found missing) just
+    // now.
+    await this.archiveClosedHeads(workspace, branches, archives, closed);
+    return report;
+  }
+
+  /**
+   * {@link reconcile}'s cases (a) to (f) for one open row, with the branch heads and archive refs
+   * of the reconcile's one `for-each-ref`; what it closes or deletes goes into `report`. Throws
+   * when a repair fails (the reconcile logs it and goes on with the next row).
+   */
+  private async reconcileOpen(
+    workspace: GitWorkspace,
+    row: ProposalRow,
+    branches: ReadonlyMap<string, string>,
+    archives: ReadonlyMap<string, string>,
+    report: ReconcileReport,
+  ): Promise<void> {
+    const archived = archives.get(archiveRefOf(row.number)) ?? null;
+    const events = await loadEvents(this.db, row.number);
+    const created = events.some((event) => event.row.type === "created");
+    const targetHead = branches.get(row.targetRef);
+    const mergeCommitOf = async () =>
+      targetHead === undefined
+        ? null
+        : workspace.findTrailer([targetHead], PROPOSAL_TRAILER, String(row.number));
+    // The newest close intent, also when later events follow it.
+    const intentEvent = events.findLast((event) => event.row.type === "close_intent");
+    const branchHead = branches.get(row.ref);
+    if (branchHead !== undefined) {
+      // A merge's intent with an archive ref at the branch head (left by a close of an older
+      // version) is finished as in (f): applied only when its merge commit is on the target.
+      const mergeIntent =
+        intentEvent !== undefined && closeIntentOf(intentEvent).status === "merged";
+      if (
+        intentEvent !== undefined &&
+        (archived === null || (archived === branchHead && mergeIntent))
+      ) {
+        const outcome = await this.finishCrashedMerge(
+          workspace,
+          row,
+          branchHead,
+          intentEvent,
+          mergeCommitOf,
+        );
+        if (outcome === "finished") {
+          report.closed.push({ number: row.number, status: "merged", reconciled: false });
+        }
+      } else if (archived !== null) {
+        if (archived !== branchHead || intentEvent === undefined) {
+          this.log.error(
+            { number: row.number },
+            "reconcile: an open proposal's archive ref does not match its branch; an admin must resolve it",
+          );
+          return;
+        }
+        const deleted = await workspace.deleteBranch(row.ref, branchHead);
+        if (deleted.status === "conflict") {
+          this.log.error({ number: row.number }, "reconcile: the branch moved; left open");
+          return;
+        }
         const intent = closeIntentOf(intentEvent);
         await this.applyCloseIntent(row, intent, archived, mergeCommitOf);
         report.closed.push({ number: row.number, status: intent.status, reconciled: false });
-      } else {
-        const mergeCommit = await mergeCommitOf();
-        const status: ClosedStatus = mergeCommit === null ? "declined" : "merged";
-        const head =
-          archived ?? (await this.archiveSurvivingHead(workspace, row, events, mergeCommit));
-        const now = new Date();
-        await updateProposal(this.db, row.number, {
+        this.log.warn({ number: row.number }, "reconcile: finished a close that crashed");
+      } else if (!created && branchHead === row.baseCommit) {
+        const deleted = await workspace.deleteBranch(row.ref, branchHead);
+        if (deleted.status === "conflict") return;
+        await deleteProposal(this.db, row.number);
+        report.deleted.push(row.number);
+        // The server's ref update: the create audits only at its end, so its branch
+        // never was; the deletion is the one event of the repair.
+        await this.audit(serverRefDeletion(row.origin, row.ref, branchHead));
+        this.log.warn(
+          { number: row.number },
+          "reconcile: deleted a proposal whose create stopped before its first commit",
+        );
+      } else if (!created && intentEvent === undefined && row.origin !== "interview") {
+        // An interview's partial create belongs to the submission recovery, which ran
+        // before this reconcile and verifies far more than one commit on the base.
+        await this.finishCrashedCreate(workspace, row, branchHead);
+      } else if (created && intentEvent === undefined) {
+        // An append, refresh or follow whose database writes failed after the branch moved.
+        await this.recordUnrecordedHead(workspace, row, branchHead);
+      }
+      return;
+    }
+    if (archived === null && !created) {
+      await deleteProposal(this.db, row.number);
+      report.deleted.push(row.number);
+      this.log.warn({ number: row.number }, "reconcile: deleted a proposal that never reached git");
+      return;
+    }
+    if (intentEvent !== undefined && archived !== null) {
+      const intent = closeIntentOf(intentEvent);
+      await this.applyCloseIntent(row, intent, archived, mergeCommitOf);
+      report.closed.push({ number: row.number, status: intent.status, reconciled: false });
+    } else {
+      const mergeCommit = await mergeCommitOf();
+      const status: ClosedStatus = mergeCommit === null ? "declined" : "merged";
+      const head =
+        archived ?? (await this.archiveSurvivingHead(workspace, row, events, mergeCommit));
+      const now = new Date();
+      await this.db.transaction(async (tx) => {
+        await updateProposal(tx, row.number, {
           status,
           headCommit: head,
           updatedAt: now,
           ...(mergeCommit === null ? { closedAt: now } : { mergedAt: now, mergeCommit }),
         });
-        await insertEvent(this.db, {
+        await insertEvent(tx, {
           number: row.number,
           type: "reconciled",
           actor: null,
           data: { status },
           at: now,
         });
-        report.closed.push({ number: row.number, status, reconciled: true });
-      }
-      this.log.warn({ number: row.number }, "reconcile: closed a proposal without a branch");
+      });
+      report.closed.push({ number: row.number, status, reconciled: true });
     }
-    // The rows closed above are not in `closed`: their heads were archived (or found missing) just
-    // now.
-    await this.archiveClosedHeads(workspace, branches, archives, closed);
-    return report;
+    this.log.warn({ number: row.number }, "reconcile: closed a proposal without a branch");
   }
 
   /**
@@ -3478,11 +3601,31 @@ export class ProposalService {
       ? null
       : {
           number: row.number,
-          status: row.status,
+          status: await this.pushedStatus(row),
           target: row.targetRef,
           createdBy: row.createdBy,
           origin: row.origin,
         };
+  }
+
+  /**
+   * The status a push judges a proposal by. An open one whose newest close intent is a merge's
+   * is finished first, as an app write's {@link requireOpen} does ({@link closeMergedIntent}),
+   * without taking its lock: `pre-receive` holds it ({@link lockPush}). It counts as `merged`
+   * when that finished it, and also when the close cannot finish now (logged): moving the branch
+   * would make the close impossible for good. A merge that never reached git (its intent removed)
+   * leaves it open.
+   */
+  private async pushedStatus(row: ProposalRow): Promise<ProposalStatus> {
+    if (row.status !== "open") return row.status;
+    const event = await loadLatestCloseIntent(this.db, row.number);
+    if (event === null || closeIntentOf(event).status !== "merged") return row.status;
+    try {
+      if ((await this.closeMergedIntent(row)) === "none") return row.status;
+    } catch (error) {
+      this.log.warn({ number: row.number, err: error }, "git push: a merge's close did not finish");
+    }
+    return "merged";
   }
 
   /**
@@ -3736,40 +3879,57 @@ export class ProposalService {
   ): Promise<void> {
     for (const number of numbers) {
       if (archives.has(archiveRefOf(number))) continue;
-      const record = await loadProposal(this.db, number);
-      if (record === null || record.row.status === "open") continue;
-      const { row } = record;
-      const branchHead = branches.get(row.ref);
-      const events = await loadEvents(this.db, number);
-      const head = await this.archiveSurvivingHead(
-        workspace,
-        row,
-        events,
-        row.mergeCommit,
-        branchHead,
-      );
-      if ((await workspace.resolve(archiveRefOf(number))) !== head) continue;
-      if (head !== row.headCommit) await updateProposal(this.db, number, { headCommit: head });
-      this.log.warn(
-        { number, status: row.status, head },
-        "reconcile: archived the head of a closed proposal that had no archive ref",
-      );
-      if (branchHead === undefined) continue;
-      if (branchHead !== head) {
+      // Each on its own, as the open rows: a failure is logged and the next one repaired.
+      try {
+        await this.archiveClosedHead(workspace, branches, number);
+      } catch (error) {
         this.log.error(
-          { number, branch: row.ref, branchHead, head },
-          "reconcile: a closed proposal's branch is not at its archived head; an admin must resolve it",
+          { number, err: error },
+          "reconcile: could not archive a closed proposal's head; left as it is",
         );
-        continue;
       }
-      const deleted = await workspace.deleteBranch(row.ref, branchHead);
-      if (deleted.status === "deleted") {
-        this.log.warn({ number, branch: row.ref }, "reconcile: deleted a closed proposal's branch");
-        // The server's ref update, with the origin a close of that status audits; the
-        // archive ref stays unaudited, as on a close.
-        const origin = row.status === "merged" ? "merge" : "review";
-        await this.audit(serverRefDeletion(origin, row.ref, branchHead));
-      }
+    }
+  }
+
+  /** {@link archiveClosedHeads} for one closed row without its archive ref. */
+  private async archiveClosedHead(
+    workspace: GitWorkspace,
+    branches: ReadonlyMap<string, string>,
+    number: number,
+  ): Promise<void> {
+    const record = await loadProposal(this.db, number);
+    if (record === null || record.row.status === "open") return;
+    const { row } = record;
+    const branchHead = branches.get(row.ref);
+    const events = await loadEvents(this.db, number);
+    const head = await this.archiveSurvivingHead(
+      workspace,
+      row,
+      events,
+      row.mergeCommit,
+      branchHead,
+    );
+    if ((await workspace.resolve(archiveRefOf(number))) !== head) return;
+    if (head !== row.headCommit) await updateProposal(this.db, number, { headCommit: head });
+    this.log.warn(
+      { number, status: row.status, head },
+      "reconcile: archived the head of a closed proposal that had no archive ref",
+    );
+    if (branchHead === undefined) return;
+    if (branchHead !== head) {
+      this.log.error(
+        { number, branch: row.ref, branchHead, head },
+        "reconcile: a closed proposal's branch is not at its archived head; an admin must resolve it",
+      );
+      return;
+    }
+    const deleted = await workspace.deleteBranch(row.ref, branchHead);
+    if (deleted.status === "deleted") {
+      this.log.warn({ number, branch: row.ref }, "reconcile: deleted a closed proposal's branch");
+      // The server's ref update, with the origin a close of that status audits; the
+      // archive ref stays unaudited, as on a close.
+      const origin = row.status === "merged" ? "merge" : "review";
+      await this.audit(serverRefDeletion(origin, row.ref, branchHead));
     }
   }
 
@@ -3831,6 +3991,143 @@ export class ProposalService {
       { number: row.number, commit: branchHead },
       "reconcile: finished a create that stopped after its first commit",
     );
+  }
+
+  /**
+   * The records of a head the branch reached while the database did not record it: an append, a
+   * refresh or a follow whose transaction failed after git moved the branch (a dropped
+   * connection, a statement timeout, a crash). Run by the next append, refresh, merge, follow or
+   * close under the proposal's lock ({@link recordedRow}) and by the startup reconcile, for an
+   * open row with its `created` event whose branch head is not its stored head:
+   *
+   * - a proposal made from a scenario at a head between its stored head and the scenario's head:
+   *   a follow (a `committed` event with origin `scenario`, the source head, the base);
+   * - one commit of the app's (`app_commits`) on the stored head: an append (one parent: a
+   *   `committed` event with the commit's `C4visual-Origin`) or a refresh (two parents, origin
+   *   `merge`: a `refreshed` event, the base becomes the second parent, `resolved` when the
+   *   commit's tree is not the clean merge of its parents).
+   *
+   * The row (head, base, scope) and the event in one transaction, the event by nobody (`actor:
+   * null`: who wrote the commit is not stored with it), the review state as it is. The ref
+   * update's audit event, as the server's, when the log misses it. Operations a guided form
+   * planned into an append are not restored: they were in the lost transaction. Any other head
+   * (a push whose record failed: its next push records it) is left alone. Returns whether it
+   * recorded one.
+   */
+  private async recordUnrecordedHead(
+    workspace: GitWorkspace,
+    row: ProposalRow,
+    head: string,
+  ): Promise<boolean> {
+    if (head === row.headCommit) return false;
+    const write = await this.unrecordedWrite(workspace, row, head);
+    if (write === null) return false;
+    const events = await loadEvents(this.db, row.number);
+    if (!events.some((event) => event.row.type === "created")) return false;
+    const targetHead = await workspace.resolve(HEADS + row.targetRef);
+    const mergeBase =
+      targetHead === null ? null : await workspace.mergeBase(targetHead, head).catch(() => null);
+    const from = write.kind === "refresh" ? write.targetHead : (mergeBase ?? row.baseCommit);
+    const scope = await this.storedScope(
+      row,
+      (await workspace.changedPaths(from, head)).map((entry) => entry.path),
+      head,
+    );
+    const now = new Date();
+    const known = events.some(
+      ({ row: event }) =>
+        (event.type === "committed" || event.type === "refreshed") && event.data.commit === head,
+    );
+    await this.db.transaction(async (tx) => {
+      await updateProposal(tx, row.number, {
+        headCommit: head,
+        departments: scope.departments,
+        touchesCatalog: scope.touchesCatalog,
+        updatedAt: now,
+        ...(write.kind === "append" ? {} : { baseCommit: from }),
+        ...(write.kind === "follow" ? { sourceHead: head } : {}),
+      });
+      if (known) return;
+      await insertEvent(tx, {
+        number: row.number,
+        type: write.kind === "refresh" ? "refreshed" : "committed",
+        actor: null,
+        data:
+          write.kind === "refresh"
+            ? { commit: head, targetHead: write.targetHead, resolved: write.resolved }
+            : { commit: head, origin: write.kind === "follow" ? "scenario" : write.origin },
+        at: now,
+      });
+    });
+    const origin: Origin =
+      write.kind === "refresh" ? "merge" : write.kind === "follow" ? "scenario" : write.origin;
+    try {
+      if (!(await this.refUpdateRecorded(row.ref, head))) {
+        const paths =
+          write.kind === "follow" ? [] : await workspace.changedPaths(row.headCommit, head);
+        await this.audit({
+          type: "ref-update",
+          actor: null,
+          origin,
+          ref: row.ref,
+          old: row.headCommit,
+          new: head,
+          paths: paths.map((entry) => entry.path).sort(),
+        });
+      }
+    } catch (error) {
+      this.log.error({ number: row.number, err: error }, "recording an unrecorded head failed");
+    }
+    this.log.warn(
+      { number: row.number, commit: head, write: write.kind },
+      "recorded a proposal head whose database writes had failed",
+    );
+    const record = await loadProposal(this.db, row.number);
+    if (
+      record !== null &&
+      (write.kind === "follow" || (await hasProposalChangeSummary(this.db, row.number)))
+    ) {
+      await this.storeChangeSummary(record.row);
+    }
+    return true;
+  }
+
+  /**
+   * Which write of the app left the branch of `row` at `head` unrecorded
+   * ({@link recordUnrecordedHead}), or `null` for none it can tell.
+   */
+  private async unrecordedWrite(
+    workspace: GitWorkspace,
+    row: ProposalRow,
+    head: string,
+  ): Promise<UnrecordedWrite | null> {
+    // A follow first: a commit of the scenario's own history is never one an append wrote.
+    if (row.origin === "scenario" && row.sourceRef !== null && row.sourceHead !== head) {
+      const source = await workspace.resolve(HEADS + row.sourceRef);
+      if (
+        source !== null &&
+        (await this.isEarlierHead(workspace, row.headCommit, head)) &&
+        (await workspace.isAncestor(head, source))
+      ) {
+        return { kind: "follow" };
+      }
+    }
+    const commit = await workspace.readCommit(head);
+    if (commit === null || commit.parents[0] !== row.headCommit) return null;
+    // Only the app's own commit: its trailer is the app's (a pushed commit's is the client's).
+    if (!(await appCommitsAmong(this.db, [head])).has(head)) return null;
+    const origin = originOf(commit.message);
+    const [, second] = commit.parents;
+    if (second === undefined) {
+      return origin === null || origin === "merge" ? null : { kind: "append", origin };
+    }
+    if (commit.parents.length !== 2 || origin !== "merge") return null;
+    const merge = await workspace.mergeTree(row.headCommit, second, { wholeFile: isWholeFile });
+    return {
+      kind: "refresh",
+      targetHead: second,
+      resolved: merge.status !== "clean" || merge.tree !== commit.tree,
+    };
   }
 
   /**
@@ -4165,10 +4462,12 @@ export class ProposalService {
     row: Pick<ProposalRow, "number" | "departments">,
     paths: readonly string[],
     head: string,
+    /** Batches stored in the same transaction as the scope, after the stored ones. */
+    pending: readonly StoredOperations[] = [],
   ): Promise<ProposalScope> {
     const scope = scopeOf(paths);
     if (!scope.touchesCatalog) return scope;
-    const operations = (await loadProposalOperations(this.db, row.number)).flatMap(
+    const operations = [...(await loadProposalOperations(this.db, row.number)), ...pending].flatMap(
       (record) => record.operations,
     );
     const lists = operations.some((operation) => fieldOperation(operation) !== undefined)
@@ -4345,9 +4644,11 @@ export class ProposalService {
 
   /**
    * Closes an open proposal: the close intent as an event first, then git (the head archived
-   * under `refs/archive/proposal/<n>`, create-only, then the branch deleted with compare-and-swap
-   * against that head), then the status, the close fields and the event. If git fails, the intent
-   * is removed and the proposal stays open.
+   * under `refs/archive/proposal/<n>`, create-only, and the branch deleted with compare-and-swap
+   * against that head, in one ref transaction), then the status, the close fields and the event
+   * in one database transaction. If git fails, the intent is removed and the proposal stays open,
+   * with no archive ref. An archive ref at another commit (a failed close of an older version)
+   * refuses the close before its intent ({@link requireArchiveFree}).
    *
    * @throws ApiProblem `proposal_changed` when the branch is gone (only after a crash, until the
    *   startup reconcile closes the proposal) or moved meanwhile; 404 `proposal_head_missing` when
@@ -4370,6 +4671,9 @@ export class ProposalService {
     if (head === null) {
       throw new ApiProblem("proposal_changed", `The branch of #${row.number} is gone`);
     }
+    // A head whose records failed gets its event before the proposal closes.
+    await this.recordedRow(workspace, row, head);
+    await this.requireArchiveFree(workspace, row, head);
     // The token and transport let a reconcile that finishes this close audit it as the actor's.
     const intent = await insertEvent(this.db, {
       number: row.number,
@@ -4405,21 +4709,46 @@ export class ProposalService {
   }
 
   /**
-   * The git half of a close: the head archived under `refs/archive/proposal/<n>` (create-only; one
-   * that already holds the head is kept), then the branch deleted with compare-and-swap against
-   * that head (`proposal_changed` if it moved).
+   * The git half of a close: the head archived under `refs/archive/proposal/<n>` (create-only) and
+   * the branch deleted with compare-and-swap against that head, in one ref transaction
+   * (`GitWorkspace.archiveBranch`): both or neither, so a failed close leaves no archive ref
+   * behind. `proposal_changed` if the branch moved. An archive ref that already holds the head
+   * (left by a close of an older version, which wrote the two refs one after the other) is kept
+   * and only the branch is deleted; one at another commit throws ({@link requireArchiveFree}).
    */
   private async archiveAndDelete(
     workspace: GitWorkspace,
     row: ProposalRow,
     head: string,
   ): Promise<void> {
-    const archived = await workspace.createRef(archiveRefOf(row.number), head);
-    if (archived.status === "conflict" && archived.actual !== head) {
-      throw new Error(`The archive ref of #${row.number} holds another commit`);
-    }
+    const archive = archiveRefOf(row.number);
+    const archived = await workspace.archiveBranch(row.ref, archive, head);
+    if (archived.status === "archived") return;
+    if (archived.ref !== archive) throw proposalChanged(row.number, head, archived.actual);
+    if (archived.actual !== head) throw archiveTaken(row.number);
     const deleted = await workspace.deleteBranch(row.ref, head);
     if (deleted.status === "conflict") throw proposalChanged(row.number, head, deleted.actual);
+  }
+
+  /**
+   * Before a close or a merge writes its intent: the archive ref `refs/archive/proposal/<n>` is
+   * absent or holds `head`. One at another commit (left by a failed close of an older version,
+   * before the head moved) can never be replaced (archive refs are create-only), so the close
+   * could not finish: it throws before anything is written, and a merge never moves the target
+   * for a proposal it cannot close. Logged for an admin.
+   */
+  private async requireArchiveFree(
+    workspace: GitWorkspace,
+    row: ProposalRow,
+    head: string,
+  ): Promise<void> {
+    const archived = await workspace.resolve(archiveRefOf(row.number));
+    if (archived === null || archived === head) return;
+    this.log.error(
+      { number: row.number, head, archived },
+      "an open proposal's archive ref holds another commit; an admin must resolve it",
+    );
+    throw archiveTaken(row.number);
   }
 
   /**
@@ -4438,6 +4767,10 @@ export class ProposalService {
     const merged = intent.status === "merged";
     // The intent of a merge that moved the target names its commit; older ones only the trailer.
     const mergeCommit = merged ? (intent.commit ?? (await mergeCommitOf())) : null;
+    // A merge that never reached the target is no merge: never recorded as one.
+    if (merged && mergeCommit === null) {
+      throw new Error(`The merge of #${row.number} is not on ${row.targetRef}`);
+    }
     await this.finishClose(row, {
       status: intent.status,
       actor: intent.actor,
@@ -4458,7 +4791,13 @@ export class ProposalService {
     });
   }
 
-  /** The database half of a close: status, close (or merge) fields and the timeline event. */
+  /**
+   * The database half of a close: status, close (or merge) fields and the timeline event, in one
+   * transaction. A failure leaves the row open with its close intent, which a merge's retry, the
+   * next read or write and the startup reconcile finish; a row closed without its event (no
+   * mail, no timeline entry) never happens. The reason loses any U+0000, which no text column
+   * holds (an intent stored before the contract refused it stays finishable).
+   */
   private async finishClose(
     row: ProposalRow,
     close: {
@@ -4471,25 +4810,28 @@ export class ProposalService {
     },
   ): Promise<void> {
     const merged = close.status === "merged";
-    await updateProposal(this.db, row.number, {
-      status: close.status,
-      headCommit: close.head,
-      updatedAt: close.at,
-      ...(merged
-        ? { mergedAt: close.at, mergedBy: close.actor, mergeCommit: close.mergeCommit }
-        : { closedAt: close.at, closedBy: close.actor, closeReason: close.reason }),
-    });
-    await insertEvent(this.db, {
-      number: row.number,
-      type: close.status,
-      actor: close.actor,
-      data:
-        close.status === "declined"
-          ? { reason: close.reason ?? "" }
-          : merged && close.mergeCommit !== null
-            ? { commit: close.mergeCommit }
-            : {},
-      at: close.at,
+    const reason = close.reason?.replaceAll("\u0000", "") ?? null;
+    await this.db.transaction(async (tx) => {
+      await updateProposal(tx, row.number, {
+        status: close.status,
+        headCommit: close.head,
+        updatedAt: close.at,
+        ...(merged
+          ? { mergedAt: close.at, mergedBy: close.actor, mergeCommit: close.mergeCommit }
+          : { closedAt: close.at, closedBy: close.actor, closeReason: reason }),
+      });
+      await insertEvent(tx, {
+        number: row.number,
+        type: close.status,
+        actor: close.actor,
+        data:
+          close.status === "declined"
+            ? { reason: reason ?? "" }
+            : merged && close.mergeCommit !== null
+              ? { commit: close.mergeCommit }
+              : {},
+        at: close.at,
+      });
     });
   }
 
@@ -4643,6 +4985,27 @@ export class ProposalService {
       return requireStatusOpen(await this.requireRecord(number));
     }
     return requireStatusOpen(record);
+  }
+
+  /**
+   * For a write under the proposal's lock that read the branch head `head`: when it is not the
+   * row's stored head, the records a failed transaction lost are written first
+   * ({@link recordUnrecordedHead}), and the row is read again. A failure there is logged and the
+   * write goes on with the row as it was. No git process when the heads agree (the usual case).
+   */
+  private async recordedRow(
+    workspace: GitWorkspace,
+    row: ProposalRow,
+    head: string | null,
+  ): Promise<ProposalRow> {
+    if (head === null || head === row.headCommit) return row;
+    try {
+      if (!(await this.recordUnrecordedHead(workspace, row, head))) return row;
+    } catch (error) {
+      this.log.error({ number: row.number, err: error }, "recording an unrecorded head failed");
+      return row;
+    }
+    return (await this.requireRecord(row.number)).row;
   }
 
   /** The answer of a merge: the merged proposal and its merge commit. */
@@ -4855,6 +5218,12 @@ type MergeFinish = "finished" | "none" | "stuck";
  * without the archive ref or the merge commit).
  */
 type MergedClose = "merged" | "none" | "unfinished";
+
+/** A write whose records a failed transaction lost ({@link ProposalService.unrecordedWrite}). */
+type UnrecordedWrite =
+  | { readonly kind: "append"; readonly origin: Origin }
+  | { readonly kind: "refresh"; readonly targetHead: string; readonly resolved: boolean }
+  | { readonly kind: "follow" };
 
 /**
  * The record if its proposal is open.

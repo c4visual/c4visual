@@ -1,9 +1,9 @@
 import { ProposalDetail, ProposalSummary } from "@c4visual/api-contract";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { describe, expect, test } from "vitest";
 import { principalFromAuth } from "../src/auth/permissions.ts";
-import { auditEvents, proposals } from "../src/db/schema.ts";
+import { auditEvents, proposalEvents, proposals } from "../src/db/schema.ts";
 import { ApiProblem } from "../src/errors.ts";
 import { refsOf, useSeededRepository } from "./git-seed.ts";
 import { sessionFor, useTestServer } from "./helpers.ts";
@@ -271,6 +271,81 @@ describe("POST /api/v1/scenarios/:slug/proposal/follow", () => {
         "forbidden",
         { reason: "transport" },
       ]);
+    },
+    UPLOAD_TIMEOUT,
+  );
+
+  test(
+    "a follow whose records fail: audited when the branch moved, recorded by the next write, the same follow again answers as the first",
+    async () => {
+      const { server, repoPath } = await serverOn();
+      const { cookie } = await sessionFor(server, [{ role: "expert" }]);
+      const headers = { cookie };
+      const mes = await headOf(server.app, "scenario/mes");
+      const created = await post(server.app, "/api/v1/scenarios/mes/proposals", headers, {
+        title: "MES",
+        expectedHead: mes,
+      });
+      expect(created.status, JSON.stringify(created.body)).toBe(201);
+      const later = await commitOnScenario(server.app, headers, "scenario/mes", "catalog/qs.c4v");
+      // The database refuses the follow's event: its transaction fails after the branch moved.
+      await server.db.execute(
+        sql.raw(`create or replace function c4v_test_refuse_event() returns trigger
+          language plpgsql as $$ begin
+            if new.type = 'committed' then raise exception 'event refused'; end if;
+            return new;
+          end $$`),
+      );
+      await server.db.execute(
+        sql.raw(`create trigger c4v_test_refuse_event before insert on proposal_events
+          for each row execute function c4v_test_refuse_event()`),
+      );
+      const body = { expectedHead: later, expectedProposalHead: mes };
+      try {
+        const failed = await follow(server.app, headers, body);
+        expect(failed.status).toBe(500);
+      } finally {
+        await server.db.execute(
+          sql.raw("drop trigger if exists c4v_test_refuse_event on proposal_events"),
+        );
+      }
+      expect((await refsOf(repoPath)).get("refs/heads/proposal/1")).toBe(later);
+      const [stale] = await server.db.select().from(proposals).where(eq(proposals.number, 1));
+      expect(stale).toMatchObject({ headCommit: mes, sourceHead: mes });
+      const audited = () =>
+        server.db
+          .select({ oldCommit: auditEvents.oldCommit, newCommit: auditEvents.newCommit })
+          .from(auditEvents)
+          .where(eq(auditEvents.ref, "proposal/1"))
+          .orderBy(auditEvents.id);
+      // The ref update's audit event was written right after it, before the database write.
+      expect(await audited()).toEqual([
+        { oldCommit: null, newCommit: mes },
+        { oldCommit: mes, newCommit: later },
+      ]);
+
+      // The client sends the same follow again: the records are written, the answer is the first's.
+      const again = await follow(server.app, headers, body);
+      expect(again.status, JSON.stringify(again.body)).toBe(200);
+      expect(ProposalSummary.parse(again.body)).toMatchObject({
+        head: later,
+        source: { ref: "scenario/mes", head: later },
+      });
+      const [row] = await server.db.select().from(proposals).where(eq(proposals.number, 1));
+      expect(row).toMatchObject({ headCommit: later, sourceHead: later });
+      const events = await server.db
+        .select({ type: proposalEvents.type, data: proposalEvents.data })
+        .from(proposalEvents)
+        .where(eq(proposalEvents.number, 1))
+        .orderBy(proposalEvents.id);
+      expect(events).toEqual([
+        { type: "created", data: { commit: mes } },
+        { type: "committed", data: { commit: later, origin: "scenario" } },
+      ]);
+      expect(await audited()).toHaveLength(2);
+      expect(await noteOf(server.app, headers)).toMatchObject({
+        follow: { head: later, scenarioHead: later, state: "current" },
+      });
     },
     UPLOAD_TIMEOUT,
   );
