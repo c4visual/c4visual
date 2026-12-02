@@ -215,6 +215,7 @@
         "notesTitle": "Abteilungshinweise",
         "participants": "Die Befragten erfahren im Datenhinweis, dass ein Projektbriefing die Fragen lenkt; den Text selbst sehen sie nicht. Er geht mit jeder Anfrage des Interviews an Anthropic. Ein laufendes Interview behält das Briefing, mit dem es begonnen hat.",
         "placeholder": "# Projekt\nZiel, Unternehmen, Standorte, Begriffe, bekannte Systeme, Schwerpunkte …",
+        "reloadError": "Das Projektbriefing konnte nicht neu geladen werden. Ihre Eingaben bleiben erhalten.",
         "reset": "Zurücksetzen",
         "resetConfirm": "Zurücksetzen",
         "resetDescription": "Briefing und alle Abteilungshinweise werden geleert. Die bisherigen Versionen bleiben in der Liste und lassen sich wiederherstellen.",
@@ -371,6 +372,7 @@
         "used": "Verbraucht"
       },
       "provider": "Bei einem Interview werden die folgenden Daten an {{provider}} übermittelt:",
+      "reloadError": "Die Einstellungen konnten nicht neu geladen werden. Ihre Eingaben bleiben erhalten.",
       "reserved": "Reservierte Tokens",
       "retention": "Einladungen und Aufbewahrung",
       "retentionHint": "Für begonnene und pausierte Interviews gelten die weiteren konfigurierten Fristen unten. Diese sind hier schreibgeschützt.",
@@ -419,7 +421,7 @@
         "roles": "Direkt zugewiesene Rollen der Person entfernen und ihre Sitzungen beenden Sie unter <a>Direkte Rollen</a>.",
         "title": "Alle Tokens von {{owner}} widerrufen?"
       },
-      "revokeAllNamed": "Alle Tokens von {{owner}} widerrufen",
+      "revokeAllNamed": "Alle Tokens widerrufen: {{owner}}",
       "revokeNamed": "Token „{{name}}“ von {{owner}} widerrufen",
       "revoked": "Token „{{name}}“ von {{owner}} widerrufen.",
       "revokedAll_one": "{{count}} Token von {{owner}} widerrufen.",
@@ -682,7 +684,7 @@
         "enable": "Aktivieren",
         "enableNamed": "Konto von {{person}} aktivieren",
         "reset": "Passwort zurücksetzen",
-        "resetNamed": "Passwort von {{person}} zurücksetzen"
+        "resetNamed": "Passwort zurücksetzen: {{person}}"
       },
       "add": "Konto anlegen",
       "column": {

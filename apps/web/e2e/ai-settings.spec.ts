@@ -127,10 +127,15 @@ for (const locale of ["de", "en"] as const) {
         exact: true,
       });
       await expect(check).toHaveCSS("min-height", "40px");
-      const guideLabel = `${text("admin.aiSettings.guide")}${locale === "de" ? ` (${text("shell.help.english")})` : ""}`;
-      const guide = key.getByRole("link", { name: guideLabel, exact: true });
-      await expect(guide).toHaveAttribute("href", "/help/operate/ai-assistant#set-it-up");
-      await expect(guide).toHaveAttribute("hreflang", "en");
+      // The installed guide in the reader's language (ADR-0011): German has its own page.
+      const guide = key.getByRole("link", { name: text("admin.aiSettings.guide"), exact: true });
+      await expect(guide).toHaveAttribute(
+        "href",
+        locale === "de"
+          ? "/help/de/operate/ai-assistant#einrichten"
+          : "/help/operate/ai-assistant#set-it-up",
+      );
+      await expect(guide).not.toHaveAttribute("hreflang");
       await expect(guide).toHaveAttribute("target", "_blank");
       await expect(guide).toHaveAttribute("rel", "noopener noreferrer");
       expect(Math.abs((await box(check)).y - (await box(guide)).y)).toBeLessThan(1);
