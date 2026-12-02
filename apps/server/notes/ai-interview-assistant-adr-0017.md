@@ -211,7 +211,9 @@ the detail here. The engineering detail:
   (`withoutInterviewTurn`), so the refused content is not sent again with the next answer; a
   refusal of the turn's first call also takes the answer out of the transcript: the turn ends
   `stopped`/`refusal` with the answer unsaved, and the web keeps it in the field to change and send
-  as a new answer (`draftStop: "notTaken"`), after a tool round the transcript and the draft changes stay. A
+  as a new answer (`draftStop: "notTaken"`). A repeat with the same request ID returns
+  `duplicate`/`refusal` after the first response is lost. After a tool round the transcript and the
+  draft changes stay, and a repeat uses the ordinary incomplete-request recovery. A
   history no request can be built from (`freezeBudgetRequest` fails) stops as `invalid_history`. Existing own history and proposal outcomes stay reachable while
   AI is disabled; deterministic review, confirmation and submit need no model call, key or token
   budget. The budget ledger itself (10%/256-token margin, full output allowance,

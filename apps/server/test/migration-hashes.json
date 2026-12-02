@@ -174,5 +174,9 @@
   "0043_proposal_request_id": {
     "when": 1796248261184,
     "sha256": "85ce95b29b0636674a79f13075cf5b4f018ae80c921831f4a29c36ed2b15edfe"
+  },
+  "0044_interview_turn_refusal": {
+    "when": 1796251969599,
+    "sha256": "85355cb4eba4eccb6850be874191078e9571c65b5edb622582e77ab94ad90e54"
   }
 }

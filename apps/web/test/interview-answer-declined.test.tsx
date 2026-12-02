@@ -84,3 +84,49 @@ test("a declined answer whose state read failed keeps its attempt for the generi
   expect(result.current.attempt).not.toBeNull();
   expect(result.current.recorded).toBe(false);
 });
+
+test("a retry after a lost refusal response unlocks the answer for a fresh request", async () => {
+  const stream = vi.mocked(streamInterviewTurn);
+  stream
+    .mockRejectedValueOnce(new Error("Connection lost"))
+    .mockImplementationOnce(async (input) => {
+      const terminal = {
+        type: "complete",
+        interviewId: ID,
+        requestId: input.body.requestId,
+        turnId: TURN,
+        revision: 3,
+        turnRevision: 3,
+        outcome: "duplicate",
+        reason: "refusal",
+        sequence: 0,
+      } as const;
+      input.onEvent(terminal);
+      return terminal;
+    });
+  const { result } = answerHook("unsaved");
+  act(() => result.current.change("Notizen"));
+  act(() => result.current.send());
+  await waitFor(() => {
+    expect(result.current.failed).toBe(true);
+    expect(result.current.pending).toBe(false);
+  });
+  const originalId = result.current.attempt?.requestId;
+  expect(originalId).toBeDefined();
+  act(() => result.current.send());
+  await waitFor(() => {
+    expect(result.current.draftStop).toBe("notTaken");
+    expect(result.current.pending).toBe(false);
+  });
+  expect(stream.mock.calls.at(-1)?.[0].body.requestId).toBe(originalId);
+  expect(result.current.attempt).toBeNull();
+  expect(result.current.text).toBe("Notizen");
+  act(() => result.current.change("Ergänzte Notizen"));
+  act(() => result.current.send());
+  await waitFor(() => {
+    const body = stream.mock.calls.at(-1)?.[0].body;
+    expect(body?.requestId).not.toBe(originalId);
+    expect(body?.text).toBe("Ergänzte Notizen");
+    expect(result.current.pending).toBe(false);
+  });
+});

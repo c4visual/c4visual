@@ -282,7 +282,7 @@ export function useInterviewAnswer(input: {
             } else if (
               saved === false &&
               result?.type === "complete" &&
-              result.outcome === "stopped" &&
+              (result.outcome === "stopped" || result.outcome === "duplicate") &&
               result.reason === "refusal"
             ) {
               // The provider declined the answer before replying, and the server took it out of

@@ -223,8 +223,12 @@ test.each(["refusal", "max_tokens"] as const)(
     expect(readInterviewHistory(row.content.providerHistory).pendingTools).toEqual([]);
     const [call] = await s.server.db.select().from(aiBudgetCalls);
     expect(call).toMatchObject({ state: "settled", chargedTokens: 29 });
-    // Only a turn stopped before publication keeps its stop for a repeat.
-    expect((await s.turn({ requestId })).reason).toBe("request_not_completed");
+    const duplicate = await s.turn({ requestId });
+    expect(duplicate).toMatchObject({
+      kind: "duplicate",
+      reason: stop === "refusal" ? "refusal" : "request_not_completed",
+    });
+    if (stop === "refusal") expect(row.content.transcript).toEqual([]);
   },
 );
 

@@ -131,8 +131,8 @@ export const InterviewStreamEvent = z.discriminatedUnion("type", [
       type: z.literal("complete"),
       outcome: z.enum(["complete", "duplicate", "stopped"]),
       turnRevision: z.int().min(0).max(Number.MAX_SAFE_INTEGER),
-      // A duplicate's reason: request_in_progress, request_not_completed, or draft_unavailable /
-      // draft_queue_timeout when the repeated turn stopped before its text was published.
+      // A duplicate can name an in-progress or incomplete request, a stop before publication
+      // (draft_unavailable or draft_queue_timeout), or a refusal that removed the answer.
       reason: InterviewTurnStop.optional(),
       budgetScope: z.enum(["interview", "month"]).optional(),
     })
