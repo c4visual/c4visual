@@ -13,7 +13,8 @@ none of its style sheets and fonts.
   without DOM measuring), puts groups first and parents before children. Edges follow
   `edge.layout.points`; labels sit at `edge.layout.label` (else the route's midpoint). A label
   with `edge.labelOnDemand` (Management's text-only labels) has no box and is drawn only
-  while the pointer is on the edge or the edge is selected, at the route's midpoint
+  while the pointer is on the edge, it has the keyboard focus or it is selected, at the route's
+  midpoint
   (`data-on-demand` on the row); the edge's aria label always names it. A graph whose
   `layout.uncleared` names cards or lanes (the layout ran out of runs before their header text or
   label was clear) is logged once as a console warning, for developers; the canvas draws
@@ -299,7 +300,11 @@ none of its style sheets and fonts.
   (the original order was chevron, card, open button). The buttons are in the
   action layer after the nodes: its first slot holds the open buttons that are Tab stops,
   then the chevrons follow in the graph's order. Edges are labelled (`role=img`)
-  but not focusable.
+  but not focusable, unless the host opts in (`edgesFocusable`, below). React Flow's own edge
+  focus look needs selectable edges (the canvas's are not) and its `outline: none` wins over the
+  app's base focus outline, so a line with the keyboard focus (`:focus-visible`, tracked in
+  `onFocus`/`onBlur`) draws a halo of its own: a 6px `accent-line` path at half opacity under
+  the line, plus its label on demand.
   The item the keyboard focuses is brought into the canvas: `ViewCanvas`' `onFocus`, for
   an item that matches `:focus-visible` only (a click never moves the card under the pointer),
   calls `useFitView`'s `reveal(box)` with the item's laid-out box (absolute graph coordinates),

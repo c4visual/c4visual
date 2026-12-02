@@ -90,3 +90,33 @@ test("End reaches the actual SVG edge; Enter/Space select, Escape clears, withou
   fireEvent.keyDown(edge, { key: "Escape" });
   expect(select).toHaveBeenLastCalledWith(null);
 });
+
+test("a keyboard-focused line shows a focus halo and its on-demand label; blur takes both away", () => {
+  const onDemand: ViewGraph = {
+    ...graph,
+    edges: graph.edges.map((edge) => ({
+      ...edge,
+      label: { text: "Aufträge" },
+      labelOnDemand: true,
+    })),
+  };
+  renderWithI18n(<ViewCanvas graph={onDemand} edgesFocusable selection={null} />, createI18n("en"));
+  const start = document.querySelector<HTMLElement>('.react-flow__node[data-id="element:a"]');
+  const edge = () => document.querySelector<SVGElement>('.react-flow__edge[data-id="edge:ab"]');
+  const halo = () => edge()?.querySelector("[data-edge-focus]") ?? null;
+  const label = () => document.querySelector('[data-edge-label="edge:ab"]');
+  if (!start || !edge()) throw new Error("real diagram did not render");
+  start.focus();
+  expect(halo()).toBeNull();
+  expect(label()).toBeNull();
+  fireEvent.keyDown(start, { key: "End" });
+  expect(document.activeElement).toBe(edge());
+  // The halo in the focus colour, wider than the line; the line itself keeps its look.
+  expect(halo()?.getAttribute("style")).toContain("var(--c4v-accent-line)");
+  expect(label()?.textContent).toBe("Aufträge");
+  // Back to a card: the line shows nothing of the focus.
+  fireEvent.keyDown(edge() as SVGElement, { key: "Home" });
+  expect(document.activeElement).toBe(start);
+  expect(halo()).toBeNull();
+  expect(label()).toBeNull();
+});

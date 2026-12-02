@@ -302,6 +302,9 @@ function CanvasBody({
   const [active, setActive] = useState<string | undefined>(undefined);
   // The edge under the pointer, tracked only for edges whose label shows on demand.
   const [hovered, setHovered] = useState<string | null>(null);
+  // The edge with the keyboard focus (`edgesFocusable`): React Flow's own focus look needs
+  // selectable edges, so the edge draws it (a halo, its label on demand).
+  const [focusedEdge, setFocusedEdge] = useState<string | null>(null);
 
   // The item that Tab reaches: the last focused one, else the selection, else the first.
   const tabStop =
@@ -333,9 +336,18 @@ function CanvasBody({
     () =>
       flow.edges.map((edge): CanvasFlowEdge => {
         const state = edge.id === selection ? { ...edge, selected: true } : edge;
+        const isHovered = edge.id === hovered;
+        const isFocused = edgesFocusable && edge.id === focusedEdge;
         const highlighted =
-          edge.id === hovered && edge.data
-            ? { ...state, data: { ...edge.data, hovered: true } }
+          (isHovered || isFocused) && edge.data
+            ? {
+                ...state,
+                data: {
+                  ...edge.data,
+                  ...(isHovered ? { hovered: true } : {}),
+                  ...(isFocused ? { focused: true } : {}),
+                },
+              }
             : state;
         return edgesFocusable
           ? {
@@ -348,7 +360,7 @@ function CanvasBody({
             }
           : highlighted;
       }),
-    [flow, selection, hovered, edgesFocusable, tabStop],
+    [flow, selection, hovered, focusedEdge, edgesFocusable, tabStop],
   );
 
   const ariaLabelConfig = useMemo(
@@ -533,6 +545,7 @@ function CanvasBody({
     )
       return;
     if (!element.matches(":focus-visible")) return;
+    if (element.classList.contains("react-flow__edge")) setFocusedEdge(id);
     if (!reveal(boxes.get(id) ?? { x: 0, y: 0, ...FALLBACK_SIZE })) return;
     // The canvas shows the item now; the page scrolls if the item is still outside the window,
     // a frame later, when the item is drawn at the new viewport.
@@ -541,6 +554,14 @@ function CanvasBody({
         element.scrollIntoView?.({ block: "nearest", inline: "nearest" });
       }
     });
+  };
+
+  // A line that loses the focus shows nothing of it any more.
+  const onBlur = (event: FocusEvent<HTMLDivElement>) => {
+    const element = event.nativeEvent.target;
+    if (!(element instanceof SVGElement) || !element.classList.contains("react-flow__edge")) return;
+    const id = element.dataset.id;
+    setFocusedEdge((current) => (current === id ? null : current));
   };
 
   const onPaneClick = () => {
@@ -595,6 +616,7 @@ function CanvasBody({
                   ariaLabelConfig={ariaLabelConfig}
                   onKeyDown={onKeyDown}
                   onFocus={onFocus}
+                  onBlur={onBlur}
                   onNodeClick={onNodeClick}
                   onNodeDoubleClick={onNodeDoubleClick}
                   onEdgeClick={onEdgeClick}
