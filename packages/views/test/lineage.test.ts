@@ -54,16 +54,33 @@ function demoCompany(): Promise<CompileResult> {
 
 /** The demo company with `edit` applied to the text of the file at `path`. */
 function demoCompanyWith(path: string, edit: (text: string) => string): Promise<CompileResult> {
+  return demoCompanyFiles([[path, edit]]);
+}
+
+/** The demo company with each edit applied to the text of its file; every edit changes it. */
+function demoCompanyFiles(
+  edits: readonly (readonly [path: string, edit: (text: string) => string])[],
+): Promise<CompileResult> {
   const files = demoFiles();
-  const text = files.get(path);
-  if (text === undefined) throw new Error(`no ${path} in the demo company`);
-  const edited = edit(text);
-  expect(edited).not.toBe(text);
-  files.set(path, edited);
+  for (const [path, edit] of edits) {
+    const text = files.get(path);
+    if (text === undefined) throw new Error(`no ${path} in the demo company`);
+    const edited = edit(text);
+    expect(edited, path).not.toBe(text);
+    files.set(path, edited);
+  }
   return compile(files);
 }
 
 const KPIS = "departments/controlling/kennzahlen.c4v";
+const BI = "catalog/schemas/bi.c4v";
+
+/** Nettoumsatz broken down by the invoice's recipient itself, not by a customer attribute. */
+const byRecipient = (text: string) =>
+  text.replace(
+    "by rechnungsposition.rechnung -> rechnungsempfaenger -> kundengruppe",
+    "by rechnung.rechnungsempfaenger",
+  );
 
 function lineage(overrides: Partial<Omit<LineageRequest, "type">> = {}): LineageRequest {
   return {
@@ -574,6 +591,65 @@ describe("the lineage diagram of the demo's Nettoumsatz (8c and 8d)", () => {
       // Their loads are drawn too.
       expect(lane(graph, "source"), audience).toEqual(expect.arrayContaining([ACCOUNT, MATERIAL]));
     }
+  });
+
+  test("a breakdown by the dimension itself reads the join columns of every fact table", async () => {
+    // A second fact table of the invoice lines joins the customers by their business key
+    // (CUSTOMER_NO); FACT_SALES joins them through the surrogate key (CUSTOMER_KEY).
+    const files = await demoCompanyFiles([
+      [KPIS, byRecipient],
+      [
+        BI,
+        (text) =>
+          text.replace(
+            "  // The other facts,",
+            [
+              '  table fakt_umsatz_archiv "FACT_SALES_ARCHIVE" {',
+              "    holds rechnungsposition",
+              "    loadsFrom erp_dbo.rechnungsposition, erp_dbo.rechnungskopf",
+              '    column rechnung "INVOICE_NO" { key  datatype "NVARCHAR(10)"  maps rechnung.nummer }',
+              '    column position "LINE_NO" { key  datatype "INT"  maps rechnungsposition.position }',
+              '    column kunde "CUSTOMER_NO" { datatype "NVARCHAR(10)"  maps rechnung.rechnungsempfaenger }',
+              '    column datum "INVOICE_DATE" { datatype "DATE"  maps rechnung.rechnungsdatum }',
+              '    column nettowert "NET_AMOUNT" { datatype "DECIMAL(15,2)"  maps rechnungsposition.nettowert }',
+              "  }",
+              "",
+              "  // The other facts,",
+            ].join("\n"),
+          ),
+      ],
+    ]);
+    const { model, diagnostics } = await files;
+    const graph = deriveView(model, lineage({ focus: "measure:nettoumsatz" }), diagnostics);
+    expect(lane(graph, "dwh")).toEqual(
+      expect.arrayContaining([FACT_SALES, "schema:bi_mart.fakt_umsatz_archiv", DIM_CUSTOMER]),
+    );
+    expect(edge(graph, `edge:basisFor:${DIM_CUSTOMER}|measure:nettoumsatz`)).toMatchObject({
+      label: { text: "CUSTOMER_KEY, CUSTOMER_NO" },
+      elements: expect.arrayContaining([`${DIM_CUSTOMER}.kunde_key`, `${DIM_CUSTOMER}.nummer`]),
+    });
+  });
+
+  test("a customer breakdown reads the customer join's column, not a held org unit's code", async () => {
+    // DIM_CUSTOMER also holds the plants (its only key column would be their code column), and
+    // FACT_SALES joins it by the customer's business key (CUSTOMER_NO), not the surrogate.
+    const { model, diagnostics } = await demoCompanyFiles([
+      [KPIS, byRecipient],
+      [
+        BI,
+        (text) =>
+          text
+            .replace("      references bi_mart.dim_kunde.kunde_key\n", "")
+            .replace("    holds kunde\n", "    holds kunde\n    holds site\n"),
+      ],
+    ]);
+    const dimension = model.elements[DIM_CUSTOMER];
+    expect(dimension?.kind === "table" ? dimension.holdsOrg : undefined).toEqual(["site"]);
+    const graph = deriveView(model, lineage({ focus: "measure:nettoumsatz" }), diagnostics);
+    const line = edge(graph, `edge:basisFor:${DIM_CUSTOMER}|measure:nettoumsatz`);
+    expect(line.label).toEqual({ text: "CUSTOMER_NO" });
+    expect(line.elements).toContain(`${DIM_CUSTOMER}.nummer`);
+    expect(line.elements).not.toContain(`${DIM_CUSTOMER}.kunde_key`);
   });
 
   test("colours the tables and the report by system with the data model's property", async () => {

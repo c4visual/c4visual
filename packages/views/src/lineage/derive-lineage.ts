@@ -431,7 +431,7 @@ class Lineage {
         .sort((a, b) => b.path.length - a.path.length)[0];
       if (role === undefined) continue;
       const end = breakdown.path.at(-1);
-      for (const { table: join, path } of this.joins(semantic.fact, role.path, factTables)) {
+      for (const { table: join, paths } of this.joins(semantic.fact, role.path, factTables)) {
         const table = this.model.elements[join];
         if (table?.kind !== "table" || end === undefined) continue;
         if (breakdown.path.length > role.path.length) {
@@ -439,11 +439,17 @@ class Lineage {
           if (column !== undefined) this.feed(join, key, this.readColumn(column, end));
           continue;
         }
-        // A breakdown by the dimension itself (its path ends at the role's field): an org
-        // dimension's code column, else the dimension table's columns of the join (a master-data
-        // dimension's columns map the object's own fields, never the fact's reference field).
-        const column = orgCodeColumn(this.model, table)?.key ?? this.storingColumn(end, join);
-        const columns = column !== undefined ? [column] : joinColumns(path, join);
+        // A breakdown by the dimension itself (its path ends at the role's field): the dimension
+        // table's columns of this role's joins, from every fact table that reaches it (a
+        // master-data dimension's columns map the object's own fields, never the fact's
+        // reference field; a table that also holds an org unit keeps its code column for an
+        // org role). Else an org dimension's code column or the column storing the field.
+        const joined = unique(paths.flatMap((path) => joinColumns(path, join)));
+        const fallback =
+          (isOrgDimension(breakdown.dimension)
+            ? orgCodeColumn(this.model, table)?.key
+            : undefined) ?? this.storingColumn(end, join);
+        const columns = joined.length > 0 ? joined : fallback === undefined ? [] : [fallback];
         for (const entry of columns) this.feed(join, key, this.readColumn(entry, end));
       }
     }
@@ -484,27 +490,26 @@ class Lineage {
 
   /**
    * The DWH tables a derivable join of the DWH layer reaches from one of `factTables`, each with
-   * the first such join path to it.
+   * every such join path to it (one per fact table), in the join paths' order.
    */
   private joins(
     fact: DataKey,
     role: DataPath,
     factTables: ReadonlySet<SchemaKey>,
-  ): { table: SchemaKey; path: JoinPath }[] {
-    const found = new Map<SchemaKey, JoinPath>();
+  ): { table: SchemaKey; paths: JoinPath[] }[] {
+    const found = new Map<SchemaKey, JoinPath[]>();
     for (const join of joinPaths(this.model, { fact, role }).joins) {
       if (
         join.layer === "dwh" &&
         join.derivable &&
         join.table !== undefined &&
-        !found.has(join.table) &&
         factTables.has(join.factTable) &&
         join.role.length === role.length &&
         join.role.every((field, index) => field === role[index])
       )
-        found.set(join.table, join);
+        found.set(join.table, [...(found.get(join.table) ?? []), join]);
     }
-    return [...found].map(([table, path]) => ({ table, path }));
+    return [...found].map(([table, paths]) => ({ table, paths }));
   }
 
   /** The non-`references` column of `table` that stores `field` (the physical model's storage). */
@@ -684,6 +689,11 @@ function joinColumns(path: JoinPath, table: SchemaKey): SchemaKey[] {
   const last = path.steps.at(-1);
   if (last === undefined || last.to !== table) return [];
   return unique(last.pairs.map((pair) => pair.to));
+}
+
+/** `true` for an org dimension (`site`, `legalEntity`), never a Stammdaten object's key. */
+function isOrgDimension(dimension: string | undefined): boolean {
+  return dimension === "site" || dimension === "legalEntity";
 }
 
 function unique<T>(values: readonly T[]): T[] {
