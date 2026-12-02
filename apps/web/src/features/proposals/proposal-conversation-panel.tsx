@@ -517,8 +517,8 @@ function CommentEntry(props: {
 }
 
 /**
- * "Kommentar löschen? Löschen · Abbrechen": a soft delete keeps the comment's place. "Löschen"
- * takes the focus.
+ * "Kommentar löschen? Löschen · Abbrechen": a soft delete keeps the comment's place. "Abbrechen"
+ * takes the focus: deleting takes a deliberate move to "Löschen".
  */
 function DeleteConfirm(props: {
   readonly context: ProposalReviewContext;
@@ -528,8 +528,8 @@ function DeleteConfirm(props: {
 }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const first = useRef<HTMLButtonElement>(null);
-  useFocusOnMount(first);
+  const cancel = useRef<HTMLButtonElement>(null);
+  useFocusOnMount(cancel);
   const number = props.context.proposal.number;
   const remove = useMutation({
     mutationFn: () =>
@@ -542,7 +542,6 @@ function DeleteConfirm(props: {
       <span className="text-text-2 text-xs">
         {t("proposals.review.conversation.confirmDelete")}{" "}
         <button
-          ref={first}
           type="button"
           className={LINK_BUTTON}
           disabled={remove.isPending}
@@ -551,7 +550,7 @@ function DeleteConfirm(props: {
           {t("proposals.review.conversation.delete")}
         </button>
         {" · "}
-        <button type="button" className={LINK_BUTTON} onClick={props.onCancel}>
+        <button ref={cancel} type="button" className={LINK_BUTTON} onClick={props.onCancel}>
           {t("proposals.review.conversation.cancel")}
         </button>
       </span>

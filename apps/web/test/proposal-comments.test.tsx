@@ -336,8 +336,8 @@ describe("the Gespräch of a proposal", () => {
     await waitFor(() => expect(focused()).toBe(named("Bearbeiten")));
 
     await user.click(named("Löschen"));
-    // The question's "Löschen" (the line's is gone).
-    await waitFor(() => expect(focused()).toBe(named("Löschen")));
+    // The question's "Abbrechen": deleting takes a deliberate move to "Löschen".
+    await waitFor(() => expect(focused()).toBe(named("Abbrechen")));
     expect(within(own).getByText(/Kommentar löschen\?/)).toBeTruthy();
     await user.click(named("Abbrechen"));
     await waitFor(() => expect(focused()).toBe(named("Löschen")));
