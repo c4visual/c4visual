@@ -246,7 +246,9 @@ none of its style sheets and fonts.
   `packages/views/src/layout/sizes.ts`). Removed elements are ghosts: `track` fill, 1.5px dashed
   `connector` border, title and meta line in `text-3`, the meta line "entfernt · <Abteilung>"
   (`details.declaredIn`, else the category; the Expert id after it), none of their former look.
-  Removed edges are dashed `connector` lines with a `text-3` label; added and changed edges keep
+  Removed edges are dashed `connector` lines with a `text-3` label, arrowheads in `connector`
+  too, whatever their kind: a removed `handover` (a fixed Medienbruch) never keeps the risk look
+  (the export and `trunkEnds` in packages/views draw it the same); added and changed edges keep
   their look. Lanes: an added or changed org unit gets the chip after its label; a group only the
   base has, whose org unit was removed, reads "<NAME> · ENTFERNT" in `text-3` (the chips and the ghosts' word follow the cards). The
   legend's `change` entries: the `accent-tint` card, the chip "Geändert", the ghost card. Aria

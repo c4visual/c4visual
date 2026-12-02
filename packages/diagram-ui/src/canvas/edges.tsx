@@ -110,8 +110,9 @@ export const CanvasEdge = memo(function CanvasEdge({
     { x: targetX, y: targetY },
   ];
   const path = pathOf(points);
-  const tone = edgeTone(edge, kindStyle);
   const ghost = edge.change === "removed";
+  // A ghost is neutral whatever its kind: a removed handover (a fixed Medienbruch) is no risk.
+  const tone: EdgeTone = ghost ? "connector" : edgeTone(edge, kindStyle);
   const stroke: Stroke = selected ? "selected" : tone;
   const arrows = edgeArrows(edge, kindStyle);
   // A label on demand has no room in the layout: it shows on hover or selection only.
