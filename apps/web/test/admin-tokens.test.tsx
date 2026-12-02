@@ -303,7 +303,9 @@ describe("all API tokens page", () => {
     const { user, server } = await openPage();
     await screen.findByRole("table");
     await user.click(screen.getByRole("button", { name: "Token „Alt“ von Anna Weber entfernen" }));
-    expect(await within(panel()).findByText("Token „Alt“ von Anna Weber entfernt.")).toBeTruthy();
+    const status = await within(panel()).findByText("Token „Alt“ von Anna Weber entfernt.");
+    // The focused button left with its row: the status line has the focus.
+    expect(document.activeElement).toBe(status);
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(server.requests.some((request) => request.url === `${ROUTE}/${UUID(3)}`)).toBe(true);
   });

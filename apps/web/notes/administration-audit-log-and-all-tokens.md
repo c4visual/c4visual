@@ -38,7 +38,8 @@ proposal body or login-session data. The interview sentences name the department
   risk note "Gruppen gelten bis zum Widerruf.", hint "12 Tokens · 4 Personen", a search (`?q=`,
   person, email or token name; the field keeps its own text so fast typing is not lost to the
   router). PERSON shows "Letzte Anmeldung …" or "nie angemeldet". Expired tokens stay listed
-  (`text-3`, "abgelaufen") with "Entfernen" without asking, as on the own page; "Widerrufen" asks
+  (`text-3`, "abgelaufen") with "Entfernen" without asking, as on the own page (once its row is
+  gone, the status line above the table, `tabIndex=-1`, takes the focus, as after a revoke); "Widerrufen" asks
   first, naming the owner, with "Der Widerruf steht im Protokoll." A revoke reloads this list, the
   admin's own tokens and the audit log; a role-mapping change reloads the audit log too.
 - Texts live in `admin.audit.*` and `admin.allTokens.*`; the token column words and revoke

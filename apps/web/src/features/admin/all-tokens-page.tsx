@@ -64,16 +64,30 @@ export function AllTokensPage(props: {
   const named = (token: AdminApiToken) => ({ name: token.name, owner: ownerName(token.owner) });
 
   // As on the own page: the mutation lives here, so its promise settles after the row is gone.
-  const removeExpired = (token: AdminApiToken) =>
-    remove.mutateAsync(token.id).then(
-      () => setStatus(t("admin.allTokens.removed", named(token))),
+  const removeExpired = (token: AdminApiToken) => {
+    // The row's „Entfernen“, which had the focus: it leaves with the row, as the revoke dialogs'
+    // openers do, so the status line takes the focus then (`onFocusLost`). Focus the admin moved
+    // elsewhere meanwhile stays where it is.
+    const from = document.activeElement;
+    const settled = (text: string, rowGone: boolean) => {
+      setStatus(text);
+      const active = document.activeElement;
+      if (
+        active === null ||
+        active === document.body ||
+        !active.isConnected ||
+        (rowGone && active === from)
+      )
+        statusLine.current?.focus();
+    };
+    return remove.mutateAsync(token.id).then(
+      () => settled(t("admin.allTokens.removed", named(token)), true),
       (error: unknown) =>
-        setStatus(
-          isGone(error)
-            ? t("admin.allTokens.alreadyRemoved", named(token))
-            : t("admin.errors.failed"),
-        ),
+        isGone(error)
+          ? settled(t("admin.allTokens.alreadyRemoved", named(token)), true)
+          : settled(t("admin.errors.failed"), false),
     );
+  };
 
   let body: ReactNode;
   if (tokens.isPending) {
