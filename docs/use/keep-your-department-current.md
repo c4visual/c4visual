@@ -331,7 +331,8 @@ shows them.
    names** and **Caveats**.
 4. For an existing field, choose **Describe an existing field** and the **Field**. Its meaning,
    values, other names and caveats are already in the form; change what is wrong. A value you empty
-   is removed.
+   is removed. Only what you change is proposed. A list the form cannot show unchanged (a code
+   with an `=` in it, for example) is shown read-only; IT changes it in the editor.
 5. **Send proposal**.
 
 Add a field where a KPI, a report or an interface needs it, not for every column of a system. If a

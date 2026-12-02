@@ -275,6 +275,8 @@ export function TextArea(props: {
   readonly disabled: boolean;
   readonly onChange: (value: string) => void;
   readonly max?: number;
+  /** Shown, not edited (the hint says why). */
+  readonly readOnly?: boolean;
 }) {
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
@@ -287,6 +289,7 @@ export function TextArea(props: {
         value={props.value}
         maxLength={props.max}
         disabled={props.disabled}
+        readOnly={props.readOnly}
         aria-invalid={props.error === undefined ? undefined : true}
         aria-describedby={props.error === undefined ? `${props.id}-hint` : `${props.id}-error`}
         onChange={(event) => props.onChange(event.currentTarget.value)}

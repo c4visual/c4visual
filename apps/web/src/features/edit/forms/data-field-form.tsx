@@ -33,6 +33,7 @@ import {
   type FieldHolder,
   holderName,
   newFieldOperations,
+  roundTrips,
 } from "./data-fields";
 import { TextArea, TextField } from "./measure-form";
 
@@ -255,14 +256,17 @@ function DescribeField(props: HolderProps) {
   const { holder, onOperations, model } = props;
   const [fieldKey, setFieldKey] = useState<FieldKey | undefined>(holder.fields[0]?.field);
   const row = holder.fields.find((entry) => entry.field === fieldKey) ?? holder.fields[0];
+  // The field as the texts were filled from it: the operations compare with that, so a newer
+  // model (a commit elsewhere, a refetch) never turns the texts into a change back.
+  const [seed, setSeed] = useState(row);
   const [texts, setTexts] = useState(() =>
     row === undefined
       ? { meaning: "", values: "", aliases: "", caveats: "" }
       : describeFieldStart(row),
   );
   const described = useMemo(
-    () => (row === undefined ? [] : describeFieldOperations({ field: row, ...texts })),
-    [row, texts],
+    () => (seed === undefined ? [] : describeFieldOperations({ field: seed, ...texts })),
+    [seed, texts],
   );
   const operations = useMemo<EditOperation[]>(
     () => described.map((entry) => entry.operation),
@@ -295,6 +299,7 @@ function DescribeField(props: HolderProps) {
             const next = holder.fields.find((entry) => entry.field === event.currentTarget.value);
             if (next === undefined) return;
             setFieldKey(next.field);
+            setSeed(next);
             setTexts(describeFieldStart(next));
           }}
           className={fieldClass(fieldError, "min-h-10 px-2.5")}
@@ -309,6 +314,7 @@ function DescribeField(props: HolderProps) {
       </div>
       <DescriptionFields
         id={id}
+        readOnly={(attribute) => seed !== undefined && !roundTrips(seed, attribute)}
         texts={{
           description: texts.meaning,
           values: texts.values,
@@ -336,9 +342,14 @@ function DescriptionFields(props: {
   readonly onChange: Readonly<Record<DescribedAttribute, (value: string) => void>>;
   readonly error: (attribute: DescribedAttribute) => string | undefined;
   readonly disabled: boolean;
+  /** An attribute the form cannot show as the field holds it (`roundTrips`): read-only, with why. */
+  readonly readOnly?: (attribute: DescribedAttribute) => boolean;
 }) {
   const { t } = useTranslation();
   const { id, texts, onChange, error } = props;
+  const readOnly = (attribute: DescribedAttribute) => props.readOnly?.(attribute) === true;
+  const hint = (attribute: DescribedAttribute, text: string) =>
+    readOnly(attribute) ? t("edit.forms.field.notEditable") : text;
   return (
     <>
       <TextArea
@@ -355,7 +366,8 @@ function DescriptionFields(props: {
       <TextArea
         id={`${id}-values`}
         label={t("edit.forms.field.values")}
-        hint={t("edit.forms.field.valuesHint")}
+        hint={hint("values", t("edit.forms.field.valuesHint"))}
+        readOnly={readOnly("values")}
         value={texts.values}
         rows={3}
         error={error("values")}
@@ -366,7 +378,8 @@ function DescriptionFields(props: {
         <TextArea
           id={`${id}-aliases`}
           label={t("edit.forms.field.aliases")}
-          hint={t("edit.forms.field.perLine")}
+          hint={hint("aliases", t("edit.forms.field.perLine"))}
+          readOnly={readOnly("aliases")}
           value={texts.aliases}
           rows={2}
           error={error("aliases")}
@@ -376,7 +389,8 @@ function DescriptionFields(props: {
         <TextArea
           id={`${id}-caveats`}
           label={t("edit.forms.field.caveats")}
-          hint={t("edit.forms.field.perLine")}
+          hint={hint("caveats", t("edit.forms.field.perLine"))}
+          readOnly={readOnly("caveats")}
           value={texts.caveats}
           rows={2}
           error={error("caveats")}

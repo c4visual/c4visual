@@ -26,11 +26,15 @@ export function DescriptionForm(props: EditFormProps) {
   );
   // The department itself first; a department declared in the catalog starts at its first role.
   const [element, setElement] = useState<ElementKey | undefined>(groups[0]?.elements[0]?.key);
-  const current = element === undefined ? undefined : findElement(model, element)?.description;
-  const [text, setText] = useState(current ?? "");
+  // The description the text was filled with: the operation compares with that, not with a newer
+  // model's (a commit elsewhere, a refetch), so an untouched text never changes it back.
+  const [seed, setSeed] = useState(() =>
+    element === undefined ? undefined : findElement(model, element)?.description,
+  );
+  const [text, setText] = useState(seed ?? "");
   const operations = useMemo(
-    () => (element === undefined ? [] : descriptionOperations(element, current, text)),
-    [element, current, text],
+    () => (element === undefined ? [] : descriptionOperations(element, seed, text)),
+    [element, seed, text],
   );
   useEffect(() => onOperations(operations), [operations, onOperations]);
 
@@ -53,8 +57,10 @@ export function DescriptionForm(props: EditFormProps) {
           aria-describedby={elementError === undefined ? undefined : `${id}-element-error`}
           onChange={(event) => {
             const next = event.currentTarget.value as ElementKey;
+            const description = findElement(model, next)?.description;
             setElement(next);
-            setText(findElement(model, next)?.description ?? "");
+            setSeed(description);
+            setText(description ?? "");
           }}
           className={fieldClass(elementError, "min-h-10 px-2.5")}
         >

@@ -1667,6 +1667,7 @@
       "refChanged": "{{ref}} wurde inzwischen geändert. Prüfen Sie die neue Vorschau und bestätigen Sie erneut.",
       "refNotFound": "Die Version {{ref}} gibt es nicht.",
       "tooLarge": "Die Änderung ist zu groß.",
+      "tooMany": "Höchstens {{max}} Änderungen auf einmal. Senden Sie einen Teil, dann den Rest.",
       "unsafePath": "Der Pfad {{path}} ist nicht erlaubt: kein / am Anfang, kein \\, kein :, keine leeren, . oder .. Teile und kein .git. Außerdem muss sich jeder Name unter Windows auschecken lassen: kein Gerätename (con, prn, aux, nul, com1–9, lpt1–9), keines der Zeichen < > \" | ? *, kein Punkt oder Leerzeichen am Ende und kein Name, der sich von einem anderen nur in der Groß- und Kleinschreibung unterscheidet."
     },
     "forms": {
@@ -1724,6 +1725,7 @@
         "name": "Name",
         "nameMissing": "Bitte geben Sie einen Namen ein.",
         "noFields": "Diese Daten haben noch keine Felder.",
+        "notEditable": "Diese Liste enthält Einträge, die das Formular nicht unverändert zeigen kann (etwa ein „=“ im Code oder ein leeres Etikett). Die IT ändert sie im Editor.",
         "origin": "Entsteht in",
         "perLine": "Eine Angabe je Zeile.",
         "references": "Verweis auf",
