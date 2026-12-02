@@ -24,6 +24,12 @@ existing files.
 
 ## Unreleased
 
+### Fixed
+
+- The AI context pack (MCP `get_context_pack`, `c4visual export context`, the Exportieren menu)
+  renders a description with a very long run of spaces or line breaks in linear time; before,
+  such a text kept the server busy for seconds.
+
 ## [0.1.1] - 2026-12-02
 
 ### Added
