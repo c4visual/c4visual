@@ -37,8 +37,9 @@ import {
  * (`LandscapeRequest.collapsed`) becomes one summary card:
  *
  * - **The group** keeps its id, kind, label and change, loses its members and says what it held
- *   (`collapsed.counts`: its cards by kind, `GROUP_COUNT_KINDS`; parts drawn inside a card and
- *   ghosts of removed elements are not counted). Its `severity` is the highest inside.
+ *   (`collapsed.counts`: its cards by kind, `GROUP_COUNT_KINDS`, and the assets of Management's
+ *   collapsed zones, their `collapsed` badges' counts; parts drawn inside a card and ghosts of
+ *   removed elements are not counted). Its `severity` is the highest inside.
  * - **Findings:** the finding badges of the group, of its members and of the edges that ran
  *   inside it become one `findings` badge on the group (`badge:<group>:findings`) with their
  *   counts added up and their codes. So the badge counts of a view add up to the expanded view's.
@@ -49,8 +50,9 @@ import {
  * - **Edges:** an edge whose two ends lie in the same collapsed group is not drawn. Every other
  *   edge with an end in a collapsed group is bundled: one edge per kind and pair of ends
  *   (`bundle`), whatever its direction, between the collapsed group and the other end (a card, a
- *   group, another collapsed group). Its `elements` are those of the bundled edges, its `count`
- *   the interfaces of an `interface` bundle, else the bundled edges; its label is the count. It
+ *   group, another collapsed group), built by `bundleOf`. Its `elements` are those of the bundled
+ *   edges, its `count` the live interfaces of an `interface` bundle, else the bundled edges
+ *   (`bundleCount`); its label is the count. It
  *   has a status only when every interface it stands for has it (drawn dashed only when all are
  *   manual), the highest severity and one `findings` badge of the bundled edges, and no details.
  *   It points from the end most bundled edges start at (the first by id on a tie); the canvas
@@ -143,33 +145,13 @@ export function collapseGroups(
   const bundled: ViewEdge[] = [];
   for (const [id, { first, second, edges }] of bundles) {
     for (const edge of edges) replaced.add(edge.id);
-    const forward = edges.filter((edge) => drawnAt(edge.source) === first).length;
-    const [source, target] = forward * 2 >= edges.length ? [first, second] : [second, first];
-    const elements = [...new Set(edges.flatMap((edge) => edge.elements))].sort(compareElementKeys);
-    const kind = (edges[0] as ViewEdge).kind;
-    const count = kind === "interface" ? elements.length : edges.length;
-    const findings = findingsBadge(
-      id,
-      edges.flatMap((edge) => badgesOf.get(edge.id) ?? []),
-    );
+    const { edge, findings } = bundleOf(model, id, [first, second], edges, {
+      sourceOf: (edge) => drawnAt(edge.source),
+      badgesOf,
+      listEdges: false,
+    });
     if (findings !== undefined) badges.push(findings);
-    bundled.push(
-      compact({
-        id,
-        kind,
-        source,
-        target,
-        elements,
-        label: { text: String(count) },
-        bidirectional:
-          edges.some((edge) => edge.bidirectional) || (forward > 0 && forward < edges.length),
-        status: bundleStatus(model, kind, edges, elements),
-        severity: maxSeverity(defined(edges.map((edge) => edge.severity))),
-        change: bundleChange(edges),
-        details: {},
-        bundle: { count },
-      }),
-    );
+    bundled.push(edge);
   }
 
   const groups = withFlag.map((group): ViewGroup => {
@@ -197,7 +179,13 @@ export function collapseGroups(
     const severity = maxSeverity(
       defined([group.severity, ...[...held, ...edges].map((item) => item.severity)]),
     );
-    return compact({ ...group, severity, collapsed: { counts: countsOf(held) } });
+    // Management draws a zone's assets as its `collapsed` badge, not as cards: the group counts
+    // them with its cards.
+    const notDrawn = held
+      .filter((node) => node.change !== "removed")
+      .flatMap((node) => badgesOf.get(node.id) ?? [])
+      .filter((badge) => badge.kind === "collapsed");
+    return compact({ ...group, severity, collapsed: { counts: countsOf(held, notDrawn) } });
   });
 
   const shown = graph.nodes.filter((node) => !hidden(node.id));
@@ -309,11 +297,21 @@ function isNested(graph: ViewGraph, node: ViewNode): boolean {
   return node.parent !== undefined && graph.nodes.some((other) => other.id === node.parent);
 }
 
-/** The cards among `nodes` by kind (`GROUP_COUNT_KINDS`), without ghosts of removed elements. */
-function countsOf(nodes: readonly ViewNode[]): ViewGroupCount[] {
+/**
+ * The cards among `nodes` by kind (`GROUP_COUNT_KINDS`), without ghosts of removed elements, plus
+ * the children the `collapsed` badges of those cards stand for (a zone's assets for Management).
+ */
+function countsOf(
+  nodes: readonly ViewNode[],
+  collapsed: readonly ViewBadge[] = [],
+): ViewGroupCount[] {
   const live = nodes.filter((node) => node.change !== "removed");
   return GROUP_COUNT_KINDS.flatMap((kind: GroupCountKind) => {
-    const count = live.filter((node) => node.kind === kind).length;
+    const count =
+      live.filter((node) => node.kind === kind).length +
+      collapsed
+        .filter((badge) => badge.kind === "collapsed" && badge.elementKind === kind)
+        .reduce((sum, badge) => sum + badge.count, 0);
     if (count === 0) return [];
     return [{ kind, count, label: { key: `views.landscape.holds.${kind}`, params: { count } } }];
   });
@@ -345,6 +343,77 @@ export function findingsBadge(target: string, badges: readonly ViewBadge[]): Vie
     label: { key: "views.badge.findings", params: { count } },
     ...(diagnostics.length > 0 ? { diagnostics } : {}),
   };
+}
+
+/**
+ * One line for the edges `edges` between the same two drawn ends `ends` (sorted), with the id
+ * `id`; collapsed groups and `bundleEdges` both build their bundles here. It points from the end
+ * most of its edges start at (`sourceOf`; the first end on a tie), is `bidirectional` when they
+ * run both ways, takes its kind from the first edge, the union of their elements, its status
+ * (`bundleStatus`), the highest severity, one `findings` badge of their badges (`badgesOf`, edge
+ * id to badges), their common change (`bundleChange`) and no details. Its label is its
+ * `bundle.count` (`bundleCount`); `listEdges` also names the bundled edges (`bundle.edges`).
+ */
+export function bundleOf(
+  model: CompanyModel,
+  id: string,
+  ends: readonly [string, string],
+  edges: readonly ViewEdge[],
+  options: {
+    readonly sourceOf: (edge: ViewEdge) => string;
+    readonly badgesOf: ReadonlyMap<string, readonly ViewBadge[]>;
+    readonly listEdges: boolean;
+  },
+): { readonly edge: ViewEdge; readonly findings: ViewBadge | undefined } {
+  const [first, second] = ends;
+  const forward = edges.filter((edge) => options.sourceOf(edge) === first).length;
+  const [source, target] = forward * 2 >= edges.length ? [first, second] : [second, first];
+  const elements = [...new Set(edges.flatMap((edge) => edge.elements))].sort(compareElementKeys);
+  const kind = (edges[0] as ViewEdge).kind;
+  const count = bundleCount(model, kind, edges, elements);
+  const findings = findingsBadge(
+    id,
+    edges.flatMap((edge) => options.badgesOf.get(edge.id) ?? []),
+  );
+  const edge = compact({
+    id,
+    kind,
+    source,
+    target,
+    elements,
+    label: { text: String(count) },
+    bidirectional:
+      edges.some((edge) => edge.bidirectional) || (forward > 0 && forward < edges.length),
+    status: bundleStatus(model, kind, edges, elements),
+    severity: maxSeverity(defined(edges.map((edge) => edge.severity))),
+    change: bundleChange(edges),
+    details: {},
+    bundle: options.listEdges
+      ? {
+          count,
+          edges: edges.flatMap((edge) => edge.bundle?.edges ?? [edge.id]).sort(compareStrings),
+        }
+      : { count },
+  });
+  return { edge, findings };
+}
+
+/**
+ * What a bundle counts: an `interface` bundle the live interfaces it stands for (those of the
+ * model; a ghost of a removed interface is not counted, as ghosts count neither in a collapsed
+ * group nor in a bundle's status), else, and when all of them are ghosts, its edges, an edge that
+ * is itself a bundle by its count.
+ */
+export function bundleCount(
+  model: CompanyModel,
+  kind: ViewEdge["kind"],
+  edges: readonly ViewEdge[],
+  elements: readonly ElementKey[],
+): number {
+  const lines = edges.reduce((sum, edge) => sum + (edge.bundle?.count ?? 1), 0);
+  if (kind !== "interface") return lines;
+  const live = elements.filter((key) => model.elements[key]?.kind === "interface").length;
+  return live > 0 ? live : lines;
 }
 
 /**

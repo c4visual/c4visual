@@ -89,7 +89,7 @@ describe("which groups collapse", () => {
       "group:external [external external collapsed=1 system+3 actor] <views.landscape.group.external>
       group:level:isa3 [level isa3 collapsed=2 system] <views.landscape.group.level.isa3>
       group:level:isa4 [level isa4 severity=warning collapsed=9 system] <views.landscape.group.level.isa4>
-      group:level:ot [level ot collapsed=2 zone] <views.landscape.group.level.ot>
+      group:level:ot [level ot collapsed=2 zone+5 asset] <views.landscape.group.level.ot>
       --- edges
       group:level:isa3 -> group:external [interface bundle=1] "1" {interface:wms_spedition}
       group:level:isa4 -> group:external [interface bundle=2] "2" {interface:edi_lieferant_bestellung, interface:erp_kunde_lieferavis}
@@ -233,16 +233,25 @@ describe("nothing is dropped silently", () => {
     expect(collapsed.size).toBeGreaterThan(0);
 
     // Every card is drawn, or counted by its collapsed group, or drawn inside a counted card.
+    // Management draws a zone's assets as the zone's `collapsed` badge: a collapsed group that
+    // hides the zone counts them on with its cards.
     const counted = (node: ViewNode) =>
       (GROUP_COUNT_KINDS as readonly string[]).includes(node.kind);
+    const badged = (badges: readonly ViewBadge[], kind: string) =>
+      badges
+        .filter((badge) => badge.kind === "collapsed" && badge.elementKind === kind)
+        .reduce((sum, badge) => sum + badge.count, 0);
     for (const kind of GROUP_COUNT_KINDS) {
       const drawn = graph.nodes.filter((node) => node.kind === kind).length;
       const held = graph.groups
         .flatMap((group) => group.collapsed?.counts ?? [])
         .filter((part) => part.kind === kind)
         .reduce((sum, part) => sum + part.count, 0);
-      expect(drawn + held, kind).toBe(expanded.nodes.filter((node) => node.kind === kind).length);
+      expect(drawn + held + badged(graph.badges, kind), kind).toBe(
+        expanded.nodes.filter((node) => node.kind === kind).length + badged(expanded.badges, kind),
+      );
     }
+    if (audience === "management") expect(badged(expanded.badges, "asset")).toBeGreaterThan(0);
     for (const node of expanded.nodes) {
       if (graph.nodes.some((other) => other.id === node.id)) continue;
       expect(collapsed.has(groupOf(expanded, node) ?? ""), node.id).toBe(true);
@@ -420,6 +429,36 @@ describe("with a comparison", () => {
     expect(added.badges.filter((badge) => badge.kind === "changes")).toMatchObject([
       { target: "group:org:it", count: 1 },
     ]);
+  });
+
+  test("a bundle counts the live interfaces, not the ghost of a removed one", () => {
+    // IT's ERP and Produktion's MES: one interface stays, one was removed. Collapsed, both
+    // edges are one bundle that counts the live interface only; collapsed and drawn as lines
+    // between the cards (`bundleEdges`) count the same way.
+    const elements = [
+      department("it", { name: "IT" }),
+      department("produktion", { name: "Produktion" }),
+      system("erp", { name: "ERP", category: "erp", owner: "it" }),
+      system("mes", { name: "MES", category: "mes", owner: "produktion" }),
+      iface("erp_mes", "erp", "mes", { name: "Aufträge" }),
+    ];
+    const base = model(...elements, iface("mes_erp", "mes", "erp", { name: "Rückmeldungen" }));
+    const head = model(...elements);
+    const changes = { base, diff: diff(base, head) };
+    const request = landscape({ grouping: "department", collapsed: ["group:org:it"] });
+    const graph = deriveView(head, request, [], { changes });
+    const bundle = graph.edges.find((edge) => edge.bundle !== undefined);
+    expect(bundle?.elements).toEqual(["interface:erp_mes", "interface:mes_erp"]);
+    expect(bundle?.bundle?.count).toBe(1);
+    expect(bundle?.label).toEqual({ text: "1" });
+    // Only ghosts: the bundle counts its edges.
+    const gone = deriveView(model(...elements.slice(0, 4)), request, [], {
+      changes: {
+        base,
+        diff: diff(base, model(...elements.slice(0, 4))),
+      },
+    });
+    expect(gone.edges.find((edge) => edge.bundle !== undefined)?.bundle?.count).toBe(2);
   });
 
   test("a bundle takes its edges' common change, `changed` when they differ", () => {
