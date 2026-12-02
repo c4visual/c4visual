@@ -1637,8 +1637,9 @@ department's items, Management sees aggregated counts, Experts see everything.
 
 The `cycle` of C4V-ORG-001, C4V-MD-007, C4V-KPI-005 and C4V-SRC-006 holds at most 64 keys: a
 cycle of up to 64 keys (from the element back to it) is given whole, a longer one by its first 64
-keys, which then do not end with the element. For C4V-KPI-005 and C4V-SRC-006 it is the element
-itself twice when the element names itself, else its shortest cycle (of several, the first in key
+keys. A cut path does not end with the element (or is the element alone); the message shows it
+with a final ellipsis (`a → b → c → …`, in German and English alike). For C4V-KPI-005 and C4V-SRC-006 it is
+the element itself twice when the element names itself, else its shortest cycle (of several, the first in key
 order) when that has up to 64 keys and the search for it stays within a fixed number of steps,
 else the keys every cycle through the element starts with (as long as each has only one next key
 on the cycle; at least the element itself). The path is an explanation: a change compares these

@@ -30,7 +30,10 @@
  * - `value` (C4V-VAL-001, C4V-VAL-002) is source text: the value as written. The `value` and `property` of
  *   C4V-VAL-003 are a property's value and key (unquoted), its `expected` the scale's values.
  * - Lists may arrive as `readonly string[]`: the renderer joins them with `", "`, and `cycle` with
- *   `" → "`.
+ *   `" → "`. A `cycle` of C4V-ORG-001, C4V-MD-007, C4V-KPI-005 or C4V-SRC-006 holds at most 64
+ *   keys (spec §15); one cut there does not end with the key it starts with (or is that key
+ *   alone), and the renderer appends `" → …"` (the same in German and English), so its message
+ *   ends with an ellipsis.
  * - Counts and levels are numbers. Param names avoid i18next option names (`count`, `context`, …).
  * - Any diagnostic may carry the optional text param `suggestion` ("did you mean …?"). Messages
  *   never interpolate it; `@c4visual/diagnostic-text` appends `ui:diagnostics.didYouMean` when it
