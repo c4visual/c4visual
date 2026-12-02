@@ -106,17 +106,17 @@ describe("the Stammdaten check result", () => {
   });
 
   test("counts the findings on the object's fields, not those on another object's", () => {
-    const finding = (target: string): Diagnostic => ({
+    const finding = (target: `field:${string}`): Diagnostic => ({
       code: "C4V-ID-001",
       severity: "error",
       params: {},
       target,
       source: KUNDE.provenance,
     });
+    expect(compiled.model.elements["field:kunde.branche"]?.kind).toBe("field");
+    expect(compiled.model.elements["field:rechnung.nummer"]?.kind).toBe("field");
     const own = finding("field:kunde.branche");
     const other = finding("field:rechnung.nummer");
-    expect(compiled.model.elements[own.target ?? ""]?.kind).toBe("field");
-    expect(compiled.model.elements[other.target ?? ""]?.kind).toBe("field");
     const withFields: Compiled = {
       ...compiled,
       diagnostics: [...compiled.diagnostics, own, other],
