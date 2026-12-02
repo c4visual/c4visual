@@ -538,6 +538,26 @@ describe("commitChanges", () => {
       expect(await models.compiledCommit(commit)).toEqual(
         await models.compileFiles(await models.readFiles(commit)),
       );
+
+      // A move of an unchanged file sent with a BOM and CRLF is a move: its inherited
+      // C4V-MD-002 does not block, as with LF.
+      const moved = await post(server.app, cookie, "main", {
+        expectedParent: commit,
+        changes: {
+          upsert: upserts({ "catalog/stammdaten.c4v": windows(MASTERDATA()) }),
+          delete: ["catalog/masterdata.c4v"],
+        },
+        origin: "editor",
+      });
+      expect(moved, JSON.stringify(moved.body)).toMatchObject({
+        status: 201,
+        body: {
+          files: [
+            { path: "catalog/masterdata.c4v", change: "deleted" },
+            { path: "catalog/stammdaten.c4v", change: "added" },
+          ],
+        },
+      });
     },
     UPLOAD_TIMEOUT,
   );

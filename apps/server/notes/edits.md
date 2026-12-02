@@ -43,7 +43,9 @@ Guided forms and the review queue send edit operations (`EditOperationSchema`), 
   `proposeOperations` and `appendOperations` take generated files with the operations (the
   template `.bpmn` of "Neuer Prozess" with "Diagramm zeichnen", the interview's BPMN draft):
   `checkedExtras` drops an empty set and checks the rest with `checkFileChanges` before anything
-  is planned (`invalid_changes`, 413); `planEdits` applies them after the operations, so they are
+  is planned (`invalid_changes`, 413), then takes their texts as git stores them (`toStoredText`:
+  no leading BOM, LF), so the plan compares, pairs moves, compiles and commits those;
+  `planEdits` applies them after the operations, so they are
   in the plan's changes, compile, gate and `planHash` (a commit needs a preview with the same
   extras); `authorizedPaths` adds every path they name to the planned ones for `authorizeChange`
   (ADR-0022), also a path the plan leaves as it is (an upsert equal to the head's file), and
@@ -161,9 +163,10 @@ Guided forms and the review queue send edit operations (`EditOperationSchema`), 
   an earlier save of the proposal added is looked up on the head the batch is planned on
   (`FieldContext.declaredOn`; `fieldOperationDepartments`' `declaredOn`, in the replay
   `headModel`): only its group or object comes from there, the group's maintainers are read at
-  the merge base, and a field the merge base declares keeps its group there. Without `model` no field operation
-  counts. `authorizeChange` needs every `setMaintainedBy` department and one department of every
-  field list in the scope checked (`exceptionAllows`). An attribute that stays with IT makes the
+  the merge base, and a field the merge base declares keeps its group there. Without `model`
+  no field operation counts. `authorizeChange` needs every `setMaintainedBy` department and one
+  department of every field list in the scope checked (`exceptionAllows`). An attribute that
+  stays with IT makes the
   operation an ordinary catalog edit: refused `department` below `expert` (no reason of its own:
   the forms offer no such control). `requireOneDepartment` takes the field lists: one
   department, the paths' and `setMaintainedBy`'s, else one of the principal's shared by every

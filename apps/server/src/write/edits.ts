@@ -22,7 +22,7 @@ import {
   isElementKey,
   movedPathsOf,
 } from "@c4visual/model";
-import type { Signature } from "@c4visual/workspace";
+import { type Signature, toStoredText } from "@c4visual/workspace";
 import {
   ACTION_SCOPE,
   authorizeChange,
@@ -749,7 +749,13 @@ function checkedExtras(
     return undefined;
   }
   requireValidChanges(changes, limits);
-  return { changes, paths: namedPaths(changes) };
+  // As git stores them (no leading BOM, LF): what the plan compares with the head's files, pairs
+  // as moves, compiles and commits.
+  const stored: FileChanges = {
+    upsert: changes.upsert.map(({ path, content }) => ({ path, content: toStoredText(content) })),
+    delete: changes.delete,
+  };
+  return { changes: stored, paths: namedPaths(stored) };
 }
 
 /**

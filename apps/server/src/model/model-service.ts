@@ -598,7 +598,8 @@ export class ModelService {
    * `options.movedPaths`) and the write gate (base → result, mapped through `options.renamedKeys`
    * and the moves). Every upsert is taken as git stores it and reads return it (`toStoredText`:
    * no leading BOM, LF), so an upsert that differs from the base's file in those alone is
-   * `unchanged`, the compile is the one of the commit's files, and callers commit `stored`.
+   * `unchanged`, a moved file sent with CRLF or a BOM is still a move, the compile is the one of
+   * the commit's files, and callers commit `stored`.
    * Nothing is written or cached. `null` if `base` does not exist. Callers check `changes` first
    * (`checkFileChanges`).
    *
@@ -646,12 +647,13 @@ export class ModelService {
       merged.delete(path);
     }
     const reported = options.movedPaths ?? {};
-    const problem = movedPathsProblem(changes, reported, baseFiles);
+    const problem = movedPathsProblem(stored, reported, baseFiles);
     if (problem !== undefined) throw new ApiProblem(problem.code, problem.message, problem.details);
     overlay.sort(byPath);
     const sorted: FileSet = new Map([...merged].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
     const result = await this.compile(sorted);
-    const movedPaths = withMovedPaths(reported, movedPathsOf(changes, baseFiles));
+    // Moves pair a delete with a new file of the same stored text, CRLF or BOM aside.
+    const movedPaths = withMovedPaths(reported, movedPathsOf(stored, baseFiles));
     return {
       baseCommit,
       base: compiledBase,
