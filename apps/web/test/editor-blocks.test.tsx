@@ -188,6 +188,37 @@ describe("the „Bausteine | Elemente“ panel", () => {
     expect(blockRows()).not.toContain("System");
   });
 
+  test("the hover card describes the filter, Esc dismisses it, and the pointer can move onto it", async () => {
+    localStorage.setItem(STORAGE_KEY, "open");
+    const { user } = await openEditor(SYSTEMS);
+    act(() => editorProps().onCursor({ line: 4, column: 1 }));
+    const filter = within(panel()).getByRole("combobox", { name: "Bausteine filtern" });
+    await user.click(filter);
+    const card = await screen.findByRole("tooltip");
+    expect(filter.getAttribute("aria-describedby")).toBe(card.id);
+    expect(card.textContent).toContain("system");
+
+    // Esc hides it; the focus stays in the filter. Another row shows it again.
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    expect(filter.hasAttribute("aria-describedby")).toBe(false);
+    expect(document.activeElement).toBe(filter);
+    await user.keyboard("{ArrowDown}");
+    expect(await screen.findByRole("tooltip")).toBeDefined();
+
+    // With the focus elsewhere, the pointer crosses from the list onto the card: it stays.
+    act(() => screen.getByRole("textbox", { name: /^Quelltext / }).focus());
+    const list = panel().querySelector<HTMLElement>("[cmdk-list]");
+    if (list === null) throw new Error("no list");
+    fireEvent.pointerEnter(list);
+    fireEvent.pointerLeave(list);
+    fireEvent.pointerEnter(screen.getByRole("tooltip"));
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(screen.getByRole("tooltip")).toBeDefined();
+    fireEvent.pointerLeave(screen.getByRole("tooltip"));
+    await waitFor(() => expect(screen.queryByRole("tooltip")).toBeNull());
+  });
+
   test("in a department block a click inserts the template with its words at the cursor's depth", async () => {
     localStorage.setItem(STORAGE_KEY, "open");
     const { user } = await openEditor(CONTROLLING);

@@ -583,7 +583,10 @@ the layouts in `editor-layout.ts`.
   the schema) lives elsewhere. A filter shows only matching rows and no notes. cmdk gives
   ↑ ↓ and Enter; the row under the pointer or the keyboard (while the list is hovered or the
   input focused) shows the hover card (`role="tooltip"`, 440px, fixed beside the panel at the
-  row's height, inside the window): the name, the keyword, „fügt an der Cursorposition ein“, the
+  row's height, inside the window; WCAG 1.4.13: the filter's `aria-describedby` while it shows, Esc
+  in the filter hides it with the focus kept until another row, the focus or the pointer comes
+  back, and it stays `CARD_LEAVE_MS` (300 ms) after the pointer left the list or the card, so the
+  pointer can cross onto it): the name, the keyword, „fügt an der Cursorposition ein“, the
   template (`templateLine`: declaration keywords `code-keyword`, attribute keywords and operators
   `text-3`, values and strings `code-string`, placeholders in their role's colour: ids semibold,
   references teal, pink or indigo) with its tab stops on `accent-tint`, the first outlined in
@@ -612,7 +615,8 @@ the layouts in `editor-layout.ts`.
   hand-written palette put „Standort“ at the top level. Every declaration has a template, so „Anlage
   (OT)“ and „Bewertungsskala“ stand beside „Zone und Anlage (OT)“ under Systeme.
 - Tests: `test/editor-blocks.test.tsx` (rail and panel, remembered; the groups at a catalog top
-  level, in a system and a department block; the hover card; the insert requests; „Elemente“ with
+  level, in a system and a department block; the hover card, its description, Esc and the
+  pointer on it; a rail button's focus taken once; the insert requests; „Elemente“ with
   what fits first; readers and full screen without it), `test/editor-blocks-rules.test.ts` (the
   groups and notes, the filter, the element order, the offset, the placement, the state, the
   layouts' breakpoints, every template in Monaco's `SnippetParser` in both languages),

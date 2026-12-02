@@ -42,6 +42,7 @@ import {
 import {
   type ReactNode,
   type RefObject,
+  useEffect,
   useId,
   useLayoutEffect,
   useMemo,
@@ -89,6 +90,12 @@ const HEADING_CLASS =
 
 /** The muted line under the place, the count line and a group's note. */
 const MUTED_CLASS = "text-text-muted text-xs leading-[18px]";
+
+/**
+ * How long the hover card stays once the pointer left the list or the card: time to cross the
+ * gap between them (ms).
+ */
+const CARD_LEAVE_MS = 300;
 
 export function BlocksPanel(props: {
   readonly className?: string;
@@ -257,23 +264,46 @@ function BlocksTabContent(props: {
   const t = usePlainT();
   const [filter, setFilter] = useState("");
   const [selected, setSelected] = useState("");
-  const [showCard, setShowCard] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
   useFocusRequest(input, props.focusRequest, props.onFocusTaken);
+  // The hover card shows while the input has the focus or the pointer is on the list or the card
+  // (a moment longer, to cross the gap between them), until Esc dismisses it; another row, the
+  // focus or the pointer coming back shows it again (WCAG 1.4.13).
+  const cardId = useId();
+  const [focused, setFocused] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
+  const leaveTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(leaveTimer.current), []);
+  const pointerEnter = () => {
+    clearTimeout(leaveTimer.current);
+    setHovered(true);
+  };
+  const pointerLeave = () => {
+    clearTimeout(leaveTimer.current);
+    leaveTimer.current = setTimeout(() => setHovered(false), CARD_LEAVE_MS);
+  };
   const label = (template: DeclarationTemplate) =>
     `${t(`editor.blocks.templates.${template.id}.name`)}\n${t(`editor.blocks.templates.${template.id}.line`)}`;
   const groups = blockGroups(props.place?.place, filter, label);
   const templates = groups.flatMap((group) => group.templates);
   const current = templates.find((template) => template.id === selected);
+  const showCard = (focused || hovered) && !dismissed && current !== undefined;
   return (
     <CommandPrimitive
       label={t("editor.blocks.filter")}
       shouldFilter={false}
       value={selected}
-      onValueChange={setSelected}
-      onFocus={() => setShowCard(true)}
-      onBlur={() => setShowCard(false)}
+      onValueChange={(value) => {
+        if (value !== selected) setDismissed(false);
+        setSelected(value);
+      }}
+      onFocus={() => {
+        setFocused(true);
+        setDismissed(false);
+      }}
+      onBlur={() => setFocused(false)}
       className="flex min-h-0 flex-1 flex-col"
     >
       <PlaceLine place={props.place} />
@@ -284,13 +314,23 @@ function BlocksTabContent(props: {
           onValueChange={setFilter}
           placeholder={t("editor.blocks.filter")}
           aria-label={t("editor.blocks.filter")}
+          aria-describedby={showCard ? cardId : undefined}
+          onKeyDown={(event) => {
+            // Esc dismisses the card and the focus stays in the filter.
+            if (event.key !== "Escape" || !showCard) return;
+            event.preventDefault();
+            setDismissed(true);
+          }}
           className={INPUT_CLASS}
         />
       </div>
       <CommandPrimitive.List
         ref={list}
-        onPointerEnter={() => setShowCard(true)}
-        onPointerLeave={() => setShowCard(false)}
+        onPointerEnter={() => {
+          pointerEnter();
+          setDismissed(false);
+        }}
+        onPointerLeave={pointerLeave}
         className="min-h-0 flex-1 overflow-y-auto px-1.5 pb-2"
       >
         {groups.length === 0 && (
@@ -331,7 +371,15 @@ function BlocksTabContent(props: {
           );
         })}
       </CommandPrimitive.List>
-      {showCard && current !== undefined && <TemplateCard template={current} list={list} />}
+      {showCard && (
+        <TemplateCard
+          id={cardId}
+          template={current}
+          list={list}
+          onPointerEnter={pointerEnter}
+          onPointerLeave={pointerLeave}
+        />
+      )}
     </CommandPrimitive>
   );
 }
@@ -359,14 +407,17 @@ const PLACEHOLDER_CLASS: Readonly<Record<PlaceholderRole, string>> = {
 /**
  * The hover card of the selected row: name, keyword, „fügt an der Cursorposition ein“,
  * the template in the token colours with its tab stops, and how Tab and the completion fill it.
- * Beside the panel at the row's height, inside the window.
+ * Beside the panel at the row's height, inside the window; the filter's description (`id`) while
+ * it shows, and hoverable.
  */
 function TemplateCard(props: {
+  readonly id: string;
   readonly template: DeclarationTemplate;
   readonly list: RefObject<HTMLDivElement | null>;
+  readonly onPointerEnter: () => void;
+  readonly onPointerLeave: () => void;
 }) {
   const t = usePlainT();
-  const id = useId();
   const card = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState<{ left: number; top: number }>();
   const { template } = props;
@@ -420,9 +471,11 @@ function TemplateCard(props: {
   return (
     <div
       ref={card}
-      id={id}
+      id={props.id}
       role="tooltip"
       data-template-card={template.id}
+      onPointerEnter={props.onPointerEnter}
+      onPointerLeave={props.onPointerLeave}
       className="rounded-xl border border-border-control bg-surface text-[13px] leading-5 shadow-[0_8px_24px_var(--c4v-shadow)]"
       style={{
         position: "fixed",
