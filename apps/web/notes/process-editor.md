@@ -118,7 +118,10 @@ below) are in; the save with "Speichern" and `Strg S` builds on them.
   instead of the canvas, never bpmn-js's import error, and below it the list "Aufgaben" (its tasks
   in step order with their link chip; a button selects the task, `aria-pressed`), then the list
   "Lanes und Pools" (`Drawing.lanes`: pools, then lanes, in file order; the same rows with a
-  neutral chip "Pool" or "Lane"). A lane or
+  neutral chip "Pool" or "Lane"). An unnamed task, lane or pool is named by its kind
+  ("Aufgabe ohne Namen", "Unbenannte Lane", "Unbenannter Pool", `unnamedLane` in
+  `diagram-names.ts`) here, in the linking panel (the task's lane line, the lane panel's heading)
+  and in "Neues Werkzeug"'s sentence; its BPMN id only in Expert mode. A lane or
   pool row opens the lane panel. Its tasks and lanes link through the same operations
   (`linkStep`, `setLanePerformer`); its save never writes the `.bpmn` (no modeler, no drawing
   change).
@@ -233,7 +236,9 @@ below) are in; the save with "Speichern" and `Strg S` builds on them.
     (Expert mode: `editor.save.base` with the commit) with the gate chip or the error note;
     DATEIEN (Expert mode: the upserted paths, and the ADR-0025 note when the `.bpmn` is
     rewritten); ÄNDERUNGEN AM DIAGRAMM when the drawing changed (`diagramChanges`: Neu, Entfernt
-    as chips (flow nodes, then lanes), Umbenannt as "alt → neu", Typ geändert (every
+    as chips (flow nodes, then lanes, then pools), Umbenannt as "alt → neu" (an unnamed side
+    by its kind: "Aufgabe ohne Namen", the type of an event or gateway, "Unbenannte Lane",
+    "Unbenannter Pool"; the id in Expert mode), Typ geändert (every
     retyped flow node, as the review's chip) and Verschoben as chips, in that order, then "Die
     Verbindungen im Ablauf haben sich geändert (n): A → B, …" when sequence flows were drawn,
     deleted or reconnected (`flows`, also beside the rows; each flow by its ends, "(neu)" or
@@ -241,8 +246,12 @@ below) are in; the save with "Speichern" and `Strg S` builds on them.
     in Plex Mono, the review's `idMarks`), then "Die Nachrichtenflüsse zwischen den Pools
     haben sich geändert (n): …" when message flows were drawn, deleted or reconnected
     (`messageFlows`, the same names and ids, an end on a pool's border by the pool's name),
+    then "Beschriftungen von Verbindungen, angeheftete Ereignisse oder die Zuordnung zu
+    Teilprozessen haben sich geändert." when what `diffBpmn` does not compare changed (`unlisted`:
+    a flow's label, a boundary event's `attachedTo`, a `subProcess`),
     or "Nur die Anordnung …" when only the
-    diagram interchange changed (`layoutOnly`: shapes moved, edges re-routed)); VERKNÜPFUNGEN
+    diagram interchange changed (`layoutOnly`: shapes moved, edges re-routed, nothing
+    `unlisted`)); VERKNÜPFUNGEN
     (`linkChanges`: the task's name as a chip and the change in words: "ERP · Vertrieb, liest
     Kundenstamm" for a new step, "liest jetzt auch …", "System jetzt …" for a changed one; then
     `laneChanges`: "Lane <name>" and "Rolle jetzt …" or "keine Rolle mehr", orphaned lanes apart);
@@ -468,7 +477,7 @@ below) are in; the save with "Speichern" and `Strg S` builds on them.
     worker, off the main thread), one change after another; no server call per change. The
     drawing goes with it as the apply's `change` when it changed (`saveXML`), so a step for a
     task drawn in this session lands at its place in the flow. The worker's newest compile
-    (synthetic commit `<commit>+links.<n>`, `n` its version; applies and drawing updates alike) is what the journey view, the badges, the coverage chip and the panel show; meanwhile the form shows the value it asked for (`pending`). A
+    (synthetic commit `<commit>+links.<instance>.<n>`, `n` its version and `instance` the mounted page's `useId`, since a reopened editor counts its versions from 1 again and must not get an earlier session's cached views; applies and drawing updates alike) is what the journey view, the badges, the coverage chip and the panel show; meanwhile the form shows the value it asked for (`pending`). A
     refusal (`refused`, `file_has_errors`: "<file> hat einen Syntaxfehler …", else a general
     note; Experts see the reason) leaves the working copy as it was; it is that step's (or lane's)
     entry in `refusals` (by `LinkRefusal.step`), shown in its panel until a change of the same
@@ -506,7 +515,9 @@ below) are in; the save with "Speichern" and `Strg S` builds on them.
   `unknownLinkIds` of the working copy's process in the drawing, minus those already unknown at
   the loaded commit): the steps whose task the drawing deleted (also a task drawn and linked in
   this session) and the mappings of deleted lanes or pools, the links the save removes (the save's
-  preparation calls the same `orphanedLinks` on the files it writes); Undo (the element back) brings them back, since
+  preparation calls the same `orphanedLinks` on the files it writes), worked out also while the
+  drawing is as loaded (a task drawn, linked and undone again, or links carried onto a head
+  whose drawing lacks the task: the gate is never stricter than the save); Undo (the element back) brings them back, since
   nothing is removed before the save. `LinkWorkingCopy.findings`
   (`liveFindings(base, compiled, process, removedLinks)`): `diagnosticsDelta` from the loaded
   commit's compile to the working copy's without the findings about removed links (a step's
