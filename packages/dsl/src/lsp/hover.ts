@@ -200,13 +200,19 @@ export function escapeMarkdown(text: string): string {
 /**
  * A code span. Keys hold no backticks; a physical name or a datatype is free text and may, so its
  * span is fenced by one backtick more than its longest run, with a space inside (CommonMark).
+ * Every line terminator becomes a space: a line break could end the span's paragraph, and the
+ * text after it would be read as Markdown.
  */
-function code(text: string): string {
+function code(free: string): string {
+  const text = free.replace(LINE_TERMINATOR, " ");
   const longest = Math.max(0, ...(text.match(/`+/g) ?? []).map((run) => run.length));
   if (longest === 0) return `\`${text}\``;
   const fence = "`".repeat(longest + 1);
   return `${fence} ${text} ${fence}`;
 }
+
+/** `\r\n` as one, and every other line terminator of CommonMark and JavaScript. */
+const LINE_TERMINATOR = /\r\n|[\n\r\u2028\u2029]/g;
 
 /** A fact's value: free text escaped, a DSL value as code, a declaration as an owner is. */
 function valueMarkdown(value: HoverValue): string {
@@ -449,15 +455,17 @@ function ownerOf(node: AstNode, indexManager: IndexManager): DeclarationInfo["ow
     return name === undefined ? { key } : { key, name };
   }
   if (!ast.isSystem(node) && !ast.isMasterData(node) && !ast.isInterface(node)) return undefined;
-  const statement = node.statements.find(ast.isOwnerStatement);
-  if (statement !== undefined) {
-    const target = statement.target.ref;
-    const key = referenceKey(statement.target);
+  // Error recovery leaves the reference of a lone `owner` out: the model then falls back to the
+  // scoping department too (`firstKey`).
+  const reference = node.statements.find(ast.isOwnerStatement)?.target;
+  if (reference !== undefined) {
+    const target = reference.ref;
+    const key = referenceKey(reference);
     if (target !== undefined && key !== undefined) {
       const name = displayNameOf(target, indexManager);
       return name === undefined ? { key } : { key, name };
     }
-    const text = statement.target.$refText.replace(/\s+/g, "");
+    const text = reference.$refText.replace(/\s+/g, "");
     return PATH.test(text) ? { key: `org:${text}` } : undefined;
   }
   const department = scopingDepartment(node);

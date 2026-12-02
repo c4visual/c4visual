@@ -38,6 +38,9 @@ const KENNZAHLEN = `department controlling "Controlling" {
   measure einfach "Einfach" {
     formula 42
   }
+  measure wie_geschrieben "Wie geschrieben" {
+    formula 007 + 12345678901234567890123 * 1.50
+  }
 }
 `;
 
@@ -112,6 +115,14 @@ describe("formula in the model (spec 1.1)", () => {
       operators: ["*"],
     });
     expect(elementOf(built, "measure:einfach", "measure").formula).toEqual({ number: "42" });
+    // An integer is not read as a JavaScript number: no leading zero dropped, no digit rounded.
+    expect(elementOf(built, "measure:wie_geschrieben", "measure").formula).toEqual({
+      operands: [
+        { number: "007" },
+        { operands: [{ number: "12345678901234567890123" }, { number: "1.50" }], operators: ["*"] },
+      ],
+      operators: ["+"],
+    });
     // A measure without `formula` has none; the formula is plain data.
     expect(elementOf(built, "measure:nettoumsatz", "measure")).not.toHaveProperty("formula");
     const formula = elementOf(built, "measure:marge", "measure").formula;

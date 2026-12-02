@@ -144,7 +144,8 @@ Blocks (`{` … `}`) nest at most 32 levels deep. The `{` of a block nested deep
 the file is read up to that block and the rest of it is left out. The parentheses of a `formula`
 (spec 1.1, §12) nest at most 32 levels deep as well, counted apart from the blocks: the `(` nested
 deeper is C4V-SYN-007, and the file is read up to it. A file the parser cannot read at
-all (one text of several million characters) is C4V-SYN-006 at its start and counts as empty. A
+all because it runs out of stack is C4V-SYN-006 at its start and counts as empty: a guard for
+what the limits above do not catch, with no known file that reaches it (a long text does not). A
 file reports at most 100 syntax errors (C4V-SYN-001, -003, -004, -005, -006, -007): the first ones
 by position. These limits keep a damaged or hostile file from slowing down or stopping the compile,
 with the same result in the server, the CLI and the editors.
@@ -1653,7 +1654,7 @@ the findings of the other elements on a cycle as they are.
 | C4V-SYN-003 | error | Unknown character outside strings and comments (`ü`, `§`, `;`, a typographic quote); for letters inside a word, suggests the transliterated id (`stückliste` → `stueckliste`, §2) |
 | C4V-SYN-004 | error | Keyword written where only an identifier fits, on the line of the token before it: a declaration's id, a reference, a value, a `properties` key (`masterData vendor "…"`, §2) |
 | C4V-SYN-005 | error | Block nested more than 32 levels deep; the file is read up to that block (§2) |
-| C4V-SYN-006 | error | File the parser cannot read (one text of several million characters); it counts as empty (§2) |
+| C4V-SYN-006 | error | File the parser cannot read (it ran out of stack; a guard that no known file reaches); it counts as empty (§2) |
 | C4V-SYN-007 | error | Parentheses of a `formula` nested more than 32 levels deep; the file is read up to that parenthesis (§2, spec 1.1) |
 | C4V-REF-001 | error | Unknown reference (with "did you mean …?" suggestion) |
 | C4V-REF-002 | error | Reference to the wrong kind of element (e.g. `leading` must point to a system or module) |
