@@ -309,6 +309,7 @@ export function readXlsx(
   const listed = readSheetList(xml, workbook, relationships);
   const sheets = listed.filter((sheet) => !sheet.hidden);
   const hiddenSheets = listed.filter((sheet) => sheet.hidden).map((sheet) => sheet.name);
+  const date1904 = readDate1904(xml, workbook);
   const sharedPart = firstOfType(relationships, SHARED_STRINGS);
   const parts = pkg.read([
     ...(sharedPart === undefined ? [] : [sharedPart]),
@@ -324,5 +325,19 @@ export function readXlsx(
       return readWorksheet(xml, sheet, sharedStrings, budget);
     }),
     hiddenSheets,
+    ...(date1904 ? { date1904 } : {}),
   };
+}
+
+/** Whether the workbook uses the 1904 date system (`workbookPr date1904`, an `xsd:boolean`). */
+function readDate1904(xml: string, workbook: string): true | undefined {
+  let date1904: true | undefined;
+  parseXml(xml, workbook, {
+    open(name, attrs) {
+      if (name !== "s:workbookPr") return;
+      const value = attrs().date1904;
+      if (value === "1" || value === "true") date1904 = true;
+    },
+  });
+  return date1904;
 }

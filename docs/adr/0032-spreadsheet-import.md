@@ -703,7 +703,8 @@ columns and before the free `Eigenschaft: <key>` columns:
 - **Cells.** A value key takes a built-in value or alias as written, or the value's de or en word
   (case and spaces do not count) as that value: „Aktiv“ and "Active" are `active`. A date takes
   `YYYY-MM-DD`, `DD.MM.YYYY`, or a workbook's date cell, which arrives as its serial number
-  (the readers ignore styles; five to seven digits, 1900 date system). A whole number takes a
+  (the readers ignore styles; five to seven digits, 1900 date system, or 1904 in an `.xlsx`
+  whose `workbookPr` declares `date1904`). A whole number takes a
   spreadsheet's `12.0` as `12`, a number takes a decimal comma. No thousands separators: a
   text of one to three digits and then groups of three digits after points (`184.000`,
   `1.250.000`) in a whole-number or number column fits neither, because a German reader means

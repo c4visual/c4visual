@@ -20,6 +20,7 @@ import {
   type DataField,
   type DataKey,
   type DataPath,
+  defaultSystemLevel,
   departmentUsage,
   type EditFailure,
   type EditOperation,
@@ -567,8 +568,11 @@ class RowReader {
 
   /** A text field within its length, one line (or several for a description). */
   text(column: string, max: number, lines = false): string | undefined {
-    const value = this.value(column);
-    if (value === undefined) return undefined;
+    const raw = this.value(column);
+    if (raw === undefined) return undefined;
+    // An .xlsx keeps an escaped carriage return (`_x000D_`, `&#13;`): a line break is `\n`
+    // alone, as the CSV and .xls readers already hand it over.
+    const value = lines ? raw.replace(/\r\n?/g, "\n") : raw;
     if (value.length > max) {
       this.issue("too_long", column, { max });
       return undefined;
@@ -660,11 +664,14 @@ class ParsedSheet {
   readonly properties: { key: string; header: string; index: number }[] = [];
   /** Other headers: text and cell index (a Stammdaten sheet's system columns among them). */
   readonly others: { header: string; index: number }[] = [];
+  /** The workbook counts date serials from 1904-01-01 (`WorkbookSheets.date1904`). */
+  readonly date1904: boolean;
   readonly #locale: Locale;
 
-  constructor(sheet: ImportSheet, kind: ImportSheetKind) {
+  constructor(sheet: ImportSheet, kind: ImportSheetKind, date1904 = false) {
     this.sheet = sheet;
     this.kind = kind;
+    this.date1904 = date1904;
     const cells = sheet.rows[0]?.cells ?? [];
     const seenProperties = new Set<string>();
     for (const [index, raw] of cells.entries()) {
@@ -744,8 +751,9 @@ export function importRows(input: ImportRowsInput): ImportRows {
   const rowOfOperation: string[] = [];
   const summaries: ImportSheetSummary[] = [];
   const context: ReaderContext = { failed: input.failed, system: input.system };
+  const date1904 = input.workbook.format !== "csv" && input.workbook.date1904 === true;
   for (const { sheet, kind } of sheets) {
-    const parsed = new ParsedSheet(sheet, kind);
+    const parsed = new ParsedSheet(sheet, kind, date1904);
     summaries.push({ name: sheet.name, kind, rows: parsed.rows.length });
     const reader =
       department === undefined
@@ -845,14 +853,36 @@ function validateOperations(read: RowReader): void {
     if (parsed.success) continue;
     const issue = parsed.error.issues[0];
     const field = typeof issue?.path[0] === "string" ? issue.path[0] : undefined;
-    const columns = read.kind === "tables" ? TABLE_FIELD_COLUMNS : FIELD_COLUMNS;
-    const column = field !== undefined && columns.has(field) ? columns.get(field) : undefined;
-    read.issue(issue?.code === "too_big" ? "too_long" : "invalid_value", column ?? read.identity, {
-      value: field ?? operation.op,
-    });
+    const column = field === undefined ? undefined : operationColumn(read.kind, operation, field);
+    if (issue?.code === "too_big") {
+      read.issue("too_long", column ?? read.identity, { max: Number(issue.maximum) });
+    } else {
+      read.issue("invalid_value", column ?? read.identity, { value: field ?? operation.op });
+    }
     return;
   }
 }
+
+/** The column of an operation's field: per sheet, and for an attribute group its own columns. */
+function operationColumn(
+  kind: ImportSheetKind,
+  operation: EditOperation,
+  field: string,
+): string | undefined {
+  if (kind === "tables") return TABLE_FIELD_COLUMNS.get(field);
+  const group =
+    operation.op === "addMasterDataGroup" ||
+    (operation.op === "setElementField" &&
+      parseElementKey(operation.element)?.namespace === "data" &&
+      operation.element.includes("."));
+  return (group ? GROUP_FIELD_COLUMNS.get(field) : undefined) ?? FIELD_COLUMNS.get(field);
+}
+
+/** An attribute group's operation fields on the Stammdaten sheet: its "Gruppen-ID" and "Gruppe". */
+const GROUP_FIELD_COLUMNS = new Map<string, string>([
+  ["id", "groupId"],
+  ["name", "group"],
+]);
 
 /** The column of an operation field, where they differ. */
 const FIELD_COLUMNS = new Map<string, string>([
@@ -889,6 +919,9 @@ const FIELD_COLUMNS = new Map<string, string>([
   ["unitField", "unit"],
   ["values", "values"],
   ["references", "references"],
+  ["attributes", "attributes"],
+  ["leading", "leading"],
+  ["consumers", "consumers"],
 ]);
 
 /** The tables sheet's column of an operation field: a column's name is "Spalte". */
@@ -1226,6 +1259,7 @@ abstract class BaseReader implements SheetReader {
               cell,
               this.registry.ownScale(key),
               read.row.numeric?.includes(index) ?? false,
+              this.sheet.date1904,
             );
       if (value === undefined) {
         read.issueAt("invalid_value", header, { value: clip(cell) });
@@ -1290,6 +1324,22 @@ function setField<F extends string, V extends string | number | boolean | Trigge
   if (old !== undefined && sameValue(old, value)) return;
   read.operations.push({ op: "setElementField", element, [field]: value } as EditOperation);
   read.change(field, column, show(value), old === undefined ? undefined : show(old));
+}
+
+/**
+ * The level an existing system has once the row's category is set: the model keeps no declared
+ * flag, so a level equal to the old category's default is undeclared and moves to the new
+ * category's default. The row's level cell is compared with this, never with the old level, so
+ * a filled cell is written whenever the category change would move the system off it.
+ */
+function levelAfter(
+  system: ElementOfKind<"system">,
+  category: string | undefined,
+): ElementOfKind<"system">["level"] {
+  if (category === undefined || category === system.category) return system.level;
+  return system.level === defaultSystemLevel(system.category)
+    ? defaultSystemLevel(category)
+    : system.level;
 }
 
 function sameValue(a: unknown, b: unknown): boolean {
@@ -1575,7 +1625,7 @@ class SystemsReader extends BaseReader {
       setField(read, key, "category", "category", category, system.category);
       setField(read, key, "vendor", "vendor", vendor, system.vendor);
       setField(read, key, "owner", "owner", owner, system.owner);
-      setField(read, key, "level", "level", level, system.level);
+      setField(read, key, "level", "level", level, levelAfter(system, category));
       unionField(read, key, "sites", "sites", sites, system.sites);
       setField(read, key, "external", "external", external, system.external);
       setField(read, key, "url", "url", url, system.url);
@@ -2097,7 +2147,9 @@ class MasterDataReader extends BaseReader {
     const attributes = read.list("attributes");
     const groupName = read.text("group", MAX_LENGTH.name);
     const groupIdCell = read.value("groupId");
-    if (groupIdCell !== undefined && !isImportId(groupIdCell)) {
+    if (groupIdCell !== undefined && groupIdCell.length > MAX_LENGTH.id) {
+      read.issue("too_long", "groupId", { max: MAX_LENGTH.id });
+    } else if (groupIdCell !== undefined && !isImportId(groupIdCell)) {
       read.issue("invalid_id", "groupId", { value: clip(groupIdCell) });
     }
     const { leading, consumers } = this.#markers(read);
@@ -2234,6 +2286,17 @@ class MasterDataReader extends BaseReader {
           value: leader.key,
         });
         return undefined;
+      }
+      // A row matched by its group ID with another group name renames the group (ADR-0032).
+      const model = this.registry.model(group);
+      if (
+        groupIdCell !== undefined &&
+        groupName !== undefined &&
+        model?.kind === "attributeGroup" &&
+        model.name !== groupName
+      ) {
+        read.operations.push({ op: "setElementField", element: group, name: groupName });
+        read.change("group", "group", groupName, model.name);
       }
       const added = consumers.filter((column) => !fields.consumers.includes(column.key));
       if (added.length > 0) {
