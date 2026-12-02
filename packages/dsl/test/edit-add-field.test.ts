@@ -194,6 +194,18 @@ describe("addField", () => {
     expect(suggested).toMatchObject({ files: [{ file: DATA }] });
   });
 
+  test("a name whose id is a reserved word: the suggestion skips it, and planning again is no edit", async () => {
+    // `key` is a reserved word, so the name `Key` suggests `key_2`, which another field has.
+    const files = {
+      "catalog/systems.c4v": 'system erp "ERP" {}\n',
+      [DATA]: 'transactionData t "T" {\n  origin erp\n  field key_2 "Alter Schlüssel"\n}\n',
+    };
+    const result = await roundTrip(files, planned(add({ data: "data:t", name: "Key" })));
+    expect(result.files[DATA]).toBe(
+      'transactionData t "T" {\n  origin erp\n  field key_2 "Alter Schlüssel"\n  field key_3 "Key"\n}\n',
+    );
+  });
+
   test("refuses what has no record, a wrong type or unit, and the catalog naming local data", () => {
     expect(planOperation(before, add({ data: "data:kunde", name: "X" }))).toEqual({
       reason: "wrong_kind",

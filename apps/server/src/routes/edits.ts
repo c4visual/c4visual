@@ -33,7 +33,7 @@ export function registerEditRoutes(app: FastifyInstance, deps: EditRouteDependen
         operations: body.operations,
         extraChanges: body.extraChanges,
       }),
-    { bodyLimit },
+    { bodyLimit, fileLimits: deps.limits },
   );
 
   addContractRoute(
@@ -63,6 +63,6 @@ export function registerEditRoutes(app: FastifyInstance, deps: EditRouteDependen
       );
       return committed;
     },
-    { bodyLimit },
+    { bodyLimit, fileLimits: deps.limits },
   );
 }

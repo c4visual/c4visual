@@ -8,8 +8,7 @@ import {
   isSafeWorkspacePath,
   type NewProcessStep,
 } from "@c4visual/model";
-import { AstUtils } from "langium";
-import * as ast from "../../generated/ast.js";
+import type * as ast from "../../generated/ast.js";
 import type { LinkedWorkspace } from "../../link.js";
 import { isIdentifier } from "../../names.js";
 import { statementPosition } from "../../reference-positions.js";
@@ -23,6 +22,7 @@ import { suggestId } from "../suggest-id.js";
 import { createWorkspaceEdit } from "../text-edit.js";
 import { separatedDeclarationPlace } from "./declaration-place.js";
 import { departmentBlocks } from "./department.js";
+import { takenIds } from "./kpi.js";
 import { bpmnIdText } from "./process.js";
 import { checkedReference } from "./reference.js";
 import { relativePath } from "./set-process-bpmn.js";
@@ -62,7 +62,7 @@ export function planAddProcess(
   if (declaration === undefined) {
     return editFailure("not_found", { element: operation.department });
   }
-  const taken = takenProcessIds(linked);
+  const taken = takenIds(linked, "process");
   const id = operation.id ?? suggestId(operation.name, taken, "process");
   if (taken.has(id) || reservedWords().has(id) || !isIdentifier(id)) {
     return editFailure(!isIdentifier(id) || reservedWords().has(id) ? "invalid_id" : "id_taken", {
@@ -99,17 +99,6 @@ export function planAddProcess(
   return createWorkspaceEdit({
     files: [{ file: block.file, edits: insertStatement(block.node, lines, anchor) }],
   });
-}
-
-/** The ids of every process in the workspace (process ids are global, spec §4). */
-function takenProcessIds(linked: Pick<LinkedWorkspace, "files">): Set<string> {
-  const taken = new Set<string>();
-  for (const { ast: root } of linked.files) {
-    for (const node of AstUtils.streamAst(root)) {
-      if (ast.isProcess(node)) taken.add(node.name);
-    }
-  }
-  return taken;
 }
 
 /** The step statements a new step may have, in written order, with their reference types. */

@@ -71,4 +71,11 @@ describe("one German word per term", () => {
       expect(String(value), `de:${namespace}:${path}`).not.toMatch(/\bBahn(en)?\b/i);
     }
   });
+
+  // A `surrogate` column is a "Surrogatschlüssel" (glossary), never an "Ersatzschlüssel".
+  test.each(namespaces)('%s: a surrogate key is never called "Ersatzschlüssel"', (namespace) => {
+    for (const [path, value] of leaves(resources.de[namespace])) {
+      expect(String(value), `de:${namespace}:${path}`).not.toMatch(/Ersatzschlüssel/i);
+    }
+  });
 });

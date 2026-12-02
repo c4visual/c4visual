@@ -10,7 +10,9 @@
   `table-fixed` table; rows `tr[data-dependent=<id>][data-art][data-mark]` (a step's id is
   `<process> <step>`). Pure helpers in `system-dependents.ts`: `dependentRows` flattens the model's
   lists (`dependentsOf` / `compareDependents` of `@c4visual/model`) in the table's order,
-  `splitByMark`, `dependentsSummary` (the Überblick count line), `DEPENDENTS_ID`.
+  `splitByMark`, `dependentsSummary` (the Überblick count line), `DEPENDENTS_ID`. A step links
+  its journey with the page's system as `?system=`, never the step's declared module or container
+  (the journey highlights by the step's system).
 - **Comparison:** `useRefCompare()`; marks only when `compare` is a scenario other than the ref
   shown. The scenario's model is `compiledQuery(compare)` (its step sequences go into
   `compareDependents`); while it loads the list is unmarked with „Vergleich mit … wird geladen …“,
@@ -28,5 +30,6 @@
 - Texts: `explore.element.dependents.*`, `explore.catalog.overview.reporting.contractEnd*`.
 - Tests: `test/system-dependents.test.tsx` (the demo company and its Soll 2027 scenario, the
   layer's patch applied in the test: compared Expert view, the group, Management without a
-  comparison, the picker, English, the Überblick link and tile); `test/data-model.test.tsx` (the
+  comparison, the picker, English, the Überblick link and tile; on the ERP a step declared on a
+  module links with `?system=element:erp`); `test/data-model.test.tsx` (the
   golden example's tile row).

@@ -2,7 +2,8 @@
 
 `interview-proposal-revoke` reuses the identity/person/department interview audit carrier;
 `auditWhat` and `whatValues` render its separate DE/EN revocation sentence without transcript,
-proposal body or login-session data. This does not add a participant conversation screen.
+proposal body or login-session data. The interview sentences name the department as `main` does
+(`useMainDepartments`, read when such a row is listed, `lookUpDepartment`), else by its id. This does not add a participant conversation screen.
 
 `/admin/audit` (`features/admin/audit-page.tsx`) and `/admin/api-tokens`
 (`features/admin/all-tokens-page.tsx`); docs/design/README.md "Administration · Protokoll" and
@@ -28,14 +29,18 @@ proposal body or login-session data. This does not add a participant conversatio
   sich mit einem lokalen Passwort angemeldet" or "hat sich mit Single Sign-on
   angemeldet", failed local password sign-ins "C4visual (Server) hat 37 fehlgeschlagene Anmeldungen
   mit einem lokalen Passwort innerhalb einer Minute abgewiesen", both under the Art "Sitzungen"),
-  STAND (the ref linked to its landscape while it exists, and
+  STAND (the ref linked to its landscape while it exists: listed by `useRefs` now, so a closed
+  proposal's or a deleted scenario's earlier events are not linked; without the list, unless the
+  event deleted it; and
   `old → new` short commits linked to `/r/<commit>/landscape`, "neu" / "gelöscht"). The subtitle
   adds the server's `retentionDays` (0: "Einträge werden nicht gelöscht.").
 - **API-Tokens (alle):** every user's tokens sorted by person, then name (`sortAllTokens`), the
   risk note "Gruppen gelten bis zum Widerruf.", hint "12 Tokens · 4 Personen", a search (`?q=`,
   person, email or token name; the field keeps its own text so fast typing is not lost to the
   router). PERSON shows "Letzte Anmeldung …" or "nie angemeldet". Expired tokens stay listed
-  (`text-3`, "abgelaufen") with "Entfernen" without asking, as on the own page; "Widerrufen" asks
+  (`text-3`, "abgelaufen") with "Entfernen" without asking, as on the own page (once its row is
+  gone, the status line above the table, `tabIndex=-1`, takes the focus, as after a revoke, but
+  only when that row's „Entfernen“ had the focus: focus in the filter stays there); "Widerrufen" asks
   first, naming the owner, with "Der Widerruf steht im Protokoll." A revoke reloads this list, the
   admin's own tokens and the audit log; a role-mapping change reloads the audit log too.
 - Texts live in `admin.audit.*` and `admin.allTokens.*`; the token column words and revoke

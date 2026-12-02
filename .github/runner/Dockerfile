@@ -1,5 +1,3 @@
-# syntax=docker/dockerfile:1
-#
 # The self-hosted GitHub Actions runner of C4visual's CI (ADR-0020, docs/process/ci-runner.md):
 # the official runner image (Ubuntu 24.04, git, sudo, Docker CLI and buildx) plus
 # - the Docker Compose plugin: scripts/docker-smoke.mjs and scripts/e2e.mjs start compose.yaml;

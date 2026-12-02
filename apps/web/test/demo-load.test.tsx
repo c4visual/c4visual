@@ -196,6 +196,19 @@ describe("the dialog", () => {
     expect(demoButton()).toBeNull();
   });
 
+  test("from another ref's comparison it lands on main's landscape without it", async () => {
+    const { user, router } = await renderApp(
+      emptyInstall(() => json(201, { refs: LOADED }), {
+        url: "/r/scenario%2Fx/landscape?compare=main",
+      }),
+    );
+    await user.click(await screen.findByRole("button", { name: "Beispielunternehmen laden" }));
+    const dialog = screen.getByRole("dialog", { name: "Beispielunternehmen laden?" });
+    await user.click(within(dialog).getByRole("button", { name: "Laden" }));
+    await waitFor(() => expect(currentPath(router)).toBe("/r/main/landscape"));
+    expect(router.state.location.search).toEqual({});
+  });
+
   test("Wird geladen … while the load runs; closing waits for it", async () => {
     let release: (response: Response) => void = () => {};
     const pending = new Promise<Response>((resolve) => {

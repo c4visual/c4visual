@@ -17,8 +17,8 @@
  *   table, then from there.
  * - **Org dimensions:** (the column mapping the `type site` or `type legalEntity` field, the org
  *   table's code column, `orgCodeColumn`). **The date dimension:** by value from the column
- *   mapping a date field to the `kind date` table's date column (`dateDimensionColumn`), or by
- *   `references` from a `DATE_KEY`.
+ *   mapping a date field, when it holds days (never a `datetime` or `timestamp` column), to the
+ *   `kind date` table's date column (`dateDimensionColumn`), or by `references` from a `DATE_KEY`.
  * - **History** only on joins derived from business keys (and org codes): half-open [from, to)
  *   with a NULL-safe open end, from the fact date (the date-typed, non-`references` column mapping
  *   the time of the fact's measures; without a measure, the table's only such column), or
@@ -53,7 +53,7 @@ import type { DataField } from "../types/data";
 import type { DataPath } from "../types/measure";
 import type { PhysicalColumn, PhysicalTable } from "../types/schema";
 import type { OrgDimension, SqlDialect } from "../types/values";
-import { type SemanticFact, semanticModel } from "./semantic-model";
+import { factChain, type SemanticFact, semanticModel } from "./semantic-model";
 import { type PhysicalTableRead, physicalTables } from "./semantic-physical";
 import { systemOf } from "./system-of";
 
@@ -333,7 +333,9 @@ function computeJoins(
       ...fact.roles.map((role) => ({ target: role.dimension, path: role.path })),
       ...fact.timeRoles.map((path) => ({ target: "date" as const, path })),
     ];
-    const headers = ancestorsOf(model, fact.fact).slice(1, 1 + MAX_HEADER_DEPTH);
+    // Only a fact with tables walks its headers, and only as far as the header joins reach.
+    const headers =
+      tables.length === 0 ? [] : ancestorsOf(model, fact.fact, 1 + MAX_HEADER_DEPTH).slice(1);
     for (const table of tables) {
       for (const header of headers) {
         if (headerJoins.length >= MAX_HEADER_JOINS) break;
@@ -477,7 +479,7 @@ function route(
     at === 0 &&
     owner !== undefined &&
     owner !== fact.fact &&
-    ancestorsOf(context.model, fact.fact).includes(owner);
+    factChain(context.model, fact.fact).includes(owner);
   const prefixed = role.length >= 2 && hasPrefixColumns(context, from, role);
   if (
     atHeader &&
@@ -597,7 +599,7 @@ function directPaths(
       // The date dimension joins by value: only a date-typed column, never a DATE_KEY (that
       // joins through an explicit `references`, ADR-0042 section 6).
       const fromColumn = first(
-        target === "date" ? datedColumns(context, from, text) : from.plain.get(text),
+        target === "date" ? dayColumns(context, from, text) : from.plain.get(text),
       );
       if (fromColumn === undefined) return blocked("missingPair", [], [role.at(-1) as FieldKey]);
       pairs.push({ from: fromColumn, to });
@@ -665,9 +667,9 @@ function headerPaths(context: Context, from: Table, header: DataKey): RawPath[] 
     .slice(0, MAX_JOIN_PATHS_PER_ROLE);
   let keys = context.headerKeys.get(header);
   if (keys === undefined) {
-    keys = ancestorsOf(context.model, header)
-      .slice(0, MAX_HEADER_DEPTH)
-      .flatMap((key) => context.keyFields.get(key) ?? []);
+    keys = ancestorsOf(context.model, header, MAX_HEADER_DEPTH).flatMap(
+      (key) => context.keyFields.get(key) ?? [],
+    );
     context.headerKeys.set(header, keys);
   }
   return tables.map((table): RawPath => {
@@ -690,10 +692,10 @@ function headerPaths(context: Context, from: Table, header: DataKey): RawPath[] 
   });
 }
 
-/** `true` if the table has a column for the role: business-key, org-code or date column. */
+/** `true` if the table has a column for the role: business-key, org-code or day column. */
 function hasColumns(context: Context, from: Table, role: DataPath, target: JoinTarget): boolean {
   if (target === "date") {
-    return datedColumns(context, from, pathText(canonicalMapping(context.model, role))).length > 0;
+    return dayColumns(context, from, pathText(canonicalMapping(context.model, role))).length > 0;
   }
   if (isOrg(target)) return from.plain.has(pathText(canonicalMapping(context.model, role)));
   return (context.keyFields.get(target) ?? []).some((key) =>
@@ -764,17 +766,40 @@ function factDateColumn(
   return undefined;
 }
 
-/** The table's date-typed plain columns for a canonical path text, in key order. */
-function datedColumns(context: Context, from: Table, text: string): readonly PhysicalColumn[] {
-  return (from.plain.get(text) ?? []).filter((column) => isDated(context, column));
+/**
+ * The table's plain columns for a canonical path text whose values are days (`isDay`), in key
+ * order: the columns a by-value join to the date dimension's date column compares with `=`.
+ */
+function dayColumns(context: Context, from: Table, text: string): readonly PhysicalColumn[] {
+  return (from.plain.get(text) ?? []).filter((column) => isDay(context, from, column));
 }
 
 /** A column is date-typed: a date datatype, or no datatype and a date field mapped. */
 function isDated(context: Context, column: PhysicalColumn): boolean {
   if (column.datatype !== undefined) return isDateDatatype(column.datatype);
+  const type = mappedFieldType(context, column);
+  return type === "date" || type === "datetime";
+}
+
+/**
+ * A column holds days, never a time of day: its datatype's type name is `date` (on Oracle, whose
+ * DATE carries a time, only when it maps a `date` field), or it has no datatype and maps a `date`
+ * field. A `datetime` or `timestamp` column equals a day only at midnight, so it never joins the
+ * date dimension by value (ADR-0042 §3: the join is reported as not derivable).
+ */
+function isDay(context: Context, table: Table, column: PhysicalColumn): boolean {
+  const type = mappedFieldType(context, column);
+  if (column.datatype === undefined) return type === "date";
+  const name = column.datatype.trim().split(/[\s(]/, 1)[0]?.toLowerCase();
+  if (name !== "date") return false;
+  return table.dialect !== "oracle" || type === "date";
+}
+
+/** The type of the field a column's canonical `maps` ends at; `undefined` without one. */
+function mappedFieldType(context: Context, column: PhysicalColumn): DataField["type"] | undefined {
   const end = canonicalMapping(context.model, column.maps ?? []).at(-1);
   const field = end === undefined ? undefined : context.model.elements[end];
-  return field?.kind === "field" && (field.type === "date" || field.type === "datetime");
+  return field?.kind === "field" ? field.type : undefined;
 }
 
 function isTransaction(context: Context, key: DataKey): boolean {

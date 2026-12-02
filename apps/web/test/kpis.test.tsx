@@ -3,6 +3,7 @@
 // report (`/r/$ref/kpis/$key`) on the golden example: rows, filters in the URL, the alias search,
 // „Nur ohne Daten“, the Kennzahlenhandbuch link, the Expert additions, the modes and English.
 
+import { compile } from "@c4visual/engine";
 import { type LocaleResources, resources } from "@c4visual/i18n";
 import { elementsOfKind } from "@c4visual/model";
 import { deriveMeasureCatalog, filterMeasureCatalog } from "@c4visual/views";
@@ -514,6 +515,37 @@ describe("the page of a KPI or a report", () => {
     ]);
     const findings = screen.getByRole("complementary", { name: "Findings" });
     expect(findings.querySelector('[data-code="C4V-KPI-010"]')).not.toBeNull();
+  });
+
+  test("a unit path (`unit <field path>`) reads as its field on the page and in the catalogue", async () => {
+    // Nettoumsatz with its unit row by row: the header's currency instead of "EUR".
+    const file = "departments/geschaeftsfuehrung/geschaeftsfuehrung.c4v";
+    const files = new Map(EXAMPLE_FILES);
+    files.set(file, (files.get(file) as string).replace('unit "EUR"', "unit rechnung.waehrung"));
+    const result = await compile(files);
+    const measure = result.model.elements["measure:nettoumsatz"] as { unitPath?: unknown };
+    expect(measure.unitPath).toEqual(["field:rechnung.waehrung"]);
+    const unitPath = { result, files, commit: EXAMPLE_COMMIT };
+
+    await renderApp({ url: "/r/main/kpis/measure%3Anettoumsatz", workspace: unitPath });
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Nettoumsatz"),
+    );
+    expect(facts().find(([label]) => label === "Einheit")).toEqual(["Einheit", "Währung"]);
+    cleanup();
+
+    await renderApp({ url: "/r/main/kpis", workspace: unitPath });
+    const table = await screen.findByRole("table", { name: "Kennzahlen" });
+    expect(cells(table, 'tr[data-measure="measure:nettoumsatz"]')[2]).toBe("Währung");
+    cleanup();
+
+    await renderApp({
+      url: "/r/main/kpis",
+      workspace: unitPath,
+      session: session({ role: "expert" }),
+    });
+    const expert = await screen.findByRole("table", { name: "Kennzahlen" });
+    expect(cells(expert, 'tr[data-measure="measure:nettoumsatz"]')[2]).toBe("rechnung.waehrung");
   });
 
   test("a KPI's element page sends to its KPI page; another key is not found", async () => {

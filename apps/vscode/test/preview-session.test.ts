@@ -3,7 +3,7 @@
 // lacks it; the pin keeping its declaration wherever the cursor goes, also across compiles; only
 // the newest answers counting; the collapsed groups kept per declaration. The real
 // server's `c4v/view` is in language-server.test.ts.
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import type { PreviewState } from "../src/preview-messages";
 import { type CursorPosition, PreviewSession, type PreviewSource } from "../src/preview-session";
 import type { PreviewGraph } from "../src/protocol";
@@ -173,6 +173,49 @@ describe("the preview session", () => {
     release?.();
     await first;
     expect(preview.state.view?.target.key).toBe("element:new");
+  });
+
+  test("a view still on its way when the pin changes or its server stops is dropped", async () => {
+    // A server whose views wait until the test lets them through.
+    const pending: (() => void)[] = [];
+    const slowSource = (declarations: Record<number, string>): PreviewSource => ({
+      declarationAt: async (position) => declarations[position.line],
+      view: (key) =>
+        new Promise((resolve) => {
+          pending.push(() => resolve(viewOf(key)));
+        }),
+    });
+    const releaseAll = () => {
+      for (const release of pending.splice(0)) release();
+    };
+    /** Waits until the view request is on its way. */
+    const viewAsked = () => vi.waitFor(() => expect(pending.length).toBe(1));
+
+    // Pinned while the cursor's next view is on its way: the pinned view stays.
+    const server = slowSource({ 1: "element:crm", 5: "element:erp" });
+    const { preview, shown } = session();
+    const first = preview.cursorMoved(server, at(1), "systems.c4v");
+    await viewAsked();
+    releaseAll();
+    await first;
+    const moved = preview.cursorMoved(server, at(5), "systems.c4v");
+    await viewAsked();
+    await preview.togglePin();
+    releaseAll();
+    await moved;
+    expect(shown()).toMatchObject({ pinned: true, view: { target: { key: "element:crm" } } });
+
+    // The server stops while a view is on its way: the view never ties the stopped server.
+    const stopping = slowSource({ 1: "element:erp" });
+    const other = session();
+    const asked = other.preview.cursorMoved(stopping, at(1), "systems.c4v");
+    await viewAsked();
+    other.preview.forget(stopping);
+    releaseAll();
+    await asked;
+    expect(other.preview.state.view).toBeUndefined();
+    await other.preview.togglePin();
+    expect(other.preview.state.pinned).toBe(false);
   });
 
   test("a stopped server's declarations are forgotten", async () => {

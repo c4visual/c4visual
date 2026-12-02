@@ -8,7 +8,7 @@ import {
 } from "@c4visual/model";
 import { z } from "zod";
 import { DiagnosticSchema } from "./payloads";
-import { ElementKeySchema, isWorkspaceFilePath } from "./primitives";
+import { boundedRecord, ElementKeySchema, isWorkspaceFilePath } from "./primitives";
 
 // The one change shape of every write channel (ADR-0021): uploads, the DSL editor, guided forms,
 // the BPMN modeler, proposal review and merge, MCP, git pushes and the interview all change
@@ -82,6 +82,15 @@ export const FILE_CHANGES_LIMITS = {
   maxBytes: 20 * 1024 * 1024,
   maxFiles: 2000,
 } as const satisfies FileChangesLimits;
+
+/**
+ * The longest list of files a request names: the highest `C4V_UPLOAD_MAX_FILES` the server can be
+ * configured for. Bounds each list of a change set, an upload's files, a refresh's resolutions and
+ * the entries of `renamedKeys` and `movedPaths`, so zod refuses a longer one before it reads
+ * the items; the configured limit is `checkFileChanges`'s (413). The server checks that limit on
+ * the combined entries before the schemas run (`fileListsTooLarge`), so a longer list is a 413 too.
+ */
+export const FILE_CHANGES_MAX = 100_000;
 
 export interface FileChangesLimits {
   /** UTF-8 bytes of all upserted contents together. */
@@ -175,11 +184,14 @@ export type FileUpsert = z.infer<typeof FileUpsert>;
 /**
  * The structure of a change set without its rules. A route takes this as its body and calls
  * `checkFileChanges` in the handler, so a refused set gets `invalid_changes` (422) or
- * `payload_too_large` (413) with the server's configured limits instead of `bad_request`.
+ * `payload_too_large` (413) with the server's configured limits instead of `bad_request`. A list
+ * longer than `FILE_CHANGES_MAX` the schema refuses before reading it; the server counts upserts
+ * plus deletes against its limit before the schema runs (`fileListsTooLarge`), so a size limit
+ * is a 413 there.
  */
 export const FileChangesShape = z.strictObject({
-  upsert: z.array(FileUpsert).default([]),
-  delete: z.array(z.string()).default([]),
+  upsert: z.array(FileUpsert).max(FILE_CHANGES_MAX).default([]),
+  delete: z.array(z.string()).max(FILE_CHANGES_MAX).default([]),
 });
 
 /**
@@ -194,8 +206,13 @@ export type FileChanges = z.output<typeof FileChangesShape>;
  * Sent with `commitChanges`, `createProposal` and `commitToProposal`. The server accepts genuine
  * renames only (`renamedKeysProblem`: the old key gone, the new key new, same kind, injective,
  * parts following their owner); any other pair is `invalid_changes` `invalid-renamed-key`.
+ * At most `FILE_CHANGES_MAX` entries.
  */
-export const RenamedKeysSchema = z.record(ElementKeySchema, ElementKeySchema);
+export const RenamedKeysSchema = boundedRecord(
+  z.record(ElementKeySchema, ElementKeySchema),
+  FILE_CHANGES_MAX,
+  `At most ${FILE_CHANGES_MAX} renamed keys`,
+);
 
 /**
  * Files a change moves as the client recorded them, path before → path after (the editor's moves,
@@ -204,9 +221,14 @@ export const RenamedKeysSchema = z.record(ElementKeySchema, ElementKeySchema);
  * `commitToProposal`. The server accepts an entry only when it pairs a deleted path of the change
  * set with an upsert of a path the base lacks (`movedPathsProblem`; else `invalid_changes`
  * `invalid-moved-path`) and merges the entries with the moves it pairs itself
- * (`withMovedPaths` over `movedPathsOf`). Paths are checked there, not by the schema.
+ * (`withMovedPaths` over `movedPathsOf`). Paths are checked there, not by the schema. At most
+ * `FILE_CHANGES_MAX` entries.
  */
-export const MovedPathsSchema = z.record(z.string(), z.string());
+export const MovedPathsSchema = boundedRecord(
+  z.record(z.string(), z.string()),
+  FILE_CHANGES_MAX,
+  `At most ${FILE_CHANGES_MAX} moved paths`,
+);
 
 /** A refused change set: the `ApiError` body to answer with. */
 export type FileChangesProblem =

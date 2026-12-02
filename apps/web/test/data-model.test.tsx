@@ -4,6 +4,7 @@
 // → reports, Management mode in business words, a formula and a KPI without data) and
 // „Berichtswesen“ on Architektur's Überblick (the counts and the linked share).
 
+import { compile } from "@c4visual/engine";
 import { type LocaleResources, resources } from "@c4visual/i18n";
 import { type Diagnostic, elementsOfKind, semanticModel } from "@c4visual/model";
 import { deriveBusMatrix } from "@c4visual/views";
@@ -170,6 +171,32 @@ describe("„Woher kommt die Zahl?“ on the KPI page", () => {
       [...document.querySelectorAll('[data-fact="breakdowns"] li')].map((item) => item.textContent),
     ).toEqual(["Rechnungsempfänger → Branche", "Artikel", "Währung"]);
     expect(fact("filters")).toBe("Rechnungsempfänger → Branche ist keiner von SO");
+  });
+
+  test("a step that writes the lines and their header is one line", async () => {
+    // writtenBy holds one entry per data a step writes: the line and its header here.
+    const file = "departments/vertrieb/vertrieb.c4v";
+    const files = new Map(EXAMPLE_FILES);
+    files.set(
+      file,
+      (files.get(file) as string).replace(
+        /writes rechnung$/m,
+        "writes rechnung, rechnungsposition",
+      ),
+    );
+    const result = await compile(files);
+    await renderApp({
+      url: "/r/main/kpis/measure%3Anettoumsatz",
+      session: KEYUSER,
+      workspace: { result, files, commit: EXAMPLE_COMMIT },
+    });
+    await screen.findByRole("region", { name: "Woher kommt die Zahl?" });
+    expect(hop("steps").querySelectorAll("li")).toHaveLength(1);
+    // It writes the KPI's data itself: no „schreibt Ausgangsrechnung“.
+    expect(hops().find(([label]) => label === "Erfasst in")).toEqual([
+      "Erfasst in",
+      "Rechnung stellen · Order-to-Cash · Vertrieb",
+    ]);
   });
 
   test("Management mode reads the system in business words and links no record page", async () => {

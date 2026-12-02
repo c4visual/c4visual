@@ -136,7 +136,8 @@ Exported from `src/index.ts`; `test/index.test.ts` pins the runtime exports.
     within their department paths, with a token that has the `propose` scope, ADR-0024).
     `comment_on_proposal` asks for `comment` with `proposal`, no `ref` and no `paths` (server: every
     role that reads, with the `propose` scope, as ADR-0023's permission table lets viewers comment).
-    Returning anything but `true`, or throwing, denies.
+    Returning anything but `true` denies (`forbidden`); throwing denies too, as `internal_error`
+    with the error sent to `onError`.
   - `compiled(ref)` comes from the host's compile cache (server: keyed by commit SHA; CLI: the
     folder or a git ref). It may accept commit ids; `undefined` → `unknown_ref`.
   - `compileOverlay(ref, files)` compiles the ref's files with `files` added or replaced by path,

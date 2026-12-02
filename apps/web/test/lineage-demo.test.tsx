@@ -69,6 +69,23 @@ describe("„Einfärben nach“ on the lineage diagram", () => {
   const facet = () =>
     card(FACT_SALES)?.querySelector("[data-property-facet]")?.getAttribute("data-property-facet");
 
+  test("an invalid value in the URL is dropped: the diagram starts by System", async () => {
+    // The router lays the validated search over the raw one: a dropped key would keep its value.
+    const { router } = await renderApp({
+      url: `${REPORT}?colorBy=leadingSystem&untraced=all`,
+      session: EXPERT,
+      workspace,
+    });
+    await screen.findByRole("region", { name: "Herkunftsdiagramm" });
+    const search: Record<string, unknown> = router.state.location.search;
+    expect(search.colorBy).toBeUndefined();
+    expect(search.untraced).toBeUndefined();
+    expect(screen.getByRole("combobox", { name: "Einfärben nach" })).toHaveProperty(
+      "value",
+      "system",
+    );
+  });
+
   test("starts by System; Standard goes into the URL and a link with it reopens uncoloured", async () => {
     const { router, queryClient, user } = await renderApp({
       url: REPORT,

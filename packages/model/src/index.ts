@@ -367,6 +367,7 @@ export {
   isSafeRelativePath,
   isSafeWorkspacePath,
   MAX_PATH_LENGTH,
+  MAX_PATH_SEGMENT_BYTES,
 } from "./paths";
 export {
   currencyCode,
@@ -452,7 +453,13 @@ export {
   type SourceRange,
   selectionOf,
 } from "./source";
-export { SUGGESTED_ID_MAX_LENGTH, suggestId, type TakenIds, transliterate } from "./suggest-id";
+export {
+  SUGGESTED_ID_MAX_LENGTH,
+  suggestId,
+  suggestionCandidates,
+  type TakenIds,
+  transliterate,
+} from "./suggest-id";
 export {
   dwhSystems,
   isDwhTable,

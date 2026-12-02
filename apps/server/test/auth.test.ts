@@ -693,6 +693,21 @@ describe("sign-ins in the audit log", () => {
     expect(events).toEqual([{ type: "login-failed", actor: null, method: "local", count: 2 }]);
   });
 
+  test("the database closes after the app's close hooks have recorded the failures", async () => {
+    const order: string[] = [];
+    const server = await startServer({
+      signInAudit: true,
+      deps: {
+        recordAudit: async (event) => void order.push(event.type),
+        afterClose: async () => void order.push("database closed"),
+      },
+    });
+    await loginFrom(server.app, "203.0.113.7", "wrong-password");
+    expect(order).toEqual([]);
+    await server.app.close();
+    expect(order).toEqual(["login-failed", "database closed"]);
+  });
+
   test("the audit page lists them under sessions: who signed in how, how many failed, no address", async () => {
     const clock = loginAuditClock();
     const server = await startServer({
@@ -774,8 +789,10 @@ describe("a login over plain http beside an https public URL", () => {
 
   test("warns in the log when the page's origin is plain http on another host", async () => {
     const server = await startServer({ config: { publicUrl: "https://c4visual.example.com" } });
+    // The page and the request go to the same host, over plain http.
     const response = await loginFrom(server.app, "192.168.1.20", ADMIN.password, {
       origin: "http://c4visual.lan:3000",
+      host: "c4visual.lan:3000",
     });
     expect(response.statusCode).toBe(200);
     expect(logged(server, WARNING)).toHaveLength(1);
@@ -797,7 +814,8 @@ describe("a login over plain http beside an https public URL", () => {
       server.app,
       "192.168.1.20",
       ADMIN.password,
-      origin === undefined ? {} : { origin },
+      // The request goes to the host of the page that sends it.
+      origin === undefined ? {} : { origin, host: new URL(origin).host },
     );
     expect(response.statusCode).toBe(200);
     expect(logged(server, WARNING)).toEqual([]);

@@ -12,27 +12,6 @@ function finite(date: Date): number {
   if (!Number.isFinite(value)) throw new RangeError("Invalid session timestamp");
   return value;
 }
-/** A stored earlier deadline is never extended by a read, heartbeat or policy change. */
-export function effectiveSessionDeadline(
-  row: SessionDeadlineInput,
-  retention: InterviewRetention,
-): Date {
-  const stored = finite(row.expiresAt);
-  if (!["active", "paused", "confirmed", "submitting"].includes(row.status))
-    return new Date(stored);
-  // A started state without its immutable first-start/activity facts cannot receive a live grant.
-  if (row.firstStartedAt === null || row.lastParticipantActivityAt === null) return new Date(0);
-  const paused = row.status === "paused";
-  const idle = paused ? retention.pausedInactivityDays : retention.activeInactivityDays;
-  const absolute = paused ? retention.pausedAbsoluteExpiryDays : retention.activeAbsoluteExpiryDays;
-  return new Date(
-    Math.min(
-      stored,
-      finite(row.lastParticipantActivityAt) + idle * DAY,
-      finite(row.firstStartedAt) + absolute * DAY,
-    ),
-  );
-}
 export interface SessionCleanupInput {
   readonly status: InterviewStatus;
   /** Actual cancellation time or logical expiry/abandonment deadline, never delayed sweep time. */

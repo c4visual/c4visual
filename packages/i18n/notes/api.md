@@ -22,6 +22,8 @@ the `diagnostics` namespace or the hint texts. It does three steps:
 3. Interpolate `diagnostics:<code>` with the params. If `params.suggestion` is set, append
    `ui:diagnostics.didYouMean` with `suggestion`; if `params.manualInterfaces` is set
    (C4V-PR-003, resolved and joined like any key list), append
-   `ui:diagnostics.manualHandover` with `manualInterfaces`.
+   `ui:diagnostics.manualHandover` with `manualInterfaces`; for two or more interfaces
+   `ui:diagnostics.manualHandoverMany` instead, each name in `ui:diagnostics.manualHandoverName`
+   (the locale's quotation marks), joined with `", "`.
 
 A new hint param is appended by that package, in the same change.

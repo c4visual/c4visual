@@ -11,8 +11,8 @@
  * who works there (`setLanePerformer`), a task its own role (web-step-linking-lanes-expert).
  * ‹ › select the unlinked tasks of the drawing as it is (`processCoverage` over the drawing, so a
  * task drawn in this session counts at once); a `.bpmn` without a drawing lists its tasks, lanes
- * and pools instead of the canvas. Leaving with unsaved changes asks first; "Verwerfen" restores
- * the loaded diagram and links. The drawing goes to the working copy as well
+ * and pools instead of the canvas. Leaving or signing out with unsaved changes asks first;
+ * "Verwerfen" restores the loaded diagram and links. The drawing goes to the working copy as well
  * (web-process-editor-live-findings), so the badges, the coverage chip and the save bar's live
  * findings follow both; a link whose element the drawing deleted shows as a link the save removes.
  * "Speichern" and Ctrl+S open the save (web-process-editor-save, `ProcessSaveDialog`): the diagram
@@ -71,6 +71,7 @@ import { Button } from "../../components/ui/button";
 import { useLocale } from "../../i18n/use-locale";
 import { useRefs } from "../../lib/api";
 import { useBpmnPane } from "../../lib/bpmn-pane";
+import { type SignOutGuard, useSignOutGuard } from "../../lib/drafts-context";
 import { DEFAULT_REF, refDisplayName, shortCommit } from "../../lib/refs";
 import { cn } from "../../lib/utils";
 import { APP_VERSION } from "../../lib/version";
@@ -121,6 +122,7 @@ import {
   ProcessRebaseDialog,
 } from "./rebase-dialog";
 import {
+  type ProcessSaveMode,
   processSaveMode,
   type SaveSnapshot,
   saveAnswer,
@@ -151,6 +153,12 @@ interface LoadedDiagram {
   readonly base?: string;
 }
 
+/** The page's own commit (`to`), answered after its dialog was closed, and its parent (`from`). */
+interface OwnCommit {
+  readonly from: string;
+  readonly to: string;
+}
+
 /** A proposal created while the user went on editing: its note links its journey. */
 interface KeptProposal {
   readonly number: number;
@@ -168,15 +176,30 @@ export function ProcessEditPage(props: {
   const { t } = useTranslation();
   const { audience } = useAudience();
   const { locale } = useLocale();
-  // The session, or the last one the page had while it has ended: the editor stays.
-  const held = useHeldSession();
+  // The page holds unsaved work (`touched`, as of the last render): the session, the process and
+  // the loaded commit stay while it does.
+  const holdsWork = useRef(false);
+  // The session, or the last one the page had while it has ended or changed under unsaved work:
+  // the editor stays.
+  const held = useHeldSession(holdsWork);
   const session = held.session;
   const refs = useRefs();
   const navigate = useNavigate();
   const key = `process:${id}` as ProcessKey;
   const compiled = useCompiled(currentRef);
   const element = compiled.data === undefined ? undefined : findElement(compiled.data.model, key);
-  const process = element?.kind === "process" ? element : undefined;
+  const found = element?.kind === "process" ? element : undefined;
+  // The ref's head no longer has the process (someone renamed its id or deleted it) while the page
+  // holds unsaved work: the page keeps the process as it last found it, so the modeler and the
+  // work stay until the user discards them or leaves; nothing on that head to move them to.
+  const seen = useRef<Process>(undefined);
+  if (found !== undefined) seen.current = found;
+  const gone =
+    found === undefined &&
+    compiled.data !== undefined &&
+    holdsWork.current &&
+    seen.current !== undefined;
+  const process = gone ? seen.current : found;
   // On a proposal ref a keyuser edits only their own proposal (ADR-0023), never an interview
   // proposal (ADR-0017): wait for its author.
   const proposal = useProposalAuthor(session, currentRef);
@@ -260,10 +283,15 @@ export function ProcessEditPage(props: {
   const dirty = drawingDirty || linksDirty;
   const drawingDirtyRef = useRef(drawingDirty);
   drawingDirtyRef.current = drawingDirty;
+  // The page's own commit, answered after its dialog was closed, and the commit it was
+  // made on: neither is a newer head of someone else's while the page moves to it, and the page
+  // never follows the ref back from the one to the other while the refetch catches up.
+  const [ownCommit, setOwnCommit] = useState<OwnCommit>();
   const [diagram, setDiagram] = useLoadedDiagram(
     created?.generated === true ? generated.generated?.commit : compiled.data?.commit,
     created?.xml ?? file.data,
     dirty,
+    ownCommit,
   );
   useEffect(() => {
     if (generated.generated !== undefined)
@@ -359,11 +387,35 @@ export function ProcessEditPage(props: {
     created === undefined
       ? dirty
       : created.generated === true || modelerDirty || links.operations.length > 0;
+  holdsWork.current = touched;
+  // Signed out after the question below: nothing is left to ask about.
+  const signedOut = useRef(false);
   const blocker = useBlocker({
-    shouldBlockFn: ({ current, next }) => touched && current.pathname !== next.pathname,
-    enableBeforeUnload: () => touched,
+    shouldBlockFn: ({ current, next }) =>
+      touched && !signedOut.current && current.pathname !== next.pathname,
+    enableBeforeUnload: () => touched && !signedOut.current,
     withResolver: true,
   });
+  // Signing out asks first as well (as the Editor's): its navigation to the sign-in passes every
+  // blocker (`useLogout`), and the page keeps no draft. Staying keeps the session and the work.
+  const [signingOut, setSigningOut] = useState<(leave: boolean) => void>();
+  const signOutGuard = useMemo(
+    (): SignOutGuard | undefined =>
+      touched
+        ? {
+            confirm: () => new Promise<boolean>((resolve) => setSigningOut(() => resolve)),
+            release: () => {
+              signedOut.current = true;
+            },
+          }
+        : undefined,
+    [touched],
+  );
+  useSignOutGuard(signOutGuard);
+  const answerSignOut = (leave: boolean) => {
+    signingOut?.(leave);
+    setSigningOut(undefined);
+  };
 
   const writable = access?.writable === true;
   const name = process?.name ?? t("shell.pages.processJourney");
@@ -372,7 +424,10 @@ export function ProcessEditPage(props: {
   const isNew = useNewInProposal(currentRef, key, process !== undefined);
 
   // The save (ProcessReview design): where it goes, and the dialog once per "Speichern".
-  const mode = writable ? processSaveMode(session?.role, currentRef, refs.data?.refs) : undefined;
+  const mode = goneSaveMode(
+    writable ? processSaveMode(session?.role, currentRef, refs.data?.refs) : undefined,
+    gone,
+  );
   const [saving, setSaving] = useState<number>();
   const openings = useRef(0);
   // The "no new errors" gate (ADR-0021) as the live check sees it; the dialog checks the save itself.
@@ -399,13 +454,11 @@ export function ProcessEditPage(props: {
   const head = compiled.data?.commit;
   // Saved: the page leaves for the journey, and the ref's new head is the user's own commit.
   const [saved, setSaved] = useState(false);
-  // The page's own commit, answered after its dialog was closed, and the commit it was
-  // made on: neither is a newer head of someone else's while the page moves to it.
-  const [ownCommit, setOwnCommit] = useState<{ readonly from: string; readonly to: string }>();
   const upstream =
     writable &&
     dirty &&
     !saved &&
+    !gone &&
     diagram !== undefined &&
     head !== undefined &&
     head !== diagram.commit &&
@@ -418,8 +471,17 @@ export function ProcessEditPage(props: {
   const rebasing = upstreamKey !== undefined && dismissed !== upstreamKey;
 
   const { lost: sessionLost, check: checkSession, release: releaseSession } = held;
+  // Nothing unsaved any more (undone, saved or discarded): nothing is left to hold a session for,
+  // so the page takes the current one and its access (a reduced role reads from here on).
+  useEffect(() => {
+    if (!touched) releaseSession();
+  }, [touched, releaseSession]);
+  // An open save dialog is the save in progress: "Speichern" (Ctrl+S) again leaves it as it is,
+  // the title and description typed and its preparation running, instead of opening a new one.
+  const savingNow = useRef(saving);
+  savingNow.current = saving;
   const requestSave = useCallback(() => {
-    if (!canSave) return;
+    if (!canSave || savingNow.current !== undefined) return;
     // After the session ended: the user may be signed in again by now (another tab).
     if (sessionLost) void checkSession();
     if (upstreamKey !== undefined) {
@@ -616,7 +678,17 @@ export function ProcessEditPage(props: {
   const onRefChanged = () => {
     setSaving(undefined);
     setDismissed(undefined);
+    // The server read the head and it is not the page's own commit: the ref really moved (also
+    // back to the commit the page's own one was made on), and the page follows it from here.
+    setOwnCommit(undefined);
   };
+  // The ref's refetch caught up with the page's own commit: from here on a head at its parent is a
+  // real move (a proposal rewound to it), not a late answer, and the page follows it as any other.
+  useEffect(() => {
+    if (ownCommit !== undefined && head === ownCommit.to && diagram?.commit === ownCommit.to) {
+      setOwnCommit(undefined);
+    }
+  }, [ownCommit, head, diagram?.commit]);
   // The drawing as it is when the dialog opens (each opening reads it again: after "Abbrechen"
   // the canvas may have changed).
   const [rebase, setRebase] = useState<{
@@ -770,6 +842,9 @@ export function ProcessEditPage(props: {
       <>
         {kept !== undefined && <KeptProposalNote kept={kept} id={id} currentRef={currentRef} />}
         {held.ended && access.writable && <SessionEndedNote />}
+        {gone && (
+          <GoneNote name={process.name} currentRef={currentRef} proposes={mode !== undefined} />
+        )}
         {access.writable ? (
           <SaveBar
             drawingDirty={drawingDirty}
@@ -805,6 +880,7 @@ export function ProcessEditPage(props: {
           links={links}
           initialTask={props.search.task}
           onTaskChange={props.onTaskChange}
+          holdTask={held.lost}
           modelerRef={modeler}
           onChange={(change) => {
             drawingVersion.current += 1;
@@ -890,6 +966,16 @@ export function ProcessEditPage(props: {
           onKeep={() => blocker.reset?.()}
         />
       )}
+      {/* "Abmelden" in the account menu: the same question before the session ends. */}
+      <LeaveDialog
+        open={signingOut !== undefined}
+        title={t("processEdit.leave.title")}
+        description={t("processEdit.signOut.description", { name })}
+        leaveLabel={t("processEdit.signOut.leave")}
+        keepLabel={t("processEdit.leave.keep")}
+        onLeave={() => answerSignOut(true)}
+        onKeep={() => answerSignOut(false)}
+      />
       {/* The save bar's "Verwerfen": the same question, without leaving the page. */}
       <LeaveDialog
         open={confirmingDiscard}
@@ -961,12 +1047,35 @@ function opensSignIn(next: { readonly pathname: string; readonly search: unknown
   return search?.signedOut !== true;
 }
 
-/** Ctrl+S anywhere on the page saves, never the browser's "Save page" (as in the Editor). */
+/**
+ * Where the save goes once the ref's head no longer has the process (`gone`): a commit there, or one
+ * more commit of the proposal, goes onto that head and is refused (`ref_changed`,
+ * `proposal_changed`) every time, so the page offers what still works. On `main` or a scenario
+ * that is a proposal on the loaded commit, which still has the process ("Als Vorschlag
+ * speichern", for Experts too); on a proposal ref nothing saves.
+ */
+function goneSaveMode(
+  mode: ProcessSaveMode | undefined,
+  gone: boolean,
+): ProcessSaveMode | undefined {
+  if (!gone || mode === undefined) return mode;
+  return mode.kind === "proposal" ? undefined : { kind: "propose", ref: mode.ref };
+}
+
+/** A dialog of the page or the shell is open (Radix sets `data-state`), as the Editor's Ctrl+P. */
+const OPEN_DIALOG = '[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]';
+
+/**
+ * Ctrl+S anywhere on the page saves, never the browser's "Save page" (as in the Editor). Not
+ * while a dialog is open (the save dialog itself, "Neues Werkzeug", a leave question), and once
+ * per press: a held key's repeats open nothing more.
+ */
 function useSaveShortcut(save: () => void): void {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (!isSaveShortcut(event)) return;
       event.preventDefault();
+      if (event.repeat || document.querySelector(OPEN_DIALOG) !== null) return;
       save();
     };
     document.addEventListener("keydown", onKeyDown, true);
@@ -994,22 +1103,28 @@ function liveProcess(live: Compiled | undefined, process: Process): Process {
 /**
  * The diagram the modeler edits. It follows a new commit of the ref only while nothing is
  * unsaved, so a commit by someone else never replaces the drawing under the user's hands; the
- * rebase dialog moves it on to the new head (the setter).
+ * rebase dialog moves it on to the new head (the setter). It never goes back from the page's own
+ * commit to the commit that one was made on (`own`): the ref's refetch still names the old head
+ * for a moment after the page moved, while changes kept for the move wait for its files.
  */
 function useLoadedDiagram(
   commit: string | undefined,
   xml: string | undefined,
   dirty: boolean,
+  own: OwnCommit | undefined,
 ): [LoadedDiagram | undefined, (diagram: LoadedDiagram | undefined) => void] {
   const [diagram, setDiagram] = useState<LoadedDiagram>();
   useEffect(() => {
     if (commit === undefined || xml === undefined) return;
     setDiagram((current) =>
-      current !== undefined && (dirty || (current.commit === commit && current.xml === xml))
+      current !== undefined &&
+      (dirty ||
+        (current.commit === commit && current.xml === xml) ||
+        (current.commit === own?.to && commit === own.from))
         ? current
         : { commit, xml },
     );
-  }, [commit, xml, dirty]);
+  }, [commit, xml, dirty, own]);
   return [diagram, setDiagram];
 }
 
@@ -1284,6 +1399,27 @@ function SessionEndedNote() {
 }
 
 /**
+ * "Prozess nicht mehr vorhanden.": the ref's head no longer has the process (its id renamed, or
+ * deleted) while the page holds unsaved work. The work stays on the page until the user discards
+ * it or leaves; the read-only note's look (ProcessEdit designs).
+ */
+function GoneNote(props: {
+  readonly name: string;
+  readonly currentRef: string;
+  /** The save goes as a proposal onto the loaded commit (`goneSaveMode`); else nothing saves. */
+  readonly proposes: boolean;
+}) {
+  const { t } = useTranslation();
+  return (
+    <Note>
+      <b className="text-text">{t("processEdit.gone.label")}</b>{" "}
+      {t("processEdit.gone.text", { name: props.name, ref: refDisplayName(props.currentRef) })}{" "}
+      {t(props.proposes ? "processEdit.gone.propose" : "processEdit.gone.noSave")}
+    </Note>
+  );
+}
+
+/**
  * Why the page is read-only, with the one action that helps: without the right to edit the
  * process, back to the journey; on a snapshot or commit id, to `main`.
  */
@@ -1366,6 +1502,12 @@ function Editor(props: {
   readonly initialTask: string | undefined;
   /** Every selection the user makes, for `?task=`. */
   readonly onTaskChange: (task: string | null) => void;
+  /**
+   * The session is lost (`useHeldSession`): the selection stays out of the URL until it is back.
+   * Every navigation runs the `/r/$ref` guard, which asks for the session again; without one it
+   * opens the sign-in past every blocker, and another user's answer would refill the session query.
+   */
+  readonly holdTask: boolean;
   /** The modeler's handle, kept by the page for the save. */
   readonly modelerRef: RefObject<BpmnModelerHandle | null>;
   readonly onChange: (change: BpmnModelerChange) => void;
@@ -1412,18 +1554,29 @@ function Editor(props: {
   // (which selects and scrolls).
   const urlTask = useRef(props.initialTask);
   const written = useRef<(string | undefined)[]>([]);
-  const { onTaskChange } = props;
-  const setSelection = useCallback(
-    (next: string | null) => {
-      setSelectionState(next);
-      const task = next ?? undefined;
+  const { onTaskChange, holdTask } = props;
+  const writeTask = useCallback(
+    (task: string | undefined) => {
       if (task === urlTask.current) return;
       urlTask.current = task;
       written.current.push(task);
-      onTaskChange(next);
+      onTaskChange(task ?? null);
     },
     [onTaskChange],
   );
+  const holding = useRef(holdTask);
+  holding.current = holdTask;
+  const setSelection = useCallback(
+    (next: string | null) => {
+      setSelectionState(next);
+      if (!holding.current) writeTask(next ?? undefined);
+    },
+    [writeTask],
+  );
+  // A selection made while the URL was held goes there once the session is back.
+  useEffect(() => {
+    if (!holdTask) writeTask(selection ?? undefined);
+  }, [holdTask, selection, writeTask]);
   const loaded = useRef(false);
   // Raised by every modeler change that leaves the drawing changed; 0 while it is as loaded.
   const [revision, setRevision] = useState(0);
@@ -1608,7 +1761,9 @@ function Editor(props: {
   const lane = selection === null ? undefined : drawing?.lanes.get(selection);
   const unlinked = coverage === undefined ? 0 : coverage.unmapped.length;
   const taskName = (id: string) =>
-    drawing?.task(id)?.name ?? process.steps.find((other) => other.id === id)?.name ?? id;
+    drawing?.task(id)?.name ??
+    process.steps.find((other) => other.id === id)?.name ??
+    (technical ? id : t("processEdit.link.unnamed"));
   // A new tool of the process's department, linked to the task in the same apply (ADR-0003: it
   // raises C4V-LOC-001 and enters the shadow-IT review), of the dialog's Art.
   const createTool = (task: string, name: string, kind: LocalToolKind) => {
@@ -1814,7 +1969,12 @@ function TaskList(props: {
   if (drawing === undefined) return null;
   const lanes = [...drawing.lanes.values()];
   if (drawing.tasks.length === 0 && lanes.length === 0) return null;
-  const row = (id: string, name: string | undefined, chip: (selected: boolean) => ReactNode) => {
+  const row = (
+    id: string,
+    name: string | undefined,
+    chip: (selected: boolean) => ReactNode,
+    unnamed = t("processEdit.link.unnamed"),
+  ) => {
     const selected = props.selection === id;
     return (
       <li key={id}>
@@ -1828,7 +1988,7 @@ function TaskList(props: {
           )}
         >
           <span className="min-w-0 flex-1 truncate">
-            {name ?? (props.technical ? id : t("processEdit.link.unnamed"))}
+            {name ?? (props.technical ? id : unnamed)}
             {props.technical && name !== undefined && (
               <span className="ml-2 font-mono text-text-muted text-xs">{id}</span>
             )}
@@ -1871,11 +2031,16 @@ function TaskList(props: {
             className="m-0 flex list-none flex-col p-0"
           >
             {lanes.map((lane) =>
-              row(lane.id, lane.name, () => (
-                <Chip className="py-0.5">
-                  {t(lane.pool ? "processEdit.lane.pool" : "processEdit.lane.lane")}
-                </Chip>
-              )),
+              row(
+                lane.id,
+                lane.name,
+                () => (
+                  <Chip className="py-0.5">
+                    {t(lane.pool ? "processEdit.lane.pool" : "processEdit.lane.lane")}
+                  </Chip>
+                ),
+                t(lane.pool ? "bpmn.unnamedKind.pool" : "bpmn.unnamedKind.lane"),
+              ),
             )}
           </ul>
         </>

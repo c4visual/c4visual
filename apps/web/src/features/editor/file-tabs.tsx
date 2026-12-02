@@ -8,10 +8,20 @@ export interface FileTabsProps {
   readonly unsaved: ReadonlySet<string>;
   /** Id of the tab panel the tabs control. */
   readonly panelId: string;
-  /** Id of a tab, for the panel's `aria-labelledby`. */
+  /** Id of a tab, for the panel's `aria-labelledby` (`fileTabId`). */
   readonly tabId: (path: string) => string;
   readonly onSelect: (path: string) => void;
   readonly onClose: (path: string) => void;
+  /** Delete closed the last tab: the focus needs a place outside the tabs. */
+  readonly onFocusLost?: () => void;
+}
+
+/**
+ * The id of the tab of `path` under the page's `base` id: the path percent-encoded, so an id never
+ * holds whitespace (a path may have spaces), which would split the panel's `aria-labelledby`.
+ */
+export function fileTabId(base: string, path: string): string {
+  return `${base}-tab-${encodeURIComponent(path)}`;
 }
 
 /** The last segment of a path: what a tab shows (the breadcrumb shows the whole path). */
@@ -22,7 +32,8 @@ function fileName(path: string): string {
 /**
  * The open files as tabs (Editor designs: a row on `surface-subtle`, the shown tab `surface` and
  * 600 with `●` when unsaved and ×). Left and Right move between tabs and show them (automatic
- * activation), Home and End jump, Delete closes the focused tab; × closes with the mouse.
+ * activation), Home and End jump, Delete closes the focused tab (the focus moves to a neighbour,
+ * after the last tab to `onFocusLost`); × closes with the mouse.
  */
 export function FileTabs(props: FileTabsProps) {
   const { t } = useTranslation();
@@ -51,6 +62,7 @@ export function FileTabs(props: FileTabsProps) {
       const next = props.paths[index + 1] ?? props.paths[index - 1];
       props.onClose(path);
       if (next !== undefined) tabs.current.get(next)?.focus();
+      else props.onFocusLost?.();
     }
   };
 

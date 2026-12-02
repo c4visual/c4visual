@@ -196,6 +196,9 @@ export function ReportForm(props: EditFormProps) {
             setMeasures(keys as MeasureKey[]);
             setTouched(true);
           }}
+          disabled={props.disabled}
+          invalid={measuresError !== undefined}
+          describedBy={measuresError === undefined ? undefined : `${id}-measures-error`}
         />
         <FieldError id={`${id}-measures-error`} text={measuresError} />
       </div>
@@ -215,6 +218,9 @@ export function ReportForm(props: EditFormProps) {
             setRecipients(keys as PerformerKey[]);
             setTouched(true);
           }}
+          disabled={props.disabled}
+          invalid={recipientsError !== undefined}
+          describedBy={recipientsError === undefined ? undefined : `${id}-recipients-error`}
         />
         <FieldError id={`${id}-recipients-error`} text={recipientsError} />
       </div>

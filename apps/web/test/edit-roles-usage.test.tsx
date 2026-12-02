@@ -125,7 +125,7 @@ const BLOCKED_PREVIEW_REQUEST = PreviewEditsRequest.parse({
   operations: REMOVE_INNENDIENST,
 }).operations;
 
-type Routes = (request: ApiRequest) => Response | undefined;
+type Routes = (request: ApiRequest) => Response | Promise<Response> | undefined;
 
 async function renderSection(options: {
   readonly routes: Routes;
@@ -369,12 +369,36 @@ describe("'Wer nutzt was' in edit mode", () => {
     expect(
       (within(innendienst).getByRole("textbox", { name: "Name" }) as HTMLInputElement).value,
     ).toBe("Vertriebsinnendienst");
-    const count = within(innendienst).getByRole("spinbutton", { name: "Personen" });
+    const count = within(innendienst).getByRole("textbox", { name: "Personen" });
     expect((count as HTMLInputElement).value).toBe("7");
     // Untouched: nothing to send.
     const send = () =>
       within(usageForm()).getByRole("button", { name: "Vorschlag senden" }) as HTMLButtonElement;
     expect(send().disabled).toBe(true);
+  });
+
+  test("a head count that is no number is marked under Personen, never sent as no count", async () => {
+    const previews: PreviewEditsRequest[] = [];
+    const { section, user } = await renderSection({
+      routes: (request) => {
+        if (request.method !== "POST" || request.url !== PREVIEW_URL) return undefined;
+        const body = request.body as PreviewEditsRequest;
+        previews.push(body);
+        return json(200, previewOf(body));
+      },
+    });
+    await user.click(within(section).getByRole("button", { name: "Bearbeiten" }));
+    const innendienst = roleBox(usageForm(), "Vertriebsinnendienst");
+    const count = within(innendienst).getByRole("textbox", { name: "Personen" });
+    // Typed over the 7 at once: the field never reads empty in between.
+    await user.tripleClick(count);
+    await user.keyboard("sieben");
+    expect((count as HTMLInputElement).value).toBe("sieben");
+    await waitFor(() => expect(count.getAttribute("aria-invalid")).toBe("true"));
+    expect(
+      within(innendienst).getByText("Eine Angabe passt so nicht. Prüfen Sie das markierte Feld."),
+    ).toBeTruthy();
+    expect(previews).toEqual([]);
   });
 
   test("a Key-User changes roles and systems and sends them as one proposal", async () => {
@@ -398,7 +422,7 @@ describe("'Wer nutzt was' in edit mode", () => {
     });
     await user.click(within(section).getByRole("button", { name: "Bearbeiten" }));
     const innendienst = roleBox(usageForm(), "Vertriebsinnendienst");
-    const count = within(innendienst).getByRole("spinbutton", { name: "Personen" });
+    const count = within(innendienst).getByRole("textbox", { name: "Personen" });
     const send = () =>
       within(usageForm()).getByRole("button", { name: "Vorschlag senden" }) as HTMLButtonElement;
     await user.clear(count);
@@ -422,7 +446,7 @@ describe("'Wer nutzt was' in edit mode", () => {
     expect(document.activeElement).toBe(name);
     await pasteInto(user, name, "Vertriebsleitung");
     const leitung = roleBox(usageForm(), "Vertriebsleitung");
-    await user.type(within(leitung).getByRole("spinbutton", { name: "Personen" }), "2");
+    await user.type(within(leitung).getByRole("textbox", { name: "Personen" }), "2");
     await addSystem(user, leitung, "CRM");
 
     await previewSettled();
@@ -465,11 +489,54 @@ describe("'Wer nutzt was' in edit mode", () => {
     expect(within(section).queryByRole("status")).toBeNull();
     expect(
       (
-        within(roleBox(usageForm(), "Vertriebsinnendienst")).getByRole("spinbutton", {
+        within(roleBox(usageForm(), "Vertriebsinnendienst")).getByRole("textbox", {
           name: "Personen",
         }) as HTMLInputElement
       ).value,
     ).toBe("7");
+  });
+
+  test("while the proposal is sent, the whole form is frozen: chips, the menu and 'Rückgängig'", async () => {
+    let release: (response: Response) => void = () => {};
+    const pending = new Promise<Response>((resolve) => {
+      release = resolve;
+    });
+    const { section, user } = await renderSection({
+      routes: (request) => {
+        if (request.method !== "POST") return undefined;
+        if (request.url === PREVIEW_URL) {
+          return json(200, previewOf(request.body as PreviewEditsRequest));
+        }
+        return request.url === PROPOSALS_URL ? pending : undefined;
+      },
+    });
+    await user.click(within(section).getByRole("button", { name: "Bearbeiten" }));
+    await user.click(
+      within(roleBox(usageForm(), "Außendienst")).getByRole("button", { name: "Rolle entfernen" }),
+    );
+    const send = () =>
+      within(usageForm()).getByRole("button", { name: "Vorschlag senden" }) as HTMLButtonElement;
+    await previewSettled();
+    await holds(() => !send().disabled);
+
+    await user.click(send());
+    const innendienst = roleBox(usageForm(), "Vertriebsinnendienst");
+    await waitFor(() =>
+      expect(
+        (within(innendienst).getByRole("textbox", { name: "Name" }) as HTMLInputElement).disabled,
+      ).toBe(true),
+    );
+    const buttons = (container: HTMLElement, name: string | RegExp) =>
+      within(container)
+        .getAllByRole("button", { name })
+        .map((button) => (button as HTMLButtonElement).disabled);
+    expect(buttons(innendienst, /^Entfernen: /)).not.toContain(false);
+    expect(buttons(innendienst, "System hinzufügen")).toEqual([true]);
+    const removed = usageForm().querySelector<HTMLElement>(`[data-role='${AUSSENDIENST}']`);
+    expect(buttons(removed as HTMLElement, "Rückgängig")).toEqual([true]);
+
+    release(json(201, proposal(17, { title: "Außendienst entfernen", origin: "form" })));
+    expect(await within(section).findByRole("status")).toBeTruthy();
   });
 
   test("removing a role Order-to-Cash still uses: what would break, then 'Rückgängig'", async () => {
@@ -596,7 +663,7 @@ describe("'Wer nutzt was' in edit mode", () => {
     await user.click(within(usageForm()).getByRole("button", { name: "Rolle hinzufügen" }));
     // A new role without a name: the schema refuses it before anything is sent.
     const count = within(within(usageForm()).getByRole("group", { name: "Neue Rolle" })).getByRole(
-      "spinbutton",
+      "textbox",
       { name: "Personen" },
     );
     await user.type(count, "3");
@@ -651,7 +718,7 @@ describe("'Wer nutzt was' in edit mode", () => {
     const line = footer(usageForm());
     expect(within(line).getByRole("button", { name: "Als Vorschlag speichern" })).toBeTruthy();
     expect(within(line).queryByRole("button", { name: "Vorschlag senden" })).toBeNull();
-    const count = within(box).getByRole("spinbutton", { name: "Personen" });
+    const count = within(box).getByRole("textbox", { name: "Personen" });
     await user.clear(count);
     await user.type(count, "11");
     const save = within(line).getByRole("button", { name: "Speichern" }) as HTMLButtonElement;
@@ -777,7 +844,9 @@ describe("no hard-coded strings in 'Wer nutzt was'", () => {
     );
     expect(unmarkedTexts(usageForm("⟦Wer nutzt was⟧"), known)).toEqual([]);
     await user.click(within(fresh).getByRole("button", { name: "⟦Rolle entfernen⟧" }));
-    const count = within(usageForm("⟦Wer nutzt was⟧")).getAllByRole("spinbutton")[0] as HTMLElement;
+    const count = within(usageForm("⟦Wer nutzt was⟧")).getAllByRole("textbox", {
+      name: "⟦Personen⟧",
+    })[0] as HTMLElement;
     await user.type(count, "1");
     const send = within(usageForm("⟦Wer nutzt was⟧")).getByRole("button", {
       name: "⟦Vorschlag senden⟧",

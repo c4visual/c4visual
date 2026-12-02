@@ -74,9 +74,12 @@ und wie Admins sie widerrufen: [API-Tokens](running.md#api-tokens).
 
 ### Grenzen, der Ausschalter und der Reverse Proxy
 
-- **Größen:** `C4V_GIT_MAX_PUSH_MB` (Voreinstellung 100) begrenzt die Größe eines Pushs. Eine
-  Anfrage zum Klonen oder Holen (die Wants und Haves des Clients) darf bis zu 64 MiB groß sein; eine
-  größere wird mit 413 beantwortet.
+- **Größen:** `C4V_GIT_MAX_PUSH_MB` (Voreinstellung 100) begrenzt die Größe eines Pushs, wie Git
+  ihn komprimiert sendet. Die Dateien, die ein Push ändert, werden an ihren Größen gegen die
+  Grenzen für Uploads (`C4V_UPLOAD_MAX_MB`, `C4V_UPLOAD_MAX_FILES`) geprüft, bevor eine davon
+  gelesen wird; eine Datei, die sich gut komprimieren lässt, aber viel zu groß ist, wird also
+  abgelehnt, ohne gelesen zu werden. Eine Anfrage zum Klonen oder Holen (die Wants und Haves des
+  Clients) darf bis zu 64 MiB groß sein; eine größere wird mit 413 beantwortet.
 - **Die Hooks:** Das Image liefert die Git-Hooks mit, die die Prüfungen beim Push ausführen
   (`/app/git-hooks`, `/app/git-hook.mjs`); sie brauchen nichts Beschreibbares außer dem Volume des
   Repositorys und `/tmp`, sodass der schreibgeschützte Container Pushs annimmt.

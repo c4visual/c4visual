@@ -3,10 +3,16 @@
 // no account pages, no sign-out and no preferences on the server; its menu has „Über C4visual“
 // alone.
 
+import { ROUTES } from "@c4visual/api-contract";
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { REPOSITORY_URL } from "../src/components/shell/public-demo";
-import { resetVisitorSessions, VISITOR_SESSIONS_PER_WINDOW } from "../src/lib/api";
+import {
+  callApi,
+  resetVisitorSessions,
+  sessionQuery,
+  VISITOR_SESSIONS_PER_WINDOW,
+} from "../src/lib/api";
 import {
   ADMIN_SESSION,
   apiCalls,
@@ -48,8 +54,8 @@ describe("a visitor of a public demo", () => {
   });
 
   test.each([
-    ["de", "Angemeldet als Gast", "Über C4visual", "C4visual 0.0.0-dev+1234567890ab"],
-    ["en", "Signed in as Guest", "About C4visual", "C4visual 0.0.0-dev+1234567890ab"],
+    ["de", "GA – Angemeldet als Gast", "Über C4visual", "C4visual 0.0.0-dev+1234567890ab"],
+    ["en", "GU – Signed in as Guest", "About C4visual", "C4visual 0.0.0-dev+1234567890ab"],
   ] as const)(
     "is „Gast“ (%s) with About alone: version, licence, notices; no API tokens, no sign-out",
     async (locale, name, about, footer) => {
@@ -86,7 +92,7 @@ describe("a visitor of a public demo", () => {
 
   test("finds no account entry in the command palette while public Help remains available", async () => {
     const app = await renderApp({ session: null, methods: PUBLIC_DEMO });
-    await screen.findByRole("button", { name: "Angemeldet als Gast" });
+    await screen.findByRole("button", { name: "GA – Angemeldet als Gast" });
 
     await app.user.keyboard("{Control>}k{/Control}");
 
@@ -126,7 +132,7 @@ describe("a visitor of a public demo", () => {
 
     const note = screen.getByRole("complementary", { name: "Public demo notice" });
     expect(note.textContent).toBe("Public demo: sample company, read-onlyC4visual on GitHub");
-    expect(await screen.findByRole("button", { name: "Signed in as Guest" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "GU – Signed in as Guest" })).toBeTruthy();
   });
 
   test("gets a new session when the old one ends while the page is open", async () => {
@@ -141,6 +147,45 @@ describe("a visitor of a public demo", () => {
     );
     expect(currentPath(app.router)).toBe("/r/main/landscape");
     expect(banner()).toBeTruthy();
+  });
+
+  test("a burst of 401s at once asks for one visitor session and stays on the page", async () => {
+    const app = await renderApp({ session: null, methods: PUBLIC_DEMO });
+    app.endSession();
+
+    // Several queries of a page answer 401 within one round trip: each would reset the session
+    // query, and every reset fetch (also the ones TanStack cancelled) asked for a session.
+    await Promise.allSettled(
+      Array.from({ length: VISITOR_SESSIONS_PER_WINDOW + 2 }, (_, index) =>
+        app.queryClient.fetchQuery({
+          queryKey: ["burst", index],
+          queryFn: () => callApi(ROUTES.refs),
+        }),
+      ),
+    );
+
+    await waitFor(() => {
+      const state = app.queryClient.getQueryState(["session"]);
+      expect(state?.status).toBe("success");
+      expect(state?.fetchStatus).toBe("idle");
+    });
+    expect(apiCalls(app.fetchMock).filter((call) => call === DEMO_SESSION)).toHaveLength(2);
+    expect(currentPath(app.router)).toBe("/r/main/landscape");
+    expect(banner()).toBeTruthy();
+  });
+
+  test("concurrent session fetches share one visitor session", async () => {
+    const app = await renderApp({ session: null, methods: PUBLIC_DEMO });
+    app.endSession();
+
+    // Fetches TanStack no longer tracks still finish; they share the one request.
+    await Promise.all(
+      Array.from({ length: VISITOR_SESSIONS_PER_WINDOW + 1 }, (_, index) =>
+        app.queryClient.fetchQuery({ ...sessionQuery, queryKey: ["session-copy", String(index)] }),
+      ),
+    );
+
+    expect(apiCalls(app.fetchMock).filter((call) => call === DEMO_SESSION)).toHaveLength(2);
   });
 
   test("asks for a few sessions at most, then reports the missing session (a browser without cookies)", async () => {
@@ -165,7 +210,7 @@ describe("the banner", () => {
     });
 
     expect(banner()).toBeTruthy();
-    expect(await screen.findByRole("button", { name: "Angemeldet als Admin" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "AD – Angemeldet als Admin" })).toBeTruthy();
   });
 
   test("leaves the admin of a public demo the palette's account entry", async () => {
@@ -173,7 +218,7 @@ describe("the banner", () => {
       session: { ...ADMIN_SESSION, publicDemo: true },
       methods: { ...LOCAL_ONLY, publicDemo: true },
     });
-    await screen.findByRole("button", { name: "Angemeldet als Admin" });
+    await screen.findByRole("button", { name: "AD – Angemeldet als Admin" });
 
     await app.user.keyboard("{Control>}k{/Control}");
 

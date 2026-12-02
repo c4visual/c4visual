@@ -213,6 +213,11 @@ export function nodeName(
   return node.task ? t("processEdit.link.unnamed") : typeName(t, node.type);
 }
 
+/** An unnamed lane or pool, by its kind: "Unbenannte Lane", "Unbenannter Pool". */
+export function unnamedLane(t: Translate, pool: boolean): string {
+  return t(pool ? "bpmn.unnamedKind.pool" : "bpmn.unnamedKind.lane");
+}
+
 /** "Lane Versand (neu)": a name with its changes in parentheses. */
 export function itemText(t: Translate, name: string, changes: readonly string[]): string {
   return changes.length === 0

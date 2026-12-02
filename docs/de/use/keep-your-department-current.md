@@ -353,7 +353,9 @@ Formular zeigt sie nur.
    **Vorsicht**.
 4. Für ein vorhandenes Feld wählen Sie **Vorhandenes Feld beschreiben** und das **Feld**. Bedeutung,
    Werte, andere Namen und Hinweise stehen schon im Formular; ändern Sie, was falsch ist. Ein Wert,
-   den Sie leeren, wird entfernt.
+   den Sie leeren, wird entfernt. Vorgeschlagen wird nur, was Sie ändern. Eine Liste, die das
+   Formular nicht unverändert zeigen kann (etwa ein Code mit einem `=`), steht schreibgeschützt da;
+   die IT ändert sie im Editor.
 5. **Vorschlag senden**.
 
 Legen Sie ein Feld an, wo eine Kennzahl, ein Bericht oder eine Schnittstelle es braucht, nicht für

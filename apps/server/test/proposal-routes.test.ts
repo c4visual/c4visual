@@ -541,6 +541,9 @@ describe("decline", () => {
     ]);
     const blank = await call(app, "POST", url, expert, { reason: "   " });
     expect([blank.status, blank.body.code]).toEqual([400, "bad_request"]);
+    // PostgreSQL text holds no NUL: refused before the close touches git or the database.
+    const nul = await call(app, "POST", url, expert, { reason: "Doppelt\u0000" });
+    expect([nul.status, nul.body.code]).toEqual([400, "bad_request"]);
     expect((await refsOf(server.repoPath)).get("refs/heads/proposal/1")).toBe(head);
 
     const commitToken = await tokenFor(fixture, expert.userId, ["read", "commit"]);

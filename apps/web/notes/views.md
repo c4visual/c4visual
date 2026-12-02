@@ -64,6 +64,11 @@
   state still have no diagram panel. `landscape-computing.test.tsx` holds real derivation to
   prove the pending and failed-to-ready transitions keep the exact panel, popover, select and
   focus, then verifies that changing the filter still updates the URL and chip.
+  The journey keeps a stand-in graph only for its own ref and process (a new commit, the
+  language, the overlay); another process's or ref's graph counts as computing, so its
+  `StateMessage` shows the status instead of a blank page, and `Journey` is keyed by ref and
+  process, so its chosen step, open step-link form and sent line never carry over
+  (`process-journey.test.tsx`, „the journey after a switch to another process or ref“).
   *Following the rule that looks are built from approved parts: the
   panel, its header row, the 13px hint text and the existing state sentence; no new control.*
 - **Pages** follow the designs: landscape (KPI row at L0, grouping switch; L2/L3 switch Context /
@@ -348,7 +353,8 @@
 - **Diagnostic text** comes from `features/diagnostics/render.ts` (see Review):
   `diagnosticMessage(t, diagnostic, diagnosticLabels(model, audience))`.
 - **i18n:** page texts under `explore.*` in `ui.json`; legend, matrix and heatmap labels come
-  from `views.*`, kinds and values from `enums`.
+  from `views.*`, kinds and values from `enums` (`enumLabel`; `enums:elementKind` is keyed by DSL
+  keyword, so `enumLabel` reads the model kind `attributeGroup` as `group`).
 - Server state only through TanStack Query (`lib/api.ts`); no global stores for model data, no
   direct `fetch` in components.
 - **Design** ([ADR-0012](../../../docs/adr/0012-ui-design-direction.md)): calm, presentation-ready

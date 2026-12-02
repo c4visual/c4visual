@@ -141,6 +141,11 @@ describe("messageParams", () => {
     expect(messageParams(twoLeaders, byName).systems).toBe("CRM, ERP");
     expect(messageParams(cycle, byName).cycle).toBe("Vertrieb → Einkauf → Vertrieb");
     expect(messageParams(cycle, dslPath).cycle).toBe("vertrieb → einkauf → vertrieb");
+    // A path cut at the cap does not end where it starts: it ends with an ellipsis.
+    const cut: Diagnostic = { ...cycle, params: { cycle: ["org:vertrieb", "org:einkauf"] } };
+    expect(messageParams(cut, byName).cycle).toBe("Vertrieb → Einkauf → …");
+    const alone: Diagnostic = { ...cycle, params: { cycle: ["org:vertrieb"] } };
+    expect(messageParams(alone, dslPath).cycle).toBe("vertrieb → …");
   });
 });
 
@@ -170,6 +175,17 @@ describe("renderDiagnostic", () => {
     ).toBe("Zirkelbezug in der Abteilungshierarchie (partOf): a → b → a.");
   });
 
+  test("a cycle cut at the cap ends with an ellipsis, in German and English", () => {
+    const cut = { code: "C4V-KPI-005", params: { cycle: ["measure:a", "measure:b"] } } as const;
+    expect(renderDiagnostic(cut, "en", dslPath)).toBe(
+      "Cycle in the formulas of the KPIs: a → b → …. A KPI cannot be computed from itself.",
+    );
+    expect(renderDiagnostic(cut, "de", dslPath)).toBe(
+      "Zirkelbezug in den Formeln der Kennzahlen: a → b → …. Eine Kennzahl kann nicht aus sich " +
+        "selbst berechnet werden.",
+    );
+  });
+
   test("a suggestion appends ui:diagnostics.didYouMean", () => {
     const ref: Diagnostic = {
       code: "C4V-REF-001",
@@ -184,7 +200,7 @@ describe("renderDiagnostic", () => {
     );
   });
 
-  test("manualInterfaces (C4V-PR-003) appends ui:diagnostics.manualHandover, resolved and joined", () => {
+  test("manualInterfaces (C4V-PR-003) appends ui:diagnostics.manualHandover, or manualHandoverMany for several, resolved", () => {
     const documented: Diagnostic = {
       ...MEDIENBRUCH,
       params: { ...MEDIENBRUCH.params, manualInterfaces: ["interface:crm_erp_angebot"] },
@@ -200,8 +216,19 @@ describe("renderDiagnostic", () => {
         manualInterfaces: ["interface:crm_erp_angebot", "interface:crm_erp_fax"],
       },
     };
+    // Two or more: the plural text, each name in its own quotation marks.
     expect(renderDiagnostic(two, "en", dslPath)).toMatch(
-      / The handover is documented as the manual interface “crm_erp_angebot, crm_erp_fax”\.$/,
+      / The handover is documented as the manual interfaces “crm_erp_angebot”, “crm_erp_fax”\.$/,
+    );
+    expect(renderDiagnostic(two, "de", byName, { resolveStep: stepName })).toBe(
+      `${plain} Die Übergabe ist als manuelle Schnittstellen „Angebot per E-Mail“, „Angebot per Fax“ dokumentiert.`,
+    );
+    const one: Diagnostic = {
+      ...MEDIENBRUCH,
+      params: { ...MEDIENBRUCH.params, manualInterfaces: "interface:crm_erp_fax" },
+    };
+    expect(renderDiagnostic(one, "en", byName)).toMatch(
+      / The handover is documented as the manual interface “Angebot per Fax”\.$/,
     );
     const empty: Diagnostic = {
       ...MEDIENBRUCH,
@@ -254,8 +281,17 @@ describe("renderDiagnostic", () => {
       diagnostics: { "C4V-REF-001": "Missing {{reference}}.", "C4V-PR-007": "No: {{reason}}." },
       didYouMean: "Try {{suggestion}}.",
       manualHandover: "Manual: {{manualInterfaces}}.",
+      manualHandoverMany: "Manuals: {{manualInterfaces}}.",
+      manualHandoverName: "<{{manualInterface}}>",
       enums: { bpmnParseError: { invalid: "broken" } },
     };
+    expect(
+      renderDiagnosticWith(
+        { code: "C4V-REF-001", params: { reference: "erp.x", manualInterfaces: ["a", "b"] } },
+        texts,
+        dslPath,
+      ),
+    ).toBe("Missing erp.x. Manuals: <a>, <b>.");
     expect(
       renderDiagnosticWith(
         { code: "C4V-REF-001", params: { reference: "erp.x", suggestion: "erp.y" } },
@@ -431,6 +467,7 @@ describe("enum params (diagnosticEnumParams)", () => {
         "doctype",
         "invalid",
         "notBpmn",
+        "tooDeep",
       ]);
     }
   });

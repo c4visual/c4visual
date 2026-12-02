@@ -142,7 +142,8 @@ describe("the dialog", () => {
     const install = emptyInstall(created);
     const { user, router } = await renderApp({
       ...install.options,
-      url: "/r/scenario%2Fx/landscape",
+      // A comparison picked on the ref shown names that ref: main opens without it.
+      url: "/r/scenario%2Fx/landscape?compare=main",
     });
     await user.click(await screen.findByRole("button", { name: START }));
     const dialog = screen.getByRole("dialog", { name: TITLE });
@@ -180,6 +181,7 @@ describe("the dialog", () => {
     expect((await compile(files)).diagnostics).toEqual([]);
     // The landscape of main.
     expect(currentPath(router)).toBe("/r/main/landscape");
+    expect(router.state.location.search).toEqual({});
   });
 
   test("main started meanwhile: the error note, the dialog stays", async () => {

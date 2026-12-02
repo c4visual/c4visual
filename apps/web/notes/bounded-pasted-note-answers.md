@@ -31,6 +31,12 @@ current revision), with no discard dialog. A `draft_queue_timeout` stop (the tur
 preview's queue wait ran out) ends alike but shows state G (`draftStop: "waitEnded"`,
 `draftWaitEnded*` texts), whose "Erneut prüfen" sends the text as a new request too. A
 `duplicate` naming either stop (the repeat after a lost first response) ends the same way.
+A `refusal` stop whose text the saved conversation does not hold (the provider declined the
+answer at once, and the server took it out of the conversation and the transcript) ends alike
+with `draftStop: "notTaken"` (`answerNotTaken*` texts): the text stays in the field to change and
+send as a new answer, with no discard dialog. Only a read that confirms the text is not saved
+leads there: a refusal whose answer was saved, or whose state read failed (a tool may already
+have changed the draft), keeps state B, which reads the state again first.
 Other stops before publication
 (`turn_limit`, `invalid_history`) keep the generic path. A known accepted stopped answer requires an
 explicit different-answer action; it is not blindly appended again. Token limits identify the
@@ -79,7 +85,13 @@ other recovery states show it again), and `LiveAnswer` draws the attempt's text 
 user rows) unless the transcript already holds a user entry with
 `answer.turnId`, then the assistant row at once with the `interview.answer.preparingChip` chip,
 any `streamText` and `interview.answer.notComplete`. After the turn it draws only leftover
-`streamText` with `interview.answer.provisional`. The `role="status"` line above the form is
+`streamText` with `interview.answer.provisional`. The server saves each provider call's text as
+an assistant entry when the call ends, while the stream carries all calls of the turn: the live
+row draws only `unsavedStreamText`, the stream without this turn's saved assistant entries (after
+its user entry, or all for the opening), matched from the front ignoring whitespace. A tool event
+between two texts starts the next call's text on a paragraph of its own. The read-back after a
+turn cancels a session or metadata read already in flight before it reads (a poll started before
+the turn's end would otherwise answer it with the older state). The `role="status"` line above the form is
 `sr-only` (the design draws none). Tests: `interview-notes.test.tsx` (state A, F, H).
 
 The controlled composer rejects an excessive input without truncating or replacing previous

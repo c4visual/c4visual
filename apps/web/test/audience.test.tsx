@@ -143,6 +143,35 @@ describe("mode switcher", () => {
     expect(pressed()).toEqual(["Key-User"]);
   });
 
+  test("a mode chosen after another tab changed the preferences keeps that change", async () => {
+    const app = await renderApp({
+      session: session({ role: "viewer" }),
+      preferences: { locale: "en", mailReview: true },
+    });
+    await screen.findByRole("button", { name: /Angemeldet als/ });
+    await waitFor(() =>
+      expect(app.queryClient.getQueryData(["preferences", "u-dirk"])).toEqual({
+        locale: "en",
+        mailReview: true,
+      }),
+    );
+    // Another tab turns the review mails off; this page's read is younger than its staleTime.
+    await fetch("/api/v1/me/preferences", {
+      method: "PUT",
+      body: JSON.stringify({ locale: "en", mailReview: false }),
+    });
+
+    await app.user.click(screen.getByRole("button", { name: "Expert" }));
+
+    await waitFor(() =>
+      expect(app.storedPreferences()).toEqual({
+        locale: "en",
+        mailReview: false,
+        audience: "expert",
+      }),
+    );
+  });
+
   test("after a failed read the choice reads again and writes nothing without an answer", async () => {
     const app = await renderApp({ session: session({ role: "viewer" }), preferences: 500 });
     await screen.findByRole("button", { name: /Angemeldet als/ });

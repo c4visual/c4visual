@@ -46,7 +46,9 @@ and exports can reuse them.
   builds the rows of text (labels are i18n) and saves the text as UTF-8.
 - `deriveMeasureCatalog(model, diagnostics?, compareNames?) → MeasureCatalog { rows, refs }`
   (`src/tables/measure-catalog.ts`): one `MeasureCatalogRow` per measure:
-  `measure`, `name`, `aliases`, `department` (the declaring one), `unit?`, `targetValue?`,
+  `measure`, `name`, `aliases`, `department` (the declaring one), `unit?` or `unitPath?` (a
+  `unit <field path>`; `refs` holds the field it ends at, whose name the download's Einheit
+  shows, in Expert mode the path as written), `targetValue?`,
   `reports` (the reports whose `measures` name it, by name, then key), `linked` (the Daten
   column: „verknüpft“ / „ohne Daten“), `findings { error, warning, info }` with `severity?` and
   `codes?` (diagnostics whose `target` is the measure), `declaredAt`. `linked` reads a measure's
@@ -116,7 +118,8 @@ and exports can reuse them.
     `owner?` (the schema's `system` as declared: a container shows „ERP · ERP-Datenbank“),
     `system?`, `role`, `loadsFrom`, `loadedInto` (the physical model's `TableLineage`), `side` (`source` for
     role `source`, else `dwh`: the filter „Quellsysteme | DWH“), `kind?` (`date`), `holds` (the
-    declared targets that resolve) and `holdsOrg`, `stores` (the physical model's `storage.objects` that list
+    declared targets that resolve, each once) and `holdsOrg` (each once: a repeated `holds site`
+    reads „Werk“), `stores` (the physical model's `storage.objects` that list
     the table), `columns` (its number), `columnNames` (for the search), `dbt?`, `caveats`, the
     findings of the table **and of its columns** (`findings`, `severity?`, `codes?`: the list's
     Befunde is the table page's „Befunde“ (rail)) and `declaredAt`.

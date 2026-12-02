@@ -140,7 +140,9 @@ export const API_ERROR_STATUS = {
    * ref of the name a new scenario or snapshot would take (`createScenario`, `createSnapshot`:
    * `details.ref`), or the archive name an archive picked (`refs/archive/scenario/<slug>` or
    * `<slug>.<n>`) was taken by another commit before its write (`archiveScenario`: `details.ref`;
-   * a retry takes the next generation). Nothing was created.
+   * a retry takes the next generation). Nothing was created. And a withdraw, decline or merge of a
+   * proposal whose archive ref holds another commit than its head (`ProposalArchiveConflictDetails`):
+   * nothing was written.
    */
   conflict: 409,
   /**

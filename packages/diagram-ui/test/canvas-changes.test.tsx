@@ -261,6 +261,31 @@ describe("edges of a comparison", () => {
       expect(edgePath(id).style.strokeDasharray, id).toBe("");
     }
   });
+
+  test("a removed handover (a fixed Medienbruch) is a connector ghost, never the risk look", () => {
+    const handover = edge({
+      id: "edge:handover:element:caq|element:lvs",
+      kind: "handover",
+      source: "element:caq",
+      target: "element:lvs",
+      label: { text: "Prüfprotokoll" },
+      change: "removed",
+      layout: {
+        points: [
+          { x: 120, y: 200 },
+          { x: 480, y: 200 },
+        ],
+      },
+    });
+    renderWithI18n(<ViewCanvas graph={{ ...GRAPH, edges: [...edges, handover] }} />, i18n);
+    const ghost = edgePath(handover.id);
+    expect(ghost.style.stroke).toBe("var(--c4v-connector)");
+    expect(ghost.style.strokeDasharray).toBe("6 6");
+    // Its arrowhead in the line's colour, not the warning one.
+    expect(ghost.getAttribute("marker-end")).toMatch(/-arrow-connector\)$/);
+    const label = document.querySelector(`[data-edge-label='${handover.id}'] span`);
+    expect(label?.className).toContain("text-text-3");
+  });
 });
 
 describe("legend and accessibility", () => {

@@ -72,6 +72,46 @@ describe("nameSimilarity", () => {
     expect(nameSimilarity("", "")).toBe(0);
     expect(nameSimilarity("---", "ERP")).toBe(0);
   });
+
+  test("gives the full Levenshtein comparison's answer, also where it stops early", () => {
+    // The comparison as first written: a full distance, then the thresholds.
+    const reference = (a: string, b: string): number => {
+      const x = normalizeName(a);
+      const y = normalizeName(b);
+      if (x === "" || y === "") return 0;
+      const [shorter, longer] = x.length <= y.length ? [x, y] : [y, x];
+      let previous = Array.from({ length: longer.length + 1 }, (_, j) => j);
+      for (let i = 1; i <= shorter.length; i++) {
+        const current = [i];
+        for (let j = 1; j <= longer.length; j++) {
+          const substitute = (previous[j - 1] ?? 0) + (shorter[i - 1] === longer[j - 1] ? 0 : 1);
+          current[j] = Math.min((previous[j] ?? 0) + 1, (current[j - 1] ?? 0) + 1, substitute);
+        }
+        previous = current;
+      }
+      const similarity = 1 - (previous[longer.length] ?? 0) / longer.length;
+      if (similarity >= SIMILARITY_THRESHOLD) return similarity;
+      const contained = shorter.length >= MIN_CONTAINED_LENGTH && longer.includes(shorter);
+      return contained && similarity >= MIN_CONTAINED_SIMILARITY ? similarity : 0;
+    };
+    // A fixed pseudo-random sequence over a small alphabet, so near misses are common.
+    let seed = 7;
+    const next = () => {
+      seed = (seed * 1103515245 + 12345) % 2147483648;
+      return seed;
+    };
+    const word = () =>
+      Array.from({ length: 1 + (next() % 24) }, () => "abcde"[next() % 5]).join("");
+    for (let round = 0; round < 3000; round++) {
+      const a = word();
+      // Half the pairs are an edit or two away from each other.
+      const b =
+        round % 2 === 0
+          ? word()
+          : `${a.slice(0, next() % (a.length + 1))}${"abcde"[next() % 5]}${a.slice(next() % (a.length + 1))}`;
+      expect(nameSimilarity(a, b), `${a} / ${b}`).toBe(reference(a, b));
+    }
+  });
 });
 
 describe("C4V-LOC-002: local element looks like a catalog element", () => {
@@ -177,5 +217,21 @@ describe("C4V-LOC-002: local element looks like a catalog element", () => {
       { element: "element:produktion.schichtplan", catalogElement: "element:schichtplan" },
       { element: "element:produktion.wartung", catalogElement: "element:a_tool" },
     ]);
+  });
+
+  test("many local and catalog elements stay fast", () => {
+    const names = Array.from({ length: 1500 }, (_, i) => `Fachanwendung Nummer ${i * 7919}`);
+    const many = model(
+      ...names.map((name, i) => system(`katalog_${i}`, { name })),
+      ...names
+        .slice(0, 300)
+        .map((name, i) => system(`vertrieb.lokal_${i}`, { name: `${name} Kopie`, local: true })),
+    );
+    const found = loc002.check(many);
+    expect(found).toHaveLength(300);
+    expect(found.find((d) => d.target === "element:vertrieb.lokal_105")?.params).toEqual({
+      element: "element:vertrieb.lokal_105",
+      catalogElement: "element:katalog_105",
+    });
   });
 });

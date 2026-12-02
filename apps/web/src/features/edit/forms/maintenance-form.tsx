@@ -45,10 +45,13 @@ export function MaintenanceForm(props: EditFormProps) {
   const [listed, setListed] = useState<readonly DataKey[]>(() =>
     maintainedKeys(groups, department),
   );
-  const [checked, setChecked] = useState<ReadonlySet<DataKey>>(() => new Set(listed));
+  // What the department maintained when the list was filled: the boxes compare with that, not
+  // with a newer model's, so an untouched box never changes anything back.
+  const [maintained] = useState<ReadonlySet<DataKey>>(() => new Set(listed));
+  const [checked, setChecked] = useState<ReadonlySet<DataKey>>(maintained);
   const operations = useMemo(
-    () => maintenanceOperations(groups, department, listed, checked),
-    [groups, department, listed, checked],
+    () => maintenanceOperations(groups, department, listed, checked, maintained),
+    [groups, department, listed, checked, maintained],
   );
   useEffect(() => onOperations(operations), [operations, onOperations]);
 

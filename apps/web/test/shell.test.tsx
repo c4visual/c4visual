@@ -33,9 +33,9 @@ describe("shell in German and English", () => {
         .getAllByRole("button")
         .map((button) => button.textContent),
     ).toEqual(["Management", "Key-User", "Expert"]);
-    expect(screen.getByRole("button", { name: "Sprache wechseln: English" }).textContent).toBe(
-      "DE/ EN",
-    );
+    expect(
+      screen.getByRole("button", { name: "DE / EN – Sprache wechseln: English" }).textContent,
+    ).toBe("DE/ EN");
     expect(screen.getByRole("button", { name: "Dunkles Design" })).toBeTruthy();
     expect(document.documentElement.lang).toBe("de");
   });
@@ -65,7 +65,7 @@ describe("shell in German and English", () => {
     ).toBeTruthy();
     const modes = screen.getByRole("group", { name: "View mode" });
     expect(within(modes).getByRole("button", { name: "Key user" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Switch language: Deutsch" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "EN / DE – Switch language: Deutsch" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Dark theme" })).toBeTruthy();
     expect(document.documentElement.lang).toBe("en");
   });
@@ -73,7 +73,7 @@ describe("shell in German and English", () => {
   test("the DE/EN button switches the language and remembers it", async () => {
     const { user } = await renderApp({ locale: "de" });
 
-    await user.click(screen.getByRole("button", { name: "Sprache wechseln: English" }));
+    await user.click(screen.getByRole("button", { name: "DE / EN – Sprache wechseln: English" }));
 
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Company landscape");
     expect(document.documentElement.lang).toBe("en");
@@ -165,7 +165,7 @@ describe("avatar", () => {
   test("shows the initials of the signed-in user", async () => {
     await renderApp({ session: session({ user: { id: "u1", displayName: "Dirk Mertens" } }) });
 
-    const avatar = await screen.findByRole("button", { name: "Angemeldet als Dirk Mertens" });
+    const avatar = await screen.findByRole("button", { name: "DM – Angemeldet als Dirk Mertens" });
     expect(avatar.textContent).toBe("DM");
   });
 });

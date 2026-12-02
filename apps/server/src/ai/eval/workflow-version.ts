@@ -1,5 +1,6 @@
 // Kept apart from interview-workflow.ts so the CLI and the quality-gate evaluator stay free of its DB imports.
 /**
+ * /6: declaration replay uses incremental chunks and preserves the planner IDs of repeated step names.
  * /5: `checks.ownership` also accepts a catalog file whose change comes from the key-user
  * field exception (ADR-0041) for the department alone, read on the planned base, as it
  * accepts the `maintainedBy` exception (ADR-0026).
@@ -11,4 +12,4 @@
  * expectation requires, and findings parity discloses `aliasedForeignReferences`. /1
  * reports carry `d4: "pending"`.
  */
-export const INTERVIEW_WORKFLOW_VERSION = "interview-workflow/5" as const;
+export const INTERVIEW_WORKFLOW_VERSION = "interview-workflow/6" as const;

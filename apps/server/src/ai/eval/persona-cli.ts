@@ -30,6 +30,25 @@ export const PERSONA_HELP = `pnpm eval-interview --ack-api-cost --key-env EXPLIC
 ${PERSONA_COST_NOTICE}
 
 Default fixture/personas: examples/muster-fertigung (fictional, seven departments). Each selected persona runs exactly three times. --focus (repeatable: ${INTERVIEW_FOCUS_AREAS.join(", ")}) sets that focus on every invitation; without it the general interview runs. No endpoint override or automatic key search. Reports retain scores and ledger evidence, never credentials, cookies, transcripts, native thinking or signatures. Exit codes: 0 = every requested measurement finished and every automated ${INTERVIEW_D4_VERSION} gate passed (the Freitext padding review stays manual; this is no acceptance of the interview); 1 = measurements finished but a quality gate failed or is not_run; a --department subset is always blocked and exits 1 (all seven personas are required); 2 = preflight error or incomplete execution.`;
+/** A `--max-turns` below a selected persona's answer count: the batch needs `required` turns. */
+export class PersonaTurnCapError extends Error {
+  readonly required: number;
+  constructor(cap: number, required: number, persona: string) {
+    super(
+      `--max-turns ${cap} is below the ${required} answers of persona ${persona}: the selected personas need --max-turns ${required} or more`,
+    );
+    this.required = required;
+  }
+}
+/**
+ * The CLI's line for a failed evaluation: a too low turn cap names the required count, anything
+ * else only the generic hint (no secret or upstream error).
+ */
+export function personaFailureMessage(error: unknown): string {
+  return error instanceof PersonaTurnCapError
+    ? `Interview evaluation did not start. ${error.message}.`
+    : "Interview evaluation did not complete. Use --help; check explicit acknowledgement/bounds, fixture/output access and the named key variable. No secret or upstream error is printed.";
+}
 export interface PersonaCliDependencies {
   /** In-process test seam still constructs the real runtime with concrete SDK/local HTTP. */
   readonly runtime?: (settings: PersonaOptions, key: string) => Promise<PersonaRuntime>;
@@ -37,6 +56,21 @@ export interface PersonaCliDependencies {
   readonly personas?: readonly DepartmentPersona[];
   readonly versions?: Readonly<Record<string, string>>;
   readonly print?: (text: string) => void;
+}
+const FIXTURE = "examples/muster-fertigung";
+/**
+ * Whether the checkout at `root` is no clean versioned source for an evaluation of `fixture`: a
+ * tracked file differs from HEAD, or the fixture folder holds an untracked or ignored file (the
+ * fixture reader reads the working tree, tracked or not).
+ */
+export async function sourceDirty(root: string, fixture: string): Promise<boolean> {
+  const run = promisify(execFile);
+  const status = async (...args: string[]) =>
+    (await run("git", ["status", "--porcelain", ...args], { cwd: root })).stdout.trim();
+  return (
+    (await status("--untracked-files=no")) !== "" ||
+    (await status("--untracked-files=all", "--ignored", "--", fixture)) !== ""
+  );
 }
 async function sourceVersions(): Promise<Readonly<Record<string, string>>> {
   const { engineVersion } = await import("../../model/engine-version.ts");
@@ -56,11 +90,7 @@ async function sourceVersions(): Promise<Readonly<Record<string, string>>> {
   try {
     const run = promisify(execFile);
     source = (await run("git", ["rev-parse", "HEAD"], { cwd: REPOSITORY_ROOT })).stdout.trim();
-    dirty = (
-      await run("git", ["status", "--porcelain", "--untracked-files=no"], { cwd: REPOSITORY_ROOT })
-    ).stdout.trim()
-      ? "true"
-      : "false";
+    dirty = (await sourceDirty(REPOSITORY_ROOT, FIXTURE)) ? "true" : "false";
   } catch {}
   return {
     sourceCommit: source,
@@ -101,9 +131,21 @@ export async function executePersonaCli(
   const personas = options.departments.length
     ? all.filter((p) => options.departments.includes(p.department.slice(4)))
     : all;
-  const fixture =
-    deps.fixture ?? (await readPersonaFixture(join(REPOSITORY_ROOT, "examples/muster-fertigung")));
+  const fixture = deps.fixture ?? (await readPersonaFixture(join(REPOSITORY_ROOT, FIXTURE)));
   for (const persona of personas) controlledPersonaBase(fixture, persona);
+  // Each persona gives its fixed answers, one participant turn each: a lower turn cap stops every
+  // run of that persona before submission, after its turns were paid, so it is refused here.
+  const longest = personas.reduce<DepartmentPersona | undefined>(
+    (most, persona) =>
+      most === undefined || persona.answers.length > most.answers.length ? persona : most,
+    undefined,
+  );
+  if (longest !== undefined && longest.answers.length > options.settings.maxTurns)
+    throw new PersonaTurnCapError(
+      options.settings.maxTurns,
+      longest.answers.length,
+      longest.department.slice(4),
+    );
   const baselinePath = options.baseline;
   const baseline = baselinePath
     ? await (async () => {
@@ -188,10 +230,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     .then((result) => {
       process.exitCode = result.exitCode;
     })
-    .catch(() => {
-      console.error(
-        "Interview evaluation did not complete. Use --help; check explicit acknowledgement/bounds, fixture/output access and the named key variable. No secret or upstream error is printed.",
-      );
+    .catch((error: unknown) => {
+      console.error(personaFailureMessage(error));
       process.exitCode = 2;
     });
 }

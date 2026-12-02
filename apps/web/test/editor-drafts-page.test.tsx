@@ -292,7 +292,7 @@ function pageHide() {
 
 /** "Abmelden" in the account menu. */
 async function signOutFromMenu(app: Awaited<ReturnType<typeof openEditor>>) {
-  const trigger = screen.getByRole("button", { name: /^Angemeldet als/ });
+  const trigger = screen.getByRole("button", { name: /^\S+ – Angemeldet als / });
   trigger.focus();
   await app.user.keyboard("{Enter}");
   const menu = await shown(() => screen.queryByRole("menu"));
@@ -611,6 +611,11 @@ describe("a stale draft", () => {
     const discard = await shown(() => screen.queryByRole("button", { name: "Verwerfen" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.queryByRole("button", { name: "Speichern" })).toBeNull();
+    // The panel names the draft and its commit; main itself exists.
+    const panel = screen.getByRole("region", { name: "Editor" });
+    expect(panel.textContent).toBe(
+      "Entwurf lässt sich nicht öffnen. Ein Entwurf dieses Browsers beruht auf dem Stand 7c8d9e0 von main, der sich nicht laden lässt. „Verwerfen“ entfernt den Entwurf; dann öffnet main wie gewohnt.",
+    );
 
     await clickWhenReady(user, discard);
     await holds(() => editorProps().files.get(SYSTEMS) === FILES.get(SYSTEMS));
@@ -948,7 +953,7 @@ describe("another tab on the same ref", () => {
 describe("i18n", () => {
   test("English texts", async () => {
     const { user } = await openEditor({ stored: [draft()] });
-    await user.click(screen.getByRole("button", { name: "Sprache wechseln: English" }));
+    await user.click(screen.getByRole("button", { name: "DE / EN – Sprache wechseln: English" }));
     const note = await noteShown("Draft restored.");
     expect(note.firstElementChild?.textContent).toBe(
       "Draft restored. Unsaved changes to 1 file, kept in this browser (saved 20 min ago).",

@@ -10,7 +10,7 @@
 // has drawn its view (`shown`), which ELK lays out on the main thread in jsdom.
 import { compile } from "@c4visual/engine";
 import type { ElementKey, RenamedKeys } from "@c4visual/model";
-import { act, screen, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { useEffect, useRef } from "react";
 import { describe, expect, test, vi } from "vitest";
 import { LSPErrorCodes, ResponseError } from "vscode-languageserver-protocol";
@@ -21,7 +21,7 @@ import {
 import type { LanguageClient } from "../src/features/editor/language-client/lsp-client";
 import type { CodeEditorProps } from "../src/features/editor/monaco/code-editor";
 import { editorSettled, warmUpEditor } from "./editor-warm-up";
-import { renderApp, session } from "./helpers";
+import { json, renderApp, session } from "./helpers";
 import { holds, queriesSettled, shown } from "./settle";
 import { workingCopySettled } from "./working-copy-probe";
 
@@ -241,6 +241,53 @@ describe("the live preview", () => {
     // A key the model does not have yet (typed): still the last view.
     cursorIn(SYSTEMS, "element:er" as ElementKey, "system");
     expect(within(preview()).getByText("element:erp")).toBeTruthy();
+  });
+
+  test("after a ref switch the preview never keeps the other ref's declaration", async () => {
+    // The scenario has no `erp`: its system is `sap`.
+    const scenario = "scenario/soll";
+    const files = new Map([
+      ...FILES,
+      ["catalog/actors.c4v", 'actor kunde "Kunde" {\n  uses sap\n}\n'],
+      [SYSTEMS, 'system sap "SAP" {\n  owner vertrieb\n}\n'],
+    ]);
+    const result = await compile(files);
+    const commit = `9b3d0e2${"0".repeat(33)}`;
+    const route = `/api/v1/refs/${encodeURIComponent(scenario)}/`;
+    surface.props = undefined;
+    const app = await renderApp({
+      url: `/r/main/editor?file=${encodeURIComponent(SYSTEMS)}`,
+      session: session({ role: "expert" }),
+      workspace: WORKSPACE,
+      routes: ({ method, url }) => {
+        if (method !== "GET" || !url.startsWith(route)) return undefined;
+        const rest = url.slice(route.length).split("?")[0];
+        if (rest === "workspace") {
+          return json(200, {
+            commit,
+            files: [...files].map(([path, content]) => ({ path, content })),
+          });
+        }
+        if (rest === "diagnostics") return json(200, { commit, diagnostics: result.diagnostics });
+        if (rest === "model") {
+          const { model, stepSequences, bpmnCoverage } = result;
+          return json(200, { commit, model, stepSequences, bpmnCoverage });
+        }
+        return undefined;
+      },
+    });
+    await editorSettled();
+    await inPanel("Keine neuen und keine behobenen Befunde.");
+    cursorIn(SYSTEMS, "element:erp", "system");
+    expect(meta()).toBe("Systemkontext ERP · folgt dem Cursor");
+
+    // A clean working copy: the switch asks nothing.
+    act(() => void app.router.navigate({ to: "/r/$ref/editor", params: { ref: scenario } }));
+    await waitFor(() => expect(editorProps().files.get(SYSTEMS)).toBe(files.get(SYSTEMS)));
+    await workingCopySettled();
+    await queriesSettled(app.queryClient);
+    expect(within(preview()).queryByText("element:erp")).toBeNull();
+    expect(within(preview()).getByText(/Setzen Sie den Cursor in eine Deklaration/)).toBeTruthy();
   });
   test("an answer that is no declaration shows no breadcrumb instead of crashing", async () => {
     await openEditor();

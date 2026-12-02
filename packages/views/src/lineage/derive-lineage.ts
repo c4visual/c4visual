@@ -7,6 +7,7 @@ import {
   dateDimensionColumn,
   type ElementKey,
   type FieldKey,
+  type JoinPath,
   joinPaths,
   type LandscapeKey,
   type Measure,
@@ -117,7 +118,8 @@ interface ReadColumn {
  *   labelled with the columns the table gives the drawn KPIs.
  * - **Quelltabellen:** the source tables the drawn DWH tables load from, a `loadedInto` line each,
  *   labelled with the interfaces and their rhythm; a load no interface carries is the warning
- *   line „ohne Schnittstelle“ (its finding C4V-SRC-005 stays on the DWH table).
+ *   line „ohne Schnittstelle“ (its finding C4V-SRC-005 stays on the DWH table). A KPI whose value
+ *   has only source storage gets a direct `basisFor` line from its source table.
  * - **Berichte:** for a report itself; for a KPI the reports that show it. A `shownIn` line from
  *   each drawn KPI (and the collapsed card) to its reports.
  *
@@ -161,7 +163,7 @@ class Lineage {
   private readonly order = new Map<LineageStage, string[]>(
     LINEAGE_STAGES.map((stage) => [stage, []]),
   );
-  /** Per DWH table, per KPI it feeds: the columns read, in reading order. */
+  /** Per table, per KPI it feeds: the columns read, in reading order. */
   private readonly feeds = new Map<SchemaKey, Map<MeasureKey, ReadColumn[]>>();
   /** The loads drawn: `loadedInto` lines whose load no interface carries (whole or part). */
   private readonly uncovered = new Set<string>();
@@ -396,7 +398,7 @@ class Lineage {
   /** The tables a traced KPI reads, in reading order: its value, its time, its breakdowns. */
   private readTables(key: MeasureKey): void {
     for (const read of this.valueColumns(key, new Set(), 0))
-      this.feed(read.table, key, read.column);
+      this.feed(read.table, key, read.column, read.stage);
     const measure = this.model.elements[key];
     const semantic = this.measures.get(key);
     if (
@@ -405,12 +407,13 @@ class Lineage {
       measure.formula !== undefined
     )
       return;
-    const factTables = new Set<SchemaKey>(
-      this.originOf(key)?.dwhTables.map((entry) => entry.table) ?? [],
-    );
+    const origin = this.originOf(key);
+    if (origin === undefined || (origin.field !== undefined && origin.dwhColumns.length === 0))
+      return;
+    const factTables = new Set(origin.dwhTables.map((entry) => entry.table));
     if (factTables.size === 0) return;
     if (measure.time !== undefined) {
-      for (const join of this.joins(semantic.fact, measure.time, factTables)) {
+      for (const { table: join } of this.joins(semantic.fact, measure.time, factTables)) {
         const table = this.model.elements[join];
         if (table?.kind !== "table") continue;
         const column = dateDimensionColumn(this.model, table);
@@ -430,27 +433,39 @@ class Lineage {
         .sort((a, b) => b.path.length - a.path.length)[0];
       if (role === undefined) continue;
       const end = breakdown.path.at(-1);
-      for (const join of this.joins(semantic.fact, role.path, factTables)) {
+      for (const { table: join, paths } of this.joins(semantic.fact, role.path, factTables)) {
         const table = this.model.elements[join];
         if (table?.kind !== "table" || end === undefined) continue;
-        const column =
-          breakdown.path.length > role.path.length
-            ? this.storingColumn(end, join)
-            : (orgCodeColumn(this.model, table)?.key ?? this.storingColumn(end, join));
-        if (column !== undefined) this.feed(join, key, this.readColumn(column, end));
+        if (breakdown.path.length > role.path.length) {
+          const column = this.storingColumn(end, join);
+          if (column !== undefined) this.feed(join, key, this.readColumn(column, end));
+          continue;
+        }
+        // A breakdown by the dimension itself (its path ends at the role's field): the dimension
+        // table's columns of this role's joins, from every fact table that reaches it (a
+        // master-data dimension's columns map the object's own fields, never the fact's
+        // reference field; a table that also holds an org unit keeps its code column for an
+        // org role). Else an org dimension's code column or the column storing the field.
+        const joined = unique(paths.flatMap((path) => joinColumns(path, join)));
+        const fallback =
+          (isOrgDimension(breakdown.dimension)
+            ? orgCodeColumn(this.model, table)?.key
+            : undefined) ?? this.storingColumn(end, join);
+        const columns = joined.length > 0 ? joined : fallback === undefined ? [] : [fallback];
+        for (const entry of columns) this.feed(join, key, this.readColumn(entry, end));
       }
     }
   }
 
   /**
-   * The DWH columns a KPI's number is summed from: its `from` field's, a formula's operands'
-   * (followed down, bounded), each with its table.
+   * Where the KPI's value comes from. Follow formula operands to their leaves and prefer DWH
+   * storage when it exists for that value. A record count reads a whole table.
    */
   private valueColumns(
     key: MeasureKey,
     seen: Set<MeasureKey>,
     depth: number,
-  ): { table: SchemaKey; column: ReadColumn }[] {
+  ): { table: SchemaKey; column: ReadColumn; stage: "source" | "dwh" }[] {
     if (seen.has(key) || depth > MAX_FORMULA_DEPTH) return [];
     seen.add(key);
     const semantic = this.measures.get(key);
@@ -459,13 +474,19 @@ class Lineage {
       return semantic.operands.flatMap((operand) => this.valueColumns(operand, seen, depth + 1));
     const origin = this.originOf(key);
     if (origin === undefined) return [];
-    if (origin.dwhColumns.length > 0)
-      return origin.dwhColumns.map((entry) => ({
+    if (origin.field !== undefined) {
+      const stage = origin.dwhColumns.length > 0 ? "dwh" : "source";
+      const columns = stage === "dwh" ? origin.dwhColumns : origin.sourceColumns;
+      return columns.map((entry) => ({
+        stage,
         table: entry.table,
         column: this.readColumn(entry.column, origin.field),
       }));
-    // A record count reads its data's DWH tables, no column.
-    return origin.dwhTables.map((entry) => ({
+    }
+    const stage = origin.dwhTables.length > 0 ? "dwh" : "source";
+    const tables = stage === "dwh" ? origin.dwhTables : origin.sourceTables;
+    return tables.map((entry) => ({
+      stage,
       table: entry.table,
       column: { column: entry.table, physical: "", business: "" },
     }));
@@ -475,20 +496,28 @@ class Lineage {
     return this.semantic.physical.measures.find((entry) => entry.measure === key);
   }
 
-  /** The DWH tables a derivable join of the DWH layer reaches from one of `factTables`. */
-  private joins(fact: DataKey, role: DataPath, factTables: ReadonlySet<SchemaKey>): SchemaKey[] {
-    const tables = joinPaths(this.model, { fact, role })
-      .joins.filter(
-        (join) =>
-          join.layer === "dwh" &&
-          join.derivable &&
-          join.table !== undefined &&
-          factTables.has(join.factTable) &&
-          join.role.length === role.length &&
-          join.role.every((field, index) => field === role[index]),
+  /**
+   * The DWH tables a derivable join of the DWH layer reaches from one of `factTables`, each with
+   * every such join path to it (one per fact table), in the join paths' order.
+   */
+  private joins(
+    fact: DataKey,
+    role: DataPath,
+    factTables: ReadonlySet<SchemaKey>,
+  ): { table: SchemaKey; paths: JoinPath[] }[] {
+    const found = new Map<SchemaKey, JoinPath[]>();
+    for (const join of joinPaths(this.model, { fact, role }).joins) {
+      if (
+        join.layer === "dwh" &&
+        join.derivable &&
+        join.table !== undefined &&
+        factTables.has(join.factTable) &&
+        join.role.length === role.length &&
+        join.role.every((field, index) => field === role[index])
       )
-      .flatMap((join) => (join.table === undefined ? [] : [join.table]));
-    return unique(tables);
+        found.set(join.table, [...(found.get(join.table) ?? []), join]);
+    }
+    return [...found].map(([table, paths]) => ({ table, paths }));
   }
 
   /** The non-`references` column of `table` that stores `field` (the physical model's storage). */
@@ -506,8 +535,13 @@ class Lineage {
     };
   }
 
-  private feed(table: SchemaKey, measure: MeasureKey, column: ReadColumn): void {
-    if (!this.addTable(table, "dwh")) return;
+  private feed(
+    table: SchemaKey,
+    measure: MeasureKey,
+    column: ReadColumn,
+    stage: "source" | "dwh" = "dwh",
+  ): void {
+    if (!this.addTable(table, stage)) return;
     const byMeasure = this.feeds.get(table) ?? new Map<MeasureKey, ReadColumn[]>();
     const columns = byMeasure.get(measure) ?? [];
     if (!columns.some((entry) => entry.column === column.column)) columns.push(column);
@@ -661,6 +695,18 @@ class Lineage {
 
 function withMeta(details: ViewNodeDetails, meta: ViewLabel | undefined): ViewNodeDetails {
   return meta === undefined ? details : { ...details, meta };
+}
+
+/** The columns of `table` the last step of a join path joins on (its pairs' right side). */
+function joinColumns(path: JoinPath, table: SchemaKey): SchemaKey[] {
+  const last = path.steps.at(-1);
+  if (last === undefined || last.to !== table) return [];
+  return unique(last.pairs.map((pair) => pair.to));
+}
+
+/** `true` for an org dimension (`site`, `legalEntity`), never a Stammdaten object's key. */
+function isOrgDimension(dimension: string | undefined): boolean {
+  return dimension === "site" || dimension === "legalEntity";
 }
 
 function unique<T>(values: readonly T[]): T[] {

@@ -344,8 +344,8 @@ src/
                          DraftChannel, DraftSignal, NO_DRAFT_SIGNAL, DRAFT_CHANNEL,
                          channelDraftSignal; drafts-context.tsx (DraftsProvider,
                          useDrafts, SignOutGuard, useSignOutGuard, useSignOutGuardSlot)
-  lib/download.ts        downloadText (a text the page built, saved as a file: Blob, object URL,
-                         a click on a download link), fileNamePart (a ref in a file name)
+  lib/download.ts        fileNamePart (a ref in a file name); a file the page builds is saved
+                         with features/export's downloadBlob, the one download path
   lib/platform.ts        isApplePlatform/browserIsApple (userAgentData.platform, else
                          navigator.platform; the search field's ⌘ K hint): re-exported
                          from @c4visual/diagram-ui/platform, whose diagrams name the zoom key

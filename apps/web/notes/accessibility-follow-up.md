@@ -14,6 +14,13 @@ Record actual tested build/tasks/OS/browser/AT before changing that status; do n
 authored language from a UI default or technical identifier (the workspace's declared
 `defaultLocale` is no guess).
 
+Label in name (WCAG 2.5.3): a control whose `aria-label` replaces its visible text starts that
+name with the text: the language toggle "DE / EN – Sprache wechseln: English"
+(`shell.language.switchTo` with `current` and `next`), the avatar "DM – Angemeldet als …"
+(`shell.account.avatar`; the menu's label keeps `signedInAs`), and the close buttons of the
+palette and the file search "Esc – Befehlspalette schließen" (`shell.palette.close`,
+`editor.quickOpen.close` with the `closeHint` as `key`).
+
 Segmented controls retain aria-pressed and an inset Highlight outline in forced colors; the
 standard theme geometry stays unchanged. Admin running-text links are underlined, and all audit
 ref/commit links have 24px minimum targets. DOM/CSS checks are not manual screen-reader evidence.

@@ -86,6 +86,14 @@ function problem(
   return { key, params, fields: [], ...extra };
 }
 
+/**
+ * A batch with more operations than one request takes (`checkOperations`' `tooMany`): "Höchstens
+ * 50 Änderungen auf einmal …", as a note, since no field is wrong.
+ */
+export function tooManyProblem(max: number): EditProblem {
+  return problem("edit.errors.tooMany", { max });
+}
+
 /** The department of a workspace path (`departments/vertrieb/…` → `org:vertrieb`). */
 function departmentOf(path: string): OrgKey | undefined {
   const id = /^departments\/([^/]+)\//.exec(path)?.[1];
@@ -344,6 +352,21 @@ export function editProblem(error: unknown, context: EditProblemContext): EditPr
     default:
       return problem("edit.errors.failed", {}, { retry: true });
   }
+}
+
+/**
+ * A refusal of the plan the server made at submit (it plans again on the target's head, which may
+ * have moved since the preview): the new errors (`compile_errors`), a planner's refusal
+ * (`invalid_edit`) or nothing left to change. The preview is planned again, so it shows what the
+ * server refused rather than the older plan beside a note that contradicts it, and the submit
+ * button follows that plan: a new plan without the refusal can be sent again.
+ */
+export function replansPreview(problem: EditProblem): boolean {
+  return (
+    problem.key === "edit.errors.compileErrors" ||
+    problem.invalid !== undefined ||
+    problem.key === "edit.errors.noChanges"
+  );
 }
 
 /**

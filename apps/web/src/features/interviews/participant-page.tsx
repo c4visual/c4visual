@@ -45,6 +45,17 @@ import {
 import { ParticipantSubmissionRecovery } from "./submission-recovery";
 import { useInterviewAnswer } from "./use-answer";
 
+/** The server no longer accepts this tab's writer token (or the person's access). */
+function writerRefused(error: unknown): boolean {
+  if (isForbidden(error)) return true;
+  if (!(error instanceof ApiRequestError) || error.code !== "conflict") return false;
+  const reason =
+    error.details !== null && typeof error.details === "object"
+      ? Reflect.get(error.details, "reason")
+      : undefined;
+  return reason === "writer_lost" || reason === "not_active";
+}
+
 /** Lifecycle refusals never imply duplicate creation or rollback of an earlier accepted step. */
 function participantActionProblem(error: unknown) {
   if (error instanceof ApiRequestError) {
@@ -339,11 +350,13 @@ export function InterviewParticipantPage({ id }: { readonly id: string }) {
   // Either independently authoritative endpoint may already know the lifecycle ended. An older
   // delayed session response must never restore content after newer terminal metadata.
   const restricted = restrictedStatus(metadataStatus) || restrictedStatus(sessionStatus);
+  // Otherwise the session's status, polled twice as often, decides, as it decides what the page
+  // draws: a session that has begun while the metadata still says invited is live, not ended.
   const status = restrictedStatus(metadataStatus)
     ? metadataStatus
     : restrictedStatus(sessionStatus)
       ? sessionStatus
-      : (metadataStatus ?? sessionStatus);
+      : (sessionStatus ?? metadataStatus);
   const session = denied || restricted || state.isError ? null : state.data?.session;
   const writable =
     writer !== null && session?.generation === writer.generation && !lost && !state.isError;
@@ -398,7 +411,10 @@ export function InterviewParticipantPage({ id }: { readonly id: string }) {
     },
     onError: (error) => {
       if (isForbidden(error)) setDenied(true);
-      setWriter(null);
+      // Only a refusal of the token itself ends this tab's ownership. A network error, or a resume
+      // refused while a reply or replan runs after the acquire renewed the lease, keeps the token,
+      // so the next "Fortsetzen" presents it and renews the lease without a takeover.
+      if (writerRefused(error)) setWriter(null);
       setLost(true);
     },
     onSettled: refresh,
@@ -424,6 +440,7 @@ export function InterviewParticipantPage({ id }: { readonly id: string }) {
     turnRunning: session?.turnRunning ?? false,
     discard: forbidden || restricted || !identity,
     blocked: (session?.budget?.blocked ?? null) !== null,
+    sessionReadAt: state.dataUpdatedAt,
     onForbidden: () => setDenied(true),
     // The session and metadata only: the draft is read again once the turn has ended (a read
     // during the turn's tools meets a moving revision and is answered with 409).
@@ -742,6 +759,7 @@ export function InterviewParticipantPage({ id }: { readonly id: string }) {
               writable={writable && !action.isPending}
               unsent={answer.unverifiedText}
               answerPending={answer.pending}
+              corrections={state.data.aiAvailable && status === "active"}
               onForbidden={() => setDenied(true)}
               onReviewMode={setReviewMode}
             >

@@ -159,7 +159,7 @@ async function renamesBetween(
   const atMergeBase = mergeBase === head ? after : await modelAt(repository, mergeBase);
   const forward = renamedKeysOf(towardHead, atMergeBase, after);
   const backward = renamedKeysOf(towardBase, atMergeBase, before);
-  return composeRenames(backward, forward, before, after);
+  return composeRenames(backward, forward, before, after, atMergeBase);
 }
 
 /** The compiled model of the folder at `commit`; empty when the commit lacks the folder. */

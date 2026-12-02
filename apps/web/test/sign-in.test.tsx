@@ -44,7 +44,7 @@ async function signInLocally(app: Rendered, username = "admin", password = "secr
 }
 
 async function openAccountMenu(app: Rendered) {
-  const trigger = await screen.findByRole("button", { name: /^Angemeldet als/ });
+  const trigger = await screen.findByRole("button", { name: /^\S+ – Angemeldet als / });
   trigger.focus();
   await app.user.keyboard("{Enter}");
   return screen.findByRole("menu");
@@ -103,7 +103,9 @@ describe("without a session", () => {
 
     expect(await screen.findByRole("heading", { level: 1, name: "Prozess-Journey" })).toBeTruthy();
     expect(currentPath(app.router)).toBe("/r/main/process/o2c");
-    expect(screen.getByRole("button", { name: "Angemeldet als Admin" }).textContent).toBe("AD");
+    expect(screen.getByRole("button", { name: "AD – Angemeldet als Admin" }).textContent).toBe(
+      "AD",
+    );
     const login = app.fetchMock.mock.calls.find(([url]) => url === "/api/v1/auth/login");
     expect(login?.[1]?.method).toBe("POST");
     expect(login?.[1]?.body).toBe('{"username":"admin","password":"secret"}');
@@ -698,14 +700,16 @@ describe("DE/EN and light/dark before sign-in", () => {
   /** The page's DE/EN and theme buttons: the same toggles as the top bar, in its order. */
   async function switchesLanguageAndTheme(app: Rendered, german: string, english: string) {
     const html = document.documentElement;
-    const toggles = screen.getAllByRole("button", { name: /^Sprache wechseln|^Dunkles Design$/ });
+    const toggles = screen.getAllByRole("button", { name: /– Sprache wechseln|^Dunkles Design$/ });
     expect(toggles.map((button) => button.getAttribute("aria-label"))).toEqual([
-      "Sprache wechseln: English",
+      "DE / EN – Sprache wechseln: English",
       "Dunkles Design",
     ]);
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(german);
 
-    await app.user.click(screen.getByRole("button", { name: "Sprache wechseln: English" }));
+    await app.user.click(
+      screen.getByRole("button", { name: "DE / EN – Sprache wechseln: English" }),
+    );
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(english);
     expect(html.lang).toBe("en");
     expect(localStorage.getItem("c4v.locale")).toBe("en");

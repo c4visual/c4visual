@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
-import { and, asc, eq, inArray, lte, ne, or, type SQL, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, lte, ne, or, type SQL, sql } from "drizzle-orm";
 import type { Database } from "../db/client.ts";
-import { apiTokens, sessions, users } from "../db/schema.ts";
+import { apiTokens, oauthCodes, sessions, users } from "../db/schema.ts";
 import { type AuthContext, authContextOf, effectiveRoles, loadAuthContext } from "./grants.ts";
 import { LOCAL_ACCOUNT_PROVIDER } from "./local-accounts.ts";
 import { LOCAL_PROVIDER } from "./local-admin.ts";
@@ -112,7 +112,11 @@ export async function deleteSession(
 /**
  * Ends every login session of one user in one statement (an admin offboarding a leaver):
  * how many were open, or `null` if there is no such user. Each cookie answers 401 from its next
- * request; the user's API tokens stay. It also pauses the account's notification mails
+ * request; the user's API tokens stay. Then it deletes the user's MCP authorization codes that
+ * no connection is linked to yet (`deleteUnlinkedOAuthCodes`): a code issued by one of those
+ * sessions would still give a new connection.
+ * Sessions go first: an approval checks its session again after storing its code, so a code is
+ * either deleted here or discarded by the approval. It also pauses the account's notification mails
  * (`users.mail_paused`, ADR-0036) until its next sign-in: a role from an IdP group mapping lives
  * on in the stored groups, and a mail needs neither a session nor a token.
  */
@@ -127,7 +131,19 @@ export async function endUserSessions(db: Database, userId: string): Promise<num
     .delete(sessions)
     .where(eq(sessions.userId, userId))
     .returning({ userId: sessions.userId });
+  await deleteUnlinkedOAuthCodes(db, userId);
   return ended.length;
+}
+
+/**
+ * Deletes a user's MCP authorization codes (ADR-0034) that no connection is linked to: the
+ * pending ones, which would still give a new connection, and ones whose redemption has not linked
+ * its connection yet, so that redemption finds its code gone and ends the connection it made. A
+ * code linked to its connection stays: presented again, it ends that connection (RFC 6749
+ * §4.1.2), so it must outlive the sessions that issued it.
+ */
+export async function deleteUnlinkedOAuthCodes(db: Database, userId: string): Promise<void> {
+  await db.delete(oauthCodes).where(and(eq(oauthCodes.userId, userId), isNull(oauthCodes.tokenId)));
 }
 
 export async function deleteExpiredSessions(db: Database, now = new Date()): Promise<void> {

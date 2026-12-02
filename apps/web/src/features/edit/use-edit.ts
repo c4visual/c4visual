@@ -26,7 +26,7 @@ import { useEffect, useMemo, useState } from "react";
 import { callApi, refQueryKey, refsQuery } from "../../lib/api";
 import { proposalNumberAt } from "../editor/save";
 import { PROPOSALS_QUERY_KEY } from "../proposals/queries";
-import { type EditProblem, type EditProblemContext, editProblem } from "./errors";
+import { type EditProblem, type EditProblemContext, editProblem, replansPreview } from "./errors";
 import { checkOperations, type EditFieldIssue } from "./operations";
 import {
   appendOperationsRequest,
@@ -91,8 +91,15 @@ export function editPreviewQuery(
 export type EditPreviewState =
   /** No operations yet (an untouched form), or a ref forms do not edit. */
   | { readonly status: "idle" }
-  /** The schema refuses fields; nothing is sent until they are fixed. */
-  | { readonly status: "invalid"; readonly fields: readonly EditFieldIssue[] }
+  /**
+   * The schema refuses fields, or the batch holds more operations than one request takes
+   * (`tooMany`: the most it takes); nothing is sent until that is fixed.
+   */
+  | {
+      readonly status: "invalid";
+      readonly fields: readonly EditFieldIssue[];
+      readonly tooMany?: number;
+    }
   /** "Vorschau wird berechnet …": the input changed or the plan is on its way. */
   | { readonly status: "pending" }
   /** The plan of `operations` (the checked ones to submit) with the input's `extraChanges`. */
@@ -164,7 +171,11 @@ export function useEditPreview(input: EditPreviewInput): {
   const state = ((): EditPreviewState => {
     if (!enabled || !ref.success || input.operations.length === 0) return { status: "idle" };
     if (current !== settled) return { status: "pending" };
-    if (!checked.ok) return { status: "invalid", fields: checked.issues };
+    if (!checked.ok) {
+      return checked.tooMany === undefined
+        ? { status: "invalid", fields: checked.issues }
+        : { status: "invalid", fields: checked.issues, tooMany: checked.tooMany };
+    }
     if (query.isFetching) return { status: "pending" };
     if (query.isError) {
       return {
@@ -207,6 +218,7 @@ export type EditSubmitRequest =
   /** "Vorschlag senden", "Als Vorschlag speichern": `createProposal` from operations. */
   | {
       readonly kind: "propose";
+      readonly requestId?: string;
       readonly operations: readonly EditOperation[];
       readonly preview: EditPreview;
       /** The typed title; blank: `suggested`. */
@@ -256,10 +268,12 @@ async function send(
  * (lists, detail, review: an author's commit ends a Rückfrage); the ref's previews are marked
  * stale (not re-planned while the form shows "Gespeichert"). On `ref_changed` with a new preview,
  * that preview replaces the old one under the same operations; on a moved head without one
- * (`proposal_changed`, a reset target) the preview is planned again.
+ * (`proposal_changed`, a reset target) the preview is planned again, and so it is after a refusal
+ * of the plan the server made at submit on the target's head (`replansPreview`).
  */
 export function useEditSubmit(input: { readonly ref: string; readonly context: EditContext }): {
   readonly submit: (request: EditSubmitRequest) => void;
+  readonly retryProposal: () => void;
   readonly submitting: boolean;
   readonly submitted: EditSubmitted | undefined;
   readonly problem: EditProblem | undefined;
@@ -282,7 +296,9 @@ export function useEditSubmit(input: { readonly ref: string; readonly context: E
       const found = editProblem(error, { ...context, ref, operations: request.operations });
       const key = editPreviewKey(ref, request.operations, request.extraChanges);
       if (found.preview !== undefined) queryClient.setQueryData(key, found.preview);
-      else if (found.stale === true) await queryClient.invalidateQueries({ queryKey: key });
+      else if (found.stale === true || replansPreview(found)) {
+        await queryClient.invalidateQueries({ queryKey: key });
+      }
     },
   });
   const problem = useMemo(
@@ -297,7 +313,14 @@ export function useEditSubmit(input: { readonly ref: string; readonly context: E
     [mutation.error, mutation.variables, context, ref],
   );
   return {
-    submit: mutation.mutate,
+    submit: (request) =>
+      mutation.mutate(
+        request.kind === "propose" ? { ...request, requestId: crypto.randomUUID() } : request,
+      ),
+    retryProposal: () => {
+      if (!mutation.isPending && mutation.variables?.kind === "propose")
+        mutation.mutate(mutation.variables);
+    },
     submitting: mutation.isPending,
     submitted: mutation.data,
     problem,

@@ -125,7 +125,7 @@ export function SystemDependentsPanel(props: {
   );
   const marked = after !== undefined;
   const { stays, gone } = splitByMark(rows);
-  const cell = { model, currentRef, technical, t, tables, undelivered, refs: sources.refs };
+  const cell = { model, system, currentRef, technical, t, tables, undelivered, refs: sources.refs };
   return (
     <section
       id={DEPENDENTS_ID}
@@ -230,6 +230,8 @@ function compareLine(
 
 interface CellProps {
   readonly model: CompanyModel;
+  /** The page's system: a step links its journey with it (the step itself may be on a module). */
+  readonly system: LandscapeKey;
   readonly currentRef: string;
   readonly technical: boolean;
   readonly t: Translate;
@@ -415,7 +417,7 @@ function ElementCell(props: CellProps & { readonly row: DependentRow }) {
           <Link
             to="/r/$ref/process/$id"
             params={{ ref: currentRef, id: dslPath(process) }}
-            search={{ system: row.dependent.system }}
+            search={{ system: props.system }}
             lang={content}
             className={CELL_LINK}
           >

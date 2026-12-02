@@ -198,7 +198,11 @@ async function expertModeInEnglish(page: Page) {
   });
 
   await test.step("English keeps the mode and the ids", async () => {
-    const english = t("shell.language.switchTo", { language: t("shell.language.names.en") });
+    const english = t("shell.language.switchTo", {
+      current: t("shell.language.short.de"),
+      next: t("shell.language.short.en"),
+      language: t("shell.language.names.en"),
+    });
     await page.getByRole("button", { name: english, exact: true }).click();
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
     const nav = page.getByRole("navigation", { name: tEn("shell.nav.label") });

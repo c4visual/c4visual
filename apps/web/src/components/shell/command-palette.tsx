@@ -98,7 +98,7 @@ export function CommandPalette({ currentRef }: { readonly currentRef: string }) 
       onOpenChange={setOpen}
       title={t("shell.palette.title")}
       description={t("shell.palette.description")}
-      closeLabel={t("shell.palette.close")}
+      closeLabel={t("shell.palette.close", { key: t("shell.palette.closeHint") })}
       closeHint={t("shell.palette.closeHint")}
       commandProps={{ filter: paletteFilter }}
     >

@@ -121,7 +121,7 @@ departments) appear as the company wrote them; they are never translated.
 
 An upload is a folder or a zip of workspace files, from the app („Upload“, „Hochladen“).
 
-- `C4V_UPLOAD_MAX_MB` (1 to 1024, default 20): the total uncompressed size of the upload's
+- `C4V_UPLOAD_MAX_MB` (1 to 200, default 20): the total uncompressed size of the upload's
   `.c4v`, `.bpmn` and `c4visual.json` files, in MB.
 - `C4V_UPLOAD_MAX_FILES` (1 to 100000, default 2000): the number of files or zip entries.
 - **The reverse proxy** must allow request bodies of twice `C4V_UPLOAD_MAX_MB` plus 1 MB (41 MB
@@ -224,7 +224,7 @@ Three ways to fill it:
 
 ## Colours
 
-„Color by“ („Einfärben nach“) on the landscape colours the systems by a property, and on the
+„Colour by“ („Einfärben nach“) on the landscape colours the systems by a property, and on the
 capability map, the data model and the lineage diagram the tiles and cards. Which colour a
 value gets comes from a colour profile, an app setting in the database and not in the workspace:
 a change needs no proposal, and every scenario and snapshot shows the same colours
@@ -238,7 +238,7 @@ a change needs no proposal, and every scenario and snapshot shows the same colou
   Migrate amber, Retire red. Every other value keeps the neutral look (or the light-to-strong
   tint of a property with a `propertyScale`). „Colours“ shows them under „View“ on „Standard“.
 - Administration → „Colours“ („Farben“) → „New profile“, or „Duplicate“ on a profile, saves a
-  named profile. „Edit“ lists the choices of „Color by“ („Hosting“, „Lifecycle“, „Criticality“,
+  named profile. „Edit“ lists the choices of „Colour by“ („Hosting“, „Lifecycle“, „Criticality“,
   „Strategy“ and every property with a `propertyScale`) with their values. Pick one of the ten
   palette colours per value, or „Standard“ to show it as „Standard“ does (its fixed colour, named
   beside it, or the neutral look), then „Save“. „not set“ always stays a neutral grey. The
@@ -249,7 +249,7 @@ a change needs no proposal, and every scenario and snapshot shows the same colou
 - „Reset“ beside a property puts its values back to Standard; „Reset all to Standard“ does it for
   the whole profile.
 - „Make company default“ picks the profile everyone sees. Each person can pick another one in
-  „Colour profile“ beside „Color by“: a preference of their account, like the view mode, never a
+  „Colour profile“ beside „Colour by“: a preference of their account, like the view mode, never a
   permission. Picking the entry marked as the company default there stores no choice: that person
   follows the company default, also when it changes later. When a profile is deleted, whoever
   picked it sees the company default again. When you yourself see another profile than the

@@ -32,7 +32,14 @@ import { SystemTables } from "../catalog/system-tables";
 import { OpenInEditorButton, SourceLink } from "../editor/source-link";
 import { portfolioLabel, portfolioText } from "../portfolio/portfolio";
 import { useToday } from "../portfolio/today";
-import { enumLabel, nameOf, qualifiedName, type Translate, usePlainT } from "../views/text";
+import {
+  enumLabel,
+  findElement,
+  nameOf,
+  qualifiedName,
+  type Translate,
+  usePlainT,
+} from "../views/text";
 import { Chip, Label } from "../views/ui/panel";
 import { ElementViewLinks } from "./element-links";
 import { ELEMENT_CARD, ElementRail, ElementRow, FindingList } from "./element-rail";
@@ -80,15 +87,15 @@ function FactRow(props: {
       <dd className="m-0 min-w-0 hyphens-auto [overflow-wrap:anywhere]">
         {fact.name === "tags" ? (
           <span className="flex flex-wrap gap-1">
-            {fact.values.map((value) => (
-              <Chip key={valueKey(value)} tone="accent" className="px-1.5 py-px">
+            {fact.values.map((value, index) => (
+              <Chip key={valueKey(value, index)} tone="accent" className="px-1.5 py-px">
                 {value.kind === "text" ? value.text : ""}
               </Chip>
             ))}
           </span>
         ) : (
           fact.values.map((value, index) => (
-            <span key={valueKey(value)}>
+            <span key={valueKey(value, index)}>
               {index > 0 && ", "}
               <Value {...props} value={value} short={OWN_PARTS.has(fact.name)} />
             </span>
@@ -99,10 +106,14 @@ function FactRow(props: {
   );
 }
 
-function valueKey(value: FactValue): string {
-  if (value.kind === "element") return value.key;
-  if (value.kind === "enum") return `${value.set}.${value.value}`;
-  return value.text;
+/**
+ * A value's React key: its position and the value, since a list statement adds up duplicates
+ * included (two equal tags, a data `holds` names twice).
+ */
+function valueKey(value: FactValue, index: number): string {
+  if (value.kind === "element") return `${index}:${value.key}`;
+  if (value.kind === "enum") return `${index}:${value.set}.${value.value}`;
+  return `${index}:${value.text}`;
 }
 
 /**
@@ -131,6 +142,11 @@ function Value(props: {
     );
   }
   if (value.kind === "enum") return enumLabel(props.t, value.set, value.value);
+  const name =
+    props.short === true ? nameOf(props.model, value.key) : qualifiedName(props.model, value.key);
+  // An unresolved reference (C4V-REF-001/002) stays a key the model lacks: text, not a link to
+  // a page that does not exist.
+  if (findElement(props.model, value.key) === undefined) return <span lang={content}>{name}</span>;
   return (
     <Link
       to="/r/$ref/e/$key"
@@ -138,9 +154,7 @@ function Value(props: {
       lang={content}
       className="no-underline hover:underline"
     >
-      {props.short === true
-        ? nameOf(props.model, value.key)
-        : qualifiedName(props.model, value.key)}
+      {name}
     </Link>
   );
 }

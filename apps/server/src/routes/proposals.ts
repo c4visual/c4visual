@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { ROUTES as API, type FileChangesLimits } from "@c4visual/api-contract";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { principalOf, requireTokenScope, transportOf } from "../auth/access.ts";
@@ -36,7 +37,9 @@ function actingOf(request: FastifyRequest): Acting {
  * (`app.proposals`), which authorizes (`authorizeChange`), gates and writes git. The routes'
  * roles and token scopes come from the contract (decline and merge need `commit`); list, detail,
  * activity, review and comments are `grantAware`, and the service shows a grant-only principal
- * only its own grant's proposals. Authors are the caller (`authorOf`), origins the client's
+ * only its own grant's proposals. Grants are transport-bound and these routes are `rest`: the
+ * production grant source (ADR-0017 invitations) binds every grant to `interview`, so an invitee
+ * reads and comments on its proposal through routes/interview-proposals.ts, not here. Authors are the caller (`authorOf`), origins the client's
  * (`CLIENT_ORIGINS`, checked by the contract). A create from edit operations
  * (`source: "operations"`) goes through `proposeOperations` (write/edits.ts), a commit from edit
  * operations through `appendOperations`, with the origin the server sets (`editOrigin`: `form`, or
@@ -140,6 +143,14 @@ export function registerProposalRoutes(
     async ({ body }, request) => {
       const acting = actingOf(request);
       if (body.source === "operations") {
+        const { requestId, ...content } = body;
+        const proposalRequest =
+          requestId === undefined
+            ? undefined
+            : {
+                id: requestId,
+                hash: createHash("sha256").update(JSON.stringify(content)).digest("hex"),
+              };
         const origin = editOrigin(body.operations);
         const created = await proposeOperations(deps, {
           ...acting,
@@ -147,6 +158,7 @@ export function registerProposalRoutes(
           target: body.target,
           base: body.base,
           title: body.title,
+          request: proposalRequest,
           note: body.note,
           operations: body.operations,
           extraChanges: body.extraChanges,
@@ -172,7 +184,7 @@ export function registerProposalRoutes(
         movedPaths: body.movedPaths,
       });
     },
-    { bodyLimit },
+    { bodyLimit, fileLimits: deps.limits },
   );
 
   addContractRoute(
@@ -212,7 +224,7 @@ export function registerProposalRoutes(
         movedPaths: body.movedPaths,
       });
     },
-    { bodyLimit },
+    { bodyLimit, fileLimits: deps.limits },
   );
 
   // The service logs every write (numbers and commit ids only).
@@ -282,7 +294,8 @@ export function registerProposalRoutes(
     return proposals.conflicts(heads);
   });
 
-  // Comments: every role and a grant-only principal on its own grant's proposals (grantAware);
+  // Comments: every role and a grant-only principal on its own grant's proposals (grantAware, a
+  // grant bound to `rest`; an interview invitee comments through routes/interview-proposals.ts);
   // the service checks the rest. Comment text is never logged.
   addContractRoute(app, API.createComment, async ({ params, body }, request) =>
     proposals.addComment({

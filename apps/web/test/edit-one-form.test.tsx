@@ -13,6 +13,7 @@ import { describe, expect, test } from "vitest";
 import { createI18n } from "../src/i18n";
 import { compiledExample, EXAMPLE_COMMIT, EXAMPLE_FILES } from "./example";
 import { type ApiRequest, json, renderApp, session } from "./helpers";
+import { proposal } from "./proposal-fixtures";
 import { BASE_COMMIT } from "./review-fixtures";
 
 const PREVIEW_URL = "/api/v1/refs/main/edits/preview";
@@ -247,6 +248,47 @@ describe("only one form is open on Mein Bereich", () => {
     await user.click(within(await discardDialog()).getByRole("button", { name: "Verwerfen" }));
     await waitFor(() => expect(railForm()).toBe(panel()));
     expect(screen.queryByRole("region", { name: "Wer nutzt was" })).toBeNull();
+  });
+
+  test("while a submit runs nothing else opens; the outcome shows once it is there", async () => {
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const { user } = await renderApp({
+      url: "/r/main/my-area",
+      session: session({ role: "keyuser", departments: ["org:vertrieb"] }),
+      workspace: { result: await compiledExample(), files: EXAMPLE_FILES, commit: EXAMPLE_COMMIT },
+      routes: async (request: ApiRequest) => {
+        if (request.method !== "POST") return undefined;
+        if (request.url === PREVIEW_URL) return json(200, anyPreview());
+        if (request.url !== "/api/v1/proposals") return undefined;
+        await held;
+        return json(201, proposal(41, { title: "Messeleads", origin: "form" }));
+      },
+    });
+    const usage = await screen.findByRole("region", { name: "Rollen und Systeme" });
+    await user.click(screen.getByRole("button", { name: "Änderung vorschlagen" }));
+    await user.type(toolName(panel()), "Messeleads.xlsx");
+    const title = await within(panel()).findByRole("textbox", { name: "Titel des Vorschlags" });
+    await user.clear(title);
+    await user.type(title, "Messeleads");
+    const send = within(panel()).getByRole("button", { name: "Vorschlag senden" });
+    await waitFor(() => expect((send as HTMLButtonElement).disabled).toBe(false));
+    await user.click(send);
+    await within(panel()).findByRole("button", { name: "Wird gesendet …" });
+
+    // The segments and the page's other entries open nothing while it is sent.
+    for (const radio of within(panel()).getAllByRole("radio")) {
+      expect((radio as HTMLInputElement).disabled).toBe(true);
+    }
+    await user.click(within(usage).getByRole("button", { name: "Bearbeiten" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("region", { name: "Wer nutzt was" })).toBeNull();
+
+    release();
+    expect(await within(panel()).findByRole("status")).toBeTruthy();
+    expect(within(panel()).getByText("Vorschlag gesendet")).toBeTruthy();
   });
 
   test("English, and no hard-coded strings", async () => {

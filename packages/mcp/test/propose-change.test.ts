@@ -370,7 +370,7 @@ describe("refused changes create nothing", () => {
     expect(outcome.json.error).toMatchObject({
       code: "compile_errors",
       message:
-        "The change introduces 1 error; nothing was proposed. Fix them (see diagnostics) and check the files with validate_dsl.",
+        "The change introduces 1 error; nothing was proposed. Fix it (see diagnostics) and check the files with validate_dsl.",
       diagnostics: [{ code: "C4V-REF-001", severity: "error", file: EINKAUF, line: 8 }],
     });
     // The host was asked exactly once; nothing else happened.

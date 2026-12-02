@@ -23,9 +23,9 @@
  */
 import type { UserRole } from "@c4visual/api-contract";
 import { EDIT_LIMITS } from "@c4visual/api-contract";
-import type { CompanyModel, EditOperation, OrgKey } from "@c4visual/model";
+import type { CompanyModel, OrgKey } from "@c4visual/model";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { PlusIcon } from "lucide-react";
 import { useEffect, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -37,10 +37,10 @@ import { APP_VERSION } from "../../lib/version";
 import { useAudience } from "../../preferences/audience-provider";
 import { otherRefSearch } from "../scenarios/ref-search";
 import { commitFilesQuery, compiledQuery } from "../views/compiled";
-import { Chip } from "../views/ui/panel";
-import { ErrorNote, ProblemNote } from "./edit-panel";
+import type { EditFormDefinition } from "./edit-form";
+import { blocker, ErrorNote, fieldId, ProblemNote, place, SentOutcome } from "./edit-panel";
 import { type EditProblem, editProblem, editProblemText } from "./errors";
-import { FieldError, fieldClass, LABEL } from "./fields";
+import { choiceClass, FieldError, fieldClass, LABEL } from "./fields";
 import { type EditTextOptions, NO_NAMES } from "./labels";
 import {
   type NewProcessMode,
@@ -50,15 +50,8 @@ import {
   newProcessProposal,
   suggestedProcessId,
 } from "./new-process";
-import type { EditFieldIssue } from "./operations";
 import { editPreviewText } from "./preview-text";
-import {
-  type EditSubmitKind,
-  type EditSubmitModes,
-  SUBMIT_LABELS,
-  submitBlocker,
-  submittedText,
-} from "./submit";
+import { type EditSubmitKind, type EditSubmitModes, SUBMIT_LABELS } from "./submit";
 import {
   type EditPreviewState,
   type EditSubmitRequest,
@@ -78,62 +71,45 @@ export interface NewProcessDialogProps {
 }
 
 export function NewProcessDialog(props: NewProcessDialogProps) {
+  // While a submit runs the dialog stays open: the write happens either way, and its outcome
+  // (the sent state, or the process editor) must show.
+  const [busy, setBusy] = useState(false);
   return (
-    <Dialog open={props.open} onOpenChange={(open) => !open && props.onClose()}>
-      <DialogContent className="flex max-h-[calc(100dvh-108px)] flex-col">
+    <Dialog open={props.open} onOpenChange={(open) => !open && !busy && props.onClose()}>
+      <DialogContent
+        className="flex max-h-[calc(100dvh-108px)] flex-col"
+        onEscapeKeyDown={(event) => {
+          if (busy) event.preventDefault();
+        }}
+        onPointerDownOutside={(event) => {
+          if (busy) event.preventDefault();
+        }}
+      >
         {/* A new body per opening, so the fields start empty each time. */}
-        {props.open && <NewProcessBody {...props} />}
+        {props.open && <NewProcessBody {...props} onBusy={setBusy} />}
       </DialogContent>
     </Dialog>
   );
 }
 
-/** The fields an operation's refusal can mark, by operation (`addProcess`, `setDescription`). */
+/** The fields a refusal marks, by operation: `addProcess` and the `setDescription` of the new process. */
 type MarkedField = "name" | "id" | "description" | "steps";
 
-function markedField(
-  issue: EditFieldIssue,
-  operations: readonly EditOperation[],
-  technical: boolean,
-): MarkedField | undefined {
-  const operation = operations[issue.index];
-  if (operation?.op === "addProcess") {
-    if (issue.field === "name" || issue.field === "steps") return issue.field;
-    if (issue.field === "id" && technical) return "id";
-  }
-  if (operation?.op === "setDescription" && issue.field === "description") return "description";
-  return undefined;
+/** The dialog's fields as a form's (`place` of the panel); the ID only in Expert mode. */
+function dialogFields(technical: boolean): Pick<EditFormDefinition, "fields"> {
+  return {
+    fields: (operation) =>
+      operation.op === "addProcess"
+        ? ["name", "steps", ...(technical ? ["id"] : [])]
+        : operation.op === "setDescription"
+          ? ["description"]
+          : [],
+  };
 }
 
-/** Where a refusal shows: under its fields, or as a note. */
-interface Placement {
-  readonly fields: Partial<Record<MarkedField, string>>;
-  readonly note?: EditProblem;
-  readonly invalidNote?: boolean;
-}
-
-function place(
-  state: EditPreviewState,
-  problem: EditProblem | undefined,
-  operations: readonly EditOperation[],
-  technical: boolean,
-  text: (problem: EditProblem) => string,
-  badRequest: string,
-): Placement {
-  const issues = problem?.fields ?? (state.status === "invalid" ? state.fields : []);
-  const fields: Partial<Record<MarkedField, string>> = {};
-  let hidden = issues.length === 0;
-  for (const issue of issues) {
-    const field = markedField(issue, operations, technical);
-    if (field === undefined) hidden = true;
-    else fields[field] = problem === undefined ? badRequest : text(problem);
-  }
-  if (problem !== undefined) return hidden ? { fields, note: problem } : { fields };
-  if (state.status === "invalid") return { fields, invalidNote: hidden };
-  return { fields: {} };
-}
-
-function NewProcessBody(props: NewProcessDialogProps) {
+function NewProcessBody(
+  props: NewProcessDialogProps & { readonly onBusy: (busy: boolean) => void },
+) {
   const { t } = useTranslation();
   const { locale } = useLocale();
   const { audience } = useAudience();
@@ -229,8 +205,9 @@ function NewProcessBody(props: NewProcessDialogProps) {
     state.preview.baseCommit === baseCommit;
 
   // An id the planner finds taken (a reserved word, a process the model cannot see) takes its
-  // suggestion, unless the Expert typed it.
-  const refused = state.status === "failed" ? state.problem.invalid : undefined;
+  // suggestion, unless the Expert typed it: at preview, or when the plan at submit refuses it.
+  const refused =
+    submit.problem?.invalid ?? (state.status === "failed" ? state.problem.invalid : undefined);
   useEffect(() => {
     const suggestion = refused?.index === 0 ? suggestedProcessId(refused) : undefined;
     if (suggestion === undefined || typedId !== undefined) return;
@@ -271,15 +248,27 @@ function NewProcessBody(props: NewProcessDialogProps) {
   }, [submitted, sent, navigate, currentRef, queryClient]);
 
   const problem = submitProblem ?? (state.status === "failed" ? state.problem : filesProblem);
-  const placement = place(
-    state,
-    problem,
-    operations,
-    technical,
-    (found) => editProblemText(found, options, names),
-    t("edit.errors.badRequest"),
-  );
+  const placed = place(state, problem, operations, dialogFields(technical), options, names, t);
+  const fieldError = (field: MarkedField) => {
+    const op = field === "description" ? "setDescription" : "addProcess";
+    const index = operations.findIndex((operation) => operation.op === op);
+    return index < 0 ? undefined : placed.fields.get(fieldId(index, field));
+  };
+  const placement = {
+    ...placed,
+    fields: {
+      name: fieldError("name"),
+      id: fieldError("id"),
+      description: fieldError("description"),
+      steps: fieldError("steps"),
+    },
+  };
   const busy = submit.submitting;
+  const { onBusy } = props;
+  useEffect(() => {
+    onBusy(busy);
+    return () => onBusy(false);
+  }, [busy, onBusy]);
 
   const send = (kind: EditSubmitKind) => {
     if (state.status !== "ready") return;
@@ -304,7 +293,8 @@ function NewProcessBody(props: NewProcessDialogProps) {
     submit.submit(request);
   };
   const retry = () => {
-    if (submitProblem !== undefined && sent !== undefined) send(sent.kind);
+    if (submitProblem !== undefined && sent?.kind === "propose") submit.retryProposal();
+    else if (submitProblem !== undefined && sent !== undefined) send(sent.kind);
     else if (problem !== undefined && problem === filesProblem) void baseFiles.refetch();
     else preview.retry();
   };
@@ -328,7 +318,19 @@ function NewProcessBody(props: NewProcessDialogProps) {
       : [diagram.path, ...plannedFiles.filter((path) => path !== diagram.path)];
 
   if (submitted !== undefined && sent?.mode !== "draw") {
-    return <Sent submitted={submitted} currentRef={currentRef} onClose={props.onClose} />;
+    return (
+      <>
+        <div className="border-border border-b px-[18px] py-3.5">
+          <DialogTitle>{t("edit.newProcess.title")}</DialogTitle>
+        </div>
+        <SentOutcome
+          submitted={submitted}
+          currentRef={currentRef}
+          action={{ label: t("edit.newProcess.close"), onClick: props.onClose }}
+          dialog
+        />
+      </>
+    );
   }
 
   const fieldIds = {
@@ -404,16 +406,7 @@ function NewProcessBody(props: NewProcessDialogProps) {
               const checked = entry === mode;
               // A native radio (arrow keys move between them) drawn as the design's button.
               return (
-                <label
-                  key={entry}
-                  className={cn(
-                    "inline-flex min-h-10 cursor-pointer items-center rounded-lg px-3 text-[13px]",
-                    "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent-line has-[:focus-visible]:outline-offset-2",
-                    checked
-                      ? "border-[1.5px] border-accent bg-accent-tint font-semibold text-accent"
-                      : "border border-border-control bg-surface text-text hover:bg-surface-subtle",
-                  )}
-                >
+                <label key={entry} className={choiceClass(checked)}>
                   <input
                     type="radio"
                     name={`${id}-mode`}
@@ -601,8 +594,10 @@ function Footer(props: {
 }) {
   const { t } = useTranslation();
   const { modes, state, mode } = props;
+  // The name first ("Erst einen Namen eingeben"), then the panel's reasons.
   const reason =
-    blocker(state, props.problem, props.nameMissing) ??
+    (props.nameMissing ? ("edit.newProcess.nameMissing" as const) : undefined) ??
+    blocker(state, props.problem, false) ??
     (props.waiting ? ("edit.submit.waitForPreview" as const) : undefined);
   const busy = props.submitting !== undefined;
   const disabled = state.status !== "ready" || reason !== undefined || props.waiting || busy;
@@ -646,72 +641,5 @@ function Footer(props: {
         </span>
       )}
     </div>
-  );
-}
-
-function blocker(state: EditPreviewState, problem: EditProblem | undefined, nameMissing: boolean) {
-  if (nameMissing) return "edit.newProcess.nameMissing" as const;
-  switch (state.status) {
-    case "idle":
-      return undefined;
-    case "pending":
-      return "edit.submit.waitForPreview" as const;
-    case "invalid":
-    case "failed":
-      return "edit.submit.fixError" as const;
-    case "ready": {
-      const found = submitBlocker(state.preview);
-      if (found !== undefined) return found;
-      if (problem !== undefined && problem.stale !== true && problem.retry !== true) {
-        return "edit.submit.fixError" as const;
-      }
-      return undefined;
-    }
-  }
-}
-
-/** "Schritte auflisten" sent: the panel's "Vorschlag gesendet" (or "Gespeichert") in the dialog. */
-function Sent(props: {
-  readonly submitted: NonNullable<ReturnType<typeof useEditSubmit>["submitted"]>;
-  readonly currentRef: string;
-  readonly onClose: () => void;
-}) {
-  const { t } = useTranslation();
-  const { submitted } = props;
-  const shown = submittedText(submitted, t);
-  const description =
-    submitted.kind === "proposal"
-      ? t("edit.sent.proposalDescription", {
-          number: submitted.proposal.number,
-          title: submitted.proposal.title,
-          ref: props.currentRef,
-        })
-      : shown.description;
-  return (
-    <>
-      <div className="border-border border-b px-[18px] py-3.5">
-        <DialogTitle>{t("edit.newProcess.title")}</DialogTitle>
-      </div>
-      <div role="status" className="flex flex-col items-start gap-2 px-[18px] py-4">
-        <Chip tone="ok" className="whitespace-nowrap py-0.5">
-          {shown.chip}
-        </Chip>
-        <DialogDescription className="m-0 text-text-2 leading-5">{description}</DialogDescription>
-      </div>
-      <div className="flex flex-wrap justify-end gap-2 border-border border-t px-[18px] py-3">
-        <Button onClick={props.onClose}>{t("edit.newProcess.close")}</Button>
-        {submitted.kind === "proposal" && (
-          <Button variant="primary" asChild>
-            <Link
-              to="/r/$ref/review/proposals/$number"
-              params={{ ref: props.currentRef, number: String(submitted.proposal.number) }}
-              className="no-underline hover:text-on-accent"
-            >
-              {t("edit.panel.openProposal")}
-            </Link>
-          </Button>
-        )}
-      </div>
-    </>
   );
 }

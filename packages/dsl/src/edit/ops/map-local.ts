@@ -7,11 +7,17 @@ import { type AstNode, AstUtils, isReference } from "langium";
 import * as ast from "../../generated/ast.js";
 import type { LinkedWorkspace } from "../../link.js";
 import { elementKeyOf, type KeyedDeclaration, scopingDepartment } from "../../names.js";
+import { hopObject, type RecordObject } from "../../scope-levels.js";
 import { findDeclaration } from "../declarations.js";
 import { editFailure, isEditFailure, type PlanResult } from "../failure.js";
 import { movedDeclaration } from "../move.js";
 import { insertStatement, removeNode, replaceValue } from "../primitives.js";
-import { namedDeclaration, namingReferenceText, referenceText } from "../reference-text.js";
+import {
+  namedDeclaration,
+  namingReferenceText,
+  type ReferenceSite,
+  referenceText,
+} from "../reference-text.js";
 import type { SnippetLine } from "../snippet.js";
 import { sourceTextOf } from "../source-text.js";
 import { createWorkspaceEdit, type FileEdits, type TextEdit } from "../text-edit.js";
@@ -42,10 +48,13 @@ import { rewriteReferences } from "./rewrite-references.js";
  *   target's group of the same id, else into a target without groups (its implicit group, or
  *   transaction data), after the holder's last field. A field without such a place (the target has
  *   groups, none of the field's group id) goes with the local, as its other parts do. A reference
- *   to a carried field keeps its text (a field is named by its id within its record, so a line's
- *   `unit waehrung` reaches the target's field once its `partOf` names the target); inside a moved
- *   field, `references` to the local becomes the target, other references are written from the
- *   target, and one to another department-scoped element is `depends_on_local`.
+ *   to a carried field keeps the field's id where a field is named within its record (a line's
+ *   `unit waehrung`, a `->` hop: it reaches the target's field once the `partOf` names the
+ *   target), and gets the target field's reference text where a field is written with its
+ *   object's path (`from liste.lieferant` → `from bestellung.lieferant`, a path's start, a
+ *   column's `maps`; `carriedFieldText`); inside a moved field, `references` to the local becomes
+ *   the target, other references are written from the target, and one to another
+ *   department-scoped element is `depends_on_local`.
  * - `renamedKeys` is `{ local → target }` and every carried field's key
  *   (`field:<department>.<local>.<id>` → `field:<target>.<id>`), so the gate compares findings
  *   across the map.
@@ -56,7 +65,9 @@ import { rewriteReferences } from "./rewrite-references.js";
  * `file` holds the second copy, which would take over the key), `wrong_kind` (`element`: the target is not a top-level catalog declaration of the local's kind),
  * `part_references` (`element`, `part`, `file`: a reference outside the local points to one of
  * its parts, which would be dropped, or names one in another namespace than its position
- * accepts), `shadowed_reference` (`element`: at some reference no text resolves to the target, as
+ * accepts, or names a field that only moves into the target by its object's path, which no text
+ * can be checked for before the move), `shadowed_reference` (`element`: a hop or a `unit` would
+ * name another field after the map, `switchedField`; or at some reference no text resolves to the target, as
  * a department-local id of the same path hides it; or no text names it where a wrong-kind
  * reference stands, as a declaration its position accepts has the target's path). What the rewrite
  * means for the model (C4V-REF-002 at a position that rejects the target, C4V-IF-003 for an
@@ -86,16 +97,17 @@ export function planMapLocal(
   if (part !== undefined) {
     return editFailure("part_references", { element: operation.local, ...part });
   }
+  const switched = switchedField(linked, local, target, deleted, fields);
+  if (switched !== undefined) return editFailure("shadowed_reference", { element: switched });
   const moved = movedFields(linked, operation, local, fields);
   if (isEditFailure(moved)) return moved;
   const rewritten = rewriteReferences(linked, {
     targets: new Map<AstNode, ElementKey>([[local, operation.target], ...fields.keys]),
     skip: local,
     onceInLists: true,
-    // A field is named by its id within its record: its references keep their text.
     textAt: (site, key) =>
       key.startsWith("field:")
-        ? key.slice(key.lastIndexOf(".") + 1)
+        ? carriedFieldText(linked, operation, site, key as FieldKey, fields, deleted)
         : namingReferenceText(linked, site, key, { without: deleted }),
   });
   if (isEditFailure(rewritten)) return rewritten;
@@ -112,6 +124,121 @@ export function planMapLocal(
     ]),
     renamedKeys,
   });
+}
+
+/**
+ * The text of a reference to a carried field at `site`, which names the target's field `key`: its
+ * id where a field is named within its record (`unit <field>`, a `->` hop: `DataField`), else the
+ * reference text of the target's field there (a measure's `from`, a path's start, a column's
+ * `maps`: `<object>.<field>`, the object's path changes). A field that moves into the target is
+ * not declared there yet, so no text for it can be checked: `part_references` (`element`, `part`
+ * = its key now, `file` of the reference).
+ */
+function carriedFieldText(
+  linked: Pick<LinkedWorkspace, "files">,
+  operation: MapLocal,
+  site: Required<ReferenceSite>,
+  key: FieldKey,
+  fields: CarriedFields,
+  deleted: ReadonlySet<AstNode>,
+): string | EditFailure {
+  if (site.type === "DataField") return key.slice(key.lastIndexOf(".") + 1);
+  for (const moved of fields.moves.values()) {
+    const field = moved.find((candidate) => fields.keys.get(candidate) === key);
+    const part = field === undefined ? undefined : elementKeyOf(field);
+    if (part === undefined) continue;
+    const file = linked.files.find((candidate) => candidate.ast === rootOf(site.node))?.file;
+    return editFailure("part_references", { element: operation.local, part, file: file ?? "" });
+  }
+  return namingReferenceText(linked, site, key, { without: deleted });
+}
+
+/**
+ * The key of the first field (file, then source order) that a reference by a field's id (a
+ * `unit <field>`, a `->` hop) would no longer name after the map, or `undefined`. Such an id is
+ * looked up in a record's chain of headers (`recordFields`): the map puts the target in the
+ * local's place in every chain (a line's `partOf`, a hop after a segment that references the
+ * local) with the target's own headers behind it, and gives the target the fields that move into
+ * it. An id that then reaches another field (a namesake in the target's header: an order date
+ * turning into the archive date, without any finding) refuses the map; the key is the field the
+ * reference should keep naming. References inside the local count only in the fields that move.
+ */
+function switchedField(
+  linked: Pick<LinkedWorkspace, "files">,
+  local: KeyedDeclaration,
+  target: KeyedDeclaration,
+  deleted: ReadonlySet<AstNode>,
+  fields: CarriedFields,
+): ElementKey | undefined {
+  if (!isRecord(local) || !isRecord(target)) return undefined;
+  const moving = [...fields.moves.values()].flat();
+  const keyAfter = (field: ast.DataField) => fields.keys.get(field) ?? elementKeyOf(field);
+  for (const { ast: root } of linked.files) {
+    for (const node of AstUtils.streamAst(root)) {
+      if (deleted.has(node) && !moving.some((field) => isInside(node, field))) continue;
+      const site = ast.isPathHop(node) || ast.isFieldUnitStatement(node) ? node : undefined;
+      if (site === undefined) continue;
+      const lookup = ast.isPathHop(site) ? hopObject(site) : enclosingRecord(site);
+      const field = site.target?.ref;
+      if (lookup === undefined || !ast.isDataField(field)) continue;
+      const before = headerChain(lookup, undefined, undefined);
+      if (!before.includes(local) && !before.includes(target)) continue;
+      const expected = keyAfter(field);
+      const after = headerChain(lookup === local ? target : lookup, local, target)
+        .flatMap((record) =>
+          record === target ? [...ownFields(target), ...moving] : ownFields(record),
+        )
+        .find((candidate) => candidate.name === field.name);
+      if (expected !== undefined && (after === undefined || keyAfter(after) !== expected)) {
+        return expected;
+      }
+    }
+  }
+  return undefined;
+}
+
+/** `true` for master data and transaction data: the records whose fields a map carries. */
+function isRecord(node: AstNode): node is RecordObject {
+  return ast.isMasterData(node) || ast.isTransactionData(node);
+}
+
+/**
+ * A record and its headers (`partOf`), in `recordFields`' order; with `local` and `target`, as
+ * after the map: a header that is the local is the target, whose own headers follow.
+ */
+function headerChain(
+  record: RecordObject,
+  local: AstNode | undefined,
+  target: RecordObject | undefined,
+): RecordObject[] {
+  const chain: RecordObject[] = [];
+  for (
+    let current: RecordObject | undefined = record;
+    current !== undefined && !chain.includes(current);
+    current = ast.isTransactionData(current) ? headerAfter(current, local, target) : undefined
+  ) {
+    chain.push(current);
+  }
+  return chain;
+}
+
+function headerAfter(
+  record: ast.TransactionData,
+  local: AstNode | undefined,
+  target: RecordObject | undefined,
+): RecordObject | undefined {
+  const header = record.statements.find(ast.isHeaderStatement)?.target?.ref;
+  if (header !== undefined && header === local) return target;
+  return ast.isTransactionData(header) ? header : undefined;
+}
+
+/** The record whose fields a `unit <field>` statement names one of: its field's object. */
+function enclosingRecord(node: AstNode): RecordObject | undefined {
+  let current: AstNode | undefined = node;
+  while (current !== undefined && !ast.isDataField(current)) current = current.$container;
+  const owner = current?.$container;
+  if (ast.isAttributeGroup(owner)) return owner.$container;
+  return owner !== undefined && isRecord(owner) ? owner : undefined;
 }
 
 /** The local's fields the map carries, by their new keys, and the ones that move into the target. */

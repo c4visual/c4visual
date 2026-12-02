@@ -55,7 +55,20 @@ tool's answer against the route's, both modes; the contract in
   fake zero/unavailable success. Heap crashes propagate through the existing safe 500 handler
   (not a new retryable-refusal policy). Malformed/missing XML is explicit `comparison: unavailable`.
   `diffBpmn` is unchanged: if its delta is empty but canonical parsed non-DI data differs, mark
-  comparison unavailable; bounds/XML/property/collection order alone do not count. Safe fetchable
+  comparison unavailable; bounds/XML/property/collection order alone do not count. The same
+  holds for XML outside the diagram interchange that the parsed document leaves out (a timer
+  value, a condition, a default flow, documentation, extensions): `nonDiXml` digests each file
+  without its `BPMNDiagram` (linear, hand-written scanner). Elements and attributes count by
+  namespace URI and local name (a prefix does not, a URI does), and so do QName values
+  (`xsi:type`, BPMN's QName attributes such as `structureRef`, schema-defined QName values with a
+  declared prefix); attribute values count as written after XML's own normalization (line
+  breaks, a tab or line break in an attribute value), and an element's text as one string, its
+  text and CDATA sections joined in order, so whitespace inside a condition and the order of its
+  pieces count. Comments,
+  prolog, namespace declarations, whitespace-only text between elements, attribute and sibling
+  order do not. A difference there is unavailable too, never a false layout-only zero; a file
+  it cannot read counts as changed. Pinned on XML pairs alone in
+  `test/compare-diagram-pairs.test.ts` (no repository or compile). Safe fetchable
   paths only are returned. Each drawing process counts once unless already in the element diff.
   Focused tests: `test/compare-diagrams.test.ts`, `test/compare-diagrams-worker.test.ts` (including
   a real production worker operation and controlled queue/deadline/heap failures).

@@ -57,7 +57,7 @@ import type {
   SetProcessBpmn,
 } from "@c4visual/model";
 import { useQuery } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { type Compiled, commitFilesQuery } from "../views/compiled";
 import { findElement } from "../views/names";
 import type { WorkerFactory } from "../working-copy/client";
@@ -67,7 +67,6 @@ import type { StepLinkValue } from "./link-options";
 import {
   type LiveFindings,
   liveFindings,
-  NO_ORPHANS,
   type OrphanedLinks,
   orphanedLinks,
 } from "./live-findings";
@@ -116,7 +115,7 @@ export interface DrawingState {
 export interface LinkWorkingCopy {
   /**
    * The working copy's newest compile (the worker's), at a synthetic commit id
-   * (`<commit>+links.<n>`, so the views derive it anew); `undefined` while neither the links nor
+   * (`linksCommit`, so the views derive it anew); `undefined` while neither the links nor
    * the drawing differ from the loaded commit.
    */
   readonly compiled: Compiled | undefined;
@@ -138,7 +137,10 @@ export interface LinkWorkingCopy {
   readonly changedSteps: readonly string[];
   /** BPMN ids of the lanes whose performer differs from the loaded commit, sorted. */
   readonly changedLanes: readonly string[];
-  /** True while a change is applying. */
+  /**
+   * True while a change is applying, also while changes kept by `carry` wait for the next loaded
+   * commit's files: until they apply, they are unsaved work the links do not show yet.
+   */
   readonly applying: boolean;
   /**
    * The refused changes by step (the BPMN id of the step or lane, or the process key: the
@@ -180,7 +182,10 @@ export interface LinkWorkingCopy {
    * debounced like every update.
    */
   readonly drawing: (drawing: DrawingState) => void;
-  /** Back to the loaded commit ("Verwerfen"): drops every change, also those still applying. */
+  /**
+   * Back to the loaded commit ("Verwerfen"): drops every change, also those still applying or
+   * kept by `carry`.
+   */
   readonly reset: () => void;
   /** The loaded commit's files; `undefined` until they are there (and on a read-only page). */
   readonly loaded: FileSet | undefined;
@@ -311,6 +316,8 @@ function linkApply(operation: LinkStep): Batch {
 
 export function useLinkWorkingCopy(options: UseLinkWorkingCopyOptions): LinkWorkingCopy {
   const { commit, process, bpmnFile, newDiagram, enabled, audience, factory } = options;
+  // Per mounted page, as its working copy (whose versions start again at each mount).
+  const instance = useId();
   const base = options.base?.commit === commit ? options.base : undefined;
   // Loaded with the page, so no change waits for (or causes) a server call.
   const loaded = useQuery({
@@ -423,7 +430,6 @@ export function useLinkWorkingCopy(options: UseLinkWorkingCopyOptions): LinkWork
     },
     [update],
   );
-  const reset = useCallback(() => clear(true), [clear]);
 
   // Another loaded commit starts a new working copy, of its files, with the drawing as it is: the
   // (re)load effect above sends it onto them.
@@ -616,14 +622,25 @@ export function useLinkWorkingCopy(options: UseLinkWorkingCopyOptions): LinkWork
     | undefined
   >(undefined);
   const carriedFrom = useRef<string | undefined>(undefined);
+  // Kept changes wait for the next commit's files: the page counts them as applying meanwhile, so
+  // it neither shows "nothing unsaved" nor follows the ref back while they are out of view.
+  const [carrying, setCarrying] = useState(false);
   const carry = useCallback(
     (bpmn: () => Promise<string | undefined>, saved: readonly EditOperation[] = []) => {
       const { batches } = current.current;
-      carried.current = { batches: batches.slice(savedBatches(batches, saved)), bpmn };
+      const rest = batches.slice(savedBatches(batches, saved));
+      carried.current = { batches: rest, bpmn };
       carriedFrom.current = commit;
+      setCarrying(rest.length > 0);
     },
     [commit],
   );
+  const reset = useCallback(() => {
+    carried.current = undefined;
+    carriedFrom.current = undefined;
+    setCarrying(false);
+    clear(true);
+  }, [clear]);
   useEffect(() => {
     const waiting = carried.current;
     if (waiting === undefined || workingFiles === undefined || carriedFrom.current === commit) {
@@ -631,6 +648,7 @@ export function useLinkWorkingCopy(options: UseLinkWorkingCopyOptions): LinkWork
     }
     carried.current = undefined;
     carriedFrom.current = undefined;
+    setCarrying(false);
     // Batch by batch, so a new tool and its link stay one apply, and an id the next commit has
     // taken meanwhile gets the planner's suggestion as on the first apply. One replay for all of
     // them: the batches after a new tool name it by the key it got (`ToolReplay`).
@@ -643,13 +661,13 @@ export function useLinkWorkingCopy(options: UseLinkWorkingCopyOptions): LinkWork
     if (newest === undefined || commit === undefined) return undefined;
     const { result } = newest;
     return {
-      commit: `${commit}+links.${newest.version}`,
+      commit: linksCommit(commit, instance, newest.version),
       model: result.model,
       diagnostics: result.diagnostics,
       stepSequences: result.stepSequences,
       bpmnCoverage: result.bpmnCoverage as readonly BpmnCoverage[],
     };
-  }, [newest, commit]);
+  }, [newest, commit, instance]);
 
   const changes = useMemo(
     () => (loadedFiles === undefined ? [] : c4vChanges(loadedFiles, state.files)),
@@ -678,18 +696,18 @@ export function useLinkWorkingCopy(options: UseLinkWorkingCopyOptions): LinkWork
     newDiagram === undefined ? undefined : processOf(base, process)?.bpmnFile,
     loadedFiles,
   );
+  // Also for a drawing as loaded, as the save does (`prepareProcessSave`): a link added in this
+  // session can name a task the drawing no longer has (drawn, linked, then undone). A new diagram
+  // that replaces the loaded one is compared with the drawing the loaded links point into.
   const removed = useMemo(
     () =>
-      // A new diagram that replaces the loaded one differs from it even as the template left it.
-      drawn.changed || linked.found
-        ? orphanedLinks(
-            {
-              process: processOf(base, process),
-              document: linked.found ? linked.document : drawn.base,
-            },
-            { process: processOf(shown ?? base, process), document: drawn.document },
-          )
-        : NO_ORPHANS,
+      orphanedLinks(
+        {
+          process: processOf(base, process),
+          document: linked.found ? linked.document : drawn.base,
+        },
+        { process: processOf(shown ?? base, process), document: drawn.document },
+      ),
     [base, shown, process, drawn, linked],
   );
   // The check waits for the compile of the newest drawing and links: none while a modeler change
@@ -715,7 +733,7 @@ export function useLinkWorkingCopy(options: UseLinkWorkingCopyOptions): LinkWork
     changes,
     changedSteps,
     changedLanes,
-    applying: state.queued > 0,
+    applying: state.queued > 0 || carrying,
     refusals: state.refusals,
     pending: state.pending,
     pendingLanes: state.pendingLanes,
@@ -729,6 +747,15 @@ export function useLinkWorkingCopy(options: UseLinkWorkingCopyOptions): LinkWork
     operations,
     carry,
   };
+}
+
+/**
+ * The view cache's commit of a working-copy compile (`<commit>+links.<instance>.<version>`): per
+ * mounted page and compile version, since a reopened editor's working copy counts its versions
+ * from the start again, so two editors on one commit never share a cached view (their badges).
+ */
+function linksCommit(commit: string, instance: string, version: number): string {
+  return `${commit}+links.${instance}.${version}`;
 }
 
 /**

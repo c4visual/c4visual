@@ -75,6 +75,12 @@ export interface FieldContext {
    * field operation counts.
    */
   readonly model?: CompanyModel | undefined;
+  /**
+   * Where a field that `model` lacks is declared (on a change proposal: its head, where an
+   * earlier save added it): only the field's group or object comes from there, whose data it is
+   * is read on `model` (`fieldOperationDepartments`' `declaredOn`).
+   */
+  readonly declaredOn?: CompanyModel | undefined;
 }
 
 /**
@@ -91,7 +97,7 @@ function fieldListsOf(
     if (operation.op === "setMaintainedBy") continue;
     const field = fieldOperation(operation);
     if (field === undefined || context.model === undefined) return null;
-    const departments = fieldDepartments(context.model, field);
+    const departments = fieldDepartments(context.model, field, context.declaredOn);
     if (departments.length === 0) return null;
     lists.set(departments.join(","), departments);
   }
@@ -211,6 +217,11 @@ export interface MaintainedByReplay {
    * their file is judged by its path.
    */
   readonly baseModel?: CompanyModel | undefined;
+  /**
+   * The compile of `head`: where a field that an earlier save of the proposal added is declared
+   * ({@link FieldContext.declaredOn}); its group's maintainers are still read on `baseModel`.
+   */
+  readonly headModel?: CompanyModel | undefined;
 }
 
 /**
@@ -238,7 +249,7 @@ export async function replayMaintainedBy(input: MaintainedByReplay): Promise<Mai
       return (
         field !== undefined &&
         input.baseModel !== undefined &&
-        fieldDepartments(input.baseModel, field).length > 0
+        fieldDepartments(input.baseModel, field, input.headModel).length > 0
       );
     },
   );
@@ -247,10 +258,10 @@ export async function replayMaintainedBy(input: MaintainedByReplay): Promise<Mai
   const applied = await input.apply(input.base, stored, { base: { diagnostics: [] } });
   if (!applied.ok) return [];
   const planned = new Map(
-    maintainedByOfPlan(stored, applied, [], { model: input.baseModel }).map((change) => [
-      change.path,
-      change,
-    ]),
+    maintainedByOfPlan(stored, applied, [], {
+      model: input.baseModel,
+      declaredOn: input.headModel,
+    }).map((change) => [change.path, change]),
   );
   return catalog.flatMap((path) => {
     const change = planned.get(path);

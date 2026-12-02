@@ -3,6 +3,7 @@ import {
   SOFT_KEYWORDS,
   SUGGESTED_ID_MAX_LENGTH,
   suggestId,
+  suggestionCandidates,
   transliterate,
 } from "@c4visual/model";
 import { expect, test } from "vitest";
@@ -29,6 +30,16 @@ test("taken ids and the reserved words get a suffix", () => {
   expect(() => suggestId("x", new Set(), "3d")).toThrow();
 });
 
+test("suggestionCandidates are the ids suggestId tries, reserved words left out", () => {
+  expect(suggestionCandidates("ERP")).toEqual(["erp"]);
+  expect(suggestionCandidates("ERP", new Set(["erp", "erp_2"]))).toEqual(["erp", "erp_2", "erp_3"]);
+  // `key` is a reserved word: the sequence starts at `key_2` and goes on from the plain base.
+  expect(suggestionCandidates("Key")).toEqual(["key_2"]);
+  expect(suggestionCandidates("Key", new Set(["key_2"]), "field")).toEqual(["key_2", "key_3"]);
+  expect(suggestId("Key", new Set(["key_2"]), "field")).toBe("key_3");
+  expect(() => suggestionCandidates("x", new Set(), "3d")).toThrow();
+});
+
 test("a soft keyword is an id as it is: no reserved word (spec §2)", () => {
   for (const word of SOFT_KEYWORDS.filter((word) => word === word.toLowerCase())) {
     expect(suggestId(word)).toBe(word);
@@ -47,4 +58,17 @@ test("transliterate writes letters in ASCII and keeps case and other characters"
   expect(transliterate("Café Øre")).toBe("Cafe Ore");
   expect(transliterate("ERP-System (alt)")).toBe("ERP-System (alt)");
   expect(transliterate("日本")).toBe("日本");
+});
+
+test("decomposed umlauts (NFD) are transliterated as composed ones", () => {
+  const decomposed = "Stückliste Einkäufer/in".normalize("NFD");
+  expect(decomposed).not.toBe("Stückliste Einkäufer/in");
+  expect(transliterate(decomposed)).toBe("Stueckliste Einkaeufer/in");
+  expect(suggestId("Einkäufer/in".normalize("NFD"))).toBe("einkaeufer_in");
+});
+
+test("compatibility forms (ligatures, fullwidth letters) are written plainly (NFKC)", () => {
+  expect(transliterate("ﬁnanz ＡＧ")).toBe("finanz AG");
+  expect(suggestId("ﬁnanz ＡＧ")).toBe("finanz_ag");
+  expect(suggestId("Ｍüller")).toBe("mueller");
 });

@@ -438,6 +438,9 @@ export const proposals = pgTable(
     origin: text("origin", { enum: PROPOSAL_ORIGINS }).notNull(),
     /** What the origin refers to, e.g. the interview; `null` if nothing. */
     originRef: text("origin_ref"),
+    /** Operation proposal retries are scoped to the creator and the original parsed body. */
+    requestId: uuid("request_id"),
+    requestHash: text("request_hash"),
     /**
      * The scenario a proposal of origin `scenario` was made from (`scenario/<slug>`, ADR-0023
      * update 2026-11-12), and its head then (`sourceHead`), where `proposal/<n>` started; both
@@ -479,6 +482,13 @@ export const proposals = pgTable(
     index("proposals_status_idx").on(table.status, table.number),
     index("proposals_target_ref_idx").on(table.targetRef),
     index("proposals_created_by_idx").on(table.createdBy),
+    uniqueIndex("proposals_created_by_request_id_unique")
+      .on(table.createdBy, table.requestId)
+      .where(sql`${table.requestId} is not null`),
+    check(
+      "proposals_request_check",
+      sql`(${table.requestId} is null) = (${table.requestHash} is null)`,
+    ),
     check("proposals_status_check", sql`${table.status} in (${sqlList(PROPOSAL_STATUSES)})`),
     check(
       "proposals_review_state_check",
@@ -515,6 +525,47 @@ export const proposalEvents = pgTable(
     check(
       "proposal_events_type_check",
       sql`${table.type} in (${sqlList(STORED_PROPOSAL_EVENT_TYPES)})`,
+    ),
+  ],
+);
+
+/** The proposal writes that move a branch before their records: {@link proposalWriteIntents}. */
+export const PROPOSAL_WRITE_KINDS = ["append", "refresh", "follow"] as const;
+
+/**
+ * A proposal write's intent (ADR-0023 update 2026-12-02), as a close records its `close_intent`:
+ * written before the branch moves from `parent` to `commit` (an append's or a refresh's commit
+ * once its object exists, a follow's scenario head), removed in the one transaction that stores
+ * the write's records (operations, row, event). One left behind (the transaction failed after the
+ * ref moved, or the process stopped) is finished from it by the next read or write of the
+ * proposal and by the startup reconcile, or dropped when the branch never reached `commit`.
+ * `actor` and `data` (origin, token id, transport, the review-state reset, an append's
+ * operations, a refresh's target head, a follow's base) are what the records need. Never shown
+ * by the API.
+ */
+export const proposalWriteIntents = pgTable(
+  "proposal_write_intents",
+  {
+    id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    number: bigint("number", { mode: "number" })
+      .notNull()
+      .references(() => proposals.number, { onDelete: "cascade" }),
+    kind: text("kind", { enum: PROPOSAL_WRITE_KINDS }).notNull(),
+    /** The branch head the write started from. */
+    parent: text("parent").notNull(),
+    /** The head the write moves the branch to. */
+    commit: text("commit").notNull(),
+    actor: uuid("actor")
+      .notNull()
+      .references(() => users.id),
+    data: json("data").$type<Record<string, unknown>>().notNull().default({}),
+    createdAt: timestamptz("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    index("proposal_write_intents_number_idx").on(table.number, table.id),
+    check(
+      "proposal_write_intents_kind_check",
+      sql`${table.kind} in (${sqlList(PROPOSAL_WRITE_KINDS)})`,
     ),
   ],
 );
@@ -773,6 +824,8 @@ export const aiBudgetCalls = pgTable(
   },
   (table) => [
     index("ai_budget_calls_expiry").on(table.state, table.expiresAt),
+    // An interview's largest counted input (the budget state) is one index lookup, no scan.
+    index("ai_budget_calls_interview_input").on(table.interviewId, table.estimatedInputTokens),
     check("ai_budget_calls_state", sql`${table.state} in ('reserved', 'unknown', 'settled')`),
     check("ai_budget_calls_hash", sql`${table.requestHash} ~ '^[0-9a-f]{64}$'`),
     check(
@@ -1078,10 +1131,10 @@ export const mailOutbox = pgTable(
 );
 
 /**
- * How far the notifications read the proposals' timeline (ADR-0036): the newest
- * `proposal_events` id whose recipients are in the outbox. One row, written with those outbox
- * rows in one transaction, so no event is queued twice. Absent until mail first runs: it then
- * starts at the newest event, so nothing from before is mailed.
+ * How far the notifications read the proposals' timeline (ADR-0036): every `proposal_events` id
+ * up to it is read or past the drop limit. One row, written with the outbox rows in one
+ * transaction. Absent until mail first runs: it then starts at the newest event, so nothing from
+ * before is mailed. Above it, `mail_scanned_events` holds the events already read.
  */
 export const mailCursor = pgTable(
   "mail_cursor",
@@ -1091,3 +1144,20 @@ export const mailCursor = pgTable(
   },
   (table) => [check("mail_cursor_one_row", sql`${table.id}`)],
 );
+
+/**
+ * The events above `mail_cursor` whose recipients are in the outbox (ADR-0036), written with
+ * those outbox rows in one transaction, so no event is queued twice. Per event, not one
+ * position: an event can commit after one with a higher id was read (its transaction took its
+ * id earlier), and it is still read then. Rows at or below the cursor are deleted.
+ */
+export const mailScannedEvents = pgTable("mail_scanned_events", {
+  eventId: bigint("event_id", { mode: "number" })
+    .primaryKey()
+    .references(() => proposalEvents.id, { onDelete: "cascade" }),
+  /**
+   * When the scan read it (the mail clock): a gap in the ids before it is passed a drop limit
+   * later.
+   */
+  readAt: timestamptz("read_at").notNull(),
+});

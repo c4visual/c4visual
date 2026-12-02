@@ -236,6 +236,7 @@ describe("the form on Mein Bereich", () => {
     expect(proposals).toEqual([
       {
         source: "operations",
+        requestId: expect.any(String),
         title: "Eigenes Werkzeug „Messeleads.xlsx“ für Vertrieb erfassen, genutzt von Außendienst",
         target: "main",
         base: BASE_COMMIT,

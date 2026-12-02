@@ -1,6 +1,10 @@
 import type { WorkspaceResponse } from "@c4visual/api-contract";
 import type { FileSet } from "@c4visual/model";
-import { createWorkingCopyStore, type WorkingCopyStore } from "./working-copy-store";
+import {
+  createWorkingCopyStore,
+  type WorkingCopyStore,
+  withNewFileIds,
+} from "./working-copy-store";
 
 /**
  * Carrying the working copy over to a newer commit of its ref (the Editor designs'
@@ -171,13 +175,14 @@ export function rebaseStore(
     }
   }
   return {
-    store: {
+    // The new files keep their ids; one that is a file of the head now drops out (`withNewFileIds`).
+    store: withNewFileIds({
       ...store,
       base: upstream.commit,
       baseFiles,
       files: new Map([...files].sort(([a], [b]) => comparePaths(a, b))),
       moves,
-    },
+    }),
     compare,
   };
 }

@@ -7,7 +7,7 @@
  * language. The header offers the Kennzahlenhandbuch (the import template's `.xlsx`, ADR-0032
  * update 2026-11-28), for Experts the import, and the export of the shown table.
  */
-import type { CompanyModel } from "@c4visual/model";
+import { type CompanyModel, fieldPathText } from "@c4visual/model";
 import {
   deriveMeasureCatalog,
   filterMeasureCatalog,
@@ -216,6 +216,22 @@ function countText(t: Translate, shown: readonly MeasureCatalogRow[], total: num
     : `${count} · ${t("explore.kpis.measures.withoutDataCount", { count: missing })}`;
 }
 
+/**
+ * The Einheit cell: the literal unit, or for `unit <field path>` the field the path ends at (the
+ * unit is given row by row); Experts read the path as written, in Plex Mono.
+ */
+function UnitText(props: {
+  readonly row: MeasureCatalogRow;
+  readonly model: CompanyModel;
+  readonly technical: boolean;
+}) {
+  const path = props.row.unitPath;
+  if (path === undefined) return <>{props.row.unit ?? ""}</>;
+  if (props.technical) return <span className="font-mono text-xs">{fieldPathText(path)}</span>;
+  const end = path[path.length - 1];
+  return <>{end === undefined ? "" : nameOf(props.model, end)}</>;
+}
+
 function MeasureTable(props: {
   readonly rows: readonly MeasureCatalogRow[];
   readonly model: CompanyModel;
@@ -279,7 +295,7 @@ function MeasureTable(props: {
                 {nameOf(model, row.department)}
               </td>
               <td className={cn(CELL, MIDDLE)} lang={content}>
-                {row.unit ?? ""}
+                <UnitText row={row} model={model} technical={technical} />
               </td>
               <td className={cn(CELL, MIDDLE)} lang={content}>
                 {row.targetValue ?? ""}

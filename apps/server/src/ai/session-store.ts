@@ -129,6 +129,24 @@ const available = (policy: AiSettings, keyConfigured: boolean) => {
       reason: policy.enabled ? "missing_key" : "disabled",
     });
 };
+/**
+ * The identity and session fields of a review action that sets `active`. Leaving `paused` is
+ * the participant's return, as `resume` is: it establishes activity and the active deadline, so
+ * the paused deadline is never replaced by the shorter active one counted from the pause.
+ */
+function activation(
+  lock: Pick<Locked<LiveSession>, "interview" | "policy">,
+  row: LiveSession,
+  now: Date,
+) {
+  if (lock.interview.status !== "paused")
+    return { interview: { status: "active" as const, updatedAt: now }, session: {} };
+  const deadline = startedSessionDeadline(row.firstStartedAt, now, false, lock.policy.retention);
+  return {
+    interview: { status: "active" as const, updatedAt: now, expiresAt: deadline.expiresAt },
+    session: { lastParticipantActivityAt: now, deadlineKind: deadline.deadlineKind },
+  };
+}
 function requireWriter<S extends LiveSession>(
   lock: Pick<Locked<S>, "now" | "interview" | "session">,
   writer: SessionWriter,
@@ -1228,9 +1246,11 @@ export class InterviewSessionStore {
         content,
         now,
       });
+      const activated = activation(lock, row, now);
       await lock.tx
         .update(interviewSessions)
         .set({
+          ...activated.session,
           content,
           revision,
           confirmation,
@@ -1242,10 +1262,7 @@ export class InterviewSessionStore {
           needsReconfirmation: row.needsReconfirmation || lock.interview.status === "confirmed",
         })
         .where(eq(interviewSessions.interviewId, id));
-      await lock.tx
-        .update(interviews)
-        .set({ status: "active", updatedAt: now })
-        .where(eq(interviews.id, id));
+      await lock.tx.update(interviews).set(activated.interview).where(eq(interviews.id, id));
       return confirmation;
     });
   }
@@ -1319,9 +1336,11 @@ export class InterviewSessionStore {
       if (row.activeTurnId !== null || row.replanState === "replanning")
         throw conflict("turn_running");
       const now = await this.publicationBoundary(lock, userId, writer, loginSessionHash);
+      const activated = activation(lock, row, now);
       await lock.tx
         .update(interviewSessions)
         .set({
+          ...activated.session,
           confirmation: null,
           revision:
             row.revision +
@@ -1330,10 +1349,7 @@ export class InterviewSessionStore {
           replanState: "ready",
         })
         .where(eq(interviewSessions.interviewId, id));
-      await lock.tx
-        .update(interviews)
-        .set({ status: "active", updatedAt: now })
-        .where(eq(interviews.id, id));
+      await lock.tx.update(interviews).set(activated.interview).where(eq(interviews.id, id));
     });
   }
 
@@ -1356,9 +1372,11 @@ export class InterviewSessionStore {
       )
         throw conflict("revision_changed");
       const now = await this.publicationBoundary(lock, userId, writer, loginSessionHash);
+      const activated = activation(lock, row, now);
       await lock.tx
         .update(interviewSessions)
         .set({
+          ...activated.session,
           confirmation: null,
           revision: row.revision + 1,
           candidateMainCommit,
@@ -1368,10 +1386,7 @@ export class InterviewSessionStore {
           needsReconfirmation: row.needsReconfirmation || lock.interview.status === "confirmed",
         })
         .where(eq(interviewSessions.interviewId, id));
-      await lock.tx
-        .update(interviews)
-        .set({ status: "active", updatedAt: now })
-        .where(eq(interviews.id, id));
+      await lock.tx.update(interviews).set(activated.interview).where(eq(interviews.id, id));
     });
   }
 
