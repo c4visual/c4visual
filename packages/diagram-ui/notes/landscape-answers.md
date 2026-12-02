@@ -13,6 +13,6 @@ same spatial reading order, retaining the old default for other hosts. There is 
 Tab stop. Arrow/Home/End can focus the actual SVG edge; Enter/Space select it, Escape clears it,
 and repeated Enter or double-click never drills through a line. Keyboard focus reveals a small
 box at the route midpoint without fitting or changing the zoom; the focused line draws a
-focus halo and its label on demand (notes/viewcanvas.md, Keyboard). Hosts must opt in and provide
+focus ring and its label on demand (notes/viewcanvas.md, Keyboard). Hosts must opt in and provide
 the corresponding interface sheet; native keyboard/visibility checks remain separate from DOM
 tests. The landscape page opts in through `DiagramPanel` (apps/web `EdgeSheet`).

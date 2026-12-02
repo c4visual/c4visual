@@ -303,8 +303,10 @@ none of its style sheets and fonts.
   but not focusable, unless the host opts in (`edgesFocusable`, below). React Flow's own edge
   focus look needs selectable edges (the canvas's are not) and its `outline: none` wins over the
   app's base focus outline, so a line with the keyboard focus (`:focus-visible`, tracked in
-  `onFocus`/`onBlur`) draws a halo of its own: a 6px `accent-line` path at half opacity under
-  the line, plus its label on demand.
+  `onFocus`/`onBlur`) draws a focus ring of its own (`EDGE_FOCUS_RING` in `edges.tsx`), as cards
+  have theirs: two solid 2px `accent` bands along the line with a 2px `surface` gap to it, plus
+  its label on demand. `accent` has at least 3:1 against `surface`, `surface-subtle`, `page` and
+  `lane` in both themes (WCAG 1.4.11, `test/canvas-edge-keyboard.test.tsx`).
   The item the keyboard focuses is brought into the canvas: `ViewCanvas`' `onFocus`, for
   an item that matches `:focus-visible` only (a click never moves the card under the pointer),
   calls `useFitView`'s `reveal(box)` with the item's laid-out box (absolute graph coordinates),
