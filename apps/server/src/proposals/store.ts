@@ -88,15 +88,19 @@ export async function insertProposal(db: Database, row: NewProposalRow): Promise
   return created.length === 1;
 }
 
+/**
+ * The author's proposal reserved for `requestId`, with whether its `created` event is stored. The
+ * correlated subquery is qualified by hand as {@link commentCount}: in a select list of one table
+ * Drizzle writes a bare `number`, which inside the subquery is the event's own column.
+ */
 export async function findProposalRequest(db: Database, userId: string, requestId: string) {
   const [match] = await db
     .select({
       number: proposals.number,
       hash: proposals.requestHash,
-      created: sql<boolean>`exists (
-      select 1 from ${proposalEvents} where ${proposalEvents.number} = ${proposals.number}
-        and ${proposalEvents.type} = 'created'
-    )`,
+      created: sql<boolean>`exists (select 1 from ${proposalEvents} where ${sql.raw(
+        `"proposal_events"."number" = "proposals"."number" and "proposal_events"."type" = 'created'`,
+      )})`.mapWith(Boolean),
     })
     .from(proposals)
     .where(and(eq(proposals.createdBy, userId), eq(proposals.requestId, requestId)));
