@@ -693,4 +693,9 @@ test("only the public repository deploys the documentation site, with every acti
   expect(docs.match(/pages: write/g)).toHaveLength(1);
   expect(docs).toContain("run: pnpm --filter c4visual-docs build");
   expect(docs).toContain("path: apps/docs/dist/site");
+  // The Changelog page (docs/operate/changelog.md) shows the root CHANGELOG.md: a change to it
+  // alone redeploys the site.
+  const paths = docs.slice(docs.indexOf("    paths:\n"), docs.indexOf("  workflow_dispatch:"));
+  expect(paths).toContain(`      - "docs/**"\n`);
+  expect(paths).toContain(`      - "CHANGELOG.md"\n`);
 });

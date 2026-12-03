@@ -29,6 +29,7 @@
 
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { posix } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 
 const url = (file) => new URL(`../${file}`, import.meta.url);
@@ -926,6 +927,125 @@ describe("the documentation site (apps/docs)", () => {
   ])("on %s, the link %s leads to %s", async (page, href, expected) => {
     const { siteLink } = await import("../apps/docs/.vitepress/markdown.ts");
     expect(siteLink(page, href)).toBe(expected);
+  });
+
+  test.each([
+    // CHANGELOG.md's links are relative to the repository root.
+    ["operate/changelog.md", "docs/operate/backup.md", "backup.md"],
+    ["operate/changelog.md", "docs/operate/install.md#upgrade", "install.md#upgrade"],
+    ["operate/changelog.md", "docs/reference/configuration.md", "../reference/configuration.md"],
+    ["operate/changelog.md", "docs/operate/changelog.md", "changelog.md"],
+    // On the German page: the German page at its German section, an English-only page in the
+    // German frame.
+    ["de/operate/changelog.md", "docs/operate/install.md#upgrade", "install.md#aktualisieren"],
+    ["de/operate/changelog.md", "docs/operate/backup.md", "backup.md"],
+    [
+      "de/operate/changelog.md",
+      "docs/reference/language-specification.md",
+      "../reference/language-specification.md",
+    ],
+    // A file that is no site page opens on GitHub; an address stays.
+    [
+      "operate/changelog.md",
+      "SECURITY.md",
+      "https://github.com/c4visual/c4visual/blob/main/SECURITY.md",
+    ],
+    [
+      "de/operate/changelog.md",
+      "docs/product/roadmap.md",
+      "https://github.com/c4visual/c4visual/blob/main/docs/product/roadmap.md",
+    ],
+    [
+      "operate/changelog.md",
+      "examples/muster-fertigung/README.md",
+      "https://github.com/c4visual/c4visual/blob/main/examples/muster-fertigung/README.md",
+    ],
+    [
+      "operate/changelog.md",
+      "https://keepachangelog.com/en/1.1.0/",
+      "https://keepachangelog.com/en/1.1.0/",
+    ],
+  ])(
+    "on the changelog page %s, CHANGELOG.md's link %s leads to %s",
+    async (page, href, expected) => {
+      const { changelogLink } = await import("../apps/docs/.vitepress/markdown.ts");
+      expect(changelogLink(page, href)).toBe(expected);
+    },
+  );
+
+  test.each([
+    ["docs/operate/changelog.md", "../../CHANGELOG.md"],
+    ["docs/de/operate/changelog.md", "../../../CHANGELOG.md"],
+  ])("%s includes CHANGELOG.md after the marker, and copies none of it", async (file, include) => {
+    const { CHANGELOG_MARKER } = await import("../apps/docs/.vitepress/markdown.ts");
+    const text = read(file);
+    expect(text.trimEnd().endsWith(`${CHANGELOG_MARKER}\n\n<!--@include: ${include}-->`)).toBe(
+      true,
+    );
+    expect(text).not.toContain("## [");
+  });
+
+  test("the changelog page shows the releases of CHANGELOG.md, without its template and links rebased", async () => {
+    const { createMarkdownRenderer } = await import(
+      "../apps/docs/node_modules/vitepress/dist/node/index.js"
+    );
+    const { CHANGELOG_MARKER, configureMarkdown } = await import(
+      "../apps/docs/.vitepress/markdown.ts"
+    );
+    const md = await createMarkdownRenderer(fileURLToPath(url("docs")), {
+      config: configureMarkdown,
+    });
+    // An empty Unreleased section, a release, the template comment and the link definitions.
+    const changelog = [
+      "# Changelog",
+      "",
+      "Intro for contributors, see [Upgrade](docs/operate/install.md#upgrade).",
+      "",
+      "## Unreleased",
+      "",
+      "## [0.2.0] - 2026-12-03",
+      "",
+      "### Changed",
+      "",
+      "- Take a [backup](docs/operate/backup.md), follow [Upgrade](docs/operate/install.md#upgrade),",
+      "  see [SECURITY.md](SECURITY.md).",
+      "",
+      "<!--",
+      "Template for a release:",
+      "",
+      "## [x.y.z] - YYYY-MM-DD",
+      "-->",
+      "",
+      "[0.2.0]: https://github.com/c4visual/c4visual/releases/tag/v0.2.0",
+    ].join("\n");
+    // The page as VitePress sees it once it has included the file.
+    const page = `# Changelog\n\nSee [Upgrade](install.md#upgrade).\n\n${CHANGELOG_MARKER}\n\n${changelog}\n`;
+    const render = (relativePath) => {
+      const env = { relativePath };
+      const tokens = md.parse(page, { relativePath });
+      const headings = tokens.flatMap((token, i) =>
+        token.type === "heading_open" ? [`${token.tag} ${tokens[i + 1]?.content}`] : [],
+      );
+      const html = md.render(page, env);
+      const links = [...html.matchAll(/<a href="([^"#][^"]*)"/g)].map(([, href]) => href);
+      return { html, headings, links };
+    };
+    const en = render("operate/changelog.md");
+    expect(en.headings).toEqual(["h1 Changelog", "h2 [0.2.0] - 2026-12-03", "h3 Changed"]);
+    expect(en.links).toEqual([
+      "./install.html#upgrade",
+      "https://github.com/c4visual/c4visual/releases/tag/v0.2.0",
+      "./backup.html",
+      "./install.html#upgrade",
+      "https://github.com/c4visual/c4visual/blob/main/SECURITY.md",
+    ]);
+    expect(en.html).not.toMatch(/Intro for contributors|Template|x\.y\.z|\[0\.2\.0\]:/);
+    const de = render("de/operate/changelog.md");
+    expect(de.headings).toEqual(en.headings);
+    // The German page's links lead to the German pages, at their German sections.
+    expect(de.links).toEqual(
+      en.links.map((href, i) => (i === 3 ? "./install.html#aktualisieren" : href)),
+    );
   });
 
   test.each([

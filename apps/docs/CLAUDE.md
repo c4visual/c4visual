@@ -41,6 +41,11 @@ here (dev dependency); the browser bundle it emits is listed in the image's thir
   and `/help/`.
 - The CSP of the help allows inline scripts by hash only: the build lists them in
   `manifest.json` (`build.ts`). Keep `metaChunk: true`, so the page data is no inline script.
+- The Changelog page (`operate/changelog.md`, German `Änderungen`) shows the root `CHANGELOG.md`,
+  never a copy: VitePress includes it below the marker `<!-- c4v:changelog -->`, and `markdown.ts`
+  (`changelogTokens`, `changelogLink`) keeps its release sections (no title, introduction, empty
+  section or template comment) and rebases its repository-root links. `CHANGELOG.md` is a build
+  input (turbo, docs.yml's `paths`).
 - `<word>` placeholders and `{{` in a page's text stay text (`markdown.ts`), as on GitHub.
 - The reader guides of Getting started and Use (German and English, same headings) follow the
   approved sketch's form: task-style headings without numbers, a `<p class="lead">`, tables,

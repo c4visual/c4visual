@@ -153,6 +153,7 @@ export const PARTS: readonly Part[] = [
         de: "Installieren und aktualisieren",
         german: true,
       },
+      { path: "operate/changelog", en: "Changelog", de: "Änderungen", german: true },
       { path: "operate/sign-in", en: "Sign-in", de: "Anmeldung", german: true },
       { path: "operate/ai-assistant", en: "AI assistant", de: "KI-Assistent", german: true },
       {

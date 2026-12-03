@@ -865,6 +865,10 @@ Was das Vertrauen in eine Unternehmens-CA für die Verbindungen der Installation
 
 ## Aktualisieren
 
+Lesen Sie vor dem Aktualisieren den Eintrag des neuen Release in den [Änderungen](changelog.md):
+Er nennt die Schritte, die ein Update braucht, etwa eine Einstellung, die vor dem Start der neuen
+Version zu ändern ist.
+
 1. Lesen Sie die Release Notes und **erstellen Sie eine Sicherung**
    ([Sichern und wiederherstellen](backup.md#eine-sicherung-erstellen)). Datenbankmigrationen
    gehen nur vorwärts; ein Zurückgehen heißt, diese Sicherung wiederherzustellen. Eine ältere

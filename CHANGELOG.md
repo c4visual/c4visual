@@ -24,6 +24,11 @@ existing files.
 
 ## Unreleased
 
+### Added
+
+- The help has a [Changelog](docs/operate/changelog.md) page under Operate (German: Änderungen)
+  that shows this file, so admins read a release's upgrade steps in the app before upgrading.
+
 ## [0.2.0] - 2026-12-03
 
 ### Changed

@@ -812,6 +812,9 @@ What trusting a company CA means for the install's connections:
 
 ## Upgrade
 
+Before you upgrade, read the new release's entry in the [changelog](changelog.md): it names the
+steps an upgrade needs, such as a setting to change before the new version starts.
+
 1. Read the release notes and **take a backup** ([Backup and restore](backup.md#take-a-backup)). Database migrations only go forward; a
    rollback means restoring that backup. An older version refuses to start on a database that a
    newer version migrated: with `restart: unless-stopped` its container then restarts in a loop,
