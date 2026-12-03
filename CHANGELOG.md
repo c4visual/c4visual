@@ -24,8 +24,14 @@ existing files.
 
 ## Unreleased
 
+## [0.2.0] - 2026-12-03
+
 ### Changed
 
+- Upgrade from 0.1.1: take a [backup](docs/operate/backup.md) first, check the two settings in
+  the next entry, then follow [Upgrade](docs/operate/install.md#upgrade). The server applies its
+  database migrations on start. The `.c4v` language stays at version 1.2; existing files need no
+  change.
 - The server refuses to start when `C4V_UPLOAD_MAX_MB` exceeds 200 or `C4V_PUBLIC_URL` includes
   a path other than `/`. Before upgrading, lower the upload limit and configure the public URL
   as an origin where needed. See [Configuration](docs/reference/configuration.md).
@@ -34,6 +40,8 @@ existing files.
 - Request validation accepts at most 500,000 values per validated part and returns up to 100
   issues. BPMN process
   validation reports `C4V-PR-007` when a diagram exceeds 100 nested element levels.
+- `c4visual import --apply` refuses a file it would change or delete when that file is read-only,
+  before writing anything (exit code 2).
 
 ### Fixed
 
@@ -61,6 +69,16 @@ existing files.
 - The AI context pack (MCP `get_context_pack`, `c4visual export context`, the Exportieren menu)
   renders a description with a very long run of spaces or line breaks in linear time; before,
   such a text kept the server busy for seconds.
+- Interview drafts keep the assistant's link edits in a generated diagram's description, so a later
+  edit of the step wins and the step can be removed. The correction form renames steps of
+  diagrams the interview generated.
+- A proposal request retried after a failure part-way through finishes the stored proposal instead
+  of answering "still in progress" until a restart, and a late-finished write brings a proposal
+  that was behind its branch up to date. The conflict dialog applies kept choices only to the
+  heads they were kept for.
+- Mapping or promoting a local line rewrites a field path that starts at the line's header.
+- `c4visual import --apply` restores every file it replaced when it has to undo, and an error
+  names the workspace file rather than a temporary one.
 
 ### Security
 
@@ -139,5 +157,6 @@ Template for a release, copied above the previous one when the release is tagged
 [x.y.z]: https://github.com/c4visual/c4visual/releases/tag/vx.y.z
 -->
 
+[0.2.0]: https://github.com/c4visual/c4visual/releases/tag/v0.2.0
 [0.1.1]: https://github.com/c4visual/c4visual/releases/tag/v0.1.1
 [0.1.0-rc.1]: https://github.com/c4visual/c4visual/releases/tag/v0.1.0-rc.1
