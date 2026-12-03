@@ -782,6 +782,10 @@ export class InterviewDraftPlanner {
       "verifyStored" in input && content.draft?.preview.previousNames === undefined
         ? undefined
         : renamedOwnElements(department, baseCompiled, applied.result),
+      // Same rule for the processes whose diagram the interview generated.
+      "verifyStored" in input && content.draft?.preview.generated === undefined
+        ? undefined
+        : generatedProcesses(bindings),
     );
     if (Buffer.byteLength(JSON.stringify(preview), "utf8") > this.limits.maxBytes)
       throw new ApiProblem(
@@ -813,6 +817,7 @@ export function compiledDraftPreview(
   planHash: string | null,
   findings?: InterviewDraftPreview["findings"],
   previousNames?: InterviewDraftPreview["previousNames"],
+  generated?: InterviewDraftPreview["generated"],
 ): InterviewDraftPreview {
   // A process whose diagram lies outside the department (one the base already had) shows no
   // step names and no step sequence: both may come from that diagram.
@@ -922,6 +927,7 @@ export function compiledDraftPreview(
     diagnostics,
     ...(findings === undefined ? {} : { findings }),
     ...(previousNames === undefined ? {} : { previousNames }),
+    ...(generated === undefined ? {} : { generated }),
     bpmn,
   });
 }
@@ -951,6 +957,18 @@ export function renamedOwnElements(
   return renamed.length === 0 ? undefined : Object.fromEntries(renamed);
 }
 
+/**
+ * The processes whose diagram this interview generated (described or drawn, its bindings), sorted:
+ * a correction may rename their steps, never those of a diagram drawn before the interview.
+ * `undefined` when there is none.
+ */
+export function generatedProcesses(
+  bindings: readonly { readonly process: ProcessKey }[],
+): InterviewDraftPreview["generated"] {
+  const keys = [...new Set(bindings.map((binding) => binding.process))].sort();
+  return keys.length === 0 ? undefined : keys;
+}
+
 /** No compiler/prose work runs on the HTTP thread: this projects the worker's actual results. */
 function scopedInterviewFindings(
   department: OrgKey,
@@ -968,9 +986,21 @@ function scopedInterviewFindings(
   const ownKeys = new Set(own.map((element) => element.key));
   const allowedKeys = new Set([...own, ...catalog].map((element) => element.key));
   const names = Object.fromEntries([...catalog, ...own].map(({ key, name }) => [key, name]));
+  // As in the preview's elements: no step names of a process whose diagram lies outside the
+  // department (in the base or the draft), since they may come from that diagram.
+  const foreignDiagrams = new Set(
+    own.flatMap((element) =>
+      element.kind === "process" &&
+      element.bpmnFile !== undefined &&
+      !ownDiagram(element.bpmnFile, department)
+        ? [element.key]
+        : [],
+    ),
+  );
   const steps = Object.fromEntries(
     own
       .filter((element) => element.kind === "process")
+      .filter((process) => !foreignDiagrams.has(process.key))
       .map((process) => [
         process.key,
         Object.fromEntries(

@@ -183,6 +183,20 @@ function changesDiagram(operation: InterviewOperation): boolean {
   return true;
 }
 
+/** A `linkStep` that only takes a step's performer off (`null`), changing nothing else. */
+function clearsPerformerOnly(operation: InterviewOperation): boolean {
+  return (
+    operation.op === "linkStep" &&
+    operation.performer === null &&
+    operation.name === undefined &&
+    operation.system === undefined &&
+    operation.reads === undefined &&
+    operation.writes === undefined &&
+    operation.via === undefined &&
+    operation.manual === undefined
+  );
+}
+
 /** Whether `binding` is a drawn segment (`draw_process_diagram`), not a described process. */
 const drawnBinding = (content: InterviewSessionContent, binding: InterviewProcessBinding) =>
   content.operations[binding.start]?.op === "setProcessBpmn";
@@ -518,7 +532,7 @@ export class InterviewDraftService {
     const base = known?.fence === fence ? known.planned : undefined;
     const planned =
       "batch" in change
-        ? await this.planBatch(snapshot, check, change.batch, department, signal, base)
+        ? await this.planBatch(snapshot, check, change.batch, department, signal, { base })
         : "notePoint" in change || "resolvePoint" in change
           ? await this.planOpenPoints(snapshot, check, change, signal)
           : "operations" in change && redrawsGenerated(change.operations, snapshot)
@@ -549,7 +563,9 @@ export class InterviewDraftService {
   ): Promise<PlannedInterviewDraft> {
     const stored = requireSession(snapshot).content.operations.length;
     try {
-      return await this.planBatch(snapshot, check, operations, department, signal);
+      return await this.planBatch(snapshot, check, operations, department, signal, {
+        correction: true,
+      });
     } catch (error) {
       if (!(error instanceof DraftRefusalError)) throw error;
       const index = error.index ?? 0;
@@ -577,8 +593,14 @@ export class InterviewDraftService {
     operations: readonly InterviewOperation[],
     department: OrgKey,
     signal: AbortSignal | undefined,
-    base?: PlannedInterviewDraft,
+    options: {
+      /** The plan of the session's content as it stands, when the caller already has it. */
+      readonly base?: PlannedInterviewDraft;
+      /** A participant's correction (`planCorrection`), not the agent's batch. */
+      readonly correction?: boolean;
+    } = {},
   ): Promise<PlannedInterviewDraft> {
+    const { base, correction = false } = options;
     let content = requireSession(snapshot).content;
     let planned: PlannedInterviewDraft | undefined = base;
     let pending: { readonly start: number; readonly operations: InterviewOperation[] } | undefined;
@@ -676,8 +698,17 @@ export class InterviewDraftService {
           ? undefined
           : (undrawn.get(target) ??
             (binding !== undefined && drawnBinding(content, binding) ? binding : undefined));
-      // Route each correction independently, even when a sibling operation needs a redraw.
-      if ((binding !== undefined || drawn !== undefined) && !changesDiagram(operation)) {
+      // A drawn diagram's step links stay in the DSL operations it was drawn from, and so do the
+      // links of a participant's correction (each routed independently, even when a sibling
+      // operation needs a redraw). The agent's link edit of a described process changes its
+      // description instead: a plain operation after the generated segment would win over a
+      // later description and keep a step the description no longer has. Taking a performer
+      // off alone leaves the description as it is (the lane stays drawn).
+      if (
+        (drawn !== undefined ||
+          (binding !== undefined && (correction || clearsPerformerOnly(operation)))) &&
+        !changesDiagram(operation)
+      ) {
         if (pending === undefined) pending = { start: index, operations: [] };
         pending.operations.push(operation);
         continue;

@@ -57,6 +57,8 @@ async function setup(
     budget?: InterviewBudgetState;
     /** The turn is refused at admission by the budget, before its text is saved. */
     admissionBudget?: boolean;
+    /** The preview lists the processes whose diagram the interview generated. */
+    generated?: InterviewDraftPreview["generated"];
   } = {},
 ) {
   const requests: { path: string; method: string; body: unknown }[] = [];
@@ -95,7 +97,10 @@ async function setup(
     ...(options.opening ? { canOpen: true } : {}),
     ...(options.budget ? { budget: options.budget } : {}),
   };
-  let preview = structuredClone(PREVIEW);
+  let preview: InterviewDraftPreview = {
+    ...structuredClone(PREVIEW),
+    ...(options.generated ? { generated: options.generated } : {}),
+  };
   let denied = false;
   const previewFailures = [...(options.previewFailures ?? [])];
   let frozen: InterviewConfirmation | null = null;
@@ -980,6 +985,33 @@ test("a step of a process with a diagram sends only the changed system, never it
   const [operation] =
     (app.corrections()[0]?.body as { operations: object[] } | undefined)?.operations ?? [];
   expect(Object.keys(operation ?? {}).sort()).toEqual(["op", "process", "step", "system"]);
+});
+
+test("a step of a diagram the interview generated can be renamed, never cleared", async () => {
+  const app = await setup({ generated: ["process:fulfil"] });
+  await app.own();
+  await app.user.click(screen.getByRole("button", { name: "Edit Capture order" }));
+  const dialog = await screen.findByRole("dialog", { name: "Correct draft entry" });
+  const name = within(dialog).getByRole("textbox", { name: "Name" }) as HTMLInputElement;
+  expect(name.readOnly).toBe(false);
+  expect(within(dialog).queryByText(/name comes from the process diagram/)).toBeNull();
+  await app.user.clear(name);
+  await app.user.click(within(dialog).getByRole("button", { name: "Check and apply correction" }));
+  expect(name.getAttribute("aria-invalid")).toBe("true");
+  expect(app.corrections()).toHaveLength(0);
+  await app.user.type(name, "Record the order");
+  await app.user.click(within(dialog).getByRole("button", { name: "Check and apply correction" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(app.corrections().map((request) => request.body)).toMatchObject([
+    {
+      operations: [
+        { op: "linkStep", process: "process:fulfil", step: "Capture", name: "Record the order" },
+      ],
+    },
+  ]);
+  const [operation] =
+    (app.corrections()[0]?.body as { operations: object[] } | undefined)?.operations ?? [];
+  expect(Object.keys(operation ?? {}).sort()).toEqual(["name", "op", "process", "step"]);
 });
 
 test("a step without a diagram sends its new name alone; a cleared name is marked, not sent", async () => {
