@@ -1522,8 +1522,9 @@ several writers; new drafts carry none, because these cases are exact.
    Bare references in the department keep their text and resolve to the catalog element; every
    other reference gets the shortest text that resolves to it at its place (§4), so
    `einkauf.lieferantenbewertung` in another department or in the catalog becomes
-   `lieferantenbewertung`. A reference of a kind its position does not accept (C4V-REF-002) that
-   names the local or a part follows in the same way (another department's `uses einkauf.liste`,
+   `lieferantenbewertung`; a field path's start in the header form whose line is the local keeps
+   its header (`vertrieb.zeile.besuch` becomes `zeile.besuch`). A reference of a kind its position
+   does not accept (C4V-REF-002) that names the local or a part follows in the same way (another department's `uses einkauf.liste`,
    a local `masterData`, becomes `uses liste`) and stays C4V-REF-002. The promote is refused if
    the new id is taken (a catalog element of the
    namespace, or a department for a top-level element, C4V-ID-003), if the declaration refers to
@@ -1545,7 +1546,8 @@ several writers; new drafts carry none, because these cases are exact.
    text; one by its object's path (a measure's `from`, a field path's start, a column's `maps`)
    gets the target's field (`from liste.lieferant` becomes `from bestellung.lieferant`), and a
    field path's start in the header form keeps its line (`zeile.liste` becomes
-   `zeile.bestellung`). Each other reference gets the shortest text that
+   `zeile.bestellung`); one whose line is the local gets the catalog element as its line and
+   keeps the header (`zeile.besuch` becomes `position.besuch`). Each other reference gets the shortest text that
    resolves to the catalog element at its place once the local is gone (§4), so a local `dms`
    that hid the catalog's `dms` leaves its bare references unchanged. A list that would then name
    the catalog element twice keeps it once (`uses erp.einkauf, dms, lieferantenbewertung` →
@@ -1557,7 +1559,9 @@ several writers; new drafts carry none, because these cases are exact.
    attribute group, or a field the map does not carry) is referenced from outside it, also by a reference of the wrong kind, if a
    field that only moves into the target is named by its object's path (it is not declared there
    before the map), if a field id that a hop or a `unit` looks up through the headers would then
-   name another field (the target's header has a field of that id), if a
+   name another field (the target's header has a field of that id), if a field path's start
+   names the header through the local as its line and the catalog element's `partOf` names
+   another header or none, or it has a field of the header's id, if a
    department-local id hides the catalog
    element at a reference (for a reference of the wrong kind: if an element its position accepts
    has the catalog element's path), or if the local is declared more than once (C4V-ID-001). Whether the catalog element fits every position (C4V-REF-002) is left

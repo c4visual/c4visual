@@ -379,7 +379,15 @@ byte-identical.
     in the header form (`zeile.liste -> datum`, the line's `partOf`, which names the header) keeps
     its line and gets the header's new id (`zeile.bestellung`; `shadowed_reference` when the line
     has a field of that id), as the line's `partOf` names the new key afterwards; the same id is
-    no edit (`promoteLocal`). A reference is one to
+    no edit (`promoteLocal`). One whose line is the rewritten declaration (`zeile.besuch -> datum`
+    for a map of `zeile`; its reference resolves to the line's `partOf` and `namedDeclaration`
+    names the header, so it matches no target) gets `textAt` of the new key as its line and
+    `lineHeaderAt`'s header id (`position.besuch`): the map's `targetHeaderId` asks that the
+    target's `partOf` names the same header (else `part_references`, `part` = the header's key)
+    and that the target has no field of its id (else `shadowed_reference`, `element` = the
+    header's key); without `lineHeaderAt` (`promoteLocal`) the header keeps its written id
+    (`vertrieb.zeile.besuch` → `zeile.besuch`). Before, such a start kept the deleted line's text
+    and turned into C4V-REF-001, which the gate refused. A reference is one to
     the declaration it names (`namedDeclaration`), so a reference of another namespace than its
     position accepts (C4V-REF-002, `uses liste` or another department's `uses einkauf.liste`, a
     local masterData) is rewritten too and stays C4V-REF-002 (`uses kunde`); it used to

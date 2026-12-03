@@ -52,7 +52,9 @@ import { rewriteReferences } from "./rewrite-references.js";
  *   `unit waehrung`, a `->` hop: it reaches the target's field once the `partOf` names the
  *   target), and gets the target field's reference text where a field is written with its
  *   object's path (`from liste.lieferant` → `from bestellung.lieferant`, a path's start, a
- *   column's `maps`; `carriedFieldText`); inside a moved field, `references` to the local becomes
+ *   column's `maps`; `carriedFieldText`); a path's start in the header form whose line is the
+ *   local gets the target as its line (`zeile.besuch` → `position.besuch`, `targetHeaderId`);
+ *   inside a moved field, `references` to the local becomes
  *   the target, other references are written from the target, and one to another
  *   department-scoped element is `depends_on_local`.
  * - `renamedKeys` is `{ local → target }` and every carried field's key
@@ -67,7 +69,9 @@ import { rewriteReferences } from "./rewrite-references.js";
  * its parts, which would be dropped, or names one in another namespace than its position
  * accepts, or names a field that only moves into the target by its object's path, which no text
  * can be checked for before the move), `shadowed_reference` (`element`: a hop or a `unit` would
- * name another field after the map, `switchedField`; or at some reference no text resolves to the target, as
+ * name another field after the map, `switchedField`; or a target field has the id of the header
+ * that a path's start names through the local as its line, `targetHeaderId`, whose target
+ * without that header is `part_references`; or at some reference no text resolves to the target, as
  * a department-local id of the same path hides it; or no text names it where a wrong-kind
  * reference stands, as a declaration its position accepts has the target's path). What the rewrite
  * means for the model (C4V-REF-002 at a position that rejects the target, C4V-IF-003 for an
@@ -109,6 +113,7 @@ export function planMapLocal(
       key.startsWith("field:")
         ? carriedFieldText(linked, operation, site, key as FieldKey, fields, deleted)
         : namingReferenceText(linked, site, key, { without: deleted }),
+    lineHeaderAt: (site, statement) => targetHeaderId(linked, operation, site, statement, target),
   });
   if (isEditFailure(rewritten)) return rewritten;
   const renamedKeys: Record<ElementKey, ElementKey> = { [operation.local]: operation.target };
@@ -151,6 +156,41 @@ function carriedFieldText(
     return editFailure("part_references", { element: operation.local, part, file: file ?? "" });
   }
   return namingReferenceText(linked, site, key, { without: deleted });
+}
+
+/**
+ * The header id after the target in a field path's start whose line is the local (`zeile.besuch
+ * -> datum` → `position.besuch`): the target's `partOf` must name the header the local's
+ * `statement` names, else the start would lose it with the local (`part_references`: `element`,
+ * `part` = the header's key, `file` of the reference); a field of the target with the header's
+ * id would hide the header (`shadowed_reference`: `element` = the header's key).
+ */
+function targetHeaderId(
+  linked: Pick<LinkedWorkspace, "files">,
+  operation: MapLocal,
+  site: Required<ReferenceSite>,
+  statement: ast.HeaderStatement,
+  target: KeyedDeclaration,
+): string | EditFailure {
+  const header = statement.target?.ref;
+  const key = header === undefined ? undefined : elementKeyOf(header);
+  if (
+    header === undefined ||
+    key === undefined ||
+    !ast.isTransactionData(target) ||
+    target.statements.find(ast.isHeaderStatement)?.target?.ref !== header
+  ) {
+    const file = linked.files.find((candidate) => candidate.ast === rootOf(site.node))?.file;
+    return editFailure("part_references", {
+      element: operation.local,
+      part: key ?? operation.local,
+      file: file ?? "",
+    });
+  }
+  if (ownFields(target).some((field) => field.name === header.name)) {
+    return editFailure("shadowed_reference", { element: key });
+  }
+  return header.name;
 }
 
 /**

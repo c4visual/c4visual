@@ -404,3 +404,124 @@ describe("mapLocal keeps every id looked up through a header on its field", () =
     );
   });
 });
+
+// A path's start in the header form whose line is the local (`zeile.besuch -> datum`, the local
+// line's `partOf`): after a map the target is the line, so the start reads `<target>.<header>`
+// when the target's `partOf` names the same header.
+
+const LINE_FILES: Readonly<Record<string, string>> = {
+  [SYSTEMS]: 'system erp "ERP" {}\n',
+  [DATA]: [
+    'transactionData besuch "Kundenbesuch" {',
+    "  origin erp",
+    '  field datum "Besuchsdatum" { type date }',
+    "}",
+    "",
+    'transactionData position "Position" {',
+    "  origin erp",
+    "  partOf besuch",
+    '  field menge "Menge" { type quantity }',
+    "}",
+    "",
+    'transactionData notiz "Notiz" {',
+    "  origin erp",
+    '  field menge "Menge" { type quantity }',
+    "}",
+    "",
+  ].join("\n"),
+  [VERTRIEB]: [
+    'department vertrieb "Vertrieb" {',
+    '  local transactionData zeile "Berichtszeile" {',
+    "    partOf besuch",
+    '    field menge "Menge" { type quantity }',
+    "  }",
+    '  measure m "Besuchsmenge" {',
+    "    from zeile.menge",
+    "    aggregation sum",
+    "    time zeile.besuch -> datum",
+    "  }",
+    "}",
+    "",
+  ].join("\n"),
+};
+
+describe("map and promote of a local line that a path's start names in the header form", () => {
+  test("writes the target as the line, which reaches the same header", async () => {
+    const before = await link(LINE_FILES);
+    expect(measureOf(before, "measure:m").time).toEqual(["field:besuch.datum"]);
+    const result = await roundTrip(
+      LINE_FILES,
+      planned({ op: "mapLocal", local: "data:vertrieb.zeile", target: "data:position" }),
+      { linked: before, idempotent: false },
+    );
+    expect(result.files[VERTRIEB]).toBe(
+      [
+        'department vertrieb "Vertrieb" {',
+        '  measure m "Besuchsmenge" {',
+        "    from position.menge",
+        "    aggregation sum",
+        "    time position.besuch -> datum",
+        "  }",
+        "}",
+        "",
+      ].join("\n"),
+    );
+    expect(measureOf(result.linked, "measure:m")).toMatchObject({
+      from: "field:position.menge",
+      time: ["field:besuch.datum"],
+    });
+    expect(findings(result.linked).filter((finding) => /^C4V-(SYN|REF)-/.test(finding))).toEqual(
+      [],
+    );
+  });
+
+  test("refuses a target without the line's header, and one with a field of the header's id", async () => {
+    const linked = await link(LINE_FILES);
+    expect(
+      planOperation(linked, {
+        op: "mapLocal",
+        local: "data:vertrieb.zeile",
+        target: "data:notiz",
+      }),
+    ).toEqual({
+      reason: "part_references",
+      params: { element: "data:vertrieb.zeile", part: "data:besuch", file: VERTRIEB },
+    });
+    const shadowed = await link({
+      ...LINE_FILES,
+      [DATA]: (LINE_FILES[DATA] ?? "").replace(
+        "  partOf besuch\n",
+        '  partOf besuch\n  field besuch "Besuchsnummer" { type code }\n',
+      ),
+    });
+    expect(
+      planOperation(shadowed, {
+        op: "mapLocal",
+        local: "data:vertrieb.zeile",
+        target: "data:position",
+      }),
+    ).toEqual({ reason: "shadowed_reference", params: { element: "data:besuch" } });
+  });
+
+  test("promoteLocal writes the line's new text before the header", async () => {
+    const files = {
+      ...LINE_FILES,
+      [VERTRIEB]: (LINE_FILES[VERTRIEB] ?? "")
+        .replace("from zeile.menge", "from vertrieb.zeile.menge")
+        .replace("time zeile.besuch", "time vertrieb.zeile.besuch"),
+    };
+    const before = await link(files);
+    const result = await roundTrip(
+      files,
+      planned({ op: "promoteLocal", local: "data:vertrieb.zeile" }),
+      { linked: before, idempotent: false },
+    );
+    expect(result.files[VERTRIEB]).toContain(
+      ["    from zeile.menge", "    aggregation sum", "    time zeile.besuch -> datum"].join("\n"),
+    );
+    expect(measureOf(result.linked, "measure:m")).toMatchObject({
+      from: "field:zeile.menge",
+      time: ["field:besuch.datum"],
+    });
+  });
+});
