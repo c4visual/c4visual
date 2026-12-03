@@ -482,7 +482,11 @@ export class MailService {
       .select({
         row: proposals,
         // An interview's proposal is private until its submission completed (ADR-0017).
-        pending: sql<boolean>`exists (select 1 from ${interviewSubmissionAttempts} where ${interviewSubmissionAttempts.proposalNumber} = ${proposals.number} and ${interviewSubmissionAttempts.state} <> 'completed')`,
+        // Qualified by hand: in a select list of one table Drizzle writes bare column names,
+        // which inside the subquery would bind to the attempt's own columns where names match.
+        pending: sql<boolean>`exists (select 1 from ${interviewSubmissionAttempts} where ${sql.raw(
+          `"interview_submission_attempts"."proposal_number" = "proposals"."number" and "interview_submission_attempts"."state" <> 'completed'`,
+        )})`.mapWith(Boolean),
       })
       .from(proposals)
       .where(eq(proposals.number, number));

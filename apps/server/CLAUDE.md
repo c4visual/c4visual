@@ -88,6 +88,9 @@ pnpm --filter @c4visual/server exec vitest run test/<file>.test.ts   # one file 
   its journal `when`; add a new one and its entry in `test/migration-hashes.json`
   (`test/migration-journal.test.ts`). Of two branches with a migration, the second to merge
   deletes and regenerates its own on `main`. Keep the downgrade guard (`refuseNewerDatabase`).
+- **Correlated subqueries:** in the select list of a one-table select and in `returning`,
+  Drizzle writes columns bare, so a subquery there qualifies its columns by hand
+  (`sql.raw`, as `commentCount` in `src/proposals/store.ts`).
 - **TypeScript runs natively:** relative imports carry `.ts`; erasable syntax only.
 - **Repository locks:** only `main.ts` calls `removeStaleRepositoryLocks`, never `buildApp`.
 - **Tests** live in `test/*.test.ts`: route tests over `inject` via `test/helpers.ts`, real git in
