@@ -1285,6 +1285,7 @@
       "importExists": "„{{path}}“ gibt es schon, der Import hat die Datei aber als neue geplant (inzwischen angelegt, oder ein Name, der sich nur in Groß- und Kleinschreibung unterscheidet und den Windows und macOS als dieselbe Datei behandeln). Es wurde nichts geschrieben.",
       "importFile": "import liest eine Tabelle: c4visual import <Datei> [Ordner].",
       "importPartial": "„{{path}}“ konnte nicht geschrieben werden: {{reason}}. Der Import wurde rückgängig gemacht, außer für diese Dateien, die so bleiben, wie sie sind, weil sie inzwischen gespeichert wurden oder sich nicht wiederherstellen ließen: {{files}}.",
+      "importReadOnly": "„{{path}}“ ist schreibgeschützt, deshalb kann der Import die Datei weder ändern noch löschen. Es wurde nichts geschrieben: Heben Sie den Schreibschutz auf oder lassen Sie die Datei weg und führen Sie den Import erneut aus.",
       "importWrite": "„{{path}}“ konnte nicht geschrieben werden: {{reason}}. Es wurde nichts geschrieben: Alle Dateien sind wie zuvor.",
       "lang": "Unbekannte Sprache „{{value}}“. Möglich sind de und en.",
       "lineageFocus": "export lineage braucht genau eine der Optionen --measure <ID> und --report <ID>.",

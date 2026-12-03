@@ -1,5 +1,6 @@
 import { constants } from "node:fs";
 import {
+  access,
   chmod,
   copyFile,
   link,
@@ -103,6 +104,15 @@ function textToWrite(content: string, existing: Uint8Array | undefined): string 
   return `${bom ? "﻿" : ""}${crlf ? content.replaceAll("\n", "\r\n") : content}`;
 }
 
+/**
+ * A file this process may not write in place: no write permission for it (POSIX), the read-only
+ * attribute (Windows), or a read-only file system.
+ */
+function isReadOnly(error: unknown): boolean {
+  const { code } = error as NodeJS.ErrnoException;
+  return code === "EACCES" || code === "EPERM" || code === "EROFS";
+}
+
 /** A path that is not there: missing, or a file on the way where a folder would be. */
 function isMissing(error: unknown): boolean {
   const { code } = error as NodeJS.ErrnoException;
@@ -126,9 +136,13 @@ async function missingFolders(dir: string): Promise<string[]> {
   return missing;
 }
 
-/** Hooks of {@link writePlannedFiles} for tests: a `writeFile` that fails, an edit saved meanwhile. */
+/**
+ * Hooks of {@link writePlannedFiles} for tests: a `writeFile` that fails, an `access` that finds a
+ * file read-only, an edit saved meanwhile.
+ */
 export interface WriteOptions {
   readonly writeFile?: typeof writeFile;
+  readonly access?: typeof access;
   /** Called in step 3 before each file is compared and put in place or deleted. */
   readonly beforeApply?: (file: string) => Promise<void>;
 }
@@ -165,7 +179,10 @@ class Moved extends Error {
  * 1. **Check:** every file the plan changes or deletes still has the text it had when the plan
  *    was made (`snapshot`, the folder's files as read), and no file the plan adds exists (a file
  *    created since, or one whose name differs only in letter case on Windows and macOS). Else
- *    `cli.error.importChanged` or `cli.error.importExists`, and nothing is written.
+ *    `cli.error.importChanged` or `cli.error.importExists`, and nothing is written. A file to
+ *    change or delete that this process may not write in place (`access` with `W_OK`: no write
+ *    permission on POSIX, the read-only attribute on Windows) is refused as well
+ *    (`cli.error.importReadOnly`), as the v0.1.1 writer refused it.
  * 2. **Stage:** every planned file into a temporary file beside it
  *    (`<file>.import-<pid>-<n>.tmp`, no workspace file; recorded before it is written, so a
  *    partial one is removed too), a changed file with the permission bits of the file it
@@ -175,8 +192,11 @@ class Moved extends Error {
  *    bytes of step 1 right before replacing it (`rename`) or deleting it, and put a new file in
  *    place only if its name is still free (`link`, else an exclusive `copyFile`). A file that
  *    changed or appeared meanwhile stops the import (`cli.error.importChanged`,
- *    `cli.error.importExists`), any other failure too (`cli.error.importWrite`): the files already
- *    replaced or deleted get their old bytes back and the new ones are removed.
+ *    `cli.error.importExists`), any other failure too (`cli.error.importWrite`, naming the
+ *    workspace file, never its temporary one): the files already replaced or deleted get their
+ *    old bytes back and the new ones are removed. A replaced file is put back the way it was
+ *    replaced: its old bytes staged under the freed temporary name, then renamed over it, so a
+ *    file without write permission (which a rename replaces) is restored too.
  *
  * The undo touches only what still holds what the import put there: a replaced or new file only
  * while it has exactly the bytes the import wrote, a deleted file only while its name is free. A
@@ -216,6 +236,12 @@ export async function writePlannedFiles(
         throw new CliError("cli.error.importChanged", { path: show(file) });
       }
       originals.set(path, { bytes, mode: (await stat(file)).mode & 0o7777 });
+      await (options.access ?? access)(file, constants.W_OK).catch((error: unknown) => {
+        if (isReadOnly(error)) {
+          throw new CliError("cli.error.importReadOnly", { path: show(file) }, { cause: error });
+        }
+        throw error;
+      });
     } catch (error) {
       if (error instanceof CliError) throw error;
       throw new CliError("cli.error.write", ioErrorParams(error, file, show), { cause: error });
@@ -225,9 +251,11 @@ export async function writePlannedFiles(
   const folders: string[] = [];
   /** Temporary files that may exist: removed by the undo, and on success. */
   const temps = new Set<string>();
-  /** Done in step 3, in order: undone in reverse. */
+  /** Done in step 3, in order. */
   const replaced: {
     readonly file: string;
+    /** The temporary name the replacement came from: free again, the undo stages there. */
+    readonly temp: string;
     readonly original: Original;
     readonly written: Buffer;
   }[] = [];
@@ -252,12 +280,18 @@ export async function writePlannedFiles(
         return true;
       });
     }
-    for (const { file, original, written } of replaced) {
+    for (const { file, temp, original, written } of replaced) {
       await attempt(file, async () => {
         const now = await currentBytes(file);
         if (now === undefined || !now.equals(written)) return false;
-        await write(file, original.bytes);
-        await chmod(file, original.mode);
+        // Put back the way it was replaced: the old bytes staged beside it, then renamed over
+        // it. A file without write permission (a read-only one) cannot be opened in place, but
+        // its folder lets a rename replace it, as it let the import's.
+        await stage(temp, original.bytes, original);
+        const later = await currentBytes(file);
+        if (later === undefined || !later.equals(written)) return false;
+        await rename(temp, file);
+        temps.delete(temp);
         return true;
       });
     }
@@ -275,6 +309,25 @@ export async function writePlannedFiles(
     return left;
   };
 
+  /**
+   * Writes `bytes` into the new temporary file `temp` (listed in `temps` before it is written, so
+   * a partial one is removed too), with the permission bits of `original` when it replaces a file.
+   */
+  const stage = async (temp: string, bytes: Buffer, original: Original | undefined) => {
+    temps.add(temp);
+    // A replacement is created with its file's permission bits (the umask can only narrow
+    // them), never wider; `chmod` then sets them exactly.
+    await write(temp, bytes, {
+      flag: "wx",
+      ...(original === undefined ? {} : { mode: original.mode }),
+    }).catch((error: unknown) => {
+      // Not ours to remove: a file of that name was there already.
+      if ((error as NodeJS.ErrnoException).code === "EEXIST") temps.delete(temp);
+      throw error;
+    });
+    if (original !== undefined) await chmod(temp, original.mode);
+  };
+
   // 2. Stage.
   const staged: Staged[] = [];
   for (const [index, { path, content }] of upserts.entries()) {
@@ -286,19 +339,8 @@ export async function writePlannedFiles(
         folders.push(...(await missingFolders(dirname(file))));
         await mkdir(dirname(file), { recursive: true });
       }
-      temps.add(temp);
       const written = Buffer.from(textToWrite(content, original?.bytes), "utf8");
-      // A replacement is created with its file's permission bits (the umask can only narrow
-      // them), never wider; `chmod` then sets them exactly.
-      await write(temp, written, {
-        flag: "wx",
-        ...(original === undefined ? {} : { mode: original.mode }),
-      }).catch((error: unknown) => {
-        // Not ours to remove: a file of that name was there already.
-        if ((error as NodeJS.ErrnoException).code === "EEXIST") temps.delete(temp);
-        throw error;
-      });
-      if (original !== undefined) await chmod(temp, original.mode);
+      await stage(temp, written, original);
       staged.push({ file, temp, original, written });
     } catch (error) {
       const left = await undo();
@@ -307,15 +349,18 @@ export async function writePlannedFiles(
   }
 
   // 3. Apply.
+  /** The workspace file being put in place or deleted: the one a failure names. */
+  let applying = root;
   try {
     for (const { file, temp, original, written } of staged) {
+      applying = file;
       await options.beforeApply?.(file);
       if (original === undefined) {
         await placeNew(temp, file, written, created);
       } else {
         await requireUnchanged(file, original);
         await rename(temp, file);
-        replaced.push({ file, original, written });
+        replaced.push({ file, temp, original, written });
       }
       if (original === undefined) {
         // After a link the temporary name is a second name of the new file; it stays listed for
@@ -331,6 +376,7 @@ export async function writePlannedFiles(
     for (const path of plan.deleted) {
       const file = target(path);
       const original = originals.get(path) as Original;
+      applying = file;
       await options.beforeApply?.(file);
       await requireUnchanged(file, original);
       await rm(file);
@@ -349,20 +395,29 @@ export async function writePlannedFiles(
       const key = error.appeared ? "cli.error.importExists" : "cli.error.importChanged";
       throw new CliError(key, { path: show(error.file) }, { cause: error });
     }
-    throw writeError(error, root, left, show);
+    throw writeError(error, applying, left, show);
   }
   // A temporary name still in `temps` now is a second name of a new file whose removal failed:
   // no workspace file, and the import is complete, so it does not fail the command.
 }
 
-/** `cli.error.importWrite` for `error` at `file`, or `importPartial` with what was `left`. */
+/**
+ * `cli.error.importWrite` for `error` at `file`, or `importPartial` with what was `left`. The path
+ * is the error's own (a folder that could not be made) unless that is a temporary file of `file`
+ * (`rename`, `link` and `copyFile` name their source): no workspace file, and the undo removed it,
+ * so the message names `file`.
+ */
 function writeError(
   error: unknown,
   file: string,
   left: readonly string[],
   show: (absolute: string) => string,
 ): CliError {
-  const at = ioErrorParams(error, file, show);
+  const own = (error as { readonly path?: unknown }).path;
+  const at =
+    typeof own === "string" && own.startsWith(`${file}.import-`)
+      ? { ...ioErrorParams(error, file, show), path: show(file) }
+      : ioErrorParams(error, file, show);
   return left.length > 0
     ? new CliError("cli.error.importPartial", { ...at, files: left.join(", ") }, { cause: error })
     : new CliError("cli.error.importWrite", at, { cause: error });

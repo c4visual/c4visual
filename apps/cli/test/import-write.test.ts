@@ -1,4 +1,4 @@
-import { chmod, readdir, readFile, stat, writeFile } from "node:fs/promises";
+import { access, chmod, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { FolderWorkspace } from "@c4visual/workspace";
 import { describe, expect, test } from "vitest";
@@ -10,6 +10,7 @@ import {
   treeCaseTwin,
   writePlannedFiles,
 } from "../src/import-write";
+import { messagesFor } from "../src/messages";
 import { CLEAN_FILES, runCli, tempDir, tempWorkspace } from "./helpers";
 
 // `import --apply` passes the server's path rules and writes all or nothing, onto files as they
@@ -377,6 +378,186 @@ describe("writePlannedFiles", () => {
       expect(modes).toHaveLength(1);
       expect((modes[0] as number) & ~0o600).toBe(0);
       expect((await stat(systems)).mode & 0o777).toBe(0o600);
+    },
+  );
+
+  /** The plan of the undo tests below: organization.c4v is replaced before systems.c4v. */
+  const TWO_CHANGES = {
+    files: new Map([
+      ["catalog/organization.c4v", 'company acme "Acme AG" {\n}\n'],
+      ["catalog/systems.c4v", 'system erp "ERP" {\n}\nsystem crm "CRM" {\n}\n'],
+    ]),
+    deleted: [],
+  };
+  const SAVED = "// saved meanwhile\n";
+
+  test("the undo restores a replaced file it cannot open for writing", async () => {
+    const root = await tempWorkspace(FILES);
+    const snapshot = await new FolderWorkspace(root).readFiles();
+    const before = await tree(root);
+    const organization = join(root, "catalog", "organization.c4v");
+    const systems = join(root, "catalog", "systems.c4v");
+    // organization.c4v refuses to be opened for writing in place, as a read-only file does.
+    const readOnly: typeof writeFile = async (file, data, options) => {
+      if (file === organization) {
+        throw Object.assign(new Error("EACCES: permission denied"), { code: "EACCES" });
+      }
+      return writeFile(file, data, options);
+    };
+    const saveSystems = async (file: string) => {
+      if (file === systems) await writeFile(systems, SAVED);
+    };
+    const error = await refusal(
+      writePlannedFiles(root, snapshot, TWO_CHANGES, show, {
+        writeFile: readOnly,
+        beforeApply: saveSystems,
+      }),
+    );
+    expect([error.key, error.params]).toEqual(["cli.error.importChanged", { path: systems }]);
+    expect(await tree(root)).toEqual({ ...before, "catalog/systems.c4v": SAVED });
+  });
+
+  test.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+    "the undo restores a replaced read-only file with its bytes and permission bits",
+    async () => {
+      const root = await tempWorkspace(FILES);
+      const organization = join(root, "catalog", "organization.c4v");
+      const systems = join(root, "catalog", "systems.c4v");
+      await chmod(organization, 0o444);
+      const snapshot = await new FolderWorkspace(root).readFiles();
+      const before = await tree(root);
+      const saveSystems = async (file: string) => {
+        if (file === systems) await writeFile(systems, SAVED);
+      };
+      // The file passes the up-front check (made read-only after it, here: the check skipped).
+      const error = await refusal(
+        writePlannedFiles(root, snapshot, TWO_CHANGES, show, {
+          access: async () => undefined,
+          beforeApply: saveSystems,
+        }),
+      );
+      expect([error.key, error.params]).toEqual(["cli.error.importChanged", { path: systems }]);
+      expect(await tree(root)).toEqual({ ...before, "catalog/systems.c4v": SAVED });
+      expect((await stat(organization)).mode & 0o777).toBe(0o444);
+    },
+  );
+
+  test("a failure putting a file in place names the workspace file, not the temporary one", async () => {
+    const root = await tempWorkspace(FILES);
+    const snapshot = await new FolderWorkspace(root).readFiles();
+    const before = await tree(root);
+    const systems = join(root, "catalog", "systems.c4v");
+    // The staged replacement of systems.c4v vanishes, so the rename onto it fails (ENOENT).
+    const dropTemp = async (file: string) => {
+      if (file !== systems) return;
+      const temps = (await readdir(join(root, "catalog"))).filter((name) =>
+        name.startsWith("systems.c4v.import-"),
+      );
+      for (const name of temps) await rm(join(root, "catalog", name));
+    };
+    const error = await refusal(
+      writePlannedFiles(root, snapshot, TWO_CHANGES, show, { beforeApply: dropTemp }),
+    );
+    expect([error.key, error.params]).toEqual([
+      "cli.error.importWrite",
+      { path: systems, reason: "ENOENT" },
+    ]);
+    expect(await tree(root)).toEqual(before);
+  });
+
+  test.runIf(process.platform === "win32")(
+    "a read-only file Windows cannot replace is named in the failure; nothing is written",
+    async () => {
+      const root = await tempWorkspace(FILES);
+      const systems = join(root, "catalog", "systems.c4v");
+      await chmod(systems, 0o444);
+      try {
+        const snapshot = await new FolderWorkspace(root).readFiles();
+        const before = await tree(root);
+        // Past the up-front check (skipped here), the rename onto it fails.
+        const error = await refusal(
+          writePlannedFiles(root, snapshot, TWO_CHANGES, show, { access: async () => undefined }),
+        );
+        expect([error.key, error.params]).toEqual([
+          "cli.error.importWrite",
+          { path: systems, reason: "EPERM" },
+        ]);
+        expect(await tree(root)).toEqual(before);
+      } finally {
+        await chmod(systems, 0o644);
+      }
+    },
+  );
+
+  test("a file to change or delete that cannot be written in place is refused; nothing is written", async () => {
+    const root = await tempWorkspace(FILES);
+    const snapshot = await new FolderWorkspace(root).readFiles();
+    const before = await tree(root);
+    const it = join(root, "departments", "it", "it.c4v");
+    // departments/it/it.c4v is read-only, as `access` reports it.
+    const readOnly: typeof access = async (file, mode) => {
+      if (file === it) throw Object.assign(new Error("EACCES"), { code: "EACCES" });
+      return access(file, mode);
+    };
+    const plan = { files: TWO_CHANGES.files, deleted: ["departments/it/it.c4v"] };
+    const error = await refusal(
+      writePlannedFiles(root, snapshot, plan, show, { access: readOnly }),
+    );
+    expect([error.key, error.params]).toEqual(["cli.error.importReadOnly", { path: it }]);
+    expect(await tree(root)).toEqual(before);
+    expect(await readdir(join(root, "catalog"))).toEqual(["organization.c4v", "systems.c4v"]);
+  });
+
+  test("the read-only refusal is translated", async () => {
+    const root = await tempWorkspace(FILES);
+    const snapshot = await new FolderWorkspace(root).readFiles();
+    const organization = join(root, "catalog", "organization.c4v");
+    const readOnly: typeof access = async () => {
+      throw Object.assign(new Error("EPERM"), { code: "EPERM" });
+    };
+    const error = await refusal(
+      writePlannedFiles(root, snapshot, TWO_CHANGES, show, { access: readOnly }),
+    );
+    expect([error.key, error.params]).toEqual(["cli.error.importReadOnly", { path: organization }]);
+    expect(messagesFor("en").text(error.key, error.params)).toBe(
+      `“${organization}” is read-only, so the import cannot change or delete it. Nothing was written: make the file writable or leave it out, then run the import again.`,
+    );
+    expect(messagesFor("de").text(error.key, error.params)).toContain("ist schreibgeschützt");
+  });
+
+  test.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+    "a read-only file (0444) is refused before anything is written",
+    async () => {
+      const root = await tempWorkspace(FILES);
+      const organization = join(root, "catalog", "organization.c4v");
+      await chmod(organization, 0o444);
+      const snapshot = await new FolderWorkspace(root).readFiles();
+      const before = await tree(root);
+      const error = await refusal(writePlannedFiles(root, snapshot, TWO_CHANGES, show));
+      expect([error.key, error.params]).toEqual([
+        "cli.error.importReadOnly",
+        { path: organization },
+      ]);
+      expect(await tree(root)).toEqual(before);
+      expect(await readdir(join(root, "catalog"))).toEqual(["organization.c4v", "systems.c4v"]);
+    },
+  );
+
+  test.runIf(process.platform === "win32")(
+    "a file with the read-only attribute is refused before anything is written",
+    async () => {
+      const root = await tempWorkspace(FILES);
+      const systems = join(root, "catalog", "systems.c4v");
+      await chmod(systems, 0o444);
+      try {
+        const snapshot = await new FolderWorkspace(root).readFiles();
+        const before = await tree(root);
+        const error = await refusal(writePlannedFiles(root, snapshot, TWO_CHANGES, show));
+        expect([error.key, error.params]).toEqual(["cli.error.importReadOnly", { path: systems }]);
+        expect(await tree(root)).toEqual(before);
+      } finally {
+        await chmod(systems, 0o644);
+      }
     },
   );
 });

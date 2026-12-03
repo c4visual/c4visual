@@ -198,7 +198,7 @@ spreadsheets](../model/import.md).
 |---|---|
 | `0` | The preview was printed or the files written, also when nothing changes |
 | `1` | The import is refused: it adds an error, more than 500 changes, or a path the app refuses (one Windows cannot check out, or one that differs from another only in upper and lower case) |
-| `2` | A usage or IO failure, or a file the import cannot read or refuses (no known columns, more than 1000 rows in a sheet, too large); with `--apply` also a file changed since the preview was planned, a file to add that exists already, or a failed write (then nothing is written) |
+| `2` | A usage or IO failure, or a file the import cannot read or refuses (no known columns, more than 1000 rows in a sheet, too large); with `--apply` also a file changed since the preview was planned, a file to add that exists already, a read-only file to change or delete, or a failed write (then nothing is written) |
 
 ```sh
 c4visual import systeme.xlsx .

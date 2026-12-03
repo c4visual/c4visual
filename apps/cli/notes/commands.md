@@ -116,15 +116,20 @@ because a folder on Windows or macOS is a case-insensitive file system where a p
 the web dialog's text (`import.errors.caseTwin` or `import.errors.unsafePath`) in
 `cli.import.unsafePath` and `pathProblem` in the JSON. `writePlannedFiles`
 (`src/import-write.ts`) writes all or nothing as far as a folder allows: it first checks that every
-changed or deleted file still has the text of the plan's snapshot (`cli.error.importChanged`) and
-that no new file exists (`cli.error.importExists`). Then it stages every file into a temporary
+changed or deleted file still has the text of the plan's snapshot (`cli.error.importChanged`),
+that this process may write it in place (`access` with `W_OK`: no write permission on POSIX, the
+read-only attribute on Windows, a read-only file system: `cli.error.importReadOnly`, as the v0.1.1
+writer refused it) and that no new file exists (`cli.error.importExists`). Then it stages every file into a temporary
 `<file>.import-<pid>-<n>.tmp` beside it (recorded before it is written, so a partial one is removed
 too; a replacement with the permission bits of the file it replaces, a new file with the process's
 defaults). Last, file by file, it compares each changed or deleted file with its checked bytes
 right before `rename` or `rm`, and puts a new file in place only while its name is free (`link`,
 else an exclusive `copyFile`). A file changed or appeared meanwhile, or any failure, undoes what
 was done (old bytes back, new files and temporary files removed): `cli.error.importChanged`,
-`importExists` or `importWrite`. The undo touches a replaced or new file only while it holds
+`importExists` or `importWrite` (naming the workspace file, never the temporary one that `rename`,
+`link` or `copyFile` report as their source). A replaced file is put back the way it was replaced:
+its old bytes staged under the freed temporary name, then renamed over it, because a file without
+write permission (one made read-only after the check) cannot be opened in place but its folder lets a rename replace it. The undo touches a replaced or new file only while it holds
 exactly the bytes the import wrote, and restores a deleted one only while its name is free, so a
 save made in between is kept; every file it leaves as it is (saved meanwhile, or not restorable) is
 named (`cli.error.importPartial`, `importChangedPartial`), never dropped; exit code 2. A staged
