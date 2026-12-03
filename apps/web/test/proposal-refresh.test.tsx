@@ -800,6 +800,57 @@ describe("the conflict dialog (Experts)", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
+  test("kept choices undone, then new heads without work: the dialog starts afresh, the old choices stay gone", async () => {
+    compare.mode = "unavailable";
+    const THIRD_HEAD = "89abcdef0123456789abcdef0123456789abcdef";
+    let head: string | undefined;
+    const server = refreshServer({ review: conflicted() });
+    const routes = (request: ApiRequest) => {
+      const path = new URL(request.url, "http://localhost").pathname;
+      if (
+        head !== undefined &&
+        request.method === "GET" &&
+        path === "/api/v1/proposals/10/conflicts"
+      ) {
+        // The third heads also merge Vertrieb, so their flow is seen to take over.
+        const sides = head === THIRD_HEAD ? { bothChanged: [VERTRIEB] } : {};
+        return json(200, { ...conflictsOf([textConflict()], sides), head });
+      }
+      return server.routes(request);
+    };
+    const { user, queryClient } = await open(EXPERT, { ...server, routes });
+    const dialog = await openDialog(user);
+    const choice = (name: string) =>
+      within(within(dialog).getByRole("group", { name: `Fassung für ${INTERFACES}` })).getByRole(
+        "button",
+        { name },
+      );
+    const PROPOSAL = "Fassung des Vorschlags";
+    const EDIT = "Im Vergleich bearbeiten";
+    await user.click(choice(PROPOSAL));
+
+    // New heads with work: kept, the choice comes along; then put back to the default.
+    head = MOVED_HEAD;
+    await queryClient.refetchQueries({ queryKey: ["proposals", 10, "conflicts"] });
+    const notice = await movedNotice(dialog);
+    await user.click(within(notice).getByRole("button", { name: "Meine Entscheidungen behalten" }));
+    await waitFor(() => expect(dialog.querySelector("[data-heads-moved]")).toBeNull());
+    expect(choice(PROPOSAL).getAttribute("aria-pressed")).toBe("true");
+    await user.click(choice(EDIT));
+    expect(choice(EDIT).getAttribute("aria-pressed")).toBe("true");
+
+    // Heads move again (a reconnect): nothing on screen is work, so they take over at once, and
+    // the choice the user undid does not come back.
+    head = THIRD_HEAD;
+    await queryClient.refetchQueries({ queryKey: ["proposals", 10, "conflicts"] });
+    await waitFor(() =>
+      expect(dialog.querySelector(`[data-both-changed="${VERTRIEB}"]`)).not.toBeNull(),
+    );
+    expect(choice(EDIT).getAttribute("aria-pressed")).toBe("true");
+    expect(choice(PROPOSAL).getAttribute("aria-pressed")).toBe("false");
+    expect(dialog.querySelector("[data-heads-moved]")).toBeNull();
+  });
+
   test("kept choices send only what was changed: never a file's old text the user left alone", async () => {
     compare.mode = "unavailable";
     // Both sides added the systems file: its edit starts from the proposal's text, no markers.

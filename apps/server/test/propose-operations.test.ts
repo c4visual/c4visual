@@ -3,6 +3,7 @@ import { CompileErrorsDetails, type FileChanges, ProposalSummary } from "@c4visu
 import { applyOperations } from "@c4visual/engine";
 import type { EditOperation } from "@c4visual/model";
 import type { GitWorkspace } from "@c4visual/workspace";
+import { sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { describe, expect, test } from "vitest";
 import { type Grant, principalFromAuth } from "../src/auth/permissions.ts";
@@ -175,6 +176,72 @@ describe("createProposal from operations", () => {
       const separate = await propose(server.app, other.cookie, body);
       expect(separate.status).toBe(201);
       expect(separate.body.number).not.toEqual(created.body.number);
+    },
+    UPLOAD_TIMEOUT,
+  );
+
+  test(
+    "a retry finishes a create whose records failed: the same proposal at its commit, or a new one when the branch never got it",
+    async () => {
+      const { server, workspace, main } = await setup();
+      const { cookie } = await sessionFor(server, [{ role: "keyuser", department: "vertrieb" }]);
+      const proposalBranches = async () =>
+        (await workspace.listBranches())
+          .filter((branch) => branch.name.startsWith("proposal/"))
+          .map((branch) => branch.name);
+      // The database refuses every `created` event until the trigger is dropped.
+      await server.db.execute(
+        sql.raw(`create or replace function c4v_test_refuse_created() returns trigger
+          language plpgsql as $$ begin
+            if new.type = 'created' then raise exception 'event refused'; end if;
+            return new;
+          end $$`),
+      );
+      const refuse = () =>
+        server.db.execute(
+          sql.raw(`create trigger c4v_test_refuse_created before insert on proposal_events
+            for each row execute function c4v_test_refuse_created()`),
+        );
+      const allow = () =>
+        server.db.execute(
+          sql.raw("drop trigger if exists c4v_test_refuse_created on proposal_events"),
+        );
+
+      // 1. The commit landed on the branch, then its records failed: the retry finishes it.
+      const body = { base: main, operations: [addRechner], requestId: crypto.randomUUID() };
+      await refuse();
+      try {
+        expect((await propose(server.app, cookie, body)).status).toBe(500);
+      } finally {
+        await allow();
+      }
+      const [ref] = await proposalBranches();
+      const commit = (await workspace.resolve(`refs/heads/${ref}`)) as string;
+      expect((await historyOf(workspace, main, commit)).paths).toEqual([VERTRIEB]);
+      const retried = await propose(server.app, cookie, body);
+      expect(retried.status).toBe(201);
+      expect(retried.body).toMatchObject({ ref, head: commit, status: "open" });
+      expect(await propose(server.app, cookie, body)).toEqual(retried);
+      expect(await proposalBranches()).toEqual([ref]);
+
+      // 2. The branch never got the commit (left at the base): the retry creates it anew.
+      const again = { ...body, requestId: crypto.randomUUID() };
+      await refuse();
+      try {
+        expect((await propose(server.app, cookie, again)).status).toBe(500);
+      } finally {
+        await allow();
+      }
+      const stuck = (await proposalBranches()).find((name) => name !== ref) as string;
+      execFileSync("git", ["update-ref", `refs/heads/${stuck}`, main], { cwd: server.repoPath });
+      const recreated = await propose(server.app, cookie, again);
+      expect(recreated.status).toBe(201);
+      const created = ProposalSummary.parse(recreated.body);
+      expect(created.head).not.toBe(main);
+      expect(await workspace.resolve(`refs/heads/${created.ref}`)).toBe(created.head);
+      expect((await historyOf(workspace, main, created.head)).paths).toEqual([VERTRIEB]);
+      expect((await proposalBranches()).sort()).toEqual([ref, created.ref].sort());
+      expect(await propose(server.app, cookie, again)).toEqual(recreated);
     },
     UPLOAD_TIMEOUT,
   );

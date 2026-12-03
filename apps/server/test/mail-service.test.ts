@@ -7,6 +7,7 @@ import { MAIL_OFF, type MailConfig, parseSmtpUrl } from "../src/config.ts";
 import type { Database } from "../src/db/client.ts";
 import {
   interviewSessions,
+  interviewSubmissionAttempts,
   interviews,
   mailCursor,
   mailOutbox,
@@ -646,6 +647,52 @@ describe("interview participants", () => {
     const { participant, number } = await interviewProposal(h, false);
     await h.event(number, "created", participant, { commit: COMMIT });
     expect(await h.queued()).toEqual([{ userId: expert, kind: "review-requested" }]);
+  });
+
+  test("a mail about an interview's proposal waits while its own submission is pending; another proposal's goes out", async () => {
+    const h = await harness();
+    const expert = await h.person({ role: "expert" });
+    const pending = await interviewProposal(h, false);
+    const other = await interviewProposal(h, false);
+    const hash = "a".repeat(64);
+    const at = new Date(h.now());
+    const [attempt] = await h.db
+      .insert(interviewSubmissionAttempts)
+      .values({
+        interviewId: pending.interviewId,
+        confirmationId: crypto.randomUUID(),
+        revision: 0,
+        generation: 0,
+        confirmationHash: hash,
+        baseCommit: COMMIT,
+        planHash: hash,
+        resultHash: hash,
+        contentHash: hash,
+        intent: {} as never,
+        proposalNumber: pending.number,
+        createdAt: at,
+        updatedAt: at,
+      })
+      .returning({ id: interviewSubmissionAttempts.id });
+    if (!attempt) throw new Error("no attempt");
+    await h.event(pending.number, "created", pending.participant, { commit: COMMIT });
+    await h.event(other.number, "created", other.participant, { commit: COMMIT });
+    await h.mail.tick();
+
+    // Only the other proposal's mail: the pending submission keeps its own proposal private.
+    const mails = await digest(h);
+    expect(mails.map((mail) => mail.subject)).toEqual([
+      expect.stringContaining(`#${other.number}`),
+    ]);
+
+    await h.db
+      .update(interviewSubmissionAttempts)
+      .set({ state: "completed", proposalCommit: COMMIT, completedAt: at, intent: null })
+      .where(eq(interviewSubmissionAttempts.id, attempt.id));
+    const later = await digest(h);
+    expect(later.map((mail) => [mail.to, mail.subject])).toEqual([
+      [await addressOf(h.db, expert), expect.stringContaining(`#${pending.number}`)],
+    ]);
   });
 });
 

@@ -1786,7 +1786,13 @@ export class ProposalService {
     });
   }
 
-  /** Resolves a retry before planning. The reserved row wins before a branch can be created. */
+  /**
+   * Resolves a retry before planning. The reserved row wins before a branch can be created. Its
+   * caller holds the request's lock ({@link withProposalRequest}), so a reserved row without its
+   * `created` event is a create that failed, never one in progress: it is repaired first
+   * ({@link finishFailedRequest}), as the startup reconcile would, and a row the repair removed
+   * lets the request create its proposal anew.
+   */
   private async proposalForRequest(
     userId: string,
     request: ProposalRequest,
@@ -1795,14 +1801,53 @@ export class ProposalService {
     if (match === undefined) return undefined;
     if (match.hash !== request.hash)
       throw new ApiProblem("conflict", "This request ID belongs to another proposal request");
-    if (!match.created)
-      throw new ApiProblem("conflict", "The proposal request is still in progress", {
-        reason: "proposal_request_pending",
-      });
+    if (!match.created && !(await this.finishFailedRequest(match.number))) return undefined;
     const record = await this.requireRecord(match.number);
     return summaryOf(record, {
       head: record.row.headCommit,
       targetHead: await this.models.resolve(record.row.targetRef),
+    });
+  }
+
+  /**
+   * The repair of a request's create that failed after its row was reserved (a database error
+   * after the commit, or an undo that failed), under the proposal's lock: the startup
+   * reconcile's cases for an open row without a `created` event ({@link reconcileOpen}) on this
+   * row's refs. One commit on the base finishes the create ({@link finishCrashedCreate}); a
+   * branch at the base or no branch removes the row. Returns whether the proposal now exists
+   * with its `created` event (`false`: the row is gone, the request creates anew).
+   *
+   * @throws ApiProblem 409 `conflict` `proposal_request_pending` when the row is left as it is
+   *   (another state the reconcile leaves for an admin)
+   */
+  private async finishFailedRequest(number: number): Promise<boolean> {
+    return this.lock.run(String(number), async () => {
+      const record = await loadProposal(this.db, number);
+      if (record === null) return false;
+      const { row } = record;
+      const created = async () =>
+        (await loadEvents(this.db, number)).some((event) => event.row.type === "created");
+      if (await created()) return true;
+      if (row.status === "open" && row.origin !== "interview") {
+        const workspace = await this.workspace();
+        const [head, target, archived] = await workspace.resolveAll([
+          HEADS + row.ref,
+          HEADS + row.targetRef,
+          archiveRefOf(number),
+        ]);
+        const branches = new Map<string, string>();
+        if (head) branches.set(row.ref, head);
+        if (target) branches.set(row.targetRef, target);
+        const archives = new Map<string, string>();
+        if (archived) archives.set(archiveRefOf(number), archived);
+        const report: ReconcileReport = { deleted: [], closed: [] };
+        await this.reconcileOpen(workspace, row, branches, archives, report);
+        if (report.deleted.includes(number)) return false;
+        if (await created()) return true;
+      }
+      throw new ApiProblem("conflict", "The proposal request is still in progress", {
+        reason: "proposal_request_pending",
+      });
     });
   }
 
@@ -5117,9 +5162,13 @@ export class ProposalService {
               pathCount: (await workspace.changedPaths(intent.parent, intent.commit)).length,
             };
       // What the intent owns: the head only for an intent on the chain to the branch tip, while
-      // the row still names the head it started from (no newer head is ever rewound), the review state and the
-      // time only while nothing changed the row after it (a later Rückfrage stays).
-      const head = tipChain.has(intent.id) && current.headCommit === intent.parent;
+      // the row names the head it started from or an older one on its history (a push whose
+      // records failed left the row behind; no newer head is ever rewound), the review state and
+      // the time only while nothing changed the row after it (a later Rückfrage stays).
+      const head =
+        tipChain.has(intent.id) &&
+        (current.headCommit === intent.parent ||
+          (await this.isEarlierHead(workspace, current.headCommit, intent.parent)));
       const owns = {
         head,
         review: head && current.updatedAt.getTime() <= intent.at.getTime(),

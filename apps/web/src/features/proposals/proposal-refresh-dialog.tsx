@@ -276,9 +276,11 @@ function RefreshDialogBody(props: BodyProps) {
     if (shown !== accepted) setAccepted(shown);
   }, [shown, accepted]);
   const moved = latest !== undefined && shown !== undefined && headsOf(latest) !== headsOf(shown);
-  // The choices and texts of the flow on screen, carried over by "Meine Entscheidungen behalten".
+  // The choices and texts of the flow on screen, carried over by "Meine Entscheidungen behalten"
+  // to the flow of exactly the heads it was kept for: heads that take over on their own later
+  // (nothing changed on screen) start afresh, never with choices the user undid since.
   const work = useRef<RefreshWork | undefined>(undefined);
-  const [seed, setSeed] = useState<RefreshWork | undefined>(undefined);
+  const [seed, setSeed] = useState<{ readonly heads: string; readonly work: RefreshWork }>();
   const [asking, setAsking] = useState(false);
   // A refusal of the conflicts themselves (`proposal_not_open`, `proposal_changed` when the
   // branch is gone, `ref_not_found`): a retry cannot succeed, so the page reloads with its note.
@@ -325,7 +327,7 @@ function RefreshDialogBody(props: BodyProps) {
   }
   const adopt = (carried: RefreshWork | undefined) => {
     if (latest === undefined) return;
-    setSeed(carried);
+    setSeed(carried === undefined ? undefined : { heads: headsOf(latest), work: carried });
     setAccepted(latest);
   };
   return (
@@ -374,7 +376,7 @@ function RefreshDialogBody(props: BodyProps) {
         {...props}
         conflicts={shown}
         outdated={moved}
-        seed={seed}
+        seed={seed?.heads === headsOf(shown) ? seed.work : undefined}
         work={work}
         reloadConflicts={() => void conflicts.refetch()}
         loadNewHeads={async () => {

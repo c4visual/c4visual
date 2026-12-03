@@ -135,7 +135,9 @@
   transaction (`commitFiles`/`commitMerge` write it after the ref moved, so a stop there left it
   out, and the review and the compare read renames only from app commits), the change summary
   as the write stores it. It never rewinds (rows an older version recorded): the head, scope and
-  bases only while the branch is at the intent's commit and the row still names its parent, the
+  bases only while the branch is at the intent's commit and the row still names its parent or an
+  older commit on its history (a push whose `recordPush` failed left the row behind; a newer
+  head off the chain is never rewound), the
   review-state reset and `updatedAt` only while the row did not change after the intent (a later
   Rückfrage stays); else only the event, the operations and `app_commits`. Its commit not on the
   branch (never reached git): the intent is removed. The scope is computed again from the
@@ -677,5 +679,15 @@
 
 An operation proposal can reserve a request ID for its author before Git creates the proposal
 branch. A matching retry returns its summary after the creation event is stored. A different
-body or a request still being recorded returns a conflict. The reservation and body hash live
-on the proposal row. The operations, head and creation event are stored in one transaction.
+body returns a conflict. The reservation and body hash live on the proposal row. The
+operations, head and creation event are stored in one transaction. Retries with the same author
+and ID share one lock (`withProposalRequest`), so a reserved row without its `created` event is
+a create that failed, never one in progress: the retry repairs it under the proposal's lock
+(`finishFailedRequest`) with the startup reconcile's cases for such a row (`reconcileOpen` on the
+row's branch, target and archive ref): one commit on the base finishes the create
+(`finishCrashedCreate`, the stored operations and change summary not restored) and the retry
+returns that proposal; a branch at the base or none removes the row (and the branch, audited as
+the server's), and the retry creates the proposal anew. Any other state stays for an admin and
+answers 409 `conflict` `proposal_request_pending`. `findProposalRequest` qualifies its
+correlated `created` subquery by hand (Drizzle writes a bare `number` in a one-table select
+list). `test/propose-operations.test.ts`.

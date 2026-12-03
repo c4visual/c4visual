@@ -107,8 +107,10 @@ ProposalKeyUser designs, docs/design/README.md "Prüfung". Texts: `proposals.ref
   cleanly, `carryOverWork` uses `RefreshWork.targets` for the comparison until a new preview
   supplies that path's current target text. If an edited merged file becomes a conflict, the
   edit moves to that conflict. `ResolveFlow` sends one resolution per path. "Verwerfen und neu laden"
-  asks with the `LeaveDialog` (`discard.reloadDescription`) and starts on the new heads. Without
-  work new heads take over at once; a moved-head refusal whose refetch names the same heads
+  asks with the `LeaveDialog` (`discard.reloadDescription`) and starts on the new heads. The kept
+  work (`seed`) belongs to the heads it was kept for and seeds only their `ResolveFlow`. Without
+  work new heads take over at once and start afresh, so a carried choice the user undid on the
+  heads before never comes back; a moved-head refusal whose refetch names the same heads
   closes and reloads as before. A reload that fails under work (a refusal that would reload the
   page included) keeps the dialog and the work: the note `data-reload-failed`
   (`dialog.reloadError`, role alert) with "Erneut versuchen" (`dialog.retry`).
