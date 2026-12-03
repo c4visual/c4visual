@@ -46,10 +46,12 @@ revision or replan state disables correction. Named edit actions identify their 
 Every correction sends only what differs from the selection; with no difference Check and apply
 sends nothing and says so (`interview.chat.correctionUnchanged`, a status note, no field mark). A
 step's correction is the journey's `stepLinkOperations` (system, manual, reads, writes) plus a
-changed `name`, and never a name for a process with a `bpmnFile`: its step names are the
-diagram's labels, which the engine copies into unnamed steps, so the Name field is read-only
-there with `interview.chat.nameFromDiagram`. A step without a diagram needs a name: a cleared one
-is marked on the client. `invalid_edit`, `compile_errors` and `invalid_changes` refusals all go
+changed `name`, and never a name for a process whose diagram was drawn before the interview (a
+`bpmnFile` not in the preview's `generated`): its step names are the diagram's labels, which the
+engine copies into unnamed steps, so the Name field is read-only there with
+`interview.chat.nameFromDiagram`. A diagram the interview generated (its process in `generated`)
+follows its steps, so the name stays editable and the server generates the diagram again. A step
+without a drawn diagram needs a name: a cleared one is marked on the client. `invalid_edit`, `compile_errors` and `invalid_changes` refusals all go
 through `editProblem` (a `no-changes` one reads as the unchanged note). The server admits a
 correction only in an active interview while the assistant is available (`checkWriter`), so the
 page passes `corrections` (AI available and status `active`): without it the draft shows no Edit

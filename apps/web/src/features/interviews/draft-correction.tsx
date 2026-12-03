@@ -51,9 +51,14 @@ export function DraftCorrection(props: {
   const { selection } = props.selected;
   const element = selection.kind === "element" ? selection.element : undefined;
   const step = selection.kind === "step" ? selection.step : undefined;
-  // A drawn process's step names are its diagram's labels (the engine copies them into unnamed
-  // steps): a correction never writes them into the DSL, so the name is shown, not edited.
-  const drawn = selection.kind === "step" && selection.process.bpmnFile !== undefined;
+  // The step names of a diagram drawn before the interview are its labels (the engine copies
+  // them into unnamed steps): a correction never writes them into the DSL, so the name is shown,
+  // not edited. A diagram this interview generated follows its steps: the server generates it
+  // again after a rename, so that name stays editable.
+  const drawn =
+    selection.kind === "step" &&
+    selection.process.bpmnFile !== undefined &&
+    !(props.preview.generated ?? []).includes(selection.process.key);
   const [name, setName] = useState(element?.name ?? step?.name ?? "");
   const [count, setCount] = useState(
     element?.kind === "role" && element.count !== undefined ? String(element.count) : "",
@@ -243,8 +248,8 @@ export function DraftCorrection(props: {
       setUnchanged(true);
       return;
     }
-    // A step of a process without a diagram needs a name (C4V-PR-006): a cleared one is marked
-    // here, not refused by the server's compile.
+    // A step of a process without a diagram needs a name (C4V-PR-006), and so does a step of a
+    // diagram the interview generated: a cleared one is marked here, not refused by the server.
     if (
       frozen.current === null &&
       selection.kind === "step" &&
