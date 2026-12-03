@@ -1022,15 +1022,16 @@ describe("the documentation site (apps/docs)", () => {
     const page = `# Changelog\n\nSee [Upgrade](install.md#upgrade).\n\n${CHANGELOG_MARKER}\n\n${changelog}\n`;
     const render = (relativePath) => {
       const env = { relativePath };
-      const html = md.render(page, env);
-      const headings = [...html.matchAll(/<h(\d)[^>]*>([\s\S]*?)<\/h\1>/g)].map(
-        ([, level, text]) => `${level} ${text.replace(/<[^>]+>|&ZeroWidthSpace;/g, "").trim()}`,
+      const tokens = md.parse(page, { relativePath });
+      const headings = tokens.flatMap((token, i) =>
+        token.type === "heading_open" ? [`${token.tag} ${tokens[i + 1]?.content}`] : [],
       );
+      const html = md.render(page, env);
       const links = [...html.matchAll(/<a href="([^"#][^"]*)"/g)].map(([, href]) => href);
       return { html, headings, links };
     };
     const en = render("operate/changelog.md");
-    expect(en.headings).toEqual(["1 Changelog", "2 0.2.0 - 2026-12-03", "3 Changed"]);
+    expect(en.headings).toEqual(["h1 Changelog", "h2 [0.2.0] - 2026-12-03", "h3 Changed"]);
     expect(en.links).toEqual([
       "./install.html#upgrade",
       "https://github.com/c4visual/c4visual/releases/tag/v0.2.0",
