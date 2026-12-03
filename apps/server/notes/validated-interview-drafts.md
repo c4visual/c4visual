@@ -39,7 +39,11 @@ process/path/start/count and canonical operation hash. A drawn segment (the host
 `planInterviewProcessDiagram` derives the diagram of a DSL-only own process from the complete
 current intent, and its `setProcessBpmn` plus `setLanePerformer` operations are appended with the
 generated BPMN, so later operations and replays keep the diagram, its coverage and its process
-summary under the same checks. Its step links stay in the earlier DSL operations. A process with
+summary under the same checks. Its step links stay in the earlier DSL operations. An agent batch's
+link edit of a described process (`linkStep` with system, data, interfaces or `manual`) changes
+its description like a rename, so a later description edit wins and a removed step leaves no
+plain operation behind that would declare it again; only a performer taken off alone (`null`)
+stays a plain later operation. A process with
 a binding cannot be drawn again; `draft_process` for a drawn process refuses atomically (`id_taken`,
 its `addProcess` is earlier intent). An edit of a drawn process in a batch (`linkStep`,
 `removeStep`, `renameProcess`, `setLanePerformer`, a role rename its lanes show) never describes it
@@ -64,15 +68,17 @@ intent `index` (`outsideInterview`), which the draft host returns as `refused` w
 index, and confirmation and replan record as a `planner` issue of that operation; a bare
 `forbidden` stays the live permission's. After applying, an own process may name only a `.bpmn`
 of the department's folder unless the base already named that file for it, whichever operation or
-free text set it; the preview shows no step names and no step sequence of a process whose diagram
-lies outside the folder. Expert roles do not expand a department
+free text set it; the preview shows no step names (in its elements and its findings' `steps`) and no step
+sequence of a process whose diagram lies outside the folder, in the base or the draft. Expert roles do not expand a department
 interview. Only genuine own-department `setMaintainedBy` plans may change catalog files. The actual
 compiled model supplies preview facts; catalog output is key/kind/name only. A `performer` may name
 another department's existing, non-local role read-only (never a target, ADR-0017 update
 2026-11-11); the preview's `catalog` then also lists that role's key/kind/name, and only for
 roles an own step or lane names. `previousNames` lists the base names of own elements the draft
 renames, for the confirmation's "heißt jetzt"; a stored intent without the field replays
-without it, like `findings`. Process approximation
+without it, like `findings`. `generated` lists the processes with a binding (described or drawn
+by the interview), sorted, so the participant's correction form edits only their step names
+(`drawnStepNames` refuses the others); the same replay rule holds. Process approximation
 points are recomputed from actual accepted DSL links; only previous process-owned points are
 retired, preserving unexamined general points. Optional draft JSON keeps pre-draft sessions valid
 without a new SQL column/migration. Private bindings/provider history never enter public responses.

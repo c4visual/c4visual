@@ -707,11 +707,65 @@ test("an incompatible later manual task operation refuses refinement without dis
   expect((await s.current()).revision).toBe(2);
 });
 
+describe("the assistant's link edit of a process the interview described", () => {
+  const link = {
+    op: "linkStep",
+    process: "process:flow",
+    step: "Next",
+    system: "element:erp",
+  } as const;
+  let s: Awaited<ReturnType<typeof setup>>;
+  beforeEach(async () => {
+    s = await setup();
+    expect((await s.process(graph("flow", true), 0)).statusCode).toBe(200);
+    expect(await draftThroughAgent(s, [link], 1)).toMatchObject([{ ok: true }]);
+  });
+  const steps = async () => {
+    const response = InterviewDraftResponse.parse((await s.preview()).json());
+    const flow = response.preview?.elements.find((element) => element.key === "process:flow");
+    return flow?.kind === "process" ? flow.steps : [];
+  };
+  test("changes its description, so a later description edit of the step wins", async () => {
+    let row = await s.current();
+    // The link lives in the description, not in an operation after the generated segment.
+    expect(row.content.operations).not.toContainEqual(link);
+    expect(
+      row.content.draft?.processes[0]?.description.nodes.find((node) => node.id === "Next"),
+    ).toMatchObject({ links: { system: "element:erp" } });
+    expect(
+      await draftThroughAgent(
+        s,
+        [{ op: "linkStep", process: "process:flow", step: "Next", name: "Check", system: null }],
+        row.revision,
+      ),
+    ).toMatchObject([{ ok: true }]);
+    row = await s.current();
+    expect(row.content.generatedBpmn[0]?.content).toContain('<bpmn:task id="Next" name="Check"');
+    expect((await steps()).find((step) => step.id === "Next")?.system).toBeUndefined();
+  });
+  test("leaves the step removable", async () => {
+    const row = await s.current();
+    expect(
+      await draftThroughAgent(
+        s,
+        [{ op: "removeStep", process: "process:flow", step: "Next" }],
+        row.revision,
+      ),
+    ).toMatchObject([{ ok: true }]);
+    expect((await steps()).map((step) => step.id)).toEqual(["Work"]);
+    expect((await s.current()).content.generatedBpmn[0]?.content).not.toContain('id="Next"');
+  });
+});
+
 test("a correction renaming a step of a generated diagram generates the diagram again", async () => {
   const s = await setup();
   expect((await s.process(graph("flow", true), 0)).statusCode).toBe(200);
   const drawn = (await s.current()).content.generatedBpmn[0]?.content ?? "";
   expect(drawn).toContain('name="Next"');
+  // The preview tells the participant's form which diagrams follow their DSL steps.
+  expect(InterviewDraftResponse.parse((await s.preview()).json()).preview?.generated).toEqual([
+    "process:flow",
+  ]);
   const renamed = await s.correction(
     [{ op: "linkStep", process: "process:flow", step: "Next", name: "Check the order" }],
     1,
@@ -1309,6 +1363,30 @@ test("legacy frozen previews replay exactly while present finding evidence is re
     draftIntentHash(freezeInterviewIntent(tampered)),
   );
   expect(checked.content.draft?.preview.findings).toEqual(row.content.draft.preview.findings);
+});
+
+test("a preview stored before its generated processes were listed replays without them", async () => {
+  const s = await setup();
+  expect((await s.process(graph("flow", true), 0)).statusCode).toBe(200);
+  const row = await s.current();
+  if (!row.content.draft || !row.originalBaseCommit || !row.acceptedBaseCommit)
+    throw new Error("Actual accepted draft/base missing");
+  expect(row.content.draft.preview.generated).toEqual(["process:flow"]);
+  const legacy = structuredClone(row.content);
+  if (!legacy.draft) throw new Error("No copied draft");
+  delete legacy.draft.preview.generated;
+  const planner = new InterviewDraftPlanner(s.drafts.options.pool, s.drafts.options.limits);
+  const replay = await planner.verifyStored({
+    sessionId: s.id,
+    department: "org:sales",
+    original: await s.repo.workspace.readFiles(row.originalBaseCommit),
+    base: await s.repo.workspace.readFiles(row.acceptedBaseCommit),
+    baseCommit: row.acceptedBaseCommit,
+    content: legacy,
+    verifyStored: async () => {},
+  });
+  expect(replay.content.draft?.preview).not.toHaveProperty("generated");
+  expect(freezeInterviewIntent(replay.content)).toEqual(freezeInterviewIntent(legacy));
 });
 
 test("a drafted process names its lanes; a summary stored before lane labels replays without them", async () => {

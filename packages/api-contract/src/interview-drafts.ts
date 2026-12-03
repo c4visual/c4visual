@@ -79,6 +79,12 @@ export const InterviewDraftPreview = z.strictObject({
    * „Einkäufer/in“ is now called …". Absent when nothing is renamed and in older stored drafts.
    */
   previousNames: z.record(z.string(), z.string()).optional(),
+  /**
+   * The own processes whose diagram this interview generated, sorted: a correction may rename
+   * their steps (the diagram is generated again), never those of a diagram drawn before the
+   * interview. Absent when there is none and in older stored drafts.
+   */
+  generated: z.array(ProcessKeySchema).optional(),
   bpmn: z.array(
     z.strictObject({ process: ProcessKeySchema, path: SafeRelativePath, content: z.string() }),
   ),
