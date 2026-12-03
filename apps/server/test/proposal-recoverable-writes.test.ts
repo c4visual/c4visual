@@ -594,6 +594,58 @@ test("a write finished late never rewinds a newer head or undoes a newer Rückfr
   expect(await server.db.select().from(proposalWriteIntents)).toEqual([]);
 });
 
+test("a write finished late takes the head, scope and Rückfrage reset when the stored head is behind its parent", async () => {
+  const fixture = await setup();
+  const { server } = fixture;
+  const author = await fixture.person([{ role: "expert" }]);
+  const stale = await fixture.seed(1, author.userId);
+  // A push moved the branch but its records failed: the row still names the older head and
+  // scope (the pushed commit adds a catalog file).
+  const [pushed] = (await writeCommits(server.repoPath, [
+    {
+      ref: "proposal/1",
+      parent: stale,
+      files: { "catalog/plm.c4v": 'system plm "PLM" {\n  category erp\n}\n' },
+    },
+  ])) as [string];
+  // A Rückfrage the author answers with the append below.
+  await server.db
+    .update(proposals)
+    .set({ reviewState: "changes_requested" })
+    .where(eq(proposals.number, 1));
+  const allow = await refuseEvents(server, "committed");
+  try {
+    await expect(
+      server.app.proposals.append({
+        principal: author,
+        transport: "rest",
+        author: AUTHOR,
+        number: 1,
+        expectedHead: pushed,
+        origin: "editor",
+        changes: upsert({ [VERTRIEB_FILE]: VERTRIEB("Vertrieb und Service") }),
+      }),
+    ).rejects.toThrow(/proposal_events/);
+  } finally {
+    await allow();
+  }
+  const lost = (await refsOf(server.repoPath)).get("refs/heads/proposal/1") as string;
+  expect(await rowOf(server, 1)).toMatchObject({
+    headCommit: stale,
+    reviewState: "changes_requested",
+    touchesCatalog: false,
+  });
+
+  await server.app.proposals.list();
+  // As a successful append: the branch tip, the catalog in its scope, the Rückfrage answered.
+  expect(await rowOf(server, 1)).toMatchObject({
+    headCommit: lost,
+    reviewState: null,
+    touchesCatalog: true,
+  });
+  expect(await server.db.select().from(proposalWriteIntents)).toEqual([]);
+});
+
 test("a refresh whose records fail is finished from its intent by the startup reconcile: its author's event and the new base", async () => {
   const fixture = await setup();
   const { server, main } = fixture;

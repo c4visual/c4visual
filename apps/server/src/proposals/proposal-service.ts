@@ -5117,9 +5117,13 @@ export class ProposalService {
               pathCount: (await workspace.changedPaths(intent.parent, intent.commit)).length,
             };
       // What the intent owns: the head only for an intent on the chain to the branch tip, while
-      // the row still names the head it started from (no newer head is ever rewound), the review state and the
-      // time only while nothing changed the row after it (a later Rückfrage stays).
-      const head = tipChain.has(intent.id) && current.headCommit === intent.parent;
+      // the row names the head it started from or an older one on its history (a push whose
+      // records failed left the row behind; no newer head is ever rewound), the review state and
+      // the time only while nothing changed the row after it (a later Rückfrage stays).
+      const head =
+        tipChain.has(intent.id) &&
+        (current.headCommit === intent.parent ||
+          (await this.isEarlierHead(workspace, current.headCommit, intent.parent)));
       const owns = {
         head,
         review: head && current.updatedAt.getTime() <= intent.at.getTime(),
