@@ -1,4 +1,4 @@
-import { ROUTES } from "@c4visual/api-contract";
+import { ROUTES, TooManyAttemptsDetails } from "@c4visual/api-contract";
 import { useMutation } from "@tanstack/react-query";
 import { type FormEvent, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -57,6 +57,16 @@ export function PasswordPage() {
   );
 }
 
+/**
+ * The whole minutes a throttled check (429 `too_many_attempts`: the login throttle refused the
+ * current password's check, or the hashing queue is full) asks to wait, as the sign-in says it.
+ */
+function waitMinutes(error: unknown): number {
+  const details =
+    error instanceof ApiRequestError ? TooManyAttemptsDetails.safeParse(error.details) : undefined;
+  return Math.max(1, Math.ceil((details?.success ? details.data.retryAfterSeconds : 60) / 60));
+}
+
 function PasswordForm() {
   const { t } = useTranslation();
   const id = useId();
@@ -85,7 +95,9 @@ function PasswordForm() {
         ? t("account.password.disabled")
         : code === "not_found"
           ? t("account.password.notLocal")
-          : t("account.password.failed");
+          : code === "too_many_attempts"
+            ? t("account.password.tooManyAttempts", { count: waitMinutes(error) })
+            : t("account.password.failed");
 
   // An edit answers a refused request: the server's verdict no longer applies.
   const edited = () => {

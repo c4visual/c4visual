@@ -41,14 +41,31 @@ current intent, and its `setProcessBpmn` plus `setLanePerformer` operations are 
 generated BPMN, so later operations and replays keep the diagram, its coverage and its process
 summary under the same checks. Its step links stay in the earlier DSL operations. A process with
 a binding cannot be drawn again; `draft_process` for a drawn process refuses atomically (`id_taken`,
-its `addProcess` is earlier intent). Refinement verifies the old binding,
+its `addProcess` is earlier intent). An edit of a drawn process in a batch (`linkStep`,
+`removeStep`, `renameProcess`, `setLanePerformer`, a role rename its lanes show) never describes it
+again (that would declare it twice): its drawn segment goes, the operation changes the DSL process
+(`setLanePerformer` becomes a `linkStep` performer of each step its lane's performer performs, and a lane the DSL declares itself takes the new performer too, so the redrawn diagram keeps that one lane; a lane reassigned again in the same batch moves the steps of the performer it has by then) and
+the diagram is drawn anew, appended, once the batch's operations are planned; a refusal names the
+batch operation that asked (`batchIndex`, also for a described process). A participant's correction (`correct`) never names a step of a process whose diagram was drawn before the interview (422 `invalid_edit`, `unsupported_operation`, the operation's intent `index`), not even with the drawn label: its step names are the diagram's labels, and a DSL name would win over the drawing; a diagram the interview generated follows its DSL steps: a correction that changes what it shows (a step's name or performer, a lane's performer, a removed step, the process's name) is planned like the agent's batches (`planCorrection` → `planBatch`), so the diagram is generated again and its saved BPMN matches; links the diagram does not show and a performer taken off (`null`, the lane stays drawn) stay plain later operations, and a refusal of that path is the correction's `invalid_edit` of the operation. Refinement verifies the old binding,
 regenerates from its original-base prefix, replaces that segment and reindexes later segments.
+The host's `plannedDeclarations` (the `draft_operations` scope check: the keys an id-less
+declaration gets) plans the batch on the files of the last snapshot's plan in the compile pool
+(`planInterviewDeclarations`, kind `interviewDeclarations`, the engine's `plannedDeclarations`
+in the worker), at most once per call; nothing is applied or published.
 Every unrelated/later manual operation and raw fallback text stays in active history. Superseded
 server-generated segments are replaced active intent, not an append-only audit log. An incompatible
 later operation refuses refinement atomically. Overlay file existence is never ownership proof.
 
 Final checks cover every planned/extra path, configured FileChanges limits, the existing no-new-
-errors gate and full referenced generated BPMN coverage. Expert roles do not expand a department
+errors gate and full referenced generated BPMN coverage. An operation outside the interview (its
+target, a reference, a path, `setProcessBpmn`'s or `addProcess`'s diagram outside the department's
+folder) is refused as that operation: `forbidden` with `reason: "outside_interview"` and its
+intent `index` (`outsideInterview`), which the draft host returns as `refused` with the batch
+index, and confirmation and replan record as a `planner` issue of that operation; a bare
+`forbidden` stays the live permission's. After applying, an own process may name only a `.bpmn`
+of the department's folder unless the base already named that file for it, whichever operation or
+free text set it; the preview shows no step names and no step sequence of a process whose diagram
+lies outside the folder. Expert roles do not expand a department
 interview. Only genuine own-department `setMaintainedBy` plans may change catalog files. The actual
 compiled model supplies preview facts; catalog output is key/kind/name only. A `performer` may name
 another department's existing, non-local role read-only (never a target, ADR-0017 update

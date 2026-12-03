@@ -121,14 +121,15 @@ describe("capability heatmap", () => {
       heatmap({ colorBy: "property", property: "criticality" }),
     ).heatmap;
     expect(data).toMatchObject({ colorBy: "property", property: "criticality" });
+    // The German words are the built-in values' aliases: the buckets carry the values.
     expect(data?.buckets).toEqual([
       {
-        value: "hoch",
+        value: "high",
         label: { key: "criticality.high", params: { ns: "enums" } },
         capabilities: ["capability:quotes", "capability:sales"],
       },
       {
-        value: "mittel",
+        value: "medium",
         label: { key: "criticality.medium", params: { ns: "enums" } },
         capabilities: ["capability:pricing"],
       },
@@ -394,6 +395,47 @@ describe("capability heatmap", () => {
     };
     expect(error()).toBe("propertyRequired");
     expect(error("")).toBe("propertyRequired");
+  });
+
+  test("an alias and its value are one bucket, for a capability's and its systems' property", () => {
+    // No `propertyScale criticality`: `hoch` (written by hand) and `high` (from the import) agree.
+    const built = model(
+      capability("sales", { properties: { criticality: "hoch" } }),
+      capability("quotes", { parent: "sales", properties: { criticality: "high" } }),
+      capability("planning", { properties: { criticality: "Hoch" } }),
+      system("erp", { supports: ["quotes"], properties: { criticality: "hoch" } }),
+      system("mes", { supports: ["quotes"], properties: { criticality: "high" } }),
+    );
+    const own = deriveView(built, heatmap({ colorBy: "property", property: "criticality" }));
+    expect(own.heatmap?.buckets).toEqual([
+      // Not an alias (case matters): its own bucket, as written.
+      { value: "Hoch", label: { text: "Hoch" }, capabilities: ["capability:planning"] },
+      {
+        value: "high",
+        label: { key: "criticality.high", params: { ns: "enums" } },
+        capabilities: ["capability:quotes", "capability:sales"],
+      },
+    ]);
+    const systems = deriveView(
+      built,
+      heatmap({ colorBy: "systemProperty", property: "criticality" }),
+    );
+    expect(systems.heatmap?.buckets).toEqual([
+      {
+        value: "high",
+        label: { key: "criticality.high", params: { ns: "enums" } },
+        capabilities: ["capability:quotes", "capability:sales"],
+      },
+      { label: { key: "views.heatmap.property.unset" }, capabilities: ["capability:planning"] },
+    ]);
+    // A declared scale keeps the text as written: its values are the workspace's own.
+    const scaled = withScales(built, { criticality: ["hoch", "high"] });
+    expect(
+      deriveView(
+        scaled,
+        heatmap({ colorBy: "systemProperty", property: "criticality" }),
+      ).heatmap?.buckets.find((bucket) => bucket.mixed === true)?.capabilities,
+    ).toEqual(["capability:quotes", "capability:sales"]);
   });
 
   test("the example coloured by the systems' lifecycle: the ERP's value, mixed, not set", () => {

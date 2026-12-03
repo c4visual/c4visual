@@ -492,6 +492,25 @@ describe("upload", () => {
     }
   });
 
+  test("ModelDiffSchema validates each changed workspace setting's values", () => {
+    const empty = { added: [], removed: [], changed: [] };
+    const workspaceSettings = [
+      { setting: "currency", before: "EUR", after: "USD" },
+      { setting: "fiscalYearStart", before: 1, after: 4 },
+    ];
+    const diff = { ...empty, workspaceSettings };
+    expect(ModelDiffSchema.parse(diff)).toEqual(diff);
+    for (const setting of [
+      { setting: "fiscalYearStart", before: 0, after: 4 },
+      { setting: "currency", before: 1, after: 4 },
+      { setting: "currency" },
+    ]) {
+      expect(ModelDiffSchema.safeParse({ ...empty, workspaceSettings: [setting] }).success).toBe(
+        false,
+      );
+    }
+  });
+
   test("UploadPreview names the elements, parts' parents and steps by key", () => {
     const preview = {
       id: "u_9f2c4e1a7b3d",

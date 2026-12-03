@@ -10,21 +10,29 @@ import { useEffect, useRef } from "react";
 import { initReactI18next } from "react-i18next";
 import { describe, expect, test, vi } from "vitest";
 import type { CodeEditorProps } from "../src/features/editor/monaco/code-editor";
+import { workspaceQuery } from "../src/features/editor/queries";
 import { browserNavigation } from "../src/lib/auth";
 import { editorSettled, warmUpEditor } from "./editor-warm-up";
-import { apiCalls, currentPath, json, renderApp, session } from "./helpers";
+import { apiCalls, apiErrorResponse, currentPath, json, renderApp, session } from "./helpers";
 import { clickWhenReady } from "./pointer";
 import { shown } from "./settle";
 import { workingCopySettled } from "./working-copy-probe";
 
-const surface = vi.hoisted(() => ({ props: undefined as CodeEditorProps | undefined }));
+const surface = vi.hoisted(() => ({
+  props: undefined as CodeEditorProps | undefined,
+  // Like a Monaco whose chunks did not download: the surface reports it instead of being ready.
+  unavailable: false,
+}));
 
 vi.mock("../src/features/editor/monaco/code-editor", () => ({
   CodeEditor: function StubEditor(props: CodeEditorProps) {
     surface.props = props;
     // Like Monaco: the language of the first load stays for the page.
     const first = useRef(props);
-    useEffect(() => first.current.onReady({ locale: first.current.locale }), []);
+    useEffect(() => {
+      if (surface.unavailable) first.current.onUnavailable?.();
+      else first.current.onReady({ locale: first.current.locale });
+    }, []);
     // Like the editor: the file picked in the file search takes the focus once it is shown, and
     // the request ends.
     const area = useRef<HTMLTextAreaElement>(null);
@@ -202,6 +210,62 @@ describe("route", () => {
       session: session({ role: "expert" }),
     });
     expect(await screen.findByText("Die Version scenario/erp-2027 gibt es nicht.")).toBeTruthy();
+  });
+});
+
+describe("when loading fails", () => {
+  test("a failed refetch keeps the editor and its work; a note offers to fetch again", async () => {
+    let failing = false;
+    const { user, queryClient } = await openEditor({
+      url: "/r/main/editor?file=catalog%2Fsystems.c4v",
+      routes: (request) =>
+        failing && request.method === "GET" && request.url === "/api/v1/refs/main/workspace"
+          ? apiErrorResponse(500, "internal_error")
+          : undefined,
+    });
+    act(() => editorProps().onChange("catalog/systems.c4v", "// draft\n"));
+
+    failing = true;
+    await act(() =>
+      queryClient.refetchQueries({ queryKey: workspaceQuery("main").queryKey }).catch(() => {}),
+    );
+    const retry = await shown(() => screen.queryByRole("button", { name: "Erneut versuchen" }));
+    expect(retry.closest('[role="status"]')?.textContent).toBe(
+      "Der neueste Stand von main ließ sich nicht laden. Der Editor bleibt beim geladenen Stand.Erneut versuchen",
+    );
+    // The editor stays, with the unsaved work: no load error, no remount.
+    expect(screen.queryByText("Die Dateien konnten nicht geladen werden.")).toBeNull();
+    expect(screen.getByRole("textbox", { name: "Quelltext catalog/systems.c4v" })).toBeTruthy();
+    expect(editorProps().files.get("catalog/systems.c4v")).toBe("// draft\n");
+    expect(subtitle()).toBe(
+      "Arbeitskopie von main, geladen auf Stand 4f2c9a1 · 1 Datei ungespeichert",
+    );
+
+    failing = false;
+    await user.click(retry);
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Erneut versuchen" })).toBeNull(),
+    );
+    expect(editorProps().files.get("catalog/systems.c4v")).toBe("// draft\n");
+  });
+
+  test("Monaco that cannot be loaded: the panel says so and reloads keeping the work", async () => {
+    const reload = vi.spyOn(browserNavigation, "reload").mockImplementation(() => {});
+    surface.unavailable = true;
+    try {
+      const { user } = await openEditor({ url: "/r/main/editor?file=catalog%2Fsystems.c4v" });
+      const button = await shown(() => screen.queryByRole("button", { name: "Neu laden" }));
+      expect(screen.getByRole("alert").textContent).toBe(
+        "Der Editor konnte nicht geladen werden. „Neu laden“ versucht es noch einmal; Ihre Änderungen bleiben erhalten.",
+      );
+      act(() => editorProps().onChange("catalog/systems.c4v", "// draft\n"));
+      await user.click(button);
+      expect(reload).toHaveBeenCalledOnce();
+      expect(sessionStorage.length).toBe(1);
+      sessionStorage.clear();
+    } finally {
+      surface.unavailable = false;
+    }
   });
 });
 
@@ -537,7 +601,7 @@ describe("language", () => {
     expect(screen.queryByRole("button", { name: "Neu laden" })).toBeNull();
     act(() => editorProps().onChange("catalog/systems.c4v", "// draft\n"));
 
-    await user.click(screen.getByRole("button", { name: "Sprache wechseln: English" }));
+    await user.click(screen.getByRole("button", { name: "DE / EN – Sprache wechseln: English" }));
 
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Editor");
     expect(
@@ -564,11 +628,33 @@ describe("language", () => {
     expect(sessionStorage.length).toBe(0);
   });
 
+  test("after the reload, another account signed in in this tab does not get the stashed work", async () => {
+    vi.spyOn(browserNavigation, "reload").mockImplementation(() => {});
+    const { user } = await openEditor({ url: "/r/main/editor?file=catalog%2Fsystems.c4v" });
+    act(() => editorProps().onChange("catalog/systems.c4v", "// draft\n"));
+    await user.click(screen.getByRole("button", { name: "DE / EN – Sprache wechseln: English" }));
+    await user.click(screen.getByRole("button", { name: "Reload" }));
+    expect(sessionStorage.length).toBe(1);
+
+    cleanup();
+    surface.props = undefined;
+    await renderApp({
+      workspace: WORKSPACE,
+      url: "/r/main/editor?file=catalog%2Fsystems.c4v",
+      session: session({ role: "expert", user: { id: "u-eva", displayName: "Eva Kranz" } }),
+      locale: "en",
+    });
+    await editorSettled();
+    expect(editorProps().files.get("catalog/systems.c4v")).not.toBe("// draft\n");
+    expect(subtitle()).toBe("Working copy of main, loaded at 4f2c9a1");
+    expect(sessionStorage.length).toBe(0);
+  });
+
   test("a reload without unsaved texts stashes nothing", async () => {
     const reload = vi.spyOn(browserNavigation, "reload").mockImplementation(() => {});
     const { user } = await openEditor({ locale: "en" });
 
-    await user.click(screen.getByRole("button", { name: "Switch language: Deutsch" }));
+    await user.click(screen.getByRole("button", { name: "EN / DE – Switch language: Deutsch" }));
     await user.click(screen.getByRole("button", { name: "Neu laden" }));
 
     expect(reload).toHaveBeenCalledOnce();

@@ -97,15 +97,36 @@ export function departmentDeclaration<T extends ast.Measure | ast.Report>(
   return { file: match.file, node: match.node };
 }
 
-/** The ids of every declaration `guard` accepts in the workspace (measure and report ids are global). */
-export function takenIds(linked: Workspace, guard: (node: unknown) => boolean): Set<string> {
+/** The declarations whose ids are global (spec §4): measures, reports and processes. */
+export type GlobalIdKind = "measure" | "report" | "process";
+
+const globalIdIndexes = new WeakMap<AstNode, Readonly<Record<GlobalIdKind, readonly string[]>>>();
+
+/**
+ * The ids of every measure, report or process in the workspace (their ids are global). Each
+ * syntax tree is read once and cached (a linked tree never changes), so a batch of operations
+ * reads each file once per version, as `takenTopLevelIds` does.
+ */
+export function takenIds(linked: Workspace, kind: GlobalIdKind): Set<string> {
   const taken = new Set<string>();
   for (const { ast: root } of linked.files) {
-    for (const node of AstUtils.streamAst(root)) {
-      if (guard(node)) taken.add((node as ast.Measure | ast.Report).name);
-    }
+    for (const id of globalIdsOf(root)[kind]) taken.add(id);
   }
   return taken;
+}
+
+/** The measure, report and process ids of one syntax tree, in tree order. */
+function globalIdsOf(root: AstNode): Readonly<Record<GlobalIdKind, readonly string[]>> {
+  const cached = globalIdIndexes.get(root);
+  if (cached !== undefined) return cached;
+  const ids: Record<GlobalIdKind, string[]> = { measure: [], report: [], process: [] };
+  for (const node of AstUtils.streamAst(root)) {
+    if (ast.isMeasure(node)) ids.measure.push(node.name);
+    else if (ast.isReport(node)) ids.report.push(node.name);
+    else if (ast.isProcess(node)) ids.process.push(node.name);
+  }
+  globalIdIndexes.set(root, ids);
+  return ids;
 }
 
 /** `true` for a `direction` value of the closed set (spec §12). */

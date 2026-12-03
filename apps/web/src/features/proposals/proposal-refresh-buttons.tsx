@@ -17,6 +17,7 @@ import { changesAsAuthor } from "./author-rights";
 import { useActionNotice } from "./proposal-action-buttons";
 import {
   editsInDialog,
+  headsMoved,
   type RefreshMode,
   type RefreshProblem,
   type RefreshSend,
@@ -67,7 +68,8 @@ export function proposalRefreshSubject(
  * proposal, compare-and-swap on both heads): what the viewer may do, and `run`, which sends a
  * body and, on success, reloads the proposal's queries. A refusal that reloads goes under the
  * header (`ProposalActionNotice`) and reloads the page's data; the others are returned to the
- * caller (the dialog keeps them; a direct refresh puts them under the header too).
+ * caller (the dialog keeps them; a direct refresh puts them under the header too). `keepMoved`
+ * (the conflict dialog) also returns a moved head: the dialog keeps its work and decides.
  */
 function useRefresh(context: ProposalReviewContext) {
   const { audience } = useAudience();
@@ -91,7 +93,10 @@ function useRefresh(context: ProposalReviewContext) {
     setNotice(problem);
     await reloadProposal(queryClient, proposal);
   };
-  const run = async (body: RefreshProposalRequest): Promise<RefreshProblem | undefined> => {
+  const run = async (
+    body: RefreshProposalRequest,
+    keepMoved = false,
+  ): Promise<RefreshProblem | undefined> => {
     setNotice(null);
     try {
       await mutation.mutateAsync(body);
@@ -100,7 +105,7 @@ function useRefresh(context: ProposalReviewContext) {
     } catch (error) {
       mutation.reset();
       const problem = refreshProblem(error, proposal.target);
-      if (!problem.reload) return problem;
+      if (!problem.reload || (keepMoved && headsMoved(problem))) return problem;
       await reload(problem);
       return undefined;
     }
@@ -173,8 +178,9 @@ export function RefreshMergeAction(props: { readonly context: ProposalReviewCont
             void refresh.reload(problem);
           }}
           onRefresh={async (send: RefreshSend) => {
-            const problem = await refresh.run(refreshRequest(send.heads, send.resolutions));
-            // Done, or refused in a way that reloads the page: the dialog closes either way.
+            const problem = await refresh.run(refreshRequest(send.heads, send.resolutions), true);
+            // Done, or refused in a way that reloads the page: the dialog closes either way. A
+            // moved head goes back to the dialog, which keeps its work (or closes and reloads).
             if (problem === undefined) setDialog(false);
             return problem;
           }}

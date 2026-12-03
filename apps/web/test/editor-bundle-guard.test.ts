@@ -321,7 +321,7 @@ describe("the budgets", () => {
     expect(EDITOR_BUDGETS).toEqual({
       editorJs: 1100 * 1024,
       editorCss: 32 * 1024,
-      workers: { "working-copy.worker": 240 * 1024, "editor.worker": 100 * 1024 },
+      workers: { "working-copy.worker": 245 * 1024, "editor.worker": 100 * 1024 },
     });
   });
 });

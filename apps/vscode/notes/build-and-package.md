@@ -6,7 +6,7 @@
   (SSR builds as CommonJS for the extension host and its Node child process, every dependency
   inlined, only Node built-ins and `vscode` left as `require`, target `node20`, not minified), then
   `webview` → `dist/webview/main.js` and `main.css` (fixed names, no HTML: the extension writes
-  the page with its CSP nonce) and IBM Plex's fourteen woff2 files under their own names (`base: "./"`
+  the page with its CSP nonce) and IBM Plex's 21 woff2 files under their own names (`base: "./"`
   makes the style sheet's `url()`s relative; `assetsInlineLimit: 0`, no `data:` font). The webview
   build runs `@tailwindcss/vite` on `src/webview/main.css`. Then `writeVsix` writes `@c4visual/dsl/textmate` (the generated
   TextMate grammar) through `extensionGrammar` to `dist/c4visual.tmLanguage.json` and

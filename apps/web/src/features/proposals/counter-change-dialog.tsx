@@ -5,7 +5,7 @@ import { type FormEvent, Fragment, useId, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
-import { callApi } from "../../lib/api";
+import { callApi, refsQuery } from "../../lib/api";
 import { shortCommit } from "../../lib/refs";
 import { INPUT, LABEL, ProblemNote, TEXTAREA } from "../scenarios/create-ref-dialogs";
 import { PROPOSAL_DESCRIPTION_MAX, PROPOSAL_TITLE_MAX } from "../scenarios/propose-scenario";
@@ -47,10 +47,13 @@ export function CounterChangeDialog(props: {
   readonly onClose: () => void;
   readonly onCreated: (proposal: ProposalSummary) => void;
 }) {
+  // While the create runs the dialog stays (Escape, the overlay and "Abbrechen" do nothing), so
+  // its answer is shown or followed.
+  const [creating, setCreating] = useState(false);
   return (
-    <Dialog open={props.open} onOpenChange={(open) => !open && props.onClose()}>
+    <Dialog open={props.open} onOpenChange={(open) => !open && !creating && props.onClose()}>
       <DialogContent className="w-[520px]">
-        {props.open && <CounterChangeBody {...props} />}
+        {props.open && <CounterChangeBody {...props} onCreating={setCreating} />}
       </DialogContent>
     </Dialog>
   );
@@ -61,6 +64,8 @@ function CounterChangeBody(props: {
   readonly currentRef: string;
   readonly onClose: () => void;
   readonly onCreated: (proposal: ProposalSummary) => void;
+  /** Whether the create runs (the dialog does not close meanwhile). */
+  readonly onCreating: (creating: boolean) => void;
 }) {
   const { t } = useTranslation();
   const id = useId();
@@ -110,11 +115,18 @@ function CounterChangeBody(props: {
     setSubmitted(true);
     if (titleEmpty || blocked || data === undefined) return;
     setRefused(undefined);
+    props.onCreating(true);
     try {
       const created = await mutation.mutateAsync(data.targetHead);
-      await queryClient.invalidateQueries({ queryKey: PROPOSALS_QUERY_KEY });
+      // The new proposal's branch is a new ref: the ref switcher lists it.
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: PROPOSALS_QUERY_KEY }),
+        queryClient.invalidateQueries({ queryKey: refsQuery.queryKey }),
+      ]);
+      props.onCreating(false);
       props.onCreated(created);
     } catch (error) {
+      props.onCreating(false);
       const next = counterChangeProblem(error);
       setRefused(next);
       if (next.kind === "reload" || next.kind === "open") void preview.refetch();
@@ -281,7 +293,9 @@ function CounterChangeBody(props: {
         )}
       </div>
       <div className="flex flex-wrap items-center justify-end gap-2 border-border border-t px-[18px] py-3">
-        <Button onClick={props.onClose}>{t("proposals.counterChange.cancel")}</Button>
+        <Button onClick={props.onClose} disabled={mutation.isPending}>
+          {t("proposals.counterChange.cancel")}
+        </Button>
         <Button
           type="submit"
           variant="primary"

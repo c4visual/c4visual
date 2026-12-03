@@ -797,6 +797,34 @@ describe("Neues Werkzeug…", () => {
     expect(saveBar().textContent).toContain("Keine ungespeicherten Änderungen");
   });
 
+  test.each([
+    [KEYUSER, "„Aufgabe ohne Namen“"],
+    [session({ role: "expert" }), "„Task_Auftragsbestaetigung“"],
+  ])("an unnamed task: its BPMN id only in Expert mode (%#)", async (user, named) => {
+    resetModeler();
+    const files = new Map(UNDRAWN_FILES).set(
+      BPMN_FILE,
+      (UNDRAWN_FILES.get(BPMN_FILE) ?? "").replace(
+        'id="Task_Auftragsbestaetigung" name="Auftragsbestätigung senden"',
+        'id="Task_Auftragsbestaetigung"',
+      ),
+    );
+    const app = await renderApp({
+      url: "/r/main/process/o2c/edit?task=Task_Auftragsbestaetigung",
+      session: user,
+      workspace: { result: await compile(files), files, commit: EXAMPLE_COMMIT },
+    });
+    rendered = app.queryClient;
+    await screen.findByRole("list", { name: "Aufgaben" });
+    await workingCopySettled();
+    await openMenu(app.user, within(panel()).getByRole("button", { name: /^System/ }));
+    await pick(app.user, "Neues Werkzeug…");
+    const dialog = await screen.findByRole("dialog", { name: "Neues Werkzeug" });
+    expect(dialog.textContent).toContain(`und mit ${named} verknüpft.`);
+    await app.user.click(within(dialog).getByRole("button", { name: "Abbrechen" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
   test("a reserved-word tool name gets a valid id and links successfully", async () => {
     const { user } = await openUnlinked();
     // `system` is a keyword: the shared compiler-free vocabulary selects system_2.

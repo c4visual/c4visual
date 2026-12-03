@@ -21,7 +21,8 @@ byte-identical.
   are the statements of one kind in source order (repeats included), `childrenOf(node)` the
   direct children (statements, nested declarations, locals, steps, a lane's performer).
   The lookups that read every file (`findDeclarations`, `referenceText`'s index,
-  `takenTopLevelIds`) are cached per syntax tree: a linked tree never changes (a session replaces
+  `takenTopLevelIds`, `takenIds` of `ops/kpi.ts`: the global measure, report and process ids)
+  are cached per syntax tree: a linked tree never changes (a session replaces
   a changed file's tree), so a batch of operations reads each file once per version (the
   import's 500 operations).
 - **`SourceText`** (`sourceTextOf(node)`, cached per tree): line offsets, the file's line break
@@ -49,6 +50,8 @@ byte-identical.
     on separate lines. Only the gaps between existing child spans change (comment text stays),
     with the file's indentation/line break and unchanged anchors. Existing multi-line blocks and
     ordinary statement insertion keep their layout; insertion ordering stays separate.
+    `separator` (default one space) is the text between a one-line snippet and its neighbour on
+    a shared line: a one-line column's two spaces (`setColumnField`).
     For `addLocalSystem.usedBy`, opening a compact block without department statements combines
     a new department usage with the local declaration insertion. New usage lines in a bare role
     move one indentation unit with that role; existing child text remains untouched.
@@ -89,7 +92,21 @@ byte-identical.
     the rules of `removeNode` applied to the whole run. Planners that remove more than one node
     (repeated `description`s and `count`s, `linkStep`'s cleared statements, every step or lane
     with an id, every copy of a duplicated declaration in `removeDeclaration`) use it; never
-    `flatMap` `removeNode` over several nodes.
+    `flatMap` `removeNode` over several nodes. `oneLineBlock: "compact"` (a one-line column's
+    statements): the separators between the children that stay stay as written (a removed child
+    takes the spaces after it, a run up to `}` the spaces before it), and a block left without
+    children loses its braces with the spaces before `{` (`column a "A" { key }` → `column a
+    "A"`), unless a comment stays in it.
+  - `replaceNodes(nodes, lines, at?)`: several statements of one block become new lines, in
+    place of `at` (default the first): in a one-line block several lines open it
+    (`openOneLineBlock`), else `at` and the nodes only spaces separate from it are replaced as
+    `replaceNode` replaces a node (on its line with its indentation, a trailing comment and the
+    rest of the line stay) and the others go as `removeNodes` removes them, so no insertion lands
+    inside a removal. `attributesToFields`, `lineEdits` (`by`, `where`, `holds`) and `linkStep`
+    (no statement stays) use it. `openOneLineBlock(block, replacements)` rewrites a one-line
+    block as a multi-line one in one edit (every child on its own line, replaced children by
+    their lines); the block comments between its braces stay, one before the first child in
+    front of the first line, any other at the end of the line before it.
   - `addListItem(statement, property, itemText)`: after the last item, with the author's
     separator between the last two items (a comma with spaces on one line), else `, `; a
     `uses` purpose stays after the list. `removeListItem(statement, property, index)`: the item
@@ -103,7 +120,9 @@ byte-identical.
   - `replaceListItems(statement, property, items)`: the list becomes `items` (texts); only the
     part between the unchanged leading and trailing items is edited (a pure append inserts, a
     pure removal is `removeListItems`), new items get the author's separator; no edit for the
-    same texts; throws for an empty `items` (remove the statement).
+    same texts; throws for an empty `items` (remove the statement). Where comments lie in the
+    differing part, items are replaced one by one (separators and comments stay), surplus old
+    ones go as `removeListItems` removes them, surplus new ones follow the last replaced one.
   - `insertAfterValue(node, property, text)`: ` text` right after a property's value, after the
     last item of a list (a display name after a step or department id, a `uses` purpose after its
     targets); the caller checks that the optional value is missing. `removeValue(node, property)`: an optional value with the spaces in
@@ -123,6 +142,9 @@ byte-identical.
   `role_3d_druck`), a name without letters or digits is `prefix`; at most 64 characters, cut at a
   `_` in the second half. Taken ids (`TakenIds`: a set or a test) and the 57 reserved words get
   `_2`, `_3`, … Planners pass the ids of the namespace and scope the new id lands in.
+  `suggestionCandidates(name, taken, prefix)` is the sequence it tries without the reserved
+  words (`Key` with `key_2` taken: `key_2`, `key_3`): an idempotent planner (`addField`,
+  `addMeasure`, `addReport`) looks for its earlier result among them.
 - **Reference text** (`reference-text.ts`): `referenceText(linked, site, key)` is what a planner
   writes for a reference to `key` at `site` (`ReferenceSite { node, type? }`: the statement, or
   the block a new statement goes into, and the grammar's cross-reference type, by default the one
@@ -166,7 +188,10 @@ byte-identical.
   variant, `OperationPlanner<K>`); a variant without a planner is `unsupported_operation`
   (`{ op }`), and a plan that would edit or delete a file with a syntax error (`isSyntaxError`:
   C4V-SYN-001, -003, -004, -005 or -006) is `file_has_errors` (`{ file }`), checked once in the dispatcher
-  for every planner. `PlanHints` carries what `dsl` cannot read itself (`stepOrder`: BPMN
+  for every planner. A planner that throws while a file has a syntax error (it met a statement
+  the parser recovered without its value, a lone `unit`, which `replaceValue` refuses) is
+  `file_has_errors` too, naming the first such file in path order; without one the error is a
+  planner bug and propagates. `PlanHints` carries what `dsl` cannot read itself (`stepOrder`: BPMN
   flow-node ids per process, passed by `engine`). A planner reads the hints only during its call;
   `engine` computes `stepOrder` on first read and a later read may throw. Failure params
   are keys, paths and plain values (`element`, `op`, `file`).
@@ -227,7 +252,9 @@ byte-identical.
   and those operand texts. The same keys, however written (`writtenPath` reads a statement's
   keys, `formulaOf` of the model builder its formula), are no edit. `by` and `where` are one line
   per item (`lineEdits`): lines whose path (operator and values) the list holds stay as written,
-  the others go, missing ones follow the last kept line, else the field's rank. A formula beside
+  the others go, missing ones follow the last kept line, else the field's rank; where that place
+  is a line that goes (nothing kept, or the line after the last kept one), the new lines take
+  its place (`replaceNodes`: `{ by a }` → `{ by b }`, never an insertion inside a removal). A formula beside
   `from` is C4V-KPI-014: the server's gate refuses it, the planner does not.
 - **Field and record structure operations** (ADR-0022 update 2026-11-28, ADR-0040):
   `addField` and `attributesToFields` (`ops/field.ts`) write a record's fields in its holder
@@ -292,7 +319,9 @@ byte-identical.
   `repeatedEdits` for `caveats`, `lineEdits` of `set-measure-field.ts` for `holds`, one line per
   item) in the orders `SCHEMA_ORDER`, `TABLE_ORDER`, `COLUMN_ORDER`, before the nested tables or
   columns; the flags `key` and `surrogate` add their statement or (`false`) remove every one, and
-  a `maps` path with the same keys is no edit. The adds are not idempotent (a second plan finds
+  a `maps` path with the same keys is no edit. In a one-line column a new statement goes in with
+  two spaces (`insertStatement`'s `separator`) and removed ones leave neither a double space nor
+  an empty `{ }` (`removeNodes`' `oneLineBlock: "compact"`). The adds are not idempotent (a second plan finds
   the id taken, or suggests the next one), the setters are. What a schema's rules check
   (C4V-SRC-002, -008, -013, -014, -017, -019, -020) is the gate's. Tests:
   `test/edit-schema.test.ts` (a small catalog, then each operation on the golden example with no
@@ -346,7 +375,11 @@ byte-identical.
     to `textAt(site, key)`, here `namingReferenceText` of the target with the local and its
     parts in `without`; with `onceInLists` (the map) per list property the target stays once (an
     item that names it already wins, else the first rewritten one; the others go with their
-    separators), with the primitives `replaceValue` and `removeListItems`. A reference is one to
+    separators), with the primitives `replaceValue` and `removeListItems`. A field path's start
+    in the header form (`zeile.liste -> datum`, the line's `partOf`, which names the header) keeps
+    its line and gets the header's new id (`zeile.bestellung`; `shadowed_reference` when the line
+    has a field of that id), as the line's `partOf` names the new key afterwards; the same id is
+    no edit (`promoteLocal`). A reference is one to
     the declaration it names (`namedDeclaration`), so a reference of another namespace than its
     position accepts (C4V-REF-002, `uses liste` or another department's `uses einkauf.liste`, a
     local masterData) is rewritten too and stays C4V-REF-002 (`uses kunde`); it used to
@@ -363,9 +396,19 @@ byte-identical.
     (`movedDeclaration`, comments and all) when it has a place there: the target's group of the
     field's group id, else a target without groups (its implicit group, or transaction data),
     after the holder's last field. A field without a place goes with the local like its other
-    parts (`part_references` when referenced from outside). References to carried fields keep
-    their text (a field is named by its id within its record: a line's `unit einheit` reaches the
-    target's field once its `partOf` names the target); inside a moved field `references` to the
+    parts (`part_references` when referenced from outside). A reference to a carried field
+    (`carriedFieldText`) keeps the field's id where a field is named within its record (a line's
+    `unit einheit`, a `->` hop: site type `DataField`), which reaches the target's field once the
+    `partOf` names the target; where a field is written with its object's path (a measure's
+    `from`, a path's start, a column's `maps`) it gets the reference text of the target's field
+    (`from liste.lieferant` → `from bestellung.lieferant`, never the bare id, which would name a
+    namesake object or nothing); a field that only moves into the target is not declared there
+    yet, so such a reference to it is `part_references`. An id looked up through a record's
+    headers (a hop, a `unit`; `recordFields`) must reach the same field after the map, where the
+    target takes the local's place in every header chain with its own headers behind it and gets
+    the moving fields (`switchedField`): one that would reach another field (the target's header's
+    namesake: an order date turning into the archive date, with no finding) refuses the map with
+    `shadowed_reference` (`element` = the field it names now, by its key after the map). Inside a moved field `references` to the
     local becomes the target, other references are written from the target holder, one to
     another department-scoped element is `depends_on_local`. `renamedKeys` holds every carried
     field (`field:<department>.<local>.<id>` → `field:<target>.<id>`). `promoteLocal` moves the

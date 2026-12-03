@@ -81,6 +81,7 @@ async function propose(
   cookie: string,
   body: {
     readonly base: string;
+    readonly requestId?: string;
     readonly operations: readonly EditOperation[];
     readonly extraChanges?: Partial<FileChanges>;
     readonly note?: string;
@@ -147,6 +148,37 @@ function gitTrailers(message: string): string {
 }
 
 describe("createProposal from operations", () => {
+  test(
+    "retries and concurrent submissions recover only the author's matching proposal",
+    async () => {
+      const { server, workspace, main } = await setup();
+      const { cookie } = await sessionFor(server, [{ role: "keyuser", department: "vertrieb" }]);
+      const body = {
+        base: main,
+        operations: [addRechner],
+        requestId: "ac456456-4638-4dcf-90b5-fb4db1711051",
+      };
+      const pair = await Promise.all([
+        propose(server.app, cookie, body),
+        propose(server.app, cookie, body),
+      ]);
+      const [created, concurrent] = pair;
+      expect(created.status).toBe(201);
+      expect(concurrent).toEqual(created);
+      expect(await propose(server.app, cookie, body)).toEqual(created);
+      expect(
+        (await workspace.listBranches()).filter((branch) => branch.name.startsWith("proposal/")),
+      ).toHaveLength(1);
+      const different = await propose(server.app, cookie, { ...body, note: "Different note" });
+      expect([different.status, different.body.code]).toEqual([409, "conflict"]);
+      const other = await sessionFor(server, [{ role: "expert" }]);
+      const separate = await propose(server.app, other.cookie, body);
+      expect(separate.status).toBe(201);
+      expect(separate.body.number).not.toEqual(created.body.number);
+    },
+    UPLOAD_TIMEOUT,
+  );
+
   test(
     "a vertrieb local tool: one commit, departments/vertrieb/** only, operations stored",
     async () => {

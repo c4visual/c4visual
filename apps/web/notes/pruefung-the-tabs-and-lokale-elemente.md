@@ -16,7 +16,9 @@
   by department name, elements by name, then key. Per element: "Genutzt von" (departments, roles
   and actors whose `uses` name it or one of its parts; roles with their `count`: "Einkäufer/in
   (6)"; "–" for none), "Verweise" (every other element whose fields hold its key or a part's key,
-  its own parts and provenance not counted: "2 · Rolle, Schnittstelle", the kinds by their
+  its own parts and provenance not counted, its fields too (`ownerOf`: a field's object; they
+  live in the `field:` namespace, so the key text alone does not show it), a field of another
+  object that references it counted: "2 · Rolle, Schnittstelle", the kinds by their
   `enums:elementKind` label in collation order; "0"), the kind line (`proposals.local.kind.*`, a
   system's category, an interface's endpoints and protocol, the description), the C4V-LOC-002
   hint "ähnelt <Name>" (warning chip, every mode) and, in Expert mode only, the key (Plex Mono)
@@ -31,7 +33,8 @@
   (`editSubmitModes`), and the dialog that is open. Without `actions` the rows have none.
 - **Hängt an:** with the actions, a local element that refers to another one (an interface on a
   local system) carries the 12px note "Hängt an Lieferantenbewertung.xlsx (lokal): Übernehmen
-  bietet das System mit an." (`relatedLocals(queue, item).requires`).
+  bietet das System mit an." (`relatedLocals(queue, item).requires`: what it refers to, also
+  through a field's `references`, and what those refer to in turn).
 - **Empty:** "Keine lokalen Elemente" and what they are; with a department filter "<Abteilung> hat
   keine lokalen Elemente." and "Filter zurücksetzen". The Architektur overview's "Zu prüfen"
   heading links here.
@@ -44,22 +47,37 @@
   (the catalog files the model shows, the kind's default preselected as the planner picks it,
   `defaultCatalogFile`; "Neue Katalogdatei …" opens a path field, only a `catalog/**/*.c4v` is
   sent) and **ID im Katalog** (the local id, or `<id>_2` when the catalog has it, with "Frei.
-  <id> ist im Katalog schon vergeben."; an id the model shows as taken or no identifier is
-  marked and not sent; the planner's `id_taken` comes back as its note and marks the field);
+  <id> ist im Katalog schon vergeben." only while the local's own id is taken there; an id the
+  model shows as taken, no identifier or a reserved word of the language (`DSL_RESERVED_WORDS`,
+  "<id> ist ein reserviertes Wort der Sprache und keine gültige ID.") is marked and not sent; the
+  planner's `id_taken` comes back as its note and marks the field);
   SCHLÜSSEL (`old → new` per `renamedKeys` of the preview, parts included; the Renamed-Key note
   and "Eigentümer wird Einkauf (fehlte bisher)." when the declaration has no `owner`,
   `declaresOwner` on the file's text, "Eigentümer bleibt …" otherwise); the related locals
-  (`relatedLocals`): "Lokale Elemente, auf die es verweist" (checked: the catalog must not refer
-  to locals, else `depends_on_local`) and "Lokale Elemente, die darauf verweisen" (unchecked:
-  "Sonst bleibt die Schnittstelle lokal und verweist auf das Katalog-System."); Dateien (the
+  (`relatedLocals`): "Lokale Elemente, auf die es verweist" (transitively, the leading system of
+  the master data an interface carries too; checked: the catalog must not refer to locals, else
+  `depends_on_local`), "Lokale Elemente, die darauf verweisen" (unchecked:
+  "Sonst bleibt die Schnittstelle lokal und verweist auf das Katalog-System.") and "Lokale
+  Elemente, die diese brauchen" (`needed`: what a dependent refers to besides the element, such
+  as the other local system of an interface, transitively; unchecked). Checking a box checks
+  every related local it refers to, unchecking one unchecks every checked local that refers to
+  it (`toggleAlong`), so a checked local never misses one it needs; Dateien (the
   plan's files); "Diagnosen · 1 behoben" (`DeltaTable`). The batch (`promoteOperations`): the
-  required locals, then the element with file and id, then the dependents (their own id, or a
-  free one; the planner's file). Footer "Abbrechen" / "Übernehmen": `commitEdits` with the
+  required locals, then the element with file and id, then the dependents and the locals they
+  need (their own id, or a free one; the planner's file); among the required and among the others each after the
+  ones it refers to (`relatedLocals(…).refersTo`), since the engine plans the batch one
+  operation at a time on what the ones before left (else `depends_on_local`). Footer "Abbrechen" / "Übernehmen": `commitEdits` with the
   preview's `planHash` through `useEditSubmit` (origin `review` and one `C4visual-Renamed-Key`
   trailer per renamed key are the server's; on a proposal ref the commit is appended to the
   proposal); disabled with "Erst nach der Vorschau" / "Erst den Fehler beheben". Refusals of
   the preview or the commit as a neutral note (`editProblemText`, Expert labels); `ref_changed`
-  shows the new preview. On `main` and scenarios (`editSubmitModes`' alternative `propose`)
+  shows the new preview; "Erneut versuchen" sends a failed commit again (its `expectedHead`
+  refuses a second commit after a lost answer), fetches a failed preview again, and for a
+  failed proposal repeats the original request with the same `requestId` so an already created
+  proposal is returned by the server. Closing after the element left the list (its
+  row and the button that opened it are gone) puts the focus on the heading "Lokale Elemente"
+  (`LOCAL_HEADING`, `tabIndex={-1}`; `onCloseAutoFocus` from `useLocalReviewActions`), not on
+  `<body>`; the map dialog does the same. On `main` and scenarios (`editSubmitModes`' alternative `propose`)
   also VORSCHLAG and "Als Vorschlag senden", as in the map dialog (below).
 - **Map dialog** (`map-local-dialog.tsx`, 600px, the design's right dialog): kept on what it
   was opened on, like the promote dialog. Header: the title and "<Name> wird durch ein Element des
@@ -75,8 +93,9 @@
   `part_references`); SCHLÜSSEL (`local → target`, the preview's `renamedKeys`); "Vorschau wird
   berechnet …"; Dateien; Diagnosen (`DeltaTable`); a refusal of the planner in the map's own
   words (`proposals.local.map.refusal.<reason>` for `not_found`, `not_department_owned`,
-  `wrong_kind`, `part_references`, `shadowed_reference`, `duplicate_declaration`; other
-  problems through `editProblemText`); the neutral note on when a map is impossible. Footer "Abbrechen" /
+  `wrong_kind`, `part_references`, `shadowed_reference`, `duplicate_declaration`; a
+  `shadowed_reference` whose `element` is a field, a hop or `unit` that would reach another field
+  after the map, as `shadowed_field`; other problems through `editProblemText`); the neutral note on when a map is impossible. Footer "Abbrechen" /
   "Zuordnen": `commitEdits` with the preview's `planHash` (origin `review` and the
   `C4visual-Renamed-Key: local -> target` trailer are the server's; appended on a proposal ref),
   disabled with "Erst nach der Vorschau" / "Erst den Fehler beheben".

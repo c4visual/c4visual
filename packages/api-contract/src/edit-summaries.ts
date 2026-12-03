@@ -45,10 +45,40 @@ const ScaleDiffSummarySchema = z
   })
   .readonly();
 
+const currency = z.string().regex(/^[A-Z]{3}$/u);
+const month = z.int().min(1).max(12);
+const currencyChange = z.strictObject({
+  setting: z.literal("currency"),
+  before: currency,
+  after: currency,
+});
+const fiscalYearChange = z.strictObject({
+  setting: z.literal("fiscalYearStart"),
+  before: month,
+  after: month,
+});
+
+/** A change to an effective workspace setting in a model comparison. */
+export const WorkspaceSettingChangeSchema = z
+  .discriminatedUnion("setting", [currencyChange, fiscalYearChange])
+  .readonly();
+
+const settingSummary = { change: z.literal("workspaceSettingChanged") };
+const WorkspaceSettingSummarySchema = z
+  .discriminatedUnion("setting", [
+    currencyChange.extend(settingSummary),
+    fiscalYearChange.extend(settingSummary),
+  ])
+  .readonly();
+
 /**
  * A `DiffSummary` of `@c4visual/model`: one line of what a change of files does to the
  * model (`summarizeDiff`), rendered by `packages/i18n` (`edit.diffSummary.<change>`). Of an
  * element (`{ change, key, kind, name, step?, from? }`, with the display names of its side) or
  * of a value scale that differs (`{ change, property }`).
  */
-export const DiffSummarySchema = z.union([ElementDiffSummarySchema, ScaleDiffSummarySchema]);
+export const DiffSummarySchema = z.union([
+  ElementDiffSummarySchema,
+  ScaleDiffSummarySchema,
+  WorkspaceSettingSummarySchema,
+]);

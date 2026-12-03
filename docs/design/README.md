@@ -58,8 +58,8 @@ bug; it was reviewed and kept.
 Both fonts are bundled with the app: IBM's own split woff2 files from `@ibm/plex-sans` and
 `@ibm/plex-mono` (Sans 400/500/600/700, Mono 400, and for the DSL editor's colouring Mono 600 and
 Mono 400 italic, the only italic), served from its own origin, never
-from a CDN. The subsets are Latin1 and Latin2, so German, Polish and Czech names render in Plex;
-characters outside them, such as the arrow →, fall back to `system-ui`, as in the designs. IBM Plex
+from a CDN. IBM's Latin1 and Latin2 subsets cover German, Polish and Czech names. The Pi subset
+also covers interface symbols such as the arrow →. IBM Plex
 is OFL-1.1, allowed for unmodified font files by [ADR-0019](../adr/0019-ofl-font-files.md).
 
 ## Colour tokens
@@ -1510,7 +1510,7 @@ behind them are [ADR-0024](../adr/0024-api-tokens-and-git-access.md) (tokens, sc
   keine neue Anmeldung: Dann gelten die Gruppen, die der Identity Provider sendet." The dialog is
   that of "Direkte Rollen", with the person already chosen; the count reloads afterwards.
 - **Panel "API-Tokens"**, hint "2 Tokens", "Alle Tokens widerrufen" (secondary, accessible name
-  "Alle Tokens von Anna Weber widerrufen") on the right of its header for two or more tokens: the
+  "Alle Tokens widerrufen: Anna Weber", the visible label first) on the right of its header for two or more tokens: the
   table of "API-Tokens (alle)" without PERSON, sorted by name, with its "Widerrufen" / "Entfernen"
   and both confirmations; empty "Keine API-Tokens."
 - **States:** "Personen werden geladen …", "Zugang wird geladen …"; load errors "Die Personen
@@ -1576,7 +1576,7 @@ behind them are [ADR-0024](../adr/0024-api-tokens-and-git-access.md) (tokens, sc
 - **"Alle Tokens widerrufen"** (offboarding): a 12px text link (the "Filter
   zurücksetzen" look) under the PERSON cell's last sign-in line, on the first row of each person
   with two or more tokens (counted over all of them, also while a search shows fewer; one token
-  has its own "Widerrufen"); its accessible name is "Alle Tokens von Anna Weber widerrufen". It
+  has its own "Widerrufen"); its accessible name is "Alle Tokens widerrufen: Anna Weber". It
   asks first (520px): "Alle Tokens von Anna Weber widerrufen?", "3 Tokens werden gelöscht, auch
   abgelaufene. Clients damit werden ab ihrer nächsten Anfrage abgewiesen. Das lässt sich nicht
   rückgängig machen.", "Jeder Widerruf steht im Protokoll." and "Direkt zugewiesene Rollen der

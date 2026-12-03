@@ -15,8 +15,8 @@ import {
   type Credentials,
   LOCAL_ACCOUNT_PROVIDER,
   type LoginOutcome,
-  recordLocalSignIn,
   replacePassword,
+  signInLocalAccount,
 } from "../auth/local-accounts.ts";
 import { type LocalAdmin, upsertLocalAdmin } from "../auth/local-admin.ts";
 import {
@@ -135,13 +135,38 @@ async function describeSession(
 export async function beginSession(
   request: FastifyRequest,
   reply: FastifyReply,
-  deps: Pick<AuthRouteDependencies, "db" | "cookie" | "sessionTtlHours" | "now" | "recordAudit">,
+  deps: SessionDependencies,
   userId: string,
   method: "local" | "oidc" | null,
   idToken: string | null = null,
 ): Promise<AuthContext> {
-  const { db, cookie } = deps;
-  const previous = cookie.read(request);
+  const opened = await openSession(deps.db, request, deps, userId, idToken);
+  return finishSession(request, reply, deps, userId, method, opened);
+}
+
+type SessionDependencies = Pick<
+  AuthRouteDependencies,
+  "db" | "cookie" | "sessionTtlHours" | "now" | "recordAudit"
+>;
+
+interface OpenedSession {
+  readonly token: string;
+  readonly expiresAt: Date;
+  readonly auth: AuthContext;
+}
+
+/**
+ * The database part of {@link beginSession} on `db` (a sign-in's own transaction, see
+ * `signInLocalAccount`): the caller's previous session deleted, the new one stored and read back.
+ */
+async function openSession(
+  db: Database,
+  request: FastifyRequest,
+  deps: SessionDependencies,
+  userId: string,
+  idToken: string | null,
+): Promise<OpenedSession> {
+  const previous = deps.cookie.read(request);
   if (previous !== null) await deleteSession(db, previous);
   const now = deps.now ?? (() => new Date());
   await deleteExpiredSessions(db, now());
@@ -152,7 +177,20 @@ export async function beginSession(
   );
   const auth = await resolveSession(db, session.token, now);
   if (auth === null) throw new Error("new session not found");
-  cookie.set(reply, session.token, session.expiresAt);
+  return { ...session, auth };
+}
+
+/** The rest of {@link beginSession} once the session is stored: its cookie and the audit. */
+async function finishSession(
+  request: FastifyRequest,
+  reply: FastifyReply,
+  deps: SessionDependencies,
+  userId: string,
+  method: "local" | "oidc" | null,
+  opened: OpenedSession,
+): Promise<AuthContext> {
+  const { auth } = opened;
+  deps.cookie.set(reply, opened.token, opened.expiresAt);
   // The audit log's sign-in: who and how, no address. A failed record never fails a login.
   if (method !== null) {
     await recordAuditSafely(
@@ -248,6 +286,25 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthRouteDependen
       credentials.verify(username, password),
     );
 
+  /**
+   * The session of a local account whose password was checked against `account.passwordHash`:
+   * `null` when a disable, a reset or a password change came in since (`signInLocalAccount`).
+   */
+  const beginLocalAccountSession = async (
+    request: FastifyRequest,
+    reply: FastifyReply,
+    account: { readonly userId: string; readonly passwordHash: string },
+  ): Promise<AuthContext | null> => {
+    const opened = await signInLocalAccount(db, account, now(), (tx) =>
+      openSession(tx, request, deps, account.userId, null),
+    );
+    if (opened === null) {
+      request.log.warn({ userId: account.userId }, "local login refused: the account changed");
+      return null;
+    }
+    return finishSession(request, reply, deps, account.userId, "local", opened);
+  };
+
   addContractRoute(app, API.login, async ({ body }, request, reply) => {
     // Neither a local admin nor local accounts: nothing to guess and no scrypt to run.
     if (localAdmin === null && !deps.localAccounts) throw refused(request);
@@ -278,8 +335,8 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthRouteDependen
         "This is a one-time password: set a new password to sign in",
       );
     }
-    await recordLocalSignIn(db, outcome.userId, now());
-    const auth = await beginSession(request, reply, deps, outcome.userId, "local");
+    const auth = await beginLocalAccountSession(request, reply, outcome);
+    if (auth === null) throw refused(request);
     request.log.info({ userId: outcome.userId }, "local account logged in");
     if (deps.secureCookie && plainHttpOrigin(request.headers.origin)) {
       request.log.warn(
@@ -308,10 +365,14 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthRouteDependen
     if (!(await replacePassword(db, outcome.userId, outcome.passwordHash, hash, now()))) {
       throw refused(request);
     }
-    // Logins opened with the replaced password end; the new session starts below.
+    // Logins opened with the replaced password end; the new session starts below, while the
+    // account still has the new password and is enabled.
     await endUserSessions(db, outcome.userId);
-    await recordLocalSignIn(db, outcome.userId, now());
-    const auth = await beginSession(request, reply, deps, outcome.userId, "local");
+    const auth = await beginLocalAccountSession(request, reply, {
+      userId: outcome.userId,
+      passwordHash: hash,
+    });
+    if (auth === null) throw refused(request);
     request.log.info({ userId: outcome.userId }, "local account set a new password and logged in");
     await recordAuditSafely(
       deps.recordAudit,
@@ -339,7 +400,8 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthRouteDependen
   addContractRoute(app, API.logout, async (_input, request, reply) => {
     const token = cookie.read(request);
     const deleted = token === null ? null : await deleteSession(db, token);
-    cookie.clear(reply);
+    // Only a cookie the request carried is cleared: an answer to a request without one sets none.
+    if (request.cookies[cookie.name] !== undefined) cookie.clear(reply);
     if (deleted === null) return undefined;
     request.log.info({ userId: deleted.userId }, "logged out");
     if (deleted.idToken === null || oidc === null) return undefined;

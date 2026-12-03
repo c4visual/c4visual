@@ -57,6 +57,13 @@ const seeded = useSeededRepository(
     },
     { ref: "scenario/orphan", parent: null, files: FILES },
     {
+      ref: "scenario/settings",
+      parent: 0,
+      files: {
+        "c4visual.json": '{ "dslVersion": "0", "currency": "USD", "fiscalYearStart": 4 }\n',
+      },
+    },
+    {
       ref: "scenario/skala",
       parent: 0,
       files: { "catalog/scales.c4v": 'propertyScale criticality "niedrig", "hoch"\n' },
@@ -608,6 +615,25 @@ describe("compare_refs over MCP", () => {
       { property: "criticality", change: "removed", before: ["niedrig", "hoch"] },
     ]);
     expect(back.changeCount).toBe(3);
+  });
+
+  test("workspace settings alone count as changes on the route and over MCP", async () => {
+    const { server, cookie } = await serverOn(seeded, { shared: true });
+    const query = { base: "main", head: "scenario/settings", mode: "fork" };
+    const route = await compared(server.app, cookie, query);
+    expect(route.diff).toEqual({
+      added: [],
+      removed: [],
+      changed: [],
+      workspaceSettings: [
+        { setting: "currency", before: "EUR", after: "USD" },
+        { setting: "fiscalYearStart", before: 1, after: 4 },
+      ],
+    });
+    expect(route.changeCount).toBe(2);
+    const tool = await compareOverMcp(server.app, cookie, query);
+    expect(tool.isError, JSON.stringify(tool.json)).toBe(false);
+    expect(tool.json).toMatchObject({ changeCount: 2, diff: route.diff });
   });
 
   test("an unknown ref and unrelated histories are tool errors with stable codes", async () => {

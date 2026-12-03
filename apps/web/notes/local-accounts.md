@@ -26,7 +26,11 @@ token page's shown-once dialog, no look of its own.
   the sign-in page's address, each a `CodeBlock` with `CopyButton`; while it shows, only × and
   "Fertig" close, as "Token angelegt") and `LocalAccountActionDialog` (one confirmation for
   reset, disable, enable and delete; after a reset it shows `OneTimePassword`; a 404 closes and
-  the page says the account was gone; a delete refused with 409 says to disable instead).
+  the page says the account was gone; a delete refused with 409 says to disable instead). While
+  either request runs, nothing closes the dialog („Abbrechen“ disabled, Esc and a click outside
+  prevented): a close would drop the answer and its one-time password, though the server acted.
+  A row button's accessible name starts with its visible label (WCAG 2.5.3): „Passwort
+  zurücksetzen: Anna Weber“.
 - **Sign-in** (`components/auth/sign-in-page.tsx`): `signInPlan` reads `AuthMethods.localAccounts`
   (`accounts`): the form then always shows, beside the OIDC button when there is one, and nothing
   redirects to the IdP. `LocalLoginForm` turns a `password_change_required` answer into
@@ -39,7 +43,10 @@ token page's shown-once dialog, no look of its own.
   here. `features/account/password.ts` has the form rules (`newPasswordProblems`: the contract's
   `passwordProblem` plus `missing` and `mismatch`; `serverPasswordProblem`; `passwordProblemText`),
   `features/account/new-password-fields.tsx` the two fields both forms share. The session carries
-  no user name, so `is_username` is the server's to say. The account menu and the palette offer
+  no user name, so `is_username` is the server's to say. A throttled check (429
+  `too_many_attempts`: the login throttle or the full hashing queue) reads
+  `account.password.tooManyAttempts` with the wait in whole minutes from `retryAfterSeconds`, as
+  the sign-in does. The account menu and the palette offer
   "Passwort ändern" to a local account only. With a role the menu/palette keep `/account/password`;
   without one the menu uses `/interviews/password`, reusing the same page in `ParticipantShell`.
   The parent `requireIdentity` guard admits any signed-in identity, independent of interview grants;

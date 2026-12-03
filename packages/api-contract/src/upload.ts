@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { FILE_CHANGES_MAX } from "./changes";
 import { DiagnosticSchema, ModelDiffSchema } from "./payloads";
 import {
   CommitId,
@@ -39,6 +40,7 @@ export const UploadRequest = z.discriminatedUnion("kind", [
     kind: z.literal("files"),
     files: z
       .array(UploadFile)
+      .max(FILE_CHANGES_MAX)
       .min(1)
       .refine(
         (files) => new Set(files.map((file) => file.path)).size === files.length,

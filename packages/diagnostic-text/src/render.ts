@@ -31,6 +31,9 @@ export type RenderableDiagnostic = Pick<Diagnostic, "code" | "params" | "target"
 export const STEP_PARAMS: readonly string[] = ["fromStep", "step", "toStep"];
 
 const KEY_PARAMS: ReadonlySet<string> = new Set(diagnosticKeyParams);
+
+/** What ends a `cycle` path that is cut at the cap (the same in every locale). */
+const CUT = "…";
 const STEPS: ReadonlySet<string> = new Set(STEP_PARAMS);
 
 /** The DSL path of an element key (`element:erp.pps` → `erp.pps`); other text as it is. */
@@ -40,7 +43,9 @@ export function dslPath(key: string): string {
 
 /**
  * The interpolation values of a diagnostic, every param as text: element keys resolved with
- * `resolveKey`, step ids with `resolveStep`, lists joined with `", "` (`cycle` with `" → "`),
+ * `resolveKey`, step ids with `resolveStep`, lists joined with `", "` (`cycle` with `" → "`, and
+ * a final `" → …"` when the path is cut: it does not end with the key it starts with, or holds
+ * one key only, spec §15),
  * numbers and other text as they are. `id` is the identifier as written: C4V-ID-001 passes the
  * duplicate declaration's key, which becomes its DSL path for every reader (`element:erp` →
  * `erp`), never a display name. The hint params (`suggestion`, `manualInterfaces`) are
@@ -65,10 +70,18 @@ export function messageParams(
   };
   const values: Record<string, string> = {};
   for (const [name, value] of Object.entries(params) as [string, DiagnosticParam][]) {
-    values[name] =
-      typeof value === "string" || typeof value === "number"
-        ? text(name, value)
-        : value.map((item) => text(name, item)).join(name === "cycle" ? " → " : ", ");
+    if (typeof value === "string" || typeof value === "number") {
+      values[name] = text(name, value);
+    } else if (name === "cycle") {
+      // A whole cycle has two keys or more and ends where it starts; one cut at the cap does not
+      // (spec §15): "a → b → …".
+      const whole = value.length >= 2 && value.at(-1) === value[0];
+      values[name] = [...value.map((item) => text(name, item)), ...(whole ? [] : [CUT])].join(
+        " → ",
+      );
+    } else {
+      values[name] = value.map((item) => text(name, item)).join(", ");
+    }
   }
   return values;
 }
@@ -84,8 +97,15 @@ export interface DiagnosticTexts {
   readonly diagnostics: Readonly<Record<string, string>>;
   /** `ui:diagnostics.didYouMean`, appended when a `suggestion` is present. */
   readonly didYouMean: string;
-  /** `ui:diagnostics.manualHandover`, appended when `manualInterfaces` lists interfaces. */
+  /** `ui:diagnostics.manualHandover`, appended when `manualInterfaces` lists one interface. */
   readonly manualHandover: string;
+  /**
+   * `ui:diagnostics.manualHandoverMany`, appended instead when `manualInterfaces` lists several;
+   * its `{{manualInterfaces}}` is each name in `manualHandoverName`, joined with `", "`.
+   */
+  readonly manualHandoverMany: string;
+  /** `ui:diagnostics.manualHandoverName`: one interface name in the locale's quotation marks. */
+  readonly manualHandoverName: string;
   /**
    * The `enums` sets the enum params name (`diagnosticEnumParams`), set → value → label: the
    * labels interpolated for those params (`bpmnParseError` for the `reason` of C4V-PR-007).
@@ -107,6 +127,8 @@ export function diagnosticTexts(locale: Locale): DiagnosticTexts {
     diagnostics: getResources(locale, "diagnostics"),
     didYouMean: hints.didYouMean,
     manualHandover: hints.manualHandover,
+    manualHandoverMany: hints.manualHandoverMany,
+    manualHandoverName: hints.manualHandoverName,
     enums: Object.fromEntries(ENUM_SETS.map((set) => [set, enums[set] ?? {}])),
   };
 }
@@ -115,7 +137,8 @@ export function diagnosticTexts(locale: Locale): DiagnosticTexts {
  * The message of a diagnostic in `locale`, as `packages/i18n` describes it: interpolate
  * `diagnostics:<code>` with `messageParams` (enum params as their `enums:<set>.<value>` label),
  * then append `ui:diagnostics.didYouMean` when a `suggestion` is present and
- * `ui:diagnostics.manualHandover` when `manualInterfaces` lists interfaces (C4V-PR-003). An
+ * `ui:diagnostics.manualHandover` when `manualInterfaces` lists one interface (C4V-PR-003),
+ * `ui:diagnostics.manualHandoverMany` with each name quoted when it lists several. An
  * unknown code renders as the code, an unknown enum value as it is; a placeholder without its
  * param stays as written.
  */
@@ -156,7 +179,15 @@ export function renderDiagnosticWith(
     parts.push(interpolate(texts.didYouMean, values));
   }
   // Present only when a manual interface carries the data; an empty list documents nothing.
-  if (values.manualInterfaces !== undefined && values.manualInterfaces !== "") {
+  const manual = diagnostic.params.manualInterfaces;
+  if (Array.isArray(manual) && manual.length > 1) {
+    const names = manual.map((item) =>
+      interpolate(texts.manualHandoverName, {
+        manualInterface: typeof item === "number" ? String(item) : resolveKey(item),
+      }),
+    );
+    parts.push(interpolate(texts.manualHandoverMany, { manualInterfaces: names.join(", ") }));
+  } else if (values.manualInterfaces !== undefined && values.manualInterfaces !== "") {
     parts.push(interpolate(texts.manualHandover, values));
   }
   return parts.join(" ");

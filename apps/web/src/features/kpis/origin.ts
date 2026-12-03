@@ -14,6 +14,7 @@
  */
 import {
   type CompanyModel,
+  compareElementKeys,
   type DataKey,
   type Diagnostic,
   type ElementKey,
@@ -27,6 +28,7 @@ import {
   type SemanticMeasure,
   type SemanticPhysical,
   systemOf,
+  type TableLineage,
   type TableLoad,
   type Trigger,
   tableLoads,
@@ -183,6 +185,7 @@ function physicalHops(
   const loads = new Map<string, TableLoad>(
     tableLoads(model).map((load) => [`${load.table} ${load.from}`, load]),
   );
+  const tables = new Map(physical.tables.map((entry) => [entry.table, entry]));
   if (origin.field !== undefined) {
     const lineage = new Map(physical.columns.map((entry) => [entry.column, entry]));
     return [
@@ -203,7 +206,7 @@ function physicalHops(
             for (const source of step.sources) {
               const from = model.elements[source];
               if (from?.kind !== "column") continue;
-              edges.push([step.table, from.parent]);
+              edges.push(...loadsBetween(tables, step.table, from.parent));
               if (!seen.has(source) && seen.size < MAX_WAY) {
                 seen.add(source);
                 queue.push(source);
@@ -219,7 +222,6 @@ function physicalHops(
       },
     ];
   }
-  const tables = new Map(physical.tables.map((entry) => [entry.table, entry]));
   return [
     { kind: "stored", places: origin.sourceTables.map((table) => placeOf(model, table.table)) },
     {
@@ -237,6 +239,41 @@ function physicalHops(
       }),
     },
   ];
+}
+
+/**
+ * The direct loads (loading table, source table) on the way from `into` to `source`. A column's
+ * lineage names the columns of the nearest tables that store its field (`loadLevels`: the fewest
+ * loads), so a table between that stores none (a staging table) is skipped and `source` may lie
+ * several loads away. The way is that shortest one, found breadth-first over `loadsFrom` (each
+ * table's loads in key order, so of equally short ways the first by key); a longer or alternative
+ * way is not the lineage's and never counts. A direct load is the way itself; without a way
+ * (bounded by `MAX_WAY`), the pair.
+ */
+function loadsBetween(
+  tables: ReadonlyMap<SchemaKey, TableLineage>,
+  into: SchemaKey,
+  source: SchemaKey,
+): [SchemaKey, SchemaKey][] {
+  const via = new Map<SchemaKey, SchemaKey>([[into, into]]);
+  const queue: SchemaKey[] = [into];
+  for (let table = queue.shift(); table !== undefined; table = queue.shift()) {
+    if (table === source) break;
+    for (const from of [...(tables.get(table)?.loadsFrom ?? [])].sort(compareElementKeys)) {
+      // The starting table is not a source and is outside the search budget.
+      if (via.has(from) || via.size > MAX_WAY) continue;
+      via.set(from, table);
+      queue.push(from);
+    }
+  }
+  if (!via.has(source) || source === into) return [[into, source]];
+  const edges: [SchemaKey, SchemaKey][] = [];
+  for (let from = source; from !== into; ) {
+    const table = via.get(from) as SchemaKey;
+    edges.push([table, from]);
+    from = table;
+  }
+  return edges.reverse();
 }
 
 /** A DWH place with the interfaces and caveats of its way (`edges`: loading table, source table). */

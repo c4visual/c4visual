@@ -112,7 +112,10 @@ Texts:
   schwärzen") turns the line into "Titel schwärzen? Der Text wird für alle ersetzt und lässt sich
   nicht zurückholen. Commit-Nachrichten in git bleiben. Schwärzen · Abbrechen";
   "Schwärzen" sends `redactProposal` with that one field, a failure says why
-  (`redactErrorKey`) and keeps the question, and every proposal query but the review reloads.
+  (`redactErrorKey`) and keeps the question, and every proposal query but the review reloads
+  (the question stays until then). The focus: "Schwärzen" when the question opens, its text's
+  link after "Abbrechen", after a redaction the first text left once the detail no longer offers
+  the redacted one, else the closing note (`data-closed-note`, `tabIndex -1`).
   Redacted texts (`isRedacted`, the summary's `redacted`) never show `PROPOSAL_REDACTED_TEXT`:
   "Titel geschwärzt" in the header, the list and Meine Vorschläge, "Beschreibung geschwärzt." in
   `text-3`, "**Abgelehnt.** <Name>. Die Begründung ist geschwärzt." in the closing note and
@@ -149,7 +152,9 @@ Texts:
   `changes` (against the target), the journey's badges and findings from the "to" side
   (`reviewTasks`), `diagramClassName basis-[412px]`, and as `details` the lines "Entfernt: <Aufgabe>
   (<Lane>) · Verknüpfung mit … entfernt; Lane …" and "Umbenannt: … · Verschoben: … · Neu verknüpft:
-  …" (the tasks, then "Lane <Name>, Rolle jetzt <Rolle>" or "Lane <Name>, keine Rolle mehr"), then one sentence each for `flows` ("Die Verbindungen im Ablauf haben sich geändert (n):
+  …" (the tasks, then "Lane <Name>, Rolle jetzt <Rolle>" or "Lane <Name>, keine Rolle mehr"; a
+  lane without a name, `LaneRef` without `name`, is "Unbenannte Lane" outside Expert mode and its
+  BPMN id only in Expert mode, also where a task or node moved from or to it), then one sentence each for `flows` ("Die Verbindungen im Ablauf haben sich geändert (n):
   A → B, C → D (neu)", the save dialog's `flowsSentence`), `messageFlows` ("Die Nachrichtenflüsse
   zwischen den Pools haben sich geändert (n): Bestellen → Lager (neu)", `messageFlowsSentence`,
   `data-changes="messageFlows"`; a pool by its name, unnamed "Unbenannter Pool") and `others` ("Weitere Elemente im

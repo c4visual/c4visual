@@ -33,6 +33,7 @@ import {
   type ProcessKey,
   type PropertyTarget,
   parseElementKey,
+  propertyTargetKind,
   REPORT_FIELDS,
   type ReportKey,
   type RoleKey,
@@ -651,17 +652,12 @@ const AddMasterDataGroupSchema = z
  * catalog system `element:<id>`, interface `interface:<id>`, Stammdaten object `data:<id>`,
  * attribute group `data:<object>.<group>`, (`name` only) capability `capability:<id>` or
  * field `field:<object>.<field>` (a local object's `field:<department>.<object>.<field>`).
- * Whether it is declared and of that kind the planner checks.
+ * Whether it is declared and of that kind the planner checks. The check is the model's
+ * function itself, so the two never drift.
  */
-const ElementFieldTargetSchema = key<ElementFieldTarget>(
+const ElementFieldTargetSchema = z.custom<ElementFieldTarget>(
+  (value) => typeof value === "string" && elementFieldKind(value) !== undefined,
   "Expected the key of a catalog system, interface, Stammdaten object, attribute group, capability or field, such as element:erp, data:material.dispo or field:kunde.nummer",
-  { namespace: "element", segments: 1 },
-  { namespace: "interface", segments: 1 },
-  { namespace: "data", segments: 1 },
-  { namespace: "data", segments: 2 },
-  { namespace: "capability", segments: 1 },
-  { namespace: "field", segments: 2 },
-  { namespace: "field", segments: 3 },
 );
 
 /** A field's `type` (spec §8, spec 1.1). */
@@ -735,19 +731,14 @@ const SetElementFieldSchema = z
 
 /**
  * What `setProperty` addresses (`propertyTargetKind` of `@c4visual/model`): the keys of
- * `setElementField`, and a capability `capability:<id>`, a module
+ * `setElementField` (fields included), and a capability `capability:<id>`, a module
  * `element:<system>.<module>` and the org structure `org:<id>` (ADR-0009). Whether it is declared
- * and of that kind the planner checks.
+ * and of that kind the planner checks. The check is the model's function itself, so the two never
+ * drift.
  */
-const PropertyTargetSchema = key<PropertyTarget>(
-  "Expected the key of a catalog system, module, interface, Stammdaten object or attribute group, a capability or an org element, such as element:erp, capability:vertrieb or org:werk_a",
-  { namespace: "element", segments: 1 },
-  { namespace: "element", segments: 2 },
-  { namespace: "interface", segments: 1 },
-  { namespace: "data", segments: 1 },
-  { namespace: "data", segments: 2 },
-  { namespace: "capability", segments: 1 },
-  { namespace: "org", segments: 1 },
+const PropertyTargetSchema = z.custom<PropertyTarget>(
+  (value) => typeof value === "string" && propertyTargetKind(value) !== undefined,
+  "Expected the key of a catalog system, module, interface, Stammdaten object or attribute group, a field, a capability or an org element, such as element:erp, field:kunde.nummer, capability:vertrieb or org:werk_a",
 );
 
 /**
@@ -1483,6 +1474,7 @@ export type EditsChangedDetails = z.infer<typeof EditsChangedDetails>;
  */
 export const CreateOperationsProposalRequest = z.strictObject({
   source: z.literal("operations"),
+  requestId: z.uuid().optional(),
   title: ProposalTitle,
   target: WritableRef,
   base: CommitId,

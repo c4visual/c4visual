@@ -68,7 +68,9 @@ function isMapRefusal(reason: string): reason is MapRefusal {
 
 /**
  * The sentence of a refused preview or commit: the map's own for a planner refusal
- * (`proposals.local.map.refusal.<reason>`), the guided forms' otherwise.
+ * (`proposals.local.map.refusal.<reason>`), the guided forms' otherwise. A `shadowed_reference`
+ * that names a field (a hop or a `unit` that would reach another field of the same name after
+ * the map) has its own sentence.
  */
 function problemText(
   problem: EditProblem,
@@ -81,7 +83,14 @@ function problemText(
     return editProblemText(problem, options, names);
   }
   const values = interpolate(invalid.params, plannedLabels(options, names), options);
-  return options.t(`proposals.local.map.refusal.${invalid.reason}`, { ...values, ref });
+  const field =
+    invalid.reason === "shadowed_reference" &&
+    typeof invalid.params.element === "string" &&
+    invalid.params.element.startsWith("field:");
+  return options.t(`proposals.local.map.refusal.${field ? "shadowed_field" : invalid.reason}`, {
+    ...values,
+    ref,
+  });
 }
 
 /** The dialog, kept on what it was opened on (the element leaves the list after the commit). */
@@ -89,6 +98,8 @@ export function MapDialog(props: {
   readonly currentRef: string;
   readonly target: PromoteTarget;
   readonly onClose: () => void;
+  /** Where the focus goes once the dialog has closed (its opener may have left the page). */
+  readonly onCloseAutoFocus?: (event: Event) => void;
 }) {
   const { t } = useTranslation();
   const { locale } = useLocale();
@@ -110,7 +121,7 @@ export function MapDialog(props: {
     () => ({ role: session?.role ?? null, technical: true }),
     [session?.role],
   );
-  const { state, retry } = useEditPreview({
+  const { state, retry: retryPreview } = useEditPreview({
     ref: currentRef,
     operations: target === undefined ? [] : [mapOperation(element.key, target)],
     context,
@@ -139,23 +150,28 @@ export function MapDialog(props: {
         : { kind, operations, preview: planned, title: shownTitle, suggested: suggestedTitle },
     );
   };
+  const retry = () => {
+    if (submit.problem === undefined) retryPreview();
+    else if (sending === "propose") submit.retryProposal();
+    else send(sending);
+  };
+  const { submitted } = submit;
   const suggested = target !== undefined && target === item.similar;
 
   return (
     <Dialog open onOpenChange={(open) => !open && close()}>
-      <DialogContent className="flex max-h-[calc(100vh-108px)] w-[600px] flex-col">
+      <DialogContent
+        onCloseAutoFocus={props.onCloseAutoFocus}
+        className="flex max-h-[calc(100vh-108px)] w-[600px] flex-col"
+      >
         <div className="border-border border-b px-[18px] py-3.5">
           <DialogTitle>{t("proposals.local.action.map")}</DialogTitle>
           <DialogDescription className="mt-1 text-text-2">
             {t("proposals.local.map.description", { name: element.name })}
           </DialogDescription>
         </div>
-        {submit.submitted !== undefined ? (
-          <ReviewSent
-            submitted={submit.submitted}
-            currentRef={currentRef}
-            onClose={props.onClose}
-          />
+        {submitted !== undefined ? (
+          <ReviewSent submitted={submitted} currentRef={currentRef} onClose={props.onClose} />
         ) : (
           <>
             <div

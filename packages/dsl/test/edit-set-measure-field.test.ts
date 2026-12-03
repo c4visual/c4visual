@@ -380,6 +380,56 @@ describe("setMeasureField's data links on a small workspace", () => {
       }),
     ).toEqual({ reason: "not_found", params: { element: "measure:fehlt" } });
   });
+
+  test("by and where in a one-line block: new lines take the place of the lines that go", async () => {
+    /** The vertrieb file with `measure m "M" <block>`, after setting `fields` on it. */
+    async function setIn(block: string, fields: Omit<SetMeasureField, "op" | "measure">) {
+      const files = {
+        ...small,
+        [SALES]: `department vertrieb "Vertrieb" {\n  measure m "M" ${block}\n}\n`,
+      };
+      const result = await set(files, { measure: "measure:m", ...fields });
+      return (result.files[SALES] ?? "").split("\n").slice(1, -2).join("\n");
+    }
+    // Nothing stays, nothing of an earlier rank: in place of the old line, on the block's line.
+    expect(await setIn("{ by auftrag.art }", { by: [["field:auftrag.datum"]] })).toBe(
+      '  measure m "M" { by auftrag.datum }',
+    );
+    // Nothing stays: two new lines open the block where the old line stood.
+    expect(
+      await setIn('{ unit "x" by auftrag.art }', {
+        by: [["field:auftrag.datum"], ["field:auftrag.kunde"]],
+      }),
+    ).toBe(
+      [
+        '  measure m "M" {',
+        '    unit "x"',
+        "    by auftrag.datum",
+        "    by auftrag.kunde",
+        "  }",
+      ].join("\n"),
+    );
+    // A line stays and the next one goes: the new lines follow the one that stays.
+    expect(
+      await setIn("{ by auftrag.art  by auftrag.datum /* alt */ }", {
+        by: [["field:auftrag.art"], ["field:auftrag.kunde"], ["field:auftrag.nummer"]],
+      }),
+    ).toBe(
+      [
+        '  measure m "M" {',
+        "    by auftrag.art",
+        "    by auftrag.kunde",
+        "    by auftrag.nummer /* alt */",
+        "  }",
+      ].join("\n"),
+    );
+    // One new filter in place of the one that goes, on the line.
+    expect(
+      await setIn('{ where auftrag.art in "NO"  aggregation sum }', {
+        where: [{ path: ["field:auftrag.art"], operator: "notIn", values: ["IC"] }],
+      }),
+    ).toBe('  measure m "M" { where auftrag.art not in "IC"  aggregation sum }');
+  });
 });
 
 describe("setMeasureField's data links on the example", () => {

@@ -1,7 +1,9 @@
 import type { AiSettingsResponse, UpdateAiSettingsRequest } from "@c4visual/api-contract";
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { expect, test } from "vitest";
+import { aiSettingsQuery } from "../src/features/admin/ai-settings-query";
 import { sessionQuery } from "../src/lib/api";
+import { compiledExample, EXAMPLE_COMMIT, EXAMPLE_FILES } from "./example";
 import { type ApiRequest, apiErrorResponse, json, renderApp, session } from "./helpers";
 import { holdRequest } from "./hold-request";
 import { queriesSettled } from "./settle";
@@ -73,7 +75,15 @@ function server(initial = settings(), options: { failSave?: boolean } = {}) {
     }
     return undefined;
   };
-  return { auth, routes, requests };
+  return {
+    auth,
+    routes,
+    requests,
+    /** What another admin saved meanwhile. */
+    replace: (next: AiSettingsResponse) => {
+      current = next;
+    },
+  };
 }
 
 test("AI-off/key-missing administration stays reachable and renders actual nonsecret settings/notices", async () => {
@@ -104,20 +114,25 @@ test("AI-off/key-missing administration stays reachable and renders actual nonse
   }) as HTMLInputElement;
   expect(readonly.value).toBe("8");
   expect(readonly.readOnly).toBe(true);
-  expect(screen.getByRole("link", { name: "Anleitung (Englisch)" }).getAttribute("href")).toContain(
-    "/help/operate/ai-assistant#set-it-up",
+  // The German guide, since there is one.
+  expect(screen.getByRole("link", { name: "Anleitung" }).getAttribute("href")).toBe(
+    "/help/de/operate/ai-assistant#einrichten",
   );
-  for (const help of document.querySelectorAll('a[href^="/help/operate/"]')) {
-    expect(help.getAttribute("hreflang")).toBe("en");
+  const guides = [
+    screen.getByRole("link", { name: "Anleitung" }),
+    screen.getByRole("link", { name: "Konfiguration und Umgang mit Interviewdaten" }),
+  ];
+  for (const help of guides) {
+    expect(help.getAttribute("href")).toMatch(/^\/help\/de\/operate\//);
     expect(help.getAttribute("target")).toBe("_blank");
     expect(help.getAttribute("rel")).toContain("noopener");
     expect(help.getAttribute("rel")).toContain("noreferrer");
   }
   expect(
     screen
-      .getByRole("link", { name: "Konfiguration und Umgang mit Interviewdaten (Englisch)" })
+      .getByRole("link", { name: "Konfiguration und Umgang mit Interviewdaten" })
       .getAttribute("href"),
-  ).toContain("/help/operate/ai-assistant#what-is-sent-to-anthropic");
+  ).toBe("/help/de/operate/ai-assistant#was-an-anthropic-gesendet-wird");
   expect(screen.queryByLabelText(/^API-Schlüssel$/)).toBeNull();
   expect(
     screen.getByText("Bei einem Interview werden die folgenden Daten an Anthropic übermittelt:"),
@@ -165,6 +180,40 @@ test("deactivation asks for confirmation and keeps the standard keyboard/dialog 
   await screen.findByText("Einstellungen gespeichert.");
   await queriesSettled(queryClient);
   expect(queryClient.getQueryData(sessionQuery.queryKey)).toMatchObject({ aiAvailable: false });
+});
+
+test("confirming a deactivation sends the draft as it is then, with a reload's newer values", async () => {
+  const initial = settings({ enabled: true, key: true });
+  const api = server(initial);
+  const { user, queryClient } = await renderApp({
+    url: URL,
+    session: api.auth,
+    routes: api.routes,
+  });
+  await user.click(await screen.findByRole("checkbox", { name: "KI-Assistent aktivieren" }));
+  await user.click(screen.getByRole("button", { name: "Einstellungen speichern" }));
+  const dialog = await screen.findByRole("dialog", { name: "KI-Assistent deaktivieren?" });
+  // Another admin saves while the dialog is open, and the page reloads it.
+  api.replace({
+    ...initial,
+    settings: { ...initial.settings, model: "claude-other-model", interviewTokenLimit: 50000 },
+  });
+  await queryClient.refetchQueries({ queryKey: aiSettingsQuery.queryKey, exact: true });
+  await waitFor(() =>
+    expect(
+      (screen.getByRole("textbox", { name: "Modell", hidden: true }) as HTMLInputElement).value,
+    ).toBe("claude-other-model"),
+  );
+  await user.click(within(dialog).getByRole("button", { name: "Deaktivieren" }));
+  await screen.findByText("Einstellungen gespeichert.");
+  const put = api.requests.find((request) => request.method === "PUT")?.body as
+    | UpdateAiSettingsRequest
+    | undefined;
+  expect(put).toMatchObject({
+    enabled: false,
+    model: "claude-other-model",
+    interviewTokenLimit: 50000,
+  });
 });
 
 test.each([
@@ -267,9 +316,14 @@ test("English settings show the actual usage and disclosure without German fallb
   expect(screen.getByText("Your conversation answers")).not.toBeNull();
   expect(screen.queryByText("Notes you paste")).toBeNull();
   expect(screen.getByText(/do not guarantee provider billing/)).not.toBeNull();
-  expect(screen.getByRole("link", { name: "Guide" }).getAttribute("href")).toContain(
+  expect(screen.getByRole("link", { name: "Guide" }).getAttribute("href")).toBe(
     "/help/operate/ai-assistant#set-it-up",
   );
+  expect(
+    screen
+      .getByRole("link", { name: "Configuration and handling of interview data" })
+      .getAttribute("href"),
+  ).toBe("/help/operate/ai-assistant#what-is-sent-to-anthropic");
 });
 
 test("invalid fields block PUT, link messages and focus the first refused control", async () => {
@@ -454,9 +508,23 @@ test("open interviews near their limit are listed with who and how much, a refus
         usedTokens: 36000,
         blocked: false,
       },
+      {
+        interviewId: "00000000-0000-4000-8000-000000000033",
+        department: "org:alt",
+        participant: "Kim Beispiel",
+        status: "active",
+        usedTokens: 35000,
+        blocked: false,
+      },
     ],
   });
-  await renderApp({ url: URL, session: api.auth, routes: api.routes });
+  const app = await renderApp({
+    url: URL,
+    session: api.auth,
+    routes: api.routes,
+    workspace: { result: await compiledExample(), files: EXAMPLE_FILES, commit: EXAMPLE_COMMIT },
+  });
+  await queriesSettled(app.queryClient);
   const panel = (await screen.findByRole("heading", { name: "Interviews nahe am Limit" })).closest(
     "section",
   );
@@ -465,14 +533,94 @@ test("open interviews near their limit are listed with who and how much, a refus
   expect(
     rows.map((row) => [...row.querySelectorAll("td")].map((cell) => cell.textContent)),
   ).toEqual([
-    ["einkauf", "Alex Beispiel", expect.any(String), "Limit erreicht"],
-    ["vertrieb", "Unbekannte Person", expect.any(String), "83 %"],
+    // By the name on main; a department main no longer declares by its id.
+    ["Einkauf", "Alex Beispiel", expect.any(String), "Limit erreicht"],
+    ["Vertrieb", "Unbekannte Person", expect.any(String), "83 %"],
+    ["alt", "Kim Beispiel", expect.any(String), "80 %"],
   ]);
   expect(
     screen.getByText(
       /ein Interview mit 40 Antworten einer mittelgroßen Abteilung braucht etwa 8 Millionen Tokens/,
     ),
   ).toBeTruthy();
+});
+
+test("a failed background reload keeps the form and the draft and offers another try", async () => {
+  const api = server(settings({ key: true }));
+  let failReads = false;
+  const { user, queryClient } = await renderApp({
+    url: URL,
+    session: api.auth,
+    routes: (request) =>
+      failReads && request.url === API && request.method === "GET"
+        ? apiErrorResponse(500, "internal_error")
+        : api.routes(request),
+  });
+  const model = (await screen.findByRole("textbox", { name: "Modell" })) as HTMLInputElement;
+  await user.clear(model);
+  await user.type(model, "claude-draft-model");
+  failReads = true;
+  await queryClient.refetchQueries({ queryKey: aiSettingsQuery.queryKey, exact: true });
+  await screen.findByText(
+    "Die Einstellungen konnten nicht neu geladen werden. Ihre Eingaben bleiben erhalten.",
+  );
+  expect((screen.getByRole("textbox", { name: "Modell" }) as HTMLInputElement).value).toBe(
+    "claude-draft-model",
+  );
+  failReads = false;
+  await user.click(screen.getAllByRole("button", { name: "Erneut versuchen" })[0] as HTMLElement);
+  await waitFor(() => expect(screen.queryByText(/konnten nicht neu geladen werden/)).toBeNull());
+  expect((screen.getByRole("textbox", { name: "Modell" }) as HTMLInputElement).value).toBe(
+    "claude-draft-model",
+  );
+});
+
+test("a reload after a failed one brings another admin's values into untouched fields only", async () => {
+  const initial = settings({ key: true });
+  const api = server(initial);
+  let failReads = false;
+  const { user, queryClient } = await renderApp({
+    url: URL,
+    session: api.auth,
+    routes: (request) =>
+      failReads && request.url === API && request.method === "GET"
+        ? apiErrorResponse(500, "internal_error")
+        : api.routes(request),
+  });
+  const monthly = (await screen.findByRole("spinbutton", {
+    name: "Monatsgrenze · Tokens",
+  })) as HTMLInputElement;
+  await user.clear(monthly);
+  await user.type(monthly, "900000");
+  failReads = true;
+  await queryClient.refetchQueries({ queryKey: aiSettingsQuery.queryKey, exact: true });
+  await screen.findByText(/konnten nicht neu geladen werden/);
+  // Another admin saves meanwhile; the retry reads it.
+  api.replace({
+    ...initial,
+    settings: { ...initial.settings, model: "claude-other-model", interviewTokenLimit: 50000 },
+  });
+  failReads = false;
+  await user.click(screen.getAllByRole("button", { name: "Erneut versuchen" })[0] as HTMLElement);
+  await waitFor(() =>
+    expect((screen.getByRole("textbox", { name: "Modell" }) as HTMLInputElement).value).toBe(
+      "claude-other-model",
+    ),
+  );
+  expect(
+    (screen.getByRole("spinbutton", { name: "Grenze je Interview · Tokens" }) as HTMLInputElement)
+      .value,
+  ).toBe("50000");
+  // The admin's own edit stays, and saving writes the other admin's values, not the old ones.
+  expect(monthly.value).toBe("900000");
+  await user.click(screen.getByRole("button", { name: "Einstellungen speichern" }));
+  await screen.findByText("Einstellungen gespeichert.");
+  const put = api.requests.find((request) => request.method === "PUT")?.body as
+    | UpdateAiSettingsRequest
+    | undefined;
+  expect(put?.model).toBe("claude-other-model");
+  expect(put?.interviewTokenLimit).toBe(50000);
+  expect(put?.monthlyTokenLimit).toBe(900000);
 });
 
 test("without interviews near their limit no such panel shows", async () => {

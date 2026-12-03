@@ -151,6 +151,37 @@ describe("element page", () => {
   });
 });
 
+describe("facts as the model holds them", () => {
+  test("an unresolved reference is plain text; equal list entries each show", async () => {
+    const data = await workspace();
+    const erp = data.result.model.elements["element:erp"];
+    if (erp === undefined) throw new Error("missing ERP");
+    // An owner that does not resolve (C4V-REF-001 keeps the key) and a tag written twice (list
+    // statements add up, duplicates included): a duplicate React key fails the test.
+    await renderApp({
+      url: "/r/main/e/element%3Aerp",
+      workspace: {
+        ...data,
+        result: {
+          ...data.result,
+          model: {
+            ...data.result.model,
+            elements: {
+              ...data.result.model.elements,
+              "element:erp": { ...erp, owner: "org:nope", tags: ["kritisch", "kritisch"] },
+            } as typeof data.result.model.elements,
+          },
+        },
+      },
+    });
+    const label = await screen.findByText("Eigentümer", { selector: "dt" });
+    const owner = label.nextElementSibling as HTMLElement;
+    expect(owner.textContent).toBe("nope");
+    expect(within(owner).queryByRole("link")).toBeNull();
+    expect(screen.getAllByText("kritisch")).toHaveLength(2);
+  });
+});
+
 describe("maintained external URLs", () => {
   test("HTTP links are visible with protected new-tab navigation", async () => {
     await renderApp({ url: "/r/main/e/element%3Aerp", workspace: await workspace() });

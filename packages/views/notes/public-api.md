@@ -56,9 +56,11 @@ const target = previewTarget(model, key, { audience: "expert", ref });    // syn
 - `drawnItem(graph, id) → string | null`: `id` when the graph draws a node, an edge or a group
   with it, else `null`; both previews select `PreviewTarget.selection` only when it is drawn
   (moved from apps/web for the VS Code preview).
-- `itemElement(graph, id) → ElementKey | undefined`: the element a drawn item stands for (a
+- `itemElement(graph, id, prefer?) → ElementKey | undefined`: the element a drawn item stands for (a
   node's or group's element, an edge's first key: an interface edge's interface). The web app's
-  view pages open it; both previews list its facts (moved from apps/web).
+  view pages open it; both previews list its facts (moved from apps/web). `prefer` is returned
+  when the item is an edge whose `elements` include it: both previews pass the declaration's
+  key, so an interface drawn inside another's line (`bundleEdges`) still lists its own facts.
 - `systemPartsOf(model, system, parts) → ModelElement[]`: the parts a system's L3 view draws
   inside it, its modules (`functional`) or its containers and their components (`technical`).
   The landscape derives L3 with it, and the web app gives the focus system of an L2 its open
@@ -66,7 +68,8 @@ const target = previewTarget(model, key, { audience: "expert", ref });    // syn
 - `elementFacts(model, diagnostics, key) → ElementFacts | undefined` (`src/element-facts.ts`):
   what the web app's element panel shows: `details` and `usage` (`Fact { name, property?,
   values, technical? }`, labels `explore.element.fact.<name>`, values text, enum or element key)
-  and the element's `diagnostics`. Spec 1.1: a KPI lists `department`, `unit` (text, or
+  and the element's `diagnostics`. A container lists its `system`; a component its `system`
+  (resolved through its container, `systemOf`) and its container as `parent`. Spec 1.1: a KPI lists `department`, `unit` (text, or
   the field a `unit` path ends at), `direction`, `targetValue`, `from`, `aggregation`, `timeField`
   and `breakdowns` (the field each path ends at), `overTime`, `formula` (its KPIs) and `aliases`,
   its usage the `reports` that show it and the `measures` computed from it; a report

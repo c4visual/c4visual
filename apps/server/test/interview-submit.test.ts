@@ -485,6 +485,20 @@ confirmedTest(
   },
 );
 confirmedTest(
+  "an author name ending in a character git strips is frozen as git stores it and verifies",
+  async (request) => {
+    await s.server.db
+      .update(users)
+      .set({ displayName: 'Bob "The Builder"' })
+      .where(eq(users.id, s.actor.userId));
+    const result = await s.review.submit({ actor: s.actor, id: s.id, request });
+    expect(result.state).toBe("submitted");
+    const [attempt] = await s.server.db.select().from(interviewSubmissionAttempts);
+    expect(attempt?.state).toBe("completed");
+    expect(attempt?.intent?.author.name).toBe('C4visual AI on behalf of Bob "The Builder');
+  },
+);
+confirmedTest(
   "a post-claim Git failure preserves the exact private attempt/row/base branch for recovery",
   async (request) => {
     const failed = vi
@@ -2081,6 +2095,22 @@ describe("durable submission recovery", () => {
       );
       expect(await s.review.submit({ actor: s.actor, id: s.id, request })).toEqual(result);
       expect(await s.store.maintain(s.id, s.owner.userId)).toBe(false);
+    },
+  );
+  confirmedTest(
+    "completed legacy evidence is not backfilled when the attempt's base commit is not the plan's",
+    async (request) => {
+      const result = await s.review.submit({ actor: s.actor, id: s.id, request });
+      if (result.state !== "submitted") throw new Error("No actual completed proposal");
+      await s.server.db
+        .delete(interviewProposalEvidence)
+        .where(eq(interviewProposalEvidence.attemptId, result.attemptId));
+      await s.server.db
+        .update(interviewSubmissionAttempts)
+        .set({ baseCommit: "f".repeat(40) })
+        .where(eq(interviewSubmissionAttempts.id, result.attemptId));
+      expect(await recovery().backfill(result.attemptId)).toBe(false);
+      expect(await readInterviewProposalEvidence(s.server.db, result.proposalNumber)).toBeNull();
     },
   );
   confirmedTest(

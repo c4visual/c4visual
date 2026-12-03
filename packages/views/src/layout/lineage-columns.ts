@@ -37,7 +37,8 @@ import {
  *   out of its table (the table's columns joined, one label per table), each in a label column in
  *   the middle of the gap between two lanes; where a line must change height it does so in a
  *   channel of its source (left of the labels) or its target (right of them), one per card. A load
- *   between two DWH tables runs on the left of the lane's cards, without a label.
+ *   between two DWH tables runs on the left of the lane's cards, without a label. Direct
+ *   source-to-KPI lines use their own channels and cross below the cards.
  * - **Gaps** are as wide as their labels and channels need, at least `LINEAGE_MIN_GAP`.
  */
 
@@ -58,8 +59,10 @@ export const LINEAGE_COLLAPSED_HEIGHT = 68;
 const GAP_MARGIN = 12;
 /** Between two channels. */
 const CHANNEL_STEP = 8;
-/** Between two label rows of one card. */
+/** Between two label rows of one card, and at least between two label rows of a gap. */
 const LABEL_ROW_STEP = 36;
+/** At least between the label boxes of two rows. */
+const LABEL_ROW_GAP = 8;
 
 export interface LineageLayoutOptions {
   readonly labelText?: LabelText;
@@ -155,16 +158,35 @@ export function layoutLineage(graph: ViewGraph, options: LineageLayoutOptions = 
   place(dwh.cards, top, () => undefined);
   place(source.cards, top, (card) => middleOf(outgoing.get(card.node.id), 1));
   if (focusIsReport) place(measure.cards, top, () => undefined);
-  else place(measure.cards, top, (card) => middleOf(incoming.get(card.node.id), 1));
+  else
+    place(
+      measure.cards,
+      top,
+      (card) => middleOf(incoming.get(card.node.id), 1) ?? middleOf(incoming.get(card.node.id), 0),
+    );
   place(report.cards, top, (card) => middleOf(incoming.get(card.node.id), 2));
 
   // The lines of each gap, grouped by their label.
-  const gaps = [0, 1, 2].map((gap) => lineGroups(graph.edges, cards, gap, labelText));
-  const bottom = Math.max(
+  const gaps = [0, 1, 2].map((gap) => lineGroups(graph.edges, cards, gap, gap + 1, labelText));
+  let bottom = Math.max(
     top,
     ...[...cards.values()].map((card) => card.y + card.height),
     ...gaps.flatMap((groups) => groups.map((group) => group.row + (group.size?.height ?? 0) / 2)),
   );
+
+  const direct = lineGroups(graph.edges, cards, 0, 2, labelText);
+  const targetIds = [
+    ...new Set(direct.flatMap((group) => group.edges.map((edge) => edge.target))),
+  ].sort(compareStrings);
+  const targetChannels = new Map(targetIds.map((id, index) => [id, index]));
+  const sourceReserve = direct.length === 0 ? 0 : GAP_MARGIN + direct.length * CHANNEL_STEP;
+  const targetReserve = targetIds.length === 0 ? 0 : GAP_MARGIN + targetIds.length * CHANNEL_STEP;
+  for (const group of direct) {
+    const height = group.size?.height ?? 0;
+    group.row = Math.ceil(bottom + GAP_MARGIN + height / 2);
+    bottom = group.row + height / 2;
+  }
+  const directLabelWidth = Math.max(0, ...direct.map((group) => group.size?.width ?? 0));
 
   // Horizontal places: lanes and the gaps between them.
   const plans = gaps.map((groups) => gapPlan(groups, cards));
@@ -179,7 +201,10 @@ export function layoutLineage(graph: ViewGraph, options: LineageLayoutOptions = 
     };
     laneBoxes.push(box);
     for (const card of lane.cards) card.x = box.x + LINEAGE_LANE_INSET;
-    x += box.width + (plans[index]?.width ?? 0);
+    const gapWidth = plans[index]?.width ?? 0;
+    if (index === 0) x += sourceReserve + Math.max(gapWidth, directLabelWidth);
+    else x += gapWidth + (index === 1 ? targetReserve : 0);
+    x += box.width;
   }
 
   // Routes and label boxes.
@@ -189,7 +214,7 @@ export function layoutLineage(graph: ViewGraph, options: LineageLayoutOptions = 
     const plan = plans[gap];
     const left = laneBoxes[gap];
     if (plan === undefined || left === undefined) continue;
-    const start = left.x + left.width;
+    const start = left.x + left.width + (gap === 0 ? sourceReserve : 0);
     const sourceX = (id: string) =>
       start + GAP_MARGIN + (plan.sources.indexOf(id) + 0.5) * CHANNEL_STEP;
     const labelLeft =
@@ -222,6 +247,43 @@ export function layoutLineage(graph: ViewGraph, options: LineageLayoutOptions = 
       }
     }
   }
+  const sourceBox = laneBoxes[0];
+  const measureBox = laneBoxes[2];
+  if (sourceBox !== undefined && measureBox !== undefined) {
+    const left = sourceBox.x + sourceBox.width;
+    const right = measureBox.x;
+    const labelMid = (left + sourceReserve + right - targetReserve) / 2;
+    for (const [index, group] of direct.entries()) {
+      const owner = group.edges[group.edges.length - 1];
+      if (group.size !== undefined && owner !== undefined)
+        labels.set(owner.id, {
+          x: Math.round(labelMid - group.size.width / 2),
+          y: Math.round(group.row - group.size.height / 2),
+          width: group.size.width,
+          height: group.size.height,
+        });
+      const sx = left + GAP_MARGIN + (index + 0.5) * CHANNEL_STEP;
+      for (const edge of group.edges) {
+        const s = cards.get(edge.source);
+        const t = cards.get(edge.target);
+        const channel = targetChannels.get(edge.target);
+        if (s === undefined || t === undefined || channel === undefined) continue;
+        const tx = right - GAP_MARGIN - (channel + 0.5) * CHANNEL_STEP;
+        routes.set(
+          edge.id,
+          rounded([
+            { x: s.x + s.width, y: mid(s) },
+            { x: sx, y: mid(s) },
+            { x: sx, y: group.row },
+            { x: tx, y: group.row },
+            { x: tx, y: mid(t) },
+            { x: t.x, y: mid(t) },
+          ]),
+        );
+      }
+    }
+  }
+
   // A load between two DWH tables: on the left of the lane's cards.
   for (const edge of graph.edges) {
     if (routes.has(edge.id)) continue;
@@ -321,22 +383,26 @@ function place(cards: readonly Card[], top: number, wish: (card: Card) => number
 }
 
 /**
- * The lines from lane `gap` into lane `gap + 1`, grouped: loads by their DWH table and label (the
+ * The lines between two lanes, grouped: loads by their DWH table and label (the
  * label on the line into the table), every other line by its source and label (on the line out
  * of it). A card with several groups gets as many label rows, `LABEL_ROW_STEP` apart around its
- * middle. Sorted by the anchor's height, then the label.
+ * middle. The rows of the gap then keep apart from the top down, those of neighbouring cards too
+ * (the cards stand only `LINEAGE_CARD_GAP` apart, whatever number of rows they need): each at
+ * least `LABEL_ROW_STEP` below the one above it, and its label box clear of that one's. Sorted by
+ * the anchor's height, then the label.
  */
 function lineGroups(
   edges: readonly ViewEdge[],
   cards: ReadonlyMap<string, Card>,
-  gap: number,
+  from: number,
+  to: number,
   labelText: LabelText | undefined,
 ): LineGroup[] {
   const groups = new Map<string, LineGroup>();
   for (const edge of edges) {
     const s = cards.get(edge.source);
     const t = cards.get(edge.target);
-    if (s === undefined || t === undefined || s.stage !== gap || t.stage !== gap + 1) continue;
+    if (s === undefined || t === undefined || s.stage !== from || t.stage !== to) continue;
     const anchor = edge.kind === "loadedInto" ? edge.target : edge.source;
     const shown = edge.label !== undefined && edge.labelOnDemand !== true;
     const key = `${anchor}\n${shown ? JSON.stringify(edge.label) : ""}`;
@@ -358,12 +424,26 @@ function lineGroups(
   const byAnchor = new Map<string, LineGroup[]>();
   for (const [, group] of [...groups].sort(([a], [b]) => compareStrings(a, b)))
     byAnchor.set(group.anchor, [...(byAnchor.get(group.anchor) ?? []), group]);
+  const placed: LineGroup[] = [];
   for (const [anchor, list] of byAnchor) {
     const card = cards.get(anchor);
     if (card === undefined) continue;
     const middle = mid(card);
-    for (const [index, group] of list.entries())
+    for (const [index, group] of list.entries()) {
       group.row = Math.round(middle + (index - (list.length - 1) / 2) * LABEL_ROW_STEP);
+      placed.push(group);
+    }
+  }
+  // From the top down (`placed` is in key order, so equal rows keep a stable order).
+  const sorted = placed
+    .map((group, index) => ({ group, index }))
+    .sort((a, b) => a.group.row - b.group.row || a.index - b.index)
+    .map(({ group }) => group);
+  for (const [index, group] of sorted.entries()) {
+    const above = sorted[index - 1];
+    if (above === undefined) continue;
+    const boxes = Math.ceil(((above.size?.height ?? 0) + (group.size?.height ?? 0)) / 2);
+    group.row = Math.max(group.row, above.row + Math.max(LABEL_ROW_STEP, boxes + LABEL_ROW_GAP));
   }
   return [...groups.values()].sort((a, b) => a.row - b.row || compareStrings(a.anchor, b.anchor));
 }

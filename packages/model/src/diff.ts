@@ -1,6 +1,8 @@
 import type { RenamedKeys } from "./diagnostics-delta";
 import { compareElementKeys, compareStrings, type ElementKey, type OrgKey } from "./keys";
+import { fiscalYearStartOf } from "./measure-data";
 import type { CompanyModel, ElementKind, ModelElement } from "./model";
+import { currencyOf } from "./portfolio";
 
 /**
  * A model value as the diff reports it: plain JSON with object keys sorted and every provenance
@@ -98,6 +100,11 @@ export interface PropertyScaleChange {
   readonly after?: readonly string[];
 }
 
+/** An effective workspace setting that differs between the models. */
+export type WorkspaceSettingChange =
+  | { readonly setting: "currency"; readonly before: string; readonly after: string }
+  | { readonly setting: "fiscalYearStart"; readonly before: number; readonly after: number };
+
 /** The semantic diff of two models, by element key: each list sorted with `compareElementKeys`. */
 export interface ModelDiff {
   /** Keys only in `after` (not a renamed element's new key). */
@@ -112,6 +119,8 @@ export interface ModelDiff {
    * `@c4visual/api-contract`): a diff with only a scale change is not empty.
    */
   readonly propertyScales?: readonly PropertyScaleChange[];
+  /** Effective settings that differ, after resolving defaults. Absent when all agree. */
+  readonly workspaceSettings?: readonly WorkspaceSettingChange[];
 }
 
 export interface DiffOptions {
@@ -304,9 +313,28 @@ export function diff(
     if (next[key] === undefined) removed.push(entryOf(element));
   }
   const propertyScales = diffScales(before.propertyScales, after.propertyScales);
-  return propertyScales.length === 0
-    ? { added, removed, changed }
-    : { added, removed, changed, propertyScales };
+  const workspaceSettings: WorkspaceSettingChange[] = [];
+  const beforeCurrency = currencyOf(before);
+  const afterCurrency = currencyOf(after);
+  if (beforeCurrency !== afterCurrency) {
+    workspaceSettings.push({ setting: "currency", before: beforeCurrency, after: afterCurrency });
+  }
+  const beforeFiscal = fiscalYearStartOf(before);
+  const afterFiscal = fiscalYearStartOf(after);
+  if (beforeFiscal !== afterFiscal) {
+    workspaceSettings.push({
+      setting: "fiscalYearStart",
+      before: beforeFiscal,
+      after: afterFiscal,
+    });
+  }
+  return {
+    added,
+    removed,
+    changed,
+    ...(propertyScales.length === 0 ? {} : { propertyScales }),
+    ...(workspaceSettings.length === 0 ? {} : { workspaceSettings }),
+  };
 }
 
 /**
@@ -342,20 +370,42 @@ function sameList(a: readonly string[], b: readonly string[]): boolean {
 
 /**
  * The renames that apply, new key → old key: the pairs whose old key is in `before` and new key
- * only in `after`, for each new key the first by old key.
+ * only in `after`, then, until none is added, those whose new key `before` declares but an
+ * applied pair renames away (its old element is consumed: two histories that converge on one key,
+ * `composeRenames`). For each new key the first by old key counts. Several old keys share a new
+ * key when a `mapLocal` maps a local onto an element that is renamed too (`renamedKeysOf`,
+ * `composeRenames`): then the pair whose old element is as `local` as the new one counts (the
+ * rename of the target, not the map of the local onto it). A swap without such an anchor applies
+ * nothing.
  */
 function renamesOf(
   before: Readonly<Record<string, ModelElement | undefined>>,
   after: Readonly<Record<string, ModelElement | undefined>>,
   renamedKeys: RenamedKeys,
 ): Map<string, string> {
+  const keepsLocal = (from: string, to: string) =>
+    before[from]?.provenance.local === after[to]?.provenance.local;
+  const pairs = Object.entries(renamedKeys)
+    .sort(([a], [b]) => compareStrings(a, b))
+    .filter(([from, to]) => declared(before, from) && declared(after, to));
   const renames = new Map<string, string>();
-  const pairs = Object.entries(renamedKeys).sort(([a], [b]) => compareStrings(a, b));
-  for (const [from, to] of pairs) {
-    if (renames.has(to) || !declared(before, from) || !declared(after, to)) continue;
-    if (!declared(before, to)) renames.set(to, from);
+  const consumed = new Set<string>();
+  for (;;) {
+    const eligible = new Map<string, string>();
+    for (const [from, to] of pairs) {
+      if (renames.has(to) || consumed.has(from)) continue;
+      if (declared(before, to) && !consumed.has(to)) continue;
+      const best = eligible.get(to);
+      if (best === undefined || (!keepsLocal(best, to) && keepsLocal(from, to))) {
+        eligible.set(to, from);
+      }
+    }
+    if (eligible.size === 0) return renames;
+    for (const [to, from] of eligible) {
+      renames.set(to, from);
+      consumed.add(from);
+    }
   }
-  return renames;
 }
 
 function declared(elements: Readonly<Record<string, ModelElement | undefined>>, key: string) {
@@ -642,13 +692,14 @@ function orderChange(
 function canonical(value: unknown): DiffValue {
   if (Array.isArray(value)) return value.map(canonical);
   if (isPlain(value)) {
-    const result: Record<string, DiffValue> = {};
+    // Own data properties also for free-text keys such as `__proto__` (`properties`).
+    const entries: [string, DiffValue][] = [];
     for (const key of Object.keys(value).sort(compareStrings)) {
       const nested = value[key];
       if (nested === undefined || isProvenance(key, nested)) continue;
-      result[key] = canonical(nested);
+      entries.push([key, canonical(nested)]);
     }
-    return result;
+    return Object.fromEntries(entries);
   }
   return value as DiffValue;
 }

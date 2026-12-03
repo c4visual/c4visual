@@ -221,6 +221,18 @@ export function appendInterviewCall(
 ): InterviewHistory {
   return append(history, { kind: "call", ...call });
 }
+/**
+ * The history without the records of one turn: its participant message, its calls and what they
+ * answered. A refused turn takes nothing into the conversation (ADR-0017: a refusal ends the turn
+ * and leaves the interview resumable); kept, the refused content would be sent again with every
+ * later answer and be refused again. Only the end of the history changes, so the cached prefix
+ * and every earlier thinking block stay as they were.
+ */
+export function withoutInterviewTurn(history: InterviewHistory, turnId: string): InterviewHistory {
+  return readInterviewHistory(
+    history.records.filter((record) => (record as { turnId?: unknown }).turnId !== turnId),
+  );
+}
 /** A crash may have committed a tool's architecture update without its result. Never replay it. */
 export function interruptInterviewTools(
   history: InterviewHistory,

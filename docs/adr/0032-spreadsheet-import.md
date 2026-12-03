@@ -215,9 +215,10 @@ The maintainer decided: up to 500 operations as one change, on the import routes
   First the central directory only; the declared uncompressed sizes of the needed entries
   (workbook, shared strings, the content sheets) together stay within `C4V_UPLOAD_MAX_MB`, else
   413 `payload_too_large` `limit: maxBytes` before anything is inflated. Then only those entries
-  are inflated, and inflation never writes past an entry's declared size, so a zip that lies
-  about its sizes cannot exceed the bound; an entry that does not inflate is `invalid_import`
-  `unsupported_format`.
+  are inflated, and inflation stops at an entry's declared size, so a zip that lies about its
+  sizes cannot exceed the bound in memory or in time; an entry that does not inflate to exactly
+  its declared size, a name listed twice and central directory records that share or overlap
+  their data are `invalid_import` `unsupported_format`.
 - At most 1000 data rows per sheet (`too_many_rows`); every cell within `EDIT_LIMITS`
   (`too_long`).
 - **Cell budget**: at most 5 million kept cells per file, over all its visible
@@ -703,7 +704,8 @@ columns and before the free `Eigenschaft: <key>` columns:
 - **Cells.** A value key takes a built-in value or alias as written, or the value's de or en word
   (case and spaces do not count) as that value: „Aktiv“ and "Active" are `active`. A date takes
   `YYYY-MM-DD`, `DD.MM.YYYY`, or a workbook's date cell, which arrives as its serial number
-  (the readers ignore styles; five to seven digits, 1900 date system). A whole number takes a
+  (the readers ignore styles; five to seven digits, 1900 date system, or 1904 when the workbook
+  declares it in `workbookPr` (`.xlsx`) or the Date1904 record (`.xls`). A whole number takes a
   spreadsheet's `12.0` as `12`, a number takes a decimal comma. No thousands separators: a
   text of one to three digits and then groups of three digits after points (`184.000`,
   `1.250.000`) in a whole-number or number column fits neither, because a German reader means

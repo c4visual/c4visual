@@ -136,7 +136,7 @@ function shortcut(
   labels: ReadonlyMap<string, ViewBox>,
   around: ShortcutSurroundings,
   budget: number,
-): { points?: ViewPoint[]; label?: ViewBox; moved?: ReadonlyMap<string, ViewBox>; work: number } {
+): { points?: ViewPoint[]; label?: ViewBox; work: number } {
   const points = route.points;
   const p0 = points[0];
   const p1 = points[1];
@@ -203,18 +203,12 @@ function shortcut(
     !others.some((other) => alongside(segment, other));
   const oldCrossings = crossingsOf(points);
   let work = 0;
-  let best:
-    | {
-        points: ViewPoint[];
-        label?: ViewBox;
-        moved: Map<string, ViewBox>;
-        crossings: number;
-        cost: number;
-      }
-    | undefined;
+  let best: { points: ViewPoint[]; label?: ViewBox; crossings: number; cost: number } | undefined;
   /**
    * The labels of other routes the shape runs through, each moved to a free place beside its own
-   * route; undefined when one of them finds none (the shape would leave it nowhere to go).
+   * route; undefined when one of them finds none (the shape would leave it nowhere to go). A check
+   * only: the places are not kept, `placeLabels` (`labels.ts`) puts every label on its line
+   * after the routes are final.
    */
   const moveLabels = (shape: readonly ViewPoint[]): Map<string, ViewBox> | undefined => {
     const segments = segmentsOf(shape);
@@ -262,15 +256,8 @@ function shortcut(
       if (placed === undefined) return;
     }
     // So must the labels of other routes it runs through.
-    const moved = moveLabels(shape);
-    if (moved === undefined) return;
-    best = {
-      points: shape,
-      crossings,
-      cost: shapeCost,
-      moved,
-      ...(placed ? { label: placed } : {}),
-    };
+    if (moveLabels(shape) === undefined) return;
+    best = { points: shape, crossings, cost: shapeCost, ...(placed ? { label: placed } : {}) };
   };
 
   if (startV === endV && out === into) {
@@ -308,8 +295,10 @@ function shortcut(
         if (work >= budget) break;
         const up = endReach.get(xt) as number;
         if (xs === xt) {
-          // One straight run, where both ends face each other.
-          if ((down - sn.y) * out >= 0 && freeT({ x: xs, y: s0.y }, { x: xs, y: sn.y }))
+          // One straight run, where both ends face each other: the leg reaches the last grid
+          // point before the end (`reach` steps on the grid and never passes it), and the whole
+          // run is free.
+          if ((sn.y - down) * out < STEP && freeT({ x: xs, y: s0.y }, { x: xs, y: sn.y }))
             consider(
               back([
                 { x: xs, y: s0.y },
@@ -388,8 +377,8 @@ function shortcut(
   }
   if (best === undefined) return { work };
   return best.label === undefined
-    ? { points: best.points, moved: best.moved, work }
-    : { points: best.points, label: best.label, moved: best.moved, work };
+    ? { points: best.points, work }
+    : { points: best.points, label: best.label, work };
 }
 
 /**

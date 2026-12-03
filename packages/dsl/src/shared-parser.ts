@@ -20,8 +20,8 @@
 // - A parse that runs out of stack (a `RangeError`) does not throw: the file reads as an
 //   empty one with one lexer error (its message `UNREADABLE_FILE`), which `syntaxDiagnostics` reports as
 //   C4V-SYN-006. Nested blocks cannot cause it any more (the lexer ends the tokens at
-//   `MAX_BLOCK_DEPTH`, `lexer.ts`); what is left is the regular expression engine on one
-//   string literal of several million characters, at a length that depends on the runtime.
+//   `MAX_BLOCK_DEPTH`, `lexer.ts`), nor a long string literal (the lexer scans it,
+//   `stringLiteral`); the guard stays for whatever else a runtime cannot parse.
 // Check this against `LangiumParser` on a Langium upgrade; `test/shared-parser.test.ts` covers it.
 
 import {

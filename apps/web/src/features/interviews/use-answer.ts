@@ -14,8 +14,11 @@ import { streamInterviewTurn } from "./turn-client";
 
 type Attempt = Readonly<Omit<InterviewTurnRequest, "writer">>;
 type Terminal = Extract<InterviewStreamEvent, { type: "complete" | "error" }>;
-/** How the turn-start draft check stopped an unpublished answer: InterviewStates F or G. */
-export type DraftStop = "queueFull" | "waitEnded";
+/**
+ * How an unpublished answer stopped: the turn-start draft check (InterviewStates F or G), or the
+ * provider declined the answer at once (`notTaken`: the server kept nothing of it).
+ */
+export type DraftStop = "queueFull" | "waitEnded" | "notTaken";
 type Refusal =
   | "revision_changed"
   | "writer_lost"
@@ -52,6 +55,8 @@ export function useInterviewAnswer(input: {
   readonly discard: boolean;
   /** The interview's budget already refuses the next answer: nothing is sent. */
   readonly blocked?: boolean;
+  /** When the session (and with it `blocked`) was last read: `dataUpdatedAt` of its query. */
+  readonly sessionReadAt?: number;
   readonly onForbidden: () => void;
   readonly onDraft?: () => void;
   readonly onWriterLost: () => void;
@@ -73,6 +78,9 @@ export function useInterviewAnswer(input: {
   // The budget refused the answer before its text was published (the server's admission check):
   // the text stays editable, the session's budget names the limit.
   const [budgetStop, setBudgetStop] = useState<"interview" | "month" | null>(null);
+  // The session read the stop was decided on: a later read whose budget no longer blocks (an
+  // administrator raised the limit) ends the stop, so "Senden" is offered again.
+  const budgetStopRead = useRef(0);
   // The assistant's opening reply could not be generated: the person simply writes first.
   const [openingFailed, setOpeningFailed] = useState(false);
   const [streamText, setStreamText] = useState("");
@@ -85,6 +93,8 @@ export function useInterviewAnswer(input: {
   const version = useRef(0);
   const turn = useRef<string | undefined>(undefined);
   const textParts = useRef<string[]>([]);
+  // A tool ran since the last text: the next provider call's text starts a new paragraph.
+  const toolSinceText = useRef(false);
   const paint = useRef<number | undefined>(undefined);
   const attemptRef = useRef<Attempt | null>(null);
   const clear = useCallback(() => {
@@ -123,13 +133,29 @@ export function useInterviewAnswer(input: {
     if (input.discard) clear();
     else if (!input.enabled) current.current?.abort();
   }, [input.discard, input.enabled, clear]);
+  useEffect(() => {
+    if (
+      budgetStop !== null &&
+      input.blocked === false &&
+      (input.sessionReadAt ?? 0) > budgetStopRead.current
+    )
+      setBudgetStop(null);
+  }, [budgetStop, input.blocked, input.sessionReadAt]);
 
   /** Whether the attempt's text is saved in the conversation; `null` when the read failed. */
   const refresh = async (snapshot: Attempt, token: number): Promise<boolean | null> => {
     try {
+      const session = participantSessionQuery(input.viewer, input.id);
+      const metadata = participantMetadataQuery(input.viewer, input.id);
+      // A poll already in flight may have started before the turn ended, and `fetchQuery` would
+      // join it: cancel it, so the read-back starts after the turn's last event.
+      await Promise.all([
+        client.cancelQueries({ queryKey: session.queryKey, exact: true }),
+        client.cancelQueries({ queryKey: metadata.queryKey, exact: true }),
+      ]);
       const [state] = await Promise.all([
-        client.fetchQuery({ ...participantSessionQuery(input.viewer, input.id), staleTime: 0 }),
-        client.fetchQuery({ ...participantMetadataQuery(input.viewer, input.id), staleTime: 0 }),
+        client.fetchQuery({ ...session, staleTime: 0 }),
+        client.fetchQuery({ ...metadata, staleTime: 0 }),
       ]);
       if (!alive.current || version.current !== token) return false;
       const saved =
@@ -170,6 +196,7 @@ export function useInterviewAnswer(input: {
       setStreamText("");
       setTool(undefined);
       textParts.current = [];
+      toolSinceText.current = false;
       let result: Terminal | undefined;
       try {
         result = await streamInterviewTurn({
@@ -183,6 +210,9 @@ export function useInterviewAnswer(input: {
               setTurnId(event.turnId);
             }
             if (event.type === "text") {
+              if (toolSinceText.current && textParts.current.length > 0)
+                textParts.current.push("\n\n");
+              toolSinceText.current = false;
               textParts.current.push(event.text);
               if (paint.current === undefined)
                 paint.current = requestAnimationFrame(() => {
@@ -191,7 +221,10 @@ export function useInterviewAnswer(input: {
                     setStreamText(textParts.current.join(""));
                 });
             }
-            if (event.type === "tool") setTool(event.tool);
+            if (event.type === "tool") {
+              toolSinceText.current = true;
+              setTool(event.tool);
+            }
             if (event.type === "draft") input.onDraft?.();
           },
         });
@@ -247,6 +280,20 @@ export function useInterviewAnswer(input: {
               setAttempt(null);
               setDraftStop(result.reason === "draft_queue_timeout" ? "waitEnded" : "queueFull");
             } else if (
+              saved === false &&
+              result?.type === "complete" &&
+              (result.outcome === "stopped" || result.outcome === "duplicate") &&
+              result.reason === "refusal"
+            ) {
+              // The provider declined the answer before replying, and the server took it out of
+              // the conversation: the text stays in the field to change and send as a new answer.
+              // Only a read that confirms the answer is not saved says so: after a failed read
+              // (`null`) a tool may already have changed the draft, so the generic recovery reads
+              // the state again before anything is offered for sending.
+              attemptRef.current = null;
+              setAttempt(null);
+              setDraftStop("notTaken");
+            } else if (
               !saved &&
               result?.type === "complete" &&
               result.outcome === "stopped" &&
@@ -256,6 +303,9 @@ export function useInterviewAnswer(input: {
               // text stays editable for when an administrator raised the limit.
               attemptRef.current = null;
               setAttempt(null);
+              budgetStopRead.current =
+                client.getQueryState(participantSessionQuery(input.viewer, input.id).queryKey)
+                  ?.dataUpdatedAt ?? 0;
               setBudgetStop(result.budgetScope ?? "interview");
             }
             current.current = null;

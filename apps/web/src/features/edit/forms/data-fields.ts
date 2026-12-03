@@ -50,6 +50,17 @@ function elementOf(model: CompanyModel, key: string): ModelElement | undefined {
  * that department (its folder, ADR-0003: no exception needed). Org keys, sorted.
  */
 export function holderDepartments(model: CompanyModel, holder: DataKey): OrgKey[] {
+  return departmentsOfHolder(model, holder, (object) =>
+    elementsOfKind(model, "attributeGroup").some((group) => group.parent === object),
+  );
+}
+
+/** `holderDepartments` with the answer to "has this object explicit groups?" from the caller. */
+function departmentsOfHolder(
+  model: CompanyModel,
+  holder: DataKey,
+  hasGroups: (object: DataKey) => boolean,
+): OrgKey[] {
   const element = elementOf(model, holder);
   if (element === undefined) return [];
   const object =
@@ -59,9 +70,7 @@ export function holderDepartments(model: CompanyModel, holder: DataKey): OrgKey[
   const local = object?.provenance.local === true ? object.provenance.department : undefined;
   if (local !== undefined) {
     // A local object's group, an implicit group or a local record: the declaring department's.
-    const grouped =
-      element.kind === "masterData" &&
-      elementsOfKind(model, "attributeGroup").some((group) => group.parent === element.key);
+    const grouped = element.kind === "masterData" && hasGroups(element.key);
     return grouped ? [] : [local];
   }
   return fieldHolderDepartments(model, holder)
@@ -76,6 +85,22 @@ export function describesFieldsOf(
   department: OrgKey,
 ): boolean {
   return holderDepartments(model, holder).includes(department);
+}
+
+/**
+ * The explicit attribute groups of every master-data object, by key: one pass over the model
+ * (`elementsOfKind` sorts every element on each call, too slow once per object).
+ */
+function groupsByObject(model: CompanyModel): ReadonlyMap<string, readonly DataKey[]> {
+  const groups = new Map<string, DataKey[]>();
+  for (const element of Object.values(model.elements) as ModelElement[]) {
+    if (element.kind !== "attributeGroup") continue;
+    const list = groups.get(element.parent);
+    if (list === undefined) groups.set(element.parent, [element.key]);
+    else list.push(element.key);
+  }
+  for (const list of groups.values()) list.sort(compareElementKeys);
+  return groups;
 }
 
 /** The holder of a field: the group it is declared in, else its object (ADR-0041). */
@@ -110,16 +135,15 @@ export function departmentFieldHolders(
   compareNames: (a: string, b: string) => number,
 ): FieldHolder[] {
   const holders: { readonly holder: FieldHolder; readonly name: string }[] = [];
-  const grouped = new Set<string>(
-    elementsOfKind(model, "attributeGroup").map((group) => group.parent),
-  );
-  for (const object of elementsOfKind(model, "masterData")) {
-    const keys: DataKey[] = grouped.has(object.key)
-      ? elementsOfKind(model, "attributeGroup")
-          .filter((group) => group.parent === object.key)
-          .map((group) => group.key)
-      : [object.key];
-    const candidates = keys.filter((key) => describesFieldsOf(model, key, department));
+  const grouped = groupsByObject(model);
+  const hasGroups = (object: DataKey) => grouped.has(object);
+  const describes = (holder: DataKey) =>
+    departmentsOfHolder(model, holder, hasGroups).includes(department);
+  const elements = elementsOfKind(model, "masterData", "transactionData");
+  for (const object of elements) {
+    if (object.kind !== "masterData") continue;
+    const keys: readonly DataKey[] = grouped.get(object.key) ?? [object.key];
+    const candidates = keys.filter(describes);
     if (candidates.length === 0) continue;
     const list = deriveFieldList(model, object.key, compareNames);
     for (const key of candidates) {
@@ -140,8 +164,8 @@ export function departmentFieldHolders(
       });
     }
   }
-  for (const record of elementsOfKind(model, "transactionData")) {
-    if (!describesFieldsOf(model, record.key, department)) continue;
+  for (const record of elements) {
+    if (record.kind !== "transactionData" || !describes(record.key)) continue;
     const list = deriveFieldList(model, record.key, compareNames);
     const origin = recordOrigin(model, record.key);
     holders.push({
@@ -288,38 +312,66 @@ export interface DescribedOperation {
 }
 
 /**
- * The described field's operations: one `setElementField` per attribute that differs from the
- * field as it is (the schema takes exactly one field each), in `DESCRIBED_ATTRIBUTES` order. An
- * emptied meaning is `null`, an emptied list the empty list: both remove it. Never the name,
- * `type`, `keyField`, `unit`, `unitField` or `references` (`KEYUSER_SET_FIELD`).
+ * Whether the form's text of an attribute reads back as the field holds it. The model keeps codes,
+ * labels, aliases and caveats exactly as written; the textareas cut a code list at the first `=`,
+ * trim every line and drop blank and repeated lines. A list that does not survive that (a code
+ * with `=`, an empty label, an alias with a line break or a space at its end, a repeated alias) is
+ * shown read-only: an edit there would rewrite entries the user never touched. The meaning is
+ * one text and always editable.
+ */
+export function roundTrips(field: FieldListRow, attribute: DescribedAttribute): boolean {
+  switch (attribute) {
+    case "description":
+      return true;
+    case "values":
+      return sameValues(valuesOf(valuesText(field.values)), field.values);
+    case "aliases":
+      return sameList(textLines(field.aliases.join("\n")), field.aliases);
+    case "caveats":
+      return sameList(textLines(field.caveats.join("\n")), field.caveats);
+  }
+}
+
+/**
+ * The described field's operations: one `setElementField` per attribute whose text the user
+ * changed (it differs from `describeFieldStart(field)`) and that then differs from the field as
+ * it is (the schema takes exactly one field each), in `DESCRIBED_ATTRIBUTES` order. An
+ * untouched text sends nothing, also where the field's stored list would not read back the same
+ * (`roundTrips`), and a list that does not read back sends nothing at all. An emptied meaning is
+ * `null`, an emptied list the empty list: both remove it. `field` is the field as the form was
+ * filled from it, not a later model's: what changed since is no input. Never the name, `type`,
+ * `keyField`, `unit`, `unitField` or `references` (`KEYUSER_SET_FIELD`, ADR-0041).
  */
 export function describeFieldOperations(input: DescribeFieldInput): DescribedOperation[] {
   const { field } = input;
   const element = field.field;
+  const start = describeFieldStart(field);
   const operations: DescribedOperation[] = [];
   const meaning = input.meaning.trim();
-  if (meaning !== (field.description ?? "").trim()) {
+  if (input.meaning !== start.meaning && meaning !== (field.description ?? "").trim()) {
     operations.push({
       attribute: "description",
       operation: { op: "setElementField", element, description: meaning === "" ? null : meaning },
     });
   }
+  const changed = (attribute: Exclude<DescribedAttribute, "description">) =>
+    input[attribute] !== start[attribute] && roundTrips(field, attribute);
   const values = valuesOf(input.values);
-  if (!sameValues(values, field.values)) {
+  if (changed("values") && !sameValues(values, field.values)) {
     operations.push({
       attribute: "values",
       operation: { op: "setElementField", element, values },
     });
   }
   const aliases = textLines(input.aliases);
-  if (!sameList(aliases, field.aliases)) {
+  if (changed("aliases") && !sameList(aliases, field.aliases)) {
     operations.push({
       attribute: "aliases",
       operation: { op: "setElementField", element, aliases },
     });
   }
   const caveats = textLines(input.caveats);
-  if (!sameList(caveats, field.caveats)) {
+  if (changed("caveats") && !sameList(caveats, field.caveats)) {
     operations.push({
       attribute: "caveats",
       operation: { op: "setElementField", element, caveats },

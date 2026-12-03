@@ -17,10 +17,13 @@ import { createInstance } from "i18next";
 import { initReactI18next } from "react-i18next";
 import { describe, expect, test } from "vitest";
 import {
+  DESCRIBED_ATTRIBUTES,
   departmentFieldHolders,
   describeFieldOperations,
+  describeFieldStart,
   holderDepartments,
   newFieldOperations,
+  roundTrips,
   valuesOf,
   valuesText,
 } from "../src/features/edit/forms/data-fields";
@@ -237,6 +240,53 @@ describe("which data a department describes the fields of", () => {
         (entry) => entry.operation,
       ),
     ).toEqual([{ op: "setElementField", element: "field:kunde.nummer", aliases: [] }]);
+  });
+
+  test("an untouched attribute sends nothing, also a stored list the textareas cannot show unchanged", async () => {
+    const { model } = await exampleCompiled();
+    const contact = departmentFieldHolders(model, "org:vertrieb", compare).find(
+      (holder) => holder.key === "data:kunde.kontakt",
+    );
+    const nummer = contact?.fields.find((field) => field.field === "field:kunde.nummer");
+    if (nummer === undefined) throw new Error("no field");
+    // As the DSL keeps them: a code with "=", an empty label, an alias with a space at its end,
+    // a doubled alias, a caveat with a line break.
+    const odd = {
+      ...nummer,
+      values: [
+        { code: ">=100", label: "Großabnehmer" },
+        { code: "MB", label: "" },
+      ],
+      aliases: ["Kd-Nr ", "Kd-Nr "],
+      caveats: ["Erste Zeile\nzweite Zeile"],
+    };
+    expect(DESCRIBED_ATTRIBUTES.map((attribute) => roundTrips(odd, attribute))).toEqual([
+      true,
+      false,
+      false,
+      false,
+    ]);
+    expect(DESCRIBED_ATTRIBUTES.map((attribute) => roundTrips(nummer, attribute))).toEqual([
+      true,
+      true,
+      true,
+      true,
+    ]);
+    const start = describeFieldStart(odd);
+    expect(describeFieldOperations({ field: odd, ...start })).toEqual([]);
+    // Only the meaning was typed: only the meaning goes, never `value ">" "100 = Großabnehmer"`.
+    expect(
+      describeFieldOperations({ field: odd, ...start, meaning: "Größe des Kunden." }).map(
+        (entry) => entry.operation,
+      ),
+    ).toEqual([
+      { op: "setElementField", element: "field:kunde.nummer", description: "Größe des Kunden." },
+    ]);
+    // A list that does not read back is read-only in the form; its text never becomes a change.
+    expect(describeFieldOperations({ field: odd, ...start, values: "K = Kunde" })).toEqual([]);
+    // A field whose stored text has a space more than the form shows: untouched, nothing goes.
+    const spaced = { ...nummer, description: " Eindeutige Nummer. " };
+    expect(describeFieldOperations({ field: spaced, ...describeFieldStart(spaced) })).toEqual([]);
   });
 });
 

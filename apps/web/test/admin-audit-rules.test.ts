@@ -312,6 +312,14 @@ describe("audit rows", () => {
   test("commits and paths of a ref update; none for other events", () => {
     expect(auditCommits(entry({}))).toEqual({ ref: "main", exists: true, old: A, new: B });
     expect(auditCommits(entry({ new: null }))).toMatchObject({ exists: false, new: null });
+    // With the refs there are now, a ref exists only while it is listed: a closed proposal's
+    // branch is gone, though its earlier events still name it.
+    const proposal = entry({ ref: "proposal/12", old: null });
+    expect(auditCommits(proposal, new Set(["main"]))).toMatchObject({ exists: false, new: B });
+    expect(auditCommits(proposal, new Set(["main", "proposal/12"]))).toMatchObject({
+      exists: true,
+    });
+    expect(auditCommits(entry({ new: null }), new Set(["main"]))).toMatchObject({ exists: false });
     expect(auditCommits(entry({ type: "token-create", ref: null }))).toBeUndefined();
     expect(auditPaths(entry({ paths: ["a.c4v", "b.c4v"], pathCount: 16 }))).toEqual({
       paths: ["a.c4v", "b.c4v"],

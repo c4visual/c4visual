@@ -38,10 +38,10 @@ diagram-ui's `theme/fonts.css`, whose `@font-face` rules point at IBM's own pre-
 (`@ibm/plex-sans`/`@ibm/plex-mono`, dependencies of diagram-ui, `fonts/split/woff2/`,
 unmodified; relative `url()`s into diagram-ui's `node_modules`) for the weights the design uses
 (Sans 400/500/600/700, Mono 400, and Mono 600 and 400 italic for the editor's declared ids and
-comments) and the subsets Latin1 and Latin2, each with the
-`unicode-range` IBM's stylesheet next to the file declares. Vite emits 14 woff2 files to
-`/assets/`, and the browser loads Latin2 only for the characters in it. Other characters (the
-arrow `→` of the process list) fall back to `system-ui`; no `local()`, no other format. A new
+comments) and the Latin1, Latin2 and Pi subsets. Each uses the
+`unicode-range` IBM declares for it. Vite emits 21 woff2 files to `/assets/`,
+and browsers load each subset as needed. Pi covers symbols including the process list's `→`.
+The rules specify only woff2 files. A new
 weight or subset is a new rule there and in `test/fonts.test.ts`, which compares every range with
 IBM's. Nothing loads from a CDN. The packages' install telemetry is dropped (root
 `pnpm-workspace.yaml`: `@ibm/telemetry-js` overridden to `-`, `allowBuilds: false`). The dark

@@ -3,7 +3,7 @@
 `landscape-search.ts` validates `colorBy=property&property=<key>`, `colorBy=standard` and a
 bounded one/two-step `around`/`steps` without dropping filters, collapse or comparison;
 `colorSearch` is what a drill-down and the breadcrumb carry, an explicit Standard included (the
-neighbourhood is not carried: it belongs to its view). **Start coloured:** without `colorBy` the landscape colours by `DEFAULT_COLOR_PROPERTY` (`lifecycle`);
+neighbourhood is not carried: it belongs to its view; the switch „Kontext | Module | Container“ drops it too). **Start coloured:** without `colorBy` the landscape colours by `DEFAULT_COLOR_PROPERTY` (`lifecycle`);
 the select writes Standard as `colorBy=standard`, so a copied link reopens uncoloured. The data
 model diagram (`dataModelColoring`: Führendes System) and the lineage diagram
 (`lineageColoring`: System) follow the same rule; the capability map keeps „Abdeckung“.

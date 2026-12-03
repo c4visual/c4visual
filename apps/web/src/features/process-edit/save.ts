@@ -26,6 +26,7 @@ import {
   type BpmnDocument,
   type BpmnFlowNode,
   type BpmnLane,
+  type BpmnParticipant,
   type BpmnRename,
   diffBpmn,
 } from "@c4visual/bpmn";
@@ -230,15 +231,15 @@ export function processExpertProposalRequest(input: {
 }
 
 /**
- * What a drawing change did, as ÄNDERUNGEN AM DIAGRAMM lists it: flow nodes and lanes, and the
- * sequence flows and message flows that changed.
+ * What a drawing change did, as ÄNDERUNGEN AM DIAGRAMM lists it: flow nodes, lanes and pools, and
+ * the sequence flows and message flows that changed.
  */
 export interface DiagramChanges {
-  /** Flow nodes drawn, then lanes drawn. */
-  readonly added: readonly (BpmnFlowNode | BpmnLane)[];
-  /** Flow nodes deleted, then lanes deleted. */
-  readonly removed: readonly (BpmnFlowNode | BpmnLane)[];
-  /** Flow nodes renamed, then lanes renamed. */
+  /** Flow nodes drawn, then lanes drawn, then pools (participants) drawn. */
+  readonly added: readonly (BpmnFlowNode | BpmnLane | BpmnParticipant)[];
+  /** Flow nodes deleted, then lanes deleted, then pools deleted. */
+  readonly removed: readonly (BpmnFlowNode | BpmnLane | BpmnParticipant)[];
+  /** Flow nodes renamed, then lanes renamed, then pools renamed. */
   readonly renamed: readonly BpmnRename[];
   /**
    * Flow nodes with another BPMN type, as in the drawing (a task made a user task
@@ -261,9 +262,15 @@ export interface DiagramChanges {
    */
   readonly messageFlows: readonly ChangedFlow[];
   /**
+   * What the lists above leave out changed (`diffBpmn` compares none of it): the label of a sequence
+   * or message flow, the task an event is attached to, or the sub-process a flow node or flow
+   * belongs to. The dialog says so in a sentence of its own.
+   */
+  readonly unlisted: boolean;
+  /**
    * Nothing but the diagram interchange changed (shapes moved, edges re-routed): no flow node, lane,
-   * sequence flow or message flow drawn, deleted, renamed, retyped, moved or reconnected. The
-   * drawing still differs.
+   * pool, sequence flow or message flow drawn, deleted, renamed, retyped, moved or reconnected, and
+   * nothing `unlisted`. The drawing still differs.
    */
   readonly layoutOnly: boolean;
 }
@@ -276,13 +283,18 @@ export function diagramChanges(before: BpmnDocument, after: BpmnDocument): Diagr
     changes
       .map((change) => nodes.get(change.id))
       .filter((node): node is BpmnFlowNode => node !== undefined);
-  const added = [...diff.flowNodes.added, ...diff.lanes.added];
-  const removed = [...diff.flowNodes.removed, ...diff.lanes.removed];
+  const pools = poolChanges(before, after);
+  const added = [...diff.flowNodes.added, ...diff.lanes.added, ...pools.added];
+  const removed = [...diff.flowNodes.removed, ...diff.lanes.removed, ...pools.removed];
   const retyped = inDrawing(diff.flowNodes.retyped);
   const moved = inDrawing(diff.flowNodes.moved);
-  const renamed = [...diff.flowNodes.renamed, ...diff.lanes.renamed];
+  const renamed = [...diff.flowNodes.renamed, ...diff.lanes.renamed, ...pools.renamed];
   const flows = changedFlows(diff, before, after);
   const messageFlows = changedMessageFlows(diff, before, after);
+  const unlisted =
+    changedAttributes(before.flowNodes, after.flowNodes, ["attachedTo", "process", "subProcess"]) ||
+    changedAttributes(before.sequenceFlows, after.sequenceFlows, ["name", "subProcess"]) ||
+    changedAttributes(before.messageFlows, after.messageFlows, ["name"]);
   const listed =
     added.length +
     removed.length +
@@ -299,8 +311,56 @@ export function diagramChanges(before: BpmnDocument, after: BpmnDocument): Diagr
     moved,
     flows,
     messageFlows,
-    layoutOnly: listed === 0,
+    unlisted,
+    layoutOnly: listed === 0 && !unlisted,
   };
+}
+
+/** The pools (participants) drawn, deleted and renamed, matched by id and sorted by it. */
+function poolChanges(
+  before: BpmnDocument,
+  after: BpmnDocument,
+): {
+  readonly added: readonly BpmnParticipant[];
+  readonly removed: readonly BpmnParticipant[];
+  readonly renamed: readonly BpmnRename[];
+} {
+  const byId = (pools: readonly BpmnParticipant[]) =>
+    new Map(
+      [...pools]
+        .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+        .map((pool) => [pool.id, pool]),
+    );
+  const old = byId(before.participants);
+  const next = byId(after.participants);
+  const renamed: BpmnRename[] = [];
+  for (const [id, pool] of next) {
+    const previous = old.get(id);
+    if (previous === undefined || previous.name === pool.name) continue;
+    renamed.push({
+      id,
+      ...(previous.name === undefined ? {} : { before: previous.name }),
+      ...(pool.name === undefined ? {} : { after: pool.name }),
+    });
+  }
+  return {
+    added: [...next.values()].filter((pool) => !old.has(pool.id)),
+    removed: [...old.values()].filter((pool) => !next.has(pool.id)),
+    renamed,
+  };
+}
+
+/** Whether an item kept on both sides (by id) differs in one of `keys`. */
+function changedAttributes<T extends { readonly id: string }>(
+  before: readonly T[],
+  after: readonly T[],
+  keys: readonly (keyof T)[],
+): boolean {
+  const old = new Map(before.map((item) => [item.id, item]));
+  return after.some((item) => {
+    const previous = old.get(item.id);
+    return previous !== undefined && keys.some((key) => previous[key] !== item[key]);
+  });
 }
 
 /** The save bar's count (ProcessEdit designs: "4 ungespeicherte Änderungen") and its chips. */

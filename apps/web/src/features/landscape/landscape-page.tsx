@@ -223,6 +223,9 @@ export function LandscapePage(props: {
         onChange={(choice) =>
           void setSearch({
             ...search,
+            // Another level is another view: the neighbourhood is not carried, as on a drill-down.
+            around: undefined,
+            steps: undefined,
             level: choice === "context" ? "L2" : "L3",
             ...(choice === "context" ? { parts: undefined } : { parts: choice }),
           })

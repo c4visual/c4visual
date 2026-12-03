@@ -29,6 +29,8 @@ administration", words only, no design; ADR-0024):
   two seconds, announced). The token goes into a header or the git password, never into a URL.
   `origin` is `window.location.origin` (the SPA is served from `C4V_PUBLIC_URL`). Esc and a click
   outside do not close it; closing resets the mutation (`gcTime: 0`), so nothing keeps the secret.
+  While the create request runs, nothing closes the form either (Esc, a click outside, a disabled
+  "Abbrechen"): its answer holds the only copy of the secret, so it always reaches this view.
   The git block and the git scope hints (`…Git` keys) show only while the session's `gitHttp`
   (`C4V_GIT_HTTP`) is on and the role is expert or admin (`gitSetup`). The note under the
   MCP lines follows the session's `mcpOAuth` (the install's `C4V_MCP_OAUTH`, ADR-0034):

@@ -5,6 +5,7 @@ import { appCommitsOf, proposalMoves } from "../src/proposals/review.ts";
 import type { AuditEvent } from "../src/write/audit.ts";
 import {
   MOVED_PATH_TRAILER,
+  RENAMED_KEY_TRAILER,
   recordedMovesOf,
   undoneMoves,
   withTrailers,
@@ -14,8 +15,10 @@ import { useTestServer } from "./helpers.ts";
 import { UPLOAD_TIMEOUT, WORKSPACE_CONFIG } from "./model-fixtures.ts";
 
 /** What git itself reads as the trailers of `message`. */
-function gitTrailers(message: string): string {
-  return execFileSync("git", ["interpret-trailers", "--parse"], { input: message }).toString();
+function gitTrailers(message: string, options: readonly string[] = []): string {
+  return execFileSync("git", ["interpret-trailers", "--parse", ...options], {
+    input: message,
+  }).toString();
 }
 
 describe("withTrailers", () => {
@@ -77,10 +80,62 @@ describe("withTrailers", () => {
     ).toThrow(/line break/);
   });
 
+  test("keeps a line of the message from ending the message for git's trailer parser", () => {
+    const cut = "# ------------------------ >8 ------------------------";
+    const clientParagraph = "C4visual-Renamed-Key: element:alt -> element:neu";
+    const message = withTrailers(`Rolle entfernt\n\n${clientParagraph}\n${cut}`, {
+      origin: "form",
+      renamedKeys: { "element:erp": "element:sap" },
+    });
+    expect(message).toBe(
+      `Rolle entfernt\n\n${clientParagraph}\n ${cut}\n\n` +
+        "C4visual-Origin: form\nC4visual-Renamed-Key: element:erp -> element:sap\n",
+    );
+    // The parser `%(trailers)` uses (git log reads with no divider).
+    expect(gitTrailers(message, ["--no-divider"])).toBe(
+      "C4visual-Origin: form\nC4visual-Renamed-Key: element:erp -> element:sap\n",
+    );
+    // A title that is a cut line, and one with CRLF line ends.
+    expect(gitTrailers(withTrailers(cut, { origin: "editor" }), ["--no-divider"])).toBe(
+      "C4visual-Origin: editor\n",
+    );
+    expect(withTrailers(`x\r\n${cut}\r\ny`, { origin: "editor" })).toBe(
+      `x\r\n ${cut}\r\ny\n\nC4visual-Origin: editor\n`,
+    );
+    // Anything else is kept as it is.
+    expect(withTrailers(`x\n  ${cut}\n${cut} \ny`, { origin: "editor" })).toBe(
+      `x\n  ${cut}\n${cut} \ny\n\nC4visual-Origin: editor\n`,
+    );
+  });
+
   test("refuses a key with a line break", () => {
     expect(() =>
       withTrailers("x", { origin: "editor", renamedKeys: { "element:a\nX: y": "element:b" } }),
     ).toThrow(/line break/);
+  });
+});
+
+describe("GitWorkspace.trailersBetween on a message with a cut line", () => {
+  const cut = "# ------------------------ >8 ------------------------";
+  const seeded = useSeededRepository([
+    { ref: "main", parent: null, files: { "c4visual.json": WORKSPACE_CONFIG } },
+    {
+      ref: "main",
+      parent: 0,
+      files: { "catalog/a.c4v": "" },
+      message: withTrailers(
+        `Rolle entfernt\n\nC4visual-Renamed-Key: element:alt -> element:neu\n${cut}`,
+        { origin: "form", renamedKeys: { "element:erp": "element:sap" } },
+      ),
+    },
+  ]);
+
+  test("reads the app's trailers, never the message's paragraph before the line", async () => {
+    const { workspace } = await seeded().copy();
+    const [c0, c1] = seeded().commits as [string, string];
+    expect(await workspace.trailersBetween(c0, c1, RENAMED_KEY_TRAILER)).toEqual([
+      { commit: c1, values: ["element:erp -> element:sap"] },
+    ]);
   });
 });
 
@@ -194,6 +249,15 @@ describe("appCommitsOf", () => {
       ["b", false],
       ["f", false],
     ]);
+  });
+
+  test("never the scenario head a follow moved to: app_commits classifies it (ADR-0023)", () => {
+    const events = [
+      { type: "created", data: { commit: "a" } },
+      { type: "committed", data: { commit: "b", origin: "scenario" } },
+      { type: "committed", data: { commit: "c", origin: "form" } },
+    ];
+    expect([...appCommitsOf("scenario", events, ["b", "c"])]).toEqual([["c", true]]);
   });
 });
 

@@ -720,7 +720,7 @@ describe("no entry for non-admins", () => {
       expect(server.requests).toEqual([]);
 
       // Neither the account menu nor the palette lead here.
-      await user.click(screen.getByRole("button", { name: "Angemeldet als Dirk Mertens" }));
+      await user.click(screen.getByRole("button", { name: "DM – Angemeldet als Dirk Mertens" }));
       expect(await screen.findByRole("menuitem", { name: "API-Tokens" })).toBeTruthy();
       expect(screen.queryByRole("menuitem", { name: "Administration" })).toBeNull();
       await user.keyboard("{Escape}");
@@ -735,7 +735,7 @@ describe("no entry for non-admins", () => {
       session: session({ role: "admin" }),
       routes: mappingServer(THREE).routes,
     });
-    await user.click(screen.getByRole("button", { name: "Angemeldet als Dirk Mertens" }));
+    await user.click(screen.getByRole("button", { name: "DM – Angemeldet als Dirk Mertens" }));
     await user.click(await screen.findByRole("menuitem", { name: "Administration" }));
     expect(await screen.findByRole("heading", { level: 1, name: "Rollen-Zuordnung" })).toBeTruthy();
     expect(currentPath(router)).toBe(URL);

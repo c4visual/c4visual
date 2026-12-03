@@ -103,6 +103,16 @@ export interface LayoutWork {
   readonly labelWork: number;
   /** The candidate joins its trunk passes weighed (`TRUNK_BUDGET` at most per pass). */
   readonly trunkWork: number;
+  /**
+   * The expansions its centred arrangement's ways took (`centred.ts`, at most its own budget over
+   * every attempt); 0 for a layered layout.
+   */
+  readonly gridWork: number;
+}
+
+/** No work yet. */
+function noWork(): Layouter["work"] {
+  return { elkRuns: 0, detourWork: 0, shortcutWork: 0, labelWork: 0, trunkWork: 0, gridWork: 0 };
 }
 
 /** What every ELK run of one `layoutView` call uses: the engine and the labels' texts. */
@@ -116,6 +126,7 @@ interface Layouter {
     shortcutWork: number;
     labelWork: number;
     trunkWork: number;
+    gridWork: number;
   };
 }
 
@@ -380,7 +391,7 @@ export async function layoutView(
       ...(options.height === undefined ? {} : { height: options.height }),
       ...(options.labelText === undefined ? {} : { labelText: options.labelText }),
     });
-    options.onWork?.({ elkRuns: 0, detourWork: 0, shortcutWork: 0, labelWork: 0, trunkWork: 0 });
+    options.onWork?.(noWork());
     return laidOut;
   }
   // The lineage diagram: four fixed lanes, laid out without ELK.
@@ -388,22 +399,34 @@ export async function layoutView(
     const laidOut = layoutLineage(graph, {
       ...(options.labelText === undefined ? {} : { labelText: options.labelText }),
     });
-    options.onWork?.({ elkRuns: 0, detourWork: 0, shortcutWork: 0, labelWork: 0, trunkWork: 0 });
+    options.onWork?.(noWork());
     return laidOut;
   }
+  // The whole call's work: a centred arrangement's sub-layouts and its own, then (when it falls
+  // back) the layered layout's; reported once, when the call is done.
+  const work = noWork();
   if (
     options.arrangement === "centred" &&
     (graph.type === "landscape" || graph.type === "dataModel")
   ) {
-    const parts = { ...options, arrangement: "layered" as const };
+    const parts: LayoutViewOptions = {
+      ...options,
+      arrangement: "layered",
+      onWork: (done) => {
+        for (const key of Object.keys(work) as (keyof LayoutWork)[]) work[key] += done[key];
+      },
+    };
     const centred = await centredLayout(
       graph,
       (part) => layoutView(part, parts),
       options.labelText,
+      work,
     );
-    if (centred !== undefined) return centred;
+    if (centred !== undefined) {
+      options.onWork?.({ ...work });
+      return centred;
+    }
   }
-  const work = { elkRuns: 0, detourWork: 0, shortcutWork: 0, labelWork: 0, trunkWork: 0 };
   const layouter: Layouter = {
     engine: withRetry(options.engine ?? (await bundledEngine()), () => {
       work.elkRuns++;
@@ -1403,7 +1426,8 @@ function readLayout(
 
 /**
  * How every edge looks at its two ends for `joinTrunks`, as the canvas and the export draw it:
- * its tone (error, risk or warning, manual, neutral), a removed comparison line's dashes, and its
+ * its tone (error, risk or warning, manual, neutral; a removed comparison line is neutral
+ * whatever its kind), a removed comparison line's dashes, and its
  * heads (a flow's kind, journey steps, both on a bidirectional flow, none on a bundle), turned to
  * the order of the route's points (`turned` edges run from their target).
  */
@@ -1411,13 +1435,15 @@ function trunkEnds(graph: ViewGraph, turned: ReadonlySet<string>): Map<string, T
   const ends = new Map<string, TrunkEnds>();
   for (const edge of graph.edges) {
     const tone =
-      edge.severity === "error"
-        ? "error"
-        : edge.kind === "handover" || edge.severity === "warning"
-          ? "warning"
-          : edge.status.includes("manual")
-            ? "info"
-            : "connector";
+      edge.change === "removed"
+        ? "connector"
+        : edge.severity === "error"
+          ? "error"
+          : edge.kind === "handover" || edge.severity === "warning"
+            ? "warning"
+            : edge.status.includes("manual")
+              ? "info"
+              : "connector";
     const look = `${tone}|${edge.change === "removed" ? "removed" : ""}`;
     const steps = (edge.details.steps?.length ?? 0) > 0;
     const arrow =

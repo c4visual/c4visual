@@ -29,10 +29,9 @@ import {
   type InsertAnchor,
   insertAfterValue,
   insertStatement,
-  openOneLineBlock,
   removeNodes,
   removeValue,
-  replaceNode,
+  replaceNodes,
   replaceValue,
 } from "../primitives.js";
 import { reservedWords } from "../rename.js";
@@ -44,7 +43,7 @@ import {
   type SnippetLine,
   snippetLines,
 } from "../snippet.js";
-import { suggestId } from "../suggest-id.js";
+import { suggestId, suggestionCandidates } from "../suggest-id.js";
 import { createWorkspaceEdit, type TextEdit } from "../text-edit.js";
 import { aliasesOf, type Guard, repeatedValues, sameList } from "./kpi.js";
 import { checkedReference } from "./reference.js";
@@ -280,7 +279,7 @@ export function planAttributesToFields(
   const { file, holder, object } = match;
   if (ast.isTransactionData(holder)) return editFailure("wrong_kind", { element: operation.data });
   const statements = statementsOf(holder, ast.isAttributesStatement);
-  const [first, ...rest] = statements;
+  const [first] = statements;
   if (first === undefined) return createWorkspaceEdit();
 
   const fields = ownFields(object);
@@ -299,25 +298,14 @@ export function planAttributesToFields(
     lines.push({ depth: 0, text: `field ${id} ${stringLiteral(entry)}` });
   }
   // Several new lines in a one-line block open it (as `addField` does), in one edit.
-  const opened =
-    lines.length > 1
-      ? openOneLineBlock(
-          holder,
-          new Map<AstNode, readonly string[]>([
-            [first, lines.map((line) => line.text)],
-            ...rest.map((statement): [AstNode, readonly string[]] => [statement, []]),
-          ]),
-        )
-      : undefined;
   const edits =
-    opened !== undefined
-      ? opened
-      : lines.length === 0
-        ? removeNodes(statements)
-        : [
-            ...replaceNode(first, lines.length === 1 ? (lines[0]?.text ?? "") : lines),
-            ...removeNodes(rest),
-          ];
+    lines.length === 0
+      ? removeNodes(statements)
+      : replaceNodes(
+          statements,
+          lines.map((line) => line.text),
+          first,
+        );
   return createWorkspaceEdit({ files: [{ file, edits }] });
 }
 
@@ -350,9 +338,10 @@ function newFieldId(
       holdsField(existing, operation)
     );
   };
-  const base = suggestId(operation.name, new Set(), "field");
   const candidates =
-    operation.id === undefined ? [base, ...takenSuffixes(base, taken)] : [operation.id];
+    operation.id === undefined
+      ? suggestionCandidates(operation.name, taken, "field")
+      : [operation.id];
   if (candidates.some(applied)) return undefined;
   const id = operation.id ?? suggestId(operation.name, taken, "field");
   const invalid = !isIdentifier(id) || reservedWords().has(id);
@@ -362,13 +351,6 @@ function newFieldId(
     ...(invalid ? {} : { element: `${prefix}.${id}` }),
     suggestion: suggestId(id, taken, "field"),
   });
-}
-
-/** `<base>_2`, `<base>_3`, … while taken, as `suggestId` counts. */
-function takenSuffixes(base: string, taken: ReadonlySet<string>): string[] {
-  const ids: string[] = [];
-  for (let suffix = 2; taken.has(`${base}_${suffix}`); suffix++) ids.push(`${base}_${suffix}`);
-  return ids;
 }
 
 /** `true` if the field already holds every attribute the operation gives. */

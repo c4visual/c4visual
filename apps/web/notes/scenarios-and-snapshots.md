@@ -8,7 +8,10 @@ The ScenarioRefs and Scenario designs (docs/design/README.md "Szenarien und Snap
   not the API's); within a group the API's order (`compareRefs` of `@c4visual/api-contract`:
   proposals by number, #2, compared by digits so no number loses precision;
   a ref created here is sorted in with it, `refCreated`); each row's own button (`aria-current` on the ref shown, which also has the
-  `accent-tint` row and a check) opens the same page at that ref. Kinds read "Ist-Stand",
+  `accent-tint` row and a check) opens the same page at that ref, with the page's own search
+  params (`?view=busMatrix`, the editor's `?file=`, the process editor's `?task=`, filters) and
+  without `compare` (`useRefNavigation` updates the search with a function, since an object
+  replaces it whole; `test/ref-switcher.test.tsx`). Kinds read "Ist-Stand",
   "Soll" (`ref.toBe`, the design's word; the landscape's subtitle keeps `ref.scenario`), "Stand",
   "Änderungsvorschlag". A snapshot row shows the tag's date and author (`RefInfo.snapshot`,
   "30. Sept. 2026 · Sabine Krüger"), its note, and "Vergleichen": the landscape of the ref shown
@@ -49,14 +52,16 @@ The ScenarioRefs and Scenario designs (docs/design/README.md "Szenarien und Snap
   React, `counter-change-dialog.tsx`): a merged proposal's header offers it as a secondary button
   to Experts and admins in Expert mode (`offersCounterChange`; it is the only header action of a
   merged proposal). The 520px dialog, built from "Als Vorschlag für main"'s: Titel prefilled
-  "Gegenänderung zu #n: <title>" (`counterChangeTitle`, 120 characters; only the number while the
+  "Gegenänderung zu #n: <title>" (`counterChangeTitle`, cut by `proposalTitle` to
+  `PROPOSAL_TITLE_MAX`, the one constant in `editor/save.ts`; only the number while the
   title is redacted), Beschreibung, the meta line naming the merge commit, the target and its head
   (Plex Mono) and that later changes stay, then the preview's files (`counterChangePreviewQuery`,
   never cached) with the review's "neu"/"geändert"/"gelöscht" chips. Disabled with a 12px reason:
   "Konflikt mit späteren Änderungen" (a neutral note names the files and says to make it by hand),
   "Nichts zurückzunehmen", "Offene Gegenänderung #n" (a note with "Vorschlag öffnen").
   "Vorschlag anlegen" posts `createCounterChange` with the preview's `targetHead` and opens the new
-  proposal's review page at its target. `ref_changed`, `merge_conflict`, `no-changes` and
+  proposal's review page at its target, after reading the proposals and the ref list again; while
+  it runs, "Abbrechen", Escape and the overlay do not close the dialog. `ref_changed`, `merge_conflict`, `no-changes` and
   `proposal_open` read the preview again (`counterChangeProblem`); new errors are listed
   (`NewErrorList`); the rest is a note (`proposals.counterChange.errors.*`). The new proposal's
   header names the original in place of its origin, "Gegenänderung zu #n" (a link; the i18n tag is
@@ -115,6 +120,9 @@ The ScenarioRefs and Scenario designs (docs/design/README.md "Szenarien und Snap
   list of the errors under it (`scenarios.refresh.problem.compileErrors`, `NewErrorList`);
   the note is the bordered neutral one under the notice
   (`data-refresh-notice`). A conflict refusal of the button's refresh opens the dialog instead.
+  Refusals in a conflict dialog keep unsaved resolutions. A moved head checks the new heads and
+  lets the author carry their choices forward. The open dialog remains mounted when the fork
+  count disappears.
 - **"Aktualisieren aus …"** (ADR-0023 update 2026-11-14;
   `features/scenarios/refresh-scenario-dialog.tsx`): the first row button of a scenario in the
   ref switcher for Experts and admins (`canManageRefs`, every mode, as the row's other buttons).

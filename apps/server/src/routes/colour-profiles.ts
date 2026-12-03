@@ -175,6 +175,9 @@ export function registerColourProfileRoutes(
   addContractRoute(app, API.setDefaultColourProfile, async ({ body }, request) => {
     const profile = body.profile;
     const chosen = await db.transaction(async (tx) => {
+      // One switch at a time: a concurrent one's clear could not see the default this one sets,
+      // and its own set would then break the partial unique index (one default at a time).
+      await tx.execute(sql`lock table ${colourProfiles} in share row exclusive mode`);
       // Clear first: the partial unique index allows one default at a time.
       await tx
         .update(colourProfiles)

@@ -25,7 +25,7 @@ import { Button } from "../../components/ui/button";
 import { useLocale } from "../../i18n/use-locale";
 import type { DiagnosticLabels } from "../diagnostics/render";
 import { ProblemNote } from "../edit/edit-panel";
-import { editProblemText } from "../edit/errors";
+import { editProblemText, tooManyProblem } from "../edit/errors";
 import { FieldError, fieldClass, LABEL } from "../edit/fields";
 import {
   brokenLanes,
@@ -184,10 +184,15 @@ export function UsageEdit(props: UsageEditProps) {
       ? t("edit.forms.roles.usedBy", { element, role: labels.element(role) })
       : t("edit.forms.roles.usedByLane", { element, role: labels.element(role), lane });
   };
+  // Too many operations for one request: no field is wrong, the note says what to do.
+  const tooMany =
+    problem === undefined && state.status === "invalid" && state.tooMany !== undefined
+      ? tooManyProblem(state.tooMany)
+      : undefined;
   const note =
     problem !== undefined && problem.key !== "edit.errors.compileErrors" && placed.hidden
       ? problem
-      : undefined;
+      : tooMany;
   const fieldError = (row: string, field: RoleField) => placed.fields.get(fieldKey(row, field));
 
   return (
@@ -200,6 +205,7 @@ export function UsageEdit(props: UsageEditProps) {
             <RemovedRole
               key={draft.id}
               draft={initial.find((entry) => entry.id === draft.id) ?? draft}
+              disabled={edit.submitting !== undefined}
               onUndo={() => {
                 change(draft.id, { removed: false });
                 setFocus(draft.id);
@@ -263,9 +269,10 @@ export function UsageEdit(props: UsageEditProps) {
           onRetry={note.retry === true ? edit.retry : undefined}
         />
       )}
-      {problem === undefined && state.status === "invalid" && placed.hidden && (
-        <ProblemNote text={t("edit.errors.badRequest")} />
-      )}
+      {problem === undefined &&
+        state.status === "invalid" &&
+        placed.hidden &&
+        tooMany === undefined && <ProblemNote text={t("edit.errors.badRequest")} />}
       <SectionEditFooter
         modes={props.modes}
         edit={edit}
@@ -368,10 +375,11 @@ function RoleBox(props: {
           </label>
           <input
             id={`${id}-count`}
-            type="number"
+            // Text, not a number field: a browser empties a number field's value for text that
+            // is no number, which would read as "no head count" and remove it (`parseCount`).
+            type="text"
             inputMode="numeric"
-            min={0}
-            step={1}
+            autoComplete="off"
             value={draft.count}
             disabled={props.disabled}
             aria-invalid={countError === undefined ? undefined : true}
@@ -398,6 +406,7 @@ function RoleBox(props: {
           add={t("edit.forms.roles.addSystem")}
           search={t("edit.forms.roles.searchSystems")}
           none={t("edit.forms.roles.noMoreSystems")}
+          disabled={props.disabled}
           onChange={(keys) => props.onChange({ uses: keys as LandscapeKey[] })}
         />
         <FieldError id={`${id}-systems-error`} text={systemsError} />
@@ -411,8 +420,15 @@ function RoleBox(props: {
   );
 }
 
-/** A removed role: one `text-3` line with its name and head count, "wird entfernt", "Rückgängig". */
-function RemovedRole(props: { readonly draft: RoleDraft; readonly onUndo: () => void }) {
+/**
+ * A removed role: one `text-3` line with its name and head count, "wird entfernt", "Rückgängig"
+ * (disabled while the form is sent, as every other control of the form).
+ */
+function RemovedRole(props: {
+  readonly draft: RoleDraft;
+  readonly disabled: boolean;
+  readonly onUndo: () => void;
+}) {
   const { t } = useTranslation();
   const { draft } = props;
   return (
@@ -427,8 +443,9 @@ function RemovedRole(props: { readonly draft: RoleDraft; readonly onUndo: () => 
       <span className="flex-1" />
       <button
         type="button"
+        disabled={props.disabled}
         onClick={props.onUndo}
-        className="cursor-pointer border-0 bg-transparent p-0 font-semibold text-[13px] text-accent hover:text-accent-hover"
+        className="cursor-pointer border-0 bg-transparent p-0 font-semibold text-[13px] text-accent hover:text-accent-hover disabled:cursor-default disabled:opacity-50"
       >
         {t("edit.forms.roles.undo")}
       </button>

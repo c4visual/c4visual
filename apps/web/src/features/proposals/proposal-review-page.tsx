@@ -32,7 +32,7 @@ import {
   interviewDescription,
   useOperationLaneNames,
 } from "./description-text";
-import { addedFieldChange, FieldRow, ScaleRow } from "./field-row";
+import { addedFieldChange, FieldRow, ScaleRow, WorkspaceSettingsChanges } from "./field-row";
 import { InterviewReviewPanel } from "./interview-review-panel";
 import { showsSwitchModeHint } from "./proposal-actions";
 import { type FileComparison, fileComparison, ProposalFileDiff } from "./proposal-file-diff";
@@ -435,7 +435,12 @@ function ClosedNote(props: { readonly proposal: ProposalDetail; readonly action:
     key = "proposals.review.closed.withdrawn";
   }
   return (
-    <div className="flex flex-col gap-1.5 rounded-lg border border-border bg-surface-subtle px-3 py-2.5 text-[13px] text-text-2 leading-[19px]">
+    // Focusable for the "Schwärzen" line: the focus lands here once no text is left to redact.
+    <div
+      tabIndex={-1}
+      data-closed-note
+      className="flex flex-col gap-1.5 rounded-lg border border-border bg-surface-subtle px-3 py-2.5 text-[13px] text-text-2 leading-[19px] outline-none"
+    >
       <p role="status" className="m-0">
         <Trans
           i18nKey={key}
@@ -543,10 +548,14 @@ function ModelChanges(props: {
   // The value scales the proposal changes: no elements, one block each after them, counted
   // with the elements under "Neu", "Geändert" and "Entfernt".
   const scales = scaleChanges(diff);
+  const settings = diff.workspaceSettings?.length ?? 0;
   const counts = (["added", "changed", "removed"] as const)
     .map((change) => ({
       change,
-      count: diff[change].length + scales.filter((scale) => scale.change === change).length,
+      count:
+        diff[change].length +
+        scales.filter((scale) => scale.change === change).length +
+        (change === "changed" ? settings : 0),
     }))
     .filter(({ count }) => count > 0)
     .map(({ change, count }) =>
@@ -575,7 +584,7 @@ function ModelChanges(props: {
         )
       }
     >
-      {blocks.length === 0 && scales.length === 0 ? (
+      {blocks.length === 0 && scales.length === 0 && settings === 0 ? (
         <p className="px-4 py-3 text-sm text-text-3">{t("proposals.review.changes.none")}</p>
       ) : (
         <>
@@ -591,6 +600,11 @@ function ModelChanges(props: {
           {scales.map((scale) => (
             <ScaleBlock key={scale.property} change={scale} />
           ))}
+          {settings > 0 && (
+            <div className="border-border border-t px-4 py-3 first:border-t-0">
+              <WorkspaceSettingsChanges changes={diff.workspaceSettings} />
+            </div>
+          )}
           {review.addedElements?.truncated === true && (
             <p className="border-border border-t px-4 py-3 text-[13px] text-text-3">
               {t("proposals.review.changes.addedDetailsOmitted")}

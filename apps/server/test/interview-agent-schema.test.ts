@@ -133,3 +133,26 @@ test("a schema operation the model drafts is refused and nothing is drafted", as
   withoutPhysicalLayer(results);
   expect((await s.current()).content.operations).toEqual([]);
 });
+
+// The read tools' search scope drops the physical layer in packages/mcp (its interview scope):
+// this test passes together with that change.
+test("the read tools' results the provider gets back hold no schema: key or physical name", async () => {
+  const reads = [
+    { name: "search_elements", input: { query: "PHYSICAL", limit: 50 } },
+    { name: "search_elements", input: { query: "kopf", limit: 50 } },
+    { name: "search_elements", input: { query: "erp", limit: 50 } },
+    { name: "list_files", input: { limit: 50 } },
+    { name: "get_file", input: { path: AGENT_DSL } },
+  ];
+  script = (index) =>
+    index === 0 ? scriptedEvents(reads) : scriptedEvents([], "Welche Daten erfassen Sie?");
+  expect((await s.turn({ text: "Wo steht die Auftragsnummer?", locale: "de" })).kind).toBe(
+    "complete",
+  );
+  const [, second] = generations();
+  const results = toolResults(second) as { ok: boolean }[];
+  expect(results.map((result) => result.ok)).toEqual(reads.map(() => true));
+  for (const request of s.provider.requests) withoutPhysicalLayer(request.body);
+  // The catalog's system still reaches the provider through the search.
+  expect(JSON.stringify(results)).toContain("element:erp");
+});

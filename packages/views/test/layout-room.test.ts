@@ -176,6 +176,20 @@ describe("text estimate", () => {
     );
   });
 
+  test("the glyphs the canvas's faces draw beyond Latin-1 have their own advance and kerning", () => {
+    // "‰" is 1.306 em in Plex Sans 400 and 1.359 em at 600 (13.59px at 10px, 14 without
+    // subpixel positioning): wider than the em a glyph outside the table takes
+    expect(textWidth("‰", 10, "regular")).toBeCloseTo(13.06, 9);
+    expect(textWidth("‰", 10, "semibold")).toBe(14);
+    // a no-break space is a space; "Ł" (no base letter to fall back to) its own 0.508 em
+    expect(textWidth("\u00a0", 12, "regular")).toBe(textWidth(" ", 12, "regular"));
+    expect(textWidth("Ł", 10, "regular")).toBeCloseTo(5.08, 9);
+    // Plex Sans moves "rť" apart: the kerning of the Latin Extended-A letters is added too
+    expect(textWidth("rť", 12, "regular")).toBeGreaterThan(
+      textWidth("r", 12, "regular") + textWidth("ť", 12, "regular"),
+    );
+  });
+
   test("IBM Plex Mono: 0.6 em a glyph", () => {
     expect(monoWidth("lieferantenbewertung", 12)).toBeCloseTo(144, 9);
     expect(monoWidth("edge_werk_b", 12)).toBeCloseTo(79.2, 9);

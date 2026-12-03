@@ -12,6 +12,7 @@ import {
   InvalidChangesDetails,
   MergeConflictDetails,
   type MergeProposalRequest,
+  ProposalArchiveConflictDetails,
   type ProposalDetail,
   type ProposalReview,
   type ProposalSummary,
@@ -162,6 +163,7 @@ export function editRequest(
 
 /** The i18n keys of `proposals.actions.problem`. */
 export type ActionProblemKey =
+  | "archiveTaken"
   | "proposalChanged"
   | "targetChanged"
   | "mergeConflict"
@@ -222,8 +224,9 @@ export function forbiddenProblem(details: unknown): {
 /**
  * A refused action as the page shows it: the text (`proposals.actions.problem.<key>`) and whether
  * the proposal reloads. Every 409 reloads (the heads moved, the merge now conflicts, someone else
- * closed it), and so do a gone proposal or target and new errors: what the page shows is no longer
- * what the server sees. The reloading ones show as a note under the header; the others stay in the
+ * closed it) but a close refused for its archive ref (`conflict`, `archiveTaken`: reloading
+ * changes nothing, an admin must look at both commits), and so do a gone proposal or target and
+ * new errors: what the page shows is no longer what the server sees. The reloading ones show as a note under the header; the others stay in the
  * open dialog (merge, decline, withdraw, edit). So does a head commit that is
  * gone after a partial restore (`proposal_head_missing`, `HEAD_MISSING_KEY`): reloading cannot
  * bring it back, only an admin's restore can.
@@ -237,6 +240,10 @@ export interface ActionProblem {
     readonly twin?: string;
     /** `forbiddenTokenScope`: the missing scope, named by its label (`problemValues`). */
     readonly scope?: TokenScope;
+    /** `archiveTaken`: the archive ref, the commit it holds and the proposal head. */
+    readonly ref?: string;
+    readonly archived?: string;
+    readonly head?: string;
   };
   readonly reload: boolean;
 }
@@ -297,6 +304,14 @@ export function actionProblem(
       return problem("targetGone", target, true);
     case "proposal_head_missing":
       return { key: HEAD_MISSING_KEY, params: { target }, reload: false };
+    case "conflict": {
+      // A close refused before anything was written: the archive ref holds another commit.
+      // Reloading changes nothing; the dialog names both commits for an admin.
+      const details = ProposalArchiveConflictDetails.safeParse(error.details);
+      if (!details.success) return problem("failed", target, false);
+      const { ref, archived, head } = details.data;
+      return { ...problem("archiveTaken", target, false), params: { target, ref, archived, head } };
+    }
     case "invalid_changes": {
       const parsed = InvalidChangesDetails.safeParse(error.details);
       if (parsed.success && parsed.data.reason === "unsafe-path") {

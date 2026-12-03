@@ -183,4 +183,29 @@ describe("C4V-SRC-003 a DWH table loads a group from a system without a say in i
     expect(found.map((d) => d.target)).toEqual(["schema:bi_mart.dim_a", "schema:bi_mart.dim_b"]);
     expect(src003.check(m)).toEqual(found);
   });
+
+  test("an origin or leading system that does not resolve (C4V-REF-001) names no one", () => {
+    const m = model(
+      ...DATA,
+      masterData("artikel"),
+      group("artikel.basis", { leading: "erpp" }),
+      field("artikel.nummer", { key: true, group: "basis" }),
+      transactionData("protokoll", { origin: "erpp" }),
+      field("protokoll.nummer", { key: true }),
+      schema("wms_dbo", { name: "dbo", system: "wms" }),
+      table("wms_dbo.artikel", { name: "ARTIKEL", holds: ["artikel.basis"] }),
+      table("wms_dbo.protokoll", { name: "PROTOKOLL", holds: ["protokoll"] }),
+      table("bi_mart.dim_artikel", {
+        name: "DIM_ARTIKEL",
+        holds: ["artikel.basis"],
+        loadsFrom: ["wms_dbo.artikel"],
+      }),
+      table("bi_mart.fakt_protokoll", {
+        name: "FAKT_PROTOKOLL",
+        holds: ["protokoll"],
+        loadsFrom: ["wms_dbo.protokoll"],
+      }),
+    );
+    expect(src003.check(m)).toEqual([]);
+  });
 });

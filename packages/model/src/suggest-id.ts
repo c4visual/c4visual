@@ -38,12 +38,16 @@ const TRANSLITERATIONS: Readonly<Record<string, string>> = {
 
 /**
  * `text` with its letters written in ASCII where Unicode or German spelling allows: umlauts and
- * `ß` transliterated (`Stückliste` → `Stueckliste`, `Maß` → `Mass`), other accents dropped
- * (`Café` → `Cafe`). Case and every other character stay as written, so a letter without an
- * ASCII form (`日`) stays too. C4V-SYN-003 (`dsl`) suggests an id from it, `suggestId` builds on it.
+ * `ß` transliterated, composed or decomposed (`Stückliste` → `Stueckliste`, `Maß` → `Mass`),
+ * compatibility forms written plainly (NFKC: the ligature `ﬁ` → `fi`, fullwidth `ＡＧ` → `AG`),
+ * other accents dropped (`Café` → `Cafe`). Case and the other characters stay as written, so a
+ * letter without an ASCII form (`日`) stays too. C4V-SYN-003 (`dsl`) suggests an id from it,
+ * `suggestId` builds on it.
  */
 export function transliterate(text: string): string {
-  return [...text]
+  // Composed first: the table holds `ü`, not `u` with a combining diaeresis; compatibility forms
+  // (ligatures, fullwidth letters) become their plain letters (NFKC), as in the engine's scaffold.
+  return [...text.normalize("NFKC")]
     .map((char) => TRANSLITERATIONS[char] ?? char)
     .join("")
     .normalize("NFD")
@@ -68,14 +72,29 @@ export type TakenIds = ReadonlySet<string> | ((id: string) => boolean);
  * Deterministic: the same name and taken ids give the same id.
  */
 export function suggestId(name: string, taken: TakenIds = new Set(), prefix = "id"): string {
+  return suggestionCandidates(name, taken, prefix).at(-1) as string;
+}
+
+/**
+ * The ids `suggestId(name, taken, prefix)` tries, in order, without the reserved words: the taken
+ * ones, then the free one it returns (`["kunde", "kunde_2"]` when `kunde` is taken; `["key_2"]`
+ * for the name `Key`, a reserved word). A planner that is written idempotent checks them for a
+ * declaration an earlier plan of the same operation made: the id it suggested then is among them.
+ */
+export function suggestionCandidates(
+  name: string,
+  taken: TakenIds = new Set(),
+  prefix = "id",
+): string[] {
   if (!IDENTIFIER.test(prefix)) throw new Error(`the prefix ${prefix} is no identifier`);
   const isTaken = typeof taken === "function" ? taken : (id: string) => taken.has(id);
-  const unavailable = (id: string) => RESERVED.has(id) || isTaken(id);
   const base = baseId(name, prefix.toLowerCase());
-  if (!unavailable(base)) return base;
-  for (let suffix = 2; ; suffix++) {
-    const candidate = `${base}_${suffix}`;
-    if (!unavailable(candidate)) return candidate;
+  const candidates: string[] = [];
+  for (let suffix = 1; ; suffix++) {
+    const candidate = suffix === 1 ? base : `${base}_${suffix}`;
+    if (RESERVED.has(candidate)) continue;
+    candidates.push(candidate);
+    if (!isTaken(candidate)) return candidates;
   }
 }
 

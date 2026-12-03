@@ -129,6 +129,7 @@ export function useSectionEdit(input: SectionEditInput): SectionEditState {
           label: openForm.label,
           hasInput:
             (operations.length > 0 || input.changed === true) && submit.submitted === undefined,
+          busy: submit.submitting,
           close: openForm.close,
           ...(openForm.focus === undefined ? {} : { focus: openForm.focus }),
         },
@@ -175,7 +176,11 @@ export function useSectionEdit(input: SectionEditInput): SectionEditState {
     submitting: submit.submitting ? sending : undefined,
     options,
     send,
-    retry: () => (submitProblem === undefined ? preview.retry() : send(sending)),
+    retry: () => {
+      if (submitProblem === undefined) preview.retry();
+      else if (sending === "propose") submit.retryProposal();
+      else send(sending);
+    },
     reset,
   };
 }

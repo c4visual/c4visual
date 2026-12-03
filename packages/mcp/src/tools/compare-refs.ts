@@ -1,4 +1,8 @@
-import { COMPARE_MODES, type CompareResponse } from "@c4visual/api-contract";
+import {
+  COMPARE_MODES,
+  type CompareResponse,
+  WorkspaceSettingChangeSchema,
+} from "@c4visual/api-contract";
 import { z } from "zod";
 import type { McpCompareQuery, McpContext } from "../context";
 import { McpToolError } from "../errors";
@@ -83,7 +87,7 @@ export const CompareRefsOutputSchema = z.strictObject({
     .describe("The commit the diff compares from: mergeBase in mode fork, base.commit in direct."),
   fromCommittedAt: z.string().describe("The committer date of `from`."),
   changeCount: out.count.describe(
-    "Added, removed and changed elements together, a rename once, plus value scales and each changed process drawing not already counted.",
+    "Added, removed and changed elements together, a rename once, plus value scales, workspace settings and each changed process drawing not already counted.",
   ),
   baseCommitsSinceFork: out.count
     .optional()
@@ -106,6 +110,7 @@ export const CompareRefsOutputSchema = z.strictObject({
           }),
         )
         .describe("Elements in both that differ, renamed ones included."),
+      workspaceSettings: z.array(WorkspaceSettingChangeSchema).optional(),
       propertyScales: z
         .array(propertyScaleChange)
         .optional()
@@ -151,7 +156,7 @@ export const compareRefsTool = defineTool({
   description: [
     "Compares two refs (branches, snapshot tags or commits, see list_refs): which elements (KPIs, reports and fields included) a scenario, proposal or snapshot adds, removes or changes against another ref, field by field, and which findings that brings or resolves. It reads only; it creates nothing.",
     "mode fork (the default) compares from the branch point of base and head to head: only what head changed, also after base moved on. mode direct compares base to head as they are, e.g. a snapshot against main or two scenarios. Without a common history only direct works.",
-    "Returns { mode, base: { ref, commit }, head: { ref, commit }, mergeBase?, from, fromCommittedAt, changeCount, baseCommitsSinceFork?, diagrams?: [{ process, bpmnFile?, beforeBpmnFile?, file, comparison }], diff: { added, removed, changed: [{ key, kind, department?, fields: [{ type, path, before?, after?, added?, removed? }] }], propertyScales?: [{ property, change, before?, after? }] }, diagnosticsDelta: { introduced, resolved }, names, steps? }: diff = the semantic diff by element key (a field change is type value with before/after, items with added/removed list items, or order with the step ids before/after; propertyScales = the value scales added, removed or changed, with their values lowest first); diagnosticsDelta = findings as list_diagnostics lists them; diagrams counts structural drawing changes once per process, beyond those already counted by diff, with explicit unavailable comparisons.",
+    "Returns { mode, base: { ref, commit }, head: { ref, commit }, mergeBase?, from, fromCommittedAt, changeCount, baseCommitsSinceFork?, diagrams?: [{ process, bpmnFile?, beforeBpmnFile?, file, comparison }], diff: { added, removed, changed: [{ key, kind, department?, fields: [{ type, path, before?, after?, added?, removed? }] }], propertyScales?: [{ property, change, before?, after? }], workspaceSettings?: [{ setting, before, after }] }, diagnosticsDelta: { introduced, resolved }, names, steps? }: diff = the semantic diff by element key (a field change is type value with before/after, items with added/removed list items, or order with the step ids before/after; propertyScales = the value scales added, removed or changed, with their values lowest first; workspaceSettings = changes to effective currency or fiscal-year start); diagnosticsDelta = findings as list_diagnostics lists them; diagrams counts structural drawing changes once per process, beyond those already counted by diff, with explicit unavailable comparisons.",
     'Example: compare_refs {"head":"scenario/erp-2027"} -> {"mode":"fork","base":{"ref":"main","commit":"4f2a…"},"head":{"ref":"scenario/erp-2027","commit":"9c1e…"},"mergeBase":"3b7d…","from":"3b7d…","fromCommittedAt":"2026-11-01T10:00:00.000Z","changeCount":1,"baseCommitsSinceFork":2,"diff":{"added":[{"key":"element:mes","kind":"system"}],"removed":[],"changed":[]},"diagnosticsDelta":{"introduced":[],"resolved":[]},"names":{"element:mes":"MES"}}',
   ].join("\n"),
   input: {

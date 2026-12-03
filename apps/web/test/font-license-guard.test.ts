@@ -99,6 +99,9 @@ describe("the rules", () => {
   test("passes the fonts the app ships today", () => {
     const bundle = bundleOf(
       asset("assets/IBMPlexSans-Regular-Latin1-abc.woff2", [PLEX]),
+      asset("assets/IBMPlexSans-Regular-Pi-abc.woff2", [
+        pkg("@ibm/plex-sans", "fonts/split/woff2/IBMPlexSans-Regular-Pi.woff2", "1.1.0"),
+      ]),
       asset("assets/codicon-abc.ttf", [CODICON]),
       asset("assets/bpmn-abc.woff2", [BPMN]),
       asset("assets/logo-abc.svg", ["src/logo.svg"], "<svg/>"),

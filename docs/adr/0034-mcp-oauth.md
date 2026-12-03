@@ -9,6 +9,11 @@
   anyone's browser there without sign-in or consent. Every refusal is now an error text on the
   consent page; the browser goes to the redirect URI only with a signed-in user's allow or deny
   ("The flow" step 2 and the threat table's "Open redirect" row say so).
+- **Amended 2026-12-02:** a client without a connection is deleted 30 days after its last
+  connection could have ended (120 days after its last approval), no longer 30 days after its
+  last approval. A connection lasts 90 days, so the old rule had always deleted the client by the
+  time its connection ended, and the promised one-click approval after 90 days found no client
+  (the "Tokens and lifetimes" table says so).
 - **Extends:** [ADR-0024](0024-api-tokens-and-git-access.md) ("MCP authentication": OAuth 2.1
   later, `resource_metadata` in the 401) and [ADR-0008](0008-roles-department-scope-oidc.md)
   (sign-in through the company IdP). API tokens stay as ADR-0024 has them, for git, the CLI and
@@ -113,7 +118,7 @@ authorization server in front of the configured IdP**.
 | Access token | 1 hour | `c4va_` + 256 random bits; accepted **on `/mcp` only** (its audience), every other route answers 401 `invalid_token` |
 | Refresh token | Until the connection ends | `c4vr_` + 256 random bits; **rotated** on every refresh. The previous one presented again means it was copied: the connection ends |
 | Connection | **90 days from the approval** | Refreshes do not extend it; the user approves again (one click). Matches the API token default |
-| Registered client | While a connection uses it | Never approved: deleted after 24 hours. Without a connection: deleted 30 days after its last approval. At most 1000 never-approved registrations; more answer 503 until some are pruned |
+| Registered client | While a connection uses it | Never approved: deleted after 24 hours. Without a connection: deleted 30 days after its last connection could have ended, 120 days after its last approval (amended 2026-12-02). At most 1000 never-approved registrations; more answer 503 until some are pruned |
 
 - Only SHA-256 hashes of codes and tokens are stored. Tokens are opaque (not JWTs): the server
   looks each up, so a revoke applies on the next request.

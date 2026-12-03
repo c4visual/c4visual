@@ -14,6 +14,7 @@ import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { callApi, refsQuery, useRefs, useSession } from "../../lib/api";
 import { DialogNote } from "../account/dialog-parts";
+import { useOtherRefSearch } from "../scenarios/ref-search";
 import { demoMayHaveWritten, demoProblem, offersDemo } from "./demo-load";
 
 /** True when the empty landscape offers the demo load to this session (`offersDemo`). */
@@ -55,6 +56,8 @@ export function DemoLoadDialog(props: {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  // A comparison names the ref it was picked on: another ref opens without it.
+  const otherRefSearch = useOtherRefSearch();
   const landscape = useMatch({ from: "/r/$ref/landscape", shouldThrow: false });
   const load = useMutation({
     mutationFn: () => callApi(ROUTES.loadDemo),
@@ -65,7 +68,11 @@ export function DemoLoadDialog(props: {
       props.onOpenChange(false);
       // The demo is on `main`; an empty repository shows any ref's landscape empty.
       if (landscape?.params.ref !== "main") {
-        await navigate({ to: "/r/$ref/landscape", params: { ref: "main" } });
+        await navigate({
+          to: "/r/$ref/landscape",
+          params: { ref: "main" },
+          search: otherRefSearch("main"),
+        });
       }
     },
     onError: (error) => {

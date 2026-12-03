@@ -10,7 +10,8 @@
   elkjs, with room for what `diagram-ui` draws (see "Room for what the canvas draws"); `labelText`
   (`LabelText`: `ViewLabel` → display text) sizes generated labels by their text in one
   language; `onWork` is called once with what the layout took (`LayoutWork { elkRuns,
-  detourWork }`, counts and never time; see "Large views").
+  detourWork, shortcutWork, labelWork, trunkWork, gridWork }`, counts and never time; see
+  "Large views").
 - `ViewRequest` and `ViewGraph` types: the contract with `api-contract` and `diagram-ui`.
 - **Audience presets** (`AUDIENCE_PRESETS`): which elements, attributes and edges each mode
   shows. Presentation only, never security (ADR-0008).

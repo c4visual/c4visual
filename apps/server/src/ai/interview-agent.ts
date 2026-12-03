@@ -37,6 +37,7 @@ import {
   interruptInterviewTools,
   readInterviewHistory,
   startInterviewHistory,
+  withoutInterviewTurn,
 } from "./interview-history.ts";
 import {
   interviewPromptPrefix,
@@ -289,7 +290,7 @@ export class InterviewAgent {
         ...(claimed.turn.status === "complete"
           ? {}
           : {
-              // A repeat of a turn stopped before its text was published answers with that stop,
+              // A repeat names the stop if the text was never published or was removed,
               // so a lost first response still lets the participant send the text again.
               reason:
                 claimed.turn.status === "claimed"
@@ -517,7 +518,14 @@ export class InterviewAgent {
           stream: true,
           messages: [...history.messages],
         };
-        const frozen = freezeBudgetRequest(request);
+        let frozen: ReturnType<typeof freezeBudgetRequest>;
+        try {
+          frozen = freezeBudgetRequest(request);
+        } catch {
+          // A history no request can be built from stops the turn (the draft stays and can be
+          // submitted) instead of failing it as unavailable before any provider call.
+          throw new InterviewHistoryError("invalid_history");
+        }
         const callId = interviewCallId(cursor.fence.turnId, ordinal);
         calls = ordinal + 1;
         history = appendInterviewCall(history, {
@@ -582,6 +590,20 @@ export class InterviewAgent {
           },
           ...(this.options.now ? { now: this.options.now } : {}),
         });
+        // A refused call takes its turn out of the conversation: the refused content is never
+        // sent again. Nothing of a refused first call was taken, so its answer leaves the
+        // transcript too and the participant gets it back to send again or change; after a tool
+        // round the turn's draft changes stand and the next answer carries the draft.
+        const dropRefusedTurn = async () => {
+          history = withoutInterviewTurn(history, cursor.fence.turnId);
+          if (ordinal === 0)
+            transcript = transcript.filter(
+              (entry) => entry.role !== "user" || entry.id !== cursor.fence.turnId,
+            );
+          await publish();
+          // Only a first-call refusal rolls back the answer, making a fresh submission safe.
+          if (ordinal === 0 && text !== undefined) durableStop = "refusal";
+        };
         if (outcome.kind !== "completed") {
           const reason: InterviewAgentStop =
             outcome.kind === "budget_exhausted"
@@ -597,9 +619,11 @@ export class InterviewAgent {
                       : signal.aborted
                         ? "interrupted"
                         : "accounting_unavailable";
+          if (reason === "refusal") await dropRefusedTurn();
           return stopped(reason, outcome.kind === "budget_exhausted" ? outcome.scope : undefined);
         }
         const result = outcome.value;
+        if (result.problem === "refusal") await dropRefusedTurn();
         if (result.problem || result.message === null)
           return stopped(result.problem ?? "invalid_response");
         // Accounting is already settled here. A failed final flush cannot discard known usage.
@@ -724,7 +748,7 @@ export class InterviewAgent {
       throw new ApiProblem("service_unavailable", "Interview turn is unavailable");
     } finally {
       if (poll) clearInterval(poll);
-      if (signal.aborted) finish = "aborted";
+      if (signal.aborted && durableStop === null) finish = "aborted";
       controller.abort();
       release();
       try {

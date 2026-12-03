@@ -8,6 +8,7 @@ import {
   REFERENCE_FIELD_NAMES,
   type RenamedKeys,
   type System,
+  summarizeDiff,
 } from "@c4visual/model";
 import { describe, expect, test } from "vitest";
 import {
@@ -51,6 +52,27 @@ function fieldsOf(before: ModelElement, after: ModelElement) {
 function unsorted(...elements: readonly ModelElement[]): CompanyModel {
   return { elements: Object.fromEntries(elements.map((e) => [e.key, e])) } as CompanyModel;
 }
+
+describe("workspace settings", () => {
+  test("compares the effective settings and includes their old and new values in summaries", () => {
+    const proposed = { ...EMPTY, currency: "USD", fiscalYearStart: 4 };
+    const changes = diff(EMPTY, proposed);
+    const settings = [
+      { setting: "currency", before: "EUR", after: "USD" },
+      { setting: "fiscalYearStart", before: 1, after: 4 },
+    ];
+    expect(changes).toEqual({ added: [], removed: [], changed: [], workspaceSettings: settings });
+    expect(summarizeDiff(changes, EMPTY, proposed)).toEqual(
+      settings.map((change) => ({ change: "workspaceSettingChanged", ...change })),
+    );
+    expect(diff(EMPTY, { ...EMPTY, currency: "EUR", fiscalYearStart: 1 })).not.toHaveProperty(
+      "workspaceSettings",
+    );
+    expect(diff(proposed, EMPTY).workspaceSettings).toEqual(
+      settings.map(({ setting, before, after }) => ({ setting, before: after, after: before })),
+    );
+  });
+});
 
 describe("keys", () => {
   test("lists added, removed and changed keys, each sorted by key, with kind and department", () => {
@@ -861,6 +883,62 @@ function o2c(): ProcessOptions & { readonly steps: readonly StepSpec[] } {
 describe("renamed keys", () => {
   const RENAME = { renamedKeys: { "element:erp": "element:sap" } } as const;
 
+  test("histories converging on one key: both renames apply, nothing is added or removed", () => {
+    // before's x is the element after has under a; before's b is after's x.
+    const before = model(system("x", { name: "A" }), system("b", { name: "B" }));
+    const after = model(system("a", { name: "A" }), system("x", { name: "B" }));
+    const keyChange = (from: string, to: string) => ({
+      type: "value",
+      path: ["key"],
+      before: from,
+      after: to,
+    });
+    for (const [one, other] of [
+      [before, after],
+      [after, before],
+    ] as const) {
+      const renamedKeys: RenamedKeys =
+        one === before
+          ? { "element:b": "element:x", "element:x": "element:a" }
+          : { "element:a": "element:x", "element:x": "element:b" };
+      const result = diff(one, other, { renamedKeys });
+      expect(result.added).toEqual([]);
+      expect(result.removed).toEqual([]);
+      expect(result.changed.map((entry) => entry.fields)).toEqual(
+        one === before
+          ? [[keyChange("element:x", "element:a")], [keyChange("element:b", "element:x")]]
+          : [[keyChange("element:x", "element:b")], [keyChange("element:a", "element:x")]],
+      );
+    }
+    // A swap without an anchor applies nothing.
+    const swapped = diff(before, before, {
+      renamedKeys: { "element:b": "element:x", "element:x": "element:b" },
+    });
+    expect(swapped).toEqual({ added: [], removed: [], changed: [] });
+  });
+
+  test("of a map and a rename onto one key, the rename of the target applies", () => {
+    // A local mapped onto erp, and erp renamed to sap: both old keys end on sap.
+    const before = model(
+      department("einkauf"),
+      system("einkauf.tool", { name: "Access-Tool", local: true }),
+      system("erp", { name: "ERP" }),
+    );
+    const after = model(department("einkauf"), system("sap", { name: "ERP" }));
+    const result = diff(before, after, {
+      renamedKeys: { "element:einkauf.tool": "element:sap", "element:erp": "element:sap" },
+    });
+    expect(result.added).toEqual([]);
+    expect(result.removed.map((entry) => entry.key)).toEqual(["element:einkauf.tool"]);
+    expect(result.changed).toEqual([
+      {
+        key: "element:sap",
+        kind: "system",
+        fields: [{ type: "value", path: ["key"], before: "element:erp", after: "element:sap" }],
+      },
+    ]);
+  });
+
   test("a rename alone is one changed element with a key change", () => {
     const before = model(system("erp", { name: "ERP" }), system("mes"));
     const after = model(system("sap", { name: "ERP" }), system("mes"));
@@ -1241,6 +1319,26 @@ describe("value scales", () => {
         after: ["niedrig", "hoch"],
       },
     ]);
+  });
+
+  test("a property named `__proto__` is compared like any other", () => {
+    const properties = (value: string) => Object.fromEntries([["__proto__", value]]);
+    const withProto = (value: string) => model(system("erp", { properties: properties(value) }));
+    expect(diff(withProto("a"), withProto("b")).changed).toEqual([
+      {
+        key: "element:erp",
+        kind: "system",
+        fields: [{ type: "value", path: ["properties", "__proto__"], before: "a", after: "b" }],
+      },
+    ]);
+    // A whole record as one value keeps the key as its own entry.
+    const { properties: _, ...bare } = system("erp");
+    const change = diff({ elements: { "element:erp": bare as System } }, withProto("b")).changed;
+    expect(change[0]?.fields).toEqual([
+      { type: "value", path: ["properties"], before: undefined, after: properties("b") },
+    ]);
+    const after = (change[0]?.fields[0] as { after?: object } | undefined)?.after ?? {};
+    expect(Object.keys(after)).toEqual(["__proto__"]);
   });
 
   test("equal scales are no change, also when the declaration moved; no entry then", () => {

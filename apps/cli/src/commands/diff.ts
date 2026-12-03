@@ -159,7 +159,7 @@ async function renamesBetween(
   const atMergeBase = mergeBase === head ? after : await modelAt(repository, mergeBase);
   const forward = renamedKeysOf(towardHead, atMergeBase, after);
   const backward = renamedKeysOf(towardBase, atMergeBase, before);
-  return composeRenames(backward, forward, before, after);
+  return composeRenames(backward, forward, before, after, atMergeBase);
 }
 
 /** The compiled model of the folder at `commit`; empty when the commit lacks the folder. */
@@ -187,17 +187,23 @@ function diffLines(modelDiff: ModelDiff, messages: Messages): string[] {
   ];
   rows.sort((a, b) => compareElementKeys(a.entry.key, b.entry.key));
   const scales = modelDiff.propertyScales ?? [];
-  if (rows.length === 0 && scales.length === 0) return [messages.text("cli.diff.none")];
+  const settings = modelDiff.workspaceSettings ?? [];
+  if (rows.length === 0 && scales.length === 0 && settings.length === 0)
+    return [messages.text("cli.diff.none")];
   const scalesWith = (change: PropertyScaleChange["change"]) =>
     scales.filter((scale) => scale.change === change).length;
   return [
     ...rows.flatMap((row) => row.lines),
     ...scales.flatMap(scaleLines),
+    ...settings.map(
+      ({ setting, before, after }) =>
+        `~ c4visual.json.${setting}: ${JSON.stringify(before)} → ${JSON.stringify(after)}`,
+    ),
     "",
     messages.text("cli.diff.summary", {
       added: modelDiff.added.length + scalesWith("added"),
       removed: modelDiff.removed.length + scalesWith("removed"),
-      changed: modelDiff.changed.length + scalesWith("changed"),
+      changed: modelDiff.changed.length + scalesWith("changed") + settings.length,
     }),
   ];
 }

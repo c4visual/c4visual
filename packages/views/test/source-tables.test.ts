@@ -12,6 +12,7 @@ import {
   COLUMN_LIST_COLUMNS,
   columnListLabels,
   DATA_SOURCE_COLUMNS,
+  dataSourceHoldsLabel,
   dataSourcesLabels,
   dataSourcesLine,
   deriveColumnList,
@@ -236,6 +237,26 @@ describe("the Datenquellen table", () => {
     const wms = row("schema:wms_dbo.kunde");
     expect(wms).toMatchObject({ owner: "element:wms", system: "element:wms" });
     expect(wms).not.toHaveProperty("database");
+  });
+
+  test("a repeated `holds` adds nothing: „Bildet ab“ names each org dimension and data once", () => {
+    // Repeated `holds` statements add (spec 1.2): the builder keeps every one.
+    const built = model(
+      system("erp", { name: "ERP" }),
+      masterData("kunde", { name: "Kundenstamm", leading: "erp" }),
+      schema("erp_dbo", { name: "dbo", system: "erp" }),
+      table("erp_dbo.werk", { name: "WERK", holdsOrg: ["site", "site"] }),
+      table("erp_dbo.kunde", { name: "KUNDE", holds: ["kunde", "kunde"] }),
+    );
+    const sources = deriveDataSources(built, [], semanticModel(built));
+    const entry = (key: string) =>
+      defined(sources.rows.find((candidate) => candidate.table === key));
+    expect(entry("schema:erp_dbo.werk").holdsOrg).toEqual(["site"]);
+    expect(entry("schema:erp_dbo.kunde").holds).toEqual(["data:kunde"]);
+    expect(de(dataSourceHoldsLabel(sources.refs, entry("schema:erp_dbo.werk")))).toBe("Werk");
+    expect(de(dataSourceHoldsLabel(sources.refs, entry("schema:erp_dbo.kunde")))).toBe(
+      "Kundenstamm",
+    );
   });
 
   test("Befunde counts the findings of the table and of its columns", () => {
@@ -734,6 +755,49 @@ test("the downloads guard a text that starts like a formula (=, +, -, @)", () =>
       ),
     ),
   ).toContain(";'=ERP · =HYPERLINK(1).@NR;");
+});
+
+test("a data `holds` names twice is one entry of „Bildet ab“", () => {
+  // List statements add up, duplicates included (spec §5): `holds kunde, kunde`.
+  const twice = model(
+    system("erp", { name: "ERP" }),
+    masterData("kunde", { name: "Kunde", leading: "erp" }),
+    schema("dbo", { name: "dbo", system: "erp" }),
+    table("dbo.kunde", { name: "KUNDE", holds: ["kunde", "kunde"] }),
+  );
+  const sources = deriveDataSources(twice);
+  expect(sources.rows[0]?.holds).toEqual(["data:kunde"]);
+  expect(tableTexts(dataSourcesLabels(sources, "source"), translator("de"))[1]?.[3]).toBe("Kunde");
+});
+
+test("a repeated `holds site` stays „Werk“, never „Werk, Gesellschaft“", () => {
+  const twice = model(
+    system("erp", { name: "ERP" }),
+    schema("dbo", { name: "dbo", system: "erp" }),
+    table("dbo.werk", { name: "WERK", holdsOrg: ["site", "site"] }),
+    table("dbo.beides", { name: "BEIDES", holdsOrg: ["site", "legalEntity", "site"] }),
+  );
+  const sources = deriveDataSources(twice);
+  const row = (key: string) => sources.rows.find((entry) => entry.table === key);
+  expect(row("schema:dbo.werk")?.holdsOrg).toEqual(["site"]);
+  expect(row("schema:dbo.werk")?.role).toBe(
+    deriveDataSources(
+      model(
+        system("erp", { name: "ERP" }),
+        schema("dbo", { name: "dbo", system: "erp" }),
+        table("dbo.werk", { name: "WERK", holdsOrg: ["site"] }),
+      ),
+    ).rows[0]?.role,
+  );
+  expect(row("schema:dbo.beides")?.holdsOrg).toEqual(["site", "legalEntity"]);
+  const t = translator("de");
+  const texts = tableTexts(dataSourcesLabels(sources, "source"), t);
+  expect(texts.find((cells) => cells[0] === "WERK")?.[3]).toBe(
+    t({ key: "views.table.sources.holds.site" }),
+  );
+  expect(texts.find((cells) => cells[0] === "BEIDES")?.[3]).toBe(
+    t({ key: "views.table.sources.holds.siteAndLegalEntity" }),
+  );
 });
 
 test("the tables are deterministic and independent of the element order", () => {

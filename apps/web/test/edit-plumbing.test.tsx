@@ -16,15 +16,19 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, test } from "vitest";
+import { place } from "../src/features/edit/edit-panel";
+import { editProblemText } from "../src/features/edit/errors";
+import { type EditTextOptions, NO_NAMES } from "../src/features/edit/labels";
 import {
   type EditContext,
   type EditPreviewState,
   useEditPreview,
   useEditSubmit,
 } from "../src/features/edit/use-edit";
+import { createI18n } from "../src/i18n";
 import { createQueryClient } from "../src/lib/query-client";
 import { type ApiRequest, apiCalls, json, mockApi, REFS, refInfo } from "./helpers";
-import { proposal } from "./proposal-fixtures";
+import { page, proposal } from "./proposal-fixtures";
 import { BASE_COMMIT, NEW_COMMIT, REF_ERROR, SHADOW_IT } from "./review-fixtures";
 
 const PREVIEW_URL = "/api/v1/refs/main/edits/preview";
@@ -209,6 +213,7 @@ describe("useEditSubmit", () => {
     expect(bodies).toEqual([
       {
         source: "operations",
+        requestId: expect.any(String),
         title: "Beschreibung von CRM ändern",
         target: "main",
         base: BASE_COMMIT,
@@ -360,5 +365,141 @@ describe("useEditSubmit", () => {
       }),
     );
     expect(result.current.submit.submitted).toBeUndefined();
+  });
+});
+
+describe("refusals at submit and lost answers", () => {
+  test("more operations than one request takes: no field is wrong, nothing is sent", async () => {
+    const many: EditOperation[] = Array.from({ length: 51 }, (_, index) => ({
+      ...DESCRIPTION,
+      description: `Beschreibung ${index}`,
+    }));
+    const { result, calls } = renderEdit(() => json(200, preview()), { operations: many });
+    await waitFor(() =>
+      expect(result.current.preview.state).toEqual({ status: "invalid", fields: [], tooMany: 50 }),
+    );
+    expect(calls(PREVIEW_URL)).toBe(0);
+  });
+
+  test("a refusal of the plan made at submit plans the preview again", async () => {
+    const { result, calls } = renderEdit((request) => {
+      if (request.url === PREVIEW_URL) return json(200, preview());
+      if (request.method === "POST" && request.url === PROPOSALS_URL) {
+        return json(422, {
+          code: "compile_errors",
+          message: "new errors",
+          details: { introduced: [REF_ERROR] },
+        });
+      }
+      return undefined;
+    });
+    await waitFor(() => expect(result.current.preview.state.status).toBe("ready"));
+    const state = ready(result.current.preview.state);
+    expect(calls(PREVIEW_URL)).toBe(1);
+    act(() =>
+      result.current.submit.submit({
+        kind: "propose",
+        operations: state.operations,
+        preview: state.preview,
+        title: "CRM",
+        suggested: "x",
+      }),
+    );
+    await waitFor(() =>
+      expect(result.current.submit.problem?.key).toBe("edit.errors.compileErrors"),
+    );
+    // The server planned on a head that moved: the preview shows that plan, not the older one.
+    expect(calls(PREVIEW_URL)).toBe(2);
+  });
+
+  test("a lost response retries the same proposal request ID and body", async () => {
+    const sent: unknown[] = [];
+    const { result } = renderEdit((request) => {
+      if (request.url === PREVIEW_URL) return json(200, preview());
+      if (request.method === "POST" && request.url === PROPOSALS_URL) {
+        sent.push(request.body);
+        return sent.length === 1
+          ? json(502, { code: "internal_error", message: "lost response" })
+          : json(201, proposal(21));
+      }
+      return undefined;
+    });
+    await waitFor(() => expect(result.current.preview.state.status).toBe("ready"));
+    const state = ready(result.current.preview.state);
+    act(() =>
+      result.current.submit.submit({
+        kind: "propose",
+        operations: state.operations,
+        preview: state.preview,
+        title: "CRM",
+        suggested: "x",
+      }),
+    );
+    await waitFor(() => expect(result.current.submit.problem?.retry).toBe(true));
+    act(() => result.current.submit.retryProposal());
+    await waitFor(() => expect(result.current.submit.submitted?.kind).toBe("proposal"));
+    expect(sent).toHaveLength(2);
+    expect(sent[0]).toMatchObject({ requestId: expect.stringMatching(/^[0-9a-f-]{36}$/u) });
+    expect(sent[1]).toEqual(sent[0]);
+  });
+
+  test("a failed propose never shows another proposal with the same title as sent", async () => {
+    const lists: string[] = [];
+    const { result } = renderEdit((request) => {
+      if (request.url === PREVIEW_URL) return json(200, preview());
+      if (request.method === "POST" && request.url === PROPOSALS_URL) {
+        return json(502, { code: "internal_error", message: "bad gateway" });
+      }
+      if (request.method === "GET" && request.url.startsWith(`${PROPOSALS_URL}?`)) {
+        lists.push(request.url);
+        // An earlier proposal of the same user, title and target.
+        const earlier = proposal(21, {
+          title: "CRM",
+          origin: "form",
+          createdBy: { id: "u-dirk", displayName: "Dirk Mertens" },
+          createdAt: new Date().toISOString(),
+        });
+        return json(200, page([earlier]));
+      }
+      return undefined;
+    });
+    await waitFor(() => expect(result.current.preview.state.status).toBe("ready"));
+    const state = ready(result.current.preview.state);
+    act(() =>
+      result.current.submit.submit({
+        kind: "propose",
+        operations: state.operations,
+        preview: state.preview,
+        title: "CRM",
+        suggested: "x",
+      }),
+    );
+    await waitFor(() => expect(result.current.submit.problem?.retry).toBe(true));
+    expect(result.current.submit.submitted).toBeUndefined();
+    expect(lists).toEqual([]);
+  });
+});
+
+describe("place", () => {
+  test("too many operations: a note with the limit, no field marked", () => {
+    for (const [locale, text] of [
+      ["de", "Höchstens 50 Änderungen auf einmal. Senden Sie einen Teil, dann den Rest."],
+      ["en", "At most 50 changes at once. Send part of them, then the rest."],
+    ] as const) {
+      const i18n = createI18n(locale);
+      const options: EditTextOptions = { t: i18n.t, locale, audience: "keyuser" };
+      const placed = place(
+        { status: "invalid", fields: [], tooMany: 50 },
+        undefined,
+        [DESCRIPTION],
+        { fields: () => ["description"] },
+        options,
+        NO_NAMES,
+        i18n.t,
+      );
+      expect(placed.fields.size).toBe(0);
+      expect(placed.invalidNote).toBeUndefined();
+      expect(placed.note === undefined ? "" : editProblemText(placed.note, options)).toBe(text);
+    }
   });
 });

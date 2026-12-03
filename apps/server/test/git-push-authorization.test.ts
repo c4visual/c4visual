@@ -28,6 +28,9 @@ function context(principal: Principal, stored: PushedProposal | null = null): Pu
       readFiles: async () => {
         throw new Error("not read: the authorization refuses first");
       },
+      blobSizes: async () => {
+        throw new Error("not read: the authorization refuses first");
+      },
     },
     principal,
     limits: { maxBytes: 1_000_000, maxFiles: 100 },

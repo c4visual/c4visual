@@ -124,8 +124,6 @@ function NameForm(props: Parameters<typeof ProfileNameDialog>[0]) {
             if (write.isError) write.reset();
             setName(event.currentTarget.value);
           }}
-          // biome-ignore lint/a11y/noAutofocus: the dialog's one field
-          autoFocus
         />
         {invalid && (
           <p id={`${id}-error`} className="text-error-text text-sm">

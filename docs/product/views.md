@@ -445,7 +445,7 @@ beside them.
 - **Start zoom:** only a map whose single column is wider than its panel starts below
   the width's fit: then no smaller than 0.75, from its top and left edges, and is panned; the fit
   control shows all of it.
-- **Color by** number of supporting systems (gap, single, overlap), local/shadow share, any
+- **Colour by** number of supporting systems (gap, single, overlap), local/shadow share, any
   property of the capability (e.g. `criticality`), or any property of its supporting systems
   (e.g. `lifecycle`, `hosting`: `colorBy=systemProperty`). Colors always come with a pattern
   or label, never color alone. The well-known properties that hold a date, a number or an
@@ -1122,8 +1122,10 @@ them; DSL paths, source links, keys and codes only in Expert mode.
   of the element page's look whose uppercase label is the kind („Kennzahl“, „Bericht“), then the
   definition list with the 152px label column. Definition, Einheit, Richtung, Ziel,
   Verantwortlich (the owning department) and Berichte always show, an unset one reads „nicht
-  angegeben“ in `text-muted`, no report „in keinem Bericht“; Hinweise and Beispielfragen show when
-  set, one item per line. Zeitbezug, Aufgliederung and Filter and
+  angegeben“ in `text-muted`, no report „in keinem Bericht“; a unit given row by row by a field
+  (`unit <field path>`) reads as that path, as Zeitbezug does (in the KPI catalogue and its
+  download the field the path ends at; Experts the path as written); Hinweise and
+  Beispielfragen show when set, one item per line. Zeitbezug, Aufgliederung and Filter and
   Formel show when the KPI has one (the formula as written, each operand a link to its KPI page); „Woher kommt die Zahl?“ follows the list. Then „Befunde“ as
   the element page lists them; Experts get the key beside the title, the source line and „Im
   Editor öffnen“.
@@ -1232,7 +1234,8 @@ palette lists „Datenmodell“ after „Bewegungsdaten“ in KeyUser and Expert
   for a KPI that counts whole records), „Entsteht in“ (the system that creates the records) or
   „Führendes System“ (the attribute group's leading systems), „Erfasst in“ (each writing step, one
   per line: the step's name · its process, a link to the journey · the process's department; „·
-  schreibt Ausgangsrechnung“ when the step writes the record's header) and „Gezeigt in“ (the
+  schreibt Ausgangsrechnung“ when the step writes the record's header but not the record; a step
+  that writes both is one line) and „Gezeigt in“ (the
   reports). A row without a value reads „kein führendes System angegeben“ (for „Entsteht in“: „kein Ursprungssystem angegeben“), „kein Prozessschritt
   schreibt diese Daten“ or „in keinem Bericht“ in `text-muted`. A formula reads „Berechnet aus“ (its
   KPIs, each with its own chain on its page), a KPI without data „Diese Kennzahl ist noch mit keinen
@@ -1691,8 +1694,9 @@ and the join paths and declares nothing. A KPI is traced when it reaches a sourc
 date dimension of its `time` and the dimension tables of its breakdowns, each through a derivable
 join of the DWH layer from a table that stores its data. So the demo's Nettoumsatz also reads
 DIM_MATERIAL („Sparte“) and DIM_COMPANY („Gesellschaft“). The source
-tables are those the drawn DWH tables load from. An untraced KPI reads no table in the diagram; a
-KPI focus that is untraced is its own card. The DWH tables stand in the order the KPIs read them
+tables are those the drawn DWH tables load from and the tables that feed a KPI directly. A value
+stored only at the source links to the source column. A record count without a DWH table links
+to its source table. An untraced focus KPI is its own card without tables. The DWH tables stand in the order the KPIs read them
 (value, time, breakdowns), the source tables beside the first table they load. The Management
 names are what a table holds and where, „<Daten> · <System>“ for a source table and „<Daten> · DWH“ for a DWH table („Kalender“
 for the date dimension, „Gesellschaften“ or „Werke“ for an org table), the grain line the record's

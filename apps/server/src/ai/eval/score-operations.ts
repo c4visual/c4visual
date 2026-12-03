@@ -3,14 +3,53 @@ import {
   type CompanyModel,
   elementFieldKind,
   type InterviewOperation,
+  type NewProcessStep,
   type OrgKey,
+  suggestId,
 } from "@c4visual/model";
 import { normalizedName, stableOrder } from "./score-matching.ts";
-/** Mutation-target units, not raw tool-call/operation count. This is not a net diff without a base. */
+
+/**
+ * What an operation without an explicit `id` declared, read on the workspace it was planned on
+ * (`replayDeclaredTargets`), not on the final model: a later rename or removal in the same
+ * draft leaves it the same.
+ */
+export interface DeclaredTarget {
+  /** The key the planner gave the declaration. */
+  readonly key: string;
+  /** For `addProcess`: each step's id by its index in `steps`; `undefined` where not unique. */
+  readonly steps?: readonly (string | undefined)[];
+}
+/** The declared targets by operation index. */
+export type DeclaredTargets = ReadonlyMap<number, DeclaredTarget>;
+
+/**
+ * The ids `addProcess` gives its steps, by index: an explicit id, else the suggestion
+ * (`suggestId`, prefix `step`) for the step's name that no explicit id of the operation and no
+ * earlier step has, as `planAddProcess` plans them. Two steps of the same name get two ids.
+ */
+export function plannedStepIds(steps: readonly NewProcessStep[]): string[] {
+  const explicit = new Set(steps.flatMap((step) => (step.id === undefined ? [] : [step.id])));
+  const ids = new Set<string>();
+  return steps.map((step) => {
+    const id =
+      step.id ??
+      suggestId(step.name, (candidate) => explicit.has(candidate) || ids.has(candidate), "step");
+    ids.add(id);
+    return id;
+  });
+}
+
+/**
+ * Mutation-target units, not raw tool-call/operation count. This is not a net diff without a base.
+ * An id-less declaration resolves through `declared` (its operation index), else by its unique
+ * normalized name in `model`; neither makes it unresolved.
+ */
 export function scoreOperationShare(
   operations: readonly InterviewOperation[],
   model: CompanyModel,
   department: OrgKey,
+  declared: DeclaredTargets = new Map(),
 ) {
   const units = new Map<string, { kind: "structured" | "freeText"; target: string }>();
   const unresolved: {
@@ -47,6 +86,8 @@ export function scoreOperationShare(
           : kind === "interface"
             ? `interface:${op.department.slice(4)}.${op.id}`
             : `process:${op.id}`;
+    const replayed = declared.get(index)?.key;
+    if (replayed !== undefined) return replayed;
     const matches = allElements(model).filter(
       (e) =>
         e.kind === kind &&
@@ -89,21 +130,26 @@ export function scoreOperationShare(
         entity(key);
         if (op.op === "addRole") for (const use of op.uses ?? []) usage(key, use.target);
         if (op.op === "addLocalSystem") for (const by of op.usedBy ?? []) usage(by, key);
-        if (op.op === "addProcess")
-          for (const step of op.steps ?? []) {
-            if (step.id !== undefined) add("structured", "step", key, step.id);
-            else {
-              const process = allElements(model).find((e) => e.key === key);
-              const matches =
-                process?.kind === "process"
-                  ? process.steps.filter(
-                      (s) => normalizedName(s.name ?? "") === normalizedName(step.name),
-                    )
-                  : [];
-              if (matches.length === 1 && matches[0]) add("structured", "step", key, matches[0].id);
-              else unresolved.push({ index, op: op.op, reason: "ambiguous_or_missing_target" });
-            }
+        if (op.op !== "addProcess") break;
+        const planned = plannedStepIds(op.steps ?? []);
+        for (const [position, step] of (op.steps ?? []).entries()) {
+          const replayed = declared.get(index)?.steps?.[position];
+          if (step.id !== undefined) add("structured", "step", key, step.id);
+          else if (replayed !== undefined) add("structured", "step", key, replayed);
+          else {
+            // Without the replay: the planned id where the process has it, else the one step
+            // of that name.
+            const process = allElements(model).find((e) => e.key === key);
+            const steps = process?.kind === "process" ? process.steps : [];
+            const id = planned[position];
+            const matches = steps.some((s) => s.id === id)
+              ? [{ id }]
+              : steps.filter((s) => normalizedName(s.name ?? "") === normalizedName(step.name));
+            const match = matches.length === 1 ? matches[0]?.id : undefined;
+            if (match !== undefined) add("structured", "step", key, match);
+            else unresolved.push({ index, op: op.op, reason: "ambiguous_or_missing_target" });
           }
+        }
         break;
       }
       case "linkStep":
@@ -132,6 +178,11 @@ export function scoreOperationShare(
         const kind = op.op === "addMeasure" ? "measure" : "report";
         if (op.id !== undefined) {
           entity(`${kind}:${op.id}`);
+          break;
+        }
+        const replayed = declared.get(index)?.key;
+        if (replayed !== undefined) {
+          entity(replayed);
           break;
         }
         const matches = allElements(model).filter(

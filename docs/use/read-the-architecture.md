@@ -119,7 +119,7 @@ mode.
 on their way out. The button counts the active filters, the chips beside it remove one at a time,
 and **Reset filters** shows everything again. Filters stay while you drill down.
 
-**Color by** colours the systems by **Lifecycle** (the default), **Criticality**, **Hosting** or
+**Colour by** colours the systems by **Lifecycle** (the default), **Criticality**, **Hosting** or
 **Strategy**, and by any other property IT has given an order. Every coloured card also states
 its value in words, the **Legend** lists the values, and a closed group names the highest value
 inside with its count. **Standard** shows the plain cards; a link you copy then opens them plain

@@ -10,11 +10,12 @@ import type {
   UserRole,
 } from "@c4visual/api-contract";
 import type { Diagnostic } from "@c4visual/model";
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { useEffect, useRef } from "react";
 import { describe, expect, test, vi } from "vitest";
 import type { ConflictCompareEditorProps } from "../src/features/proposals/conflict-compare-editor";
 import { isCompileErrors } from "../src/features/proposals/proposal-refresh";
+import { compareQuery } from "../src/features/scenarios/queries";
 import {
   opensConflictDialog,
   scenarioRefreshAction,
@@ -442,6 +443,55 @@ describe("a conflicting refresh", () => {
     reload.settle();
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await waitFor(() => expect(screen.queryByText(/seit dem Abzweig/)).toBeNull());
+  });
+
+  test("a moved head keeps typed resolutions and offers the new heads", async () => {
+    const server = scenarioServer({
+      conflicts: [textConflict()],
+      refuse: { status: 409, code: "ref_changed" },
+    });
+    const paths = { conflicts: `/api/v1/scenarios/${SLUG}/refresh` };
+    const { user, queryClient } = await openScenario(
+      "expert",
+      {
+        ...server,
+        routes: (request) => {
+          if (
+            request.method === "GET" &&
+            request.url === paths.conflicts &&
+            server.state.refreshes.length > 0
+          ) {
+            return json(200, { ...conflictsAnswer([textConflict()]), targetHead: MERGED });
+          }
+          return server.routes(request);
+        },
+      },
+      { audience: "expert" },
+    );
+    await user.click(await screen.findByRole("button", { name: BUTTON }));
+    const dialog = await screen.findByRole("dialog");
+    await user.click(
+      await within(dialog).findByRole("button", { name: "Im Vergleich bearbeiten" }),
+    );
+    const field = () =>
+      within(dialog).findByRole("textbox", {
+        name: `Zusammengeführte Fassung von ${INTERFACES}`,
+      });
+    const text = 'interface crm_erp {\n  protocol "HTTPS"\n}\n';
+    fireEvent.change(await field(), { target: { value: text } });
+    const submit = within(dialog).getByRole("button", { name: "Aktualisieren" });
+    await waitFor(() => expect(submit).toHaveProperty("disabled", false));
+    await user.click(submit);
+    await user.click(
+      await within(dialog).findByRole("button", { name: "Meine Entscheidungen behalten" }),
+    );
+    expect(await field()).toHaveProperty("value", text);
+
+    // Refetching the fork comparison can hide the notice while the user is still editing.
+    server.state.count = 0;
+    await queryClient.invalidateQueries({ queryKey: compareQuery("main", SCENARIO).queryKey });
+    await waitFor(() => expect(screen.queryByText(NOTICE)).toBeNull());
+    expect(await field()).toHaveProperty("value", text);
   });
 
   test("in English", async () => {

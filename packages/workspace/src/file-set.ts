@@ -35,6 +35,14 @@ export function toLf(text: string): string {
   return text.replaceAll("\r\n", "\n");
 }
 
+/**
+ * Workspace text as reads return it ({@link decodeText}): without a leading BOM and with LF line
+ * endings. What the app writes, so that a commit's blob, its reads and its compile agree.
+ */
+export function toStoredText(text: string): string {
+  return toLf(text.startsWith("﻿") ? text.slice(1) : text);
+}
+
 const utf8 = new TextDecoder("utf-8", { fatal: true });
 
 /** Decodes UTF-8 (dropping a BOM) and normalizes line endings; invalid UTF-8 is an error. */

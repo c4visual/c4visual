@@ -3,7 +3,11 @@ import { access } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "vitest";
-import { executePersonaCli } from "../src/ai/eval/persona-cli.ts";
+import {
+  executePersonaCli,
+  PersonaTurnCapError,
+  personaFailureMessage,
+} from "../src/ai/eval/persona-cli.ts";
 import { controlledPersonaBase, fixtureHash } from "../src/ai/eval/persona-fixture.ts";
 import { parsePersonaArguments } from "../src/ai/eval/persona-options.ts";
 import {
@@ -153,6 +157,37 @@ test("missing named key is looked up once after fixture validation and creates n
   ).rejects.toThrow("key variable is missing");
   expect(reads).toBe(1);
   await expect(access(output)).rejects.toThrow();
+});
+test("a turn cap below a persona's answers refuses before the key is read", async () => {
+  let reads = 0;
+  const env = new Proxy<Record<string, string | undefined>>(
+    {},
+    {
+      get(_target, key) {
+        if (key !== "EXPLICIT_FAKE_EVAL_KEY") return undefined;
+        reads++;
+        return "fictional-key";
+      },
+    },
+  );
+  const answers = ["One", "Two", "Three", "Four"];
+  const failure = await executePersonaCli(ARGUMENTS, env, {
+    fixture: golden,
+    personas: [{ ...persona, answers }],
+    versions: { fixture: "unit" },
+    runtime: async () => {
+      throw new Error("A refused turn cap must not launch a runtime");
+    },
+    print: () => {},
+  }).catch((error: unknown) => error);
+  expect(failure).toBeInstanceOf(PersonaTurnCapError);
+  expect((failure as PersonaTurnCapError).required).toBe(4);
+  expect(reads).toBe(0);
+  // The CLI prints the required turn count, not the generic hint.
+  expect(personaFailureMessage(failure)).toBe(
+    "Interview evaluation did not start. --max-turns 3 is below the 4 answers of persona sales: the selected personas need --max-turns 4 or more.",
+  );
+  expect(personaFailureMessage(new Error("upstream detail"))).not.toContain("upstream detail");
 });
 test("target control removes every own DSL/comment/diagram while expected golden bytes remain unchanged", () => {
   const before = fixtureHash(golden),

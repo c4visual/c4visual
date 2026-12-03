@@ -49,6 +49,34 @@ describe("the search of the Datenmodell tab", () => {
     expect(parseDataModelSearch({ colorBy: "standard" })).toEqual({ colorBy: "standard" });
   });
 
+  test("an invalid param stays in the result as undefined, so the router's merge drops it", () => {
+    // The router lays the validated search over the raw one: a missing key keeps the raw value.
+    for (const raw of [
+      { view: "table", focus: "element:erp", colorBy: "x" },
+      { view: "busMatrix", focus: "data:rechnung", colorBy: "standard" },
+      { focus: "data:a b" },
+    ]) {
+      const merged: Record<string, unknown> = { ...raw, ...parseDataModelSearch(raw) };
+      expect(merged.view === undefined || merged.view === "busMatrix").toBe(true);
+      expect(merged.focus === undefined || /^data:\S+$/u.test(String(merged.focus))).toBe(true);
+      expect([undefined, "leadingSystem", "standard"]).toContain(merged.colorBy);
+    }
+    // With the bus matrix, a star's focus is dropped too.
+    const busMatrix = { view: "busMatrix", focus: "data:rechnung" };
+    expect({ ...busMatrix, ...parseDataModelSearch(busMatrix) }).toEqual({ view: "busMatrix" });
+  });
+
+  test("a focus that is no data key in the URL opens the overview", async () => {
+    const { router, queryClient } = await renderApp({
+      url: "/r/main/masterdata/data-model?focus=element%3Aerp&colorBy=nope",
+      workspace: await workspace(),
+    });
+    const search = router.state.matches.at(-1)?.search as Record<string, unknown>;
+    expect(search.focus).toBeUndefined();
+    expect(search.colorBy).toBeUndefined();
+    await viewsSettled(queryClient);
+  });
+
   test("starts by Führendes System; an explicit Standard colours nothing", () => {
     expect(dataModelColoring({})).toBe("leadingSystem");
     expect(dataModelColoring({ colorBy: "leadingSystem" })).toBe("leadingSystem");
@@ -128,7 +156,7 @@ describe("the diagram", () => {
     });
     expect(await screen.findByRole("region", { name: "Data model diagram" })).toBeTruthy();
     await viewsSettled(queryClient);
-    const select = screen.getByRole("combobox", { name: "Color by" });
+    const select = screen.getByRole("combobox", { name: "Colour by" });
     expect(select).toHaveProperty("value", "leadingSystem");
     const facet = () =>
       card("data:rechnung")

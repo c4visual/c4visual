@@ -1012,6 +1012,98 @@ describe("list items with comments", () => {
       'department einkauf "Einkauf" {\n  uses erp, // note erp\n    // note crm\n    dms\n}\n',
     );
   });
+
+  test("replaceListItems replaces item by item where comments lie between the items", async () => {
+    async function replaced(list: string, items: readonly string[]): Promise<string> {
+      const files = {
+        [SYSTEMS]: ["erp", "crm", "dms", "mes", "plm"]
+          .map((id) => `system ${id} "${id.toUpperCase()}" {}\n`)
+          .join(""),
+        [EINKAUF]: `department einkauf "Einkauf" {\n  uses ${list}\n}\n`,
+      };
+      const plan = editing(EINKAUF, (linked) => {
+        const node = findDeclaration(linked, "org:einkauf")?.node;
+        const uses = node && statementsOf(node, ast.isUsesStatement)[0];
+        return uses === undefined ? [] : replaceListItems(uses, "targets", items);
+      });
+      const after = (await roundTrip(files, plan)).files[EINKAUF] ?? "";
+      return after.split("\n")[1] ?? "";
+    }
+    // As many new items as old ones: each takes an old one's place.
+    expect(await replaced("erp, /* a */ crm, dms", ["erp", "dms", "crm"])).toBe(
+      "  uses erp, /* a */ dms, crm",
+    );
+    // More: the surplus follows the last replaced item.
+    expect(await replaced("erp, crm /* c */, dms", ["erp", "mes", "plm", "dms"])).toBe(
+      "  uses erp, mes, plm /* c */, dms",
+    );
+    // Fewer: the surplus old items go as `removeListItems` removes them.
+    expect(await replaced("erp, crm /* c */, dms, mes", ["erp", "plm", "mes"])).toBe(
+      "  uses erp, plm /* c */, mes",
+    );
+    // Without comments the differing part is written as one.
+    expect(await replaced("erp,crm,  dms", ["mes", "plm", "dms"])).toBe("  uses mes,  plm,  dms");
+  });
+});
+
+describe("one-line blocks: separators and emptied blocks", () => {
+  const text = 'system erp "ERP" { owner it  category erp  tags "x" }\n';
+
+  test("insertStatement writes the given separator on a shared line", async () => {
+    const after = await editSystems(
+      text,
+      ensureInSystem("erp", (system) => hasTag(system, "y"), 'tags "y"'),
+    );
+    expect(after).toBe('system erp "ERP" { owner it  category erp  tags "x" tags "y" }\n');
+    const separated = await editSystems(
+      text,
+      editing(SYSTEMS, (linked) => {
+        const system = declaration(linked, "element:erp", ast.isSystem);
+        if (hasTag(system, "y")) return [];
+        const [owner] = statementsOf(system, ast.isOwnerStatement);
+        return [
+          ...insertStatement(system, 'tags "y"', undefined, { separator: "  " }),
+          ...insertStatement(
+            system,
+            'description "D"',
+            { before: owner as AstNode },
+            { separator: "  " },
+          ),
+        ];
+      }),
+    );
+    expect(separated).toBe(
+      'system erp "ERP" { description "D"  owner it  category erp  tags "x"  tags "y" }\n',
+    );
+  });
+
+  test("removeNodes with oneLineBlock compact keeps the separators and drops an emptied block", async () => {
+    function removing(guards: ((node: unknown) => node is AstNode)[]): Plan {
+      return editing(SYSTEMS, (linked) => {
+        const system = declaration(linked, "element:erp", ast.isSystem);
+        const nodes = guards.flatMap((guard) => statementsOf(system, guard));
+        return removeNodes(nodes, { oneLineBlock: "compact" });
+      });
+    }
+    expect(await editSystems(text, removing([ast.isOwnerStatement]))).toBe(
+      'system erp "ERP" { category erp  tags "x" }\n',
+    );
+    expect(await editSystems(text, removing([ast.isCategoryStatement]))).toBe(
+      'system erp "ERP" { owner it  tags "x" }\n',
+    );
+    expect(await editSystems(text, removing([ast.isCategoryStatement, ast.isTagsStatement]))).toBe(
+      'system erp "ERP" { owner it }\n',
+    );
+    // An emptied block loses its braces (a one-line column, test/edit-schema.test.ts); a
+    // comment keeps them; a multi-line block is removed from as ever.
+    const all = [ast.isOwnerStatement, ast.isCategoryStatement, ast.isTagsStatement];
+    expect(await editSystems('system erp "ERP" { /* bleibt */ owner it }\n', removing(all))).toBe(
+      'system erp "ERP" { /* bleibt */ }\n',
+    );
+    expect(
+      await editSystems('system erp "ERP" {\n  owner it\n}\n', removing([ast.isOwnerStatement])),
+    ).toBe('system erp "ERP" {\n}\n');
+  });
 });
 
 describe("removeNode with blankLines: collapse", () => {

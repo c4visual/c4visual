@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { MAX_CYCLE_KEYS } from "../../../src/rules/cycles";
 import { src006 } from "../../../src/rules/src/src-006";
 import { model, range, schema, table } from "../../builders";
 import { musterMasterData } from "../../fixtures/muster-master-data";
@@ -81,6 +82,22 @@ describe("C4V-SRC-006 a loadsFrom cycle of two or more tables", () => {
     // One cycle of two at the end of the chain: the walk reaches it through all the others.
     expect(src006.check(model(schema("s", { name: "s" }), ...tables)).map((d) => d.target)).toEqual(
       ["schema:s.t4998", "schema:s.t4999"],
+    );
+  });
+
+  test(`a long ring of loads: each cycle capped at ${MAX_CYCLE_KEYS} keys`, () => {
+    const id = (index: number) => `s.t${String(index).padStart(4, "0")}`;
+    const length = 4000;
+    const tables = Array.from({ length }, (_, i) =>
+      table(id(i), { name: `T${i}`, loadsFrom: [id((i + 1) % length)] }),
+    );
+    const findings = src006.check(model(schema("s", { name: "s" }), ...tables));
+    expect(findings).toHaveLength(length);
+    for (const diagnostic of findings) {
+      expect(diagnostic.params.cycle).toHaveLength(MAX_CYCLE_KEYS);
+    }
+    expect(findings[0]?.params.cycle).toEqual(
+      Array.from({ length: MAX_CYCLE_KEYS }, (_, i) => `schema:${id(i)}`),
     );
   });
 

@@ -327,6 +327,7 @@ describe("the forms in the panel", () => {
     expect(proposals).toEqual([
       {
         source: "operations",
+        requestId: expect.any(String),
         title: "Kennzahl „Auftragseingang“ in Vertrieb anlegen",
         target: "main",
         base: BASE_COMMIT,

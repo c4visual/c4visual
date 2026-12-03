@@ -231,6 +231,27 @@ describe("„Was hängt an diesem System?“ on the BI platform", () => {
   });
 });
 
+describe("„Was hängt an diesem System?“ on the ERP", () => {
+  test("a step declared on a module links its journey with the system's key, not the module's", async () => {
+    const { router } = await renderApp({
+      url: "/r/main/e/element%3Aerp",
+      workspace,
+      refs: REFS,
+      session: VIEWER,
+    });
+    // Task_Dispo is declared `system erp.pps`; the journey highlights steps by their system.
+    const dispo = await shown(() =>
+      document.querySelector<HTMLElement>(
+        'section[data-dependents] tr[data-dependent$=" Task_Dispo"]',
+      ),
+    );
+    const href = within(dispo).getAllByRole("link")[0]?.getAttribute("href") ?? "";
+    expect(href).toContain("/process/");
+    const search = router.options.parseSearch(href.slice(href.indexOf("?")));
+    expect(search).toEqual({ system: "element:erp" });
+  });
+});
+
 describe("Architektur › Überblick", () => {
   test("the contract-end hint links to the BI platform's section, Berichtswesen counts its reports", async () => {
     await renderApp({ url: "/r/main/e", workspace, refs: REFS, session: VIEWER });

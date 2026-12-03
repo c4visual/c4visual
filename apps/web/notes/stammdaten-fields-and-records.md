@@ -31,7 +31,8 @@
   [views.md](../../../docs/product/views.md#the-data-model-diagram)): „Diagramm“, the
   default of „Diagramm | Busmatrix“ (`DataModelViewSwitch` in `data-model-links.tsx`, the existing
   segmented control in the page header's actions, as Objekt | Matrix; `data-model-page.tsx`
-  dispatches on `?view=busMatrix`, `data-model-search.ts` parses `view`, `focus`, `colorBy`). The
+  dispatches on `?view=busMatrix`, `data-model-search.ts` parses `view`, `focus`, `colorBy`,
+  each invalid one kept as `undefined` so the router's merge cannot bring the raw value back). The
   view `dataModel` of `packages/views` through `useViewGraph` (the worker lays the star out
   centred), in a `DiagramPanel` (`READABLE_ZOOM` as the landscape; region
   `explore.dataModel.diagram`), inside `ColourProfileProvider` and `PresentationFrame`:
@@ -126,12 +127,20 @@ records'), and its links open the form at the top of the rail
   holder's declaring department), `departmentFieldHolders` (the department's groups, then its
   records, each by name, with their `deriveFieldList` rows and the read-only leading system or
   origin), `newFieldOperations` (one `addField`), `describeFieldOperations` (one `setElementField`
-  per changed attribute of `DESCRIBED_ATTRIBUTES`, with the attribute so the form places a
-  refusal), `valuesOf` / `valuesText` (the Werte textarea, `<code> = <label>` per line).
+  per attribute of `DESCRIBED_ATTRIBUTES` whose text the user changed and that then differs from
+  the field, with the attribute so the form places a refusal; an untouched text sends nothing),
+  `valuesOf` / `valuesText` (the Werte textarea, `<code> = <label>` per line) and `roundTrips`:
+  a stored list the textareas cannot show unchanged (a code with `=`, an empty label, an alias or
+  caveat with a line break, a space at its end or twice) is read-only in the form with
+  `edit.forms.field.notEditable` and never becomes an operation (the DSL keeps such strings as
+  written; IT changes them in the editor). The building of the holders reads the model's groups
+  once (`groupsByObject`), not once per object.
 - `edit/forms/data-field-form.tsx` (`DATA_FIELD_FORM`, the panel's last segment): Daten, the choice
   new / describe, `NewField` or `DescribeField` (keyed by the holder, so another holder starts
   afresh) and `ItFacts` (`[data-it-facts]`, `dt`/`dd` with `data-fact=type|key|references|leading`):
-  no control for type, key, references or the leading system. `TextField` and `TextArea` are the
+  no control for type, key, references or the leading system. `DescribeField` keeps the field it
+  filled its texts from (`seed`) and compares with that, so a newer model while it is open is no
+  input. `TextField` and `TextArea` are the
   KPI form's (`measure-form.tsx`).
 - The panel's `EditPanelOpen.dataField` (`DataFieldStart`: `holder?`, `describe`) reaches the form
   as `EditFormProps.dataField`, as a finding does. `my-area-page.tsx` `DataFieldsPanel` (rows
@@ -142,4 +151,5 @@ records'), and its links open the form at the top of the rail
   `test/edit-data-fields.test.tsx` (the holders of the example, the pure operations, the card for a
   viewer in de and en, a new field and a described one to one proposal each with the form's
   controls and the IT facts, the record and object pages' entries and `?data`, English, no
-  hard-coded strings).
+  hard-coded strings) and `test/edit-form-states.test.tsx` (a newer model is no input; a list
+  that does not read back is read-only).

@@ -265,7 +265,7 @@ describe("setMaintainedBy over a proposal's life (ADR-0026)", () => {
         number: proposal.number,
         paths: [VERTRIEB],
       }),
-    ).resolves.toEqual({ head: proposal.head, target: "main" });
+    ).resolves.toEqual({ head: proposal.head, target: "main", mergeBase: expect.any(String) });
     // A commit from files never reaches the catalog file itself.
     const catalog = `${(await server.app.models.readFile(proposal.head, MASTERDATA)) ?? ""}// x
 `;
@@ -346,7 +346,11 @@ describe("setMaintainedBy over a proposal's life (ADR-0026)", () => {
         paths: [VERTRIEB],
       });
     // The seed is what the replay gives: had the author both departments, it were in scope.
-    await expect(append(["vertrieb", "einkauf"])).resolves.toEqual({ head, target: "main" });
+    await expect(append(["vertrieb", "einkauf"])).resolves.toEqual({
+      head,
+      target: "main",
+      mergeBase: expect.any(String),
+    });
     // The replay now names a department outside the Vertrieb KeyUser's scope.
     await expect(append(["vertrieb"])).rejects.toMatchObject({
       code: "forbidden",
@@ -442,7 +446,7 @@ describe("git pushes to a setMaintainedBy proposal stay path-limited (ADR-0026)"
         number: proposal.number,
         paths: [VERTRIEB],
       }),
-    ).resolves.toEqual({ head: proposal.head, target: "main" });
+    ).resolves.toEqual({ head: proposal.head, target: "main", mergeBase: expect.any(String) });
 
     // An Expert needs no exception: the same push adds the commit.
     const expert = await userWith(server, [{ role: "expert" }]);

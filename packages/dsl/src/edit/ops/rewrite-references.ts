@@ -2,17 +2,20 @@
 // queue's `mapLocal` and `promoteLocal`. Each reference keeps its place and gets the reference
 // text of the new key there; for a map, a list that would then name the key twice drops the extra
 // items. A reference of another namespace than its position accepts (C4V-REF-002) that names a
-// declaration is rewritten too and stays what it is.
+// declaration is rewritten too and stays what it is; a field path's start in the header form
+// (`<line>.<header>`) keeps its line.
 
 import type { EditFailure, ElementKey } from "@c4visual/model";
 import { type AstNode, AstUtils, isReference, type Reference, type ReferenceInfo } from "langium";
-import { reflection } from "../../generated/ast.js";
+import * as ast from "../../generated/ast.js";
 import type { LinkedWorkspace } from "../../link.js";
 import { elementKeyOf } from "../../names.js";
-import { isEditFailure } from "../failure.js";
+import { headerText } from "../../scope-levels.js";
+import { editFailure, isEditFailure } from "../failure.js";
 import { removeListItems, replaceValue } from "../primitives.js";
 import { namedDeclaration, type ReferenceSite, type ReferenceType } from "../reference-text.js";
 import type { FileEdits, TextEdit } from "../text-edit.js";
+import { ownFields } from "./field.js";
 
 /** What `rewriteReferences` rewrites, and to what. */
 export interface ReferenceRewrite {
@@ -111,9 +114,9 @@ function groupEdits(
   for (const item of kept) {
     const site = {
       node: item.info.container,
-      type: reflection.getReferenceType(item.info) as ReferenceType,
+      type: ast.reflection.getReferenceType(item.info) as ReferenceType,
     };
-    const text = rewrite.textAt(site, to);
+    const text = headerStartText(item, to) ?? rewrite.textAt(site, to);
     if (isEditFailure(text)) return text;
     edits.push(...replaceValue(item.info.container, item.info.property, text, item.info.index));
   }
@@ -123,6 +126,26 @@ function groupEdits(
     edits.push(...removeListItems(container, property, indices));
   }
   return edits;
+}
+
+/**
+ * A field path's start in the header form (`zeile.bericht -> datum`: the line's `partOf`
+ * statement, which names the header) keeps its line and gets the header's new id
+ * (`zeile.besuch`): the line's `partOf` names the new key after the rewrite, so the form reaches
+ * it (ADR-0040 §4). `shadowed_reference` (`element`) when the line has a field of that id, which
+ * the start would name instead; `undefined` for any other reference.
+ */
+function headerStartText(item: Item, to: ElementKey): string | EditFailure | undefined {
+  const statement = item.reference.ref;
+  if (!ast.isHeaderStatement(statement) || !ast.isFieldPath(item.info.container)) return undefined;
+  const parts = headerText(item.reference.$refText);
+  if (parts === undefined) return undefined;
+  const path = to.slice(to.indexOf(":") + 1);
+  const id = path.slice(path.lastIndexOf(".") + 1);
+  if (ownFields(statement.$container).some((field) => field.name === id)) {
+    return editFailure("shadowed_reference", { element: to });
+  }
+  return `${parts.line}.${id}`;
 }
 
 /** `true` if `node` is `ancestor` or inside it. */

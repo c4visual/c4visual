@@ -34,21 +34,24 @@ export function maintainedKeys(groups: readonly MasterDataGroup[], department: O
 }
 
 /**
- * The form's operations: one `setMaintainedBy` per listed group whose box differs from the
- * group's `maintainedBy` today, in the list's order; none for an untouched list.
+ * The form's operations: one `setMaintainedBy` per listed group whose box differs from what the
+ * department maintained when the list was filled (`maintained`, by default the groups'
+ * `maintainedBy` today), in the list's order; none for an untouched list. The form passes the
+ * keys it was filled with, so a newer model (a commit elsewhere, a refetch) never turns an
+ * untouched box into a change back.
  */
 export function maintenanceOperations(
   groups: readonly MasterDataGroup[],
   department: OrgKey,
   listed: readonly DataKey[],
   checked: ReadonlySet<DataKey>,
+  maintained: ReadonlySet<DataKey> = new Set(maintainedKeys(groups, department)),
 ): EditOperation[] {
-  const byKey = new Map(groups.map((entry) => [entry.group.key as string, entry]));
+  const known = new Set<string>(groups.map((entry) => entry.group.key));
   return listed.flatMap((key) => {
-    const entry = byKey.get(key);
-    if (entry === undefined) return [];
+    if (!known.has(key)) return [];
     const maintains = checked.has(key);
-    if (entry.group.maintainedBy.includes(department) === maintains) return [];
+    if (maintained.has(key) === maintains) return [];
     return [{ op: "setMaintainedBy", group: key, department, maintains }];
   });
 }

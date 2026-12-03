@@ -2,12 +2,14 @@ import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { expect, test, vi } from "vitest";
 import { defaultAiSettings } from "../src/ai/defaults.ts";
+import { freezeInterviewIntent } from "../src/ai/interview-confirmation.ts";
+import { draftIntentHash } from "../src/ai/interview-draft-plan.ts";
 import {
   INTERVIEW_LEASE_MS,
   InterviewSessionStore,
   type SessionWriter,
 } from "../src/ai/session-store.ts";
-import { emptySessionContent } from "../src/ai/session-types.ts";
+import { emptySessionContent, type InterviewSessionContent } from "../src/ai/session-types.ts";
 import type { Database } from "../src/db/client.ts";
 import { aiSettings, interviewSessions, interviews, sessions, users } from "../src/db/schema.ts";
 import { useTestDatabases } from "./helpers.ts";
@@ -26,6 +28,7 @@ const START = new Date("2026-11-08T12:00:00Z");
 const BASE = "a".repeat(40);
 const NEXT = "b".repeat(40);
 const INPUT = "1".repeat(64);
+const DAY = 86_400_000;
 async function setup() {
   const { db } = await database();
   let now = START;
@@ -284,6 +287,74 @@ test("pause invalidates outstanding work, uses the paused idle policy and preser
   expect(resumed.session?.firstStartedAt).toEqual(START);
   expect(resumed.interview.expiresAt).toEqual(new Date("2026-11-15T12:00:00Z"));
 });
+
+// With AI off, the review writer never resumes: a review action is how a paused interview
+// becomes active again, so it must establish activity and the active deadline as resume does.
+test.each(["prepare", "reopen", "refuse"] as const)(
+  "a review action (%s) that leaves a paused interview counts the active deadline from the return",
+  async (action) => {
+    const s = await setup();
+    await s.begin();
+    const draft = { preview: {}, processes: [], processSummaries: [] };
+    await s.db
+      .update(interviewSessions)
+      .set({
+        content: {
+          ...emptySessionContent(),
+          operations: [
+            {
+              op: "writeDepartmentText" as const,
+              path: "departments/vertrieb/notes.c4v",
+              mode: "create" as const,
+              text: "department vertrieb {}",
+            },
+          ],
+          planHash: "e".repeat(64),
+          draft: draft as unknown as NonNullable<InterviewSessionContent["draft"]>,
+        },
+      })
+      .where(eq(interviewSessions.interviewId, s.id));
+    await s.store.pause(s.id, s.owner, await s.acquire());
+    const returned = new Date(START.getTime() + 10 * DAY);
+    s.time(returned);
+    const login = "c".repeat(64);
+    await s.db
+      .insert(sessions)
+      .values({ tokenHash: login, userId: s.owner, expiresAt: new Date(returned.getTime() + DAY) });
+    const writer = (await s.store.acquire(s.id, s.owner, { takeover: false }, login))
+      .writer as SessionWriter;
+    if (action === "reopen") await s.store.reopen(s.id, s.owner, writer, 0, login);
+    else if (action === "refuse")
+      await s.store.refuseConfirmation(s.id, s.owner, writer, 0, BASE, [], login);
+    else {
+      const review = await s.store.readForReview(s.id, s.owner, writer, login);
+      await s.store.prepareConfirmation(
+        s.id,
+        s.owner,
+        writer,
+        {
+          revision: review.session.revision,
+          originalBaseCommit: review.session.originalBaseCommit,
+          intentHash: draftIntentHash(freezeInterviewIntent(review.session.content)),
+          baseCommit: BASE,
+          content: review.session.content,
+        },
+        login,
+      );
+    }
+    s.time(new Date(returned.getTime() + DAY));
+    const after = await s.store.read(s.id, s.owner);
+    expect(after.interview).toMatchObject({
+      status: "active",
+      expiresAt: new Date(returned.getTime() + 7 * DAY),
+    });
+    expect(after.session).toMatchObject({
+      firstStartedAt: START,
+      lastParticipantActivityAt: returned,
+      deadlineKind: "idle",
+    });
+  },
+);
 
 test("live lowered retention expires before the sweeper; refusal still commits the logical deadline fence", async () => {
   const s = await setup();

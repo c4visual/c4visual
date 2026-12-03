@@ -177,6 +177,40 @@ describe("review page", () => {
     expect(document.body.textContent).not.toContain(PROPOSAL_REDACTED_TEXT);
   });
 
+  test("the focus follows the steps: the question, back to the link, the next text, the note", async () => {
+    const { user } = await open({
+      session: ADMIN,
+      detail: { ...mergedDetail(), redacted: ["description"] },
+    });
+    const note = await closedNote("Übernommen.");
+    const focused = () => document.activeElement;
+    const named = (name: string) => within(note).getByRole("button", { name });
+
+    await user.click(named("Titel schwärzen"));
+    await waitFor(() => expect(focused()).toBe(named("Schwärzen")));
+    await user.click(named("Abbrechen"));
+    await waitFor(() => expect(focused()).toBe(named("Titel schwärzen")));
+
+    // The last text: once it is redacted the line goes and the closing note takes the focus.
+    await user.click(named("Titel schwärzen"));
+    await user.click(named("Schwärzen"));
+    await waitFor(() => expect(line(note)).toBeUndefined());
+    await waitFor(() => expect(focused()).toBe(note));
+  });
+
+  test("a redaction with texts left focuses the first of them", async () => {
+    const { user } = await open({ session: ADMIN, detail: declinedDetail() });
+    const note = await closedNote("Abgelehnt.");
+    await user.click(within(note).getByRole("button", { name: "Beschreibung schwärzen" }));
+    await user.click(within(note).getByRole("button", { name: "Schwärzen" }));
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        within(note).getByRole("button", { name: "Titel schwärzen" }),
+      ),
+    );
+    expect(line(note)).toBe("Personenbezogene Daten schwärzen: Titel · Begründung");
+  });
+
   test("a refused redaction says why and keeps the question", async () => {
     const { user, server } = await open({ session: ADMIN, detail: mergedDetail() });
     const note = await closedNote("Übernommen.");

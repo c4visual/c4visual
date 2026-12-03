@@ -23,7 +23,7 @@ Markdown or JSON), `export dbt --system <id>` (the dbt file of a DWH system), `i
 - **Exit codes** (`EXIT_CODES`): `0` no errors (and at most `--max-warnings` warnings), `1` errors
   or too many warnings, `2` usage or IO failure. `build` writes its file also with errors; `diff`,
   `init`, `mcp` exit 0 or 2; `import` exits 1 when refused (`introducedErrors`,
-  `tooManyOperations`; nothing written, also with `--apply`), else 0 or 2.
+  `tooManyOperations`, `unsafePath`; nothing written, also with `--apply`), else 0 or 2.
 - **Output:** human-readable and localized by default; `--json` prints exactly one JSON document on
   stdout. Logs and errors go to stderr (`c4visual: <message>`, plus a help hint for usage errors),
   never into stdout. `mcp`'s stdout carries only JSON-RPC (`console.log/info/debug` routed to
@@ -32,7 +32,8 @@ Markdown or JSON), `export dbt --system <id>` (the dbt file of a DWH system), `i
   ref's), else the first non-empty of `LC_ALL`, `LC_MESSAGES`, `LANG` (`de*` → German), else the
   system locale (`Intl`), else English. All texts live in `packages/i18n` (`ui:cli.*`,
   `ui:diagnostics.severity.*`, `diagnostics:*`); plurals use `_one`/`_other` with `{{count}}`.
-  Texts the web app has are shared through `Messages.ui` (`import.*`, `edit.errors.invalid.*`).
+  Texts the web app has are shared through `Messages.ui` (`import.*`, `edit.errors.invalid.*`);
+  a numeric `count` picks `<key>_one`/`<key>_other` before `<key>`, as i18next does.
 - **Diagnostics** are rendered for Experts by `@c4visual/diagnostic-text` (ADR-0029):
   `renderMessage` passes `dslPath`. A human line is `path:line:column  Severity  CODE  message`
   (1-based), then a blank line and `0 errors, 15 warnings, 11 infos`.
@@ -50,8 +51,10 @@ Markdown or JSON), `export dbt --system <id>` (the dbt file of a DWH system), `i
   (`cli.error.fileExists`, exit 2). `init` paths stay portable: the company name lives in DSL text,
   never in a path; the first department is the fixed `it`.
 - **`import` is the server's import, not a copy of it** (ADR-0032): same reader, planner and
-  submit checks in the server's order; a folder only (`--ref` refused), writes keep each file's
-  line endings and BOM, nothing committed, no role check. Its refusal keys are chosen by
+  submit checks in the server's order, its path rules included (`checkFileChanges` without the size
+  limits, `caseTwinOf`'s tree twin: `src/import-write.ts`); a folder only (`--ref` refused);
+  `--apply` writes all or nothing, only onto files as planned, never onto an existing file for a new
+  one; writes keep each file's line endings and BOM, nothing committed, no role check. Its refusal keys are chosen by
   `refusalMessage` exactly as the web dialog's `invalidProblem` chooses them: change them together
   (`test/import-refusal.test.ts` pins the keys).
 - **`diff` counts a rename once**, from `C4visual-Renamed-Key` trailers, each pair only when

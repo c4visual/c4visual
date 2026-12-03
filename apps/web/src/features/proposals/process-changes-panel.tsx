@@ -30,6 +30,7 @@ import {
   type ChangedOther,
   type ChangeWord,
   changeCounts,
+  type LaneRef,
   type LinkWord,
   type OtherChange,
   type ProcessChanges,
@@ -289,6 +290,7 @@ export function ProcessChangeLines(props: {
   const { changes, labels } = props;
   const technical = labels.technical;
   const unnamed = t("processEdit.link.unnamed");
+  const lane = (ref: LaneRef) => laneName(ref, plain, technical);
   const task = (item: { readonly id: string; readonly name?: string }) => (
     <>
       {item.name ?? unnamed}
@@ -308,16 +310,16 @@ export function ProcessChangeLines(props: {
           task(item)
         ) : (
           <>
-            {task(item)} ({item.lane})
+            {task(item)} ({lane(item.lane)})
           </>
         )}
         {item.links.length > 0 &&
           ` · ${t("proposals.review.process.removedLink", { links: linkPhrase(item.links, labels, plain) })}`}
       </span>
     )),
-    ...changes.removedLanes.map((lane) => (
-      <span key={`lane:${lane.id}`} data-removed={lane.id}>
-        {t("proposals.review.process.lane", { name: lane.name ?? lane.id })}
+    ...changes.removedLanes.map((removedLane) => (
+      <span key={`lane:${removedLane.id}`} data-removed={removedLane.id}>
+        {laneText(removedLane, plain, technical)}
       </span>
     )),
   ];
@@ -351,8 +353,8 @@ export function ProcessChangeLines(props: {
           <span key={item.id} data-moved={item.id}>
             {t("proposals.review.process.move", {
               name: item.name ?? unnamed,
-              before: item.before ?? noLane,
-              after: item.after ?? noLane,
+              before: item.before === undefined ? noLane : lane(item.before),
+              after: item.after === undefined ? noLane : lane(item.after),
             })}
           </span>
         ))}
@@ -370,15 +372,15 @@ export function ProcessChangeLines(props: {
               {task(item)} {item.words.map((word) => changeText(word, labels, plain)).join(", ")}
             </span>
           )),
-          ...changes.relinkedLanes.map((lane) => (
-            <span key={`lane:${lane.id}`} data-relinked={lane.id}>
+          ...changes.relinkedLanes.map((relinked) => (
+            <span key={`lane:${relinked.id}`} data-relinked={relinked.id}>
               {t("proposals.review.process.laneRole", {
-                name: lane.name ?? lane.id,
+                lane: laneText(relinked, plain, technical),
                 role:
-                  lane.performer === undefined
+                  relinked.performer === undefined
                     ? t("processEdit.saveDialog.laneRoleNone")
                     : t("processEdit.saveDialog.roleNow", {
-                        name: labels.element(lane.performer),
+                        name: labels.element(relinked.performer),
                       }),
               })}
             </span>
@@ -434,7 +436,7 @@ export function ProcessChangeLines(props: {
               count: changes.others.length,
               names: namedList(
                 plain,
-                changes.others.map((item) => otherText(item, plain, otherMarks.write)),
+                changes.others.map((item) => otherText(item, plain, otherMarks.write, technical)),
               ),
             }),
           )}
@@ -446,11 +448,33 @@ export function ProcessChangeLines(props: {
 }
 
 /**
+ * A lane's name; an unnamed one by its BPMN id in Expert mode (`technical`), else "Unbenannte
+ * Lane": technical ids only in Expert mode.
+ */
+function laneName(lane: LaneRef, t: Translate, technical: boolean): string {
+  if (lane.name !== undefined) return lane.name;
+  return technical ? lane.id : t("bpmn.unnamedKind.lane");
+}
+
+/** "Lane Versand", "Lane Lane_1" (Expert mode) or "Unbenannte Lane". */
+function laneText(lane: LaneRef, t: Translate, technical: boolean): string {
+  return lane.name === undefined && !technical
+    ? t("bpmn.unnamedKind.lane")
+    : t("proposals.review.process.lane", { name: laneName(lane, t, technical) });
+}
+
+/**
  * An event, gateway or new lane with its changes: "Ende (Endereignis →
  * Zwischenereignis)", "Lane Versand (neu)", "Prüfung (vorher Gateway prüfen, Vertrieb → Versand)";
- * the name through `write` (in Expert mode with its BPMN id).
+ * the name through `write` (in Expert mode with its BPMN id), an unnamed lane a node moved from or
+ * to by its id only when `technical`.
  */
-export function otherText(item: ChangedOther, t: Translate, write: NameWriter = plainName): string {
+export function otherText(
+  item: ChangedOther,
+  t: Translate,
+  write: NameWriter = plainName,
+  technical = false,
+): string {
   const name = item.lane
     ? item.name === undefined
       ? t("bpmn.unnamedKind.lane")
@@ -459,12 +483,12 @@ export function otherText(item: ChangedOther, t: Translate, write: NameWriter = 
   return itemText(
     t,
     write(item.id, name),
-    item.changes.map((change) => otherWord(change, t)),
+    item.changes.map((change) => otherWord(change, t, technical)),
   );
 }
 
 /** One change of an event, gateway or lane in words: "neu", "vorher …", "Endereignis → …". */
-function otherWord(change: OtherChange, t: Translate): string {
+function otherWord(change: OtherChange, t: Translate, technical: boolean): string {
   const noLane = t("proposals.review.process.noLane");
   switch (change.kind) {
     case "added":
@@ -482,8 +506,8 @@ function otherWord(change: OtherChange, t: Translate): string {
       });
     case "moved":
       return t("processEdit.saveDialog.diagramFromTo", {
-        before: change.before ?? noLane,
-        after: change.after ?? noLane,
+        before: change.before === undefined ? noLane : laneName(change.before, t, technical),
+        after: change.after === undefined ? noLane : laneName(change.after, t, technical),
       });
   }
 }

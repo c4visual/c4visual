@@ -74,6 +74,14 @@ describe("ancestorsOf and pathStartsAt", () => {
     expect(ancestorsOf(DATA, "data:kunde")).toEqual(["data:kunde"]);
   });
 
+  test("a limit ends the chain after that many objects", () => {
+    expect(ancestorsOf(DATA, "data:rechnungsposition", 2)).toEqual([
+      "data:rechnungsposition",
+      "data:rechnung",
+    ]);
+    expect(ancestorsOf(DATA, "data:rechnungsposition", 10)).toHaveLength(3);
+  });
+
   test("a path starts at the object or an ancestor, never at a line of it or elsewhere", () => {
     const lines = "data:rechnungsposition";
     expect(pathStartsAt(DATA, ["field:rechnungsposition.material"], lines)).toBe(true);

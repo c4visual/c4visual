@@ -152,7 +152,8 @@ schema erp_dbo "dbo" {
 - A `kind date` table's **date column** is its `key` column with a date datatype or, with a
   surrogate key, the column that maps nothing and has a date datatype.
 - A fact's date column joins it **by value**; a fact's `DATE_KEY` only through an explicit
-  `references`.
+  `references` (amended 2026-12-02: only a column that holds days joins by value, see
+  [Further decisions](#further-decisions)).
 - **No time-spine output:** the export writes no `models:` (§11); the dbt header comment names
   the candidate model.
 
@@ -162,7 +163,7 @@ schema erp_dbo "dbo" {
   (incremental loads); a cycle of two or more tables is C4V-SRC-006 (error).
 - **Column lineage** is derived: the non-`references` columns that map the same field in the
   tables a table loads from, preferring the system that leads the group, then the origin; still
-  ambiguous is C4V-SRC-016 (refined 2026-11-29, see [Further decisions](#further-decisions)). Column-level `loadsFrom` is a non-goal.
+  ambiguous is C4V-SRC-016 (refined 2026-11-29, amended 2026-12-02: the same mapping first, see [Further decisions](#further-decisions)). Column-level `loadsFrom` is a non-goal.
 - **The load rhythm** comes from the interface that covers the load; tables have no `trigger`.
 - **Storage checks compare at system level:** a schema's container and a group's leading, origin
   or consumer part roll up to their system (`systemOf`, KPI-012's helper). A header carries its
@@ -380,4 +381,6 @@ Following the ADRs above, these points of detail are settled:
 - **`models:` in the export or `mf validate-configs` in CI:** the first clashes with the
   project's own model properties; the second is BSL-licensed (ADR-0014).
 - **Column lineage refined.** It reads the nearest level of load sources that has a column for the field (a chain of loads through a staging table is no ambiguity). After the leading system and the origin, a third tie-break picks a table whose declared `holds` names the field's object or group (the demo's invoice header and line tables both map `rechnung.nummer`). C4V-SRC-016 uses this rule.
+- **Amended 2026-12-02: column lineage per mapping.** Before the leading system, the first tie-break picks a candidate column with the same mapping identity (§2: the role chain without header hops, then the terminal field) as the DWH column, so two roles that end at one field (`rechnung.auftraggeber -> branche`, `rechnung.rechnungsempfaenger -> branche`, which C4V-SRC-013 accepts side by side) each load from their own role's column. Without such a candidate every column storing the field stays a candidate, as before (`kunde.branche` feeding `rechnung.kunde -> branche`).
+- **Amended 2026-12-02: a by-value date join needs days.** §6's by-value join compares the fact's date column with `=` against the date column, so only a column that holds days joins: a datatype whose type name is `date` (on Oracle, whose DATE carries a time of day, only when it maps a `date` field), or no datatype and a `date` field mapped. A `datetime` or `timestamp` column equals a day only at midnight: its join to the date dimension is reported as not derivable (the field without a pair), following §3 "right or not derivable"; no cast is generated. The fact date of a validity condition (§4) still accepts every date type.
 - **What a scenario moved.** A dependent of a system is „im Szenario umgezogen“ when its counterpart in the scenario (the same key) no longer depends on the system. A DWH table or an interface the scenario no longer has counts as moved when the scenario replaces it: a DWH table with the same `dbt` name, or with the same role and what it holds, elsewhere; an interface from the same source system carrying some of the same data; only an element the scenario adds (absent from main) replaces, never a look-alike main already had. So Soll 2027's own DWH in a new schema moves the old tables, and a table still on the old platform is the remainder. The rules are in `packages/model/notes/system-dependents.md`.

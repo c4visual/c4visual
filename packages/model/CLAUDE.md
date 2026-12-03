@@ -66,7 +66,7 @@ src/
   paths.ts              safe and portable workspace paths, case twins
   edit.ts               edit operation types, summaries and failures (ADR-0022)
   dsl-keywords.ts       DSL_RESERVED_WORDS
-  suggest-id.ts         suggestId, transliterate
+  suggest-id.ts         suggestId, suggestionCandidates, transliterate
   portfolio.ts          well-known property keys, portfolio values, date findings
   process-description.ts, validate-process-description.ts   interview process descriptions
   process-draft-summary.ts  process draft open points and summary types
@@ -77,6 +77,7 @@ src/
   schema-mappings.ts    what a table holds, a column mapping's identity, the date dimension
   table-roles.ts        a table's loads (transitive) and its derived role, a table's system
   rules/                rule.ts (Rule, RuleContext, finding), index.ts (RULES, runRules),
+                        cycles.ts (the capped cycle helpers),
                         <area>/ one file per code (cap, if, kpi, loc, md, org, ot, pr, src, sys, val)
   analysis/             system-of, lineage, journey, coverage, ot-boundary,
                         department-findings, process-join-approximations,

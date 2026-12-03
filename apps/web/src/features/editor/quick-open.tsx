@@ -56,7 +56,7 @@ export function QuickOpen(props: {
       }}
       title={t("editor.quickOpen.title")}
       description={t("editor.quickOpen.description")}
-      closeLabel={t("editor.quickOpen.close")}
+      closeLabel={t("editor.quickOpen.close", { key: t("editor.quickOpen.closeHint") })}
       closeHint={t("editor.quickOpen.closeHint")}
     >
       <CommandInput

@@ -7,7 +7,10 @@
 // (`commitChanges`), all with origin `bpmn`; compile_errors, 403, a gone proposal head (the
 // restore note in de and en, no reload), a session that ends under unsaved work (401: the
 // editor stays, "Sitzung beendet" in de and en, the save after a sign-in in another tab, another
-// user's session or changed grants not taken over until the work is saved or discarded)
+// user's session or changed grants not taken over until the work is saved or discarded, also
+// when the session query reads it by another way, and a selection kept out of the URL meanwhile),
+// a sign-out that asks first, Ctrl+S that leaves an open dialog alone, a head that lost the
+// process (the work stays)
 // and ref_changed (the link changes applied again on
 // the new head, a `.bpmn` changed on both sides picked by the user, the save bar counting against
 // the new head after "Meine Fassung", and the orphans, the 'neu' chips and "Verwerfen" using the
@@ -252,6 +255,12 @@ const TAKEN = ORIGINAL.replace(
 /** The drawing with Kommissionieren renamed by someone else meanwhile. */
 const THEIRS_RENAMED = XML.replace('name="Kommissionieren"', 'name="Ware kommissionieren"');
 
+/** main once someone else gave the process another id meanwhile (F2): `o2c` is gone there. */
+const RENAMED_ID_FILES: ReadonlyMap<string, string> = new Map(EXAMPLE_FILES).set(
+  VERTRIEB,
+  ORIGINAL.replace('process o2c "Order-to-Cash"', 'process o2c_neu "Order-to-Cash"'),
+);
+
 // --- the server ---------------------------------------------------------------------------------
 
 interface Server {
@@ -299,6 +308,7 @@ for (const tree of [
   NOTED_FILES,
   new Map(EXAMPLE_FILES).set(VERTRIEB, TAKEN),
   new Map(EXAMPLE_FILES).set(BPMN_FILE, THEIRS_RENAMED),
+  RENAMED_ID_FILES,
 ]) {
   await compiledTree(tree);
 }
@@ -587,6 +597,22 @@ function describedBy(dialog: HTMLElement): string {
   return document.getElementById(dialog.getAttribute("aria-describedby") ?? "")?.textContent ?? "";
 }
 
+/** "Abmelden" in the account menu (which stays open after the user chose to stay). */
+async function signOutFromMenu(app: Awaited<ReturnType<typeof renderApp>>): Promise<void> {
+  const open = () => document.querySelector<HTMLElement>('[role="menu"][data-state="open"]');
+  if (open() === null) {
+    screen.getByRole("button", { name: / – Angemeldet als / }).focus();
+    await app.user.keyboard("{Enter}");
+  }
+  const menu = await shown(open);
+  await clickWhenReady(app.user, within(menu).getByRole("menuitem", { name: "Abmelden" }));
+}
+
+/** The task `?task=` names now. */
+function urlTask(router: Awaited<ReturnType<typeof renderApp>>["router"]): string | undefined {
+  return (router.state.location.search as { readonly task?: string }).task;
+}
+
 /** The page's note that starts with `lead` ("Sitzung beendet."). */
 function sessionNote(lead: string): HTMLElement | undefined {
   return [...document.querySelectorAll<HTMLElement>('[role="status"]')].find((note) =>
@@ -861,6 +887,58 @@ describe("the save's rules", () => {
     });
   });
 
+  test("a renamed pool, a flow's label and an event's attachment are not only the layout", async () => {
+    const parsed = async (xml: string) => {
+      const result = await parseBpmn(xml);
+      if (!result.ok) throw new Error("unparsable fixture");
+      return result.document;
+    };
+    const attached = (task: string) =>
+      XML.replace(
+        "</bpmn:process>",
+        `<bpmn:boundaryEvent id="Event_Frist" attachedToRef="${task}" /></bpmn:process>`,
+      );
+    const before = await parsed(XML);
+
+    const pool = diagramChanges(
+      before,
+      await parsed(XML.replace('name="Order-to-Cash" processRef', "processRef")),
+    );
+    expect(pool.renamed).toEqual([{ id: "Participant_O2C", before: "Order-to-Cash" }]);
+    expect(pool).toMatchObject({ unlisted: false, layoutOnly: false });
+    const label = diagramChanges(
+      before,
+      await parsed(XML.replace('id="Flow_2" sourceRef', 'id="Flow_2" name="ja" sourceRef')),
+    );
+    expect(label).toMatchObject({ renamed: [], flows: [], unlisted: true, layoutOnly: false });
+    const moved = diagramChanges(
+      await parsed(attached("Task_Angebot")),
+      await parsed(attached("Task_Auftrag")),
+    );
+    expect(moved).toMatchObject({ added: [], unlisted: true, layoutOnly: false });
+    expect(diagramChanges(before, before)).toMatchObject({ unlisted: false, layoutOnly: true });
+  });
+
+  test("moving a task to another lane-less pool changes more than layout", async () => {
+    const xml = (
+      sales: boolean,
+    ) => `<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" targetNamespace="urn:save">
+      <bpmn:collaboration id="Collaboration">
+        <bpmn:participant id="SalesPool" processRef="Sales"/>
+        <bpmn:participant id="BillingPool" processRef="Billing"/>
+      </bpmn:collaboration>
+      <bpmn:process id="Sales">${sales ? '<bpmn:task id="Review" name="Review"/>' : ""}</bpmn:process>
+      <bpmn:process id="Billing">${sales ? "" : '<bpmn:task id="Review" name="Review"/>'}</bpmn:process>
+    </bpmn:definitions>`;
+    const before = await parseBpmn(xml(true));
+    const after = await parseBpmn(xml(false));
+    if (!before.ok || !after.ok) throw new Error("unparsable fixture");
+    expect(diagramChanges(before.document, after.document)).toMatchObject({
+      layoutOnly: false,
+      unlisted: true,
+    });
+  });
+
   test("the save bar counts retyped tasks, not other retyped flow nodes", async () => {
     const before = await parseBpmn(XML);
     // Task_Auftrag a plain task, Task_Angebot a gateway: both were tasks.
@@ -940,7 +1018,7 @@ describe("saving", () => {
     const dialog = screen.getByRole("dialog", { name: "Als Vorschlag speichern" });
     within(dialog).getByText("Keine neuen Fehler");
     expect(dialog.textContent).toContain(
-      "Ihre Änderungen an Order-to-Cash gehen als ein Vorschlag an die IT. main bleibt unverändert, bis ein Expert ihn übernimmt.",
+      "Ihre Änderungen an Order-to-Cash gehen als ein Vorschlag an die IT. main bleibt unverändert, bis ein Experte ihn übernimmt.",
     );
     expect(dialog.textContent).toContain("Geprüft gegen den aktuellen Stand von main");
     // No drawing change, no files (Key-User mode), nothing removed.
@@ -1103,8 +1181,10 @@ describe("saving", () => {
     await openEditor({ session: EXPERT, i18n: en });
     draw(messaged);
     const dialog = await openDialog(en.t("editor.save.title"), en.t("editor.save.gate.ok"));
+    // The pool is listed as drawn, then the message flow by its ends.
     expect(sectionText(dialog, en.t("processEdit.saveDialog.diagram"))).toBe(
-      "The message flows between the pools changed (1): " +
+      "Added · 1Kunde" +
+        "The message flows between the pools changed (1): " +
         "Auftragsbestätigung senden Task_Auftragsbestaetigung → Kunde Participant_Kunde (new)",
     );
     expect(dialog.textContent).not.toContain(en.t("processEdit.saveDialog.diagramLayout"));
@@ -1209,6 +1289,35 @@ describe("saving", () => {
         "Die Verbindungen im Ablauf haben sich geändert (1): Rechnung stellen → Endereignis (neu)",
     );
     expect(dialog.textContent).not.toContain("Aufgabe ohne Namen");
+  });
+
+  test("unnamed lanes and events by their kind; a renamed pool and a flow's label are listed", async () => {
+    await openEditor();
+    draw(
+      XML.replace(
+        'id="Participant_O2C" name="Order-to-Cash"',
+        'id="Participant_O2C" name="Aufträge"',
+      )
+        .replace('id="Lane_Versand" name="Versand"', 'id="Lane_Versand"')
+        .replace("    </bpmn:laneSet>", '      <bpmn:lane id="Lane_Neu" />\n    </bpmn:laneSet>')
+        .replace(
+          'id="EndEvent_Abgeschlossen" name="Auftrag abgeschlossen"',
+          'id="EndEvent_Abgeschlossen"',
+        )
+        .replace('id="Flow_2" sourceRef', 'id="Flow_2" name="ja" sourceRef'),
+    );
+    await drawn();
+
+    const dialog = await openDialog("Als Vorschlag speichern");
+    expect(sectionText(dialog, "Änderungen am Diagramm")).toBe(
+      "Neu · 1Unbenannte Lane" +
+        "Umbenannt · 3Auftrag abgeschlossen → Endereignis; Versand → Unbenannte Lane; " +
+        "Order-to-Cash → Aufträge" +
+        "Beschriftungen von Verbindungen, angeheftete Ereignisse oder die Zuordnung zu " +
+        "Teilprozessen haben sich geändert.",
+    );
+    expect(dialog.textContent).not.toContain("Aufgabe ohne Namen");
+    expect(dialog.textContent).not.toContain("Nur die Anordnung");
   });
 
   test("renamed and retyped in English: Renamed, then Type changed", async () => {
@@ -1688,6 +1797,175 @@ describe("errors", () => {
     expect(document.querySelectorAll('[data-testid="bpmn-modeler"]')).toHaveLength(1);
     expect(surfaces.mounts).toBe(mounts);
     expect(saveBar().textContent).toBe(unsaved);
+  });
+
+  test("after 'Weiter bearbeiten' a selection keeps the work: the URL waits for the session, and another session the query reads meanwhile is not taken over", async () => {
+    const app = await openEditor({ session: EXPERT });
+    const { user, router, queryClient, fetchMock } = app;
+    const asksWho = () =>
+      apiCalls(fetchMock).filter((call) => call === "GET /api/v1/identity").length;
+    draw(RENAMED);
+    await unlinkAngebot(user);
+    const unsaved = saveBar().textContent;
+    const mounts = surfaces.mounts;
+    app.endSession();
+    await act(() => queryClient.invalidateQueries({ queryKey: ["refs"] }));
+    const asked = await shown(() => dialogTitled("Sitzung beendet"));
+    await clickWhenReady(user, dialogButton(asked, "Weiter bearbeiten"));
+    await shown(() => (dialogTitled("Sitzung beendet") === null ? true : null));
+
+    // Another task on the canvas: the selection changes, the URL waits. A route change would ask
+    // the `/r/$ref` guard for the session, whose sign-in passes the leave question.
+    const before = asksWho();
+    act(() => modeler().onSelect?.("Task_Versand"));
+    await idle();
+    expect(currentPath(router)).toBe("/r/main/process/o2c/edit");
+    expect(urlTask(router)).toBe("Task_Auftrag");
+    expect(asksWho()).toBe(before);
+    expect(surfaces.mounts).toBe(mounts);
+    expect(saveBar().textContent).toBe(unsaved);
+    expect(sessionNote("Sitzung beendet.")).toBeDefined();
+
+    // A viewer signed in in another tab, and the session query reads that session another way
+    // than the page's check (a refetch once the network is back): the page holds its own.
+    const viewer = session({ user: { id: "u-vera", displayName: "Vera Brandt" }, role: "viewer" });
+    app.startSession(viewer);
+    await act(() => queryClient.refetchQueries({ queryKey: ["session"], exact: true }));
+    await idle();
+    expect(queryClient.getQueryData(["session"])).toEqual(viewer);
+    expect(document.querySelectorAll('[data-testid="bpmn-modeler"]')).toHaveLength(1);
+    expect(surfaces.mounts).toBe(mounts);
+    expect(saveBar().textContent).toBe(unsaved);
+    expect(document.body.textContent).not.toContain("Nur lesen");
+    expect(sessionNote("Sitzung beendet.")).toBeDefined();
+    expect(urlTask(router)).toBe("Task_Auftrag");
+
+    // The page's own user signed in again: the session is back, and the selection goes to the URL.
+    app.startSession(EXPERT);
+    act(() => {
+      globalThis.dispatchEvent(new Event("focus"));
+    });
+    await shown(() => (urlTask(router) === "Task_Versand" ? true : null));
+    await idle();
+    expect(currentPath(router)).toBe("/r/main/process/o2c/edit");
+    expect(sessionNote("Sitzung beendet.")).toBeUndefined();
+    expect(surfaces.mounts).toBe(mounts);
+    expect(saveBar().textContent).toBe(unsaved);
+  });
+
+  test("a session refreshed to fewer grants without a 401 keeps the work until it is discarded, then the page reads", async () => {
+    const app = await openEditor({ session: EXPERT });
+    const { user, queryClient } = app;
+    draw(RENAMED);
+    await unlinkAngebot(user);
+    const unsaved = saveBar().textContent;
+    const mounts = surfaces.mounts;
+
+    // The same user's session, now a viewer, read by a refetch that answers 200: no 401 between.
+    const viewer = session({ user: EXPERT.user, role: "viewer" });
+    app.startSession(viewer);
+    await act(() => queryClient.refetchQueries({ queryKey: ["session"], exact: true }));
+    await idle();
+    expect(queryClient.getQueryData(["session"])).toEqual(viewer);
+    expect(document.querySelectorAll('[data-testid="bpmn-modeler"]')).toHaveLength(1);
+    expect(surfaces.mounts).toBe(mounts);
+    expect(saveBar().textContent).toBe(unsaved);
+    expect(document.body.textContent).not.toContain("Nur lesen");
+    expect(sessionNote("Sitzung beendet.")).toBeUndefined();
+
+    // Discarded on purpose: the current grants take over, and the page reads.
+    discardConfirmed(within(saveBar()).getByRole("button", { name: "Verwerfen" }));
+    await shown(() => (document.body.textContent?.includes("Nur lesen") ? true : null));
+    await idle();
+    expect(document.querySelectorAll('[data-testid="bpmn-modeler"]')).toHaveLength(0);
+  });
+
+  test("a session refreshed to fewer grants under a drawing change: undone, the work is clean and the page takes the current access", async () => {
+    const app = await openEditor({ session: EXPERT });
+    const { queryClient } = app;
+    draw(RENAMED);
+    await drawn();
+    const viewer = session({ user: EXPERT.user, role: "viewer" });
+    app.startSession(viewer);
+    await act(() => queryClient.refetchQueries({ queryKey: ["session"], exact: true }));
+    await idle();
+    expect(document.querySelectorAll('[data-testid="bpmn-modeler"]')).toHaveLength(1);
+    expect(document.body.textContent).not.toContain("Nur lesen");
+
+    // Undo on the canvas: the drawing is as loaded again, nothing is left to hold the session for.
+    surfaces.drawing = undefined;
+    act(() => modeler().onChange?.({ dirty: false, flowNodeIds: [], laneIds: [] }));
+    await shown(() => (document.body.textContent?.includes("Nur lesen") ? true : null));
+    await idle();
+    expect(document.querySelectorAll('[data-testid="bpmn-modeler"]')).toHaveLength(0);
+    expect(document.querySelector('section[aria-label="Ungespeicherte Änderungen"]')).toBeNull();
+  });
+
+  test("signing out under unsaved work asks first: staying keeps the session and the work, 'Verwerfen und abmelden' signs out", async () => {
+    const app = await openEditor({ session: EXPERT });
+    const { user, router, fetchMock } = app;
+    draw(RENAMED);
+    await drawn();
+    const unsaved = saveBar().textContent;
+    const mounts = surfaces.mounts;
+
+    await signOutFromMenu(app);
+    const asked = await shown(() => dialogTitled("Änderungen verwerfen?"));
+    expect(describedBy(asked)).toBe(
+      "Ungespeicherte Änderungen an Order-to-Cash gehen verloren, wenn Sie sich abmelden.",
+    );
+    expect([...asked.querySelectorAll("button")].map((button) => button.textContent)).toEqual([
+      "Verwerfen und abmelden",
+      "Weiter bearbeiten",
+    ]);
+    expect(apiCalls(fetchMock)).not.toContain("POST /api/v1/auth/logout");
+    await clickWhenReady(user, dialogButton(asked, "Weiter bearbeiten"));
+    await dialogsClosed();
+    await idle();
+    expect(currentPath(router)).toBe("/r/main/process/o2c/edit");
+    expect(surfaces.mounts).toBe(mounts);
+    expect(saveBar().textContent).toBe(unsaved);
+    expect(apiCalls(fetchMock)).not.toContain("POST /api/v1/auth/logout");
+
+    await signOutFromMenu(app);
+    const again = await shown(() => dialogTitled("Änderungen verwerfen?"));
+    await clickWhenReady(user, dialogButton(again, "Verwerfen und abmelden"));
+    await atPath(router, /^\/login$/);
+    expect(apiCalls(fetchMock)).toContain("POST /api/v1/auth/logout");
+  });
+
+  test("Ctrl+S while a dialog is open saves nothing more: the typed title stays, nothing is prepared again; a held key opens nothing", async () => {
+    const { user } = await openEditor({ session: KEYUSER });
+    await unlinkAngebot(user);
+    const dialog = await openDialog("Als Vorschlag speichern");
+    const title = within(dialog).getByRole("textbox", {
+      name: "Titel des Vorschlags",
+    }) as HTMLInputElement;
+    await typeInto(user, title, "Angebot entfällt");
+    const prepares = busy.prepares;
+    fireEvent.keyDown(document.body, { key: "s", ctrlKey: true });
+    fireEvent.keyDown(document.body, { key: "s", ctrlKey: true, repeat: true });
+    await idle();
+    expect(busy.prepares).toBe(prepares);
+    expect(openDialogs()).toBe(1);
+    expect(title.isConnected).toBe(true);
+    expect(title.value).toBe("Angebot entfällt");
+
+    await clickInDialog(user, dialog, "Abbrechen");
+    await dialogsClosed();
+    // A held key's repeats are not presses of their own.
+    fireEvent.keyDown(document.body, { key: "s", ctrlKey: true, repeat: true });
+    await idle();
+    expect(busy.prepares).toBe(prepares);
+    expect(openDialogs()).toBe(0);
+    // The save bar's "Verwerfen" asks: Ctrl+S opens no save over the question.
+    fireEvent.click(within(saveBar()).getByRole("button", { name: "Verwerfen" }));
+    discardDialog();
+    fireEvent.keyDown(document.body, { key: "s", ctrlKey: true });
+    await idle();
+    expect(busy.prepares).toBe(prepares);
+    expect(openDialogs()).toBe(1);
+    discardDialog();
   });
 
   test("the session ends while drawing: 'Session ended' in English; 'Discard and sign in' opens the sign-in, which comes back here", async () => {
@@ -2264,6 +2542,70 @@ describe("the ref moves under unsaved work", () => {
     expect(screen.queryByRole("dialog", { name: "Änderungen speichern" })).toBeNull();
     expect(rebase.textContent).toContain("auf beiden Seiten geändert");
     expect(writes(app)).toEqual([]);
+  });
+
+  test("the head lost the process (its id renamed) under unsaved work: the editor and the work stay with a note, no rebase; after Verwerfen the page says so", async () => {
+    const { user, server, queryClient } = await openEditor({ session: EXPERT });
+    draw(RENAMED);
+    await unlinkAngebot(user);
+    const unsaved = saveBar().textContent;
+    const mounts = surfaces.mounts;
+
+    server.trees.set(NEXT, RENAMED_ID_FILES);
+    server.head = NEXT;
+    await act(() => queryClient.invalidateQueries({ queryKey: refQueryKey("main") }));
+    await settled();
+    expect(document.querySelectorAll('[data-testid="bpmn-modeler"]')).toHaveLength(1);
+    expect(surfaces.mounts).toBe(mounts);
+    expect(saveBar().textContent).toBe(unsaved);
+    expect(sessionNote("Prozess nicht mehr vorhanden.")?.textContent).toBe(
+      "Prozess nicht mehr vorhanden. In main hat jemand Order-to-Cash inzwischen umbenannt oder gelöscht. Ihre Änderungen bleiben auf dieser Seite, bis Sie sie verwerfen oder die Seite verlassen. Speichern erstellt einen Vorschlag auf dem Stand, den Sie geladen haben.",
+    );
+    expect(document.body.textContent).not.toContain(
+      "Dieses Element gibt es in diesem Stand nicht.",
+    );
+    expect(openDialogs()).toBe(0);
+
+    // Discarded: nothing is left to keep, and the page shows what the head has.
+    discardConfirmed(within(saveBar()).getByRole("button", { name: "Verwerfen" }));
+    await shown(() =>
+      document.body.textContent?.includes("Dieses Element gibt es in diesem Stand nicht.")
+        ? true
+        : null,
+    );
+    await idle();
+    expect(document.querySelectorAll('[data-testid="bpmn-modeler"]')).toHaveLength(0);
+    expect(sessionNote("Prozess nicht mehr vorhanden.")).toBeUndefined();
+  });
+
+  test("the head lost the process: an Expert's save goes as a proposal on the loaded commit, never as a commit the head refuses", async () => {
+    const { user, server, queryClient, router } = await openEditor({ session: EXPERT });
+    draw(RENAMED);
+    await unlinkAngebot(user);
+    server.trees.set(NEXT, RENAMED_ID_FILES);
+    server.head = NEXT;
+    await act(() => queryClient.invalidateQueries({ queryKey: refQueryKey("main") }));
+    await settled();
+    expect(sessionNote("Prozess nicht mehr vorhanden.")).toBeDefined();
+
+    // "Speichern" opens the proposal's dialog: a commit would go onto the head without the process.
+    const dialog = await openDialog("Als Vorschlag speichern");
+    expect(within(dialog).queryByRole("button", { name: "Speichern" })).toBeNull();
+    await typeInto(
+      user,
+      within(dialog).getByRole("textbox", { name: "Titel des Vorschlags" }),
+      "Angebot entfällt",
+    );
+    await clickInDialog(user, dialog, "Vorschlag senden");
+    await atPath(router, /^\/r\/proposal%2F13\/process\/o2c$/);
+    await idle(false);
+    expect(server.commits).toHaveLength(0);
+    expect(server.proposals).toHaveLength(1);
+    expect(server.proposals[0]?.baseCommit).toBe(EXAMPLE_COMMIT);
+    expect(server.proposals[0]?.changes.upsert.map((file) => file.path)).toEqual([
+      BPMN_FILE,
+      VERTRIEB,
+    ]);
   });
 
   test("without unsaved work the editor follows the new head, no dialog", async () => {

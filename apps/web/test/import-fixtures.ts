@@ -239,8 +239,11 @@ export const SCHEMA_MODEL = (() => {
 })();
 
 export interface ImportApiOptions {
-  /** Answer of `previewImport` (call counts from 1); default: `importPreview()`. */
-  readonly preview?: (body: unknown, call: number) => Response;
+  /**
+   * Answer of `previewImport` (call counts from 1); default: `importPreview()`. A promise holds
+   * the answer, as a busy server does.
+   */
+  readonly preview?: (body: unknown, call: number) => Response | Promise<Response>;
   /** Answer of `commitImport`; default: `IMPORT_COMMITTED`. */
   readonly commit?: (body: unknown) => Response;
   /** Answer of `proposeImport`; default: `importProposal()` (201). */
@@ -267,7 +270,7 @@ export interface ImportCall {
 export function importRoutes(options: ImportApiOptions = {}) {
   const calls: ImportCall[] = [];
   const review = reviewRoutes(options.model === undefined ? {} : { model: options.model });
-  const routes = (request: ApiRequest): Response | undefined => {
+  const routes = (request: ApiRequest): Response | Promise<Response> | undefined => {
     const url = new URL(request.url, "http://localhost");
     const match = /^\/api\/v1\/refs\/([^/]+)\/import(\/local)?(\/preview|\/proposals)?$/.exec(
       url.pathname,

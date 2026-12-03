@@ -435,6 +435,65 @@ describe("archive refs", () => {
   });
 });
 
+describe("beforeRefUpdate", () => {
+  const author = { name: "Vera", email: "vera@example.invalid" };
+
+  test("commit: called with the new commit before the branch moves; a throw leaves the branch", async () => {
+    await branch("proposal/hook-commit", proposal);
+    const seen: Array<[string, string | null]> = [];
+    const committed = await workspace.commit({
+      ref: "proposal/hook-commit",
+      expectedParent: proposal,
+      changes: { upsert: files({ "departments/einkauf/hook.c4v": "// hook\n" }) },
+      author,
+      message: "Hook",
+      beforeRefUpdate: async (commit) => {
+        seen.push([commit, await workspace.resolve("refs/heads/proposal/hook-commit")]);
+      },
+    });
+    if (committed.status !== "committed") throw new Error("not committed");
+    const head = committed.commit;
+    expect(seen).toEqual([[head, proposal]]);
+    expect(await workspace.resolve("refs/heads/proposal/hook-commit")).toBe(head);
+
+    await expect(
+      workspace.commit({
+        ref: "proposal/hook-commit",
+        expectedParent: head,
+        changes: { upsert: files({ "departments/einkauf/hook.c4v": "// again\n" }) },
+        author,
+        message: "Refused",
+        beforeRefUpdate: async () => {
+          throw new Error("intent refused");
+        },
+      }),
+    ).rejects.toThrow("intent refused");
+    expect(await workspace.resolve("refs/heads/proposal/hook-commit")).toBe(head);
+  });
+
+  test("commitMerge: called with the merge commit before the branch moves", async (context) => {
+    if (!supportsMergeTree(await workspace.gitVersion())) context.skip();
+    await branch("proposal/hook-merge", proposal);
+    const merge = await workspace.mergeTree(proposal, advanced);
+    const seen: Array<[string, string | null]> = [];
+    const committed = await workspace.commitMerge({
+      ref: "proposal/hook-merge",
+      expectedParent: proposal,
+      mergeParent: advanced,
+      merge,
+      author,
+      message: "Merge",
+      beforeRefUpdate: async (commit) => {
+        seen.push([commit, await workspace.resolve("refs/heads/proposal/hook-merge")]);
+      },
+    });
+    if (committed.status !== "committed") throw new Error("not committed");
+    const head = committed.commit;
+    expect(seen).toEqual([[head, proposal]]);
+    expect(await workspace.resolve("refs/heads/proposal/hook-merge")).toBe(head);
+  });
+});
+
 describe("git version", () => {
   test("gitVersion reads the installed git, which this package needs at ≥ 2.38", async () => {
     const version = await workspace.gitVersion();

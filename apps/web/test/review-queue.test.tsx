@@ -6,6 +6,7 @@ import type {
   CreateOperationsProposalRequest,
   EditPreview,
   PreviewEditsRequest,
+  ProposalListItem,
 } from "@c4visual/api-contract";
 import type { CompileResult } from "@c4visual/engine";
 import { type LocaleResources, resources } from "@c4visual/i18n";
@@ -43,7 +44,14 @@ import {
 } from "../src/features/proposals/promote-local";
 import { reviewBlockers } from "../src/features/proposals/review-submit";
 import { compiledExample, EXAMPLE_COMMIT, EXAMPLE_FILES, exampleCompiled } from "./example";
-import { type ApiRequest, currentPath, json, renderApp, session } from "./helpers";
+import {
+  type ApiRequest,
+  apiErrorResponse,
+  currentPath,
+  json,
+  renderApp,
+  session,
+} from "./helpers";
 import { page, proposal, proposalRoutes } from "./proposal-fixtures";
 import { NEW_COMMIT } from "./review-fixtures";
 import { previewSettled } from "./settle";
@@ -409,6 +417,14 @@ interface PromoteApi {
   readonly proposals: CreateOperationsProposalRequest[];
 }
 
+/** What a test answers before the routes below: a failed commit, the compile after it. */
+interface ExtraRoutes {
+  /** The answer to the commit with this number (1 for the first); `undefined`: a new commit. */
+  readonly commit?: (attempt: number) => Response | undefined;
+  /** Any other request first. */
+  readonly routes?: (request: ApiRequest, api: PromoteApi) => Response | undefined;
+}
+
 /**
  * The proposal list plus `previewEdits` (planned by `answer`, default `promotePreview`),
  * `commitEdits` (a new commit on the ref) at any ref and `createProposal` (proposal #14).
@@ -416,10 +432,13 @@ interface PromoteApi {
 function promoteRoutes(
   answer: (body: PreviewEditsRequest) => Promise<Response> = async (body) =>
     json(200, await promotePreview(body.operations as PromoteLocal[])),
+  extra: ExtraRoutes = {},
 ) {
   const api: PromoteApi = { previews: [], commits: [], previewRefs: [], proposals: [] };
   const proposals = proposalRoutes(() => page([proposal(13)]));
   const routes = (request: ApiRequest): Response | Promise<Response> | undefined => {
+    const answered = extra.routes?.(request, api);
+    if (answered !== undefined) return answered;
     const preview = PREVIEW_ROUTE.exec(request.url);
     if (request.method === "POST" && preview !== null) {
       const body = request.body as PreviewEditsRequest;
@@ -437,6 +456,8 @@ function promoteRoutes(
       const ref = decodeURIComponent(commit[1] ?? "");
       const body = request.body as CommitEditsRequest;
       api.commits.push({ ref, body });
+      const refused = extra.commit?.(api.commits.length);
+      if (refused !== undefined) return refused;
       return json(200, {
         ref,
         commit: NEW_COMMIT,
@@ -458,8 +479,9 @@ async function openPromote(options: {
   readonly locale?: "de" | "en";
   readonly answer?: (body: PreviewEditsRequest) => Promise<Response>;
   readonly model?: (model: CompanyModel) => CompanyModel;
+  readonly extra?: ExtraRoutes;
 }) {
-  const { api, routes } = promoteRoutes(options.answer);
+  const { api, routes } = promoteRoutes(options.answer, options.extra);
   const base = await workspace();
   const result =
     options.model === undefined
@@ -797,6 +819,142 @@ describe("promote dialog", () => {
     expect(api.previews).toHaveLength(2);
   });
 
+  test("the id hint: the own id free, a reserved word refused before any preview", async () => {
+    const { dialog, api, user } = await openPromote({ name: "Lieferantenbewertung.xlsx" });
+    await previewSettled();
+    expect(api.previews).toHaveLength(1);
+    const id = within(dialog).getByRole("textbox", { name: "ID im Katalog" }) as HTMLInputElement;
+    // Another free id: the local's own id is not taken, so nothing says it is.
+    await user.clear(id);
+    await user.type(id, "bewertung");
+    expect(
+      within(dialog).getByText("Frei. Ist die ID vergeben, schlägt der Dialog eine andere vor."),
+    ).toBeTruthy();
+    expect(within(dialog).queryByText(/ist im Katalog schon vergeben/)).toBeNull();
+    await previewSettled();
+    expect(api.previews).toHaveLength(2);
+    // A reserved word is no id: the field says why, and nothing is sent.
+    await user.clear(id);
+    await user.type(id, "system");
+    expect(
+      within(dialog).getByText(
+        "system ist ein reserviertes Wort der Sprache und keine gültige ID.",
+      ),
+    ).toBeTruthy();
+    expect(id.getAttribute("aria-invalid")).toBe("true");
+    await previewSettled();
+    expect(api.previews).toHaveLength(2);
+    expect(submitButton(dialog)).toHaveProperty("disabled", true);
+  });
+
+  test("a failed commit: 'Erneut versuchen' sends it again", async () => {
+    const { dialog, api, user } = await openPromote({
+      name: "Lieferantenbewertung.xlsx",
+      extra: {
+        commit: (attempt) => (attempt === 1 ? apiErrorResponse(500, "internal_error") : undefined),
+      },
+    });
+    await previewSettled();
+    within(dialog).getByText("Keine neuen Fehler");
+    await user.click(submitButton(dialog));
+    const alert = await within(dialog).findByRole("alert");
+    expect(api.commits).toHaveLength(1);
+    const previews = api.previews.length;
+    await user.click(within(alert).getByRole("button", { name: "Erneut versuchen" }));
+    await within(dialog).findByText("Gespeichert");
+    expect(api.commits).toHaveLength(2);
+    expect(api.commits[1]?.body).toEqual(api.commits[0]?.body);
+    expect(api.previews).toHaveLength(previews);
+  });
+
+  test.each([
+    ["promote, the server stored it", openPromote, "Lieferantenbewertung.xlsx", true],
+    ["promote, the server never stored it", openPromote, "Lieferantenbewertung.xlsx", false],
+    ["map, the server stored it", openMap, "Schichtplan.xlsx", true],
+    ["map, the server never stored it", openMap, "Schichtplan.xlsx", false],
+  ] as const)(
+    "retries the same request after a lost proposal answer (%s)",
+    async (_case, open, name, stored) => {
+      const requests: CreateOperationsProposalRequest[] = [];
+      const made = new Map<string, ProposalListItem>();
+      let lookups = 0;
+      const { dialog, user } = await open({
+        name,
+        extra: {
+          routes: (request) => {
+            const url = new URL(request.url, "http://localhost");
+            if (url.pathname !== "/api/v1/proposals") return undefined;
+            if (request.method === "GET") {
+              if (url.searchParams.get("createdBy") !== "u-dirk") return undefined;
+              lookups++;
+              return json(200, page([proposal(13, { title: requests[0]?.title })]));
+            }
+            const body = request.body as CreateOperationsProposalRequest;
+            requests.push(body);
+            const id = body.requestId;
+            if (id === undefined) return apiErrorResponse(400, "bad_request");
+            const existing = made.get(id);
+            const created =
+              existing ??
+              proposal(14 + made.size, {
+                title: body.title,
+                base: body.base,
+                target: body.target,
+                origin: "review",
+              });
+            if (requests.length > 1 || stored) made.set(id, created);
+            return requests.length === 1
+              ? apiErrorResponse(502, "internal_error")
+              : json(201, created);
+          },
+        },
+      });
+      await previewSettled();
+      const submit = submitButton(dialog, "Als Vorschlag senden");
+      expect(submit).toHaveProperty("disabled", false);
+      await user.click(submit);
+      const alert = await within(dialog).findByRole("alert");
+      await user.click(within(alert).getByRole("button", { name: "Erneut versuchen" }));
+      await within(dialog).findByText("Vorschlag gesendet");
+      expect(requests).toHaveLength(2);
+      expect(requests[0]?.requestId).toEqual(expect.any(String));
+      expect(requests[1]).toEqual(requests[0]);
+      expect(made.size).toBe(1);
+      expect(lookups).toBe(0);
+      expect(within(dialog).getByText(/^#14 „/)).toBeTruthy();
+    },
+  );
+
+  test("closed after the commit took its row away: the focus goes to the heading", async () => {
+    const { diagnostics } = await exampleCompiled();
+    const { dialog, row, user } = await openPromote({
+      name: "Lieferantenbewertung.xlsx",
+      extra: {
+        // After the commit the compile no longer has the local: it left the list.
+        routes: (request, api) => {
+          if (api.commits.length === 0 || request.method !== "GET") return undefined;
+          if (!/^\/api\/v1\/refs\/[^/]+\/diagnostics/.test(request.url)) return undefined;
+          return json(200, {
+            commit: EXAMPLE_COMMIT,
+            diagnostics: diagnostics.filter((diagnostic) => diagnostic.target !== RATING),
+          });
+        },
+      },
+    });
+    await previewSettled();
+    within(dialog).getByText("Keine neuen Fehler");
+    await user.click(submitButton(dialog));
+    await within(dialog).findByText("Gespeichert");
+    await waitFor(() => expect(row.isConnected).toBe(false));
+    await user.click(within(dialog).getByRole("button", { name: "Schließen" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole("heading", { level: 2, name: "Lokale Elemente" }),
+      ),
+    );
+  });
+
   test("on main the Expert sends the promote as a new proposal instead", async () => {
     const { dialog, user, api } = await openPromote({ name: "Lieferantenbewertung.xlsx" });
     await previewSettled();
@@ -829,6 +987,7 @@ describe("promote dialog", () => {
     expect(api.proposals).toEqual([
       {
         source: "operations",
+        requestId: expect.any(String),
         title: "Lieferantenbewertung in den Katalog",
         target: "main",
         base: EXAMPLE_COMMIT,
@@ -998,8 +1157,9 @@ async function openMap(options: {
   readonly locale?: "de" | "en";
   readonly answer?: (body: PreviewEditsRequest) => Promise<Response>;
   readonly i18n?: ReturnType<typeof markedI18n>;
+  readonly extra?: ExtraRoutes;
 }) {
-  const { api, routes } = promoteRoutes(options.answer ?? mapAnswer);
+  const { api, routes } = promoteRoutes(options.answer ?? mapAnswer, options.extra);
   const rendered = await renderApp({
     url: options.url ?? "/r/main/review/local",
     session: EXPERT,
@@ -1233,6 +1393,11 @@ describe("map dialog", () => {
       "Zuordnen nicht möglich: An einem Verweis verdeckt ein anderes gleichnamiges Element mes; der neue Verweis träfe das falsche Element.",
     ],
     [
+      "shadowed_reference",
+      { element: "field:bestellung.datum" },
+      "Zuordnen nicht möglich: Ein Verweis auf das Feld bestellung.datum träfe danach ein anderes gleichnamiges Feld oder keines mehr.",
+    ],
+    [
       "wrong_kind",
       { element: "element:mes" },
       "Zuordnen nicht möglich: mes ist kein Katalog-Element derselben Art. Ein lokales Element lässt sich nur einem Element derselben Art aus dem Katalog zuordnen.",
@@ -1289,6 +1454,7 @@ describe("map dialog", () => {
     expect(api.proposals).toEqual([
       {
         source: "operations",
+        requestId: expect.any(String),
         title: "Schichtplan.xlsx dem vorhandenen Element MES zuordnen",
         target: "scenario/erp-2027",
         base: EXAMPLE_COMMIT,

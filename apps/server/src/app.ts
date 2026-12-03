@@ -42,7 +42,11 @@ import { scheduleTokenPrune, TOKEN_PRUNE_INTERVAL_MS } from "./auth/token-prune.
 import type { Config } from "./config.ts";
 import type { Database } from "./db/client.ts";
 import { isDatabaseUnavailableError } from "./db/errors.ts";
-import { requireNoProposals, requirePublicDemoContent } from "./demo/public-demo-content.ts";
+import {
+  PublicDemoCommits,
+  requireNoProposals,
+  requirePublicDemoContent,
+} from "./demo/public-demo-content.ts";
 import { ApiProblem, apiError, codeForStatus } from "./errors.ts";
 import { defaultGitHooks, type GitHooks } from "./git/receive.ts";
 import type { LoadMonitor } from "./load-monitor.ts";
@@ -50,7 +54,7 @@ import { serializeError } from "./logging.ts";
 import { MailService } from "./mail/mail-service.ts";
 import type { MailTransport } from "./mail/transport.ts";
 import { type MirrorPush, MirrorService, mirroredAudit } from "./mirror/mirror-service.ts";
-import { databaseAppCommits } from "./model/app-commits.ts";
+import { databaseAppCommits, type RecordAppCommit } from "./model/app-commits.ts";
 import { COMPILE_CACHE_PRUNE_INTERVAL_MS, scheduleCachePrune } from "./model/cache-prune.ts";
 import type { CompareDiagramsFunction } from "./model/compare-diagrams.ts";
 import { CompileCache } from "./model/compile-cache.ts";
@@ -135,6 +139,12 @@ export interface AppDependencies {
   readonly interviewReplan?: InterviewReplan;
   /** A migrated database (see db/migrate.ts). */
   readonly db: Database;
+  /**
+   * Runs once the app's own close hooks have finished: main.ts closes the database pool here, so
+   * the hooks that finish database work at shutdown (the failed-login audit flush, a running
+   * mail round, the submission recovery, the prunes) still reach the database.
+   */
+  readonly afterClose?: () => Promise<void>;
   /**
    * Logs every answer slower than 1 s (`SLOW_REQUEST_MS`) with what it waited for; main.ts
    * passes the one that watches the database pool. Default: none.
@@ -231,6 +241,11 @@ export interface AppDependencies {
    */
   readonly recordAudit?: RecordAudit;
   /**
+   * The port that records a commit the app wrote (`app_commits`). Default: the table
+   * (`databaseAppCommits`). Tests pass their own to hold the record back.
+   */
+  readonly recordAppCommit?: RecordAppCommit;
+  /**
    * How often the audit log is pruned after the prune at startup. Default:
    * {@link AUDIT_PRUNE_INTERVAL_MS} (daily).
    */
@@ -240,6 +255,11 @@ export interface AppDependencies {
    * Default: {@link TOKEN_PRUNE_INTERVAL_MS} (daily).
    */
   readonly tokenPruneIntervalMs?: number;
+  /**
+   * How often interrupted interview submissions are recovered after the run when the app is
+   * ready. Default: {@link SUBMISSION_RECOVERY_INTERVAL_MS}.
+   */
+  readonly submissionRecoveryIntervalMs?: number;
   /**
    * Clock of API tokens: creation, expiry, last use and the prune. Default: the system
    * clock. Tests move it to check expiry.
@@ -291,6 +311,9 @@ export interface AppDependencies {
 }
 
 export const DEFAULT_COMPILE_CACHE_SIZE = 16;
+/** How often interrupted interview submissions are recovered once the app is ready. */
+export const SUBMISSION_RECOVERY_INTERVAL_MS = 60_000;
+
 export const DEFAULT_UPLOAD_TTL_MS = 30 * 60_000;
 export const DEFAULT_STAGED_UPLOADS = 16;
 /** Element keys travel in the path, URL-encoded; Fastify's default allows 100 characters. */
@@ -366,6 +389,9 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     // C4V_TRUST_PROXY: the proxies whose X-Forwarded-For names the client (`request.ip`).
     trustProxy: config.trustProxy.length === 0 ? false : [...config.trustProxy],
   });
+  // Close hooks run in reverse order of registration: registered first, this one runs last.
+  const { afterClose } = deps;
+  if (afterClose !== undefined) app.addHook("onClose", () => afterClose());
   const { db } = deps;
   const secure = new URL(config.publicUrl).protocol === "https:";
   const cookie = sessionCookie(secure);
@@ -393,6 +419,9 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
           ...(clock === undefined ? {} : { now: () => clock().getTime() }),
           ...(deps.publicDemoLimits === undefined ? {} : { limits: deps.publicDemoLimits }),
         });
+
+  // The public demo's verified commits: set in `onReady` and after a demo load.
+  const publicDemoCommits = config.publicDemo === null ? null : new PublicDemoCommits();
 
   let repository: Promise<GitWorkspace> | undefined =
     deps.workspace && Promise.resolve(deps.workspace);
@@ -472,8 +501,10 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     applyOperations,
     compareDiagrams: deps.compareDiagrams ?? (compilePool ?? interviewPool).compareDiagrams,
     recordAudit,
-    recordAppCommit: databaseAppCommits(db),
+    recordAppCommit: deps.recordAppCommit ?? databaseAppCommits(db),
     log: app.log,
+    // A public demo serves by id only the commits its content check verified (ADR-0037).
+    ...(publicDemoCommits === null ? {} : { verifiedCommits: publicDemoCommits }),
   });
   app.decorate("models", models);
   const cachePrune = scheduleCachePrune({
@@ -734,10 +765,15 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     principal: liveInterviewPrincipal,
   });
   const submissionRecoveryController = new AbortController();
-  const submissionRecoveryTimer = setInterval(() => {
-    void recoverSubmissions();
-  }, 60_000);
-  submissionRecoveryTimer.unref();
+  // Started on ready, after the first run: before it the database may not be migrated yet.
+  let submissionRecoveryTimer: NodeJS.Timeout | undefined;
+  function startSubmissionRecovery(): void {
+    if (submissionRecoveryController.signal.aborted || submissionRecoveryTimer) return;
+    submissionRecoveryTimer = setInterval(() => {
+      void recoverSubmissions();
+    }, deps.submissionRecoveryIntervalMs ?? SUBMISSION_RECOVERY_INTERVAL_MS);
+    submissionRecoveryTimer.unref();
+  }
   let submissionRecoveryRunning: Promise<void> | undefined;
   function recoverSubmissions(): Promise<void> {
     if (submissionRecoveryController.signal.aborted) return Promise.resolve();
@@ -864,6 +900,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     workspace,
     mirrorConfigured: config.mirror.url !== null,
     demoDir: config.demoDir,
+    publicDemoCommits,
     recordAudit,
     quickStartLogins: config.quickStartLogins,
     credentials,
@@ -935,9 +972,14 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
       );
       // Nor on a database with another install's change proposals, which a visitor would read.
       await requireNoProposals(db);
+      publicDemoCommits?.update(content);
       publicDemo.setVisitor(await upsertPublicDemoVisitor(db));
       app.log.warn(
-        { content, adminLogin: config.publicDemo.adminLogin, noindex: config.publicDemo.noindex },
+        {
+          content: content.kind,
+          adminLogin: config.publicDemo.adminLogin,
+          noindex: config.publicDemo.noindex,
+        },
         "public demo: anonymous visitors read this install",
       );
     } else {
@@ -959,6 +1001,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     budgetExpiry.start();
     // Finish canonical interview content before generic proposal reconciliation/retention.
     await recoverSubmissions();
+    startSubmissionRecovery();
     // Repairs proposals a crash or a partial restore left half written (ADR-0023).
     await proposals.reconcile().catch((error: unknown) => {
       app.log.error({ err: error }, "proposal reconcile failed");

@@ -11,12 +11,14 @@ import {
 } from "@c4visual/views";
 import { beforeAll, describe, expect, test } from "vitest";
 import {
+  assignDetours,
   cardBox,
   childrenBelowText,
   clearHeaders,
   DETOUR_BUDGET,
   type DetourCard,
   type ElkRoute,
+  type Entry,
   type Surroundings,
 } from "../src/layout/header-detours";
 import { compoundHeaderBoxes } from "../src/layout/sizes";
@@ -157,6 +159,61 @@ describe("children that lie below the header text however ELK places them", () =
     expect(childrenBelowText(228, 228, [214, 220], 20)).toBeUndefined();
     expect(childrenBelowText(332, 81, [176, 112], 20)).toBeUndefined();
     expect(childrenBelowText(228, 228, [], 20)).toBeUndefined();
+  });
+});
+
+describe("a card's detours are split between its sides within its levels", () => {
+  // A card drawn from x 0 to 400 (its laid-out box with the detour room around it); a route comes
+  // straight down at `x` onto a child below the header at the same x.
+  const card = (levels: number): DetourCard => {
+    const room = 8 * (levels + 1);
+    const outer = { x: -room, y: 100, width: 400 + 2 * room, height: 200 };
+    return {
+      id: "element:erp",
+      outer,
+      card: cardBox(outer, levels, false),
+      levels,
+      header: COMPOUND_HEADER_HEIGHT,
+      text: [],
+    };
+  };
+  const entry = (route: string, x: number, at: DetourCard): Entry => ({
+    route,
+    card: at,
+    from: 0,
+    to: 1,
+    px: x,
+    py: 80,
+    fx: x,
+  });
+  const sides = (detours: ReturnType<typeof assignDetours>) =>
+    detours
+      .map(({ entry: { route }, left, level }) => `${route} ${left ? "left" : "right"} ${level}`)
+      .sort();
+
+  test("the split with the least added route, also one that puts every detour on the right", () => {
+    // Three routes near the right side, three levels: all three on the right is the cheapest;
+    // the rightmost takes the outermost level.
+    const erp = card(3);
+    const detours = assignDetours([
+      entry("a", 300, erp),
+      entry("b", 340, erp),
+      entry("c", 380, erp),
+    ]);
+    expect(sides(detours)).toEqual(["a right 0", "b right 1", "c right 2"]);
+  });
+
+  test("more routes than the levels hold: only the outermost, at most `levels` on a side", () => {
+    // One level: two routes fit, the two in the middle stay as ELK laid them out.
+    const erp = card(1);
+    const detours = assignDetours([
+      entry("a", 50, erp),
+      entry("b", 150, erp),
+      entry("c", 250, erp),
+      entry("d", 350, erp),
+    ]);
+    expect(sides(detours)).toEqual(["a left 0", "d right 0"]);
+    for (const detour of detours) expect(detour.level).toBeLessThan(erp.levels);
   });
 });
 
@@ -519,6 +576,43 @@ describe("a route that ends on a compound card itself keeps out of its badges", 
     expect(clear(2)).toEqual(short);
     // A budget that covers the work changes nothing.
     expect(clear(all.work)).toEqual(all);
+  });
+
+  test("the ways higher up are built only as they are weighed: a vast choice costs no more than the budget", () => {
+    // A card 80 000 px wide and a route that comes from 80 000 px above it: a drop every lane
+    // across the card on every level above it, about 10^8 ways, far more than memory holds. A
+    // label band right of the badges blocks every drop there, so no way is free at ELK's height.
+    const outer = { x: 0, y: 100, width: 80_000, height: 100 };
+    const drawn = cardBox(outer, 0, true);
+    const erp: DetourCard = {
+      id: "element:erp",
+      outer,
+      card: drawn,
+      levels: 0,
+      header: COMPOUND_HEADER_HEIGHT,
+      text: [
+        { x: drawn.x, y: drawn.y, width: 200, height: COMPOUND_HEADER_HEIGHT },
+        { x: drawn.x + 300, y: drawn.y - 10, width: 100, height: 20 },
+      ],
+    };
+    const far = route("c", [{ x: 380, y: -80_000 }, ...right.points.slice(1)]);
+    const routes = [middle, far];
+    const labels = new Map([["band", { x: 396, y: -100, width: 80_000, height: 199 }]]);
+    const budget = 30_000;
+    const clearance = clearHeaders(
+      routes,
+      new Map([[erp.id, erp]]),
+      around(erp, routes, labels),
+      budget,
+    );
+    expect(clearance.work).toBe(budget);
+    // Of those weighed, a lane higher, left of the badges (as on the small card above).
+    expect(clearance.routes.get("c")).toEqual([
+      { x: 380, y: -80_000 },
+      { x: 380, y: 76 },
+      { x: 292, y: 76 },
+      { x: 292, y: 100 },
+    ]);
   });
 
   test("nothing higher up is free either: of the ways that keep out of the header, the one least in the way", () => {

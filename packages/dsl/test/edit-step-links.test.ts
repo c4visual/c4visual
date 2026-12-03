@@ -780,4 +780,42 @@ describe("statements that share a line", () => {
     const emptied = await roundTrip(files, planned(operation("t")));
     expect(emptied.files[FILE]).toContain("    step t {\n    }\n");
   });
+
+  test("new statements take the place of the removed ones when the step's } shares their line", async () => {
+    const closing = {
+      ...files,
+      [FILE]: [
+        'department d "D" {',
+        '  process p "P" {',
+        "    step s {",
+        "      manual",
+        "      reads a }",
+        "  }",
+        "}",
+        "",
+      ].join("\n"),
+    };
+    const swap = (fields: Partial<Record<string, unknown>>): EditOperation =>
+      ({ op: "linkStep", process: "process:p", step: "s", ...fields }) as EditOperation;
+    const one = await roundTrip(
+      closing,
+      planned(swap({ manual: false, reads: [], system: "element:erp" })),
+    );
+    expect(one.files[FILE]).toContain("    step s {\n      system erp }\n");
+    const two = await roundTrip(
+      closing,
+      planned(swap({ manual: false, reads: [], system: "element:erp", writes: ["data:a"] })),
+    );
+    expect(two.files[FILE]).toContain("    step s {\n      system erp\n      writes a }\n");
+    // Removed statements that share the line go as one with the one replaced.
+    const shared = {
+      ...files,
+      [FILE]: closing[FILE].replace("manual\n      reads", "manual reads"),
+    };
+    const run = await roundTrip(
+      shared,
+      planned(swap({ manual: false, reads: [], system: "element:erp", writes: ["data:a"] })),
+    );
+    expect(run.files[FILE]).toContain("    step s {\n      system erp\n      writes a }\n");
+  });
 });

@@ -88,6 +88,23 @@ describe("ref switcher", () => {
     expect(router.state.location.href).not.toContain("compare");
   });
 
+  test("picking a ref keeps the page's own search params, only the comparison goes", async () => {
+    const { user, router } = await renderApp({
+      url: "/r/main/diagnostics?severity=error&compare=snapshot%2Fist-2026-q4",
+    });
+    expect(router.state.location.search).toEqual({
+      severity: "error",
+      compare: "snapshot/ist-2026-q4",
+    });
+
+    const popover = await openSwitcher(user, /^Stand: main/);
+    await user.click(await within(popover).findByRole("button", { name: /^scenario/ }));
+
+    await waitFor(() => expect(currentPath(router)).toBe("/r/scenario%2Ferp-2027/diagnostics"));
+    expect(router.state.location.search).toEqual({ severity: "error" });
+    expect(router.state.location.href).not.toContain("compare");
+  });
+
   test("says when the refs cannot be loaded", async () => {
     const { user } = await renderApp({ refs: 500, locale: "en" });
 

@@ -92,6 +92,7 @@
     "notifications": {
       "activity": "Activity on my proposals",
       "activityHint": "Requested changes, a comment, the acceptance, the decline or an update of your proposal.",
+      "activityHintInterview": "Requested changes on your proposal from the interview.",
       "address": "Emails go to <b>{{address}}</b>, the address from your sign-in.",
       "group": "What you get emails about",
       "hint": "Events of one proposal arrive bundled: at most one email per proposal in 10 minutes. You get no email about your own actions.",
@@ -132,6 +133,8 @@
       "submitting": "Changing password …",
       "subtitle": "The password of your local account. After the change you are signed out in every other browser.",
       "title": "Change password",
+      "tooManyAttempts_one": "Too many attempts. Try again in {{count}} minute.",
+      "tooManyAttempts_other": "Too many attempts. Try again in {{count}} minutes.",
       "wrongCurrent": "The current password is wrong."
     },
     "revoke": {
@@ -215,6 +218,7 @@
         "notesTitle": "Department notes",
         "participants": "The data notice tells participants that a project briefing guides the questions; they do not see the text itself. It goes to Anthropic with every request of an interview. A running interview keeps the briefing it started with.",
         "placeholder": "# Project\nGoal, company, sites, vocabulary, known systems, focus areas …",
+        "reloadError": "The project briefing could not be reloaded. Your input is kept.",
         "reset": "Reset",
         "resetConfirm": "Reset",
         "resetDescription": "The briefing and every department note are emptied. The earlier versions stay in the list and can be restored.",
@@ -371,6 +375,7 @@
         "used": "Used"
       },
       "provider": "An interview sends the following data to {{provider}}:",
+      "reloadError": "The settings could not be reloaded. Your input is kept.",
       "reserved": "Reserved tokens",
       "retention": "Invitations and retention",
       "retentionHint": "Started and paused interviews use the other configured deadlines below. Those are read-only here.",
@@ -682,7 +687,7 @@
         "enable": "Enable",
         "enableNamed": "Enable the account of {{person}}",
         "reset": "Reset password",
-        "resetNamed": "Reset the password of {{person}}"
+        "resetNamed": "Reset password for {{person}}"
       },
       "add": "Create account",
       "column": {
@@ -1275,7 +1280,12 @@
       "fileExists": "“{{path}}” already exists. init never overwrites files.",
       "fileName": "Unsupported file name: “{{path}}”.",
       "import": "Could not import “{{path}}”: {{reason}}",
+      "importChanged": "“{{path}}” has changed since the import was planned. Nothing was written: run the import again.",
+      "importChangedPartial": "“{{path}}” changed while the import was being written. The import was undone except for these files, left as they are because they were saved meanwhile or could not be restored: {{files}}.",
+      "importExists": "“{{path}}” exists already, but the import planned it as a new file (created in the meantime, or a name that differs from it only in upper and lower case, which Windows and macOS treat as the same file). Nothing was written.",
       "importFile": "import reads a spreadsheet: c4visual import <file> [folder].",
+      "importPartial": "Could not write “{{path}}”: {{reason}}. The import was undone except for these files, left as they are because they were saved meanwhile or could not be restored: {{files}}.",
+      "importWrite": "Could not write “{{path}}”: {{reason}}. Nothing was written: every file is as it was.",
       "lang": "Unknown language “{{value}}”. Use de or en.",
       "lineageFocus": "export lineage needs exactly one of --measure <id> and --report <id>.",
       "lineageNotFound": "--measure and --report name a KPI or a report of the workspace (given: {{focus}}).",
@@ -1315,7 +1325,7 @@
       "diffRepository": "The folder is a git repository (bare, a clone or its .git folder) or a folder inside a clone, by default the current one; <base> and <head> are any git revisions. An element renamed with C4visual between them (a C4visual-Renamed-Key trailer on a commit) is one changed element.",
       "exitCodes": "Exit codes: 0 no errors, 1 errors found (or more warnings than --max-warnings), 2 usage or IO failure.",
       "exportViews": "Views: landscape, processJourney, masterDataMap, capabilityHeatmap, data-model, lineage (where the numbers of a KPI with --measure or of a report with --report come from). context writes the AI context pack instead: the business data model (Stammdaten, facts, KPIs) for an AI assistant, no data records. dbt writes the dbt file models/_c4visual.yml for the DWH system that --system names: its sources with tests, the reports as exposures, semantic models and metrics.",
-      "importExitCodes": "Exit codes: 0 previewed or written (also when nothing changes), 1 refused (new errors or too many operations), 2 usage or IO failure, or a file the import cannot read or refuses (no known columns, more than 1000 rows in a sheet, too large).",
+      "importExitCodes": "Exit codes: 0 previewed or written (also when nothing changes), 1 refused (new errors, too many operations, or a path Windows cannot check out or that differs from another only in upper and lower case), 2 usage or IO failure, or a file the import cannot read or refuses (no known columns, more than 1000 rows in a sheet, too large).",
       "importFolder": "The folder is the workspace, by default the current one. The rows are matched and planned as the server's import does them: additive, at most 500 operations, no new errors.",
       "mcpAccess": "There is no sign-in: every MCP tool may read the folder (with --ref: every ref of the repository). Logs go to stderr.",
       "option": {
@@ -1395,6 +1405,7 @@
       "summary": "Rows: {{new}} new, {{changed}} changed, {{unchanged}} unchanged, {{skipped}} skipped. Operations: {{operations}}.",
       "tab": "tab",
       "tooMany": "{{count}} operations; one import writes at most {{max}}. Split the file. Nothing was written.",
+      "unsafePath": "{{reason}} Nothing was written.",
       "wrote_one": "Wrote {{count}} file in “{{path}}”.",
       "wrote_other": "Wrote {{count}} files in “{{path}}”."
     },
@@ -1596,6 +1607,8 @@
   "diagnostics": {
     "didYouMean": "Did you mean “{{suggestion}}”?",
     "manualHandover": "The handover is documented as the manual interface “{{manualInterfaces}}”.",
+    "manualHandoverMany": "The handover is documented as the manual interfaces {{manualInterfaces}}.",
+    "manualHandoverName": "“{{manualInterface}}”",
     "severity": {
       "error": "Error",
       "info": "Info",
@@ -1612,7 +1625,11 @@
       "scaleRemoved": "Remove the value scale “{{property}}”",
       "stepAdded": "Add the step “{{step}}” to {{name}}",
       "stepRemoved": "Remove the step “{{step}}” from {{name}}",
-      "stepRenamed": "Rename the step “{{from}}” in {{name}} to “{{step}}”"
+      "stepRenamed": "Rename the step “{{from}}” in {{name}} to “{{step}}”",
+      "workspaceSettingChanged": {
+        "currency": "Change workspace currency from {{before}} to {{after}}",
+        "fiscalYearStart": "Move the fiscal-year start from month {{before}} to month {{after}}"
+      }
     },
     "errors": {
       "badRequest": "A value does not fit. Check the marked field.",
@@ -1667,6 +1684,7 @@
       "refChanged": "{{ref}} has changed in the meantime. Check the new preview and confirm again.",
       "refNotFound": "The version {{ref}} does not exist.",
       "tooLarge": "The change is too large.",
+      "tooMany": "At most {{max}} changes at once. Send part of them, then the rest.",
       "unsafePath": "The path {{path}} is not allowed: no leading /, no \\, no :, no empty, . or .. parts and no .git. Windows must also be able to check out every name: no device name (con, prn, aux, nul, com1–9, lpt1–9), none of < > \" | ? *, no dot or space at the end, and no name that differs from another only in upper and lower case."
     },
     "forms": {
@@ -1724,6 +1742,7 @@
         "name": "Name",
         "nameMissing": "Please enter a name.",
         "noFields": "This data has no fields yet.",
+        "notEditable": "This list holds entries the form cannot show unchanged (such as an “=” in a code or an empty label). IT changes it in the editor.",
         "origin": "Created in",
         "perLine": "One entry per line.",
         "references": "References",
@@ -2473,6 +2492,10 @@
         "label": "Draft restored.",
         "text_one": "Unsaved changes to {{count}} file, kept in this browser (saved {{time}}).",
         "text_other": "Unsaved changes to {{count}} files, kept in this browser (saved {{time}})."
+      },
+      "unloadable": {
+        "label": "Draft cannot be opened.",
+        "text": "A draft in this browser is based on version <commit>{{commit}}</commit> of {{ref}}, which cannot be loaded. “Discard” removes the draft; {{ref}} then opens as usual."
       }
     },
     "fileDialog": {
@@ -2624,9 +2647,11 @@
       "open": "Open editor"
     },
     "panel": {
+      "failed": "The editor could not be loaded. “Reload” tries again; your changes are kept.",
       "label": "Editor",
       "loading": "Loading the editor …",
       "readOnlyMessage": "Read-only: this file cannot be edited here.",
+      "reload": "Reload",
       "source": "Source {{path}}"
     },
     "preview": {
@@ -2658,7 +2683,7 @@
       }
     },
     "quickOpen": {
-      "close": "Close the file search",
+      "close": "{{key}} – Close the file search",
       "closeHint": "Esc",
       "description": "Open a file of the working copy by its path",
       "empty": "No file matches.",
@@ -2833,7 +2858,9 @@
       "failed": "The files could not be loaded.",
       "fileMissing": "There is no file <path>{{path}}</path> in {{ref}}.",
       "loading": "Loading files …",
-      "notFound": "Version {{ref}} does not exist."
+      "notFound": "Version {{ref}} does not exist.",
+      "refetchFailed": "The latest version of {{ref}} could not be loaded. The editor stays on the loaded version.",
+      "retry": "Try again"
     },
     "status": {
       "encoding": "UTF-8",
@@ -3514,7 +3541,7 @@
         "technical": "Technical"
       },
       "collapseAll": "Collapse all",
-      "colorBy": "Color by",
+      "colorBy": "Colour by",
       "colourProfile": "Colour profile",
       "colourProfileDefault": "{{name}} (company default)",
       "colourProfileStandard": "Standard",
@@ -4324,6 +4351,9 @@
   "interview": {
     "answer": {
       "another": "Write a different answer",
+      "answerNotTaken": "Your answer was not taken into the conversation and nothing of it was saved. It is still in the field: change it and send it again.",
+      "answerNotTakenChip": "Not taken",
+      "answerNotTakenTitle": "The assistant could not take this answer",
       "budgetLimit": "A token limit was reached. The next AI call did not start. Ask an administrator to check the limits.",
       "check": "Check saved state",
       "checkAgain": "Check again",
@@ -4426,7 +4456,9 @@
       "correctionNote": "The correction is checked before it replaces the accepted draft. It does not call the assistant or publish the model.",
       "correctionSaved": "Correction checked and saved in the draft.",
       "correctionTitle": "Correct draft entry",
+      "correctionUnchanged": "You have not changed anything. Change a field or close the form.",
       "correctionUnknown": "The correction response was interrupted. Retry the same correction to check its result; do not send it as a new change.",
+      "correctionsNeedAssistant": "Corrections to the draft are possible only in a running interview while the AI assistant is available.",
       "count": "Number of people",
       "definition": "Definition",
       "description": "Description",
@@ -4458,6 +4490,7 @@
       "manual": "Without IT",
       "measures": "KPIs",
       "name": "Name",
+      "nameFromDiagram": "The name comes from the process diagram and is not changed here.",
       "noLocal": "No local tools recorded yet.",
       "noProcesses": "No processes recorded yet.",
       "noRoles": "No roles recorded yet.",
@@ -4815,7 +4848,7 @@
       "commentElementNotChanged": "Proposal #{{number}} does not change \"{{element}}\"; nothing was posted. Anchor the comment to an element it changes, or leave out `element`.",
       "commentProposalClosed": "Proposal #{{number}} is closed (merged, declined or withdrawn) and takes no comments; nothing was posted.",
       "commentProposalMoved": "Proposal #{{number}} moved while the comment was checked; nothing was posted. Call get_proposal and comment again.",
-      "compileErrors_one": "The change introduces {{count}} error; nothing was proposed. Fix them (see diagnostics) and check the files with validate_dsl.",
+      "compileErrors_one": "The change introduces {{count}} error; nothing was proposed. Fix it (see diagnostics) and check the files with validate_dsl.",
       "compileErrors_other": "The change introduces {{count}} errors; nothing was proposed. Fix them (see diagnostics) and check the files with validate_dsl.",
       "contextPackNoChunk": "\"{{key}}\" has no chunk in the context pack: there are chunks for the header, master data, facts (transaction data with fields), KPIs and, per fact and system, the physical tables (physical:<fact>@<system>).",
       "editAmbiguous": "Edit {{edit}} of \"{{path}}\": the find text occurs {{occurrences}} times; add surrounding text until it occurs once.",
@@ -4871,6 +4904,7 @@
       "proposalOtherRef": "Proposal #{{number}} is on \"{{ref}}\" and targets \"{{target}}\"; leave out `ref` with `proposal`.",
       "refMissing": "Ref \"{{ref}}\" does not exist; call list_refs.",
       "refMoved": "The ref moved while the change was checked; nothing was proposed. Call propose_change again.",
+      "refMovedWhileValidating": "The ref moved while the files were checked; call validate_dsl again.",
       "unknownBase": "Base {{base}} is not a commit of this workspace; nothing was proposed. Pass the `commit` get_file or list_files answered.",
       "unknownRef": "Unknown ref \"{{ref}}\". Call list_refs for the refs.",
       "unrelatedHistories": "\"{{base}}\" and \"{{head}}\" share no history, so there is no branch point; compare them with mode \"direct\".",
@@ -4919,6 +4953,12 @@
       "occupied": "This process already has a diagram or its destination file is occupied. Please load the current version. The existing file is preserved.",
       "performer": "At least one step lacks a supported performer. Please complete the existing steps’ performers first. Nothing was saved.",
       "unsupported": "The existing steps cannot be drawn unambiguously as a supported process. Please check their steps, names and links. Nothing was saved."
+    },
+    "gone": {
+      "label": "Process no longer there.",
+      "noSave": "They can no longer be saved here.",
+      "propose": "Saving creates a proposal on the version you loaded.",
+      "text": "Someone renamed or deleted {{name}} in {{ref}} meanwhile. Your changes stay on this page until you discard them or leave the page."
     },
     "lane": {
       "appliesTo_one": "Applies to {{count}} task without a role of its own.",
@@ -5095,6 +5135,7 @@
       "diagramRemoved": "Removed",
       "diagramRenamed": "Renamed",
       "diagramRetyped": "Type changed",
+      "diagramUnlisted": "Connection labels, attached events or the assignment to sub-processes changed.",
       "diagramWas": "was {{name}}",
       "failed": "The changes could not be prepared in the browser. Please try again.",
       "fallbackTitle": "Changes to {{name}}",
@@ -5133,6 +5174,10 @@
       "openSignIn": "Sign in in a new tab",
       "signIn": "Discard and sign in",
       "title": "Session ended"
+    },
+    "signOut": {
+      "description": "Unsaved changes to {{name}} are lost if you sign out.",
+      "leave": "Discard and sign out"
     },
     "state": {
       "generator": "{{name}} has no diagram yet. Generate a preview from its existing steps and performers. Saving applies it.",
@@ -5174,6 +5219,7 @@
         "noReview": "Waiting for the check"
       },
       "problem": {
+        "archiveTaken": "<b>The proposal cannot be closed.</b> Its archive ref {{ref}} already points to another commit ({{archived}}) than its current head ({{head}}). Both are kept; an admin must look at them and resolve it.",
         "caseTwin": "Windows and macOS treat {{path}} and {{twin}} as the same file or folder name. Rename one of them before merging or saving.",
         "compileErrors_one": "<b>New errors on {{target}}.</b> The merge would now bring {{count}} new error; the page now shows the current check.",
         "compileErrors_other": "<b>New errors on {{target}}.</b> The merge would now bring {{count}} new errors; the page now shows the current check.",
@@ -5318,7 +5364,7 @@
         "all": "No proposals",
         "closed": "No closed proposals",
         "filtered": "No proposal matches the filters.",
-        "hint": "Proposals come from uploads, from “Save as proposal” in the editor and from “Propose a change” in “My area”.",
+        "hint": "Proposals come from uploads, from “Save as proposal” in the editor and from “Propose change” in “My area”.",
         "open": "No open proposals"
       },
       "error": "Proposals could not be loaded.",
@@ -5402,6 +5448,7 @@
           "not_department_owned": "{{element}} is not a local element of a department and cannot be mapped.",
           "not_found": "{{element}} no longer exists on {{ref}}. Reload the page and choose again.",
           "part_references": "Cannot map: {{part}} is a part of {{element}} and is still used in {{file}}. The local declaration goes with its parts; change these references first.",
+          "shadowed_field": "Cannot map: a reference to the field {{element}} would afterwards reach another field of the same name, or none.",
           "shadowed_reference": "Cannot map: at one reference another element with the same name hides {{element}}; the new reference would hit the wrong element.",
           "wrong_kind": "Cannot map: {{element}} is no catalog element of the same kind. A local element maps only onto a catalog element of its kind."
         },
@@ -5463,12 +5510,17 @@
           "hint": "Available. If the id is taken, the dialog suggests another one.",
           "invalid": "Letters, digits and _ only, not starting with a digit.",
           "label": "Id in the catalog",
+          "reserved": "{{id}} is a reserved word of the language and not a valid id.",
           "suggested": "Available. {{taken}} is already taken in the catalog.",
           "taken": "Taken. {{suggestion}} would be available."
         },
         "keys": {
           "heading": "Key",
           "note": "The commit records the change as C4visual-Renamed-Key; comments and references follow the new key."
+        },
+        "needed": {
+          "heading": "Local elements these need",
+          "hint": "Comes along when an element above that refers to it comes along: nothing in the catalog may refer to local elements."
         },
         "owner": {
           "added": "{{owner}} becomes the owner (it was missing).",
@@ -5576,6 +5628,13 @@
         "checkedAgainst": "Result checked against {{target}}, commit <commit>{{commit}}</commit>",
         "checking": "Checking …",
         "description": "{{target}} is merged into the proposal: one merge commit on <mono>{{ref}}</mono>, no rebase.",
+        "discard": {
+          "description": "The versions you chose and your edits in this dialog will be lost. When it opens again, it starts from the conflicts as git merged them.",
+          "discard": "Discard",
+          "keep": "Keep editing",
+          "reloadDescription": "The versions you chose and your edits will be lost; the dialog loads the conflicts of the new state.",
+          "title": "Discard your choices?"
+        },
         "editLabel": "Merged version of {{path}}",
         "files": "Files",
         "gate": "The update checks the result against {{target}} at <commit>{{commit}}</commit>; new errors prevent it.",
@@ -5601,6 +5660,11 @@
         "markers": "The text still holds conflict markers (lines with <<<<<<<, ||||||| or >>>>>>>). It is not saved like this.",
         "markersLeft_one": "{{count}} file still holds conflict markers: the update waits until they are removed.",
         "markersLeft_other": "{{count}} files still hold conflict markers: the update waits until they are removed.",
+        "moved": {
+          "discard": "Discard and reload",
+          "keep": "Keep my choices",
+          "text": "<b>The state has changed.</b> Since you opened the dialog, {{ref}} or {{target}} has changed. Your choices still refer to the old state; nothing is checked or updated until you keep or discard them."
+        },
         "noConflicts": "No conflicts any more: “Update” merges {{target}} without further questions.",
         "notUnicode": "{{path}} contains characters that are not valid Unicode text, so it cannot be saved as UTF-8.",
         "notUnicodeLeft_one": "{{count}} file holds characters that are not valid Unicode text: the update waits until they are removed.",
@@ -5613,6 +5677,7 @@
           "target": "taken over"
         },
         "reload": "Reload the conflicts",
+        "reloadError": "<b>The conflicts could not be reloaded.</b> Your choices stay in the dialog; try again.",
         "resolution": {
           "edit": "Edit side by side",
           "merged": "Merged result",
@@ -5620,6 +5685,7 @@
           "target": "Version from {{target}}"
         },
         "resolutionGroup": "Version for {{path}}",
+        "retry": "Try again",
         "title": "Update proposal #{{number}}",
         "unresolved": "Choose a version for every file that was changed on both sides."
       },
@@ -5634,6 +5700,9 @@
         "notText": "<b><mono>{{path}}</mono> has no text to merge.</b> One version is a binary file or a symbolic link: choose a version.",
         "notUnicode": "<b><mono>{{path}}</mono> contains characters that are not valid Unicode text.</b> It cannot be saved as UTF-8 like this.",
         "resolutionsStale": "<b>The conflicts have changed.</b> Reload them and decide again.",
+        "tooLarge": "<b>The versions are too large for an update.</b> Trying again changes nothing: edit less in the comparison.",
+        "tooLargeBytes": "<b>The versions are too large for an update (at most {{max}} MB).</b> Trying again changes nothing: edit less in the comparison, or an administrator raises the limit.",
+        "tooManyFiles": "<b>Too many edited files for an update (at most {{max}}).</b> Trying again changes nothing: edit fewer files in the comparison, or an administrator raises the limit.",
         "unrelatedHistories": "<b>No shared history with {{target}}.</b> The proposal cannot be updated.",
         "upToDate": "<b>Already up to date.</b> The proposal already contains the state of {{target}}; the page now shows the current check.",
         "wholeFile": "<b><mono>{{path}}</mono> is a diagram.</b> It is not merged as text: choose a version."
@@ -5672,6 +5741,11 @@
           "no": "no",
           "removed": "removed",
           "yes": "yes"
+        },
+        "workspaceSettings": {
+          "currency": "Currency",
+          "fiscalYearStart": "Fiscal-year start",
+          "title": "Workspace settings"
         }
       },
       "closed": {
@@ -5914,7 +5988,7 @@
         "hint": "Proposed diagram against {{target}}, read-only",
         "inLane": "{{name}} ({{lane}})",
         "lane": "Lane {{name}}",
-        "laneRole": "Lane {{name}}, {{role}}",
+        "laneRole": "{{lane}}, {{role}}",
         "linked": "linked to {{links}}",
         "loading": "Loading the diagram …",
         "move": "{{name}} ({{before}} → {{after}})",
@@ -6380,6 +6454,7 @@
     "account": {
       "administration": "Administration",
       "apiTokens": "API tokens",
+      "avatar": "{{initials}} – Signed in as {{name}}",
       "notifications": "Notifications",
       "password": "Change password",
       "signOut": "Sign out",
@@ -6413,7 +6488,7 @@
         "de": "DE",
         "en": "EN"
       },
-      "switchTo": "Switch language: {{language}}"
+      "switchTo": "{{current}} / {{next}} – Switch language: {{language}}"
     },
     "mode": {
       "label": "View mode"
@@ -6481,7 +6556,7 @@
       "apiTokensHint": "Tokens for MCP clients and git",
       "audit": "Audit log",
       "auditHint": "Who changed what, through which channel",
-      "close": "Close command palette",
+      "close": "{{key}} – Close command palette",
       "closeHint": "Esc",
       "description": "Find elements, open views, switch view mode, theme and language",
       "diagnosticAliases": {
@@ -6884,6 +6959,7 @@
         "maintainedBy": "maintained by",
         "system": "System"
       },
+      "empty": "This version describes no master data yet.",
       "filter": {
         "empty": "No row matches these filters.",
         "leadingOnly": "Only leading systems",

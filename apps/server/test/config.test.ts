@@ -2,8 +2,9 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 import packageJson from "../../../package.json" with { type: "json" };
 import { hashPassword } from "../src/auth/password.ts";
-import { ConfigError, configErrorReport, loadConfig } from "../src/config.ts";
+import { ConfigError, configErrorReport, loadConfig, UPLOAD_MAX_MB_LIMIT } from "../src/config.ts";
 import { defaultCompileWorkers } from "../src/model/compile-pool.ts";
+import { BODY_OVERHEAD } from "../src/routes/descriptors.ts";
 import { FAST_SCRYPT } from "./helpers.ts";
 
 const REQUIRED = {
@@ -323,6 +324,33 @@ describe("loadConfig", () => {
     ]);
   });
 
+  test("C4V_PUBLIC_URL is the origin users open, without a path, query or fragment", () => {
+    expect(issuesOf({ ...REQUIRED, C4V_PUBLIC_URL: "https://example.com/arch/" })).toEqual([
+      "C4V_PUBLIC_URL: must be the address users open, without a path, query or fragment",
+    ]);
+    for (const value of ["https://C4V.example.com/", "https://c4v.example.com:443"]) {
+      expect(loadConfig({ ...REQUIRED, C4V_PUBLIC_URL: value }).publicUrl).toBe(
+        "https://c4v.example.com",
+      );
+    }
+    expect(loadConfig({ ...REQUIRED, C4V_PUBLIC_URL: "http://10.0.0.5:8080" }).publicUrl).toBe(
+      "http://10.0.0.5:8080",
+    );
+  });
+
+  test("C4V_UPLOAD_MAX_MB stays within what one request body can be decoded into", () => {
+    expect(loadConfig({ ...REQUIRED, C4V_UPLOAD_MAX_MB: "200" }).upload.maxBytes).toBe(
+      200 * 1024 * 1024,
+    );
+    expect(issuesOf({ ...REQUIRED, C4V_UPLOAD_MAX_MB: "201" })).toEqual([
+      "C4V_UPLOAD_MAX_MB: must be between 1 and 200",
+    ]);
+    // The write routes' largest body (twice the upload plus the overhead; imports take 4/3) is
+    // read as one UTF-8 string: it stays well below the longest string V8 holds.
+    const largestBody = UPLOAD_MAX_MB_LIMIT * 1024 * 1024 * 2 + BODY_OVERHEAD;
+    expect(largestBody).toBeLessThan(0x1fffffe8 * 0.8);
+  });
+
   test("says which variables are missing", () => {
     expect(issuesOf({})).toEqual(["C4V_SESSION_SECRET: is required", "DATABASE_URL: is required"]);
     expect(issuesOf({ ...REQUIRED, DATABASE_URL: "not a url" })).toEqual([
@@ -334,6 +362,10 @@ describe("loadConfig", () => {
     ["C4V_PORT", { C4V_PORT: "http" }],
     ["C4V_PORT", { C4V_PORT: "70000" }],
     ["C4V_PUBLIC_URL", { C4V_PUBLIC_URL: "ftp://example.com" }],
+    ["C4V_PUBLIC_URL", { C4V_PUBLIC_URL: "https://example.com/c4visual" }],
+    ["C4V_PUBLIC_URL", { C4V_PUBLIC_URL: "https://example.com/?tenant=werk" }],
+    ["C4V_PUBLIC_URL", { C4V_PUBLIC_URL: "https://example.com/#start" }],
+    ["C4V_PUBLIC_URL", { C4V_PUBLIC_URL: "https://user:secret@example.com" }],
     ["C4V_LOG_LEVEL", { C4V_LOG_LEVEL: "verbose" }],
     ["C4V_SESSION_TTL_HOURS", { C4V_SESSION_TTL_HOURS: "0" }],
     ["DATABASE_URL", { DATABASE_URL: "mysql://localhost/c4visual" }],

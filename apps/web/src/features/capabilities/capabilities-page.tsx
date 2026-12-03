@@ -53,6 +53,10 @@ export interface CapabilitiesSearch {
   readonly property?: string;
 }
 
+/**
+ * `validateSearch` of the route. Every key is in the result, `undefined` when invalid: the router
+ * lays the validated search over the raw one, so a missing key would keep the raw value.
+ */
 export function parseCapabilitiesSearch(search: Record<string, unknown>): CapabilitiesSearch {
   const colorBy =
     search.colorBy === "coverage" ||
@@ -68,9 +72,11 @@ export function parseCapabilitiesSearch(search: Record<string, unknown>): Capabi
       ? search.property
       : undefined;
   if (colorBy === "property" || colorBy === "systemProperty") {
-    return property === undefined ? {} : { colorBy, property };
+    return property === undefined
+      ? { colorBy: undefined, property: undefined }
+      : { colorBy, property };
   }
-  return colorBy === undefined ? {} : { colorBy };
+  return { colorBy, property: undefined };
 }
 
 /** The property keys any capability sets, in code-unit order: the property colour-by options. */

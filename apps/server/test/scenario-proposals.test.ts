@@ -14,12 +14,14 @@ import { principalFromAuth, type Transport } from "../src/auth/permissions.ts";
 import type { Role } from "../src/auth/roles.ts";
 import { auditEvents, proposalEvents, proposals } from "../src/db/schema.ts";
 import { ApiProblem } from "../src/errors.ts";
+import { databaseAppCommits, type RecordAppCommit } from "../src/model/app-commits.ts";
 import { archiveRefOf } from "../src/proposals/proposal-service.ts";
 import { openProposalsFromScenario } from "../src/proposals/store.ts";
 import { withTrailers } from "../src/write/trailers.ts";
 import { refsOf, useSeededRepository } from "./git-seed.ts";
 import { eventually, sessionFor, type TestServer, userWith, useTestServer } from "./helpers.ts";
 import { UPLOAD_TIMEOUT, WORKSPACE_CONFIG } from "./model-fixtures.ts";
+import { awaitedLater } from "./waiting.ts";
 
 // "Als Vorschlag für main" (ADR-0023 update 2026-11-12) on real git: an Expert turns a
 // scenario into one proposal for `main`, `proposal/<n>` at the scenario head with the origin
@@ -569,6 +571,123 @@ describe("POST /api/v1/scenarios/:slug/proposals", () => {
         ["element:erp"],
       ]);
       expect(fromPush.diff.changed).toEqual([]);
+    },
+    UPLOAD_TIMEOUT,
+  );
+
+  test(
+    "after 'Vorschlag nachziehen' a commit pushed to the scenario still carries no renamed keys",
+    async () => {
+      const { server, workspace } = await serverOn();
+      const { cookie } = await sessionFor(server, [{ role: "expert" }]);
+      const headers = { cookie };
+      const { main } = commits();
+      await createScenario(server.app, headers, "nachziehen", "main");
+      const added = await post(
+        server.app,
+        `/api/v1/refs/${encodeURIComponent("scenario/nachziehen")}/commits`,
+        headers,
+        {
+          expectedParent: main,
+          changes: { upsert: [{ path: "catalog/mes.c4v", content: system("mes", "MES") }] },
+          origin: "editor",
+        },
+      );
+      expect(added.status, JSON.stringify(added.body)).toBe(201);
+      const first = await headOf(server.app, "nachziehen");
+      const created = await propose(server.app, headers, "nachziehen");
+      expect(created.status, JSON.stringify(created.body)).toBe(201);
+      // A commit the app did not write (no `app_commits` row), its message naming a rename.
+      const pushed = await workspace.commit({
+        ref: "scenario/nachziehen",
+        expectedParent: first,
+        changes: { upsert: new Map([[SYSTEMS, system("sap", "SAP")]]) },
+        author: { name: "Fictional pusher", email: "pusher@example.invalid" },
+        message: RENAMED_BY_PUSH,
+      });
+      expect(pushed.status).toBe("committed");
+      const followed = await post(
+        server.app,
+        "/api/v1/scenarios/nachziehen/proposal/follow",
+        headers,
+        {
+          expectedHead: await headOf(server.app, "nachziehen"),
+          expectedProposalHead: first,
+        },
+      );
+      expect(followed.status, JSON.stringify(followed.body)).toBe(200);
+      const review = await reviewOf(server.app, cookie, created.body.number as number);
+      expect([keys(review.diff.added), keys(review.diff.removed)]).toEqual([
+        ["element:mes", "element:sap"],
+        ["element:erp"],
+      ]);
+      expect(review.diff.changed).toEqual([]);
+    },
+    UPLOAD_TIMEOUT,
+  );
+
+  test(
+    "a review between the scenario's ref update and its app-commit record is not kept: the next one maps the rename",
+    async () => {
+      // The record of the scenario's rename commit waits until the test lets it through.
+      let release: () => void = () => {};
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      let holding = false;
+      let server: TestServer | undefined;
+      const recordAppCommit: RecordAppCommit = async (write) => {
+        if (holding) await held;
+        if (server === undefined) throw new Error("No server yet");
+        await databaseAppCommits(server.db)(write);
+      };
+      const { repoPath, workspace } = await seeded().copy();
+      server = await startServer({ config: { repoPath }, deps: { workspace, recordAppCommit } });
+      const { app } = server;
+      const { cookie } = await sessionFor(server, [{ role: "expert" }]);
+      const headers = { cookie };
+      const { main } = commits();
+      const ref = encodeURIComponent("scenario/fenster");
+      await createScenario(app, headers, "fenster", "main");
+      const added = await post(app, `/api/v1/refs/${ref}/commits`, headers, {
+        expectedParent: main,
+        changes: { upsert: [{ path: "catalog/mes.c4v", content: system("mes", "MES") }] },
+        origin: "editor",
+      });
+      expect(added.status, JSON.stringify(added.body)).toBe(201);
+      const first = await headOf(app, "fenster");
+      const created = await propose(app, headers, "fenster");
+      expect(created.status, JSON.stringify(created.body)).toBe(201);
+      const number = created.body.number as number;
+
+      holding = true;
+      const renaming = awaitedLater(
+        post(app, `/api/v1/refs/${ref}/commits`, headers, {
+          expectedParent: first,
+          changes: { upsert: [{ path: SYSTEMS, content: system("sap", "SAP") }], delete: [] },
+          renamedKeys: { "element:erp": "element:sap" },
+          origin: "editor",
+        }),
+      );
+      // Git holds the rename commit; its app-commit record does not exist yet.
+      await eventually(async () => (await headOf(app, "fenster")) !== first);
+      const followed = await post(app, "/api/v1/scenarios/fenster/proposal/follow", headers, {
+        expectedHead: await headOf(app, "fenster"),
+        expectedProposalHead: first,
+      });
+      expect(followed.status, JSON.stringify(followed.body)).toBe(200);
+      const early = await reviewOf(app, cookie, number);
+      expect([keys(early.diff.added), keys(early.diff.removed)]).toEqual([
+        ["element:mes", "element:sap"],
+        ["element:erp"],
+      ]);
+
+      release();
+      const renamed = await renaming;
+      expect(renamed.status, JSON.stringify(renamed.body)).toBe(201);
+      const later = await reviewOf(app, cookie, number);
+      expect([keys(later.diff.added), keys(later.diff.removed)]).toEqual([["element:mes"], []]);
+      expect(keys(later.diff.changed)).toEqual(["element:sap"]);
     },
     UPLOAD_TIMEOUT,
   );

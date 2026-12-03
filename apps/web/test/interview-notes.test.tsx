@@ -6,6 +6,8 @@ import type {
 } from "@c4visual/api-contract";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { expect, test } from "vitest";
+import { initials } from "../src/components/shell/user-avatar";
+import { unsavedStreamText } from "../src/features/interviews/answer-composer";
 import { participantKey } from "../src/features/interviews/participant-queries";
 import { currentPath, json, renderApp, session } from "./helpers";
 import { INTERVIEW_NOTICE, INTERVIEW_STARTED } from "./interview-fixtures";
@@ -22,6 +24,8 @@ const AT = "2026-11-08T12:00:00.000Z";
 const PREFIX = `/api/v1/interviews/${ID}`;
 const NOTES = "NOTES_ONLY_CANARY: Anna prüft Aufträge.\nUnklare Fälle 🧭";
 const QUESTION = "Welche Fälle muss Anna mit dem Vertrieb klären?";
+const FIRST_CALL = "Danke, ich lege die Bestellfreigabe an.";
+const SECOND_CALL = "Welche Freigaben gibt es?";
 const frame = (event: InterviewStreamEvent) =>
   `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`;
 type Mode =
@@ -36,7 +40,10 @@ type Mode =
   | "queue-lost"
   | "wait"
   | "wait-lost"
-  | "unpublished";
+  | "unpublished"
+  | "declined"
+  | "midturn"
+  | "lagging";
 /** Enters `text` into the composer as one paste once it has focus: one input event. */
 async function answer(
   app: { readonly user: Awaited<ReturnType<typeof renderApp>>["user"] },
@@ -66,6 +73,11 @@ async function setup(
   let saved: InterviewSessionResponse["session"] = null;
   let denied = false;
   let generation = 0;
+  // "lagging": the session read the draft marker starts is held with what it read then.
+  let holdSession = false;
+  let heldSession: { release: () => void } | undefined;
+  let releaseOnMetadata = false;
+  let finishLagging = () => {};
   const requests: InterviewTurnRequest[] = [];
   const results = new Map<string, Extract<InterviewStreamEvent, { type: "complete" }>>();
   const app = await renderApp({
@@ -82,7 +94,22 @@ async function setup(
     routes: (request) => {
       const path = new URL(request.url, "http://local").pathname;
       if (path === "/api/v1/interviews") return json(200, { items: [row], nextCursor: null });
-      if (path === `${PREFIX}/participation`) return json(200, row);
+      if (path === `${PREFIX}/participation`) {
+        if (releaseOnMetadata) heldSession?.release();
+        return json(200, row);
+      }
+      if (path === PREFIX && request.method === "GET" && holdSession) {
+        holdSession = false;
+        const snapshot = json(200, {
+          invitation: row,
+          session: saved,
+          aiAvailable: true,
+          dataNotice: INTERVIEW_NOTICE,
+        });
+        return new Promise<Response>((resolve) => {
+          heldSession = { release: () => resolve(snapshot) };
+        });
+      }
       if (path === PREFIX && request.method === "GET")
         return denied
           ? json(403, { code: "forbidden", message: "PRIVATE_READ_CANARY" })
@@ -143,7 +170,8 @@ async function setup(
           headers: { "content-type": "text/event-stream" },
         });
       if (!saved) throw new Error("Fixture requires explicit Begin before sending");
-      if (options.mode === "unpublished") {
+      // "declined": the provider declined the answer at once, and the server kept nothing of it.
+      if (options.mode === "unpublished" || options.mode === "declined") {
         const identity = {
           interviewId: ID,
           requestId: body.requestId,
@@ -155,7 +183,7 @@ async function setup(
           revision: saved.revision,
           turnRevision: saved.revision,
           outcome: "stopped",
-          reason: "refusal",
+          reason: options.mode === "declined" ? "refusal" : "invalid_response",
           sequence: 1,
         };
         return new Response(
@@ -225,6 +253,121 @@ async function setup(
         });
       }
       generation++;
+      if (options.mode === "lagging") {
+        saved = { ...saved, turnRunning: true };
+        return new Response(
+          new ReadableStream<Uint8Array>({
+            start(controller) {
+              const encode = (value: string) => controller.enqueue(new TextEncoder().encode(value));
+              holdSession = true;
+              encode(
+                frame(started) +
+                  frame({
+                    ...identity,
+                    type: "draft",
+                    stale: false,
+                    previewAvailable: true,
+                    revision,
+                    sequence: 1,
+                  }),
+              );
+              finishLagging = () => {
+                if (!saved) return;
+                saved = {
+                  ...saved,
+                  turnRunning: false,
+                  revision: revision + 2,
+                  transcript: [
+                    ...saved.transcript,
+                    {
+                      id: crypto.randomUUID(),
+                      role: "assistant",
+                      text: QUESTION,
+                      createdAt: AT,
+                      complete: true,
+                    },
+                  ],
+                };
+                // The held read answers once the read-back has asked for the metadata.
+                releaseOnMetadata = true;
+                encode(
+                  frame({
+                    ...identity,
+                    type: "complete",
+                    revision: saved.revision,
+                    turnRevision: saved.revision,
+                    outcome: "complete",
+                    sequence: 2,
+                  }),
+                );
+                controller.close();
+              };
+            },
+          }),
+          { headers: { "content-type": "text/event-stream" } },
+        );
+      }
+      if (options.mode === "midturn") {
+        // Call 0 streams its text and asks for a tool; the server saves that text as its own
+        // assistant entry before the tool runs. Call 1's text then streams and the turn holds.
+        const callId = crypto.randomUUID();
+        saved = { ...saved, turnRunning: true };
+        const signal = app.fetchMock.mock.calls.at(-1)?.[1]?.signal;
+        const event = (value: Record<string, unknown>, sequence: number) =>
+          frame({
+            ...identity,
+            revision: saved?.revision ?? revision,
+            sequence,
+            ...value,
+          } as InterviewStreamEvent);
+        return new Response(
+          new ReadableStream<Uint8Array>({
+            start(controller) {
+              const encode = (value: string) => controller.enqueue(new TextEncoder().encode(value));
+              encode(frame(started) + event({ type: "text", text: FIRST_CALL }, 1));
+              if (saved)
+                saved = {
+                  ...saved,
+                  revision: (saved.revision ?? revision) + 1,
+                  transcript: [
+                    ...saved.transcript,
+                    {
+                      id: callId,
+                      role: "assistant",
+                      text: FIRST_CALL,
+                      createdAt: AT,
+                      complete: true,
+                    },
+                  ],
+                };
+              encode(
+                event({ type: "tool", tool: "draft_operations", phase: "started" }, 2) +
+                  event({ type: "tool", tool: "draft_operations", phase: "completed" }, 3) +
+                  event({ type: "draft", stale: false, previewAvailable: true }, 4) +
+                  event({ type: "text", text: SECOND_CALL }, 5),
+              );
+              signal?.addEventListener(
+                "abort",
+                () => {
+                  if (saved) saved = { ...saved, turnRunning: false };
+                  results.set(body.requestId, {
+                    ...identity,
+                    type: "complete",
+                    revision: saved?.revision ?? revision,
+                    turnRevision: saved?.revision ?? revision,
+                    outcome: "stopped",
+                    reason: "aborted",
+                    sequence: 0,
+                  });
+                  controller.error(new DOMException("Connection closed", "AbortError"));
+                },
+                { once: true },
+              );
+            },
+          }),
+          { headers: { "content-type": "text/event-stream" } },
+        );
+      }
       const text: InterviewStreamEvent = {
         ...identity,
         type: "text",
@@ -325,6 +468,8 @@ async function setup(
     cancel: () => {
       row = { ...row, status: "cancelled" };
     },
+    heldSession: () => heldSession !== undefined,
+    finishLagging: () => finishLagging(),
   };
 }
 
@@ -382,7 +527,9 @@ test.each([
     const you = displayName ?? board.unnamed;
     const app = await setup({ locale, mode: "silent", displayName });
     // The shell avatar names the same person.
-    expect(await screen.findByRole("button", { name: `${board.signedInAs} ${you}` })).toBeTruthy();
+    expect(
+      await screen.findByRole("button", { name: `${initials(you)} – ${board.signedInAs} ${you}` }),
+    ).toBeTruthy();
     const field = await app.begin();
     await answer(app, field, NOTES);
     await app.user.click(screen.getByRole("button", { name: board.send }));
@@ -855,4 +1002,144 @@ test("a definite stale-revision refusal can recover through an explicit differen
   expect(app.requests[1]?.revision).toBe(1);
   expect(app.requests[1]?.requestId).not.toBe(app.requests[0]?.requestId);
   expect(app.requests.filter((request) => request.text === NOTES)).toHaveLength(1);
+});
+
+// The provider declined the answer at once: the text stays in the field to change and send as a
+// new answer, without the discard step.
+test("a declined answer stays in the field and is sent again as a new request", async () => {
+  const app = await setup({ mode: "declined" });
+  const field = await app.begin();
+  await answer(app, field, NOTES);
+  await app.user.click(screen.getByRole("button", { name: "Senden" }));
+  await screen.findByRole("heading", {
+    name: "Der Assistent konnte diese Antwort nicht übernehmen",
+  });
+  expect(screen.getByText("Nicht übernommen")).toBeTruthy();
+  expect(field.value).toBe(NOTES);
+  await waitFor(() => expect(field.readOnly || field.disabled).toBe(false));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(notesRows()).toEqual([]);
+  await answer(app, field, " (anders)");
+  await app.user.click(screen.getByRole("button", { name: "Senden" }));
+  await waitFor(() => expect(app.requests).toHaveLength(2));
+  expect(new Set(app.requests.map((request) => request.requestId)).size).toBe(2);
+});
+
+test("assistant text the running turn has already saved shows once, as its saved entry", async () => {
+  const app = await setup({ mode: "midturn" });
+  const field = await app.begin();
+  await answer(app, field, NOTES);
+  await app.user.click(screen.getByRole("button", { name: "Senden" }));
+  await screen.findByRole("button", { name: "Antwort anhalten" });
+  await screen.findByText(SECOND_CALL);
+  // The draft marker read the session again: the saved entry of call 0 is in the log.
+  await waitFor(() => expect(logRows().map((row) => row.text.join(" "))).toContain(FIRST_CALL));
+  const rows = logRows();
+  expect(rows.filter((row) => row.text.join(" ").includes(FIRST_CALL))).toHaveLength(1);
+  expect(rows.at(-1)).toEqual({
+    name: "Assistent",
+    chip: "Antwort wird erstellt",
+    text: [SECOND_CALL, "Die Antwort ist noch nicht vollständig."],
+  });
+  // Stopped: the provisional row keeps only the text that was never saved.
+  await app.user.click(screen.getByRole("button", { name: "Antwort anhalten" }));
+  await screen.findByText(
+    "Der laufende Text ist vorläufig. Maßgeblich sind das gespeicherte Gespräch und der Entwurf.",
+  );
+  const stopped = logRows();
+  expect(stopped.filter((row) => row.text.join(" ").includes(FIRST_CALL))).toHaveLength(1);
+  expect(stopped.at(-1)?.text[0]).toBe(SECOND_CALL);
+});
+
+test("the live text loses the saved calls of its turn from the front, whitespace aside", () => {
+  expect(unsavedStreamText(`${FIRST_CALL}\n\n${SECOND_CALL}`, [], undefined, false)).toBe(
+    `${FIRST_CALL}\n\n${SECOND_CALL}`,
+  );
+  const transcript = [
+    { id: "turn", role: "user", text: NOTES },
+    // The server joins a call's text blocks with a line break the stream does not carry.
+    { id: "call-0", role: "assistant", text: "Danke.\nIch lege die Bestellfreigabe an." },
+  ];
+  expect(
+    unsavedStreamText(
+      `Danke.Ich lege die Bestellfreigabe an.\n\n${SECOND_CALL}`,
+      transcript,
+      "turn",
+      false,
+    ),
+  ).toBe(SECOND_CALL);
+  // Text that does not continue the stream leaves it whole; the opening has no user entry.
+  expect(unsavedStreamText("Andere Worte", transcript, "turn", false)).toBe("Andere Worte");
+  expect(
+    unsavedStreamText(
+      `${FIRST_CALL}${SECOND_CALL}`,
+      [{ id: "call-0", role: "assistant", text: FIRST_CALL }],
+      undefined,
+      true,
+    ),
+  ).toBe(SECOND_CALL);
+});
+
+test("the read-back after a turn starts after its end, not with a read already in flight", async () => {
+  const app = await setup({ mode: "lagging" });
+  const field = await app.begin();
+  await answer(app, field, NOTES);
+  await app.user.click(screen.getByRole("button", { name: "Senden" }));
+  await screen.findByRole("button", { name: "Antwort anhalten" });
+  // The draft marker's session read is in flight, holding the state from before the reply.
+  await waitFor(() => expect(app.heldSession()).toBe(true));
+  await act(async () => app.finishLagging());
+  await waitFor(() => expect(field.value).toBe(""));
+  expect(logRows().at(-1)).toEqual({ name: "Assistent", chip: null, text: [QUESTION] });
+});
+
+test("live answer, saved entry ahead of the stream: a stream that is only the start of the first saved reply shows nothing again", () => {
+  const transcript = [
+    { id: "turn", role: "user", text: NOTES },
+    { id: "call-0", role: "assistant", text: "Thanks for the details." },
+  ];
+  expect(unsavedStreamText("Thanks", transcript, "turn", false)).toBe("");
+  expect(unsavedStreamText("Thanks for the", transcript, "turn", false)).toBe("");
+  expect(unsavedStreamText("Thanks for the details.", transcript, "turn", false)).toBe("");
+  // A stream that departs from the saved reply is not covered by it.
+  expect(unsavedStreamText("Thank you", transcript, "turn", false)).toBe("Thank you");
+});
+
+test("live answer, saved entry ahead of the stream: a stream that is only the start of the second saved reply shows nothing again", () => {
+  const transcript = [
+    { id: "turn", role: "user", text: NOTES },
+    { id: "call-0", role: "assistant", text: FIRST_CALL },
+    { id: "call-1", role: "assistant", text: "Thanks for the details." },
+  ];
+  expect(
+    unsavedStreamText(
+      `${FIRST_CALL}
+
+Thanks`,
+      transcript,
+      "turn",
+      false,
+    ),
+  ).toBe("");
+  expect(
+    unsavedStreamText(
+      `${FIRST_CALL}
+
+`,
+      transcript,
+      "turn",
+      false,
+    ),
+  ).toBe("");
+  // Only the first call saved: the second call's streamed start stays live.
+  expect(
+    unsavedStreamText(
+      `${FIRST_CALL}
+
+Thanks`,
+      transcript.slice(0, 2),
+      "turn",
+      false,
+    ),
+  ).toBe("Thanks");
 });

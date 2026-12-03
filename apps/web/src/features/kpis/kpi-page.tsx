@@ -279,8 +279,9 @@ function FormulaText(props: {
 }
 
 /**
- * A field path (Zeitbezug, Aufgliederung): its fields' names joined by „→“ („Rechnungsempfänger
- * → Branche“), as the proposal review reads it; Experts read the DSL text in Plex Mono.
+ * A field path (Einheit, Zeitbezug, Aufgliederung): its fields' names joined by „→“
+ * („Rechnungsempfänger → Branche“), as the proposal review reads it; Experts read the DSL text in
+ * Plex Mono.
  */
 function PathText(props: {
   readonly path: DataPath;
@@ -340,8 +341,18 @@ function MeasureFacts(props: {
       >
         <span className="whitespace-pre-line">{measure.description}</span>
       </Fact>
-      <Fact name="unit" label={label("unit")} workspace unset={measure.unit === undefined} t={t}>
-        {measure.unit}
+      <Fact
+        name="unit"
+        label={label("unit")}
+        workspace
+        unset={measure.unit === undefined && measure.unitPath === undefined}
+        t={t}
+      >
+        {measure.unitPath === undefined ? (
+          measure.unit
+        ) : (
+          <PathText path={measure.unitPath} model={model} technical={technical} />
+        )}
       </Fact>
       <Fact
         name="direction"

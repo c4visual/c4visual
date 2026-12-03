@@ -144,12 +144,21 @@ export type ChangeWord =
   /** The task's step is gone: it is no longer linked. */
   | { readonly kind: "unlinked" };
 
+/**
+ * A lane as the lines name it: its BPMN id, and its name when it has one. The id is only for Expert
+ * mode; the other modes call an unnamed lane "Unbenannte Lane" (`bpmn.unnamedKind.lane`).
+ */
+export interface LaneRef {
+  readonly id: string;
+  readonly name?: string;
+}
+
 /** A task of the "from" side that the "to" side no longer has. */
 export interface RemovedTask {
   readonly id: string;
   readonly name?: string;
-  /** Its lane on the "from" side (name, else id). */
-  readonly lane?: string;
+  /** Its lane on the "from" side. */
+  readonly lane?: LaneRef;
   /** What its removed step linked; empty when it had no step or the step stays. */
   readonly links: readonly LinkWord[];
 }
@@ -162,12 +171,12 @@ export interface RenamedItem {
   readonly after?: string;
 }
 
-/** A task in another lane; the lanes by name (else id), absent outside every lane. */
+/** A task in another lane; the lanes absent outside every lane. */
 export interface MovedTask {
   readonly id: string;
   readonly name?: string;
-  readonly before?: string;
-  readonly after?: string;
+  readonly before?: LaneRef;
+  readonly after?: LaneRef;
 }
 
 /** A task of both sides whose step links changed. */
@@ -191,14 +200,14 @@ export interface RelinkedLane {
 
 /**
  * How an element that is no task changed, in the chips' order: drawn or removed, renamed (with
- * the name before, absent when it had none), retyped (BPMN types), moved (lane names, else ids;
- * absent outside every lane).
+ * the name before, absent when it had none), retyped (BPMN types), moved (the lanes, absent outside
+ * every lane).
  */
 export type OtherChange =
   | { readonly kind: "added" | "removed" }
   | { readonly kind: "renamed"; readonly before?: string }
   | { readonly kind: "retyped"; readonly before: string; readonly after: string }
-  | { readonly kind: "moved"; readonly before?: string; readonly after?: string };
+  | { readonly kind: "moved"; readonly before?: LaneRef; readonly after?: LaneRef };
 
 /**
  * A flow node that is no task on either side (an event, a gateway) or a new lane, with its changes:
@@ -220,8 +229,8 @@ export interface ProcessChanges {
   readonly elements: Readonly<Record<string, readonly BpmnChangeKind[]>>;
   readonly added: readonly string[];
   readonly removed: readonly RemovedTask[];
-  /** Lanes the "to" side no longer has (name, else id). */
-  readonly removedLanes: readonly { readonly id: string; readonly name?: string }[];
+  /** Lanes the "to" side no longer has. */
+  readonly removedLanes: readonly LaneRef[];
   /** Tasks first, then lanes. */
   readonly renamed: readonly RenamedItem[];
   /**
@@ -404,8 +413,8 @@ function otherChanges(
   diff: BpmnDiff,
   beforeNodes: ReadonlyMap<string, BpmnFlowNode>,
   afterNodes: ReadonlyMap<string, BpmnFlowNode>,
-  beforeLanes: ReadonlyMap<string, string>,
-  afterLanes: ReadonlyMap<string, string>,
+  beforeLanes: ReadonlyMap<string, LaneRef>,
+  afterLanes: ReadonlyMap<string, LaneRef>,
 ): ChangedOther[] {
   const changes = new Map<string, OtherChange[]>();
   const add = (id: string, change: OtherChange) => {
@@ -468,9 +477,14 @@ function nameOf(node: BpmnFlowNode): { readonly name?: string } {
   return node.name === undefined ? {} : { name: node.name };
 }
 
-/** Lane names by id (the id for an unnamed lane). */
-function laneNames(document: BpmnDocument): Map<string, string> {
-  return new Map(document.lanes.map((lane) => [lane.id, lane.name ?? lane.id]));
+/** The lanes by id, each with its name when it has one. */
+function laneNames(document: BpmnDocument): Map<string, LaneRef> {
+  return new Map(
+    document.lanes.map((lane) => [
+      lane.id,
+      lane.name === undefined ? { id: lane.id } : { id: lane.id, name: lane.name },
+    ]),
+  );
 }
 
 /** The link changes of one step: a whole step added or removed, or its link fields. */

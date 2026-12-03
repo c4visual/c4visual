@@ -27,9 +27,39 @@ export class ApiRequestError extends Error {
     message: string,
     /** Code-specific details of the API error, e.g. the validation issues of `bad_request`. */
     readonly details?: unknown,
+    /**
+     * When the request was sent ({@link requestStamp}), for `callApi`'s errors: a 401 of a request
+     * sent before the session was last confirmed says nothing about that session.
+     */
+    readonly sentAt?: number,
   ) {
     super(message);
   }
+}
+
+let stamps = 0;
+
+/**
+ * A number that grows with every call: the order in which requests were sent and session reads
+ * started, without a clock (a 401 is compared with the session it may have outlived).
+ */
+export function requestStamp(): number {
+  stamps += 1;
+  return stamps;
+}
+
+/** The stamp at which the newest session read started (`sessionQuery`). */
+let sessionReadStarted = 0;
+/**
+ * The stamp from which requests carry the session the cache holds: the start of the read that
+ * confirmed it, or the moment a visitor session was started. A request sent before it may have
+ * carried an older cookie.
+ */
+let sessionConfirmed = 0;
+
+/** The session reads' stamps (`lib/query-client.ts` compares a 401's `sentAt` with them). */
+export function sessionStamps(): { readonly readStarted: number; readonly confirmed: number } {
+  return { readStarted: sessionReadStarted, confirmed: sessionConfirmed };
 }
 
 type CallInput<R extends RouteDescriptor> = RouteInput<R> & { readonly signal?: AbortSignal };
@@ -50,6 +80,7 @@ export async function callApi<R extends RouteDescriptor>(
 ): Promise<RouteResponse<R>> {
   const url = urlOf(route, input);
   const body = input?.body;
+  const sentAt = requestStamp();
   let response: Response;
   try {
     response = await fetch(url, {
@@ -64,7 +95,13 @@ export async function callApi<R extends RouteDescriptor>(
     });
   } catch (error) {
     if (error instanceof DOMException && error.name === "AbortError") throw error;
-    throw new ApiRequestError("network_error", 0, `${route.method} ${url} failed`);
+    throw new ApiRequestError(
+      "network_error",
+      0,
+      `${route.method} ${url} failed`,
+      undefined,
+      sentAt,
+    );
   }
 
   const payload: unknown =
@@ -73,9 +110,15 @@ export async function callApi<R extends RouteDescriptor>(
     const error = ApiError.safeParse(payload);
     if (error.success) {
       const { code, message, details } = error.data;
-      throw new ApiRequestError(code, response.status, message, details);
+      throw new ApiRequestError(code, response.status, message, details, sentAt);
     }
-    throw new ApiRequestError("invalid_response", response.status, `${route.method} ${url}`);
+    throw new ApiRequestError(
+      "invalid_response",
+      response.status,
+      `${route.method} ${url}`,
+      undefined,
+      sentAt,
+    );
   }
   const parsed = route.response.safeParse(payload);
   if (!parsed.success) {
@@ -106,9 +149,15 @@ export const VISITOR_SESSION_WINDOW_MS = 60_000;
 
 let visitorSessions: number[] = [];
 
+type VisitorSession = RouteResponse<typeof ROUTES.publicDemoSession>;
+
+/** The visitor session being asked for now: concurrent callers share it (one request, one slot). */
+let pendingVisitorSession: Promise<VisitorSession | undefined> | undefined;
+
 /** Forgets the visitor sessions counted so far (tests). */
 export function resetVisitorSessions(): void {
   visitorSessions = [];
+  pendingVisitorSession = undefined;
 }
 
 /**
@@ -117,8 +166,17 @@ export function resetVisitorSessions(): void {
  * other install, when the methods cannot be read, and beyond
  * {@link VISITOR_SESSIONS_PER_WINDOW}: the caller then reports the missing session as it is.
  * After a session that ended while the page was open, the queries that failed for it load again.
+ * Callers that ask while a request is under way share it: a burst of 401s (several queries of a
+ * page, session fetches that TanStack cancelled but that still finish) asks once.
  */
-async function visitorSession(client: QueryClient) {
+function visitorSession(client: QueryClient): Promise<VisitorSession | undefined> {
+  pendingVisitorSession ??= askForVisitorSession(client).finally(() => {
+    pendingVisitorSession = undefined;
+  });
+  return pendingVisitorSession;
+}
+
+async function askForVisitorSession(client: QueryClient): Promise<VisitorSession | undefined> {
   const methods = await client.ensureQueryData(authMethodsQuery).catch(() => undefined);
   if (methods?.publicDemo !== true) return undefined;
   const now = Date.now();
@@ -126,6 +184,8 @@ async function visitorSession(client: QueryClient) {
   if (visitorSessions.length >= VISITOR_SESSIONS_PER_WINDOW) return undefined;
   visitorSessions.push(now);
   const session = await callApi(ROUTES.publicDemoSession);
+  // Requests sent from now on carry the new cookie; the ones before it may still answer 401.
+  sessionConfirmed = Math.max(sessionConfirmed, requestStamp());
   void client.invalidateQueries({
     predicate: (query) => query.state.status === "error" && query.queryKey[0] !== "session",
   });
@@ -144,8 +204,12 @@ async function visitorSession(client: QueryClient) {
 export const sessionQuery = queryOptions({
   queryKey: ["session"],
   queryFn: async ({ client }) => {
+    const started = requestStamp();
+    sessionReadStarted = started;
     try {
-      return await callApi(ROUTES.identitySession);
+      const identity = await callApi(ROUTES.identitySession);
+      sessionConfirmed = Math.max(sessionConfirmed, started);
+      return identity;
     } catch (error) {
       if (!(error instanceof ApiRequestError) || error.code !== "unauthenticated") throw error;
       const visitor = await visitorSession(client);
