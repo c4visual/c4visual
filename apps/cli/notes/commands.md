@@ -124,7 +124,10 @@ defaults). Last, file by file, it compares each changed or deleted file with its
 right before `rename` or `rm`, and puts a new file in place only while its name is free (`link`,
 else an exclusive `copyFile`). A file changed or appeared meanwhile, or any failure, undoes what
 was done (old bytes back, new files and temporary files removed): `cli.error.importChanged`,
-`importExists` or `importWrite`. The undo touches a replaced or new file only while it holds
+`importExists` or `importWrite` (naming the workspace file, never the temporary one that `rename`,
+`link` or `copyFile` report as their source). A replaced file is put back the way it was replaced:
+its old bytes staged under the freed temporary name, then renamed over it, because a file without
+write permission cannot be opened in place but its folder lets a rename replace it. The undo touches a replaced or new file only while it holds
 exactly the bytes the import wrote, and restores a deleted one only while its name is free, so a
 save made in between is kept; every file it leaves as it is (saved meanwhile, or not restorable) is
 named (`cli.error.importPartial`, `importChangedPartial`), never dropped; exit code 2. A staged
