@@ -1,8 +1,9 @@
 name: Docs
 
 # The documentation site (apps/docs) on GitHub Pages: built from `main` after a push that changes
-# the docs or the site, or by hand ("Run workflow"). Only the public repository deploys: in any
-# other repository (the private archive, a fork) both jobs are skipped. The site's base is `/`; a
+# the docs (CHANGELOG.md too: the Changelog page shows it) or the site, or by hand ("Run
+# workflow"). Only the public repository deploys: in any other repository (the private archive, a
+# fork) both jobs are skipped. The site's base is `/`; a
 # Pages address below a path (`https://<owner>.github.io/<repository>/`) sets it in the
 # repository variable DOCS_BASE. Every action is pinned by commit SHA with its version beside it
 # (scripts/ci.test.mjs); the deploy job alone may write to Pages.
@@ -11,6 +12,7 @@ on:
     branches: [main]
     paths:
       - "docs/**"
+      - "CHANGELOG.md"
       - "apps/docs/**"
       - "packages/diagram-ui/src/theme/**"
       - "apps/web/public/favicon.svg"
