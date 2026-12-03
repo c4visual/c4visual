@@ -1,5 +1,6 @@
 import { constants } from "node:fs";
 import {
+  access,
   chmod,
   copyFile,
   link,
@@ -103,6 +104,15 @@ function textToWrite(content: string, existing: Uint8Array | undefined): string 
   return `${bom ? "﻿" : ""}${crlf ? content.replaceAll("\n", "\r\n") : content}`;
 }
 
+/**
+ * A file this process may not write in place: no write permission for it (POSIX), the read-only
+ * attribute (Windows), or a read-only file system.
+ */
+function isReadOnly(error: unknown): boolean {
+  const { code } = error as NodeJS.ErrnoException;
+  return code === "EACCES" || code === "EPERM" || code === "EROFS";
+}
+
 /** A path that is not there: missing, or a file on the way where a folder would be. */
 function isMissing(error: unknown): boolean {
   const { code } = error as NodeJS.ErrnoException;
@@ -126,9 +136,13 @@ async function missingFolders(dir: string): Promise<string[]> {
   return missing;
 }
 
-/** Hooks of {@link writePlannedFiles} for tests: a `writeFile` that fails, an edit saved meanwhile. */
+/**
+ * Hooks of {@link writePlannedFiles} for tests: a `writeFile` that fails, an `access` that finds a
+ * file read-only, an edit saved meanwhile.
+ */
 export interface WriteOptions {
   readonly writeFile?: typeof writeFile;
+  readonly access?: typeof access;
   /** Called in step 3 before each file is compared and put in place or deleted. */
   readonly beforeApply?: (file: string) => Promise<void>;
 }
@@ -165,7 +179,10 @@ class Moved extends Error {
  * 1. **Check:** every file the plan changes or deletes still has the text it had when the plan
  *    was made (`snapshot`, the folder's files as read), and no file the plan adds exists (a file
  *    created since, or one whose name differs only in letter case on Windows and macOS). Else
- *    `cli.error.importChanged` or `cli.error.importExists`, and nothing is written.
+ *    `cli.error.importChanged` or `cli.error.importExists`, and nothing is written. A file to
+ *    change or delete that this process may not write in place (`access` with `W_OK`: no write
+ *    permission on POSIX, the read-only attribute on Windows) is refused as well
+ *    (`cli.error.importReadOnly`), as the v0.1.1 writer refused it.
  * 2. **Stage:** every planned file into a temporary file beside it
  *    (`<file>.import-<pid>-<n>.tmp`, no workspace file; recorded before it is written, so a
  *    partial one is removed too), a changed file with the permission bits of the file it
@@ -219,6 +236,12 @@ export async function writePlannedFiles(
         throw new CliError("cli.error.importChanged", { path: show(file) });
       }
       originals.set(path, { bytes, mode: (await stat(file)).mode & 0o7777 });
+      await (options.access ?? access)(file, constants.W_OK).catch((error: unknown) => {
+        if (isReadOnly(error)) {
+          throw new CliError("cli.error.importReadOnly", { path: show(file) }, { cause: error });
+        }
+        throw error;
+      });
     } catch (error) {
       if (error instanceof CliError) throw error;
       throw new CliError("cli.error.write", ioErrorParams(error, file, show), { cause: error });

@@ -1285,6 +1285,7 @@
       "importExists": "“{{path}}” exists already, but the import planned it as a new file (created in the meantime, or a name that differs from it only in upper and lower case, which Windows and macOS treat as the same file). Nothing was written.",
       "importFile": "import reads a spreadsheet: c4visual import <file> [folder].",
       "importPartial": "Could not write “{{path}}”: {{reason}}. The import was undone except for these files, left as they are because they were saved meanwhile or could not be restored: {{files}}.",
+      "importReadOnly": "“{{path}}” is read-only, so the import cannot change or delete it. Nothing was written: make the file writable or leave it out, then run the import again.",
       "importWrite": "Could not write “{{path}}”: {{reason}}. Nothing was written: every file is as it was.",
       "lang": "Unknown language “{{value}}”. Use de or en.",
       "lineageFocus": "export lineage needs exactly one of --measure <id> and --report <id>.",
