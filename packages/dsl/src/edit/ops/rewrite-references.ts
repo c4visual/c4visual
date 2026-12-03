@@ -3,7 +3,7 @@
 // text of the new key there; for a map, a list that would then name the key twice drops the extra
 // items. A reference of another namespace than its position accepts (C4V-REF-002) that names a
 // declaration is rewritten too and stays what it is; a field path's start in the header form
-// (`<line>.<header>`) keeps its line.
+// (`<line>.<header>`) keeps its line, and one whose line is rewritten keeps its header.
 
 import type { EditFailure, ElementKey } from "@c4visual/model";
 import { type AstNode, AstUtils, isReference, type Reference, type ReferenceInfo } from "langium";
@@ -39,6 +39,18 @@ export interface ReferenceRewrite {
    * does not take the key's namespace when the reference is of the wrong kind), or a refusal.
    */
   readonly textAt: (site: Required<ReferenceSite>, key: ElementKey) => string | EditFailure;
+  /**
+   * For a field path's start in the header form whose line is a declaration of `targets`
+   * (`zeile.besuch -> datum`, which resolves to the line's `partOf` statement and names the
+   * header): the header id to write after the line's new text (`textAt` of the new key), or a
+   * refusal (`mapLocal`: the target's `partOf` must name the same header). Without it the
+   * header keeps its id as written (`promoteLocal`: the line's `partOf` moves with it).
+   */
+  readonly lineHeaderAt?: (
+    site: Required<ReferenceSite>,
+    statement: ast.HeaderStatement,
+    key: ElementKey,
+  ) => string | EditFailure;
 }
 
 /**
@@ -100,6 +112,8 @@ function groupEdits(
   to: ElementKey,
   rewrite: ReferenceRewrite,
 ): TextEdit[] | EditFailure {
+  const lines = lineStartEdits(items, from, to, rewrite);
+  if (isEditFailure(lines) || lines.length > 0) return lines;
   const mapped = items.filter(({ named }) => named === from);
   const [first] = mapped;
   if (first === undefined) return [];
@@ -124,6 +138,45 @@ function groupEdits(
   if (removed.length > 0) {
     const indices = removed.map((item) => item.info.index ?? 0);
     edits.push(...removeListItems(container, property, indices));
+  }
+  return edits;
+}
+
+/**
+ * The edits of a field path's start in the header form whose line is `from` (`zeile.besuch`, the
+ * line's `partOf` statement): `<textAt of the new key>.<lineHeaderAt>` (`position.besuch`), by
+ * default the header as written (`vertrieb.zeile.besuch` → `zeile.besuch`). No edits without such
+ * a start among `items`, or where the text reads the same already.
+ */
+function lineStartEdits(
+  items: readonly Item[],
+  from: AstNode,
+  to: ElementKey,
+  rewrite: ReferenceRewrite,
+): TextEdit[] | EditFailure {
+  const edits: TextEdit[] = [];
+  for (const item of items) {
+    const statement = item.reference.ref;
+    if (!ast.isHeaderStatement(statement) || statement.$container !== from) continue;
+    if (!ast.isFieldPath(item.info.container)) continue;
+    const site = {
+      node: item.info.container,
+      type: ast.reflection.getReferenceType(item.info) as ReferenceType,
+    };
+    const line = rewrite.textAt(site, to);
+    if (isEditFailure(line)) return line;
+    const header =
+      rewrite.lineHeaderAt?.(site, statement, to) ?? headerText(item.reference.$refText)?.header;
+    if (header === undefined) continue;
+    if (isEditFailure(header)) return header;
+    edits.push(
+      ...replaceValue(
+        item.info.container,
+        item.info.property,
+        `${line}.${header}`,
+        item.info.index,
+      ),
+    );
   }
   return edits;
 }
