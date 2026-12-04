@@ -17,7 +17,12 @@ afterEach(async () => {
 });
 function fixture(
   size = 1,
-  options: { maxInterviewTasks?: number; queueWaitMs?: number; executionMs?: number } = {},
+  options: {
+    maxInterviewTasks?: number;
+    maxQueuedInteractive?: number;
+    queueWaitMs?: number;
+    executionMs?: number;
+  } = {},
 ) {
   const gate = new CompileGate();
   const workerData: FixtureWorkerData = { gate: gate.buffer };
@@ -44,6 +49,24 @@ interface Echo {
 const echo = async (pool: CompilePool) => (await pool.compile(command("echo"))) as unknown as Echo;
 
 describe("compile pool interview scheduling", () => {
+  test("a queued interactive timeout releases admission while the worker is still occupied", async () => {
+    const { pool, gate } = fixture(1, {
+      maxQueuedInteractive: 1,
+      queueWaitMs: 100,
+      executionMs: 10_000,
+    });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const running = pool.compile(command("hold"));
+    await gate.waitForStarted(1);
+    const queued = outcome(echo(pool));
+    await expect(echo(pool)).rejects.toMatchObject({ reason: "overloaded" });
+    await vi.advanceTimersByTimeAsync(100);
+    expect(await queued).toMatchObject({ reason: "queue_timeout" });
+    const retry = echo(pool);
+    expect(pool.stats.queued.interactive).toBe(1);
+    gate.release();
+    await Promise.all([running, retry]);
+  });
   test("one worker serves interactive work first under three-session saturation, overload and timeout", async () => {
     const { pool, gate } = fixture(1, { maxInterviewTasks: 3, executionMs: 100 });
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });

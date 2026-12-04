@@ -620,6 +620,10 @@
     not preempted for priority. One worker runs at most one interview before a queued user read
     or save; with multiple workers, at most `size - 1` interviews run, reserving one slot for
     interactive work. The existing `C4V_COMPILE_WORKERS` (1–32) and CPU-based default stay.
+    Up to eight interactive requests may wait (`maxQueuedInteractive`). A further request
+    that must wait receives a retryable 503 with reason `overloaded`. A request that can
+    immediately use a reserved worker still runs. This bound counts jobs, independent of the
+    interview cap and the queue deadline.
   - Trusted server-only `applyInterviewOperations(sessionId, files, operations, options?, signal?,
     admission?)` and `compileInterview(sessionId, files, signal?, admission?)` share one session
     lock and a global cap of 8 queued/running interview tasks (`maxInterviewTasks` constructor

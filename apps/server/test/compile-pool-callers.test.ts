@@ -18,7 +18,10 @@ afterEach(async () => {
 });
 
 /** A pool of fixture workers whose caller is whatever `as` set last. */
-function fixture(size: number, options: { maxRunningPerCaller?: number } = {}) {
+function fixture(
+  size: number,
+  options: { maxRunningPerCaller?: number; maxQueuedInteractive?: number } = {},
+) {
   const gate = new CompileGate();
   const workerData: FixtureWorkerData = { gate: gate.buffer };
   let caller: string | undefined;
@@ -36,6 +39,18 @@ function fixture(size: number, options: { maxRunningPerCaller?: number } = {}) {
 }
 
 describe("compile pool: one caller's share of the workers", () => {
+  test("a full interactive queue rejects additional waiting work and preserves the reserved worker", async () => {
+    const { pool, gate, as } = fixture(2, { maxQueuedInteractive: 1 });
+    const held = as("first", "hold");
+    await gate.waitForStarted(1);
+    const waiting = as("first");
+    await expect(as("first")).rejects.toMatchObject({ reason: "overloaded", retryable: true });
+    expect(await as("second")).toBe("ok");
+    expect(pool.stats).toMatchObject({ queued: { interactive: 1 }, overloaded: 1 });
+    gate.release();
+    expect(await Promise.all([held, waiting])).toEqual(["ok", "ok"]);
+    expect(await as("first")).toBe("ok");
+  });
   test("the default leaves one worker to the other callers, when there is more than one", () => {
     expect([1, 2, 3, 4].map(defaultRunningPerCaller)).toEqual([1, 1, 2, 3]);
   });
