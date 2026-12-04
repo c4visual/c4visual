@@ -178,5 +178,9 @@
   "0044_interview_turn_refusal": {
     "when": 1796251969599,
     "sha256": "85355cb4eba4eccb6850be874191078e9571c65b5edb622582e77ab94ad90e54"
+  },
+  "0045_proposal_push_intents": {
+    "when": 1796413265304,
+    "sha256": "870896b4a99e293f9f841e4382958ddba5db43bd921ba2b05ba08d78ec3985b1"
   }
 }

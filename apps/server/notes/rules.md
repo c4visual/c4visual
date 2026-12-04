@@ -1374,7 +1374,10 @@
   - **post-receive**: per ref git moved: `main` and scenarios put the gate's compile into the
     compile cache (`ModelService.remember`); proposal branches are recorded by
     `ProposalService.recordPush` (a failure is logged, `git push: the proposal was not recorded`,
-    and the branch's next push registers or records it), which then stores the change summary:
+    and startup retries it). Before Git may move a proposal ref, pre-receive persists its
+    authorized plan and actor in `proposal_push_intents`. Startup replays that plan only
+    when the ref points to the exact accepted SHA. The row, event and removal of the intent
+    share a transaction. No new commit is required. The service then stores the change summary:
    the pushed head, not gated, is compiled here once, under the push's lock (see "Change
     summary of files"; a failure is logged and the push stands). Then the audit port records a
     `ref-update` (actor: the token's owner, its id, transport `git`; origin `git`; old → new;

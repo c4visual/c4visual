@@ -61,6 +61,7 @@ import {
 } from "../ai/session-types.ts";
 import { TOKEN_SCOPES } from "../auth/permissions.ts";
 import { ROLES } from "../auth/roles.ts";
+import type { ProposalPushPlan } from "../proposals/proposal-service.ts";
 
 const timestamptz = (name: string) => timestamp(name, { withTimezone: true });
 
@@ -531,6 +532,15 @@ export const proposalEvents = pgTable(
 
 /** The proposal writes that move a branch before their records: {@link proposalWriteIntents}. */
 export const PROPOSAL_WRITE_KINDS = ["append", "refresh", "follow"] as const;
+
+/** Authorized pre-receive decisions. The proposal row/event transaction consumes each intent. */
+export const proposalPushIntents = pgTable("proposal_push_intents", {
+  branch: text("branch").primaryKey(),
+  actor: uuid("actor")
+    .notNull()
+    .references(() => users.id),
+  plan: jsonb("plan").$type<ProposalPushPlan>().notNull(),
+});
 
 /**
  * A proposal write's intent (ADR-0023 update 2026-12-02), as a close records its `close_intent`:

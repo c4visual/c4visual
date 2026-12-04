@@ -3854,7 +3854,7 @@
     "notConfirmed": "C4visual: the push landed, but the server did not confirm it.",
     "proposalCommitted": "{{ref}}: proposal #{{number}} updated; changed files: {{files}}",
     "proposalCreated": "{{ref}}: proposal #{{number}} created for {{target}}; changed files: {{files}}",
-    "proposalNotRecorded": "{{ref}}: the push landed, but C4visual could not record the proposal. Push the branch again.",
+    "proposalNotRecorded": "{{ref}}: the push landed, but C4visual could not record the proposal. The server will retry registration at startup.",
     "proposalRestarted": "{{ref}}: proposal #{{number}} replaced by a force push, its review starts again; changed files: {{files}}",
     "refusal": "{{ref}}: {{text}} (rule {{rule}})",
     "refused": "C4visual refused the push. Nothing was written.",

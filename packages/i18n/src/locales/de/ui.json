@@ -3854,7 +3854,7 @@
     "notConfirmed": "C4visual: Der Push ist angekommen, aber der Server hat ihn nicht bestätigt.",
     "proposalCommitted": "{{ref}}: Vorschlag #{{number}} aktualisiert; geänderte Dateien: {{files}}",
     "proposalCreated": "{{ref}}: Vorschlag #{{number}} für {{target}} angelegt; geänderte Dateien: {{files}}",
-    "proposalNotRecorded": "{{ref}}: Der Push ist angekommen, aber C4visual konnte den Vorschlag nicht erfassen. Pushen Sie den Branch erneut.",
+    "proposalNotRecorded": "{{ref}}: Der Push ist angekommen, aber C4visual konnte den Vorschlag nicht erfassen. Der Server versucht die Erfassung beim nächsten Start erneut.",
     "proposalRestarted": "{{ref}}: Vorschlag #{{number}} per Force-Push ersetzt, das Review beginnt neu; geänderte Dateien: {{files}}",
     "refusal": "{{ref}}: {{text}} (Regel {{rule}})",
     "refused": "C4visual hat den Push abgelehnt. Nichts wurde geschrieben.",
