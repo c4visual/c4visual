@@ -36,4 +36,6 @@ jobs:
           curl --fail --location --retry 3 https://update.code.visualstudio.com/1.149.0/linux-x64/stable --output vscode.tar.gz
           echo 'f1ded37104f5e121d475256593bf47de8863ad404237e8c7110d8edf54e19d46  vscode.tar.gz' | sha256sum --check
           tar -xzf vscode.tar.gz
+          sudo chown root:root VSCode-linux-x64/chrome-sandbox
+          sudo chmod 4755 VSCode-linux-x64/chrome-sandbox
           xvfb-run -a node "$GITHUB_WORKSPACE/apps/vscode/smoke/extension-host.mjs" "$RUNNER_TEMP/VSCode-linux-x64/code"

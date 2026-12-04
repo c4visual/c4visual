@@ -82,7 +82,7 @@ try {
   const started = Date.now();
   const portFile = join(profile, "DevToolsActivePort");
   while (!existsSync(portFile)) {
-    if (child.exitCode !== null || Date.now() - started > 45000)
+    if (child.exitCode !== null || child.signalCode !== null || Date.now() - started > 45000)
       throw new Error("VS Code did not start its test window");
     await delay(100);
   }
