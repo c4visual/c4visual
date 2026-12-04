@@ -53,6 +53,7 @@ describe("migrations", () => {
       "proposal_comments",
       "proposal_events",
       "proposal_operations",
+      "proposal_push_intents",
       "proposal_reads",
       "proposal_write_intents",
       "proposals",

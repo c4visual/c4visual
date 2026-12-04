@@ -121,7 +121,7 @@ export interface PushLog {
 /** What a push asks of `ProposalService` (ADR-0023 "One writer"). */
 export type PushProposalService = Pick<
   ProposalService,
-  "pushedProposal" | "lockPush" | "recordPush"
+  "pushedProposal" | "lockPush" | "preparePush" | "discardPush" | "recordPush"
 >;
 
 export interface PushSessionOptions {
@@ -231,6 +231,10 @@ export async function openPushSession(options: PushSessionOptions): Promise<Hook
       );
       return { accept: false, messages: refusalMessages(verdict.refusals, locale) };
     }
+    await proposals.preparePush(
+      principal.userId,
+      verdict.updates.flatMap((judged) => (judged.kind === "proposal" ? [judged.plan] : [])),
+    );
     accepted = verdict.updates;
     return { accept: true, messages: [] };
   };
@@ -305,7 +309,9 @@ export async function openPushSession(options: PushSessionOptions): Promise<Hook
         moved.push(await land(judged, update));
       }
     } finally {
-      release();
+      // Refs omitted from post-receive still have an intent. Keep their lock until close
+      // has compared the ref and completed or discarded that exact decision.
+      if (accepted.every(({ update }) => landed.has(update.ref))) release();
     }
     if (updates.length > 0) {
       log.info(
@@ -352,7 +358,10 @@ export async function openPushSession(options: PushSessionOptions): Promise<Hook
         continue;
       }
       // Still at the old commit, or elsewhere without the pushed commit: not this push's update.
-      if (!moved) continue;
+      if (!moved) {
+        if (judged.kind === "proposal") await proposals.discardPush(judged.plan);
+        continue;
+      }
       log.warn(
         { ref: update.ref, old: update.old, new: update.new },
         "git push: post-receive did not confirm the ref update",

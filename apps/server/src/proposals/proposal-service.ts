@@ -94,6 +94,7 @@ import {
   interviewProposalEvidence,
   interviewSubmissionAttempts,
   interviews,
+  proposalPushIntents,
 } from "../db/schema.ts";
 import { ApiProblem } from "../errors.ts";
 import { type AppCommit, databaseAppCommits } from "../model/app-commits.ts";
@@ -3525,6 +3526,9 @@ export class ProposalService {
    */
   async reconcile(): Promise<ReconcileReport> {
     const report: ReconcileReport = { deleted: [], closed: [] };
+    for (const intent of await this.db.select().from(proposalPushIntents)) {
+      await this.recoverPush(intent);
+    }
     const [open, closed, restoreFacts] = await Promise.all([
       listProposalRecords(this.db, { status: ["open"], limit: Number.MAX_SAFE_INTEGER }),
       closedProposalNumbers(this.db),
@@ -3766,10 +3770,20 @@ export class ProposalService {
       let creates = false;
       for (const branch of [...new Set(branches)].sort()) {
         releases.push(await this.lock.acquire(`push:${branch}`));
-        const row = await loadProposalByRef(this.db, branch);
+        let row = await loadProposalByRef(this.db, branch);
         if (row !== null) await this.requireNotPendingInterview(row.number);
         if (row !== null) releases.push(await this.lock.acquire(String(row.number)));
-        else creates = true;
+        const [intent] = await this.db
+          .select()
+          .from(proposalPushIntents)
+          .where(eq(proposalPushIntents.branch, branch));
+        if (intent) {
+          if ((await this.recoverPush(intent, true)) && row === null) {
+            row = await loadProposalByRef(this.db, branch);
+            if (row !== null) releases.push(await this.lock.acquire(String(row.number)));
+          }
+        }
+        if (row === null) creates = true;
       }
       if (creates && newTarget !== undefined && refKind(newTarget) === "scenario") {
         releases.push(await this.lock.acquire(targetKey(newTarget)));
@@ -3779,6 +3793,43 @@ export class ProposalService {
       throw error;
     }
     return release;
+  }
+
+  /** Called with all branch locks held and every update authorized, before Git moves any ref. */
+  async preparePush(actor: string, plans: readonly ProposalPushPlan[]): Promise<void> {
+    if (plans.length > 0)
+      await this.db
+        .insert(proposalPushIntents)
+        .values(plans.map((plan) => ({ branch: plan.branch, actor, plan })));
+  }
+
+  async discardPush(plan: ProposalPushPlan, db: Database = this.db): Promise<boolean> {
+    const removed = await db
+      .delete(proposalPushIntents)
+      .where(and(eq(proposalPushIntents.branch, plan.branch), eq(proposalPushIntents.plan, plan)))
+      .returning({ branch: proposalPushIntents.branch });
+    return removed.length === 1;
+  }
+
+  /** The stored actor and plan came from pre-receive. A mismatched ref proves no accepted push. */
+  private async recoverPush(
+    intent: typeof proposalPushIntents.$inferSelect,
+    beforeWrite = false,
+  ): Promise<boolean> {
+    const workspace = await this.workspace();
+    const current = await workspace.resolve(`refs/heads/${intent.plan.branch}`);
+    if (current !== intent.plan.head) {
+      if (beforeWrite) {
+        if (current !== intent.plan.old)
+          throw new Error(
+            "Unresolved proposal push: check the repository and database backup pair",
+          );
+        await this.discardPush(intent.plan);
+      }
+      return false;
+    }
+    await this.persistPush(intent.plan, intent.actor, true);
+    return true;
   }
 
   /**
@@ -3803,10 +3854,17 @@ export class ProposalService {
    * is logged and the push stands recorded.
    *
    * @throws when the proposal is gone or closed meanwhile (not under the lock) or the database
-   * fails; the push has landed, and the branch's next push registers or records it again
+   * fails; the push has landed, and its durable pre-receive decision is retried at startup
    */
   async recordPush(input: RecordPushInput): Promise<RecordedPush> {
-    const { plan, principal } = input;
+    return this.persistPush(input.plan, input.principal.userId, false);
+  }
+
+  private async persistPush(
+    plan: ProposalPushPlan,
+    actor: string,
+    recovering: boolean,
+  ): Promise<RecordedPush> {
     const scope = scopeOf(plan.paths);
     const now = new Date();
     if (plan.kind === "create") {
@@ -3834,17 +3892,19 @@ export class ProposalService {
             originRef: null,
             departments: scope.departments,
             touchesCatalog: scope.touchesCatalog,
-            createdBy: principal.userId,
+            createdBy: actor,
             createdAt: now,
             updatedAt: now,
           });
           await insertEvent(tx, {
             number,
             type: "created",
-            actor: principal.userId,
+            actor,
             data: { commit: plan.head },
             at: now,
           });
+          if (!(await this.discardPush(plan, tx)) && recovering)
+            throw new Error("Proposal push intent changed");
         });
         this.log.info({ number, commit: plan.head }, "proposal registered from a push");
         const created = await loadProposalByRef(this.db, plan.branch);
@@ -3859,7 +3919,7 @@ export class ProposalService {
       throw new Error(`${plan.branch} has no open proposal #${plan.number}`);
     }
     const restart = plan.kind === "restart";
-    const resets = restart || row.createdBy === principal.userId;
+    const resets = restart || row.createdBy === actor;
     const stored = await this.storedScope(row, plan.paths, plan.head);
     await this.db.transaction(async (tx) => {
       await updateProposal(tx, row.number, {
@@ -3876,18 +3936,20 @@ export class ProposalService {
           ? {
               number: row.number,
               type: "review_restarted",
-              actor: principal.userId,
+              actor,
               data: { from: plan.old ?? row.headCommit, to: plan.head },
               at: now,
             }
           : {
               number: row.number,
               type: "committed",
-              actor: principal.userId,
+              actor,
               data: { commit: plan.head, origin: "git" },
               at: now,
             },
       );
+      if (!(await this.discardPush(plan, tx)) && recovering)
+        throw new Error("Proposal push intent changed");
     });
     this.log.info(
       { number: row.number, commit: plan.head, restart },
@@ -4992,7 +5054,12 @@ export class ProposalService {
   private async requireWritesFinished(row: ProposalRow): Promise<boolean> {
     if (row.status !== "open") return false;
     try {
-      return await this.finishWriteIntents(row);
+      const [push] = await this.db
+        .select()
+        .from(proposalPushIntents)
+        .where(eq(proposalPushIntents.branch, row.ref));
+      const pushed = push !== undefined && (await this.recoverPush(push, true));
+      return (await this.finishWriteIntents(row)) || pushed;
     } catch (error) {
       this.log.error(
         { number: row.number, err: error },

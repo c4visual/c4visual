@@ -9,10 +9,12 @@
 import { setTimeout as delay } from "node:timers/promises";
 import type { CompileErrorsDetails } from "@c4visual/api-contract";
 import { renamedKeysProblem } from "@c4visual/model";
+import { processGitRunner } from "@c4visual/workspace";
 import { describe, expect, test, vi } from "vitest";
 import { loadAuthContext } from "../src/auth/grants.ts";
 import { type Principal, principalFromAuth, type Transport } from "../src/auth/permissions.ts";
 import type { Role } from "../src/auth/roles.ts";
+import { proposalEvents, proposalPushIntents, proposals } from "../src/db/schema.ts";
 import { ApiProblem } from "../src/errors.ts";
 import { pushTarget, pushTexts } from "../src/git/push-policy.ts";
 import { updateProposal } from "../src/proposals/store.ts";
@@ -415,7 +417,7 @@ describe("a push registers and updates a proposal", () => {
   );
 
   test(
-    "a push that landed but was not recorded: the branch's next push registers it",
+    "an unchanged push and a restart recover the original registration once",
     async () => {
       const p = await pushing(startServer, { seeded: seededBase });
       try {
@@ -427,7 +429,7 @@ describe("a push registers and updates a proposal", () => {
         expect(run.code, run.stderr).toBe(0);
         expect(remoteLines(run.stderr)).toEqual([
           ACCEPTED,
-          "proposal/vertrieb: the push landed, but C4visual could not record the proposal. Push the branch again.",
+          "proposal/vertrieb: the push landed, but C4visual could not record the proposal. The server will retry registration at startup.",
         ]);
         expect(await p.repository.resolve("refs/heads/proposal/vertrieb")).toBe(first);
         expect(await p.server.app.proposals.get(1)).toBeNull();
@@ -437,19 +439,63 @@ describe("a push registers and updates a proposal", () => {
           true,
         );
 
-        const next = await p.commit({ "departments/einkauf/einkauf.c4v": EINKAUF }, "Einkauf");
         const again = await p.push(["HEAD:refs/heads/proposal/vertrieb"]);
         expect(again.code, again.stderr).toBe(0);
-        expect(remoteLines(again.stderr)[1]).toBe(
-          "proposal/vertrieb: proposal #1 created for main; changed files: 2",
-        );
-        expect(recordPush).toHaveBeenCalledTimes(2);
-        expect(await p.server.app.proposals.get(1)).toMatchObject({
-          head: next,
-          base: p.main,
-          // Two commits: the slug.
-          title: "vertrieb",
+        expect(recordPush).toHaveBeenCalledTimes(1);
+        expect(await p.server.db.select().from(proposalPushIntents)).toHaveLength(1);
+        const ref = "refs/heads/proposal/vertrieb";
+        const move = (from: string, to: string) =>
+          processGitRunner.run("git", p.server.repoPath, ["update-ref", ref, to, from]);
+        expect((await move(first, p.main)).exitCode).toBe(0);
+        await p.server.app.proposals.reconcile();
+        expect(await p.server.app.proposals.get(1)).toBeNull();
+        expect(await p.server.db.select().from(proposalPushIntents)).toHaveLength(1);
+        expect((await move(p.main, first)).exitCode).toBe(0);
+        await p.server.app.close();
+        const restored = await startServer({
+          database: p.server,
+          config: { repoPath: p.server.repoPath },
         });
+        await restored.app.ready();
+        await restored.app.proposals.reconcile();
+        expect(await restored.db.select().from(proposals)).toMatchObject([
+          {
+            number: 1,
+            headCommit: first,
+            baseCommit: p.main,
+            title: "Vertrieb",
+            createdBy: p.userId,
+          },
+        ]);
+        expect(await restored.db.select().from(proposalEvents)).toMatchObject([
+          {
+            type: "created",
+            actor: p.userId,
+            data: { commit: first },
+          },
+        ]);
+        expect(await restored.db.select().from(proposalPushIntents)).toEqual([]);
+      } finally {
+        vi.restoreAllMocks();
+        await p.cleanup();
+      }
+    },
+    PUSH_TIMEOUT,
+  );
+  test(
+    "a failed pre-receive intent write refuses the push before its ref moves",
+    async () => {
+      const p = await pushing(startServer, { seeded: seededBase });
+      try {
+        vi.spyOn(p.server.app.proposals, "preparePush").mockRejectedValueOnce(
+          new Error("database unavailable"),
+        );
+        await p.commit({ "departments/vertrieb/vertrieb.c4v": VERTRIEB }, "Vertrieb");
+        const pushed = await p.push(["HEAD:refs/heads/proposal/vertrieb"]);
+        expect(pushed.code).not.toBe(0);
+        expect(await p.repository.resolve("refs/heads/proposal/vertrieb")).toBeNull();
+        expect(await p.server.db.select().from(proposalPushIntents)).toEqual([]);
+        expect(await p.server.db.select().from(proposals)).toEqual([]);
       } finally {
         vi.restoreAllMocks();
         await p.cleanup();

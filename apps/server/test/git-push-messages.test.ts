@@ -171,7 +171,7 @@ describe("acceptedMessages", () => {
       "  Open in C4visual: https://c4visual.example.com/r/main/review/proposals/4",
       "proposal/fix: proposal #9 replaced by a force push, its review starts again; changed files: 2",
       "  Open in C4visual: https://c4visual.example.com/r/main/review/proposals/9",
-      "proposal/lost: the push landed, but C4visual could not record the proposal. Push the branch again.",
+      "proposal/lost: the push landed, but C4visual could not record the proposal. The server will retry registration at startup.",
     ]);
     expect(acceptedMessages(refs, "de", "https://c4visual.example.com")).toEqual([
       "C4visual hat den Push angenommen.",
@@ -181,7 +181,7 @@ describe("acceptedMessages", () => {
       "  In C4visual öffnen: https://c4visual.example.com/r/main/review/proposals/4",
       "proposal/fix: Vorschlag #9 per Force-Push ersetzt, das Review beginnt neu; geänderte Dateien: 2",
       "  In C4visual öffnen: https://c4visual.example.com/r/main/review/proposals/9",
-      "proposal/lost: Der Push ist angekommen, aber C4visual konnte den Vorschlag nicht erfassen. Pushen Sie den Branch erneut.",
+      "proposal/lost: Der Push ist angekommen, aber C4visual konnte den Vorschlag nicht erfassen. Der Server versucht die Erfassung beim nächsten Start erneut.",
     ]);
   });
 
