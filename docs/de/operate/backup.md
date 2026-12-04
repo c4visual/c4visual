@@ -46,24 +46,36 @@ Führen Sie dies im Ordner der Installation aus, während eines Wartungsfensters
 als eine Anwendungsinstanz, halten Sie alle an.
 
 ```sh
+(
+set -eu
 umask 077
-BACKUP_DIR=/var/backups/c4visual
-mkdir -p "$BACKUP_DIR"
+BACKUP_DIR=${BACKUP_DIR:-/var/backups/c4visual}
 chmod 700 "$BACKUP_DIR"
+DAY=$(date +%F)
+PAIR=$(mktemp -d "$BACKUP_DIR/$DAY.XXXXXX")
 docker compose stop c4visual
-docker compose -f compose.yaml -f "$BACKUP_DIR/compose.backup.yaml" run --rm --no-deps -T c4visual git -C /data/repo bundle create - --all > "$BACKUP_DIR/c4visual-repo-$(date +%F).bundle"
-docker compose exec -T postgres pg_dump -U c4visual -d c4visual -Fc > "$BACKUP_DIR/c4visual-db-$(date +%F).dump"
-docker compose up -d --wait c4visual
-git bundle list-heads "$BACKUP_DIR/c4visual-repo-$(date +%F).bundle"      # optional check, any machine with git
+trap 'status=$?; trap - 0; docker compose up -d --wait c4visual || exit 1; exit "$status"' 0
+docker compose -f compose.yaml -f "$BACKUP_DIR/compose.backup.yaml" run --rm --no-deps -T c4visual git -C /data/repo bundle create - --all > "$PAIR/c4visual-repo-$DAY.bundle"
+docker compose exec -T postgres pg_dump -U c4visual -d c4visual -Fc > "$PAIR/c4visual-db-$DAY.dump"
+(
+cd "$PAIR"
+git bundle list-heads "c4visual-repo-$DAY.bundle" > /dev/null
+test -s "c4visual-db-$DAY.dump"
+sha256sum "c4visual-repo-$DAY.bundle" "c4visual-db-$DAY.dump" > SHA256SUMS.partial
+mv SHA256SUMS.partial SHA256SUMS
+)
+printf '%s\n' "$PAIR"
+)
 ```
 
-- **Täglich.** Starten Sie es per cron oder systemd-Timer und kopieren Sie die beiden Dateien vom
-  Host weg.
+- **Täglich.** Starten Sie es per cron oder systemd-Timer und kopieren Sie das vollständige
+  Verzeichnis samt `SHA256SUMS` vom Host weg. Jeder Lauf erhält ein eigenes Verzeichnis.
 - **Jede Ref.** `--all` packt jede Ref ins Bundle, die archivierten Heads abgeschlossener
   Vorschläge eingeschlossen; `git bundle list-heads` listet sie. Ein Bundle nur einiger Branches
   verliert die Vorschläge.
-- **Ein fehlgeschlagener Lauf ist keine Sicherung.** Schlägt ein Befehl fehl, verwerfen Sie beide
-  Dateien dieses Laufs und starten Sie die Anwendung mit dem `up`-Befehl wieder.
+- **Ein fehlgeschlagener Lauf ist keine Sicherung.** Kopieren Sie nur Verzeichnisse mit fertiger
+  `SHA256SUMS`. Die Shell versucht auch nach einem Fehler, die Anwendung wieder zu starten.
+  Prüfen Sie nach einem Fehler oder Abbruch den Rückgabewert und den Zustand der Anwendung.
 - **Ein leeres Repository** lässt sich noch nicht bündeln: git lehnt ein Bundle ohne Commit ab.
 
 ::: warning Schützen Sie die Sicherung wie die Installation
@@ -81,27 +93,49 @@ Wiederherstellen auf einem neuen Host oder um die aktuellen Daten zu ersetzen:
 1. Installieren Sie wie unter [Installation und Upgrade](install.md#installieren) mit
    derselben `.env` (dasselbe `C4V_SESSION_SECRET` hält bestehende Sitzungen gültig), starten Sie
    den Stack aber noch nicht.
-2. Setzen Sie `BUNDLE` und `DUMP` auf die beiden Dateien der Sicherung, die Sie wiederherstellen;
-   die Sicherung hat ihr Datum in die Dateinamen geschrieben.
+2. Setzen Sie `PAIR` auf den absoluten Pfad zum fertigen Sicherungsverzeichnis. Sperren Sie bei
+   einer bestehenden Installation den Benutzerzugang für das Wartungsfenster und notieren Sie
+   den bisherigen Compose-Projektnamen.
 3. Führen Sie aus:
 
 ```sh
-BUNDLE=/var/backups/c4visual/c4visual-repo-2026-11-08.bundle
-DUMP=/var/backups/c4visual/c4visual-db-2026-11-08.dump
-if test -s "$BUNDLE" && test -s "$DUMP"; then
-  docker compose down -v
-  docker compose up -d --wait postgres
-  docker compose exec -T postgres pg_restore -U c4visual -d c4visual < "$DUMP"
-  docker compose run --rm --no-deps -T c4visual sh -c \
-    'cat > /tmp/repo.bundle && git init --bare -q -b main /data/repo && git -C /data/repo fetch -q /tmp/repo.bundle "+refs/*:refs/*"' \
-    < "$BUNDLE"
-  docker compose up -d
-fi
+(
+set -eu
+PAIR=${PAIR:-/var/backups/c4visual/2026-11-08.ABC123}
+NAME=${PAIR##*/}
+DAY=${NAME%.*}
+BUNDLE="$PAIR/c4visual-repo-$DAY.bundle"
+DUMP="$PAIR/c4visual-db-$DAY.dump"
+test -s "$BUNDLE" && test -s "$DUMP" || exit 1
+(cd "$PAIR" && sha256sum --check SHA256SUMS)
+RESTORE_PROJECT="c4visual-restore-$(date -u +%Y%m%d%H%M%S)-$$"
+printf 'Restore project: %s\n' "$RESTORE_PROJECT"
+volumes=$(docker volume ls --format '{{.Name}}')
+if printf '%s\n' "$volumes" | grep -Fx -e "${RESTORE_PROJECT}_repo" -e "${RESTORE_PROJECT}_postgres"; then exit 1; fi
+restore() { docker compose -p "$RESTORE_PROJECT" "$@"; }
+restore up -d --wait postgres
+restore exec -T postgres pg_restore --exit-on-error --single-transaction -U c4visual -d c4visual < "$DUMP"
+restore run --rm --no-deps -T c4visual sh -c \
+  'cat > /tmp/repo.bundle && git init --bare -q -b main /data/repo && git -C /data/repo fetch -q /tmp/repo.bundle "+refs/*:refs/*"' \
+  < "$BUNDLE"
+docker compose stop c4visual
+restore up -d --wait c4visual
+)
 ```
 
-`docker compose down -v` löscht die aktuellen Daten, deshalb läuft die Wiederherstellung nur, wenn
-beide Dateien vorhanden und nicht leer sind. Andernfalls läuft nichts, und die aktuellen Daten
-bleiben.
+Die Befehle prüfen beide Dateien und stellen sie in einem neuen Compose-Projekt wieder her.
+Die bisherigen Volumes bleiben erhalten. Notieren Sie den ausgegebenen Projektnamen. Prüfen
+Sie Zustand, Vorschlagshistorie und Anmeldung. Setzen Sie anschließend `COMPOSE_PROJECT_NAME`
+in der `.env` für künftige Befehle und Sicherungen auf den neuen Namen. Schlägt der Start bei
+der Umschaltung fehl, stoppen Sie die neue Anwendung mit
+`docker compose -p <neues-projekt> stop c4visual`. Starten Sie dann die ursprüngliche mit
+`docker compose -p <bisheriges-projekt> up -d --wait c4visual`. Behalten Sie beide Volume-Paare
+bis zur Abnahme der Wiederherstellung.
+
+Für ältere Sicherungen kopieren Sie das zusammengehörige Bundle und den Dump mit ihren
+datierten Namen in ein neues Verzeichnis `YYYY-MM-DD.legacy`. Prüfen Sie beide anhand Ihrer
+Sicherungsunterlagen und führen Sie dort `sha256sum c4visual-repo-*.bundle c4visual-db-*.dump > SHA256SUMS`
+aus. Verwenden Sie den absoluten Pfad als `PAIR`. Die neue Prüfsumme schützt ab diesem Zeitpunkt.
 
 - `--wait` wartet auf den Health-Check der Datenbank, damit `pg_restore` gegen den echten Server
   läuft, nicht gegen den vorübergehenden, der das neue Volume einrichtet.

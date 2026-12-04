@@ -1,0 +1,112 @@
+import { execFileSync, spawnSync } from "node:child_process";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { expect, onTestFinished, test } from "vitest";
+
+// Execute exactly what an operator copies. Docker is a shell function so failure cases
+// cannot start a real project. docker-smoke covers the same operations on real volumes.
+function commands(file) {
+  const guide = readFileSync(new URL(file, import.meta.url), "utf8").replaceAll("\r\n", "\n");
+  return [...guide.matchAll(/^```sh\n([\s\S]*?)^```$/gm)].slice(0, 2).map((match) => match[1]);
+}
+const [backup, restore] = commands("../docs/operate/backup.md");
+const shell =
+  process.platform === "win32"
+    ? resolve(
+        execFileSync("git", ["--exec-path"], { encoding: "utf8" }).trim(),
+        "../../../usr/bin/sh.exe",
+      )
+    : "/bin/sh";
+
+function fixture() {
+  const dir = mkdtempSync(join(tmpdir(), "c4visual-backup-procedure-"));
+  onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
+  mkdirSync(join(dir, "backups"));
+  const run = (block, fail = "", pair = "") => {
+    writeFileSync(join(dir, "calls"), "");
+    const result = spawnSync(shell, ["-s"], {
+      cwd: dir,
+      encoding: "utf8",
+      env: { ...process.env, FAIL: fail, PAIR_NAME: pair },
+      input: `PATH=/usr/bin:$PATH
+BACKUP_DIR=$PWD/backups
+CALLS=$PWD/calls
+PAIR="$BACKUP_DIR/$PAIR_NAME"
+git() { test "$1 $2" = "bundle list-heads"; }
+docker() {
+  echo "$*" >> "$CALLS"
+  case "$*" in
+    *"bundle create"*) echo bundle; test "$FAIL" != bundle ;;
+    *" pg_dump "*) echo dump; test "$FAIL" != dump ;;
+    *" pg_restore "*) cat >/dev/null; test "$FAIL" != restore ;;
+    *" git init --bare "*) cat >/dev/null; test "$FAIL" != fetch ;;
+    "volume ls "*) return 0 ;;
+    *"up -d --wait"*|*"stop c4visual") return 0 ;;
+    *) return 99 ;;
+  esac
+}
+${block}`,
+    });
+    if (result.error) throw result.error;
+    return {
+      status: result.status,
+      calls: readFileSync(join(dir, "calls"), "utf8"),
+      stderr: result.stderr,
+    };
+  };
+  return { dir, run, pairs: () => readdirSync(join(dir, "backups")) };
+}
+
+test("the English and German backup and restore commands are identical", () => {
+  expect(commands("../docs/de/operate/backup.md")).toEqual([backup, restore]);
+});
+
+test("failed same-day backups leave earlier verified pairs intact and restart the source app", () => {
+  const { dir, run, pairs } = fixture();
+  expect(run(backup).status).toBe(0);
+  const [good] = pairs();
+  const manifest = join(dir, "backups", good, "SHA256SUMS");
+  const before = readFileSync(manifest, "utf8");
+  for (const fail of ["bundle", "dump"]) {
+    const result = run(backup, fail);
+    expect(result.status).not.toBe(0);
+    expect(result.calls.trim().split("\n").at(-1)).toBe("compose up -d --wait c4visual");
+  }
+  expect(pairs()).toHaveLength(3);
+  expect(pairs().filter((pair) => existsSync(join(dir, "backups", pair, "SHA256SUMS")))).toEqual([
+    good,
+  ]);
+  expect(readFileSync(manifest, "utf8")).toBe(before);
+});
+
+test("restore failure leaves the source running and never starts the target app", () => {
+  const { dir, run, pairs } = fixture();
+  expect(run(backup).status).toBe(0);
+  const [pair] = pairs();
+  for (const fail of ["restore", "fetch"]) {
+    const result = run(restore, fail, pair);
+    expect(result.status).not.toBe(0);
+    expect(result.calls).toContain(" pg_restore --exit-on-error --single-transaction ");
+    expect(result.calls).not.toMatch(/down|stop c4visual|up -d --wait c4visual/);
+    if (fail === "restore") expect(result.calls).not.toContain("git init");
+  }
+  const good = run(restore, "", pair);
+  expect(good.status, good.stderr).toBe(0);
+  expect(good.calls).toMatch(
+    /compose stop c4visual\ncompose -p c4visual-restore-[\d-]+ up -d --wait c4visual/,
+  );
+  const dump = readdirSync(join(dir, "backups", pair)).find((name) => name.endsWith(".dump"));
+  writeFileSync(join(dir, "backups", pair, dump), "damaged");
+  const damaged = run(restore, "", pair);
+  expect(damaged.status).not.toBe(0);
+  expect(damaged.calls).toBe("");
+});
