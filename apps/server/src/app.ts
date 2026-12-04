@@ -379,6 +379,9 @@ function statusOf(error: unknown): number {
  */
 export async function buildApp(config: Config, deps: AppDependencies): Promise<FastifyInstance> {
   const app = fastify({
+    // Fastify uses the plugin timeout for onReady too. It covers the whole startup recovery
+    // hook, including multiple Git and SQL operations, before listen() can accept requests.
+    pluginTimeout: 5 * 60_000,
     logger: {
       level: config.logLevel,
       redact: { paths: REDACTED_LOG_PATHS, censor: "[redacted]" },

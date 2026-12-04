@@ -1,5 +1,9 @@
 # Operations readiness and partial restores
 
+Fastify gives its startup hooks five minutes each. The server waits for the recovery hook before
+listening. If the hook exhausts the budget, startup fails and the process logs the error. The
+request-time health probe has its own shorter deadline.
+
 Public health probes PostgreSQL and the existing bare repository concurrently, each with the
 existing 4 s budget below Docker's 5 s timeout. `model/repository-health.ts` checks directory
 read/write/search access and reopens Git without initialization or test writes. Concurrent callers
