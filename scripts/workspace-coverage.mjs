@@ -40,6 +40,7 @@ for (const group of ["apps", "packages"]) {
         "--hookTimeout=60000",
         "--maxWorkers=4",
         "--coverage.enabled",
+        "--coverage.provider=istanbul",
         "--coverage.include=src/**/*.{ts,tsx,mjs}",
         "--coverage.exclude=**/generated/**",
         "--coverage.exclude=**/*.d.ts",
