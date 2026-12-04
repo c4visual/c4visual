@@ -422,7 +422,12 @@ describe("edit routes", () => {
       let race: (() => Promise<void>) | undefined;
       const racing: GitRunner = {
         run: async (binary, gitDir, args, options) => {
-          if (args[0] === "update-ref" && args[1] === "refs/heads/main") {
+          const transaction = options?.input?.toString() ?? "";
+          if (
+            args[0] === "update-ref" &&
+            (args[1] === "refs/heads/main" ||
+              (args[1] === "--stdin" && transaction.startsWith("update refs/heads/main ")))
+          ) {
             const moveMain = race;
             race = undefined;
             await moveMain?.();
