@@ -75,7 +75,7 @@ try {
       "--remote-debugging-port=0",
       fixture,
       "--goto",
-      join(fixture, "catalog/systems.c4v") + ":4:9",
+      `${join(fixture, "catalog/systems.c4v")}:4:9`,
     ],
     { env, windowsHide: true, stdio: ["ignore", "ignore", "inherit"] },
   );
@@ -87,17 +87,28 @@ try {
     await delay(100);
   }
   const [port] = readFileSync(portFile, "utf8").split(/\r?\n/);
-  browser = await chromium.connectOverCDP("http://127.0.0.1:" + port);
+  browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
   const context = browser.contexts()[0];
   const page = context.pages()[0] ?? (await context.waitForEvent("page"));
+  await page.bringToFront();
   // Give both editor groups a desktop viewport on headless and interactive displays.
   await page.setViewportSize({ width: 1600, height: 1000 });
   const editor = page.locator(".editor-instance .monaco-editor").first();
   await editor.waitFor();
+  await page
+    .getByRole("tab", { name: /systems\.c4v/ })
+    .first()
+    .click();
   await page.keyboard.press("F1");
   const commands = page.locator(".quick-input-widget");
   await commands.locator("input").fill(">C4visual: Open Preview");
-  await commands.getByText("C4visual: Open Preview", { exact: true }).click();
+  const command = commands.getByText("C4visual: Open Preview", { exact: true });
+  try {
+    await command.click();
+  } catch (error) {
+    console.error("Command palette", await commands.textContent({ timeout: 1000 }));
+    throw error;
+  }
   // The graph and this label require a successful declarationAt and view request over LSP.
   const view = page
     .frameLocator("iframe.webview")
@@ -123,11 +134,17 @@ try {
   await view.getByText("ERP", { exact: true }).first().waitFor();
   console.log("Installed VSIX activated and its language server populated the ERP system preview.");
 } finally {
-  await browser?.close();
   if (child && child.exitCode === null && child.signalCode === null) {
     const exited = once(child, "exit");
-    child.kill();
+    const window = browser?.contexts()[0]?.pages()[0];
+    if (window) {
+      // Let the workbench stop its extension host and release the isolated profile.
+      await window.close().catch(() => {});
+      await Promise.race([exited, delay(5000, undefined, { ref: false })]);
+    }
+    if (child.exitCode === null && child.signalCode === null) child.kill();
     await exited;
   }
+  await browser?.close();
   rmSync(tmp, { recursive: true, force: true, maxRetries: 8, retryDelay: 200 });
 }
