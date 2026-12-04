@@ -1,6 +1,6 @@
 import type { FileChangesLimits } from "@c4visual/api-contract";
 import { elementKey } from "@c4visual/model";
-import { and, asc, eq, gt, sql } from "drizzle-orm";
+import { and, asc, eq, gt, isNotNull, isNull, or } from "drizzle-orm";
 import type { Database } from "../db/client.ts";
 import {
   interviewProposalEvidence,
@@ -168,11 +168,22 @@ export class InterviewSubmissionRecovery {
     for (;;) {
       if (signal?.aborted) return recovered;
       const page = await this.options.db
-        .select({ id: interviewSubmissionAttempts.id })
+        .select({ id: interviewSubmissionAttempts.id, state: interviewSubmissionAttempts.state })
         .from(interviewSubmissionAttempts)
+        .leftJoin(
+          interviewProposalEvidence,
+          eq(interviewProposalEvidence.attemptId, interviewSubmissionAttempts.id),
+        )
         .where(
           and(
-            sql`(${interviewSubmissionAttempts.state} = 'pending' or (${interviewSubmissionAttempts.state} = 'completed' and ${interviewSubmissionAttempts.intent} is not null))`,
+            or(
+              eq(interviewSubmissionAttempts.state, "pending"),
+              and(
+                eq(interviewSubmissionAttempts.state, "completed"),
+                isNotNull(interviewSubmissionAttempts.intent),
+                isNull(interviewProposalEvidence.attemptId),
+              ),
+            ),
             cursor === undefined ? undefined : gt(interviewSubmissionAttempts.id, cursor),
           ),
         )
@@ -181,8 +192,11 @@ export class InterviewSubmissionRecovery {
       if (!page.length) return recovered;
       for (const row of page) {
         if (signal?.aborted) return recovered;
-        if (await this.recover(row.id, signal)) recovered++;
-        else if (!signal?.aborted && (await this.backfill(row.id, signal))) recovered++;
+        const repaired =
+          row.state === "pending"
+            ? await this.recover(row.id, signal)
+            : await this.backfill(row.id, signal);
+        if (repaired) recovered++;
       }
       cursor = page.at(-1)?.id;
       if (page.length < 50) return recovered;

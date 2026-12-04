@@ -31,6 +31,9 @@ attempt confirmation/plan/result hashes and the actual initial commit. It contai
 or provider blocks. `readInterviewProposalEvidence` checks that association, the initial operation
 summaries and recomputed result hash; later review commits/closure never replace the initial fact.
 Completed legacy attempts receive a carrier only after real replay and exact historical proof.
+The periodic sweep selects pending attempts and completed attempts that still have intent but
+lack an evidence row. A page of 50 candidates is ordered by attempt ID. An idle sweep reads only
+the candidate query and never loads a completed attempt's intent for an existing carrier.
 The submit (`createInterview`), the recovery and this backfill bind the replay to the stored
 attempt with one check, `replayBound` in `proposals/proposal-service.ts`: base commit, plan,
 result, confirmation and content hashes, the plan's content hash of its base and changes, and the
