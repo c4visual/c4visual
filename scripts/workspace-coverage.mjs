@@ -36,8 +36,9 @@ for (const group of ["apps", "packages"]) {
       [
         vitest,
         "run",
-        // Instrumented layout fixtures need more setup time. Ordinary tests keep their deadlines.
+        // Coverage adds work to fixture setup and worker reloads. Ordinary CI keeps its deadlines.
         "--hookTimeout=60000",
+        "--testTimeout=30000",
         "--maxWorkers=4",
         "--coverage.enabled",
         "--coverage.include=src/**/*.{ts,tsx,mjs}",
