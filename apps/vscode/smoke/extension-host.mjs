@@ -90,6 +90,8 @@ try {
   browser = await chromium.connectOverCDP("http://127.0.0.1:" + port);
   const context = browser.contexts()[0];
   const page = context.pages()[0] ?? (await context.waitForEvent("page"));
+  // Give both editor groups a desktop viewport on headless and interactive displays.
+  await page.setViewportSize({ width: 1600, height: 1000 });
   const editor = page.locator(".editor-instance .monaco-editor").first();
   await editor.waitFor();
   await page.keyboard.press("F1");
@@ -101,7 +103,23 @@ try {
     .frameLocator("iframe.webview")
     .frameLocator("#active-frame")
     .locator('[aria-label="Preview: System context ERP"]');
-  await view.waitFor({ timeout: 45000 });
+  try {
+    await view.waitFor({ timeout: 45000 });
+  } catch (error) {
+    if (await view.count()) {
+      console.error(
+        "Preview layout",
+        await view.evaluate((canvas) => {
+          const sizes = [];
+          for (let node = canvas; node; node = node.parentElement) {
+            sizes.push([node.tagName, node.className, node.clientWidth, node.clientHeight]);
+          }
+          return sizes;
+        }),
+      );
+    }
+    throw error;
+  }
   await view.getByText("ERP", { exact: true }).first().waitFor();
   console.log("Installed VSIX activated and its language server populated the ERP system preview.");
 } finally {
