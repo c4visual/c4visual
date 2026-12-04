@@ -12,12 +12,12 @@ import { sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { describe, expect, test } from "vitest";
 import { insertAuditEvent, pruneAuditEvents } from "../src/audit/store.ts";
-import { auditEvents } from "../src/db/schema.ts";
+import { appCommits, auditEvents, directCommitIntents } from "../src/db/schema.ts";
 import { databaseAppCommits } from "../src/model/app-commits.ts";
 import type { ApplyOperationsFunction, CompileFunction } from "../src/model/model-service.ts";
 import { appCommitsAmong } from "../src/proposals/store.ts";
 import { withTrailers } from "../src/write/trailers.ts";
-import { type SeededRepository, useSeededRepository } from "./git-seed.ts";
+import { refsOf, type SeededRepository, useSeededRepository } from "./git-seed.ts";
 import { sessionFor, type TestServerOptions, useTestServer } from "./helpers.ts";
 import { UPLOAD_TIMEOUT, WORKSPACE_CONFIG } from "./model-fixtures.ts";
 
@@ -450,6 +450,86 @@ describe("GET /api/v1/compare", () => {
   );
 
   // `app_commits` keeps the app's commits outside the audit retention.
+  test("a direct rename recovers its provenance after a failed SQL record; an unmatched intent grants none", async () => {
+    const { server } = await serverOn(seeded, {
+      deps: {
+        recordAppCommit: async () => {
+          throw new Error("record temporarily unavailable");
+        },
+      },
+    });
+    const { cookie: expert } = await sessionFor(server, [{ role: "expert" }]);
+    const scenario = seeded().commits[4] as string;
+    const pushed = seeded().commits[5] as string;
+    const renamed = await server.app.inject({
+      method: "POST",
+      url: "/api/v1/refs/scenario%2Ferp-2027/commits",
+      headers: { cookie: expert },
+      payload: {
+        expectedParent: scenario,
+        changes: { upsert: [{ path: "catalog/systems.c4v", content: system("sap", "SAP") }] },
+        renamedKeys: { "element:erp": "element:sap" },
+        origin: "editor",
+      },
+    });
+    expect(renamed.statusCode, renamed.body).toBe(201);
+    const { commit } = renamed.json() as { commit: string };
+    expect(await server.db.select().from(appCommits)).toEqual([]);
+    expect(await server.db.select().from(directCommitIntents)).toMatchObject([
+      { commit, planned: false },
+    ]);
+    const receipts = async () =>
+      [...(await refsOf(server.repoPath)).entries()].filter(([ref]) =>
+        ref.startsWith("refs/c4visual/write/"),
+      );
+    expect(await receipts()).toEqual([[expect.any(String), commit]]);
+    // A Git commit with a plausible trailer and a SQL intent without a matching CAS receipt.
+    const unproven = { id: crypto.randomUUID(), commit: pushed, planned: true };
+    await server.db.insert(directCommitIntents).values(unproven);
+    await server.app.close();
+    const restart = await startServer({ database: server, config: { repoPath: server.repoPath } });
+    const { cookie } = await sessionFor(restart, [{ role: "viewer" }]);
+    expect(
+      (await compared(restart.app, cookie, { base: scenario, head: commit, mode: "direct" }))
+        .changeCount,
+    ).toBe(1);
+    expect(await restart.db.select().from(appCommits)).toEqual([{ commit, planned: false }]);
+    expect(await restart.db.select().from(directCommitIntents)).toEqual([unproven]);
+    expect(await receipts()).toEqual([]);
+    await restart.app.close();
+    const again = await startServer({ database: server, config: { repoPath: server.repoPath } });
+    await again.app.ready();
+    expect(await again.db.select().from(appCommits)).toEqual([{ commit, planned: false }]);
+    expect(await again.db.select().from(directCommitIntents)).toEqual([unproven]);
+  });
+
+  test("a direct write that loses its Git compare-and-swap leaves no trusted commit or intent", async () => {
+    const { server } = await serverOn(seeded);
+    const result = await server.app.models.commitFiles(
+      {
+        ref: "scenario/erp-2027",
+        expectedParent: seeded().commits[0] as string,
+        changes: {
+          upsert: [{ path: "catalog/systems.c4v", content: system("sap", "SAP") }],
+          delete: [],
+        },
+        author: { name: "Test", email: "test@example.invalid" },
+        message: "Rename",
+      },
+      {
+        origin: "editor",
+        actor: { userId: crypto.randomUUID(), tokenId: null, transport: "rest" },
+      },
+    );
+    expect(result.status).toBe("conflict");
+    expect(
+      [...(await refsOf(server.repoPath)).keys()].filter((ref) =>
+        ref.startsWith("refs/c4visual/write/"),
+      ),
+    ).toEqual([]);
+    expect(await server.db.select().from(appCommits)).toEqual([]);
+    expect(await server.db.select().from(directCommitIntents)).toEqual([]);
+  });
   test(
     "a rename the app wrote still counts as one change after the retention pruned its audit event",
     async () => {

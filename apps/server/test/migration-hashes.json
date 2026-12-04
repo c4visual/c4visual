@@ -182,5 +182,9 @@
   "0045_proposal_push_intents": {
     "when": 1796413265304,
     "sha256": "870896b4a99e293f9f841e4382958ddba5db43bd921ba2b05ba08d78ec3985b1"
+  },
+  "0046_direct_commit_intents": {
+    "when": 1796413992183,
+    "sha256": "c62c1945391bd2ac0d62136098104c447732a60f0cc55e8ed1f9a0d636e46e2c"
   }
 }

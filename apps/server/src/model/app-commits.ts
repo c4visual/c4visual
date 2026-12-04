@@ -82,14 +82,23 @@ export function databaseAppCommits(db: Database): RecordAppCommit {
   return async (write) => {
     const planned = appCommitPlanned(write);
     if (planned === undefined) return;
-    await db
-      .insert(appCommits)
-      .values({ commit: write.commit, planned })
-      .onConflictDoUpdate({
-        target: appCommits.commit,
-        set: { planned: sql`${appCommits.planned} and excluded.planned` },
-      });
+    await storeAppCommit(db, write.commit, planned);
   };
+}
+
+/** A commit written with more than one origin is planned only if every write was planned. */
+export async function storeAppCommit(
+  db: Database,
+  commit: string,
+  planned: boolean,
+): Promise<void> {
+  await db
+    .insert(appCommits)
+    .values({ commit, planned })
+    .onConflictDoUpdate({
+      target: appCommits.commit,
+      set: { planned: sql`${appCommits.planned} and excluded.planned` },
+    });
 }
 
 /**

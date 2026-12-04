@@ -759,6 +759,13 @@ export const appCommits = pgTable("app_commits", {
   planned: boolean("planned").notNull(),
 });
 
+/** Before a direct write moves Git: its trusted classification and the ID of its CAS receipt. */
+export const directCommitIntents = pgTable("direct_commit_intents", {
+  id: uuid("id").primaryKey(),
+  commit: text("commit").notNull(),
+  planned: boolean("planned").notNull(),
+});
+
 /** Nonsecret installation policy only. Architecture remains in git; provider keys never enter DB. */
 export const aiSettings = pgTable(
   "ai_settings",

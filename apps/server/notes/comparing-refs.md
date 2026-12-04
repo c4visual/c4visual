@@ -81,3 +81,9 @@ tool's answer against the route's, both modes; the contract in
   renamed keys' old keys and the findings. `cache-control: private, no-cache` and no ETag: the
   renamed keys read `app_commits` as well as git.
 - Not here: the overlay (`packages/views`), the banner and the picker.
+
+Direct writes to main and scenario branches persist a SQL intent before the branch moves. Git
+records a private receipt in the same ref transaction as the branch update. If recording provenance
+fails, startup uses the matching receipt and intent to recover the `app_commits` entry used by
+compare, then removes both. A SQL intent alone stays pending and emits a warning. A pushed trailer
+cannot establish rename provenance.

@@ -37,6 +37,7 @@ describe("migrations", () => {
       "audit_events",
       "colour_profiles",
       "compiled_models",
+      "direct_commit_intents",
       "interview_briefing_versions",
       "interview_proposal_evidence",
       "interview_sessions",
