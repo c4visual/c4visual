@@ -4,6 +4,9 @@ The preview collapses and expands a landscape's groups from its own state (the
 click-through's design item 8: no URL), and passes the canvas no `openable`: no open buttons and
 no "Alle aufklappen" / "Alle zuklappen"; the preview follows the cursor, it does not drill down.
 
+Collapsed groups belong to a declaration in one checkout's language-server session. A second
+checkout can use the same declaration key independently. Stopping a server clears its choices.
+
 "C4visual: Vorschau öffnen" (`Preview` in `preview.ts`): the Editor design's "Vorschau" in a
 webview beside the editor, with one change: the canvas fills the column instead of
 the design's 216–360 px; the list under it keeps its height.

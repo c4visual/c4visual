@@ -342,6 +342,24 @@ describe("the preview session", () => {
     expect(preview.state).toMatchObject({ pinned: true, view: { target: { key: "element:crm" } } });
   });
 
+  test("two checkouts with the same declaration remember their own groups until forgotten", async () => {
+    const first = fakeSource({ 1: "element:crm" });
+    const second = fakeSource({ 1: "element:crm" });
+    const { preview } = session();
+    await preview.cursorMoved(first.source, at(1), "first/catalog.c4v");
+    await preview.toggleGroup("element:crm", "group:a");
+    await preview.cursorMoved(second.source, at(1), "second/catalog.c4v");
+    expect(second.collapsedAsked.at(-1)).toBe("-");
+    await preview.toggleGroup("element:crm", "group:b");
+    await preview.cursorMoved(first.source, at(1), "first/catalog.c4v");
+    expect(first.collapsedAsked.at(-1)).toBe("group:a");
+    preview.forget(first.source);
+    await preview.cursorMoved(first.source, at(1), "first/catalog.c4v");
+    expect(first.collapsedAsked.at(-1)).toBe("-");
+    await preview.cursorMoved(second.source, at(1), "second/catalog.c4v");
+    expect(second.collapsedAsked.at(-1)).toBe("group:b");
+  });
+
   test("a chevron of another view or a group that cannot collapse asks nothing", async () => {
     const server = fakeSource({ 1: "element:crm" });
     const { preview, published } = session();

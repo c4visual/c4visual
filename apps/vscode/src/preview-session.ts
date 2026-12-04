@@ -59,7 +59,7 @@ export class PreviewSession {
       }
     | undefined;
   /** The collapsed groups of each declaration's landscape (`toggleGroup`) by key; none: open. */
-  private readonly collapsed = new Map<string, readonly string[]>();
+  private readonly collapsed = new WeakMap<PreviewSource, Map<string, readonly string[]>>();
   private cursorFile: string | undefined;
   private cursorAsked = 0;
   private viewAsked = 0;
@@ -133,12 +133,14 @@ export class PreviewSession {
    */
   async toggleGroup(key: string, group: string): Promise<void> {
     const shown = this.shown;
-    if (shown === undefined || shown.key !== key) return;
-    const groups = toggledGroups(shown.view.graph, this.collapsed.get(key) ?? [], group);
+    if (shown?.source === undefined || shown.key !== key) return;
+    const saved = this.collapsed.get(shown.source) ?? new Map<string, readonly string[]>();
+    const groups = toggledGroups(shown.view.graph, saved.get(key) ?? [], group);
     if (groups === undefined) return;
-    if (groups.length === 0) this.collapsed.delete(key);
-    else this.collapsed.set(key, groups);
-    if (this.current?.key === key) await this.refresh();
+    if (groups.length === 0) saved.delete(key);
+    else saved.set(key, groups);
+    this.collapsed.set(shown.source, saved);
+    if (this.current?.source === shown.source && this.current.key === key) await this.refresh();
   }
 
   /** `source` compiled again: the shown declaration's view is asked for again. */
@@ -151,6 +153,7 @@ export class PreviewSession {
    * stays on screen, no longer tied to it, so "Anheften" cannot pin the stopped server.
    */
   forget(source: PreviewSource): void {
+    this.collapsed.delete(source);
     if (this.followed?.source === source) this.followed = undefined;
     if (this.shown?.source === source) this.shown = { ...this.shown, source: undefined };
     if (this.pinned?.source === source) {
@@ -173,7 +176,10 @@ export class PreviewSession {
     const asked = ++this.viewAsked;
     let view: PreviewGraph | null;
     try {
-      view = await current.source.view(current.key, this.collapsed.get(current.key));
+      view = await current.source.view(
+        current.key,
+        this.collapsed.get(current.source)?.get(current.key),
+      );
     } catch {
       view = null;
     }
