@@ -55,6 +55,10 @@ existing files.
   evidence. Completed interviews with intact evidence are skipped.
 - The VS Code preview remembers collapsed groups separately for each open workspace source.
 
+### Security
+
+- The bundled Monaco editor uses DOMPurify 3.5.0, which fixes CVE-2026-144292.
+
 ## [0.2.0] - 2026-12-03
 
 ### Changed
