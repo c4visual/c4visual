@@ -59,8 +59,10 @@ for (const group of ["apps", "packages"]) {
     for (const file of Object.values(read(join(dir, "coverage-final.json")))) {
       const missed = [];
       for (const [id, counts] of Object.entries(file.b)) {
+        const branch = file.branchMap[id];
         counts.forEach((hits, index) => {
-          if (hits === 0) missed.push(file.branchMap[id].locations[index].start.line);
+          // An implicit else has no statement of its own. Point to its condition.
+          if (hits === 0) missed.push(branch.locations[index].start.line ?? branch.loc.start.line);
         });
       }
       if (missed.length)

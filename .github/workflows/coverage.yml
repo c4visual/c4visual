@@ -12,6 +12,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: workspace-coverage-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   coverage:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
