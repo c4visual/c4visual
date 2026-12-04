@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { reserveBudgetCall } from "../src/ai/budget.ts";
 import { defaultAiSettings } from "../src/ai/defaults.ts";
 import { aiBudgetCalls, aiMonthlyUsage, aiSettings } from "../src/db/schema.ts";
@@ -7,6 +7,41 @@ import { useTestDatabases, useTestServer } from "./helpers.ts";
 
 const database = useTestDatabases();
 const startServer = useTestServer({ warm: true });
+
+test.each([
+  { elapsed: 10_001, expected: "pending" },
+  { elapsed: 5 * 60_000 + 1, expected: "FST_ERR_HOOK_TIMEOUT" },
+])("startup recovery after $elapsed ms is $expected", async ({ elapsed, expected }) => {
+  const { app } = await startServer();
+  const finish = Promise.withResolvers<void>();
+  const reconcile = vi.spyOn(app.proposals, "reconcile").mockImplementation(async () => {
+    await finish.promise;
+    return { closed: [], deleted: [] };
+  });
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
+  let state = "pending";
+  const ready = app.ready().then(
+    () => {
+      state = "ready";
+    },
+    (error: Error & { code?: string }) => {
+      state = error.code ?? error.message;
+    },
+  );
+  try {
+    await vi.waitFor(() => expect(reconcile).toHaveBeenCalled());
+    await vi.advanceTimersByTimeAsync(elapsed);
+    expect(state).toBe(expected);
+    finish.resolve();
+    await ready;
+    expect(state).toBe(expected === "pending" ? "ready" : expected);
+  } finally {
+    finish.resolve();
+    await ready;
+    vi.useRealTimers();
+  }
+});
+
 test("startup conservatively charges durable crashed calls even when AI is disabled", async () => {
   const fixture = await database();
   const settings = { ...defaultAiSettings(), enabled: true };
