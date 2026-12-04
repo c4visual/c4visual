@@ -61,17 +61,12 @@ export class StagedUploads {
   }
 
   add(upload: Omit<StagedUpload, "id" | "expiresAt">): StagedUpload {
-    this.sweep();
     const staged: StagedUpload = {
       ...upload,
       id: randomBytes(24).toString("base64url"),
       expiresAt: this.now() + this.ttlMs,
     };
-    this.uploads.set(staged.id, staged);
-    for (const id of this.uploads.keys()) {
-      if (this.uploads.size <= this.capacity) break;
-      this.uploads.delete(id);
-    }
+    this.keep(staged);
     return staged;
   }
 
@@ -88,7 +83,20 @@ export class StagedUploads {
 
   /** Puts a taken upload back (its commit failed unexpectedly), unless it expired meanwhile. */
   restore(upload: StagedUpload): void {
-    if (upload.expiresAt > this.now()) this.uploads.set(upload.id, upload);
+    this.keep(upload);
+  }
+
+  private keep(upload: StagedUpload): void {
+    this.sweep();
+    if (upload.expiresAt <= this.now()) return;
+    this.uploads.set(upload.id, upload);
+    if (this.uploads.size <= this.capacity) return;
+    // A restore retains its original lifetime. It may itself be the oldest preview.
+    let oldest: StagedUpload | undefined;
+    for (const candidate of this.uploads.values()) {
+      if (!oldest || candidate.expiresAt < oldest.expiresAt) oldest = candidate;
+    }
+    if (oldest) this.uploads.delete(oldest.id);
   }
 
   private sweep(): void {

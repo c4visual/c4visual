@@ -711,6 +711,45 @@ describe("committing", () => {
     });
     expect((await commitStaged(server.app, cookie, "main", ids[2] as string)).status).toBe(200);
   });
+
+  test("a failed commit restores its preview within the original lifetime and capacity", async () => {
+    let now = 0;
+    const staged = new StagedUploads({ capacity: 2, ttlMs: 100, now: () => now });
+    const { server } = await asAdmin();
+    const preview = await stageUpload(
+      {
+        staged,
+        models: server.app.models,
+        proposals: server.app.proposals,
+        limits: { maxBytes: 1_000_000, maxFiles: 100 },
+      },
+      {
+        uploader: { userId: "owner", role: "expert", departments: [] },
+        ref: "main",
+        request: UploadRequest.parse(filesBody(BASE)),
+      },
+    );
+    const taken = staged.find(preview.id, "main", "owner");
+    if (!taken) throw new Error("Missing staged preview");
+    staged.delete(taken.id);
+    staged.restore(taken);
+    expect(staged.find(taken.id, "main", "owner")).toBe(taken);
+    staged.delete(taken.id);
+    now++;
+    const second = staged.add(taken);
+    now++;
+    const third = staged.add(taken);
+    staged.restore(taken);
+    expect(staged.size).toBe(2);
+    expect(staged.find(taken.id, "main", "owner")).toBeUndefined();
+    expect(staged.find(second.id, "main", "owner")).toBe(second);
+    expect(staged.find(third.id, "main", "owner")).toBe(third);
+    now = taken.expiresAt;
+    staged.delete(second.id);
+    staged.restore(taken);
+    expect(staged.size).toBe(1);
+    expect(staged.find(taken.id, "main", "owner")).toBeUndefined();
+  });
 });
 
 describe("zip uploads", () => {
