@@ -27,6 +27,8 @@ export interface FileChanges {
 }
 
 export interface CommitRequest {
+  /** Optional receipt ID. Its private ref is created in the same transaction as the branch update. */
+  readonly receiptId?: string;
   /** Branch to update: `main`, `scenario/erp-2027`, … or a full name `refs/heads/…`. */
   readonly ref: string;
   /**

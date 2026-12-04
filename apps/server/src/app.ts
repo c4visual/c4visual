@@ -60,6 +60,7 @@ import type { CompareDiagramsFunction } from "./model/compare-diagrams.ts";
 import { CompileCache } from "./model/compile-cache.ts";
 import { CompileCallers } from "./model/compile-callers.ts";
 import { CompilePool, CompilePoolError } from "./model/compile-pool.ts";
+import { DirectCommitIntents } from "./model/direct-commit-intents.ts";
 import { engineVersion } from "./model/engine-version.ts";
 import {
   type ApplyOperationsFunction,
@@ -497,6 +498,8 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     log: app.log,
   });
   app.addHook("onClose", () => budgetExpiry.stop());
+  const recordAppCommit = deps.recordAppCommit ?? databaseAppCommits(db);
+  const directCommits = new DirectCommitIntents(db, recordAppCommit, app.log);
   const models = new ModelService({
     workspace,
     cache: compileCache,
@@ -504,7 +507,8 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     applyOperations,
     compareDiagrams: deps.compareDiagrams ?? (compilePool ?? interviewPool).compareDiagrams,
     recordAudit,
-    recordAppCommit: deps.recordAppCommit ?? databaseAppCommits(db),
+    recordAppCommit,
+    directCommits,
     log: app.log,
     // A public demo serves by id only the commits its content check verified (ADR-0037).
     ...(publicDemoCommits === null ? {} : { verifiedCommits: publicDemoCommits }),
@@ -967,6 +971,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
 
   app.addHook("onReady", async () => {
     await requireRepositoryHistory(db, workspace);
+    await directCommits.recover(workspace);
     if (config.publicDemo !== null && publicDemo !== null) {
       // A public demo (ADR-0037) starts only on the demo company: refuse before anything runs.
       const content = await requirePublicDemoContent(

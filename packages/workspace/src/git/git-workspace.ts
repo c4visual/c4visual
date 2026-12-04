@@ -1210,9 +1210,11 @@ export class GitWorkspace {
       request.expectedParent === null
         ? null
         : assertObjectId(request.expectedParent, "expectedParent");
+    const receipt =
+      request.receiptId === undefined ? undefined : this.commitReceiptRef(request.receiptId);
     const written = await this.writeCommitObject({ ...request, parent });
     await request.beforeRefUpdate?.(written.commit);
-    const conflict = await this.compareAndSwap(ref, written.commit, parent);
+    const conflict = await this.compareAndSwap(ref, written.commit, parent, receipt);
     return conflict ?? { status: "committed", ref, ...written };
   }
 
@@ -2028,11 +2030,38 @@ export class GitWorkspace {
     ref: string,
     value: string,
     expected: string | null,
+    receipt?: string,
   ): Promise<RefConflict | null> {
-    const args = ["update-ref", ref, value, expected ?? zeroId(value)];
-    const result = await this.updateRef(args);
+    const old = expected ?? zeroId(value);
+    const result =
+      receipt === undefined
+        ? await this.updateRef(["update-ref", ref, value, old])
+        : await this.updateRef(
+            ["update-ref", "--stdin"],
+            `update ${ref} ${value} ${old}\ncreate ${receipt} ${value}\n`,
+          );
     if (result.exitCode === 0) return null;
     return this.refConflict(ref, expected, result);
+  }
+
+  /** Receipts are private refs, separate from every branch and tag a push can update. */
+  commitReceiptRef(id: string): string {
+    if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(id)) {
+      throw new WorkspaceError("invalid-ref", "Expected a UUID for the commit receipt");
+    }
+    return checkRefName(`refs/c4visual/write/${id}`);
+  }
+
+  async removeCommitReceipt(id: string, commit: string): Promise<void> {
+    const ref = this.commitReceiptRef(id);
+    const result = await this.updateRef([
+      "update-ref",
+      "-d",
+      ref,
+      assertObjectId(commit, "commit"),
+    ]);
+    if (result.exitCode !== 0)
+      throw new WorkspaceError("git-failed", "Could not remove the commit receipt", { ref });
   }
 
   /**

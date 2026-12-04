@@ -38,7 +38,12 @@ import { type AuditActor, noAudit, type RecordAudit, recordAuditSafely } from ".
 import { caseTwinOf, caseTwinProblem } from "../write/case-twins.ts";
 import { type WriteGate, writeGate } from "../write/gate.ts";
 import { withTrailers } from "../write/trailers.ts";
-import { type AppCommit, noAppCommits, type RecordAppCommit } from "./app-commits.ts";
+import {
+  type AppCommit,
+  appCommitPlanned,
+  noAppCommits,
+  type RecordAppCommit,
+} from "./app-commits.ts";
 import type { CompareDiagramPair, CompareDiagramsFunction } from "./compare-diagrams.ts";
 import type {
   CompileCache,
@@ -46,6 +51,7 @@ import type {
   CompileCachePruneResult,
   CompileCacheStats,
 } from "./compile-cache.ts";
+import type { DirectCommitIntents } from "./direct-commit-intents.ts";
 import { ByteLruCache, LruCache } from "./lru.ts";
 
 /**
@@ -258,6 +264,7 @@ export interface ModelServiceOptions {
    * audit event. Default: {@link noAppCommits}.
    */
   readonly recordAppCommit?: RecordAppCommit;
+  readonly directCommits?: DirectCommitIntents;
   /** Logs a failed audit or app-commit record (the write stands). Default: `console.error`. */
   readonly log?: ErrorLog;
   /**
@@ -360,6 +367,7 @@ export class ModelService {
   private readonly diagramComparison: CompareDiagramsFunction | undefined;
   private readonly recordAudit: RecordAudit;
   private readonly recordAppCommit: RecordAppCommit;
+  private readonly directCommits: DirectCommitIntents | undefined;
   private readonly log: ErrorLog;
   /** Compiled merge trees by `<ours>.<theirs>.<engine version>` (see {@link compileTree}). */
   private readonly merges: LruCache<string, CompiledFiles>;
@@ -401,6 +409,7 @@ export class ModelService {
     this.diagramComparison = options.compareDiagrams;
     this.recordAudit = options.recordAudit ?? noAudit;
     this.recordAppCommit = options.recordAppCommit ?? noAppCommits;
+    this.directCommits = options.directCommits;
     this.log = options.log ?? { error: (object, message) => console.error(message, object) };
     this.merges = new LruCache(options.mergeCacheSize ?? DEFAULT_MERGE_CACHE_SIZE);
     this.fileReads = new ByteLruCache(options.fileCacheBytes ?? DEFAULT_FILE_CACHE_BYTES);
@@ -796,7 +805,7 @@ export class ModelService {
     const parent = request.expectedParent;
     const twin = caseTwinOf(changes, parent === null ? [] : (await this.readFiles(parent)).keys());
     if (twin !== undefined) throw caseTwinProblem(twin);
-    const result = await workspace.commit({
+    const write = {
       ref: `refs/heads/${request.ref}`,
       expectedParent: request.expectedParent,
       changes: {
@@ -808,16 +817,19 @@ export class ModelService {
       ...(request.beforeRefUpdate === undefined
         ? {}
         : { beforeRefUpdate: request.beforeRefUpdate }),
-    });
+    };
+    const paths = [...changes.upsert.map((file) => file.path), ...changes.delete].sort();
+    const metadata = { origin: meta.origin, ref: request.ref, pathCount: paths.length };
+    const planned = appCommitPlanned(metadata);
+    const kind = refKind(request.ref);
+    const durable =
+      this.directCommits && planned !== undefined && (kind === "main" || kind === "scenario");
+    const result = durable
+      ? await this.directCommits.commit(workspace, write, metadata, planned)
+      : await workspace.commit(write);
     if (result.status !== "committed") return result;
     if (request.compiled !== undefined) await this.cache.put(result.commit, request.compiled);
-    const paths = [...changes.upsert.map((file) => file.path), ...changes.delete].sort();
-    await this.appCommitWritten({
-      commit: result.commit,
-      origin: meta.origin,
-      ref: request.ref,
-      pathCount: paths.length,
-    });
+    if (!durable) await this.appCommitWritten({ ...metadata, commit: result.commit });
     try {
       await this.recordAudit({
         type: "ref-update",
