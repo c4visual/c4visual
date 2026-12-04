@@ -839,7 +839,8 @@
     by key.
   - Staged uploads live in memory (`StagedUploads`; one process per install, and they are not
     architecture facts yet): 30 minutes, at most 16 (the oldest is dropped), bound to the user and
-    the ref that staged them. A restart drops them (`upload_not_found`: stage again).
+    the ref that staged them. Restoring a preview after a failed commit preserves its original
+    expiry and follows the same capacity limit. A restart drops them (`upload_not_found`: stage again).
   - Commit: `compile_errors` (`details.introduced`) if the upload introduces an error (errors the
     branch already has do not block, ADR-0021), `invalid_upload` (`no-changes`) without
     changes, `authorizeChange` again, then CAS on the staged base commit: `ref_changed` (409) if the branch moved. A
