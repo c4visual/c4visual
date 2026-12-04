@@ -4,7 +4,7 @@
 // variable also in apps/server/.env.example). The image ships the git hooks (ADR-0024). PostgreSQL
 // is healthy only once it answers over TCP. The comment on the writable paths names /tmp,
 // where a commit writes its files and a restore its repository bundle. The restore
-// reads the dated files the backup writes and deletes the volumes only when both are there.
+// reads the dated files the backup writes and restores into a separate project.
 // The admin guide is split into pages below docs/operate/ (backup and restore in backup.md);
 // each check reads the page that holds its text. The install guide states platforms and sizing,
 // and its Caddy, nginx and IIS examples are complete, `/git` and the server's body limits included; step 7 names the demo
@@ -15,7 +15,6 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
-import { backupFiles } from "./docker-smoke.mjs";
 
 const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
 
@@ -264,7 +263,7 @@ test("postgres is healthy only once it answers over TCP, in compose.yaml and com
   expect(compose).toMatch(/depends_on:\n {6}postgres:\n {8}condition: service_healthy\n/);
   // The deployment guide quotes it where it explains the first start, the backup page in the restore.
   expect(read("docs/operate/install.md")).toContain("`pg_isready -h 127.0.0.1`");
-  expect(read("docs/operate/backup.md")).toContain("docker compose up -d --wait postgres\n");
+  expect(read("docs/operate/backup.md")).toContain("restore up -d --wait postgres\n");
 });
 
 test("compose.yaml names the writable paths: /tmp holds a commit's files, so it fits an upload", () => {
@@ -298,9 +297,7 @@ test("a size limit on the /tmp tmpfs also fits a restore's repository bundle", (
   const restore =
     'cat > /tmp/repo.bundle && git init --bare -q -b main /data/repo && git -C /data/repo fetch -q /tmp/repo.bundle "+refs/*:refs/*"';
   const guideText = read("docs/operate/backup.md");
-  expect(guideText).toContain(
-    `  docker compose run --rm --no-deps -T c4visual sh -c \\\n    '${restore}' \\\n    < "$BUNDLE"\n`,
-  );
+  expect(guideText).toContain(`'${restore}'`);
   expect(read("scripts/docker-smoke.mjs")).toContain(`'${restore}'`);
   const comment = compose
     .slice(compose.indexOf("    volumes:"), compose.indexOf("    read_only: true"))
@@ -321,66 +318,6 @@ test("a size limit on the /tmp tmpfs also fits a restore's repository bundle", (
   );
 });
 
-test("the restore reads the dated files the backup writes, and runs only when both are there", () => {
-  // The backup names its files by date; the restore once read undated names and failed at its first
-  // redirect, after `down -v` had deleted the install. Now BUNDLE and DUMP name the files at
-  // the top and the whole restore runs only when both exist and are not empty: with one file
-  // missing, no step may touch the live install (the other file's fetch or pg_restore would move
-  // its refs or sequences back). scripts/docker-smoke.mjs writes and restores the same dated files.
-  const guide = read("docs/operate/backup.md");
-  const blocks = [...guide.matchAll(/```sh\n([\s\S]*?)```/g)].map(([, body]) => body);
-  const backup = blocks.find((body) => body.includes("bundle create - --all"));
-  // The restore, not step 7's "start over", which deletes the volumes too.
-  const restoreBlock = blocks.find(
-    (body) => body.includes("docker compose down -v") && body.includes("pg_restore"),
-  );
-  const daily = backupFiles("$(date +%F)");
-  expect(backup).toContain(`bundle create - --all > "$BACKUP_DIR/${daily.bundle}"\n`);
-  expect(backup).toContain(`pg_dump -U c4visual -d c4visual -Fc > "$BACKUP_DIR/${daily.dump}"\n`);
-  const day = "2026-11-08";
-  const named = backupFiles(day);
-  const lines = restoreBlock.trimEnd().split("\n");
-  expect(lines.slice(0, 4)).toEqual([
-    `BUNDLE=/var/backups/c4visual/${named.bundle}`,
-    `DUMP=/var/backups/c4visual/${named.dump}`,
-    'if test -s "$BUNDLE" && test -s "$DUMP"; then',
-    "  docker compose down -v",
-  ]);
-  expect(lines.at(-1)).toBe("fi");
-  // Every step sits inside the guard: between `then` and `fi`, indented, and nothing outside it
-  // but the two names.
-  const steps = lines.slice(3, -1);
-  expect(steps.every((line) => line.startsWith("  "))).toBe(true);
-  expect(lines.filter((line) => line.includes("docker compose"))).toEqual(
-    steps.filter((line) => line.includes("docker compose")),
-  );
-  expect(lines.filter((line) => /^\s*(if|fi|then)\b/.test(line))).toEqual([lines[2], "fi"]);
-  expect(restoreBlock).toContain(
-    '  docker compose exec -T postgres pg_restore -U c4visual -d c4visual < "$DUMP"\n',
-  );
-  expect(restoreBlock).toContain('    < "$BUNDLE"\n');
-  // No step reads a file the backup does not write.
-  expect(guide).not.toMatch(/c4visual-(repo|db)\.(bundle|dump)/);
-  expect(compose).not.toMatch(/c4visual-(repo|db)\.(bundle|dump)/);
-  expect(guide.replace(/\n */g, " ")).toContain(
-    "`docker compose down -v` deletes the current data, so the restore runs only when both files exist and are not empty. Otherwise nothing runs, and the current data stays.",
-  );
-  expect(guide.replace(/\n */g, " ")).toContain(
-    "Do not remove the paired-file guard above to make an incomplete backup look complete.",
-  );
-
-  // The smoke test writes the dated files and checks them before it takes the stack down.
-  const smoke = read("scripts/docker-smoke.mjs");
-  expect(smoke).toContain("const files = backupFiles(today());");
-  expect(smoke).not.toMatch(/c4visual-(repo|db)\.(bundle|dump)/);
-  const restore = smoke.slice(smoke.indexOf("async function backupAndRestore("));
-  const guarded = restore.indexOf("nonEmpty(BUNDLE) && nonEmpty(DUMP)");
-  expect(guarded).toBeGreaterThan(-1);
-  expect(guarded).toBeLessThan(restore.indexOf("await stack.down();"));
-  expect(restore).toContain("input: readFileSync(DUMP)");
-  expect(restore).toContain("input: readFileSync(BUNDLE)");
-});
-
 test("matching backups quiesce the app and use a read-only named-volume helper", () => {
   const guide = read("docs/operate/backup.md");
   const backup = [...guide.matchAll(/```sh\n([\s\S]*?)```/g)]
@@ -393,7 +330,7 @@ test("matching backups quiesce the app and use a read-only named-volume helper",
     'docker compose -f compose.yaml -f "$BACKUP_DIR/compose.backup.yaml" run --rm --no-deps -T c4visual git',
   );
   expect(backup.indexOf("pg_dump")).toBeLessThan(
-    backup.indexOf("docker compose up -d --wait c4visual"),
+    backup.indexOf("mv SHA256SUMS.partial SHA256SUMS"),
   );
   expect(guide).toContain("source: repo\n        target: /data/repo\n        read_only: true");
   expect(guide).toContain("separate commands do not form one atomic cross-store snapshot");
@@ -699,7 +636,8 @@ test("both services rotate their logs and sensitive host backups stay outside so
   const backup = [...backupPage.matchAll(/```sh\n([\s\S]*?)```/g)]
     .map(([, body]) => body)
     .find((body) => body.includes("bundle create - --all"));
-  expect(backup).toContain("umask 077\nBACKUP_DIR=/var/backups/c4visual\n");
+  expect(backup).toContain("umask 077\n");
+  expect(backup).toContain("/var/backups/c4visual");
   expect(backup).toContain('chmod 700 "$BACKUP_DIR"');
   expect(guide).toContain("chmod 600 .env");
   expect(guide).toContain("**The interactive prompt displays the password.**");

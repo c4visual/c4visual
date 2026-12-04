@@ -44,22 +44,35 @@ Run this in the install's folder, during a maintenance window. If you run more t
 application instance, stop all of them.
 
 ```sh
+(
+set -eu
 umask 077
-BACKUP_DIR=/var/backups/c4visual
-mkdir -p "$BACKUP_DIR"
+BACKUP_DIR=${BACKUP_DIR:-/var/backups/c4visual}
 chmod 700 "$BACKUP_DIR"
+DAY=$(date +%F)
+PAIR=$(mktemp -d "$BACKUP_DIR/$DAY.XXXXXX")
 docker compose stop c4visual
-docker compose -f compose.yaml -f "$BACKUP_DIR/compose.backup.yaml" run --rm --no-deps -T c4visual git -C /data/repo bundle create - --all > "$BACKUP_DIR/c4visual-repo-$(date +%F).bundle"
-docker compose exec -T postgres pg_dump -U c4visual -d c4visual -Fc > "$BACKUP_DIR/c4visual-db-$(date +%F).dump"
-docker compose up -d --wait c4visual
-git bundle list-heads "$BACKUP_DIR/c4visual-repo-$(date +%F).bundle"      # optional check, any machine with git
+trap 'status=$?; trap - 0; docker compose up -d --wait c4visual || exit 1; exit "$status"' 0
+docker compose -f compose.yaml -f "$BACKUP_DIR/compose.backup.yaml" run --rm --no-deps -T c4visual git -C /data/repo bundle create - --all > "$PAIR/c4visual-repo-$DAY.bundle"
+docker compose exec -T postgres pg_dump -U c4visual -d c4visual -Fc > "$PAIR/c4visual-db-$DAY.dump"
+(
+cd "$PAIR"
+git bundle list-heads "c4visual-repo-$DAY.bundle" > /dev/null
+test -s "c4visual-db-$DAY.dump"
+sha256sum "c4visual-repo-$DAY.bundle" "c4visual-db-$DAY.dump" > SHA256SUMS.partial
+mv SHA256SUMS.partial SHA256SUMS
+)
+printf '%s\n' "$PAIR"
+)
 ```
 
-- **Daily.** Run it from cron or a systemd timer, and copy the two files off the host.
+- **Daily.** Run it from cron or a systemd timer and copy the completed directory off the host,
+  including `SHA256SUMS`. Each run gets its own directory, even on the same day.
 - **Every ref.** `--all` bundles every ref, the archived heads of closed proposals included;
   `git bundle list-heads` lists them. A bundle of only some branches loses the proposals.
-- **A failed run is no backup.** If a command fails, discard both files of that run and start the
-  application again with the `up` command.
+- **A failed run is no backup.** Only a directory with a finished `SHA256SUMS` is ready to copy.
+  The shell attempts to restart the app even if the backup fails. Check the exit status and app
+  health after a failure or interruption.
 - **An empty repository** cannot be bundled yet: git refuses a bundle without a commit.
 
 ::: warning Protect the backup like the install
@@ -76,26 +89,46 @@ Restore onto a new host, or to replace the current data:
 
 1. Install as in [Install and upgrade](install.md#install) with the same `.env` (the same
    `C4V_SESSION_SECRET` keeps existing sessions valid), but do not start the stack yet.
-2. Set `BUNDLE` and `DUMP` to the two files of the backup you restore; the backup wrote its date
-   into their names.
+2. Set `PAIR` to the absolute path of the completed backup directory. On an existing installation,
+   keep users out for the maintenance window and record its current Compose project name.
 3. Run:
 
 ```sh
-BUNDLE=/var/backups/c4visual/c4visual-repo-2026-11-08.bundle
-DUMP=/var/backups/c4visual/c4visual-db-2026-11-08.dump
-if test -s "$BUNDLE" && test -s "$DUMP"; then
-  docker compose down -v
-  docker compose up -d --wait postgres
-  docker compose exec -T postgres pg_restore -U c4visual -d c4visual < "$DUMP"
-  docker compose run --rm --no-deps -T c4visual sh -c \
-    'cat > /tmp/repo.bundle && git init --bare -q -b main /data/repo && git -C /data/repo fetch -q /tmp/repo.bundle "+refs/*:refs/*"' \
-    < "$BUNDLE"
-  docker compose up -d
-fi
+(
+set -eu
+PAIR=${PAIR:-/var/backups/c4visual/2026-11-08.ABC123}
+NAME=${PAIR##*/}
+DAY=${NAME%.*}
+BUNDLE="$PAIR/c4visual-repo-$DAY.bundle"
+DUMP="$PAIR/c4visual-db-$DAY.dump"
+test -s "$BUNDLE" && test -s "$DUMP" || exit 1
+(cd "$PAIR" && sha256sum --check SHA256SUMS)
+RESTORE_PROJECT="c4visual-restore-$(date -u +%Y%m%d%H%M%S)-$$"
+printf 'Restore project: %s\n' "$RESTORE_PROJECT"
+volumes=$(docker volume ls --format '{{.Name}}')
+if printf '%s\n' "$volumes" | grep -Fx -e "${RESTORE_PROJECT}_repo" -e "${RESTORE_PROJECT}_postgres"; then exit 1; fi
+restore() { docker compose -p "$RESTORE_PROJECT" "$@"; }
+restore up -d --wait postgres
+restore exec -T postgres pg_restore --exit-on-error --single-transaction -U c4visual -d c4visual < "$DUMP"
+restore run --rm --no-deps -T c4visual sh -c \
+  'cat > /tmp/repo.bundle && git init --bare -q -b main /data/repo && git -C /data/repo fetch -q /tmp/repo.bundle "+refs/*:refs/*"' \
+  < "$BUNDLE"
+docker compose stop c4visual
+restore up -d --wait c4visual
+)
 ```
 
-`docker compose down -v` deletes the current data, so the restore runs only when both files exist
-and are not empty. Otherwise nothing runs, and the current data stays.
+The commands verify both files and restore into a new Compose project. The original volumes stay
+available. Record the printed project name. After checking health, proposal history and a login,
+set `COMPOSE_PROJECT_NAME` in the install's `.env` to that name for subsequent commands and backups.
+If startup fails at cutover, stop the new app with `docker compose -p <restore-project> stop c4visual`,
+then start the original with `docker compose -p <original-project> up -d --wait c4visual`.
+Keep both sets of volumes until the restore is accepted.
+
+For a backup taken before this procedure, copy the matching dated bundle and dump into a new
+directory named `YYYY-MM-DD.legacy`. Verify them against your retained backup records, then run
+`sha256sum c4visual-repo-*.bundle c4visual-db-*.dump > SHA256SUMS` inside that directory.
+Use its absolute path as `PAIR`. A newly calculated checksum only protects against subsequent changes.
 
 - `--wait` waits for the database's health check, so `pg_restore` runs against the real server,
   not the temporary one that sets up the fresh volume.

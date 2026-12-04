@@ -27,7 +27,9 @@
 import { createHash, randomUUID } from "node:crypto";
 import {
   appendFileSync,
+  copyFileSync,
   existsSync,
+  mkdtempSync,
   readdirSync,
   readFileSync,
   statSync,
@@ -918,9 +920,11 @@ async function backupAndRestore(cookie, commit, proposals, interview) {
   const { stdout: bundle } = await compose(backupBundleArgs(override));
   const dump = await exec("postgres", ["pg_dump", "-U", "c4visual", "-d", "c4visual", "-Fc"]);
 
-  const files = backupFiles(today());
-  const BUNDLE = path.join(stack.work, files.bundle);
-  const DUMP = path.join(stack.work, files.dump);
+  const day = today();
+  const pair = mkdtempSync(path.join(stack.work, `${day}.`));
+  const files = backupFiles(day);
+  const BUNDLE = path.join(pair, files.bundle);
+  const DUMP = path.join(pair, files.dump);
   writeFileSync(BUNDLE, bundle);
   writeFileSync(DUMP, dump);
   check(
@@ -934,22 +938,43 @@ async function backupAndRestore(cookie, commit, proposals, interview) {
     `backup: the bundle lists refs/heads/${proposals.open.ref} and ${proposals.declined.archiveRef}`,
   );
 
-  // The restore reads the dated files the backup wrote, and runs only when both are there
-  // (`if test -s "$BUNDLE" && test -s "$DUMP"; then … fi`): check() throws, so no step follows.
+  // Restore to a new project with the same secrets. Keep the source volumes through verification.
   check(
     nonEmpty(BUNDLE) && nonEmpty(DUMP),
     `restore: ${files.bundle} and ${files.dump} exist and are not empty`,
   );
-  await stack.down();
+  const source = stack;
+  stack = createStack({
+    project: `${source.project}-restore-${randomUUID().slice(0, 8)}`,
+    image: source.image,
+    port: source.port,
+    publicUrl: source.publicUrl,
+    secrets: { adminPassword: source.admin.password },
+  });
+  copyFileSync(source.envFile, stack.envFile);
   // Fresh volumes: initdb runs again. `up --wait` waits for the healthcheck (over TCP); ask once
   // more, so pg_restore never meets the temporary server shutting down.
   await stack.up({ services: ["postgres"] });
   const ready = (await exec("postgres", POSTGRES_READY)).toString("utf8").trim();
   check(ready.endsWith("accepting connections"), `restore: postgres answers over TCP (${ready})`);
-  await compose(["exec", "-T", "postgres", "pg_restore", "-U", "c4visual", "-d", "c4visual"], {
-    input: readFileSync(DUMP),
-    quiet: true,
-  });
+  await compose(
+    [
+      "exec",
+      "-T",
+      "postgres",
+      "pg_restore",
+      "--exit-on-error",
+      "--single-transaction",
+      "-U",
+      "c4visual",
+      "-d",
+      "c4visual",
+    ],
+    {
+      input: readFileSync(DUMP),
+      quiet: true,
+    },
+  );
   await compose(
     [
       "run",
@@ -972,6 +997,33 @@ async function backupAndRestore(cookie, commit, proposals, interview) {
   );
   await checkRestoredProposals(cookie, proposals, interview);
   await checkRestoredInterviews(cookie, interview);
+  const original = await source.compose(
+    backupHelperArgs(override, [
+      "git",
+      "-C",
+      "/data/repo",
+      "rev-parse",
+      "--verify",
+      "refs/heads/main",
+    ]),
+  );
+  check(
+    original.stdout.toString("utf8").trim() === commit,
+    "restore: the source Git volume retains its original main",
+  );
+  const count = await source.exec("postgres", [
+    "psql",
+    "-U",
+    "c4visual",
+    "-d",
+    "c4visual",
+    "-Atc",
+    "select count(*) from proposals",
+  ]);
+  check(
+    Number(count.toString("utf8").trim()) > 0,
+    "restore: the source database retains its proposals",
+  );
 }
 
 async function main(options) {
@@ -983,6 +1035,7 @@ async function main(options) {
     publicUrl: `http://localhost:${options.port}`,
   });
   base = stack.baseUrl;
+  const source = stack;
   let failed = false;
   try {
     if (options.build) {
@@ -1013,6 +1066,10 @@ async function main(options) {
     const logs = await stack.logs({ tail: 50 });
     if (logs) console.error(`\n--- docker compose logs ---\n${logs}`);
   } finally {
+    if (source !== stack) {
+      await source.remove().catch((error) => console.error(error.message));
+      source.dispose();
+    }
     if (options.keep) {
       const { project, publicUrl, admin } = stack;
       console.log(`Kept ${project} at ${publicUrl} (admin password ${admin.password}). Remove it:`);
