@@ -26,7 +26,7 @@ ARG PLAYWRIGHT_VERSION
 RUN --mount=from=node,source=/usr/local,target=/opt/node \
     test -n "${PLAYWRIGHT_VERSION}" || { echo "PLAYWRIGHT_VERSION is not set (use pnpm ci-runner up)"; exit 1; }; \
     DEBIAN_FRONTEND=noninteractive PATH="/opt/node/bin:${PATH}" \
-      npx --yes "playwright@${PLAYWRIGHT_VERSION}" install-deps chromium \
+      npx --yes "playwright@${PLAYWRIGHT_VERSION}" install-deps chromium firefox webkit \
  && rm -rf /var/lib/apt/lists/* /root/.npm
 
 # The scripts of this directory (CRs dropped in case a Windows checkout added them), and the mount

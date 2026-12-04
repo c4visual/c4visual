@@ -175,9 +175,9 @@ test("--demo defines the demo project for a stack of its own, apart from the int
   // The project exists only with the flag: the default run uploads into the empty main instead.
   const config = readFileSync(new URL("../apps/web/playwright.config.ts", import.meta.url), "utf8");
   expect(config).toContain('process.env.C4V_E2E_DEMO === "1"');
-  expect(config).toContain(
-    'testIgnore: ["writes/**", "interview/**", "demo/**", "guides/**", "public-demo/**"]',
-  );
+  const ignored = config.match(/testIgnore:\s*\[([^\]]+)\]/)?.[1];
+  for (const dir of ["browser-smoke", "writes", "interview", "demo", "guides", "public-demo"])
+    expect(ignored).toContain(`"${dir}/**"`);
   // The guides' screenshots of the demo company, after `demo`, into docs/img/.
   expect(config).toContain('dependencies: ["demo"]');
   expect(config).toContain('snapshotPathTemplate: "{testDir}/../../../docs/img/{arg}{ext}"');
