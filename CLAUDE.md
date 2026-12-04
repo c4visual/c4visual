@@ -379,6 +379,8 @@ pnpm --filter @c4visual/<pkg> <script>   # run a script in one package
   install telemetry is dropped: `pnpm-workspace.yaml` overrides `@ibm/telemetry-js` to `-` and
   sets `allowBuilds: false` for both packages (ADR-0019).
 - `pnpm-workspace.yaml` overrides `cross-spawn@<7.1.0` to `^7.1.2` (command injection on Windows, Dependabot alert 10) and `glob@>=13.0.5 <14.0.6` to `^14.0.6` (alert 9), both pulled in by build and test tools. Drop them once no dependency asks for the old ranges.
+- Monaco Editor 0.58.0 pins DOMPurify 3.4.17. Its scoped workspace override uses 3.5.0 for
+  CVE-2026-144292. Remove the override when Monaco ships a fixed dependency.
 - `pnpm-workspace.yaml` overrides `vscode-languageclient>minimatch` to `^11.0.8`: the client
   (11.0.0, bundled into the `.vsix`) asks for minimatch ^10, which has a glob-pattern denial of
   service below 11.0.1 and quadratic compile time and cache growth below 11.0.8 (Dependabot alerts 3, 11–13). minimatch 11 has no `makeRe()`, so
