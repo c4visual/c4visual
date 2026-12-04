@@ -29,6 +29,12 @@ existing files.
 - The help has a [Changelog](docs/operate/changelog.md) page under Operate (German: Änderungen)
   that shows this file, so admins read a release's upgrade steps in the app before upgrading.
 
+### Fixed
+
+- Startup preserves proposal history when an empty Git volume is attached to a database that
+  already records proposals or app-written commits. Reattach the original volume or restore the
+  matching backup pair before restarting.
+
 ## [0.2.0] - 2026-12-03
 
 ### Changed

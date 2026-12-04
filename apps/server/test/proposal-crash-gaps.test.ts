@@ -104,6 +104,45 @@ async function mergedInGit(fixture: Fixture, number: number): Promise<[string, s
   return [head, merge];
 }
 
+test("starting with an empty replacement repository preserves the original proposal and its timeline", async () => {
+  const fixture = await setup();
+  const { server, main, userId } = fixture;
+  const [head] = await writeCommits(server.repoPath, [
+    { ref: "proposal/1", parent: main, files: { [EINKAUF_FILE]: EINKAUF("Neu") }, author: AUTHOR },
+  ]);
+  if (!head) throw new Error("Missing proposal commit");
+  await insertProposal(server.db, row(fixture, 1, head));
+  await insertEvent(server.db, { number: 1, type: "created", actor: userId, data: {} });
+  const before = await server.db.select().from(proposals);
+  const events = await storedEvents(server, 1);
+  const refs = await refsOf(server.repoPath);
+  await server.app.close();
+
+  const replacement = await startServer({ database: server });
+  await expect(replacement.app.ready().then(() => undefined)).rejects.toThrow(
+    /restore the matching/i,
+  );
+  expect(await server.db.select().from(proposals)).toEqual(before);
+  expect(await storedEvents(server, 1)).toEqual(events);
+  await replacement.app.close();
+
+  const restored = await startServer({ database: server, config: { repoPath: server.repoPath } });
+  await restored.app.ready();
+  expect(await refsOf(server.repoPath)).toEqual(refs);
+  expect(await server.db.select().from(proposals)).toEqual(before);
+  expect(await storedEvents(server, 1)).toEqual(events);
+});
+
+test("app-written commits also identify a database with workspace history before its first proposal", async () => {
+  const { server, main } = await setup();
+  await server.db.insert(appCommits).values({ commit: main, planned: false });
+  await server.app.close();
+  const replacement = await startServer({ database: server });
+  await expect(replacement.app.ready().then(() => undefined)).rejects.toThrow(
+    /restore the matching/i,
+  );
+});
+
 test("a merge that stopped right after the target moved: the reconcile records main's ref update as the merger's, and the app commit, once", async () => {
   const fixture = await setup();
   const { server, main, userId } = fixture;
