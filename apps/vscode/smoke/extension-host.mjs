@@ -1,0 +1,115 @@
+import { execFileSync, spawn } from "node:child_process";
+import { once } from "node:events";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
+import { chromium } from "playwright-core";
+
+// Use an installed VSIX in an empty profile. Inspect the workbench and its real webview;
+// a missing extension, language server, or webview bundle must fail the same journey.
+const executable = process.argv[2];
+if (!executable) throw new Error("Pass the absolute path of the VS Code desktop executable");
+const app = fileURLToPath(new URL("../", import.meta.url));
+const root = dirname(executable);
+const cli = [
+  root,
+  ...readdirSync(root, { withFileTypes: true })
+    .filter((d) => d.isDirectory())
+    .map((d) => join(root, d.name)),
+]
+  .map((dir) => join(dir, "resources/app/out/cli.js"))
+  .find(existsSync);
+if (!cli) throw new Error("VS Code's bundled CLI was not found");
+const { version } = JSON.parse(readFileSync(join(app, "package.json"), "utf8"));
+const tmp = mkdtempSync(join(tmpdir(), "c4visual-host-"));
+const profile = join(tmp, "profile");
+const fixture = join(tmp, "muster-fertigung");
+const args = ["--user-data-dir", profile, "--extensions-dir", join(tmp, "extensions")];
+let child;
+let browser;
+try {
+  cpSync(resolve(app, "../../examples/muster-fertigung"), fixture, { recursive: true });
+  mkdirSync(join(profile, "User"), { recursive: true });
+  writeFileSync(
+    join(profile, "User/settings.json"),
+    JSON.stringify({
+      "workbench.startupEditor": "none",
+      "workbench.welcomePage.walkthroughs.openOnInstall": false,
+      "update.mode": "none",
+      "extensions.autoUpdate": false,
+      "telemetry.telemetryLevel": "off",
+    }),
+  );
+  execFileSync(
+    executable,
+    [cli, ...args, "--install-extension", join(app, "dist", `c4visual-vscode-${version}.vsix`)],
+    {
+      env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
+      stdio: "inherit",
+      windowsHide: true,
+      timeout: 60000,
+    },
+  );
+  const env = { ...process.env };
+  delete env.ELECTRON_RUN_AS_NODE;
+  child = spawn(
+    executable,
+    [
+      ...args,
+      "--locale=en",
+      "--disable-workspace-trust",
+      "--skip-welcome",
+      "--skip-release-notes",
+      "--remote-debugging-address=127.0.0.1",
+      "--remote-debugging-port=0",
+      fixture,
+      "--goto",
+      join(fixture, "catalog/systems.c4v") + ":4:9",
+    ],
+    { env, windowsHide: true, stdio: ["ignore", "ignore", "inherit"] },
+  );
+  const started = Date.now();
+  const portFile = join(profile, "DevToolsActivePort");
+  while (!existsSync(portFile)) {
+    if (child.exitCode !== null || Date.now() - started > 45000)
+      throw new Error("VS Code did not start its test window");
+    await delay(100);
+  }
+  const [port] = readFileSync(portFile, "utf8").split(/\r?\n/);
+  browser = await chromium.connectOverCDP("http://127.0.0.1:" + port);
+  const context = browser.contexts()[0];
+  const page = context.pages()[0] ?? (await context.waitForEvent("page"));
+  const editor = page.locator(".editor-instance .monaco-editor").first();
+  await editor.waitFor();
+  await page.keyboard.press("F1");
+  const commands = page.locator(".quick-input-widget");
+  await commands.locator("input").fill(">C4visual: Open Preview");
+  await commands.getByText("C4visual: Open Preview", { exact: true }).click();
+  // The graph and this label require a successful declarationAt and view request over LSP.
+  const view = page
+    .frameLocator("iframe.webview")
+    .frameLocator("#active-frame")
+    .locator('[aria-label="Preview: System context ERP"]');
+  await view.waitFor({ timeout: 45000 });
+  await view.getByText("ERP", { exact: true }).first().waitFor();
+  console.log("Installed VSIX activated and its language server populated the ERP system preview.");
+} finally {
+  await browser?.close();
+  if (child && child.exitCode === null && child.signalCode === null) {
+    const exited = once(child, "exit");
+    child.kill();
+    await exited;
+  }
+  rmSync(tmp, { recursive: true, force: true, maxRetries: 8, retryDelay: 200 });
+}

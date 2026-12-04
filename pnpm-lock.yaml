@@ -409,6 +409,9 @@ importers:
       monaco-editor:
         specifier: 0.58.0
         version: 0.58.0
+      playwright-core:
+        specifier: 1.65.1
+        version: 1.65.1
       tailwindcss:
         specifier: ^4.3.5
         version: 4.3.5
