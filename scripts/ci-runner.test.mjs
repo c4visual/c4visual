@@ -134,7 +134,6 @@ test("every workflow job asks for these runners only while CI_RUNNER is self-hos
   );
   const dir = new URL("../.github/workflows/", import.meta.url);
   const workflows = readdirSync(dir).sort();
-  expect(workflows).toEqual(["ci.yml", "docs.yml", "images.yml", "release.yml"]);
   const texts = workflows.map((file) => [file, readFileSync(new URL(file, dir), "utf8")]);
   const runsOn = texts.flatMap(([file, text]) =>
     [...text.matchAll(/^ {2}([a-z0-9-]+):\n(?: {4}.*\n)*? {4}runs-on: (.+)$/gm)].map(
@@ -142,19 +141,24 @@ test("every workflow job asks for these runners only while CI_RUNNER is self-hos
     ),
   );
   // Every job but ci.yml's Windows check, which only GitHub's hosted runners can run.
-  expect(Object.fromEntries(runsOn)).toEqual({
+  const expected = {
     "ci.yml verify": runner,
     "ci.yml server": runner,
     "ci.yml docker": runner,
     "ci.yml e2e": runner,
     "ci.yml windows": "windows-latest",
     "ci.yml dco": runner,
+    "coverage.yml coverage": runner,
     "docs.yml build": runner,
     "docs.yml deploy": runner,
     "images.yml scan": runner,
     "release.yml build": runner,
     "release.yml publish": runner,
-  });
+  };
+  expect(Object.fromEntries(runsOn)).toEqual(expected);
+  expect(workflows).toEqual(
+    [...new Set(Object.keys(expected).map((key) => key.split(" ")[0]))].sort(),
+  );
   // No job reaches the runners another way: every `runs-on:` of the workflows is one of those.
   const total = texts.flatMap(([, text]) => text.match(/^ +runs-on:/gm) ?? []);
   expect(total).toHaveLength(runsOn.length);

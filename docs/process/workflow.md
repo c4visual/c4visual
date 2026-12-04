@@ -129,6 +129,22 @@ lock:**
    `origin` for review; a later review round checks it out in a new worktree). The owner's merge
    deletes the branch.
 
+## Measuring workspace test coverage
+
+The **Workspace coverage** workflow runs weekly, on manual dispatch, and for changes to the
+reporting workflow or script. Its `workspace-coverage` artifact contains `summary.md` and
+`summary.json`. To reproduce the report after a frozen install, run
+`node scripts/workspace-coverage.mjs` with `C4V_TEST_DATABASE_URL` pointing to a disposable
+PostgreSQL database, as in the server suite. The files are written under `coverage/workspaces/`.
+
+Each workspace's own Vitest suite measures its `src/**/*.{ts,tsx,mjs}`, including files the
+suite never loads. Generated directories and TypeScript declarations are excluded. The docs
+app has no test suite. Root scripts, browser runs and external child processes are outside
+the counts. A cross-package integration test counts only toward the owning suite's measured
+sources. The overall percentages divide summed covered counts by summed totals. Inspect
+the per-file missed branch outcomes and line numbers for recovery, imports or editor changes.
+The report has no percentage threshold.
+
 ## Shared files (conflict hot spots)
 
 Many stories touch the same few files. Rules:
