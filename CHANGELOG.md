@@ -57,7 +57,8 @@ existing files.
 
 ### Security
 
-- The bundled Monaco editor uses DOMPurify 3.5.0, which fixes CVE-2026-144292.
+- The bundled Monaco editor uses DOMPurify 3.5.0, which fixes CVE-2026-144292 and
+  CVE-2026-140391.
 
 ## [0.2.0] - 2026-12-03
 
