@@ -66,7 +66,7 @@ import {
   type CompileFunction,
   ModelService,
 } from "./model/model-service.ts";
-import { openRepository } from "./model/repository.ts";
+import { openRepository, requireRepositoryHistory } from "./model/repository.ts";
 import { repositoryHealth } from "./model/repository-health.ts";
 import { scheduleRepositoryMaintenance } from "./model/repository-maintenance.ts";
 import { workspaceLocaleReader } from "./model/workspace-locale.ts";
@@ -963,6 +963,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
   }
 
   app.addHook("onReady", async () => {
+    await requireRepositoryHistory(db, workspace);
     if (config.publicDemo !== null && publicDemo !== null) {
       // A public demo (ADR-0037) starts only on the demo company: refuse before anything runs.
       const content = await requirePublicDemoContent(

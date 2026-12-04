@@ -115,6 +115,12 @@ Sie dann in das neue, leere Volume wieder her ([Upgrade](install.md#aktualisiere
 
 ## Wenn nur eine Hälfte wiederhergestellt wurde
 
+Enthält PostgreSQL Vorschläge oder von der Anwendung geschriebene Commits und verweist keine
+Git-Referenz auf einen Commit, stoppt der Server vor der automatischen Wiederherstellung.
+Prüfen Sie, welches Volume eingebunden ist. Binden Sie das ursprüngliche Repository ein oder
+stellen Sie das zusammengehörige Git-Bundle und den Datenbank-Dump wieder her. Starten Sie dann
+den Server erneut. Auch zwei gefüllte Datenspeicher können aus verschiedenen Sicherungen stammen.
+
 Wurde nur ein Speicher wiederhergestellt, stoppen Sie Schreibzugriffe und bewahren Sie Kopien
 beider aktuellen Speicher auf, bevor Sie versuchen, etwas zu retten. Stellen Sie vorzugsweise das
 zusammengehörige Bundle und den Dump gemeinsam wieder her. Nur git wiederherzustellen holt die

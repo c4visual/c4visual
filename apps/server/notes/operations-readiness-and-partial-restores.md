@@ -11,6 +11,11 @@ Success includes optional-contract `repository: { status: "ok", writable: true }
 free-space, whole-filesystem or backup-consistency guarantee. Docker smoke tests the actual server
 against the existing backup helper's read-only repository mount before taking its matching pair.
 
+Before any startup recovery, a proposal or app-written commit in PostgreSQL requires at least one
+Git ref leading to a commit. An empty replacement volume therefore stops startup before recovery
+can close proposals. A fresh install can start empty, including after creating its first users.
+The check detects empty history only. Operators still need to restore a matching backup pair.
+
 Reconcile reads all registered proposal refs (pending interview rows included) and merged commit
 IDs for startup-only diagnostics. It logs numeric branches with no exact stored ref and merged
 rows whose merge object is missing, including rows with surviving archive refs. Commit lookups

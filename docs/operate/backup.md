@@ -108,6 +108,11 @@ image in `compose.yaml`, then restore into the new, empty volume ([Upgrade](inst
 
 ## When only one half was restored
 
+If PostgreSQL holds proposals or app-written commits and the repository has no ref pointing to a
+commit, startup stops before recovery can change proposal history. Check which volume is mounted.
+Reconnect the original repository or restore the matching Git bundle and database dump, then restart.
+Two nonempty stores can still come from different backups.
+
 If only one store was restored, stop writes and keep copies of both current stores before you try
 to recover anything. Prefer restoring the matching bundle and dump together. Restoring only git
 recovers the model files, but not the proposals' metadata, comments, people, consent or the audit

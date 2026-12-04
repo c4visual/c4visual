@@ -1,6 +1,8 @@
 import { mkdir, readdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import { type GitRunner, GitWorkspace, supportsMergeTree } from "@c4visual/workspace";
+import type { Database } from "../db/client.ts";
+import { appCommits, proposals } from "../db/schema.ts";
 
 /**
  * Opens the company repository (ADR-0004): a bare git repository at `path`. A missing or empty
@@ -25,6 +27,26 @@ async function isMissingOrEmpty(dir: string): Promise<boolean> {
   } catch (error) {
     if (error instanceof Error && "code" in error && error.code === "ENOENT") return true;
     throw error;
+  }
+}
+
+/** Before recovery can close a proposal or move any refs, catch a missing Git volume. */
+export async function requireRepositoryHistory(
+  db: Database,
+  workspace: () => Promise<GitWorkspace>,
+): Promise<void> {
+  const [history] = await db
+    .select({ commit: proposals.baseCommit })
+    .from(proposals)
+    .unionAll(db.select({ commit: appCommits.commit }).from(appCommits))
+    .limit(1);
+  if (!history) return;
+  const refs = await (await workspace()).listAllRefs();
+  if (!refs.some((ref) => ref.commit !== null)) {
+    throw new Error(
+      "The database records workspace history, but the Git repository has no commit refs. " +
+        "Check the repository volume or restore the matching Git bundle and database dump before restarting.",
+    );
   }
 }
 
