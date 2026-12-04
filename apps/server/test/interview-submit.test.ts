@@ -2055,12 +2055,60 @@ describe("durable submission recovery", () => {
     },
   );
   confirmedTest(
+    "the recovery sweep visits pending attempts once across a page boundary",
+    async (request) => {
+      await s.review.submit({ actor: s.actor, id: s.id, request });
+      const [interview] = await s.server.db
+        .select()
+        .from(interviews)
+        .where(eq(interviews.id, s.id));
+      const [session] = await s.server.db
+        .select()
+        .from(interviewSessions)
+        .where(eq(interviewSessions.interviewId, s.id));
+      const [attempt] = await s.server.db.select().from(interviewSubmissionAttempts);
+      if (!interview || !session || !attempt)
+        throw new Error("Missing submitted interview fixture");
+      const ids = Array.from({ length: 51 }, () => randomUUID());
+      await s.server.db.insert(interviews).values(ids.map((id) => ({ ...interview, id })));
+      await s.server.db
+        .insert(interviewSessions)
+        .values(ids.map((interviewId) => ({ ...session, interviewId })));
+      await s.server.db.insert(interviewSubmissionAttempts).values(
+        ids.map((id) => ({
+          ...attempt,
+          id,
+          interviewId: id,
+          state: "pending" as const,
+          proposalNumber: null,
+          proposalCommit: null,
+          completedAt: null,
+        })),
+      );
+      const sweep = recovery();
+      const recover = vi.spyOn(sweep, "recover").mockResolvedValue(false);
+      const backfill = vi.spyOn(sweep, "backfill");
+      expect(await sweep.run()).toBe(0);
+      expect(recover.mock.calls.map(([id]) => id)).toEqual(ids.sort());
+      expect(backfill).not.toHaveBeenCalled();
+    },
+  );
+  confirmedTest(
     "completed legacy evidence is backfilled from the real initial commit after closure, then survives intent cleanup and retry",
     async (request) => {
       const result = await s.review.submit({ actor: s.actor, id: s.id, request });
       if (result.state !== "submitted") throw new Error("No actual completed proposal");
       const initial = await readInterviewProposalEvidence(s.server.db, result.proposalNumber);
       expect(initial).not.toBeNull();
+      const sweep = recovery();
+      const recover = vi.spyOn(sweep, "recover");
+      const backfill = vi.spyOn(sweep, "backfill");
+      const queries = vi.spyOn(s.server.client, "query");
+      expect(await sweep.run()).toBe(0);
+      expect(queries).toHaveBeenCalledTimes(1);
+      expect(recover).not.toHaveBeenCalled();
+      expect(backfill).not.toHaveBeenCalled();
+      queries.mockRestore();
       await s.server.db
         .delete(interviewProposalEvidence)
         .where(eq(interviewProposalEvidence.attemptId, result.attemptId));
@@ -2072,7 +2120,11 @@ describe("durable submission recovery", () => {
       });
       expect(closed.statusCode, closed.body).toBe(200);
       expect(await s.repo.workspace.resolve(`proposal/${result.proposalNumber}`)).toBeNull();
-      expect(await recovery().backfill(result.attemptId)).toBe(true);
+      expect(await sweep.run()).toBe(1);
+      expect(backfill).toHaveBeenCalledTimes(1);
+      expect(recover).not.toHaveBeenCalled();
+      expect(await sweep.run()).toBe(0);
+      expect(backfill).toHaveBeenCalledTimes(1);
       expect(await readInterviewProposalEvidence(s.server.db, result.proposalNumber)).toEqual(
         initial,
       );
