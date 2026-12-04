@@ -24,16 +24,36 @@ existing files.
 
 ## Unreleased
 
+## [0.2.1] - 2026-12-04
+
 ### Added
 
 - The help has a [Changelog](docs/operate/changelog.md) page under Operate (German: Änderungen)
-  that shows this file, so admins read a release's upgrade steps in the app before upgrading.
+  that shows upgrade steps in the app.
+
+### Changed
+
+- Upgrade from 0.2.0: take a matched Git and PostgreSQL [backup](docs/operate/backup.md), then
+  follow the [upgrade procedure](docs/operate/install.md#upgrade). The server applies two new
+  database migrations at startup. Existing `.c4v` files remain compatible with language 1.2.
+- The backup guide now creates a separate, checksummed directory for each backup and restores
+  into a fresh Compose project. Keep the source installation until the restored one passes its
+  checks. The guide includes instructions for archives made with the previous procedure.
 
 ### Fixed
 
-- Startup preserves proposal history when an empty Git volume is attached to a database that
-  already records proposals or app-written commits. Reattach the original volume or restore the
-  matching backup pair before restarting.
+- Startup stops with recovery instructions if PostgreSQL has proposal or app-commit history
+  and Git has no reachable commit. Restore the matching Git repository before restarting.
+  Mandatory startup recovery can now run for up to five minutes.
+- An accepted Git push whose proposal registration is interrupted can recover at the same
+  commit with its original author. Direct app writes also retain rename information across an
+  interrupted database write, so comparing a recovered rename counts it as one change.
+- Under load the server caps waiting interactive compile requests and returns a retryable 503
+  when the queue is full. Retrying a failed upload keeps preview storage within its limit and
+  preserves the preview's original expiry.
+- Interview recovery scans outstanding submissions and completed submissions with missing
+  evidence. Completed interviews with intact evidence are skipped.
+- The VS Code preview remembers collapsed groups separately for each open workspace source.
 
 ## [0.2.0] - 2026-12-03
 
