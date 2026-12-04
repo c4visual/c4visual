@@ -243,7 +243,8 @@ export async function openPushSession(options: PushSessionOptions): Promise<Hook
   const recordProposal = async (judged: AcceptedProposalUpdate): Promise<PushedRef> => {
     try {
       const recorded = await proposals.recordPush({
-        actor: principal.userId,
+        principal,
+        transport: "git",
         plan: judged.plan,
       });
       return { branch: judged.branch, proposal: recorded, files: judged.plan.paths.length };

@@ -510,8 +510,7 @@ export interface ProposalPushPlan {
   readonly description: string;
 }
 
-export interface RecordPushInput {
-  readonly actor: string;
+export interface RecordPushInput extends Acting {
   readonly plan: ProposalPushPlan;
 }
 
@@ -3813,7 +3812,10 @@ export class ProposalService {
   }
 
   /** The stored actor and plan came from pre-receive. A mismatched ref proves no accepted push. */
-  private async recoverPush(intent: RecordPushInput, beforeWrite = false): Promise<boolean> {
+  private async recoverPush(
+    intent: typeof proposalPushIntents.$inferSelect,
+    beforeWrite = false,
+  ): Promise<boolean> {
     const workspace = await this.workspace();
     const current = await workspace.resolve(`refs/heads/${intent.plan.branch}`);
     if (current !== intent.plan.head) {
@@ -3826,7 +3828,7 @@ export class ProposalService {
       }
       return false;
     }
-    await this.recordPush(intent);
+    await this.persistPush(intent.plan, intent.actor, true);
     return true;
   }
 
@@ -3855,7 +3857,14 @@ export class ProposalService {
    * fails; the push has landed, and its durable pre-receive decision is retried at startup
    */
   async recordPush(input: RecordPushInput): Promise<RecordedPush> {
-    const { plan, actor } = input;
+    return this.persistPush(input.plan, input.principal.userId, false);
+  }
+
+  private async persistPush(
+    plan: ProposalPushPlan,
+    actor: string,
+    recovering: boolean,
+  ): Promise<RecordedPush> {
     const scope = scopeOf(plan.paths);
     const now = new Date();
     if (plan.kind === "create") {
@@ -3894,7 +3903,8 @@ export class ProposalService {
             data: { commit: plan.head },
             at: now,
           });
-          if (!(await this.discardPush(plan, tx))) throw new Error("Proposal push intent changed");
+          if (!(await this.discardPush(plan, tx)) && recovering)
+            throw new Error("Proposal push intent changed");
         });
         this.log.info({ number, commit: plan.head }, "proposal registered from a push");
         const created = await loadProposalByRef(this.db, plan.branch);
@@ -3938,7 +3948,8 @@ export class ProposalService {
               at: now,
             },
       );
-      if (!(await this.discardPush(plan, tx))) throw new Error("Proposal push intent changed");
+      if (!(await this.discardPush(plan, tx)) && recovering)
+        throw new Error("Proposal push intent changed");
     });
     this.log.info(
       { number: row.number, commit: plan.head, restart },
