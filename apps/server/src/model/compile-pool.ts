@@ -282,6 +282,8 @@ export interface CompilePoolOptions {
   readonly log?: CompilePoolLog;
   /** Total queued + running interview jobs, not a per-caller quota. Default 8. */
   readonly maxInterviewTasks?: number;
+  /** Interactive requests waiting for a worker, apart from the running ones. Default 8. */
+  readonly maxQueuedInteractive?: number;
   /** Deadline from admission to dispatch, for each task. Default 30 seconds. */
   readonly queueWaitMs?: number;
   /** Deadline from dispatch to reply, including worker startup. Default 60 seconds. */
@@ -394,6 +396,7 @@ export class CompilePool {
   private readonly url: URL;
   private readonly data: unknown;
   private readonly maxInterviewTasks: number;
+  private readonly maxQueuedInteractive: number;
   private readonly maxInterviewRunning: number;
   private readonly caller: () => string | undefined;
   private readonly maxRunningPerCaller: number;
@@ -432,6 +435,7 @@ export class CompilePool {
     this.url = options.workerUrl ?? compileWorkerUrl();
     this.data = options.workerData;
     this.maxInterviewTasks = positive(options.maxInterviewTasks ?? 8, "maxInterviewTasks");
+    this.maxQueuedInteractive = positive(options.maxQueuedInteractive ?? 8, "maxQueuedInteractive");
     this.maxInterviewRunning = Math.max(1, this.size - 1);
     this.caller = options.caller ?? (() => undefined);
     this.maxRunningPerCaller = positive(
@@ -683,10 +687,12 @@ export class CompilePool {
         reject(new CompilePoolError("session_busy"));
         return;
       }
-      if (
-        sessionId !== undefined &&
-        this.interviews.size + this.waitingTasks() >= this.maxInterviewTasks
-      ) {
+      const caller = this.caller();
+      const overloaded =
+        sessionId === undefined
+          ? this.interactiveQueueFull(caller)
+          : this.interviews.size + this.waitingTasks() >= this.maxInterviewTasks;
+      if (overloaded) {
         this.counts.overloaded++;
         reject(new CompilePoolError("overloaded"));
         return;
@@ -694,7 +700,7 @@ export class CompilePool {
       const task: Task = {
         request,
         sessionId,
-        caller: this.caller(),
+        caller,
         signal,
         taskClass: sessionId === undefined ? "interactive" : "interview",
         admittedAt: performance.now(),
@@ -765,6 +771,18 @@ export class CompilePool {
     }
   }
 
+  private interactiveQueueFull(caller: string | undefined): boolean {
+    if (this.queues.interactive.length < this.maxQueuedInteractive) return false;
+    // A caller can fill the queue while waiting for its own running jobs. Another caller can
+    // still take the reserved worker immediately, without retaining another queued request.
+    const workerAvailable = this.slots.size < this.size || this.idleSlot() !== undefined;
+    return !workerAvailable || !this.callerCanRun(caller, this.runningPerCaller());
+  }
+
+  private callerCanRun(caller: string | undefined, running: ReadonlyMap<string, number>): boolean {
+    return caller === undefined || (running.get(caller) ?? 0) < this.maxRunningPerCaller;
+  }
+
   /**
    * The task the next free worker takes: the first interactive one whose caller is below its
    * limit (FIFO among those), else the first interview one while that class has a worker left.
@@ -774,10 +792,7 @@ export class CompilePool {
     const { interactive, interview } = this.queues;
     if (interactive.length > 0) {
       const running = this.runningPerCaller();
-      const task = interactive.find(
-        ({ caller }) =>
-          caller === undefined || (running.get(caller) ?? 0) < this.maxRunningPerCaller,
-      );
+      const task = interactive.find(({ caller }) => this.callerCanRun(caller, running));
       if (task !== undefined) return task;
     }
     if (interview.length === 0 || this.stats.running.interview >= this.maxInterviewRunning)
