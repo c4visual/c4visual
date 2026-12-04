@@ -56,21 +56,26 @@ for (const group of ["apps", "packages"]) {
       totals[metric].covered += value.covered;
       totals[metric].total += value.total;
     }
+    let missedOutcomes = 0;
     for (const file of Object.values(read(join(dir, "coverage-final.json")))) {
       const missed = [];
       for (const [id, counts] of Object.entries(file.b)) {
         const branch = file.branchMap[id];
         counts.forEach((hits, index) => {
           // An implicit else has no statement of its own. Point to its condition.
-          if (hits === 0) missed.push(branch.locations[index].start.line ?? branch.loc.start.line);
+          if (hits <= 0) missed.push(branch.locations[index].start.line ?? branch.loc.start.line);
         });
       }
+      missedOutcomes += missed.length;
       if (missed.length)
         uncovered.push({
           file: relative(root, file.path).replaceAll("\\", "/"),
           missed: missed.length,
           lines: [...new Set(missed)].sort((a, b) => a - b),
         });
+    }
+    if (missedOutcomes !== branches.total - branches.covered) {
+      throw new Error(`Missed branch outcomes do not reconcile with the summary for ${workspace}`);
     }
   }
 }
