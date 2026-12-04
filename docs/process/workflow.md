@@ -143,7 +143,9 @@ app has no test suite. Root scripts, browser runs and external child processes a
 the counts. A cross-package integration test counts only toward the owning suite's measured
 sources. The overall percentages divide summed covered counts by summed totals. Inspect
 the per-file missed branch outcomes and line numbers for recovery, imports or editor changes.
-The report has no percentage threshold.
+The ordinary views suite enforces its two-second overview layout budget. The instrumented
+run repeats both layouts and checks their geometry and determinism, omitting only that elapsed-time
+assertion. The report has no percentage threshold.
 
 ## Shared files (conflict hot spots)
 

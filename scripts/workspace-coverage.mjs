@@ -48,7 +48,7 @@ for (const group of ["apps", "packages"]) {
         "--coverage.reporter=json",
         "--coverage.reportsDirectory=" + dir,
       ],
-      { cwd, stdio: "inherit" },
+      { cwd, stdio: "inherit", env: { ...process.env, C4V_MEASURE_COVERAGE: "1" } },
     );
     const { lines, branches } = read(join(dir, "coverage-summary.json")).total;
     rows.push({ workspace, lines, branches });
