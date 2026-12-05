@@ -145,6 +145,15 @@ C4visual is maintained by one person in spare time, so responses are best effort
 questions in [Discussions](https://github.com/c4visual/c4visual/discussions) and report bugs and
 feature requests in [Issues](https://github.com/c4visual/c4visual/issues).
 
+## Sponsors
+
+C4visual is built with the help of AI coding tools, which cost real money every month. With five
+company sponsors those costs are covered and the project stays actively maintained: regular
+releases, quick fixes and new features. If your company relies on C4visual, please consider
+[sponsoring it](https://github.com/sponsors/c4visual).
+
+Company sponsors appear here with their logo.
+
 ## Start here
 
 - **Admins** install and run C4visual: start with
