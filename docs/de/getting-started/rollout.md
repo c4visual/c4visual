@@ -34,7 +34,7 @@ Wählen Sie einen Anfang:
 |---|---|---|
 | *Eine Tabelle* | Eine Liste der Systeme liegt vor | Ein Experte lädt die Systemvorlage herunter, trägt bekannte Systeme, verantwortliche Abteilungen, Standorte und nutzende Abteilungen ein und prüft die Vorschau. Der erste Import legt den Arbeitsbereich, das Unternehmen und die auf dem Systemblatt genannten Abteilungen und Standorte an. Er wird zum ersten Commit auf `main`, nicht zu einem Vorschlag ([Tabellen-Import](../model/import.md)). |
 | *Architekturdateien* | Die IT pflegt sie bereits | Ein Experte legt einen Arbeitsbereich nach dem [Tutorial](../model/tutorial.md) und dem [Dateiaufbau](../model/concepts.md) an und lädt ihn hoch. |
-| **Eigenes Unternehmen anlegen** | Keine Liste zur Hand | Legt in der leeren Landschaft das Unternehmen mit der Abteilung IT als ersten Commit an; der Import ergänzt es danach. |
+| **Eigenes Unternehmen anlegen** | Keine Liste zur Hand | Legt in der leeren Landschaft das Unternehmen mit der Abteilung IT als ersten Commit an, standardmäßig mit dem Wertstrom Order-to-Cash; der Import ergänzt es danach. |
 
 Ein vorheriger Upload mit der Kommandozeile ist für die Tabelle *nicht* nötig.
 
