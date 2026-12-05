@@ -175,6 +175,7 @@ function vocabularyKeys(): EmittedKey[] {
     ...keys("views.processMap.group", ["managementBand", "supportBand", "unplaced"]),
     { key: "views.processMap.partOf", plural: false },
     { key: "views.processMap.unplacedMeta", plural: false },
+    { key: "views.processMap.emptyBand", plural: false },
     { key: "views.processMap.hintCount", plural: true },
     // the coverage report's reason of a KPI that reads records: the example shows none
     { key: "views.table.measureCoverage.reason.records", plural: false },

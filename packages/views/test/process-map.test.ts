@@ -256,13 +256,20 @@ describe("audiences", () => {
 describe("request parameters", () => {
   test("an area is a department and its sub-departments", () => {
     const graph = map({ area: "org:vertrieb" });
+    // Both bands frame every map, the support band here empty.
     expect(rows(graph)).toEqual([
       `${PROCESS_MAP_MANAGEMENT_ID}@0`,
       "group:org:vertrieb@0",
       "group:org:innendienst@1",
+      `${PROCESS_MAP_SUPPORT_ID}@0`,
     ]);
+    expect(cardsIn(graph, PROCESS_MAP_SUPPORT_ID)).toEqual([]);
     // A sub-department alone stands at the top.
-    expect(rows(map({ area: "org:innendienst" }))).toEqual(["group:org:innendienst@0"]);
+    expect(rows(map({ area: "org:innendienst" }))).toEqual([
+      `${PROCESS_MAP_MANAGEMENT_ID}@0`,
+      "group:org:innendienst@0",
+      `${PROCESS_MAP_SUPPORT_ID}@0`,
+    ]);
   });
 
   test("another value stream, hints off and a stage focus", () => {

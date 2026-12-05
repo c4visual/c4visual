@@ -4,7 +4,8 @@
  * laid out by `packages/views` in the view worker, drawn by diagram-ui's canvas. Above the
  * department list, which follows the same area.
  *
- * - **Filters** (in the address, `process-map-search.ts`): the value stream, the area chips (a
+ * - **Filters** (in the address, `process-map-search.ts`): the value stream (a select, also
+ *   with one), the area chips (a
  *   department with its sub-departments), a stage focus by clicking a stage, hints on or off
  *   (not for Management). They stay in the presentation bar while presenting.
  * - **Selection:** a click on a card marks its predecessors, follow-ups and hints and draws
@@ -16,7 +17,6 @@
  *   in the catalog (the starter Order-to-Cash, #234).
  */
 import type { UserRole } from "@c4visual/api-contract";
-import { READABLE_ZOOM } from "@c4visual/diagram-ui";
 import {
   type CompanyModel,
   type OrgKey,
@@ -41,6 +41,12 @@ import { dslPath, nameOf } from "../views/text";
 import { useViewGraph, viewAudience } from "../views/use-view-graph";
 import { DiagramPanel, StateMessage } from "../views/view-frame";
 import { type ProcessMapSearch, processMapAreas, processMapKeys } from "./process-map-search";
+
+/**
+ * The smallest zoom the map starts with: a little below the diagrams' readable zoom (0.8), so the
+ * eight stages of an Order-to-Cash fit a laptop's width whole (12px names at about 8.5px).
+ */
+export const PROCESS_MAP_MIN_ZOOM = 0.7;
 
 /** From this window width on the map starts open (desktop); below it closed. */
 export const PROCESS_MAP_OPEN_FROM = 1024;
@@ -250,8 +256,9 @@ export function ProcessMapSection(props: {
             toolbar={filters}
             // Room for the legend, which wraps on a narrow screen, above a readable map.
             minHeight={460}
-            // Readable cards; a map wider than the canvas (a phone) starts at its left edge and pans.
-            minFitZoom={READABLE_ZOOM}
+            // The whole width of a value stream's eight stages on a laptop, the cards still
+            // readable; a map wider than the canvas (a phone) starts at its left edge and pans.
+            minFitZoom={PROCESS_MAP_MIN_ZOOM}
             fitFill="width"
             fitFrom={[0]}
             className="flex-1 rounded-none border-0"
@@ -330,7 +337,7 @@ function MapFilters(props: {
   ];
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2" data-process-map-filters="">
-      {props.streams.length > 1 && (
+      {props.streams.length > 0 && (
         <span className="inline-flex items-center gap-2 text-[13px] text-text-3">
           {t("explore.processMap.stream")}
           <FilterSelect

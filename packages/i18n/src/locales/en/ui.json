@@ -7069,6 +7069,7 @@
       "wholeObject": "whole object"
     },
     "processMap": {
+      "emptyBand": "none declared yet",
       "group": {
         "managementBand": "Management processes",
         "supportBand": "Support processes",

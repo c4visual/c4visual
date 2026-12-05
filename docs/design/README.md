@@ -317,7 +317,8 @@ Prozesse page draws it above the department list (#232, ADR-0043 §9).
 - **Rows:** departments in a left label column (13px semibold, a sub-department 12px further in,
   500 weight, with „Teil von …“ under it in 11px `text-muted`), on `lane` with a 1px `border`;
   a parent drawn only for its sub-departments is a 36px header row. Management processes in a
-  band above, support processes in a band below, core processes on no value stream in
+  band above, support processes in a band below (both always drawn, „noch keine eingetragen“ when
+  empty), core processes on no value stream in
   „Nicht zugeordnet“ (`surface-subtle`, „ohne Abschnitt“), all inside the map.
 - **Cards:** white, 1px `border-control`, radius 8, 12px semibold names on 15px lines, at most
   three lines; all columns equally wide.
@@ -333,7 +334,7 @@ Prozesse page draws it above the department list (#232, ADR-0043 §9).
 - **Details strip** under the map: the place („Order-to-Cash › Auftrag · Innendienst“), the
   name, „Prozess öffnen“, the predecessors and follow-ups with their departments („Beginnt den
   Wertstrom“, „Beendet den Wertstrom“ when there are none) and each hint in a sentence.
-- **Filters:** value stream (when there are several), the area chips as a segmented control,
+- **Filters:** the value stream (a select, also with one stream), the area chips as a segmented control,
   „Hinweise aus Datenflüssen“; they stay in the presentation bar while presenting.
 - **Show or hide** („Karte ausblenden“, „Karte zeigen“) is remembered by the browser; without a
   choice the map is open on a desktop and closed below 1024px.

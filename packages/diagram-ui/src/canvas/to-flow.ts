@@ -285,7 +285,9 @@ function processLanes(graph: ViewGraph, t: Translate): Map<string, ProcessLaneLa
           })
         : lane.kind === "unplaced"
           ? t("views.processMap.unplacedMeta")
-          : undefined;
+          : lane.kind !== "department" && !graph.nodes.some((node) => node.parent === lane.group)
+            ? t("views.processMap.emptyBand")
+            : undefined;
     const left = PROCESS_MAP_LABEL_INSET + lane.depth * PROCESS_MAP_LABEL_INDENT;
     const room =
       Number.isFinite(firstColumn) && box !== undefined ? firstColumn - 10 - box.x - left : 120;

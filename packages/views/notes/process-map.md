@@ -25,7 +25,8 @@ its highlighting are apps/web's and diagram-ui's (#232).
   row; a card in a department row has its column in `ViewProcessMap.columns`. Cards of a cell
   in key order.
 - **Bands:** management processes above (`group:managementBand`), support processes below
-  (`group:supportBand`); core processes placed on **no** value stream in the row „Nicht
+  (`group:supportBand`), drawn also when empty (the design frames every map with them; the
+  canvas and the export then say „noch keine eingetragen“); core processes placed on **no** value stream in the row „Nicht
   zugeordnet“ (`group:unplaced`, C4V-VS-006's processes). A process placed only on another
   value stream belongs to that map, not to this one's bands.
 - **Area:** a department and every department below it (`partOf`, transitively); it filters

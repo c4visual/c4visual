@@ -117,7 +117,9 @@ export function deriveProcessMap(
     id: string,
     kind: "managementBand" | "supportBand" | "unplaced",
   ) => {
-    if (cards.length === 0) return;
+    // The bands frame every map, also empty (the design draws them always); „Nicht zugeordnet“
+    // only holds something.
+    if (cards.length === 0 && kind === "unplaced") return;
     builder.ensureGroup({
       id,
       kind,

@@ -967,7 +967,9 @@ function processMapSvg(
           })
         : lane.kind === "unplaced"
           ? label({ key: "views.processMap.unplacedMeta" })
-          : undefined;
+          : lane.kind !== "department" && !graph.nodes.some((node) => node.parent === lane.group)
+            ? label({ key: "views.processMap.emptyBand" })
+            : undefined;
     const weight = lane.depth > 0 ? 500 : 600;
     output += `<g data-group="${xml(group.id)}"><title>${xml(name)}</title>${rect(box, lane.kind === "unplaced" ? p["surface-subtle"] : p.lane, p.border)}${text(fitted(name, room, PROCESS_MAP_LABEL_SIZE, weight === 600 ? "semibold" : "regular"), x, box.y + 22, lane.kind === "department" ? p.text : p["text-2"], PROCESS_MAP_LABEL_SIZE, weight)}`;
     if (meta !== undefined)
