@@ -3413,6 +3413,7 @@
       "noBpmn": "no BPMN",
       "path": "System path",
       "pathHint": "Systems and interfaces the process touches",
+      "showSystemNames": "Show system names",
       "step": {
         "label": "Step details",
         "number": "Step {{number}}",

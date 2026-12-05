@@ -40,21 +40,10 @@ in the bpmn-js `NavigatedViewer` (pan, zoom).
   legend), so the row never cuts it off. Below it, next to the task, the systems row
   (`data-row="systems"`, chips in `data-chip="systems"`); read (eye) and write (pencil) data lines
   below the task. Unmapped tasks get info card colours (C4V-PR-004 is info; never colour only).
-  Badge rows reach at most 1.5rem beyond the task and truncate, so they do not run into
-  neighbours; the two rows need about 40px between task and lane edge (an unmapped task with a
-  system and findings too: the Versand lane's 45px above Kommissionieren holds them). System chips
-  stay on one line: a label of up to `SYSTEM_CHIP_FULL_CHARS` (7) characters keeps its width
-  (`shrink-0`; 4 characters and the ellipsis are no narrower, so a minimum would only stretch its
-  right padding), a longer one truncates but never below `SYSTEM_CHIP_MIN_CHARS` (4) characters
-  and the ellipsis (`systemChipMinClass`, `min-w-[calc(4ch+1em+0.75rem)]`; `systemChipShrinks`
-  decides). `shownSystemCount(labels, width)` in `overlay-model.ts` decides how many show, counting
-  a short label at its whole estimated width: all when each keeps that minimum within the task width
-  plus 1.5rem, else as many as fit next to a neutral "+n" chip (`data-chip="more"`, `track` /
-  `text-2`, never shrinks) for the rest, at least one. It is pure: it estimates the 12px Plex Sans
-  semibold text with `ch` = 7.2px (the font's digit width) and the ellipsis as 1em, the units the
-  CSS minimum uses; a wider real label is clipped by the row, never grows it. The description
-  names every system. `test/bpmn-view.test.tsx` and `test/bpmn-overlay-model.test.ts` cover the
-  rows and the fit. A transparent
+  Badge rows reach at most 1.5rem beyond the task. System badges wrap onto additional lines
+  and display each name in full. Process journeys can toggle their visibility. External event,
+  gateway and sequence-flow captions are placed around the measured rows and diagram geometry.
+  A transparent
   button on each task is the keyboard focus target (`aria-label` = task name, description = findings
   as `bpmn.describe.finding` "Warnung: Medienbruch", then the badges); pointer events go through the
   overlay boxes to the SVG. Keyboard order = DI position (x, then y, then id). The legend adds a

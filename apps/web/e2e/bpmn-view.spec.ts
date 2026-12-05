@@ -68,6 +68,15 @@ test("imported long labels stay readable beside task badges and gateway labels",
   page,
 }) => {
   const path = "departments/vertrieb/processes/order-to-cash.bpmn";
+  const systemName = "Library lending and interlibrary reservation catalogue";
+  await page.route("**/api/v1/me/preferences", (route) =>
+    route.fulfill({ json: { audience: "keyuser" } }),
+  );
+  await page.route("**/api/v1/refs/main/model", async (route) => {
+    const body = await (await route.fetch()).json();
+    body.model.elements["element:crm"].name = systemName;
+    await route.fulfill({ json: body });
+  });
   const content = readFileSync(
     new URL("./fixtures/imported-long-labels.bpmn", import.meta.url),
     "utf8",
@@ -106,7 +115,54 @@ test("imported long labels stay readable beside task badges and gateway labels",
       expect(overlap(bounds, await boxOf(badge))).toBe(false);
     }
     expect(overlap(await boxOf(branch), await boxOf(gateway))).toBe(false);
+    const eventLabel = flow.locator('[data-element-id="Notice_label"] text');
+    expect
+      .soft(overlap(await boxOf(eventLabel), await boxOf(flow.locator(SHAPE("Shelf")))))
+      .toBe(false);
+    const systems = slot.locator('[data-row="systems"]');
+    expect
+      .soft(
+        overlap(
+          await boxOf(flow.locator('[data-element-id="Opening_label"] text')),
+          await boxOf(systems),
+        ),
+      )
+      .toBe(false);
+    const chip = systems.getByText(systemName, { exact: true });
+    await expect(chip).toBeVisible();
+    expect
+      .soft(
+        await chip.evaluate(
+          (el) =>
+            el.clientHeight > parseFloat(getComputedStyle(el).lineHeight) &&
+            el.scrollWidth <= el.clientWidth + 1,
+        ),
+      )
+      .toBe(true);
+    // The branch leaves the gateway vertically before bending to the right.
+    const segment = await flow
+      .locator('[data-element-id="Approved"] > .djs-visual :is(path, polyline)')
+      .first()
+      .evaluate((el) => {
+        const path = el as SVGGeometryElement;
+        const matrix = path.getScreenCTM();
+        if (!matrix) throw new Error("Connector is detached");
+        const a = path.getPointAtLength(0).matrixTransform(matrix);
+        const b = path.getPointAtLength(125).matrixTransform(matrix);
+        return { x: a.x - 1, y: a.y, width: 2, height: b.y - a.y };
+      });
+    expect.soft(overlap(await boxOf(gateway), segment)).toBe(false);
   }
+  const toggle = flow.getByRole("button", { name: t("explore.journey.showSystemNames") });
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await toggle.press("Space");
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await expect(flow.locator('[data-chip="systems"]')).toHaveCount(0);
+  await expect(slot.locator('[data-lines="data"]')).toBeVisible();
+  await toggle.click();
+  await expect(
+    slot.locator('[data-row="systems"]').getByText(systemName, { exact: true }),
+  ).toBeVisible();
 });
 
 /**

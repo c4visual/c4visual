@@ -1,29 +1,12 @@
 import { type ReactNode, useId } from "react";
 import { useTranslation } from "react-i18next";
 import { SEVERITY_CHIP, SeverityIcon } from "../shared/severity";
-import {
-  BPMN_CHANGE_KINDS,
-  type BpmnElementKind,
-  type BpmnTaskOverlay,
-  shownSystemCount,
-  systemChipShrinks,
-} from "./overlay-model";
+import { BPMN_CHANGE_KINDS, type BpmnElementKind, type BpmnTaskOverlay } from "./overlay-model";
 import type { BpmnChangeKind, BpmnFindingSeverity, BpmnTaskFinding } from "./types";
 
 /** System badge: accent chip, 12px, 4px radius (docs/design/README.md). */
 export const systemChipClass =
-  "inline-block max-w-40 truncate rounded-sm bg-accent-tint px-1.5 text-xs leading-4 font-semibold text-accent";
-
-/**
- * A system chip next to others shrinks no further than 4 characters and the ellipsis (the
- * fit in `shownSystemCount` counts the same widths); a label of at most `SYSTEM_CHIP_FULL_CHARS`
- * (7) characters keeps its width (`shrink-0`), so the minimum never stretches a short chip.
- */
-export const systemChipMinClass = "min-w-[calc(4ch+1em+0.75rem)]";
-
-/** The systems that do not fit: a neutral "+n" chip (`track` / `text-2`), never shrinking. */
-export const moreChipClass =
-  "inline-flex shrink-0 items-center rounded-sm bg-track px-1.5 text-xs leading-4 font-semibold text-text-2";
+  "inline-block max-w-full whitespace-normal [overflow-wrap:anywhere] rounded-sm bg-accent-tint px-1.5 text-xs leading-4 font-semibold text-accent";
 
 /** Size and layout of the BPMN chips (16px rows); the colours come from `SEVERITY_CHIP`. */
 const chipClass = "items-center gap-1 rounded-sm border px-1.5 text-xs leading-4 font-semibold";
@@ -89,21 +72,14 @@ const UNNAMED_KEY = {
 
 const iconClass = "size-3 shrink-0";
 
-/**
- * Badge rows may reach a little beyond the task (BPMN tools keep about 50px between tasks) and
- * truncate there, so they never run into neighbouring elements; the full text is in the task's
- * description.
- */
+/** Allow a small overhang beyond the task on both badge groups. */
 const rowWidth = "max-w-[calc(100%+1.5rem)]";
 
-/**
- * One badge row above the task: the changes, findings and "not linked" marker, or (below them,
- * next to the task) the systems. A task has at most these two rows.
- */
+/** Changes, findings and the unmapped marker share one compact row above the systems. */
 const rowClass = "flex max-w-full items-center gap-1 overflow-hidden whitespace-nowrap";
 
-/** The system chips stay on one line and truncate there, as in a plain row. */
-const systemsClass = "flex min-w-0 max-w-full items-center gap-1 overflow-hidden";
+/** Wrap whole chips and allow individual names to span lines within the task width. */
+const systemsClass = "flex min-w-0 max-w-full flex-wrap items-start gap-x-1 gap-y-0.5";
 
 /** Open eye: the task reads the data. */
 export function ReadIcon(): ReactNode {
@@ -181,6 +157,7 @@ export interface TaskOverlayProps {
    * and the description stay.
    */
   readonly details?: boolean;
+  readonly showSystemNames?: boolean | undefined;
 }
 
 /**
@@ -199,6 +176,7 @@ export function TaskOverlay({
   kinds = false,
   changesAgainst,
   details = true,
+  showSystemNames,
 }: TaskOverlayProps) {
   const { t } = useTranslation("ui");
   const id = useId();
@@ -216,13 +194,11 @@ export function TaskOverlay({
       }),
     ),
     overlay.unmapped ? t("bpmn.unmapped") : "",
-    overlay.systems.join(", "),
+    showSystemNames === false ? "" : overlay.systems.join(", "),
     overlay.reads.length > 0 ? t("bpmn.describe.reads", { data: overlay.reads.join(", ") }) : "",
     overlay.writes.length > 0 ? t("bpmn.describe.writes", { data: overlay.writes.join(", ") }) : "",
   ].filter((part) => part !== "");
-  const systems = details ? overlay.systems : [];
-  const shown = shownSystemCount(systems, overlay.width);
-  const hidden = systems.length - shown;
+  const systems = (showSystemNames ?? details) ? overlay.systems : [];
   const top = overlay.changes.length > 0 || overlay.findings.length > 0 || overlay.unmapped;
   const reads = details ? overlay.reads : [];
   const writes = details ? overlay.writes : [];
@@ -257,26 +233,17 @@ export function TaskOverlay({
             </div>
           ) : null}
           {systems.length > 0 ? (
-            <div className={rowClass} data-row="systems">
+            <div className="max-w-full" data-row="systems">
               <span className={systemsClass} data-chip="systems">
-                {systems.slice(0, shown).map((label, index) => (
+                {systems.map((label, index) => (
                   <span
                     // biome-ignore lint/suspicious/noArrayIndexKey: labels may repeat; the list is static per render
                     key={index}
-                    className={
-                      systemChipShrinks(label)
-                        ? `${systemChipClass} ${systemChipMinClass}`
-                        : `${systemChipClass} shrink-0`
-                    }
+                    className={systemChipClass}
                   >
                     {label}
                   </span>
                 ))}
-                {hidden > 0 ? (
-                  <span className={moreChipClass} data-chip="more">
-                    +{hidden}
-                  </span>
-                ) : null}
               </span>
             </div>
           ) : null}
@@ -322,6 +289,7 @@ function DataLine(props: { icon: ReactNode; labels: readonly string[] }) {
 }
 
 export interface BpmnLegendProps {
+  readonly showSystemNames?: boolean | undefined;
   /** Severities of the findings the diagram shows; each gets a sample chip, most severe first. */
   readonly severities: readonly BpmnFindingSeverity[];
   /**
@@ -332,7 +300,11 @@ export interface BpmnLegendProps {
 }
 
 /** Legend of the badge and marker styles, shown below the diagram. */
-export function BpmnLegend({ severities, changesAgainst }: BpmnLegendProps) {
+export function BpmnLegend({
+  severities,
+  changesAgainst,
+  showSystemNames = true,
+}: BpmnLegendProps) {
   const { t } = useTranslation("ui");
   return (
     <ul
@@ -349,9 +321,11 @@ export function BpmnLegend({ severities, changesAgainst }: BpmnLegendProps) {
           <span>{t("bpmn.change.legend", { against: changesAgainst })}</span>
         </li>
       )}
-      <li>
-        <span className={systemChipClass}>{t("bpmn.legend.system")}</span>
-      </li>
+      {showSystemNames && (
+        <li>
+          <span className={systemChipClass}>{t("bpmn.legend.system")}</span>
+        </li>
+      )}
       <li className="flex items-center gap-1">
         <ReadIcon />
         {t("bpmn.access.read")}

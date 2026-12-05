@@ -5,7 +5,6 @@ import {
   taskOverlays,
 } from "@c4visual/diagram-ui";
 import { describe, expect, test } from "vitest";
-import { shownSystemCount } from "../src/bpmn/overlay-model";
 
 function node(id: string, x: number, overrides: Partial<BpmnDiagramNode> = {}): BpmnDiagramNode {
   return { id, name: id, x, y: 100, width: 100, height: 80, task: true, ...overrides };
@@ -202,50 +201,5 @@ describe("taskOverlays findings", () => {
     const overlay = overlayWith({ findings: [] });
     expect(overlay?.findings).toEqual([]);
     expect(overlay).not.toHaveProperty("severity");
-  });
-});
-
-describe("shownSystemCount", () => {
-  test("all systems when each keeps 4 characters within the task width plus 1.5rem", () => {
-    expect(shownSystemCount([], 100)).toBe(0);
-    expect(shownSystemCount(["ERP · Vertrieb"], 100)).toBe(1);
-    // Two of very different lengths on a 100px task: "LVS" keeps its width, the long one 4
-    // characters and the ellipsis (33.6 + 4 + 52.8 ≤ 124).
-    expect(shownSystemCount(["LVS", "Speditionsportal"], 100)).toBe(2);
-    expect(shownSystemCount(["Speditionsportal", "Lagerverwaltung"], 100)).toBe(2);
-    // Short labels take only their own width.
-    expect(shownSystemCount(["CRM", "ERP", "MES"], 100)).toBe(3);
-  });
-
-  test("otherwise as many as fit next to the +n chip, at least one", () => {
-    // 3 × 52.8 + 8 > 124; 2 × 52.8 + 4 + 4 + "+1" (26.4) > 124; one and "+2" fit.
-    expect(shownSystemCount(["ERP · Logistik", "Speditionsportal", "Lagerverwaltung"], 100)).toBe(
-      1,
-    );
-    expect(shownSystemCount(["ERP · Logistik", "Speditionsportal", "MES"], 100)).toBe(1);
-    // A wider task shows more.
-    expect(shownSystemCount(["ERP · Logistik", "Speditionsportal", "Lagerverwaltung"], 120)).toBe(
-      2,
-    );
-    expect(shownSystemCount(["ERP · Logistik", "Speditionsportal", "Lagerverwaltung"], 160)).toBe(
-      3,
-    );
-    // Even a narrow task shows its first system.
-    expect(shownSystemCount(["Speditionsportal", "Lagerverwaltung"], 20)).toBe(1);
-  });
-
-  test("a label of 5 to 7 characters counts at its whole width", () => {
-    // "Planung" never shrinks: 62.4 + 4 + 52.8 fits a 100px task's 124px, not a 90px task's 114px
-    // (4 characters and the ellipsis, 52.8, would have fit both).
-    expect(shownSystemCount(["Planung", "Speditionsportal"], 100)).toBe(2);
-    expect(shownSystemCount(["Planung", "Speditionsportal"], 90)).toBe(1);
-    // "Excel" takes its own 48px, not the 52.8px minimum: 48 + 4 + 52.8 fits a 81px task's 105px.
-    expect(shownSystemCount(["Excel", "Speditionsportal"], 81)).toBe(2);
-  });
-
-  test("counts characters, not UTF-16 units", () => {
-    // Four characters with an astral one (five UTF-16 units) keep their own width: 2 × 40.8 + 4
-    // fits a 70px task's 94px, 2 × 52.8 + 4 would not.
-    expect(shownSystemCount(["𝔼RP1", "𝔼RP2"], 70)).toBe(2);
   });
 });

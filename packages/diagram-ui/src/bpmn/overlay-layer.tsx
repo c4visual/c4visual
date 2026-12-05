@@ -60,6 +60,7 @@ export interface BpmnOverlayLayerOptions {
    * whose text would be too small to read (BpmnView: `BPMN_DETAIL_MIN_ZOOM`); findings,
    * change chips and the "not linked" marker stay. Absent (the modeler): always shown.
    */
+  readonly showSystemNames?: boolean | undefined;
   readonly detailMinZoom?: number | undefined;
 }
 
@@ -102,6 +103,7 @@ export function useBpmnOverlayLayer(
     onTaskSelect,
     selectable = false,
     detailMinZoom,
+    showSystemNames,
   }: BpmnOverlayLayerOptions,
 ): BpmnOverlayLayer {
   const hovered = useRef<string | null>(null);
@@ -302,6 +304,7 @@ export function useBpmnOverlayLayer(
         onSelect={select}
         kinds={selectable}
         details={details}
+        showSystemNames={showSystemNames}
         {...(changes === undefined ? {} : { changesAgainst: changes.against })}
       />,
       slot,
@@ -319,6 +322,7 @@ export function useBpmnOverlayLayer(
     legend: (
       <BpmnLegend
         severities={legendSeverities}
+        showSystemNames={showSystemNames}
         {...(changes === undefined ? {} : { changesAgainst: changes.against })}
       />
     ),

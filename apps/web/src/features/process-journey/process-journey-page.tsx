@@ -22,6 +22,7 @@ import {
   type ViewJourneyStep,
 } from "@c4visual/views";
 import { Link, useNavigate } from "@tanstack/react-router";
+import { EyeIcon, EyeOffIcon } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "../../components/shell/page-header";
@@ -427,6 +428,8 @@ function Journey(props: {
   // The Flow pane follows the drawing's lanes (`useBpmnPane`): 400 px at least, as it was.
   const pane = useBpmnPane(xml.data, { min: FLOW_PANE_MIN, chrome: FLOW_PANE_CHROME });
   const { locale } = useLocale();
+  const [showSystemNames, setShowSystemNames] = useState(true);
+  const SystemVisibilityIcon = showSystemNames ? EyeIcon : EyeOffIcon;
   const [exportHandle, setExportHandle] = useState<BpmnViewHandle | null>(null);
   useEffect(() => {
     onDrawing(
@@ -537,7 +540,20 @@ function Journey(props: {
             : "explore.journey.flowHint",
         )}
         actions={
-          marks.details === undefined ? undefined : <ProcessChangeCounts changes={marks.details} />
+          <div className="flex flex-wrap items-center gap-2">
+            {marks.details !== undefined && <ProcessChangeCounts changes={marks.details} />}
+            {journey.bpmnFile !== undefined && (
+              <Button
+                type="button"
+                aria-pressed={showSystemNames}
+                className="min-h-9 aria-pressed:bg-accent-tint aria-pressed:text-accent"
+                onClick={() => setShowSystemNames((value) => !value)}
+              >
+                <SystemVisibilityIcon aria-hidden="true" className="size-4" />
+                {t("explore.journey.showSystemNames")}
+              </Button>
+            )}
+          </div>
         }
       >
         {marks.note !== undefined && <FlowNote reason={marks.note} />}
@@ -563,6 +579,7 @@ function Journey(props: {
               controls
               minFitZoom={0.8}
               tasks={tasks}
+              showSystemNames={showSystemNames}
               {...(marks.changes === undefined || marks.details === undefined
                 ? {}
                 : {
