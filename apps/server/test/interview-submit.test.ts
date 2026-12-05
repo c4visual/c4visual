@@ -1230,7 +1230,11 @@ describe("BOM fallback submission fidelity", () => {
     expect(await s.server.db.select().from(proposalOperations)).toHaveLength(1);
     expect(await s.server.db.select().from(proposalEvents)).toHaveLength(1);
   });
-  test("an interrupted actual BOM commit recovers exactly once with its original bytes", async () => {
+  test("an interrupted BOM commit by Dr. Weiß. recovers exactly once with its original bytes", async () => {
+    await s.server.db
+      .update(users)
+      .set({ displayName: "Dr. Weiß." })
+      .where(eq(users.id, s.actor.userId));
     const actual = s.server.app.models.commitFiles.bind(s.server.app.models);
     const fault = vi
       .spyOn(s.server.app.models, "commitFiles")
@@ -1246,6 +1250,7 @@ describe("BOM fallback submission fidelity", () => {
       fault.mockRestore();
     }
     const { row, commit } = await exactWrittenBlob();
+    expect(row.intent?.author.name).toBe("C4visual AI on behalf of Dr. Weiß.");
     s.time(new Date(START.getTime() + 60_001));
     expect(await recovery().recover(row.id)).toBe(true);
     expect(await recovery().recover(row.id)).toBe(false);
