@@ -9,11 +9,11 @@ plain words, [Diagnostics](diagnostics.md).
 |---|---|
 | [1](#1-goals-and-principles)–[5](#5-common-attributes) | Goals, lexical structure, files and layout, names and references, common attributes and properties |
 | [6](#6-organization-and-actors)–[11](#11-shop-floor-ot) | The catalog: organization and actors, systems, Stammdaten and transaction data with fields and [physical schemas](#physical-schemas-spec-12), interfaces, capabilities, the shop floor |
-| [12](#12-departments)–[13](#13-processes-and-bpmn-linking) | Departments with their roles, local elements, [KPIs](#measures-spec-11) and [reports](#reports-spec-11), processes and BPMN |
+| [12](#12-departments)–[13](#13-processes-and-bpmn-linking) | Departments with their roles, local elements, [KPIs](#measures-spec-11) and [reports](#reports-spec-11), processes and BPMN, [value streams and follow-up processes](#value-streams-spec-13) |
 | [14](#14-merge-semantics) | How the files merge into one model |
 | [15](#15-diagnostics) | Every diagnostic with its severity and rule |
 | [16](#16-grammar-summary-informative) | The grammar in short |
-| [17](#17-example-kpis-reports-and-fields-spec-11)–[18](#18-example-physical-sources-and-the-dwh-spec-12) | Two complete examples |
+| [17](#17-example-kpis-reports-and-fields-spec-11)–[19](#19-example-value-streams-and-hand-offs-spec-13) | Three complete examples |
 
 Status: **spec 1.0**, the language of the first release. The Langium grammar
 `packages/dsl/src/c4visual.langium` is the normative syntax; this document describes the
@@ -47,6 +47,13 @@ the declared DWH, lineage; [ADR-0042](../adr/0042-physical-sources-and-dwh.md)) 
 **spec 1.2**, marked so in this reference; they start with the soft keywords of §2. Every
 workspace written for spec 1.0 or 1.1 keeps compiling with the same meaning.
 [§18](#18-example-physical-sources-and-the-dwh-spec-12) is a complete example of them.
+
+**Version label (spec 1.3).** The additions for value streams, the place of a process on them and
+its follow-up processes ([ADR-0043](../adr/0043-value-streams-and-process-hand-offs.md)) are
+written as **spec 1.3**, marked so in this reference; they start with the soft keywords of §2.
+Every workspace written for spec 1.0, 1.1 or 1.2 keeps compiling with the same meaning and the
+same findings. [§19](#19-example-value-streams-and-hand-offs-spec-13) is a complete example of
+them.
 
 ## 1. Goals and principles
 
@@ -119,6 +126,16 @@ as any camelCase id does; as a BPMN id, a reference or a `properties` key it rai
 closed values of spec 1.2 (`to`, `current`, `date`, the dialect names, and `from`, already a soft
 keyword of spec 1.1) are values checked by C4V-VAL-001; spec 1.2 adds no soft keyword for them. The reserved words stay the 57 keywords of spec 1.0.
 
+**Soft keywords (spec 1.3).** The words spec 1.3 adds for value streams and follow-up processes
+([ADR-0043](../adr/0043-value-streams-and-process-hand-offs.md)) are soft keywords in the same
+way, all added at once: `notTriggers`, `stage`, `triggers`, `valueStream`. Everything said for
+spec 1.1 holds for them: they stay ids, references, path segments, `properties` keys, BPMN ids and
+values wherever a workspace of spec 1.0, 1.1 or 1.2 used them, editors colour them only at a
+statement start, and an unfinished statement that takes one from the next line is C4V-SYN-001.
+The camelCase `valueStream` and `notTriggers` as declaration ids get the info C4V-ID-002, as any
+camelCase id does. `trigger` keeps its spec 1.0 role (an interface's or a report's `trigger`);
+`triggers` is a word of its own. The reserved words stay the 57 keywords of spec 1.0.
+
 A value outside a **closed** set (asset `kind`, process `category`,
 interface and report `trigger`, measure `direction`, field `type`, transaction data `snapshot`) and a `level` outside 0–4 are C4V-VAL-001, at the value, with a "did you mean
 …?" suggestion when an allowed value is close (`schedule "…"` for a trigger close to `schedule`);
@@ -174,7 +191,7 @@ departments/<id>/**/*.bpmn       BPMN 2.0 files of that department's processes
   year. The KPIs (§12) are reported in it; nothing in a compile reads a date (ADR-0009).
 - **Catalog files** may contain the top-level declarations `company`, `actor`, `system`,
   `masterData`, `transactionData`, `interface`, `capability`, `zone`, `asset`, `schema` (spec 1.2,
-  §8) and `propertyScale` (§5). Split and name them freely.
+  §8), `valueStream` (spec 1.3, §13) and `propertyScale` (§5). Split and name them freely.
 - **Department files** contain only `department <id> …` blocks, and `<id>` must equal the folder
   name (C4V-FILE-001). A department's measures (KPIs) and reports (§12) are declared in these
   blocks, never in the catalog. Exactly one block per department carries the display name: that is the
@@ -213,13 +230,17 @@ capability `produktion` may coexist.
 | `report` | `report` in a department block (spec 1.1) | `report:monatsbericht` |
 | `field` | `field` in a masterData group, an implicit group or transactionData (spec 1.1) | `field:kunde.nummer` |
 | `schema` | `schema` and its parts `table`, `column` (catalog only, spec 1.2) | `schema:erp_dbo.rechnungskopf.nummer` |
+| `valueStream` | `valueStream` (catalog only, spec 1.3) | `valueStream:o2c` |
+| `stage` | `stage` inside a `valueStream` (spec 1.3) | `stage:o2c.auftrag` |
 
 - **Parts** (`module`, `container`, `component`, masterData `group`) are scoped to their parent and
   referenced by dot path: `erp.pps`, `erp.app.api`, `material.dispo`. Inside their own system
   block, parts are referenced by bare id (`app -> db`), or by their path relative to the system
   (`app.api`). The tables and columns of a `schema` (spec 1.2, §8) are its parts in the same
   way: `erp_dbo.rechnungskopf`, `erp_dbo.rechnungskopf.nummer`, and inside their schema block
-  `rechnungskopf`, `rechnungskopf.nummer`.
+  `rechnungskopf`, `rechnungskopf.nummer`. The stages of a `valueStream` (spec 1.3, §13) are its
+  parts too, in their own namespace `stage`, and are referenced only by their full path
+  (`o2c.auftrag`): nothing inside a value stream refers to its stages.
 - **Department-scoped** elements (roles and `local` declarations, with their parts) have the path
   `<department>.<id>` (`einkauf.lieferantenbewertung.<part>`). Inside their own department, in any
   of its files, they are referenced by bare id (or the path relative to the department).
@@ -1366,6 +1387,9 @@ process p2p "Procure-to-Pay" {
   logistik.versand`). The interview assistant (ADR-0017) writes only its own department's files and
   may reference another department's **existing** role this way, read-only, as a step or lane
   performer; it never changes that role or anything else of the other department.
+- **`stage`**, **`triggers`** and **`notTriggers`** (spec 1.3): the process's place on a value
+  stream, the processes that follow it and the hand-offs it declines; see [Value
+  streams](#value-streams-spec-13).
 
 **Step order** follows BPMN sequence flows from the start events (deterministic traversal:
 tie-break by DI x-position, then id; loops visited once). Without BPMN, written order is used. It is
@@ -1456,6 +1480,92 @@ writer at the other granularity is approximate too (see above). The fallback for
 event reaches covers only the steps before it in step order and the writers along a real path.
 Older interview drafts may carry an approximation open point where the analysis chose one of
 several writers; new drafts carry none, because these cases are exact.
+
+### Value streams (spec 1.3)
+
+A **value stream** is an end-to-end flow of the company, such as Order-to-Cash, cut into ordered
+**stages**. Processes name the stage they sit on and the processes that follow them; the process
+map and the process page's „Vorher / Nachher“ are derived from that
+([ADR-0043](../adr/0043-value-streams-and-process-hand-offs.md), [ADR-0015](../adr/0015-derived-views.md)).
+
+```c4v
+// catalog/value-streams.c4v
+valueStream o2c "Order-to-Cash" {
+  description "Vom Kundenkontakt bis zum Zahlungseingang"
+  stage angebot "Angebot"
+  stage auftrag "Auftrag"
+  stage versand "Versand"
+  stage faktura "Faktura" {
+    description "Rechnung, Gutschrift und Mahnung"
+  }
+}
+```
+
+```c4v
+// departments/vertrieb/auftrag.c4v
+department vertrieb {
+  process auftrag_erfassen "Auftrag erfassen" {
+    category core
+    stage o2c.auftrag
+    triggers lieferung_abwickeln
+    notTriggers auftrag_aendern
+    step auftrag_anlegen "Auftrag anlegen" {
+      system erp
+      reads angebot
+      writes kundenauftrag
+    }
+  }
+}
+```
+
+- **`valueStream <id> "<name>" { … }`** is a catalog declaration only: in a department file it is
+  C4V-FILE-002, and there is no `local valueStream` (§12). It holds its `stage`s and the common
+  attributes (§5). An install may declare any number of value streams; none is built in (the
+  app's Order-to-Cash starter writes such a catalog file). Value streams are ordered by file path,
+  then position; a view that shows one shows the first by default.
+- **`stage <id> "<name>"`** inside a value stream declares a stage, with an optional block of
+  common attributes; stages do not nest. **The written order is the stage order.** The key is
+  `stage:<stream>.<stage>`; the same stage id twice in one stream is C4V-ID-001, two stages of
+  one stream with the same display name are C4V-VS-001 (warning), and a value stream without
+  stages is C4V-VS-008 (warning).
+- **`stage <stream>.<stage>`** inside a process places the process on that stage. It takes one
+  reference, by its full path (a bare `stage auftrag` is C4V-REF-001, with `o2c.auftrag` as
+  suggestion), and may be repeated for other value streams: **at most one stage per value
+  stream**, so a process may sit in several streams. A second stage of the same stream is
+  C4V-VS-002 (warning, at the later statement); the first written counts. Any category may be
+  placed; the process map draws management and support processes in their bands, not on a stage.
+- **`triggers <process>, …`** names the follow-up processes: the processes that start when this
+  one hands over, the own department's or another's, by their global id (a read-only reference,
+  as a step's `role` may name another department's role). Repeated `triggers` lines add up, and a
+  process named twice counts once. **Predecessors are derived** as the inverse: there is no
+  statement for them. A process that names itself is C4V-VS-003 (warning); that entry is ignored.
+- **`notTriggers <process>, …`** declines a hand-off hint for good (below): this process does not
+  hand over to the processes named, whatever the data flows suggest. Naming itself is C4V-VS-003;
+  naming a process the same process also `triggers` is C4V-VS-007 (warning), and `triggers`
+  counts.
+- **Who writes what.** Value streams are catalog files, maintained by Experts and admins (§3).
+  `stage`, `triggers` and `notTriggers` are statements of a department's own process in its own
+  folder; naming a catalog stage or another department's process changes nothing there.
+
+**Hand-off hints.** A process B is a **hint** for a follow-up of a process A (C4V-VS-004, info,
+at A's process, with B and the data as params) when all of these hold:
+
+1. a step of A writes transaction data that a step of B reads, and A is not B (a step that writes
+   a header writes its lines, §14; master data makes no hint);
+2. A and B sit on a common value stream, and on that stream B's stage is not before A's;
+3. neither has the `category` `management` or `support` (a process without category counts as
+   core);
+4. B is not reachable from A along `triggers`, directly or through other processes, and A is not
+   reachable from B;
+5. A does not decline B with `notTriggers`.
+
+A's department answers a hint in its own process, with `triggers` (B follows) or `notTriggers`
+(it does not). A process reports at most 64 hints, the first by B's key.
+
+**Adoption.** The findings about placement and hints need a value stream: C4V-VS-004, C4V-VS-005
+(info: a stage no process is placed on, at the stage) and C4V-VS-006 (info: a core process, or
+one without category, placed on no value stream, at the process) are reported only once the
+workspace declares at least one `valueStream`. A workspace without one gets no new finding.
 
 ## 14. Merge semantics
 
@@ -1649,6 +1759,18 @@ several writers; new drafts carry none, because these cases are exact.
    table are read (the first by key), and a lineage walk follows at most 16 loads and visits at
    most 256 tables or columns. A KPI's walk through its formula operands visits at most 64
    measures, and a gone table or interface lists at most 64 replacements.
+9. **Process hand-offs** (spec 1.3, [ADR-0043](../adr/0043-value-streams-and-process-hand-offs.md)):
+   value streams have no contributions (one declaration each, as every catalog element), and
+   their stages keep the written order. Per process the model derives its **place** on each value
+   stream (the first `stage` of that stream, C4V-VS-002 for the others), its **follow-ups** (the
+   `triggers` targets in written order, each once, without itself, a target it also declines
+   included: C4V-VS-007), its **predecessors** (every process whose follow-ups name it, by key)
+   and its **declined** processes (`notTriggers` minus its follow-ups and itself). The **hints**
+   of §13 follow from these and the steps' `reads` and `writes`: the reachability along
+   `triggers` is computed once per process, the hints are sorted by A's and then B's key, and a
+   process keeps at most 64. Unresolved `stage`, `triggers` and `notTriggers` references stay
+   dangling keys (step 3) and place or relate nothing. The process map, „Vorher / Nachher“, MCP
+   and the exports read these relations; none of them is declared twice.
 
 ## 15. Diagnostics
 
@@ -1666,6 +1788,15 @@ else the keys every cycle through the element starts with (as long as each has o
 on the cycle; at least the element itself). The path is an explanation: a change compares these
 findings by code and element, never by the path, so fixing one cycle or renaming a member leaves
 the findings of the other elements on a cycle as they are.
+
+**Reserved for spec 1.3.** The area `C4V-VS-*` belongs to value streams and follow-up processes
+(§13, [ADR-0043](../adr/0043-value-streams-and-process-hand-offs.md)): C4V-VS-001 (warning, two
+stages of one value stream share a display name), C4V-VS-002 (warning, a process placed on two
+stages of one value stream), C4V-VS-003 (warning, a process that `triggers` or `notTriggers`
+itself), C4V-VS-004 (info, hand-off hint), C4V-VS-005 (info, a stage no process is placed on),
+C4V-VS-006 (info, a core process on no value stream), C4V-VS-007 (warning, `triggers` and
+`notTriggers` of the same process) and C4V-VS-008 (warning, a value stream without stages). Each
+joins the table below together with its rule and its messages; until then no compile reports it.
 
 | Code | Severity | Rule |
 |---|---|---|
@@ -1768,7 +1899,8 @@ the findings of the other elements on a cycle as they are.
 ```ebnf
 File            = { CatalogDecl | DepartmentBlock } ;
 CatalogDecl     = Company | Actor | System | MasterData | TransactionData
-                | Interface | Capability | Zone | Asset | Schema | PropertyScale ;
+                | Interface | Capability | Zone | Asset | Schema | ValueStream
+                | PropertyScale ;
 
 Company         = "company" Id STRING "{" { LegalEntity | Site | Common } "}" ;
 LegalEntity     = "legalEntity" Id STRING [ Block<Common> ] ;
@@ -1817,6 +1949,8 @@ Interface       = "interface" Id Ref ( "->" | "<->" ) Ref STRING
 Trigger         = Value | "schedule" STRING ;       (* event | manual | ondemand *)
 
 Capability      = "capability" Id STRING [ Block<Capability | Common> ] ;
+ValueStream     = "valueStream" Id STRING "{" { Stage | Common } "}" ;   (* spec 1.3 *)
+Stage           = "stage" Id STRING [ Block<Common> ] ;                 (* spec 1.3 *)
 Zone            = "zone" Id STRING [ Block<"site" Ref | "level" INT | Common> ] ;
 Asset           = "asset" Id STRING [ Block<"kind" Value | "zone" Ref | "level" INT
                 | "vendor" STRING | Common> ] ;
@@ -1845,7 +1979,9 @@ Report          = "report" Id STRING [ Block<"system" Ref | "measures" RefList
                 | Common> ] ;   (* spec 1.1 *)
 
 Process         = "process" Id STRING "{" { "category" Value | "bpmn" STRING
-                | "capabilities" RefList | Lane | Step | Common } "}" ;
+                | "capabilities" RefList | "stage" Ref | "triggers" RefList
+                | "notTriggers" RefList | Lane | Step | Common } "}" ;
+                (* spec 1.3: stage, triggers, notTriggers *)
 Lane            = "lane" BpmnId "{" ( "role" Ref | "actor" Ref | "department" Ref ) "}" ;
 Step            = "step" BpmnId [ STRING ] [ Block<"system" Ref | "reads" RefList
                 | "writes" RefList | "via" RefList | "role" Ref | "manual" | Common> ] ;
@@ -1893,6 +2029,8 @@ Accepted kinds per reference position:
 | field path `->` hop | field of the object the segment before references, or of its `partOf` headers, by its id (spec 1.1) |
 | lane `actor` | actor |
 | asset `zone` | zone |
+| process `stage` | stage (by `<stream>.<stage>`, spec 1.3) |
+| process `triggers`, `notTriggers` | process (spec 1.3) |
 
 ## 17. Example: KPIs, reports and fields (spec 1.1)
 
@@ -2577,3 +2715,187 @@ table `RECHNUNGSPOS` joins its header `RECHNUNGSKOPF` on `RECHNUNG_NR`. The dbt 
 system `bi` reads the ERP's and the CRM's tables as the sources `c4v_erp_dbo` and `c4v_crm_public`
 in their landings `BIDW.raw_erp` and `BIDW.raw_crm`, and writes the semantic model `c4v_fct_sales`
 with the metric `nettoumsatz`.
+
+## 19. Example: value streams and hand-offs (spec 1.3)
+
+A small workspace of the example company Muster Fertigung that uses every statement spec 1.3
+adds: a value stream with its stages, processes of three departments placed on them, their
+follow-up processes across departments and a declined hand-off hint. It compiles with **zero
+diagnostics**: once the rules of spec 1.3 exist, an engine test reads the blocks below, each into
+the file its first line names (the JSON block into `c4visual.json`), and compiles them, as for
+§17 and §18. §13 explains each statement ([value streams](#value-streams-spec-13)).
+
+```json
+{ "dslVersion": "0", "defaultLocale": "de" }
+```
+
+The organization, the systems and the data the processes hand on (§6–§9). The interface carries
+the customer and the quotation from the CRM to the ERP, so the order entry reads both where they
+arrive (no C4V-PR-005):
+
+```c4v
+// catalog/organization.c4v
+company muster "Muster Fertigung GmbH" {}
+```
+
+```c4v
+// catalog/systems.c4v
+system crm "CRM" {
+  category crm
+  owner it
+}
+
+system erp "ERP" {
+  category erp
+  owner it
+}
+```
+
+```c4v
+// catalog/data.c4v
+masterData kunde "Kundenstamm" {
+  key "Kundennummer"
+  leading crm
+  maintainedBy vertrieb
+  consumers erp
+}
+
+transactionData angebot "Angebot" { origin crm }
+transactionData kundenauftrag "Kundenauftrag" { origin erp }
+transactionData lieferung "Lieferung" { origin erp }
+transactionData rechnung "Ausgangsrechnung" { origin erp }
+transactionData zahlungseingang "Zahlungseingang" { origin erp }
+```
+
+```c4v
+// catalog/interfaces.c4v
+interface crm_erp_vertrieb crm -> erp "Kunden und Angebote" {
+  protocol rest
+  trigger event
+  carries kunde, angebot
+}
+```
+
+The value stream (§13): five stages in the order an order flows. Every stage has a process
+(no C4V-VS-005):
+
+```c4v
+// catalog/value-streams.c4v
+valueStream o2c "Order-to-Cash" {
+  description "Vom Angebot bis zum Zahlungseingang"
+  stage angebot "Angebot"
+  stage auftrag "Auftrag"
+  stage versand "Versand"
+  stage faktura "Faktura"
+  stage zahlung "Zahlung"
+}
+```
+
+The departments and their processes. Each core process sits on a stage (no C4V-VS-006) and names
+the process that follows it, also in another department; the support process stays off the
+stream. The order entry declines the hint for „Auftrag ändern“, which also reads the order it
+writes: a change comes from the customer, not from the order entry:
+
+```c4v
+// departments/it/it.c4v
+department it "IT" {}
+```
+
+```c4v
+// departments/vertrieb/vertrieb.c4v
+department vertrieb "Vertrieb" {
+  process kunden_pflegen "Kunden pflegen" {
+    category support
+    step kunde_anlegen "Kunde anlegen" {
+      system crm
+      writes kunde
+    }
+  }
+
+  process angebot_erstellen "Angebot erstellen" {
+    category core
+    stage o2c.angebot
+    triggers auftrag_erfassen
+    step angebot_anlegen "Angebot anlegen" {
+      system crm
+      reads kunde
+      writes angebot
+    }
+  }
+
+  process auftrag_erfassen "Auftrag erfassen" {
+    category core
+    stage o2c.auftrag
+    triggers lieferung_abwickeln
+    notTriggers auftrag_aendern
+    step auftrag_anlegen "Auftrag anlegen" {
+      system erp
+      reads angebot, kunde
+      writes kundenauftrag
+    }
+  }
+
+  process auftrag_aendern "Auftrag ändern" {
+    category core
+    stage o2c.auftrag
+    triggers lieferung_abwickeln
+    step auftrag_anpassen "Auftrag anpassen" {
+      system erp
+      reads kundenauftrag
+      writes kundenauftrag
+    }
+  }
+}
+```
+
+```c4v
+// departments/logistik/logistik.c4v
+department logistik "Logistik" {
+  process lieferung_abwickeln "Lieferung abwickeln" {
+    category core
+    stage o2c.versand
+    triggers rechnung_stellen
+    step lieferung_anlegen "Lieferung anlegen" {
+      system erp
+      reads kundenauftrag
+      writes lieferung
+    }
+  }
+}
+```
+
+```c4v
+// departments/buchhaltung/buchhaltung.c4v
+department buchhaltung "Buchhaltung" {
+  process rechnung_stellen "Rechnung stellen" {
+    category core
+    stage o2c.faktura
+    triggers zahlung_buchen
+    step rechnung_anlegen "Rechnung anlegen" {
+      system erp
+      reads lieferung
+      writes rechnung
+    }
+  }
+
+  process zahlung_buchen "Zahlungseingang buchen" {
+    category core
+    stage o2c.zahlung
+    step zahlung_zuordnen "Zahlung zuordnen" {
+      system erp
+      reads rechnung
+      writes zahlungseingang
+    }
+  }
+}
+```
+
+The model derives the rest ([ADR-0043](../adr/0043-value-streams-and-process-hand-offs.md)). The
+predecessors are the inverse of `triggers`: „Lieferung abwickeln“ has two, „Auftrag erfassen“ and
+„Auftrag ändern“; „Angebot erstellen“ and „Auftrag ändern“ have none. The process map of `o2c`
+has the five stages as columns and Vertrieb, Logistik and Buchhaltung as rows, with „Kunden
+pflegen“ in the band of the support processes. Every transaction data a process writes is read by
+a declared follow-up, or by „Auftrag ändern“, which the order entry declines, so there is no hint.
+Without its `notTriggers` line, „Auftrag erfassen“ would get the info C4V-VS-004 for „Auftrag
+ändern“ (reads Kundenauftrag); without `triggers lieferung_abwickeln` in „Auftrag ändern“, that
+process would get one for „Lieferung abwickeln“.

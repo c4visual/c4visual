@@ -173,6 +173,14 @@
       "description": "Organisationseinheit mit eigenem Ordner unter „departments/“",
       "term": "Abteilung, Fachbereich"
     },
+    "followUpProcess": {
+      "description": "Prozess, der startet, wenn dieser übergibt; „notTriggers“ lehnt einen ab",
+      "term": "Nachfolger"
+    },
+    "handOffHint": {
+      "description": "Prozess, der Daten liest, die dieser schreibt, aber nicht als Nachfolger eingetragen ist",
+      "term": "Übergabehinweis"
+    },
     "interface": {
       "description": "Datenaustausch zwischen zwei Elementen",
       "term": "Schnittstelle"
@@ -217,12 +225,16 @@
       "description": "Speicherprogrammierbare Steuerung",
       "term": "SPS"
     },
+    "predecessor": {
+      "description": "Prozess, der diesen als Nachfolger nennt",
+      "term": "Vorgänger"
+    },
     "process": {
       "description": "Prozess, optional mit BPMN-Diagramm",
       "term": "Geschäftsprozess"
     },
     "processMap": {
-      "description": "Überblick über alle Prozesse nach Kategorie",
+      "description": "Abschnitte eines Wertstroms × Abteilungen mit ihren Prozessen; Management- und Unterstützungsprozesse in Bändern",
       "term": "Prozesslandkarte"
     },
     "role": {
@@ -240,6 +252,10 @@
     "site": {
       "description": "Physischer Standort",
       "term": "Werk, Standort"
+    },
+    "stage": {
+      "description": "Abschnitt eines Wertstroms; ein Prozess nennt den Abschnitt, auf dem er liegt",
+      "term": "Abschnitt"
     },
     "step": {
       "description": "Tätigkeit, verknüpft mit System und Daten",
@@ -260,6 +276,10 @@
     "valueScale": {
       "description": "Festgelegte Reihenfolge der Werte einer Eigenschaft, der niedrigste zuerst; die Fähigkeitenlandkarte stuft danach ab",
       "term": "Werteskala"
+    },
+    "valueStream": {
+      "description": "Durchgängiger Ablauf des Unternehmens in geordneten Abschnitten, etwa Order-to-Cash",
+      "term": "Wertstrom"
     },
     "zone": {
       "description": "Netzwerk- und Sicherheitszone in der Fertigung",

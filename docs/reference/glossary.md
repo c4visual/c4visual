@@ -32,7 +32,12 @@ as Stammdaten or Medienbruch also appear in the English pages.
 | Geschäftsprozess | business process | `process` | Process with optional BPMN diagram |
 | Prozessschritt | process step | `step` | Activity linked to system and data |
 | Kernprozess, Unterstützungsprozess, Managementprozess | core / support / management process | `category core\|support\|management` | Process map classification |
-| Prozesslandkarte | process map | roadmap view | Overview of all processes by category |
+| Prozesslandkarte | process map | derived view | Stages of a value stream × departments with their processes; management and support processes in bands |
+| Wertstrom | value stream | `valueStream` | End-to-end flow of the company in ordered stages, such as Order-to-Cash (catalog only) |
+| Abschnitt | stage | `stage` | Part of a value stream; a process names the stage it sits on (`stage o2c.auftrag`) |
+| Nachfolger | follow-up process | `triggers` | A process that starts when this one hands over; `notTriggers` declines one for good |
+| Vorgänger | predecessor | derived from `triggers` | A process whose `triggers` names this one |
+| Übergabehinweis | hand-off hint | C4V-VS-004 | A process that reads transaction data this one writes but is not declared as its follow-up |
 | Fähigkeit | business capability | `capability` | What the company must be able to do |
 | Fähigkeitenlandkarte | capability map | capability heatmap | Capabilities × supporting systems |
 | Werteskala | value scale | `propertyScale` | Declared order of a property's values, lowest first; the capability heatmap grades by it |
