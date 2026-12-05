@@ -21,7 +21,7 @@ services:
     # The released, signed image of this version (amd64 and arm64; docs/operate/install.md,
     # "Verify the image"). A release moves the tag with the root package.json version
     # (scripts/version.test.mjs); C4V_IMAGE in .env names another one, e.g. c4visual:local.
-    image: ${C4V_IMAGE:-ghcr.io/c4visual/c4visual:0.2.4}
+    image: ${C4V_IMAGE:-ghcr.io/c4visual/c4visual:0.2.5}
     logging:
       driver: local
     restart: unless-stopped
