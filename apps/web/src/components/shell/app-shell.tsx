@@ -1,6 +1,6 @@
-import { useLocation, useMatches } from "@tanstack/react-router";
+import { useMatches, useRouter } from "@tanstack/react-router";
 import { MenuIcon, XIcon } from "lucide-react";
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "../../lib/utils";
 import { Button } from "../ui/button";
@@ -45,8 +45,7 @@ function Shell({
   const { t } = useTranslation();
   const narrow = useNarrowNavigation();
   const { collapsed: rail, toggle } = useNavigationCollapse();
-  const href = useLocation({ select: (location) => location.href });
-  const previousHref = useRef(href);
+  const router = useRouter();
   const [navigationOpen, setNavigationOpen] = useState(false);
   const desktopNavigation = useId();
   const editorPadding = useMatches({
@@ -63,9 +62,14 @@ function Shell({
   });
   const fill = fillsPage || full;
   useEffect(() => {
-    if (!narrow || previousHref.current !== href) setNavigationOpen(false);
-    previousHref.current = href;
-  }, [narrow, href]);
+    if (!navigationOpen) return;
+    if (!narrow) {
+      setNavigationOpen(false);
+      return;
+    }
+    // Let the router handle the link before removing its tap target from the DOM.
+    return router.subscribe("onResolved", () => setNavigationOpen(false));
+  }, [navigationOpen, narrow, router]);
   return (
     <CommandPaletteProvider>
       <Dialog open={narrow && navigationOpen} onOpenChange={setNavigationOpen}>
@@ -131,7 +135,7 @@ function Shell({
         </ScreenFrame>
         <DialogContent
           aria-describedby={undefined}
-          className="top-0 left-0 flex h-dvh w-[220px] max-w-full translate-x-0 flex-col rounded-none border-y-0 border-l-0 bg-sidebar"
+          className="top-0 left-0 flex h-dvh max-h-none w-[220px] max-w-full translate-none flex-col overflow-hidden rounded-none border-y-0 border-l-0 bg-sidebar"
           onKeyDown={(event) => {
             // Keep the existing global palette shortcut; do not leave this sheet behind it.
             if (isPaletteShortcut(event.nativeEvent)) setNavigationOpen(false);
@@ -161,8 +165,8 @@ function Shell({
               </Button>
             </DialogClose>
           </div>
-          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-            <Sidebar currentRef={currentRef} onNavigate={() => setNavigationOpen(false)} />
+          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
+            <Sidebar currentRef={currentRef} />
           </div>
         </DialogContent>
       </Dialog>

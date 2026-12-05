@@ -26,13 +26,11 @@ export function Sidebar({
   currentRef,
   rail = false,
   id,
-  onNavigate,
   onToggleRail,
 }: {
   readonly currentRef: string;
   readonly rail?: boolean;
   readonly id?: string;
-  readonly onNavigate?: () => void;
   readonly onToggleRail?: () => void;
 }) {
   const { t } = useTranslation();
@@ -60,7 +58,6 @@ export function Sidebar({
         return (
           <Link
             key={view.id}
-            onClick={onNavigate}
             to={view.to}
             params={{ ref: currentRef }}
             aria-current={active ? "page" : undefined}

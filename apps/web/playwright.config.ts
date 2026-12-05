@@ -71,7 +71,10 @@ export default defineConfig({
     { name: "setup", testMatch: /\.setup\.ts$/ },
     ...(["firefox", "webkit"] as const).map((browserName) => ({
       name: browserName,
-      testMatch: "browser-smoke/**/*.spec.ts",
+      testMatch:
+        browserName === "webkit"
+          ? ["browser-smoke/**/*.spec.ts", "navigation-input.spec.ts"]
+          : "browser-smoke/**/*.spec.ts",
       dependencies: ["setup"],
       use: {
         ...devices[browserName === "firefox" ? "Desktop Firefox" : "Desktop Safari"],
