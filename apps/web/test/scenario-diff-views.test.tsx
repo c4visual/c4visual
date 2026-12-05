@@ -150,7 +150,7 @@ describe("on a scenario", () => {
     // The comparison has loaded once the top bar's chip counts it.
     await shown(() =>
       [...document.querySelectorAll("button[aria-expanded]")].find(
-        (button) => button.textContent === "Szenario · 2 Änderungen gegenüber main",
+        (button) => button.getAttribute("aria-label") === "Szenario · 2 Änderungen gegenüber main",
       ),
     );
     await shown(() => document.querySelector('[aria-label="Datenhoheitsmatrix"]'));

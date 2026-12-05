@@ -28,6 +28,8 @@ import {
 } from "../ui/dropdown-menu";
 
 import { AboutDialog } from "./about-dialog";
+import { LanguageToggle } from "./language-toggle";
+import { ThemeToggle } from "./theme-toggle";
 
 /** Two initials: first and last word ("Dirk Mertens" → "DM"), else two letters ("admin" → "AD"). */
 export function initials(name: string): string {
@@ -55,7 +57,11 @@ const AVATAR =
  * the demo too names its version, licence and notices; no account pages, and no
  * sign-out, which would only start the next visitor session.
  */
-export function UserAvatar() {
+export function UserAvatar({
+  preferencesInMenu = false,
+}: {
+  readonly preferencesInMenu?: boolean;
+}) {
   const { t } = useTranslation();
   const { data: session } = useSession();
   const logout = useLogout();
@@ -99,6 +105,13 @@ export function UserAvatar() {
           }}
         >
           <DropdownMenuLabel>{signedInAs}</DropdownMenuLabel>
+          {preferencesInMenu && (
+            <>
+              <LanguageToggle inMenu />
+              <ThemeToggle inMenu />
+              <DropdownMenuSeparator />
+            </>
+          )}
           {!visitor && (session.aiAvailable || session.role === null) && (
             <DropdownMenuItem asChild>
               <Link to="/interviews" className="text-text no-underline hover:text-text">

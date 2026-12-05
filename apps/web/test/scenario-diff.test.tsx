@@ -167,11 +167,11 @@ function changeList(name: string): Promise<HTMLElement> {
   return aside(name);
 }
 
-/** The comparison chip of the top bar, once it reads `name` (its text is its name). */
+/** The full comparison name is available at every header width. */
 async function chip(name: string): Promise<HTMLElement> {
   await shown(() =>
     [...document.querySelectorAll("button[aria-expanded]")].find(
-      (button) => button.textContent === name,
+      (button) => button.getAttribute("aria-label") === name,
     ),
   );
   return screen.getByRole("button", { name });

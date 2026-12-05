@@ -29,6 +29,7 @@ export function comparisonBase(t: TFunction, comparison: Comparison): string {
 /** What the top bar's chip shows and does; `undefined` without a comparison or its count. */
 export interface ComparisonChipState {
   readonly label: string;
+  readonly count: number;
   readonly open: boolean;
   readonly toggle: () => void;
 }
@@ -50,6 +51,7 @@ export function useComparisonChip(currentRef: string): ComparisonChipState | und
   if (comparison === undefined || query.data === undefined) return undefined;
   const open = landscape?.search.changeList === true;
   return {
+    count: query.data.changeCount,
     label: t("scenarios.changes.chip", {
       kind: refKindWord(t, currentRef),
       count: query.data.changeCount,
@@ -70,15 +72,22 @@ export function useComparisonChip(currentRef: string): ComparisonChipState | und
 
 /** The chip itself: the design's neutral `track` / `text-2` chip, a button (`aria-expanded`). */
 export function ComparisonChip({ state }: { readonly state: ComparisonChipState }) {
+  const { t } = useTranslation();
   return (
     <button
       type="button"
       aria-expanded={state.open}
+      aria-label={state.label}
+      title={state.label}
       aria-controls={state.open ? CHANGES_PANEL_ID : undefined}
       onClick={state.toggle}
-      className="inline-flex min-h-6 cursor-pointer items-center whitespace-nowrap rounded bg-track px-2 py-[3px] text-left text-text-2 text-xs"
+      className="inline-flex min-h-6 min-w-0 cursor-pointer items-center whitespace-nowrap rounded bg-track px-2 py-[3px] text-left text-text-2 text-xs @max-[900px]:shrink-0 @max-[640px]:rounded-full"
     >
-      {state.label}
+      <span className="truncate @max-[900px]:hidden">{state.label}</span>
+      <span className="hidden @min-[640px]:@max-[900px]:inline">
+        {t("views.badge.changes", { count: state.count })}
+      </span>
+      <span className="hidden @max-[640px]:inline">{state.count}</span>
     </button>
   );
 }

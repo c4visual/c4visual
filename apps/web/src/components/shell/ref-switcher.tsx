@@ -165,9 +165,14 @@ export function RefSwitcher({ currentRef }: { readonly currentRef: string }) {
     <>
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
-          <Button ref={trigger} aria-label={t("shell.ref.label", { name, kind })}>
+          <Button
+            ref={trigger}
+            className="min-w-0 shrink @max-[560px]:gap-1 @max-[560px]:px-1.5"
+            title={t("shell.ref.label", { name, kind })}
+            aria-label={t("shell.ref.label", { name, kind })}
+          >
             <GitBranchIcon aria-hidden="true" className="size-4" strokeWidth={1.8} />
-            <span className="max-w-80 truncate">
+            <span className="min-w-0 max-w-80 truncate">
               <b>{name}</b> · {kind}
             </span>
             <ChevronDownIcon aria-hidden="true" className="size-4 text-text-muted" />
@@ -374,7 +379,7 @@ function RefButton(props: {
       type="button"
       aria-current={props.current ? "true" : undefined}
       onClick={props.onChoose}
-      className="min-w-0 flex-[1_1_200px] cursor-pointer truncate rounded text-left text-[13px] text-text"
+      className="min-w-0 flex-[1_1_200px] cursor-pointer rounded text-left text-[13px] text-text [overflow-wrap:anywhere]"
     >
       <b className="font-semibold">{props.label.name}</b>{" "}
       <span className="text-text-3">· {props.label.detail}</span>
