@@ -167,10 +167,10 @@ The dark designs derive from the light designs with exactly this mapping.
   (Management / Key-User / Expert), DE/EN, light/dark toggle (moon / sun icon button, 40×40),
   avatar (`accent-tint` / `accent`). Controls 40px high, segments 36px. The sign-in page and the
   status pages (not found, error, no access) show only DE/EN and the light/dark toggle, at the top
-  right in this order on the page background, without a bar. Where the bar has less than 900px for its controls (a
-  1024px window beside the sidebar, every phone width), the search is its 40px icon alone: its
-  text stays the accessible name and `Strg K` still opens the palette, so the bar stays on one
-  row.
+  right in this order on the page background, without a bar. Below 900px of available header
+  width, language and theme move into the avatar menu and search becomes a 40px icon with the
+  same accessible name and keyboard shortcut. Below 560px, the active mode opens a menu of all
+  three modes. Long ref names end in an ellipsis and appear in full in the tooltip and ref menu.
 - **Page header:** eyebrow 13px `text-muted` (section · context), h1, then a 14px `text-3`
   subtitle or a chip row; actions right-aligned.
 - **Buttons:** at most one primary per area (`accent` background and border, white 600 text, 40px,
@@ -1832,9 +1832,9 @@ Plex Sans; "Produktion · beide Werke" wrapped to a third line and ran past the 
   the side list, a 384px panel beside the landscape (the diagram scrolls inside its panel). With
   the chip, the search field shrinks to 120px at least (its text ends with an ellipsis), so the
   top bar stays on one line beside the wide navigation. Where the top bar has less than 900px for
-  its controls (a 1024px window beside the sidebar), the search field is its 40px search icon
-  alone (the secondary icon button's size; Ctrl K still opens the palette), so the bar keeps one
-  row (no new look).
+  its controls, the chip shows “N Änderungen”. Below 640px it becomes a count badge on the
+  ref selector. Both compact forms retain the full comparison as their accessible name and
+  tooltip and open the same side list.
   Header "Änderungen" with the count and a 32px close button; then the picker, a divider and the
   blocks of `element-changes.tsx` in its order: "Neu · N", "Entfernt · N", "Geändert · N" with
   element chips, then one `surface-subtle` field-line block per changed element (112px label
