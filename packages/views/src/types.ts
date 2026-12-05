@@ -1191,6 +1191,11 @@ export interface ViewProcessMap {
 export interface ViewProcessMapGrid {
   /** The label column's width, from the drawing's left edge. */
   readonly labelWidth: number;
+  /**
+   * The stage heads' top in the header row: `PROCESS_MAP_STAGE_TOP`, 8px lower when a stage
+   * carries a badge (it sits on the arrow's top edge, as a card's tag).
+   */
+  readonly stageTop: number;
   /** Each stage's column, in `stages` order: its left edge and width (cards inset by 5px). */
   readonly columns: readonly { readonly x: number; readonly width: number }[];
 }

@@ -47,6 +47,8 @@ export const PROCESS_MAP_HEADER_HEIGHT = 44;
 /** A stage head (an arrow) in the header row: its top and height. */
 export const PROCESS_MAP_STAGE_TOP = 6;
 export const PROCESS_MAP_STAGE_HEIGHT = 32;
+/** The room a stage's badge needs above its arrow: the header row grows by it. */
+export const PROCESS_MAP_STAGE_BADGE_ROOM = 8;
 /** How far a stage head's point reaches into the next column, past its notch. */
 export const PROCESS_MAP_STAGE_POINT = 6;
 /** The label column's narrowest width, as the design's; a longer name widens it. */
@@ -172,8 +174,15 @@ export function layoutProcessMap(
   const cardX = (index: number) => columnX(index) + PROCESS_MAP_CARD_INSET;
   const right = columnX(columns);
   const width = right + PROCESS_MAP_PADDING;
+  // A stage with a badge (a finding): the badge sits on its arrow's top edge, so the header row
+  // grows and the arrows move down by its room; without one the drawing starts at the arrows.
+  const stageGroups = new Set(map.stages.map((stage) => `group:${stage}`));
+  const badged = graph.badges.some((badge) => stageGroups.has(badge.target));
+  const room = badged ? PROCESS_MAP_STAGE_BADGE_ROOM : 0;
+  const header = PROCESS_MAP_HEADER_HEIGHT + room;
   const grid: ViewProcessMapGrid = {
     labelWidth: label,
+    stageTop: PROCESS_MAP_STAGE_TOP + room,
     columns: Array.from({ length: columns }, (_, index) => ({
       x: columnX(index),
       width: columnWidth,
@@ -186,7 +195,7 @@ export function layoutProcessMap(
       x: columnX(index),
       y: PROCESS_MAP_PADDING,
       width: columnWidth,
-      height: PROCESS_MAP_HEADER_HEIGHT,
+      height: header,
     });
   }
   const cardsOf = new Map<string, ViewNode[]>();
@@ -197,7 +206,7 @@ export function layoutProcessMap(
   }
   const height = (node: ViewNode) => processCardHeight(node.label, cardWidth);
 
-  let top = PROCESS_MAP_PADDING + PROCESS_MAP_HEADER_HEIGHT;
+  let top = PROCESS_MAP_PADDING + header;
   for (const lane of map.lanes) {
     const cards = cardsOf.get(lane.group) ?? [];
     let laneHeight: number;

@@ -7,7 +7,6 @@ import {
   PROCESS_CARD_SIZE,
   PROCESS_CHIP_PADDING_X,
   PROCESS_CHIP_SIZE,
-  PROCESS_MAP_HEADER_HEIGHT,
   PROCESS_MAP_HEADING_HEIGHT,
   PROCESS_MAP_LABEL_INDENT,
   PROCESS_MAP_LABEL_INSET,
@@ -16,7 +15,6 @@ import {
   PROCESS_MAP_META_SIZE,
   PROCESS_MAP_STAGE_HEIGHT,
   PROCESS_MAP_STAGE_POINT,
-  PROCESS_MAP_STAGE_TOP,
   processCardRows,
 } from "../layout/process-map-columns";
 import {
@@ -965,7 +963,7 @@ function processMapSvg(
   output += text(
     fitted(stream, grid.labelWidth - 2 * PROCESS_MAP_LABEL_INSET, 13),
     PROCESS_MAP_LABEL_INSET,
-    PROCESS_MAP_HEADER_HEIGHT / 2 + 4.5,
+    grid.stageTop + PROCESS_MAP_STAGE_HEIGHT / 2 + 4.5,
     p.text,
     13,
     600,
@@ -1076,13 +1074,13 @@ function processMapSvg(
     const left = index > 0 ? cell.x - 2 : cell.x + PROCESS_MAP_STAGE_POINT;
     const next = grid.columns[index + 1];
     const right = next === undefined ? cell.x + cell.width - 8 : next.x + PROCESS_MAP_STAGE_POINT;
-    const top = box.y + PROCESS_MAP_STAGE_TOP;
+    const top = box.y + grid.stageTop;
     const mid = top + PROCESS_MAP_STAGE_HEIGHT / 2;
     const end = top + PROCESS_MAP_STAGE_HEIGHT;
     const focused = index === focus;
     const shape = `<path d="M${n(left)} ${n(top)}H${n(right - 10)}L${n(right)} ${n(mid)}L${n(right - 10)} ${n(end)}H${n(left)}L${n(left + 10)} ${n(mid)}Z" fill="${focused ? p["accent-fill"] : p.track}"/>`;
     const name = label(group.label);
-    output += `<g data-group="${xml(group.id)}"${group.emphasis === "context" ? ' opacity="0.42"' : ""}><title>${xml(name)}</title>${shape}${text(fitted(name, right - left - 30, 12.5), left + 20, mid + 4.5, focused ? p["on-accent"] : p["text-2"], 12.5, 600)}${badgeRow(badges(group.id), box.x, box.y - 10, p, label)}</g>`;
+    output += `<g data-group="${xml(group.id)}"${group.emphasis === "context" ? ' opacity="0.42"' : ""}><title>${xml(name)}</title>${shape}${text(fitted(name, right - left - 30, 12.5), left + 20, mid + 4.5, focused ? p["on-accent"] : p["text-2"], 12.5, 600)}${badgeRow(badges(group.id), left + 14, top - 8, p, label)}</g>`;
   }
   const hintCounts = new Map<string, number>();
   for (const edge of graph.edges)

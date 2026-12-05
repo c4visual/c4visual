@@ -271,8 +271,8 @@ export function ProcessMapSection(props: {
               controls: filters,
             }}
             toolbar={filters}
-            // Room for the legend, which wraps on a narrow screen, above a readable map.
-            minHeight={460}
+            // A map with few rows (a fresh value stream) keeps no tall blank below its bands.
+            minHeight={280}
             // The whole width of a value stream's eight stages on a laptop, the cards still
             // readable; a map wider than the canvas (a phone) starts at its left edge and pans.
             minFitZoom={PROCESS_MAP_MIN_ZOOM}

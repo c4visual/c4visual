@@ -95,6 +95,8 @@ export type GroupNodeData = {
   readonly stageIndex?: number;
   /** The process map's last stage header: its arrow ends inside its column. */
   readonly stageLast?: boolean;
+  /** The process map's stage header: its arrow's top in the header (`ViewProcessMapGrid`). */
+  readonly stageTop?: number;
   /** The process map's row: its label column. */
   readonly lane?: ProcessLaneLabel;
 };
@@ -202,6 +204,7 @@ export function toFlow(graph: ViewGraph, t: Translate, actions: FlowActions = {}
           ? {
               stageIndex: map.stages.indexOf(group.element as (typeof map.stages)[number]),
               stageLast: map.stages.at(-1) === group.element,
+              ...(map.grid === undefined ? {} : { stageTop: map.grid.stageTop }),
             }
           : {}),
         ...(lanes?.has(group.id) ? { lane: lanes.get(group.id) } : {}),

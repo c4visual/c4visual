@@ -37,12 +37,7 @@
 // view-canvas.css first: it orders the cascade layers before React Flow's `@layer xyflow`.
 import "./view-canvas.css";
 import "@xyflow/react/dist/style.css";
-import {
-  PROCESS_MAP_STAGE_HEIGHT,
-  PROCESS_MAP_STAGE_TOP,
-  type ViewBox,
-  type ViewGraph,
-} from "@c4visual/views";
+import { PROCESS_MAP_STAGE_HEIGHT, type ViewBox, type ViewGraph } from "@c4visual/views";
 import { colouredProperty } from "@c4visual/views/export";
 import {
   type AriaLabelConfig,
@@ -718,7 +713,10 @@ function CanvasBody({
                   <EdgeMarkers prefix={prefix} />
                   {processMapCorner !== undefined && graph.processMap?.grid !== undefined && (
                     <ViewportPortal>
-                      <ProcessMapCorner width={graph.processMap.grid.labelWidth}>
+                      <ProcessMapCorner
+                        width={graph.processMap.grid.labelWidth}
+                        top={graph.processMap.grid.stageTop}
+                      >
                         {processMapCorner}
                       </ProcessMapCorner>
                     </ViewportPortal>
@@ -784,13 +782,17 @@ function withState(node: CanvasFlowNode, selected: boolean, tabStop: boolean): C
  * value stream picker, on the diagram so it pans and zooms with the grid. Pointer and wheel
  * events stay inside it: it is no part of the diagram to select, pan or zoom.
  */
-function ProcessMapCorner(props: { readonly width: number; readonly children: ReactNode }) {
+function ProcessMapCorner(props: {
+  readonly width: number;
+  readonly top: number;
+  readonly children: ReactNode;
+}) {
   return (
     <div
       className="nodrag nopan nowheel pointer-events-auto absolute"
       style={{
         left: 8,
-        top: PROCESS_MAP_STAGE_TOP,
+        top: props.top,
         width: props.width - 16,
         height: PROCESS_MAP_STAGE_HEIGHT,
       }}

@@ -180,7 +180,7 @@ export const ProcessStageNode = memo(function ProcessStageNode({
           group.emphasis === "context" && "opacity-[0.42]",
         )}
         style={{
-          top: PROCESS_MAP_STAGE_TOP,
+          top: data.stageTop ?? PROCESS_MAP_STAGE_TOP,
           height: PROCESS_MAP_STAGE_HEIGHT,
           left: first ? PROCESS_MAP_STAGE_POINT : -2,
           right: data.stageLast === true ? 8 : -PROCESS_MAP_STAGE_POINT,
@@ -191,7 +191,14 @@ export const ProcessStageNode = memo(function ProcessStageNode({
       >
         <span className="truncate">{labelText(group.label, t)}</span>
       </div>
-      {badges.length > 0 && <Badges badges={badges} className="absolute -top-3 left-2" />}
+      {badges.length > 0 && (
+        // On the arrow's top edge, as a card's tag: the layout gives the header the room.
+        <Badges
+          badges={badges}
+          className="absolute left-5"
+          style={{ top: (data.stageTop ?? PROCESS_MAP_STAGE_TOP) - 8 }}
+        />
+      )}
     </div>
   );
 });
