@@ -24,6 +24,21 @@ existing files.
 
 ## Unreleased
 
+## [0.2.2] - 2026-12-05
+
+### Added
+
+- Firefox and WebKit now run sign-in, draft recovery, diagram editing and CSV export checks
+  against the Compose deployment. A separate check installs the packaged VS Code extension
+  and verifies that it opens the ERP diagram from the example workspace.
+- Contributors can download a weekly report with line and branch coverage by workspace
+  and the source locations of missed branches.
+
+### Changed
+
+- To upgrade from 0.2.1, follow the [standard upgrade procedure](docs/operate/install.md#upgrade).
+  Existing workspaces use the same database schema and remain compatible with language 1.2.
+
 ### Fixed
 
 - Interrupted interview submissions recover when older Git versions strip periods from
