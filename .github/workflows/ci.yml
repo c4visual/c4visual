@@ -312,16 +312,16 @@ jobs:
         if: steps.scope.outputs.scope != 'docs'
         run: pnpm install --frozen-lockfile
 
-      # Chromium's system packages are part of the self-hosted runner image
+      # The browsers' system packages are part of the self-hosted runner image
       # (.github/runner/Dockerfile), and the browser stays in the runner's cache volume: after the
       # first run this downloads nothing. A GitHub-hosted runner installs the packages first.
-      - name: Install Chromium's system packages on a GitHub-hosted runner
+      - name: Install browser system packages on a GitHub-hosted runner
         if: vars.CI_RUNNER != 'self-hosted' && steps.scope.outputs.scope != 'docs'
-        run: pnpm --filter @c4visual/web exec playwright install-deps chromium
+        run: pnpm --filter @c4visual/web exec playwright install-deps chromium firefox webkit
 
-      - name: Install Chromium for Playwright
+      - name: Install browsers for Playwright
         if: steps.scope.outputs.scope != 'docs'
-        run: pnpm --filter @c4visual/web exec playwright install chromium
+        run: pnpm --filter @c4visual/web exec playwright install chromium firefox webkit
 
       # --keep-image: the steps below start their stacks from this build (--no-build); the last
       # step of the job removes the image.

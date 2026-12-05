@@ -69,11 +69,27 @@ export default defineConfig({
       : []),
     // Signs in and uploads the example into the empty `main`; saves the session for the specs.
     { name: "setup", testMatch: /\.setup\.ts$/ },
+    ...(["firefox", "webkit"] as const).map((browserName) => ({
+      name: browserName,
+      testMatch: "browser-smoke/**/*.spec.ts",
+      dependencies: ["setup"],
+      use: {
+        ...devices[browserName === "firefox" ? "Desktop Firefox" : "Desktop Safari"],
+        viewport: { width: 1440, height: 900 },
+      },
+    })),
     // The read-only specs, in parallel: they see main as the setup uploaded it.
     {
       name: "chromium",
       testMatch: /\.spec\.ts$/,
-      testIgnore: ["writes/**", "interview/**", "demo/**", "guides/**", "public-demo/**"],
+      testIgnore: [
+        "browser-smoke/**",
+        "writes/**",
+        "interview/**",
+        "demo/**",
+        "guides/**",
+        "public-demo/**",
+      ],
       dependencies: ["setup"],
       use: { storageState: ADMIN_STATE },
     },
@@ -82,7 +98,7 @@ export default defineConfig({
     {
       name: "writes",
       testMatch: "writes/**/*.spec.ts",
-      dependencies: ["chromium"],
+      dependencies: ["chromium", "firefox", "webkit"],
       workers: 1,
       use: { storageState: ADMIN_STATE },
     },

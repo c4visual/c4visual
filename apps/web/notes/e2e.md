@@ -20,9 +20,13 @@ every write path to its spec or test.
   `pnpm docker-smoke` takes the same three options (defaults `c4visual-smoke`, `c4visual:smoke`,
   3999). Both start the stack through `scripts/compose-stack.mjs` (`createStack`: env file,
   build, admin hash, up, logs, down), so a change to how the deployment starts is made there once.
-  Needs Docker and Playwright's Chromium once:
-  `pnpm --filter @c4visual/web exec playwright install chromium`. Report: `playwright-report/`
+  Needs Docker and the Playwright browsers once:
+  `pnpm --filter @c4visual/web exec playwright install chromium firefox webkit`. Report: `playwright-report/`
   (traces of failed tests), uploaded by CI on failure.
+- **Firefox and WebKit:** after the shared setup, each browser signs in as an Expert, exports
+  the data ownership matrix, restores a persisted DSL draft and appends a BPMN task. These
+  projects leave the Git model intact and finish before the shared stack's write suite.
+  Run just this path with `pnpm e2e -- --project firefox --project webkit`.
 - **OIDC:** `e2e/compose.oidc.yaml` is layered over `compose.yaml`: the mock OIDC provider of the
   server tests (`apps/server/test/mock-oidc-provider.ts` with its sign-in page, copied into a
   small image) shares the c4visual container's network and is published on 127.0.0.1 one port

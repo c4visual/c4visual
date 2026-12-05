@@ -16,7 +16,7 @@
 // (default 3997), the server's IdP, so the suite signs in viewers, keyusers and experts via OIDC.
 // The stack comes from scripts/compose-stack.mjs, shared with scripts/docker-smoke.mjs. The HTML
 // report is apps/web/playwright-report. Needs Docker with Compose v2, Node 24+ and Playwright's
-// Chromium (`pnpm --filter @c4visual/web exec playwright install chromium`); no shell, so it runs
+// browsers (`pnpm --filter @c4visual/web exec playwright install chromium firefox webkit`); no shell, so it runs
 // on Windows too. `--demo` defines the Playwright project `demo` ("Beispielunternehmen laden"),
 // which needs a repository without refs and so a stack of its own, and after it `guides` (the user
 // guides' screenshots of the demo company): `pnpm e2e --demo -- --project guides` (CI job e2e runs

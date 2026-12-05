@@ -4,7 +4,7 @@
 // - every Linux job takes its runner from the repository variable CI_RUNNER: the runners' labels
 //   (compose.yaml registers them) with `self-hosted`, `ubuntu-latest` otherwise;
 // - on hosted runners only, the job `windows` checks the generated code and the script tests on
-//   `windows-latest`, and `e2e` installs Chromium's system packages;
+//   `windows-latest`, and `e2e` installs The browsers' system packages;
 // - on pull requests to the public repository only, the job `dco` checks that every commit is
 //   signed off by its author (scripts/dco.mjs, CONTRIBUTING.md);
 // - on `main`, the jobs `verify` and `server` together run what `pnpm typecheck` and `pnpm test`
@@ -315,7 +315,7 @@ test("docs-only pull requests skip the steps of server, docker and e2e, which th
   for (const name of [
     "Enable corepack (pnpm version from package.json)",
     "Install",
-    "Install Chromium for Playwright",
+    "Install browsers for Playwright",
     "Build the image, start compose.yaml, run the suite, tear down",
   ]) {
     expect(condition(e2e, name), name).toBe(NOT_DOCS);
@@ -439,20 +439,20 @@ test("docker and e2e end by trimming the build cache, also after a failed or can
 
 test("e2e installs only the browser: its system packages are in the runner image", () => {
   const e2e = job("e2e");
-  expect(run(e2e, "Install Chromium for Playwright")).toBe(
-    "pnpm --filter @c4visual/web exec playwright install chromium",
+  expect(run(e2e, "Install browsers for Playwright")).toBe(
+    "pnpm --filter @c4visual/web exec playwright install chromium firefox webkit",
   );
   // A GitHub-hosted runner has no such image: it installs the packages first.
-  const hosted = "Install Chromium's system packages on a GitHub-hosted runner";
+  const hosted = "Install browser system packages on a GitHub-hosted runner";
   expect(run(e2e, hosted)).toBe(
-    "pnpm --filter @c4visual/web exec playwright install-deps chromium",
+    "pnpm --filter @c4visual/web exec playwright install-deps chromium firefox webkit",
   );
   expect(condition(e2e, hosted)).toBe(`vars.CI_RUNNER != 'self-hosted' && ${NOT_DOCS}`);
   expect(e2e.indexOf(`- name: ${hosted}`)).toBeLessThan(
-    e2e.indexOf("- name: Install Chromium for Playwright"),
+    e2e.indexOf("- name: Install browsers for Playwright"),
   );
   expect(read(".github/runner/Dockerfile")).toMatch(
-    /npx --yes "playwright@\$\{PLAYWRIGHT_VERSION\}" install-deps chromium/,
+    /npx --yes "playwright@\$\{PLAYWRIGHT_VERSION\}" install-deps chromium firefox webkit/,
   );
 });
 
