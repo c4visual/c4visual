@@ -16,7 +16,11 @@ const FILES = new Map([
 ]);
 
 async function workspace() {
-  return { result: await compile(FILES), files: FILES, commit: "2222222222222222222222222222222222222222" };
+  return {
+    result: await compile(FILES),
+    files: FILES,
+    commit: "2222222222222222222222222222222222222222",
+  };
 }
 
 const ACTION = "Order-to-Cash als Vorlage übernehmen";
