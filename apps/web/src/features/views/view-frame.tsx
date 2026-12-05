@@ -6,6 +6,7 @@ import {
   FIT_PADDING,
   FitAllIcon,
   type FitFill,
+  LegendToggle,
   PRESENT_FIT_MAX_ZOOM,
   ViewCanvas,
   type ViewCanvasHandle,
@@ -292,13 +293,17 @@ export function DiagramPanel(props: {
    * map's grid, edge to edge in its card. Not while presenting.
    */
   readonly fitPadding?: number;
-  /** Where the zoom controls stand (ViewCanvas `controlsPlacement`); default on the canvas. */
-  readonly controlsPlacement?: "canvas" | "legend";
+  /** The corner of the zoom controls (ViewCanvas `controlsPosition`); default bottom left. */
+  readonly controlsPosition?: "bottom-left" | "bottom-right";
   /** The process map's top-left corner (ViewCanvas `processMapCorner`): its value stream picker. */
   readonly processMapCorner?: ReactNode;
   /** Flex sizing; default: grows beside a side panel (basis 640px in a wrapping row). */
   readonly className?: string;
-  /** Controls in a header row above the canvas (the landscape's filter bar); not with `title`. */
+  /**
+   * Controls in a header row above the canvas (the landscape's filter bar); not with `title`.
+   * Its right end holds the legend's show/hide button, so the legend row shows only while the
+   * legend does.
+   */
   readonly toolbar?: ReactNode;
   /**
    * The graph shown is the one before: the next one is being computed, and the header
@@ -339,6 +344,12 @@ export function DiagramPanel(props: {
     writePreference(LEGEND_PREFERENCE, String(!legendCollapsed));
     setLegendCollapsed(!legendCollapsed);
   };
+  const toolbarRow = !presenting && props.title === undefined && props.toolbar !== undefined;
+  const hasLegend =
+    props.graph !== undefined &&
+    (props.graph.legend.length > 0 ||
+      props.graph.heatmap !== undefined ||
+      props.graph.propertyColoring !== undefined);
   const canvas = useRef<ViewCanvasHandle>(null);
   // The floating bar's height: the presented diagram is fitted below it.
   const [barHeight, setBarHeight] = useState(PRESENTATION_BAR_HEIGHT);
@@ -371,12 +382,15 @@ export function DiagramPanel(props: {
           )}
         </div>
       )}
-      {!presenting && props.title === undefined && props.toolbar !== undefined && (
+      {toolbarRow && (
         <div className={TOOLBAR_ROW}>
           {props.toolbar}
-          {props.computing !== undefined && (
-            <ComputingStatus key={props.computing} className="ml-auto text-[13px] text-text-3" />
-          )}
+          <span className="ml-auto flex flex-wrap items-center gap-3">
+            {props.computing !== undefined && (
+              <ComputingStatus key={props.computing} className="text-[13px] text-text-3" />
+            )}
+            {hasLegend && <LegendToggle collapsed={legendCollapsed} onToggle={toggleLegend} />}
+          </span>
         </div>
       )}
       {/* The diagram fills this height, at most the window's; larger models pan inside it. */}
@@ -401,9 +415,11 @@ export function DiagramPanel(props: {
             legendCollapsed={legendCollapsed}
             onLegendToggle={toggleLegend}
             controls={!presenting}
-            {...(props.controlsPlacement === undefined
+            // A filter row holds the legend's button.
+            {...(toolbarRow ? { legendToggle: "page" as const } : {})}
+            {...(props.controlsPosition === undefined
               ? {}
-              : { controlsPlacement: props.controlsPlacement })}
+              : { controlsPosition: props.controlsPosition })}
             {...(props.processMapCorner === undefined
               ? {}
               : { processMapCorner: props.processMapCorner })}

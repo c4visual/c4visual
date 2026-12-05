@@ -13,13 +13,19 @@ test("the process map: selection, area and hiding", async ({ page }) => {
   await page.goto("/r/main/process");
   const map = page.locator("[data-process-map]");
   await expect(map.getByRole("heading", { name: t("explore.processMap.title") })).toBeVisible();
-  // The value stream picker sits in the grid's top-left corner, the zoom beside the legend.
+  // The value stream picker sits in the grid's top-left corner; the legend's button stands at the
+  // filter row's right end, and hiding the legend removes its row.
   await expect(
     map.locator("[data-process-map-corner]").getByRole("combobox", {
       name: t("explore.processMap.stream"),
     }),
   ).toHaveValue("auftragsabwicklung");
-  await expect(map.locator("[data-legend-zoom]")).toBeVisible();
+  const legendToggle = map.locator("[data-legend-toggle]");
+  await legendToggle.click();
+  await expect(legendToggle).toHaveAttribute("aria-expanded", "false");
+  await expect(map.getByRole("region", { name: t("canvas.legend.title") })).toHaveCount(0);
+  await legendToggle.click();
+  await expect(map.getByRole("region", { name: t("canvas.legend.title") })).toBeVisible();
 
   const orderToCash = map.getByRole("button", { name: /Order-to-Cash/ });
   await orderToCash.click();

@@ -193,7 +193,8 @@ describe("the process map on the canvas", () => {
     renderWithI18n(
       <ViewCanvas
         graph={graph}
-        controlsPlacement="legend"
+        controlsPosition="bottom-right"
+        legendToggle="page"
         fitPadding={0}
         processMapCorner={<select aria-label="Wertstrom" />}
       />,
@@ -207,10 +208,12 @@ describe("the process map on the canvas", () => {
     // A management process is a chip in its band.
     expect(nodeOf("process:strategie").querySelector("[data-process-chip]")).not.toBeNull();
     expect(nodeOf("process:angebot").querySelector("[data-process-chip]")).toBeNull();
-    // The corner holds the page's picker; the zoom controls stand beside the legend.
+    // The corner holds the page's picker; the zoom controls stand bottom right. The page draws
+    // the legend's button: the legend row holds the entries only.
     expect(document.querySelector("[data-process-map-corner] select")).not.toBeNull();
-    expect(document.querySelector("[data-legend-zoom]")?.textContent).toContain("Alles einpassen");
-    expect(document.querySelector(".react-flow__controls")).toBeNull();
+    expect(document.querySelector(".react-flow__controls.bottom.right")).not.toBeNull();
+    expect(document.querySelector("[data-legend-toggle]")).toBeNull();
+    expect(document.querySelector('[data-legend="processMap:predecessor"]')).not.toBeNull();
   });
 
   test("the legend can be hidden and shown again", () => {
@@ -224,5 +227,11 @@ describe("the process map on the canvas", () => {
     expect(document.querySelector('[data-legend="processMap:predecessor"]')).toBeNull();
     act(() => toggle?.click());
     expect(document.querySelector('[data-legend="processMap:predecessor"]')).not.toBeNull();
+  });
+
+  test("with the button on the page, the hidden legend's row is gone", () => {
+    renderWithI18n(<ViewCanvas graph={GRAPH} legendToggle="page" legendCollapsed />, i18n);
+    expect(document.querySelector('section[aria-label="Legende"]')).toBeNull();
+    expect(document.querySelector("[data-legend-toggle]")).toBeNull();
   });
 });

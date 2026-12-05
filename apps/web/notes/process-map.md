@@ -18,10 +18,10 @@ drawn by diagram-ui's canvas (`process-map-nodes.tsx`, `process-map.ts`).
   `DiagramPanel` as `processMapCorner` and drawn on the canvas there (`ViewportPortal`, it pans
   and zooms with the grid); without stages it stands left of the filters instead.
 - **Grid:** `fitPadding={0}`, so the grid fills the card edge to edge, and
-  `controlsPlacement="legend"`: the zoom controls stand at the legend row's right end, clear of
-  the bands at the canvas's edges.
-- **Legend:** its title hides and shows the entries (`DiagramPanel` keeps `c4v.legend.collapsed`
-  for every diagram).
+  `controlsPosition="bottom-right"`: the canvas's zoom controls stand bottom right, clear of the
+  band and row names at the left edge.
+- **Legend:** „Legende“ at the filter row's right end hides and shows the legend row
+  (`DiagramPanel`, for every diagram with a filter row; `c4v.legend.collapsed` for every diagram).
 - **Header actions** in the Landschaft's order: „Karte ausblenden“, „Exportieren“,
   „Präsentieren“ last.
 - **Area chips** (`processMapAreas`): the departments at the top of the stream's hierarchy, or

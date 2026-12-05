@@ -9,8 +9,9 @@
  *   area chips (a department with its sub-departments), a stage focus by clicking a stage, hints
  *   on or off (not for Management). The chips and the switch stay in the presentation bar while
  *   presenting.
- * - **The grid** fills the card edge to edge (`fitPadding` 0); the zoom controls stand at the
- *   right end of the legend row, clear of the bands.
+ * - **The grid** fills the card edge to edge (`fitPadding` 0); the legend's button stands at
+ *   the filter row's right end (`DiagramPanel`), the canvas's zoom controls bottom right, clear
+ *   of the band and row names.
  * - **Selection:** a click on a card marks its predecessors, follow-ups and hints and draws
  *   their lines; the details strip below names them with their departments and links the
  *   process page. Enter or a double click opens the process.
@@ -261,9 +262,10 @@ export function ProcessMapSection(props: {
             onOpen={onOpen}
             hint={t("explore.processMap.hint")}
             processMapCorner={picker}
-            // The grid fills the card edge to edge, the zoom controls beside the legend.
+            // The grid fills the card edge to edge; the zoom controls stand bottom right, clear of
+            // the band and row names on the left.
             fitPadding={0}
-            controlsPlacement="legend"
+            controlsPosition="bottom-right"
             presentation={{
               title: `${title} · ${stream?.valueStream.name ?? ""}`,
               controls: filters,

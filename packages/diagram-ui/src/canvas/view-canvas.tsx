@@ -128,15 +128,21 @@ export interface ViewCanvasProps {
    */
   readonly legendCollapsed?: boolean;
   readonly onLegendToggle?: () => void;
+  /**
+   * Where the legend's show/hide button stands: in the legend row's title (default), or on the
+   * page (`"page"`, a diagram with a filter row: `LegendToggle` at its right end). Then the row
+   * holds the entries only and is gone while the legend is hidden.
+   */
+  readonly legendToggle?: "title" | "page";
   /** Show the minimap (default `true`). */
   readonly minimap?: boolean;
   /** Show the zoom controls (default `true`). */
   readonly controls?: boolean;
   /**
-   * Where the zoom controls stand: on the canvas, bottom left (default), or at the right end of
-   * the legend row (`"legend"`, the process map, whose bands reach the canvas's edges).
+   * The corner of the canvas's zoom controls: bottom left (default) or bottom right (the process
+   * map, whose band and row names stand at the left edge).
    */
-  readonly controlsPlacement?: "canvas" | "legend";
+  readonly controlsPosition?: "bottom-left" | "bottom-right";
   /**
    * The space a fit leaves around the graph, as a fraction of the canvas (default
    * `FIT_PADDING`); `0` shows the graph edge to edge (the process map's grid).
@@ -239,9 +245,10 @@ function CanvasBody({
   legend = true,
   legendCollapsed,
   onLegendToggle,
+  legendToggle = "title",
   minimap = true,
   controls = true,
-  controlsPlacement = "canvas",
+  controlsPosition = "bottom-left",
   fitPadding,
   processMapCorner,
   minFitZoom,
@@ -657,30 +664,19 @@ function CanvasBody({
     >
       {legend &&
         (graph.legend.length > 0 || graph.heatmap || graph.propertyColoring) &&
-        (controls && controlsPlacement === "legend" ? (
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-border border-b px-[18px] py-2.5">
-            <ViewLegend
-              entries={graph.legend}
-              heatmap={graph.heatmap}
-              propertyColoring={graph.propertyColoring}
-              processMap={graph.processMap}
-              className="min-w-0 flex-1"
-              collapsed={collapsed}
-              onToggle={toggleLegend}
-            />
-            <LegendZoom zoomIn={() => void zoomIn()} zoomOut={() => void zoomOut()} fit={fit} />
-          </div>
-        ) : (
+        // With the button on the page, the row is gone while the legend is hidden.
+        !(legendToggle === "page" && collapsed) && (
           <ViewLegend
             entries={graph.legend}
             heatmap={graph.heatmap}
             propertyColoring={graph.propertyColoring}
             processMap={graph.processMap}
-            className="border-border border-b px-[18px] py-3.5"
-            collapsed={collapsed}
-            onToggle={toggleLegend}
+            className="border-border border-b px-[18px] py-3"
+            {...(legendToggle === "page"
+              ? { title: false }
+              : { collapsed, onToggle: toggleLegend })}
           />
-        ))}
+        )}
       <div ref={area} className="relative min-h-0 flex-1">
         <CanvasColours colours={valueColours}>
           <MarkerPrefix.Provider value={prefix}>
@@ -727,8 +723,12 @@ function CanvasBody({
                       </ProcessMapCorner>
                     </ViewportPortal>
                   )}
-                  {controls && controlsPlacement === "canvas" && (
-                    <Controls showInteractive={false} showFitView={false} position="bottom-left">
+                  {controls && (
+                    <Controls
+                      showInteractive={false}
+                      showFitView={false}
+                      position={controlsPosition}
+                    >
                       <ControlButton
                         className="react-flow__controls-fitview"
                         onClick={fit}
@@ -777,51 +777,6 @@ function withState(node: CanvasFlowNode, selected: boolean, tabStop: boolean): C
     data: { ...node.data, active: true },
     domAttributes: { ...node.domAttributes, "aria-pressed": selected, tabIndex: tabStop ? 0 : -1 },
   } as CanvasFlowNode;
-}
-
-/**
- * The zoom controls at the right end of the legend row (`controlsPlacement` `"legend"`): −,
- * „Alles einpassen“ and +, one bordered group as the design's.
- */
-function LegendZoom(props: {
-  readonly zoomIn: () => void;
-  readonly zoomOut: () => void;
-  readonly fit: () => void;
-}): ReactNode {
-  const t = useTranslate();
-  const button =
-    "inline-flex h-7 cursor-pointer items-center justify-center bg-surface px-2.5 text-[12.5px] text-text hover:bg-surface-subtle";
-  return (
-    // biome-ignore lint/a11y/useSemanticElements: three buttons, no form controls
-    <div
-      role="group"
-      aria-label={t("canvas.controls.label")}
-      className="ml-auto inline-flex overflow-hidden rounded-lg border border-border-control"
-      data-legend-zoom=""
-    >
-      <button
-        type="button"
-        className={button}
-        onClick={props.zoomOut}
-        aria-label={t("canvas.controls.zoomOut")}
-        title={t("canvas.controls.zoomOut")}
-      >
-        −
-      </button>
-      <button type="button" className={cx(button, "border-border border-x")} onClick={props.fit}>
-        {t("canvas.controls.fitView")}
-      </button>
-      <button
-        type="button"
-        className={button}
-        onClick={props.zoomIn}
-        aria-label={t("canvas.controls.zoomIn")}
-        title={t("canvas.controls.zoomIn")}
-      >
-        +
-      </button>
-    </div>
-  );
 }
 
 /**

@@ -171,6 +171,48 @@ export interface ViewLegendProps {
   readonly onToggle?: () => void;
   /** Only the title shows (with `onToggle`). */
   readonly collapsed?: boolean;
+  /**
+   * Draw the title (default `true`). Without it the row holds the entries only: the page's
+   * filter row holds the show/hide button (`LegendToggle`).
+   */
+  readonly title?: boolean;
+}
+
+/**
+ * The legend's show/hide button: „Legende“ with a chevron, `aria-expanded`. In the legend row's
+ * title, or at the right end of a diagram's filter row (apps/web's `DiagramPanel`).
+ */
+export function LegendToggle(props: {
+  readonly collapsed: boolean;
+  readonly onToggle: () => void;
+  /** The colouring's name after the title („Legende · Lebenszyklus“). */
+  readonly suffix?: string;
+  readonly className?: string;
+}): ReactNode {
+  const t = useTranslate();
+  return (
+    <button
+      type="button"
+      onClick={props.onToggle}
+      aria-expanded={!props.collapsed}
+      title={t(props.collapsed ? "canvas.legend.show" : "canvas.legend.hide")}
+      className={cx(
+        "inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 font-sans font-semibold text-[13px] text-text hover:bg-surface-subtle",
+        props.className,
+      )}
+      data-legend-toggle=""
+    >
+      <svg
+        viewBox="0 0 16 16"
+        aria-hidden="true"
+        className={cx("size-3.5 transition-transform", props.collapsed && "-rotate-90")}
+      >
+        <path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.75" />
+      </svg>
+      {t("canvas.legend.title")}
+      {props.suffix !== undefined && ` · ${props.suffix}`}
+    </button>
+  );
 }
 
 /**
@@ -248,6 +290,7 @@ export const ViewLegend = memo(function ViewLegend({
   className,
   onToggle,
   collapsed = false,
+  title: showTitle = true,
 }: ViewLegendProps): ReactNode {
   const t = useTranslate();
   const colours = useValueColours(propertyColoring?.property, propertyColoring?.buckets);
@@ -272,30 +315,20 @@ export const ViewLegend = memo(function ViewLegend({
         className,
       )}
     >
-      {onToggle === undefined ? (
+      {!showTitle ? null : onToggle === undefined ? (
         <span className="font-semibold text-text">
           {title}
           {propertyColoring !== undefined && ` · ${labelText(propertyColoring.label, t)}`}
         </span>
       ) : (
-        <button
-          type="button"
-          onClick={onToggle}
-          aria-expanded={!collapsed}
-          title={t(collapsed ? "canvas.legend.show" : "canvas.legend.hide")}
-          className="-ml-1.5 inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 font-semibold text-text hover:bg-surface-subtle"
-          data-legend-toggle=""
-        >
-          <svg
-            viewBox="0 0 16 16"
-            aria-hidden="true"
-            className={cx("size-3.5 transition-transform", collapsed && "-rotate-90")}
-          >
-            <path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.75" />
-          </svg>
-          {title}
-          {propertyColoring !== undefined && ` · ${labelText(propertyColoring.label, t)}`}
-        </button>
+        <LegendToggle
+          collapsed={collapsed}
+          onToggle={onToggle}
+          className="-ml-1.5"
+          {...(propertyColoring === undefined
+            ? {}
+            : { suffix: labelText(propertyColoring.label, t) })}
+        />
       )}
       {!collapsed && (
         <ul className="contents">

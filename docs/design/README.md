@@ -201,9 +201,10 @@ The dark designs derive from the light designs with exactly this mapping.
   No other dash styles, except the neutral ghost of a removed element in a comparison (`track`
   fill, dashed `connector` border) and the ghost of a removed edge (dashed `connector` line,
   `text-3` label), see [Szenarien und Snapshots](#szenarien-und-snapshots).
-  Show a legend for the line and card styles a diagram uses (as on the landscape design). Its
-  title „Legende“ is a button with a chevron that hides and shows the entries; the browser keeps
-  the choice for every diagram.
+  Show a legend for the line and card styles a diagram uses (as on the landscape design).
+  „Legende“, a button with a chevron, hides and shows it: at the right end of a diagram's filter
+  row, where the legend row then disappears entirely, else as the legend row's title. The
+  browser keeps the choice for every diagram.
 - Ownership ("group is led by system") is shown by placement in the same row or column, not by
   lines.
 - Labels on connectors: 12px `text-3`/`text-muted`; interface ids in Plex Mono only in Expert mode.
@@ -345,8 +346,8 @@ the department list (#232, ADR-0043 §9).
   side.
 - **Hint count:** without a selection, a card with hints carries „1 Hinweis“ on its top edge
   (`surface`, `info-card-border`, `info-text`); Management sees no hints.
-- **Legend row** above the map with the zoom controls (−, „Alles einpassen“, +) at its right end,
-  clear of the bands.
+- **Legend row** above the map, shown and hidden by „Legende“ at the filter row's right end; the
+  canvas's zoom controls (+, −, fit) stand bottom right, clear of the band and row names.
 - **Header actions** in the Landschaft's order: „Karte ausblenden“, „Exportieren“, then
   „Präsentieren“ last (the shared text button).
 - **Details strip** under the map: the place („Order-to-Cash › Auftrag · Innendienst“), the
