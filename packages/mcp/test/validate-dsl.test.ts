@@ -19,7 +19,7 @@ describe("validate_dsl", () => {
     expect(json).toMatchObject({
       ref: "main",
       valid: true,
-      counts: { error: 0, warning: 15, info: 11 },
+      counts: { error: 0, warning: 15, info: 12 },
       resolved: 0,
       total: 3,
     });
@@ -49,7 +49,7 @@ describe("validate_dsl", () => {
     const after = await local.call("list_diagnostics", { code: ["C4V-PR-003"] });
     await local.close();
     expect(json).toMatchObject({ valid: true, resolved: 1, total: 0, diagnostics: [] });
-    expect(json.counts).toEqual({ error: 0, warning: 14, info: 11 });
+    expect(json.counts).toEqual({ error: 0, warning: 14, info: 12 });
     expect(ctx.compiledRefs).toContain("overlay:main");
     // The ref itself is unchanged.
     expect(after.json.total).toBe(1);

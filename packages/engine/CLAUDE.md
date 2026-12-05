@@ -48,8 +48,8 @@ plans, applies and compiles a batch of edit operations
 - Tests live in `test/*.test.ts` with small `FileSet` fixtures (`test/helpers.ts`); only tests read
   files (`node:fs`). The golden test compiles `examples/muster-fertigung` and asserts exactly
   the diagnostics its README lists: change the example, README and snapshot together.
-  `test/spec-example.test.ts` compiles the example of spec §17 and `test/spec-example-1-2.test.ts`
-  the one of spec §18 with zero diagnostics: a language change that adds a finding there updates
+  `test/spec-example.test.ts` compiles the example of spec §17, `test/spec-example-1-2.test.ts`
+  the one of spec §18 and `test/spec-example-1-3.test.ts` the one of §19 with zero diagnostics: a language change that adds a finding there updates
   the spec's example in the same change.
 - `test/demo-layer.ts` and the server's demo loader share the patch reader;
   `apps/server/test/demo-patch-reader.test.ts` fails when they disagree: change them

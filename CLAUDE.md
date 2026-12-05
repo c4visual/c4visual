@@ -30,8 +30,7 @@ root `package.json` carries the released version. The language is at spec 1.2
 ([ADR-0002](docs/adr/0002-own-dsl-with-langium.md), [ADR-0042](docs/adr/0042-physical-sources-and-dwh.md)):
 minor versions only add, and the reserved-word list stays at 57 words. Spec 1.3 (value streams,
 stages and process hand-offs, [ADR-0043](docs/adr/0043-value-streams-and-process-hand-offs.md))
-is specified and being built in milestone v0.3.0 (grammar, keys and builder done); its codes `C4V-VS-001`–`008` are
-reserved and join spec §15 with their rules. The product covers the
+is specified and being built in milestone v0.3.0 (grammar, keys, builder and the `C4V-VS-001`–`008` rules done). The product covers the
 company landscape, process journeys, Stammdaten, capabilities, KPIs and reports, the business data
 model, physical sources and the declared DWH; editing through the DSL editor, guided forms, the
 process editor, uploads, git and MCP, always on the one write path; change proposals with review;
@@ -329,8 +328,8 @@ pnpm --filter @c4visual/<pkg> <script>   # run a script in one package
 - `apps/cli/test/tutorial.test.ts` replays [docs/model/tutorial.md](docs/model/tutorial.md)
   (every command's output, file by file onto `examples/tutorial`): change them together.
 - `packages/engine/test/spec-example.test.ts` compiles the example of spec §17 with zero diagnostics,
-  `spec-example-1-2.test.ts` the one of §18 (the spec is an engine test input,
-  `packages/engine/turbo.json`): a language change that adds a finding there updates §17 or §18 in
+  `spec-example-1-2.test.ts` the one of §18 and `spec-example-1-3.test.ts` the one of §19 (the spec is an engine test input,
+  `packages/engine/turbo.json`): a language change that adds a finding there updates §17, §18 or §19 in
   the same change. `packages/context-pack/test/spec-example-dbt.test.ts` checks §18's dbt sentence
   (the spec is a test input there too).
 - `apps/server/test/migration-journal.test.ts` pins the migration journal (entries strictly

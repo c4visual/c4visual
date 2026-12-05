@@ -21,6 +21,7 @@ department produktion "Produktion" {
   process plan_to_produce "Plan-to-Produce" {
     category core
     capabilities produktionsplanung, fertigungssteuerung, bde_mde
+    stage auftragsabwicklung.fertigung
 
     step planen "Fertigungsauftrag einplanen" {
       system erp.pps

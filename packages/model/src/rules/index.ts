@@ -62,6 +62,14 @@ import { src020 } from "./src/src-020";
 import { sys001 } from "./sys/sys-001";
 import { sys002 } from "./sys/sys-002";
 import { val007 } from "./val/val-007";
+import { vs001 } from "./vs/vs-001";
+import { vs002 } from "./vs/vs-002";
+import { vs003 } from "./vs/vs-003";
+import { vs004 } from "./vs/vs-004";
+import { vs005 } from "./vs/vs-005";
+import { vs006 } from "./vs/vs-006";
+import { vs007 } from "./vs/vs-007";
+import { vs008 } from "./vs/vs-008";
 
 /**
  * Every domain rule, in code order. A plain array: a story adding rules adds its imports and one
@@ -140,6 +148,15 @@ export const RULES: readonly Rule[] = [
   sys002,
   // VAL (the other VAL codes are checks of `dsl` and the merge)
   val007,
+  // VS (spec 1.3, ADR-0043)
+  vs001,
+  vs002,
+  vs003,
+  vs004,
+  vs005,
+  vs006,
+  vs007,
+  vs008,
 ];
 
 /**

@@ -426,6 +426,31 @@ export const diagnosticParams = {
    * `months`: its `notice_period_months` (number). The reference date lies within that period.
    */
   "C4V-VAL-009": ["element", "date", "months"],
+  /**
+   * Value streams (spec 1.3, ADR-0043). `stage`: a later stage of the value stream `valueStream`
+   * whose display name equals that of the earlier `otherStage`.
+   */
+  "C4V-VS-001": ["stage", "otherStage", "valueStream"],
+  /**
+   * `process` names a second stage `stage` of the value stream `valueStream`; `firstStage`, the
+   * first written, counts.
+   */
+  "C4V-VS-002": ["process", "stage", "firstStage", "valueStream"],
+  /** `process` names itself in `keyword` (`triggers` or `notTriggers`); the entry is ignored. */
+  "C4V-VS-003": ["process", "keyword"],
+  /**
+   * A hand-off hint: `followUp` reads `data` (transaction data keys, sorted) that `process` writes,
+   * and `process` neither `triggers` nor `notTriggers` it (spec §13).
+   */
+  "C4V-VS-004": ["process", "followUp", "data"],
+  /** `stage` of `valueStream`: no process is placed on it. */
+  "C4V-VS-005": ["stage", "valueStream"],
+  /** `process`: a core process (or one without category) on no value stream. */
+  "C4V-VS-006": ["process"],
+  /** `process` names `followUp` in both `triggers` and `notTriggers`; `triggers` counts. */
+  "C4V-VS-007": ["process", "followUp"],
+  /** `valueStream`: a value stream without stages. */
+  "C4V-VS-008": ["valueStream"],
 } as const satisfies Readonly<Record<string, readonly string[]>>;
 
 /**
@@ -445,6 +470,8 @@ export const diagnosticKeyParams = [
   "field",
   "fields",
   "first",
+  "firstStage",
+  "followUp",
   "from",
   "fromSystem",
   "group",
@@ -453,16 +480,19 @@ export const diagnosticKeyParams = [
   "measure",
   "otherDepartment",
   "otherMeasure",
+  "otherStage",
   "process",
   "referenced",
   "report",
   "schema",
+  "stage",
   "start",
   "system",
   "systems",
   "table",
   "toSystem",
   "unitField",
+  "valueStream",
 ] as const;
 
 /**

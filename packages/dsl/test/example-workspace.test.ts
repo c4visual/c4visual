@@ -50,6 +50,7 @@ describe("examples/muster-fertigung", () => {
       "catalog/schemas/erp.c4v",
       "catalog/schemas/wms.c4v",
       "catalog/systems.c4v",
+      "catalog/value-streams.c4v",
       "departments/einkauf/einkauf.c4v",
       "departments/geschaeftsfuehrung/geschaeftsfuehrung.c4v",
       "departments/it/it.c4v",
@@ -93,6 +94,7 @@ describe("examples/muster-fertigung", () => {
       Schema: 3,
       System: 10,
       TransactionData: 12,
+      ValueStream: 1,
       Zone: 2,
     });
   });

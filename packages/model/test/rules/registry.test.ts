@@ -71,6 +71,14 @@ describe("RULES", () => {
         "C4V-SRC-020",
         "C4V-SYS-001",
         "C4V-SYS-002",
+        "C4V-VS-001",
+        "C4V-VS-002",
+        "C4V-VS-003",
+        "C4V-VS-004",
+        "C4V-VS-005",
+        "C4V-VS-006",
+        "C4V-VS-007",
+        "C4V-VS-008",
       ]),
     );
   });
@@ -138,6 +146,14 @@ describe("RULES", () => {
       "C4V-SRC-020": "info",
       "C4V-SYS-001": "warning",
       "C4V-SYS-002": "info",
+      "C4V-VS-001": "warning",
+      "C4V-VS-002": "warning",
+      "C4V-VS-003": "warning",
+      "C4V-VS-004": "info",
+      "C4V-VS-005": "info",
+      "C4V-VS-006": "info",
+      "C4V-VS-007": "warning",
+      "C4V-VS-008": "warning",
     });
   });
 });

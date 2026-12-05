@@ -32,9 +32,11 @@ import {
   role,
   type StepSpec,
   site,
+  stage,
   system,
   table,
   transactionData,
+  valueStream,
   zone,
 } from "./builders";
 
@@ -405,6 +407,61 @@ describe("fields", () => {
         },
       ],
     });
+  });
+
+  test("a process's stages and hand-offs and a stage's order are changes; they follow a rename", () => {
+    const stream = (order: readonly [string, string]) => [
+      valueStream("o2c"),
+      stage(`o2c.${order[0]}`, 0),
+      stage(`o2c.${order[1]}`, 1),
+    ];
+    const before = model(
+      ...stream(["auftrag", "versand"]),
+      process("a", { department: "v", stages: ["o2c.auftrag"], triggers: ["b"] }),
+      process("b", { department: "v" }),
+      process("c", { department: "v" }),
+    );
+    const after = model(
+      ...stream(["versand", "auftrag"]),
+      process("a", {
+        department: "v",
+        stages: ["o2c.versand"],
+        triggers: ["c"],
+        notTriggers: ["b"],
+      }),
+      process("b", { department: "v" }),
+      process("c", { department: "v" }),
+    );
+    const changed = Object.fromEntries(
+      diff(before, after).changed.map((element) => [element.key, element.fields]),
+    );
+    expect(changed["process:a"]).toEqual([
+      { type: "items", path: ["notTriggers"], added: ["process:b"], removed: [] },
+      {
+        type: "items",
+        path: ["stages"],
+        added: ["stage:o2c.versand"],
+        removed: ["stage:o2c.auftrag"],
+      },
+      { type: "items", path: ["triggers"], added: ["process:c"], removed: ["process:b"] },
+    ]);
+    // Reordered stages: each stage's order changed.
+    expect(changed["stage:o2c.auftrag"]).toEqual([
+      { type: "value", path: ["order"], before: 0, after: 1 },
+    ]);
+    // A renamed stage: the process's `stage` follows it, no change of the process.
+    const renamed = model(
+      valueStream("o2c"),
+      stage("o2c.bestellung", 0),
+      stage("o2c.versand", 1),
+      process("a", { department: "v", stages: ["o2c.bestellung"], triggers: ["b"] }),
+      process("b", { department: "v" }),
+      process("c", { department: "v" }),
+    );
+    const result = diff(before, renamed, {
+      renamedKeys: { "stage:o2c.auftrag": "stage:o2c.bestellung" },
+    });
+    expect(result.changed.map((element) => element.key)).toEqual(["stage:o2c.bestellung"]);
   });
 
   test("a field's attributes (spec 1.1) are changes; `references` and `unitField` follow a rename", () => {
@@ -1399,6 +1456,7 @@ describe("reference field names", () => {
       "mapsLine",
       "measures",
       "middleware",
+      "notTriggers",
       "origin",
       "owner",
       "parent",
@@ -1411,10 +1469,12 @@ describe("reference field names", () => {
       "site",
       "sites",
       "source",
+      "stages",
       "supports",
       "system",
       "target",
       "time",
+      "triggers",
       "unitField",
       "unitPath",
       "uses",

@@ -28,8 +28,8 @@ describe("build", () => {
     expect(JSON.parse(written)).toStrictEqual(JSON.parse(JSON.stringify(await exampleResult)));
     expect(written.endsWith("}\n")).toBe(true);
     const lines = stdout.trimEnd().split("\n");
-    expect(lines.slice(-2, -1)).toEqual(["0 errors, 15 warnings, 11 infos"]);
-    expect(lines.at(-1)).toMatch(/^Wrote “.+model\.json”: 189 elements from 18 files\.$/);
+    expect(lines.slice(-2, -1)).toEqual(["0 errors, 15 warnings, 12 infos"]);
+    expect(lines.at(-1)).toMatch(/^Wrote “.+model\.json”: 194 elements from 19 files\.$/);
   });
 
   test("the same folder gives the same bytes", async () => {
@@ -49,13 +49,13 @@ describe("build", () => {
       const { code, stdout, stderr } = await runCli(argv);
       expect(code).toBe(0);
       expect(JSON.parse(stdout)).toStrictEqual(JSON.parse(JSON.stringify(await exampleResult)));
-      expect(stderr.trimEnd().split("\n").at(-1)).toBe("0 errors, 15 warnings, 11 infos");
+      expect(stderr.trimEnd().split("\n").at(-1)).toBe("0 errors, 15 warnings, 12 infos");
     }
   });
 
   test("--json without --out: stdout is the result, stderr stays empty", async () => {
     const { stdout, stderr } = await runCli(["build", EXAMPLE_ARG, "--json"]);
-    expect(JSON.parse(stdout)).toHaveProperty("stats.elements", 189);
+    expect(JSON.parse(stdout)).toHaveProperty("stats.elements", 194);
     expect(stderr).toBe("");
   });
 
@@ -70,9 +70,9 @@ describe("build", () => {
       out,
       locale: "de",
       valid: true,
-      counts: { error: 0, warning: 15, info: 11 },
+      counts: { error: 0, warning: 15, info: 12 },
     });
-    expect(document.diagnostics).toHaveLength(26);
+    expect(document.diagnostics).toHaveLength(27);
   });
 
   test("a workspace with errors is still written, with exit code 1", async () => {

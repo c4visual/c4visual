@@ -47,6 +47,7 @@ each rule exactly.
 | `C4V-OT` | [Shop floor (OT)](#ot-shop-floor-ot) |
 | `C4V-KPI` | [KPIs and reports](#kpi-kpis-and-reports) |
 | `C4V-SRC` | [Physical sources and the DWH](#src-physical-sources-and-the-dwh) |
+| `C4V-VS` | [Value streams and hand-offs](#vs-value-streams-and-hand-offs) |
 
 ## SYN: Syntax
 
@@ -245,3 +246,18 @@ Source tables, the data warehouse and their loads, checked against the leading s
 | C4V-SRC-018 | warning | The dbt name “*dbt*” of the table “*table*” *dbt problem*. The dbt export names the table’s model by it, so it must be a name dbt accepts and unique in its system. |
 | C4V-SRC-019 | warning | The column “*column*” references “*referenced*”, which is no key column of an allowed table. A physical foreign key points to a key column of another table of the same system or of a table that loads from the column’s table, or of its own table only for a parent-child hierarchy; a join through any other column would be wrong. |
 | C4V-SRC-020 | info | No SQL dialect is known for the schema “*schema*”: its system is no container with a known technology, and “dialect” is missing. MCP and the context pack then give the join pairs, but no SQL text. |
+
+## VS: Value streams and hand-offs
+
+Value streams with their stages, where each process sits on them and which processes it hands over to (spec 1.3). VS-004, VS-005 and VS-006 appear only once the workspace declares a value stream; a workspace without one gets none of them. The rules: [specification](language-specification.md#value-streams-spec-13).
+
+| Code | Severity | What C4visual says |
+|---|---|---|
+| C4V-VS-001 | warning | The value stream “*value stream*” has two stages of the same name: “*stage*” and “*other stage*”. Nobody can tell them apart on the process map. Give each stage a name of its own. |
+| C4V-VS-002 | warning | The process “*process*” is placed on two stages of the value stream “*value stream*”: only “*first stage*”, the first written, counts, and “*stage*” is ignored. A process sits on one stage per value stream: remove the other “stage” line. |
+| C4V-VS-003 | warning | The process “*process*” names itself in “*keyword*”. A process cannot hand over to itself, so the entry is ignored. Remove it. |
+| C4V-VS-004 | info | The process “*follow-up*” reads *data*, which “*process*” writes, but “*process*” does not say whether it hands over to it. If “*follow-up*” starts after “*process*”, add it to “triggers”; if not, add it to “notTriggers”, which answers the hint for good. |
+| C4V-VS-005 | info | No process is placed on the stage “*stage*” of the value stream “*value stream*”, so the process map shows an empty column. Place a process on it with “stage”, or remove the stage. |
+| C4V-VS-006 | info | The core process “*process*” sits on no value stream, so the process map shows it apart from the stages. Place it on a stage with “stage”, or give it the category support or management. |
+| C4V-VS-007 | warning | The process “*process*” names “*follow-up*” both in “triggers” and in “notTriggers”. “triggers” counts: remove one of the two. |
+| C4V-VS-008 | warning | The value stream “*value stream*” has no stages, so no process can be placed on it. Add its stages with “stage”, in the order of the flow. |

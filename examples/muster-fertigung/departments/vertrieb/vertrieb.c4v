@@ -23,6 +23,9 @@ department vertrieb "Vertrieb" {
     category core
     bpmn "processes/order-to-cash.bpmn"
     capabilities angebotserstellung, auftragsabwicklung, versandabwicklung
+    stage auftragsabwicklung.auftrag
+    // A customer order starts the purchase of parts and the production.
+    triggers p2p, plan_to_produce
 
     lane Lane_Innendienst { role innendienst }
     lane Lane_Versand { role logistik.versand }

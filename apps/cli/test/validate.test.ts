@@ -28,9 +28,9 @@ describe("validate examples/muster-fertigung", () => {
     const expected = await expectedDiagnostics();
     expect(lines).toHaveLength(expected.length + 2);
     expect(lines.at(-2)).toBe("");
-    expect(lines.at(-1)).toBe("0 errors, 15 warnings, 11 infos");
+    expect(lines.at(-1)).toBe("0 errors, 15 warnings, 12 infos");
     expect(lines).toContain(
-      "examples/muster-fertigung/departments/vertrieb/vertrieb.c4v:37:10  Warning  C4V-PR-003  " +
+      "examples/muster-fertigung/departments/vertrieb/vertrieb.c4v:40:10  Warning  C4V-PR-003  " +
         "Manual handover (Medienbruch) in the process “o2c”: “angebot” passes from “crm” (step “Task_Angebot”) " +
         "to “erp” (step “Task_Auftrag”), but no interface carries it. The data is handed over by hand.",
     );
@@ -58,7 +58,7 @@ describe("validate examples/muster-fertigung", () => {
       workspace: EXAMPLE,
       locale: "en",
       valid: true,
-      counts: { error: 0, warning: 15, info: 11 },
+      counts: { error: 0, warning: 15, info: 12 },
     });
     expect(document).not.toHaveProperty("tooManyWarnings");
     expect(rows(document)).toEqual(await expectedDiagnostics());
@@ -68,7 +68,7 @@ describe("validate examples/muster-fertigung", () => {
       message: expect.stringContaining("Manual handover (Medienbruch) in the process “o2c”"),
       target: "process:o2c",
       file: "departments/vertrieb/vertrieb.c4v",
-      line: 37,
+      line: 40,
       column: 10,
       endLine: expect.any(Number),
       endColumn: expect.any(Number),
@@ -79,13 +79,13 @@ describe("validate examples/muster-fertigung", () => {
   test("the output language: --lang, else defaultLocale of c4visual.json, else the environment", async () => {
     // The example sets "defaultLocale": "de"; it beats the English environment.
     const german = await runCli(["validate", EXAMPLE_ARG], { env: { LANG: "en_US.UTF-8" } });
-    expect(german.stdout.trimEnd().split("\n").at(-1)).toBe("0 Fehler, 15 Warnungen, 11 Hinweise");
+    expect(german.stdout.trimEnd().split("\n").at(-1)).toBe("0 Fehler, 15 Warnungen, 12 Hinweise");
     expect(german.stdout).toContain("Warnung  C4V-PR-003  Medienbruch im Prozess „o2c“");
 
     const english = await runCli(["validate", EXAMPLE_ARG, "--lang", "en"], {
       env: { LANG: "de_DE.UTF-8" },
     });
-    expect(english.stdout).toContain("0 errors, 15 warnings, 11 infos");
+    expect(english.stdout).toContain("0 errors, 15 warnings, 12 infos");
 
     const root = await tempWorkspace(CLEAN_FILES, { dslVersion: "0" });
     expect((await runCli(["validate", root], { env: { LANG: "de_DE.UTF-8" } })).stdout).toBe(
@@ -102,7 +102,7 @@ describe("validate examples/muster-fertigung", () => {
   test("the folder defaults to the cwd; paths are printed relative to it", async () => {
     const { code, stdout } = await runCli(["validate", "--lang", "en"], { cwd: EXAMPLE });
     expect(code).toBe(0);
-    expect(stdout).toContain("departments/vertrieb/vertrieb.c4v:37:10  Warning  C4V-PR-003");
+    expect(stdout).toContain("departments/vertrieb/vertrieb.c4v:40:10  Warning  C4V-PR-003");
     expect(stdout).not.toContain("examples/");
   });
 
@@ -127,7 +127,7 @@ describe("--max-warnings", () => {
     ]);
     expect(code).toBe(1);
     expect(stdout.trimEnd().split("\n").slice(-2)).toEqual([
-      "0 errors, 15 warnings, 11 infos",
+      "0 errors, 15 warnings, 12 infos",
       "Too many warnings: 15, at most 5 allowed.",
     ]);
   });

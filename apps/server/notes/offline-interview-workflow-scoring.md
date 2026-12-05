@@ -15,7 +15,10 @@ matches of their `params.process` (`matching.steps`, passed as `steps`) and disc
 both sides, the findings about a KPI or report of the evaluated department (its target or a param
 is such a key of the golden or merged model, or a baseline foreign C4V-REF-001 names a golden
 one's ID: a finding about a drafted statement, C4V-KPI-001, -008 or -010, is already scored by the binding measures and reports gates, and one about a data link is never the interview's) and discloses them as
-`leftOutKpiFindings` (it takes `expectedModel` and `mergedModel` for that). `findingsParityCheck`
+`leftOutKpiFindings` (it takes `expectedModel` and `mergedModel` for that). The value-stream
+findings (C4V-VS-*, spec 1.3) are left out on both sides as well and disclosed as
+`leftOutValueStreamFindings`: the interview does not place processes or name follow-ups until
+#239. `findingsParityCheck`
 builds that check. `checks.ownership` replays `setMaintainedBy` and the key-user field operations
 on the base model (`replayMaintainedBy` with `baseModel`) and accepts a catalog path whose
 change is the department's own `maintainedBy` or ADR-0041 field change alone; it asks the server's own

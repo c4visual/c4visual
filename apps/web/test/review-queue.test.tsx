@@ -1603,7 +1603,7 @@ describe("no hard-coded strings on the tab Lokale Elemente", () => {
     within(dialog).getByText("⟦Keine neuen Fehler⟧");
     await within(dialog).findByText(/⟦Eigentümer wird/);
     // File paths and the short commit are company data, shown as they are.
-    const paths = /^(?:catalog|departments)\/[a-z/]+\.c4v$/;
+    const paths = /^(?:catalog|departments)\/[a-z/-]+\.c4v$/;
     expect(unmarkedTexts(dialog).filter((text) => !paths.test(text))).toEqual([]);
   });
 

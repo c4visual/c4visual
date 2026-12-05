@@ -125,7 +125,7 @@ describe("bundle", () => {
     expect(stderr).toBe("");
     expect(code).toBe(0);
     const lines = stdout.trimEnd().split("\n");
-    expect(lines.at(-1)).toBe("0 errors, 15 warnings, 11 infos");
+    expect(lines.at(-1)).toBe("0 errors, 15 warnings, 12 infos");
     expect(lines.slice(0, -2)).toHaveLength((await expectedDiagnostics()).length);
 
     const json = await runBundle([
@@ -177,7 +177,7 @@ describe("bundle", () => {
     ).toEqual(await expectedDiagnostics());
     expect(JSON.parse(await readFile(join(dir, "model.json"), "utf8"))).toHaveProperty(
       "stats.elements",
-      189,
+      194,
     );
     const created = await runBundle(["init", "ws", "--lang", "en"], dir);
     expect(created.code).toBe(0);
