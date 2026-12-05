@@ -315,7 +315,12 @@ export const ViewLegend = memo(function ViewLegend({
         className,
       )}
     >
-      {!showTitle ? null : onToggle === undefined ? (
+      {!showTitle ? (
+        // The page's button says "Legende"; the row still names what colours the cards.
+        propertyColoring !== undefined && (
+          <span className="font-semibold text-text">{labelText(propertyColoring.label, t)}</span>
+        )
+      ) : onToggle === undefined ? (
         <span className="font-semibold text-text">
           {title}
           {propertyColoring !== undefined && ` · ${labelText(propertyColoring.label, t)}`}
