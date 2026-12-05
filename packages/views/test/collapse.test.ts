@@ -677,7 +677,11 @@ describe("a landscape of 120 systems", () => {
       const second = await timed();
       // The faster of the two runs: the runners share one machine, and one starved run says
       // nothing about the layout.
-      expect(Math.min(first.elapsed, second.elapsed)).toBeLessThan(2000);
+      // The product's two-second budget applies to an ordinary run. Coverage instruments
+      // both layouts, but still checks their size and identical results below.
+      if (process.env.C4V_MEASURE_COVERAGE !== "1") {
+        expect(Math.min(first.elapsed, second.elapsed)).toBeLessThan(2000);
+      }
       expect(first.laid.layout?.width).toBeLessThan(2400);
       expect(first.laid.layout?.height).toBeLessThan(2400);
       expect(second.laid).toEqual(first.laid);
