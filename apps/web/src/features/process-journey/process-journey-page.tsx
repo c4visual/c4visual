@@ -62,6 +62,8 @@ import { Chip, FINDING_CARD, Label, Panel, PanelMessage, SEVERITY_TEXT } from ".
 import { useViewGraph, viewAudience } from "../views/use-view-graph";
 import { DiagramPanel, StateMessage } from "../views/view-frame";
 import { type FlowNoteReason, flowComparison } from "./flow-changes";
+import { hasValueStreams, mapSearchOf, processHandOffView } from "./hand-offs";
+import { HandOffsSection, placeText } from "./hand-offs-section";
 import { journeyEditAccess } from "./journey-access";
 import {
   bpmnTasks,
@@ -180,6 +182,9 @@ export function ProcessJourneyPage(props: {
       )}
       {compiled.data !== undefined && process !== undefined && (
         <>
+          {showsHandOffs(compiled.data.model, key) && (
+            <HandOffsSection compiled={compiled.data} currentRef={currentRef} process={key} />
+          )}
           {/* A graph that stands in for another process or ref counts as still computing. */}
           <StateMessage loading={graph === undefined} error={view.error} step="view" />
           {graph?.journey !== undefined && (
@@ -292,6 +297,20 @@ function JourneyHeader(props: {
                   : "explore.journey.bpmn",
               )}
             </Chip>
+            {props.compiled !== undefined &&
+              process !== undefined &&
+              (processHandOffView(props.compiled.model, process.key)?.places ?? []).map((place) => (
+                <Link
+                  key={place.valueStream}
+                  to="/r/$ref/process"
+                  params={{ ref: props.currentRef }}
+                  search={mapSearchOf(place, process.key)}
+                  className="no-underline"
+                  data-process-place=""
+                >
+                  <Chip>{placeText(place)}</Chip>
+                </Link>
+              ))}
             {summary.coverage !== undefined && <CoverageChip coverage={summary.coverage} />}
             {summary.medienbrueche > 0 && (
               <Chip tone="warning">
@@ -873,4 +892,14 @@ function StepDetails(props: {
       </div>
     </section>
   );
+}
+
+/**
+ * Whether the process page shows „Vorher / Nachher“: once the workspace has a value stream, or
+ * the process has a predecessor or a follow-up without one.
+ */
+function showsHandOffs(model: Compiled["model"], key: ProcessKey): boolean {
+  if (hasValueStreams(model)) return true;
+  const view = processHandOffView(model, key);
+  return view !== undefined && (view.predecessors.length > 0 || view.followUps.length > 0);
 }
