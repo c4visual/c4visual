@@ -87,6 +87,8 @@ export interface BpmnViewHandle {
 }
 
 export interface BpmnViewProps {
+  /** Explicit visibility for system names at any zoom. Omit to use the zoom-dependent default. */
+  readonly showSystemNames?: boolean;
   /** Null until this exact XML and its badge portals commit; stable for equivalent input values. */
   readonly ref?: Ref<BpmnViewHandle>;
   /** BPMN 2.0 XML with DI. The diagram is imported again only when this string changes. */

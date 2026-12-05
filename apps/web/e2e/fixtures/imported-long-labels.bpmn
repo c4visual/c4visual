@@ -7,6 +7,9 @@
     <task id="Task_Angebot" name="Check the requested delivery date against the production schedule, confirm the warehouse capacity and record the agreed date before sending the revised order back to the customer."/>
     <exclusiveGateway id="Decision" name="Can the requested changes still be approved within the agreed delivery window?"/>
     <endEvent id="End"/>
+    <intermediateCatchEvent id="Notice" name="The library volunteers have finished checking the returned books for loose pages"/>
+    <dataStoreReference id="Shelf" name="Shelf register"/>
+    <startEvent id="Opening" name="Library opens"/>
     <sequenceFlow id="Review" sourceRef="Task_Angebot" targetRef="Decision"/>
     <sequenceFlow id="Approved" name="Approved" sourceRef="Decision" targetRef="End"/>
     <textAnnotation id="Note"><text>Starttermin WWWWW WWWWW
@@ -19,9 +22,16 @@ Starttermin prüfen</text></textAnnotation>
         <bpmndi:BPMNLabel><dc:Bounds x="290" y="165" width="120" height="24"/></bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="End_di" bpmnElement="End"><dc:Bounds x="510" y="112" width="36" height="36"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Notice_di" bpmnElement="Notice"><dc:Bounds x="495" y="220" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="470" y="260" width="90" height="16"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shelf_di" bpmnElement="Shelf"><dc:Bounds x="480" y="290" width="65" height="50"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Opening_di" bpmnElement="Opening"><dc:Bounds x="45" y="30" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="40" y="81" width="80" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Note_di" bpmnElement="Note"><dc:Bounds x="50" y="220" width="80" height="110"/></bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Review_di" bpmnElement="Review"><di:waypoint x="240" y="130"/><di:waypoint x="320" y="130"/></bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Approved_di" bpmnElement="Approved"><di:waypoint x="370" y="130"/><di:waypoint x="510" y="130"/>
+      <bpmndi:BPMNEdge id="Approved_di" bpmnElement="Approved"><di:waypoint x="345" y="155"/><di:waypoint x="345" y="285"/><di:waypoint x="528" y="285"/><di:waypoint x="528" y="148"/>
         <bpmndi:BPMNLabel><dc:Bounds x="340" y="167" width="70" height="14"/></bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>

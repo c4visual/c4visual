@@ -815,16 +815,10 @@ the dialog has no design): the System menu ends, after a separator, in "Neues We
   or "Lane Versand, keine Rolle mehr", and counted in the "neu verknüpft" chip, as "umbenannt" and
   "entfernt" count lanes; the lane gets no mark on the diagram, as a renamed lane does not. A new
   lane is only "neu" (in the sentence of the other elements), whatever its role, as a new task is.
-- **Badges (built):**
-  "nicht verknüpft" moves into the findings row, the systems row below
-  it, so a task has at most two badge rows (about 40px). Alone it is the full info chip; next to a
-  finding only its icon (text in the task's description and the legend). Each system chip keeps at
-  least 4 characters plus an ellipsis; systems that still do not fit become a neutral "+1"
-  (`track` / `text-2`, as the design draws it). The review's change chips ("neu", …) share that
-  row, so next to a change chip the marker is only its icon too (neither chip shrinks, so the full
-  marker would be cut off); the neutral chip counts every hidden system ("+2"); a label of up to
-  7 characters ("Excel", "Portal", "SAP FI") keeps its whole width, because 4 characters and the
-  ellipsis are no narrower and the minimum would only widen its right padding.
+- Findings and review changes share the upper badge row. An unmapped task shows the full info chip
+  when alone and its icon beside another finding or change. Below this row, linked system names
+  wrap within the task width plus 1.5rem. The process flow has a **Show system names** button
+  for switching these badges on and off during a discussion.
 
 ## Prüfung
 

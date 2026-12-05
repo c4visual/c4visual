@@ -27,6 +27,7 @@ import {
 import type {
   CanvasService,
   ElementRegistryService,
+  EventBusService,
   OverlaysService,
   ViewerElement,
   ZoomScrollService,
@@ -56,6 +57,7 @@ export function BpmnView({
   xml,
   ref,
   tasks = NO_TASKS,
+  showSystemNames,
   changes,
   details,
   diagramClassName,
@@ -101,9 +103,10 @@ export function BpmnView({
     callbacks.current = { onImported, onError };
   });
 
-  const [diagram, setDiagram] = useState<(BpmnImportedDiagram & { readonly xml: string }) | null>(
-    null,
-  );
+  const [diagram, setDiagram] = useState<
+    | (BpmnImportedDiagram & { readonly xml: string; place: ReturnType<typeof layoutViewerLabels> })
+    | null
+  >(null);
   const [failed, setFailed] = useState(false);
   // Overlays, markers, focus buttons, hover and click, legend: shared with the modeler.
   const layer = useBpmnOverlayLayer(diagram, {
@@ -112,8 +115,28 @@ export function BpmnView({
     changes,
     onTaskHover,
     onTaskSelect,
+    showSystemNames,
     detailMinZoom: BPMN_DETAIL_MIN_ZOOM,
   });
+
+  // Measure the committed overlay rows again when their text, visibility or plane changes.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: these values affect the rendered bounds of a slot
+  useLayoutEffect(() => {
+    if (!diagram?.place || !layer.ready) return;
+    const update = () => diagram.place?.(layer.slots);
+    update();
+    const bus = diagram.instance.get<EventBusService>("eventBus");
+    bus.on("root.set", update);
+    return () => bus.off("root.set", update);
+  }, [
+    diagram,
+    layer.ready,
+    layer.slots,
+    layer.overlays,
+    layer.details,
+    showSystemNames,
+    i18n.resolvedLanguage,
+  ]);
 
   // Value semantics prevent callback refs that publish a handle to parent state from looping on
   // equivalent fresh task maps/callbacks. Selection callbacks and camera pan are not export data.
@@ -138,6 +161,7 @@ export function BpmnView({
     i18n.resolvedLanguage,
     legend,
     layer.details,
+    showSystemNames,
   ]);
   const ready = !failed && diagram?.xml === xml && layer.ready;
   const currentExport = useRef<{ diagram: BpmnImportedDiagram; key: string; xml: string } | null>(
@@ -252,10 +276,10 @@ export function BpmnView({
         if (!current || viewer !== viewerRef.current) return;
         const { warnings } = await viewer.importXML(xml);
         if (!current || viewer !== viewerRef.current) return;
-        layoutViewerLabels(viewer);
+        const place = layoutViewerLabels(viewer);
         fitPending.current = !initialViewport(viewer, initialMinimum.current, room.current);
         setFailed(false);
-        setDiagram({ instance: viewer, xml });
+        setDiagram({ instance: viewer, xml, place });
         callbacks.current.onImported?.({ warnings });
       } catch (error) {
         if (!current || viewer !== viewerRef.current) return;

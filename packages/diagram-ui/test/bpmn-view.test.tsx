@@ -152,10 +152,10 @@ describe("unmapped tasks", () => {
     const systems = rows[1]?.querySelector('[data-chip="systems"]');
     expect(systems?.textContent).toBe("LVS");
     expect(classes(systems)).toEqual(
-      expect.arrayContaining(["flex", "min-w-0", "max-w-full", "overflow-hidden"]),
+      expect.arrayContaining(["flex", "min-w-0", "max-w-full", "flex-wrap"]),
     );
     expect(classes(systems?.firstElementChild)).toEqual(
-      expect.arrayContaining(["truncate", "bg-accent-tint", "text-accent"]),
+      expect.arrayContaining(["whitespace-normal", "bg-accent-tint", "text-accent"]),
     );
     // A mapped task has the systems row alone.
     const mapped = badgeRows(
@@ -204,65 +204,23 @@ describe("unmapped tasks", () => {
     expect(markers()).toHaveLength(1);
   });
 
-  test("several systems: each chip keeps at least 4 characters, the rest becomes +n", async () => {
+  test("shows every system name on a narrow task", async () => {
+    const labels = ["Library lending", "InterlibraryReservationCatalogue", "Archive"];
     await renderBpmnView({
       xml: hundredPixelTasksXml,
       tasks: {
-        ...o2cTasks,
-        // Two systems of very different lengths on a 100px task: both stay.
-        Task_Versand: {
-          systems: [{ label: "LVS" }, { label: "Speditionsportal" }],
-          data: [],
-          mapped: true,
-        },
-        // A label of 5 to 7 characters keeps its whole width: the minimum would only stretch it.
-        Task_Angebot: { systems: [{ label: "Excel" }], data: [], mapped: true },
-        // Three that cannot keep 4 characters each: the first, then "+2".
         Task_Kommissionieren: {
-          systems: [{ label: "ERP · Logistik" }, { label: "Speditionsportal" }, { label: "MES" }],
+          systems: labels.map((label) => ({ label })),
           data: [],
           mapped: true,
         },
       },
     });
-
-    const two = screen.getByRole("button", {
-      name: "Versand an Spediteur übergeben",
-      description: "LVS, Speditionsportal",
-    });
-    const [short, long, ...more] = systemChips(two);
-    expect(more).toEqual([]);
-    expect(short?.textContent).toBe("LVS");
-    expect(long?.textContent).toBe("Speditionsportal");
-    // jsdom does no layout, so the classes are the contract: a label of up to 7 characters keeps
-    // its width; a longer one truncates, but never below 4 characters and the ellipsis (so not
-    // "L…" next to "Speditionsp…").
-    expect(classes(short)).toEqual(expect.arrayContaining(["shrink-0", "truncate"]));
-    expect(classes(long)).toEqual(
-      expect.arrayContaining(["min-w-[calc(4ch+1em+0.75rem)]", "truncate"]),
-    );
-    expect(classes(long)).not.toContain("min-w-0");
-
-    const [excel] = systemChips(
-      screen.getByRole("button", { name: "Angebot erstellen", description: "Excel" }),
-    );
-    expect(excel?.textContent).toBe("Excel");
-    expect(classes(excel)).toContain("shrink-0");
-    expect(classes(excel)).not.toContain("min-w-[calc(4ch+1em+0.75rem)]");
-
-    // Every system still reaches screen readers.
-    const three = screen.getByRole("button", {
+    const button = screen.getByRole("button", {
       name: "Kommissionieren",
-      description: "ERP · Logistik, Speditionsportal, MES",
+      description: labels.join(", "),
     });
-    const chips = systemChips(three);
-    expect(chips.map((chip) => chip.textContent)).toEqual(["ERP · Logistik", "+2"]);
-    // The "+n" chip is neutral (`track` / `text-2`) and never shrinks.
-    expect(chips[1]?.dataset.chip).toBe("more");
-    expect(classes(chips[1])).toEqual(
-      expect.arrayContaining(["shrink-0", "bg-track", "text-text-2"]),
-    );
-    expect(badgeRows(three).map((row) => row.dataset.row)).toEqual(["systems"]);
+    expect(systemChips(button).map((chip) => chip.textContent)).toEqual(labels);
   });
 
   test("without any task data every task is unmapped", async () => {
