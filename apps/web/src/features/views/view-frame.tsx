@@ -290,8 +290,15 @@ export function DiagramPanel(props: {
    * request), so the seconds start anew with each one. With `toolbar` only.
    */
   readonly computing?: string;
-  /** The floating bar's heading while presented: the view's title and its breadcrumb. */
-  readonly presentation?: { readonly title: string; readonly trail?: ReactNode };
+  /**
+   * The floating bar's heading while presented: the view's title and its breadcrumb, and
+   * controls that stay usable while presenting (the process map's filters).
+   */
+  readonly presentation?: {
+    readonly title: string;
+    readonly trail?: ReactNode;
+    readonly controls?: ReactNode;
+  };
 }) {
   // The canvas fits the graph again when it changes size (a side panel opens or closes), unless
   // the user zoomed or panned: then the zoom and the centre stay.
@@ -325,6 +332,7 @@ export function DiagramPanel(props: {
         <PresentationBar
           title={props.presentation?.title ?? props.label}
           trail={props.presentation?.trail}
+          controls={props.presentation?.controls}
           graph={props.graph}
           canvas={canvas}
           onHeight={setBarHeight}
@@ -414,6 +422,8 @@ const PRESENTATION_BAR_TOP = 24;
 function PresentationBar(props: {
   readonly title: string;
   readonly trail?: ReactNode;
+  /** Controls beside the zoom (the process map's filters). */
+  readonly controls?: ReactNode;
   readonly graph: ViewGraph | undefined;
   readonly canvas: RefObject<ViewCanvasHandle | null>;
   /** The bar's own height in px, measured whenever it changes (it wraps on a narrow screen). */
@@ -489,6 +499,7 @@ function PresentationBar(props: {
           {zoom("zoomOut")}
           {zoom("fitView")}
         </div>
+        {props.controls}
         {hasLegend && (
           <Button
             aria-expanded={legendOpen}
@@ -511,6 +522,7 @@ function PresentationBar(props: {
             entries={graph.legend}
             heatmap={graph.heatmap}
             propertyColoring={graph.propertyColoring}
+            processMap={graph.processMap}
             className="px-[18px] py-3.5"
           />
         </div>

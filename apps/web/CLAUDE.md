@@ -169,6 +169,7 @@ test/                    Vitest files and helpers (helpers.tsx, settle.ts, examp
 - [Design tokens](notes/design-tokens.md): before changing tokens, fonts or branding.
 - [Rules](notes/rules.md): the full text of the package-wide rules above.
 - [Views](notes/views.md): before changing the view worker or view pages.
+- [The process map on Prozesse](notes/process-map.md): before changing the map section, its address, area chips or the list's area filter.
 - [Architektur: the tables](notes/architektur-the-tables.md): before changing the interface catalogue, process matrix or CSV.
 - [Architektur › Datenquellen](notes/datenquellen.md): before changing the Datenquellen tab, a table's page, the table list download, a system page's „Tabellen“ or `views/ui/breaks.tsx`.
 - [„Was hängt an diesem System?“](notes/system-dependents.md): before changing a system page's dependents, its Überblick link or tile.

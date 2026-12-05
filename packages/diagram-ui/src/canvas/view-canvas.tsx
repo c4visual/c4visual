@@ -83,6 +83,7 @@ import { EDGE_TYPES, GROUP_NODE_TYPE, NODE_TYPES } from "./kinds";
 import { ViewLegend } from "./legend";
 import { ARROW_DIRECTIONS, nextInDirection } from "./navigation";
 import { CanvasColours, useValueColours } from "./palette";
+import { processMapEdges, processMapRoles } from "./process-map";
 import { type CanvasFlowEdge, type CanvasFlowNode, FALLBACK_SIZE, toFlow } from "./to-flow";
 import { useTranslate } from "./use-translate";
 import { cx } from "./vocabulary";
@@ -328,39 +329,61 @@ function CanvasBody({
     );
   }, [uncleared]);
 
+  // The process map: a selected process marks its predecessors, follow-ups and hints and fades
+  // the rest; its lines are the only ones drawn (`process-map.ts`).
+  const roles = useMemo(() => processMapRoles(graph, selection), [graph, selection]);
+  const shownEdges = useMemo(
+    () => (graph.processMap === undefined ? undefined : processMapEdges(graph, selection)),
+    [graph, selection],
+  );
   const nodes = useMemo(
-    () => flow.nodes.map((node) => withState(node, node.id === selection, node.id === tabStop)),
-    [flow, selection, tabStop],
+    () =>
+      flow.nodes.map((node) => {
+        const state = withState(node, node.id === selection, node.id === tabStop);
+        const role = roles.get(node.id);
+        if (role === undefined) return state;
+        return {
+          ...state,
+          data: { ...state.data, processRole: role },
+          ariaLabel:
+            role === "selected" || role === "faded"
+              ? state.ariaLabel
+              : `${state.ariaLabel ?? ""}, ${t(`canvas.processMap.role.${role}`)}`,
+        } as CanvasFlowNode;
+      }),
+    [flow, selection, tabStop, roles, t],
   );
   const edges = useMemo(
     () =>
-      flow.edges.map((edge): CanvasFlowEdge => {
-        const state = edge.id === selection ? { ...edge, selected: true } : edge;
-        const isHovered = edge.id === hovered;
-        const isFocused = edgesFocusable && edge.id === focusedEdge;
-        const highlighted =
-          (isHovered || isFocused) && edge.data
+      flow.edges
+        .filter((edge) => shownEdges === undefined || shownEdges.has(edge.id))
+        .map((edge): CanvasFlowEdge => {
+          const state = edge.id === selection ? { ...edge, selected: true } : edge;
+          const isHovered = edge.id === hovered;
+          const isFocused = edgesFocusable && edge.id === focusedEdge;
+          const highlighted =
+            (isHovered || isFocused) && edge.data
+              ? {
+                  ...state,
+                  data: {
+                    ...edge.data,
+                    ...(isHovered ? { hovered: true } : {}),
+                    ...(isFocused ? { focused: true } : {}),
+                  },
+                }
+              : state;
+          return edgesFocusable
             ? {
-                ...state,
-                data: {
-                  ...edge.data,
-                  ...(isHovered ? { hovered: true } : {}),
-                  ...(isFocused ? { focused: true } : {}),
+                ...highlighted,
+                domAttributes: {
+                  ...highlighted.domAttributes,
+                  tabIndex: edge.id === tabStop ? 0 : -1,
+                  "aria-pressed": edge.id === selection,
                 },
               }
-            : state;
-        return edgesFocusable
-          ? {
-              ...highlighted,
-              domAttributes: {
-                ...highlighted.domAttributes,
-                tabIndex: edge.id === tabStop ? 0 : -1,
-                "aria-pressed": edge.id === selection,
-              },
-            }
-          : highlighted;
-      }),
-    [flow, selection, hovered, focusedEdge, edgesFocusable, tabStop],
+            : highlighted;
+        }),
+    [flow, selection, hovered, focusedEdge, edgesFocusable, tabStop, shownEdges],
   );
 
   const ariaLabelConfig = useMemo(
@@ -599,6 +622,7 @@ function CanvasBody({
           entries={graph.legend}
           heatmap={graph.heatmap}
           propertyColoring={graph.propertyColoring}
+          processMap={graph.processMap}
           className="border-border border-b px-[18px] py-3.5"
         />
       )}

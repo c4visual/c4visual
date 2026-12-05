@@ -435,7 +435,12 @@ describe("the golden example", () => {
       "group:org:einkauf@1",
       "group:org:produktion@1",
     ]);
+    // Three departments hold processes; the Geschäftsführung above them is a header row.
+    expect(graph.processMap?.counts?.departments).toBe(3);
     const laidOut = await layoutView(graph);
     expect(laidOut.layout?.width).toBeGreaterThan(0);
+    const height = (id: string) => laidOut.groups.find((group) => group.id === id)?.layout?.height;
+    expect(height("group:org:geschaeftsfuehrung")).toBe(36);
+    expect(height("group:org:vertrieb")).toBeGreaterThanOrEqual(52);
   });
 });

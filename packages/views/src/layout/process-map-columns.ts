@@ -57,6 +57,8 @@ export const PROCESS_MAP_GAP = 8;
 const LANE_INSET = 8;
 /** The lowest row, so a label with its „Teil von …“ line fits. */
 export const PROCESS_MAP_LANE_MIN_HEIGHT = 52;
+/** A parent department's row without processes of its own: its name only. */
+export const PROCESS_MAP_HEADER_LANE_HEIGHT = 36;
 /** Between two rows; a sub-department sits closer to its parent. */
 const LANE_GAP = 8;
 const SUB_LANE_GAP = 3;
@@ -197,7 +199,11 @@ export function layoutProcessMap(
         y += tallest + PROCESS_MAP_GAP;
       }
     }
-    const laneHeight = Math.max(PROCESS_MAP_LANE_MIN_HEIGHT, bottom + LANE_INSET - top);
+    // A parent drawn only for its sub-departments is a header row: its name, no cards.
+    const header = lane.kind === "department" && cards.length === 0 && lane.partOf === undefined;
+    const laneHeight = header
+      ? PROCESS_MAP_HEADER_LANE_HEIGHT
+      : Math.max(PROCESS_MAP_LANE_MIN_HEIGHT, bottom + LANE_INSET - top);
     boxes.set(lane.group, { x: PROCESS_MAP_PADDING, y: top, width: laneWidth, height: laneHeight });
     top += laneHeight;
   }

@@ -1,0 +1,162 @@
+// The process map on the canvas (#232): the stage headers, rows and cards; without a selection
+// no lines and a card's hint count; a selected process marks its predecessor, follow-up and
+// hint with their tags (not colour alone) and fades the rest, and only its lines are drawn.
+import {
+  processHintCounts,
+  processMapEdges,
+  processMapRoles,
+  ViewCanvas,
+} from "@c4visual/diagram-ui";
+import type { ViewEdge, ViewGraph, ViewGroup, ViewNode } from "@c4visual/views";
+import { describe, expect, test } from "vitest";
+import { createI18n, renderWithI18n } from "./i18n";
+
+const card = (key: string, label: string, parent: string, x: number, y: number): ViewNode => ({
+  id: key,
+  element: key as ViewNode["element"],
+  kind: "process",
+  label,
+  parent,
+  status: [],
+  details: {},
+  layout: { x, y, width: 108, height: 36 },
+});
+
+const lane = (id: string, kind: ViewGroup["kind"], label: string, y: number): ViewGroup => ({
+  id,
+  kind,
+  ...(kind === "department" ? { element: id.slice("group:".length) as ViewGroup["element"] } : {}),
+  label: kind === "department" ? { text: label } : { key: label },
+  layout: { x: 24, y, width: 500, height: 52 },
+});
+
+const stage = (key: string, label: string, x: number): ViewGroup => ({
+  id: `group:${key}`,
+  kind: "valueStage",
+  element: key as ViewGroup["element"],
+  label: { text: label },
+  layout: { x, y: 24, width: 108, height: 40 },
+});
+
+const edge = (kind: ViewEdge["kind"], source: string, target: string): ViewEdge => ({
+  id: `${kind}:${source}->${target}`,
+  kind,
+  source,
+  target,
+  elements: [source, target] as ViewEdge["elements"],
+  bidirectional: false,
+  status: [],
+  details: {},
+  layout: {
+    points: [
+      { x: 0, y: 0 },
+      { x: 10, y: 0 },
+    ],
+  },
+});
+
+const GRAPH: ViewGraph = {
+  type: "processMap",
+  groups: [
+    lane("group:org:vertrieb", "department", "Vertrieb", 76),
+    lane("group:unplaced", "unplaced", "views.processMap.group.unplaced", 140),
+    stage("stage:o2c.angebot", "Angebot", 174),
+    stage("stage:o2c.auftrag", "Auftrag", 290),
+  ],
+  nodes: [
+    card("process:angebot", "Angebot erstellen", "group:org:vertrieb", 174, 84),
+    card("process:auftrag", "Auftrag erfassen", "group:org:vertrieb", 290, 84),
+    card("process:aendern", "Auftrag ändern", "group:org:vertrieb", 290, 128),
+    card("process:reklamation", "Reklamation", "group:unplaced", 174, 148),
+  ],
+  edges: [
+    edge("followUp", "process:angebot", "process:auftrag"),
+    edge("handOffHint", "process:auftrag", "process:aendern"),
+  ],
+  badges: [],
+  legend: [{ facet: "kind", value: "process", label: { key: "views.legend.kind.process" } }],
+  layout: { width: 548, height: 220 },
+  processMap: {
+    valueStream: "valueStream:o2c",
+    valueStreams: ["valueStream:o2c"],
+    stages: ["stage:o2c.angebot", "stage:o2c.auftrag"],
+    lanes: [
+      { group: "group:org:vertrieb", kind: "department", depth: 0 },
+      { group: "group:unplaced", kind: "unplaced", depth: 0 },
+    ],
+    columns: { "process:angebot": 0, "process:auftrag": 1, "process:aendern": 1 },
+    relations: [],
+    hints: true,
+    departments: {},
+    refs: {},
+  },
+};
+
+function nodeOf(id: string): HTMLElement {
+  const node = [...document.querySelectorAll<HTMLElement>(".react-flow__node")].find(
+    (candidate) => candidate.dataset.id === id,
+  );
+  if (!node) throw new Error(`no node ${id}`);
+  return node;
+}
+
+describe("the process map's selection", () => {
+  test("roles, drawn lines and hint counts", () => {
+    expect([...processMapRoles(GRAPH, null)]).toEqual([]);
+    expect(Object.fromEntries(processMapRoles(GRAPH, "process:auftrag"))).toEqual({
+      "process:auftrag": "selected",
+      "process:angebot": "predecessor",
+      "process:aendern": "hint",
+      "process:reklamation": "faded",
+    });
+    expect(Object.fromEntries(processMapRoles(GRAPH, "process:angebot"))).toMatchObject({
+      "process:auftrag": "followUp",
+      "process:aendern": "faded",
+    });
+    expect([...processMapEdges(GRAPH, null)]).toEqual([]);
+    expect([...processMapEdges(GRAPH, "process:angebot")]).toEqual([
+      "followUp:process:angebot->process:auftrag",
+    ]);
+    expect(Object.fromEntries(processHintCounts(GRAPH))).toEqual({ "process:auftrag": 1 });
+  });
+});
+
+describe("the process map on the canvas", () => {
+  const i18n = createI18n("de");
+
+  test("without a selection: stages, rows, cards, the hint count and no lines", () => {
+    renderWithI18n(<ViewCanvas graph={GRAPH} />, i18n);
+    expect(nodeOf("group:stage:o2c.auftrag").textContent).toContain("Auftrag");
+    expect(nodeOf("group:org:vertrieb").textContent).toContain("Vertrieb");
+    expect(nodeOf("group:unplaced").textContent).toContain("Nicht zugeordnet");
+    expect(nodeOf("process:auftrag").textContent).toContain("1 Hinweis");
+    expect(nodeOf("process:auftrag").getAttribute("role")).toBe("button");
+    expect(nodeOf("process:auftrag").getAttribute("aria-pressed")).toBe("false");
+    expect(document.querySelectorAll(".react-flow__edge")).toHaveLength(0);
+    // The legend explains the selection's looks.
+    expect(document.querySelector('[data-legend="processMap:predecessor"]')?.textContent).toContain(
+      "Vorgänger",
+    );
+    expect(document.querySelector('[data-legend="processMap:hint"]')).not.toBeNull();
+  });
+
+  test("a selected process marks its predecessor and hint by tag and fades the rest", () => {
+    renderWithI18n(<ViewCanvas graph={GRAPH} selection="process:auftrag" />, i18n);
+    const selected = nodeOf("process:auftrag");
+    expect(selected.getAttribute("aria-pressed")).toBe("true");
+    expect(selected.querySelector("[data-process-role]")?.getAttribute("data-process-role")).toBe(
+      "selected",
+    );
+    const predecessor = nodeOf("process:angebot");
+    expect(predecessor.textContent).toContain("← Vorgänger");
+    expect(predecessor.getAttribute("aria-label")).toContain("Vorgänger");
+    expect(nodeOf("process:aendern").textContent).toContain("Hinweis");
+    expect(
+      nodeOf("process:reklamation")
+        .querySelector("[data-process-role]")
+        ?.getAttribute("data-process-role"),
+    ).toBe("faded");
+    // Both of its lines, nothing else.
+    expect(document.querySelectorAll(".react-flow__edge")).toHaveLength(2);
+  });
+});

@@ -52,6 +52,12 @@ export {
   useValueColours,
   type ValueColours,
 } from "./palette";
+export {
+  type ProcessRole,
+  processHintCounts,
+  processMapEdges,
+  processMapRoles,
+} from "./process-map";
 export { propertySwatchClass, propertyTextClass } from "./property";
 export {
   type CanvasEdgeData,

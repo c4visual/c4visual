@@ -4,6 +4,8 @@
  * declares its handles so edges render without DOM measuring.
  */
 import {
+  PROCESS_MAP_LABEL_INDENT,
+  PROCESS_MAP_LABEL_INSET,
   type TileText,
   tileText,
   type ViewBadge,
@@ -18,7 +20,14 @@ import { type Edge, type Node, type NodeHandle, Position } from "@xyflow/react";
 import { edgeTypeOf } from "./edge-styles";
 import { midpoint } from "./edges";
 import { type HeatmapTile, heatmapTiles, tileLineText } from "./heatmap";
-import { GROUP_NODE_TYPE, nodeTypeOf } from "./kinds";
+import {
+  GROUP_NODE_TYPE,
+  nodeTypeOf,
+  PROCESS_CARD_TYPE,
+  PROCESS_LANE_TYPE,
+  PROCESS_STAGE_TYPE,
+} from "./kinds";
+import { type ProcessRole, processHintCounts } from "./process-map";
 import { propertyText } from "./property";
 import { edgeSteps, kindLabel, labelText, nodeTitle, type Translate } from "./vocabulary";
 
@@ -41,7 +50,20 @@ export type ElementNodeData = {
    * collapsed card (`collapsed`) wraps its title to two lines and shows its open button always.
    */
   readonly toggles?: "collapsed" | "expanded";
+  /** The process map: what the card is to the selected process (`ViewCanvas`). */
+  readonly processRole?: ProcessRole;
+  /** The process map: the hand-off hints that start at the card (its count tag). */
+  readonly hintCount?: number;
 };
+
+/** A process map row's label column (`ProcessLaneNode`). */
+export interface ProcessLaneLabel {
+  readonly depth: number;
+  /** „Teil von Vertrieb“ or „ohne Abschnitt“. */
+  readonly meta?: string;
+  /** The room up to the first column. */
+  readonly labelWidth: number;
+}
 
 export type GroupNodeData = {
   readonly group: ViewGroup;
@@ -54,6 +76,10 @@ export type GroupNodeData = {
   readonly openable?: boolean;
   /** The group is the canvas's Tab stop or selected: its open button is a Tab stop too. */
   readonly active?: boolean;
+  /** The process map's stage header: its column (the first one's arrow has no notch room). */
+  readonly stageIndex?: number;
+  /** The process map's row: its label column. */
+  readonly lane?: ProcessLaneLabel;
 };
 
 export type CanvasEdgeData = {
@@ -125,21 +151,35 @@ export function toFlow(graph: ViewGraph, t: Translate, actions: FlowActions = {}
       .join("\n");
     return text ? { "aria-description": text } : {};
   };
+  const map = graph.processMap;
+  const lanes = map === undefined ? undefined : processLanes(graph, t);
+  const hintCounts = map?.hints === true ? processHintCounts(graph) : undefined;
   const nodes: CanvasFlowNode[] = graph.groups.map((group) => {
-    const selectable = group.element !== undefined;
+    // On the process map only the stage headers are items (a click focuses the stage).
+    const selectable =
+      group.element !== undefined && (map === undefined || group.kind === "valueStage");
     const box = boxes.get(group.id);
     if (selectable) items.push({ id: group.id, anchor: groupAnchor(box) });
     const toggles = actions.toggles === true && group.collapsible === true;
     const own = badges.get(group.id) ?? [];
     const node: GroupFlowNode = {
       ...placement(group.id, undefined, boxes),
-      type: GROUP_NODE_TYPE,
+      type:
+        map === undefined
+          ? GROUP_NODE_TYPE
+          : group.kind === "valueStage"
+            ? PROCESS_STAGE_TYPE
+            : PROCESS_LANE_TYPE,
       data: {
         group,
         badges: own,
         selectable,
         ...(toggles ? { toggles } : {}),
         ...(opens(group) ? { openable: true } : {}),
+        ...(map !== undefined && group.kind === "valueStage"
+          ? { stageIndex: map.stages.indexOf(group.element as (typeof map.stages)[number]) }
+          : {}),
+        ...(lanes?.has(group.id) ? { lane: lanes.get(group.id) } : {}),
       },
       zIndex: -1,
       focusable: selectable,
@@ -166,9 +206,12 @@ export function toFlow(graph: ViewGraph, t: Translate, actions: FlowActions = {}
       tile && !container ? tileText(viewNode, tile.colorBy, tile, graph.heatmap?.refs) : undefined;
     const node: ElementFlowNode = {
       ...placement(viewNode.id, parent, boxes),
-      type: nodeTypeOf(viewNode.kind),
+      type: map === undefined ? nodeTypeOf(viewNode.kind) : PROCESS_CARD_TYPE,
       data: {
         node: viewNode,
+        ...((hintCounts?.get(viewNode.id) ?? 0) > 0
+          ? { hintCount: hintCounts?.get(viewNode.id) }
+          : {}),
         badges: badges.get(viewNode.id) ?? [],
         container,
         ...(tile ? { tile } : {}),
@@ -218,6 +261,41 @@ export function toFlow(graph: ViewGraph, t: Translate, actions: FlowActions = {}
   }
   items.sort((a, b) => a.anchor.y - b.anchor.y || a.anchor.x - b.anchor.x || compare(a.id, b.id));
   return { nodes, edges, items };
+}
+
+/**
+ * The process map's rows: each lane's depth, the line under its name and the room its label
+ * column leaves up to the first column (as the SVG export measures it).
+ */
+function processLanes(graph: ViewGraph, t: Translate): Map<string, ProcessLaneLabel> {
+  const result = new Map<string, ProcessLaneLabel>();
+  const map = graph.processMap;
+  if (map === undefined) return result;
+  const boxes = new Map(graph.groups.map((group) => [group.id, group.layout]));
+  const firstColumn = Math.min(
+    ...map.stages.map((stage) => boxes.get(`group:${stage}`)?.x ?? Number.POSITIVE_INFINITY),
+    ...graph.nodes.map((node) => node.layout?.x ?? Number.POSITIVE_INFINITY),
+  );
+  for (const lane of map.lanes) {
+    const box = boxes.get(lane.group);
+    const meta =
+      lane.partOf !== undefined
+        ? t("views.processMap.partOf", {
+            department: map.refs[lane.partOf]?.name ?? lane.partOf,
+          })
+        : lane.kind === "unplaced"
+          ? t("views.processMap.unplacedMeta")
+          : undefined;
+    const left = PROCESS_MAP_LABEL_INSET + lane.depth * PROCESS_MAP_LABEL_INDENT;
+    const room =
+      Number.isFinite(firstColumn) && box !== undefined ? firstColumn - 10 - box.x - left : 120;
+    result.set(lane.group, {
+      depth: lane.depth,
+      ...(meta === undefined ? {} : { meta }),
+      labelWidth: Math.max(24, room - PROCESS_MAP_LABEL_INSET),
+    });
+  }
+  return result;
 }
 
 /**
@@ -367,7 +445,13 @@ function groupAriaLabel(group: ViewGroup, badges: readonly ViewBadge[], t: Trans
   const name = labelText(group.label, t);
   const collapsed = group.collapsed;
   return [
-    group.element ? t("canvas.node.label", { kind: kindLabel(group.kind, t), name }) : name,
+    group.element
+      ? t("canvas.node.label", {
+          // A process map column is its stage („Abschnitt: Auftrag“).
+          kind: kindLabel(group.kind === "valueStage" ? "stage" : group.kind, t),
+          name,
+        })
+      : name,
     ...(collapsed === undefined
       ? []
       : [

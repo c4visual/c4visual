@@ -12,6 +12,7 @@ import {
   LINEAGE_LEGEND_WITHOUT_INTERFACE,
   type ViewHeatmap,
   type ViewLabel,
+  type ViewProcessMap,
   type ViewPropertyColoring,
 } from "@c4visual/views";
 import { colouredProperty, propertyLegendRows } from "@c4visual/views/export";
@@ -116,8 +117,48 @@ function Swatch({ entry, t }: { readonly entry: LegendEntry; readonly t: Transla
   return card ? <span className={cx(CARD, card)} aria-hidden="true" /> : null;
 }
 
+/**
+ * The process map's legend (the approved design): what a selection marks, the hint and the
+ * hand-off line, with the cards' and tags' own looks, then the graph's other entries.
+ */
+function processMapItems(map: ViewProcessMap): readonly LegendItem[] {
+  const card = (look: string) => <span className={cx(CARD, look)} aria-hidden="true" />;
+  const items: LegendItem[] = [
+    {
+      key: "processMap:selected",
+      sample: card("border-2 border-accent-line bg-surface"),
+      label: { key: "canvas.processMap.legend.selected" },
+    },
+    {
+      key: "processMap:predecessor",
+      sample: card("border-[1.5px] border-text bg-surface"),
+      label: { key: "canvas.processMap.tag.predecessor" },
+    },
+    {
+      key: "processMap:followUp",
+      sample: card("border-[1.5px] border-accent-line bg-accent-tint"),
+      label: { key: "canvas.processMap.tag.followUp" },
+    },
+  ];
+  if (map.hints)
+    items.push({
+      key: "processMap:hint",
+      sample: card("border border-info-card-border bg-info-card"),
+      label: { key: "views.legend.edge.handOffHint" },
+    });
+  const style = edgeKindStyle("followUp");
+  items.push({
+    key: "processMap:handOff",
+    sample: <EdgeSwatch tone={edgeTone(PLAIN_EDGE, style)} arrow />,
+    label: { key: "views.legend.edge.followUp" },
+  });
+  return items;
+}
+
 export interface ViewLegendProps {
   readonly entries: readonly LegendEntry[];
+  /** `graph.processMap`: the selection's looks come first, the graph's hint entry is theirs. */
+  readonly processMap?: ViewProcessMap;
   /** `graph.heatmap`: its buckets follow the entries, each with its tile look as sample. */
   readonly heatmap?: ViewHeatmap;
   readonly propertyColoring?: ViewPropertyColoring;
@@ -195,6 +236,7 @@ export const ViewLegend = memo(function ViewLegend({
   entries,
   heatmap,
   propertyColoring,
+  processMap,
   className,
 }: ViewLegendProps): ReactNode {
   const t = useTranslate();
@@ -202,7 +244,14 @@ export const ViewLegend = memo(function ViewLegend({
   const heatmapColours = useValueColours(
     colouredProperty(heatmap === undefined ? undefined : { heatmap }),
   );
-  const items = legendItems(entries, heatmap, t, propertyColoring, colours, heatmapColours);
+  const shown =
+    processMap === undefined
+      ? entries
+      : entries.filter((entry) => !(entry.facet === "edge" || entry.facet === "kind"));
+  const items = [
+    ...(processMap === undefined ? [] : processMapItems(processMap)),
+    ...legendItems(shown, heatmap, t, propertyColoring, colours, heatmapColours),
+  ];
   if (items.length === 0) return null;
   const title = t("canvas.legend.title");
   return (

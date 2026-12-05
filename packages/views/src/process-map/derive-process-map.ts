@@ -243,7 +243,8 @@ export function deriveProcessMap(
           counts: {
             stages: stream.stages.length,
             processes: placed.length + unplaced.length,
-            departments: rows.length,
+            // Rows that hold a card: a parent drawn only for its sub-departments counts not.
+            departments: new Set(placed.map((card) => card.process.department)).size,
             hints: hintCount,
           },
         }),

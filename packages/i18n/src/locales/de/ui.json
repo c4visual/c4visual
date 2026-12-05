@@ -1244,6 +1244,21 @@
       "label": "{{kind}}: {{name}}"
     },
     "open": "{{name}} öffnen",
+    "processMap": {
+      "legend": {
+        "selected": "Ausgewählt"
+      },
+      "role": {
+        "followUp": "Nachfolger",
+        "hint": "Hinweis: aus Datenflüssen abgeleitet",
+        "predecessor": "Vorgänger"
+      },
+      "tag": {
+        "followUp": "Nachfolger →",
+        "hint": "Hinweis",
+        "predecessor": "← Vorgänger"
+      }
+    },
     "status": {
       "local": "lokal"
     },
@@ -3738,7 +3753,40 @@
       "start": "Präsentieren"
     },
     "processMap": {
-      "title": "Prozesslandkarte"
+      "area": "Bereich",
+      "areaAll": "Alle",
+      "clear": "Auswahl aufheben",
+      "closed": "Die Karte ist ausgeblendet. „Karte zeigen“ blendet sie wieder ein.",
+      "count": {
+        "departments_one": "{{count}} Abteilung",
+        "departments_other": "{{count}} Abteilungen",
+        "hints_one": "{{count}} Hinweis",
+        "hints_other": "{{count}} Hinweise",
+        "processes_one": "{{count}} Prozess",
+        "processes_other": "{{count}} Prozesse",
+        "stages_one": "{{count}} Abschnitt",
+        "stages_other": "{{count}} Abschnitte"
+      },
+      "details": "Ausgewählt: {{name}}",
+      "empty": "Noch kein Wertstrom: Ein Wertstrom ordnet die Prozesse aller Abteilungen entlang des Auftragsdurchlaufs, etwa Order-to-Cash. Experten legen ihn im Katalog an.",
+      "emptyExpert": "Noch kein Wertstrom: Ein Wertstrom ordnet die Prozesse aller Abteilungen entlang des Auftragsdurchlaufs, etwa Order-to-Cash. Legen Sie ihn im Katalog an (catalog/value-streams.c4v); die Abteilungen ordnen ihre Prozesse dann seinen Abschnitten zu.",
+      "ends": "Beendet den Wertstrom",
+      "fileName": "prozesslandkarte",
+      "followUps": "Nachfolger",
+      "hide": "Karte ausblenden",
+      "hint": "Einen Prozess anklicken: Vorgänger und Nachfolger werden markiert. Einen Abschnitt anklicken: nur er bleibt hervorgehoben.",
+      "hintText": "{{process}} ({{department}}) liest {{data}}, das dieser Prozess schreibt, ist aber nicht als Nachfolger eingetragen.",
+      "hintTitle": "Hinweis · nicht eingetragen",
+      "hints": "Hinweise aus Datenflüssen",
+      "noStages": "{{stream}} hat noch keine Abschnitte.",
+      "open": "Prozess öffnen",
+      "place": "{{stream}} › {{stage}} · {{department}}",
+      "predecessors": "Vorgänger",
+      "show": "Karte zeigen",
+      "starts": "Beginnt den Wertstrom",
+      "stream": "Wertstrom",
+      "title": "Prozesslandkarte",
+      "unplaced": "nicht zugeordnet"
     },
     "processMatrix": {
       "cellParts": "{{cell}} ({{parts}})",

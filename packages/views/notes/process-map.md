@@ -37,8 +37,8 @@ its highlighting are apps/web's and diagram-ui's (#232).
   `followUp` edges and `handOffHint` edges (`details.carries` the data) join drawn cards only.
   `departments` and `refs` name every process the relations name, for the selection panel.
 - **Audiences:** Management names only: no hints (`hints` ignored), no `counts`. Key users and
-  Experts: `counts` (stages, the cards of department rows and „Nicht zugeordnet“, rows, drawn
-  hints) and hints unless `hints: false`. Experts get `details.id` (the process id).
+  Experts: `counts` (stages, the cards of department rows and „Nicht zugeordnet“, the
+  departments with a card, drawn hints) and hints unless `hints: false`. Experts get `details.id` (the process id).
 - **Findings:** only the `C4V-VS-*` codes, as badges on the process or stage they are at.
 - **Legend:** the card kind, the hint (`edge:handOffHint`, a card sample) where hints are drawn,
   focus and context, the severities; no follow-up line (lines show for a selection only).
@@ -54,7 +54,7 @@ measurements: a label column (13px semibold labels, at least 140px, at most 220p
 12px per level), the stage headers' row (40px), equally wide columns (`processColumnWidth`:
 at least 108px, room for every card's longest word, at most 180px) 8px apart, rows 8px apart
 (a sub-department 3px under its parent, 10px between kinds of rows), each at least 52px and as
-tall as its tallest cell. Cards wrap their names at spaces (`processCardRows`, 12px semibold on
+tall as its tallest cell; a parent drawn only for its sub-departments is a 36px header row. Cards wrap their names at spaces (`processCardRows`, 12px semibold on
 15px lines, at most three lines, at least 36px high). Bands fill the columns left to right.
 Lines (for the selection) leave the right side into the left side of a card further right,
 changing height in the gap after the source, run straight within a column, else leave the left

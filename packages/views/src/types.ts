@@ -1141,7 +1141,7 @@ export interface ViewProcessMapCounts {
   readonly stages: number;
   /** The cards in the department rows and in „Nicht zugeordnet“. */
   readonly processes: number;
-  /** The department rows. */
+  /** The department rows that hold a card (not a parent drawn for its sub-departments only). */
   readonly departments: number;
   /** The hand-off hints drawn as edges. */
   readonly hints: number;
