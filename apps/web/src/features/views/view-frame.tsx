@@ -197,6 +197,8 @@ export interface CanvasHeightOptions {
    * follows it instead of the window's width.
    */
   readonly width?: number;
+  /** The space the fit leaves around the graph (ViewCanvas `fitPadding`); default `FIT_PADDING`. */
+  readonly fitPadding?: number;
 }
 
 /**
@@ -219,12 +221,13 @@ export function canvasHeight(graph: ViewGraph, options: CanvasHeightOptions = {}
       : 0;
   const bounds = viewBounds(graph);
   const size = options.window;
+  const padding = options.fitPadding ?? FIT_PADDING;
   const across =
     (options.width ?? size?.width) === undefined || bounds === undefined || bounds.width <= 0
       ? 1
-      : (options.width ?? size?.width ?? 0) / (bounds.width * (1 + FIT_PADDING));
+      : (options.width ?? size?.width ?? 0) / (bounds.width * (1 + padding));
   const zoom = Math.min(1, Math.max(across, options.minFitZoom ?? 0));
-  const needed = Math.ceil((bounds?.height ?? 480) * zoom * (1 + FIT_PADDING)) + legend;
+  const needed = Math.ceil((bounds?.height ?? 480) * zoom * (1 + padding)) + legend;
   const cap =
     size === undefined
       ? Number.POSITIVE_INFINITY
@@ -280,6 +283,15 @@ export function DiagramPanel(props: {
   readonly fitFrom?: readonly number[];
   /** The canvas's width where the page measured it, for its height (`canvasHeight`). */
   readonly canvasWidth?: number;
+  /**
+   * The space the fit leaves around the graph (ViewCanvas `fitPadding`): `0` for the process
+   * map's grid, edge to edge in its card. Not while presenting.
+   */
+  readonly fitPadding?: number;
+  /** Where the zoom controls stand (ViewCanvas `controlsPlacement`); default on the canvas. */
+  readonly controlsPlacement?: "canvas" | "legend";
+  /** The process map's top-left corner (ViewCanvas `processMapCorner`): its value stream picker. */
+  readonly processMapCorner?: ReactNode;
   /** Flex sizing; default: grows beside a side panel (basis 640px in a wrapping row). */
   readonly className?: string;
   /** Controls in a header row above the canvas (the landscape's filter bar); not with `title`. */
@@ -310,6 +322,7 @@ export function DiagramPanel(props: {
           min: props.minHeight,
           minFitZoom: props.minFitZoom,
           window: windowSize,
+          ...(props.fitPadding === undefined ? {} : { fitPadding: props.fitPadding }),
           ...(props.canvasWidth === undefined ? {} : { width: props.canvasWidth }),
         });
   // "Präsentieren" keeps the wheel zoom: the diagram is what the room looks at.
@@ -374,10 +387,17 @@ export function DiagramPanel(props: {
             minimap={!presenting && (props.minimap ?? false)}
             legend={!presenting}
             controls={!presenting}
+            {...(props.controlsPlacement === undefined
+              ? {}
+              : { controlsPlacement: props.controlsPlacement })}
+            {...(props.processMapCorner === undefined
+              ? {}
+              : { processMapCorner: props.processMapCorner })}
             {...(presenting
               ? { fitAlign: "middle" as const }
               : {
                   minFitZoom: props.minFitZoom,
+                  ...(props.fitPadding === undefined ? {} : { fitPadding: props.fitPadding }),
                   ...(props.fitFill === undefined ? {} : { fitFill: props.fitFill }),
                   ...(props.fitFrom === undefined ? {} : { fitFrom: props.fitFrom }),
                 })}

@@ -306,36 +306,52 @@ The dark designs derive from the light designs with exactly this mapping.
 
 ### Prozesslandkarte (process map)
 
-The owner approved the design „Prozesslandkarte – Feinschliff“ on 2026-12-05 (#231–#233); the
-Prozesse page draws it above the department list (#232, ADR-0043 §9).
+The owner approved the design „Prozesslandkarte – Feinschliff“ on 2026-12-05 (#231–#233), its
+grid as the artboard „Prozesslandkarte · Matrix“ the same day; the Prozesse page draws it above
+the department list (#232, ADR-0043 §9).
 
 - **Tokens only,** light and dark from one set; no new colour.
-- **Stage headers** are arrow-shaped column heads (a new shape): `track` with `text-2`, 12.5px
-  semibold, each arrow reaching into the gap after it with a notch for the one before. The
-  focused stage (a click) is `accent-fill` with `on-accent` text; the other stages and the cards
-  off it fade to 42 % opacity.
-- **Rows:** departments in a left label column (13px semibold, a sub-department 12px further in,
-  500 weight, with „Teil von …“ under it in 11px `text-muted`), on `lane` with a 1px `border`;
-  a parent drawn only for its sub-departments is a 36px header row. Management processes in a
-  band above, support processes in a band below (both always drawn, „noch keine eingetragen“ when
-  empty), core processes on no value stream in
-  „Nicht zugeordnet“ (`surface-subtle`, „ohne Abschnitt“), all inside the map.
-- **Cards:** white, 1px `border-control`, radius 8, 12px semibold names on 15px lines, at most
-  three lines; all columns equally wide.
+- **One grid, edge to edge** in its card: a label column, then one equally wide column per
+  stage; rows join without gaps, lines between them (`border`, `border-control` where a group of
+  departments, a band or „Nicht zugeordnet“ starts). Never a dashed border.
+- **Header row:** the value stream picker in the top-left corner (a select, also with one
+  stream); the **stage heads** are arrows (a new shape): `track` with `text-2`, 12.5px semibold,
+  the notch of each over the point of the one before, no numbers. The focused stage (a click) is
+  `accent-fill` with `on-accent` text and tints its column `accent-tint`; the other stages and
+  the cards off it fade to 42 % opacity.
+- **Department rows (swimlanes):** each starts with its lane head, the label column on
+  `surface-subtle` with a `border-control` divider; the stage columns alternate `surface` and
+  `surface-subtle`. Top-level departments 12.5px semibold `text`; every sub-department one indent
+  in, 500 weight `text-2`, however deep (no sub-sub-department levels). A group of departments
+  opens with a slim white heading row (30px, the parent's name in semibold); a parent with
+  processes of its own then has its own row below it.
+- **Bands:** management processes on top and support processes at the bottom in the grey
+  `lane-capability`, both always drawn („noch keine eingetragen“ when empty); their processes
+  are chips at their own width (12.5px, `border-control`), not in the stage columns: they belong
+  to no stage. Core processes on no value stream in „Nicht zugeordnet“ (`surface-subtle`,
+  „ohne Abschnitt“).
+- **Cards:** white, 1px `border-control`, radius 8, 11.5px semibold names on 15px lines, at most
+  three lines, never hyphenated (the columns are wide enough for every name's longest word).
 - **Selection:** the selected card has a 2px `accent-line` border and the small shadow; a
   **predecessor** is white with a 1.5px `text` border and the tag „← Vorgänger“ (`text` on
   `surface`); a **follow-up** is `accent-tint` with a 1.5px `accent-line` border and the tag
   „Nachfolger →“ (`accent-fill`, `on-accent`); a process a **hint** names is an `info-card` with
   `info-card-border` and the tag „Hinweis“: never dashed (dashed blue stays manual transfer).
   Lightness and the tag tell them apart, never colour alone. Every other card fades. Lines
-  (1.5px `connector`, arrowhead) show for the selection only.
+  (1.5px `connector`, the canvas's arrowhead) show for the selection only and never run through
+  another card: along the row into the target's top, else down the source's column into its
+  side.
 - **Hint count:** without a selection, a card with hints carries „1 Hinweis“ on its top edge
   (`surface`, `info-card-border`, `info-text`); Management sees no hints.
+- **Legend row** above the map with the zoom controls (−, „Alles einpassen“, +) at its right end,
+  clear of the bands.
+- **Header actions** in the Landschaft's order: „Karte ausblenden“, „Exportieren“, then
+  „Präsentieren“ last (the shared text button).
 - **Details strip** under the map: the place („Order-to-Cash › Auftrag · Innendienst“), the
   name, „Prozess öffnen“, the predecessors and follow-ups with their departments („Beginnt den
   Wertstrom“, „Beendet den Wertstrom“ when there are none) and each hint in a sentence.
-- **Filters:** the value stream (a select, also with one stream), the area chips as a segmented control,
-  „Hinweise aus Datenflüssen“; they stay in the presentation bar while presenting.
+- **Filters:** the area chips as a segmented control and „Hinweise aus Datenflüssen“ above the
+  map; they stay in the presentation bar while presenting.
 - **Show or hide** („Karte ausblenden“, „Karte zeigen“) is remembered by the browser; without a
   choice the map is open on a desktop and closed below 1024px.
 

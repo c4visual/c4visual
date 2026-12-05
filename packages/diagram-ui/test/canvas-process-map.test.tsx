@@ -159,4 +159,56 @@ describe("the process map on the canvas", () => {
     // Both of its lines, nothing else.
     expect(document.querySelectorAll(".react-flow__edge")).toHaveLength(2);
   });
+
+  test("the grid: lane heads, a focused stage's column, a group's heading, chips, corner, zoom", () => {
+    const graph: ViewGraph = {
+      ...GRAPH,
+      groups: [
+        lane("group:managementBand", "managementBand", "views.processMap.group.managementBand", 30),
+        ...GRAPH.groups.map((group) =>
+          group.id === "group:stage:o2c.auftrag" ? { ...group, emphasis: "focus" as const } : group,
+        ),
+      ],
+      nodes: [
+        ...GRAPH.nodes,
+        card("process:strategie", "Unternehmensstrategie", "group:managementBand", 174, 38),
+      ],
+      processMap: {
+        ...(GRAPH.processMap as NonNullable<ViewGraph["processMap"]>),
+        lanes: [
+          { group: "group:managementBand", kind: "managementBand", depth: 0 },
+          { group: "group:org:vertrieb", kind: "department", depth: 0, titled: true },
+          { group: "group:unplaced", kind: "unplaced", depth: 0 },
+        ],
+        grid: {
+          labelWidth: 164,
+          columns: [
+            { x: 164, width: 124 },
+            { x: 288, width: 124 },
+          ],
+        },
+      },
+    };
+    renderWithI18n(
+      <ViewCanvas
+        graph={graph}
+        controlsPlacement="legend"
+        fitPadding={0}
+        processMapCorner={<select aria-label="Wertstrom" />}
+      />,
+      i18n,
+    );
+    const vertrieb = nodeOf("group:org:vertrieb");
+    // The lane's head and the heading strip of its group; the focused stage's column tinted.
+    expect(vertrieb.querySelector("[data-lane-head]")).not.toBeNull();
+    expect(vertrieb.querySelector("[data-lane-title]")?.textContent).toBe("Vertrieb");
+    expect(vertrieb.querySelectorAll('[data-stage-column="focus"]')).toHaveLength(1);
+    // A management process is a chip in its band.
+    expect(nodeOf("process:strategie").querySelector("[data-process-chip]")).not.toBeNull();
+    expect(nodeOf("process:angebot").querySelector("[data-process-chip]")).toBeNull();
+    // The corner holds the page's picker; the zoom controls stand beside the legend.
+    expect(document.querySelector("[data-process-map-corner] select")).not.toBeNull();
+    expect(document.querySelector("[data-legend-zoom]")?.textContent).toContain("Alles einpassen");
+    expect(document.querySelector(".react-flow__controls")).toBeNull();
+  });
 });

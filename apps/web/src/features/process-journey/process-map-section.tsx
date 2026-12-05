@@ -4,10 +4,13 @@
  * laid out by `packages/views` in the view worker, drawn by diagram-ui's canvas. Above the
  * department list, which follows the same area.
  *
- * - **Filters** (in the address, `process-map-search.ts`): the value stream (a select, also
- *   with one), the area chips (a
- *   department with its sub-departments), a stage focus by clicking a stage, hints on or off
- *   (not for Management). They stay in the presentation bar while presenting.
+ * - **Filters** (in the address, `process-map-search.ts`): the value stream (a select in the
+ *   map's top-left corner, the approved design „Prozesslandkarte · Matrix“, also with one), the
+ *   area chips (a department with its sub-departments), a stage focus by clicking a stage, hints
+ *   on or off (not for Management). The chips and the switch stay in the presentation bar while
+ *   presenting.
+ * - **The grid** fills the card edge to edge (`fitPadding` 0); the zoom controls stand at the
+ *   right end of the legend row, clear of the bands.
  * - **Selection:** a click on a card marks its predecessors, follow-ups and hints and draws
  *   their lines; the details strip below names them with their departments and links the
  *   process page. Enter or a double click opens the process.
@@ -34,7 +37,6 @@ import { cn } from "../../lib/utils";
 import { useAudience } from "../../preferences/audience-provider";
 import { readPreference, writePreference } from "../../preferences/storage";
 import { GraphExportMenu } from "../export/export-menu";
-import { FilterSelect } from "../proposals/proposal-list-page";
 import type { Compiled } from "../views/compiled";
 import { PresentButton } from "../views/presentation";
 import { dslPath, nameOf } from "../views/text";
@@ -158,19 +160,24 @@ export function ProcessMapSection(props: {
   const filters = (
     <MapFilters
       model={model}
+      areas={stream === undefined ? [] : processMapAreas(model, stream.valueStream.key)}
+      area={keys.area}
+      hints={management ? undefined : search.hints !== "off"}
+      onArea={(value) => set({ area: value?.slice("org:".length), process: undefined })}
+      onHints={(value) => set({ hints: value ? undefined : "off" })}
+    />
+  );
+  const picker = (
+    <StreamPicker
+      label={t("explore.processMap.stream")}
       streams={streams.map((entry) => ({
         value: entry.valueStream.key.slice("valueStream:".length),
         label: entry.valueStream.name,
       }))}
       stream={stream?.valueStream.key.slice("valueStream:".length)}
-      areas={stream === undefined ? [] : processMapAreas(model, stream.valueStream.key)}
-      area={keys.area}
-      hints={management ? undefined : search.hints !== "off"}
       onStream={(value) =>
         set({ stream: value, stage: undefined, process: undefined, area: search.area })
       }
-      onArea={(value) => set({ area: value?.slice("org:".length), process: undefined })}
-      onHints={(value) => set({ hints: value ? undefined : "off" })}
     />
   );
   const counts = graph?.processMap?.counts;
@@ -196,19 +203,7 @@ export function ProcessMapSection(props: {
       line={open ? countLine : undefined}
       actions={
         <>
-          {open && request !== undefined && (
-            <>
-              <PresentButton />
-              <GraphExportMenu
-                compiled={compiled}
-                currentRef={currentRef}
-                graph={graph}
-                title={`${title} · ${stream?.valueStream.name ?? ""}`}
-                fileName={t("explore.processMap.fileName")}
-                disabled={view.isPlaceholderData || view.error !== null}
-              />
-            </>
-          )}
+          {/* As on Landschaft: the view toggle first, then Exportieren, Präsentieren last. */}
           <Button aria-expanded={open} onClick={toggle} data-process-map-toggle="">
             {open ? (
               <ChevronUpIcon aria-hidden="true" className="size-4" />
@@ -217,6 +212,19 @@ export function ProcessMapSection(props: {
             )}
             {t(open ? "explore.processMap.hide" : "explore.processMap.show")}
           </Button>
+          {open && request !== undefined && (
+            <>
+              <GraphExportMenu
+                compiled={compiled}
+                currentRef={currentRef}
+                graph={graph}
+                title={`${title} · ${stream?.valueStream.name ?? ""}`}
+                fileName={t("explore.processMap.fileName")}
+                disabled={view.isPlaceholderData || view.error !== null}
+              />
+              <PresentButton />
+            </>
+          )}
         </>
       }
     >
@@ -226,7 +234,10 @@ export function ProcessMapSection(props: {
         </p>
       ) : stream !== undefined && stream.stages.length === 0 ? (
         <>
-          <div className="border-border border-t px-[18px] py-3">{filters}</div>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-border border-t px-[18px] py-3">
+            <span className="w-[148px]">{picker}</span>
+            {filters}
+          </div>
           <p className="m-0 px-[18px] pb-4 text-[14px] text-text-2">
             {t("explore.processMap.noStages", { stream: stream.valueStream.name })}
           </p>
@@ -249,6 +260,10 @@ export function ProcessMapSection(props: {
             onSelect={onSelect}
             onOpen={onOpen}
             hint={t("explore.processMap.hint")}
+            processMapCorner={picker}
+            // The grid fills the card edge to edge, the zoom controls beside the legend.
+            fitPadding={0}
+            controlsPlacement="legend"
             presentation={{
               title: `${title} · ${stream?.valueStream.name ?? ""}`,
               controls: filters,
@@ -312,16 +327,40 @@ function MapFrame(props: {
   );
 }
 
-/** The value stream, the area chips and the hints switch. */
-function MapFilters(props: {
-  readonly model: CompanyModel;
+/**
+ * The value stream picker in the map's top-left corner: a select as wide as the corner, the
+ * stream's name in semibold (also with one stream, so the map says which it shows).
+ */
+function StreamPicker(props: {
+  readonly label: string;
   readonly streams: readonly { readonly value: string; readonly label: string }[];
   readonly stream: string | undefined;
+  readonly onStream: (value: string) => void;
+}) {
+  return (
+    <select
+      aria-label={props.label}
+      value={props.stream ?? ""}
+      onChange={(event) => props.onStream(event.currentTarget.value)}
+      className="block h-8 w-full min-w-0 cursor-pointer truncate rounded-lg border border-border-input bg-surface px-2 font-semibold text-[13px] text-text"
+      data-process-map-stream=""
+    >
+      {props.streams.map((option) => (
+        <option key={option.value} value={option.value}>
+          {option.label}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+/** The area chips and the hints switch. */
+function MapFilters(props: {
+  readonly model: CompanyModel;
   readonly areas: readonly OrgKey[];
   readonly area: OrgKey | undefined;
   /** Absent for Management, which never sees hints. */
   readonly hints: boolean | undefined;
-  readonly onStream: (value: string) => void;
   readonly onArea: (value: OrgKey | undefined) => void;
   readonly onHints: (value: boolean) => void;
 }) {
@@ -337,20 +376,6 @@ function MapFilters(props: {
   ];
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2" data-process-map-filters="">
-      {props.streams.length > 0 && (
-        <span className="inline-flex items-center gap-2 text-[13px] text-text-3">
-          {t("explore.processMap.stream")}
-          <FilterSelect
-            label={t("explore.processMap.stream")}
-            value={props.stream}
-            options={props.streams}
-            parse={(value) => value}
-            onChange={(value) => {
-              if (value !== undefined) props.onStream(value);
-            }}
-          />
-        </span>
-      )}
       <fieldset className="m-0 inline-flex min-w-0 flex-wrap items-center gap-2 border-0 p-0">
         <legend className="float-left mr-2 p-0 text-[13px] text-text-3">
           {t("explore.processMap.area")}

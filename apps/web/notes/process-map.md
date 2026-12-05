@@ -14,6 +14,14 @@ drawn by diagram-ui's canvas (`process-map-nodes.tsx`, `process-map.ts`).
   `processMapKeys` turns them into keys. Filters push a history entry, a selection replaces one.
 - **Request:** `ProcessMapRequest` with the stream (default the first), area, stage, hints and
   the audience; derived only while the map is open (`useViewGraph` gets no request when hidden).
+- **Value stream picker** (`StreamPicker`): a select in the map's top-left corner, passed to
+  `DiagramPanel` as `processMapCorner` and drawn on the canvas there (`ViewportPortal`, it pans
+  and zooms with the grid); without stages it stands left of the filters instead.
+- **Grid:** `fitPadding={0}`, so the grid fills the card edge to edge, and
+  `controlsPlacement="legend"`: the zoom controls stand at the legend row's right end, clear of
+  the bands at the canvas's edges.
+- **Header actions** in the Landschaft's order: „Karte ausblenden“, „Exportieren“,
+  „Präsentieren“ last.
 - **Area chips** (`processMapAreas`): the departments at the top of the stream's hierarchy, or
   the level below one department above all others (a Geschäftsführung); an area from the address
   that is no chip still shows as chosen.
@@ -26,7 +34,7 @@ drawn by diagram-ui's canvas (`process-map-nodes.tsx`, `process-map.ts`).
   from `PROCESS_MAP_OPEN_FROM` (1024px) on.
 - **Without a value stream:** an explanation; Experts and admins read where to create one (the
   starter Order-to-Cash comes with #234). A stream without stages says so.
-- **Presenting:** `DiagramPanel`'s `presentation.controls` puts the filters into the floating
-  bar. Export: `GraphExportMenu` (SVG, PNG, PDF), the views' `renderViewSvg`.
+- **Presenting:** `DiagramPanel`'s `presentation.controls` puts the area chips and the hints
+  switch into the floating bar; the picker stays in the map's corner. Export: `GraphExportMenu` (SVG, PNG, PDF), the views' `renderViewSvg`.
 - **Tests:** `test/process-map-search.test.ts` (address, keys, areas, show or hide),
   `e2e/process-map.spec.ts` (selection, area, hiding on the golden example).

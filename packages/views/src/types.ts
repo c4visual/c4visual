@@ -1111,8 +1111,19 @@ export interface ViewProcessMapLane {
   readonly kind: "managementBand" | "department" | "unplaced" | "supportBand";
   /** A department's depth below the top of the drawn hierarchy (0, 1 for a sub-department …). */
   readonly depth: number;
-  /** A sub-department's parent („Teil von Vertrieb“), when the parent is drawn too. */
+  /** A sub-department's parent („Teil von Vertrieb“), drawn above it. */
   readonly partOf?: OrgKey;
+  /**
+   * A parent department without processes of its own on this stream: a slim heading row above
+   * its sub-departments, no swimlane.
+   */
+  readonly heading?: true;
+  /**
+   * A top-level department with processes of its own and drawn sub-departments: its row opens
+   * with the group's heading strip (as a heading row's), its own processes below it, its name
+   * there indented as a sub-department's.
+   */
+  readonly titled?: true;
 }
 
 /** A hand-off hint of a drawn process (C4V-VS-004): the follow-up it suggests and the data. */
@@ -1141,7 +1152,7 @@ export interface ViewProcessMapCounts {
   readonly stages: number;
   /** The cards in the department rows and in „Nicht zugeordnet“. */
   readonly processes: number;
-  /** The department rows that hold a card (not a parent drawn for its sub-departments only). */
+  /** The department rows that hold a card (heading rows not counted). */
   readonly departments: number;
   /** The hand-off hints drawn as edges. */
   readonly hints: number;
@@ -1172,4 +1183,14 @@ export interface ViewProcessMap {
   readonly departments: Readonly<Record<string, OrgKey>>;
   /** The names of every value stream, process and department the relations and lanes name. */
   readonly refs: ViewElementRefs;
+  /** The grid's columns, set by the layout (`layoutProcessMap`); the canvas and export draw it. */
+  readonly grid?: ViewProcessMapGrid;
+}
+
+/** The process map's grid: the label column and the stage columns, left to right. */
+export interface ViewProcessMapGrid {
+  /** The label column's width, from the drawing's left edge. */
+  readonly labelWidth: number;
+  /** Each stage's column, in `stages` order: its left edge and width (cards inset by 5px). */
+  readonly columns: readonly { readonly x: number; readonly width: number }[];
 }

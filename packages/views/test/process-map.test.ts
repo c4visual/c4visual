@@ -226,7 +226,8 @@ describe("deriving the process map", () => {
         .filter((badge) => badge.target === target)
         .flatMap((badge) => (badge.kind === "finding" ? [badge.code] : []));
     expect(codes("process:reklamation")).toEqual(["C4V-VS-006"]);
-    expect(codes("process:auftrag_erfassen")).toEqual(["C4V-VS-004"]);
+    // The hint is the card's count tag, not a badge as well.
+    expect(codes("process:auftrag_erfassen")).toEqual([]);
     expect(codes("group:stage:o2c.faktura")).toEqual(["C4V-VS-005"]);
     expect(
       graph.badges.every((badge) => badge.kind !== "finding" || badge.code.startsWith("C4V-VS-")),
@@ -342,8 +343,9 @@ describe("layout", () => {
       const column = first.processMap?.columns[node.id];
       if (column !== undefined) {
         const stage = first.processMap?.stages[column] as string;
-        expect(node.layout?.x, node.id).toBe(box(`group:${stage}`).x);
-        expect(node.layout?.width).toBe(box(`group:${stage}`).width);
+        // A card stands 5px inside its stage's column.
+        expect(node.layout?.x, node.id).toBe(box(`group:${stage}`).x + 5);
+        expect(node.layout?.width).toBe(box(`group:${stage}`).width - 10);
       }
     }
     // No two cards and no two rows overlap; the rows follow `lanes` top to bottom.
@@ -359,6 +361,36 @@ describe("layout", () => {
     const [aendern, erfassen] = ["process:auftrag_aendern", "process:auftrag_erfassen"].map(box);
     expect(erfassen?.y).toBeGreaterThan((aendern?.y ?? 0) + (aendern?.height ?? 0));
     expect(first.edges.every((edge) => edge.layout !== undefined)).toBe(true);
+    // One grid edge to edge: the label column, then the stage columns, no padding.
+    const grid = first.processMap?.grid;
+    expect(grid?.labelWidth).toBeGreaterThanOrEqual(164);
+    expect(grid?.columns[0]?.x).toBe(grid?.labelWidth);
+    const last = grid?.columns.at(-1);
+    expect(first.layout?.width).toBe((last?.x ?? 0) + (last?.width ?? 0));
+    for (const lane of lanes) expect(lane.x).toBe(0);
+    // Vertrieb holds processes and Innendienst below it: its row opens with the group's heading.
+    expect(
+      first.processMap?.lanes.find((lane) => lane.group === "group:org:vertrieb"),
+    ).toMatchObject({
+      titled: true,
+    });
+    // A line runs through no other card.
+    for (const edge of first.edges) {
+      const points = edge.layout?.points ?? [];
+      for (const node of first.nodes) {
+        if (node.id === edge.source || node.id === edge.target) continue;
+        const card = node.layout as ViewBox;
+        for (const [index, to] of points.slice(1).entries()) {
+          const from = points[index] as { x: number; y: number };
+          const through =
+            Math.max(from.x, to.x) > card.x + 1 &&
+            Math.min(from.x, to.x) < card.x + card.width - 1 &&
+            Math.max(from.y, to.y) > card.y + 1 &&
+            Math.min(from.y, to.y) < card.y + card.height - 1;
+          expect(through, `${edge.id} through ${node.id}`).toBe(false);
+        }
+      }
+    }
     expectOrthogonalRoutes(first);
     expectRoutesBetweenEndpoints(first);
   });
@@ -409,7 +441,8 @@ describe("export", () => {
       "Managementprozesse",
       "Nicht zugeordnet",
       "ohne Abschnitt",
-      "Teil von Vertrieb",
+      "Order-to-Cash",
+      "Innendienst",
       "Unterstützungsprozesse",
       "Auftrag erfassen",
       "1 Hinweis",
@@ -442,12 +475,16 @@ describe("the golden example", () => {
       "group:org:einkauf@1",
       "group:org:produktion@1",
     ]);
-    // Three departments hold processes; the Geschäftsführung above them is a header row.
+    // Three departments hold processes; the Geschäftsführung above them is a heading row.
     expect(graph.processMap?.counts?.departments).toBe(3);
     const laidOut = await layoutView(graph);
     expect(laidOut.layout?.width).toBeGreaterThan(0);
     const height = (id: string) => laidOut.groups.find((group) => group.id === id)?.layout?.height;
-    expect(height("group:org:geschaeftsfuehrung")).toBe(36);
-    expect(height("group:org:vertrieb")).toBeGreaterThanOrEqual(52);
+    expect(height("group:org:geschaeftsfuehrung")).toBe(30);
+    expect(graph.processMap?.lanes[1]).toMatchObject({
+      group: "group:org:geschaeftsfuehrung",
+      heading: true,
+    });
+    expect(height("group:org:vertrieb")).toBeGreaterThanOrEqual(58);
   });
 });

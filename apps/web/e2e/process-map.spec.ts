@@ -2,7 +2,7 @@ import { expect, test } from "./support/test";
 import { t } from "./support/texts";
 
 // The process map on Prozesse (#232) over the golden example's „Auftragsabwicklung“:
-// selecting a process marks its follow-ups (by tag, not colour alone) and names them in the
+// the value stream picker stands in the grid's corner; selecting a process marks its follow-ups (by tag, not colour alone) and names them in the
 // details strip; an area chip narrows the map and the department list and is in the address; the
 // map's hiding is remembered by the browser.
 test("the process map: selection, area and hiding", async ({ page }) => {
@@ -13,6 +13,13 @@ test("the process map: selection, area and hiding", async ({ page }) => {
   await page.goto("/r/main/process");
   const map = page.locator("[data-process-map]");
   await expect(map.getByRole("heading", { name: t("explore.processMap.title") })).toBeVisible();
+  // The value stream picker sits in the grid's top-left corner, the zoom beside the legend.
+  await expect(
+    map.locator("[data-process-map-corner]").getByRole("combobox", {
+      name: t("explore.processMap.stream"),
+    }),
+  ).toHaveValue("auftragsabwicklung");
+  await expect(map.locator("[data-legend-zoom]")).toBeVisible();
 
   const orderToCash = map.getByRole("button", { name: /Order-to-Cash/ });
   await orderToCash.click();

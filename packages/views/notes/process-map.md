@@ -5,7 +5,8 @@ Read before changing `src/process-map/`, `src/layout/process-map-columns.ts`, th
 `managementBand`, `supportBand`, `unplaced` or `ViewGraph.processMap`.
 
 The decision is [ADR-0043](../../../docs/adr/0043-value-streams-and-process-hand-offs.md) §9;
-the approved design is the owner's canvas „Prozesslandkarte – Feinschliff“ (2026-12-05). This
+the approved design is the owner's canvas „Prozesslandkarte – Feinschliff“ (2026-12-05), its
+grid the artboard „Prozesslandkarte · Matrix“ (approved 2026-12-05). This
 package derives the map, lays it out and exports its SVG; the Prozesse page, the selection and
 its highlighting are apps/web's and diagram-ui's (#232).
 
@@ -20,7 +21,10 @@ its highlighting are apps/web's and diagram-ui's (#232).
   stream, and the departments above it (`partOf`) inside the area, each a `department` group
   (`group:<org key>`). A parent comes before its sub-departments; siblings by the first column
   their processes (or their sub-departments') stand in, then by key, so the rows run with the
-  stream. `ViewProcessMap.lanes` lists them with `depth` and `partOf` (the drawn parent).
+  stream. `ViewProcessMap.lanes` lists them with `depth` and `partOf` (the drawn parent). A
+  parent without processes of its own is a heading row (`heading`); a top-level parent with
+  processes of its own and drawn sub-departments opens its row with the same heading
+  (`titled`), so every group of departments starts alike.
 - **Cards:** one `process` node per process (`id` and `element` the process key), `parent` its
   row; a card in a department row has its column in `ViewProcessMap.columns`. Cards of a cell
   in key order.
@@ -40,7 +44,8 @@ its highlighting are apps/web's and diagram-ui's (#232).
 - **Audiences:** Management names only: no hints (`hints` ignored), no `counts`. Key users and
   Experts: `counts` (stages, the cards of department rows and „Nicht zugeordnet“, the
   departments with a card, drawn hints) and hints unless `hints: false`. Experts get `details.id` (the process id).
-- **Findings:** only the `C4V-VS-*` codes, as badges on the process or stage they are at.
+- **Findings:** only the `C4V-VS-*` codes, as badges on the process or stage they are at; C4V-VS-004
+  (a hint) is the card's hint count instead, not a badge as well.
 - **Legend:** the card kind, the hint (`edge:handOffHint`, a card sample) where hints are drawn,
   focus and context, the severities; no follow-up line (lines show for a selection only).
 - **Requests refused** (`ViewRequestError`): an unknown stream, area or stage
@@ -50,26 +55,47 @@ its highlighting are apps/web's and diagram-ui's (#232).
 
 ## Layout (`process-map-columns.ts`)
 
-Arithmetic, no ELK (as the capability map's columns and the lineage lanes), with the design's
-measurements: a label column (13px semibold labels, at least 140px, at most 220px, indented
-12px per level), the stage headers' row (40px), equally wide columns (`processColumnWidth`:
-at least 108px, room for every card's longest word, at most 180px) 8px apart, rows 8px apart
-(a sub-department 3px under its parent, 10px between kinds of rows), each at least 52px and as
-tall as its tallest cell; a parent drawn only for its sub-departments is a 36px header row. Cards wrap their names at spaces (`processCardRows`, 12px semibold on
-15px lines, at most three lines, at least 36px high). Bands fill the columns left to right.
-Lines (for the selection) leave the right side into the left side of a card further right,
-changing height in the gap after the source, run straight within a column, else leave the left
-side. The constants the canvas needs are exported (`PROCESS_CARD_*`, `PROCESS_MAP_*`): change
-diagram-ui's side with them.
+Arithmetic, no ELK (as the capability map's columns and the lineage lanes), with the approved
+grid's measurements; one grid with **no padding**, the canvas shows it edge to edge in the
+page's card (`fitPadding` 0):
+
+- **Header row** (44px): the corner over the label column (the page's value stream picker), the
+  stage heads as arrows (32px high, 6px from the top, the notch of each over the point of the
+  one before; no numbers).
+- **Label column**: at least 164px, at most 220px; names 12.5px, 14px from the edge, every
+  sub-department one 14px indent in, however deep (`titled` rows' own names too).
+- **Columns**: equally wide, a card (`processColumnWidth`: at least 114px, room for every card's
+  longest word at 11.5px semibold, at most 180px) and 5px on each side
+  (`PROCESS_MAP_CARD_INSET`). `ViewProcessMap.grid` gives the label width and each column's x
+  and width, for the canvas's and the export's column shading.
+- **Rows** join without a gap. A department row is at least 58px, as tall as its tallest cell
+  (12px padding, cards of a cell 10px apart); a heading row 30px; a `titled` row the 30px
+  heading plus its own row. „Nicht zugeordnet“ fills the columns left to right, one line in its
+  middle. The **bands** (at least 52px) hold their processes as chips at their own width
+  (`processChipWidth`, 12.5px names, 30px high, 8px apart) from the first column on, then the
+  next line: they belong to no stage.
+- **Cards** wrap their names at spaces (`processCardRows`, 11.5px semibold on 15px lines, at
+  most three lines): 34px for one line, 48px for two.
+- **Lines** (for the selection) take the first route that runs through no other card: out of
+  the source's right side along its row into the target's top or bottom, 16px from its left
+  edge (clear of the tags); down or up the source's column into the target's left side; through
+  the gap before the target's column. Between cards at the same height straight across; within
+  a column 16px from the left edge; back to the left out of the left side.
+
+The constants the canvas needs are exported (`PROCESS_CARD_*`, `PROCESS_CHIP_*`,
+`PROCESS_MAP_*`): change diagram-ui's side with them.
 
 ## Export
 
-`renderViewSvg` draws the map as the canvas without a selection (`processMapSvg`): the stage
-headers as arrows (the focus stage in the accent fill), the rows with their labels and the „Teil
-von …“ and „ohne Abschnitt“ lines, the cards with their name lines and a card's hint count
-tag („1 Hinweis“), the findings' badges; no lines. The legend's hint entry is an info-card
-sample. `c4visual export process-map` draws the first stream for every department (#235 adds
-the stream and the area, a golden file and the reference page).
+`renderViewSvg` draws the map as the canvas without a selection (`processMapSvg`): the stream's
+name in the corner, the stage heads as arrows (the focus stage in the accent fill, its column
+`accent-tint`), the bands in `lane-capability` with their chips, the department rows with the
+tinted lane head (`surface-subtle`, a divider) and the stage columns alternating white and
+`surface-subtle`, the heading rows and a `titled` row's heading in white, „Nicht zugeordnet“ with
+„ohne Abschnitt“, the cards with their name lines and a card's hint count tag („1 Hinweis“), the
+findings' badges; no lines. The legend's hint entry is an info-card sample.
+`c4visual export process-map` draws the first stream for every department (#235 adds the stream
+and the area, a golden file and the reference page).
 
 ## Tests
 
