@@ -52,6 +52,7 @@ const WRAPPERS: Readonly<Record<Exclude<TemplatePlace, "otherFile">, string>> = 
   table: 'schema p "P" {\nsystem s\ntable t "T" {\n<|>\n}\n}',
   process: 'department d "D" {\nprocess p "P" {\n<|>\n}\n}',
   capability: 'capability c "C" {\n<|>\n}',
+  valueStream: 'valueStream v "V" {\n<|>\n}',
 };
 
 /** Fills a placeholder with a word of its role: ids, texts, references as plain names. */
@@ -269,6 +270,7 @@ describe("the place of a position", () => {
       "propertyScale",
       "interface",
       "capability",
+      "valueStream",
       "masterData",
       "transactionData",
       "schemaWithTable",
@@ -289,6 +291,7 @@ describe("the place of a position", () => {
       "role",
     ]);
     expect(ids("process")).toEqual(["lane", "step"]);
+    expect(ids("valueStream")).toEqual(["stage"]);
     expect(templatesAt(undefined)).toEqual([]);
     const every = new Set(
       TEMPLATE_PLACES.flatMap((place) => templatesAt(place).map((template) => template.id)),

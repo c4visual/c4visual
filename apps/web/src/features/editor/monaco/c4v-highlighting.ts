@@ -50,10 +50,12 @@ export const DECLARATION_KEYWORDS = [
   "role",
   "schema",
   "site",
+  "stage",
   "step",
   "system",
   "table",
   "transactionData",
+  "valueStream",
   "zone",
 ] as const;
 
@@ -64,6 +66,7 @@ export const STATEMENT_DECLARATION_KEYWORDS = [
   "legalEntity",
   "role",
   "site",
+  "stage",
   "system",
   "zone",
 ] as const;

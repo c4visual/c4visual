@@ -128,9 +128,19 @@
   PhysicalElement = Schema | Table | Column` is the reference type of the namespace `schema`
   (the edit API's `ReferenceType` `PhysicalElement`); `partOwner` of a table is its schema, of a
   column its table, so `declarationPath` is `<schema>.<table>.<column>`.
+- **Value streams** (spec 1.3, ADR-0043): `ValueStream` is a `CatalogDeclaration` (catalog
+  only: C4V-FILE-002 in a department file, C4V-SYN-001 in a department block or after `local`)
+  holding `stages+=Stage` and `CommonStatement`s; `Stage` (`stage name=Id displayName=STRING`,
+  an optional block of `CommonStatement`s) does not nest. `partOwner` of a stage is its value
+  stream, so its key is `stage:<stream>.<stage>`, referenced only by that full path. A process
+  holds three list statements: `StageStatement` (`'stage' target=[Stage:QualifiedName]`, one
+  reference, repeated per stream; position accepts `stage`), `TriggersStatement` and
+  `NotTriggersStatement` (`targets+=[Process:QualifiedName]` lists; positions accept `process`,
+  any department, so the edit API's `ReferenceType` now has `Process` and `Stage`). The same
+  keyword `stage` declares a stage in a value stream and places a process in a process block.
 - **BPMN ids:** `step` and `lane` take `name=BpmnId` (`Id | STRING`), so `step "sid-4F2A-91C3"`
   parses; the value is the id without quotes.
-- **Reserved words** (57, spec 1.0, unchanged by spec 1.1 and 1.2): `actor asset attributes bpmn capabilities capability carries category
+- **Reserved words** (57, spec 1.0, unchanged by spec 1.1, 1.2 and 1.3): `actor asset attributes bpmn capabilities capability carries category
   city company component consumers container count department description external format group
   interface key kind lane leading legalEntity level local maintainedBy manual masterData
   middleware module origin owner partOf process properties propertyScale protocol reads role schedule site sites

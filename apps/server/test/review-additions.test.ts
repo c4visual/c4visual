@@ -141,6 +141,9 @@ describe("bounded added-element projection", () => {
           provenance,
           department: "org:vertrieb",
           capabilities: [],
+          stages: [],
+          triggers: [],
+          notTriggers: [],
           lanes: [{ id: "Lane_sales", performer: sales.key, provenance }],
           steps: [
             {

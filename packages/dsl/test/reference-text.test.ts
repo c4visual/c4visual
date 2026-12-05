@@ -188,7 +188,11 @@ describe("referenceText", () => {
       reason: "not_found",
       params: { element: "element:nope" },
     });
-    expect(textAt("org:vertrieb", "process:p2p")).toMatchObject({ reason: "wrong_kind" });
+    // A process is referenced by `triggers` and `notTriggers` (spec 1.3), by its global id.
+    expect(textAt("org:vertrieb", "process:p2p")).toBe("p2p");
+    expect(textAt("org:vertrieb", "process:p2p", "DataElement")).toMatchObject({
+      reason: "wrong_kind",
+    });
     expect(textAt("org:vertrieb", "role:einkauf.einkaeufer", "DataElement")).toMatchObject({
       reason: "wrong_kind",
     });

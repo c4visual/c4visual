@@ -3677,6 +3677,7 @@ exports[`examples/muster-fertigung: builder > departments/einkauf/einkauf.c4v 1`
       "kind": "process",
       "lanes": [],
       "name": "Procure-to-Pay",
+      "notTriggers": [],
       "properties": {},
       "provenance": {
         "department": "org:einkauf",
@@ -3685,6 +3686,7 @@ exports[`examples/muster-fertigung: builder > departments/einkauf/einkauf.c4v 1`
         "range": "27:2-63:3",
         "selectionRange": "27:10-27:13",
       },
+      "stages": [],
       "steps": [
         {
           "id": "bedarf",
@@ -3821,6 +3823,7 @@ exports[`examples/muster-fertigung: builder > departments/einkauf/einkauf.c4v 1`
         },
       ],
       "tags": [],
+      "triggers": [],
     },
   ],
   "file": "departments/einkauf/einkauf.c4v",
@@ -4336,6 +4339,7 @@ exports[`examples/muster-fertigung: builder > departments/produktion/produktion.
       "kind": "process",
       "lanes": [],
       "name": "Plan-to-Produce",
+      "notTriggers": [],
       "properties": {},
       "provenance": {
         "department": "org:produktion",
@@ -4344,6 +4348,7 @@ exports[`examples/muster-fertigung: builder > departments/produktion/produktion.
         "range": "20:2-46:3",
         "selectionRange": "20:10-20:25",
       },
+      "stages": [],
       "steps": [
         {
           "id": "planen",
@@ -4438,6 +4443,7 @@ exports[`examples/muster-fertigung: builder > departments/produktion/produktion.
         },
       ],
       "tags": [],
+      "triggers": [],
     },
     {
       "aliases": [],
@@ -4593,6 +4599,7 @@ Die Fakturierung übernimmt der Vertriebsinnendienst.",
         },
       ],
       "name": "Order-to-Cash",
+      "notTriggers": [],
       "properties": {},
       "provenance": {
         "department": "org:vertrieb",
@@ -4601,6 +4608,7 @@ Die Fakturierung übernimmt der Vertriebsinnendienst.",
         "range": "17:2-61:3",
         "selectionRange": "17:10-17:13",
       },
+      "stages": [],
       "steps": [
         {
           "id": "Task_Angebot",
@@ -4732,6 +4740,7 @@ Die Fakturierung übernimmt der Vertriebsinnendienst.",
         },
       ],
       "tags": [],
+      "triggers": [],
     },
     {
       "aliases": [],

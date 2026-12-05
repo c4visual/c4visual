@@ -37,6 +37,8 @@ export const PALETTE_ELEMENT_KINDS = [
   "schema",
   "table",
   "column",
+  "valueStream",
+  "stage",
 ] as const satisfies readonly ModelElement["kind"][];
 
 /**
@@ -95,7 +97,9 @@ export interface PaletteHint {
     | "schemaOf"
     | "table"
     | "tableOf"
-    | "column";
+    | "column"
+    | "valueStream"
+    | "stage";
   readonly params: Readonly<Record<string, string | number>>;
 }
 
@@ -290,6 +294,11 @@ function hintOf(
     }
     case "column":
       return { key: "column", params: { table: nameOf(model, element.parent) } };
+    // Spec 1.3: a value stream, and a stage with the value stream it belongs to.
+    case "valueStream":
+      return { key: "valueStream", params: {} };
+    case "stage":
+      return { key: "stage", params: { valueStream: nameOf(model, element.parent) } };
   }
 }
 

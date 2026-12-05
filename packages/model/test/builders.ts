@@ -75,11 +75,13 @@ import {
   type Site,
   type SourceRange,
   type SqlDialect,
+  type Stage,
   type System,
   type TableKind,
   type TransactionData,
   type Trigger,
   type Usage,
+  type ValueStream,
   type Zone,
 } from "@c4visual/model";
 
@@ -220,6 +222,12 @@ export interface ProcessOptions extends CommonOptions {
   readonly capabilities?: readonly string[];
   readonly lanes?: readonly LaneSpec[];
   readonly steps?: readonly StepSpec[];
+  /** `stage` (spec 1.3): stage paths `<stream>.<stage>`. */
+  readonly stages?: readonly string[];
+  /** `triggers` (spec 1.3): process ids. */
+  readonly triggers?: readonly string[];
+  /** `notTriggers` (spec 1.3): process ids. */
+  readonly notTriggers?: readonly string[];
 }
 
 export interface MeasureOptions extends CommonOptions {
@@ -719,6 +727,22 @@ export function capability(
   });
 }
 
+/** `valueStream` (spec 1.3): a catalog value stream. */
+export function valueStream(id: string, options: CommonOptions = {}): ValueStream {
+  return base("valueStream", "valueStream", id, options);
+}
+
+/** `stage` (spec 1.3): `path` is `<stream>.<stage>`; `order` its position in the stream. */
+export function stage(path: string, order: number, options: CommonOptions = {}): Stage {
+  const dot = path.lastIndexOf(".");
+  if (dot < 0) throw new Error(`A stage needs a dot path (<stream>.<stage>): "${path}"`);
+  return {
+    ...base("stage", "stage", path, options),
+    parent: elementKey("valueStream", path.slice(0, dot)),
+    order,
+  };
+}
+
 export function process(id: string, options: ProcessOptions): Process {
   const dept = options.department;
   const element = base("process", "process", id, options, { department: dept });
@@ -729,6 +753,9 @@ export function process(id: string, options: ProcessOptions): Process {
     category: options.category,
     bpmnFile: options.bpmnFile,
     capabilities: refs("capability", options.capabilities),
+    stages: refs("stage", options.stages),
+    triggers: refs("process", options.triggers),
+    notTriggers: refs("process", options.notTriggers),
     lanes: (options.lanes ?? []).map((lane): ProcessLane => {
       const key = performer(lane);
       if (key === undefined) throw new Error(`Lane ${lane.id} needs a role, actor or department`);
@@ -861,6 +888,8 @@ const CATALOG_FILES: Readonly<
   schema: "catalog/schemas.c4v",
   table: "catalog/schemas.c4v",
   column: "catalog/schemas.c4v",
+  valueStream: "catalog/value-streams.c4v",
+  stage: "catalog/value-streams.c4v",
 };
 
 /** Department-owned declarations: their department and whether they are `local`. */

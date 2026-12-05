@@ -2427,6 +2427,10 @@
           "line": "A plant or site with its city",
           "name": "Site"
         },
+        "stage": {
+          "line": "A stage of a value stream",
+          "name": "Stage"
+        },
         "step": {
           "line": "A step of the flow with its system",
           "name": "Step"
@@ -2442,6 +2446,10 @@
         "transactionData": {
           "line": "Records with their origin and fields",
           "name": "Transaction data"
+        },
+        "valueStream": {
+          "line": "An end-to-end flow such as Order-to-Cash, in stages",
+          "name": "Value stream"
         },
         "zoneAndAsset": {
           "line": "Shop floor: a zone with its level, an asset with its kind",
@@ -6600,10 +6608,12 @@
         "schema": "{{kind}}",
         "schemaOf": "{{kind}} · {{system}}",
         "site": "{{kind}}",
+        "stage": "{{kind}} · {{valueStream}}",
         "system": "System",
         "table": "{{kind}} · {{schema}}",
         "tableOf": "{{kind}} · {{system}} / {{schema}}",
         "transactionData": "{{kind}}",
+        "valueStream": "{{kind}}",
         "zone": "{{kind}}"
       },
       "elements": "Elements",
@@ -6870,9 +6880,11 @@
         "role": "Role",
         "schema": "Schema",
         "site": "Site",
+        "stage": "Stage",
         "system": "System",
         "table": "Table",
         "transactionData": "Transaction data",
+        "valueStream": "Value stream",
         "zone": "OT zone"
       },
       "severity": {

@@ -21,6 +21,7 @@ export const SYMBOL_KIND = {
   Function: 12,
   Number: 16,
   Object: 19,
+  EnumMember: 22,
   Struct: 23,
   Event: 24,
 } as const;
@@ -56,6 +57,9 @@ const KIND_OF_TYPE: Readonly<Record<string, number>> = {
   Schema: SYMBOL_KIND.Namespace,
   Table: SYMBOL_KIND.Struct,
   Column: SYMBOL_KIND.Field,
+  // Spec 1.3: a value stream is an ordered set of stages.
+  ValueStream: SYMBOL_KIND.Enum,
+  Stage: SYMBOL_KIND.EnumMember,
 };
 
 /** Symbol kinds per declaration type for the outline and workspace symbols. */

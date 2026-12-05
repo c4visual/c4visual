@@ -120,6 +120,9 @@ export function process(id: string, spec: ProcessSpec = {}): Process {
     department: `org:${department}`,
     ...(spec.bpmnFile === undefined ? {} : { bpmnFile: spec.bpmnFile }),
     capabilities: [],
+    stages: [],
+    triggers: [],
+    notTriggers: [],
     lanes,
     steps,
   };

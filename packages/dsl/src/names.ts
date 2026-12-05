@@ -18,7 +18,9 @@ export type KeyedDeclaration =
   | ast.Measure
   | ast.Report
   | ast.DataField
-  | ast.PhysicalElement;
+  | ast.PhysicalElement
+  | ast.ValueStream
+  | ast.Stage;
 
 /** The namespace of each declaration type (spec §4), by AST `$type`. */
 const NAMESPACE_OF_TYPE: Readonly<Record<KeyedDeclaration["$type"], Namespace>> = {
@@ -46,6 +48,8 @@ const NAMESPACE_OF_TYPE: Readonly<Record<KeyedDeclaration["$type"], Namespace>> 
   Schema: "schema",
   Table: "schema",
   Column: "schema",
+  ValueStream: "valueStream",
+  Stage: "stage",
 };
 
 /**
@@ -77,6 +81,8 @@ const KEYWORD_OF_TYPE: Readonly<Record<KeyedDeclaration["$type"], string>> = {
   Schema: "schema",
   Table: "table",
   Column: "column",
+  ValueStream: "valueStream",
+  Stage: "stage",
 };
 
 export function isKeyedDeclaration(node: unknown): node is KeyedDeclaration {
@@ -136,7 +142,8 @@ export function scopingDepartment(node: AstNode): ast.Department | undefined {
  * `material.dispo`, `vertrieb.innendienst` (role), `einkauf.lieferantenbewertung` (local system),
  * `werk_a` (site), `beschaffung` (capability, also when nested), `kunde.nummer` (a field, by its
  * object whatever group holds it, spec 1.1), `erp_dbo.rechnungskopf.nummer` (a column, by its
- * schema and table, spec 1.2). `undefined` for nodes without a key
+ * schema and table, spec 1.2), `o2c.auftrag` (a stage, by its value stream, spec 1.3). `undefined`
+ * for nodes without a key
  * (steps, lanes, statements) and for declarations whose identifier is missing after a syntax error.
  */
 export function declarationPath(node: AstNode): string | undefined {
@@ -218,12 +225,14 @@ export function pathOwner(node: AstNode): KeyedDeclaration | undefined {
 
 /**
  * The parent of a part (`module`, `container`, `component`, attribute `group`, `field`, `table`,
- * `column`). A field's is its object, also for a field in a group: fields are keyed per object
- * (ADR-0040). A table's is its schema, a column's its table (spec 1.2).
+ * `column`, `stage`). A field's is its object, also for a field in a group: fields are keyed per
+ * object (ADR-0040). A table's is its schema, a column's its table (spec 1.2), a stage's its value
+ * stream (spec 1.3).
  */
 function partOwner(node: AstNode): KeyedDeclaration | undefined {
   if (ast.isModule(node) || ast.isContainer(node)) return node.$container;
   if (ast.isTable(node) || ast.isColumn(node)) return node.$container;
+  if (ast.isStage(node)) return node.$container;
   if (ast.isComponent(node) || ast.isAttributeGroup(node)) return node.$container;
   if (ast.isDataField(node)) {
     const container = node.$container;

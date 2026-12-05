@@ -49,7 +49,9 @@ change there is deliberate and updates this section.
   `LandscapeKey` (namespace `element`), `DataKey`, `InterfaceKey`, `CapabilityKey`, `ProcessKey`,
   `RoleKey`, `MeasureKey`, `ReportKey`, `FieldKey` (spec 1.1; a field's key is per object,
   `field:<object>.<field>`, ADR-0040), `SchemaKey` (spec 1.2, ADR-0042: id paths
-  `schema:<schema>`, `schema:<schema>.<table>`, `schema:<schema>.<table>.<column>`). `elementKey(ns, ...path)` throws on invalid input;
+  `schema:<schema>`, `schema:<schema>.<table>`, `schema:<schema>.<table>.<column>`),
+  `ValueStreamKey` and `StageKey` (spec 1.3, ADR-0043: `valueStream:<id>`,
+  `stage:<stream>.<stage>`). `elementKey(ns, ...path)` throws on invalid input;
   `parseElementKey(s)` returns `undefined` instead (safe for URLs); `isElementKey(v, ns?)`; `compareElementKeys` (code-unit
   order = namespace, then segment by segment, a parent directly before its parts). Only the generic
   syntax is checked (DSL identifiers joined by `.`), not the depth per namespace.
@@ -93,6 +95,12 @@ change there is deliberate and updates this section.
   `caveats`); `name` is the physical name. `OrgDimension` (`site` | `legalEntity`),
   `HISTORY_ROLES` (`from`, `to`, `current`), `TABLE_KINDS` (`date`) and `TABLE_ROLES` (`source`,
   `fact`, `dimension`, `dwh`; `TableRole`) live in `types/values.ts`.
+  `ValueStream` (kind `valueStream`, catalog only) and `Stage` (kind `stage`, its stream as
+  `parent`, `order` its position in the written order, 0 first: the stage order) live in
+  `types/value-stream.ts` (spec 1.3, ADR-0043); a `Process` names its places as `stages`
+  (stage keys) and its hand-offs as `triggers` and `notTriggers` (process keys), each in
+  written order with duplicates kept; one stage per stream, predecessors and hints are derived
+  (#229).
   `ModelElement` is the union; `ElementOfKind<K>`,
   `ElementOfNamespace<N>` and `KIND_NAMESPACE` (spec §4 as data) relate kinds and namespaces.
   - Every element has `kind`, `key`, `id` (last path segment), `name`, the common attributes
@@ -100,7 +108,7 @@ change there is deliberate and updates this section.
   - References are keys, never object links. Parts point up with `parent` (no child lists):
     module/container → system, component → container, attribute group → master data, field →
     its object (never its group), nested capability → capability, table → schema, column →
-    table. Unkeyed records are embedded in source order:
+    table, stage → value stream. Unkeyed records are embedded in source order:
     `System.relationships`, `Process.lanes`, `Process.steps`.
   - Lists are always present (possibly empty); absent scalars are omitted, never `null`.
   - Field names follow the DSL keywords, except `leadingSystems` (`leading`; an array, so

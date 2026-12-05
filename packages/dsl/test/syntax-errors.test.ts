@@ -36,7 +36,7 @@ function unknown(text: string): [string, string, string, string | undefined][] {
 
 const TOP_LEVEL =
   "'company', 'actor', 'system', 'masterData', 'transactionData', 'interface', 'capability', " +
-  "'zone', 'asset', 'schema', 'department', 'propertyScale', EOF";
+  "'zone', 'asset', 'schema', 'valueStream', 'department', 'propertyScale', EOF";
 
 const COMMON = "'description', 'tags', 'url', 'properties'";
 
@@ -141,7 +141,7 @@ describe("C4V-SYN-001 (spec §15)", () => {
       "process",
       `department d "D" { process p "P" { owner it } }`,
       "0:35",
-      `'lane', 'step', 'category', 'bpmn', 'capabilities', ${COMMON}, '}'`,
+      `'lane', 'step', 'category', 'bpmn', 'capabilities', 'stage', 'triggers', 'notTriggers', ${COMMON}, '}'`,
     ],
     [
       "step",
@@ -265,6 +265,27 @@ describe("C4V-SYN-001 (spec §15)", () => {
     // In a system block `schema` is an id (a relationship's endpoint), so its id is the error.
     expect(summary(`system s "S" { schema x "X" {} }`)[0]?.[1]).toBe("x");
     expect(summary(`schema s {}`)).toEqual([["0:9", "{", "STRING"]]);
+  });
+
+  test("a value stream is a top-level declaration, its stages only inside it (spec 1.3)", () => {
+    expect(summary(`department d "D" { local valueStream v "V" {} }`)[0]).toEqual([
+      "0:25",
+      "valueStream",
+      "'system', 'interface', 'masterData', 'transactionData'",
+    ]);
+    expect(summary(`department d "D" { valueStream v "V" {} }`)[0]?.[1]).toBe("valueStream");
+    expect(summary(`valueStream v {}`)).toEqual([["0:14", "{", "STRING"]]);
+    // Inside a value stream only stages and the common attributes; a stage has no stages.
+    expect(summary(`valueStream v "V" { owner it }`)).toEqual([
+      ["0:20", "owner", `'stage', ${COMMON}, '}'`],
+    ]);
+    expect(summary(`valueStream v "V" { stage a "A" { stage b "B" } }`)[0]).toEqual([
+      "0:34",
+      "stage",
+      `${COMMON}, '}'`,
+    ]);
+    // In a process `stage` takes a reference, never a display name.
+    expect(summary(`department d "D" { process p "P" { stage a "A" } }`)[0]?.[1]).toBe('"A"');
   });
 
   test("expected lists the statements of a schema, a table and a column block (spec 1.2)", () => {

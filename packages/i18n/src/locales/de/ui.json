@@ -2427,6 +2427,10 @@
           "line": "Ein Werk oder Standort mit Ort",
           "name": "Standort"
         },
+        "stage": {
+          "line": "Ein Abschnitt eines Wertstroms",
+          "name": "Abschnitt"
+        },
         "step": {
           "line": "Ein Schritt des Ablaufs mit seinem System",
           "name": "Schritt"
@@ -2442,6 +2446,10 @@
         "transactionData": {
           "line": "Belege mit Ursprung und Feldern",
           "name": "Bewegungsdaten"
+        },
+        "valueStream": {
+          "line": "Ein durchgängiger Ablauf wie Order-to-Cash, in Abschnitten",
+          "name": "Wertstrom"
         },
         "zoneAndAsset": {
           "line": "Shopfloor: Zone mit Ebene, Anlage mit Art",
@@ -6600,10 +6608,12 @@
         "schema": "{{kind}}",
         "schemaOf": "{{kind}} · {{system}}",
         "site": "{{kind}}",
+        "stage": "{{kind}} · {{valueStream}}",
         "system": "IT-System",
         "table": "{{kind}} · {{schema}}",
         "tableOf": "{{kind}} · {{system}} / {{schema}}",
         "transactionData": "{{kind}}",
+        "valueStream": "{{kind}}",
         "zone": "{{kind}}"
       },
       "elements": "Elemente",
@@ -6870,9 +6880,11 @@
         "role": "Rolle",
         "schema": "Schema",
         "site": "Standort",
+        "stage": "Abschnitt",
         "system": "IT-System",
         "table": "Tabelle",
         "transactionData": "Bewegungsdaten",
+        "valueStream": "Wertstrom",
         "zone": "Zone"
       },
       "severity": {

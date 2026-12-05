@@ -56,6 +56,8 @@ export const TEMPLATE_PLACES = [
   "table",
   "process",
   "capability",
+  /** Inside a `valueStream` block (spec 1.3): its stages. */
+  "valueStream",
 ] as const;
 
 export type TemplatePlace = (typeof TEMPLATE_PLACES)[number];
@@ -282,6 +284,20 @@ export const DECLARATION_TEMPLATES: readonly DeclarationTemplate[] = [
     places: ["catalog", "capability"],
     lines: ['capability ${1:id} "${2:name}" {', '\tdescription "${3:description}"', "}"],
   },
+  {
+    id: "valueStream",
+    group: "processes",
+    keyword: "valueStream",
+    places: ["catalog"],
+    lines: ['valueStream ${1:id} "${2:name}" {', '\tstage ${3:id} "${4:name}"', "}"],
+  },
+  {
+    id: "stage",
+    group: "processes",
+    keyword: "stage",
+    places: ["valueStream"],
+    lines: ['stage ${1:id} "${2:name}"'],
+  },
   // ── Stammdaten ──
   {
     id: "masterData",
@@ -504,10 +520,12 @@ export const DECLARATION_KEYWORDS: readonly string[] = [
   "role",
   "schema",
   "site",
+  "stage",
   "step",
   "system",
   "table",
   "transactionData",
+  "valueStream",
   "zone",
 ];
 
@@ -555,6 +573,7 @@ const BLOCK_PLACES: Readonly<Record<string, TemplatePlace>> = {
   table: "table",
   process: "process",
   capability: "capability",
+  valueStream: "valueStream",
 };
 
 /** A token of the scanner: a word, `{`, `}`, `->`, `<->`, `.`, a string or another character. */

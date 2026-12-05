@@ -102,7 +102,8 @@ export class C4visualReferences extends DefaultReferences {
  * Declarations that can start a longer dot path: owners of parts, departments and transaction data
  * (a field path's start, `rechnung.auftraggeber`, and a line's header, `position.rechnung`), and
  * schemas and tables (spec 1.2: `erp_dbo` and `rechnungskopf` in `loadsFrom
- * erp_dbo.rechnungskopf` or `references erp_dbo.rechnungskopf.nummer`).
+ * erp_dbo.rechnungskopf` or `references erp_dbo.rechnungskopf.nummer`), and value streams (spec
+ * 1.3: `o2c` in `stage o2c.auftrag`).
  */
 function hasPathParts(node: AstNode): boolean {
   return (
@@ -112,7 +113,8 @@ function hasPathParts(node: AstNode): boolean {
     ast.isTransactionData(node) ||
     ast.isDepartment(node) ||
     ast.isSchema(node) ||
-    ast.isTable(node)
+    ast.isTable(node) ||
+    ast.isValueStream(node)
   );
 }
 

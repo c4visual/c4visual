@@ -29,6 +29,7 @@ department report "Berichtswesen" {
     step measure { system field }
     step measures { system field }
     step not { system field }
+    step notTriggers { system field }
     step overTime { system field }
     step question { system field }
     step recipients { system field }
@@ -36,13 +37,16 @@ department report "Berichtswesen" {
     step report { system field }
     step schema { system field }
     step snapshot { system field }
+    step stage { system field }
     step surrogate { system field }
     step table { system field }
     step target { system field }
     step time { system field }
+    step triggers { system field }
     step type { system field }
     step unit { system field }
     step value { system field }
+    step valueStream { system field }
     step where { system field }
   }
 }

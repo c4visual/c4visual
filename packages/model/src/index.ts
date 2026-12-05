@@ -328,6 +328,8 @@ export {
   type ReportKey,
   type RoleKey,
   type SchemaKey,
+  type StageKey,
+  type ValueStreamKey,
 } from "./keys";
 export {
   DATE_FIELD_TYPES,
@@ -518,6 +520,7 @@ export type {
   PhysicalTable,
   SchemaLanding,
 } from "./types/schema";
+export type { Stage, ValueStream } from "./types/value-stream";
 export {
   ASSET_KINDS,
   type AssetKind,

@@ -168,6 +168,7 @@ describe("the „Bausteine | Elemente“ panel", () => {
       "Schnittstelle",
       "# Prozesse",
       "Fähigkeit",
+      "Wertstrom",
       "(Prozesse selbst stehen in einer Abteilungsdatei.)",
       "# Stammdaten",
       "Stammdaten",

@@ -64,7 +64,7 @@ describe("blockGroups", () => {
     expect(rows("catalog")).toEqual([
       "systems: system zoneAndAsset asset propertyScale",
       "interfaces: interface",
-      "processes: capability (elsewhere)",
+      "processes: capability valueStream (elsewhere)",
       "masterData: masterData transactionData",
       "measures:  (elsewhere)",
       "sources: schemaWithTable",

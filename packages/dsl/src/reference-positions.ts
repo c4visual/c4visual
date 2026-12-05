@@ -50,6 +50,7 @@ type ReferenceContainer =
   | ast.MaintainedByStatement
   | ast.MeasuresStatement
   | ast.MiddlewareStatement
+  | ast.NotTriggersStatement
   | ast.OriginStatement
   | ast.OwnerStatement
   | ast.PartOfStatement
@@ -60,8 +61,10 @@ type ReferenceContainer =
   | ast.RoleStatement
   | ast.SiteStatement
   | ast.SitesStatement
+  | ast.StageStatement
   | ast.SupportsStatement
   | ast.SystemStatement
+  | ast.TriggersStatement
   | ast.UsesStatement
   | ast.ViaStatement
   | ast.WritesStatement
@@ -93,6 +96,8 @@ const POSITIONS: Readonly<
   MaintainedByStatement: { keyword: "maintainedBy", accepts: DEPARTMENT },
   MeasuresStatement: { keyword: "measures", accepts: ["measure"] },
   MiddlewareStatement: { keyword: "middleware", accepts: SYSTEM_OR_MODULE },
+  // The hand-off hints a process declines (spec 1.3): processes.
+  NotTriggersStatement: { keyword: "notTriggers", accepts: ["process"] },
   OriginStatement: { keyword: "origin", accepts: SYSTEM_OR_MODULE },
   OwnerStatement: { keyword: "owner", accepts: DEPARTMENT },
   PartOfStatement: { keyword: "partOf", accepts: DEPARTMENT },
@@ -102,8 +107,12 @@ const POSITIONS: Readonly<
   Relationship: { keyword: "->", accepts: PART },
   SiteStatement: { keyword: "site", accepts: SITE },
   SitesStatement: { keyword: "sites", accepts: SITE },
+  // A process's place on a value stream (spec 1.3): a stage, by `<stream>.<stage>`.
+  StageStatement: { keyword: "stage", accepts: ["stage"] },
   SupportsStatement: { keyword: "supports", accepts: CAPABILITY },
   SystemStatement: { keyword: "system", accepts: SYSTEM_OR_MODULE },
+  // A process's follow-up processes (spec 1.3): processes of any department.
+  TriggersStatement: { keyword: "triggers", accepts: ["process"] },
   UsesStatement: { keyword: "uses", accepts: USED },
   ViaStatement: { keyword: "via", accepts: ["interface"] },
   WritesStatement: { keyword: "writes", accepts: DATA },

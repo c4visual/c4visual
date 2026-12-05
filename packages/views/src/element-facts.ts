@@ -496,6 +496,32 @@ function kindDetails(model: CompanyModel, element: ModelElement): Fact[] {
         fact("systems", elements(present(element.steps.map((step) => step.system)))),
         fact("bpmnFile", optionalText(element.bpmnFile, true), { technical: true }),
       ]);
+    // Spec 1.3 (ADR-0043): a value stream's stages in their order, a stage's stream and the
+    // processes placed on it. The process map and „Vorher / Nachher“ are their own views (#231).
+    case "valueStream":
+      return present([
+        fact(
+          "children",
+          elements(
+            elementsOfKind(model, "stage")
+              .filter((stage) => stage.parent === element.key)
+              .sort((a, b) => a.order - b.order)
+              .map((stage) => stage.key),
+          ),
+        ),
+      ]);
+    case "stage":
+      return present([
+        fact("parent", one(element.parent)),
+        fact(
+          "processes",
+          elements(
+            elementsOfKind(model, "process")
+              .filter((process) => process.stages.includes(element.key))
+              .map((process) => process.key),
+          ),
+        ),
+      ]);
     case "measure":
       return measureDetails(element);
     case "report":

@@ -65,9 +65,11 @@
     "role": "Rolle",
     "schema": "Schema",
     "site": "Standort",
+    "stage": "Abschnitt",
     "system": "IT-System",
     "table": "Tabelle",
     "transactionData": "Bewegungsdaten",
+    "valueStream": "Wertstrom",
     "zone": "Zone"
   },
   "fieldType": {

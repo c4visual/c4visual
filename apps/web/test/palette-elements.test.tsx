@@ -30,9 +30,40 @@ function groupHeadings(dialog: HTMLElement): string[] {
   );
 }
 
+/**
+ * The example's model with a value stream and one stage (spec 1.3): the example workspace gets
+ * its value streams with their rules and expected findings (#229), the palette lists the kinds now.
+ */
+function withValueStream(model: CompanyModel): CompanyModel {
+  const provenance = { ...Object.values(model.elements)[0].provenance, file: "catalog/o2c.c4v" };
+  const common = { tags: [], properties: {}, provenance };
+  return {
+    ...model,
+    elements: {
+      ...model.elements,
+      "valueStream:o2c": {
+        kind: "valueStream",
+        key: "valueStream:o2c",
+        id: "o2c",
+        name: "Order-to-Cash",
+        ...common,
+      },
+      "stage:o2c.auftrag": {
+        kind: "stage",
+        key: "stage:o2c.auftrag",
+        id: "auftrag",
+        name: "Auftragsabwicklung",
+        parent: "valueStream:o2c",
+        order: 0,
+        ...common,
+      },
+    },
+  };
+}
+
 describe("paletteElements", () => {
   test("all kinds with the existing contextual hints and their pages, sorted by name", async () => {
-    const { model } = await exampleCompiled();
+    const model = withValueStream((await exampleCompiled()).model);
     const elements = paletteElements(model, "de", "expert");
     const byKey = new Map(elements.map((element) => [element.key, element]));
     expect(byKey.get("interface:cad_plm")?.hint.params.direction).toBe("↔");
@@ -82,6 +113,10 @@ describe("paletteElements", () => {
       key: "capability",
       params: {},
     });
+    expect(byKey.get("stage:o2c.auftrag")).toMatchObject({
+      hint: { key: "stage", params: { valueStream: "Order-to-Cash" } },
+      target: { page: "element", key: "stage:o2c.auftrag" },
+    });
     expect(byKey.get("capability:kundenbetreuung")).toMatchObject({
       hint: { key: "capabilityIn", params: { parent: "Vertrieb & Service" } },
       target: { page: "element", key: "capability:kundenbetreuung" },
@@ -99,7 +134,7 @@ describe("paletteElements", () => {
   test.each(PALETTE_ELEMENT_KINDS)(
     "%s is found by name and path and opens the correct target",
     async (kind) => {
-      const { model } = await exampleCompiled();
+      const model = withValueStream((await exampleCompiled()).model);
       const elements = paletteElements(model, "de", "expert");
       const entry = elements.find((element) =>
         kind === "attributeGroup" ? element.key === "data:material.dispo" : element.kind === kind,

@@ -1,4 +1,13 @@
-import type { CapabilityKey, DataKey, InterfaceKey, LandscapeKey, OrgKey, RoleKey } from "../keys";
+import type {
+  CapabilityKey,
+  DataKey,
+  InterfaceKey,
+  LandscapeKey,
+  OrgKey,
+  ProcessKey,
+  RoleKey,
+  StageKey,
+} from "../keys";
 import type { Provenance } from "../source";
 import type { CommonAttributes, ElementBase } from "./common";
 import type { ProcessCategory } from "./values";
@@ -49,6 +58,21 @@ export interface Process extends ElementBase<"process", "process"> {
    */
   readonly bpmnFile?: string;
   readonly capabilities: readonly CapabilityKey[];
+  /**
+   * Its places on value streams (`stage`, spec 1.3, ADR-0043), in written order, every statement
+   * kept (one stage per stream counts: the first, C4V-VS-002). May dangle after a REF error.
+   */
+  readonly stages: readonly StageKey[];
+  /**
+   * Its follow-up processes (`triggers`, spec 1.3), in written order, duplicates kept; any
+   * department. Predecessors are derived, never declared. May dangle after a REF error.
+   */
+  readonly triggers: readonly ProcessKey[];
+  /**
+   * The hand-off hints it declines (`notTriggers`, spec 1.3), in written order, duplicates kept.
+   * May dangle after a REF error.
+   */
+  readonly notTriggers: readonly ProcessKey[];
   readonly lanes: readonly ProcessLane[];
   /** In source order: the execution order when there is no BPMN file. */
   readonly steps: readonly ProcessStep[];

@@ -1,6 +1,6 @@
 # ADR-0043: Value streams and process hand-offs
 
-- **Status:** Proposed (the owner reviews it before the language work starts, #228; the points of
+- **Status:** Accepted (the owner merged it, #240, before the language work, #228; the points of
   detail are marked in [Further decisions](#further-decisions))
 - **Date:** 2026-12-05
 - **Builds on:** [ADR-0002](0002-own-dsl-with-langium.md) (minor versions only add),
@@ -11,8 +11,7 @@
   (git is the source of truth), 2 (a pure, deterministic pipeline) and 3 (stable ids, rename is
   a refactoring)
 - **Amendments it needs**: [ADR-0003](0003-catalog-departments-local-elements.md) (the
-  catalog-only namespaces `valueStream` and `stage`, an amendment note once this record is
-  accepted) and, each in its own story of milestone v0.3.0,
+  catalog-only namespaces `valueStream` and `stage`, its amendment of 2026-12-05) and, each in its own story of milestone v0.3.0,
   [ADR-0022](0022-semantic-edit-operations.md) (the operations for stages and follow-ups, #230)
   and [ADR-0017](0017-interview-assistant.md) (the interview asks where a process sits and what
   follows it, #239)

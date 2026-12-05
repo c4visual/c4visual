@@ -65,9 +65,11 @@
     "role": "Role",
     "schema": "Schema",
     "site": "Site",
+    "stage": "Stage",
     "system": "System",
     "table": "Table",
     "transactionData": "Transaction data",
+    "valueStream": "Value stream",
     "zone": "OT zone"
   },
   "fieldType": {
