@@ -368,12 +368,12 @@ describe("layout", () => {
     const last = grid?.columns.at(-1);
     expect(first.layout?.width).toBe((last?.x ?? 0) + (last?.width ?? 0));
     for (const lane of lanes) expect(lane.x).toBe(0);
-    // A stage with a badge gets room for it on its arrow's top edge: the header grows by 8px.
+    // A stage with a badge gets room for it on its arrow's top edge: the header grows by 14px.
     const stageBadged = first.badges.some((badge) =>
       (first.processMap?.stages ?? []).some((stage) => badge.target === `group:${stage}`),
     );
-    expect(grid?.stageTop).toBe(stageBadged ? 14 : 6);
-    expect(box(`group:${first.processMap?.stages[0]}`).height).toBe(stageBadged ? 52 : 44);
+    expect(grid?.stageTop).toBe(stageBadged ? 20 : 6);
+    expect(box(`group:${first.processMap?.stages[0]}`).height).toBe(stageBadged ? 58 : 44);
     // Vertrieb holds processes and Innendienst below it: its row opens with the group's heading.
     expect(
       first.processMap?.lanes.find((lane) => lane.group === "group:org:vertrieb"),
@@ -496,7 +496,7 @@ describe("the golden example", () => {
 });
 
 describe("the header row", () => {
-  test("grows by 8px for a stage's badge, which then sits on the arrow's top edge", async () => {
+  test("grows by 14px for a stage's badge, which then sits on the arrow's top edge", async () => {
     const base = map();
     const stage = `group:${base.processMap?.stages[0]}`;
     const plain = await layoutView({
@@ -517,8 +517,8 @@ describe("the header row", () => {
       ],
     });
     expect(plain.processMap?.grid?.stageTop).toBe(6);
-    expect(badged.processMap?.grid?.stageTop).toBe(14);
+    expect(badged.processMap?.grid?.stageTop).toBe(20);
     const height = (graph: typeof plain) => graph.layout?.height ?? 0;
-    expect(height(badged) - height(plain)).toBe(8);
+    expect(height(badged) - height(plain)).toBe(14);
   });
 });

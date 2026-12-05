@@ -196,7 +196,7 @@ export const ProcessStageNode = memo(function ProcessStageNode({
         <Badges
           badges={badges}
           className="absolute left-5"
-          style={{ top: (data.stageTop ?? PROCESS_MAP_STAGE_TOP) - 8 }}
+          style={{ top: (data.stageTop ?? PROCESS_MAP_STAGE_TOP) - 14 }}
         />
       )}
     </div>

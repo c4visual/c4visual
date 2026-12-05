@@ -1080,7 +1080,7 @@ function processMapSvg(
     const focused = index === focus;
     const shape = `<path d="M${n(left)} ${n(top)}H${n(right - 10)}L${n(right)} ${n(mid)}L${n(right - 10)} ${n(end)}H${n(left)}L${n(left + 10)} ${n(mid)}Z" fill="${focused ? p["accent-fill"] : p.track}"/>`;
     const name = label(group.label);
-    output += `<g data-group="${xml(group.id)}"${group.emphasis === "context" ? ' opacity="0.42"' : ""}><title>${xml(name)}</title>${shape}${text(fitted(name, right - left - 30, 12.5), left + 20, mid + 4.5, focused ? p["on-accent"] : p["text-2"], 12.5, 600)}${badgeRow(badges(group.id), left + 14, top - 8, p, label)}</g>`;
+    output += `<g data-group="${xml(group.id)}"${group.emphasis === "context" ? ' opacity="0.42"' : ""}><title>${xml(name)}</title>${shape}${text(fitted(name, right - left - 30, 12.5), left + 20, mid + 4.5, focused ? p["on-accent"] : p["text-2"], 12.5, 600)}${badgeRow(badges(group.id), left + 14, top - 14, p, label)}</g>`;
   }
   const hintCounts = new Map<string, number>();
   for (const edge of graph.edges)

@@ -47,8 +47,11 @@ export const PROCESS_MAP_HEADER_HEIGHT = 44;
 /** A stage head (an arrow) in the header row: its top and height. */
 export const PROCESS_MAP_STAGE_TOP = 6;
 export const PROCESS_MAP_STAGE_HEIGHT = 32;
-/** The room a stage's badge needs above its arrow: the header row grows by it. */
-export const PROCESS_MAP_STAGE_BADGE_ROOM = 8;
+/**
+ * The room a stage's badge needs above its arrow: the header row grows by it, and the badge
+ * (18px) overlaps the arrow's top edge by 4px, clear of the stage's name.
+ */
+export const PROCESS_MAP_STAGE_BADGE_ROOM = 14;
 /** How far a stage head's point reaches into the next column, past its notch. */
 export const PROCESS_MAP_STAGE_POINT = 6;
 /** The label column's narrowest width, as the design's; a longer name widens it. */
