@@ -24,6 +24,22 @@ existing files.
 
 ## Unreleased
 
+## [0.2.4] - 2026-12-05
+
+### Fixed
+
+- The top bar stays on one line on tablets and phones. As space narrows, language and theme
+  move into the account menu, the scenario comparison becomes a change count, and the mode
+  switch becomes a dropdown. The branch selector shows the full branch name in its menu
+  and tooltip.
+- On narrow screens the navigation menu fills the screen height. Its list scrolls beneath
+  the close button, and selecting a page dismisses the menu after navigation completes.
+
+### Changed
+
+- To upgrade from 0.2.3, follow the [standard upgrade procedure](docs/operate/install.md#upgrade).
+  Existing workspaces use the same database schema and remain compatible with language 1.2.
+
 ## [0.2.3] - 2026-12-05
 
 ### Fixed
