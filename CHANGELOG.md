@@ -24,6 +24,14 @@ existing files.
 
 ## Unreleased
 
+## [0.2.6] - 2026-12-05
+
+### Added
+
+- Safari on iPhone and iPad shows the C4visual logo for a saved Favourite, on the Start Page and
+  on the Home Screen instead of a letter. A Favourite saved before the upgrade keeps its letter
+  until you save it again.
+
 ## [0.2.5] - 2026-12-05
 
 ### Added
