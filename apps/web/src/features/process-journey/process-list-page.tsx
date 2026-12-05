@@ -9,7 +9,6 @@ import {
   compareElementKeys,
   elementsOfKind,
   type OrgKey,
-  type Process,
 } from "@c4visual/model";
 import { Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
@@ -73,7 +72,7 @@ function ProcessCards({
     });
   const allGroups = useMemo(() => {
     // Editable empty departments still need an entry for their first process.
-    const byDepartment = new Map<string, ProcessSummary[]>(
+    const byDepartment = new Map<OrgKey, ProcessSummary[]>(
       elementsOfKind(compiled.model, "department").map((department) => [department.key, []]),
     );
     for (const process of elementsOfKind(compiled.model, "process")) {
@@ -83,53 +82,85 @@ function ProcessCards({
         summary,
       ]);
     }
-    return [...byDepartment].sort(([a], [b]) =>
-      compareElementKeys(a as Process["department"], b as Process["department"]),
-    );
+    return [...byDepartment].sort(([a], [b]) => compareElementKeys(a, b));
   }, [compiled]);
-  const groups = allGroups.filter(
-    ([department, summaries]) =>
-      summaries.length > 0 || modesFor(department as OrgKey) !== undefined,
+  const populated = allGroups.filter(([, summaries]) => summaries.length > 0);
+  const empty = allGroups.filter(
+    ([department, summaries]) => summaries.length === 0 && modesFor(department) !== undefined,
   );
 
-  if (groups.length === 0) {
+  if (populated.length === 0 && empty.length === 0) {
     return (
       <div className="rounded-xl border border-border bg-surface">
         <PanelMessage>{t("explore.processes.empty")}</PanelMessage>
       </div>
     );
   }
+  function createProcess(department: OrgKey) {
+    return (
+      <ProcessCreation
+        model={compiled.model}
+        department={department}
+        currentRef={currentRef}
+        modes={modesFor(department)}
+        role={session?.role}
+      />
+    );
+  }
   return (
-    <div className="grid grid-cols-[repeat(auto-fit,minmax(340px,1fr))] items-start gap-4">
-      {groups.map(([department, summaries]) => (
-        <section
-          key={department}
-          aria-label={nameOf(compiled.model, department)}
-          className="flex flex-col gap-3 rounded-xl border border-border bg-surface px-5 py-[18px]"
-        >
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="min-w-0 flex-1 break-words font-semibold text-base">
-              {nameOf(compiled.model, department)}
-            </h2>
-            <ProcessCreation
-              model={compiled.model}
-              department={department as OrgKey}
-              currentRef={currentRef}
-              modes={modesFor(department as OrgKey)}
-              role={session?.role}
-            />
-          </div>
-          {summaries.map((summary) => (
-            <ProcessCard
-              key={summary.process.key}
-              summary={summary}
-              compiled={compiled}
-              currentRef={currentRef}
-            />
+    <>
+      {populated.length > 0 && (
+        <div className="columns-[340px] gap-4">
+          {populated.map(([department, summaries]) => (
+            <section
+              key={department}
+              aria-label={nameOf(compiled.model, department)}
+              className="mb-4 flex break-inside-avoid flex-col gap-3 rounded-xl border border-border bg-surface px-5 py-[18px]"
+            >
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="min-w-0 flex-1 break-words font-semibold text-base">
+                  {nameOf(compiled.model, department)}
+                </h2>
+                {createProcess(department)}
+              </div>
+              {summaries.map((summary) => (
+                <ProcessCard
+                  key={summary.process.key}
+                  descriptionPreview
+                  summary={summary}
+                  compiled={compiled}
+                  currentRef={currentRef}
+                />
+              ))}
+            </section>
           ))}
+        </div>
+      )}
+      {empty.length > 0 && (
+        <section
+          aria-labelledby="empty-process-departments"
+          className="rounded-xl border border-border bg-surface px-5 py-4"
+        >
+          <h2 id="empty-process-departments" className="mb-2 font-semibold">
+            {t("explore.processes.emptyDepartments")}
+          </h2>
+          <div className="grid gap-x-6 gap-y-1 [grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))]">
+            {empty.map(([department]) => (
+              <section
+                key={department}
+                aria-label={nameOf(compiled.model, department)}
+                className="flex flex-wrap items-center gap-2 py-1"
+              >
+                <h3 className="min-w-0 flex-1 break-words text-sm">
+                  {nameOf(compiled.model, department)}
+                </h3>
+                {createProcess(department)}
+              </section>
+            ))}
+          </div>
         </section>
-      ))}
-    </div>
+      )}
+    </>
   );
 }
 
@@ -138,6 +169,7 @@ function ProcessCards({
  * texts wrap at their spaces; a single word wider than the card breaks inside it.
  */
 export function ProcessCard(props: {
+  readonly descriptionPreview?: boolean;
   readonly summary: ProcessSummary;
   readonly compiled: Compiled;
   readonly currentRef: string;
@@ -146,7 +178,9 @@ export function ProcessCard(props: {
   const pt = usePlainT();
   const { process, coverage, medienbrueche, systemPath } = props.summary;
   const facts = [
-    ...(process.description === undefined ? [] : [process.description.split("\n")[0] ?? ""]),
+    ...(props.descriptionPreview || !process.description
+      ? []
+      : [process.description.split("\n")[0]]),
     ...(process.bpmnFile === undefined ? [] : [t("explore.processes.bpmn")]),
     t("explore.processes.steps", { count: process.steps.length }),
   ];
@@ -164,6 +198,11 @@ export function ProcessCard(props: {
           </Chip>
         )}
       </span>
+      {props.descriptionPreview && process.description && (
+        <span className="line-clamp-3 break-words text-[13px] text-text-3">
+          {process.description}
+        </span>
+      )}
       <span className="break-words text-[13px] text-text-3">{facts.join(" · ")}</span>
       {(coverage !== undefined || medienbrueche > 0) && (
         <span className="flex flex-wrap gap-2">
