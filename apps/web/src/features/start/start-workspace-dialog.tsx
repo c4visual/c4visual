@@ -1,15 +1,16 @@
 /**
  * "Eigenes Unternehmen anlegen": on an empty
  * install, beside "Beispielunternehmen laden", a secondary button for Experts and admins and its
- * 520px dialog in the demo load's look, with one field "Name des Unternehmens". "Anlegen" builds
- * the scaffold of `packages/engine` (`scaffoldFiles`, loaded on demand: it compiles to check) in
- * the UI language and commits it as the first commit of `main` (`commitChanges`,
+ * 520px dialog in the demo load's look, with the field "Name des Unternehmens" and the option "Mit
+ * dem Wertstrom Order-to-Cash beginnen" (on by default, #234: the starter value stream in
+ * `catalog/value-streams.c4v`). "Anlegen" builds the scaffold of `packages/engine`
+ * (`scaffoldFiles`, loaded on demand: it compiles to check) in the UI language and commits it as the first commit of `main` (`commitChanges`,
  * `expectedParent: null`, origin `editor`), then shows the landscape of `main`. A refusal is the
  * dialog's error note; the server decides (invariant 8).
  */
 
 import { EDIT_LIMITS, ROUTES } from "@c4visual/api-contract";
-import type { FileSet } from "@c4visual/model";
+import { type FileSet, starterValueStream } from "@c4visual/model";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useMatch, useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useId, useState } from "react";
@@ -71,11 +72,13 @@ export function StartWorkspaceDialog(props: {
   const id = useId();
   const [typed, setTyped] = useState(branding.name ?? "");
   const [tried, setTried] = useState(false);
+  // The starter value stream, on by default: the process map has its stream from the start.
+  const [withStream, setWithStream] = useState(true);
   const problem = companyNameProblem(typed);
   const showProblem = problem !== undefined && (tried || typed !== "");
 
   const start = useMutation({
-    mutationFn: async (name: string) => {
+    mutationFn: async ({ name, stream }: { name: string; stream: boolean }) => {
       const { scaffoldFiles } = await import("@c4visual/engine");
       const files: FileSet = await scaffoldFiles({
         company: name,
@@ -84,8 +87,26 @@ export function StartWorkspaceDialog(props: {
           organization: t("scaffold.template.organization"),
           systems: t("scaffold.template.systems"),
           department: t("scaffold.template.department"),
+          valueStreams: t("scaffold.template.valueStreams"),
         },
         fallbackName: t("scaffold.companyName"),
+        ...(stream
+          ? {
+              valueStream: starterValueStream({
+                name: t("import.template.starter.valueStream.name"),
+                stage: {
+                  anfrage: t("import.template.starter.valueStream.stage.anfrage"),
+                  angebot: t("import.template.starter.valueStream.stage.angebot"),
+                  auftrag: t("import.template.starter.valueStream.stage.auftrag"),
+                  planung: t("import.template.starter.valueStream.stage.planung"),
+                  fertigung: t("import.template.starter.valueStream.stage.fertigung"),
+                  versand: t("import.template.starter.valueStream.stage.versand"),
+                  faktura: t("import.template.starter.valueStream.stage.faktura"),
+                  zahlung: t("import.template.starter.valueStream.stage.zahlung"),
+                },
+              }),
+            }
+          : {}),
       });
       return callApi(ROUTES.commitChanges, {
         params: { ref: DEFAULT_REF },
@@ -125,7 +146,7 @@ export function StartWorkspaceDialog(props: {
     event.preventDefault();
     setTried(true);
     if (problem !== undefined || start.isPending) return;
-    start.mutate(companyName(typed));
+    start.mutate({ name: companyName(typed), stream: withStream });
   };
 
   return (
@@ -169,6 +190,27 @@ export function StartWorkspaceDialog(props: {
                     : t("explore.start.nameHint")}
               </p>
             </div>
+            <label
+              htmlFor={`${id}-stream`}
+              className="flex cursor-pointer items-start gap-2.5 text-[14px] text-text"
+            >
+              <input
+                id={`${id}-stream`}
+                type="checkbox"
+                checked={withStream}
+                onChange={(event) => setWithStream(event.currentTarget.checked)}
+                disabled={start.isPending}
+                aria-describedby={`${id}-stream-hint`}
+                className="mt-0.5 size-4 shrink-0 accent-[var(--c4v-accent-fill)]"
+                data-start-value-stream=""
+              />
+              <span className="flex flex-col gap-0.5">
+                {t("explore.start.valueStream")}
+                <span id={`${id}-stream-hint`} className="text-[13px] text-text-3 leading-[19px]">
+                  {t("explore.start.valueStreamHint")}
+                </span>
+              </span>
+            </label>
             <DialogNote>{t("explore.start.note")}</DialogNote>
             {start.isError && <DialogNote role="alert">{t(startProblem(start.error))}</DialogNote>}
           </div>

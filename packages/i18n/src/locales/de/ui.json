@@ -3796,7 +3796,7 @@
       },
       "details": "Ausgewählt: {{name}}",
       "empty": "Noch kein Wertstrom: Ein Wertstrom ordnet die Prozesse aller Abteilungen entlang des Auftragsdurchlaufs, etwa Order-to-Cash. Experten legen ihn im Katalog an.",
-      "emptyExpert": "Noch kein Wertstrom: Ein Wertstrom ordnet die Prozesse aller Abteilungen entlang des Auftragsdurchlaufs, etwa Order-to-Cash. Legen Sie ihn im Katalog an (catalog/value-streams.c4v); die Abteilungen ordnen ihre Prozesse dann seinen Abschnitten zu.",
+      "emptyExpert": "Noch kein Wertstrom: Ein Wertstrom ordnet die Prozesse aller Abteilungen entlang des Auftragsdurchlaufs. Übernehmen Sie Order‑to‑Cash als Vorlage oder legen Sie einen eigenen im Katalog an (catalog/value-streams.c4v); die Abteilungen ordnen ihre Prozesse dann seinen Abschnitten zu.",
       "ends": "Beendet den Wertstrom",
       "fileName": "prozesslandkarte",
       "followUps": "Nachfolger",
@@ -3810,6 +3810,13 @@
       "place": "{{stream}} › {{stage}} · {{department}}",
       "predecessors": "Vorgänger",
       "show": "Karte zeigen",
+      "starter": {
+        "action": "Order-to-Cash als Vorlage übernehmen",
+        "close": "Schließen",
+        "description": "Legt den Wertstrom Order-to-Cash mit acht Abschnitten im Katalog an (catalog/value-streams.c4v). Danach benennen Sie Abschnitte um, ergänzen, entfernen oder ordnen sie neu, legen weitere Wertströme an und die Abteilungen ordnen ihre Prozesse den Abschnitten zu.",
+        "stages": "Abschnitte",
+        "title": "Wertstrom Order-to-Cash übernehmen?"
+      },
       "starts": "Beginnt den Wertstrom",
       "stream": "Wertstrom",
       "title": "Prozesslandkarte",
@@ -3862,7 +3869,7 @@
       "cancel": "Abbrechen",
       "confirm": "Anlegen",
       "creating": "Wird angelegt …",
-      "description": "Legt den ersten Stand von main an: c4visual.json, Ihr Unternehmen, eine Datei für die Systeme und die Abteilung IT.",
+      "description": "Legt den ersten Stand von main an: c4visual.json, Ihr Unternehmen, eine Datei für die Systeme, die Abteilung IT und auf Wunsch den Wertstrom Order-to-Cash.",
       "errors": {
         "failed": "Das Unternehmen konnte nicht angelegt werden. Es wurde nichts gespeichert; das Server-Log enthält die Details.",
         "forbidden": "Nur Experten und Administratoren können ein Unternehmen anlegen.",
@@ -3873,7 +3880,9 @@
       "nameHint": "So heißt das Unternehmen in den Ansichten. Sie können ihn später im Editor ändern.",
       "nameTooLong": "Der Name darf höchstens {{max}} Zeichen lang sein.",
       "note": "Danach ergänzen Sie Systeme, Abteilungen und Prozesse mit „Aus Tabelle übernehmen“, im Editor oder über die Formulare.",
-      "title": "Eigenes Unternehmen anlegen?"
+      "title": "Eigenes Unternehmen anlegen?",
+      "valueStream": "Mit dem Wertstrom Order-to-Cash beginnen",
+      "valueStreamHint": "Acht Abschnitte von der Anfrage bis zur Zahlung als Vorlage für die Prozesslandkarte. Sie passen sie später an."
     },
     "state": {
       "deriving": "Ansicht wird berechnet …",
@@ -4442,7 +4451,20 @@
           "vertrieb_service": "Vertrieb & Service"
         },
         "company": "Unser Unternehmen",
-        "fileName": "c4visual-faehigkeiten-maschinenbau"
+        "fileName": "c4visual-faehigkeiten-maschinenbau",
+        "valueStream": {
+          "name": "Order-to-Cash",
+          "stage": {
+            "anfrage": "Anfrage",
+            "angebot": "Angebot",
+            "auftrag": "Auftrag",
+            "faktura": "Faktura",
+            "fertigung": "Fertigung",
+            "planung": "Planung",
+            "versand": "Versand",
+            "zahlung": "Zahlung"
+          }
+        }
       },
       "yes": "ja"
     }
@@ -6327,7 +6349,8 @@
     "template": {
       "department": "Eine Abteilung: ihre Rollen, die Systeme, die sie nutzt, und ihre Prozesse. Die ID muss dem Ordnernamen entsprechen.",
       "organization": "Das Unternehmen mit seinen Gesellschaften und Standorten. Abteilungen deklarieren sich in departments/<id>/.",
-      "systems": "Die IT-Systeme und ihre Module, gepflegt von der IT. Zum Beispiel:"
+      "systems": "Die IT-Systeme und ihre Module, gepflegt von der IT. Zum Beispiel:",
+      "valueStreams": "Die Wertströme: ihre Abschnitte in der Reihenfolge des Durchlaufs. Order-to-Cash ist eine Vorlage – benennen Sie Abschnitte um, ergänzen, entfernen oder ordnen Sie sie neu und legen Sie weitere Wertströme an."
     }
   },
   "scenarios": {

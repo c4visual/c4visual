@@ -355,6 +355,11 @@ the department list (#232, ADR-0043 §9).
   Wertstrom“, „Beendet den Wertstrom“ when there are none) and each hint in a sentence.
 - **Filters:** the area chips as a segmented control and „Hinweise aus Datenflüssen“ above the
   map; they stay in the presentation bar while presenting.
+- **Without a value stream** the map's card holds the explanation and, for Experts and admins
+  outside Management mode, the primary button „Order-to-Cash als Vorlage übernehmen“. Its 680px
+  dialog names what is created, shows the eight stages as one row of small arrows (the stage
+  heads' shape, 12px, no numbers) and ends with „Abbrechen“, „Als Vorschlag speichern“ and
+  „Speichern“, as every guided form; after „Speichern“ the map shows the stream.
 - **Show or hide** („Karte ausblenden“, „Karte zeigen“) is remembered by the browser; without a
   choice the map is open on a desktop and closed below 1024px.
 
@@ -1939,8 +1944,10 @@ Plex Sans; "Produktion · beide Werke" wrapped to a third line and ran past the 
 - **Eigenes Unternehmen anlegen** On an empty install, the secondary button "**Eigenes Unternehmen
   anlegen**" stands after "Beispielunternehmen laden" in one row under the empty landscape's text,
   for Experts and admins while `main` has no commit. Its dialog "**Eigenes Unternehmen anlegen?**"
-  (520px, the demo-load dialog's layout): the description of the four files, the field "Name des Unternehmens"
-  with its hint (or the field error), the neutral note on what comes next, "Abbrechen" /
+  (520px, the demo-load dialog's layout): the description of the files, the field "Name des Unternehmens"
+  with its hint (or the field error), the checkbox "**Mit dem Wertstrom Order-to-Cash
+  beginnen**" (on by default, with its 13px hint: the starter value stream in
+  `catalog/value-streams.c4v`), the neutral note on what comes next, "Abbrechen" /
   "Anlegen" (primary, "Wird angelegt …"); a refusal is the dialog's error note.
 - **Standard-Fähigkeitenlandkarte für die Fertigung hinzufügen** A secondary button under the line "Noch
   keine Fähigkeiten. …" in "Was auffällt" of an empty capability map, for whoever is offered the

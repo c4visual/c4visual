@@ -1,5 +1,5 @@
 import { stringLiteral } from "@c4visual/dsl";
-import { type FileSet, transliterate } from "@c4visual/model";
+import { type FileSet, type StarterValueStream, transliterate } from "@c4visual/model";
 import { WORKSPACE_CONFIG_FILE } from "./classify";
 import { compile } from "./compile";
 import { STARTER_ORGANIZATION_FILE } from "./starter-workspace";
@@ -43,7 +43,12 @@ export interface ScaffoldTexts {
   readonly systems: string;
   /** Above the first department. */
   readonly department: string;
+  /** Above the value streams in `catalog/value-streams.c4v` (with `ScaffoldInput.valueStream`). */
+  readonly valueStreams?: string;
 }
+
+/** Where the scaffold writes the starter value stream (`ScaffoldInput.valueStream`). */
+export const SCAFFOLD_VALUE_STREAMS_FILE = "catalog/value-streams.c4v";
 
 export interface ScaffoldInput {
   /** The company's display name; its identifier is `identifierOf(company)`. */
@@ -57,11 +62,17 @@ export interface ScaffoldInput {
    * identifier, else `company_name`.
    */
   readonly fallbackName: string;
+  /**
+   * The starter value stream (`starterValueStream` of `packages/model`, #234): written to
+   * `catalog/value-streams.c4v` when given, so the process map has its stream from the start.
+   */
+  readonly valueStream?: StarterValueStream;
 }
 
 /**
  * The files of a new workspace, in path order: `c4visual.json` (`defaultLocale` = `locale`), the
- * company in `catalog/organization.c4v`, a commented example in `catalog/systems.c4v` and the IT
+ * company in `catalog/organization.c4v`, a commented example in `catalog/systems.c4v`, the
+ * starter value stream in `catalog/value-streams.c4v` when `valueStream` is given, and the IT
  * department. Comments are `texts`.
  *
  * The scaffold compiles without any diagnostic. If the company identifier derived from `company`
@@ -84,6 +95,23 @@ function scaffold(companyId: string, input: ScaffoldInput): FileSet {
   const lines = (...items: readonly string[]) => `${items.join("\n")}\n`;
   const department = FIRST_DEPARTMENT;
   const config = { dslVersion: SUPPORTED_DSL_VERSIONS[0], defaultLocale: input.locale };
+  const stream = input.valueStream;
+  const valueStreams: [string, string][] =
+    stream === undefined
+      ? []
+      : [
+          [
+            SCAFFOLD_VALUE_STREAMS_FILE,
+            lines(
+              ...(input.texts.valueStreams === undefined
+                ? []
+                : [comment(input.texts.valueStreams), ""]),
+              `valueStream ${stream.id} ${stringLiteral(stream.name)} {`,
+              ...stream.stages.map((stage) => `  stage ${stage.id} ${stringLiteral(stage.name)}`),
+              "}",
+            ),
+          ],
+        ];
   return new Map([
     [WORKSPACE_CONFIG_FILE, `${JSON.stringify(config, null, 2)}\n`],
     [
@@ -106,6 +134,7 @@ function scaffold(companyId: string, input: ScaffoldInput): FileSet {
         "// }",
       ),
     ],
+    ...valueStreams,
     [
       `departments/${department.id}/${department.id}.c4v`,
       lines(
