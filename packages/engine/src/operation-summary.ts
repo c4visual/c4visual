@@ -9,6 +9,7 @@ import {
   type MeasureFormula,
   type NewColumn,
   type NewProcessStep,
+  type NewStage,
   type OperationSummary,
   type SchemaLanding,
   type Trigger,
@@ -23,6 +24,7 @@ import {
  * - strings, numbers, booleans and key lists as they are;
  * - `uses` (`Usage[]`): the target keys; `steps` (`NewProcessStep[]`): the step names;
  * - `values` (a field's code list, `FieldValue[]`): the codes;
+ * - `stages` (a new value stream's, `NewStage[]`): the stage names;
  * - `trigger`: its kind, plus `schedule` for a schedule;
  * - a measure's data links (`setMeasureField`): `time` the field its path ends at,
  *   `by` and `where` the field each path ends at, `formula` its operands (`formulaOperands`);
@@ -59,6 +61,8 @@ export function summarizeOperation(operation: InterviewOperation): OperationSumm
       params.uses = (value as readonly Usage[]).map(({ target }) => target);
     } else if (name === "values") {
       params.values = (value as readonly FieldValue[]).map(({ code }) => code);
+    } else if (name === "stages") {
+      params.stages = (value as readonly NewStage[]).map((stage) => stage.name);
     } else if (name === "steps") {
       params.steps = (value as readonly NewProcessStep[]).map((step) => step.name);
     } else if (name === "trigger") {

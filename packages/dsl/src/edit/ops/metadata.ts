@@ -55,7 +55,7 @@ function departmentTarget(
   if (department.declaration === undefined) return editFailure("not_found", { element: key });
   return syntaxSafe(linked, department.declaration);
 }
-function processTarget(
+export function processTarget(
   linked: Workspace,
   key: ProcessKey,
 ): DeclarationMatch<ast.Process> | EditFailure {

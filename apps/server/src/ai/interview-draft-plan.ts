@@ -24,6 +24,7 @@ import {
   type InterviewOperation,
   isCatalogOperationKind,
   isElementKey,
+  isHandOffOperationKind,
   isSafeWorkspacePath,
   type KeyUserFieldOperation,
   keyUserFieldOperation,
@@ -285,6 +286,10 @@ function scopedOperation(
     )
   )
     throw outside("A KPI's data links belong to Experts", index);
+  // A process's place and hand-offs (ADR-0043) join the interview with ADR-0017's value-stream
+  // update (#239); until then they are Expert and form edits.
+  if (isHandOffOperationKind(operation.op))
+    throw outside("Process placements and hand-offs are not interview operations yet", index);
   if (isCatalogOperationKind(operation.op)) {
     // ADR-0041: the one catalog change an interview plans beside `setMaintainedBy` is a
     // key user's field operation on the department's data; its planned path is checked again.

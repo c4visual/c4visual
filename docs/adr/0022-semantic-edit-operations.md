@@ -31,6 +31,11 @@
 - **Updated:** 2026-11-29: the physical catalog operations `addSchema`, `addTable`, `addColumn`,
   `setSchemaField`, `setTableField`, `setColumnField`, Experts and admins only (see
   [Update 2026-11-29 (schema operations)](#update-2026-11-29-schema-operations)).
+- **Updated:** 2026-12-05: the value stream operations of
+  [ADR-0043](0043-value-streams-and-process-hand-offs.md): catalog `addValueStream`, `addStage`
+  (Experts and admins only); department `setProcessStage`, `addFollowUp`, `removeFollowUp`,
+  `declineHandOff` (see
+  [Update 2026-12-05 (value stream operations)](#update-2026-12-05-value-stream-operations)).
 - **Extends:** [ADR-0007](0007-editing-dsl-and-guided-forms.md) (forms express semantic
   operations).
   **Amends:** [ADR-0017](0017-interview-assistant.md) (the draft tools' inputs are these
@@ -438,6 +443,40 @@ and reject tests, `edit.summary.<op>` in de and en and round-trip tests on the g
 Following the rule "IT only", ADR-0042 §1 ("Placement",
 the default file) and the update of 2026-11-28 (closed field lists, `referenceText` for paths,
 one planner per variant).
+
+## Update 2026-12-05 (value stream operations)
+
+An additive amendment for value streams, stages and process hand-offs (spec 1.3,
+[ADR-0043](0043-value-streams-and-process-hand-offs.md)): six new variants under the vocabulary
+rule above, each with its planner, schema accept and reject tests, `edit.summary.<op>` in de and
+en and round-trip tests (formatting and comments kept, invariant 4).
+
+| Variant | Kind | Writes |
+|---|---|---|
+| `addValueStream` | catalog | a `valueStream` block with its `description` and stages in the given order, in the catalog file with the most value streams, else `catalog/value-streams.c4v` (created when missing); a stage id is unique in its stream |
+| `addStage` | catalog | a `stage` in a value stream, before a given stage of that stream (`before`), else after its last stage |
+| `setProcessStage` | department | the process's one `stage <stream>.<stage>` line of that value stream, replaced in place, inserted after `description`, `category`, `bpmn` and `capabilities`, or removed (`stage: null`); a second line of the same stream goes |
+| `addFollowUp` | department | the follow-up in the process's `triggers` (its first statement, else a new one), and out of its `notTriggers` |
+| `removeFollowUp` | department | the follow-up out of every `triggers` of the process (a statement left empty goes) |
+| `declineHandOff` | department | the follow-up in the process's `notTriggers`, and out of its `triggers` (ADR-0043 §5) |
+
+- **Authorization is the planned path** ([ADR-0021](0021-one-write-path.md)): `addValueStream` and
+  `addStage` plan into `catalog/` and are in `CATALOG_OPERATION_KINDS`, so a KeyUser, a viewer and
+  an MCP `propose` below `expert` get 403; no key-user exception covers them. The four process
+  variants plan into the process's department file only (a process declared elsewhere is
+  `not_department_owned`), so a KeyUser proposes them for the own department's processes, and is
+  refused on another department's. The follow-up may be any department's process: it is only
+  named, its file is never touched.
+- **Idempotent process variants:** the four process variants change nothing when the file says so
+  already; `addValueStream` and `addStage` declare something new each time, as every `add*`.
+- **Names are cross-references:** the stage and the follow-up are written with `referenceText`,
+  so rename and diff follow them (invariant 3); renaming a stream, a stage or a process stays F2.
+- **Not yet in the interview:** `HAND_OFF_OPERATION_KINDS` lists the four process variants; the
+  interview's `draft_operations` and its correction route refuse them (and the two catalog
+  variants as every catalog operation) until [ADR-0017](0017-interview-assistant.md)'s
+  value-stream update adds them for the own department's processes.
+- **Limits unchanged:** forms, the review queue and MCP 1–50; the import routes plan none of
+  them.
 
 ## Consequences
 

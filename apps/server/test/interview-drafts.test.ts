@@ -475,6 +475,9 @@ test("Expert roles still cannot write another department or arbitrary catalog me
     { op: "setSchemaField", schema: "schema:erp_dbo", database: "ERPDB" },
     { op: "setTableField", table: "schema:erp_dbo.head", dbt: "stg_head" },
     { op: "setColumnField", column: "schema:erp_dbo.head.nr", key: true },
+    // Value streams are catalog text; a process's place and hand-offs wait for #239.
+    { op: "addValueStream", name: "Forbidden" },
+    { op: "addFollowUp", process: "process:forbidden", followUp: "process:forbidden" },
     // A KPI's data links are the Expert's modelling, never an interview's.
     { op: "setMeasureField", measure: "measure:forbidden", from: "field:customer.number" },
     { op: "setMeasureField", measure: "measure:forbidden", by: [["field:customer.number"]] },

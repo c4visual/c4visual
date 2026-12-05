@@ -25,6 +25,7 @@ import {
   type InterviewOperation,
   isCatalogOperationKind,
   isElementKey,
+  isHandOffOperationKind,
   isProcessDescriptionText,
   isSafeWorkspacePath,
   KNOWN_DATA_FORMATS,
@@ -176,12 +177,13 @@ export interface InterviewDraftTool {
 }
 /**
  * `true` for an operation name the interview drafts with in its full shared form: every one but
- * the catalog operations (ADR-0032), which are Experts' (ADR-0017: one department). The KPI and
+ * the catalog operations (ADR-0032), which are Experts' (ADR-0017: one department), and the
+ * hand-off operations, which wait for ADR-0017's value-stream update (#239). The KPI and
  * report operations (ADR-0022 update 2026-11-28) are department operations and part of
  * it in every interview: a focus steers the questions, it grants nothing.
  */
 function isInterviewOperationKind(op: string): boolean {
-  return !isCatalogOperationKind(op);
+  return !isCatalogOperationKind(op) && !isHandOffOperationKind(op);
 }
 
 /**

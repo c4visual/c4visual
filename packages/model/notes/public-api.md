@@ -199,6 +199,12 @@ change there is deliberate and updates this section.
   `addColumn` and the three field setters) are catalog operations (`CATALOG_OPERATION_KINDS`),
   so the interview never drafts them; `clearsCatalogValue` is `true` for a setter with `null`,
   an empty list or a flag set to `false`.
+- **Value stream operations** (`edit.ts`, ADR-0043, ADR-0022 update 2026-12-05):
+  `AddValueStream` (with `NewStage`s), `AddStage` are catalog operations
+  (`CATALOG_OPERATION_KINDS`); `SetProcessStage`, `AddFollowUp`, `RemoveFollowUp`,
+  `DeclineHandOff` are department operations, listed in `HAND_OFF_OPERATION_KINDS`
+  (`isHandOffOperationKind`), which the interview leaves out until ADR-0017's value-stream
+  update (#239).
 - **Value sets** (`types/values.ts`): open sets are `string` with `KNOWN_SYSTEM_CATEGORIES`,
   `KNOWN_INTERFACE_PROTOCOLS`, `KNOWN_DATA_FORMATS`; closed sets are unions (`AssetKind`,
   `ProcessCategory`, `Trigger`, `MeasureDirection`, `MeasureAggregation`, `OverTimeAggregation`,

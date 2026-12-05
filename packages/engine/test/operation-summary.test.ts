@@ -174,6 +174,17 @@ const SAMPLES: readonly EditOperation[] = [
   { op: "setSchemaField", schema: "schema:erp_dbo", database: null },
   { op: "setTableField", table: "schema:erp_dbo.rechnungskopf", loadsFrom: [] },
   { op: "setColumnField", column: "schema:erp_dbo.rechnungskopf.nummer", key: false },
+  {
+    op: "addValueStream",
+    name: "Order-to-Cash",
+    id: "o2c",
+    stages: [{ name: "Auftrag" }, { name: "Versand", id: "versand" }],
+  },
+  { op: "addStage", valueStream: "valueStream:o2c", name: "Rechnung", before: "stage:o2c.versand" },
+  { op: "setProcessStage", process: "process:o2c", valueStream: "valueStream:o2c", stage: null },
+  { op: "addFollowUp", process: "process:o2c", followUp: "process:versand" },
+  { op: "removeFollowUp", process: "process:o2c", followUp: "process:versand" },
+  { op: "declineHandOff", process: "process:o2c", followUp: "process:reklamation" },
 ];
 
 /** The summary of the sample of `op`. */
@@ -413,6 +424,23 @@ test("the schema operations: columns by their names, maps by the field it ends a
       maps: ["field:rechnung.nummer"],
     }).params,
   ).toEqual({ column: "schema:erp_dbo.rechnungskopf.nummer", maps: "field:rechnung.nummer" });
+});
+
+test("the value stream operations: stages by their names, a cleared place as removed", () => {
+  expect(summaryOf("addValueStream").params).toEqual({
+    id: "o2c",
+    name: "Order-to-Cash",
+    stages: ["Auftrag", "Versand"],
+  });
+  expect(summaryOf("setProcessStage").params).toEqual({
+    process: "process:o2c",
+    removed: ["stage"],
+    valueStream: "valueStream:o2c",
+  });
+  expect(summaryOf("declineHandOff").params).toEqual({
+    followUp: "process:reklamation",
+    process: "process:o2c",
+  });
 });
 
 test("a measure's data links: paths by the field they end at, a formula by its operands", () => {
