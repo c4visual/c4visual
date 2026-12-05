@@ -24,6 +24,22 @@ existing files.
 
 ## Unreleased
 
+## [0.2.3] - 2026-12-05
+
+### Fixed
+
+- In the read-only BPMN flow view, long task names fit inside their tasks. Hover over a
+  shortened name to read it in full. Annotations wrap at word boundaries, and flow labels
+  move clear of overlapping gateway questions.
+- The process overview shows departments with processes first and groups editable empty
+  departments below them. Descriptions show up to three lines on a card, with the full
+  description available on the process page.
+
+### Changed
+
+- To upgrade from 0.2.2, follow the [standard upgrade procedure](docs/operate/install.md#upgrade).
+  Existing workspaces use the same database schema and remain compatible with language 1.2.
+
 ## [0.2.2] - 2026-12-05
 
 ### Added
@@ -213,6 +229,7 @@ Template for a release, copied above the previous one when the release is tagged
 [x.y.z]: https://github.com/c4visual/c4visual/releases/tag/vx.y.z
 -->
 
+[0.2.3]: https://github.com/c4visual/c4visual/releases/tag/v0.2.3
 [0.2.0]: https://github.com/c4visual/c4visual/releases/tag/v0.2.0
 [0.1.1]: https://github.com/c4visual/c4visual/releases/tag/v0.1.1
 [0.1.0-rc.1]: https://github.com/c4visual/c4visual/releases/tag/v0.1.0-rc.1
