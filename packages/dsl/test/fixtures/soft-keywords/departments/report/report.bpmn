@@ -26,6 +26,7 @@
         <bpmn:flowNodeRef>measure</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>measures</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>not</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>notTriggers</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>overTime</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>question</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>recipients</bpmn:flowNodeRef>
@@ -33,13 +34,16 @@
         <bpmn:flowNodeRef>report</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>schema</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>snapshot</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>stage</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>surrogate</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>table</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>target</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>time</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>triggers</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>type</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>unit</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>value</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>valueStream</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>where</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
@@ -134,64 +138,80 @@
       <bpmn:incoming>Flow_22</bpmn:incoming>
       <bpmn:outgoing>Flow_23</bpmn:outgoing>
     </bpmn:task>
-    <bpmn:task id="overTime" name="Schritt overTime">
+    <bpmn:task id="notTriggers" name="Schritt notTriggers">
       <bpmn:incoming>Flow_23</bpmn:incoming>
       <bpmn:outgoing>Flow_24</bpmn:outgoing>
     </bpmn:task>
-    <bpmn:task id="question" name="Schritt question">
+    <bpmn:task id="overTime" name="Schritt overTime">
       <bpmn:incoming>Flow_24</bpmn:incoming>
       <bpmn:outgoing>Flow_25</bpmn:outgoing>
     </bpmn:task>
-    <bpmn:task id="recipients" name="Schritt recipients">
+    <bpmn:task id="question" name="Schritt question">
       <bpmn:incoming>Flow_25</bpmn:incoming>
       <bpmn:outgoing>Flow_26</bpmn:outgoing>
     </bpmn:task>
-    <bpmn:task id="references" name="Schritt references">
+    <bpmn:task id="recipients" name="Schritt recipients">
       <bpmn:incoming>Flow_26</bpmn:incoming>
       <bpmn:outgoing>Flow_27</bpmn:outgoing>
     </bpmn:task>
-    <bpmn:task id="report" name="Schritt report">
+    <bpmn:task id="references" name="Schritt references">
       <bpmn:incoming>Flow_27</bpmn:incoming>
       <bpmn:outgoing>Flow_28</bpmn:outgoing>
     </bpmn:task>
-    <bpmn:task id="schema" name="Schritt schema">
+    <bpmn:task id="report" name="Schritt report">
       <bpmn:incoming>Flow_28</bpmn:incoming>
       <bpmn:outgoing>Flow_29</bpmn:outgoing>
     </bpmn:task>
-    <bpmn:task id="snapshot" name="Schritt snapshot">
+    <bpmn:task id="schema" name="Schritt schema">
       <bpmn:incoming>Flow_29</bpmn:incoming>
       <bpmn:outgoing>Flow_30</bpmn:outgoing>
     </bpmn:task>
-    <bpmn:task id="surrogate" name="Schritt surrogate">
+    <bpmn:task id="snapshot" name="Schritt snapshot">
       <bpmn:incoming>Flow_30</bpmn:incoming>
       <bpmn:outgoing>Flow_31</bpmn:outgoing>
     </bpmn:task>
-    <bpmn:task id="table" name="Schritt table">
+    <bpmn:task id="stage" name="Schritt stage">
       <bpmn:incoming>Flow_31</bpmn:incoming>
       <bpmn:outgoing>Flow_32</bpmn:outgoing>
     </bpmn:task>
-    <bpmn:task id="target" name="Schritt target">
+    <bpmn:task id="surrogate" name="Schritt surrogate">
       <bpmn:incoming>Flow_32</bpmn:incoming>
       <bpmn:outgoing>Flow_33</bpmn:outgoing>
     </bpmn:task>
-    <bpmn:task id="time" name="Schritt time">
+    <bpmn:task id="table" name="Schritt table">
       <bpmn:incoming>Flow_33</bpmn:incoming>
       <bpmn:outgoing>Flow_34</bpmn:outgoing>
     </bpmn:task>
-    <bpmn:task id="type" name="Schritt type">
+    <bpmn:task id="target" name="Schritt target">
       <bpmn:incoming>Flow_34</bpmn:incoming>
       <bpmn:outgoing>Flow_35</bpmn:outgoing>
     </bpmn:task>
-    <bpmn:task id="unit" name="Schritt unit">
+    <bpmn:task id="time" name="Schritt time">
       <bpmn:incoming>Flow_35</bpmn:incoming>
       <bpmn:outgoing>Flow_36</bpmn:outgoing>
     </bpmn:task>
-    <bpmn:task id="value" name="Schritt value">
+    <bpmn:task id="triggers" name="Schritt triggers">
       <bpmn:incoming>Flow_36</bpmn:incoming>
       <bpmn:outgoing>Flow_37</bpmn:outgoing>
     </bpmn:task>
-    <bpmn:task id="where" name="Schritt where">
+    <bpmn:task id="type" name="Schritt type">
       <bpmn:incoming>Flow_37</bpmn:incoming>
+      <bpmn:outgoing>Flow_38</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:task id="unit" name="Schritt unit">
+      <bpmn:incoming>Flow_38</bpmn:incoming>
+      <bpmn:outgoing>Flow_39</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:task id="value" name="Schritt value">
+      <bpmn:incoming>Flow_39</bpmn:incoming>
+      <bpmn:outgoing>Flow_40</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:task id="valueStream" name="Schritt valueStream">
+      <bpmn:incoming>Flow_40</bpmn:incoming>
+      <bpmn:outgoing>Flow_41</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:task id="where" name="Schritt where">
+      <bpmn:incoming>Flow_41</bpmn:incoming>
     </bpmn:task>
     <bpmn:sequenceFlow id="Flow_1" sourceRef="aggregation" targetRef="aliases" />
     <bpmn:sequenceFlow id="Flow_2" sourceRef="aliases" targetRef="by" />
@@ -215,20 +235,24 @@
     <bpmn:sequenceFlow id="Flow_20" sourceRef="maps" targetRef="measure" />
     <bpmn:sequenceFlow id="Flow_21" sourceRef="measure" targetRef="measures" />
     <bpmn:sequenceFlow id="Flow_22" sourceRef="measures" targetRef="not" />
-    <bpmn:sequenceFlow id="Flow_23" sourceRef="not" targetRef="overTime" />
-    <bpmn:sequenceFlow id="Flow_24" sourceRef="overTime" targetRef="question" />
-    <bpmn:sequenceFlow id="Flow_25" sourceRef="question" targetRef="recipients" />
-    <bpmn:sequenceFlow id="Flow_26" sourceRef="recipients" targetRef="references" />
-    <bpmn:sequenceFlow id="Flow_27" sourceRef="references" targetRef="report" />
-    <bpmn:sequenceFlow id="Flow_28" sourceRef="report" targetRef="schema" />
-    <bpmn:sequenceFlow id="Flow_29" sourceRef="schema" targetRef="snapshot" />
-    <bpmn:sequenceFlow id="Flow_30" sourceRef="snapshot" targetRef="surrogate" />
-    <bpmn:sequenceFlow id="Flow_31" sourceRef="surrogate" targetRef="table" />
-    <bpmn:sequenceFlow id="Flow_32" sourceRef="table" targetRef="target" />
-    <bpmn:sequenceFlow id="Flow_33" sourceRef="target" targetRef="time" />
-    <bpmn:sequenceFlow id="Flow_34" sourceRef="time" targetRef="type" />
-    <bpmn:sequenceFlow id="Flow_35" sourceRef="type" targetRef="unit" />
-    <bpmn:sequenceFlow id="Flow_36" sourceRef="unit" targetRef="value" />
-    <bpmn:sequenceFlow id="Flow_37" sourceRef="value" targetRef="where" />
+    <bpmn:sequenceFlow id="Flow_23" sourceRef="not" targetRef="notTriggers" />
+    <bpmn:sequenceFlow id="Flow_24" sourceRef="notTriggers" targetRef="overTime" />
+    <bpmn:sequenceFlow id="Flow_25" sourceRef="overTime" targetRef="question" />
+    <bpmn:sequenceFlow id="Flow_26" sourceRef="question" targetRef="recipients" />
+    <bpmn:sequenceFlow id="Flow_27" sourceRef="recipients" targetRef="references" />
+    <bpmn:sequenceFlow id="Flow_28" sourceRef="references" targetRef="report" />
+    <bpmn:sequenceFlow id="Flow_29" sourceRef="report" targetRef="schema" />
+    <bpmn:sequenceFlow id="Flow_30" sourceRef="schema" targetRef="snapshot" />
+    <bpmn:sequenceFlow id="Flow_31" sourceRef="snapshot" targetRef="stage" />
+    <bpmn:sequenceFlow id="Flow_32" sourceRef="stage" targetRef="surrogate" />
+    <bpmn:sequenceFlow id="Flow_33" sourceRef="surrogate" targetRef="table" />
+    <bpmn:sequenceFlow id="Flow_34" sourceRef="table" targetRef="target" />
+    <bpmn:sequenceFlow id="Flow_35" sourceRef="target" targetRef="time" />
+    <bpmn:sequenceFlow id="Flow_36" sourceRef="time" targetRef="triggers" />
+    <bpmn:sequenceFlow id="Flow_37" sourceRef="triggers" targetRef="type" />
+    <bpmn:sequenceFlow id="Flow_38" sourceRef="type" targetRef="unit" />
+    <bpmn:sequenceFlow id="Flow_39" sourceRef="unit" targetRef="value" />
+    <bpmn:sequenceFlow id="Flow_40" sourceRef="value" targetRef="valueStream" />
+    <bpmn:sequenceFlow id="Flow_41" sourceRef="valueStream" targetRef="where" />
   </bpmn:process>
 </bpmn:definitions>

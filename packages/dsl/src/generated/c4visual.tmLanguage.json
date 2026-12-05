@@ -37,7 +37,7 @@
       "match": "\\b(transactionData|propertyScale|capabilities|maintainedBy|description|legalEntity|attributes|capability|department|masterData|middleware|properties|technology|component|consumers|container|interface|category|external|protocol|schedule|supports|carries|company|leading|process|trigger|format|manual|module|origin|partOf|system|vendor|writes|actor|asset|count|group|level|local|owner|reads|sites|bpmn|city|kind|lane|role|site|step|tags|uses|zone|key|url|via)\\b"
     },
     {
-      "match": "(?:^|(?<=[{}]))\\s*(aggregation|recipients|references|direction|loadsFrom|surrogate|database|datatype|measures|overTime|question|snapshot|aliases|dialect|formula|history|landing|measure|caveat|column|report|schema|target|field|grain|holds|table|value|where|from|maps|time|type|unit|dbt|not|by|in)(?![A-Za-z0-9_])(?!\\s*(?:\\.|<?->))",
+      "match": "(?:^|(?<=[{}]))\\s*(aggregation|notTriggers|valueStream|recipients|references|direction|loadsFrom|surrogate|database|datatype|measures|overTime|question|snapshot|triggers|aliases|dialect|formula|history|landing|measure|caveat|column|report|schema|target|field|grain|holds|stage|table|value|where|from|maps|time|type|unit|dbt|not|by|in)(?![A-Za-z0-9_])(?!\\s*(?:\\.|<?->))",
       "captures": {
         "1": {
           "name": "keyword.control.c4visual"

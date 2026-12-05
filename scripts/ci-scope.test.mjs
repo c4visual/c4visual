@@ -32,6 +32,7 @@ test("the files tests read from outside their package come from scripts/ and the
   expect(reads.readers).toMatchObject({
     "docs/reference/language-specification.md": [
       "@c4visual/context-pack",
+      "@c4visual/dsl",
       "@c4visual/engine",
       "@c4visual/i18n",
       "@c4visual/server",
@@ -140,10 +141,10 @@ test("a file the root turbo.json names as an input runs everything", () => {
 });
 
 test("a file a package's own turbo.json names tests that package, not the full suite", () => {
-  // The spec: engine compiles its example, context-pack its dbt sentence, i18n checks the diagnostics table, the server its sections.
+  // The spec: engine compiles its example, context-pack its dbt sentence, dsl its grammar summary, i18n checks the diagnostics table, the server its sections.
   expect(scope("docs/reference/language-specification.md")).toBe("affected");
   expect(filter("docs/reference/language-specification.md")).toBe(
-    "--filter=@c4visual/context-pack --filter=@c4visual/engine --filter=@c4visual/i18n --filter=@c4visual/server",
+    "--filter=@c4visual/context-pack --filter=@c4visual/dsl --filter=@c4visual/engine --filter=@c4visual/i18n --filter=@c4visual/server",
   );
   // The glossary: i18n's tests only.
   expect(scope("docs/reference/glossary.md")).toBe("affected");
@@ -157,7 +158,7 @@ test("a file a package's own turbo.json names tests that package, not the full s
       "docs/reference/language-specification.md",
     ),
   ).toBe(
-    "--filter=@c4visual/cli --filter=@c4visual/context-pack --filter=@c4visual/engine --filter=@c4visual/i18n --filter=@c4visual/server",
+    "--filter=@c4visual/cli --filter=@c4visual/context-pack --filter=@c4visual/dsl --filter=@c4visual/engine --filter=@c4visual/i18n --filter=@c4visual/server",
   );
   // A doc or a package file selects nothing beyond turbo --affected.
   expect(filter("docs/process/ci-runner.md", "packages/model/src/index.ts")).toBe("");

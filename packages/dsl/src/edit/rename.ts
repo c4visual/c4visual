@@ -376,6 +376,8 @@ const REFERENCE_TYPE_FLAGS: Readonly<Record<ReferenceType, true>> = {
   MeasureSource: true,
   PathStartTarget: true,
   PhysicalElement: true,
+  Process: true,
+  Stage: true,
 };
 
 const REFERENCE_TYPES: ReadonlySet<string> = new Set(Object.keys(REFERENCE_TYPE_FLAGS));

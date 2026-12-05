@@ -64,12 +64,14 @@ import {
   SNAPSHOT_KINDS,
   type SourceRange,
   SQL_DIALECTS,
+  type Stage,
   type System,
   TABLE_KINDS,
   TRIGGER_KINDS,
   type TransactionData,
   type Trigger,
   type Usage,
+  type ValueStream,
   type Zone,
 } from "@c4visual/model";
 import { type AstNode, type CstNode, CstUtils, GrammarUtils, type Reference } from "langium";
@@ -170,7 +172,8 @@ type KeyedPart =
   | ast.Report
   | ast.DataField
   | ast.Table
-  | ast.Column;
+  | ast.Column
+  | ast.Stage;
 
 // ---------------------------------------------------------------------------------------------
 // Declarations
@@ -201,6 +204,8 @@ function catalogDeclaration(
       return asset(context, node);
     case "Schema":
       return schema(context, node);
+    case "ValueStream":
+      return valueStream(context, node);
   }
 }
 
@@ -688,6 +693,24 @@ function capability(
   ];
 }
 
+// valueStream (spec §13, spec 1.3) ----------------------------------------------------------------
+
+/**
+ * A value stream and its stages; a stage's `order` is its position in the written order (the stage
+ * order, ADR-0043 §1).
+ */
+function valueStream(context: BuildContext, node: ast.ValueStream): ModelElement[] {
+  const base = elementBase(context, node, "valueStream");
+  if (base === undefined) return [];
+  const elements: ModelElement[] = [compact<ValueStream>({ kind: "valueStream", ...base })];
+  node.stages.forEach((stage, order) => {
+    const stageBase = elementBase(context, stage, "stage");
+    if (stageBase === undefined) return;
+    elements.push(compact<Stage>({ kind: "stage", ...stageBase, parent: base.key, order }));
+  });
+  return elements;
+}
+
 // process (spec §13) -----------------------------------------------------------------------------
 
 function processElement(context: BuildContext, node: ast.Process, department: OrgKey): Process[] {
@@ -702,6 +725,11 @@ function processElement(context: BuildContext, node: ast.Process, department: Or
       category: valueIn(first(node.statements, ast.isCategoryStatement)?.value, PROCESS_CATEGORIES),
       bpmnFile: typeof bpmn === "string" ? resolveRelativePath(context.file, bpmn) : undefined,
       capabilities: listKeys(node.statements, ast.isCapabilitiesStatement, "capability"),
+      stages: node.statements
+        .filter(ast.isStageStatement)
+        .flatMap((statement) => referenceKeyIn(statement.target, "stage") ?? []),
+      triggers: listKeys(node.statements, ast.isTriggersStatement, "process"),
+      notTriggers: listKeys(node.statements, ast.isNotTriggersStatement, "process"),
       lanes: node.lanes.flatMap((lane) => laneOf(context, lane, base.provenance)),
       steps: node.steps.flatMap((step) => stepOf(context, step, base.provenance)),
     }),

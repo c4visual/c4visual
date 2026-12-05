@@ -85,6 +85,7 @@ export type C4visualKeywordNames =
     | "middleware"
     | "module"
     | "not"
+    | "notTriggers"
     | "origin"
     | "overTime"
     | "owner"
@@ -104,6 +105,7 @@ export type C4visualKeywordNames =
     | "site"
     | "sites"
     | "snapshot"
+    | "stage"
     | "step"
     | "supports"
     | "surrogate"
@@ -115,11 +117,13 @@ export type C4visualKeywordNames =
     | "time"
     | "transactionData"
     | "trigger"
+    | "triggers"
     | "type"
     | "unit"
     | "url"
     | "uses"
     | "value"
+    | "valueStream"
     | "vendor"
     | "via"
     | "where"
@@ -346,7 +350,7 @@ export function isCarriesStatement(item: unknown): item is CarriesStatement {
     return reflection.isInstance(item, CarriesStatement.$type);
 }
 
-export type CatalogDeclaration = Actor | Asset | Capability | Company | Interface | MasterData | Schema | System | TransactionData | Zone;
+export type CatalogDeclaration = Actor | Asset | Capability | Company | Interface | MasterData | Schema | System | TransactionData | ValueStream | Zone;
 
 export const CatalogDeclaration = {
     $type: 'CatalogDeclaration'
@@ -680,7 +684,7 @@ export function isDepartmentStatement(item: unknown): item is DepartmentStatemen
 }
 
 export interface DescriptionStatement extends langium.AstNode {
-    readonly $container: Actor | Asset | AttributeGroup | Capability | Column | Company | Component | Container | DataField | Department | Interface | LegalEntity | MasterData | Measure | Module | Process | Relationship | Report | Role | Schema | Site | Step | System | Table | TransactionData | Zone;
+    readonly $container: Actor | Asset | AttributeGroup | Capability | Column | Company | Component | Container | DataField | Department | Interface | LegalEntity | MasterData | Measure | Module | Process | Relationship | Report | Role | Schema | Site | Stage | Step | System | Table | TransactionData | ValueStream | Zone;
     readonly $type: 'DescriptionStatement';
     value: string;
 }
@@ -990,10 +994,10 @@ export function isHoldsStatement(item: unknown): item is HoldsStatement {
     return reflection.isInstance(item, HoldsStatement.$type);
 }
 
-export type Id = 'aggregation' | 'aliases' | 'by' | 'caveat' | 'column' | 'database' | 'datatype' | 'dbt' | 'dialect' | 'direction' | 'field' | 'formula' | 'from' | 'grain' | 'history' | 'holds' | 'in' | 'landing' | 'loadsFrom' | 'maps' | 'measure' | 'measures' | 'not' | 'overTime' | 'question' | 'recipients' | 'references' | 'report' | 'schema' | 'snapshot' | 'surrogate' | 'table' | 'target' | 'time' | 'type' | 'unit' | 'value' | 'where' | string;
+export type Id = 'aggregation' | 'aliases' | 'by' | 'caveat' | 'column' | 'database' | 'datatype' | 'dbt' | 'dialect' | 'direction' | 'field' | 'formula' | 'from' | 'grain' | 'history' | 'holds' | 'in' | 'landing' | 'loadsFrom' | 'maps' | 'measure' | 'measures' | 'not' | 'notTriggers' | 'overTime' | 'question' | 'recipients' | 'references' | 'report' | 'schema' | 'snapshot' | 'stage' | 'surrogate' | 'table' | 'target' | 'time' | 'triggers' | 'type' | 'unit' | 'value' | 'valueStream' | 'where' | string;
 
 export function isId(item: unknown): item is Id {
-    return item === 'aggregation' || item === 'aliases' || item === 'by' || item === 'caveat' || item === 'column' || item === 'database' || item === 'datatype' || item === 'dbt' || item === 'dialect' || item === 'direction' || item === 'field' || item === 'formula' || item === 'from' || item === 'grain' || item === 'history' || item === 'holds' || item === 'in' || item === 'landing' || item === 'loadsFrom' || item === 'maps' || item === 'measure' || item === 'measures' || item === 'not' || item === 'overTime' || item === 'question' || item === 'recipients' || item === 'references' || item === 'report' || item === 'schema' || item === 'snapshot' || item === 'surrogate' || item === 'table' || item === 'target' || item === 'time' || item === 'type' || item === 'unit' || item === 'value' || item === 'where' || (typeof item === 'string' && (/[A-Za-z_][A-Za-z0-9_]*/.test(item)));
+    return item === 'aggregation' || item === 'aliases' || item === 'by' || item === 'caveat' || item === 'column' || item === 'database' || item === 'datatype' || item === 'dbt' || item === 'dialect' || item === 'direction' || item === 'field' || item === 'formula' || item === 'from' || item === 'grain' || item === 'history' || item === 'holds' || item === 'in' || item === 'landing' || item === 'loadsFrom' || item === 'maps' || item === 'measure' || item === 'measures' || item === 'not' || item === 'notTriggers' || item === 'overTime' || item === 'question' || item === 'recipients' || item === 'references' || item === 'report' || item === 'schema' || item === 'snapshot' || item === 'stage' || item === 'surrogate' || item === 'table' || item === 'target' || item === 'time' || item === 'triggers' || item === 'type' || item === 'unit' || item === 'value' || item === 'valueStream' || item === 'where' || (typeof item === 'string' && (/[A-Za-z_][A-Za-z0-9_]*/.test(item)));
 }
 
 export interface Interface extends langium.AstNode {
@@ -1308,6 +1312,21 @@ export function isModule(item: unknown): item is Module {
     return reflection.isInstance(item, Module.$type);
 }
 
+export interface NotTriggersStatement extends langium.AstNode {
+    readonly $container: Process;
+    readonly $type: 'NotTriggersStatement';
+    targets: Array<langium.Reference<Process>>;
+}
+
+export const NotTriggersStatement = {
+    $type: 'NotTriggersStatement',
+    targets: 'targets'
+} as const;
+
+export function isNotTriggersStatement(item: unknown): item is NotTriggersStatement {
+    return reflection.isInstance(item, NotTriggersStatement.$type);
+}
+
 export type NumberText = number | string;
 
 
@@ -1432,7 +1451,7 @@ export interface Process extends langium.AstNode {
     displayName: string;
     lanes: Array<Lane>;
     name: Id;
-    statements: Array<BpmnStatement | CapabilitiesStatement | CategoryStatement | CommonStatement>;
+    statements: Array<BpmnStatement | CapabilitiesStatement | CategoryStatement | CommonStatement | NotTriggersStatement | StageStatement | TriggersStatement>;
     steps: Array<Step>;
 }
 
@@ -1450,7 +1469,7 @@ export function isProcess(item: unknown): item is Process {
 }
 
 export interface PropertiesStatement extends langium.AstNode {
-    readonly $container: Actor | Asset | AttributeGroup | Capability | Column | Company | Component | Container | DataField | Department | Interface | LegalEntity | MasterData | Measure | Module | Process | Relationship | Report | Role | Schema | Site | Step | System | Table | TransactionData | Zone;
+    readonly $container: Actor | Asset | AttributeGroup | Capability | Column | Company | Component | Container | DataField | Department | Interface | LegalEntity | MasterData | Measure | Module | Process | Relationship | Report | Role | Schema | Site | Stage | Step | System | Table | TransactionData | ValueStream | Zone;
     readonly $type: 'PropertiesStatement';
     entries: Array<PropertyEntry>;
 }
@@ -1752,6 +1771,40 @@ export function isSourceFile(item: unknown): item is SourceFile {
     return reflection.isInstance(item, SourceFile.$type);
 }
 
+export interface Stage extends langium.AstNode {
+    readonly $container: ValueStream;
+    readonly $type: 'Stage';
+    displayName: string;
+    name: Id;
+    statements: Array<CommonStatement>;
+}
+
+export const Stage = {
+    $type: 'Stage',
+    displayName: 'displayName',
+    name: 'name',
+    statements: 'statements'
+} as const;
+
+export function isStage(item: unknown): item is Stage {
+    return reflection.isInstance(item, Stage.$type);
+}
+
+export interface StageStatement extends langium.AstNode {
+    readonly $container: Process;
+    readonly $type: 'StageStatement';
+    target: langium.Reference<Stage>;
+}
+
+export const StageStatement = {
+    $type: 'StageStatement',
+    target: 'target'
+} as const;
+
+export function isStageStatement(item: unknown): item is StageStatement {
+    return reflection.isInstance(item, StageStatement.$type);
+}
+
 export interface Step extends langium.AstNode {
     readonly $container: Process;
     readonly $type: 'Step';
@@ -1861,7 +1914,7 @@ export function isTable(item: unknown): item is Table {
 }
 
 export interface TagsStatement extends langium.AstNode {
-    readonly $container: Actor | Asset | AttributeGroup | Capability | Column | Company | Component | Container | DataField | Department | Interface | LegalEntity | MasterData | Measure | Module | Process | Relationship | Report | Role | Schema | Site | Step | System | Table | TransactionData | Zone;
+    readonly $container: Actor | Asset | AttributeGroup | Capability | Column | Company | Component | Container | DataField | Department | Interface | LegalEntity | MasterData | Measure | Module | Process | Relationship | Report | Role | Schema | Site | Stage | Step | System | Table | TransactionData | ValueStream | Zone;
     readonly $type: 'TagsStatement';
     values: Array<string>;
 }
@@ -1941,6 +1994,21 @@ export function isTransactionData(item: unknown): item is TransactionData {
     return reflection.isInstance(item, TransactionData.$type);
 }
 
+export interface TriggersStatement extends langium.AstNode {
+    readonly $container: Process;
+    readonly $type: 'TriggersStatement';
+    targets: Array<langium.Reference<Process>>;
+}
+
+export const TriggersStatement = {
+    $type: 'TriggersStatement',
+    targets: 'targets'
+} as const;
+
+export function isTriggersStatement(item: unknown): item is TriggersStatement {
+    return reflection.isInstance(item, TriggersStatement.$type);
+}
+
 export interface TriggerStatement extends langium.AstNode {
     readonly $container: Interface | Report;
     readonly $type: 'TriggerStatement';
@@ -1991,7 +2059,7 @@ export function isUnitStatement(item: unknown): item is UnitStatement {
 }
 
 export interface UrlStatement extends langium.AstNode {
-    readonly $container: Actor | Asset | AttributeGroup | Capability | Column | Company | Component | Container | DataField | Department | Interface | LegalEntity | MasterData | Measure | Module | Process | Relationship | Report | Role | Schema | Site | Step | System | Table | TransactionData | Zone;
+    readonly $container: Actor | Asset | AttributeGroup | Capability | Column | Company | Component | Container | DataField | Department | Interface | LegalEntity | MasterData | Measure | Module | Process | Relationship | Report | Role | Schema | Site | Stage | Step | System | Table | TransactionData | ValueStream | Zone;
     readonly $type: 'UrlStatement';
     value: string;
 }
@@ -2043,6 +2111,27 @@ export const ValueStatement = {
 
 export function isValueStatement(item: unknown): item is ValueStatement {
     return reflection.isInstance(item, ValueStatement.$type);
+}
+
+export interface ValueStream extends langium.AstNode {
+    readonly $container: SourceFile;
+    readonly $type: 'ValueStream';
+    displayName: string;
+    name: Id;
+    stages: Array<Stage>;
+    statements: Array<CommonStatement>;
+}
+
+export const ValueStream = {
+    $type: 'ValueStream',
+    displayName: 'displayName',
+    name: 'name',
+    stages: 'stages',
+    statements: 'statements'
+} as const;
+
+export function isValueStream(item: unknown): item is ValueStream {
+    return reflection.isInstance(item, ValueStream.$type);
 }
 
 export interface VendorStatement extends langium.AstNode {
@@ -2218,6 +2307,7 @@ export type C4visualAstType = {
     MeasuresStatement: MeasuresStatement
     MiddlewareStatement: MiddlewareStatement
     Module: Module
+    NotTriggersStatement: NotTriggersStatement
     OrgElement: OrgElement
     OriginStatement: OriginStatement
     OverTimeStatement: OverTimeStatement
@@ -2246,6 +2336,8 @@ export type C4visualAstType = {
     SitesStatement: SitesStatement
     SnapshotStatement: SnapshotStatement
     SourceFile: SourceFile
+    Stage: Stage
+    StageStatement: StageStatement
     Step: Step
     SupportsStatement: SupportsStatement
     SurrogateStatement: SurrogateStatement
@@ -2258,11 +2350,13 @@ export type C4visualAstType = {
     TimeStatement: TimeStatement
     TransactionData: TransactionData
     TriggerStatement: TriggerStatement
+    TriggersStatement: TriggersStatement
     TypeStatement: TypeStatement
     UnitStatement: UnitStatement
     UrlStatement: UrlStatement
     UsesStatement: UsesStatement
     ValueStatement: ValueStatement
+    ValueStream: ValueStream
     VendorStatement: VendorStatement
     ViaStatement: ViaStatement
     WhereStatement: WhereStatement
@@ -3158,6 +3252,17 @@ export class C4visualAstReflection extends langium.AbstractAstReflection {
             },
             superTypes: [ArchitectureElement.$type]
         },
+        NotTriggersStatement: {
+            name: NotTriggersStatement.$type,
+            properties: {
+                targets: {
+                    name: NotTriggersStatement.targets,
+                    defaultValue: [],
+                    referenceType: Process.$type
+                }
+            },
+            superTypes: []
+        },
         OrgElement: {
             name: OrgElement.$type,
             properties: {
@@ -3491,6 +3596,33 @@ export class C4visualAstReflection extends langium.AbstractAstReflection {
             },
             superTypes: []
         },
+        Stage: {
+            name: Stage.$type,
+            properties: {
+                displayName: {
+                    name: Stage.displayName
+                },
+                name: {
+                    name: Stage.name
+                },
+                statements: {
+                    name: Stage.statements,
+                    defaultValue: [],
+                    optional: true
+                }
+            },
+            superTypes: []
+        },
+        StageStatement: {
+            name: StageStatement.$type,
+            properties: {
+                target: {
+                    name: StageStatement.target,
+                    referenceType: Stage.$type
+                }
+            },
+            superTypes: []
+        },
         Step: {
             name: Step.$type,
             properties: {
@@ -3662,6 +3794,17 @@ export class C4visualAstReflection extends langium.AbstractAstReflection {
             },
             superTypes: []
         },
+        TriggersStatement: {
+            name: TriggersStatement.$type,
+            properties: {
+                targets: {
+                    name: TriggersStatement.targets,
+                    defaultValue: [],
+                    referenceType: Process.$type
+                }
+            },
+            superTypes: []
+        },
         TypeStatement: {
             name: TypeStatement.$type,
             properties: {
@@ -3721,6 +3864,28 @@ export class C4visualAstReflection extends langium.AbstractAstReflection {
                 }
             },
             superTypes: []
+        },
+        ValueStream: {
+            name: ValueStream.$type,
+            properties: {
+                displayName: {
+                    name: ValueStream.displayName
+                },
+                name: {
+                    name: ValueStream.name
+                },
+                stages: {
+                    name: ValueStream.stages,
+                    defaultValue: [],
+                    optional: true
+                },
+                statements: {
+                    name: ValueStream.statements,
+                    defaultValue: [],
+                    optional: true
+                }
+            },
+            superTypes: [CatalogDeclaration.$type]
         },
         VendorStatement: {
             name: VendorStatement.$type,

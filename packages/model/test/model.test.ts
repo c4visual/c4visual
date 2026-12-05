@@ -38,9 +38,11 @@ import {
   role,
   schema,
   site,
+  stage,
   system,
   table,
   transactionData,
+  valueStream,
   zone,
 } from "./builders";
 
@@ -134,6 +136,8 @@ function sampleCompany(): CompanyModel {
     schema("erp_dbo", { name: "dbo", system: "erp.db", database: "ERPDB" }),
     table("erp_dbo.kunde", { name: "KUNDE" }),
     column("erp_dbo.kunde.nummer", { name: "KUNDEN_NR" }),
+    valueStream("o2c", { name: "Order-to-Cash" }),
+    stage("o2c.auftrag", 0, { name: "Auftrag" }),
   );
 }
 

@@ -13,6 +13,8 @@ import {
   type ReportKey,
   type RoleKey,
   type SchemaKey,
+  type StageKey,
+  type ValueStreamKey,
 } from "./keys";
 import type { Provenance } from "./source";
 import type { Capability } from "./types/capability";
@@ -25,6 +27,7 @@ import type { Process } from "./types/process";
 import type { Report } from "./types/report";
 import type { Role } from "./types/role";
 import type { PhysicalElement } from "./types/schema";
+import type { Stage, ValueStream } from "./types/value-stream";
 
 /** Every element that has a key, discriminated by `kind`. */
 export type ModelElement =
@@ -38,7 +41,9 @@ export type ModelElement =
   | Measure
   | Report
   | DataField
-  | PhysicalElement;
+  | PhysicalElement
+  | ValueStream
+  | Stage;
 
 export type ElementKind = ModelElement["kind"];
 
@@ -57,6 +62,8 @@ export interface NamespaceElements {
   readonly report: Report;
   readonly field: DataField;
   readonly schema: PhysicalElement;
+  readonly valueStream: ValueStream;
+  readonly stage: Stage;
 }
 
 export type ElementOfNamespace<N extends Namespace> = NamespaceElements[N];
@@ -90,6 +97,8 @@ export const KIND_NAMESPACE = {
   schema: "schema",
   table: "schema",
   column: "schema",
+  valueStream: "valueStream",
+  stage: "stage",
 } as const satisfies { readonly [K in ElementKind]: NamespaceOfKind<K> };
 
 /**
@@ -108,6 +117,8 @@ export interface ElementIndex {
   readonly [key: ReportKey]: Report;
   readonly [key: FieldKey]: DataField;
   readonly [key: SchemaKey]: PhysicalElement;
+  readonly [key: ValueStreamKey]: ValueStream;
+  readonly [key: StageKey]: Stage;
 }
 
 /**
@@ -171,7 +182,7 @@ export interface PartialModel {
   readonly file: string;
   /**
    * Declared elements in source order, including parts, roles, local elements, processes,
-   * measures, reports, fields, schemas, tables and columns.
+   * measures, reports, fields, schemas, tables and columns, value streams and stages.
    */
   readonly elements: readonly ModelElement[];
   /** Department blocks of this file that only contribute to a department declared elsewhere. */

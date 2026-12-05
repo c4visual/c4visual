@@ -27,7 +27,7 @@ Declaration:
 // Declarations allowed in catalog files (spec §3).
 CatalogDeclaration:
     Company | Actor | System | MasterData | TransactionData | Interface | Capability | Zone | Asset
-    | Schema;
+    | Schema | ValueStream;
 
 // ── Reference targets per namespace (spec §4) ───────────────────────────────────────────────
 
@@ -287,6 +287,23 @@ CarriesStatement:
 Capability:
     'capability' name=Id displayName=STRING ('{'
         (children+=Capability | statements+=CommonStatement)*
+    '}')?;
+
+// ── Value streams (spec §13, spec 1.3, ADR-0043) ────────────────────────────────────────────
+
+// An end-to-end flow of the company (Order-to-Cash) cut into ordered stages; the written order is
+// the stage order. Only in catalog files (C4V-FILE-002 elsewhere); never `local`, never in a
+// department block (C4V-SYN-001). Key `valueStream:<id>`.
+ValueStream:
+    'valueStream' name=Id displayName=STRING '{'
+        (stages+=Stage | statements+=CommonStatement)*
+    '}';
+
+// A stage of a value stream; key `stage:<stream>.<stage>`, referenced only by that full path
+// (a process's `stage o2c.auftrag`). Stages do not nest.
+Stage:
+    'stage' name=Id displayName=STRING ('{'
+        statements+=CommonStatement*
     '}')?;
 
 // ── Shop floor (spec §11) ───────────────────────────────────────────────────────────────────
@@ -573,7 +590,8 @@ Process:
     'process' name=Id displayName=STRING '{'
         ( lanes+=Lane
         | steps+=Step
-        | statements+=(CategoryStatement | BpmnStatement | CapabilitiesStatement | CommonStatement)
+        | statements+=( CategoryStatement | BpmnStatement | CapabilitiesStatement
+                      | StageStatement | TriggersStatement | NotTriggersStatement | CommonStatement )
         )*
     '}';
 
@@ -594,6 +612,20 @@ BpmnStatement:
 
 CapabilitiesStatement:
     'capabilities' targets+=[Capability:QualifiedName] (',' targets+=[Capability:QualifiedName])*;
+
+// The process's place on a value stream (spec 1.3): one stage by its full path `<stream>.<stage>`;
+// repeated for other value streams (one per stream counts, C4V-VS-002).
+StageStatement:
+    'stage' target=[Stage:QualifiedName];
+
+// The follow-up processes (spec 1.3): any department's, by their global id; predecessors are
+// derived. Repeated statements add up.
+TriggersStatement:
+    'triggers' targets+=[Process:QualifiedName] (',' targets+=[Process:QualifiedName])*;
+
+// The hand-off hints the process declines for good (spec 1.3, ADR-0043 §5).
+NotTriggersStatement:
+    'notTriggers' targets+=[Process:QualifiedName] (',' targets+=[Process:QualifiedName])*;
 
 SystemStatement:
     'system' target=[ArchitectureElement:QualifiedName];
@@ -647,8 +679,8 @@ PropertyScale:
 
 // ── Names and values ────────────────────────────────────────────────────────────────────────
 
-// An identifier (spec §2): `ID` or a soft keyword. Soft keywords are the words spec 1.1 and 1.2
-// add (`SOFT_KEYWORDS` of `@c4visual/model`, exactly this list: test/dsl-keywords.test.ts); they
+// An identifier (spec §2): `ID` or a soft keyword. Soft keywords are the words spec 1.1, 1.2 and
+// 1.3 add (`SOFT_KEYWORDS` of `@c4visual/model`, exactly this list: test/dsl-keywords.test.ts); they
 // are keywords only where their statement starts, so every id position still accepts them and a
 // 1.0 or 1.1 workspace keeps compiling. Not reserved words (`reservedWords()`). Every `name=`,
 // path segment, BPMN id, `properties` key and `propertyScale` property is an `Id`, never a bare
@@ -656,9 +688,10 @@ PropertyScale:
 Id returns string:
     ID | 'aggregation' | 'aliases' | 'by' | 'caveat' | 'column' | 'database' | 'datatype' | 'dbt'
     | 'dialect' | 'direction' | 'field' | 'formula' | 'from' | 'grain' | 'history' | 'holds' | 'in'
-    | 'landing' | 'loadsFrom' | 'maps' | 'measure' | 'measures' | 'not' | 'overTime' | 'question'
-    | 'recipients' | 'references' | 'report' | 'schema' | 'snapshot' | 'surrogate' | 'table'
-    | 'target' | 'time' | 'type' | 'unit' | 'value' | 'where';
+    | 'landing' | 'loadsFrom' | 'maps' | 'measure' | 'measures' | 'not' | 'notTriggers'
+    | 'overTime' | 'question' | 'recipients' | 'references' | 'report' | 'schema' | 'snapshot'
+    | 'stage' | 'surrogate' | 'table' | 'target' | 'time' | 'triggers' | 'type' | 'unit' | 'value'
+    | 'valueStream' | 'where';
 
 // `id` or `id.id(.id)*`: parts (`erp.pps`) and department-scoped elements (`vertrieb.innendienst`).
 QualifiedName returns string:

@@ -2,11 +2,15 @@
 
 - **Status:** Accepted; amended by [ADR-0040](0040-business-data-model.md) (the namespaces
   `field`, `measure` and `report`; department files also declare measures and reports) and
-  [ADR-0042](0042-physical-sources-and-dwh.md) (the namespace `schema`, catalog only)
+  [ADR-0042](0042-physical-sources-and-dwh.md) (the namespace `schema`, catalog only) and
+  [ADR-0043](0043-value-streams-and-process-hand-offs.md) (the namespaces `valueStream` and
+  `stage`, catalog only)
 - **Date:** 2026-11-04
 - **Updated:** 2026-11-28: amendment note, see [below](#amendment-2026-11-28--the-business-data-model-adr-0040).
 - **Updated:** 2026-11-29: amendment note for the physical layer, see
   [below](#amendment-2026-11-29--physical-sources-and-the-dwh-adr-0042).
+- **Updated:** 2026-12-05: amendment note for value streams, see
+  [below](#amendment-2026-12-05--value-streams-adr-0043).
 
 ## Context
 
@@ -63,6 +67,21 @@ else stands.
   ([ADR-0022, Update 2026-11-29](0022-semantic-edit-operations.md#update-2026-11-29-schema-operations)).
 
 Following ADR-0042 §1 ("Placement") and the rule "IT only".
+
+## Amendment 2026-12-05 — value streams (ADR-0043)
+
+[ADR-0043](0043-value-streams-and-process-hand-offs.md) amends this decision in one point;
+everything else stands.
+
+- **Typed namespaces:** two more, `valueStream` (`valueStream:<id>`) and `stage`, a value
+  stream's stages keyed by their stream (`stage:<stream>.<stage>`).
+- **Catalog only:** a `valueStream` block is declared in `catalog/` only, never in a department
+  file (C4V-FILE-002) and never `local`; Experts and admins maintain it. A department places its
+  own processes on its stages (`stage`) and names their follow-ups (`triggers`, `notTriggers`)
+  in its own folder: a read-only reference to the catalog and to other departments' processes,
+  so the folder rule needs no exception.
+
+Following ADR-0043 §1 and §8.
 
 ## Consequences
 

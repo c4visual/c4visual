@@ -62,6 +62,9 @@ const valueSets: Record<string, readonly string[]> = {
     "schema",
     "table",
     "column",
+    // §13: value streams and their stages (spec 1.3)
+    "valueStream",
+    "stage",
   ],
   // §8: field `type` (spec 1.1)
   fieldType: [

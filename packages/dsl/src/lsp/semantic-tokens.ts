@@ -47,6 +47,9 @@ const FAMILY_OF_TYPE: Readonly<Record<string, ReferenceFamily>> = {
   Zone: "architecture",
   Asset: "architecture",
   Process: "architecture",
+  // Spec 1.3: a value stream and its stages, beside the processes placed on them.
+  ValueStream: "architecture",
+  Stage: "architecture",
   Lane: "architecture",
   Step: "architecture",
   MasterData: "data",

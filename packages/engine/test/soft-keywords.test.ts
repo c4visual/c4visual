@@ -3,8 +3,8 @@ import { compile } from "@c4visual/engine";
 import { type FileSet, SOFT_KEYWORDS } from "@c4visual/model";
 import { beforeAll, expect, test } from "vitest";
 
-// The compatibility fixture of spec 1.1 and 1.2 (ADR-0040 §1, ADR-0042): a workspace that uses
-// every soft keyword (`SOFT_KEYWORDS`, the words of spec 1.1 and 1.2) as a declaration id, a
+// The compatibility fixture of spec 1.1, 1.2 and 1.3 (ADR-0040 §1, ADR-0042, ADR-0043): a
+// workspace that uses every soft keyword (`SOFT_KEYWORDS`, the words of spec 1.1, 1.2 and 1.3) as a declaration id, a
 // reference, an unquoted property key and a BPMN id
 // compiles with zero diagnostics, as it does under spec 1.0. The fixture lives with the grammar:
 // packages/dsl/test/fixtures/soft-keywords.
@@ -35,9 +35,9 @@ test("the compatibility fixture compiles with zero diagnostics", () => {
 });
 
 test("every soft keyword is a declaration id, a reference, a property key and a BPMN id", () => {
-  // `overTime` and `loadsFrom` are no lower_snake_case ids (C4V-ID-002 since 1.0): they are
-  // declared as steps, whose ids are the BPMN file's.
-  const camelCase = new Set(["overTime", "loadsFrom"]);
+  // `overTime`, `loadsFrom`, `notTriggers` and `valueStream` are no lower_snake_case ids
+  // (C4V-ID-002 since 1.0): they are declared as steps, whose ids are the BPMN file's.
+  const camelCase = new Set(["overTime", "loadsFrom", "notTriggers", "valueStream"]);
   const declared = SOFT_KEYWORDS.filter((word) => !camelCase.has(word));
   const system = element("element:field");
   expect(system.supports).toEqual(declared.map((word) => `capability:${word}`).sort());

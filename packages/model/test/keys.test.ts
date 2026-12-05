@@ -147,6 +147,8 @@ test("isNamespace knows exactly the namespaces of spec §4", () => {
     "report",
     "role",
     "schema",
+    "stage",
+    "valueStream",
   ]);
   expect(NAMESPACES.every(isNamespace)).toBe(true);
   expect(isNamespace("system")).toBe(false);

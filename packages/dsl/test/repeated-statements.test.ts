@@ -619,14 +619,17 @@ describe("the statement table", () => {
     "MaintainedByStatement",
     "ManualStatement",
     "MeasuresStatement",
+    "NotTriggersStatement", // the hand-off hints a process declines (spec 1.3)
     "PropertiesStatement",
     "QuestionStatement",
     "ReadsStatement",
     "RecipientsStatement",
     "SitesStatement",
+    "StageStatement", // one per value stream; C4V-VS-002 for a second (spec 1.3)
     "SupportsStatement",
     "SurrogateStatement", // a column's `surrogate` flag (spec 1.2)
     "TagsStatement",
+    "TriggersStatement", // the follow-up processes (spec 1.3)
     "UsesStatement",
     "ValueStatement", // a field's code list
     "ViaStatement",

@@ -17,6 +17,8 @@ export const NAMESPACES = [
   "report",
   "field",
   "schema",
+  "valueStream",
+  "stage",
 ] as const;
 
 export type Namespace = (typeof NAMESPACES)[number];
@@ -54,6 +56,10 @@ export type FieldKey = ElementKey<"field">;
  * (`schema:erp_dbo.rechnungskopf.nummer`), stable under physical renames.
  */
 export type SchemaKey = ElementKey<"schema">;
+/** Value streams (spec 1.3, ADR-0043), declared in catalog files: `valueStream:<id>`. */
+export type ValueStreamKey = ElementKey<"valueStream">;
+/** Stages of a value stream (spec 1.3), keyed by their stream: `stage:<stream>.<stage>`. */
+export type StageKey = ElementKey<"stage">;
 
 /** A key split into its parts. */
 export interface ParsedElementKey<N extends Namespace = Namespace> {

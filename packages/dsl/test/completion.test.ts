@@ -314,6 +314,7 @@ describe("valid keywords", () => {
       "schema",
       "system",
       "transactionData",
+      "valueStream",
       "zone",
     ]);
     expect(await labelsAt(`<|>`, "docs/notes.c4v")).toEqual([
@@ -328,6 +329,7 @@ describe("valid keywords", () => {
       "schema",
       "system",
       "transactionData",
+      "valueStream",
       "zone",
     ]);
     // Inside a department block the `local` declarations stay.
@@ -680,6 +682,7 @@ describe("snippets for a client with snippet support", () => {
       "schemaWithTable",
       "system",
       "transactionData",
+      "valueStream",
       "zoneAndAsset",
     ]);
     expect(snippetsOf(items)).toContain(
@@ -688,7 +691,7 @@ describe("snippets for a client with snippet support", () => {
     );
     expect(snippetsOf(items)).toContain(`zone ${snippetOf("zoneAndAsset")}`);
     expect(items.filter((item) => item.kind === 15).map((item) => item.insertTextFormat)).toEqual(
-      Array(11).fill(2),
+      Array(12).fill(2),
     );
     expect(snippetsOf(await snippetItemsAt(`<|>`, PROBE))).toEqual([
       `department ${snippetOf("department")}`,

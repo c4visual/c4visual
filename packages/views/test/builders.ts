@@ -602,6 +602,9 @@ export function process(
     category: options.category,
     bpmnFile: options.bpmn,
     capabilities: refs("capability", options.capabilities),
+    stages: [],
+    triggers: [],
+    notTriggers: [],
     lanes: (options.lanes ?? []).map(
       (lane): ProcessLane => ({
         id: lane.id,

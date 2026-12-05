@@ -56,12 +56,15 @@ export type ReferenceType =
   | "DataField"
   | "MeasureSource"
   | "PathStartTarget"
-  | "PhysicalElement";
+  | "PhysicalElement"
+  | "Process"
+  | "Stage";
 
 /**
- * The reference type of a key's namespace; processes and reports are never referenced, measures
- * by a report's `measures` (spec 1.1), fields by a field's `unit` and a measure's `time` (spec
- * 1.1).
+ * The reference type of a key's namespace; reports and value streams are never referenced,
+ * measures by a report's `measures` (spec 1.1), fields by a field's `unit` and a measure's `time`
+ * (spec 1.1), processes by `triggers` and `notTriggers` and stages by a process's `stage` (spec
+ * 1.3).
  */
 const TYPE_OF_NAMESPACE: Readonly<Record<Namespace, ReferenceType | undefined>> = {
   org: "OrgElement",
@@ -70,11 +73,13 @@ const TYPE_OF_NAMESPACE: Readonly<Record<Namespace, ReferenceType | undefined>> 
   interface: "Interface",
   capability: "Capability",
   role: "Performer",
-  process: undefined,
+  process: "Process",
   measure: "Measure",
   report: undefined,
   field: "DataField",
   schema: "PhysicalElement",
+  valueStream: undefined,
+  stage: "Stage",
 };
 
 /** Where a reference is (or will be) written. */

@@ -4,7 +4,7 @@ export default {
         'transactionData','propertyScale','capabilities','maintainedBy','description','legalEntity','attributes','capability','department','masterData','middleware','properties','technology','component','consumers','container','interface','category','external','protocol','schedule','supports','carries','company','leading','process','trigger','format','manual','module','origin','partOf','system','vendor','writes','actor','asset','count','group','level','local','owner','reads','sites','bpmn','city','kind','lane','role','site','step','tags','uses','zone','key','url','via'
     ],
     softKeywords: [
-        'aggregation','aliases','by','caveat','column','database','datatype','dbt','dialect','direction','field','formula','from','grain','history','holds','in','landing','loadsFrom','maps','measure','measures','not','overTime','question','recipients','references','report','schema','snapshot','surrogate','table','target','time','type','unit','value','where'
+        'aggregation','aliases','by','caveat','column','database','datatype','dbt','dialect','direction','field','formula','from','grain','history','holds','in','landing','loadsFrom','maps','measure','measures','not','notTriggers','overTime','question','recipients','references','report','schema','snapshot','stage','surrogate','table','target','time','triggers','type','unit','value','valueStream','where'
     ],
     operators: [
         '<->','->','-',',','.','*','/','+'
@@ -16,8 +16,8 @@ export default {
         initial: [
             // Soft keywords (spec §2): keywords only at a statement start, added after langium-cli
             // (scripts/soft-keyword-highlighting.mjs); `properties` keys are no statements.
-            { regex: /^(\s*)(aggregation|recipients|references|direction|loadsFrom|surrogate|database|datatype|measures|overTime|question|snapshot|aliases|dialect|formula|history|landing|measure|caveat|column|report|schema|target|field|grain|holds|table|value|where|from|maps|time|type|unit|dbt|not|by|in)(?![A-Za-z0-9_])(?!\s*(?:\.|<?->))/, action: [{"token":"white"},{"token":"keyword"}] },
-            { regex: /([{}])(\s*)(aggregation|recipients|references|direction|loadsFrom|surrogate|database|datatype|measures|overTime|question|snapshot|aliases|dialect|formula|history|landing|measure|caveat|column|report|schema|target|field|grain|holds|table|value|where|from|maps|time|type|unit|dbt|not|by|in)(?![A-Za-z0-9_])(?!\s*(?:\.|<?->))/, action: [{"token":""},{"token":"white"},{"token":"keyword"}] },
+            { regex: /^(\s*)(aggregation|notTriggers|valueStream|recipients|references|direction|loadsFrom|surrogate|database|datatype|measures|overTime|question|snapshot|triggers|aliases|dialect|formula|history|landing|measure|caveat|column|report|schema|target|field|grain|holds|stage|table|value|where|from|maps|time|type|unit|dbt|not|by|in)(?![A-Za-z0-9_])(?!\s*(?:\.|<?->))/, action: [{"token":"white"},{"token":"keyword"}] },
+            { regex: /([{}])(\s*)(aggregation|notTriggers|valueStream|recipients|references|direction|loadsFrom|surrogate|database|datatype|measures|overTime|question|snapshot|triggers|aliases|dialect|formula|history|landing|measure|caveat|column|report|schema|target|field|grain|holds|stage|table|value|where|from|maps|time|type|unit|dbt|not|by|in)(?![A-Za-z0-9_])(?!\s*(?:\.|<?->))/, action: [{"token":""},{"token":"white"},{"token":"keyword"}] },
             { regex: /(properties)(\s*)(\{)/, action: [{"token":"keyword"},{"token":"white"},{"token":"","next":"@properties"}] },
             { regex: /[A-Za-z_][A-Za-z0-9_]*/, action: { cases: { '@keywords': {"token":"keyword"}, '@default': {"token":"ID"} }} },
             { regex: /[0-9]+\.[0-9]+/, action: {"token":"number"} },

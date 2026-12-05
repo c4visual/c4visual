@@ -298,9 +298,11 @@ const ELEMENT_KIND_LENGTHS: Readonly<Record<ElementKind, number>> = {
   role: 4,
   schema: 6,
   site: 7,
+  stage: 9,
   system: 8,
   table: 7,
   transactionData: 14,
+  valueStream: 12,
   zone: 7,
 };
 
