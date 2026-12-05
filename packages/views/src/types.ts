@@ -27,8 +27,10 @@ import type {
   ProcessKey,
   ProcessRuleContext,
   Severity,
+  StageKey,
   StepSequences,
   Trigger,
+  ValueStreamKey,
 } from "@c4visual/model";
 
 // ---------------------------------------------------------------------------------------------
@@ -228,6 +230,31 @@ export interface LineageRequest extends ViewRequestBase {
   readonly expandUntraced?: boolean;
 }
 
+/**
+ * The process map (ADR-0043 §9, spec 1.3): the stages of one value stream as columns, the
+ * departments with processes on it as rows (sub-departments under their parent), the processes
+ * in the cells; management and support processes in bands above and below, core processes
+ * placed on no value stream in a row „Nicht zugeordnet“. `focus` is not read. Without any value
+ * stream in the workspace the graph is empty (`ViewProcessMap.valueStream` absent).
+ */
+export interface ProcessMapRequest extends ViewRequestBase {
+  readonly type: "processMap";
+  /** The value stream (`valueStream:<id>`); default the first (`valueStreamsInOrder`). */
+  readonly valueStream?: ValueStreamKey;
+  /** A department (`org:<id>`): it and its sub-departments (`partOf`). Default: all. */
+  readonly area?: OrgKey;
+  /**
+   * A stage of the value stream: the cards on it are the focus, every other card and band is
+   * context (drawn faded). Default: none.
+   */
+  readonly stage?: StageKey;
+  /**
+   * The hand-off hints (C4V-VS-004) as relations and edges. Default on; Management never sees
+   * them (`AudiencePreset.summarizeFindings`, the calm overview).
+   */
+  readonly hints?: boolean;
+}
+
 /** One variant per view type of docs/product/views.md. */
 export type ViewRequest =
   | LandscapeRequest
@@ -235,7 +262,8 @@ export type ViewRequest =
   | MasterDataMapRequest
   | CapabilityHeatmapRequest
   | DataModelRequest
-  | LineageRequest;
+  | LineageRequest
+  | ProcessMapRequest;
 
 export type ViewType = ViewRequest["type"];
 
@@ -246,6 +274,7 @@ export const VIEW_TYPES = [
   "capabilityHeatmap",
   "dataModel",
   "lineage",
+  "processMap",
 ] as const satisfies readonly ViewType[];
 
 /**
@@ -327,6 +356,11 @@ export type Emphasis = (typeof EMPHASES)[number];
  *   columns its table gives the drawn KPIs („NET_AMOUNT, COST_AMOUNT“; business words for
  *   Management and Key users), the edge's own columns in `elements`.
  * - `shownIn`: a KPI is shown in a report (lineage diagram); points to the report.
+ * - `followUp`: a process hands over to a follow-up it declares (`triggers`, process map);
+ *   points from the handing process to the follow-up, which has it as predecessor.
+ * - `handOffHint`: a derived hand-off hint (C4V-VS-004, process map): the target reads
+ *   transaction data the source writes and is not declared as its follow-up; the data in
+ *   `details.carries`. A hint, not a declaration: the map flags it as such.
  *
  * Data edges (`leading`, `consumes`, `origin`) point from the data node to the system; the data
  * model's edges point from the referencing record or object to the referenced one.
@@ -347,6 +381,8 @@ export const EDGE_KINDS = [
   "loadedInto",
   "basisFor",
   "shownIn",
+  "followUp",
+  "handOffHint",
 ] as const;
 export type EdgeKind = (typeof EDGE_KINDS)[number];
 
@@ -360,6 +396,12 @@ export type EdgeKind = (typeof EDGE_KINDS)[number];
  * - `noProcess`: the data model's records that no process step writes.
  * - `stage`: a lane of the lineage diagram: Quelltabellen, DWH-Tabellen, Kennzahlen,
  *   Berichte (`LINEAGE_STAGES`).
+ * - `valueStage`: a column of the process map, one stage of the value stream (its `element`);
+ *   laid out as the column's header.
+ * - `managementBand`, `supportBand`: the process map's bands of management processes (above)
+ *   and support processes (below).
+ * - `unplaced`: the process map's row „Nicht zugeordnet“, core processes placed on no value
+ *   stream. The process map's rows of departments are `department` groups.
  */
 export const GROUP_KINDS = [
   "department",
@@ -370,6 +412,10 @@ export const GROUP_KINDS = [
   "external",
   "noProcess",
   "stage",
+  "valueStage",
+  "managementBand",
+  "supportBand",
+  "unplaced",
 ] as const;
 export type GroupKind = (typeof GROUP_KINDS)[number];
 
@@ -769,6 +815,8 @@ export interface ViewGraph {
   readonly heatmap?: ViewHeatmap;
   /** Lineage diagram only: the focus, the drawn order and the KPIs not yet traced to a source. */
   readonly lineage?: ViewLineage;
+  /** Process map only: the stream, its columns and rows, and the relations of every card. */
+  readonly processMap?: ViewProcessMap;
   /**
    * Landscape and data model (`colorBy: "leadingSystem"`) only: semantic property values/grades,
    * never actual colors.
@@ -1054,4 +1102,74 @@ export interface ViewLineage {
    * none. The card's `title` is that line, its meta line their names.
    */
   readonly collapsed?: string;
+}
+
+/** A row of the process map, top to bottom (`ViewProcessMap.lanes`). */
+export interface ViewProcessMapLane {
+  /** The row's group: a department's `group:<org key>`, a band or „Nicht zugeordnet“. */
+  readonly group: string;
+  readonly kind: "managementBand" | "department" | "unplaced" | "supportBand";
+  /** A department's depth below the top of the drawn hierarchy (0, 1 for a sub-department …). */
+  readonly depth: number;
+  /** A sub-department's parent („Teil von Vertrieb“), when the parent is drawn too. */
+  readonly partOf?: OrgKey;
+}
+
+/** A hand-off hint of a drawn process (C4V-VS-004): the follow-up it suggests and the data. */
+export interface ViewProcessHint {
+  readonly process: ProcessKey;
+  /** The transaction data the process writes and the hinted one reads, by key. */
+  readonly data: readonly DataKey[];
+}
+
+/** What the process map and its selection highlight for one drawn process. */
+export interface ViewProcessRelations {
+  readonly process: ProcessKey;
+  /** Every process whose `triggers` name it, by key (drawn or not). */
+  readonly predecessors: readonly ProcessKey[];
+  /** Its declared follow-ups, in written order (drawn or not). */
+  readonly followUps: readonly ProcessKey[];
+  /**
+   * Its hand-off hints whose hinted process is placed on the map's value stream too, by key;
+   * empty without hints (Management, `hints: false`).
+   */
+  readonly hints: readonly ViewProcessHint[];
+}
+
+/** The counts under the map's title (Key users and Experts): „8 Abschnitte · 13 Prozesse …“. */
+export interface ViewProcessMapCounts {
+  readonly stages: number;
+  /** The cards in the department rows and in „Nicht zugeordnet“. */
+  readonly processes: number;
+  /** The department rows. */
+  readonly departments: number;
+  /** The hand-off hints drawn as edges. */
+  readonly hints: number;
+}
+
+/**
+ * The process map: what the layout and the page need beyond the graph. Every card's `parent` is
+ * its row's group; a card in a department row stands in the column `columns[id]`.
+ */
+export interface ViewProcessMap {
+  /** The value stream drawn; absent when the workspace declares none (an empty graph). */
+  readonly valueStream?: ValueStreamKey;
+  /** Every value stream of the workspace in order (`valueStreamsInOrder`), for a picker. */
+  readonly valueStreams: readonly ValueStreamKey[];
+  /** The stages of `valueStream` in their order: the columns, group `group:<stage key>`. */
+  readonly stages: readonly StageKey[];
+  /** The rows top to bottom: the management band, the departments, „Nicht zugeordnet“, support. */
+  readonly lanes: readonly ViewProcessMapLane[];
+  /** The column (index into `stages`) of every card in a department row, by node id. */
+  readonly columns: Readonly<Record<string, number>>;
+  /** Every drawn process with its relations, by process key. */
+  readonly relations: readonly ViewProcessRelations[];
+  /** Whether hand-off hints are part of the map (`ProcessMapRequest.hints`, never Management). */
+  readonly hints: boolean;
+  /** Key users and Experts only. */
+  readonly counts?: ViewProcessMapCounts;
+  /** The department of every process the relations name („Auftrag erfassen · Innendienst“). */
+  readonly departments: Readonly<Record<string, OrgKey>>;
+  /** The names of every value stream, process and department the relations and lanes name. */
+  readonly refs: ViewElementRefs;
 }

@@ -1,0 +1,411 @@
+import {
+  type CompanyModel,
+  compareElementKeys,
+  type Department,
+  type Diagnostic,
+  type ElementKey,
+  elementsOfKind,
+  isCoreProcess,
+  type OrderedValueStream,
+  type OrgKey,
+  type Process,
+  type ProcessHandOffs,
+  type ProcessKey,
+  processHandOffs,
+  valueStreamsInOrder,
+} from "@c4visual/model";
+import { AUDIENCE_PRESETS } from "../audience";
+import { compareStrings } from "../compare";
+import { ViewRequestError } from "../errors";
+import { GraphBuilder, legendOf } from "../graph-builder";
+import { elementRefs } from "../nodes";
+import type {
+  LegendEntry,
+  ProcessMapRequest,
+  ViewGraph,
+  ViewProcessMap,
+  ViewProcessMapLane,
+  ViewProcessRelations,
+} from "../types";
+
+/**
+ * The process map (ADR-0043 §9, spec 1.3), derived from the placements, follow-ups and hints of
+ * `processHandOffs`: never declared (ADR-0015). Deterministic: rows, columns and cards follow the
+ * stage order and keys, never the file system.
+ */
+
+/** The group of the management band above the rows. */
+export const PROCESS_MAP_MANAGEMENT_ID = "group:managementBand";
+/** The group of the support band below the rows. */
+export const PROCESS_MAP_SUPPORT_ID = "group:supportBand";
+/** The group of the row „Nicht zugeordnet“: core processes placed on no value stream. */
+export const PROCESS_MAP_UNPLACED_ID = "group:unplaced";
+
+/** The diagnostics the map shows as badges: the value-stream findings, at a process or stage. */
+const MAP_CODE_PREFIX = "C4V-VS-";
+
+/** A process on the map and the row it stands in. */
+interface Card {
+  readonly process: Process;
+  readonly row: string;
+  /** Its column (index into the stages) in a department row. */
+  readonly column?: number;
+}
+
+export function deriveProcessMap(
+  model: CompanyModel,
+  request: ProcessMapRequest,
+  diagnostics: readonly Diagnostic[],
+): ViewGraph {
+  const streams = valueStreamsInOrder(model);
+  const stream = chosenStream(model, streams, request);
+  const area = areaOf(model, request.area);
+  if (stream === undefined) return emptyMap(request);
+  const preset = AUDIENCE_PRESETS[request.audience];
+  const focusStage = stageOf(model, stream, request.stage);
+  const showHints = request.hints !== false && !preset.summarizeFindings;
+  const handOffs = processHandOffs(model);
+  const departments = new Map<OrgKey, Department>(
+    elementsOfKind(model, "department").map((department) => [department.key, department]),
+  );
+  const inArea = (department: OrgKey) => area === undefined || area.has(department);
+  const columnOf = new Map(stream.stages.map((stage, index) => [stage.key, index]));
+  const streamKey = stream.valueStream.key;
+
+  // Every process of the area in the cell, band or row it belongs on.
+  const placed: Card[] = [];
+  const management: Card[] = [];
+  const support: Card[] = [];
+  const unplaced: Card[] = [];
+  for (const process of [...elementsOfKind(model, "process")].sort((a, b) =>
+    compareElementKeys(a.key, b.key),
+  )) {
+    if (!inArea(process.department)) continue;
+    const places = handOffs[process.key]?.places ?? [];
+    const place = places.find((entry) => entry.valueStream === streamKey);
+    // A process placed only on other value streams belongs to their maps.
+    if (place === undefined && places.length > 0) continue;
+    if (isCoreProcess(process)) {
+      if (place === undefined) unplaced.push({ process, row: PROCESS_MAP_UNPLACED_ID });
+      else
+        placed.push({
+          process,
+          row: `group:${process.department}`,
+          column: columnOf.get(place.stage) ?? 0,
+        });
+    } else if (process.category === "management") {
+      management.push({ process, row: PROCESS_MAP_MANAGEMENT_ID });
+    } else support.push({ process, row: PROCESS_MAP_SUPPORT_ID });
+  }
+
+  const rows = departmentRows(placed, departments, inArea);
+  const builder = new GraphBuilder("processMap");
+  for (const stage of stream.stages) {
+    builder.ensureGroup({
+      id: `group:${stage.key}`,
+      kind: "valueStage",
+      element: stage.key,
+      label: { text: stage.name },
+      ...(focusStage === undefined
+        ? {}
+        : { emphasis: stage.key === focusStage ? "focus" : "context" }),
+    });
+  }
+  const lanes: ViewProcessMapLane[] = [];
+  const band = (
+    cards: readonly Card[],
+    id: string,
+    kind: "managementBand" | "supportBand" | "unplaced",
+  ) => {
+    if (cards.length === 0) return;
+    builder.ensureGroup({
+      id,
+      kind,
+      label: { key: `views.processMap.group.${kind}` },
+      ...(focusStage === undefined ? {} : { emphasis: "context" }),
+    });
+    lanes.push({ group: id, kind, depth: 0 });
+  };
+  band(management, PROCESS_MAP_MANAGEMENT_ID, "managementBand");
+  for (const row of rows) {
+    const department = departments.get(row.department) as Department;
+    builder.ensureGroup({
+      id: `group:${row.department}`,
+      kind: "department",
+      element: row.department,
+      label: { text: department.name },
+    });
+    lanes.push({
+      group: `group:${row.department}`,
+      kind: "department",
+      depth: row.depth,
+      ...(row.partOf === undefined ? {} : { partOf: row.partOf }),
+    });
+  }
+  band(unplaced, PROCESS_MAP_UNPLACED_ID, "unplaced");
+  band(support, PROCESS_MAP_SUPPORT_ID, "supportBand");
+
+  const cards = [...management, ...placed, ...unplaced, ...support];
+  const drawn = new Set<string>(cards.map((card) => card.process.key));
+  const columns: Record<string, number> = {};
+  for (const card of cards) {
+    const { process } = card;
+    const focus =
+      focusStage === undefined
+        ? undefined
+        : card.column !== undefined && card.column === columnOf.get(focusStage)
+          ? "focus"
+          : "context";
+    builder.addNode({
+      id: process.key,
+      element: process.key,
+      kind: "process",
+      label: process.name,
+      parent: card.row,
+      status: [],
+      ...(focus === undefined ? {} : { emphasis: focus }),
+      details: preset.technicalDetails ? { id: process.key.slice("process:".length) } : {},
+    });
+    if (card.column !== undefined) columns[process.key] = card.column;
+  }
+
+  // The relations each drawn process highlights: its declared follow-ups and predecessors, and
+  // the hints to processes placed on this value stream too.
+  const onStream = (key: ProcessKey) =>
+    (handOffs[key]?.places ?? []).some((entry) => entry.valueStream === streamKey);
+  const relations: ViewProcessRelations[] = [];
+  let hintCount = 0;
+  for (const card of [...cards].sort((a, b) => compareElementKeys(a.process.key, b.process.key))) {
+    const key = card.process.key;
+    const own = handOffs[key] as ProcessHandOffs;
+    const hints =
+      showHints && onStream(key) ? own.hints.filter((hint) => onStream(hint.process)) : [];
+    relations.push({
+      process: key,
+      predecessors: own.predecessors,
+      followUps: own.followUps,
+      hints: hints.map((hint) => ({ process: hint.process, data: hint.data })),
+    });
+    for (const next of own.followUps) {
+      if (!drawn.has(next)) continue;
+      builder.addEdge({
+        id: `followUp:${key}->${next}`,
+        kind: "followUp",
+        source: key,
+        target: next,
+        elements: [key, next].sort(compareElementKeys),
+      });
+    }
+    for (const hint of hints) {
+      if (!drawn.has(hint.process)) continue;
+      hintCount++;
+      builder.addEdge({
+        id: `handOffHint:${key}->${hint.process}`,
+        kind: "handOffHint",
+        source: key,
+        target: hint.process,
+        elements: [key, hint.process].sort(compareElementKeys),
+        details: { carries: hint.data },
+      });
+    }
+  }
+
+  const built = builder.build({
+    diagnostics: diagnostics.filter((diagnostic) => diagnostic.code.startsWith(MAP_CODE_PREFIX)),
+    resolve: (target) => builder.resolve(model, target, false),
+    summarizeFindings: preset.summarizeFindings,
+    findingDetails: !preset.technicalDetails && !preset.summarizeFindings,
+  });
+
+  const related = new Set<ElementKey>();
+  for (const relation of relations) {
+    related.add(relation.process);
+    for (const key of relation.predecessors) related.add(key);
+    for (const key of relation.followUps) related.add(key);
+    for (const hint of relation.hints) related.add(hint.process);
+  }
+  const processDepartments: Record<string, OrgKey> = {};
+  for (const key of [...related].sort(compareElementKeys)) {
+    const process = model.elements[key];
+    if (process?.kind === "process") processDepartments[key] = process.department;
+  }
+  const map: ViewProcessMap = {
+    valueStream: streamKey,
+    valueStreams: streams.map((entry) => entry.valueStream.key),
+    stages: stream.stages.map((stage) => stage.key),
+    lanes,
+    columns,
+    relations,
+    hints: showHints,
+    ...(preset.summarizeFindings
+      ? {}
+      : {
+          counts: {
+            stages: stream.stages.length,
+            processes: placed.length + unplaced.length,
+            departments: rows.length,
+            hints: hintCount,
+          },
+        }),
+    departments: processDepartments,
+    refs: elementRefs(model, [
+      ...streams.map((entry) => entry.valueStream.key),
+      ...related,
+      ...Object.values(processDepartments),
+      ...rows.map((row) => row.department),
+    ]),
+  };
+  return {
+    ...built,
+    legend: processMapLegend(legendOf(built.nodes, built.edges, built.groups)),
+    processMap: map,
+  };
+}
+
+/**
+ * The map's legend: the card kind, the hint card where hints are drawn, focus and context of a
+ * stage focus, the findings. A follow-up line is drawn only for a selection (the canvas's own
+ * legend says so), so it has no entry.
+ */
+function processMapLegend(entries: readonly LegendEntry[]): LegendEntry[] {
+  return entries.filter((entry) => entry.facet !== "edge" || entry.value === "handOffHint");
+}
+
+/** The value stream drawn: the request's, else the first; undefined when there is none. */
+function chosenStream(
+  model: CompanyModel,
+  streams: readonly OrderedValueStream[],
+  request: ProcessMapRequest,
+): OrderedValueStream | undefined {
+  if (request.valueStream === undefined) return streams[0];
+  const element = model.elements[request.valueStream];
+  if (element === undefined) throw new ViewRequestError("focusNotFound", request.valueStream);
+  if (element.kind !== "valueStream") throw new ViewRequestError("focusKind", request.valueStream);
+  return streams.find((entry) => entry.valueStream.key === request.valueStream);
+}
+
+/** The departments of an area: the department and every department below it (`partOf`). */
+function areaOf(model: CompanyModel, key: OrgKey | undefined): ReadonlySet<OrgKey> | undefined {
+  if (key === undefined) return undefined;
+  const element = model.elements[key];
+  if (element === undefined) throw new ViewRequestError("focusNotFound", key);
+  if (element.kind !== "department") throw new ViewRequestError("focusKind", key);
+  const area = new Set<OrgKey>([key]);
+  const departments = elementsOfKind(model, "department");
+  // Grow by parents until nothing joins: a cycle (C4V-ORG-001) ends it too.
+  for (let grown = true; grown; ) {
+    grown = false;
+    for (const department of departments) {
+      if (
+        !area.has(department.key) &&
+        department.partOf !== undefined &&
+        area.has(department.partOf)
+      ) {
+        area.add(department.key);
+        grown = true;
+      }
+    }
+  }
+  return area;
+}
+
+/** The focus stage, which must be one of the drawn value stream's. */
+function stageOf(
+  model: CompanyModel,
+  stream: OrderedValueStream,
+  key: ProcessMapRequest["stage"],
+): ProcessMapRequest["stage"] {
+  if (key === undefined) return undefined;
+  const element = model.elements[key];
+  if (element === undefined) throw new ViewRequestError("focusNotFound", key);
+  if (element.kind !== "stage" || element.parent !== stream.valueStream.key)
+    throw new ViewRequestError("focusKind", key);
+  return key;
+}
+
+/** A department row: its depth in the drawn hierarchy and its drawn parent. */
+interface Row {
+  readonly department: OrgKey;
+  readonly depth: number;
+  readonly partOf?: OrgKey;
+}
+
+/**
+ * The department rows top to bottom: every department with a placed process and the
+ * departments above it in the area, a parent before its sub-departments; siblings by the first
+ * stage their processes (and their sub-departments') stand on, then by key. So the rows run with
+ * the value stream: who starts it on top.
+ */
+function departmentRows(
+  placed: readonly Card[],
+  departments: ReadonlyMap<OrgKey, Department>,
+  inArea: (department: OrgKey) => boolean,
+): Row[] {
+  const first = new Map<OrgKey, number>();
+  const drawn = new Set<OrgKey>();
+  for (const card of placed) {
+    // The department and its parents in the area each start no later than this card.
+    const seen = new Set<OrgKey>();
+    for (
+      let key: OrgKey | undefined = card.process.department;
+      key !== undefined && !seen.has(key) && inArea(key) && departments.has(key);
+      key = departments.get(key)?.partOf
+    ) {
+      seen.add(key);
+      drawn.add(key);
+      first.set(key, Math.min(first.get(key) ?? Number.MAX_SAFE_INTEGER, card.column ?? 0));
+    }
+  }
+  const parentOf = (key: OrgKey) => {
+    const parent = departments.get(key)?.partOf;
+    return parent !== undefined && drawn.has(parent) && parent !== key ? parent : undefined;
+  };
+  const children = new Map<OrgKey | undefined, OrgKey[]>();
+  for (const key of drawn) {
+    const parent = parentOf(key);
+    const list = children.get(parent) ?? [];
+    list.push(key);
+    children.set(parent, list);
+  }
+  const order = (a: OrgKey, b: OrgKey) =>
+    (first.get(a) ?? 0) - (first.get(b) ?? 0) || compareStrings(a, b);
+  const rows: Row[] = [];
+  const visited = new Set<OrgKey>();
+  const visit = (key: OrgKey, depth: number) => {
+    if (visited.has(key)) return;
+    visited.add(key);
+    const parent = parentOf(key);
+    rows.push({ department: key, depth, ...(parent === undefined ? {} : { partOf: parent }) });
+    for (const child of [...(children.get(key) ?? [])].sort(order)) visit(child, depth + 1);
+  };
+  for (const root of [...(children.get(undefined) ?? [])].sort(order)) visit(root, 0);
+  // A cycle of parents (C4V-ORG-001) has no root: its departments still get a row.
+  for (const key of [...drawn].sort(order)) visit(key, 0);
+  return rows;
+}
+
+/** The map of a workspace without a value stream: nothing to draw. */
+function emptyMap(request: ProcessMapRequest): ViewGraph {
+  const preset = AUDIENCE_PRESETS[request.audience];
+  return {
+    type: "processMap",
+    nodes: [],
+    edges: [],
+    groups: [],
+    badges: [],
+    legend: [],
+    processMap: {
+      valueStreams: [],
+      stages: [],
+      lanes: [],
+      columns: {},
+      relations: [],
+      hints: false,
+      ...(preset.summarizeFindings
+        ? {}
+        : { counts: { stages: 0, processes: 0, departments: 0, hints: 0 } }),
+      departments: {},
+      refs: {},
+    },
+  };
+}

@@ -3737,6 +3737,9 @@
       "legend": "Legend",
       "start": "Present"
     },
+    "processMap": {
+      "title": "Process map"
+    },
     "processMatrix": {
       "cellParts": "{{cell}} ({{parts}})",
       "cell_one": "{{process}} · {{system}}: {{count}} step",
@@ -6854,6 +6857,8 @@
       "edge": {
         "basisFor": "basis for",
         "consumes": "consumes",
+        "followUp": "Hand-off",
+        "handOffHint": "Hint: derived from data flows, not declared",
         "handover": "Manual handover",
         "interface": "Interface",
         "leading": "leading",
@@ -7014,6 +7019,17 @@
       },
       "title": "Data ownership matrix",
       "wholeObject": "whole object"
+    },
+    "processMap": {
+      "group": {
+        "managementBand": "Management processes",
+        "supportBand": "Support processes",
+        "unplaced": "Not placed"
+      },
+      "hintCount_one": "{{count}} hint",
+      "hintCount_other": "{{count}} hints",
+      "partOf": "Part of {{department}}",
+      "unplacedMeta": "no stage"
     },
     "table": {
       "busMatrix": {

@@ -39,6 +39,18 @@ export {
   layoutView,
 } from "./layout/layout-view";
 export {
+  PROCESS_CARD_LINE_HEIGHT,
+  PROCESS_CARD_LINES,
+  PROCESS_CARD_PADDING_X,
+  PROCESS_CARD_SIZE,
+  PROCESS_MAP_HEADER_HEIGHT,
+  PROCESS_MAP_LABEL_INDENT,
+  PROCESS_MAP_LABEL_INSET,
+  PROCESS_MAP_LABEL_SIZE,
+  PROCESS_MAP_META_SIZE,
+  processCardRows,
+} from "./layout/process-map-columns";
+export {
   COMPOUND_HEADER_HEIGHT,
   capabilityBadgeRoom,
   compoundHeaderHeight,
@@ -70,6 +82,11 @@ export {
   type PreviewView,
   previewTarget,
 } from "./preview-target";
+export {
+  PROCESS_MAP_MANAGEMENT_ID,
+  PROCESS_MAP_SUPPORT_ID,
+  PROCESS_MAP_UNPLACED_ID,
+} from "./process-map/derive-process-map";
 export {
   type BusMatrixColumn,
   type BusMatrixRole,
@@ -257,6 +274,7 @@ export {
   type NodeCategory,
   type NodeSummaryKind,
   type ProcessJourneyRequest,
+  type ProcessMapRequest,
   SYSTEM_PARTS,
   type SystemParts,
   VIEW_CHANGES,
@@ -293,6 +311,11 @@ export {
   type ViewNodeDetails,
   type ViewNodeSummary,
   type ViewPoint,
+  type ViewProcessHint,
+  type ViewProcessMap,
+  type ViewProcessMapCounts,
+  type ViewProcessMapLane,
+  type ViewProcessRelations,
   type ViewPropertyBucket,
   type ViewPropertyColoring,
   type ViewPropertyFacet,

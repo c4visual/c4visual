@@ -90,6 +90,7 @@ export const EXPORT_VIEW_NAMES = {
   capabilityHeatmap: "capabilityHeatmap",
   dataModel: "data-model",
   lineage: "lineage",
+  processMap: "process-map",
 } as const satisfies Readonly<Record<ViewType, string>>;
 
 /** The options of the view export; none of them but `--format` applies to the context pack. */

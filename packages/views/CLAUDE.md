@@ -1,7 +1,7 @@
 # @c4visual/views
 
 Turns the compiled model into view graphs and layouts: `deriveView` (landscape L0–L3, process
-journey, Stammdaten map, capability heatmap, data model diagram, lineage diagram), `layoutView` (elkjs), `previewTarget`,
+journey, Stammdaten map, capability heatmap, data model diagram, lineage diagram, process map), `layoutView` (elkjs), `previewTarget`,
 `elementFacts`, the change overlay and the Architektur tables. Rendering happens in `diagram-ui`.
 It never draws, never carries a colour, and never decides access: audience presets are
 presentation only.
@@ -101,6 +101,7 @@ src/
   capabilities/          capability heatmap; tile-text.ts: tile lines
   data-model/            data model diagram: overview and a record's star
   lineage/               lineage diagram: a KPI's or report's sources
+  process-map/           process map: a value stream's stages × departments
   tables/                interface catalogue, process × system matrix, CSV text; KPI
                          catalogue, report inventory, their download label rows; bus
                          matrix, field lists, coverage over `semanticModel`; the
@@ -112,6 +113,7 @@ src/
                          rows.ts (and packed overview rows), wrap.ts (wide rows wrap),
                          capability-columns.ts (the capability map without ELK),
                          lineage-columns.ts (the lineage diagram's four lanes, no ELK),
+                         process-map-columns.ts (the process map's columns and rows, no ELK),
                          backtracks.ts, shortcuts.ts (the short
                          way), trunks.ts (lines that end side by side join), labels.ts (labels on
                          their line), geometry.ts (shared segment/box helpers), centred.ts,
@@ -145,6 +147,9 @@ src/
 - [Lineage diagram](notes/lineage.md): read before changing `lineage/`,
   `lineage-columns.ts`, the view type `lineage`, the edge kinds `loadedInto`, `basisFor`,
   `shownIn`, the group kind `stage`, `ViewNode.title` or `details.meta`.
+- [Process map](notes/process-map.md): read before changing `process-map/`,
+  `process-map-columns.ts`, the view type `processMap`, the edge kinds `followUp`,
+  `handOffHint`, its group kinds or `ViewGraph.processMap`.
 - [Cleaner lines](notes/cleaner-lines.md): read before changing where lines end,
   which lines are bundled (`bundle-edges.ts`), the line spacing, `shortcuts.ts`, label placement
   (`labels.ts`), trunks (`trunks.ts`) or the centred system contexts (`centred.ts`, the rule

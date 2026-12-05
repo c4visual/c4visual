@@ -102,6 +102,9 @@ function requestOf(options: ViewExportArguments, ref: string): ViewRequest {
         type: "lineage",
         ...(options.lineageColorBy === undefined ? {} : { colorBy: options.lineageColorBy }),
       };
+    case "processMap":
+      // The first value stream, every department (#235 adds the stream and the area).
+      return { ...common, type: "processMap" };
   }
 }
 
@@ -177,6 +180,7 @@ export const exportCommand: Command = async (dir, options, context) => {
     dataModel: ui.explore.masterData.tabs.dataModel,
     // „Herkunft der Zahl“ of a KPI, „Herkunft der Zahlen“ of a report.
     lineage: ui.explore.lineage.title.measure,
+    processMap: ui.explore.processMap.title,
   };
   const focus =
     selected.focus === undefined ? undefined : compiled.result.model.elements[selected.focus];

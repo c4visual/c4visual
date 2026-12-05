@@ -170,6 +170,12 @@ function vocabularyKeys(): EmittedKey[] {
     { key: "views.lineage.traced", plural: false },
     { key: "views.lineage.untraced.kpi", plural: false },
     { key: "views.lineage.untraced.title", plural: true },
+    // the process map: its bands and row, a sub-department's and „Nicht zugeordnet“'s lines and
+    // a card's hint count (drawn by the export and the canvas, not in the graph)
+    ...keys("views.processMap.group", ["managementBand", "supportBand", "unplaced"]),
+    { key: "views.processMap.partOf", plural: false },
+    { key: "views.processMap.unplacedMeta", plural: false },
+    { key: "views.processMap.hintCount", plural: true },
     // the coverage report's reason of a KPI that reads records: the example shows none
     { key: "views.table.measureCoverage.reason.records", plural: false },
   ];
