@@ -10,7 +10,8 @@ adds no extension-specific rules and runs no workspace code.
 
 - `pnpm --filter c4visual-vscode build`: three Vite environments (`extension`, `server`, `webview`)
   into `dist/`, then the grammar and `dist/c4visual-vscode-<version>.vsix`.
-- Manual real-VS-Code smoke (local only, not in CI): [notes/manual-smoke-in-a-real-vs-code.md](notes/manual-smoke-in-a-real-vs-code.md).
+- Packaged extension-host smoke and the wider manual checks:
+  [notes/manual-smoke-in-a-real-vs-code.md](notes/manual-smoke-in-a-real-vs-code.md).
 
 ## Rules
 
