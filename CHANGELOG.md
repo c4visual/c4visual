@@ -24,6 +24,25 @@ existing files.
 
 ## Unreleased
 
+## [0.2.5] - 2026-12-05
+
+### Added
+
+- Use **Show system names** in the process flow to hide or show linked system names during a
+  presentation. Names are visible by default. Findings and data annotations remain visible
+  when you hide them.
+
+### Fixed
+
+- Process diagrams wrap long system names and show every linked system. The read-only viewer
+  positions event, gateway and sequence-flow captions clear of nearby shapes, connectors,
+  other captions and visible task badges.
+
+### Changed
+
+- To upgrade from 0.2.4, follow the [standard upgrade procedure](docs/operate/install.md#upgrade).
+  Existing workspaces use the same database schema and remain compatible with language 1.2.
+
 ## [0.2.4] - 2026-12-05
 
 ### Fixed
@@ -245,6 +264,7 @@ Template for a release, copied above the previous one when the release is tagged
 [x.y.z]: https://github.com/c4visual/c4visual/releases/tag/vx.y.z
 -->
 
+[0.2.5]: https://github.com/c4visual/c4visual/releases/tag/v0.2.5
 [0.2.3]: https://github.com/c4visual/c4visual/releases/tag/v0.2.3
 [0.2.0]: https://github.com/c4visual/c4visual/releases/tag/v0.2.0
 [0.1.1]: https://github.com/c4visual/c4visual/releases/tag/v0.1.1
