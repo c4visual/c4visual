@@ -24,6 +24,11 @@ existing files.
 
 ## Unreleased
 
+### Fixed
+
+- Interrupted interview submissions recover when older Git versions strip periods from
+  the edges of an author's name or email address.
+
 ## [0.2.1] - 2026-12-04
 
 ### Added

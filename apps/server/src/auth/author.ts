@@ -6,16 +6,15 @@ import { users } from "../db/schema.ts";
 /** Characters git can't keep in an identity. */
 const IDENT_UNSAFE = /[<>\n\r\0]/g;
 /**
- * What git strips from both ends of an identity's name and email (ident.c, `crud`): control
- * characters, space and `,:;<>"\'`. A trailing `.` stays.
+ * What current Git strips from both ends of an identity's name and email (ident.c, `crud`).
  */
 const IDENT_CRUD_EDGES = /^[\0-\x20,:;<>"\\']+|[\0-\x20,:;<>"\\']+$/g;
+// Older Git also strips periods, including adjacent punctuation newly exposed at an edge.
+const LEGACY_IDENT_EDGES = /^[\0-\x20.,:;<>"\\']+|[\0-\x20.,:;<>"\\']+$/g;
 
 /**
- * The text a commit stores for an identity's name or email: the characters git can't keep
- * removed, then, until nothing changes, the workspace's trim (`toGitIdent`, Unicode white space)
- * and what git strips from both ends. A frozen signature compared with the commit it wrote (the
- * interview submission) must be in this form, or it never matches; the result is its own form.
+ * Prepare a name or email before writing or freezing it. Alternate the workspace's
+ * Unicode trim with Git's edge trimming until the result is its own form.
  */
 export function gitIdentText(value: string): string {
   let text = value.replace(IDENT_UNSAFE, "");
@@ -24,6 +23,20 @@ export function gitIdentText(value: string): string {
     text = text.trim().replace(IDENT_CRUD_EDGES, "");
   }
   return text;
+}
+
+/** Match the spelling written by either Git, including after an upgrade during recovery. */
+export function matchesGitIdentity(
+  frozen: Pick<Signature, "name" | "email">,
+  recorded: Pick<Signature, "name" | "email">,
+): boolean {
+  const name = gitIdentText(frozen.name);
+  const email = gitIdentText(frozen.email);
+  return (
+    (recorded.name === name && recorded.email === email) ||
+    (recorded.name === name.replace(LEGACY_IDENT_EDGES, "") &&
+      recorded.email === email.replace(LEGACY_IDENT_EDGES, ""))
+  );
 }
 
 /**

@@ -414,7 +414,7 @@ describe("refsFollowed", () => {
 
 // Git's flushes to disk, which the test repositories go without: the variable
 // `unflushed` adds, the config `withoutFsync` writes, and what real git then does. Git reports
-// its flushes with `GIT_TRACE2_EVENT` on stderr (`"category":"fsync","name":"hardware-flush"`).
+// its flushes with `GIT_TRACE2_EVENT` on stderr, in the fsync category.
 describe("unflushed and withoutFsync", () => {
   const seeded = useSeededRepository([
     { ref: "main", parent: null, files: { "c4visual.json": '{"dslVersion":"0"}' } },
@@ -464,9 +464,16 @@ describe("unflushed and withoutFsync", () => {
     };
     // The control: with git's default for packs, it flushes the pack and its index.
     const committed = ["-c", "core.fsync=committed"];
-    expect((await flushes(processGitRunner, "one", committed)).join("")).toContain(
-      '"name":"hardware-flush"',
-    );
+    const control = await flushes(processGitRunner, "one", committed);
+    expect(
+      control.some((line) => {
+        const event = JSON.parse(line);
+        return (
+          (event.name === "hardware-flush" && event.count > 0) ||
+          (event.key === "fsync/hardware-flush" && Number(event.value) > 0)
+        );
+      }),
+    ).toBe(true);
     // The copy's config alone, as a service process reads it; then the variable against the config.
     expect(await flushes(processGitRunner, "two", [])).toEqual([]);
     expect(await flushes(unflushed(), "three", committed)).toEqual([]);
