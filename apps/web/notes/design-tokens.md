@@ -31,6 +31,14 @@ or menu with it fails.
 | Severity | `error-text`/`-line`/`-bg`, `warning-text`/`-line`/`-bg`/`-card`/`-card-border`, `info-text`/`-line`/`-bg`/`-card`/`-card-border`, `ok-text`, `ok-bg` |
 | Elevation | `shadow`, `overlay` |
 
+Touch icon: Safari's Favourites, Start Page and Home Screen tiles ignore the SVG favicon and show a
+letter unless `index.html` names a PNG `apple-touch-icon`. `public/apple-touch-icon.png` is the
+favicon's paths in the light `brand-mark` `#0891a3` on white, the favicon's viewBox widened by
+150 units on every side (`26 18 1202 1202`), drawn at 180 × 180 in Chromium and kept as opaque
+8-bit RGB: iOS fills transparent pixels with black and rounds the corners itself, and a PNG cannot
+follow dark mode. `test/touch-icon.test.ts` holds the size, the colour type and the link. A logo
+change redraws it the same way.
+
 Fonts: `--c4v-font-sans` (`"IBM Plex Sans", system-ui, sans-serif`) and `--c4v-font-mono`
 (`"IBM Plex Mono", ui-monospace, monospace`) as Tailwind `font-sans`/`font-mono`. The font files
 are bundled ([ADR-0019](../../../docs/adr/0019-ofl-font-files.md), OFL-1.1): `main.tsx` imports
