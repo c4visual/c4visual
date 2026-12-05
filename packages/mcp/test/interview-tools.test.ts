@@ -27,6 +27,7 @@ import {
   EDIT_OPERATION_KINDS,
   type InterviewOperation,
   isCatalogOperationKind,
+  isHandOffOperationKind,
   KNOWN_DATA_FORMATS,
   KNOWN_INTERFACE_PROTOCOLS,
   KNOWN_SYSTEM_CATEGORIES,
@@ -178,7 +179,9 @@ test("the actual public definitions reuse strict shared schemas and remain separ
   // ADR-0041's two field operations in their key-user form. The KPI and report
   // operations are department operations and part of it; `setMeasureField` in its
   // interview form, without a KPI's data links (ADR-0017 update 2026-11-28).
-  const interviewKind = (kind: string) => !isCatalogOperationKind(kind);
+  // The hand-off operations (ADR-0043) wait for ADR-0017's value-stream update (#239).
+  const interviewKind = (kind: string) =>
+    !isCatalogOperationKind(kind) && !isHandOffOperationKind(kind);
   const semanticOptions = (semantic.shape.operation as typeof EditOperationSchema).options;
   expect(semanticOptions).toEqual([
     ...EditOperationSchema.options
@@ -392,6 +395,9 @@ test("catalog operations (ADR-0032) are no interview operations", async () => {
     "setSchemaField",
     "setTableField",
     "setColumnField",
+    // Value streams and stages (ADR-0043, IT's like the rest of the catalog).
+    "addValueStream",
+    "addStage",
   ]);
   for (const operation of [
     { op: "addSystem", name: "MES" },
@@ -417,6 +423,18 @@ test("catalog operations (ADR-0032) are no interview operations", async () => {
     { op: "setSchemaField", schema: "schema:erp_dbo", database: "ERPDB" },
     { op: "setTableField", table: "schema:erp_dbo.kopf", dbt: "kopf" },
     { op: "setColumnField", column: "schema:erp_dbo.kopf.nr", key: true },
+    { op: "addValueStream", name: "Order-to-Cash" },
+    { op: "addStage", valueStream: "valueStream:o2c", name: "Auftrag" },
+    // A process's place and hand-offs join the interview with #239 (ADR-0017 update).
+    {
+      op: "setProcessStage",
+      process: "process:order",
+      valueStream: "valueStream:o2c",
+      stage: "stage:o2c.auftrag",
+    },
+    { op: "addFollowUp", process: "process:order", followUp: "process:versand" },
+    { op: "removeFollowUp", process: "process:order", followUp: "process:versand" },
+    { op: "declineHandOff", process: "process:order", followUp: "process:versand" },
   ]) {
     expect(error(await tool("draft_operation").run({ operation })).code).toBe("invalid_input");
   }

@@ -438,6 +438,24 @@ export function summaryKey(summary: OperationSummary): SummaryKey {
       return fieldKey(params, TABLE_FIELDS, TABLE_FIELD_SUMMARIES, "edit.summary.setTableField");
     case "setColumnField":
       return fieldKey(params, COLUMN_FIELDS, COLUMN_FIELD_SUMMARIES, "edit.summary.setColumnField");
+    case "addValueStream":
+      return listed(params, "stages")
+        ? "edit.summary.addValueStream_stages"
+        : "edit.summary.addValueStream";
+    case "addStage":
+      return typeof params.before === "string"
+        ? "edit.summary.addStage_before"
+        : "edit.summary.addStage";
+    case "setProcessStage":
+      return removed(params).includes("stage")
+        ? "edit.summary.setProcessStage_removed"
+        : "edit.summary.setProcessStage";
+    case "addFollowUp":
+      return "edit.summary.addFollowUp";
+    case "removeFollowUp":
+      return "edit.summary.removeFollowUp";
+    case "declineHandOff":
+      return "edit.summary.declineHandOff";
   }
 }
 

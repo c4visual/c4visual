@@ -163,6 +163,11 @@ export function scoreOperationShare(
       case "renameProcess":
       case "setProcessCategory":
       case "setProcessCapabilities":
+      // A process's place and hand-offs (ADR-0043): the process they edit.
+      case "setProcessStage":
+      case "addFollowUp":
+      case "removeFollowUp":
+      case "declineHandOff":
         entity(op.process);
         break;
       case "setMaintainedBy":
@@ -235,6 +240,9 @@ export function scoreOperationShare(
       case "setSchemaField":
       case "setTableField":
       case "setColumnField":
+      // Value streams and their stages are catalog operations as well (ADR-0043).
+      case "addValueStream":
+      case "addStage":
         unresolved.push({ index, op: op.op, reason: "ambiguous_or_missing_target" });
         break;
       default: {

@@ -14,8 +14,10 @@ import {
   elementFieldKind,
   type FieldType,
   type FieldValue,
+  HAND_OFF_OPERATION_KINDS,
   type HistoryRole,
   isCatalogOperationKind,
+  isHandOffOperationKind,
   MEASURE_DATA_LINK_FIELDS,
   MEASURE_FIELDS,
   propertyTargetKind,
@@ -88,7 +90,23 @@ test("EDIT_OPERATION_KINDS names every variant of EditOperation, each once", () 
     "setSchemaField",
     "setTableField",
     "setColumnField",
+    // ADR-0022 update 2026-12-05: value streams, stages and hand-offs (ADR-0043).
+    "addValueStream",
+    "addStage",
+    "setProcessStage",
+    "addFollowUp",
+    "removeFollowUp",
+    "declineHandOff",
   ]);
+});
+
+test("value streams and stages are catalog operations, a process's place and hand-offs not", () => {
+  expect(CATALOG_OPERATION_KINDS.slice(-2)).toEqual(["addValueStream", "addStage"]);
+  for (const op of HAND_OFF_OPERATION_KINDS) {
+    expect(isCatalogOperationKind(op), op).toBe(false);
+    expect(isHandOffOperationKind(op), op).toBe(true);
+  }
+  expect(isHandOffOperationKind("addValueStream")).toBe(false);
 });
 
 test("the schema operations are catalog operations with closed field lists", () => {
@@ -102,7 +120,7 @@ test("the schema operations are catalog operations with closed field lists", () 
   ]) {
     expect(isCatalogOperationKind(op), op).toBe(true);
   }
-  expect(CATALOG_OPERATION_KINDS.slice(-6)).toEqual([
+  expect(CATALOG_OPERATION_KINDS.slice(-8, -2)).toEqual([
     "addSchema",
     "addTable",
     "addColumn",

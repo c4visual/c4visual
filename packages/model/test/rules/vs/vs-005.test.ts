@@ -1,6 +1,5 @@
 import { describe, expect, test } from "vitest";
 import { vs005 } from "../../../src/rules/vs/vs-005";
-import { stage, valueStream } from "../../builders";
 import { compact, proc, withStream } from "./fixture";
 
 describe("C4V-VS-005: a stage no process is placed on", () => {

@@ -326,6 +326,22 @@ byte-identical.
   (C4V-SRC-002, -008, -013, -014, -017, -019, -020) is the gate's. Tests:
   `test/edit-schema.test.ts` (a small catalog, then each operation on the golden example with no
   new finding).
+- **Value streams** (`ops/value-stream.ts`, ADR-0043, ADR-0022 update 2026-12-05):
+  `addValueStream` writes `valueStream <id> "<name>" { description … stage … }` (`{}` when empty)
+  through `catalogPlace(…, "valueStream")` (the catalog file with the most value streams, else
+  `catalog/value-streams.c4v`) beside its id neighbour; stage ids are unique in the stream
+  (`suggestId`, prefix `stage`; `id_taken`, `invalid_id`). `addStage` goes before `before` (a
+  stage of that stream, else `not_found`/`wrong_kind`), else after the last stage, else at the
+  block's end. The process variants need a department-owned process (`processTarget`):
+  `setProcessStage` keeps one `stage` line per stream (matched by resolved key, else by the
+  `<stream>.` prefix of an unresolved one), replaced in place, inserted after
+  `description`/`category`/`bpmn`/`capabilities`/other `stage` lines, or removed with `null`;
+  `addFollowUp` and `declineHandOff` add to the first `triggers`/`notTriggers` (`addListItem`) or
+  a new statement after the process's metadata and hand-offs, and take the follow-up out of the
+  other list (`removeListItems`; a statement left empty goes, and the new statement is never
+  anchored on it); `removeFollowUp` takes it out of every `triggers`. References through
+  `checkedReference` (`StageStatement`, `TriggersStatement`, `NotTriggersStatement`). The adds
+  are not idempotent, the process variants are. Tests: `test/edit-value-stream.test.ts`.
 - **Interview fallback** (`ops/write-department-text.ts`): `planOperation` accepts
   `InterviewOperation`; `writeDepartmentText` alone requires trusted `PlanHints.interview`
   (`department`, original `basePaths`, actual earlier `createdPaths`). Missing context, unsafe

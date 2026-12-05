@@ -74,6 +74,11 @@ const NAMES = {
     "schema:erp_dbo": "dbo",
     "schema:erp_dbo.kopf": "RECHNUNGSKOPF",
     "schema:erp_dbo.kopf.nummer": "RECHNUNG_NR",
+    "process:auftrag": "Auftrag erfassen",
+    "process:versand": "Versand planen",
+    "valueStream:o2c": "Order-to-Cash",
+    "stage:o2c.auftrag": "Auftrag",
+    "stage:o2c.versand": "Versand",
   },
   parents: {},
   steps: {},
@@ -773,6 +778,62 @@ const SUMMARIES: readonly (readonly [OperationSummary, string])[] = [
       maps: ["field:kundenauftrag.nummer"],
     },
     "RECHNUNG_NR speichert Auftragsnummer",
+  ),
+  // Value streams, stages and hand-offs (ADR-0043).
+  sample(
+    { op: "addValueStream", name: "Order-to-Cash" },
+    "Wertstrom „Order-to-Cash“ in den Katalog aufnehmen",
+  ),
+  sample(
+    {
+      op: "addValueStream",
+      name: "Order-to-Cash",
+      stages: [{ name: "Auftrag" }, { name: "Versand" }],
+    },
+    "Wertstrom „Order-to-Cash“ in den Katalog aufnehmen, mit den Abschnitten Auftrag, Versand",
+  ),
+  sample(
+    { op: "addStage", valueStream: "valueStream:o2c", name: "Fertigung" },
+    "Abschnitt „Fertigung“ im Wertstrom Order-to-Cash anlegen",
+  ),
+  sample(
+    {
+      op: "addStage",
+      valueStream: "valueStream:o2c",
+      name: "Fertigung",
+      before: "stage:o2c.versand",
+    },
+    "Abschnitt „Fertigung“ im Wertstrom Order-to-Cash vor Versand anlegen",
+  ),
+  sample(
+    {
+      op: "setProcessStage",
+      process: "process:auftrag",
+      valueStream: "valueStream:o2c",
+      stage: "stage:o2c.auftrag",
+    },
+    "Prozess Auftrag erfassen dem Abschnitt Auftrag zuordnen",
+  ),
+  sample(
+    {
+      op: "setProcessStage",
+      process: "process:auftrag",
+      valueStream: "valueStream:o2c",
+      stage: null,
+    },
+    "Prozess Auftrag erfassen aus dem Wertstrom Order-to-Cash nehmen",
+  ),
+  sample(
+    { op: "addFollowUp", process: "process:auftrag", followUp: "process:versand" },
+    "Versand planen als Nachfolger von Prozess Auftrag erfassen eintragen",
+  ),
+  sample(
+    { op: "removeFollowUp", process: "process:auftrag", followUp: "process:versand" },
+    "Versand planen ist kein Nachfolger von Prozess Auftrag erfassen mehr",
+  ),
+  sample(
+    { op: "declineHandOff", process: "process:auftrag", followUp: "process:versand" },
+    "Übergabehinweis von Prozess Auftrag erfassen an Versand planen ablehnen",
   ),
 ];
 

@@ -15,7 +15,10 @@ here.
   `setOrigin`, `addSite`, `addCapability`, `supportCapability`, and the field and record
   structure operations `addField`, `attributesToFields`, `setGrain`, `setPartOf`, `setSnapshot`, and
   the schema operations `addSchema`, `addTable`, `addColumn`, `setSchemaField`, `setTableField`,
-  `setColumnField`), which are Experts' (ADR-0017: one department); `operationAllowed` refuses them
+  `setColumnField`, and the value stream operations `addValueStream`, `addStage`), which are
+  Experts' (ADR-0017: one department), and without the hand-off operations
+  (`HAND_OFF_OPERATION_KINDS`: `setProcessStage`, `addFollowUp`, `removeFollowUp`,
+  `declineHandOff`), which wait for ADR-0017's value-stream update (#239); `operationAllowed` refuses them
   as it refuses `promoteLocal` and `mapLocal`, and the server's manual draft API does too
   (`apps/server/src/ai/interview-draft-plan.ts`, `scopedOperation`).
 - **KPIs, reports and fields (ADR-0017 update 2026-11-28).** The KPI and report

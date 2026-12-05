@@ -41,6 +41,14 @@ import { planSetMaintainedBy } from "./set-maintained-by.js";
 import { planSetMeasureField, planSetReportField } from "./set-measure-field.js";
 import { planSetProcessBpmn } from "./set-process-bpmn.js";
 import { planAddUsage, planRemoveUsage } from "./usage.js";
+import {
+  planAddFollowUp,
+  planAddStage,
+  planAddValueStream,
+  planDeclineHandOff,
+  planRemoveFollowUp,
+  planSetProcessStage,
+} from "./value-stream.js";
 
 /**
  * What a planner may know beyond the `.c4v` files. `dsl` does not read BPMN (ADR-0022), so
@@ -115,4 +123,10 @@ export const PLANNERS: { readonly [K in EditOperationKind]?: OperationPlanner<K>
   setSchemaField: planSetSchemaField,
   setTableField: planSetTableField,
   setColumnField: planSetColumnField,
+  addValueStream: planAddValueStream,
+  addStage: planAddStage,
+  setProcessStage: planSetProcessStage,
+  addFollowUp: planAddFollowUp,
+  removeFollowUp: planRemoveFollowUp,
+  declineHandOff: planDeclineHandOff,
 };

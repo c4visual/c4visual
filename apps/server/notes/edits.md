@@ -196,3 +196,12 @@ Guided forms and the review queue send edit operations (`EditOperationSchema`), 
   in `test/interview-drafts.test.ts` and the provider payload in
   `test/interview-agent-schema.test.ts` (no `schema:` key, no physical name; drafted schema
   operations refused).
+- The value stream operations (ADR-0043, ADR-0022 update 2026-12-05): `addValueStream` and
+  `addStage` plan `catalog/` paths and are refused `department` below `expert` like the schema
+  operations; `setProcessStage`, `addFollowUp`, `removeFollowUp` and `declineHandOff` plan only
+  the process's department file, so a KeyUser's preview and proposal pass for the own
+  department's processes (naming another department's process changes nothing there) and get
+  403 for another department's. The interview's manual draft route refuses the four
+  (`isHandOffOperationKind` in `scopedOperation`) until ADR-0017's value-stream update (#239).
+  Tests: `test/value-stream-operations-auth.test.ts`, the refusals in
+  `test/interview-drafts.test.ts`.

@@ -1,7 +1,7 @@
 // Where a new catalog declaration goes and which ids it cannot take: shared by `promoteLocal`
 // (a local element moves to the catalog) and the catalog operations `addSystem`, `addInterface`,
 // `addMasterData`, `addTransactionData` and `addCapability` (ADR-0032, the import), and
-// `addSchema` (ADR-0042).
+// `addSchema` (ADR-0042) and `addValueStream` (ADR-0043).
 
 import { type ElementKey, isSafeWorkspacePath, type Namespace } from "@c4visual/model";
 import { type AstNode, AstUtils } from "langium";
@@ -23,7 +23,7 @@ import { spanOf } from "../source-text.js";
 import type { TextEdit } from "../text-edit.js";
 
 /** The kinds of catalog declarations, as their catalog files group them. */
-export type CatalogKind = "system" | "interface" | "data" | "capability";
+export type CatalogKind = "system" | "interface" | "data" | "capability" | "valueStream";
 
 /** The catalog file of a kind when no catalog file declares one yet (the example's names). */
 export const DEFAULT_CATALOG_FILES: Readonly<Record<CatalogKind, string>> = {
@@ -31,11 +31,12 @@ export const DEFAULT_CATALOG_FILES: Readonly<Record<CatalogKind, string>> = {
   interface: "catalog/interfaces.c4v",
   data: "catalog/masterdata.c4v",
   capability: "catalog/capabilities.c4v",
+  valueStream: "catalog/value-streams.c4v",
 };
 
 /**
  * The catalog file of a kind: the `catalog/**\/*.c4v` file with the most top-level declarations
- * of it (systems; interfaces; masterData and transactionData; top-level capabilities; ties by
+ * of it (systems; interfaces; masterData and transactionData; top-level capabilities; value streams; ties by
  * path), else
  * `DEFAULT_CATALOG_FILES`.
  */
@@ -60,6 +61,8 @@ function isOfKind(node: AstNode, kind: CatalogKind): boolean {
       return ast.isMasterData(node) || ast.isTransactionData(node);
     case "capability":
       return ast.isCapability(node);
+    case "valueStream":
+      return ast.isValueStream(node);
   }
 }
 
@@ -70,7 +73,8 @@ export type CatalogDeclaration =
   | ast.MasterData
   | ast.TransactionData
   | ast.Capability
-  | ast.Schema;
+  | ast.Schema
+  | ast.ValueStream;
 
 /** A new top-level catalog declaration: its keyword's type and its id. */
 export interface NewCatalogDeclaration {

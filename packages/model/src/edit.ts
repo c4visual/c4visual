@@ -12,6 +12,8 @@ import {
   type ReportKey,
   type RoleKey,
   type SchemaKey,
+  type StageKey,
+  type ValueStreamKey,
 } from "./keys";
 import type { Usage } from "./types/common";
 import type { FieldValue } from "./types/data";
@@ -102,6 +104,12 @@ export const EDIT_OPERATION_KINDS = [
   "setSchemaField",
   "setTableField",
   "setColumnField",
+  "addValueStream",
+  "addStage",
+  "setProcessStage",
+  "addFollowUp",
+  "removeFollowUp",
+  "declineHandOff",
 ] as const;
 
 export type EditOperationKind = (typeof EDIT_OPERATION_KINDS)[number];
@@ -118,7 +126,9 @@ export type EditOperationKind = (typeof EDIT_OPERATION_KINDS)[number];
  * `keyUserFieldOperation`) is the server's and the interview's, which
  * offers those two in their key-user form. The schema operations (ADR-0022 update
  * 2026-11-29: "IT only") write physical schemas, tables and columns, which live only in
- * `catalog/` (ADR-0042 §1); no exception covers them. Append with each new catalog operation.
+ * `catalog/` (ADR-0042 §1); no exception covers them. The value stream operations (ADR-0043, spec
+ * 1.3) write `catalog/` too; a process's place and hand-offs are department operations. Append
+ * with each new catalog operation.
  */
 export const CATALOG_OPERATION_KINDS = [
   "addSystem",
@@ -143,6 +153,8 @@ export const CATALOG_OPERATION_KINDS = [
   "setSchemaField",
   "setTableField",
   "setColumnField",
+  "addValueStream",
+  "addStage",
 ] as const satisfies readonly EditOperationKind[];
 
 export type CatalogOperationKind = (typeof CATALOG_OPERATION_KINDS)[number];
@@ -150,6 +162,23 @@ export type CatalogOperationKind = (typeof CATALOG_OPERATION_KINDS)[number];
 /** `true` for an operation name of `CATALOG_OPERATION_KINDS`. */
 export function isCatalogOperationKind(op: string): op is CatalogOperationKind {
   return (CATALOG_OPERATION_KINDS as readonly string[]).includes(op);
+}
+
+/**
+ * The department operations on a process's place and hand-offs (ADR-0043, spec 1.3): they edit
+ * the process's department file (planned-path authorization, ADR-0021). The interview does not
+ * draft them yet: they join its vocabulary with ADR-0017's value-stream update (#239).
+ */
+export const HAND_OFF_OPERATION_KINDS = [
+  "setProcessStage",
+  "addFollowUp",
+  "removeFollowUp",
+  "declineHandOff",
+] as const satisfies readonly EditOperationKind[];
+
+/** `true` for an operation name of `HAND_OFF_OPERATION_KINDS`. */
+export function isHandOffOperationKind(op: string): boolean {
+  return (HAND_OFF_OPERATION_KINDS as readonly string[]).includes(op);
 }
 
 /** Sets (`string`) or removes (`null`) the `description` of any keyed declaration. */
@@ -1328,7 +1357,92 @@ export type EditOperation =
   | AddColumn
   | SetSchemaField
   | SetTableField
-  | SetColumnField;
+  | SetColumnField
+  | AddValueStream
+  | AddStage
+  | SetProcessStage
+  | AddFollowUp
+  | RemoveFollowUp
+  | DeclineHandOff;
+
+/** A stage of a new value stream (`AddValueStream.stages`), in the stream's order. */
+export interface NewStage {
+  readonly name: string;
+  /** The stage's id; default: suggested from `name`, unique in its stream. */
+  readonly id?: string;
+}
+
+/**
+ * Declares a catalog `valueStream` (spec §13, spec 1.3, ADR-0043) with its stages in order, in
+ * the catalog file with the most value streams, else `catalog/value-streams.c4v` (created when
+ * missing), beside its id neighbour. Catalog only: Experts and admins (planned-path). Not
+ * idempotent (a second plan refuses the taken id).
+ */
+export interface AddValueStream {
+  readonly op: "addValueStream";
+  readonly name: string;
+  /** The value stream's id; default: suggested from `name`. */
+  readonly id?: string;
+  readonly description?: string;
+  /** Its stages in the order of the flow; ids unique in the stream. */
+  readonly stages?: readonly NewStage[];
+}
+
+/**
+ * Adds a `stage` to a value stream (spec 1.3): before `before` (a stage of the same stream), else
+ * at its end. The written order is the stage order. Not idempotent.
+ */
+export interface AddStage {
+  readonly op: "addStage";
+  readonly valueStream: ValueStreamKey;
+  readonly name: string;
+  /** The stage's id; default: suggested from `name`, unique in the stream. */
+  readonly id?: string;
+  /** The stage the new one goes before; absent: at the end. */
+  readonly before?: StageKey;
+}
+
+/**
+ * Sets (a stage) or clears (`null`) a process's place on one value stream (spec 1.3): the process's
+ * `stage` lines of that stream become the one given, or are removed. A department operation: the
+ * process's own folder (planned-path), the catalog stage read-only. Idempotent.
+ */
+export interface SetProcessStage {
+  readonly op: "setProcessStage";
+  readonly process: ProcessKey;
+  readonly valueStream: ValueStreamKey;
+  /** A stage of `valueStream`, or `null` to take the process off the stream. */
+  readonly stage: StageKey | null;
+}
+
+/**
+ * Names `followUp` in the process's `triggers` (spec 1.3): appended to its first `triggers`
+ * statement, else a new one; a `notTriggers` of the same process is removed (answering a hint
+ * either way). Any department's process, read-only. Idempotent.
+ */
+export interface AddFollowUp {
+  readonly op: "addFollowUp";
+  readonly process: ProcessKey;
+  readonly followUp: ProcessKey;
+}
+
+/** Removes `followUp` from every `triggers` of the process (spec 1.3). Idempotent. */
+export interface RemoveFollowUp {
+  readonly op: "removeFollowUp";
+  readonly process: ProcessKey;
+  readonly followUp: ProcessKey;
+}
+
+/**
+ * Declines the hand-off hint for `followUp` for good (ADR-0043 §5): names it in the process's
+ * `notTriggers` (appended to the first, else a new statement); a `triggers` of the same process
+ * is removed. Idempotent.
+ */
+export interface DeclineHandOff {
+  readonly op: "declineHandOff";
+  readonly process: ProcessKey;
+  readonly followUp: ProcessKey;
+}
 
 /** Maximum UTF-16 code units in one interview fallback (bounded before parsing). */
 export const INTERVIEW_TEXT_MAX_LENGTH = 20_000;

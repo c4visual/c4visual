@@ -60,6 +60,8 @@ export function headLabels(options: EditTextOptions, names: PreviewNames): Diagn
 
 /** Params that hold one element key. */
 const KEY_PARAMS: ReadonlySet<string> = new Set([
+  // The stage a new stage goes before (`addStage`).
+  "before",
   "by",
   "capability",
   // A schema, table or column, `maps` the field a column's path ends at.
@@ -67,6 +69,7 @@ const KEY_PARAMS: ReadonlySet<string> = new Set([
   "data",
   "department",
   "element",
+  "followUp",
   "from",
   "leading",
   "local",
@@ -86,11 +89,13 @@ const KEY_PARAMS: ReadonlySet<string> = new Set([
   "role",
   "schema",
   "source",
+  "stage",
   "system",
   "table",
   "target",
   "time",
   "unitField",
+  "valueStream",
 ]);
 
 /** Params that hold a list of element keys. */

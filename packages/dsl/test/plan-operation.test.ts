@@ -61,6 +61,12 @@ const PLANNED: readonly string[] = [
   "setSchemaField",
   "setTableField",
   "setColumnField",
+  "addValueStream",
+  "addStage",
+  "setProcessStage",
+  "addFollowUp",
+  "removeFollowUp",
+  "declineHandOff",
 ];
 
 const files = {

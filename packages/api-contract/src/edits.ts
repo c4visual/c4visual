@@ -41,8 +41,10 @@ import {
   type SchemaKey,
   SNAPSHOT_KINDS,
   SQL_DIALECTS,
+  type StageKey,
   TABLE_FIELDS,
   TABLE_KINDS,
+  type ValueStreamKey,
 } from "@c4visual/model";
 import { z } from "zod";
 import { FileChangesShape, RenamedKeysSchema } from "./changes";
@@ -230,6 +232,14 @@ const CapabilityKeySchema = key<CapabilityKey>(
 const ProcessKeySchema = key<ProcessKey>("Expected a process key such as process:o2c", {
   namespace: "process",
   segments: 1,
+});
+const ValueStreamKeySchema = key<ValueStreamKey>(
+  "Expected a value stream key such as valueStream:o2c",
+  { namespace: "valueStream", segments: 1 },
+);
+const StageKeySchema = key<StageKey>("Expected a stage key such as stage:o2c.auftrag", {
+  namespace: "stage",
+  segments: 2,
 });
 const MeasureKeySchema = key<MeasureKey>("Expected a measure key such as measure:nettoumsatz", {
   namespace: "measure",
@@ -1224,6 +1234,46 @@ const SetColumnFieldSchema = z
  * key exist, is it of an accepted kind, is it the caller's department) the planner checks
  * (`invalid_edit`). Parsed operations are frozen.
  */
+/**
+ * Value streams (ADR-0043, spec 1.3; ADR-0022 update 2026-12-05): a catalog value stream with its
+ * stages, a stage added to one, a process's place on a stream and its hand-offs. Whether the keys
+ * exist and are of that kind the planner checks.
+ */
+const NewStageSchema = z.strictObject({ name: Name, id: Identifier.optional() }).readonly();
+const AddValueStreamSchema = z
+  .strictObject({
+    op: z.literal("addValueStream"),
+    name: Name,
+    id: Identifier.optional(),
+    description: Description.optional(),
+    stages: z.array(NewStageSchema).max(EDIT_LIMITS.list).readonly().optional(),
+  })
+  .readonly();
+const AddStageSchema = z
+  .strictObject({
+    op: z.literal("addStage"),
+    valueStream: ValueStreamKeySchema,
+    name: Name,
+    id: Identifier.optional(),
+    before: StageKeySchema.optional(),
+  })
+  .readonly();
+const SetProcessStageSchema = z
+  .strictObject({
+    op: z.literal("setProcessStage"),
+    process: ProcessKeySchema,
+    valueStream: ValueStreamKeySchema,
+    stage: StageKeySchema.nullable(),
+  })
+  .readonly();
+const followUp = <Op extends string>(op: Op) =>
+  z
+    .strictObject({ op: z.literal(op), process: ProcessKeySchema, followUp: ProcessKeySchema })
+    .readonly();
+const AddFollowUpSchema = followUp("addFollowUp");
+const RemoveFollowUpSchema = followUp("removeFollowUp");
+const DeclineHandOffSchema = followUp("declineHandOff");
+
 export const EditOperationSchema = z.discriminatedUnion("op", [
   SetDescriptionSchema,
   EnsureDepartmentSchema,
@@ -1273,6 +1323,12 @@ export const EditOperationSchema = z.discriminatedUnion("op", [
   SetSchemaFieldSchema,
   SetTableFieldSchema,
   SetColumnFieldSchema,
+  AddValueStreamSchema,
+  AddStageSchema,
+  SetProcessStageSchema,
+  AddFollowUpSchema,
+  RemoveFollowUpSchema,
+  DeclineHandOffSchema,
 ]);
 
 /** The fallback is accepted only by trusted interview callers, never the ordinary edit schema. */

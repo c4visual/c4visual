@@ -566,6 +566,51 @@ describe("EditOperationSchema", () => {
         surrogate: true,
       },
     },
+    // Value streams (ADR-0043, spec 1.3).
+    addValueStream: {
+      accept: {
+        op: "addValueStream",
+        name: "Order-to-Cash",
+        id: "o2c",
+        stages: [{ name: "Angebot" }, { name: "Auftrag", id: "auftrag" }],
+      },
+      reject: { op: "addValueStream", name: "O2C", stages: [{ name: "A", order: 1 }] },
+    },
+    addStage: {
+      accept: {
+        op: "addStage",
+        valueStream: "valueStream:o2c",
+        name: "Versand",
+        before: "stage:o2c.faktura",
+      },
+      reject: { op: "addStage", valueStream: "stage:o2c.auftrag", name: "Versand" },
+    },
+    setProcessStage: {
+      accept: {
+        op: "setProcessStage",
+        process: "process:o2c",
+        valueStream: "valueStream:o2c",
+        stage: null,
+      },
+      reject: {
+        op: "setProcessStage",
+        process: "process:o2c",
+        valueStream: "valueStream:o2c",
+        stage: "stage:auftrag",
+      },
+    },
+    addFollowUp: {
+      accept: { op: "addFollowUp", process: "process:o2c", followUp: "process:p2p" },
+      reject: { op: "addFollowUp", process: "process:o2c", followUp: "org:einkauf" },
+    },
+    removeFollowUp: {
+      accept: { op: "removeFollowUp", process: "process:o2c", followUp: "process:p2p" },
+      reject: { op: "removeFollowUp", process: "process:o2c" },
+    },
+    declineHandOff: {
+      accept: { op: "declineHandOff", process: "process:o2c", followUp: "process:p2p" },
+      reject: { op: "declineHandOff", process: "process:vertrieb.o2c", followUp: "process:p2p" },
+    },
   };
 
   for (const [name, { accept, reject }] of Object.entries(cases)) {
