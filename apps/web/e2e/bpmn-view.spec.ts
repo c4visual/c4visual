@@ -12,6 +12,7 @@
 // `playwright-report` artifact holds the `-actual.png`). The screenshot is compared in CI only
 // (`ignoreSnapshots: !ci` in playwright.config.ts): a local run skips it and runs the other checks
 // (apps/web/CLAUDE.md, E2E).
+import { readFileSync } from "node:fs";
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./support/test";
 import { t } from "./support/texts";
@@ -62,6 +63,51 @@ async function boxOf(locator: Locator): Promise<Box> {
   if (box === null) throw new Error(`no box for ${locator}`);
   return box;
 }
+
+test("imported long labels stay readable beside task badges and gateway labels", async ({
+  page,
+}) => {
+  const path = "departments/vertrieb/processes/order-to-cash.bpmn";
+  const content = readFileSync(
+    new URL("./fixtures/imported-long-labels.bpmn", import.meta.url),
+    "utf8",
+  );
+  await page.route(/\/api\/v1\/refs\/[^/]+\/files\/.*order-to-cash\.bpmn$/, async (route) => {
+    const commit = new URL(route.request().url()).pathname.split("/")[4];
+    await route.fulfill({ json: { commit, path, content } });
+  });
+  await page.goto("/r/main/process/o2c");
+  const flow = page.getByRole("region", { name: t("explore.journey.flow") });
+  const task = flow.locator('.djs-element[data-element-id="Task_Angebot"]');
+  const label = task.locator(".djs-visual text");
+  const button = flow.locator(TASK_BUTTON("Task_Angebot"));
+  await expect(button).toHaveAccessibleName(
+    /Check the requested delivery date.*back to the customer\./,
+  );
+  await expect(task.locator(":scope > title")).toHaveText(
+    (await button.getAttribute("aria-label")) ?? "",
+  );
+  const slot = flow.locator(".c4v-bpmn-slot", { has: page.locator(TASK_BUTTON("Task_Angebot")) });
+  const gateway = flow.locator('[data-element-id="Decision_label"] text');
+  const branch = flow.locator('[data-element-id="Approved_label"] text');
+  const lines = flow.locator('[data-element-id="Note"] text tspan');
+  expect((await lines.allTextContents()).map((line) => line.trim()).join(" ")).toBe(
+    "Starttermin WWWWW WWWWW Starttermin prüfen",
+  );
+  for (const zoom of ["initial", "in"] as const) {
+    if (zoom === "in")
+      await flow.getByRole("button", { name: t("canvas.controls.zoomIn") }).click();
+    const bounds = await boxOf(label);
+    expect(within(bounds, await boxOf(flow.locator(SHAPE("Task_Angebot"))))).toBe(true);
+    for (const badge of [
+      slot.locator('[data-row="systems"]'),
+      slot.locator('[data-lines="data"]'),
+    ]) {
+      expect(overlap(bounds, await boxOf(badge))).toBe(false);
+    }
+    expect(overlap(await boxOf(branch), await boxOf(gateway))).toBe(false);
+  }
+});
 
 /**
  * Opens the journey of Order-to-Cash from the landscape, in the app. bpmn-js measures the label

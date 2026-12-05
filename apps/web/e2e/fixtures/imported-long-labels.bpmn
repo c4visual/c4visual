@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+  xmlns:di="http://www.omg.org/spec/DD/20100524/DI" targetNamespace="urn:example">
+  <process id="Process">
+    <task id="Task_Angebot" name="Check the requested delivery date against the production schedule, confirm the warehouse capacity and record the agreed date before sending the revised order back to the customer."/>
+    <exclusiveGateway id="Decision" name="Can the requested changes still be approved within the agreed delivery window?"/>
+    <endEvent id="End"/>
+    <sequenceFlow id="Review" sourceRef="Task_Angebot" targetRef="Decision"/>
+    <sequenceFlow id="Approved" name="Approved" sourceRef="Decision" targetRef="End"/>
+    <textAnnotation id="Note"><text>Starttermin WWWWW WWWWW
+Starttermin prüfen</text></textAnnotation>
+  </process>
+  <bpmndi:BPMNDiagram id="Diagram">
+    <bpmndi:BPMNPlane id="Plane" bpmnElement="Process">
+      <bpmndi:BPMNShape id="Task_di" bpmnElement="Task_Angebot"><dc:Bounds x="40" y="100" width="200" height="60"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Decision_di" bpmnElement="Decision"><dc:Bounds x="320" y="105" width="50" height="50"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="290" y="165" width="120" height="24"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_di" bpmnElement="End"><dc:Bounds x="510" y="112" width="36" height="36"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Note_di" bpmnElement="Note"><dc:Bounds x="50" y="220" width="80" height="110"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Review_di" bpmnElement="Review"><di:waypoint x="240" y="130"/><di:waypoint x="320" y="130"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Approved_di" bpmnElement="Approved"><di:waypoint x="370" y="130"/><di:waypoint x="510" y="130"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="340" y="167" width="70" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</definitions>
