@@ -511,8 +511,10 @@ describe("the header row", () => {
           id: "b1",
           target: stage,
           kind: "finding",
+          code: "C4V-VS-005",
           severity: "info",
           label: { text: "C4V-VS-005" },
+          count: 1,
         },
       ],
     });

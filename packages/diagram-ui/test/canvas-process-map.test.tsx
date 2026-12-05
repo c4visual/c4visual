@@ -183,6 +183,7 @@ describe("the process map on the canvas", () => {
         ],
         grid: {
           labelWidth: 164,
+          stageTop: 6,
           columns: [
             { x: 164, width: 124 },
             { x: 288, width: 124 },
