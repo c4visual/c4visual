@@ -173,6 +173,14 @@
       "description": "Organizational unit with its own folder under “departments/”",
       "term": "Department"
     },
+    "followUpProcess": {
+      "description": "A process that starts when this one hands over; “notTriggers” declines one",
+      "term": "Follow-up process"
+    },
+    "handOffHint": {
+      "description": "A process that reads data this one writes but is not declared as its follow-up",
+      "term": "Hand-off hint"
+    },
     "interface": {
       "description": "Data exchange between two elements",
       "term": "Interface"
@@ -217,12 +225,16 @@
       "description": "Programmable logic controller",
       "term": "PLC"
     },
+    "predecessor": {
+      "description": "A process that names this one as its follow-up",
+      "term": "Predecessor"
+    },
     "process": {
       "description": "Process with an optional BPMN diagram",
       "term": "Business process"
     },
     "processMap": {
-      "description": "Overview of all processes by category",
+      "description": "Stages of a value stream × departments with their processes; management and support processes in bands",
       "term": "Process map"
     },
     "role": {
@@ -240,6 +252,10 @@
     "site": {
       "description": "Physical location",
       "term": "Site, plant"
+    },
+    "stage": {
+      "description": "Part of a value stream; a process names the stage it sits on",
+      "term": "Stage"
     },
     "step": {
       "description": "Activity linked to a system and data",
@@ -260,6 +276,10 @@
     "valueScale": {
       "description": "Declared order of a property's values, lowest first; the capability heatmap grades by it",
       "term": "Value scale"
+    },
+    "valueStream": {
+      "description": "End-to-end flow of the company in ordered stages, such as Order-to-Cash",
+      "term": "Value stream"
     },
     "zone": {
       "description": "Network and security zone on the shop floor",
