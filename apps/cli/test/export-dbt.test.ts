@@ -120,7 +120,7 @@ test("a system that is no DWH system, a bad prefix or another option is refused"
     (await runCli(["export", "landscape", "--system", "erp", "--lang", "en"])).stderr,
   ).toContain("--system is not available for view landscape.");
   expect((await runCli(["export", "--lang", "en"])).stderr).toContain(
-    "export needs a view: landscape, processJourney, masterDataMap, capabilityHeatmap, data-model, lineage, context, dbt.",
+    "export needs a view: landscape, processJourney, masterDataMap, capabilityHeatmap, data-model, lineage, process-map, context, dbt.",
   );
 });
 

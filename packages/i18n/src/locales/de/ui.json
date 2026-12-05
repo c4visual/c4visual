@@ -3737,6 +3737,9 @@
       "legend": "Legende",
       "start": "Präsentieren"
     },
+    "processMap": {
+      "title": "Prozesslandkarte"
+    },
     "processMatrix": {
       "cellParts": "{{cell}} ({{parts}})",
       "cell_one": "{{process}} · {{system}}: {{count}} Schritt",
@@ -6854,6 +6857,8 @@
       "edge": {
         "basisFor": "Grundlage für",
         "consumes": "konsumiert",
+        "followUp": "Übergabe",
+        "handOffHint": "Hinweis: aus Datenflüssen abgeleitet, nicht eingetragen",
         "handover": "Medienbruch",
         "interface": "Schnittstelle",
         "leading": "führend",
@@ -7014,6 +7019,17 @@
       },
       "title": "Datenhoheitsmatrix",
       "wholeObject": "ganzes Objekt"
+    },
+    "processMap": {
+      "group": {
+        "managementBand": "Managementprozesse",
+        "supportBand": "Unterstützungsprozesse",
+        "unplaced": "Nicht zugeordnet"
+      },
+      "hintCount_one": "{{count}} Hinweis",
+      "hintCount_other": "{{count}} Hinweise",
+      "partOf": "Teil von {{department}}",
+      "unplacedMeta": "ohne Abschnitt"
     },
     "table": {
       "busMatrix": {

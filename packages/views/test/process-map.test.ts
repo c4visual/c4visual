@@ -1,0 +1,441 @@
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { type CompileResult, compile } from "@c4visual/engine";
+import {
+  type Audience,
+  deriveView,
+  layoutView,
+  PROCESS_MAP_MANAGEMENT_ID,
+  PROCESS_MAP_SUPPORT_ID,
+  PROCESS_MAP_UNPLACED_ID,
+  type ProcessMapRequest,
+  type ViewBox,
+  type ViewGraph,
+  ViewRequestError,
+} from "@c4visual/views";
+import { renderViewSvg } from "@c4visual/views/export";
+import { beforeAll, describe, expect, test } from "vitest";
+import { exportLabelText } from "./export-text";
+import { expectOrthogonalRoutes, expectRoutesBetweenEndpoints, overlaps } from "./layout-checks";
+
+// The process map (ADR-0043 §9, #231): derivation, filters, audiences, layout determinism and
+// the SVG export, on a small workspace that has a sub-department, both bands, a process placed
+// on no value stream, one placed on another stream only and one hand-off hint.
+
+const FILES: Readonly<Record<string, string>> = {
+  "c4visual.json": '{ "dslVersion": "0", "defaultLocale": "de" }\n',
+  "catalog/organization.c4v": 'company muster "Muster GmbH" {}\n',
+  "catalog/systems.c4v": 'system erp "ERP" {\n  category erp\n}\n',
+  "catalog/data.c4v": [
+    'transactionData auftrag "Kundenauftrag" { origin erp }',
+    'transactionData lieferung "Lieferung" { origin erp }',
+    "",
+  ].join("\n"),
+  "catalog/value-streams.c4v": [
+    'valueStream o2c "Order-to-Cash" {',
+    '  stage anfrage "Anfrage"',
+    '  stage auftrag "Auftrag"',
+    '  stage versand "Versand"',
+    '  stage faktura "Faktura"',
+    "}",
+    'valueStream p2p "Procure-to-Pay" {',
+    '  stage bestellung "Bestellung"',
+    "}",
+    "",
+  ].join("\n"),
+  "departments/vertrieb/vertrieb.c4v": [
+    'department vertrieb "Vertrieb" {',
+    '  process angebot "Angebot erstellen" {',
+    "    category core",
+    "    stage o2c.anfrage",
+    "    triggers auftrag_erfassen",
+    "  }",
+    '  process strategie "Vertriebsstrategie festlegen" {',
+    "    category management",
+    "  }",
+    "}",
+    "",
+  ].join("\n"),
+  "departments/innendienst/innendienst.c4v": [
+    'department innendienst "Innendienst" {',
+    "  partOf vertrieb",
+    '  process auftrag_erfassen "Auftrag erfassen" {',
+    "    category core",
+    "    stage o2c.auftrag",
+    "    triggers lieferung_abwickeln",
+    '    step anlegen "Auftrag anlegen" {',
+    "      system erp",
+    "      writes auftrag",
+    "    }",
+    "  }",
+    '  process auftrag_aendern "Auftrag ändern" {',
+    "    stage o2c.auftrag",
+    '    step anpassen "Auftrag anpassen" {',
+    "      system erp",
+    "      reads auftrag",
+    "    }",
+    "  }",
+    "}",
+    "",
+  ].join("\n"),
+  "departments/logistik/logistik.c4v": [
+    'department logistik "Logistik" {',
+    '  process lieferung_abwickeln "Lieferung abwickeln" {',
+    "    category core",
+    "    stage o2c.versand",
+    "  }",
+    '  process reklamation "Reklamation bearbeiten" {',
+    "    category core",
+    "  }",
+    '  process it_betrieb "IT-Betrieb" {',
+    "    category support",
+    "  }",
+    "}",
+    "",
+  ].join("\n"),
+  "departments/einkauf/einkauf.c4v": [
+    'department einkauf "Einkauf" {',
+    '  process bestellen "Bestellung auslösen" {',
+    "    category core",
+    "    stage p2p.bestellung",
+    "  }",
+    "}",
+    "",
+  ].join("\n"),
+};
+
+let workspace: CompileResult;
+beforeAll(async () => {
+  workspace = await compile(new Map(Object.entries(FILES)));
+});
+
+function map(
+  fields: Partial<Omit<ProcessMapRequest, "type">> = {},
+  result: CompileResult = workspace,
+): ViewGraph {
+  return deriveView(
+    result.model,
+    { type: "processMap", audience: "keyUser", filters: {}, ref: "main", ...fields },
+    result.diagnostics,
+  );
+}
+
+/** The rows top to bottom as `<group>@<depth>`. */
+function rows(graph: ViewGraph): string[] {
+  return (graph.processMap?.lanes ?? []).map((lane) => `${lane.group}@${lane.depth}`);
+}
+
+/** The cards of a row, by key. */
+function cardsIn(graph: ViewGraph, group: string): string[] {
+  return graph.nodes.filter((node) => node.parent === group).map((node) => node.id);
+}
+
+describe("deriving the process map", () => {
+  test("the workspace compiles without errors", () => {
+    expect(workspace.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+  });
+
+  test("columns are the first value stream's stages in order, rows run with the stream", () => {
+    const graph = map();
+    expect(graph.processMap?.valueStream).toBe("valueStream:o2c");
+    expect(graph.processMap?.valueStreams).toEqual(["valueStream:o2c", "valueStream:p2p"]);
+    expect(graph.processMap?.stages).toEqual([
+      "stage:o2c.anfrage",
+      "stage:o2c.auftrag",
+      "stage:o2c.versand",
+      "stage:o2c.faktura",
+    ]);
+    expect(rows(graph)).toEqual([
+      `${PROCESS_MAP_MANAGEMENT_ID}@0`,
+      "group:org:vertrieb@0",
+      "group:org:innendienst@1",
+      "group:org:logistik@0",
+      `${PROCESS_MAP_UNPLACED_ID}@0`,
+      `${PROCESS_MAP_SUPPORT_ID}@0`,
+    ]);
+    expect(graph.processMap?.lanes.find((lane) => lane.group === "group:org:innendienst")).toEqual({
+      group: "group:org:innendienst",
+      kind: "department",
+      depth: 1,
+      partOf: "org:vertrieb",
+    });
+    expect(graph.processMap?.columns).toEqual({
+      "process:angebot": 0,
+      "process:auftrag_aendern": 1,
+      "process:auftrag_erfassen": 1,
+      "process:lieferung_abwickeln": 2,
+    });
+    expect(cardsIn(graph, "group:org:innendienst")).toEqual([
+      "process:auftrag_aendern",
+      "process:auftrag_erfassen",
+    ]);
+    expect(cardsIn(graph, PROCESS_MAP_MANAGEMENT_ID)).toEqual(["process:strategie"]);
+    expect(cardsIn(graph, PROCESS_MAP_UNPLACED_ID)).toEqual(["process:reklamation"]);
+    expect(cardsIn(graph, PROCESS_MAP_SUPPORT_ID)).toEqual(["process:it_betrieb"]);
+    // A process placed only on another value stream belongs to that map.
+    expect(graph.nodes.some((node) => node.id === "process:bestellen")).toBe(false);
+    expect(graph.groups.map((group) => [group.id, group.kind])).toEqual([
+      ["group:managementBand", "managementBand"],
+      ["group:org:innendienst", "department"],
+      ["group:org:logistik", "department"],
+      ["group:org:vertrieb", "department"],
+      ["group:stage:o2c.anfrage", "valueStage"],
+      ["group:stage:o2c.auftrag", "valueStage"],
+      ["group:stage:o2c.faktura", "valueStage"],
+      ["group:stage:o2c.versand", "valueStage"],
+      ["group:supportBand", "supportBand"],
+      ["group:unplaced", "unplaced"],
+    ]);
+  });
+
+  test("follow-ups, predecessors and hints are relations; lines join drawn cards", () => {
+    const graph = map();
+    const relation = graph.processMap?.relations.find(
+      (entry) => entry.process === "process:auftrag_erfassen",
+    );
+    expect(relation).toEqual({
+      process: "process:auftrag_erfassen",
+      predecessors: ["process:angebot"],
+      followUps: ["process:lieferung_abwickeln"],
+      hints: [{ process: "process:auftrag_aendern", data: ["data:auftrag"] }],
+    });
+    expect(graph.edges.map((edge) => [edge.id, edge.kind, edge.details])).toEqual([
+      ["followUp:process:angebot->process:auftrag_erfassen", "followUp", {}],
+      ["followUp:process:auftrag_erfassen->process:lieferung_abwickeln", "followUp", {}],
+      [
+        "handOffHint:process:auftrag_erfassen->process:auftrag_aendern",
+        "handOffHint",
+        { carries: ["data:auftrag"] },
+      ],
+    ]);
+    expect(graph.processMap?.departments["process:angebot"]).toBe("org:vertrieb");
+    expect(graph.processMap?.refs["process:lieferung_abwickeln"]).toEqual({
+      kind: "process",
+      name: "Lieferung abwickeln",
+    });
+    // The legend: the card kind and the hint; a follow-up line is a selection's only.
+    expect(graph.legend.map((entry) => `${entry.facet}:${entry.value}`)).toContain(
+      "edge:handOffHint",
+    );
+    expect(graph.legend.some((entry) => entry.value === "followUp")).toBe(false);
+  });
+
+  test("the value-stream findings are badges on their process or stage", () => {
+    const graph = map({ audience: "expert" });
+    const codes = (target: string) =>
+      graph.badges
+        .filter((badge) => badge.target === target)
+        .flatMap((badge) => (badge.kind === "finding" ? [badge.code] : []));
+    expect(codes("process:reklamation")).toEqual(["C4V-VS-006"]);
+    expect(codes("process:auftrag_erfassen")).toEqual(["C4V-VS-004"]);
+    expect(codes("group:stage:o2c.faktura")).toEqual(["C4V-VS-005"]);
+    expect(
+      graph.badges.every((badge) => badge.kind !== "finding" || badge.code.startsWith("C4V-VS-")),
+    ).toBe(true);
+  });
+});
+
+describe("audiences", () => {
+  test.each<[Audience, boolean]>([
+    ["management", false],
+    ["keyUser", true],
+    ["expert", true],
+  ])("%s: hints and counts %s", (audience, detailed) => {
+    const graph = map({ audience });
+    expect(graph.processMap?.hints).toBe(detailed);
+    expect(graph.edges.some((edge) => edge.kind === "handOffHint")).toBe(detailed);
+    expect(graph.processMap?.counts).toEqual(
+      detailed ? { stages: 4, processes: 5, departments: 3, hints: 1 } : undefined,
+    );
+    const card = graph.nodes.find((node) => node.id === "process:auftrag_erfassen");
+    expect(card?.details).toEqual(audience === "expert" ? { id: "auftrag_erfassen" } : {});
+    // Follow-ups are relations for every audience.
+    expect(graph.edges.filter((edge) => edge.kind === "followUp")).toHaveLength(2);
+  });
+});
+
+describe("request parameters", () => {
+  test("an area is a department and its sub-departments", () => {
+    const graph = map({ area: "org:vertrieb" });
+    expect(rows(graph)).toEqual([
+      `${PROCESS_MAP_MANAGEMENT_ID}@0`,
+      "group:org:vertrieb@0",
+      "group:org:innendienst@1",
+    ]);
+    // A sub-department alone stands at the top.
+    expect(rows(map({ area: "org:innendienst" }))).toEqual(["group:org:innendienst@0"]);
+  });
+
+  test("another value stream, hints off and a stage focus", () => {
+    expect(rows(map({ valueStream: "valueStream:p2p" }))).toEqual([
+      `${PROCESS_MAP_MANAGEMENT_ID}@0`,
+      "group:org:einkauf@0",
+      `${PROCESS_MAP_UNPLACED_ID}@0`,
+      `${PROCESS_MAP_SUPPORT_ID}@0`,
+    ]);
+    const quiet = map({ hints: false });
+    expect(quiet.edges.some((edge) => edge.kind === "handOffHint")).toBe(false);
+    expect(quiet.processMap?.relations.every((entry) => entry.hints.length === 0)).toBe(true);
+    const focused = map({ stage: "stage:o2c.auftrag" });
+    const emphasis = (id: string) =>
+      focused.nodes.find((node) => node.id === id)?.emphasis ??
+      focused.groups.find((group) => group.id === id)?.emphasis;
+    expect(emphasis("process:auftrag_erfassen")).toBe("focus");
+    expect(emphasis("process:angebot")).toBe("context");
+    expect(emphasis("process:strategie")).toBe("context");
+    expect(emphasis("group:stage:o2c.auftrag")).toBe("focus");
+    expect(emphasis("group:stage:o2c.anfrage")).toBe("context");
+  });
+
+  test.each<[Partial<ProcessMapRequest>, string]>([
+    [{ valueStream: "valueStream:nirgends" }, "focusNotFound"],
+    [{ valueStream: "process:angebot" as never }, "focusKind"],
+    [{ area: "org:muster" }, "focusKind"],
+    [{ area: "org:nirgends" }, "focusNotFound"],
+    [{ stage: "stage:p2p.bestellung" }, "focusKind"],
+  ])("%j is refused (%s)", (fields, code) => {
+    let error: unknown;
+    try {
+      map(fields);
+    } catch (thrown) {
+      error = thrown;
+    }
+    expect(error).toBeInstanceOf(ViewRequestError);
+    expect((error as ViewRequestError).code).toBe(code);
+  });
+
+  test("a workspace without a value stream gives an empty map", async () => {
+    const result = await compile(
+      new Map([
+        ["c4visual.json", FILES["c4visual.json"] as string],
+        ["catalog/organization.c4v", FILES["catalog/organization.c4v"] as string],
+      ]),
+    );
+    const graph = map({}, result);
+    expect(graph.nodes).toEqual([]);
+    expect(graph.processMap?.valueStream).toBeUndefined();
+    expect((await layoutView(graph)).layout).toEqual({ width: 0, height: 0 });
+  });
+});
+
+describe("layout", () => {
+  test("is deterministic and arithmetic: cards under their header, inside their row", async () => {
+    const graph = map();
+    const first = await layoutView(graph);
+    expect(await layoutView(graph)).toEqual(first);
+    const box = (id: string) =>
+      (first.nodes.find((node) => node.id === id) ?? first.groups.find((g) => g.id === id))
+        ?.layout as ViewBox;
+    const inside = (inner: ViewBox, outer: ViewBox) =>
+      inner.x >= outer.x &&
+      inner.y >= outer.y &&
+      inner.x + inner.width <= outer.x + outer.width &&
+      inner.y + inner.height <= outer.y + outer.height;
+    for (const node of first.nodes) {
+      expect(inside(node.layout as ViewBox, box(node.parent as string)), node.id).toBe(true);
+      const column = first.processMap?.columns[node.id];
+      if (column !== undefined) {
+        const stage = first.processMap?.stages[column] as string;
+        expect(node.layout?.x, node.id).toBe(box(`group:${stage}`).x);
+        expect(node.layout?.width).toBe(box(`group:${stage}`).width);
+      }
+    }
+    // No two cards and no two rows overlap; the rows follow `lanes` top to bottom.
+    for (const [index, a] of first.nodes.entries())
+      for (const b of first.nodes.slice(index + 1))
+        expect(overlaps(a.layout as ViewBox, b.layout as ViewBox), `${a.id} ${b.id}`).toBe(false);
+    const lanes = (first.processMap?.lanes ?? []).map((lane) => box(lane.group));
+    for (const [index, lane] of lanes.entries()) {
+      const above = lanes[index - 1];
+      if (above !== undefined) expect(lane.y).toBeGreaterThanOrEqual(above.y + above.height);
+    }
+    // Two cards of one cell stand one below the other.
+    const [aendern, erfassen] = ["process:auftrag_aendern", "process:auftrag_erfassen"].map(box);
+    expect(erfassen?.y).toBeGreaterThan((aendern?.y ?? 0) + (aendern?.height ?? 0));
+    expect(first.edges.every((edge) => edge.layout !== undefined)).toBe(true);
+    expectOrthogonalRoutes(first);
+    expectRoutesBetweenEndpoints(first);
+  });
+
+  test("a small change moves little: another card in a cell grows only its row", async () => {
+    const before = await layoutView(map());
+    const changed = await compile(
+      new Map(
+        Object.entries({
+          ...FILES,
+          "departments/logistik/zusatz.c4v": [
+            "department logistik {",
+            '  process verpacken "Verpacken" {',
+            "    stage o2c.versand",
+            "  }",
+            "}",
+            "",
+          ].join("\n"),
+        }),
+      ),
+    );
+    const after = await layoutView(map({}, changed));
+    const at = (graph: ViewGraph, id: string) => graph.nodes.find((node) => node.id === id)?.layout;
+    expect(at(after, "process:angebot")).toEqual(at(before, "process:angebot"));
+    expect(at(after, "process:auftrag_erfassen")).toEqual(at(before, "process:auftrag_erfassen"));
+  });
+});
+
+describe("export", () => {
+  test("draws the stage arrows, rows, cards and the hint tag, with a legend", async () => {
+    const graph = await layoutView(map());
+    const options = {
+      labelText: exportLabelText("de"),
+      metadata: {
+        company: "Muster GmbH",
+        view: "Prozesslandkarte",
+        ref: "main",
+        commit: "abc1234",
+        date: "2026-12-05",
+        asOf: "Stand",
+      },
+    };
+    const { svg } = renderViewSvg(graph, options);
+    expect(renderViewSvg(graph, options).svg).toBe(svg);
+    for (const text of [
+      "Anfrage",
+      "Faktura",
+      "Managementprozesse",
+      "Nicht zugeordnet",
+      "ohne Abschnitt",
+      "Teil von Vertrieb",
+      "Unterstützungsprozesse",
+      "Auftrag erfassen",
+      "1 Hinweis",
+      "Hinweis: aus Datenflüssen abgeleitet, nicht eingetragen",
+    ])
+      expect(svg, text).toContain(text);
+    // Lines are drawn for a selection only.
+    expect(svg).not.toContain("data-edge");
+  });
+});
+
+describe("the golden example", () => {
+  const EXAMPLE = new URL("../../../examples/muster-fertigung/", import.meta.url);
+
+  test("Auftragsabwicklung: Vertrieb, Einkauf and Produktion along the stream", async () => {
+    const files = new Map(
+      readdirSync(EXAMPLE, { recursive: true, encoding: "utf8" })
+        .map((name) => name.replaceAll("\\", "/"))
+        .filter((name) => statSync(new URL(name, EXAMPLE)).isFile())
+        .sort()
+        .map((path) => [path, readFileSync(new URL(path, EXAMPLE), "utf8")] as const),
+    );
+    const example = await compile(files);
+    const graph = map({}, example);
+    expect(graph.processMap?.valueStream).toBe("valueStream:auftragsabwicklung");
+    // The departments are part of the Geschäftsführung, which has a row above them.
+    expect(rows(graph).filter((row) => row.startsWith("group:org:"))).toEqual([
+      "group:org:geschaeftsfuehrung@0",
+      "group:org:vertrieb@1",
+      "group:org:einkauf@1",
+      "group:org:produktion@1",
+    ]);
+    const laidOut = await layoutView(graph);
+    expect(laidOut.layout?.width).toBeGreaterThan(0);
+  });
+});

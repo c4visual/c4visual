@@ -116,6 +116,11 @@ const target = previewTarget(model, key, { audience: "expert", ref });    // syn
     KPI or a report. `colorBy` (`LINEAGE_COLOR_BY`): `standard` (default) · `system`. The graph
     carries `lineage` (`ViewLineage`: focus, drawn order, untraced KPIs, the collapsed card's id)
     ([lineage](lineage.md)).
+  - `ProcessMapRequest { type: "processMap", valueStream?, area?, stage?, hints? }`: `focus`
+    not read. The value stream (default the first), an area (a department with its
+    sub-departments), a stage focus, hints on or off (Management never). The graph carries
+    `processMap` (`ViewProcessMap`: the stream, its stages, the rows, each card's column, the
+    relations, counts and names) ([process map](process-map.md)).
   - `audience`: `management` · `keyUser` · `expert` (spelled like the i18n keys `audience.*`).
     `filters` (`ViewFilters`): `sites`, `departments`, `systemCategories`, `tags`, `origin`
     (`catalog` | `local`); they narrow the landscape only, never the focus or org content; the

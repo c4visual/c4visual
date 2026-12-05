@@ -156,6 +156,7 @@ for (const [name, request, flags, themes = ["light", "dark"] satisfies Themes] o
         capabilityHeatmap: ui.shell.pages.capabilities,
         dataModel: ui.explore.masterData.tabs.dataModel,
         lineage: ui.explore.lineage.title.measure,
+        processMap: ui.explore.processMap.title,
       };
       const focus =
         request.focus === undefined ? undefined : compiled.model.elements[request.focus];

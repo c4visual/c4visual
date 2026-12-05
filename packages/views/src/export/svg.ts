@@ -1,6 +1,18 @@
 import { type TileLine, tileText } from "../capabilities/tile-text";
 import { propertyFacetParts } from "../landscape/property-text";
 import {
+  PROCESS_CARD_LINE_HEIGHT,
+  PROCESS_CARD_LINES,
+  PROCESS_CARD_PADDING_X,
+  PROCESS_CARD_SIZE,
+  PROCESS_MAP_GAP,
+  PROCESS_MAP_LABEL_INDENT,
+  PROCESS_MAP_LABEL_INSET,
+  PROCESS_MAP_LABEL_SIZE,
+  PROCESS_MAP_META_SIZE,
+  processCardRows,
+} from "../layout/process-map-columns";
+import {
   badgeWidth,
   capabilityBadgeRoom,
   compoundHeaderHeight,
@@ -480,306 +492,313 @@ export function renderViewSvg(graph: ViewGraph, options: ViewSvgOptions): SvgExp
   const width = Math.max(640, graph.layout.width + 2 * PAD);
   const defs = `<defs>${["connector", "error-line", "warning-line", "info-line"].map((t) => `<marker id="c4v-arrow-${t}" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0L8 4L0 8Z" fill="${p[t as keyof Palette]}"/></marker>`).join("")}<pattern id="c4v-hatch" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M-2 2L2 -2M0 8L8 0M6 10L10 6" stroke="${p["info-card-border"]}" stroke-width="1"/></pattern></defs>`;
   let body = `${defs}<g transform="translate(${PAD} 64)">`;
-  for (const group of [...graph.groups].sort(
-    (a, b) =>
-      (b.layout?.width ?? 0) * (b.layout?.height ?? 0) -
-      (a.layout?.width ?? 0) * (a.layout?.height ?? 0),
-  )) {
-    const box = group.layout;
-    if (box === undefined) throw new Error("Export requires every group to be laid out");
-    const fill =
-      group.change === "removed"
-        ? p.track
-        : group.propertyFacet !== undefined
-          ? facetLook(group.propertyFacet, p, colours).fill
-          : group.category === "ot"
-            ? p["lane-ot"]
-            : group.category === "external"
-              ? p["lane-external"]
-              : p.lane;
-    const change =
-      group.change === "added" || group.change === "changed"
-        ? label({ key: `canvas.change.${group.change}` })
-        : undefined;
-    const chipWidth = change === undefined ? 0 : textWidth(change, 12, "regular") + 12;
-    const removed =
-      group.change === "removed" ? ` · ${label({ key: "canvas.change.removed" })}` : "";
-    const header =
-      fitted(
-        label(group.label),
-        box.width - 24 - (chipWidth === 0 ? 0 : chipWidth + 8) - textWidth(removed, 14),
-        14,
-      ) + removed;
-    body += `<g data-group="${xml(group.id)}"><title>${xml(label(group.label))}</title>${rect(box, fill, border(group, p), group.severity !== undefined || group.emphasis === "focus" ? 1.5 : 1, group.change === "removed" ? "6 6" : "")}${text(header, box.x + 12, box.y + 24, p["text-2"], 14, 600)}`;
-    if (change !== undefined) {
-      const x = box.x + box.width - chipWidth - 12;
-      body += `<g data-change-chip="${group.change}">${rect({ x, y: box.y + 10, width: chipWidth, height: 18 }, group.change === "added" ? p.surface : p.track, "none", 0, "", 4)}${text(change, x + 6, box.y + 23, group.change === "added" ? p.accent : p["text-2"])}</g>`;
-    }
-    if (group.collapsed !== undefined)
-      body += text(
+  // The process map draws its own rows, stage arrows and cards (`processMapSvg`).
+  if (graph.type === "processMap") body += processMapSvg(graph, p, label, badges);
+  else {
+    for (const group of [...graph.groups].sort(
+      (a, b) =>
+        (b.layout?.width ?? 0) * (b.layout?.height ?? 0) -
+        (a.layout?.width ?? 0) * (a.layout?.height ?? 0),
+    )) {
+      const box = group.layout;
+      if (box === undefined) throw new Error("Export requires every group to be laid out");
+      const fill =
+        group.change === "removed"
+          ? p.track
+          : group.propertyFacet !== undefined
+            ? facetLook(group.propertyFacet, p, colours).fill
+            : group.category === "ot"
+              ? p["lane-ot"]
+              : group.category === "external"
+                ? p["lane-external"]
+                : p.lane;
+      const change =
+        group.change === "added" || group.change === "changed"
+          ? label({ key: `canvas.change.${group.change}` })
+          : undefined;
+      const chipWidth = change === undefined ? 0 : textWidth(change, 12, "regular") + 12;
+      const removed =
+        group.change === "removed" ? ` · ${label({ key: "canvas.change.removed" })}` : "";
+      const header =
         fitted(
-          group.collapsed.counts.map((c) => label(c.label)).join(" · "),
-          box.width - 24,
-          12,
-          "regular",
-        ),
-        box.x + 12,
-        box.y + 47,
-        p["text-3"],
-      );
-    // The canvas draws a group's value line only while it is collapsed (52px from its top).
-    if (group.collapsed !== undefined && group.propertyFacet !== undefined)
-      body += propertyRow(
-        group.propertyFacet,
-        box,
-        box.y + 64,
-        profileLook(group.propertyFacet, p, colours)?.text ?? p.text,
-        label,
-      );
-    body += `${badgeRow(badges(group.id), box.x + 12, box.y - 10, p, label)}</g>`;
-  }
-  const parents = new Set(graph.nodes.map((v) => v.parent));
-  const ordered = [...graph.nodes].sort(
-    (a, b) =>
-      (b.layout?.width ?? 0) * (b.layout?.height ?? 0) -
-      (a.layout?.width ?? 0) * (a.layout?.height ?? 0),
-  );
-  function nodeSvg(node: ViewNode): string {
-    const box = node.layout;
-    if (box === undefined) throw new Error("Export requires every node to be laid out");
-    const compound = parents.has(node.id);
-    const domain = compound && node.kind === "capability" && node.parent === undefined;
-    const title =
-      node.title !== undefined
-        ? label(node.title)
-        : node.summary === undefined
-          ? node.label
-          : label(node.summary.label);
-    let fill = domain
-      ? p["lane-capability"]
-      : nodeFill(node, p, node.change === "removed" ? undefined : colours);
-    let stroke = border(node, p);
-    let dash = node.status.includes("local") || node.change === "removed" ? "6 6" : "";
-    let hatch = false;
-    /** A tile look's border width (diagram-ui `TILE_SURFACE`); else the card's. */
-    let width: number | undefined;
-    const bucket = graph.heatmap?.buckets.find((b) =>
-      b.capabilities.some((key) => key === node.element),
-    );
-    // A property bucket's colour (Standard's default or the profile's), as the canvas's tile; a
-    // tile with a warning or error keeps its finding look first.
-    const tileColour =
-      node.kind === "capability" &&
-      !domain &&
-      bucket !== undefined &&
-      node.change === undefined &&
-      node.severity !== "warning" &&
-      node.severity !== "error"
-        ? profileLook(bucket, p, tileColours)
-        : undefined;
-    if (
-      node.kind === "capability" &&
-      !domain &&
-      bucket !== undefined &&
-      node.change === undefined &&
-      node.severity !== "warning" &&
-      node.severity !== "error"
-    ) {
-      if (tileColour !== undefined) {
-        fill = tileColour.fill;
-        stroke = tileColour.stroke;
-        width = tileColour.width;
-      } else if (bucket.grade !== undefined) {
-        // The graded steps as diagram-ui's `TILE_SURFACE` (`propertyLook`): its border and width.
-        ({ fill, stroke, width } = propertyLook(bucket, p));
-      } else if (
-        (graph.heatmap?.colorBy === "coverage" && bucket.value === "gap") ||
-        (graph.heatmap?.colorBy === "local" && bucket.value === "unsupported")
-      ) {
-        fill = p["info-card"];
-        stroke = p["info-line"];
-        width = 1.5;
-        hatch = true;
-        dash = "6 6";
-      } else if (
-        graph.heatmap?.colorBy === "local" &&
-        (bucket.value === "some" || bucket.value === "all")
-      ) {
-        stroke = p["local-border"];
-        width = 1.5;
-        dash = "6 6";
-        if (bucket.value === "all") fill = p["local-bg"];
-      } else if (graph.heatmap?.colorBy === "coverage" && bucket.value === "overlap") {
-        stroke = p["card-overlap-border"];
-        width = 1.5;
-      } else if (bucket.value === undefined && bucket.mixed !== true) fill = p["surface-subtle"];
-    }
-    width ??= node.severity !== undefined || node.emphasis === "focus" ? 1.5 : 1;
-    let output = `<g data-node="${xml(node.id)}"><title>${xml(title)}</title>${rect(box, fill, stroke, width, dash)}`;
-    if (hatch) output += rect(box, "url(#c4v-hatch)", "none", 0);
-    const changed =
-      node.change === "added" || node.change === "changed"
-        ? label({ key: `canvas.change.${node.change}` })
-        : undefined;
-    const chipWidth = changed === undefined ? 0 : textWidth(changed, 12, "regular") + 12;
-    const nestedBucket =
-      node.kind === "capability" && compound && !domain && bucket !== undefined
-        ? label(bucket.label) +
-          (graph.heatmap?.colorBy === "coverage" &&
-          bucket.value === "overlap" &&
-          node.details.supportedBy !== undefined
-            ? ` (${node.details.supportedBy.length})`
-            : "")
-        : undefined;
-    const bucketRoom =
-      nestedBucket === undefined
-        ? 0
-        : Math.min(
-            textWidth(nestedBucket, 12),
-            Math.max(0, box.width - 48 - capabilityBadgeRoom(badges(node.id), label)),
-          );
-    const nameRoom =
-      box.width -
-      24 -
-      (chipWidth === 0 ? 0 : chipWidth + 8) -
-      (nestedBucket === undefined
-        ? 0
-        : bucketRoom + 8 + capabilityBadgeRoom(badges(node.id), label));
-    const tile = node.kind === "capability" && !compound;
-    // The lineage diagram's collapsed card names its untraced KPIs on two lines.
-    const wraps = tile || graph.lineage?.collapsed === node.id;
-    // A tile's name wraps to two lines rather than being cut, as on the canvas.
-    // The layout's room for it: `px-3` and the 1.5px borders (`tileHeight`).
-    const titleRows = wraps ? tileTitleRows(title, nameRoom - 3) : [fitted(title, nameRoom)];
-    const shownTitle = titleRows[0] as string;
-    for (const [row, value] of titleRows.entries()) {
-      output += text(
-        value,
-        box.x + 12,
-        box.y + 22 + row * TILE_NAME_LINE_HEIGHT,
-        node.change === "removed" || (graph.type === "lineage" && node.emphasis === "context")
-          ? p["text-3"]
-          : p.text,
-        14,
-        600,
-      );
-    }
-    /** The lines under a tile's name move down by its second name line. */
-    const below = (titleRows.length - 1) * TILE_NAME_LINE_HEIGHT;
-    if (nestedBucket !== undefined) {
-      const grade = bucket?.grade;
-      const gap =
-        (graph.heatmap?.colorBy === "coverage" && bucket?.value === "gap") ||
-        (graph.heatmap?.colorBy === "local" && bucket?.value === "unsupported");
-      const local =
-        graph.heatmap?.colorBy === "local" && (bucket?.value === "some" || bucket?.value === "all");
-      const color =
-        tileColour !== undefined
-          ? tileColour.text
-          : grade !== undefined || gap
-            ? p["info-text"]
-            : local
-              ? p["warning-text"]
-              : bucket?.value === undefined && bucket?.mixed !== true
-                ? p["text-muted"]
-                : p["text-3"];
-      const weight =
-        tileColour === undefined && (grade === 3 || gap || (local && bucket?.value === "all"))
-          ? "semibold"
-          : "regular";
-      output += `<g data-capability-bucket="${xml(node.id)}"><title>${xml(nestedBucket)}</title>${text(fitted(nestedBucket, bucketRoom, 12, weight), box.x + 12 + textWidth(shownTitle, 14) + 8, box.y + 21, color, 12, weight === "semibold" ? 600 : 400)}</g>`;
-    }
-    if (changed !== undefined) {
-      const x = box.x + box.width - chipWidth - 12;
-      output +=
-        rect(
-          { x, y: box.y + 8, width: chipWidth, height: 18 },
-          node.change === "added" ? p.surface : p.track,
-          "none",
-          0,
-          "",
-          4,
-        ) + text(changed, x + 6, box.y + 21, node.change === "added" ? p.accent : p["text-2"]);
-    }
-    if (
-      node.kind === "capability" &&
-      !compound &&
-      bucket !== undefined &&
-      graph.heatmap !== undefined
-    ) {
-      const lines = tileText(node, graph.heatmap.colorBy, bucket, graph.heatmap.refs);
-      const line = (v: TileLine) =>
-        `${v.label === undefined ? "" : label(v.label)}${v.label !== undefined && (v.names?.length ?? 0) > 0 ? " " : ""}${v.names?.join(", ") ?? ""}`;
-      output += text(
-        fitted(line(lines.second), box.width - 24, 13, "regular"),
-        box.x + 12,
-        box.y + 43 + below,
-        tileColour !== undefined && lines.second.kind === "bucket" ? tileColour.text : p["text-2"],
-        13,
-      );
-      if (lines.third !== undefined)
-        output += text(
-          fitted(line(lines.third), box.width - 24, 12, "regular"),
+          label(group.label),
+          box.width - 24 - (chipWidth === 0 ? 0 : chipWidth + 8) - textWidth(removed, 14),
+          14,
+        ) + removed;
+      body += `<g data-group="${xml(group.id)}"><title>${xml(label(group.label))}</title>${rect(box, fill, border(group, p), group.severity !== undefined || group.emphasis === "focus" ? 1.5 : 1, group.change === "removed" ? "6 6" : "")}${text(header, box.x + 12, box.y + 24, p["text-2"], 14, 600)}`;
+      if (change !== undefined) {
+        const x = box.x + box.width - chipWidth - 12;
+        body += `<g data-change-chip="${group.change}">${rect({ x, y: box.y + 10, width: chipWidth, height: 18 }, group.change === "added" ? p.surface : p.track, "none", 0, "", 4)}${text(change, x + 6, box.y + 23, group.change === "added" ? p.accent : p["text-2"])}</g>`;
+      }
+      if (group.collapsed !== undefined)
+        body += text(
+          fitted(
+            group.collapsed.counts.map((c) => label(c.label)).join(" · "),
+            box.width - 24,
+            12,
+            "regular",
+          ),
           box.x + 12,
-          box.y + 62 + below,
+          box.y + 47,
           p["text-3"],
         );
-    } else if ((box.height >= 44 || compound) && !(compound && node.kind === "capability")) {
-      const kind = node.kind === "attributeGroup" ? "group" : node.kind;
-      const details = node.details;
-      // A record of the data model shows its grain in place of the kind.
-      const category =
-        details.grain !== undefined
-          ? details.grain
-          : details.systemCategory !== undefined
-            ? label({
-                key: `systemCategory.${details.systemCategory}`,
-                params: { ns: "enums", defaultValue: details.systemCategory },
-              })
-            : details.assetKind !== undefined
-              ? label({
-                  key: `assetKind.${details.assetKind}`,
-                  params: { ns: "enums", defaultValue: details.assetKind },
-                })
-              : (details.technology ??
-                label({ key: `elementKind.${kind}`, params: { ns: "enums" } }));
-      const meta =
-        details.meta !== undefined
-          ? label(details.meta)
-          : node.summary !== undefined
-            ? label({ key: "views.matrix.title" })
-            : node.change === "removed"
-              ? `${label({ key: "canvas.change.removed" })} · ${details.declaredIn ?? category}`
-              : `${node.status.includes("local") ? `${label({ key: "canvas.status.local" })} · ` : ""}${category}`;
-      output += text(
-        fitted(meta, box.width - 24, 12, "regular"),
-        box.x + 12,
-        box.y + 40 + below,
-        p["text-3"],
-      );
+      // The canvas draws a group's value line only while it is collapsed (52px from its top).
+      if (group.collapsed !== undefined && group.propertyFacet !== undefined)
+        body += propertyRow(
+          group.propertyFacet,
+          box,
+          box.y + 64,
+          profileLook(group.propertyFacet, p, colours)?.text ?? p.text,
+          label,
+        );
+      body += `${badgeRow(badges(group.id), box.x + 12, box.y - 10, p, label)}</g>`;
     }
-    const id = node.kind === "capability" ? undefined : node.details.id;
-    if (id !== undefined)
-      output += `<g font-family="IBM Plex Mono, ui-monospace, monospace">${text(fitted(id, box.width - 24, 12, "regular", "mono"), box.x + 12, box.y + 56, p["text-muted"])}</g>`;
-    // The value row under the meta and ID lines, in the 16px the layout reserves for it.
-    if (node.propertyFacet !== undefined)
-      output += propertyRow(
-        node.propertyFacet,
-        box,
-        box.y + (id === undefined ? 56 : 72),
-        node.change === "removed"
-          ? p["text-3"]
-          : (profileLook(node.propertyFacet, p, colours)?.text ?? p.text),
-        label,
+    const parents = new Set(graph.nodes.map((v) => v.parent));
+    const ordered = [...graph.nodes].sort(
+      (a, b) =>
+        (b.layout?.width ?? 0) * (b.layout?.height ?? 0) -
+        (a.layout?.width ?? 0) * (a.layout?.height ?? 0),
+    );
+    function nodeSvg(node: ViewNode): string {
+      const box = node.layout;
+      if (box === undefined) throw new Error("Export requires every node to be laid out");
+      const compound = parents.has(node.id);
+      const domain = compound && node.kind === "capability" && node.parent === undefined;
+      const title =
+        node.title !== undefined
+          ? label(node.title)
+          : node.summary === undefined
+            ? node.label
+            : label(node.summary.label);
+      let fill = domain
+        ? p["lane-capability"]
+        : nodeFill(node, p, node.change === "removed" ? undefined : colours);
+      let stroke = border(node, p);
+      let dash = node.status.includes("local") || node.change === "removed" ? "6 6" : "";
+      let hatch = false;
+      /** A tile look's border width (diagram-ui `TILE_SURFACE`); else the card's. */
+      let width: number | undefined;
+      const bucket = graph.heatmap?.buckets.find((b) =>
+        b.capabilities.some((key) => key === node.element),
       );
-    if (compound && node.kind !== "capability")
-      output += `<path d="M${n(box.x)} ${n(box.y + compoundHeaderHeight(node))}H${n(box.x + box.width)}" stroke="${p.border}"/>`;
-    output += badgeRow(badges(node.id), box.x + 12, box.y - 10, p, label);
-    return `${output}</g>`;
+      // A property bucket's colour (Standard's default or the profile's), as the canvas's tile; a
+      // tile with a warning or error keeps its finding look first.
+      const tileColour =
+        node.kind === "capability" &&
+        !domain &&
+        bucket !== undefined &&
+        node.change === undefined &&
+        node.severity !== "warning" &&
+        node.severity !== "error"
+          ? profileLook(bucket, p, tileColours)
+          : undefined;
+      if (
+        node.kind === "capability" &&
+        !domain &&
+        bucket !== undefined &&
+        node.change === undefined &&
+        node.severity !== "warning" &&
+        node.severity !== "error"
+      ) {
+        if (tileColour !== undefined) {
+          fill = tileColour.fill;
+          stroke = tileColour.stroke;
+          width = tileColour.width;
+        } else if (bucket.grade !== undefined) {
+          // The graded steps as diagram-ui's `TILE_SURFACE` (`propertyLook`): its border and width.
+          ({ fill, stroke, width } = propertyLook(bucket, p));
+        } else if (
+          (graph.heatmap?.colorBy === "coverage" && bucket.value === "gap") ||
+          (graph.heatmap?.colorBy === "local" && bucket.value === "unsupported")
+        ) {
+          fill = p["info-card"];
+          stroke = p["info-line"];
+          width = 1.5;
+          hatch = true;
+          dash = "6 6";
+        } else if (
+          graph.heatmap?.colorBy === "local" &&
+          (bucket.value === "some" || bucket.value === "all")
+        ) {
+          stroke = p["local-border"];
+          width = 1.5;
+          dash = "6 6";
+          if (bucket.value === "all") fill = p["local-bg"];
+        } else if (graph.heatmap?.colorBy === "coverage" && bucket.value === "overlap") {
+          stroke = p["card-overlap-border"];
+          width = 1.5;
+        } else if (bucket.value === undefined && bucket.mixed !== true) fill = p["surface-subtle"];
+      }
+      width ??= node.severity !== undefined || node.emphasis === "focus" ? 1.5 : 1;
+      let output = `<g data-node="${xml(node.id)}"><title>${xml(title)}</title>${rect(box, fill, stroke, width, dash)}`;
+      if (hatch) output += rect(box, "url(#c4v-hatch)", "none", 0);
+      const changed =
+        node.change === "added" || node.change === "changed"
+          ? label({ key: `canvas.change.${node.change}` })
+          : undefined;
+      const chipWidth = changed === undefined ? 0 : textWidth(changed, 12, "regular") + 12;
+      const nestedBucket =
+        node.kind === "capability" && compound && !domain && bucket !== undefined
+          ? label(bucket.label) +
+            (graph.heatmap?.colorBy === "coverage" &&
+            bucket.value === "overlap" &&
+            node.details.supportedBy !== undefined
+              ? ` (${node.details.supportedBy.length})`
+              : "")
+          : undefined;
+      const bucketRoom =
+        nestedBucket === undefined
+          ? 0
+          : Math.min(
+              textWidth(nestedBucket, 12),
+              Math.max(0, box.width - 48 - capabilityBadgeRoom(badges(node.id), label)),
+            );
+      const nameRoom =
+        box.width -
+        24 -
+        (chipWidth === 0 ? 0 : chipWidth + 8) -
+        (nestedBucket === undefined
+          ? 0
+          : bucketRoom + 8 + capabilityBadgeRoom(badges(node.id), label));
+      const tile = node.kind === "capability" && !compound;
+      // The lineage diagram's collapsed card names its untraced KPIs on two lines.
+      const wraps = tile || graph.lineage?.collapsed === node.id;
+      // A tile's name wraps to two lines rather than being cut, as on the canvas.
+      // The layout's room for it: `px-3` and the 1.5px borders (`tileHeight`).
+      const titleRows = wraps ? tileTitleRows(title, nameRoom - 3) : [fitted(title, nameRoom)];
+      const shownTitle = titleRows[0] as string;
+      for (const [row, value] of titleRows.entries()) {
+        output += text(
+          value,
+          box.x + 12,
+          box.y + 22 + row * TILE_NAME_LINE_HEIGHT,
+          node.change === "removed" || (graph.type === "lineage" && node.emphasis === "context")
+            ? p["text-3"]
+            : p.text,
+          14,
+          600,
+        );
+      }
+      /** The lines under a tile's name move down by its second name line. */
+      const below = (titleRows.length - 1) * TILE_NAME_LINE_HEIGHT;
+      if (nestedBucket !== undefined) {
+        const grade = bucket?.grade;
+        const gap =
+          (graph.heatmap?.colorBy === "coverage" && bucket?.value === "gap") ||
+          (graph.heatmap?.colorBy === "local" && bucket?.value === "unsupported");
+        const local =
+          graph.heatmap?.colorBy === "local" &&
+          (bucket?.value === "some" || bucket?.value === "all");
+        const color =
+          tileColour !== undefined
+            ? tileColour.text
+            : grade !== undefined || gap
+              ? p["info-text"]
+              : local
+                ? p["warning-text"]
+                : bucket?.value === undefined && bucket?.mixed !== true
+                  ? p["text-muted"]
+                  : p["text-3"];
+        const weight =
+          tileColour === undefined && (grade === 3 || gap || (local && bucket?.value === "all"))
+            ? "semibold"
+            : "regular";
+        output += `<g data-capability-bucket="${xml(node.id)}"><title>${xml(nestedBucket)}</title>${text(fitted(nestedBucket, bucketRoom, 12, weight), box.x + 12 + textWidth(shownTitle, 14) + 8, box.y + 21, color, 12, weight === "semibold" ? 600 : 400)}</g>`;
+      }
+      if (changed !== undefined) {
+        const x = box.x + box.width - chipWidth - 12;
+        output +=
+          rect(
+            { x, y: box.y + 8, width: chipWidth, height: 18 },
+            node.change === "added" ? p.surface : p.track,
+            "none",
+            0,
+            "",
+            4,
+          ) + text(changed, x + 6, box.y + 21, node.change === "added" ? p.accent : p["text-2"]);
+      }
+      if (
+        node.kind === "capability" &&
+        !compound &&
+        bucket !== undefined &&
+        graph.heatmap !== undefined
+      ) {
+        const lines = tileText(node, graph.heatmap.colorBy, bucket, graph.heatmap.refs);
+        const line = (v: TileLine) =>
+          `${v.label === undefined ? "" : label(v.label)}${v.label !== undefined && (v.names?.length ?? 0) > 0 ? " " : ""}${v.names?.join(", ") ?? ""}`;
+        output += text(
+          fitted(line(lines.second), box.width - 24, 13, "regular"),
+          box.x + 12,
+          box.y + 43 + below,
+          tileColour !== undefined && lines.second.kind === "bucket"
+            ? tileColour.text
+            : p["text-2"],
+          13,
+        );
+        if (lines.third !== undefined)
+          output += text(
+            fitted(line(lines.third), box.width - 24, 12, "regular"),
+            box.x + 12,
+            box.y + 62 + below,
+            p["text-3"],
+          );
+      } else if ((box.height >= 44 || compound) && !(compound && node.kind === "capability")) {
+        const kind = node.kind === "attributeGroup" ? "group" : node.kind;
+        const details = node.details;
+        // A record of the data model shows its grain in place of the kind.
+        const category =
+          details.grain !== undefined
+            ? details.grain
+            : details.systemCategory !== undefined
+              ? label({
+                  key: `systemCategory.${details.systemCategory}`,
+                  params: { ns: "enums", defaultValue: details.systemCategory },
+                })
+              : details.assetKind !== undefined
+                ? label({
+                    key: `assetKind.${details.assetKind}`,
+                    params: { ns: "enums", defaultValue: details.assetKind },
+                  })
+                : (details.technology ??
+                  label({ key: `elementKind.${kind}`, params: { ns: "enums" } }));
+        const meta =
+          details.meta !== undefined
+            ? label(details.meta)
+            : node.summary !== undefined
+              ? label({ key: "views.matrix.title" })
+              : node.change === "removed"
+                ? `${label({ key: "canvas.change.removed" })} · ${details.declaredIn ?? category}`
+                : `${node.status.includes("local") ? `${label({ key: "canvas.status.local" })} · ` : ""}${category}`;
+        output += text(
+          fitted(meta, box.width - 24, 12, "regular"),
+          box.x + 12,
+          box.y + 40 + below,
+          p["text-3"],
+        );
+      }
+      const id = node.kind === "capability" ? undefined : node.details.id;
+      if (id !== undefined)
+        output += `<g font-family="IBM Plex Mono, ui-monospace, monospace">${text(fitted(id, box.width - 24, 12, "regular", "mono"), box.x + 12, box.y + 56, p["text-muted"])}</g>`;
+      // The value row under the meta and ID lines, in the 16px the layout reserves for it.
+      if (node.propertyFacet !== undefined)
+        output += propertyRow(
+          node.propertyFacet,
+          box,
+          box.y + (id === undefined ? 56 : 72),
+          node.change === "removed"
+            ? p["text-3"]
+            : (profileLook(node.propertyFacet, p, colours)?.text ?? p.text),
+          label,
+        );
+      if (compound && node.kind !== "capability")
+        output += `<path d="M${n(box.x)} ${n(box.y + compoundHeaderHeight(node))}H${n(box.x + box.width)}" stroke="${p.border}"/>`;
+      output += badgeRow(badges(node.id), box.x + 12, box.y - 10, p, label);
+      return `${output}</g>`;
+    }
+    for (const node of ordered.filter((v) => parents.has(v.id))) body += nodeSvg(node);
+    for (const edge of graph.edges) body += edgeSvg(edge, badges(edge.id), p, label);
+    for (const node of ordered.filter((v) => !parents.has(v.id))) body += nodeSvg(node);
   }
-  for (const node of ordered.filter((v) => parents.has(v.id))) body += nodeSvg(node);
-  for (const edge of graph.edges) body += edgeSvg(edge, badges(edge.id), p, label);
-  for (const node of ordered.filter((v) => !parents.has(v.id))) body += nodeSvg(node);
   body += "</g>";
   let y = graph.layout.height + 88;
   let x = PAD;
@@ -811,6 +830,9 @@ export function renderViewSvg(graph: ViewGraph, options: ViewSvgOptions): SvgExp
     ) {
       fill = p[`${value}-bg`];
       stroke = p[`${value}-line`];
+    } else if (facet === "edge" && value === "handOffHint") {
+      fill = p["info-card"];
+      stroke = p["info-card-border"];
     } else if (facet === "edge") {
       line = true;
       // A Medienbruch and the lineage diagram's load without an interface are the warning line.
@@ -904,6 +926,109 @@ export function renderViewSvg(graph: ViewGraph, options: ViewSvgOptions): SvgExp
     } else x += w;
   }
   return frame(body, width, y + 12, options.metadata, p);
+}
+
+/**
+ * The process map (ADR-0043 §9) as the canvas draws it without a selection: the stage headers as
+ * arrows, the rows with their labels in the label column (a sub-department indented, with its
+ * „Teil von …“ line), the cards with their names on at most `PROCESS_CARD_LINES` lines and,
+ * where hints are drawn, the count of a card's hints as a tag. Follow-up and hint lines are drawn
+ * for a selection only, so the picture has none. A stage focus fades the other cards.
+ */
+function processMapSvg(
+  graph: ViewGraph,
+  p: Palette,
+  label: LabelText,
+  badges: (id: string) => readonly ViewBadge[],
+): string {
+  const map = graph.processMap;
+  if (map === undefined) return "";
+  let output = "";
+  const groups = new Map(graph.groups.map((group) => [group.id, group]));
+  const stageBoxes = map.stages.flatMap((stage) => {
+    const box = groups.get(`group:${stage}`)?.layout;
+    return box === undefined ? [] : [box];
+  });
+  const firstColumn =
+    stageBoxes[0]?.x ??
+    Math.min(...graph.nodes.map((node) => node.layout?.x ?? Number.POSITIVE_INFINITY));
+  for (const lane of map.lanes) {
+    const group = groups.get(lane.group);
+    const box = group?.layout;
+    if (group === undefined || box === undefined) continue;
+    const name = label(group.label);
+    const x = box.x + PROCESS_MAP_LABEL_INSET + lane.depth * PROCESS_MAP_LABEL_INDENT;
+    const room = Math.max(24, firstColumn - 10 - x - PROCESS_MAP_LABEL_INSET);
+    const meta =
+      lane.partOf !== undefined
+        ? label({
+            key: "views.processMap.partOf",
+            params: { department: map.refs[lane.partOf]?.name ?? lane.partOf },
+          })
+        : lane.kind === "unplaced"
+          ? label({ key: "views.processMap.unplacedMeta" })
+          : undefined;
+    const weight = lane.depth > 0 ? 500 : 600;
+    output += `<g data-group="${xml(group.id)}"><title>${xml(name)}</title>${rect(box, lane.kind === "unplaced" ? p["surface-subtle"] : p.lane, p.border)}${text(fitted(name, room, PROCESS_MAP_LABEL_SIZE, weight === 600 ? "semibold" : "regular"), x, box.y + 22, lane.kind === "department" ? p.text : p["text-2"], PROCESS_MAP_LABEL_SIZE, weight)}`;
+    if (meta !== undefined)
+      output += text(
+        fitted(meta, room, PROCESS_MAP_META_SIZE, "regular"),
+        x,
+        box.y + 38,
+        p["text-muted"],
+        PROCESS_MAP_META_SIZE,
+      );
+    output += "</g>";
+  }
+  for (const [index, stage] of map.stages.entries()) {
+    const group = groups.get(`group:${stage}`);
+    const box = group?.layout;
+    if (group === undefined || box === undefined) continue;
+    // The arrow reaches into the gap after it, and back over the one before (as the design's).
+    const left = box.x - (index > 0 ? 6 : 0);
+    const right = box.x + box.width + PROCESS_MAP_GAP - 2;
+    const mid = box.y + box.height / 2;
+    const bottom = box.y + box.height;
+    const focus = group.emphasis === "focus";
+    const shape = `<path d="M${n(left)} ${n(box.y)}H${n(right - 10)}L${n(right)} ${n(mid)}L${n(right - 10)} ${n(bottom)}H${n(left)}L${n(left + 10)} ${n(mid)}Z" fill="${focus ? p["accent-fill"] : p.track}"/>`;
+    const name = label(group.label);
+    output += `<g data-group="${xml(group.id)}"${group.emphasis === "context" ? ' opacity="0.42"' : ""}><title>${xml(name)}</title>${shape}${text(fitted(name, right - left - 30, 12), left + 20, mid + 4, focus ? p["on-accent"] : p["text-2"], 12, 600)}${badgeRow(badges(group.id), box.x, box.y - 10, p, label)}</g>`;
+  }
+  const hintCounts = new Map<string, number>();
+  for (const edge of graph.edges)
+    if (edge.kind === "handOffHint")
+      hintCounts.set(edge.source, (hintCounts.get(edge.source) ?? 0) + 1);
+  for (const node of graph.nodes) {
+    const box = node.layout;
+    if (box === undefined) throw new Error("Export requires every node to be laid out");
+    const room = box.width - 2 * PROCESS_CARD_PADDING_X;
+    const rows = processCardRows(node.label, room);
+    const shown = rows.slice(0, PROCESS_CARD_LINES - 1);
+    const rest = rows.slice(PROCESS_CARD_LINES - 1).join(" ");
+    const lines = [...shown, ...(rest === "" ? [] : [rest])].map((row) =>
+      fitted(row, room, PROCESS_CARD_SIZE),
+    );
+    let card = `<g data-node="${xml(node.id)}"${node.emphasis === "context" ? ' opacity="0.42"' : ""}><title>${xml(node.label)}</title>${rect(box, p.surface, border(node, p), node.severity !== undefined || node.emphasis === "focus" ? 1.5 : 1)}`;
+    for (const [row, value] of lines.entries())
+      card += text(
+        value,
+        box.x + PROCESS_CARD_PADDING_X,
+        box.y + 20 + row * PROCESS_CARD_LINE_HEIGHT,
+        p.text,
+        PROCESS_CARD_SIZE,
+        600,
+      );
+    const hints = hintCounts.get(node.id) ?? 0;
+    if (hints > 0) {
+      const tag = label({ key: "views.processMap.hintCount", params: { count: hints } });
+      const width = textWidth(tag, 11) + 12;
+      const x = box.x + box.width - 6 - width;
+      card += `<g data-hint-count="${hints}">${rect({ x, y: box.y - 9, width, height: 16 }, p.surface, p["info-card-border"], 1, "", 4)}${text(tag, x + 6, box.y + 3, p["info-text"], 11, 600)}</g>`;
+    }
+    card += badgeRow(badges(node.id), box.x + 8, box.y - 10, p, label);
+    output += `${card}</g>`;
+  }
+  return output;
 }
 
 /** Standalone picture of current table rows, with wrapped text and an unabridged footer. */

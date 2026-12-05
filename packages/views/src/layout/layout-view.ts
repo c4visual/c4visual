@@ -28,6 +28,7 @@ import {
 } from "./header-detours";
 import { placeLabels } from "./labels";
 import { layoutLineage } from "./lineage-columns";
+import { layoutProcessMap } from "./process-map-columns";
 import { packedRows, type RowEdge, type RowItem, type Rows, topLevelRows } from "./rows";
 import { shortcutRoutes } from "./shortcuts";
 import {
@@ -397,6 +398,14 @@ export async function layoutView(
   // The lineage diagram: four fixed lanes, laid out without ELK.
   if (graph.type === "lineage") {
     const laidOut = layoutLineage(graph, {
+      ...(options.labelText === undefined ? {} : { labelText: options.labelText }),
+    });
+    options.onWork?.(noWork());
+    return laidOut;
+  }
+  // The process map: stage columns and department rows, laid out without ELK.
+  if (graph.type === "processMap") {
+    const laidOut = layoutProcessMap(graph, {
       ...(options.labelText === undefined ? {} : { labelText: options.labelText }),
     });
     options.onWork?.(noWork());

@@ -12,6 +12,7 @@ import { neighbourhood } from "./landscape/neighbourhood";
 import { colorLandscape } from "./landscape/property-coloring";
 import { deriveLineage } from "./lineage/derive-lineage";
 import { deriveMasterDataMap } from "./master-data/derive-master-data-map";
+import { deriveProcessMap } from "./process-map/derive-process-map";
 import type {
   Audience,
   LandscapeRequest,
@@ -47,8 +48,10 @@ export function deriveView(
   // Several relations between the same two boxes are one line (cleaner lines, 2026-11-16).
   // The data model's edges are already one per pair, labelled with their roles, which a count
   // would replace: it skips the bundling and keeps its labels for every audience.
-  // So does the lineage diagram: its lines name the columns and loads.
-  if (request.type === "dataModel" || request.type === "lineage") return graph;
+  // So does the lineage diagram: its lines name the columns and loads. The process map's lines
+  // are relations between cards, each drawn on its own for a selection.
+  if (request.type === "dataModel" || request.type === "lineage" || request.type === "processMap")
+    return graph;
   return withEdgeLabels(bundleEdges(graph, model), request.audience);
 }
 
@@ -99,6 +102,8 @@ function deriveGraph(
       return deriveDataModel(model, request, diagnostics);
     case "lineage":
       return deriveLineage(model, request, diagnostics);
+    case "processMap":
+      return deriveProcessMap(model, request, diagnostics);
     default:
       throw new ViewRequestError("unsupportedType");
   }

@@ -27,7 +27,9 @@ const RELATION: EdgeKindStyle = { arrow: "none" };
  * is a risk; process, origin, relationship and maintains are relations (generic style). The data
  * model's references, lines to their headers and related records point to what they reference
  * ("arrows labelled with the role"). The lineage diagram's loads, the tables a KPI reads and
- * the reports a KPI is shown in flow to the target.
+ * the reports a KPI is shown in flow to the target. The process map's follow-ups and hand-off
+ * hints point to the process that follows; a hint is solid too (dashes stay manual transfer's):
+ * its card says it is a hint.
  */
 export const EDGE_KIND_STYLES = {
   interface: { arrow: "end" },
@@ -45,6 +47,8 @@ export const EDGE_KIND_STYLES = {
   loadedInto: { arrow: "end" },
   basisFor: { arrow: "end" },
   shownIn: { arrow: "end" },
+  followUp: { arrow: "end" },
+  handOffHint: { arrow: "end" },
 } as const satisfies Readonly<Record<CanvasEdgeKind, EdgeKindStyle>>;
 
 /** Style of edges whose kind is not in the table. */

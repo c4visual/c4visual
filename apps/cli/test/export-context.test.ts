@@ -94,7 +94,7 @@ test("view options, --today and other formats are refused; compiler errors write
     "--theme is not available for view context.",
   );
   expect((await runCli(["export", "--lang", "en"])).stderr).toContain(
-    "export needs a view: landscape, processJourney, masterDataMap, capabilityHeatmap, data-model, lineage, context, dbt.",
+    "export needs a view: landscape, processJourney, masterDataMap, capabilityHeatmap, data-model, lineage, process-map, context, dbt.",
   );
   const dir = await tempWorkspace({ ...CLEAN_FILES, "catalog/bad.c4v": "system {" });
   const out = join(dir, "pack.md");

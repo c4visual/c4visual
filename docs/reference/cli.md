@@ -121,6 +121,7 @@ DWH system. Compiler errors exit with code `1` and write nothing; warnings are a
 | `capabilityHeatmap` | The capability map |
 | `data-model` | The data model diagram; with `--focus <record>` that record's star |
 | `lineage` | Where the numbers of a KPI (`--measure`) or a report (`--report`) come from |
+| `process-map` | The process map: the first value stream's stages × the departments with their processes |
 | `context` | The AI context pack: the business data model for an AI assistant, no records |
 | `dbt` | `models/_c4visual.yml` for the DWH system `--system` names |
 
