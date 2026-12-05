@@ -1237,6 +1237,8 @@
       "expand": "{{name}} aufklappen"
     },
     "legend": {
+      "hide": "Legende ausblenden",
+      "show": "Legende zeigen",
       "title": "Legende"
     },
     "minimap": "Übersichtskarte",

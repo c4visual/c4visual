@@ -121,6 +121,13 @@ export interface ViewCanvasProps {
   readonly edgesFocusable?: boolean;
   /** Show the legend above the diagram (default `true`). */
   readonly legend?: boolean;
+  /**
+   * The legend's entries are hidden, only its title (a button) shows. Without it the canvas
+   * keeps the choice itself, starting shown; with it `onLegendToggle` changes it (apps/web
+   * remembers it per browser).
+   */
+  readonly legendCollapsed?: boolean;
+  readonly onLegendToggle?: () => void;
   /** Show the minimap (default `true`). */
   readonly minimap?: boolean;
   /** Show the zoom controls (default `true`). */
@@ -230,6 +237,8 @@ function CanvasBody({
   onToggleGroup,
   edgesFocusable = false,
   legend = true,
+  legendCollapsed,
+  onLegendToggle,
   minimap = true,
   controls = true,
   controlsPlacement = "canvas",
@@ -268,6 +277,10 @@ function CanvasBody({
     ...(fitPadding === undefined ? {} : { padding: fitPadding }),
   });
   const wheelHint = usePageWheel(area, wheel === "page");
+  // The legend's own choice when the page keeps none.
+  const [ownCollapsed, setOwnCollapsed] = useState(false);
+  const collapsed = legendCollapsed ?? ownCollapsed;
+  const toggleLegend = onLegendToggle ?? (() => setOwnCollapsed((value) => !value));
   const { zoomIn, zoomOut } = useReactFlow();
   useImperativeHandle(
     ref,
@@ -652,6 +665,8 @@ function CanvasBody({
               propertyColoring={graph.propertyColoring}
               processMap={graph.processMap}
               className="min-w-0 flex-1"
+              collapsed={collapsed}
+              onToggle={toggleLegend}
             />
             <LegendZoom zoomIn={() => void zoomIn()} zoomOut={() => void zoomOut()} fit={fit} />
           </div>
@@ -662,6 +677,8 @@ function CanvasBody({
             propertyColoring={graph.propertyColoring}
             processMap={graph.processMap}
             className="border-border border-b px-[18px] py-3.5"
+            collapsed={collapsed}
+            onToggle={toggleLegend}
           />
         ))}
       <div ref={area} className="relative min-h-0 flex-1">

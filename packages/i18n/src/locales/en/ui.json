@@ -1237,6 +1237,8 @@
       "expand": "Expand {{name}}"
     },
     "legend": {
+      "hide": "Hide legend",
+      "show": "Show legend",
       "title": "Legend"
     },
     "minimap": "Minimap",

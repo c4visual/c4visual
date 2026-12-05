@@ -201,7 +201,9 @@ The dark designs derive from the light designs with exactly this mapping.
   No other dash styles, except the neutral ghost of a removed element in a comparison (`track`
   fill, dashed `connector` border) and the ghost of a removed edge (dashed `connector` line,
   `text-3` label), see [Szenarien und Snapshots](#szenarien-und-snapshots).
-  Show a legend for the line and card styles a diagram uses (as on the landscape design).
+  Show a legend for the line and card styles a diagram uses (as on the landscape design). Its
+  title „Legende“ is a button with a chevron that hides and shows the entries; the browser keeps
+  the choice for every diagram.
 - Ownership ("group is led by system") is shown by placement in the same row or column, not by
   lines.
 - Labels on connectors: 12px `text-3`/`text-muted`; interface ids in Plex Mono only in Expert mode.

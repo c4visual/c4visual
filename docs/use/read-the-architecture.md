@@ -162,7 +162,8 @@ lists what still hangs on it; [See what depends on a system](kpis.md#see-what-de
 explains it.
 
 Dashed cards marked **local (shadow IT)** are tools a department runs on its own, such as an Excel
-list. IT reviews them. The **Legend** explains the colours and lines.
+list. IT reviews them. The **Legend** explains the colours and lines; click **Legend** to hide
+its entries or show them again, and your browser remembers the choice for every diagram.
 
 ### Drill down
 

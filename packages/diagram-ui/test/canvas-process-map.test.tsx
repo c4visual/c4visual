@@ -8,6 +8,7 @@ import {
   ViewCanvas,
 } from "@c4visual/diagram-ui";
 import type { ViewEdge, ViewGraph, ViewGroup, ViewNode } from "@c4visual/views";
+import { act } from "react";
 import { describe, expect, test } from "vitest";
 import { createI18n, renderWithI18n } from "./i18n";
 
@@ -210,5 +211,18 @@ describe("the process map on the canvas", () => {
     expect(document.querySelector("[data-process-map-corner] select")).not.toBeNull();
     expect(document.querySelector("[data-legend-zoom]")?.textContent).toContain("Alles einpassen");
     expect(document.querySelector(".react-flow__controls")).toBeNull();
+  });
+
+  test("the legend can be hidden and shown again", () => {
+    renderWithI18n(<ViewCanvas graph={GRAPH} />, i18n);
+    const toggle = document.querySelector<HTMLButtonElement>("[data-legend-toggle]");
+    expect(toggle?.getAttribute("aria-expanded")).toBe("true");
+    expect(document.querySelector('[data-legend="processMap:predecessor"]')).not.toBeNull();
+    act(() => toggle?.click());
+    expect(toggle?.getAttribute("aria-expanded")).toBe("false");
+    expect(toggle?.title).toBe("Legende zeigen");
+    expect(document.querySelector('[data-legend="processMap:predecessor"]')).toBeNull();
+    act(() => toggle?.click());
+    expect(document.querySelector('[data-legend="processMap:predecessor"]')).not.toBeNull();
   });
 });

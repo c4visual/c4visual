@@ -168,7 +168,9 @@ System?**, was noch daran hängt; [Sehen, was an einem System
 hängt](kpis.md#sehen-was-an-einem-system-hängt) erklärt es.
 
 Gestrichelte Karten mit **lokal (Schatten-IT)** sind Werkzeuge, die ein Fachbereich selbst
-betreibt, etwa eine Excel-Liste. Die IT prüft sie. Die **Legende** erklärt Farben und Linien.
+betreibt, etwa eine Excel-Liste. Die IT prüft sie. Die **Legende** erklärt Farben und Linien; ein
+Klick auf **Legende** blendet ihre Einträge aus oder wieder ein, und Ihr Browser merkt sich das für
+jedes Diagramm.
 
 ### Tiefer einsteigen
 

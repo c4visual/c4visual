@@ -20,6 +20,8 @@ drawn by diagram-ui's canvas (`process-map-nodes.tsx`, `process-map.ts`).
 - **Grid:** `fitPadding={0}`, so the grid fills the card edge to edge, and
   `controlsPlacement="legend"`: the zoom controls stand at the legend row's right end, clear of
   the bands at the canvas's edges.
+- **Legend:** its title hides and shows the entries (`DiagramPanel` keeps `c4v.legend.collapsed`
+  for every diagram).
 - **Header actions** in the Landschaft's order: „Karte ausblenden“, „Exportieren“,
   „Präsentieren“ last.
 - **Area chips** (`processMapAreas`): the departments at the top of the stream's hierarchy, or

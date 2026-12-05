@@ -163,6 +163,14 @@ export interface ViewLegendProps {
   readonly heatmap?: ViewHeatmap;
   readonly propertyColoring?: ViewPropertyColoring;
   readonly className?: string;
+  /**
+   * The legend can be hidden: its title is a button that hides and shows the entries
+   * (`collapsed`), the canvas's legend row. Without it the title is plain text (the presentation's
+   * overlay, which has its own button).
+   */
+  readonly onToggle?: () => void;
+  /** Only the title shows (with `onToggle`). */
+  readonly collapsed?: boolean;
 }
 
 /**
@@ -238,6 +246,8 @@ export const ViewLegend = memo(function ViewLegend({
   propertyColoring,
   processMap,
   className,
+  onToggle,
+  collapsed = false,
 }: ViewLegendProps): ReactNode {
   const t = useTranslate();
   const colours = useValueColours(propertyColoring?.property, propertyColoring?.buckets);
@@ -262,18 +272,41 @@ export const ViewLegend = memo(function ViewLegend({
         className,
       )}
     >
-      <span className="font-semibold text-text">
-        {title}
-        {propertyColoring !== undefined && ` · ${labelText(propertyColoring.label, t)}`}
-      </span>
-      <ul className="contents">
-        {items.map((item) => (
-          <li key={item.key} className="inline-flex items-center gap-2" data-legend={item.key}>
-            {item.sample}
-            {labelText(item.label, t)}
-          </li>
-        ))}
-      </ul>
+      {onToggle === undefined ? (
+        <span className="font-semibold text-text">
+          {title}
+          {propertyColoring !== undefined && ` · ${labelText(propertyColoring.label, t)}`}
+        </span>
+      ) : (
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={!collapsed}
+          title={t(collapsed ? "canvas.legend.show" : "canvas.legend.hide")}
+          className="-ml-1.5 inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 font-semibold text-text hover:bg-surface-subtle"
+          data-legend-toggle=""
+        >
+          <svg
+            viewBox="0 0 16 16"
+            aria-hidden="true"
+            className={cx("size-3.5 transition-transform", collapsed && "-rotate-90")}
+          >
+            <path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.75" />
+          </svg>
+          {title}
+          {propertyColoring !== undefined && ` · ${labelText(propertyColoring.label, t)}`}
+        </button>
+      )}
+      {!collapsed && (
+        <ul className="contents">
+          {items.map((item) => (
+            <li key={item.key} className="inline-flex items-center gap-2" data-legend={item.key}>
+              {item.sample}
+              {labelText(item.label, t)}
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 });

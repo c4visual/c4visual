@@ -30,6 +30,7 @@ import { Button } from "../../components/ui/button";
 import { ApiRequestError, useRefs } from "../../lib/api";
 import { cn } from "../../lib/utils";
 import { useWindowSize, type WindowSize } from "../../lib/window-size";
+import { readPreference, writePreference } from "../../preferences/storage";
 import { DemoLoadAction } from "../demo/demo-load-dialog";
 import { useImport } from "../import/import-provider";
 import type { LandscapeSearch } from "../landscape/landscape-search";
@@ -246,6 +247,9 @@ export function canvasHeight(graph: ViewGraph, options: CanvasHeightOptions = {}
  * `PRESENT_FIT_MAX_ZOOM` where it is small (a collapsed overview fills the screen, 2026-11-17),
  * refits it after every expand or collapse, and the plain wheel zooms.
  */
+/** The browser's choice to hide the diagrams' legend entries (`DiagramPanel`). */
+const LEGEND_PREFERENCE = "legend.collapsed";
+
 export function DiagramPanel(props: {
   /** Undefined before the first graph or after layout fails; keep the toolbar mounted. */
   readonly graph: ViewGraph | undefined;
@@ -327,6 +331,14 @@ export function DiagramPanel(props: {
         });
   // "Präsentieren" keeps the wheel zoom: the diagram is what the room looks at.
   const presenting = usePresenting();
+  // Whether the legend shows its entries: one choice for every diagram, kept by the browser.
+  const [legendCollapsed, setLegendCollapsed] = useState(
+    () => readPreference(LEGEND_PREFERENCE) === "true",
+  );
+  const toggleLegend = () => {
+    writePreference(LEGEND_PREFERENCE, String(!legendCollapsed));
+    setLegendCollapsed(!legendCollapsed);
+  };
   const canvas = useRef<ViewCanvasHandle>(null);
   // The floating bar's height: the presented diagram is fitted below it.
   const [barHeight, setBarHeight] = useState(PRESENTATION_BAR_HEIGHT);
@@ -386,6 +398,8 @@ export function DiagramPanel(props: {
             edgesFocusable={props.edgesFocusable}
             minimap={!presenting && (props.minimap ?? false)}
             legend={!presenting}
+            legendCollapsed={legendCollapsed}
+            onLegendToggle={toggleLegend}
             controls={!presenting}
             {...(props.controlsPlacement === undefined
               ? {}
