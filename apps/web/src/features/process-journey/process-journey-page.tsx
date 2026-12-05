@@ -195,6 +195,14 @@ export function ProcessJourneyPage(props: {
               {...(props.system === undefined ? {} : { system: props.system })}
             />
           )}
+          {process.description && (
+            <section>
+              <h2 className="mb-2 font-semibold">{t("explore.processes.description")}</h2>
+              <p className="max-w-prose whitespace-pre-line break-words text-sm text-text-2">
+                {process.description}
+              </p>
+            </section>
+          )}
         </>
       )}
     </>

@@ -3754,7 +3754,9 @@
     },
     "processes": {
       "bpmn": "BPMN",
+      "description": "Process description",
       "empty": "There are no processes at this ref yet.",
+      "emptyDepartments": "Departments without processes",
       "steps_one": "{{count}} step",
       "steps_other": "{{count}} steps",
       "subtitle": "Pick a process: its flow, the systems involved and manual handovers"

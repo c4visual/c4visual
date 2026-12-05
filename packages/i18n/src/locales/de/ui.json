@@ -3754,7 +3754,9 @@
     },
     "processes": {
       "bpmn": "BPMN",
+      "description": "Prozessbeschreibung",
       "empty": "In diesem Stand gibt es noch keine Prozesse.",
+      "emptyDepartments": "Abteilungen ohne Prozesse",
       "steps_one": "{{count}} Schritt",
       "steps_other": "{{count}} Schritte",
       "subtitle": "Prozess wählen: Ablauf, beteiligte Systeme und Medienbrüche"
