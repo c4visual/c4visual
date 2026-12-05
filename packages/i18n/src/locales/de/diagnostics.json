@@ -91,5 +91,13 @@
   "C4V-VAL-006": "„{{value}}“ ist kein bekannter Wert der Eigenschaft „{{property}}“. Bekannte Werte: {{expected}}. Eigene Werte legt eine Werteskala (propertyScale) fest.",
   "C4V-VAL-007": "Das System „{{system}}“ ist als abgekündigt geführt (lifecycle end_of_life), aber Prozesse nutzen es noch.",
   "C4V-VAL-008": "Der Herstellersupport für das System „{{system}}“ endete am {{date}}, aber Prozesse nutzen es noch.",
-  "C4V-VAL-009": "Der Vertrag für „{{element}}“ endet am {{date}} und liegt damit innerhalb der Kündigungsfrist (Monate: {{months}})."
+  "C4V-VAL-009": "Der Vertrag für „{{element}}“ endet am {{date}} und liegt damit innerhalb der Kündigungsfrist (Monate: {{months}}).",
+  "C4V-VS-001": "Der Wertstrom „{{valueStream}}“ hat zwei gleich benannte Abschnitte: „{{stage}}“ und „{{otherStage}}“. In der Prozesslandkarte sind sie nicht zu unterscheiden. Jedem Abschnitt einen eigenen Namen geben.",
+  "C4V-VS-002": "Der Prozess „{{process}}“ liegt auf zwei Abschnitten des Wertstroms „{{valueStream}}“: Es gilt nur „{{firstStage}}“, der zuerst geschriebene, „{{stage}}“ wird ignoriert. Ein Prozess liegt je Wertstrom auf einem Abschnitt: die andere „stage“-Zeile entfernen.",
+  "C4V-VS-003": "Der Prozess „{{process}}“ nennt sich selbst in „{{keyword}}“. Ein Prozess kann nicht an sich selbst übergeben, der Eintrag wird ignoriert. Ihn entfernen.",
+  "C4V-VS-004": "Der Prozess „{{followUp}}“ liest {{data}}, was „{{process}}“ schreibt, doch „{{process}}“ sagt nicht, ob er an ihn übergibt. Startet „{{followUp}}“ nach „{{process}}“, ihn bei „triggers“ ergänzen; sonst bei „notTriggers“, das beantwortet den Hinweis dauerhaft.",
+  "C4V-VS-005": "Auf dem Abschnitt „{{stage}}“ des Wertstroms „{{valueStream}}“ liegt kein Prozess, die Prozesslandkarte zeigt dort eine leere Spalte. Einen Prozess mit „stage“ darauf legen oder den Abschnitt entfernen.",
+  "C4V-VS-006": "Der Kernprozess „{{process}}“ liegt auf keinem Wertstrom, daher zeigt ihn die Prozesslandkarte abseits der Abschnitte. Ihn mit „stage“ auf einen Abschnitt legen oder ihm die Kategorie support oder management geben.",
+  "C4V-VS-007": "Der Prozess „{{process}}“ nennt „{{followUp}}“ sowohl bei „triggers“ als auch bei „notTriggers“. Es gilt „triggers“: einen der beiden Einträge entfernen.",
+  "C4V-VS-008": "Der Wertstrom „{{valueStream}}“ hat keine Abschnitte, darum kann kein Prozess darauf liegen. Seine Abschnitte mit „stage“ in der Reihenfolge des Ablaufs ergänzen."
 }

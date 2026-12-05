@@ -174,19 +174,22 @@ const ELEMENT_REFERENCES: ReferenceFields = {
     "mapsLine", // column: the line a `maps` path is written from through its header
     "measures", // report
     "middleware", // interface
+    "notTriggers", // process (spec 1.3): the hand-offs it declines
     "origin", // transaction data
     "owner", // system, master data, interface
-    "parent", // module, container, component, attribute group, capability, field, table, column
+    "parent", // module, container, component, attribute group, capability, field, table, column, stage
     "partOf", // department, transaction data (its header)
     "recipients", // report
     "references", // field (a data key), column (spec 1.2: a physical foreign key, a schema key)
     "site", // zone
     "sites", // system, department
+    "stages", // process (spec 1.3): its places on value streams
     "source", // interface
     "supports", // system, module
     "system", // report, schema
     "target", // interface
     "time", // measure: a field path (spec 1.1), a list of keys
+    "triggers", // process (spec 1.3): its follow-up processes
     "unitField", // field
     "unitPath", // measure: a field path
     "zone", // asset

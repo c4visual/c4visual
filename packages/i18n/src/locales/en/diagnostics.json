@@ -91,5 +91,13 @@
   "C4V-VAL-006": "“{{value}}” is not a known value of the property “{{property}}”. Known values: {{expected}}. A value scale (propertyScale) declares your own values.",
   "C4V-VAL-007": "The system “{{system}}” is marked end of life (lifecycle end_of_life), but processes still use it.",
   "C4V-VAL-008": "Vendor support for the system “{{system}}” ended on {{date}}, but processes still use it.",
-  "C4V-VAL-009": "The contract for “{{element}}” ends on {{date}}, which is within its notice period (months: {{months}})."
+  "C4V-VAL-009": "The contract for “{{element}}” ends on {{date}}, which is within its notice period (months: {{months}}).",
+  "C4V-VS-001": "The value stream “{{valueStream}}” has two stages of the same name: “{{stage}}” and “{{otherStage}}”. Nobody can tell them apart on the process map. Give each stage a name of its own.",
+  "C4V-VS-002": "The process “{{process}}” is placed on two stages of the value stream “{{valueStream}}”: only “{{firstStage}}”, the first written, counts, and “{{stage}}” is ignored. A process sits on one stage per value stream: remove the other “stage” line.",
+  "C4V-VS-003": "The process “{{process}}” names itself in “{{keyword}}”. A process cannot hand over to itself, so the entry is ignored. Remove it.",
+  "C4V-VS-004": "The process “{{followUp}}” reads {{data}}, which “{{process}}” writes, but “{{process}}” does not say whether it hands over to it. If “{{followUp}}” starts after “{{process}}”, add it to “triggers”; if not, add it to “notTriggers”, which answers the hint for good.",
+  "C4V-VS-005": "No process is placed on the stage “{{stage}}” of the value stream “{{valueStream}}”, so the process map shows an empty column. Place a process on it with “stage”, or remove the stage.",
+  "C4V-VS-006": "The core process “{{process}}” sits on no value stream, so the process map shows it apart from the stages. Place it on a stage with “stage”, or give it the category support or management.",
+  "C4V-VS-007": "The process “{{process}}” names “{{followUp}}” both in “triggers” and in “notTriggers”. “triggers” counts: remove one of the two.",
+  "C4V-VS-008": "The value stream “{{valueStream}}” has no stages, so no process can be placed on it. Add its stages with “stage”, in the order of the flow."
 }

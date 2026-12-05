@@ -1532,7 +1532,7 @@ department vertrieb {
   reference, by its full path (a bare `stage auftrag` is C4V-REF-001, with `o2c.auftrag` as
   suggestion), and may be repeated for other value streams: **at most one stage per value
   stream**, so a process may sit in several streams. A second stage of the same stream is
-  C4V-VS-002 (warning, at the later statement); the first written counts. Any category may be
+  C4V-VS-002 (warning, at the process); the first written counts. Any category may be
   placed; the process map draws management and support processes in their bands, not on a stage.
 - **`triggers <process>, …`** names the follow-up processes: the processes that start when this
   one hands over, the own department's or another's, by their global id (a read-only reference,
@@ -1789,15 +1789,6 @@ on the cycle; at least the element itself). The path is an explanation: a change
 findings by code and element, never by the path, so fixing one cycle or renaming a member leaves
 the findings of the other elements on a cycle as they are.
 
-**Reserved for spec 1.3.** The area `C4V-VS-*` belongs to value streams and follow-up processes
-(§13, [ADR-0043](../adr/0043-value-streams-and-process-hand-offs.md)): C4V-VS-001 (warning, two
-stages of one value stream share a display name), C4V-VS-002 (warning, a process placed on two
-stages of one value stream), C4V-VS-003 (warning, a process that `triggers` or `notTriggers`
-itself), C4V-VS-004 (info, hand-off hint), C4V-VS-005 (info, a stage no process is placed on),
-C4V-VS-006 (info, a core process on no value stream), C4V-VS-007 (warning, `triggers` and
-`notTriggers` of the same process) and C4V-VS-008 (warning, a value stream without stages). Each
-joins the table below together with its rule and its messages; until then no compile reports it.
-
 | Code | Severity | Rule |
 |---|---|---|
 | C4V-SYN-001 | error | Syntax error (also an unclosed string or block comment, and an unfinished statement that took a soft keyword of the next line for its identifier, §2) |
@@ -1893,6 +1884,14 @@ joins the table below together with its rule and its messages; until then no com
 | C4V-VAL-007 | info | System with `lifecycle` `end_of_life` that process steps still use (§5) |
 | C4V-VAL-008 | info | Date-relative, not part of a compile: `vendor_support_until` before the reference date on a system that process steps still use (§5) |
 | C4V-VAL-009 | info | Date-relative, not part of a compile: `contract_end` within `notice_period_months` of the reference date (§5) |
+| C4V-VS-001 | warning | Two stages of one value stream share a display name (compared as C4V-LOC-002 normalizes names); reported at each later stage (§13, spec 1.3) |
+| C4V-VS-002 | warning | A process placed on two stages of one value stream; the first `stage` written counts, reported at the process once per further stage (§13, spec 1.3) |
+| C4V-VS-003 | warning | A process that names itself in `triggers` or `notTriggers`; the entry is ignored, reported at the process (§13, spec 1.3) |
+| C4V-VS-004 | info | Hand-off hint: a step of the process writes transaction data that a step of another process on a common value stream reads, at a stage not before its own, and no `triggers` or `notTriggers` says whether it hands over; neither is a management or support process and neither reaches the other along `triggers`; at most 64 per process, reported at the handing process (§13, spec 1.3) |
+| C4V-VS-005 | info | A stage no process is placed on; only when the workspace declares a value stream (§13, spec 1.3) |
+| C4V-VS-006 | info | A core process (`category core` or no category) placed on no value stream, while the workspace declares one (§13, spec 1.3) |
+| C4V-VS-007 | warning | A process that names the same process in `triggers` and in `notTriggers`; `triggers` counts, reported at the process (§13, spec 1.3) |
+| C4V-VS-008 | warning | A value stream without stages (§13, spec 1.3) |
 
 ## 16. Grammar summary (informative)
 
@@ -2721,7 +2720,7 @@ with the metric `nettoumsatz`.
 A small workspace of the example company Muster Fertigung that uses every statement spec 1.3
 adds: a value stream with its stages, processes of three departments placed on them, their
 follow-up processes across departments and a declined hand-off hint. It compiles with **zero
-diagnostics**: once the rules of spec 1.3 exist, an engine test reads the blocks below, each into
+diagnostics**: `packages/engine/test/spec-example-1-3.test.ts` reads the blocks below, each into
 the file its first line names (the JSON block into `c4visual.json`), and compiles them, as for
 §17 and §18. §13 explains each statement ([value streams](#value-streams-spec-13)).
 

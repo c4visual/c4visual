@@ -55,7 +55,7 @@ describe("a change becomes a proposal", () => {
         url: "https://c4visual.example.com/proposals/42",
       },
       files: [{ path: EINKAUF, change: "updated" }],
-      counts: { error: 0, warning: 15, info: 11 },
+      counts: { error: 0, warning: 15, info: 12 },
       resolved: 0,
     });
     const at = EINKAUF_TEXT.indexOf("count 4");
@@ -624,7 +624,7 @@ describe("a change added to an open proposal", () => {
       },
       appended: true,
       files: [{ path: EINKAUF, change: "updated" }],
-      counts: { error: 0, warning: 15, info: 11 },
+      counts: { error: 0, warning: 15, info: 12 },
       resolved: 0,
     });
     // The permission names the proposal instead of a ref; the host checks its target and author.

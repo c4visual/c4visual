@@ -15,6 +15,7 @@ the engine. All companies, vendors and URLs are fictional.
 | `catalog/masterdata.c4v` | IT | Materialstamm (PLM/ERP split), Stückliste, Arbeitsplan (implicit group), Kundenstamm (CRM/ERP split, with `aliases` and two typed fields in its CRM group: the key field `field:kunde.nummer` with a meaning and an alias, the one its `key "Kundennummer"` names, and `field:kunde.branche` with a code list), Lieferantenstamm; transaction data, the Ausgangsrechnung with an alias, a `grain` label and typed fields: a key field, a date with a `caveat`, `references` to the Kundenstamm (a dimension) and the Kundenauftrag (a related fact), the org dimension `type site`, an amount whose unit is the record's currency field and a quantity in `"kg"`; its lines, the Rechnungsposition (`partOf rechnung`, a key field of its own, an amount in the header's currency field), and a periodic snapshot, the Lagerbestand (`snapshot periodic`, a compound key of date and material); the fields raise no finding (no C4V-MD-007 to C4V-MD-010) |
 | `catalog/interfaces.c4v` | IT | REST, file, DB, EDI (two hops vs. middleware), bidirectional CAD↔PLM, one manual Excel export |
 | `catalog/capabilities.c4v` | IT | Five L1 capabilities with L2 children, one gap, `criticality` on six with its declared order (`propertyScale`: niedrig → mittel → hoch, every value on it, so no C4V-VAL-003) |
+| `catalog/value-streams.c4v` | IT | The value stream **Auftragsabwicklung** (spec 1.3) with its four stages in the order an order passes them, Auftrag → Beschaffung → Fertigung → Versand; the three core processes sit on the first three and name their follow-ups (`triggers`): Order-to-Cash starts Procure-to-Pay and Plan-to-Produce, Procure-to-Pay starts Plan-to-Produce. No process reads transaction data another one writes, so there is no hand-off hint (C4V-VS-004); Versand has no process of its own yet (C4V-VS-005) |
 | `catalog/ot.c4v` | IT | Two OT zones, machines, gateway, BDE terminals, PLC, shop-floor interfaces |
 | `catalog/schemas/erp.c4v` | IT | The ERP's physical schema `dbo` (spec 1.2): on the container `erp.db`, whose technology "Microsoft SQL Server" gives the dialect `tsql`, in the database `ERPDB`, its loads landing in the schema `raw_erp` of `BIDW`; the invoice header and line tables with their columns under their physical names (`RECHNUNG_NR` in both tables, so no C4V-SRC-008), what each table `holds` (the invoice, its lines) and which field each column `maps`, with its `key` columns and `datatype`s: the line table's header key from the header (`maps rechnung.nummer`, a held line's header, so no C4V-SRC-002), every path in its canonical form (no C4V-SRC-015) and each field once per table (no C4V-SRC-013); an org dimension table `WERK` (`holds site`) whose single key column is the plant code (the storage check against the Datenhoheit, C4V-SRC-001, passes: the database container rolls up to the ERP, which creates the invoices); the ERP's copy of the customer `KUNDE` (it consumes the CRM's contact data and receives it through `crm_erp_kunde`, so no C4V-SRC-001); and the ERP's reporting schema `report` in the same database, keyed as a data warehouse keys it and with a `caveat` on the schema, the fact table and its net value column: the fact table `UMSATZ` of the invoice lines, which loads from the invoice header and line tables (`loadsFrom`, so it is a DWH table, a fact, and the `dbo` tables it loads from stay source tables; the dimensions beside it are DWH tables too) and names its dbt model (`dbt "fct_umsatz"`, the customer dimension `dim_kunde`), with physical foreign keys (`references`) to the surrogate keys of a historized customer dimension `DIM_KUNDE` (`surrogate`, the business key `KUNDEN_NR`, the validity columns `history from`, `to`, `current`) and of the date dimension `DIM_DATUM` (`kind date`), its `DATUM_KEY` beside `RECHNUNGSDATUM` (a `references` column maps a role, so no C4V-SRC-013, and `RECHNUNGSDATUM` is the date column Nettoumsatz's `time` needs, so no C4V-SRC-011); a fact table `BESTAND` of the month-end stock with a date key only (`STICHTAG_KEY`, a `references` column, maps the Stichtag's role, never its value), so the KPI Lagerbestand finds no date column there (C4V-SRC-011); the invoice tables have no column for two fields Nettoumsatz uses (the article, the currency: C4V-SRC-009); `UMSATZ` has no column for the Lieferwerk and the article, two roles of the invoice line (C4V-SRC-010); the customer dimension loads (`loadsFrom`) from the ERP's copy of the customer (a copy, not the leading system: C4V-SRC-003, an info) and from the warehouse system's table (C4V-SRC-003, -004, -005, below), so the lineage of its Branche cannot be decided (C4V-SRC-016); a daily revenue table `UMSATZ_TAG` per customer and plant without the invoice number (C4V-SRC-007; it holds the invoice, so `joinPaths` lists `UMSATZ` to it as a header join without a pair and without SQL text, on purpose: the golden example shows a join that is not derivable); no other finding (no C4V-SRC-002, -006, -008, -012, -013, -014, -015, -017, -018, -019 or -020) |
 | `catalog/schemas/wms.c4v` | IT | The warehouse system's own schema `dbo` (no database container, so `dialect tsql`, no C4V-SRC-020) with a customer table `KUNDE` typed in by hand, keyed by a number of its own (`EMPFAENGER_ID`, no column for the customer's number): the warehouse neither leads the customer's contact data (the CRM does), consumes it nor receives it through an interface, so the copy is C4V-SRC-001; the ERP's customer dimension loads from it anyway, from a system without a say in the data (C4V-SRC-003), outside every interface (C4V-SRC-005) and without the key to match its rows (C4V-SRC-004) |
@@ -28,7 +29,7 @@ the engine. All companies, vendors and URLs are fictional.
 
 ## Expected diagnostics
 
-The engine's golden test asserts **exactly** this list: 0 errors, 15 warnings, 11 infos. Each
+The engine's golden test asserts **exactly** this list: 0 errors, 15 warnings, 12 infos. Each
 finding is intentional and demonstrates an analysis. Every `.c4v` and `.bpmn` file sits in the
 layout and the one BPMN file is named by `o2c`, so neither C4V-FILE-006 nor C4V-PR-008 appears
 (this README is ignored without a finding). The systems' well-known properties are well-formed
@@ -65,6 +66,7 @@ converter's notice period).
 | info | C4V-SRC-007 | `schema:erp_report.umsatz_tag` | The daily revenue table `UMSATZ_TAG` keeps no invoice number: aggregated above the invoice's grain |
 | info | C4V-SRC-010 | `schema:erp_report.umsatz` | The fact table `UMSATZ` has no column for the invoice's Lieferwerk (`rechnung.werk`), so the plant cannot be joined |
 | info | C4V-SRC-010 | `schema:erp_report.umsatz` | Nor for the line's article (`rechnungsposition.material`), so the material cannot be joined |
+| info | C4V-VS-005 | `stage:auftragsabwicklung.versand` | The value stream's Versand stage has no process yet: the process map shows an empty column there |
 
 What the analyses should show:
 
@@ -95,7 +97,7 @@ pnpm --filter @c4visual/cli build
 node apps/cli/dist/c4visual.mjs validate examples/muster-fertigung --lang en
 ```
 
-It prints exactly the twenty-six findings of the table above, one line each, and exits with code 0
+It prints exactly the twenty-seven findings of the table above, one line each, and exits with code 0
 (no errors). From 2029-03-30 on, the current date adds date-relative infos about the systems'
 contracts and vendor support; `--today 2026-11-14` keeps the output as it is here:
 
@@ -104,12 +106,12 @@ examples/muster-fertigung/catalog/capabilities.c4v:26:14  Info  C4V-CAP-001  No 
 examples/muster-fertigung/catalog/interfaces.c4v:111:11  Info  C4V-IF-002  “erp_webshop_preise” is a manual interface: a person moves the data. Consider automating it.
 examples/muster-fertigung/catalog/masterdata.c4v:58:12  Warning  C4V-MD-003  “webshop” consumes the master data “kunde”, but no interface delivers it.
 …
-examples/muster-fertigung/departments/vertrieb/vertrieb.c4v:37:10  Warning  C4V-PR-003  Manual handover (Medienbruch) in the process “o2c”: “angebot” passes from “crm” (step “Task_Angebot”) to “erp” (step “Task_Auftrag”), but no interface carries it. The data is handed over by hand.
-examples/muster-fertigung/departments/vertrieb/vertrieb.c4v:67:11  Warning  C4V-KPI-001  The KPI “umsatz” has no definition: “description” is missing. Without an agreed definition everyone reads it differently.
-examples/muster-fertigung/departments/vertrieb/vertrieb.c4v:67:11  Info  C4V-KPI-002  The KPI “umsatz” is linked to no data yet: no “from” names the field or the data it is computed from, and no “formula” the KPIs it is computed from.
-examples/muster-fertigung/departments/vertrieb/vertrieb.c4v:67:11  Warning  C4V-KPI-008  The KPIs “umsatz” and “nettoumsatz” (department “geschaeftsfuehrung”) are both called “Umsatz”. Agree on one definition or tell the names apart.
+examples/muster-fertigung/departments/vertrieb/vertrieb.c4v:40:10  Warning  C4V-PR-003  Manual handover (Medienbruch) in the process “o2c”: “angebot” passes from “crm” (step “Task_Angebot”) to “erp” (step “Task_Auftrag”), but no interface carries it. The data is handed over by hand.
+examples/muster-fertigung/departments/vertrieb/vertrieb.c4v:70:11  Warning  C4V-KPI-001  The KPI “umsatz” has no definition: “description” is missing. Without an agreed definition everyone reads it differently.
+examples/muster-fertigung/departments/vertrieb/vertrieb.c4v:70:11  Info  C4V-KPI-002  The KPI “umsatz” is linked to no data yet: no “from” names the field or the data it is computed from, and no “formula” the KPIs it is computed from.
+examples/muster-fertigung/departments/vertrieb/vertrieb.c4v:70:11  Warning  C4V-KPI-008  The KPIs “umsatz” and “nettoumsatz” (department “geschaeftsfuehrung”) are both called “Umsatz”. Agree on one definition or tell the names apart.
 
-0 errors, 15 warnings, 11 infos
+0 errors, 15 warnings, 12 infos
 ```
 
 Without `--lang` the output is German, the workspace's `defaultLocale`. More to try:

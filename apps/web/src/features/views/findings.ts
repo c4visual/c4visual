@@ -26,7 +26,8 @@ const NO_CARD: ReadonlySet<string> = new Set(["C4V-LOC-001", "C4V-LOC-002", "C4V
  * Code areas the cards leave to their own pages: the measures' findings (`C4V-KPI-*`) and the
  * physical schemas' (`C4V-SRC-*`).
  */
-const NO_CARD_AREAS: ReadonlySet<string> = new Set(["KPI", "SRC"]);
+// The value-stream findings (spec 1.3) belong to the process map, not to the landscape's cards.
+const NO_CARD_AREAS: ReadonlySet<string> = new Set(["KPI", "SRC", "VS"]);
 
 /** The most cards the landscape shows; "Alle Diagnosen" lists the rest. */
 export const MAX_FINDING_CARDS = 8;

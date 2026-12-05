@@ -49,6 +49,16 @@ export {
   otBoundary,
 } from "./analysis/ot-boundary";
 export {
+  type HandOffHint,
+  isCoreProcess,
+  MAX_HAND_OFF_HINTS,
+  type OrderedValueStream,
+  type ProcessHandOffs,
+  type ProcessPlace,
+  processHandOffs,
+  valueStreamsInOrder,
+} from "./analysis/process-handoffs";
+export {
   PROCESS_APPROXIMATION_REASONS,
   type ProcessApproximationReason,
   type ProcessJoinApproximation,

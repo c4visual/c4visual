@@ -433,6 +433,38 @@ propertyScale criticality "low", "high"
 }
 `,
   },
+  // Value streams (spec 1.3): C4V-VS-001 (two stages named alike), C4V-VS-002 (p1 on two stages),
+  // C4V-VS-003 (p1 triggers itself), C4V-VS-004 (p3 reads the order p1 writes), C4V-VS-006 (p2
+  // on no stage), C4V-VS-007 (p1 triggers and declines p2) and C4V-VS-008 (a stream without
+  // stages); the example raises C4V-VS-005.
+  valueStreams: {
+    "c4visual.json": CONFIG,
+    "catalog/org.c4v": `company acme "Acme" {
+}
+`,
+    "catalog/streams.c4v": `valueStream o2c "Order-to-Cash" {
+  stage a "Auftrag"
+  stage b "auftrag"
+}
+valueStream leer "Leer" {}
+transactionData auftrag "Auftrag" {}
+`,
+    "departments/v/v.c4v": `department v "V" {
+  process p1 "P1" {
+    stage o2c.a
+    stage o2c.b
+    triggers p1, p2
+    notTriggers p2
+    step s "S" { writes auftrag }
+  }
+  process p2 "P2" {}
+  process p3 "P3" {
+    stage o2c.b
+    step s "S" { reads auftrag }
+  }
+}
+`,
+  },
   // C4V-ORG-002.
   noCompany: {
     "c4visual.json": CONFIG,

@@ -15,6 +15,9 @@ import {
 import type { IdentityMatch, IdentityMatching } from "./score-matching.ts";
 import { stableOrder } from "./score-matching.ts";
 
+/** The value-stream findings (spec 1.3) the parity leaves out, by their code prefix. */
+const VALUE_STREAM_CODE = "C4V-VS-";
+
 /** C4V-REF-001: a reference that resolves to nothing. */
 const UNRESOLVED_REFERENCE = "C4V-REF-001";
 
@@ -80,6 +83,12 @@ export interface FindingsParity {
   readonly remappedStepParams: readonly RemappedStepParam[];
   /** The disclosed population of findings about the department's KPIs and reports, left out. */
   readonly leftOutKpiFindings: readonly LeftOutKpiFinding[];
+  /**
+   * The disclosed population of value-stream findings (C4V-VS-*, spec 1.3), left out on both
+   * sides: the interview does not place processes on value streams or name their follow-ups yet
+   * (#239, the ADR-0017 amendment), so these findings are no measure of it. Sorted.
+   */
+  readonly leftOutValueStreamFindings: readonly Diagnostic[];
   /** The tree the parity compared: the merged tree, or its aliased copy when references moved. */
   readonly parityFiles: FileSet;
 }
@@ -249,7 +258,9 @@ const byLeftOut = (a: LeftOutKpiFinding, b: LeftOutKpiFinding) =>
  * (C4V-KPI-002 and the others) is the Expert's modelling, never drafted by the interview (ADR-0017,
  * update of 2026-11-28). A run without the golden's `measure umsatz` would otherwise miss its C4V-KPI-001/-002/-008 and introduce the
  * unresolved `umsatz` of Geschäftsführung's formula and report. The left-out findings are
- * disclosed as `leftOutKpiFindings`; every other finding is compared as before.
+ * disclosed as `leftOutKpiFindings`. Value-stream findings (C4V-VS-*) are left out on both sides
+ * too, as `leftOutValueStreamFindings`: the interview does not draft placements or follow-ups yet
+ * (#239). Every other finding is compared as before.
  */
 export async function findingsParity(input: {
   readonly department: OrgKey;
@@ -279,12 +290,21 @@ export async function findingsParity(input: {
   }
   const renamedKeys: RenamedKeys = Object.fromEntries(renamedEntries);
   const own = `departments/${input.department.slice(4)}/`;
-  const leaveOut = kpiFilter({
+  const leaveOutKpis = kpiFilter({
     own,
     baseline: input.baseline,
     expectedKpis: departmentKpis(input.expectedModel, input.department),
     mergedKpis: departmentKpis(input.mergedModel, input.department),
   });
+  const leaveOut = (diagnostics: readonly Diagnostic[], side: LeftOutKpiFinding["side"]) => {
+    const rest: Diagnostic[] = [];
+    const valueStream: Diagnostic[] = [];
+    for (const d of diagnostics)
+      (d.code.startsWith(VALUE_STREAM_CODE) ? valueStream : rest).push(d);
+    return { ...leaveOutKpis(rest, side), valueStream };
+  };
+  const valueStreamOf = (...sides: readonly { readonly valueStream: readonly Diagnostic[] }[]) =>
+    sides.flatMap((side) => side.valueStream).sort(compareDiagnostics);
   const expectedKept = leaveOut(input.expected, "expected"),
     mergedKept = leaveOut(input.merged, "merged");
   const expected = remapStepParams(expectedKept.kept, input.steps);
@@ -297,6 +317,7 @@ export async function findingsParity(input: {
     aliasedForeignReferences: [],
     remappedStepParams: expected.remapped,
     leftOutKpiFindings: [...expectedKept.leftOut, ...mergedKept.leftOut].sort(byLeftOut),
+    leftOutValueStreamFindings: valueStreamOf(expectedKept, mergedKept),
     parityFiles: input.mergedFiles,
   };
   const rewrites: AliasedForeignReference[] = [];
@@ -353,6 +374,7 @@ export async function findingsParity(input: {
     ),
     remappedStepParams: expected.remapped,
     leftOutKpiFindings: [...expectedKept.leftOut, ...aliased.leftOut].sort(byLeftOut),
+    leftOutValueStreamFindings: valueStreamOf(expectedKept, aliased),
     parityFiles: files,
   };
 }

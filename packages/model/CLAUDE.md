@@ -78,13 +78,14 @@ src/
   table-roles.ts        a table's loads (transitive) and its derived role, a table's system
   rules/                rule.ts (Rule, RuleContext, finding), index.ts (RULES, runRules),
                         cycles.ts (the capped cycle helpers),
-                        <area>/ one file per code (cap, if, kpi, loc, md, org, ot, pr, src, sys, val)
+                        <area>/ one file per code (cap, if, kpi, loc, md, org, ot, pr, src, sys, val, vs)
   analysis/             system-of, lineage, journey, coverage, ot-boundary,
                         department-findings, process-join-approximations,
                         semantic-model (the derived business model),
                         semantic-physical (its physical layer: storage, lineage),
                         semantic-joins (the physical join paths),
                         metricflow (a measure's MetricFlow projection, ADR-0040 §8)
+                        process-handoffs (places, follow-ups, predecessors, hand-off hints; spec 1.3)
                         system-dependents (what depends on a system, the scenario compare)
                         table-loads (the loads of the physical tables and their covering interfaces,
   SRC-003/SRC-005 and the loads table) diff.ts               semantic diff of two models: keys,

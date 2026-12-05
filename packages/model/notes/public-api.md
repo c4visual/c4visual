@@ -100,7 +100,11 @@ change there is deliberate and updates this section.
   `types/value-stream.ts` (spec 1.3, ADR-0043); a `Process` names its places as `stages`
   (stage keys) and its hand-offs as `triggers` and `notTriggers` (process keys), each in
   written order with duplicates kept; one stage per stream, predecessors and hints are derived
-  (#229).
+  (#229). `processHandOffs(model)` (`analysis/process-handoffs.ts`) derives them per process: its
+  `places` (the first stage per stream), `followUps`, `predecessors` (by key), `declined` and the
+  hand-off `hints` (spec §13, at most `MAX_HAND_OFF_HINTS` = 64 each, with the data behind each);
+  `valueStreamsInOrder` gives the streams by file path and position with their stages by `order`,
+  `isCoreProcess` the hints' notion of core (`category core` or none).
   `ModelElement` is the union; `ElementOfKind<K>`,
   `ElementOfNamespace<N>` and `KIND_NAMESPACE` (spec §4 as data) relate kinds and namespaces.
   - Every element has `kind`, `key`, `id` (last path segment), `name`, the common attributes

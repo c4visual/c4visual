@@ -36,7 +36,7 @@ Markdown or JSON), `export dbt --system <id>` (the dbt file of a DWH system), `i
   a numeric `count` picks `<key>_one`/`<key>_other` before `<key>`, as i18next does.
 - **Diagnostics** are rendered for Experts by `@c4visual/diagnostic-text` (ADR-0029):
   `renderMessage` passes `dslPath`. A human line is `path:line:column  Severity  CODE  message`
-  (1-based), then a blank line and `0 errors, 15 warnings, 11 infos`.
+  (1-based), then a blank line and `0 errors, 15 warnings, 12 infos`.
 - Read through `@c4visual/workspace` (`FolderWorkspace`, `GitWorkspace`), compile with
   `@c4visual/engine`. **Never `process.exit`:** `run` returns the code and the bin sets
   `process.exitCode`, so output is flushed first.

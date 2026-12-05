@@ -193,8 +193,13 @@ describe("a scripted sequence of edits on the example", () => {
     const result = await step({
       [EINKAUF]: replaced(EINKAUF, "uses erp.einkauf, dms", "uses erp.vertrieb, dms"),
     });
-    // catalog/masterdata.c4v refers into einkauf.c4v (`maintainedBy einkauf`).
-    expect(result.relinked).toEqual(["catalog/masterdata.c4v", EINKAUF]);
+    // catalog/masterdata.c4v refers into einkauf.c4v (`maintainedBy einkauf`), vertrieb.c4v too
+    // (`triggers p2p`, spec 1.3).
+    expect(result.relinked).toEqual([
+      "catalog/masterdata.c4v",
+      EINKAUF,
+      "departments/vertrieb/vertrieb.c4v",
+    ]);
     expect(targetFiles(result.linked, EINKAUF, "erp.vertrieb")).toEqual([`/${SYSTEMS}`]);
     expect(result.linked.diagnostics).toEqual([]);
   });

@@ -228,9 +228,11 @@ describe("examples/muster-fertigung: setDescription on every keyed declaration",
       "Role",
       "Schema",
       "Site",
+      "Stage",
       "System",
       "Table",
       "TransactionData",
+      "ValueStream",
       "Zone",
     ]);
   });

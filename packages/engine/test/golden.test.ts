@@ -24,6 +24,16 @@ const result = await compile(files);
 
 /** The README's expected diagnostics, with the params of spec §15 / packages/i18n. */
 const EXPECTED: readonly Omit<Diagnostic, "source">[] = [
+  // The value stream's Versand stage has no process yet (spec 1.3).
+  {
+    severity: "info",
+    code: "C4V-VS-005",
+    params: {
+      stage: "stage:auftragsabwicklung.versand",
+      valueStream: "valueStream:auftragsabwicklung",
+    },
+    target: "stage:auftragsabwicklung.versand",
+  },
   {
     severity: "warning",
     code: "C4V-PR-003",
@@ -278,7 +288,7 @@ describe("examples/muster-fertigung: golden test", () => {
       result.stats.diagnostics.warning,
       result.stats.diagnostics.info,
     ]);
-    expect(result.stats.diagnostics).toEqual({ error: 0, warning: 15, info: 11 });
+    expect(result.stats.diagnostics).toEqual({ error: 0, warning: 15, info: 12 });
   });
 
   test("each finding points at the element it is about", () => {
@@ -305,6 +315,7 @@ describe("examples/muster-fertigung: golden test", () => {
       ["info C4V-SRC-007 schema:erp_report.umsatz_tag", "catalog/schemas/erp.c4v", "90:8-90:18"],
       ["warning C4V-SRC-011 schema:erp_report.bestand", "catalog/schemas/erp.c4v", "101:8-101:15"],
       ["warning C4V-SRC-001 schema:wms_dbo.kunde", "catalog/schemas/wms.c4v", "12:8-12:13"],
+      ["info C4V-VS-005 stage:auftragsabwicklung.versand", "catalog/value-streams.c4v", "8:8-8:15"],
       [
         "warning C4V-LOC-001 element:einkauf.lieferantenbewertung",
         "departments/einkauf/einkauf.c4v",
@@ -333,12 +344,12 @@ describe("examples/muster-fertigung: golden test", () => {
       [
         "info C4V-KPI-010 report:schichtbericht",
         "departments/produktion/produktion.c4v",
-        "49:9-49:23",
+        "50:9-50:23",
       ],
-      ["warning C4V-PR-003 process:o2c", "departments/vertrieb/vertrieb.c4v", "36:9-36:21"],
-      ["warning C4V-KPI-001 measure:umsatz", "departments/vertrieb/vertrieb.c4v", "66:10-66:16"],
-      ["info C4V-KPI-002 measure:umsatz", "departments/vertrieb/vertrieb.c4v", "66:10-66:16"],
-      ["warning C4V-KPI-008 measure:umsatz", "departments/vertrieb/vertrieb.c4v", "66:10-66:16"],
+      ["warning C4V-PR-003 process:o2c", "departments/vertrieb/vertrieb.c4v", "39:9-39:21"],
+      ["warning C4V-KPI-001 measure:umsatz", "departments/vertrieb/vertrieb.c4v", "69:10-69:16"],
+      ["info C4V-KPI-002 measure:umsatz", "departments/vertrieb/vertrieb.c4v", "69:10-69:16"],
+      ["warning C4V-KPI-008 measure:umsatz", "departments/vertrieb/vertrieb.c4v", "69:10-69:16"],
     ]);
   });
 
@@ -348,9 +359,9 @@ describe("examples/muster-fertigung: golden test", () => {
 
   test("stats count every file and element", () => {
     expect(result.stats).toEqual({
-      files: { config: 1, catalog: 9, department: 7, bpmn: 1, ignored: 1 },
+      files: { config: 1, catalog: 10, department: 7, bpmn: 1, ignored: 1 },
       elements: Object.keys(result.model.elements).length,
-      diagnostics: { error: 0, warning: 15, info: 11 },
+      diagnostics: { error: 0, warning: 15, info: 12 },
     });
   });
 

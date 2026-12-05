@@ -28,6 +28,8 @@ department einkauf "Einkauf" {
   process p2p "Procure-to-Pay" {
     category core
     capabilities beschaffung
+    stage auftragsabwicklung.beschaffung
+    triggers plan_to_produce
 
     step bedarf "Bedarf ermitteln" {
       system erp.pps
