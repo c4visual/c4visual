@@ -17,6 +17,7 @@ import {
 } from "./modeler-translate";
 import { type BpmnImportedDiagram, useBpmnOverlayLayer } from "./overlay-layer";
 import type { BpmnTaskInfoMap, BpmnViewHandle, BpmnViewProps } from "./types";
+import { layoutViewerLabels, viewerLabelFont } from "./viewer-label-layout";
 import {
   BPMN_DETAIL_MIN_ZOOM,
   BPMN_SCROLL_PADDING,
@@ -246,8 +247,12 @@ export function BpmnView({
     const run = async () => {
       if (!current) return;
       try {
+        // bpmn-js measures on import. A failed webfont still permits the configured fallback.
+        await document.fonts?.load?.(viewerLabelFont).catch(() => undefined);
+        if (!current || viewer !== viewerRef.current) return;
         const { warnings } = await viewer.importXML(xml);
         if (!current || viewer !== viewerRef.current) return;
+        layoutViewerLabels(viewer);
         fitPending.current = !initialViewport(viewer, initialMinimum.current, room.current);
         setFailed(false);
         setDiagram({ instance: viewer, xml });
