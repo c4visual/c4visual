@@ -148,6 +148,7 @@ A new area `C4V-VS-*` (codes reserved here; the rules, messages and §15 rows la
 | C4V-VS-006 | info | A core process (`category core` or no category) placed on no value stream, while the workspace declares one |
 | C4V-VS-007 | warning | A process that both `triggers` and `notTriggers` the same process; `triggers` counts |
 | C4V-VS-008 | warning | A value stream without stages |
+| C4V-VS-009 | warning | An active process `triggers` an archived one (`lifecycle end_of_life`; ADR-0009 update 2026-12-06, #272) |
 
 The duplicate ids of a stage or value stream are C4V-ID-001, a value stream in a department file
 C4V-FILE-002, unknown or wrong-kind references C4V-REF-001/002, as everywhere.

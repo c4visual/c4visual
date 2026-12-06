@@ -525,7 +525,12 @@ beside them.
   „Bearbeiten“ menu holds „Prozess löschen“ (#264): a confirmation that names the process, lists
   what still names it (the own department's references, taken along when ticked; another
   department's, which that department removes) and what ends with it, then the guided edit
-  `removeProcess`.
+  `removeProcess`. Beside it „Prozess archivieren“ (#272) sets `lifecycle "end_of_life"`
+  (`archiveProcess`): the process leaves the cards, the map and the hand-offs, its header shows
+  „Archiviert“, and the menu offers „Prozess wiederherstellen“ (`restoreProcess`).
+- **Archived processes:** under the map, „Aktiv“ and „Archiviert (n)“ (shown once the area has
+  an archived process, `list=archived` in the address) switch the cards; an archived card is
+  marked „Archiviert“ and has „Wiederherstellen“ for who may change its department's processes.
 - **Without a value stream:** an explanation, and for Experts and admins „Order-to-Cash als
   Vorlage übernehmen“.
 - **Present and export:** „Präsentieren“ with the area and the hints in the presentation bar;

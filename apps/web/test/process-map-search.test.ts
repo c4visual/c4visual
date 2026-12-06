@@ -30,6 +30,7 @@ describe("the address", () => {
         stage: "auftrag",
         hints: "off",
         process: "auftrag_erfassen",
+        list: "archived",
       }),
     ).toEqual({
       stream: "o2c",
@@ -37,9 +38,16 @@ describe("the address", () => {
       stage: "auftrag",
       hints: "off",
       process: "auftrag_erfassen",
+      list: "archived",
     });
     expect(
-      parseProcessMapSearch({ stream: "", area: "org:vertrieb", hints: "on", process: 3 }),
+      parseProcessMapSearch({
+        stream: "",
+        area: "org:vertrieb",
+        hints: "on",
+        process: 3,
+        list: "all",
+      }),
     ).toEqual({});
   });
 

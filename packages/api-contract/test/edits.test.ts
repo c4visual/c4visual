@@ -615,6 +615,14 @@ describe("EditOperationSchema", () => {
       accept: { op: "removeProcess", process: "process:o2c", removeReferences: true },
       reject: { op: "removeProcess", process: "process:o2c", removeReferences: "yes" },
     },
+    archiveProcess: {
+      accept: { op: "archiveProcess", process: "process:o2c" },
+      reject: { op: "archiveProcess", process: "process:o2c", lifecycle: "end_of_life" },
+    },
+    restoreProcess: {
+      accept: { op: "restoreProcess", process: "process:o2c" },
+      reject: { op: "restoreProcess", process: "org:vertrieb" },
+    },
   };
 
   for (const [name, { accept, reject }] of Object.entries(cases)) {

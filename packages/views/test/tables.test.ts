@@ -364,6 +364,26 @@ describe("process × system matrix", () => {
     ]);
   });
 
+  test("an archived process (lifecycle end_of_life, #272) is no row and adds no column", () => {
+    const built = model(
+      system("alt"),
+      system("neu"),
+      process("archiviert", {
+        department: "einkauf",
+        properties: { lifecycle: "end_of_life" },
+        steps: [{ id: "a", name: "A", system: "alt" }],
+      }),
+      process("aktiv", {
+        department: "einkauf",
+        properties: { lifecycle: "phase_out" },
+        steps: [{ id: "a", name: "A", system: "neu" }],
+      }),
+    );
+    const derived = deriveProcessSystemMatrix(built);
+    expect(derived.rows.map((row) => row.process)).toEqual(["process:aktiv"]);
+    expect(derived.systems).toEqual(["element:neu"]);
+  });
+
   test("the derivation is deterministic and independent of the element order", () => {
     const reversed = model(...[...exampleElements()].reverse());
     expect(deriveProcessSystemMatrix(reversed, { stepSequences: exampleStepSequences() })).toEqual(

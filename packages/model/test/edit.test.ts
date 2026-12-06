@@ -99,6 +99,9 @@ test("EDIT_OPERATION_KINDS names every variant of EditOperation, each once", () 
     "declineHandOff",
     // ADR-0022 update 2026-12-06: deleting a process.
     "removeProcess",
+    // ADR-0022 update 2026-12-06: archiving and restoring a process (#272).
+    "archiveProcess",
+    "restoreProcess",
   ]);
 });
 

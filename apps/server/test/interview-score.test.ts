@@ -162,6 +162,22 @@ test("invented roles penalize precision and missing role counts/purposes are not
   expect(r.categories.usages).toMatchObject({ tp: 0, fp: 1, fn: 1 });
 });
 
+test("an archived process (lifecycle end_of_life, #272) is out of scope on both sides", async () => {
+  const archived = DSL.replace(
+    " process fulfil",
+    ' process old "Fax intake" { properties { lifecycle "end_of_life" } step F "Type in" { manual } }\n process fulfil',
+  );
+  const plain = await population();
+  const withArchived = await population(archived);
+  // The golden's archived process asks nothing of the interview, and one drafted counts nothing.
+  expect(scoreInterview(options(withArchived, plain))).toEqual(
+    scoreInterview(options(plain, plain)),
+  );
+  expect(scoreInterview(options(plain, withArchived)).categories).toEqual(
+    scoreInterview(options(plain, plain)).categories,
+  );
+});
+
 test("unmatched claims keep their aliased signatures and name the differing fields", async () => {
   const expected = await population(),
     actual = await population(

@@ -280,9 +280,12 @@ function scopedOperation(
 ): void {
   if (operation.op === "promoteLocal" || operation.op === "mapLocal")
     throw outside("Catalog promotion and mapping belong to Expert review", index);
-  // Deleting a process (ADR-0022 update 2026-12-06) is the process page's and the editor's.
+  // Deleting, archiving and restoring a process (ADR-0022 update 2026-12-06) are the process
+  // page's and the editor's.
   if (operation.op === "removeProcess")
     throw outside("Deleting a process belongs to the process page, not the interview", index);
+  if (operation.op === "archiveProcess" || operation.op === "restoreProcess")
+    throw outside("Archiving a process belongs to the process page, not the interview", index);
   // A KPI's data links are the Expert's modelling (ADR-0017, 2026-11-28): the interview drafts
   // only the business statements, on the manual route and a replayed intent alike.
   if (

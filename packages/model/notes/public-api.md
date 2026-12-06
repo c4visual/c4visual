@@ -105,6 +105,10 @@ change there is deliberate and updates this section.
   hand-off `hints` (spec §13, at most `MAX_HAND_OFF_HINTS` = 64 each, with the data behind each);
   `valueStreamsInOrder` gives the streams by file path and position with their stages by `order`,
   `isCoreProcess` the hints' notion of core (`category core` or none).
+  `isArchivedProcess(model, process)` (`portfolio.ts`): its `lifecycle` is `end_of_life`
+  (ADR-0009 update 2026-12-06); `activeProcesses(model)` the others. `processHandOffs`, the
+  value-stream rules, C4V-PR-003 and the views' process list, map and matrix see only the active
+  ones; an archived process's `processHandOffs` entry is empty.
   `ModelElement` is the union; `ElementOfKind<K>`,
   `ElementOfNamespace<N>` and `KIND_NAMESPACE` (spec §4 as data) relate kinds and namespaces.
   - Every element has `kind`, `key`, `id` (last path segment), `name`, the common attributes

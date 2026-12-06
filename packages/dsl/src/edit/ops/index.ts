@@ -10,6 +10,7 @@ import { planAddMasterData, planAddMasterDataGroup } from "./add-master-data.js"
 import { planAddMeasure, planAddReport } from "./add-measure.js";
 import { planAddProcess } from "./add-process.js";
 import { planAddTransactionData, planSetOrigin } from "./add-transaction-data.js";
+import { planArchiveProcess, planRestoreProcess } from "./archive-process.js";
 import { planEnsureDepartment } from "./ensure-department.js";
 import { planAddField, planAttributesToFields } from "./field.js";
 import { planLinkStep } from "./link-step.js";
@@ -136,4 +137,6 @@ export const PLANNERS: { readonly [K in EditOperationKind]?: OperationPlanner<K>
   removeFollowUp: planRemoveFollowUp,
   declineHandOff: planDeclineHandOff,
   removeProcess: planRemoveProcess,
+  archiveProcess: planArchiveProcess,
+  restoreProcess: planRestoreProcess,
 };

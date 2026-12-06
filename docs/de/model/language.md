@@ -121,7 +121,7 @@ system erp "ERP" {
 | `category` | Die Art des Systems: `erp`, `crm`, `mes`, `plm`, `spreadsheet` … Sie bestimmt das Symbol. |
 | `owner` | Die Abteilung, die dafür verantwortlich ist. Jedes interne System sollte eine haben. |
 | `level` | Seine ISA-95-Ebene, 0 bis 4: 4 für betriebswirtschaftliche Systeme, 3 für das MES, darunter der Shopfloor |
-| `properties` | Portfolio-Fakten. Eine Reihe von Schlüsseln ist bekannt und wird geprüft: `lifecycle`, `criticality`, `hosting`, `business_owner`, `it_owner`, `vendor_support_until`, `contract_end`, `notice_period_months`, `cost_per_year`, `users`, `disposition`. Daten haben die Form `YYYY-MM-DD`. |
+| `properties` | Portfolio-Fakten. Eine Reihe von Schlüsseln ist bekannt und wird geprüft: `lifecycle` (auch bei Prozessen), `criticality`, `hosting`, `business_owner`, `it_owner`, `vendor_support_until`, `contract_end`, `notice_period_months`, `cost_per_year`, `users`, `disposition`. Daten haben die Form `YYYY-MM-DD`. |
 | `module` | Ein fachlicher Teil, so, wie Anwender ihn sich denken. `supports` nennt die Fähigkeiten, die er trägt. |
 | `container`, `component` | Technische Teile, für Experten |
 
@@ -291,6 +291,25 @@ zu Systemen und Daten stehen hier. Ein Prozess ohne Diagramm schreibt seine Schr
 Entlang des Ablaufs verfolgt C4visual die Daten: Wird `quote` im CRM geschrieben und im ERP gelesen,
 und keine Schnittstelle trägt es, ist das eine **manuelle Übergabe** (Medienbruch), der Befund, den
 Abteilungen zuerst ansehen.
+
+Einen Prozess, den die Abteilung nicht mehr ausführt, können Sie **archivieren**, statt ihn zu
+löschen: Sein `lifecycle` ist `end_of_life`. Er behält seine Dateien und seine Geschichte und bleibt
+in der Suche, im Editor und im Vergleich, verlässt aber die Prozessliste, die Prozesslandkarte, die
+Übergaben und die Befunde zu Wertströmen und Medienbrüchen. Entfernen Sie den Schlüssel oder setzen
+Sie einen anderen Wert, ist er wiederhergestellt:
+
+```c4v
+process quote_by_fax "Angebot per Fax" {
+  properties {
+    lifecycle "end_of_life"
+  }
+  step type_in "Fax abtippen" { manual }
+}
+```
+
+`lifecycle_until` nennt wie bei einem System das Datum, an dem die aktuelle Phase endet. Ein
+Prozess, der einen archivierten noch als Folgeprozess nennt (`triggers`), bekommt eine Warnung
+([Wertströme und Übergaben](value-streams.md)).
 
 ## Kennzahlen, Felder und physische Quellen
 

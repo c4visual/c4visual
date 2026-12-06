@@ -2021,6 +2021,7 @@
       "addUsage_purpose": "{{by}} starts using {{target}} ({{purpose}})",
       "addValueStream": "Add the value stream “{{name}}” to the catalog",
       "addValueStream_stages": "Add the value stream “{{name}}” to the catalog, with the stages {{stages}}",
+      "archiveProcess": "Archive process {{process}}",
       "attributesToFields": "Turn the attributes of {{data}} into fields",
       "declineHandOff": "Decline the hand-off from process {{process}} to {{followUp}}",
       "ensureDepartment": "Add the department “{{name}}” if it does not exist yet",
@@ -2040,6 +2041,7 @@
       "removeStep_unnamed": "Remove a step from {{process}}",
       "removeUsage": "{{by}} stops using {{target}}",
       "renameProcess": "Rename process {{process}} to “{{name}}”",
+      "restoreProcess": "Restore process {{process}}",
       "setColumnField": "Change the column {{column}}",
       "setColumnField_caveats": "Set the caveats of {{column}} to {{caveats}}",
       "setColumnField_caveats_removed": "Remove the caveats of {{column}}",
@@ -2924,6 +2926,24 @@
     }
   },
   "explore": {
+    "archiveProcess": {
+      "archive": {
+        "action": "Archive process",
+        "description": "“{{process}}” of {{department}} is archived: the department no longer runs it.",
+        "followedBy": "These processes still name it as a follow-up and get a hint afterwards: {{processes}}.",
+        "leaves": "It leaves the process list, the process map and the hand-offs. You find it under Processes · Archived, where you can restore it.",
+        "stays": "It keeps its steps, its diagram and its history.",
+        "title": "Archive process"
+      },
+      "changes": "Change",
+      "effects": "What this means",
+      "restore": {
+        "action": "Restore process",
+        "description": "“{{process}}” of {{department}} is restored.",
+        "returns": "It returns to the process list, the process map and the hand-offs.",
+        "title": "Restore process"
+      }
+    },
     "capabilities": {
       "colorBy": "Colour by",
       "counts": {
@@ -3387,6 +3407,7 @@
     },
     "handOffs": {
       "add": "Add as follow-up",
+      "archived": "An archived process has no predecessors, follow-ups or hints: it leaves the hand-offs until it is restored.",
       "declaredBy": "declared by {{department}}",
       "decline": "Not a follow-up",
       "dialog": {
@@ -3864,6 +3885,16 @@
       "withoutItCell_other": "{{process}}: {{count}} steps without IT"
     },
     "processes": {
+      "archived": {
+        "chip": "Archived",
+        "empty": "There are no archived processes in this area.",
+        "filterActive": "Active",
+        "filterArchived_one": "Archived ({{count}})",
+        "filterArchived_other": "Archived ({{count}})",
+        "filterLabel": "Show processes",
+        "restore": "Restore",
+        "restoreNamed": "Restore “{{process}}”"
+      },
       "bpmn": "BPMN",
       "description": "Process description",
       "empty": "There are no processes at this ref yet.",

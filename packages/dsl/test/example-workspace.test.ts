@@ -114,6 +114,7 @@ describe("examples/muster-fertigung", () => {
       ["p2p", 0, 6],
       ["plan_to_produce", 0, 4],
       ["o2c", 2, 6],
+      ["auftrag_fax", 0, 1],
     ]);
   });
 });

@@ -16,6 +16,10 @@ Since `interview-score/3` `scoreFacts(expected, actual, layout)` with a category
 `CLAIM_LAYOUTS` entry also keeps `unmatchedClaims`: the unmatched claims by field name (actual
 references aliased) and the differing fields of unique same-identity pairs. A new signature field
 changes its layout in the same change (a length mismatch throws).
+An archived process (`lifecycle end_of_life`, `isArchivedProcess`, #272) is outside the scored
+department on both sides (`scopedElements`): no interview drafts one, and a model without one
+scores as before, so the version stays `interview-score/8`; the persona literal tests leave it out
+as well (the golden's „Auftragsannahme per Fax“).
 Descriptions and usage purposes compare whitespace-collapsed (`literalText`, `interview-score/4`), nothing else normalized; the Muster personas quote every scored literal and, since
 `muster-persona/3`, every role, process, step, local system and local interface name in
 „…“ (identity matching pairs those by key or unique normalized name), checked by

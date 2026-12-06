@@ -3,7 +3,8 @@
  * vertrieb&stage=auftrag&hints=off&process=auftrag_erfassen`), so a link opens the same
  * discussion: the value stream, the area (a department with its sub-departments), the focused
  * stage, hints off and the selected process, each by its DSL id. Unknown ids are kept and shown
- * as nothing selected; the map's derivation refuses a wrong stream, area or stage.
+ * as nothing selected; the map's derivation refuses a wrong stream, area or stage. `list=archived`
+ * shows the archived processes under the map instead of the active ones (#272).
  */
 import {
   type CompanyModel,
@@ -28,6 +29,8 @@ export interface ProcessMapSearch {
   readonly hints?: "off";
   /** The selected process's id. */
   readonly process?: string;
+  /** `archived`: the cards under the map list the archived processes (#272). */
+  readonly list?: "archived";
 }
 
 /** The longest id the address carries. */
@@ -53,6 +56,7 @@ export function parseProcessMapSearch(search: Record<string, unknown>): ProcessM
     ...(stage === undefined ? {} : { stage }),
     ...(search.hints === "off" ? { hints: "off" as const } : {}),
     ...(process === undefined ? {} : { process }),
+    ...(search.list === "archived" ? { list: "archived" as const } : {}),
   };
 }
 

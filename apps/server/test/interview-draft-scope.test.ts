@@ -159,6 +159,17 @@ test("an operation outside the interview is refused as that operation of the bat
         index: 0,
       },
     );
+    // So are archiving and restoring one (#272).
+    for (const op of ["archiveProcess", "restoreProcess"] as const) {
+      expect(await host.applyOperations([{ op, process: "process:drawn" }])).toEqual({
+        ok: false,
+        refused: {
+          field: "operation",
+          reason: "Archiving a process belongs to the process page, not the interview",
+        },
+        index: 0,
+      });
+    }
   } finally {
     await drafts.options.sessions.finishTurn(cursor.fence, "complete");
   }

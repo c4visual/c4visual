@@ -216,3 +216,10 @@ Guided forms and the review queue send edit operations (`EditOperationSchema`), 
   refuses it (`interview-draft-plan.ts`: "Deleting a process belongs to the process page").
   Tests: `test/remove-process-auth.test.ts`, the refusal in
   `test/interview-draft-scope.test.ts`.
+- `archiveProcess` and `restoreProcess` (ADR-0022 update 2026-12-06, #272) plan the process's
+  department file only: a KeyUser's preview and proposal pass for the own department's processes
+  and get 403 `department` for another department's; Experts commit them. Archiving a process
+  another one `triggers` introduces C4V-VS-009 (a warning, the gate lets it pass); restoring
+  resolves it. A restore of a process that is not archived plans nothing. The interview's manual
+  draft route refuses both ("Archiving a process belongs to the process page"). Tests:
+  `test/archive-process-auth.test.ts`, the refusals in `test/interview-draft-scope.test.ts`.

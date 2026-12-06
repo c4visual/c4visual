@@ -248,6 +248,25 @@ wird auf seiner Seite gelöscht:
 Experten und Admins können das Löschen auch sofort **Speichern**. Die Geschichte des Prozesses
 bleibt in den Ständen (Snapshots) erhalten.
 
+## Einen Prozess archivieren und wiederherstellen
+
+Einen Prozess, den Ihre Abteilung nicht mehr ausführt, dessen Schritte und Geschichte Sie aber
+behalten wollen, archivieren Sie, statt ihn zu löschen:
+
+1. Öffnen Sie den Prozess und wählen Sie **Bearbeiten** › **Prozess archivieren**.
+2. **Was das bedeutet** sagt, was geschieht: Der Prozess behält seine Schritte, sein Diagramm und
+   seine Geschichte, verlässt aber die Prozessliste, die Prozesslandkarte und die Übergaben.
+   Prozesse, die ihn noch als Nachfolger nennen, stehen dort; sie bekommen danach einen Hinweis,
+   und ihre Abteilung entfernt den Nachfolger oder nennt einen anderen.
+3. Prüfen Sie die **Änderung** und den **Titel des Vorschlags**, dann **Vorschlag senden**.
+   Experten und Admins können auch sofort **Speichern**.
+
+Ein archivierter Prozess behält seine Seite, gekennzeichnet mit **Archiviert**, und bleibt in der
+Suche. Unter **Prozesse** listet **Archiviert** unter der Prozesslandkarte Ihre archivierten
+Prozesse; **Wiederherstellen** darunter oder **Bearbeiten** › **Prozess wiederherstellen** auf
+seiner Seite holt ihn auf demselben Weg zurück. In den Dateien trägt ein archivierter Prozess
+`lifecycle "end_of_life"` ([Die Sprache .c4v](../model/language.md#prozesse-und-bpmn)).
+
 ## Dateien hochladen
 
 Schreiben Sie die Dateien Ihrer Abteilung selbst (`.c4v` und `.bpmn`), können Sie sie hochladen. Die

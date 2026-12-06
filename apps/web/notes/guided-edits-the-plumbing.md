@@ -479,3 +479,14 @@ opens the dialog. `removeProcessView` (pure) lists the other processes whose `tr
 the change in words, the findings and the submit are the hand-off dialog's (`useEditPreview`,
 `useEditSubmit`, `ReviewSent`). After a save at this ref (a commit, or an append to the own
 proposal) closing goes to the process list. Tests: `test/remove-process.test.tsx`.
+
+**„Prozess archivieren“** (#272, `archive-process-dialog.tsx`, `archive-process.ts`): the same
+„Bearbeiten“ menu's first item, „Prozess wiederherstellen“ when the process is archived
+(`isArchivedProcess`, fixed when the dialog opens). The dialog says what archiving (or
+restoring) means and names the active processes whose `triggers` still name the process
+(`archiveProcessView`; they get C4V-VS-009), then previews and sends `archiveProcess` or
+`restoreProcess` as the delete dialog does; the process keeps its page, so closing stays there.
+An archived process's header shows the chip „Archiviert“. The process list's filter „Archiviert“
+(`list=archived`) puts „Wiederherstellen“ under each archived card for who may change its
+department's processes (the list's `editPanelAccess`), opening the same dialog. Tests:
+`test/archive-process.test.tsx`, the filter in `test/process-journey.test.tsx`.

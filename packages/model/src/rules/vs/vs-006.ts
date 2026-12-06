@@ -1,6 +1,7 @@
 import { isCoreProcess, processHandOffs } from "../../analysis/process-handoffs";
 import { compareDiagnostics } from "../../diagnostic";
 import { elementsOfKind } from "../../model";
+import { activeProcesses } from "../../portfolio";
 import { finding, type Rule } from "../rule";
 
 /**
@@ -13,7 +14,7 @@ export const vs006: Rule = {
   check(model) {
     if (elementsOfKind(model, "valueStream").length === 0) return [];
     const handOffs = processHandOffs(model);
-    return elementsOfKind(model, "process")
+    return activeProcesses(model)
       .filter(
         (process) => isCoreProcess(process) && (handOffs[process.key]?.places.length ?? 0) === 0,
       )

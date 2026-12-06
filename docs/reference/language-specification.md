@@ -53,7 +53,11 @@ its follow-up processes ([ADR-0043](../adr/0043-value-streams-and-process-hand-o
 written as **spec 1.3**, marked so in this reference; they start with the soft keywords of §2.
 Every workspace written for spec 1.0, 1.1 or 1.2 keeps compiling with the same meaning and the
 same findings. [§19](#19-example-value-streams-and-hand-offs-spec-13) is a complete example of
-them.
+them. Spec 1.3 also makes `lifecycle` and `lifecycle_until` well-known on processes (§5,
+[ADR-0009](../adr/0009-first-class-domain-concepts.md) update 2026-12-06): `lifecycle
+"end_of_life"` archives a process ([§13](#archived-processes-spec-13)). This adds no keyword and
+no reserved word; a process `lifecycle` that was a free property before is now checked like a
+system's (C4V-VAL-005, C4V-VAL-006), and one written `end_of_life` archives its process.
 
 ## 1. Goals and principles
 
@@ -332,8 +336,8 @@ keys, what they hold and on which elements:
 
 | Key | Holds | Well-known on |
 |---|---|---|
-| `lifecycle` | `planned`, `active`, `phase_out` or `end_of_life` | system, module, interface, capability, asset |
-| `lifecycle_until` | date: the planned end of the current phase | system, module, interface, capability, asset |
+| `lifecycle` | `planned`, `active`, `phase_out` or `end_of_life`; on a process `end_of_life` archives it (§13, spec 1.3) | system, module, interface, capability, asset, process |
+| `lifecycle_until` | date: the planned end of the current phase | system, module, interface, capability, asset, process |
 | `criticality` | `low`, `medium`, `high` or `critical`; the German words `niedrig`, `mittel`, `hoch`, `kritisch` are aliases | system, module, interface, capability, asset |
 | `hosting` | `on_premises`, `private_cloud`, `saas`, `hybrid` or `external_provider` | system |
 | `business_owner` | text: a role or department name | system, module, interface, capability, asset |
@@ -1567,6 +1571,38 @@ A's department answers a hint in its own process, with `triggers` (B follows) or
 one without category, placed on no value stream, at the process) are reported only once the
 workspace declares at least one `valueStream`. A workspace without one gets no new finding.
 
+### Archived processes (spec 1.3)
+
+A process the department no longer runs can be **archived** instead of deleted: it keeps its
+files and its history, leaves the everyday views and can be restored. A process is archived when
+its `lifecycle` (§5) is `end_of_life`; restoring it removes the key or sets another value. There
+is no keyword of its own ([ADR-0009](../adr/0009-first-class-domain-concepts.md) update
+2026-12-06).
+
+```c4v
+process reklamation_fax "Reklamation per Fax" {
+  properties {
+    lifecycle "end_of_life"
+    lifecycle_until "2026-06-30"
+  }
+  step erfassen "Fax erfassen" { manual }
+}
+```
+
+- `planned`, `active` and `phase_out` mean on a process what they mean on a system; such a
+  process stays in every view. `lifecycle_until` is the date the current phase ends.
+- An archived process leaves the process list, the process map, the process page's „Vorher /
+  Nachher“ of other processes and the step × system matrix. It is placed on no stage and is no
+  follow-up, predecessor, decline or hint of another process (§14 step 9), and it gets no
+  value-stream finding (C4V-VS-002 to C4V-VS-007) and no Medienbruch (C4V-PR-003). Its own
+  checks of the BPMN file and the references stay (C4V-PR-001, C4V-PR-002, C4V-REF-001, …).
+- It stays in search, the editor, its own page and the diff.
+- An active process that names an archived one in `triggers` is C4V-VS-009 (warning, at the
+  active process, once per archived process): the hand-off ends there. `notTriggers` naming an
+  archived process is no finding; it declines nothing.
+- A workspace that declares its own `propertyScale lifecycle` (§5) archives the processes whose
+  value is written exactly `end_of_life`.
+
 ## 14. Merge semantics
 
 1. **Collect** all files of a ref and classify them by folder (§3).
@@ -1769,7 +1805,8 @@ workspace declares at least one `valueStream`. A workspace without one gets no n
    of §13 follow from these and the steps' `reads` and `writes`: the reachability along
    `triggers` is computed once per process, the hints are sorted by A's and then B's key, and a
    process keeps at most 64. Unresolved `stage`, `triggers` and `notTriggers` references stay
-   dangling keys (step 3) and place or relate nothing. The process map, „Vorher / Nachher“, MCP
+   dangling keys (step 3) and place or relate nothing. An archived process (§13) is left out:
+   it has no place, follow-up, predecessor, decline or hint, and no process relates to it. The process map, „Vorher / Nachher“, MCP
    and the exports read these relations; none of them is declared twice.
 
 ## 15. Diagnostics
@@ -1892,6 +1929,7 @@ the findings of the other elements on a cycle as they are.
 | C4V-VS-006 | info | A core process (`category core` or no category) placed on no value stream, while the workspace declares one (§13, spec 1.3) |
 | C4V-VS-007 | warning | A process that names the same process in `triggers` and in `notTriggers`; `triggers` counts, reported at the process (§13, spec 1.3) |
 | C4V-VS-008 | warning | A value stream without stages (§13, spec 1.3) |
+| C4V-VS-009 | warning | An active process that names an archived process (`lifecycle` `end_of_life`) in `triggers`; the archived process is no follow-up, reported at the active process once per archived process (§5, §13, spec 1.3) |
 
 ## 16. Grammar summary (informative)
 

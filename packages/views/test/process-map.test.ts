@@ -188,6 +188,32 @@ describe("deriving the process map", () => {
     ]);
   });
 
+  test("an archived process (lifecycle end_of_life, #272) is no card and relates to nothing", async () => {
+    const archived = await compile(
+      new Map(
+        Object.entries({
+          ...FILES,
+          "departments/logistik/archiv.c4v": [
+            "department logistik {",
+            '  process lieferschein_fax "Lieferschein per Fax" {',
+            "    category core",
+            "    stage o2c.versand",
+            '    properties { lifecycle "end_of_life" }',
+            '    step abtippen "Auftrag abtippen" { manual reads auftrag }',
+            "  }",
+            "}",
+            "",
+          ].join("\n"),
+        }),
+      ),
+    );
+    expect(archived.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+    const graph = map({}, archived);
+    expect(graph.nodes.some((node) => node.id === "process:lieferschein_fax")).toBe(false);
+    expect(graph.processMap?.columns).toEqual(map().processMap?.columns);
+    expect(graph.processMap?.relations).toEqual(map().processMap?.relations);
+  });
+
   test("follow-ups, predecessors and hints are relations; lines join drawn cards", () => {
     const graph = map();
     const relation = graph.processMap?.relations.find(

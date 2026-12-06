@@ -222,6 +222,7 @@ export {
   type AddTransactionData,
   type AddUsage,
   type AddValueStream,
+  type ArchiveProcess,
   type AttributesToFields,
   CATALOG_OPERATION_KINDS,
   type CatalogOperationKind,
@@ -273,6 +274,7 @@ export {
   type RemoveUsage,
   type RenameProcess,
   type ReportField,
+  type RestoreProcess,
   SCHEMA_FIELDS,
   type SchemaField,
   type SetColumnField,
@@ -393,9 +395,11 @@ export {
   MAX_PATH_SEGMENT_BYTES,
 } from "./paths";
 export {
+  activeProcesses,
   currencyCode,
   currencyOf,
   DEFAULT_CURRENCY,
+  isArchivedProcess,
   isIsoDate,
   monthsBefore,
   PORTFOLIO_CODES,

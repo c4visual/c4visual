@@ -230,6 +230,24 @@ page:
 Experts and admins may also **Save** the delete at once. A process your department still runs but
 no longer changes is not deleted: its history stays in the snapshots either way.
 
+## Archive a process and restore it
+
+A process your department no longer runs, but whose steps and history you want to keep, is
+archived instead of deleted:
+
+1. Open the process and choose **Edit** › **Archive process**.
+2. **What this means** says what happens: the process keeps its steps, its diagram and its
+   history, but leaves the process list, the process map and the hand-offs. Processes that still
+   name it as a follow-up are listed; they get a hint afterwards, and their department removes the
+   follow-up or names another one.
+3. Check the **Change** and the **Proposal title**, then **Send proposal**. Experts and admins may
+   also **Save** at once.
+
+An archived process keeps its page, marked **Archived**, and stays in the search. On
+**Processes**, **Archived** below the process map lists your archived processes; **Restore** under
+one, or **Edit** › **Restore process** on its page, brings it back the same way. In the files an
+archived process carries `lifecycle "end_of_life"` ([The .c4v language](../model/language.md#processes-and-bpmn)).
+
 ## Upload files
 
 If you write your department's files yourself (`.c4v` and `.bpmn`), you can upload them. Most key

@@ -248,7 +248,8 @@ describe("the description form", () => {
     ).toEqual([
       ["department", ["org:vertrieb"]],
       ["role", ["role:vertrieb.aussendienst", "role:vertrieb.innendienst"]],
-      ["process", ["process:o2c"]],
+      // The archived process (#272) can still be described: it stays in the editor.
+      ["process", ["process:auftrag_fax", "process:o2c"]],
       // A measure's description is its definition (spec 1.1, C4V-KPI-001).
       ["measure", ["measure:umsatz"]],
     ]);

@@ -1,5 +1,5 @@
 import { compareDiagnostics } from "../../diagnostic";
-import { elementsOfKind } from "../../model";
+import { activeProcesses } from "../../portfolio";
 import { finding, type Rule } from "../rule";
 
 /**
@@ -10,7 +10,7 @@ export const vs003: Rule = {
   code: "C4V-VS-003",
   severity: "warning",
   check(model) {
-    return elementsOfKind(model, "process")
+    return activeProcesses(model)
       .flatMap((process) =>
         (["triggers", "notTriggers"] as const)
           .filter((keyword) => process[keyword].includes(process.key))

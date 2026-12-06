@@ -14,7 +14,8 @@
 
 import { type ProcessRuleContext, processJourney, sequenceOf } from "../../analysis/journey";
 import { compareDiagnostics, type Diagnostic } from "../../diagnostic";
-import { type CompanyModel, elementsOfKind } from "../../model";
+import type { CompanyModel } from "../../model";
+import { activeProcesses } from "../../portfolio";
 import { selectionOf } from "../../source";
 import type { Rule } from "../rule";
 
@@ -26,7 +27,7 @@ export const pr003: Rule = {
   severity: "warning",
   check(model: CompanyModel, context: ProcessRuleContext = {}): readonly Diagnostic[] {
     const diagnostics: Diagnostic[] = [];
-    for (const process of elementsOfKind(model, "process")) {
+    for (const process of activeProcesses(model)) {
       const journey = processJourney(model, process, sequenceOf(context, process.key));
       for (const handover of journey.handovers) {
         if (!handover.medienbruch) continue;

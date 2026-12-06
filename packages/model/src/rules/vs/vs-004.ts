@@ -1,6 +1,6 @@
 import { processHandOffs } from "../../analysis/process-handoffs";
 import { compareDiagnostics } from "../../diagnostic";
-import { elementsOfKind } from "../../model";
+import { activeProcesses } from "../../portfolio";
 import { finding, type Rule } from "../rule";
 
 /**
@@ -15,7 +15,7 @@ export const vs004: Rule = {
   severity: "info",
   check(model) {
     const handOffs = processHandOffs(model);
-    return elementsOfKind(model, "process")
+    return activeProcesses(model)
       .flatMap((process) =>
         (handOffs[process.key]?.hints ?? []).map((hint) =>
           finding(vs004, process, {

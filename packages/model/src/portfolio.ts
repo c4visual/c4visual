@@ -19,6 +19,7 @@ import {
   propertyScaleOf,
 } from "./model";
 import { selectionOf } from "./source";
+import type { Process } from "./types/process";
 import { systemUsers } from "./usage";
 
 /** What a well-known property holds. */
@@ -50,6 +51,11 @@ const EVERY_KIND = ["system", "module", "interface", "capability", "asset"] as c
 const OPERATED = ["system", "module", "interface", "asset"] as const;
 const CONTRACTED = ["system", "asset"] as const;
 const APPLICATIONS = ["system", "module"] as const;
+/**
+ * `lifecycle` and `lifecycle_until` are well-known on processes too (ADR-0009 update 2026-12-06,
+ * spec 1.3): `end_of_life` there is an archived process (`isArchivedProcess`).
+ */
+const LIFECYCLED = [...EVERY_KIND, "process"] as const;
 
 /**
  * The well-known keys, in the order every reader shows them. `criticality` accepts the German
@@ -59,10 +65,10 @@ export const WELL_KNOWN_PROPERTIES = [
   {
     key: "lifecycle",
     type: "value",
-    kinds: EVERY_KIND,
+    kinds: LIFECYCLED,
     values: ["planned", "active", "phase_out", "end_of_life"],
   },
-  { key: "lifecycle_until", type: "date", kinds: EVERY_KIND },
+  { key: "lifecycle_until", type: "date", kinds: LIFECYCLED },
   {
     key: "criticality",
     type: "value",
@@ -247,6 +253,27 @@ export function portfolioValueOrder(
   const scale = propertyScaleOf(model, key);
   if (scale !== undefined) return [...new Set(scale.values)];
   return wellKnownProperty(key)?.values ?? [];
+}
+
+/**
+ * `true` for an archived process: its `lifecycle` is `end_of_life` (spec §5 and §13, ADR-0009
+ * update 2026-12-06), an alias or a declared scale's value meaning nothing else. An archived
+ * process stays in the files, search, the editor and the diff, but leaves the process list, the
+ * process map, the hand-offs and the value-stream findings, Medienbrüche (C4V-PR-003) and the
+ * step × system matrix; a `triggers` naming it from an active process is C4V-VS-009.
+ */
+export function isArchivedProcess(
+  model: Pick<CompanyModel, "propertyScales">,
+  process: Pick<ModelElement, "kind" | "properties">,
+): boolean {
+  return (
+    process.kind === "process" && portfolioValue(model, process, "lifecycle") === "end_of_life"
+  );
+}
+
+/** The processes that are not archived (`isArchivedProcess`), in `elementsOfKind` order. */
+export function activeProcesses(model: CompanyModel): readonly Process[] {
+  return elementsOfKind(model, "process").filter((process) => !isArchivedProcess(model, process));
 }
 
 /** The currency of `cost_per_year` when `c4visual.json` names none (spec §3). */

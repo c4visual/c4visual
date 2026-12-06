@@ -1,4 +1,5 @@
 import {
+  activeProcesses,
   compareElementKeys,
   type Department,
   elementsOfKind,
@@ -123,7 +124,7 @@ export const getProcessMapTool = defineTool({
     const management: ProcessKey[] = [];
     const support: ProcessKey[] = [];
     const unplaced: ProcessKey[] = [];
-    for (const process of [...elementsOfKind(model, "process")].sort((a, b) =>
+    for (const process of [...activeProcesses(model)].sort((a, b) =>
       compareElementKeys(a.key, b.key),
     )) {
       if (!inArea(process.department)) continue;

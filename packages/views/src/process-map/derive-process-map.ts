@@ -1,4 +1,5 @@
 import {
+  activeProcesses,
   type CompanyModel,
   compareElementKeys,
   type Department,
@@ -79,7 +80,7 @@ export function deriveProcessMap(
   const management: Card[] = [];
   const support: Card[] = [];
   const unplaced: Card[] = [];
-  for (const process of [...elementsOfKind(model, "process")].sort((a, b) =>
+  for (const process of [...activeProcesses(model)].sort((a, b) =>
     compareElementKeys(a.key, b.key),
   )) {
     if (!inArea(process.department)) continue;

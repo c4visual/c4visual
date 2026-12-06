@@ -971,6 +971,22 @@ export function exampleElements(): ModelElement[] {
         },
       ],
     }),
+    // The archived process (`lifecycle "end_of_life"`, spec 1.3, #272): in the model, left out of
+    // the process list, the map, the hand-offs and the matrix.
+    process("auftrag_fax", {
+      name: "Auftragsannahme per Fax",
+      department: "vertrieb",
+      category: "core",
+      properties: { lifecycle: "end_of_life", lifecycle_until: "2025-12-31" },
+      steps: [
+        {
+          id: "fax_abgleichen",
+          name: "Fax mit dem Auftrag abgleichen",
+          manual: true,
+          reads: ["kundenauftrag"],
+        },
+      ],
+    }),
   ];
 }
 
