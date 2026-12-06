@@ -24,29 +24,97 @@ existing files.
 
 ## Unreleased
 
+## [0.3.0] - 2026-12-06
+
 ### Added
 
+- Value streams and process hand-offs, in language 1.3. An Expert declares the company's value
+  streams and their stages in `catalog/` (`valueStream`, `stage`). A department places each of
+  its processes on a stage (`stage <stream>.<stage>`, one per value stream) and names the
+  processes that follow it (`triggers`), in its own department or another. Predecessors are
+  derived. See [Value streams and hand-offs](docs/model/value-streams.md).
+- Hand-off hints: when a process reads transaction data that an earlier process on the same
+  value stream writes, and no follow-up connects the two, C4visual suggests the follow-up
+  (`C4V-VS-004`). `notTriggers` declines a hint for good, in git. The checks `C4V-VS-001` to
+  `C4V-VS-009` cover stages, placements, follow-ups and hints
+  ([Diagnostics](docs/reference/diagnostics.md)).
+- The process map at the top of **Processes**, now titled **Value streams**. It shows a value
+  stream's stages as columns and the departments as swimlanes, with management and support
+  processes in bands and core processes without a stage under **Not placed**. Select a process
+  to mark its predecessors, follow-ups and hints: lines lead to its predecessors and follow-ups,
+  each on a track of its own, and a hint's line shows while you point at the hint or it has the
+  keyboard focus. Filter by area and stage (the filters are part of the address, so a link opens
+  the same view), present it full screen, and export it as SVG, PNG or PDF. Management mode
+  shows names only, without hints. See [Read the process map](docs/use/process-map.md).
+- **Before / After** on every process page lists its predecessors, its follow-ups and the hints.
+  If you may change the process, **Add as follow-up**, **Not a follow-up** and removing a
+  follow-up are guided edits; a KeyUser's become a change proposal.
+- Experts and admins start a process map with one click: **Use Order-to-Cash as a template**
+  creates a value stream with eight stages in `catalog/value-streams.c4v`. **Set up your own
+  company** offers the same with **Start with the value stream Order-to-Cash**, on by default.
 - **Delete a process.** A process page's **Edit** › **Delete process** („Bearbeiten“ ›
   „Prozess löschen“) deletes a test process, a mistake or a duplicate with its steps, lanes and
   diagram. The dialog lists what still names the process: the own department's follow-ups and
   declined hand-offs go along when ticked, another department's are listed with that department,
   which removes them itself; until then the delete is refused. KeyUsers send it as a proposal for
   their own department's processes, Experts and admins also save it at once. In the DSL editor
-  the light bulb on a process's first line offers the same delete. A new edit operation
-  `removeProcess` (ADR-0022); the `.c4v` language is unchanged.
+  the light bulb on a process's first line offers the same delete.
 - **Archive a process.** A process your department no longer runs but wants to keep is archived
   instead of deleted: a process page's **Edit** › **Archive process** („Bearbeiten“ › „Prozess
   archivieren“). It keeps its steps, diagram and history, its page (marked **Archived**) and its
   place in search, the editor and the comparison, but leaves the process list, the process map,
-  „Vorher / Nachher“, the hand-off hints and the value-stream findings, Medienbrüche and the step
+  **Before / After**, the hand-off hints and the value-stream findings, Medienbrüche and the step
   × system matrix. **Processes** › **Archived** below the map lists the archived processes with
   **Restore**. KeyUsers send it as a proposal for their own department's processes, Experts and
-  admins also save it at once. In the files it is `lifecycle "end_of_life"` (language spec 1.3,
-  additive: `lifecycle` and `lifecycle_until` are now known on processes, no new keyword); a
-  process whose `triggers` still names an archived one gets the new warning C4V-VS-009. A process
-  that already carried a `lifecycle` property is now checked like a system's, and one written
-  `end_of_life` is archived after the upgrade. New edit operations `archiveProcess` and
-  `restoreProcess` (ADR-0022).
+  admins also save it at once. In the files it is `lifecycle "end_of_life"`; a process whose
+  `triggers` still names an archived one gets the new warning `C4V-VS-009`.
+- The edit operations `addValueStream` and `addStage` (Experts and admins) and
+  `setProcessStage`, `addFollowUp`, `removeFollowUp`, `declineHandOff`, `removeProcess`,
+  `archiveProcess` and `restoreProcess` (a department's own processes) on the one write path,
+  for guided forms, MCP and the API.
+- `c4visual export process-map` takes `--stream <id>` and `--area <id>`
+  ([CLI](docs/reference/cli.md)). The MCP read tool `get_process_map` returns a value stream's
+  map as data, and `get_element` and `get_process_journey` return a process's `handOffs`. The AI
+  context pack is unchanged.
+- The interview assistant asks where each process sits along the value streams and what
+  follows it, and drafts `stage` and `triggers` for the department's own processes. The new
+  focus **Process chain and hand-offs** puts these questions first. The provider now also
+  receives the value streams with their stages, and other departments' processes as key, name
+  and stage only ([AI assistant](docs/operate/ai-assistant.md)).
+- The demo company runs along two value streams, Maschinenauftrag and Aftermarket-Auftrag,
+  with one deliberate hand-off hint on each. The tour has a process map step.
+- The guides [Read the process map](docs/use/process-map.md) and
+  [Value streams and hand-offs](docs/model/value-streams.md), in German and English.
+- For whoever measures the interview assistant on another model: `pnpm eval-interview --resume`
+  continues a batch that ended early from its `report.json`, keeping the interviews already
+  measured, and `node scripts/compile-loop.mjs` checks without any API call whether a machine
+  compiles reliably (it also runs against an install's own image). See
+  [Switching to another or a newly released model](docs/operate/ai-assistant.md#switching-to-another-or-a-newly-released-model).
+
+### Changed
+
+- To upgrade from 0.2.6, take a matched Git and PostgreSQL [backup](docs/operate/backup.md),
+  then follow the [upgrade procedure](docs/operate/install.md#upgrade). The server applies one
+  database migration at startup, which allows the new interview focus.
+- The `.c4v` language moves to version 1.3, which only adds: existing files compile unchanged and
+  mean the same. `valueStream`, `stage`, `triggers` and `notTriggers` are soft keywords, so
+  identifiers with these names stay valid, and `dslVersion` stays `"0"`. The `C4V-VS-*` findings
+  about placements and hints appear only once a workspace declares a value stream, so a
+  workspace without one shows the same findings as before.
+- Processes now know the properties `lifecycle` and `lifecycle_until` (language 1.3, no new
+  keyword). A process that already carries a `lifecycle` property is checked like a system's,
+  and one written `lifecycle "end_of_life"` is archived after the upgrade. Before you upgrade,
+  look for processes with a `lifecycle` property and remove the value `end_of_life` from any
+  process that should stay in the process list.
+- The interview's data notice moves to version 6, because it names the value streams and other
+  departments' processes. Participants read and accept the new notice before they continue an
+  interview.
+
+### Fixed
+
+- Diagrams keep even letter spacing at every zoom. Chromium on Linux used to round each letter
+  to whole pixels at a fractional zoom, which left gaps inside words and cut names short.
+- A diagram whose legend you hide no longer leaves the legend's height empty below the canvas.
 
 ## [0.2.6] - 2026-12-05
 
