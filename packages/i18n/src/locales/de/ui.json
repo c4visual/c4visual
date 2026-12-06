@@ -3867,7 +3867,7 @@
       "emptyDepartments": "Abteilungen ohne Prozesse",
       "steps_one": "{{count}} Schritt",
       "steps_other": "{{count}} Schritte",
-      "subtitle": "Prozess wählen: Ablauf, beteiligte Systeme und Medienbrüche"
+      "title": "Wertströme"
     },
     "start": {
       "action": "Eigenes Unternehmen anlegen",

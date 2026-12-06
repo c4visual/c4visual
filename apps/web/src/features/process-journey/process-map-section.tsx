@@ -66,11 +66,19 @@ export function initiallyOpen(width: number | undefined): boolean {
   return (width ?? PROCESS_MAP_OPEN_FROM) >= PROCESS_MAP_OPEN_FROM;
 }
 
+/** What the map puts into the page's header (#265): the chosen stream's facts and its buttons. */
+export interface ProcessMapHeaderParts {
+  readonly subtitle?: string;
+  readonly actions?: ReactNode;
+}
+
 export function ProcessMapSection(props: {
   readonly compiled: Compiled;
   readonly currentRef: string;
   readonly search: ProcessMapSearch;
   readonly onSearch: (next: ProcessMapSearch, replace?: boolean) => void;
+  /** The page's header, filled with the stream's facts and the map's buttons. */
+  readonly header: (parts: ProcessMapHeaderParts) => ReactNode;
 }) {
   const { t } = useTranslation();
   const { audience } = useAudience();
@@ -151,24 +159,29 @@ export function ProcessMapSection(props: {
   if (streams.length === 0) {
     const starter = starterStreamModes({ role: session?.role, ref: currentRef, audience });
     return (
-      <MapFrame title={title}>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-[18px] py-4">
-          <p className="m-0 min-w-0 flex-[1_1_420px] text-[14px] text-text-2 [text-wrap:pretty]">
-            {/* The text names the button only where it shows. */}
-            {t(
-              starter !== undefined ? "explore.processMap.emptyExpert" : "explore.processMap.empty",
+      <>
+        {props.header({})}
+        <MapFrame>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-[18px] py-4">
+            <p className="m-0 min-w-0 flex-[1_1_420px] text-[14px] text-text-2 [text-wrap:pretty]">
+              {/* The text names the button only where it shows. */}
+              {t(
+                starter !== undefined
+                  ? "explore.processMap.emptyExpert"
+                  : "explore.processMap.empty",
+              )}
+            </p>
+            {starter !== undefined && (
+              <StarterStreamAction
+                model={model}
+                currentRef={currentRef}
+                modes={starter}
+                role={session?.role}
+              />
             )}
-          </p>
-          {starter !== undefined && (
-            <StarterStreamAction
-              model={model}
-              currentRef={currentRef}
-              modes={starter}
-              role={session?.role}
-            />
-          )}
-        </div>
-      </MapFrame>
+          </div>
+        </MapFrame>
+      </>
     );
   }
 
@@ -212,104 +225,107 @@ export function ProcessMapSection(props: {
     .filter((part) => part !== undefined)
     .join(" · ");
 
-  return (
-    <MapFrame
-      title={title}
-      line={open ? countLine : undefined}
-      actions={
+  const actions = (
+    <>
+      {/* As on Landschaft: the view toggle first, then Exportieren, Präsentieren last. */}
+      <Button aria-expanded={open} onClick={toggle} data-process-map-toggle="">
+        {open ? (
+          <ChevronUpIcon aria-hidden="true" className="size-4" />
+        ) : (
+          <ChevronDownIcon aria-hidden="true" className="size-4" />
+        )}
+        {t(open ? "explore.processMap.hide" : "explore.processMap.show")}
+      </Button>
+      {open && request !== undefined && (
         <>
-          {/* As on Landschaft: the view toggle first, then Exportieren, Präsentieren last. */}
-          <Button aria-expanded={open} onClick={toggle} data-process-map-toggle="">
-            {open ? (
-              <ChevronUpIcon aria-hidden="true" className="size-4" />
-            ) : (
-              <ChevronDownIcon aria-hidden="true" className="size-4" />
-            )}
-            {t(open ? "explore.processMap.hide" : "explore.processMap.show")}
-          </Button>
-          {open && request !== undefined && (
-            <>
-              <GraphExportMenu
-                compiled={compiled}
-                currentRef={currentRef}
-                graph={graph}
-                title={`${title} · ${stream?.valueStream.name ?? ""}`}
-                fileName={t("explore.processMap.fileName")}
-                disabled={view.isPlaceholderData || view.error !== null}
-              />
-              <PresentButton />
-            </>
-          )}
-        </>
-      }
-    >
-      {!open ? (
-        <p className="m-0 px-[18px] py-3.5 text-[13px] text-text-3">
-          {t("explore.processMap.closed")}
-        </p>
-      ) : stream !== undefined && stream.stages.length === 0 ? (
-        <>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-border border-t px-[18px] py-3">
-            <span className="w-[148px]">{picker}</span>
-            {filters}
-          </div>
-          <p className="m-0 px-[18px] pb-4 text-[14px] text-text-2">
-            {t("explore.processMap.noStages", { stream: stream.valueStream.name })}
-          </p>
-        </>
-      ) : (
-        <div className="flex flex-col gap-0 border-border border-t">
-          <DiagramPanel
+          <GraphExportMenu
+            compiled={compiled}
+            currentRef={currentRef}
             graph={graph}
-            state={
-              <StateMessage
-                key={JSON.stringify(request)}
-                loading={view.isPending}
-                error={view.error}
-                step="view"
-              />
-            }
-            computing={view.isPlaceholderData ? JSON.stringify(request) : undefined}
-            label={title}
-            selection={selection}
-            onSelect={onSelect}
-            onOpen={onOpen}
-            hint={t("explore.processMap.hint")}
-            processMapCorner={picker}
-            // The grid fills the card edge to edge; the zoom controls stand bottom right, clear of
-            // the band and row names on the left.
-            fitPadding={0}
-            controlsPosition="bottom-right"
-            presentation={{
-              title: `${title} · ${stream?.valueStream.name ?? ""}`,
-              controls: filters,
-            }}
-            toolbar={filters}
-            // A map with few rows (a fresh value stream) keeps no tall blank below its bands.
-            minHeight={280}
-            // The height follows the card's width: a map scaled down to fit leaves no blank.
-            {...(cardWidth?.canvas === undefined ? {} : { canvasWidth: cardWidth.canvas })}
-            // The whole width of a value stream's eight stages on a laptop, the cards still
-            // readable; a map wider than the canvas (a phone) starts at its left edge and pans.
-            minFitZoom={PROCESS_MAP_MIN_ZOOM}
-            fitFill="width"
-            fitFrom={[0]}
-            className="flex-1 rounded-none border-0"
+            title={`${title} · ${stream?.valueStream.name ?? ""}`}
+            fileName={t("explore.processMap.fileName")}
+            disabled={view.isPlaceholderData || view.error !== null}
           />
-          {selection !== null && graph !== undefined && (
-            <SelectionDetails
-              graph={graph}
-              model={model}
-              process={selection as ProcessKey}
-              streamName={stream?.valueStream.name ?? ""}
-              currentRef={currentRef}
-              expert={audience === "expert"}
-              onClose={() => onSelect(null)}
-            />
-          )}
-        </div>
+          <PresentButton />
+        </>
       )}
-    </MapFrame>
+    </>
+  );
+  return (
+    <>
+      {props.header({ subtitle: countLine, actions })}
+      <MapFrame>
+        {!open ? (
+          <p className="m-0 px-[18px] py-3.5 text-[13px] text-text-3">
+            {t("explore.processMap.closed")}
+          </p>
+        ) : stream !== undefined && stream.stages.length === 0 ? (
+          <>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-border border-t px-[18px] py-3">
+              <span className="w-[148px]">{picker}</span>
+              {filters}
+            </div>
+            <p className="m-0 px-[18px] pb-4 text-[14px] text-text-2">
+              {t("explore.processMap.noStages", { stream: stream.valueStream.name })}
+            </p>
+          </>
+        ) : (
+          <div className="flex flex-col gap-0 border-border border-t">
+            <DiagramPanel
+              graph={graph}
+              state={
+                <StateMessage
+                  key={JSON.stringify(request)}
+                  loading={view.isPending}
+                  error={view.error}
+                  step="view"
+                />
+              }
+              computing={view.isPlaceholderData ? JSON.stringify(request) : undefined}
+              label={title}
+              selection={selection}
+              onSelect={onSelect}
+              onOpen={onOpen}
+              hint={t("explore.processMap.hint")}
+              processMapCorner={picker}
+              // The grid fills the card edge to edge; the zoom controls stand bottom right, clear of
+              // the band and row names on the left.
+              fitPadding={0}
+              controlsPosition="bottom-right"
+              presentation={{
+                title: `${title} · ${stream?.valueStream.name ?? ""}`,
+                controls: filters,
+              }}
+              toolbar={filters}
+              // A map with few rows (a fresh value stream) keeps no tall blank below its bands.
+              minHeight={280}
+              // The height follows the card's width: a map scaled down to fit leaves no blank.
+              {...(cardWidth?.canvas === undefined ? {} : { canvasWidth: cardWidth.canvas })}
+              // As tall as the map at its whole width, never capped by the window: the page
+              // scrolls past a long map instead of the canvas shrinking it (#265).
+              heightFollowsGraph
+              // The whole width of a value stream's eight stages on a laptop, the cards still
+              // readable; a map wider than the canvas (a phone) starts at its left edge and pans.
+              minFitZoom={PROCESS_MAP_MIN_ZOOM}
+              fitFill="width"
+              fitFrom={[0]}
+              className="flex-1 rounded-none border-0"
+            />
+            {selection !== null && graph !== undefined && (
+              <SelectionDetails
+                graph={graph}
+                model={model}
+                process={selection as ProcessKey}
+                streamName={stream?.valueStream.name ?? ""}
+                currentRef={currentRef}
+                expert={audience === "expert"}
+                onClose={() => onSelect(null)}
+              />
+            )}
+          </div>
+        )}
+      </MapFrame>
+    </>
   );
 }
 
@@ -348,35 +364,17 @@ function useCardWidth(): { readonly canvas?: number } | undefined {
   }, [width]);
 }
 
-/** The map's card on the page: its heading row with the count line and the buttons. */
-function MapFrame(props: {
-  readonly title: string;
-  readonly line?: string;
-  readonly actions?: ReactNode;
-  readonly children: ReactNode;
-}) {
-  const heading = useId();
+/**
+ * The map's card on the page (#265): no heading row of its own, since the page's header carries
+ * the title, the stream's facts and the buttons, as on Landschaft. The card is no region of its
+ * own: the diagram panel inside it is the region named „Prozesslandkarte“, and two regions of one
+ * name would leave assistive technology guessing.
+ */
+function MapFrame(props: { readonly children: ReactNode }) {
   return (
-    <section
-      aria-labelledby={heading}
-      className="overflow-hidden rounded-xl border border-border bg-surface"
-      data-process-map=""
-    >
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-[18px] py-3.5">
-        <div className="min-w-0 flex-1">
-          <h2 id={heading} className="m-0 font-semibold text-base">
-            {props.title}
-          </h2>
-          {props.line !== undefined && (
-            <p className="m-0 text-[13px] text-text-3" data-process-map-count="">
-              {props.line}
-            </p>
-          )}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">{props.actions}</div>
-      </div>
+    <div className="overflow-hidden rounded-xl border border-border bg-surface" data-process-map="">
       {props.children}
-    </section>
+    </div>
   );
 }
 

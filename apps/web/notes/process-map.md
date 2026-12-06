@@ -29,8 +29,15 @@ drawn by diagram-ui's canvas (`process-map-nodes.tsx`, `process-map.ts`).
 - **Legend:** „Legende“ at the filter row's right end hides and shows the legend row
   (`DiagramPanel`, for every diagram with a filter row; `c4v.legend.collapsed` for every diagram).
   A hidden legend row takes no height (`canvasHeight`'s `legend: false`).
-- **Header actions** in the Landschaft's order: „Karte ausblenden“, „Exportieren“,
-  „Präsentieren“ last.
+- **Header** (#265): the page's `PageHeader` („Prozesse“ eyebrow, title „Wertströme“
+  `explore.processes.title`, the browser tab „Prozesse“) gets the stream's facts as its subtitle
+  and the map's buttons as its actions from `ProcessMapSection` (`header` render prop, in the
+  Landschaft's order: „Karte ausblenden“, „Exportieren“, „Präsentieren“ last). The card has no
+  title row and is no region of its own: the diagram panel inside it is the region „Prozesslandkarte“.
+- **Height** (#265): `heightFollowsGraph` on `DiagramPanel` (`canvasHeight`'s `uncapped`): the
+  canvas is as tall as the map at its start zoom (its whole width, at least
+  `PROCESS_MAP_MIN_ZOOM`), never capped by the window, so „Alles einpassen“ keeps that zoom
+  instead of shrinking a long map to the window's height.
 - **Area chips** (`processMapAreas`): the departments at the top of the stream's hierarchy, or
   the level below one department above all others (a Geschäftsführung); an area from the address
   that is no chip still shows as chosen.

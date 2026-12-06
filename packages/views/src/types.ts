@@ -1147,7 +1147,7 @@ export interface ViewProcessRelations {
   readonly hints: readonly ViewProcessHint[];
 }
 
-/** The counts under the map's title (Key users and Experts): „8 Abschnitte · 13 Prozesse …“. */
+/** The counts of the page's facts line, for every audience (#265): „8 Abschnitte · 13 Prozesse …“. */
 export interface ViewProcessMapCounts {
   readonly stages: number;
   /** The cards in the department rows and in „Nicht zugeordnet“. */

@@ -245,9 +245,13 @@ describe("audiences", () => {
     const graph = map({ audience });
     expect(graph.processMap?.hints).toBe(detailed);
     expect(graph.edges.some((edge) => edge.kind === "handOffHint")).toBe(detailed);
-    expect(graph.processMap?.counts).toEqual(
-      detailed ? { stages: 4, processes: 5, departments: 3, hints: 1 } : undefined,
-    );
+    // Every audience gets the counts (#265); Management sees no hints, so none counted.
+    expect(graph.processMap?.counts).toEqual({
+      stages: 4,
+      processes: 5,
+      departments: 3,
+      hints: detailed ? 1 : 0,
+    });
     const card = graph.nodes.find((node) => node.id === "process:auftrag_erfassen");
     expect(card?.details).toEqual(audience === "expert" ? { id: "auftrag_erfassen" } : {});
     // Follow-ups are relations for every audience.

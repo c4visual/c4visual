@@ -23,11 +23,18 @@ function viewport(initial: boolean) {
 
 describe("navigation below 780px", () => {
   test.each([
-    ["de", "Hauptnavigation", "Navigation öffnen", "Navigation schließen", "Prozesse"],
-    ["en", "Main navigation", "Open navigation", "Close navigation", "Processes"],
+    [
+      "de",
+      "Hauptnavigation",
+      "Navigation öffnen",
+      "Navigation schließen",
+      "Prozesse",
+      "Wertströme",
+    ],
+    ["en", "Main navigation", "Open navigation", "Close navigation", "Processes", "Value streams"],
   ] as const)(
     "%s: navigation starts closed, opens with names and closes after navigating",
-    async (locale, label, open, close, processes) => {
+    async (locale, label, open, close, processes, title) => {
       viewport(true);
       const { user } = await renderApp({ locale });
       expect(screen.queryByRole("navigation", { name: label })).toBeNull();
@@ -45,7 +52,8 @@ describe("navigation below 780px", () => {
       expect(link.getAttribute("title")).toBeNull();
       expect(dialog.className).toContain("w-[220px]");
       await user.click(link);
-      await shown(() => screen.queryByRole("heading", { name: processes, level: 1 }));
+      // The Processes page's title is its leading view, the value streams (#265).
+      await shown(() => screen.queryByRole("heading", { name: title, level: 1 }));
       expect(screen.queryByRole("dialog")).toBeNull();
       expect(screen.queryByRole("navigation", { name: label })).toBeNull();
       expect(document.activeElement).toBe(menu);
@@ -93,7 +101,7 @@ describe("navigation below 780px", () => {
     await act(async () => {
       await router.navigate({ to: "/r/$ref/process", params: { ref: "main" } });
     });
-    await shown(() => screen.queryByRole("heading", { level: 1, name: "Prozesse" }));
+    await shown(() => screen.queryByRole("heading", { level: 1, name: "Wertströme" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     await shown(() => (document.activeElement === menu ? menu : null));
   });
