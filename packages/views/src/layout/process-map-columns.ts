@@ -114,6 +114,20 @@ const PROCESS_CHIP_GAP = 8;
 /** The longest chip: a longer name is cut with an ellipsis. */
 const PROCESS_CHIP_MAX_WIDTH = 320;
 
+/**
+ * Room for the text as a browser draws it: `textWidth` measures IBM Plex's advances, which the
+ * canvas keeps at every zoom (`text-rendering: geometricPrecision` in diagram-ui's
+ * view-canvas.css, #255). A few pixels more cover a browser's own rounding: every width the map
+ * sizes from its text (a chip, a row name, the picker, a card's longest word and its lines) counts
+ * it this much wider, so no name is cut where it fits.
+ */
+const TEXT_SLACK = 1.03;
+
+/** `textWidth` with `TEXT_SLACK`: the room the map gives a text. */
+function roomFor(text: string, size: number): number {
+  return textWidth(text, size) * TEXT_SLACK;
+}
+
 export interface ProcessMapLayoutOptions {
   readonly labelText?: LabelText;
   /** The canvas's width at zoom 1: a narrower map widens its columns to fill it. */
@@ -126,11 +140,11 @@ export interface ProcessMapLayoutOptions {
  * draws the first `PROCESS_CARD_LINES`; the canvas breaks the name the same way.
  */
 export function processCardRows(name: string, width: number): string[] {
-  const space = textWidth(" ", PROCESS_CARD_SIZE);
+  const space = roomFor(" ", PROCESS_CARD_SIZE);
   const rows: string[] = [];
   let line = 0;
   for (const word of name.split(" ").filter((part) => part !== "")) {
-    const length = textWidth(word, PROCESS_CARD_SIZE);
+    const length = roomFor(word, PROCESS_CARD_SIZE);
     if (rows.length > 0 && line + space + length <= width) {
       rows[rows.length - 1] += ` ${word}`;
       line += space + length;
@@ -156,7 +170,7 @@ export function processColumnWidth(names: readonly string[]): number {
   let widest = 0;
   for (const name of names)
     for (const word of name.split(" "))
-      widest = Math.max(widest, Math.ceil(textWidth(word, PROCESS_CARD_SIZE)));
+      widest = Math.max(widest, Math.ceil(roomFor(word, PROCESS_CARD_SIZE)));
   return Math.min(
     PROCESS_CARD_MAX_WIDTH,
     Math.max(PROCESS_CARD_MIN_WIDTH, widest + 2 * PROCESS_CARD_PADDING_X),
@@ -167,7 +181,7 @@ export function processColumnWidth(names: readonly string[]): number {
 export function processChipWidth(name: string): number {
   return Math.min(
     PROCESS_CHIP_MAX_WIDTH,
-    Math.ceil(textWidth(name, PROCESS_CHIP_SIZE)) + 2 * PROCESS_CHIP_PADDING_X + 2,
+    Math.ceil(roomFor(name, PROCESS_CHIP_SIZE)) + 2 * PROCESS_CHIP_PADDING_X + 2,
   );
 }
 
@@ -341,15 +355,20 @@ function labelColumnWidth(
   for (const key of map.valueStreams) {
     const name = map.refs[key]?.name ?? key;
     const text = labelText === undefined ? name : labelText({ text: name });
-    widest = Math.max(widest, Math.ceil(textWidth(text, PICKER_SIZE) + PICKER_CHROME));
+    widest = Math.max(widest, Math.ceil(roomFor(text, PICKER_SIZE) + PICKER_CHROME));
   }
   for (const lane of map.lanes) {
     const group = groups.get(lane.group);
     if (group === undefined) continue;
-    const name = labelWidth(group.label, PROCESS_MAP_LABEL_SIZE, 24, labelText);
+    const name = labelWidth(group.label, PROCESS_MAP_LABEL_SIZE, 24, labelText) * TEXT_SLACK;
     const below =
       lane.kind === "unplaced"
-        ? labelWidth({ key: "views.processMap.unplacedMeta" }, PROCESS_MAP_META_SIZE, 16, labelText)
+        ? labelWidth(
+            { key: "views.processMap.unplacedMeta" },
+            PROCESS_MAP_META_SIZE,
+            16,
+            labelText,
+          ) * TEXT_SLACK
         : 0;
     const indent =
       lane.kind === "department" && (lane.depth > 0 || lane.titled === true)

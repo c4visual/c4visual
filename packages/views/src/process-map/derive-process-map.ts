@@ -338,7 +338,7 @@ interface Row {
   readonly partOf?: OrgKey;
   /** A parent drawn only for its sub-departments. */
   readonly heading?: true;
-  /** A top-level parent with processes of its own: its row opens with the group's heading. */
+  /** A top-level department with processes of its own: its row opens with its area's heading. */
   readonly titled?: true;
 }
 
@@ -347,13 +347,14 @@ interface Row {
  * departments above it in the area, a parent before its sub-departments; siblings by the first
  * stage their processes (and their sub-departments') stand on, then by key. So the rows run with
  * the value stream: who starts it on top. A parent without processes of its own is a heading
- * row (`heading`); a top-level parent with processes of its own opens with that heading too
- * (`titled`), so every group of departments starts alike.
+ * row (`heading`); a top-level department with processes of its own opens with that heading too
+ * (`titled`), also without sub-departments, so every area starts alike (#255).
  *
- * A heading above all others (one root without processes of its own, a Geschäftsführung) stays
- * the heading on top, and the departments below it are the map's top departments (depth 0): each
- * group of them keeps its heading and its sub-departments their indent (#253), as the area chips
- * (`processMapAreas` in apps/web) offer that level.
+ * A heading above all others (one root without processes of its own, a Geschäftsführung) gets no
+ * row: it would look like one more group's heading, holding only the next row. The departments
+ * below it are the map's top departments (depth 0), each group with its heading and its
+ * sub-departments one indent in (#253), the level the area chips (`processMapAreas` in apps/web)
+ * offer.
  */
 function departmentRows(
   placed: readonly Card[],
@@ -404,18 +405,20 @@ function departmentRows(
   const visit = (key: OrgKey, depth: number) => {
     if (visited.has(key)) return;
     visited.add(key);
-    const parent = parentOf(key);
+    if (key === lifted) {
+      for (const child of [...(children.get(key) ?? [])].sort(order)) visit(child, depth);
+      return;
+    }
+    const up = parentOf(key);
+    const parent = up === lifted ? undefined : up;
     rows.push({
       department: key,
       depth,
       ...(parent === undefined ? {} : { partOf: parent }),
       ...(owners.has(key) ? {} : { heading: true as const }),
-      ...(owners.has(key) && depth === 0 && (children.get(key)?.length ?? 0) > 0
-        ? { titled: true as const }
-        : {}),
+      ...(owners.has(key) && depth === 0 ? { titled: true as const } : {}),
     });
-    const below = key === lifted ? depth : depth + 1;
-    for (const child of [...(children.get(key) ?? [])].sort(order)) visit(child, below);
+    for (const child of [...(children.get(key) ?? [])].sort(order)) visit(child, depth + 1);
   };
   for (const root of [...(children.get(undefined) ?? [])].sort(order)) visit(root, 0);
   // A cycle of parents (C4V-ORG-001) has no root: its departments still get a row.

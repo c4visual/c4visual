@@ -328,11 +328,11 @@ the department list (#232, ADR-0043 §9).
 - **Department rows (swimlanes):** each starts with its lane head, the label column on
   `surface-subtle` with a `border-control` divider; the stage columns alternate `surface` and
   `surface-subtle`. Top-level departments 12.5px semibold `text`; every sub-department one indent
-  in, 500 weight `text-2`, however deep (no sub-sub-department levels). A group of departments
-  opens with a slim white heading row (30px, the parent's name in semibold); a parent with
-  processes of its own then has its own row below it. A heading above all departments (a
-  Geschäftsführung without processes of its own) stays on top, and the departments below it are
-  the top-level ones, each group with its heading.
+  in, 500 weight `text-2`, however deep (no sub-sub-department levels). Every area opens with a
+  slim white heading row (30px, its name in semibold), also an area without sub-departments; a
+  department with processes of its own then has its own row below it, its name indented. A department above all others (a
+  Geschäftsführung without processes of its own) gets no row: the departments below it are the
+  top-level ones, the areas of the area chips, each group with its heading.
 - **Bands:** management processes on top and support processes at the bottom in the grey
   `lane-capability`, both always drawn („noch keine eingetragen“ when empty); their processes
   are chips at their own width (12.5px, `border-control`), not in the stage columns: they belong

@@ -30,6 +30,13 @@
   --xy-controls-button-color-hover: var(--c4v-text);
   --xy-controls-button-border-color: var(--c4v-border);
   --xy-controls-box-shadow: 0 1px 2px var(--c4v-shadow);
+  /*
+   * A diagram is drawn at a fractional zoom (fit, wheel). Chromium on Linux then rounds each
+   * glyph's advance to whole pixels: uneven gaps inside words („Konstruk tion“) and names up to
+   * 7% wider than the views measured, cut with an ellipsis. Geometric precision keeps the font's
+   * own advances at every zoom (#255).
+   */
+  text-rendering: geometricPrecision;
 }
 
 /* Handles only anchor edges; nothing can be connected. */

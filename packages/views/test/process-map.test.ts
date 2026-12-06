@@ -8,6 +8,7 @@ import {
   PROCESS_MAP_SUPPORT_ID,
   PROCESS_MAP_UNPLACED_ID,
   type ProcessMapRequest,
+  textWidth,
   type ViewBox,
   type ViewGraph,
   ViewRequestError,
@@ -474,24 +475,20 @@ describe("the golden example", () => {
     const example = await compile(files);
     const graph = map({}, example);
     expect(graph.processMap?.valueStream).toBe("valueStream:auftragsabwicklung");
-    // The departments are part of the Geschäftsführung, which has a row above them.
+    // The departments are part of the Geschäftsführung, which holds no process: it gets no row,
+    // and they are the map's top departments (#253).
     expect(rows(graph).filter((row) => row.startsWith("group:org:"))).toEqual([
-      "group:org:geschaeftsfuehrung@0",
       "group:org:vertrieb@0",
       "group:org:einkauf@0",
       "group:org:produktion@0",
     ]);
-    // Three departments hold processes; the Geschäftsführung above them is a heading row, and
-    // they are the map's top departments (#253).
     expect(graph.processMap?.counts?.departments).toBe(3);
     const laidOut = await layoutView(graph);
     expect(laidOut.layout?.width).toBeGreaterThan(0);
     const height = (id: string) => laidOut.groups.find((group) => group.id === id)?.layout?.height;
-    expect(height("group:org:geschaeftsfuehrung")).toBe(30);
-    expect(graph.processMap?.lanes[1]).toMatchObject({
-      group: "group:org:geschaeftsfuehrung",
-      heading: true,
-    });
+    expect(height("group:org:geschaeftsfuehrung")).toBeUndefined();
+    expect(graph.processMap?.lanes[1]).toMatchObject({ group: "group:org:vertrieb", depth: 0 });
+    expect(graph.processMap?.lanes[1]?.partOf).toBeUndefined();
     expect(height("group:org:vertrieb")).toBeGreaterThanOrEqual(58);
   });
 });
@@ -603,19 +600,20 @@ describe("a heading above all departments (#253)", () => {
     return compile(files);
   }
 
-  test("stays the heading on top; the departments below it are the top departments", async () => {
+  test("gets no row; the departments below it are the top departments", async () => {
     const graph = map({}, await underGf());
     expect(rows(graph).filter((row) => row.startsWith("group:org:"))).toEqual([
-      "group:org:gf@0",
       "group:org:vertrieb@0",
       "group:org:innendienst@1",
       "group:org:logistik@0",
     ]);
     const lane = (id: string) => graph.processMap?.lanes.find((row) => row.group === id);
-    expect(lane("group:org:gf")).toMatchObject({ heading: true });
+    expect(lane("group:org:gf")).toBeUndefined();
     // Vertrieb holds processes and Innendienst below it: its group opens with its heading.
     expect(lane("group:org:vertrieb")).toMatchObject({ titled: true });
-    expect(lane("group:org:logistik")?.titled).toBeUndefined();
+    // Logistik has no sub-department: its area opens with its strip as well (#255).
+    expect(lane("group:org:logistik")).toMatchObject({ titled: true });
+    expect(lane("group:org:innendienst")?.titled).toBeUndefined();
   });
 
   test("with core processes of its own it is the one top department", async () => {
@@ -629,5 +627,30 @@ describe("a heading above all departments (#253)", () => {
       "group:org:innendienst@2",
       "group:org:logistik@1",
     ]);
+  });
+});
+
+describe("room for the text as a browser draws it (#253)", () => {
+  // A chip, a row name and a card's longest word get a few pixels beyond the measured advances
+  // (3%), room for a browser's own rounding.
+  test("a chip, the label column and a card leave room beyond the measured text", async () => {
+    const laidOut = await layoutView(map());
+    const chip = laidOut.nodes.find((node) => node.id === "process:strategie");
+    expect(chip?.layout?.width).toBeGreaterThanOrEqual(
+      textWidth("Vertriebsstrategie festlegen", 12.5) * 1.025 + 2 * 10,
+    );
+    const card = laidOut.nodes.find((node) => node.id === "process:lieferung_abwickeln");
+    expect(card?.layout?.width).toBeGreaterThanOrEqual(textWidth("Lieferung", 11.5) * 1.025 + 16);
+    const longest = "Angebotswesen und Kalkulation";
+    const graph = map();
+    const renamed = await layoutView({
+      ...graph,
+      groups: graph.groups.map((group) =>
+        group.id === "group:org:logistik" ? { ...group, label: { text: longest } } : group,
+      ),
+    });
+    expect(renamed.processMap?.grid?.labelWidth).toBeGreaterThanOrEqual(
+      14 + textWidth(longest, 12.5) * 1.025,
+    );
   });
 });

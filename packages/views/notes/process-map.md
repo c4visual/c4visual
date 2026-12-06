@@ -23,12 +23,14 @@ its highlighting are apps/web's and diagram-ui's (#232).
   their processes (or their sub-departments') stand in, then by key, so the rows run with the
   stream. `ViewProcessMap.lanes` lists them with `depth` and `partOf` (the drawn parent). A
   parent without processes of its own is a heading row (`heading`); a top-level parent with
-  processes of its own and drawn sub-departments opens its row with the same heading
-  (`titled`), so every group of departments starts alike. A heading above all others (one root
-  without processes of its own, such as a Geschäftsführung every department is `partOf`) stays
-  the heading on top, and the departments below it are the top departments at `depth` 0, so
-  their groups keep their headings (#253), as the area chips offer that level
-  (`processMapAreas` in apps/web).
+  processes of its own opens its row with the same heading (`titled`), also without
+  sub-departments, so every area starts alike (#255). A heading above all others (one root
+  without processes of its own, such as a Geschäftsführung every department is `partOf`) gets no
+  row: it would look like one more group's heading. The departments below it are the top
+  departments at `depth` 0 without `partOf`, each group with its heading (#253), the level the
+  area chips offer (`processMapAreas` in apps/web). The map's text sizes count `TEXT_SLACK` (3%)
+  wider than `textWidth`; the canvas keeps the font's advances at every zoom
+  (`text-rendering: geometricPrecision`, diagram-ui).
 - **Cards:** one `process` node per process (`id` and `element` the process key), `parent` its
   row; a card in a department row has its column in `ViewProcessMap.columns`. Cards of a cell
   in key order.
