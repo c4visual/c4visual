@@ -374,7 +374,8 @@ Before you change „Model“ for real interviews:
    crashed. A crash of Node is no fault of the evaluation. To check the machine without any API
    call, build once (`pnpm build`) and run `node scripts/compile-loop.mjs`: it compiles the
    example company 400 times in the server's compile worker, 20 times in a row, and counts the
-   runs that crash. On a sound machine and Node build none does.
+   runs that crash. A crash there lies with the Node build or the machine, not with the
+   evaluation or the example.
 3. **Know the cost.** The measured run used about 6.3 million tokens in 270 model calls and took
    20 minutes; at the list prices of `claude-opus-5-5` that was about USD 5. Most of those tokens
    were cache reads, which are cheap; a model with other prices, or one that thinks or talks more,

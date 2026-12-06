@@ -419,8 +419,8 @@ Bevor Sie „Modell“ für echte Interviews ändern:
    Interview, das beim Absturz lief. Ein Absturz von Node ist kein Fehler der Evaluation. Um den
    Rechner ohne API-Aufruf zu prüfen, bauen Sie einmal (`pnpm build`) und starten
    `node scripts/compile-loop.mjs`: Es kompiliert das Beispielunternehmen 400-mal im
-   Compile-Worker des Servers, 20-mal hintereinander, und zählt die Läufe, die abstürzen. Auf
-   einem gesunden Rechner mit einem gesunden Node-Build stürzt keiner ab.
+   Compile-Worker des Servers, 20-mal hintereinander, und zählt die Läufe, die abstürzen. Ein
+   Absturz dort liegt am Node-Build oder am Rechner, nicht an der Evaluation oder am Beispiel.
 3. **Kennen Sie die Kosten.** Der gemessene Lauf verbrauchte etwa 6,3 Millionen Tokens in
    270 Modellaufrufen und dauerte 20 Minuten; zu den Listenpreisen von `claude-opus-5-5` waren das
    etwa USD 5. Die meisten dieser Tokens waren Cache-Lesezugriffe, die günstig sind; ein Modell mit
