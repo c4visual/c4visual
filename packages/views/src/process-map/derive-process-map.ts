@@ -350,10 +350,11 @@ interface Row {
  * row (`heading`); a top-level parent with processes of its own opens with that heading too
  * (`titled`), so every group of departments starts alike.
  *
- * A heading above all others (one root without processes of its own, a Geschäftsführung) stays
- * the heading on top, and the departments below it are the map's top departments (depth 0): each
- * group of them keeps its heading and its sub-departments their indent (#253), as the area chips
- * (`processMapAreas` in apps/web) offer that level.
+ * A heading above all others (one root without processes of its own, a Geschäftsführung) gets no
+ * row: it would look like one more group's heading, holding only the next row. The departments
+ * below it are the map's top departments (depth 0), each group with its heading and its
+ * sub-departments one indent in (#253), the level the area chips (`processMapAreas` in apps/web)
+ * offer.
  */
 function departmentRows(
   placed: readonly Card[],
@@ -404,7 +405,12 @@ function departmentRows(
   const visit = (key: OrgKey, depth: number) => {
     if (visited.has(key)) return;
     visited.add(key);
-    const parent = parentOf(key);
+    if (key === lifted) {
+      for (const child of [...(children.get(key) ?? [])].sort(order)) visit(child, depth);
+      return;
+    }
+    const up = parentOf(key);
+    const parent = up === lifted ? undefined : up;
     rows.push({
       department: key,
       depth,
@@ -414,8 +420,7 @@ function departmentRows(
         ? { titled: true as const }
         : {}),
     });
-    const below = key === lifted ? depth : depth + 1;
-    for (const child of [...(children.get(key) ?? [])].sort(order)) visit(child, below);
+    for (const child of [...(children.get(key) ?? [])].sort(order)) visit(child, depth + 1);
   };
   for (const root of [...(children.get(undefined) ?? [])].sort(order)) visit(root, 0);
   // A cycle of parents (C4V-ORG-001) has no root: its departments still get a row.
