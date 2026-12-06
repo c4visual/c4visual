@@ -10,7 +10,7 @@
  * „Kein Nachfolger“ on a hint, and an × on a declared follow-up. Read-only roles see no
  * actions; Management sees the names only, without hints.
  */
-import type { EditOperation, ProcessKey } from "@c4visual/model";
+import { type EditOperation, isArchivedProcess, type ProcessKey } from "@c4visual/model";
 import { Link } from "@tanstack/react-router";
 import { XIcon } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
@@ -73,6 +73,9 @@ export function HandOffsSection(props: {
   const hints = management ? [] : view.hints;
   const nothing =
     view.predecessors.length === 0 && view.followUps.length === 0 && hints.length === 0;
+  // An archived process (#272) relates to nothing: the section says why.
+  const element = compiled.model.elements[own.key];
+  const archived = element !== undefined && isArchivedProcess(compiled.model, element);
 
   const processLink = (entry: HandOffProcess) => (
     <Link
@@ -137,7 +140,9 @@ export function HandOffsSection(props: {
         )}
       </div>
       {nothing ? (
-        <p className="m-0 text-[13px] text-text-3">{t("explore.handOffs.none")}</p>
+        <p className="m-0 text-[13px] text-text-3">
+          {t(archived ? "explore.handOffs.archived" : "explore.handOffs.none")}
+        </p>
       ) : (
         <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.25fr)] md:gap-x-10">
           <Column heading={t("explore.handOffs.predecessors")} marker="predecessor">

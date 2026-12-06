@@ -3407,6 +3407,7 @@
     },
     "handOffs": {
       "add": "Als Nachfolger eintragen",
+      "archived": "Ein archivierter Prozess hat keine Vorgänger, Nachfolger oder Hinweise: Er verlässt die Übergaben, bis er wiederhergestellt ist.",
       "declaredBy": "eingetragen von {{department}}",
       "decline": "Kein Nachfolger",
       "dialog": {

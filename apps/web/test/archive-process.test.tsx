@@ -24,6 +24,8 @@ import { holds, previewSettled, shown } from "./settle";
 const VERTRIEB = "departments/vertrieb/vertrieb.c4v";
 const FILES: ReadonlyMap<string, string> = new Map([
   ["c4visual.json", '{ "dslVersion": "0" }\n'],
+  // A value stream, so the process page shows „Vorher / Nachher“.
+  ["catalog/value-streams.c4v", 'valueStream o2c "Order-to-Cash" {\n  stage auftrag "Auftrag"\n}\n'],
   [
     VERTRIEB,
     [
@@ -166,6 +168,11 @@ describe("Bearbeiten · „Prozess archivieren“", () => {
     const { user } = await render({ url: "/r/main/process/alt", role: "expert", routes });
     await shown(() => screen.queryByRole("heading", { level: 1, name: /Alter Auftrag/ }));
     expect(screen.getByText("Archiviert", { selector: "span" })).toBeTruthy();
+    expect(
+      screen.getByText(
+        "Ein archivierter Prozess hat keine Vorgänger, Nachfolger oder Hinweise: Er verlässt die Übergaben, bis er wiederhergestellt ist.",
+      ),
+    ).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Bearbeiten" }));
     expect(screen.queryByRole("menuitem", { name: "Prozess archivieren" })).toBeNull();
     await user.click(await screen.findByRole("menuitem", { name: "Prozess wiederherstellen" }));

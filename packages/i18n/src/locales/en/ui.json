@@ -3407,6 +3407,7 @@
     },
     "handOffs": {
       "add": "Add as follow-up",
+      "archived": "An archived process has no predecessors, follow-ups or hints: it leaves the hand-offs until it is restored.",
       "declaredBy": "declared by {{department}}",
       "decline": "Not a follow-up",
       "dialog": {

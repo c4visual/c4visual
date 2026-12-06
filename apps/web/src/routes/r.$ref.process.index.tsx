@@ -18,7 +18,10 @@ function ProcessesRoute() {
     <ProcessListPage
       currentRef={ref}
       search={Route.useSearch()}
-      onSearch={(search, replace) => void navigate({ search, ...(replace ? { replace } : {}) })}
+      // The address holds what the page shows (map and cards), so a change keeps the scroll.
+      onSearch={(search, replace) =>
+        void navigate({ search, resetScroll: false, ...(replace ? { replace } : {}) })
+      }
     />
   );
 }

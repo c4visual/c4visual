@@ -160,11 +160,29 @@ function ProcessCards({
   const empty = allGroups.filter(
     ([department, summaries]) => summaries.length === 0 && modesFor(department) !== undefined,
   );
+  // The restore dialog lives here, not under its card: once saved the process leaves this list,
+  // and the dialog stays to say so.
+  const [restoring, setRestoring] = useState<
+    { readonly process: ProcessKey; readonly modes: EditSubmitModes } | undefined
+  >(undefined);
   // The filter shows once there is an archived process, and stays while it is chosen.
-  const filter =
-    archivedCount > 0 || archived ? (
-      <ArchivedFilter archived={archived} count={archivedCount} onChange={onArchived} />
-    ) : null;
+  const filter = (
+    <>
+      {(archivedCount > 0 || archived) && (
+        <ArchivedFilter archived={archived} count={archivedCount} onChange={onArchived} />
+      )}
+      {restoring !== undefined && (
+        <ArchiveProcessDialog
+          currentRef={currentRef}
+          compiled={compiled}
+          process={restoring.process}
+          restore
+          modes={restoring.modes}
+          onClose={() => setRestoring(undefined)}
+        />
+      )}
+    </>
+  );
 
   if (archived) {
     return (
@@ -197,12 +215,9 @@ function ProcessCards({
                         currentRef={currentRef}
                       />
                       {modes !== undefined && (
-                        <RestoreProcess
-                          compiled={compiled}
-                          currentRef={currentRef}
-                          process={summary.process.key}
+                        <RestoreButton
                           name={summary.process.name}
-                          modes={modes}
+                          onRestore={() => setRestoring({ process: summary.process.key, modes })}
                         />
                       )}
                     </div>
@@ -295,38 +310,19 @@ function ProcessCards({
   );
 }
 
-/** „Wiederherstellen“ under an archived process's card: the restore dialog (#272). */
-function RestoreProcess(props: {
-  readonly compiled: Compiled;
-  readonly currentRef: string;
-  readonly process: ProcessKey;
-  readonly name: string;
-  readonly modes: EditSubmitModes;
-}) {
+/** „Wiederherstellen“ under an archived process's card: opens the restore dialog (#272). */
+function RestoreButton(props: { readonly name: string; readonly onRestore: () => void }) {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
   return (
-    <>
-      <span className="flex justify-end">
-        <Button
-          aria-label={t("explore.processes.archived.restoreNamed", { process: props.name })}
-          onClick={() => setOpen(true)}
-          data-process-restore=""
-        >
-          {t("explore.processes.archived.restore")}
-        </Button>
-      </span>
-      {open && (
-        <ArchiveProcessDialog
-          currentRef={props.currentRef}
-          compiled={props.compiled}
-          process={props.process}
-          restore
-          modes={props.modes}
-          onClose={() => setOpen(false)}
-        />
-      )}
-    </>
+    <span className="flex justify-end">
+      <Button
+        aria-label={t("explore.processes.archived.restoreNamed", { process: props.name })}
+        onClick={props.onRestore}
+        data-process-restore=""
+      >
+        {t("explore.processes.archived.restore")}
+      </Button>
+    </span>
   );
 }
 
@@ -366,7 +362,7 @@ function ArchivedFilter(props: {
     },
   ];
   return (
-    <fieldset className="m-0 mb-4 inline-flex min-w-0 flex-wrap gap-0.5 rounded-xl border-0 bg-track p-[3px]">
+    <fieldset className="m-0 mb-4 inline-flex min-w-0 flex-wrap gap-0.5 self-start rounded-xl border-0 bg-track p-[3px]">
       <legend className="sr-only">{t("explore.processes.archived.filterLabel")}</legend>
       {options.map((option) => {
         const active = option.archived === props.archived;
