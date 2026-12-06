@@ -161,7 +161,7 @@ export function ProcessMapSection(props: {
     return (
       <>
         {props.header({})}
-        <MapFrame title={title}>
+        <MapFrame>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-[18px] py-4">
             <p className="m-0 min-w-0 flex-[1_1_420px] text-[14px] text-text-2 [text-wrap:pretty]">
               {/* The text names the button only where it shows. */}
@@ -254,7 +254,7 @@ export function ProcessMapSection(props: {
   return (
     <>
       {props.header({ subtitle: countLine, actions })}
-      <MapFrame title={title}>
+      <MapFrame>
         {!open ? (
           <p className="m-0 px-[18px] py-3.5 text-[13px] text-text-3">
             {t("explore.processMap.closed")}
@@ -366,18 +366,15 @@ function useCardWidth(): { readonly canvas?: number } | undefined {
 
 /**
  * The map's card on the page (#265): no heading row of its own, since the page's header carries
- * the title, the stream's facts and the buttons, as on Landschaft; the card is named for
- * assistive technology by `title` („Prozesslandkarte“).
+ * the title, the stream's facts and the buttons, as on Landschaft. The card is no region of its
+ * own: the diagram panel inside it is the region named „Prozesslandkarte“, and two regions of one
+ * name would leave assistive technology guessing.
  */
-function MapFrame(props: { readonly title: string; readonly children: ReactNode }) {
+function MapFrame(props: { readonly children: ReactNode }) {
   return (
-    <section
-      aria-label={props.title}
-      className="overflow-hidden rounded-xl border border-border bg-surface"
-      data-process-map=""
-    >
+    <div className="overflow-hidden rounded-xl border border-border bg-surface" data-process-map="">
       {props.children}
-    </section>
+    </div>
   );
 }
 
