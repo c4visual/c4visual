@@ -202,6 +202,14 @@ Der Editor prüft die Dateien, während Sie tippen, bevor Sie speichern:
   („Durch dms ersetzen“). Eine Korrektur ändert nur die Zeilen, die sie braucht; eine, die die
   Prüfung ablehnen würde (ein schon vergebener Bezeichner, eine Abhängigkeit von einem anderen
   lokalen Element), wird nicht angeboten.
+- **Einen Prozess löschen** (die Glühbirne in der ersten Zeile eines Prozesses, oder dort
+  Strg+.): „Prozess o2c löschen (mit den Verweisen der eigenen Abteilung und dem Diagramm)“
+  entfernt den Prozess mit seinen Schritten, Lanes und Kommentaren, nimmt ihn aus den `triggers`
+  und `notTriggers` der anderen Prozesse seiner Abteilung und löscht die `.bpmn`-Datei, die er
+  nennt, wenn kein anderer Prozess sie nennt. Die Verweise einer anderen Abteilung bleiben; die
+  Diagnosen zeigen sie dann als neue Fehler, und das Speichern wird abgelehnt, bis sie weg sind.
+  **Bearbeiten** › **Prozess löschen** auf der Seite des Prozesses tut dasselbe als geführte
+  Änderung.
 - **F1** listet die Befehle des Editors mit ihren Tasten. **Strg+/** (auf einer deutschen Tastatur
   **Strg+#**) kommentiert eine Zeile aus und wieder ein, **Umschalt+Alt+0** faltet jeden Block und
   **Umschalt+Alt+J** entfaltet sie. Strg+K ist auch hier die Befehlspalette der App, deshalb hat der

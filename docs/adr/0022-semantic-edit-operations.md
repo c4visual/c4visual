@@ -479,6 +479,40 @@ en and round-trip tests (formatting and comments kept, invariant 4).
 - **Limits unchanged:** forms, the review queue and MCP 1–50; the import routes plan none of
   them.
 
+## Update 2026-12-06 (deleting a process)
+
+An additive amendment (issue #264; the owner's decision of 2026-12-06: delete ships first,
+archiving follows as `lifecycle end_of_life`): one new department variant under the vocabulary
+rule above, with its planner, schema accept and reject tests, `edit.summary.removeProcess` (and
+`_references`) in de and en and round-trip tests (formatting and comments kept, invariant 4).
+
+| Variant | Kind | Writes |
+|---|---|---|
+| `removeProcess` | department | removes the process declaration with its steps, lanes, statements, its doc comment and one adjacent blank line (every copy of a duplicate); deletes the `.bpmn` file it names when the workspace has it and no other process names it; with `removeReferences: true` also takes the process out of the `triggers` and `notTriggers` of the other processes in its department's folder (a statement left empty goes) |
+
+- **Authorization is the planned path** ([ADR-0021](0021-one-write-path.md)): the plan touches the
+  process's department file, the department's other files when references go along, and the
+  diagram's path, so a KeyUser proposes the delete of the own department's processes and is
+  refused on another department's; Experts and admins also commit it. A diagram outside the
+  department's folder makes the plan an Expert's.
+- **References break, the gate decides:** another department's `triggers` and `notTriggers` stay
+  as written and become C4V-REF-001, so the "no new errors" gate refuses the delete until that
+  department has removed them; the process page's dialog lists them with their department. The
+  own department's go along only when asked (`removeReferences`), so a delete never changes a
+  reference silently. Spec 1.3 has no other reference to a process: a KPI or a report names data
+  and systems; the process's own `capabilities` and `stage` lines go with it.
+- **The diagram:** `dsl` reads no workspace listing, so `engine` passes the workspace's paths as
+  the planner hint `workspacePaths`; without the hint (a language server that sees only `.c4v`
+  files) the planner deletes no file. A path that is not a safe workspace path to a `.bpmn` file
+  is never deleted. A generated and a drawn diagram are deleted alike: the preview and the review
+  list the drawn one as a deleted file, so the reviewer sees it before the merge.
+- **Not idempotent:** a second plan is `not_found`, as `removeDeclaration`.
+- **Not in the interview:** the interview's vocabulary leaves `removeProcess` out
+  ([ADR-0017](0017-interview-assistant.md) offers no delete); its draft route refuses it.
+- **The editor's refactoring:** the language server offers it as a `refactor` code action on a
+  process's header line, with `removeReferences` and, for a client that deletes files, the
+  diagram as a `DeleteFile` with `ignoreIfNotExists`.
+
 ## Consequences
 
 - One contract for every UI-driven change: new features add variants instead of new shapes.

@@ -19,6 +19,8 @@ here.
   Experts' (ADR-0017: one department); `operationAllowed` refuses them as it refuses
   `promoteLocal` and `mapLocal`, and the server's manual draft API does too
   (`apps/server/src/ai/interview-draft-plan.ts`, `scopedOperation`).
+- **No delete.** `removeProcess` (ADR-0022 update 2026-12-06) is left out of the vocabulary
+  (`isInterviewOperationKind`): deleting a process is the process page's and the editor's.
 - **A process's place and hand-offs (ADR-0017 update 2026-12-06).** The hand-off operations
   (`HAND_OFF_OPERATION_KINDS`: `setProcessStage`, `addFollowUp`, `removeFollowUp`,
   `declineHandOff`) are part of the vocabulary for the own department's processes (`process` is

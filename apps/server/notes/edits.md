@@ -207,3 +207,12 @@ Guided forms and the review queue send edit operations (`EditOperationSchema`), 
   existing process, read-only) and refuses them on another department's process.
   Tests: `test/value-stream-operations-auth.test.ts`, the refusals in
   `test/interview-drafts.test.ts`, `test/interview-agent-value-stream.test.ts`.
+- `removeProcess` (ADR-0022 update 2026-12-06) plans the process's department file, with
+  `removeReferences` the department's other files, and the deleted `.bpmn` path (the engine's
+  `workspacePaths` hint), all checked like any planned path: a KeyUser's preview and proposal pass
+  for the own department's processes and get 403 `department` for another department's; Experts
+  commit it. Another department's `triggers` left behind are C4V-REF-001, so the gate refuses
+  (preview `canSubmit: false`, proposal 422 `compile_errors`). The interview's manual draft route
+  refuses it (`interview-draft-plan.ts`: "Deleting a process belongs to the process page").
+  Tests: `test/remove-process-auth.test.ts`, the refusal in
+  `test/interview-draft-scope.test.ts`.

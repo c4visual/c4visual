@@ -62,7 +62,9 @@
   (as the incremental compiler does; without `base`, the input too). Partial models are cached by
   `ParsedFile`, BPMN parses by path and content, step orders by parse. An operation that changes
   no `.c4v` file (a link the step already has) is not relinked: the next one gets the same linked
-  workspace and hints.
+  workspace and hints. The hints also carry `workspacePaths`, the paths of the files as the
+  operations before left them (`.bpmn` files included; `removeProcess` deletes a diagram only when
+  it is there); a plan without edits, creates or deletes keeps the files and so the hints.
   The planning loop (`planInOrder`) is shared with `plannedDeclarations`, which runs it without a
   compile and answers per operation the keys its partial models gain.
 - **Summaries** (`summarizeOperation`): `{ op, params }` for `edit.summary.<op>` in

@@ -190,6 +190,14 @@ Isomorphic like the rest: `EmptyFileSystem` by default, no Node APIs.
   from `codeActionTitle(fix)` (context; dsl has no texts): the web worker and the VS Code server
   pass `ui:editor.codeAction.*` with keys as DSL paths; the default `quickFixTitle` names the fix
   and its keys. Tests: `test/lsp-code-actions.test.ts`.
+- **Refactorings** (#264, kind `refactor`, asked with `only` absent, `""` or `refactor…`, with or
+  without findings): on a process's header line (the line its CST node starts on),
+  `removeProcess` with `removeReferences: true` (`QuickFix` `{ fix: "removeProcess", process }`),
+  offered only when the plan succeeds. A client whose `initialize` declared
+  `resourceOperations` `delete` gets the process's `.bpmn` file as a `DeleteFile` with
+  `ignoreIfNotExists` (the server passes its resolved path as `workspacePaths`: it sees no
+  `.bpmn` files, so the planner still checks that no other process names it); another client
+  gets the text edits only (`lspWorkspaceEdit(plan, createsFiles, deletesFiles)`).
 - **Semantic tokens** (`C4visualSemanticTokenProvider`, `src/lsp/semantic-tokens.ts`; the roles of docs/design/README.md): the legend
   `SEMANTIC_TOKENS_LEGEND` lives in `src/semantic-tokens.ts`, the plain-data entry
   `@c4visual/dsl/semantic-tokens` (no imports, `test/isomorphic.test.ts`), so the web client reads
