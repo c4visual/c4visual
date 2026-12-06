@@ -1,6 +1,6 @@
 {
   "name": "c4visual",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "private": true,
   "description": "Company architecture maps for manufacturing SMEs: systems, Stammdaten, processes (BPMN) and interfaces, merged from department DSL files.",
   "license": "MIT",
