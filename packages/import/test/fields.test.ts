@@ -496,6 +496,57 @@ describe("a filled sheet", () => {
     expect(applied.result.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
   });
 
+  test("identifies invalid type and unit cells and plans the valid field between them", async () => {
+    const { rows, applied } = await plan(
+      workbook({
+        [SHEET]: [
+          HEADER,
+          row({
+            object: "rechnung",
+            id: "invalid_type",
+            name: "Invalid type",
+            type: "unknown type",
+          }),
+          row({ object: "rechnung", id: "mass", name: "Mass", type: "quantity", unit: '"kg"' }),
+          row({
+            object: "rechnung",
+            id: "invalid_unit",
+            name: "Invalid unit",
+            type: "quantity",
+            unit: '"  "',
+          }),
+        ],
+      }),
+    );
+    expect(rows.rows).toMatchObject([
+      {
+        action: "skipped",
+        operations: 0,
+        issues: [{ code: "invalid_value", row: 2, column: "Typ" }],
+      },
+      { action: "new", operations: 1, issues: [] },
+      {
+        action: "skipped",
+        operations: 0,
+        issues: [{ code: "invalid_value", row: 4, column: "Einheit" }],
+      },
+    ]);
+    expect(rows.operations).toEqual([
+      {
+        op: "addField",
+        data: "data:rechnung",
+        id: "mass",
+        name: "Mass",
+        type: "quantity",
+        unit: "kg",
+      },
+    ]);
+    const { elements } = applied.result.model;
+    expect(elements["field:rechnung.invalid_type"]).toBeUndefined();
+    expect(elements["field:rechnung.invalid_unit"]).toBeUndefined();
+    expect(elements["field:rechnung.mass"]).toMatchObject({ type: "quantity", unit: "kg" });
+  });
+
   test("never changes a field's group, type, key flag or references; row issues name the column", () => {
     const rows = rowsOf(
       base.model,
