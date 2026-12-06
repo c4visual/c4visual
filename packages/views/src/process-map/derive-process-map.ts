@@ -245,16 +245,14 @@ export function deriveProcessMap(
     columns,
     relations,
     hints: showHints,
-    ...(preset.summarizeFindings
-      ? {}
-      : {
-          counts: {
-            stages: stream.stages.length,
-            processes: placed.length + unplaced.length,
-            departments: rows.filter((row) => row.heading !== true).length,
-            hints: hintCount,
-          },
-        }),
+    // The counts for every audience (#265: the page's facts line); Management sees no hints, so
+    // its hint count is 0.
+    counts: {
+      stages: stream.stages.length,
+      processes: placed.length + unplaced.length,
+      departments: rows.filter((row) => row.heading !== true).length,
+      hints: showHints ? hintCount : 0,
+    },
     departments: processDepartments,
     refs: elementRefs(model, [
       ...streams.map((entry) => entry.valueStream.key),

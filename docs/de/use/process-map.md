@@ -16,9 +16,8 @@ Daten des Unternehmens und stehen so da, wie es sie geschrieben hat.
 
 **Prozesse** in der Navigation öffnet die Seite **Wertströme**: die **Prozesslandkarte** über der
 Liste der Abteilungen. Die Zeile unter dem Titel nennt den Wertstrom und zählt, was die Karte
-zeigt, etwa *Maschinenauftrag · 8 Abschnitte · 23 Prozesse · 14 Abteilungen · 1 Hinweis*; im
-Modus **Management** nennt sie den Wertstrom und seine Abschnitte. Die Karte ist so hoch, wie sie
-in ihrer ganzen Breite braucht, und die Seite rollt an ihr vorbei.
+zeigt, etwa *Maschinenauftrag · 8 Abschnitte · 23 Prozesse · 14 Abteilungen · 1 Hinweis*. Die
+Karte ist so hoch, wie sie in ihrer ganzen Breite braucht, und die Seite rollt an ihr vorbei.
 
 - **Karte ausblenden** klappt die Karte weg, **Karte zeigen** holt sie zurück; der Browser merkt
   sich Ihre Wahl. Auf einem schmalen Bildschirm beginnt die Karte ausgeblendet.

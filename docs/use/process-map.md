@@ -16,9 +16,8 @@ data and stay as the company wrote them.
 
 **Processes** in the navigation opens the page **Value streams**: the **Process map** above the
 list of departments. The line under the title names the value stream and counts what the map
-shows, such as *Maschinenauftrag · 8 stages · 23 processes · 14 departments · 1 hint*; in
-**Management** mode it names the stream and its stages. The map is as tall as it needs at its
-whole width, and the page scrolls past it.
+shows, such as *Maschinenauftrag · 8 stages · 23 processes · 14 departments · 1 hint*. The map
+is as tall as it needs at its whole width, and the page scrolls past it.
 
 - **Hide map** folds the map away and **Show map** brings it back; the browser remembers your
   choice. On a narrow screen the map starts hidden.

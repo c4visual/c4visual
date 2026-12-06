@@ -47,8 +47,8 @@ its highlighting are apps/web's and diagram-ui's (#232).
   (drawn or not) and, where hints are shown, its hints to processes placed on the same stream.
   `followUp` edges and `handOffHint` edges (`details.carries` the data) join drawn cards only.
   `departments` and `refs` name every process the relations name, for the selection panel.
-- **Audiences:** Management names only: no hints (`hints` ignored), no `counts`. Key users and
-  Experts: `counts` (stages, the cards of department rows and „Nicht zugeordnet“, the
+- **Audiences:** Management sees no hints (`hints` ignored, its hint count 0) but the `counts`
+  like everyone (#265, the page's facts line). Key users and Experts: `counts` (stages, the cards of department rows and „Nicht zugeordnet“, the
   departments with a card, drawn hints) and hints unless `hints: false`. Experts get `details.id` (the process id).
 - **Findings:** only the `C4V-VS-*` codes, as badges on the process or stage they are at; C4V-VS-004
   (a hint) is the card's hint count instead, not a badge as well.
