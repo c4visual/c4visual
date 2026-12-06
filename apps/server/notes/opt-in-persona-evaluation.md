@@ -26,3 +26,12 @@ says that a run measures its own live quality and changes with that evidence. Si
 deleted): per call the advertised tool names, outcomes, refusal codes and only stable-code
 reasons and field paths, never text, tool input or result data. `--focus AREA` (repeatable) sets that interview focus on every invitation of the batch (`focus` in the report,
 `interview-personas/5`).
+
+`--resume REPORT_JSON` (`ai/eval/persona-resume.ts`, #262) continues a batch that ended early (two
+live batches ended in native crashes of Node) from the `report.json` it rewrote after each run:
+only a report of the same report version, provider mode, settings, focus, source and tool
+versions, fixture and personas is accepted, checked before the key is read. Measured and stopped
+runs are kept (with the controls of personas whose runs all ended); every `not_run` slot runs
+again into a new output folder. The kept runs' charged and reserved tokens, plus one
+`--interview-tokens` when the report still had `pending` runs (the run in flight was never
+recorded), count against `--total-tokens`; the report says so in `resumed`.

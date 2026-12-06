@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import {
   AiSettings,
   AiSettingsResponse,
@@ -22,10 +22,10 @@ import { type PersonaModelCall, personaModelCalls } from "./persona-calls.ts";
 import { controlledPersonaBase, type DepartmentPersona, fixtureHash } from "./persona-fixture.ts";
 import { PERSONA_REPETITIONS, PERSONA_REPORT_VERSION, PersonaOptions } from "./persona-options.ts";
 import { type PersonaRun, personaBaselineDiff, summarizePersonaRuns } from "./persona-report.ts";
+import { evaluationHash as hash, type PersonaResume } from "./persona-resume.ts";
 import type { PersonaHttp, PersonaHttpRequest, PersonaRuntime } from "./persona-runtime.ts";
 import { workflowAccounting } from "./workflow-accounting.ts";
 
-const hash = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 class EvalStopped extends Error {
   readonly reason: string;
   constructor(reason: string) {
@@ -91,6 +91,8 @@ export interface PersonaBatchInput {
   /** Private actual-transport seam for a deliberately lost response; never a provider override. */
   readonly http?: PersonaHttp;
   readonly progress?: (report: PersonaBatchReport) => void | Promise<void>;
+  /** The ended runs of an earlier state of this batch (`--resume`); only `not_run` slots run. */
+  readonly resume?: PersonaResume;
 }
 export type PersonaBatchReport = ReturnType<typeof batchSnapshot>;
 function baselineContext(input: PersonaBatchInput, goldenHash: string) {
@@ -163,6 +165,15 @@ function batchSnapshot(
       requiredDepartments: input.requiredDepartments ?? input.personas.map((p) => p.department),
       focus: input.focus ?? [],
     }),
+    ...(input.resume
+      ? {
+          resumed: {
+            keptRuns: input.resume.runs.length,
+            priorTokens: String(input.resume.priorTokens),
+            interrupted: input.resume.interrupted,
+          },
+        }
+      : {}),
     baselineContext: baselineContext(input, goldenHash),
     baseline:
       input.baseline === undefined
@@ -179,19 +190,25 @@ export async function runPersonaBatch(input: PersonaBatchInput): Promise<Persona
     new Set(input.personas.map((p) => p.department)).size !== input.personas.length
   )
     throw new Error("Invalid persona batch");
+  const kept = (department: string, repetition: number) =>
+    input.resume?.runs.find((r) => r.department === department && r.repetition === repetition);
   const runs: PersonaRun[] = input.personas.flatMap((p) =>
-    Array.from({ length: PERSONA_REPETITIONS }, (_, i) => ({
-      department: p.department,
-      repetition: i + 1,
-      state: "not_run",
-      reason: "pending",
-      turns: 0,
-      recoveries: 0,
-      promptHashes: [],
-      resolvedModels: [],
-    })),
+    Array.from(
+      { length: PERSONA_REPETITIONS },
+      (_, i): PersonaRun =>
+        kept(p.department, i + 1) ?? {
+          department: p.department,
+          repetition: i + 1,
+          state: "not_run",
+          reason: "pending",
+          turns: 0,
+          recoveries: 0,
+          promptHashes: [],
+          resolvedModels: [],
+        },
+    ),
   );
-  const controls: unknown[] = [],
+  const controls: unknown[] = [...(input.resume?.controls ?? [])],
     http = input.http ?? input.runtime.http;
   const progress = async () => {
     if (fixtureHash(golden) !== goldenHash || fixtureHash(input.golden) !== goldenHash)
@@ -251,6 +268,11 @@ export async function runPersonaBatch(input: PersonaBatchInput): Promise<Persona
       }
       break;
     }
+    // A resumed batch prepares only the personas with a run still to do.
+    const open = (repetition: number) =>
+      runs.find((r) => r.department === persona.department && r.repetition === repetition)
+        ?.state === "not_run";
+    if (!Array.from({ length: PERSONA_REPETITIONS }, (_, i) => open(i + 1)).some(Boolean)) continue;
     let baseCommit: Awaited<ReturnType<typeof preparePersona>>;
     try {
       baseCommit = await preparePersona(persona);
@@ -264,6 +286,7 @@ export async function runPersonaBatch(input: PersonaBatchInput): Promise<Persona
       const index = runs.findIndex(
         (r) => r.department === persona.department && r.repetition === repetition,
       );
+      if (!open(repetition)) continue;
       if (input.signal.aborted) {
         const pending = runs[index];
         if (pending) runs[index] = { ...pending, state: "not_run", reason: "batch_cancelled" };
@@ -346,7 +369,10 @@ export async function runPersonaBatch(input: PersonaBatchInput): Promise<Persona
         };
       };
       try {
-        const remaining = BigInt(settings.totalTokens) - (await input.runtime.chargedAndReserved());
+        const remaining =
+          BigInt(settings.totalTokens) -
+          (input.resume?.priorTokens ?? 0n) -
+          (await input.runtime.chargedAndReserved());
         if (remaining < BigInt(settings.maxOutputTokens)) {
           runs[index] = await runResult("not_run", "batch_budget_exhausted");
           continue;

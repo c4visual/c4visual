@@ -74,6 +74,12 @@ test("explicit valid cost limits select only the named key and fixed three-run h
   expect(parsed.keyVariable).toBe("EXPLICIT_FAKE_EVAL_KEY");
   // Without --focus the general interview runs.
   expect(parsed.focus).toEqual([]);
+  expect(parsed.resume).toBeUndefined();
+  // --resume names the report.json of the batch to continue.
+  expect(parsePersonaArguments([...ARGUMENTS, "--resume", "old/report.json"], false).resume).toBe(
+    "old/report.json",
+  );
+  expect(() => parsePersonaArguments([...ARGUMENTS, "--resume"], false)).toThrow("missing");
   expect(() => parsePersonaArguments(ARGUMENTS.slice(1), false)).toThrow("ack-api-cost");
   expect(() => parsePersonaArguments(ARGUMENTS, true)).toThrow("disabled in CI");
 });
