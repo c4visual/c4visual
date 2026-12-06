@@ -24,6 +24,69 @@ existing files.
 
 ## Unreleased
 
+## [0.3.0] - 2026-12-06
+
+### Added
+
+- Value streams and process hand-offs, in language 1.3. An Expert declares the company's value
+  streams and their stages in `catalog/` (`valueStream`, `stage`). A department places each of
+  its processes on a stage (`stage <stream>.<stage>`, one per value stream) and names the
+  processes that follow it (`triggers`), in its own department or another. Predecessors are
+  derived. See [Value streams and hand-offs](docs/model/value-streams.md).
+- Hand-off hints: when a process reads transaction data that an earlier process on the same
+  value stream writes, and no follow-up connects the two, C4visual suggests the follow-up
+  (`C4V-VS-004`). `notTriggers` declines a hint for good, in git. The checks `C4V-VS-001` to
+  `C4V-VS-008` cover stages, placements, follow-ups and hints
+  ([Diagnostics](docs/reference/diagnostics.md)).
+- The process map at the top of **Processes**, now titled **Value streams**. It shows a value
+  stream's stages as columns and the departments as swimlanes, with management and support
+  processes in bands and core processes without a stage under **Not placed**. Select a process
+  to mark its predecessors, follow-ups and hints. Filter by area and stage (the filters are part
+  of the address, so a link opens the same view), present it full screen, and export it as SVG,
+  PNG or PDF. Management mode shows names only, without hints. See
+  [Read the process map](docs/use/process-map.md).
+- **Before / After** on every process page lists its predecessors, its follow-ups and the hints.
+  If you may change the process, **Add as follow-up**, **Not a follow-up** and removing a
+  follow-up are guided edits; a KeyUser's become a change proposal.
+- Experts and admins start a process map with one click: **Use Order-to-Cash as a template**
+  creates a value stream with eight stages in `catalog/value-streams.c4v`. **Set up your own
+  company** offers the same with **Start with the value stream Order-to-Cash**, on by default.
+- The edit operations `addValueStream` and `addStage` (Experts and admins) and
+  `setProcessStage`, `addFollowUp`, `removeFollowUp` and `declineHandOff` (a department's own
+  processes) on the one write path, for guided forms, MCP and the API.
+- `c4visual export process-map` takes `--stream <id>` and `--area <id>`
+  ([CLI](docs/reference/cli.md)). The MCP read tool `get_process_map` returns a value stream's
+  map as data, and `get_element` and `get_process_journey` return a process's `handOffs`. The AI
+  context pack is unchanged.
+- The interview assistant asks where each process sits along the value streams and what
+  follows it, and drafts `stage` and `triggers` for the department's own processes. The new
+  focus **Process chain and hand-offs** puts these questions first. The provider now also
+  receives the value streams with their stages, and other departments' processes as key, name
+  and stage only ([AI assistant](docs/operate/ai-assistant.md)).
+- The demo company runs along two value streams, Maschinenauftrag and Aftermarket-Auftrag,
+  with one deliberate hand-off hint on each. The tour has a process map step.
+- The guides [Read the process map](docs/use/process-map.md) and
+  [Value streams and hand-offs](docs/model/value-streams.md), in German and English.
+
+### Changed
+
+- To upgrade from 0.2.6, take a matched Git and PostgreSQL [backup](docs/operate/backup.md),
+  then follow the [upgrade procedure](docs/operate/install.md#upgrade). The server applies one
+  database migration at startup, which allows the new interview focus.
+- The `.c4v` language moves to version 1.3, which only adds: existing files compile unchanged and
+  mean the same. `valueStream`, `stage`, `triggers` and `notTriggers` are soft keywords, so
+  identifiers with these names stay valid, and `dslVersion` stays `"0"`. The `C4V-VS-*` findings
+  about placements and hints appear only once a workspace declares a value stream, so a
+  workspace without one shows the same findings as before.
+- The interview's data notice moves to version 6, because it names the value streams and other
+  departments' processes. Participants read and accept the new notice before they continue an interview.
+
+### Fixed
+
+- Diagrams keep even letter spacing at every zoom. Chromium on Linux used to round each letter
+  to whole pixels at a fractional zoom, which left gaps inside words and cut names short.
+- A diagram whose legend you hide no longer leaves the legend's height empty below the canvas.
+
 ## [0.2.6] - 2026-12-05
 
 ### Added
