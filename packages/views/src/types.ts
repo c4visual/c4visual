@@ -1119,9 +1119,9 @@ export interface ViewProcessMapLane {
    */
   readonly heading?: true;
   /**
-   * A top-level department with processes of its own and drawn sub-departments: its row opens
-   * with the group's heading strip (as a heading row's), its own processes below it, its name
-   * there indented as a sub-department's.
+   * A top-level department with processes of its own: its row opens with its area's heading
+   * strip (as a heading row's), its own processes below it, its name there indented as a
+   * sub-department's. Every area of the map opens with its strip (#255).
    */
   readonly titled?: true;
 }

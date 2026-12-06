@@ -611,7 +611,9 @@ describe("a heading above all departments (#253)", () => {
     expect(lane("group:org:gf")).toBeUndefined();
     // Vertrieb holds processes and Innendienst below it: its group opens with its heading.
     expect(lane("group:org:vertrieb")).toMatchObject({ titled: true });
-    expect(lane("group:org:logistik")?.titled).toBeUndefined();
+    // Logistik has no sub-department: its area opens with its strip as well (#255).
+    expect(lane("group:org:logistik")).toMatchObject({ titled: true });
+    expect(lane("group:org:innendienst")?.titled).toBeUndefined();
   });
 
   test("with core processes of its own it is the one top department", async () => {
@@ -629,16 +631,16 @@ describe("a heading above all departments (#253)", () => {
 });
 
 describe("room for the text as a browser draws it (#253)", () => {
-  // Chromium on Linux draws a name up to about 7% wider than IBM Plex's advances at a fractional
-  // zoom: a chip, a row name and a card's longest word get that room, so none is cut.
+  // A chip, a row name and a card's longest word get a few pixels beyond the measured advances
+  // (3%), room for a browser's own rounding.
   test("a chip, the label column and a card leave room beyond the measured text", async () => {
     const laidOut = await layoutView(map());
     const chip = laidOut.nodes.find((node) => node.id === "process:strategie");
     expect(chip?.layout?.width).toBeGreaterThanOrEqual(
-      textWidth("Vertriebsstrategie festlegen", 12.5) * 1.07 + 2 * 10,
+      textWidth("Vertriebsstrategie festlegen", 12.5) * 1.025 + 2 * 10,
     );
     const card = laidOut.nodes.find((node) => node.id === "process:lieferung_abwickeln");
-    expect(card?.layout?.width).toBeGreaterThanOrEqual(textWidth("Lieferung", 11.5) * 1.07 + 16);
+    expect(card?.layout?.width).toBeGreaterThanOrEqual(textWidth("Lieferung", 11.5) * 1.025 + 16);
     const longest = "Angebotswesen und Kalkulation";
     const graph = map();
     const renamed = await layoutView({
@@ -648,7 +650,7 @@ describe("room for the text as a browser draws it (#253)", () => {
       ),
     });
     expect(renamed.processMap?.grid?.labelWidth).toBeGreaterThanOrEqual(
-      14 + textWidth(longest, 12.5) * 1.07,
+      14 + textWidth(longest, 12.5) * 1.025,
     );
   });
 });

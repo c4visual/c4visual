@@ -115,13 +115,13 @@ const PROCESS_CHIP_GAP = 8;
 const PROCESS_CHIP_MAX_WIDTH = 320;
 
 /**
- * Room for the text as a browser draws it: `textWidth` measures IBM Plex's advances, but a
- * browser that rounds each glyph at a fractional zoom (Chromium on Linux, as CI's screenshots
- * show) draws a name up to about 7% wider. Every width the map sizes from its text (a chip, a row
- * name, the picker, a card's longest word and its lines) counts it this much wider (#253), so no
- * name is cut where it fits on another system.
+ * Room for the text as a browser draws it: `textWidth` measures IBM Plex's advances, which the
+ * canvas keeps at every zoom (`text-rendering: geometricPrecision` in diagram-ui's
+ * view-canvas.css, #255). A few pixels more cover a browser's own rounding: every width the map
+ * sizes from its text (a chip, a row name, the picker, a card's longest word and its lines) counts
+ * it this much wider, so no name is cut where it fits.
  */
-const TEXT_SLACK = 1.08;
+const TEXT_SLACK = 1.03;
 
 /** `textWidth` with `TEXT_SLACK`: the room the map gives a text. */
 function roomFor(text: string, size: number): number {
