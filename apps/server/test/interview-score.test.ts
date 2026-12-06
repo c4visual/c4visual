@@ -12,6 +12,7 @@ import {
   type ScoringPopulation,
   scoredLiterals,
   scoreInterview,
+  VALUE_STREAM_SCORE_CATEGORIES,
 } from "../src/ai/eval/interview-score.ts";
 import { matchCandidates, scoreFacts } from "../src/ai/eval/score-matching.ts";
 import { scoreOperationShare } from "../src/ai/eval/score-operations.ts";
@@ -114,7 +115,7 @@ const BPMN_DSL = DSL.replace(
 test("real compiled scoped populations have raw per-category counts without a passing grade", async () => {
   const expected = await population(),
     report = scoreInterview(options(expected));
-  expect(report.version).toBe("interview-score/7");
+  expect(report.version).toBe("interview-score/8");
   expect(report.categories.roles).toMatchObject({
     tp: 1,
     fp: 0,
@@ -907,7 +908,11 @@ describe("KPI, report and field populations (interview-score/6)", () => {
     expect(r.identityCoverage.measures).toMatchObject({ tp: 1, fp: 0, fn: 0 });
     expect(r.identityCoverage.reports).toMatchObject({ tp: 1, fp: 0, fn: 0 });
     // The approved populations are unchanged by the new ones.
-    expect(Object.keys(r.categories)).toEqual([...SCORE_CATEGORIES, ...KPI_SCORE_CATEGORIES]);
+    expect(Object.keys(r.categories)).toEqual([
+      ...SCORE_CATEGORIES,
+      ...KPI_SCORE_CATEGORIES,
+      ...VALUE_STREAM_SCORE_CATEGORIES,
+    ]);
   });
 
   test("a wrong statement is FP+FN, an invented KPI is FP and a renamed id still matches by name", async () => {
@@ -972,5 +977,52 @@ describe("KPI, report and field populations (interview-score/6)", () => {
       method: "normalized_name",
     });
     expect(r.categories.fields).toMatchObject({ tp: 4, fp: 0, fn: 0 });
+  });
+});
+
+describe("stage and follow-up populations (interview-score/8)", () => {
+  // A process's place on a value stream and its declared follow-ups (ADR-0017 update 2026-12-06):
+  // one claim per stage and per follow-up, the follow-up also another department's process.
+  const CATALOG = [
+    'company demo "Demo" {}',
+    'valueStream o2c "Order-to-Cash" { stage offer "Offer" stage order "Order" stage ship "Ship" }',
+  ].join("\n");
+  const DSL = `department sales "Sales" {
+ process quote "Quote" { category core stage o2c.offer triggers take }
+ process take "Take order" { category core stage o2c.order triggers other_ship }
+}`;
+  async function streams(dsl = DSL): Promise<ScoringPopulation> {
+    const compiled = await compile(
+      new Map([
+        ["c4visual.json", '{"dslVersion":"0"}'],
+        ["catalog/base.c4v", CATALOG],
+        ["departments/sales/sales.c4v", dsl],
+        [
+          "departments/other/other.c4v",
+          'department other "Other" { process other_ship "Ship" { category core stage o2c.ship } }',
+        ],
+      ]),
+    );
+    expect(compiled.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+    return { compiled };
+  }
+
+  test("a faithful draft scores every stage and follow-up of the department", async () => {
+    const expected = await streams();
+    const r = scoreInterview(options(expected, await streams()));
+    expect(VALUE_STREAM_SCORE_CATEGORIES).toEqual(["stages", "followUps"]);
+    expect(r.categories.stages).toMatchObject({ tp: 2, fp: 0, fn: 0, precision: 1 });
+    // The follow-up in another department counts like one in the own department.
+    expect(r.categories.followUps).toMatchObject({ tp: 2, fp: 0, fn: 0, precision: 1 });
+  });
+
+  test("a wrong stage is FP+FN, a missing follow-up FN", async () => {
+    const expected = await streams();
+    const actual = await streams(
+      DSL.replace("stage o2c.offer", "stage o2c.order").replace(" triggers other_ship", ""),
+    );
+    const r = scoreInterview(options(expected, actual));
+    expect(r.categories.stages).toMatchObject({ tp: 1, fp: 1, fn: 1 });
+    expect(r.categories.followUps).toMatchObject({ tp: 1, fp: 0, fn: 1 });
   });
 });

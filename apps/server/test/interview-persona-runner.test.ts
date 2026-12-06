@@ -520,7 +520,7 @@ test(
       ),
     ).toBe(true);
     expect(result.report.d4).toMatchObject({
-      version: "interview-d4/10",
+      version: "interview-d4/11",
       grade: "none",
       automatedOutcome: "failed",
     });

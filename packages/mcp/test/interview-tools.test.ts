@@ -27,7 +27,6 @@ import {
   EDIT_OPERATION_KINDS,
   type InterviewOperation,
   isCatalogOperationKind,
-  isHandOffOperationKind,
   KNOWN_DATA_FORMATS,
   KNOWN_INTERFACE_PROTOCOLS,
   KNOWN_SYSTEM_CATEGORIES,
@@ -46,13 +45,17 @@ const BASE = new Map([
   ["c4visual.json", '{"dslVersion":"0"}'],
   ["catalog/org.c4v", 'company c "Company" {}'],
   [
+    "catalog/value-streams.c4v",
+    'valueStream o2c "Order-to-Cash" { stage auftrag "Auftrag" stage versand "Versand" }',
+  ],
+  [
     "catalog/systems.c4v",
     'system erp "ERP" { description "CATALOG_TEXT_SENTINEL" } system crm "CRM" {}',
   ],
   [OWN, 'department d "Own department" { role staff "Staff" process order "Order" {} }'],
   [
     FOREIGN,
-    'department other "FOREIGN_NAME_SENTINEL" { description "FOREIGN_TEXT_SENTINEL" role secret "FOREIGN_ROLE_SENTINEL" { description "FOREIGN_ROLE_TEXT_SENTINEL" count 7 uses erp } process hidden "FOREIGN_PROCESS_SENTINEL" {} local system tool "FOREIGN_LOCAL_SENTINEL" {} }',
+    'department other "FOREIGN_NAME_SENTINEL" { description "FOREIGN_TEXT_SENTINEL" role secret "FOREIGN_ROLE_SENTINEL" { description "FOREIGN_ROLE_TEXT_SENTINEL" count 7 uses erp } process hidden "FOREIGN_PROCESS_SENTINEL" { description "FOREIGN_PROCESS_TEXT_SENTINEL" stage o2c.versand } local system tool "FOREIGN_LOCAL_SENTINEL" {} }',
   ],
 ]);
 let base: ReturnType<typeof compile> | undefined;
@@ -179,9 +182,9 @@ test("the actual public definitions reuse strict shared schemas and remain separ
   // ADR-0041's two field operations in their key-user form. The KPI and report
   // operations are department operations and part of it; `setMeasureField` in its
   // interview form, without a KPI's data links (ADR-0017 update 2026-11-28).
-  // The hand-off operations (ADR-0043) wait for ADR-0017's value-stream update (#239).
-  const interviewKind = (kind: string) =>
-    !isCatalogOperationKind(kind) && !isHandOffOperationKind(kind);
+  // A process's place and hand-offs (ADR-0043) are department operations too (ADR-0017 update
+  // 2026-12-06).
+  const interviewKind = (kind: string) => !isCatalogOperationKind(kind);
   const semanticOptions = (semantic.shape.operation as typeof EditOperationSchema).options;
   expect(semanticOptions).toEqual([
     ...EditOperationSchema.options
@@ -302,15 +305,22 @@ test("reused read definitions see own files/catalog summaries, not foreign text 
   const serialized = JSON.stringify({ search, listing, own });
   expect(serialized).toContain("ERP");
   expect(serialized).toContain("Staff");
-  // Another department contributes exactly its own and its role's key and name (ADR-0017,
-  // 2026-11-11 and 2026-11-29).
-  const foreign = (search.items as { key: string }[]).filter((item) => /other/.test(item.key));
+  // Another department contributes exactly its own, its role's and its process's key and name
+  // (ADR-0017, 2026-11-11, 2026-11-29 and 2026-12-06).
+  const foreign = (search.items as { key: string }[]).filter((item) =>
+    /other|hidden/.test(item.key),
+  );
   expect(foreign).toEqual([
     { key: "org:other", kind: "department", name: "FOREIGN_NAME_SENTINEL" },
+    { key: "process:hidden", kind: "process", name: "FOREIGN_PROCESS_SENTINEL" },
     { key: "role:other.secret", kind: "role", name: "FOREIGN_ROLE_SENTINEL" },
   ]);
   expect(
-    serialized.replaceAll("FOREIGN_ROLE_SENTINEL", "").replaceAll("FOREIGN_NAME_SENTINEL", ""),
+    serialized
+      .replaceAll("FOREIGN_ROLE_SENTINEL", "")
+      .replaceAll("FOREIGN_NAME_SENTINEL", "")
+      .replaceAll("FOREIGN_PROCESS_SENTINEL", "")
+      .replaceAll("process:hidden", ""),
   ).not.toMatch(/FOREIGN_|CATALOG_TEXT_SENTINEL|provenance|diagnostics|hidden|other\.c4v/);
   expect(listing.files).toEqual([{ path: OWN, size: Buffer.byteLength(BASE.get(OWN) ?? "") }]);
   expect(own.content).toBe(BASE.get(OWN));
@@ -320,7 +330,7 @@ test("reused read definitions see own files/catalog summaries, not foreign text 
   for (const query of [
     "FOREIGN_TEXT_SENTINEL",
     "FOREIGN_ROLE_TEXT_SENTINEL",
-    "FOREIGN_PROCESS_SENTINEL",
+    "FOREIGN_PROCESS_TEXT_SENTINEL",
     "FOREIGN_LOCAL_SENTINEL",
   ])
     expect(data(await tool("search_elements").run({ query })).items).toEqual([]);
@@ -425,16 +435,6 @@ test("catalog operations (ADR-0032) are no interview operations", async () => {
     { op: "setColumnField", column: "schema:erp_dbo.kopf.nr", key: true },
     { op: "addValueStream", name: "Order-to-Cash" },
     { op: "addStage", valueStream: "valueStream:o2c", name: "Auftrag" },
-    // A process's place and hand-offs join the interview with #239 (ADR-0017 update).
-    {
-      op: "setProcessStage",
-      process: "process:order",
-      valueStream: "valueStream:o2c",
-      stage: "stage:o2c.auftrag",
-    },
-    { op: "addFollowUp", process: "process:order", followUp: "process:versand" },
-    { op: "removeFollowUp", process: "process:order", followUp: "process:versand" },
-    { op: "declineHandOff", process: "process:order", followUp: "process:versand" },
   ]) {
     expect(error(await tool("draft_operation").run({ operation })).code).toBe("invalid_input");
   }
@@ -1448,4 +1448,48 @@ test("a value outside a closed set names the field, the value and the allowed va
     ],
   });
   expect(applyBatch).not.toHaveBeenCalled();
+});
+
+test("a process's place and hand-offs: own processes only, a follow-up an existing process (ADR-0017 2026-12-06)", async () => {
+  const { tool, accepted } = await setup();
+  const draft = async (operation: Record<string, unknown>) =>
+    tool("draft_operation").run({ operation });
+  // The own process on a catalog stage, and another department's existing process as its
+  // follow-up (read-only), are accepted.
+  for (const operation of [
+    {
+      op: "setProcessStage",
+      process: "process:order",
+      valueStream: "valueStream:o2c",
+      stage: "stage:o2c.auftrag",
+    },
+    { op: "addFollowUp", process: "process:order", followUp: "process:hidden" },
+  ]) {
+    const result = await draft(operation);
+    expect(result.ok, JSON.stringify(result)).toBe(true);
+  }
+  expect(accepted.map((operation) => operation.op)).toEqual(["setProcessStage", "addFollowUp"]);
+  // A follow-up that does not exist, a stage outside the catalog, and another department's process
+  // as the one placed or changed are refused as the operation (the scope refusal).
+  for (const operation of [
+    { op: "addFollowUp", process: "process:order", followUp: "process:erfunden" },
+    {
+      op: "setProcessStage",
+      process: "process:order",
+      valueStream: "valueStream:o2c",
+      stage: "stage:o2c.erfunden",
+    },
+    {
+      op: "setProcessStage",
+      process: "process:hidden",
+      valueStream: "valueStream:o2c",
+      stage: "stage:o2c.auftrag",
+    },
+    { op: "addFollowUp", process: "process:hidden", followUp: "process:order" },
+    { op: "declineHandOff", process: "process:hidden", followUp: "process:order" },
+  ])
+    expect(error(await draft(operation)), JSON.stringify(operation)).toMatchObject({
+      code: "forbidden",
+    });
+  expect(accepted).toHaveLength(2);
 });

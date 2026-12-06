@@ -25,7 +25,6 @@ import {
   type InterviewOperation,
   isCatalogOperationKind,
   isElementKey,
-  isHandOffOperationKind,
   isProcessDescriptionText,
   isSafeWorkspacePath,
   KNOWN_DATA_FORMATS,
@@ -37,6 +36,7 @@ import {
   type OrgKey,
   PROCESS_DESCRIPTION_LIMITS,
   PROCESS_OPEN_POINT_REASONS,
+  type Process,
   type ProcessDescription,
   type ProcessKey,
   type ProcessOpenPoint,
@@ -177,13 +177,14 @@ export interface InterviewDraftTool {
 }
 /**
  * `true` for an operation name the interview drafts with in its full shared form: every one but
- * the catalog operations (ADR-0032), which are Experts' (ADR-0017: one department), and the
- * hand-off operations, which wait for ADR-0017's value-stream update (#239). The KPI and
- * report operations (ADR-0022 update 2026-11-28) are department operations and part of
- * it in every interview: a focus steers the questions, it grants nothing.
+ * the catalog operations (ADR-0032), which are Experts' (ADR-0017: one department). The KPI and
+ * report operations (ADR-0022 update 2026-11-28) and a process's place and hand-offs
+ * (`setProcessStage`, `addFollowUp`, `removeFollowUp`, `declineHandOff`; ADR-0017 update
+ * 2026-12-06) are department operations and part of it in every interview: a focus steers the
+ * questions, it grants nothing.
  */
 function isInterviewOperationKind(op: string): boolean {
-  return !isCatalogOperationKind(op) && !isHandOffOperationKind(op);
+  return !isCatalogOperationKind(op);
 }
 
 /**
@@ -293,6 +294,11 @@ const RefFields = new Set([
   "recipients",
   "measure",
   "report",
+  // A process's place and hand-offs (ADR-0043): the stage and value stream exist in the
+  // catalog; a follow-up is an existing process, the own department's or another's (read-only).
+  "valueStream",
+  "stage",
+  "followUp",
 ]);
 const MutationFields = new Set(["element", "role", "by", "local", "process", "measure", "report"]);
 
@@ -702,6 +708,12 @@ export function createInterviewDraftTools(host: InterviewDraftHost): readonly In
     element.kind === "department" &&
     element.key !== department &&
     foreign({ ...element, department: element.key });
+  /**
+   * Another department's process: read-only, a process of this department may name it as its
+   * follow-up (ADR-0017 update 2026-12-06), never changed.
+   */
+  const foreignProcess = (element: ModelElement): element is Process =>
+    element.kind === "process" && foreign(element);
   const departmentId = department.slice(4);
   async function scope() {
     const snapshot = await host.snapshot();
@@ -725,7 +737,8 @@ export function createInterviewDraftTools(host: InterviewDraftHost): readonly In
     const roles = all.filter(foreignRole);
     const measures = all.filter(foreignMeasure);
     const departments = all.filter(foreignDepartment);
-    const foreignCount = roles.length + measures.length + departments.length;
+    const processes = all.filter(foreignProcess);
+    const foreignCount = roles.length + measures.length + departments.length + processes.length;
     if (elements.length + foreignCount > INTERVIEW_TOOL_LIMITS.elements)
       throw new McpToolError("too_large", { key: "interview.elementLimit" });
     const own = new Set<string>(
@@ -735,8 +748,10 @@ export function createInterviewDraftTools(host: InterviewDraftHost): readonly In
     // no journey, diagnostic, provenance or arbitrary element-detail reader is offered here.
     // Another department contributes its roles, reduced to key and name (no description, tags,
     // count, usages or properties), its KPIs, reduced to key, name and aliases (no definition,
-    // target, data link, report or finding), and itself, reduced to key and name (no description,
-    // parent, sites, usages or properties), and none of its other elements.
+    // target, data link, report or finding), itself, reduced to key and name (no description,
+    // parent, sites, usages or properties), its processes, reduced to key, name and the stages
+    // they sit on (no step, lane, BPMN, data, follow-up or finding), and none of its other
+    // elements.
     const model: CompanyModel = {
       elements: Object.fromEntries([
         ...elements.map((element) => [
@@ -773,6 +788,25 @@ export function createInterviewDraftTools(host: InterviewDraftHost): readonly In
             tags: [],
             properties: {},
             provenance: other.provenance,
+          },
+        ]),
+        ...processes.map((process): [string, Process] => [
+          process.key,
+          {
+            kind: "process",
+            key: process.key,
+            id: process.id,
+            name: process.name,
+            department: process.department,
+            capabilities: [],
+            stages: process.stages,
+            triggers: [],
+            notTriggers: [],
+            lanes: [],
+            steps: [],
+            tags: [],
+            properties: {},
+            provenance: process.provenance,
           },
         ]),
         ...roles.map((role): [string, Role] => [
@@ -839,6 +873,7 @@ export function createInterviewDraftTools(host: InterviewDraftHost): readonly In
       foreignRoles: new Set<string>(roles.map((role) => role.key)),
       foreignMeasures: new Set<string>(measures.map((measure) => measure.key)),
       foreignDepartments: new Set<string>(departments.map((other) => other.key)),
+      foreignProcesses: new Set<string>(processes.map((process) => process.key)),
     };
   }
   type Scope = Awaited<ReturnType<typeof scope>>;
@@ -853,7 +888,9 @@ export function createInterviewDraftTools(host: InterviewDraftHost): readonly In
         // another department's KPI: read-only references.
         ((field === "performer" || field === "recipients") && current.foreignRoles.has(value)) ||
         (field === "recipients" && current.foreignDepartments.has(value)) ||
-        (field === "measures" && current.foreignMeasures.has(value))
+        (field === "measures" && current.foreignMeasures.has(value)) ||
+        // A follow-up may be another department's existing process (ADR-0017, 2026-12-06).
+        (field === "followUp" && current.foreignProcesses.has(value))
       );
     if (Array.isArray(value)) return value.every((v) => allowedReferences(v, current, field));
     if (value === null || typeof value !== "object") return true;
@@ -961,7 +998,7 @@ export function createInterviewDraftTools(host: InterviewDraftHost): readonly In
   }
   const readDescriptions: Record<"search_elements" | "list_files" | "get_file", string> = {
     search_elements:
-      "Search the current interview department, shared catalog key/kind/name summaries (catalog fields only of this department's data: the groups it keeps and the records its own steps write), other departments, their roles and their KPIs (key/kind/name only, nothing else from other departments) by query, kind and local flag. Results give keys for draft_operations/draft_process; another department's role is only a performer or report recipient reference (linkStep/setLanePerformer performer, draft_process lane, a report's recipients), another department itself only a report recipient and another department's KPI only an entry of an own report's measures, never a change target. Omit department to include catalog summaries, or pass only the interview department key/id. Returns {ref,total,items:[{key,kind,name,local?}],nextCursor?}; use nextCursor for another page. Context is fixed to the current interview. Example: search_elements {query:'ERP',limit:20}. Complete results above 32,000 UTF-16 units are refused; reduce the page size.",
+      "Search the current interview department, shared catalog key/kind/name summaries (catalog fields only of this department's data: the groups it keeps and the records its own steps write), other departments, their roles, their KPIs and their processes (key/kind/name only, nothing else from other departments) by query, kind and local flag. Results give keys for draft_operations/draft_process; another department's role is only a performer or report recipient reference (linkStep/setLanePerformer performer, draft_process lane, a report's recipients), another department itself only a report recipient, another department's KPI only an entry of an own report's measures and another department's process only a follow-up (addFollowUp followUp), never a change target. Omit department to include catalog summaries, or pass only the interview department key/id. Returns {ref,total,items:[{key,kind,name,local?}],nextCursor?}; use nextCursor for another page. Context is fixed to the current interview. Example: search_elements {query:'ERP',limit:20}. Complete results above 32,000 UTF-16 units are refused; reduce the page size.",
     list_files:
       "List only the current interview department's .c4v file paths and UTF-8 byte sizes. Paths are sorted; prefix can narrow a folder inside that department. Returns {ref,total,files:[{path,size}],nextCursor?}. Pass a listed path to get_file. Context is fixed to the current interview, with at most 50 own files; oversized context is refused whole. Example: list_files {limit:20}.",
     get_file:
@@ -1025,7 +1062,7 @@ export function createInterviewDraftTools(host: InterviewDraftHost): readonly In
           return refused(
             "forbidden",
             "operation",
-            "Mutation targets and references must belong to this department or the catalog summary; a performer or report recipient may also be another department's existing role, a report recipient another department and a report's measures another department's KPI; fields only of data this department maintains or writes; catalog promotion/mapping belongs to Expert review",
+            "Mutation targets and references must belong to this department or the catalog summary; a performer or report recipient may also be another department's existing role, a report recipient another department, a report's measures another department's KPI and a follow-up another department's process; fields only of data this department maintains or writes; catalog promotion/mapping belongs to Expert review",
           );
         const value = refusedOnce(
           openValueIssues(operation, "operation", refusedValues),
@@ -1124,7 +1161,7 @@ export function createInterviewDraftTools(host: InterviewDraftHost): readonly In
     ),
     tool(
       "draft_operations",
-      "Record everything one answer says in one call: the operations of the shared vocabulary, applied in order and accepted together or not at all. Use them for every fact they cover, except a described process: draft each described process with draft_process so it gets a generated diagram; addProcess alone yields no BPMN. Targets are this department's; references are its own or catalog elements, and a performer or report recipient may also be another department's existing role, a report recipient another department (org:<id>) and a report's measures another department's KPI, all found by search_elements or in currentDepartment.catalog (read-only). KPIs and reports: addMeasure, addReport, setMeasureField and setReportField in this department; fields: addField and setElementField on a field (meaning, code list, aliases, caveats) only for data this department maintains or writes; a refusal names the operation (operations.<index>) and nothing of the call is applied. Prefer this to several draft_operation calls: every tool round sends the whole conversation again. On a process whose diagram this interview generated, linkStep (name, performer, links), setLanePerformer and removeStep redraw its diagram. On a process whose diagram was drawn before the interview, only links and performers of existing steps and lanes change; renaming, adding or removing its steps is refused: record it with note_open_point (reason drawn_diagram). A role is removed only after its steps and lanes are reassigned; a refusal says what still refers to it. Never submits or commits. Example: {operations:[{op:'addRole',department:'org:vertrieb',name:'Sales'},{op:'linkStep',process:'process:order',step:'check',performer:'role:vertrieb.sales'}]}.",
+      "Record everything one answer says in one call: the operations of the shared vocabulary, applied in order and accepted together or not at all. Use them for every fact they cover, except a described process: draft each described process with draft_process so it gets a generated diagram; addProcess alone yields no BPMN. Targets are this department's; references are its own or catalog elements, and a performer or report recipient may also be another department's existing role, a report recipient another department (org:<id>) and a report's measures another department's KPI, all found by search_elements or in currentDepartment.catalog (read-only). KPIs and reports: addMeasure, addReport, setMeasureField and setReportField in this department; a process's place and hand-offs: setProcessStage (a catalog stage, one per value stream), addFollowUp, removeFollowUp and declineHandOff on this department's processes, the followUp an existing process of this department or another's (kind process in currentDepartment.catalog, read-only); fields: addField and setElementField on a field (meaning, code list, aliases, caveats) only for data this department maintains or writes; a refusal names the operation (operations.<index>) and nothing of the call is applied. Prefer this to several draft_operation calls: every tool round sends the whole conversation again. On a process whose diagram this interview generated, linkStep (name, performer, links), setLanePerformer and removeStep redraw its diagram. On a process whose diagram was drawn before the interview, only links and performers of existing steps and lanes change; renaming, adding or removing its steps is refused: record it with note_open_point (reason drawn_diagram). A role is removed only after its steps and lanes are reassigned; a refusal says what still refers to it. Never submits or commits. Example: {operations:[{op:'addRole',department:'org:vertrieb',name:'Sales'},{op:'linkStep',process:'process:order',step:'check',performer:'role:vertrieb.sales'}]}.",
       BatchInput,
       async ({ operations }, current) => {
         // A later operation may change what an earlier one of the same call declares: with an
@@ -1168,7 +1205,7 @@ export function createInterviewDraftTools(host: InterviewDraftHost): readonly In
           return refused(
             "forbidden",
             `operations.${index}`,
-            "Mutation targets and references must belong to this department or the catalog summary; a performer or report recipient may also be another department's existing role, a report recipient another department and a report's measures another department's KPI; fields only of data this department maintains or writes; catalog promotion/mapping belongs to Expert review",
+            "Mutation targets and references must belong to this department or the catalog summary; a performer or report recipient may also be another department's existing role, a report recipient another department, a report's measures another department's KPI and a follow-up another department's process; fields only of data this department maintains or writes; catalog promotion/mapping belongs to Expert review",
           );
         const values = refusedOnce(
           operations.flatMap((operation, at) =>

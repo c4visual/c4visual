@@ -312,9 +312,11 @@
         "department-excerpt": "Your department excerpt",
         "other-department-kpi-names": "Other departments' KPI names and their other names",
         "other-department-names": "Other departments' names",
+        "other-department-processes": "Other departments' process names and the stages they sit on",
         "other-department-role-names": "Other departments' role names",
         "pasted-notes": "Notes you paste",
-        "project-briefing": "A project briefing by the administration and the focus of the invitation (if set) that guide the questions"
+        "project-briefing": "A project briefing by the administration and the focus of the invitation (if set) that guide the questions",
+        "value-streams": "The company's value streams and their stages"
       },
       "dataGuide": "Configuration and handling of interview data",
       "dataNotice": "Data notice",
@@ -4688,7 +4690,7 @@
       "unresolved": "The submission could not be verified. IT must check this attempt. No successful submission is claimed."
     },
     "dataNotice": {
-      "counting": "As soon as you send an answer, it goes to Anthropic — even if no reply follows, for example because a limit is reached. Opening the invitation sends nothing. With “Begin interview” the assistant opens the conversation: the excerpt of your department, the catalog entries needed (with the fields of the data your department maintains or creates), other departments' names, their role names and their KPI names with their other names and, if there are any, the project briefing and the focus of your invitation go to Anthropic then, no answers or notes yet."
+      "counting": "As soon as you send an answer, it goes to Anthropic — even if no reply follows, for example because a limit is reached. Opening the invitation sends nothing. With “Begin interview” the assistant opens the conversation: the excerpt of your department, the catalog entries needed (with the fields of the data your department maintains or creates), the value streams with their stages, other departments' names, their role names, their KPI names with their other names and their process names with their stages and, if there are any, the project briefing and the focus of your invitation go to Anthropic then, no answers or notes yet."
     },
     "evidence": {
       "approximate": "Review data handovers with IT",
@@ -4739,7 +4741,8 @@
         "process-review": "Process review",
         "roles-and-people": "Roles and people",
         "systems": "Systems",
-        "tools-and-spreadsheets": "Tools and spreadsheets"
+        "tools-and-spreadsheets": "Tools and spreadsheets",
+        "value-stream": "Process chain and hand-offs"
       },
       "hint": "Without a choice, the interview is a general one. With a focus, the AI asks about it first and in more depth, then briefly checks the other big gaps.",
       "legend": "Focus",
@@ -4848,7 +4851,7 @@
       "noticeAnswers": "your answers and the notes you paste (plain text only, up to {{limit}} bytes per answer)",
       "noticeChanged": "The data notice has changed. Read the current notice before beginning again.",
       "noticeConfirm": "Nothing goes into the architecture model without your confirmation: only when you confirm the draft does it become a proposal, and IT reviews it before it is adopted.",
-      "noticeContext": "an excerpt of your department, the catalog entries needed (with the fields of the data your department maintains or creates), other departments' names, their role names and their KPI names with their other names",
+      "noticeContext": "an excerpt of your department, the catalog entries needed (with the fields of the data your department maintains or creates), the value streams with their stages, other departments' names, their role names, their KPI names with their other names and their process names with their stages",
       "noticeTitle": "Before you begin",
       "open": "Open interview",
       "openingNotice": "Opening the invitation does not start an AI request. You will see the data notice before your first answer.",

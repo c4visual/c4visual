@@ -785,6 +785,7 @@ test("the invitation's focus: chips and a note are sent, a note over 500 charact
     "Rollen und Personen",
     "Fähigkeiten",
     "Kennzahlen und Berichte",
+    "Prozesskette und Übergaben",
   ]);
   expect(chips.every((chip) => chip.getAttribute("aria-pressed") === "false")).toBe(true);
   const roles = within(dialog).getByRole("button", { name: "Rollen und Personen" });

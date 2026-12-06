@@ -296,6 +296,8 @@ interview carries:
 - other departments' role names;
 - other departments' KPI names and their other names (aliases);
 - other departments' names;
+- the value streams with their stages;
+- other departments' process names with the stages they sit on;
 - the project briefing with the department's note, and the interview's focus, when an admin or
   the inviter set them;
 - what the assistant looked up while answering: text from the department's own files and the

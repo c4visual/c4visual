@@ -27,6 +27,10 @@
 - **Updated:** 2026-11-29: another department may be named read-only as a report's recipient,
   and other departments' names reach the provider (notice version 5); the sentence on
   Begin names everything the opening sends.
+- **Updated:** 2026-12-06: value streams and follow-up processes: the interview places its
+  department's processes on the stages and names their follow-ups, the value streams and other
+  departments' processes (key, name, stage) reach the provider (notice version 6), and the
+  focus `value-stream` „Prozesskette und Übergaben“.
 - **Narrows:** [ADR-0013](0013-mcp-server-and-ai-assistance.md) (AI drafting: provider, milestone).
   **Extends:** [ADR-0008](0008-roles-department-scope-oidc.md) (interview invitations).
 
@@ -521,6 +525,59 @@ the inviter's focus when they are set.
 
 Following the notice-version rule of the update of
 2026-11-17 (a version names new data; a sentence that says when named data is sent keeps it).
+
+## Update 2026-12-06 — value streams and follow-up processes
+
+The process map ([ADR-0043](0043-value-streams-and-process-hand-offs.md)) is only as good as the
+places and hand-offs the departments enter, and many departments describe their processes in an
+interview. The interview fills them in as it goes.
+
+- **What the provider receives in addition:** the install's value streams and their stages (key,
+  display name, the written order: catalog data, in the catalog summary), and other departments'
+  existing processes as key, display name and the stages they sit on only: no step, lane, BPMN,
+  data, follow-up, description or finding. This is the rule of other departments' roles
+  (update of 2026-11-11), KPIs (2026-11-28) and names (2026-11-29). Nothing else of another
+  department is offered.
+- **Operations** ([ADR-0022](0022-semantic-edit-operations.md)): `setProcessStage`, `addFollowUp`,
+  `removeFollowUp` and `declineHandOff` join the interview's draft vocabulary (`draft_operations`)
+  for the own department's processes only. A stage and its value stream must exist in the catalog;
+  a follow-up must be an existing process, the own department's or another's, which is only ever
+  named read-only (never placed, changed or copied). A follow-up the participant names that does
+  not exist becomes an open point for the reviewer; the assistant never invents a process in
+  another department. An operation outside that scope is refused as that operation (the existing
+  scope refusal), on the tools and on the server's manual draft route alike. The planned paths,
+  the "no new errors" gate and the confirmed submit are unchanged.
+- **Agent behaviour (the fixed instructions):** once a core process is clear, the assistant asks
+  once where it sits along each value stream (naming the stages) and what starts it and what
+  follows it, and drafts `stage` and `triggers`. What starts a process is drafted as the follow-up
+  of that process when it is the department's own, else recorded as an open point. A hint the
+  participant answers with "not a follow-up" becomes `notTriggers`. Without any value stream in
+  the catalog it skips the stage question and still asks what follows. Outside the focus these
+  questions stay brief, one per process.
+- **An eighth focus area:** `value-stream` „Prozesskette und Übergaben“ (en "Process chain and
+  hand-offs"), appended under the rules of the update of 2026-11-17: it walks the department's
+  processes along the value stream in its order and checks every hand-off to or from another
+  department. Existing invitations keep their focus; the database check gains the value.
+- **The data notice** names the new data (`value-streams`, `other-department-processes`) and its
+  version goes from 5 to 6; an interview that accepted an older notice accepts the current one
+  before its next turn, as in the update of 2026-11-11. The sentence on Begin names both.
+- **Review:** the proposal's review shows the drafted stages and follow-ups as the other
+  operations, with the follow-up's name from the preview's catalog.
+- **Evaluation:** the scorer measures two further populations, `stages` (process and stage) and
+  `followUps` (process and follow-up) (interview-score/8); their completeness gates bind only
+  with the focus `value-stream` (interview-d4/11), never in the general interview. The findings
+  parity keeps leaving out the value-stream findings (C4V-VS-*), now because these populations
+  measure them, so the workflow version (/6) is unchanged. Scripted server tests are the focus'
+  acceptance: placing a process on a stage, naming an existing follow-up in another department,
+  the refusal of a follow-up that does not exist and the scope refusal.
+- **Live baseline run:** as in the update of 2026-11-28, only after the maintainer's explicit
+  approval of its cost at that time, never in CI. Its result is added to this update when it runs;
+  until then it is not run.
+
+Following ADR-0043 (a department sets its own processes' places and follow-ups, another
+department's process is named read-only); following the updates of 2026-11-11, 2026-11-28 and
+2026-11-29 for read-only key-and-name references to another department and for the notice
+version; following invariant 10: the interview's output stays one department proposal.
 
 ## Consequences
 

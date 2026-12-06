@@ -85,8 +85,9 @@ export interface FindingsParity {
   readonly leftOutKpiFindings: readonly LeftOutKpiFinding[];
   /**
    * The disclosed population of value-stream findings (C4V-VS-*, spec 1.3), left out on both
-   * sides: the interview does not place processes on value streams or name their follow-ups yet
-   * (#239, the ADR-0017 amendment), so these findings are no measure of it. Sorted.
+   * sides: the scorer measures a process's place and follow-ups directly (`stages`, `followUps`,
+   * interview-score/8), and a general interview asks about them only briefly, so an unplaced
+   * process or a hint is no failure of the parity (ADR-0017 update 2026-12-06). Sorted.
    */
   readonly leftOutValueStreamFindings: readonly Diagnostic[];
   /** The tree the parity compared: the merged tree, or its aliased copy when references moved. */
@@ -259,8 +260,9 @@ const byLeftOut = (a: LeftOutKpiFinding, b: LeftOutKpiFinding) =>
  * update of 2026-11-28). A run without the golden's `measure umsatz` would otherwise miss its C4V-KPI-001/-002/-008 and introduce the
  * unresolved `umsatz` of Geschäftsführung's formula and report. The left-out findings are
  * disclosed as `leftOutKpiFindings`. Value-stream findings (C4V-VS-*) are left out on both sides
- * too, as `leftOutValueStreamFindings`: the interview does not draft placements or follow-ups yet
- * (#239). Every other finding is compared as before.
+ * too, as `leftOutValueStreamFindings`: the `stages` and `followUps` populations score a process's
+ * place and follow-ups (interview-score/8, ADR-0017 update 2026-12-06). Every other finding is
+ * compared as before.
  */
 export async function findingsParity(input: {
   readonly department: OrgKey;

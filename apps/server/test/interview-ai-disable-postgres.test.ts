@@ -176,7 +176,7 @@ describe.skipIf(!adminUrl)("durable AI disable and cancellation use consistent r
           firstStartedAt: NOW,
           lastParticipantActivityAt: NOW,
           deadlineKind: "idle",
-          noticeVersion: "5",
+          noticeVersion: "6",
           noticeAcceptedAt: NOW,
           content,
           generation: 7,

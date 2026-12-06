@@ -147,8 +147,8 @@ operations, never text edits; the server plans them on the ref's head.
   `EDIT_LIMITS.list`), `addStage` (`valueStream`, `name`, `id?`, `before?` a stage key),
   `setProcessStage` (`process`, `valueStream`, `stage` a stage key or `null`), and `addFollowUp`,
   `removeFollowUp`, `declineHandOff` (`process`, `followUp`, both process keys). The first two are
-  `CATALOG_OPERATION_KINDS`, the other four `HAND_OFF_OPERATION_KINDS`, which the interview's
-  `draft_operation` leaves out until #239.
+  `CATALOG_OPERATION_KINDS`, the other four `HAND_OFF_OPERATION_KINDS`, which the interview
+  drafts for its own department's processes (ADR-0017 update 2026-12-06).
 - **Key-user field schemas** (ADR-0041): `KeyUserAddFieldSchema` (`addField` with
   only `data`, `name`, `id?`, `description?`, `values?`, `aliases?`, `caveats?`) and
   `KeyUserSetFieldSchema` (`setElementField` on a `field:` key with exactly one of

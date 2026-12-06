@@ -149,9 +149,9 @@ describe("the interview's focus (ADR-0017, 2026-11-17)", () => {
       areas: ["process-review", "tools-and-spreadsheets"],
       note: "Angebotskalkulation",
     });
-    // Appended last: „Kennzahlen und Berichte“.
-    expect(INTERVIEW_FOCUS_AREAS).toHaveLength(7);
-    expect(INTERVIEW_FOCUS_AREAS.at(-1)).toBe("kpis-and-reports");
+    // Appended in order: „Kennzahlen und Berichte“, then „Prozesskette und Übergaben“.
+    expect(INTERVIEW_FOCUS_AREAS).toHaveLength(8);
+    expect(INTERVIEW_FOCUS_AREAS.slice(-2)).toEqual(["kpis-and-reports", "value-stream"]);
     expect(CreateInterviewInvitationRequest.parse(invite).focus).toBeUndefined();
     expect(CreateInterviewInvitationRequest.parse({ ...invite, focus: null }).focus).toBeNull();
   });

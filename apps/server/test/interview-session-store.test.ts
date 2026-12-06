@@ -54,7 +54,7 @@ async function setup() {
   const makeStore = () =>
     new InterviewSessionStore({ db, now: () => now, keyConfigured: true, cancelLocal, log });
   const store = makeStore();
-  const begin = () => store.begin(id, owner, "5", BASE);
+  const begin = () => store.begin(id, owner, "6", BASE);
   const acquire = async () => {
     const result = await store.acquire(id, owner, { takeover: false });
     expect(result.writable).toBe(true);
@@ -93,19 +93,19 @@ test("first begin persists canonical identity, consent and original base; retry 
     interviewId: s.id,
     firstStartedAt: START,
     noticeAcceptedAt: START,
-    noticeVersion: "5",
+    noticeVersion: "6",
     originalBaseCommit: BASE,
     acceptedBaseCommit: BASE,
     revision: 0,
     generation: 0,
   });
   s.time(new Date("2026-11-09T12:00:00Z"));
-  const retried = await s.store.begin(s.id, s.owner, "5", NEXT);
+  const retried = await s.store.begin(s.id, s.owner, "6", NEXT);
   expect(retried).toEqual(started);
   await expect(s.store.read(s.id, randomUUID())).rejects.toMatchObject({ code: "not_found" });
 });
 
-test("a session that accepted an older notice gets no turn until it accepts version 5; content and first start stay (ADR-0017 2026-11-16)", async () => {
+test("a session that accepted an older notice gets no turn until it accepts version 6; content and first start stay (ADR-0017 2026-11-16)", async () => {
   const s = await setup();
   await s.begin();
   const content = {
@@ -134,10 +134,10 @@ test("a session that accepted an older notice gets no turn until it accepts vers
   });
   const later = new Date(START.getTime() + INTERVIEW_LEASE_MS / 2);
   s.time(later);
-  const accepted = await s.store.begin(s.id, s.owner, "5", NEXT);
+  const accepted = await s.store.begin(s.id, s.owner, "6", NEXT);
   expect(accepted.interview.status).toBe("active");
   expect(accepted.session).toMatchObject({
-    noticeVersion: "5",
+    noticeVersion: "6",
     noticeAcceptedAt: later,
     firstStartedAt: START,
     originalBaseCommit: BASE,

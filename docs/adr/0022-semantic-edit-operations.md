@@ -471,10 +471,11 @@ en and round-trip tests (formatting and comments kept, invariant 4).
   already; `addValueStream` and `addStage` declare something new each time, as every `add*`.
 - **Names are cross-references:** the stage and the follow-up are written with `referenceText`,
   so rename and diff follow them (invariant 3); renaming a stream, a stage or a process stays F2.
-- **Not yet in the interview:** `HAND_OFF_OPERATION_KINDS` lists the four process variants; the
-  interview's `draft_operations` and its correction route refuse them (and the two catalog
-  variants as every catalog operation) until [ADR-0017](0017-interview-assistant.md)'s
-  value-stream update adds them for the own department's processes.
+- **In the interview** (since [ADR-0017](0017-interview-assistant.md)'s update of 2026-12-06):
+  `HAND_OFF_OPERATION_KINDS` lists the four process variants; the interview's `draft_operations`
+  and its correction route accept them for the own department's processes, the follow-up an
+  existing process of any department, named read-only. The two catalog variants stay refused as
+  every catalog operation.
 - **Limits unchanged:** forms, the review queue and MCP 1–50; the import routes plan none of
   them.
 

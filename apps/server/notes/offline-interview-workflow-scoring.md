@@ -17,8 +17,9 @@ is such a key of the golden or merged model, or a baseline foreign C4V-REF-001 n
 one's ID: a finding about a drafted statement, C4V-KPI-001, -008 or -010, is already scored by the binding measures and reports gates, and one about a data link is never the interview's) and discloses them as
 `leftOutKpiFindings` (it takes `expectedModel` and `mergedModel` for that). The value-stream
 findings (C4V-VS-*, spec 1.3) are left out on both sides as well and disclosed as
-`leftOutValueStreamFindings`: the interview does not place processes or name follow-ups until
-#239. `findingsParityCheck`
+`leftOutValueStreamFindings`: the scorer's `stages` and `followUps` populations measure a
+process's place and follow-ups (interview-score/8, ADR-0017 update 2026-12-06), and a general
+interview asks about them only briefly. `findingsParityCheck`
 builds that check. `checks.ownership` replays `setMaintainedBy` and the key-user field operations
 on the base model (`replayMaintainedBy` with `baseModel`) and accepts a catalog path whose
 change is the department's own `maintainedBy` or ADR-0041 field change alone; it asks the server's own
@@ -42,7 +43,7 @@ totals. It never calls a provider or invents currency/zero unknown usage. The qu
 and the live quality evidence was measured (every automated gate
 passes, padding review passed). The workflow report stays raw
 (`d4: "applied_by_interview_d4"`); `ai/eval/interview-d4.ts` (`applyD4Run`, `applyD4`,
-`interview-d4/10`) applies the approved gates per run and per department, without weights or a
+`interview-d4/11`) applies the approved gates per run and per department, without weights or a
 combined grade: a failed gate fails, a not_run/unavailable/missing gate blocks, and the Freitext
 padding review stays a manual flag (best outcome `awaiting_manual_review`). A gate that a
 `checks.*` field states reads only that field (`bpmn.coverage` from `checks.bpmn`,
