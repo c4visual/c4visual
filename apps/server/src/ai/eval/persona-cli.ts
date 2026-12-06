@@ -13,6 +13,7 @@ import { INTERVIEW_SCORE_VERSION } from "./interview-score.ts";
 import {
   controlledPersonaBase,
   type DepartmentPersona,
+  fixtureHash,
   readPersonaFixture,
 } from "./persona-fixture.ts";
 import {
@@ -21,15 +22,16 @@ import {
   type PersonaOptions,
   parsePersonaArguments,
 } from "./persona-options.ts";
+import { evaluationHash, PersonaResumeMismatch, personaResume } from "./persona-resume.ts";
 import type { PersonaRuntime } from "./persona-runtime.ts";
 import { INTERVIEW_WORKFLOW_VERSION } from "./workflow-version.ts";
 
 const REPOSITORY_ROOT = fileURLToPath(new URL("../../../../../", import.meta.url));
-export const PERSONA_HELP = `pnpm eval-interview --ack-api-cost --key-env EXPLICIT_ENV_NAME --model MODEL --effort medium --interview-tokens N --total-tokens N --max-output-tokens N --max-turns N --max-minutes N [--department ID] [--focus AREA] [--out NEW_DIRECTORY] [--baseline REPORT_JSON]
+export const PERSONA_HELP = `pnpm eval-interview --ack-api-cost --key-env EXPLICIT_ENV_NAME --model MODEL --effort medium --interview-tokens N --total-tokens N --max-output-tokens N --max-turns N --max-minutes N [--department ID] [--focus AREA] [--out NEW_DIRECTORY] [--baseline REPORT_JSON] [--resume REPORT_JSON]
 
 ${PERSONA_COST_NOTICE}
 
-Default fixture/personas: examples/muster-fertigung (fictional, seven departments). Each selected persona runs exactly three times. --focus (repeatable: ${INTERVIEW_FOCUS_AREAS.join(", ")}) sets that focus on every invitation; without it the general interview runs. No endpoint override or automatic key search. Reports retain scores and ledger evidence, never credentials, cookies, transcripts, native thinking or signatures. Exit codes: 0 = every requested measurement finished and every automated ${INTERVIEW_D4_VERSION} gate passed (the Freitext padding review stays manual; this is no acceptance of the interview); 1 = measurements finished but a quality gate failed or is not_run; a --department subset is always blocked and exits 1 (all seven personas are required); 2 = preflight error or incomplete execution.`;
+Default fixture/personas: examples/muster-fertigung (fictional, seven departments). Each selected persona runs exactly three times. --focus (repeatable: ${INTERVIEW_FOCUS_AREAS.join(", ")}) sets that focus on every invitation; without it the general interview runs. No endpoint override or automatic key search. Reports retain scores and ledger evidence, never credentials, cookies, transcripts, native thinking or signatures. --resume continues a batch that ended early (a crash of Node, a kill, the time limit) from the report.json it left, with the same source, arguments and fixture: its measured and stopped runs are kept, every other run runs again, into a new --out directory; their tokens count against --total-tokens, and when the batch ended without its final report one more --interview-tokens for the run that was going. Exit codes: 0 = every requested measurement finished and every automated ${INTERVIEW_D4_VERSION} gate passed (the Freitext padding review stays manual; this is no acceptance of the interview); 1 = measurements finished but a quality gate failed or is not_run; a --department subset is always blocked and exits 1 (all seven personas are required); 2 = preflight error or incomplete execution.`;
 /** A `--max-turns` below a selected persona's answer count: the batch needs `required` turns. */
 export class PersonaTurnCapError extends Error {
   readonly required: number;
@@ -45,7 +47,7 @@ export class PersonaTurnCapError extends Error {
  * else only the generic hint (no secret or upstream error).
  */
 export function personaFailureMessage(error: unknown): string {
-  return error instanceof PersonaTurnCapError
+  return error instanceof PersonaTurnCapError || error instanceof PersonaResumeMismatch
     ? `Interview evaluation did not start. ${error.message}.`
     : "Interview evaluation did not complete. Use --help; check explicit acknowledgement/bounds, fixture/output access and the named key variable. No secret or upstream error is printed.";
 }
@@ -146,14 +148,13 @@ export async function executePersonaCli(
       longest.answers.length,
       longest.department.slice(4),
     );
-  const baselinePath = options.baseline;
-  const baseline = baselinePath
-    ? await (async () => {
-        const bytes = await readFile(resolve(baselinePath));
-        if (bytes.length > 20_000_000) throw new Error("Baseline capacity exceeded");
-        return JSON.parse(bytes.toString("utf8")) as unknown;
-      })()
-    : undefined;
+  const readReport = async (path: string) => {
+    const bytes = await readFile(resolve(path));
+    if (bytes.length > 20_000_000) throw new Error("Report capacity exceeded");
+    return JSON.parse(bytes.toString("utf8")) as unknown;
+  };
+  const baseline = options.baseline ? await readReport(options.baseline) : undefined;
+  const earlier = options.resume ? await readReport(options.resume) : undefined;
   const output = resolve(
     options.output ??
       join(
@@ -168,6 +169,19 @@ export async function executePersonaCli(
     (versions.sourceDirty !== "false" || !/^[0-9a-f]{40}$/.test(versions.sourceCommit ?? ""))
   )
     throw new Error("Live evaluation requires clean versioned source");
+  const providerMode = deps.runtime ? "scripted_owned_http" : "live_anthropic";
+  // Checked before the key is read: a report of another batch starts nothing.
+  const resume =
+    earlier === undefined
+      ? undefined
+      : personaResume(earlier, {
+          providerMode,
+          settings: options.settings,
+          focus: options.focus,
+          versions,
+          goldenHash: fixtureHash(new Map(fixture)),
+          personaHashes: Object.fromEntries(personas.map((p) => [p.department, evaluationHash(p)])),
+        });
   // No key is read from the server/demo configuration or from any other environment name.
   const key = environment[options.keyVariable];
   if (typeof key !== "string" || !key.trim())
@@ -198,8 +212,9 @@ export async function executePersonaCli(
       focus: options.focus,
       signal: controller.signal,
       versions,
-      providerMode: deps.runtime ? "scripted_owned_http" : "live_anthropic",
+      providerMode,
       ...(baseline === undefined ? {} : { baseline }),
+      ...(resume === undefined ? {} : { resume }),
       progress: async (report) => {
         await writeFile(partial, `${JSON.stringify(report, null, 2)}\n`, {
           encoding: "utf8",
