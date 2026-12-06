@@ -24,10 +24,17 @@ existing files.
 
 ## Unreleased
 
+## [0.3.2] - 2026-12-06
+
 ### Added
 
 - Findings can link to the local element under review, a candidate process successor or a
   prefilled data-flow form in the responsible department, according to the reader's access (#289).
+
+### Changed
+
+- To upgrade from 0.3.1, follow the [standard upgrade procedure](docs/operate/install.md#upgrade).
+  This release uses the same database schema, language version and demo model as 0.3.1.
 
 ## [0.3.1] - 2026-12-06
 
