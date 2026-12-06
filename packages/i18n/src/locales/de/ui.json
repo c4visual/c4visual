@@ -3377,6 +3377,31 @@
       "onlyKpis": "Schatten-IT und manuelle Schnittstellen zählen die Kennzahlen oben; „Alle Diagnosen“ listet sie.",
       "title": "Auffälligkeiten"
     },
+    "handOffs": {
+      "add": "Als Nachfolger eintragen",
+      "declaredBy": "eingetragen von {{department}}",
+      "decline": "Kein Nachfolger",
+      "dialog": {
+        "add": "„{{followUp}}“ wird als Nachfolger von „{{process}}“ eingetragen.",
+        "changes": "Änderung",
+        "decline": "„{{process}}“ übergibt nicht an „{{followUp}}“: Der Hinweis wird dauerhaft abgelehnt und in der Architektur vermerkt.",
+        "remove": "„{{followUp}}“ ist danach kein Nachfolger von „{{process}}“ mehr."
+      },
+      "ends": "Beendet den Wertstrom",
+      "followUps": "Nachfolger →",
+      "hint": "Hinweis · nicht eingetragen",
+      "hintReason": "Liest {{data}}, das dieser Prozess schreibt, ist aber nicht als Nachfolger eingetragen.",
+      "line": "Wer diesen Prozess anstößt und wen er anstößt.",
+      "lineHints": "Wer diesen Prozess anstößt und wen er anstößt. Hinweise kommen aus den Datenflüssen und sind noch nicht eingetragen.",
+      "none": "Noch keine Vorgänger oder Nachfolger eingetragen.",
+      "predecessors": "← Vorgänger",
+      "remove": "„{{name}}“ als Nachfolger entfernen",
+      "showOnMap": "In der Prozesslandkarte zeigen",
+      "starts": "Beginnt den Wertstrom",
+      "this": "Dieser Prozess",
+      "title": "Vorher / Nachher",
+      "writes": "schreibt {{data}}"
+    },
     "interfaces": {
       "catalog": "Katalog",
       "column": {

@@ -3377,6 +3377,31 @@
       "onlyKpis": "Shadow IT and manual interfaces are counted in the key figures above; “All diagnostics” lists them.",
       "title": "Findings"
     },
+    "handOffs": {
+      "add": "Add as follow-up",
+      "declaredBy": "declared by {{department}}",
+      "decline": "Not a follow-up",
+      "dialog": {
+        "add": "“{{followUp}}” is declared as a follow-up of “{{process}}”.",
+        "changes": "Change",
+        "decline": "“{{process}}” does not hand over to “{{followUp}}”: the hint is declined for good and recorded in the architecture.",
+        "remove": "“{{followUp}}” is then no longer a follow-up of “{{process}}”."
+      },
+      "ends": "Ends the value stream",
+      "followUps": "Follow-ups →",
+      "hint": "Hint · not declared",
+      "hintReason": "Reads {{data}}, which this process writes, but is not declared as its follow-up.",
+      "line": "Who starts this process and whom it starts.",
+      "lineHints": "Who starts this process and whom it starts. Hints come from the data flows and are not declared yet.",
+      "none": "No predecessors or follow-ups declared yet.",
+      "predecessors": "← Predecessors",
+      "remove": "Remove “{{name}}” as a follow-up",
+      "showOnMap": "Show on the process map",
+      "starts": "Starts the value stream",
+      "this": "This process",
+      "title": "Before / After",
+      "writes": "writes {{data}}"
+    },
     "interfaces": {
       "catalog": "Catalog",
       "column": {
