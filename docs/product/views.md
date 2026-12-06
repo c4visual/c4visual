@@ -499,6 +499,36 @@ beside them.
   `import`): the click shows the preview instead of committing unseen.
 - **Data:** capabilities, `supports`, process `capabilities`, coverage analysis.
 
+### 5. Process map
+
+*How the departments' processes line up along a value stream, and who hands over to whom*
+([ADR-0043](../adr/0043-value-streams-and-process-hand-offs.md); the look is the
+[design reference](../design/README.md)'s „Prozesslandkarte“).
+
+- **Where:** Prozesse, above the department list; open from a 1024px wide window on, hidden below
+  it, „Karte ausblenden“ / „Karte zeigen“ remembered by the browser. Its address holds the value
+  stream, the area, the stage and the selection.
+- **One grid:** the value stream's stages as arrows from left to right, the value stream picker in
+  the corner over the label column; one row per department of the area, sub-departments one
+  indent in under a heading row of their parent; the management processes in a band on top, the
+  support processes in a band at the bottom (their chips belong to no stage), core processes on no
+  stage under „Nicht zugeordnet“. A map narrower than its card widens its columns to fill it.
+- **Selection:** a click on a process marks its predecessors („← Vorgänger“) and follow-ups
+  („Nachfolger →“), declared with `triggers`, and its hand-off hints („Hinweis“, C4V-VS-004),
+  with lines, and fades the rest; a details strip under the map names them and opens the process.
+  A click on a stage focuses its column.
+- **Audiences:** Management sees only what is declared; Key-User and Expert also see the hints
+  (a count on each card, „Hinweise aus Datenflüssen“ to hide them).
+- **Process page:** „Vorher / Nachher“ shows a process's predecessors, follow-ups and hints, with
+  „In der Prozesslandkarte zeigen“; who may change the process answers a hint there („Als
+  Nachfolger eintragen“, „Kein Nachfolger“) or removes a follow-up, as a guided edit.
+- **Without a value stream:** an explanation, and for Experts and admins „Order-to-Cash als
+  Vorlage übernehmen“.
+- **Present and export:** „Präsentieren“ with the area and the hints in the presentation bar;
+  SVG, PNG and PDF, and `c4visual export process-map`.
+- **Data:** value streams and stages, process `stage`, `triggers`, `notTriggers`, the hand-off
+  analysis.
+
 ## Editing screens
 
 *What each audience sees and does when the architecture changes.* The exact look (tokens, sizes,
@@ -2014,7 +2044,6 @@ ADR-0039's update of
 Not in the first release; see [roadmap.md](roadmap.md).
 
 - OT network zones and conduits
-- Process map (Prozesslandkarte: core, support, management)
 - Org chart with system usage
 - CRUD on data per process step: an unbuilt, unscheduled idea, separate from the step-count
   matrix above; see [roadmap Backlog](roadmap.md#ideas-for-later).

@@ -12,7 +12,7 @@ first public version covers and where it may go next. It is a direction, not a p
   ([language reference](../reference/language-specification.md)). C4visual merges them, checks them and reports
   Medienbrüche, missing leading systems and shadow IT.
 - **Views for every audience.** The company landscape with drill-down, the process journey, the
-  Stammdaten map and the Datenhoheitsmatrix, the capability map, the data model and lineage
+  process map along the value streams with its hand-offs and hand-off hints, the Stammdaten map and the Datenhoheitsmatrix, the capability map, the data model and lineage
   diagrams, and the Architektur tables, each in Management, Key-User and Expert mode
   ([views](views.md)). Every view exports as SVG, PNG and PDF, tables as Excel and CSV.
 - **Editing and review.** Experts edit the DSL in the browser editor, in VS Code or over git;
@@ -40,8 +40,8 @@ first public version covers and where it may go next. It is a direction, not a p
 
 - **Interop:** Structurizr DSL and JSON import; PlantUML, Mermaid, Structurizr JSON and
   ArchiMate export.
-- **More views:** OT zones and conduits; a process map; create, read and write of data per
-  process step in the process × system matrix.
+- **More views:** OT zones and conduits; create, read and write of data per process step in the
+  process × system matrix.
 - **Portfolio and compliance:** GDPR and NIS2 attributes as well-known properties.
 - **Curated views** with pinned layouts: DSL `view` blocks or app data
   ([ADR-0015](../adr/0015-derived-views.md)).

@@ -1,0 +1,133 @@
+# Die Prozesslandkarte lesen
+
+<p class="lead">Wie sich die Prozesse des Unternehmens entlang seiner Wertströme aufreihen: welche Abteilung in welchem Abschnitt arbeitet, wer an wen übergibt und wo die Datenflüsse eine Übergabe nahelegen, die niemand eingetragen hat. Für die Geschäftsführung, Abteilungsleitungen und alle, die einen Ablauf über Abteilungen hinweg besprechen.</p>
+
+Ein *Wertstrom* ist ein Ablauf durch das ganze Unternehmen, etwa ein Auftrag von der ersten Anfrage
+bis zur Zahlung, in *Abschnitte* geteilt. Die **Prozesslandkarte** zeigt jeweils einen Wertstrom:
+die Abschnitte von links nach rechts, die Abteilungen von oben nach unten und in jeder Zelle die
+Prozesse, die eine Abteilung in diesem Abschnitt betreibt.
+
+Im Beispielunternehmen Muster Antriebstechnik gibt es zwei: den Maschinenauftrag, das Neugeschäft
+von der Anfrage bis zur Rechnung in acht Abschnitten, und den Aftermarket-Auftrag für Ersatzteile,
+Austauschantriebe und Service in sechs. Die Namen von Wertströmen, Abschnitten und Prozessen sind
+Daten des Unternehmens und stehen so da, wie es sie geschrieben hat.
+
+## Die Karte finden
+
+**Prozesse** in der Navigation öffnet mit der **Prozesslandkarte** über der Liste der Abteilungen.
+Die Zeile unter ihrem Titel zählt, was sie zeigt, etwa *Maschinenauftrag · 8 Abschnitte · 23
+Prozesse · 14 Abteilungen · 1 Hinweis*.
+
+- **Karte ausblenden** klappt die Karte weg, **Karte zeigen** holt sie zurück; der Browser merkt
+  sich Ihre Wahl. Auf einem schmalen Bildschirm beginnt die Karte ausgeblendet.
+- **Wertstrom** in der linken oberen Ecke der Karte wechselt zwischen den Wertströmen.
+- **Bereich** zeigt mit **Alle** das ganze Unternehmen oder eine Abteilung mit ihren
+  Unterabteilungen. Die Liste der Abteilungen unter der Karte folgt dem Bereich.
+
+Wertstrom, Bereich, ein gewählter Abschnitt und ein ausgewählter Prozess stehen in der Adresse.
+Kopieren Sie sie, um jemandem genau das Bild zu schicken, das Sie gerade sehen.
+
+::: info Noch kein Wertstrom
+Solange die IT keinen Wertstrom angelegt hat, erklärt die Karte, was sie braucht. Experten und
+Admins können dort mit einer Vorlage beginnen: [Wertströme und Übergaben](../model/value-streams.md)
+zeigt, wie.
+:::
+
+## Das Raster lesen
+
+![Die Prozesslandkarte des Maschinenauftrags: acht Abschnitte von links nach rechts, die Abteilungen der Geschäftsführung von oben nach unten, die Prozesse in ihren Zellen](../../img/process-map-de.png "Der Maschinenauftrag: jeder Prozess in seinem Abschnitt, in der Zeile seiner Abteilung.")
+
+| Teil | Zeigt |
+|---|---|
+| Die Abschnittspfeile | Die Abschnitte in der Reihenfolge, in der der Ablauf sie durchläuft |
+| Eine Zeile | Eine Abteilung; eine Unterabteilung steht eingerückt unter der Überschrift ihrer übergeordneten Abteilung |
+| Eine Karte | Ein Prozess, den die Abteilung in diesem Abschnitt betreibt; ein Klick wählt ihn aus |
+| **Managementprozesse** | Steuernde Prozesse oben, etwa die Monatsberichte; sie gehören zu keinem Abschnitt |
+| **Unterstützungsprozesse** | Unterstützende Prozesse unten, etwa die Pflege der Stammdaten |
+| **Nicht zugeordnet** | Kernprozesse des Bereichs, die noch in keinem Abschnitt stehen, mit **ohne Abschnitt** |
+
+Ein Prozess kann in mehreren Wertströmen stehen, in jedem in einem Abschnitt. Management- und
+Unterstützungsprozesse erscheinen in jedem Wertstrom, weil sie allen dienen.
+
+**Legende** am rechten Ende der Filterzeile blendet die Legende ein und aus. Die Fläche
+funktioniert wie jedes Diagramm: *Ziehen* verschiebt sie, **Vergrößern**, **Verkleinern** und
+**Alles einpassen** stehen unten rechts, und <kbd>Strg</kbd> mit dem Mausrad zoomt. Eine Karte, die
+breiter als der Bildschirm ist, beginnt in lesbarer Größe; ziehen Sie sie, um die letzten Abschnitte
+zu sehen.
+
+## Einem Prozess entlang des Wertstroms folgen
+
+*Klicken Sie auf einen Prozess*: Die Karte markiert, an wen er übergibt und wer an ihn übergibt.
+
+![Angebot konfigurieren und kalkulieren ausgewählt: sein Vorgänger und sein Nachfolger markiert, der Hinweis zum Einkauf mit seiner Linie und die Angaben unter der Karte](../../img/process-map-selected-de.png "Ein ausgewählter Prozess mit seinem Vorgänger, seinem Nachfolger und einem Hinweis.")
+
+| Markierung | Bedeutet |
+|---|---|
+| **← Vorgänger** | Ein Prozess, der an den ausgewählten übergibt |
+| **Nachfolger →** | Ein Prozess, an den der ausgewählte übergibt |
+| **Hinweis** | Ein Prozess, der wahrscheinlich folgt, was aber noch niemand eingetragen hat |
+
+Linien führen vom ausgewählten Prozess zu jedem von ihnen; alle anderen Prozesse treten zurück. Die
+Angaben unter der Karte nennen Abschnitt und Abteilung, die **Vorgänger** und **Nachfolger** und
+jeden Hinweis in einem Satz. **Prozess öffnen** (oder ein Doppelklick auf die Karte, oder
+<kbd>Enter</kbd>) öffnet die Prozessseite; **Auswahl aufheben** oder ein Klick auf eine leere Stelle
+beendet die Auswahl. Ein Prozess ohne Vorgänger **Beginnt den Wertstrom**, einer ohne Nachfolger
+**Beendet den Wertstrom**.
+
+*Klicken Sie auf einen Abschnittspfeil*: Die Spalte des Abschnitts bleibt hervorgehoben, der Rest
+tritt zurück, so bleibt eine Besprechung bei einem Abschnitt. Ein zweiter Klick zeigt wieder den
+ganzen Wertstrom.
+
+## Die Hinweise verstehen
+
+Ein Hinweis kommt aus den Datenflüssen: Ein Prozess schreibt Daten, etwa eine Lieferantenanfrage,
+die ein Prozess im selben oder einem späteren Abschnitt liest, und der erste Prozess sagt nicht, ob
+er an den zweiten übergibt. Im Beispielunternehmen schreibt die Angebotskalkulation
+Lieferantenanfragen, die der Einkauf liest, wenn er Komponenten beschafft, aber kein Nachfolger
+führt vom Auftrag in den Einkauf.
+
+Eine Karte mit offenen Hinweisen trägt ihre Zahl, etwa **1 Hinweis**. Ein Hinweis ist eine Frage
+an die Abteilung, der der erste Prozess gehört: Sie trägt den zweiten Prozess als Nachfolger ein
+oder lehnt den Hinweis dauerhaft ab. Beide Antworten lassen den Hinweis verschwinden.
+
+- **Hinweise aus Datenflüssen** blendet sie ein und aus.
+- Im Modus **Management** zeigt die Karte keine Hinweise, nur, was die Abteilungen eingetragen
+  haben. Wechseln Sie oben zu **Key-User** oder **Expert**, um sie zu sehen.
+
+## Die Nachbarn eines Prozesses auf seiner Seite sehen
+
+Die Prozessseite zeigt dieselben Nachbarn unter **Vorher / Nachher**: seine Vorgänger, den Prozess
+selbst und seine Nachfolger, darunter seine Hinweise, **Hinweis · nicht eingetragen**. **In der
+Prozesslandkarte zeigen** öffnet die Karte mit dem ausgewählten Prozess, in seinem Wertstrom.
+
+Wer den Prozess ändern darf, die Key-User seiner Abteilung, Experten und Admins, findet dort
+Knöpfe, um einen Hinweis zu beantworten oder einen Nachfolger zu entfernen;
+[Wertströme und Übergaben](../model/value-streams.md#einen-hinweis-im-formular-beantworten)
+beschreibt sie.
+
+## Einen Bereich bildschirmfüllend besprechen
+
+Für einen Workshop mit einer Abteilung oder eine Besprechung zu einem Abschnitt:
+
+1. Wählen Sie **Wertstrom** und **Bereich**, etwa Vertrieb.
+2. Klicken Sie im Kopf der Karte auf **Präsentieren**. Die Karte füllt den Bildschirm, und die
+   **Präsentationsleiste** oben enthält den Bereich, **Hinweise aus Datenflüssen**, den Zoom,
+   **Legende** und **Präsentation beenden**.
+3. Wechseln Sie den Bereich in der Leiste, wenn die Besprechung weiterzieht; klicken Sie auf einen
+   Prozess, um seine Nachbarn zu zeigen, auf einen Abschnitt, um bei ihm zu bleiben. In der
+   Präsentation zoomt das Mausrad ohne Taste.
+4. **Präsentation beenden** oder <kbd>Esc</kbd> beendet sie.
+
+![Die Prozesslandkarte bildschirmfüllend präsentiert für den Bereich Vertrieb, mit der Präsentationsleiste oben](../../img/process-map-present-de.png "Der Maschinenauftrag, präsentiert für den Bereich Vertrieb.")
+
+**Exportieren** speichert die Karte des gewählten Wertstroms und Bereichs als SVG, PNG oder PDF,
+für das Protokoll oder eine Folie.
+
+## Wie es weitergeht
+
+- [Die Unternehmensarchitektur lesen](read-the-architecture.md): die Landschaft, der Ablauf eines
+  Prozesses und alle anderen Ansichten.
+- [Wertströme und Übergaben](../model/value-streams.md): wie die IT die Wertströme anlegt und wie
+  die Abteilungen ihre Prozesse zuordnen und ihre Nachfolger eintragen.
+- [Den eigenen Bereich pflegen](keep-your-department-current.md): als Key-User korrigieren, was Sie
+  sehen.

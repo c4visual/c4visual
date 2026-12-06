@@ -39,6 +39,9 @@ app gives the model, the snapshot and the scenario without them.
   the hosted BI service with seven fact tables, so 15 of the 19 KPIs reach a source column. The gaps
   stay visible: the customer data loads from the CRM without an agreed interface, and four KPIs are
   not yet traced to a source.
+- Its two value streams, the Maschinenauftrag (new business, eight stages from Anfrage to Faktura)
+  and the Aftermarket-Auftrag (spare parts, exchange drives and service, six stages), with every
+  core process on a stage, the hand-offs between the departments and one hand-off hint in each.
 - The snapshot `snapshot/ist-2026-q3`: the state at the end of Q3 2026, before the warehouse system
   handed shipping orders to the carrier portal.
 - The scenario `scenario/soll-2027` (ERP-Konsolidierung Montagewerk): the assembly plant's own small
@@ -89,22 +92,29 @@ Sign in as `management`.
 2. Switch the **View mode** at the top between **Management**, **Key user** and **Expert**. The
    mode is a presentation, not a permission. In **Expert** mode, IDs, technical details and the
    **Editor** appear.
-3. **Processes**, then Order-to-Cash: under **Flow** the BPMN diagram with the system and data of
+3. **Processes** opens with the **Process map** of the Maschinenauftrag: its eight stages from
+   Anfrage to Faktura from left to right, one row per department. In the row Angebotswesen und
+   Kalkulation, click Angebot konfigurieren und kalkulieren: its predecessor and its follow-up are
+   marked, and the details below the map name them. Switch **Value stream** in the map's corner
+   to the Aftermarket-Auftrag, the business with spare parts and service. In **Key user** mode a
+   card carries **1 hint**: a hand-off the data flows suggest but nobody has written down
+   ([Read the process map](../use/process-map.md)).
+4. Below the map, open Order-to-Cash: under **Flow** the BPMN diagram with the system and data of
    each step, below it the **System path**. The process runs through six departments, from the
    Vertriebsinnendienst to Versand. The step from the order in the ERP to the assembly order in the
    assembly plant's own ERP (ERP Montagewerk) is a **Manual handover**: the order is typed in again
    by hand.
-4. **Master data** opens the **Data ownership matrix**: which system leads each attribute group and
+5. **Master data** opens the **Data ownership matrix**: which system leads each attribute group and
    who maintains it. Click an object for its map; under it, **Fields** lists the fields, such as the
    Kundenstamm's Kundengruppe with its code list. In **Key user** or **Expert** mode the tabs
    **Transaction data** and **Data model** sit beside **Data ownership**.
-5. **KPIs** lists the company's KPIs with their department, unit, target and reports; only Service's
+6. **KPIs** lists the company's KPIs with their department, unit, target and reports; only Service's
    Kundenzufriedenheit has **no data**. Open Nettoumsatz: its other names, its definition, target and
    owner, and **Where does the number come from?**: the field Nettowert of the invoice lines, the ERP,
    the invoicing steps that record it and the Monatsbericht Geschäftsführung that shows it. The tab
    **Reports** lists the three reports; Einkauf's Lieferantenbericht is **local**, built in Excel.
-6. **Capabilities**: quality inspection and maintenance have no system, each a **Gap (no system)**.
-7. **Diagnostics** lists every finding of `main`, with **Errors**, **Warnings** and **Info** as
+7. **Capabilities**: quality inspection and maintenance have no system, each a **Gap (no system)**.
+8. **Diagnostics** lists every finding of `main`, with **Errors**, **Warnings** and **Info** as
    filters.
 
 ## Today, the plan and a snapshot

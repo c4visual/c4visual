@@ -41,6 +41,10 @@ das Beispielunternehmen in der App lädt, bekommt Modell, Snapshot und Szenario 
   Warehouse des gehosteten BI-Dienstes mit sieben Fakttabellen, sodass 15 der 19 Kennzahlen eine
   Quellspalte erreichen. Die Lücken bleiben sichtbar: Die Kundendaten werden ohne vereinbarte
   Schnittstelle aus dem CRM geladen, und vier Kennzahlen sind noch nicht bis zur Quelle belegt.
+- Seine zwei Wertströme, der Maschinenauftrag (Neugeschäft, acht Abschnitte von der Anfrage bis
+  zur Faktura) und der Aftermarket-Auftrag (Ersatzteile, Austauschantriebe und Service, sechs
+  Abschnitte), mit jedem Kernprozess in einem Abschnitt, den Übergaben zwischen den Abteilungen und
+  je einem Übergabehinweis.
 - Der Snapshot `snapshot/ist-2026-q3`: der Stand zum Ende von Q3 2026, bevor das Lagersystem
   Versandaufträge an das Speditionsportal übergab.
 - Das Szenario `scenario/soll-2027` (ERP-Konsolidierung Montagewerk): Das kleine eigene ERP des
@@ -90,24 +94,32 @@ Melden Sie sich als `management` an.
 2. Wechseln Sie oben den **Ansichtsmodus** zwischen **Management**, **Key-User** und **Expert**. Der
    Modus ist eine Darstellung, keine Berechtigung. Im Modus **Expert** erscheinen Kennungen,
    technische Details und der **Editor**.
-3. **Prozesse**, dann Order-to-Cash: unter **Ablauf** das BPMN-Diagramm mit System und Daten jedes
-   Schritts, darunter der **Systemweg**. Der Prozess läuft durch sechs Abteilungen, vom
+3. **Prozesse** öffnet mit der **Prozesslandkarte** des Maschinenauftrags: seine acht Abschnitte
+   von der Anfrage bis zur Faktura von links nach rechts, eine Zeile je Abteilung. Klicken Sie in
+   der Zeile Angebotswesen und Kalkulation auf Angebot konfigurieren und kalkulieren: Sein
+   Vorgänger und sein Nachfolger werden markiert, und die Angaben unter der Karte nennen sie. Wechseln Sie mit
+   **Wertstrom** in der Ecke der Karte zum Aftermarket-Auftrag, dem Geschäft mit Ersatzteilen und
+   Service. Im Modus **Key-User** trägt eine Karte **1 Hinweis**: eine Übergabe, die die Datenflüsse
+   nahelegen, die aber niemand eingetragen hat
+   ([Die Prozesslandkarte lesen](../use/process-map.md)).
+4. Öffnen Sie unter der Karte Order-to-Cash: unter **Ablauf** das BPMN-Diagramm mit System und
+   Daten jedes Schritts, darunter der **Systemweg**. Der Prozess läuft durch sechs Abteilungen, vom
    Vertriebsinnendienst bis zum Versand. Der Schritt vom Auftrag im ERP zum Montageauftrag im eigenen
    ERP des Montagewerks (ERP Montagewerk) ist ein **Medienbruch**: Der Auftrag wird von Hand neu
    eingetippt.
-4. **Stammdaten** öffnet die **Datenhoheitsmatrix**: welches System jede Attributgruppe führt und wer
+5. **Stammdaten** öffnet die **Datenhoheitsmatrix**: welches System jede Attributgruppe führt und wer
    sie pflegt. Ein Klick auf ein Objekt öffnet seine Karte; darunter listet **Felder** die Felder,
    etwa die Kundengruppe des Kundenstamms mit ihrer Codeliste. In den Modi **Key-User** oder
    **Expert** stehen die Reiter **Bewegungsdaten** und **Datenmodell** neben **Datenhoheit**.
-5. **Kennzahlen** listet die Kennzahlen des Unternehmens mit Abteilung, Einheit, Ziel und Berichten;
+6. **Kennzahlen** listet die Kennzahlen des Unternehmens mit Abteilung, Einheit, Ziel und Berichten;
    nur die Kundenzufriedenheit des Service ist **ohne Daten**. Öffnen Sie Nettoumsatz: seine anderen
    Namen, seine Definition, sein Ziel und Eigentümer, und **Woher kommt die Zahl?**: das Feld
    Nettowert der Rechnungspositionen, das ERP, die Fakturierungsschritte, die es erfassen, und der
    Monatsbericht Geschäftsführung, der es zeigt. Der Reiter **Berichte** listet die drei Berichte; der
    Lieferantenbericht des Einkaufs ist **lokal**, in Excel gebaut.
-6. **Fähigkeiten**: Qualitätsprüfung und Instandhaltung haben kein System, jede eine **Lücke (kein
+7. **Fähigkeiten**: Qualitätsprüfung und Instandhaltung haben kein System, jede eine **Lücke (kein
    System)**.
-7. **Diagnosen** listet jeden Befund von `main`, mit **Fehler**, **Warnungen** und **Hinweise** als
+8. **Diagnosen** listet jeden Befund von `main`, mit **Fehler**, **Warnungen** und **Hinweise** als
    Filter.
 
 ## Heute, der Plan und ein Snapshot

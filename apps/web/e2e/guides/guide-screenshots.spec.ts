@@ -171,6 +171,62 @@ for (const locale of LOCALES) {
       }
     });
 
+    // The process map on Prozesse (docs/use/process-map.md): the Maschinenauftrag in Key-User
+    // mode with its hint count, a selected process with its neighbours and its hint, and the
+    // area Vertrieb presented.
+
+    test(`process map: the Maschinenauftrag (${locale})`, async ({ page }) => {
+      await showMode(page, "keyuser");
+      await page.goto("/r/main/process?stream=maschinenauftrag");
+      const map = page.locator("[data-process-map]");
+      await expect(
+        map.getByRole("heading", { name: tr("explore.processMap.title"), exact: true }),
+      ).toBeVisible();
+      await expect(map.getByRole("button", { name: /Angebot konfigurieren/ })).toContainText(
+        tr("views.processMap.hintCount", { count: 1 }),
+      );
+      await shoot(page, "process-map", locale);
+    });
+
+    test(`process map: a selected process with its hint (${locale})`, async ({ page }) => {
+      await showMode(page, "keyuser");
+      await page.goto("/r/main/process?stream=maschinenauftrag&process=angebot_kalkulieren");
+      const map = page.locator("[data-process-map]");
+      await expect(map.getByRole("button", { name: /Angebot konfigurieren/ })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+      await expect(map.getByRole("button", { name: /Zukaufkomponenten/ })).toContainText(
+        tr("canvas.processMap.tag.hint"),
+      );
+      await expect(page.locator("[data-process-details]")).toBeVisible();
+      // The map's card at the window's top: the stages, the selection and its lines in view.
+      await map.evaluate((section) => {
+        if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+        section.scrollIntoView({ block: "start" });
+      });
+      await shoot(page, "process-map-selected", locale);
+    });
+
+    test(`process map: the area Vertrieb presented (${locale})`, async ({ page }) => {
+      // Key-User mode: the presentation bar holds the area and the hints switch.
+      await showMode(page, "keyuser");
+      await page.goto("/r/main/process?stream=maschinenauftrag&area=vertrieb");
+      const map = page.locator("[data-process-map]");
+      await expect(map.getByRole("button", { name: /Kundenanfrage erfassen/ })).toBeVisible();
+      await map.getByRole("button", { name: tr("explore.present.start"), exact: true }).click();
+      const focus = page.locator('[data-focus-mode="true"]');
+      const bar = focus.getByRole("group", { name: tr("explore.present.bar") });
+      await expect(
+        bar.getByRole("button", { name: tr("explore.present.end"), exact: true }),
+      ).toBeVisible();
+      await expect(bar.getByText(tr("explore.processMap.hints"), { exact: true })).toBeVisible();
+      await page.evaluate(() => {
+        if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+      });
+      await shoot(page, "process-map-present", locale);
+    });
+
     test(`viewing: the data ownership matrix (${locale})`, async ({ page }) => {
       await page.goto("/r/main/masterdata/data-ownership");
       const matrix = page.getByRole("region", { name: tr("shell.pages.masterDataMatrix") });

@@ -74,6 +74,7 @@ const READER_PAGES = [
   "getting-started/tour",
   "getting-started/rollout",
   "use/read-the-architecture",
+  "use/process-map",
   "use/kpis",
   "use/keep-your-department-current",
   "use/interview",

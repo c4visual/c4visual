@@ -193,7 +193,8 @@ also the shadow IT and the manual interfaces the figures at a glance count.
 
 **Processes** lists every process with the number of its steps, its manual handovers (*2 manual
 handovers*) and how many steps are linked to systems (*7 of 8 steps linked*). Click one to open
-its journey.
+its journey. Above the list, the **Process map** lines the processes up along the company's value
+streams ([Read the process map](process-map.md)).
 
 ![The process journey of Order-to-Cash: the BPMN flow with the system and data badges of each step](../img/process-journey-en.png "Order-to-Cash: each step names its system and data; the details show a manual handover.")
 
