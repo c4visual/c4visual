@@ -222,7 +222,7 @@ test("every report recipient is named as the department or the role it is, with 
 test("the persona set records one version, derived from the personas themselves", () => {
   // persona-cli records PERSONA_SET_VERSION in sourceVersions, so a persona bump cannot leave a
   // stale set version behind.
-  expect(PERSONA_SET_VERSION).toBe("muster-persona/6");
+  expect(PERSONA_SET_VERSION).toBe("muster-persona/7");
   for (const persona of DEPARTMENT_PERSONAS) expect(persona.version).toBe(PERSONA_SET_VERSION);
 });
 
@@ -262,4 +262,37 @@ test("the golden's KPI, report and field populations per persona, and what the b
   });
   expect(baseline.categories.fields).toMatchObject({ tp: 15, fp: 0, fn: 0 });
   expect(baseline.categories.measures).toMatchObject({ tp: 0, fn: 1 });
+});
+
+test("each persona whose golden process sits on a stage names the stream, the stage and its follow-ups (muster-persona/7)", () => {
+  // interview-score/8 scores a process's stages and follow-ups (ADR-0017 update 2026-12-06): a
+  // persona must state each one the golden declares, by its quoted name, or no interview can draft
+  // it. Pinned, so a golden change that adds a placement cannot pass vacuously.
+  const elements = allElements(compiled.model);
+  const name = (key: string) => elements.find((element) => element.key === key)?.name;
+  const placed: Record<string, string[]> = {};
+  for (const persona of DEPARTMENT_PERSONAS) {
+    const processes = elements.filter(
+      (element) => element.kind === "process" && element.department === persona.department,
+    );
+    const names: string[] = [];
+    for (const process of processes)
+      if (process.kind === "process")
+        for (const key of [...process.stages, ...process.triggers]) {
+          const stream = key.startsWith("stage:")
+            ? `valueStream:${key.slice(6).split(".")[0]}`
+            : null;
+          names.push(...(stream === null ? [] : [name(stream) ?? stream]), name(key) ?? key);
+        }
+    if (!names.length) continue;
+    placed[persona.department] = [...new Set(names)];
+    const text = literalText(persona.answers.join(" "));
+    for (const entry of placed[persona.department] ?? [])
+      expect(text, `${persona.name}: ${entry}`).toContain(`„${entry}“`);
+  }
+  expect(placed).toEqual({
+    "org:einkauf": ["Auftragsabwicklung", "Beschaffung", "Plan-to-Produce"],
+    "org:produktion": ["Auftragsabwicklung", "Fertigung"],
+    "org:vertrieb": ["Auftragsabwicklung", "Auftrag", "Procure-to-Pay", "Plan-to-Produce"],
+  });
 });

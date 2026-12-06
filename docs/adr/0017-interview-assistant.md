@@ -570,9 +570,25 @@ interview. The interview fills them in as it goes.
   measure them, so the workflow version (/6) is unchanged. Scripted server tests are the focus'
   acceptance: placing a process on a stage, naming an existing follow-up in another department,
   the refusal of a follow-up that does not exist and the scope refusal.
-- **Live baseline run:** as in the update of 2026-11-28, only after the maintainer's explicit
-  approval of its cost at that time, never in CI. Its result is added to this update when it runs;
-  until then it is not run.
+- **Live baseline run** (the maintainer approved its cost on 2026-12-06; never in CI):
+  `claude-opus-5-5`, effort `medium`, focus `value-stream`, the seven example departments three
+  times each, caps 1.5 M tokens per interview and 25 M in all.
+  - The first run (persona answers `muster-persona/6`) stopped with a native crash of Node
+    (0xC0000005) after 15 of 21 interviews, 3.3 M tokens. All gates of its five measured
+    departments passed except Einkauf's stages and follow-ups (recall 0): those persona answers
+    predate value streams and never stated a stage or a follow-up. `muster-persona/7` states them
+    for Einkauf, Produktion and Vertrieb.
+  - The second run (`muster-persona/7`, `interview-score/8`, `interview-d4/11`) measured 20 of
+    21 interviews before V8 aborted in Langium's optimized code („Invalid jump table index“,
+    a native crash, not C4visual's code), 7.0 M tokens, 95 % cache reads. Every interview placed
+    each process on the golden's stage and named exactly its follow-ups, another department's
+    process included (Einkauf 1 stage and 1 follow-up, Produktion 1 stage, Vertrieb 1 stage and
+    2 follow-ups, in every run), and drafted none where the golden has none. Six departments
+    passed every automated gate (awaiting the manual Freitext review); Vertrieb's second
+    interview failed `claims.processes` by one sentence the assistant added to the process
+    description, and its third interview was not measured, so the batch is not accepted.
+  - The two crashes of Node on the maintainer's machine are tracked in #262; a
+    complete batch is still due.
 
 Following ADR-0043 (a department sets its own processes' places and follow-ups, another
 department's process is named read-only); following the updates of 2026-11-11, 2026-11-28 and
