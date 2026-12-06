@@ -7,7 +7,10 @@ import type {
   ViewProcessMap,
   ViewProcessMapGrid,
 } from "../types";
-import { routeProcessMapLines } from "./process-map-lines";
+import { PROCESS_MAP_CARD_INSET, routeProcessMapLines } from "./process-map-lines";
+
+export { PROCESS_MAP_CARD_INSET };
+
 import { type LabelText, labelWidth, textWidth } from "./sizes";
 
 /**
@@ -76,8 +79,6 @@ const LABEL_END = 8;
 export const PROCESS_MAP_LABEL_TOP = 20;
 /** The line under „Nicht zugeordnet“ („ohne Abschnitt“), and an empty band's: 12px regular. */
 export const PROCESS_MAP_META_SIZE = 12;
-/** A card's distance from its column's edges; two cards side by side stand twice that apart. */
-export const PROCESS_MAP_CARD_INSET = 5;
 /** Between two cards of a cell (room for a tag on the lower one's edge). */
 export const PROCESS_MAP_GAP = 10;
 /** A row's padding above and below its cards. */

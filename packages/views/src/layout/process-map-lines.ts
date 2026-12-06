@@ -23,8 +23,12 @@ import { simplified } from "./geometry";
  *   ordered by where the line goes, so lines at one side do not cross there. A side's hints share
  *   one port: only one hint's line shows at a time.
  * - **Tracks:** a line's stretches between its first and its last (in a column gap or along a row
- *   boundary) stand `PROCESS_MAP_TRACK_STEP` apart from those of the card's other lines that run
- *   in the same channel, centred on the channel.
+ *   boundary) stand `PROCESS_MAP_TRACK_STEP` apart (`PROCESS_MAP_ROW_TRACK_STEP` along a row
+ *   boundary) from those of the card's other lines that run in the same channel, centred on it.
+ * - **Room:** a column gap is 20px wide, so three lines in it stand clearly apart. A left or right
+ *   side takes at most as many lines as fit `PROCESS_MAP_PORT_MIN` apart (three on a one-line
+ *   card): their arrowheads (6.4px) never touch. The lines over that enter or leave over the
+ *   card's top or bottom instead, along the row boundary.
  *
  * Pure arithmetic over the laid-out boxes: the same boxes give the same lines (core invariant 2).
  */
@@ -33,16 +37,23 @@ import { simplified } from "./geometry";
 export const PROCESS_MAP_LINE_ENTRY = 16;
 /** Between two ports on a card's top or bottom. */
 export const PROCESS_MAP_PORT_STEP = 10;
-/** Between two lines in one channel. */
-export const PROCESS_MAP_TRACK_STEP = 3;
-/** A card's distance from its column's edges: a column gap's middle is this far left of a card. */
-const INSET = 5;
+/**
+ * A card's distance from its column's edges; two cards side by side stand twice that apart, and a
+ * column gap's middle is this far left of a card (#267: room for three lines).
+ */
+export const PROCESS_MAP_CARD_INSET = 10;
+const INSET = PROCESS_MAP_CARD_INSET;
+/** Between two lines in one column gap, and along one row boundary (12px free either side). */
+export const PROCESS_MAP_TRACK_STEP = 5;
+export const PROCESS_MAP_ROW_TRACK_STEP = 4;
+/** The least distance between two ports on a card's left or right side. */
+export const PROCESS_MAP_PORT_MIN = 8.5;
 /** How far a straight line keeps from a card's corner and from another line's port. */
 const STRAIGHT_MARGIN = 5;
 /** The room a card's top or bottom keeps free of ports on the right, for its tags. */
 const TAG_ROOM = 40;
 /**
- * The tracks of one channel, in order (in `PROCESS_MAP_TRACK_STEP`s): a column gap is 10px wide,
+ * The tracks of one channel, in order (in steps): a column gap is 20px wide,
  * a row boundary has 12px free on either side.
  */
 const GAP_TRACKS = [0, -1, 1] as const;
@@ -106,6 +117,8 @@ export function routeProcessMapLines(input: ProcessMapLineInput): Map<string, Vi
     lines.push({ edge, a, b, hint: edge.kind === "handOffHint", plans, plan: Math.max(0, free) });
   }
 
+  relieve(lines, cards);
+
   // Ports and tracks move a line by a few pixels: a line that then runs through a card takes its
   // next plan, and the ports are handed out again (a few rounds at most).
   let result = new Map<string, ViewPoint[]>();
@@ -125,6 +138,61 @@ export function routeProcessMapLines(input: ProcessMapLineInput): Map<string, Vi
     if (!moved) break;
   }
   return result;
+}
+
+/** How many lines a card's left or right side takes: `PROCESS_MAP_PORT_MIN` apart. */
+function capacity(box: ViewBox): number {
+  return Math.max(1, Math.floor(box.height / PROCESS_MAP_PORT_MIN) - 1);
+}
+
+/**
+ * A left or right side with more lines than it has room for: the lines to the cards furthest
+ * above or below move to a route that enters or leaves over the card's top or bottom, where one
+ * runs through no card and its new side has room.
+ */
+function relieve(lines: Line[], cards: readonly { readonly id: string; readonly box: ViewBox }[]) {
+  const sideOf = (line: Line, end: "from" | "to") => (line.plans[line.plan] as Plan)[end];
+  const crowd = (card: string, box: ViewBox, side: Side) => {
+    const ends = lines.flatMap((line) => {
+      const result: { line: Line; end: "from" | "to" }[] = [];
+      if (line.edge.source === card && sideOf(line, "from") === side)
+        result.push({ line, end: "from" });
+      if (line.edge.target === card && sideOf(line, "to") === side)
+        result.push({ line, end: "to" });
+      return result;
+    });
+    const declared = ends.filter((end) => !end.line.hint);
+    const slots = declared.length + (declared.length < ends.length ? 1 : 0);
+    return { declared, over: slots - (side === "left" || side === "right" ? capacity(box) : 99) };
+  };
+  for (const card of cards) {
+    for (const side of ["left", "right"] as const) {
+      const { declared, over } = crowd(card.id, card.box, side);
+      if (over <= 0) continue;
+      let left = over;
+      const centre = card.box.y + card.box.height / 2;
+      const far = [...declared].sort((x, y) => {
+        const other = (end: { line: Line; end: "from" | "to" }) =>
+          end.end === "from" ? end.line.b : end.line.a;
+        const distance = (end: { line: Line; end: "from" | "to" }) =>
+          Math.abs(other(end).y + other(end).height / 2 - centre);
+        return distance(y) - distance(x) || compare(x.line.edge.id, y.line.edge.id);
+      });
+      for (const end of far) {
+        if (left <= 0) break;
+        const line = end.line;
+        const others = othersOf(cards, line.edge);
+        const next = line.plans.findIndex((plan, index) => {
+          if (index === line.plan || plan[end.end] === side) return false;
+          if (plan[end.end] === "left" || plan[end.end] === "right") return false;
+          return !blocked(draft(plan, line.a, line.b), others);
+        });
+        if (next < 0) continue;
+        line.plan = next;
+        left--;
+      }
+    }
+  }
 }
 
 /** The routes of a line between two cards, in the order they are tried. */
@@ -356,20 +424,25 @@ function place(lines: readonly Line[]): Map<string, ViewPoint[]> {
     for (const end of hints) setPort(ports, end, port(box, side, declared.length, slots));
   }
 
-  // A line through the gap before its target runs straight across where its port on the source
-  // lies along the target's side and no other line of that side enters there.
+  // A line through the gap before its target, or from card to card within a column, runs
+  // straight where its port on the source lies along the target's side and no other line of that
+  // side is near.
   for (const line of lines) {
     const plan = line.plans[line.plan] as Plan;
-    if (plan.kind !== "gap") continue;
+    if (plan.kind !== "gap" && plan.kind !== "stack") continue;
     const own = ports.get(line) ?? {};
     const pa = own.from ?? middle(line.a, plan.from);
-    if (pa < line.b.y + STRAIGHT_MARGIN || pa > line.b.y + line.b.height - STRAIGHT_MARGIN)
-      continue;
-    const near = (sides.get(`${line.edge.target}|left`) ?? []).some(
+    const [low, high] =
+      plan.kind === "gap"
+        ? [line.b.y + STRAIGHT_MARGIN, line.b.y + line.b.height - STRAIGHT_MARGIN]
+        : [line.b.x + STRAIGHT_MARGIN, line.b.x + line.b.width - TAG_ROOM];
+    if (pa < low || pa > high) continue;
+    const near = (sides.get(`${line.edge.target}|${plan.to}`) ?? []).some(
       (end) =>
         end.line !== line &&
         !(end.line.hint && line.hint) &&
-        Math.abs((ports.get(end.line)?.to ?? middle(line.b, "left")) - pa) < STRAIGHT_MARGIN,
+        Math.abs((ports.get(end.line)?.[end.end] ?? middle(line.b, plan.to)) - pa) <
+          PROCESS_MAP_PORT_MIN,
     );
     if (!near) ports.set(line, { ...own, to: pa });
   }
@@ -469,19 +542,64 @@ function spreadTracks(lines: readonly Line[], drafts: Map<Line, ViewPoint[]>): v
       if (stretch.line.hint && other.line.hint) continue;
       taken.add(tracks.get(other) ?? 0);
     }
-    const choices = stretch.vertical ? GAP_TRACKS : ROW_TRACKS;
-    const track = choices.find((choice) => !taken.has(choice)) ?? 0;
-    tracks.set(stretch, track);
-    if (track === 0) continue;
+    const choices = (stretch.vertical ? GAP_TRACKS : ROW_TRACKS).filter(
+      (choice) => !taken.has(choice),
+    );
     const points = drafts.get(stretch.line) as ViewPoint[];
-    const shift = track * PROCESS_MAP_TRACK_STEP;
-    for (const index of [stretch.index, stretch.index + 1]) {
-      const point = points[index] as ViewPoint;
-      points[index] = stretch.vertical
-        ? { x: point.x + shift, y: point.y }
-        : { x: point.x, y: point.y + shift };
+    const moved = (track: number) => {
+      const shift =
+        track * (stretch.vertical ? PROCESS_MAP_TRACK_STEP : PROCESS_MAP_ROW_TRACK_STEP);
+      const copy = [...points];
+      for (const index of [stretch.index, stretch.index + 1]) {
+        const point = copy[index] as ViewPoint;
+        copy[index] = stretch.vertical
+          ? { x: point.x + shift, y: point.y }
+          : { x: point.x, y: point.y + shift };
+      }
+      return copy;
+    };
+    // The first free track on which the line keeps clear of every line shown with it.
+    const neighbours = lines.filter(
+      (other) =>
+        other !== stretch.line && shares(stretch.line, other) && !(stretch.line.hint && other.hint),
+    );
+    const track =
+      choices.find((choice) =>
+        neighbours.every((other) => clear(moved(choice), drafts.get(other) as ViewPoint[])),
+      ) ??
+      choices[0] ??
+      0;
+    tracks.set(stretch, track);
+    if (track !== 0) drafts.set(stretch.line, moved(track));
+  }
+}
+
+/** How close two lines may run side by side, or end before one another, without reading as one. */
+const CLEARANCE = 3;
+
+/** Whether no stretch of one line lies on, beside or against a parallel stretch of the other. */
+function clear(one: readonly ViewPoint[], other: readonly ViewPoint[]): boolean {
+  for (let i = 1; i < one.length; i++) {
+    const a = one[i - 1] as ViewPoint;
+    const b = one[i] as ViewPoint;
+    for (let j = 1; j < other.length; j++) {
+      const c = other[j - 1] as ViewPoint;
+      const d = other[j] as ViewPoint;
+      const vertical = a.x === b.x && c.x === d.x;
+      const horizontal = a.y === b.y && c.y === d.y;
+      if (!vertical && !horizontal) continue;
+      const [at, cat] = vertical ? [a.x, c.x] : [a.y, c.y];
+      if (Math.abs(at - cat) >= CLEARANCE) continue;
+      const [l1, h1] = vertical
+        ? [Math.min(a.y, b.y), Math.max(a.y, b.y)]
+        : [Math.min(a.x, b.x), Math.max(a.x, b.x)];
+      const [l2, h2] = vertical
+        ? [Math.min(c.y, d.y), Math.max(c.y, d.y)]
+        : [Math.min(c.x, d.x), Math.max(c.x, d.x)];
+      if (Math.max(l1, l2) - Math.min(h1, h2) < CLEARANCE) return false;
     }
   }
+  return true;
 }
 
 function othersOf(

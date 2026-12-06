@@ -74,7 +74,7 @@ page's card (`fitPadding` 0):
   longest stream name (13px semibold plus `PICKER_CHROME`, the select's padding, arrow, border
   and the corner's 8px on each side), so no stream name is cut (#250).
 - **Columns**: equally wide, a card (`processColumnWidth`: at least 114px, room for every card's
-  longest word at 11.5px semibold, at most 180px) and 5px on each side
+  longest word at 11.5px semibold, at most 180px) and 10px on each side
   (`PROCESS_MAP_CARD_INSET`). Given the canvas's width (`LayoutViewOptions.width`, apps/web
   passes the card's), a map narrower than it widens every column, and its cards with it, to fill
   it in whole pixels: no gutter beside the grid (#250). A wider map keeps its natural columns and
@@ -105,9 +105,13 @@ page's card (`fitPadding` 0):
     through the gap before its target runs straight across when its source port lies along the
     target's side and no other port is near.
   - *Tracks*: a line's stretches between its first and its last (in a column gap, along a row
-    boundary) stand 3px apart from those of the card's other lines in the same channel, centred
-    on it (three in a gap, five along a boundary). Moved ports or tracks that would cross a card
-    send the line to its next route (a few rounds).
+    boundary) stand 5px apart in a column gap (20px wide since #267, the owner's „more space“:
+    three lines) and 4px along a boundary (five) from those of the card's other lines in the
+    same channel, centred on it; a track is taken only where the line keeps 3px clear of every
+    line shown with it. A left or right side takes at most as many lines as fit 8.5px apart
+    (three on a one-line card, so the 6.4px arrowheads never touch); the lines to the cards
+    furthest away move over the top or bottom. Moved ports or tracks that would cross a card send
+    the line to its next route (a few rounds).
   - The test `process-map-lines.test.ts` builds a made-up hub with seven follow-ups, five
     predecessors and twelve hints: no two of a card's shown lines share a stretch, none crosses a
     card.

@@ -351,8 +351,10 @@ the department list (#232, ADR-0043 §9).
   focus (#267, the owner's decision: a process with a dozen hints stays readable). They never run
   through another card: along the row into the target's top, else down the source's column into
   its side, else along a row boundary. Each line of a card leaves and enters at a point of its
-  own (spread along a side, 10px apart on a top or bottom from 16px in) and lines sharing a
-  column gap or a row boundary stand 3px apart, so every arrow can be followed to its card.
+  own (spread along a side at least 8.5px apart, at most three on a one-line card, the rest over
+  its top or bottom; 10px apart on a top or bottom from 16px in). The stage columns stand 20px
+  apart, so lines sharing a column gap run 5px apart (4px along a row boundary): every arrow can
+  be followed to its card.
 - **Hint count:** without a selection, a card with hints carries „1 Hinweis“ on its top edge
   (`surface`, `info-card-border`, `info-text`); Management sees no hints.
 - **Legend row** above the map, shown and hidden by „Legende“ at the filter row's right end; the
