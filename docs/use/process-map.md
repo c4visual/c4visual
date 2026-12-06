@@ -24,6 +24,10 @@ is as tall as it needs at its whole width, and the page scrolls past it.
 - **Value stream** in the map's top left corner switches between the value streams.
 - **Area** shows the whole company with **All**, or one department with its sub-departments. The
   department list below the map follows the area.
+- **Active** and **Archived** above the department list switch between the processes the
+  departments run and the archived ones, which the map never shows
+  ([Archive a process and restore it](keep-your-department-current.md#archive-a-process-and-restore-it)).
+  The switch appears once the area has an archived process.
 
 The value stream, the area, a chosen stage and a selected process are part of the address. Copy
 it to send someone exactly the picture you are looking at.

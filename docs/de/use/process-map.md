@@ -24,6 +24,10 @@ Karte ist so hoch, wie sie in ihrer ganzen Breite braucht, und die Seite rollt a
 - **Wertstrom** in der linken oberen Ecke der Karte wechselt zwischen den Wertströmen.
 - **Bereich** zeigt mit **Alle** das ganze Unternehmen oder eine Abteilung mit ihren
   Unterabteilungen. Die Liste der Abteilungen unter der Karte folgt dem Bereich.
+- **Aktiv** und **Archiviert** über der Liste der Abteilungen wechseln zwischen den Prozessen,
+  die die Abteilungen ausführen, und den archivierten, die die Karte nie zeigt
+  ([Einen Prozess archivieren und wiederherstellen](keep-your-department-current.md#einen-prozess-archivieren-und-wiederherstellen)).
+  Der Schalter erscheint, sobald der Bereich einen archivierten Prozess hat.
 
 Wertstrom, Bereich, ein gewählter Abschnitt und ein ausgewählter Prozess stehen in der Adresse.
 Kopieren Sie sie, um jemandem genau das Bild zu schicken, das Sie gerade sehen.
