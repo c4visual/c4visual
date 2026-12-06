@@ -229,6 +229,7 @@ pnpm e2e               # Playwright E2E against compose.yaml, then down (CI job 
 pnpm dbt-parse          # dbt parse on the dbt export's fixture project in the CI-only image of .github/dbt (ADR-0016)
 pnpm ci-runner up|status|prune|down|remove   # CI's self-hosted runners in Docker (ADR-0020); status shows each daemon's disk usage, prune trims the build caches
 pnpm eval-interview --help   # explicit cost acknowledgement + model/token/turn/time caps; live runs refuse CI
+node scripts/compile-loop.mjs [--runs 20] [--compiles 400] [--node-flag F]   # machine check, no API call: native crashes of Node in the server's compile worker (in the image too)
 pnpm --filter c4visual-docs dev|build   # the documentation site (apps/docs): dev server on port 5174 (base /help/, proxied from the web dev server); build into apps/docs/dist/site (base from C4V_DOCS_BASE, /help/ in the image)
 pnpm demo up|down|status   # hands-on prototype: the demo company, 2 KeyUser proposals, 1 interview proposal, a login per role (docs/getting-started/tour.md)
 pnpm --filter @c4visual/<pkg> <script>   # run a script in one package

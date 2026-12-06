@@ -364,6 +364,18 @@ Before you change „Model“ for real interviews:
    never goes on the command line). The caps are the ones of the measured run; `pnpm
    eval-interview --help` explains every argument and sends nothing. The command exits with 0
    only when every automated quality gate passed in all 21 runs; its report lists each gate.
+
+   If the run ends early, for example because Node itself crashed (exit code 134, 139 or
+   -1073741819, or V8's `Fatal error` or `Check failed` instead of the evaluation's own message),
+   the interviews it finished are in its `report.json`, which it rewrites after each one. Run the
+   same command again with `--resume PATH/report.json`: the finished interviews are kept, the
+   others run again into a new folder, and the tokens the kept ones used count against
+   `--total-tokens`, with one `--interview-tokens` more for the interview that was running when it
+   crashed. A crash of Node is no fault of the evaluation. To check the machine without any API
+   call, build once (`pnpm build`) and run `node scripts/compile-loop.mjs`: it compiles the
+   example company 400 times in the server's compile worker, 20 times in a row, and counts the
+   runs that crash. A crash there lies with the Node build or the machine, not with the
+   evaluation or the example.
 3. **Know the cost.** The measured run used about 6.3 million tokens in 270 model calls and took
    20 minutes; at the list prices of `claude-opus-5-5` that was about USD 5. Most of those tokens
    were cache reads, which are cheap; a model with other prices, or one that thinks or talks more,

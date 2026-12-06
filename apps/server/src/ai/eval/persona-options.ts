@@ -51,6 +51,8 @@ export interface PersonaCliOptions {
   readonly focus: readonly InterviewFocusArea[];
   readonly output?: string;
   readonly baseline?: string;
+  /** The report.json of an earlier state of this batch to continue (`--resume`). */
+  readonly resume?: string;
 }
 export const PERSONA_COST_NOTICE =
   "This opt-in evaluation sends fictional fixture answers, the controlled department excerpt and catalog names to Anthropic. Each selected persona runs THREE times. Count requests can transmit data too. Token caps bound application admission, not a provider invoice; overshoot/unknown usage remain explicit. No paid run is enabled in CI. Quality gates in force; this run measures its own live quality.";
@@ -67,6 +69,7 @@ const ARGUMENTS = new Set([
   "focus",
   "out",
   "baseline",
+  "resume",
 ]);
 /** Validate acknowledgement/CI/bounds BEFORE the caller can read the named credential. */
 export function parsePersonaArguments(args: readonly string[], ci: boolean): PersonaCliOptions {
@@ -131,5 +134,6 @@ export function parsePersonaArguments(args: readonly string[], ci: boolean): Per
     focus: INTERVIEW_FOCUS_AREAS.filter((area) => focus.includes(area)),
     ...(values.has("out") ? { output: values.get("out") } : {}),
     ...(values.has("baseline") ? { baseline: values.get("baseline") } : {}),
+    ...(values.has("resume") ? { resume: values.get("resume") } : {}),
   };
 }

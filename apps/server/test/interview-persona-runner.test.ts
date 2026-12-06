@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import type { OrgKey } from "@c4visual/model";
@@ -320,10 +320,12 @@ async function run(
     args?: readonly string[];
     fixture?: typeof GOLDEN;
     persona?: DepartmentPersona;
+    /** The report folder below the test's output root (a new one per batch). */
+    out?: string;
   } = {},
 ) {
   return executePersonaCli(
-    [...ARGS, ...(batch.args ?? []), "--out", join(outputRoot, "result")],
+    [...ARGS, ...(batch.args ?? []), "--out", join(outputRoot, batch.out ?? "result")],
     { EXPLICIT_FAKE_EVAL_KEY: KEY },
     {
       runtime: factory,
@@ -678,6 +680,62 @@ test(
         .where(eq(interviewSubmissionAttempts.state, "completed")),
     ).toHaveLength(3);
     expect(generations).toBe(6);
+  },
+  UPLOAD_TIMEOUT,
+);
+
+test(
+  "--resume continues a batch that crashed during a run: the ended runs stay, only the lost one runs",
+  async () => {
+    const first = await run();
+    const ended = first.report?.summary.departments[0]?.runs ?? [];
+    expect(ended.map((r) => r.state)).toEqual(["measured", "measured", "measured"]);
+    // The report as a crash of Node during the third interview leaves it (#262): rewritten after
+    // the second run, the third still pending.
+    const crashed = JSON.parse(await readFile(join(outputRoot, "result", "report.json"), "utf8"));
+    crashed.summary.departments[0].runs[2] = {
+      department: PERSONA.department,
+      repetition: 3,
+      state: "not_run",
+      reason: "pending",
+      turns: 0,
+      recoveries: 0,
+      promptHashes: [],
+      resolvedModels: [],
+    };
+    const crashedPath = join(outputRoot, "crashed-report.json");
+    await writeFile(crashedPath, JSON.stringify(crashed));
+    generations = 0;
+    const resumed = await run(current, { args: ["--resume", crashedPath], out: "resumed" });
+    expect(generations).toBe(2);
+    const runs = resumed.report?.summary.departments[0]?.runs ?? [];
+    expect(runs.slice(0, 2)).toEqual(ended.slice(0, 2));
+    expect(runs[2]?.state).toBe("measured");
+    // The two kept runs' tokens and the lost run's interview limit count against --total-tokens.
+    const prior = ended
+      .slice(0, 2)
+      .reduce(
+        (n, r) =>
+          n + BigInt(r.usage?.chargedTokens ?? "0") + BigInt(r.usage?.reservedTokens ?? "0"),
+        BigInt(SETTINGS.interviewTokens),
+      );
+    expect(resumed.report?.resumed).toEqual({
+      keptRuns: 2,
+      priorTokens: String(prior),
+      interrupted: true,
+    });
+    // The persona was prepared again: one control record, the new one.
+    expect(resumed.report?.controls).toHaveLength(1);
+    // A report of another batch (here another focus) is refused before anything is sent.
+    generations = 0;
+    provider.requests.splice(0);
+    await expect(
+      run(current, {
+        args: ["--resume", crashedPath, "--focus", "kpis-and-reports"],
+        out: "refused",
+      }),
+    ).rejects.toThrow("The report to resume has another focus");
+    expect(provider.requests).toHaveLength(0);
   },
   UPLOAD_TIMEOUT,
 );

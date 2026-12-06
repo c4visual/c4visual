@@ -409,6 +409,18 @@ Bevor Sie „Modell“ für echte Interviews ändern:
    eval-interview --help` erklärt jedes Argument und sendet nichts. Der Befehl endet nur dann mit 0,
    wenn jede automatische Qualitätsschwelle in allen 21 Läufen bestanden wurde; sein Bericht führt
    jede Schwelle auf.
+
+   Endet der Lauf vorzeitig, etwa weil Node selbst abgestürzt ist (Exit-Code 134, 139 oder
+   -1073741819, oder `Fatal error` oder `Check failed` von V8 statt der eigenen Meldung der
+   Evaluation), stehen die fertigen Interviews in seiner `report.json`, die er nach jedem
+   Interview neu schreibt. Führen Sie denselben Befehl mit `--resume PFAD/report.json` erneut aus:
+   Die fertigen Interviews bleiben, die übrigen laufen erneut in einen neuen Ordner, und die
+   Tokens der behaltenen zählen gegen `--total-tokens`, dazu einmal `--interview-tokens` für das
+   Interview, das beim Absturz lief. Ein Absturz von Node ist kein Fehler der Evaluation. Um den
+   Rechner ohne API-Aufruf zu prüfen, bauen Sie einmal (`pnpm build`) und starten
+   `node scripts/compile-loop.mjs`: Es kompiliert das Beispielunternehmen 400-mal im
+   Compile-Worker des Servers, 20-mal hintereinander, und zählt die Läufe, die abstürzen. Ein
+   Absturz dort liegt am Node-Build oder am Rechner, nicht an der Evaluation oder am Beispiel.
 3. **Kennen Sie die Kosten.** Der gemessene Lauf verbrauchte etwa 6,3 Millionen Tokens in
    270 Modellaufrufen und dauerte 20 Minuten; zu den Listenpreisen von `claude-opus-5-5` waren das
    etwa USD 5. Die meisten dieser Tokens waren Cache-Lesezugriffe, die günstig sind; ein Modell mit
