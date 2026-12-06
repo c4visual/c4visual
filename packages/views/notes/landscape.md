@@ -3,7 +3,7 @@
 | Level | Content |
 |---|---|
 | L0 | All systems, actors, zones with assets; interfaces; actors' `uses`. Departments' usage is node data (`details.usedBy`), not edges |
-| L1 department | Focus group with roles, processes, local systems, Stammdaten it maintains (`leading` edges); systems/modules used by it, its roles and its process steps; interfaces between drawn nodes |
+| L1 department | Focus group with roles, processes (not the archived ones, `activeProcesses`, #272), local systems, Stammdaten it maintains (`leading` edges); systems/modules used by it, its roles and its process steps; interfaces between drawn nodes |
 | L1 site | Systems, zones and assets at the site; interface partners elsewhere as `context` |
 | L2 | The system (`focus`); users (department groups with roles); interface partners; Stammdaten it leads/consumes (+ transaction data it creates, Experts); from `LEADING_DATA_SUMMARY_MIN` (3) led objects on, those objects as one summary node (below) |
 | L3 | The system with modules or containers/components; relationships; users; partners as `context` |

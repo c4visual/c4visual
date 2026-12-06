@@ -1,5 +1,6 @@
 import {
   type AttributeGroup,
+  activeProcesses,
   type CompanyModel,
   type DataElement,
   type Department,
@@ -192,7 +193,8 @@ class Landscape {
         if (role.department === department.key) this.add(role.key, undefined, inGroup);
       }
     }
-    const processes = elementsOfKind(this.model, "process").filter(
+    // An archived process (`lifecycle end_of_life`, #272) leaves the department's view.
+    const processes = activeProcesses(this.model).filter(
       (process) => process.department === department.key,
     );
     for (const process of processes) this.add(process.key, undefined, inGroup);

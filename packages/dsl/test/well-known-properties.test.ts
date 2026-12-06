@@ -163,6 +163,28 @@ asset presse "Presse" { properties { vendor_support_until "x" users "x" } }`,
     ]);
   });
 
+  test("a process's lifecycle is checked (spec 1.3, #272); its steps' properties stay free", async () => {
+    const found = await findings({
+      "departments/v/v.c4v": `department v "V" {
+  process p "P" {
+    properties { lifecycle "archiviert" lifecycle_until "bald" criticality "x" }
+    step s "S" { properties { lifecycle "x" } }
+  }
+  process q "Q" { properties { lifecycle "end_of_life" lifecycle_until "2026-06-30" } }
+}`,
+    });
+    expect(
+      found.map((item) => {
+        const { code, params, target } = item as {
+          code: string;
+          params: { property: string; suggestion?: string };
+          target: string;
+        };
+        return `${code} ${params.property} ${target}`;
+      }),
+    ).toEqual(["C4V-VAL-006 lifecycle process:p", "C4V-VAL-005 lifecycle_until process:p"]);
+  });
+
   test("only the first value of a key counts, as for scales", async () => {
     expect(
       await findings({ "catalog/s.c4v": system(`lifecycle "active" lifecycle "kaputt"`) }),
@@ -180,9 +202,9 @@ describe("completion inside properties", () => {
     });
   });
 
-  async function labelsAt(text: string): Promise<string[]> {
-    await workspace.write("catalog/probe.c4v", text);
-    return (await workspace.completion("catalog/probe.c4v")).map((item) => item.label);
+  async function labelsAt(text: string, file = "catalog/probe.c4v"): Promise<string[]> {
+    await workspace.write(file, text);
+    return (await workspace.completion(file)).map((item) => item.label);
   }
 
   test("at a key: the well-known keys of the kind, without the ones already set", async () => {
@@ -222,6 +244,22 @@ describe("completion inside properties", () => {
       "criticality",
       "business_owner",
     ]);
+  });
+
+  test("a process offers its lifecycle keys and values, a step's properties nothing", async () => {
+    const file = "departments/v/v.c4v";
+    expect(
+      await labelsAt(`department v "V" { process p "P" { properties { <|> } } }`, file),
+    ).toEqual(["lifecycle", "lifecycle_until"]);
+    expect(
+      await labelsAt(`department v "V" { process p "P" { properties { lifecycle <|> } } }`, file),
+    ).toEqual(['"planned"', '"active"', '"phase_out"', '"end_of_life"']);
+    expect(
+      await labelsAt(
+        `department v "V" { process p "P" { step s "S" { properties { <|> } } } }`,
+        file,
+      ),
+    ).toEqual([]);
   });
 
   test("a typed prefix narrows the keys", async () => {

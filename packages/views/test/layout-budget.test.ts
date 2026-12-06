@@ -102,6 +102,8 @@ const BUDGETS: Readonly<
   "L3 isa95 keyUser": [1510, 1260, 2],
   "L3 isa95 expert": [1730, 1610, 0],
   // every audience
+  // The archived process (#272): one step by hand, no system, so its journey pane draws nothing.
+  "journey process:auftrag_fax": [0, 0, 0],
   "journey process:o2c": [790, 510, 0],
   "journey process:p2p": [760, 680, 0],
   "journey process:plan_to_produce": [590, 590, 0],

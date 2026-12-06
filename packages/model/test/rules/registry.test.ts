@@ -79,6 +79,7 @@ describe("RULES", () => {
         "C4V-VS-006",
         "C4V-VS-007",
         "C4V-VS-008",
+        "C4V-VS-009",
       ]),
     );
   });
@@ -154,6 +155,7 @@ describe("RULES", () => {
       "C4V-VS-006": "info",
       "C4V-VS-007": "warning",
       "C4V-VS-008": "warning",
+      "C4V-VS-009": "warning",
     });
   });
 });

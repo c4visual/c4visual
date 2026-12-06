@@ -68,4 +68,21 @@ department vertrieb "Vertrieb" {
   // C4V-KPI-002 (no `from` yet) and C4V-KPI-008 (Geschäftsführung's `nettoumsatz` is also called
   // "Umsatz").
   measure umsatz "Umsatz"
+
+  // An archived process (spec 1.3): `lifecycle "end_of_life"`, replaced by Order-to-Cash and kept
+  // for its history. It leaves the process list, the map and the hand-offs: its place on Versand
+  // does not count (C4V-VS-005 stays), and reading the order Order-to-Cash writes on a later
+  // stage makes no hand-off hint (no C4V-VS-004). No active process `triggers` it (C4V-VS-009).
+  process auftrag_fax "Auftragsannahme per Fax" {
+    category core
+    stage auftragsabwicklung.versand
+    properties {
+      lifecycle "end_of_life"
+      lifecycle_until "2025-12-31"
+    }
+    step fax_abgleichen "Fax mit dem Auftrag abgleichen" {
+      manual
+      reads kundenauftrag
+    }
+  }
 }

@@ -3,6 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-11-04
 - **Updated:** 2026-11-29: the well-known property `code` of sites and legal entities (see [Update 2026-11-29](#update-2026-11-29-the-org-code-code)).
+- **Updated:** 2026-12-06: `lifecycle` and `lifecycle_until` on processes, `end_of_life` an archived process (see [Update 2026-12-06](#update-2026-12-06-lifecycle-of-a-process)).
 
 ## Context
 
@@ -113,3 +114,34 @@ code), not by its DSL id. That code becomes the well-known property **`code`**:
 
 Following the rule "Org dimensions" and this ADR's "one
 table" rule (a well-known key instead of a new statement, so no grammar change).
+
+## Update 2026-12-06 (lifecycle of a process)
+
+Update 2026-12-06 (the owner's decision on archiving a process, #272, with spec 1.3 of
+[ADR-0043](0043-value-streams-and-process-hand-offs.md)): a process the department no longer runs
+can be **archived** instead of deleted. It keeps its files and history, leaves the everyday views
+and can be restored. The form is this ADR's "one table" rule again, not a new statement:
+
+| Key | Holds | Well-known on |
+|---|---|---|
+| `lifecycle` | `planned`, `active`, `phase_out` or `end_of_life` | … as above, and process |
+| `lifecycle_until` | date: the planned end of the current phase | … as above, and process |
+
+- **One table, as above:** `process` joins the kinds of both rows of `WELL_KNOWN_PROPERTIES`;
+  spec §5's table names it. The values, their labels and their check (C4V-VAL-005, C4V-VAL-006)
+  are the systems'. `planned`, `active` and `phase_out` mean on a process what they mean on a
+  system and change no view.
+- **`end_of_life` is archived.** `isArchivedProcess` and `activeProcesses` in `packages/model`
+  are the one test. An archived process leaves the process list, the process map, „Vorher /
+  Nachher“ of other processes, the hand-offs (it is placed nowhere and relates to no process),
+  the value-stream findings (C4V-VS-002 to -007), Medienbrüche (C4V-PR-003) and the step × system
+  matrix. It stays in search, the editor, its own page and the diff. A workspace that declares
+  its own `propertyScale lifecycle` archives what is written exactly `end_of_life`.
+- **A reference to it** from an active process's `triggers` is the new finding C4V-VS-009
+  (warning): the hand-off ends at an archived process. `notTriggers` naming one is no finding.
+- **No keyword, no reserved word.** The grammar is unchanged and the reserved-word list stays at
+  57 (ADR-0040). A workspace whose process already wrote a `lifecycle` (a free property until
+  now) is checked like a system's from spec 1.3 on, and one written `end_of_life` archives its
+  process; the spec's 1.3 version note names this.
+- **Deleting stays a separate decision** (#264): archiving keeps the declaration and its
+  history, deleting removes them.

@@ -29,7 +29,7 @@ describe("build", () => {
     expect(written.endsWith("}\n")).toBe(true);
     const lines = stdout.trimEnd().split("\n");
     expect(lines.slice(-2, -1)).toEqual(["0 errors, 15 warnings, 12 infos"]);
-    expect(lines.at(-1)).toMatch(/^Wrote “.+model\.json”: 194 elements from 19 files\.$/);
+    expect(lines.at(-1)).toMatch(/^Wrote “.+model\.json”: 195 elements from 19 files\.$/);
   });
 
   test("the same folder gives the same bytes", async () => {
@@ -55,7 +55,7 @@ describe("build", () => {
 
   test("--json without --out: stdout is the result, stderr stays empty", async () => {
     const { stdout, stderr } = await runCli(["build", EXAMPLE_ARG, "--json"]);
-    expect(JSON.parse(stdout)).toHaveProperty("stats.elements", 194);
+    expect(JSON.parse(stdout)).toHaveProperty("stats.elements", 195);
     expect(stderr).toBe("");
   });
 

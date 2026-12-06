@@ -393,9 +393,11 @@ export {
   MAX_PATH_SEGMENT_BYTES,
 } from "./paths";
 export {
+  activeProcesses,
   currencyCode,
   currencyOf,
   DEFAULT_CURRENCY,
+  isArchivedProcess,
   isIsoDate,
   monthsBefore,
   PORTFOLIO_CODES,

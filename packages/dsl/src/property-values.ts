@@ -34,11 +34,13 @@ const KIND_OF_TYPE: Readonly<Record<string, ElementKind>> = {
   [ast.Interface.$type]: "interface",
   [ast.Capability.$type]: "capability",
   [ast.Asset.$type]: "asset",
+  // `lifecycle` and `lifecycle_until` (ADR-0009 update 2026-12-06, spec 1.3).
+  [ast.Process.$type]: "process",
 };
 
 /**
  * The element kind of the block `node` if that kind has well-known properties (a system, module,
- * interface, capability or asset), else `undefined`: its `properties` are all free then.
+ * interface, capability, asset or process), else `undefined`: its `properties` are all free then.
  */
 export function wellKnownKindOf(node: AstNode): ElementKind | undefined {
   return KIND_OF_TYPE[node.$type];

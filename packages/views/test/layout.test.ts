@@ -194,7 +194,7 @@ describe("layoutView", () => {
       // The engine inserts elements in key order. The second run gets them in reverse: the same
       // graph, derived on its own, so equal positions show both properties.
       const reversed = reversedModel();
-      expect(Object.keys(reversed.elements)[0]).toBe("process:o2c");
+      expect(Object.keys(reversed.elements)[0]).toBe("process:auftrag_fax");
       const graph = derive(request, reversed);
       expect(graph).toEqual(derive(request));
       const first = await laidOut(request);

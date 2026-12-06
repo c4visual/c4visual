@@ -70,6 +70,7 @@ import { vs005 } from "./vs/vs-005";
 import { vs006 } from "./vs/vs-006";
 import { vs007 } from "./vs/vs-007";
 import { vs008 } from "./vs/vs-008";
+import { vs009 } from "./vs/vs-009";
 
 /**
  * Every domain rule, in code order. A plain array: a story adding rules adds its imports and one
@@ -157,6 +158,7 @@ export const RULES: readonly Rule[] = [
   vs006,
   vs007,
   vs008,
+  vs009,
 ];
 
 /**

@@ -25,7 +25,8 @@ and exports can reuse them.
   a `<->` interface matches either end), `department` (`interfaceDepartment(row)`: the owner,
   else the declaring department), `manual`, `findings`, `local`.
 - `deriveProcessSystemMatrix(model, context?, compareNames?) → ProcessSystemMatrix { systems,
-  rows, refs }` (`src/tables/process-system-matrix.ts`): `rows` (`ProcessSystemRow { process,
+  rows, refs }` (`src/tables/process-system-matrix.ts`), over the active processes only (an
+  archived one, `lifecycle end_of_life`, is no row, #272): `rows` (`ProcessSystemRow { process,
   department, steps, withoutSystem, cells }`) by department name, then process name; `cells`
   (`ProcessSystemCell { system, steps, parts }`) only for systems the process uses, by system
   key: `steps` are the 1-based numbers of the journey's steps on the system (`processJourney`

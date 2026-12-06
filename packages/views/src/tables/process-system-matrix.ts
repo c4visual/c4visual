@@ -1,8 +1,8 @@
 import {
+  activeProcesses,
   type CompanyModel,
   compareElementKeys,
   type ElementKey,
-  elementsOfKind,
   type LandscapeKey,
   type OrgKey,
   type Process,
@@ -74,7 +74,7 @@ export function deriveProcessSystemMatrix(
   compareNames: (a: string, b: string) => number = compareStrings,
 ): ProcessSystemMatrix {
   const nameOf = (key: ElementKey) => model.elements[key]?.name ?? pathOf(key);
-  const rows = elementsOfKind(model, "process")
+  const rows = activeProcesses(model)
     .map((process) => matrixRow(model, process, context))
     .sort(
       (a, b) =>

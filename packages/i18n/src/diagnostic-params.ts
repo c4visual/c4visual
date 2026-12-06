@@ -451,6 +451,8 @@ export const diagnosticParams = {
   "C4V-VS-007": ["process", "followUp"],
   /** `valueStream`: a value stream without stages. */
   "C4V-VS-008": ["valueStream"],
+  /** `process` names the archived process `followUp` (`lifecycle end_of_life`) in `triggers`. */
+  "C4V-VS-009": ["process", "followUp"],
 } as const satisfies Readonly<Record<string, readonly string[]>>;
 
 /**

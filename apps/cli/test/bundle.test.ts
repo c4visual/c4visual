@@ -177,7 +177,7 @@ describe("bundle", () => {
     ).toEqual(await expectedDiagnostics());
     expect(JSON.parse(await readFile(join(dir, "model.json"), "utf8"))).toHaveProperty(
       "stats.elements",
-      194,
+      195,
     );
     const created = await runBundle(["init", "ws", "--lang", "en"], dir);
     expect(created.code).toBe(0);

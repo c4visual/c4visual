@@ -41,7 +41,7 @@ describe("setMeasureField on the example", () => {
       linkedExample,
     );
     expect(files[VERTRIEB]).toContain(
-      'measure umsatz "Umsatz" {\n    description "Fakturierter Umsatz des Vertriebs."\n  }\n}\n',
+      'measure umsatz "Umsatz" {\n    description "Fakturierter Umsatz des Vertriebs."\n  }\n\n  // An archived process',
     );
     expect(measureOf(linked, "measure:umsatz").description).toBe(
       "Fakturierter Umsatz des Vertriebs.",

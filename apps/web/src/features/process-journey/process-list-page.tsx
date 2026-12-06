@@ -6,6 +6,7 @@
  */
 import type { UserRole } from "@c4visual/api-contract";
 import {
+  activeProcesses,
   type CompanyModel,
   compareElementKeys,
   elementsOfKind,
@@ -121,7 +122,8 @@ function ProcessCards({
     const byDepartment = new Map<OrgKey, ProcessSummary[]>(
       elementsOfKind(compiled.model, "department").map((department) => [department.key, []]),
     );
-    for (const process of elementsOfKind(compiled.model, "process")) {
+    // An archived process (`lifecycle end_of_life`) is no card (#272).
+    for (const process of activeProcesses(compiled.model)) {
       const summary = processSummary(compiled.model, compiled.diagnostics, compiled, process);
       byDepartment.set(process.department, [
         ...(byDepartment.get(process.department) ?? []),

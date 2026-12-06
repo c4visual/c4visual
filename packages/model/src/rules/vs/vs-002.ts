@@ -1,6 +1,6 @@
 import { compareDiagnostics } from "../../diagnostic";
 import type { StageKey, ValueStreamKey } from "../../keys";
-import { elementsOfKind } from "../../model";
+import { activeProcesses } from "../../portfolio";
 import { finding, type Rule } from "../rule";
 
 /**
@@ -13,7 +13,7 @@ export const vs002: Rule = {
   code: "C4V-VS-002",
   severity: "warning",
   check(model) {
-    return elementsOfKind(model, "process")
+    return activeProcesses(model)
       .flatMap((process) => {
         const first = new Map<ValueStreamKey, StageKey>();
         return process.stages.flatMap((key) => {

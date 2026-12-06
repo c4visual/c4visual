@@ -315,7 +315,7 @@ export class C4visualCompletionProvider extends DefaultCompletionProvider {
   }
 
   /**
-   * Inside `properties` of a system, module, interface, capability or asset: the well-known keys
+   * Inside `properties` of a system, module, interface, capability, asset or process: the well-known keys
    * the block does not set yet (`feature` `key`), or the values of the well-known key written
    * before the position (`feature` `value`).
    */
@@ -327,7 +327,12 @@ export class C4visualCompletionProvider extends DefaultCompletionProvider {
     let owner: AstNode | undefined = context.node;
     let block: ast.PropertiesStatement | undefined;
     while (owner !== undefined && wellKnownKindOf(owner) === undefined) {
-      if (ast.isPropertiesStatement(owner)) block = owner;
+      if (ast.isPropertiesStatement(owner)) {
+        // The block's own element: a step's `properties` are not its process's.
+        block = owner;
+        owner = owner.$container;
+        break;
+      }
       owner = owner.$container;
     }
     const kind = owner === undefined ? undefined : wellKnownKindOf(owner);

@@ -1,12 +1,15 @@
 import { compile } from "@c4visual/engine";
 import {
+  activeProcesses,
   capabilityCoverage,
   contractEndReports,
   type Diagnostic,
   dependentsOf,
   findSource,
+  isArchivedProcess,
   masterDataLineage,
   type Process,
+  processHandOffs,
   processJourney,
   semanticModel,
   sequenceOf,
@@ -355,6 +358,27 @@ describe("examples/muster-fertigung: golden test", () => {
 
   test("model snapshot", () => {
     expect(compactRanges(result.model)).toMatchSnapshot();
+  });
+
+  test("the archived process stays in the model but relates to nothing (#272)", () => {
+    const archived = result.model.elements["process:auftrag_fax"];
+    expect(archived?.kind).toBe("process");
+    if (archived === undefined) return;
+    expect(isArchivedProcess(result.model, archived)).toBe(true);
+    expect(activeProcesses(result.model).map((process) => process.key)).toEqual([
+      "process:o2c",
+      "process:p2p",
+      "process:plan_to_produce",
+    ]);
+    const handOffs = processHandOffs(result.model);
+    expect(handOffs["process:auftrag_fax"]).toEqual({
+      places: [],
+      followUps: [],
+      predecessors: [],
+      declined: [],
+      hints: [],
+    });
+    expect(handOffs["process:o2c"]?.hints).toEqual([]);
   });
 
   test("stats count every file and element", () => {

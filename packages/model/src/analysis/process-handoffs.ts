@@ -5,6 +5,7 @@
 import type { DataKey, ProcessKey, StageKey, ValueStreamKey } from "../keys";
 import { compareElementKeys } from "../keys";
 import { type CompanyModel, elementsOfKind } from "../model";
+import { activeProcesses, isArchivedProcess } from "../portfolio";
 import type { Process } from "../types/process";
 import type { Stage, ValueStream } from "../types/value-stream";
 
@@ -72,12 +73,14 @@ export function isCoreProcess(process: Process): boolean {
 
 /**
  * The hand-offs of every process, by process key (inserted in key order). Follow-ups and declines
- * name existing processes only; a dangling key (a REF error) relates nothing.
+ * name existing processes only; a dangling key (a REF error) relates nothing. An archived process
+ * (`isArchivedProcess`) relates nothing either: it is placed on no stage and is no follow-up,
+ * predecessor, decline or hint of another process; its own entry is empty.
  */
 export function processHandOffs(
   model: CompanyModel,
 ): Readonly<Record<ProcessKey, ProcessHandOffs>> {
-  const processes = elementsOfKind(model, "process");
+  const processes = activeProcesses(model);
   const exists = new Set<string>(processes.map((process) => process.key));
   const streamOrder = new Map<string, number>(
     valueStreamsInOrder(model).map(({ valueStream }, index) => [valueStream.key, index]),
@@ -109,7 +112,17 @@ export function processHandOffs(
   const reach = reachability(processes, followUps);
   const hints = handOffHints(model, processes, places, reach, declined);
   const result: Record<ProcessKey, ProcessHandOffs> = {};
-  for (const process of processes) {
+  for (const process of elementsOfKind(model, "process")) {
+    if (isArchivedProcess(model, process)) {
+      result[process.key] = {
+        places: [],
+        followUps: [],
+        predecessors: [],
+        declined: [],
+        hints: [],
+      };
+      continue;
+    }
     result[process.key] = {
       places: places.get(process.key) ?? [],
       followUps: followUps.get(process.key) ?? [],

@@ -99,5 +99,6 @@
   "C4V-VS-005": "No process is placed on the stage “{{stage}}” of the value stream “{{valueStream}}”, so the process map shows an empty column. Place a process on it with “stage”, or remove the stage.",
   "C4V-VS-006": "The core process “{{process}}” sits on no value stream, so the process map shows it apart from the stages. Place it on a stage with “stage”, or give it the category support or management.",
   "C4V-VS-007": "The process “{{process}}” names “{{followUp}}” both in “triggers” and in “notTriggers”. “triggers” counts: remove one of the two.",
-  "C4V-VS-008": "The value stream “{{valueStream}}” has no stages, so no process can be placed on it. Add its stages with “stage”, in the order of the flow."
+  "C4V-VS-008": "The value stream “{{valueStream}}” has no stages, so no process can be placed on it. Add its stages with “stage”, in the order of the flow.",
+  "C4V-VS-009": "The process “{{process}}” names the archived process “{{followUp}}” in “triggers”. An archived process is no follow-up, so the hand-off ends here. Remove the entry, name another follow-up, or restore “{{followUp}}”."
 }

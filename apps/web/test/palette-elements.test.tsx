@@ -271,8 +271,10 @@ describe("full-text keywords", () => {
 
     expect(ranked("geschäftskritisch")).toEqual([["element:erp", 3]]);
     expect(ranked("Werkzeugmaschinen")).toEqual([["element:cnc_01", 3]]);
-    // Every core process, by its category's label, in name order.
+    // Every core process, by its category's label, in name order; the archived one too (#272:
+    // it stays in search).
     expect(ranked("Kernprozess")).toEqual([
+      ["process:auftrag_fax", 3],
       ["process:o2c", 3],
       ["process:plan_to_produce", 3],
       ["process:p2p", 3],

@@ -13,7 +13,8 @@ its highlighting are apps/web's and diagram-ui's (#232).
 ## What `deriveProcessMap` draws
 
 `ProcessMapRequest { type: "processMap", valueStream?, area?, stage?, hints? }`. From
-`processHandOffs` and `valueStreamsInOrder` of `packages/model`, never recomputed:
+`processHandOffs` and `valueStreamsInOrder` of `packages/model`, never recomputed. An archived
+process (`activeProcesses`, `lifecycle end_of_life`, #272) is no card and no relation:
 
 - **Columns:** the stages of the value stream (default the first in `valueStreamsInOrder`) in
   their order, one `valueStage` group each (`group:<stage key>`), `ViewProcessMap.stages`.

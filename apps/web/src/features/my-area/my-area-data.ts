@@ -6,6 +6,7 @@
  */
 import {
   type AttributeGroup,
+  activeProcesses,
   type CompanyModel,
   compareElementKeys,
   type Diagnostic,
@@ -143,9 +144,8 @@ export function departmentArea(compiled: Compiled, department: OrgKey): Departme
     .map((role) => ({ role, uses: [...new Set(role.uses.map((usage) => usage.target))] }));
   const counts = roles.flatMap(({ role }) => (role.count === undefined ? [] : [role.count]));
 
-  const processes = elementsOfKind(model, "process").filter(
-    (process) => process.department === department,
-  );
+  // An archived process (`lifecycle end_of_life`, #272) is not the department's daily work.
+  const processes = activeProcesses(model).filter((process) => process.department === department);
   const foreign = new Map<OrgKey, { roles: Set<RoleKey>; steps: number }>();
   for (const process of processes) {
     const journey = processJourney(model, process, sequenceOf(compiled, process.key));

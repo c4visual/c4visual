@@ -30,7 +30,7 @@ root `package.json` carries the released version. The language is at spec 1.2
 ([ADR-0002](docs/adr/0002-own-dsl-with-langium.md), [ADR-0042](docs/adr/0042-physical-sources-and-dwh.md)):
 minor versions only add, and the reserved-word list stays at 57 words. Spec 1.3 (value streams,
 stages and process hand-offs, [ADR-0043](docs/adr/0043-value-streams-and-process-hand-offs.md))
-is specified and being built in milestone v0.3.0 (grammar, keys, builder, the `C4V-VS-001`–`008` rules, the edit operations and the process map view done). The product covers the
+is specified and being built in milestone v0.3.0 (grammar, keys, builder, the `C4V-VS-001`–`009` rules, the edit operations and the process map view done; an archived process is `lifecycle "end_of_life"`, ADR-0009 update 2026-12-06). The product covers the
 company landscape, process journeys, Stammdaten, capabilities, KPIs and reports, the business data
 model, physical sources and the declared DWH; editing through the DSL editor, guided forms, the
 process editor, uploads, git and MCP, always on the one write path; change proposals with review;
@@ -71,7 +71,7 @@ silently.
 | [0006](docs/adr/0006-bpmn-files-and-bpmn-js.md) | BPMN 2.0 files + bpmn-js; task → system/data links live in the DSL by BPMN element ID |
 | [0007](docs/adr/0007-editing-dsl-and-guided-forms.md) | Experts edit DSL; KeyUsers use guided forms → targeted text edits → change proposals |
 | [0008](docs/adr/0008-roles-department-scope-oidc.md) | Roles viewer/keyuser/expert/admin + department scope; OIDC (Entra ID, Keycloak, ADFS) |
-| [0009](docs/adr/0009-first-class-domain-concepts.md) | First-class: org structure + capabilities, interfaces, OT; portfolio data as properties, a set of well-known keys (lifecycle, owners, criticality, hosting, cost, dates) typed by convention in one table of `packages/model`; date-relative findings take the date as an argument, never in a compile; `code` (text; sites and legal entities) is the org element's physical code |
+| [0009](docs/adr/0009-first-class-domain-concepts.md) | First-class: org structure + capabilities, interfaces, OT; portfolio data as properties, a set of well-known keys (lifecycle, owners, criticality, hosting, cost, dates) typed by convention in one table of `packages/model`; date-relative findings take the date as an argument, never in a compile; `code` (text; sites and legal entities) is the org element's physical code; `lifecycle` and `lifecycle_until` also on processes, `end_of_life` an archived process (`isArchivedProcess`), left out of the process list, map, hand-offs, value-stream findings, Medienbrüche and the matrix, an active process's `triggers` naming one C4V-VS-009 (2026-12-06) |
 | [0010](docs/adr/0010-typescript-monorepo-stack.md) | TypeScript monorepo: React, React Flow + ELK, bpmn-js, Langium, Fastify, PostgreSQL/Drizzle |
 | [0011](docs/adr/0011-i18n-de-en.md) | UI in German + English from day one; DSL keywords English; docs by audience: reference pages English, every guide also German below `docs/de/`; one documentation site (`apps/docs`, VitePress) on GitHub Pages and as the in-app help under `/help` (2026-12-01); Getting started and Use are German and English in full, their reader guides set app labels in bold and every bold text is an i18n label (2026-12-01); Model and Operate German and English too, Reference English in the German site's frame (2026-12-01) |
 | [0012](docs/adr/0012-ui-design-direction.md) | Modern, audience-adaptive UI: shadcn/ui + Tailwind |
