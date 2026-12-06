@@ -76,6 +76,7 @@ export {
   type GetProcessJourneyOutput,
   GetProcessJourneyOutputSchema,
 } from "./tools/get-process-journey";
+export { type GetProcessMapOutput, GetProcessMapOutputSchema } from "./tools/get-process-map";
 export { type GetProposalOutput, GetProposalOutputSchema } from "./tools/get-proposal";
 export { type ListDiagnosticsOutput, ListDiagnosticsOutputSchema } from "./tools/list-diagnostics";
 export { type ListFilesOutput, ListFilesOutputSchema } from "./tools/list-files";

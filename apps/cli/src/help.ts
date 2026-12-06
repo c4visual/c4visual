@@ -23,6 +23,8 @@ const OPTION_TEXT: Readonly<Record<OptionName, CliMessageKey>> = {
   prefix: "cli.help.option.prefix",
   property: "cli.help.option.property",
   report: "cli.help.option.report",
+  stream: "cli.help.option.stream",
+  area: "cli.help.option.area",
   system: "cli.help.option.system",
   theme: "cli.help.option.theme",
 

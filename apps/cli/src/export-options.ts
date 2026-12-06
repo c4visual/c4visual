@@ -1,5 +1,5 @@
 import { isDbtPrefix } from "@c4visual/context-pack";
-import { type ElementKey, isElementKey } from "@c4visual/model";
+import { type ElementKey, isElementKey, type OrgKey, type ValueStreamKey } from "@c4visual/model";
 import {
   AUDIENCES,
   type Audience,
@@ -22,6 +22,7 @@ import type { ExportTheme } from "@c4visual/views/export";
 import type { Message } from "./messages";
 
 export type ExportOptionName =
+  | "area"
   | "audience"
   | "collapsed"
   | "colorBy"
@@ -35,6 +36,7 @@ export type ExportOptionName =
   | "prefix"
   | "property"
   | "report"
+  | "stream"
   | "system"
   | "theme";
 /** `export context`: the AI context pack instead of a view. */
@@ -105,6 +107,8 @@ const VIEW_OPTIONS: readonly ExportOptionName[] = [
   "parts",
   "property",
   "report",
+  "stream",
+  "area",
   "theme",
 ];
 
@@ -129,6 +133,10 @@ export interface ViewExportArguments {
    * `landscapeColorProperties` by the command, as the web's select offers them.
    */
   readonly colorProperty?: string;
+  /** Process map `--stream <id>`: the value stream (default: the first in the workspace). */
+  readonly valueStream?: ValueStreamKey;
+  /** Process map `--area <id>`: a department and the departments below it. */
+  readonly area?: OrgKey;
 }
 
 export function parseExportArguments(
@@ -186,6 +194,9 @@ export function parseExportArguments(
   if (rawFocus !== undefined && focus === undefined)
     error ??= { key: "cli.error.exportFocus", params: { focus: rawFocus } };
   const property = value("property");
+  // The process map's value stream and area, by id or key (as `--measure`).
+  const valueStream = keyOf(value("stream"), "valueStream") as ValueStreamKey | undefined;
+  const area = keyOf(value("area"), "org") as OrgKey | undefined;
   const only = (names: readonly ExportOptionName[], required: ViewType) => {
     if (type === required) return;
     for (const option of names)
@@ -203,6 +214,7 @@ export function parseExportArguments(
       };
   only(["level", "grouping", "parts", "collapsed"], "landscape");
   only(["measure", "report"], "lineage");
+  only(["stream", "area"], "processMap");
   if (type === "lineage") only(["focus"], "landscape");
   if (type !== "landscape" && type !== "dataModel" && type !== "lineage")
     only(["colorBy"], "capabilityHeatmap");
@@ -224,8 +236,16 @@ export function parseExportArguments(
       ...(lineageColorBy === undefined ? {} : { lineageColorBy }),
       ...(property === undefined ? {} : { property }),
       ...(colorProperty === undefined ? {} : { colorProperty }),
+      ...(valueStream === undefined ? {} : { valueStream }),
+      ...(area === undefined ? {} : { area }),
     },
   };
+}
+
+/** An id as the key of `kind` (`vertrieb` → `org:vertrieb`); a key of that kind as given. */
+function keyOf(id: string | undefined, kind: string): string | undefined {
+  if (id === undefined) return undefined;
+  return id.startsWith(`${kind}:`) ? id : `${kind}:${id}`;
 }
 
 /**

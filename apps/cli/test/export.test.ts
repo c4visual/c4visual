@@ -117,6 +117,22 @@ const cases: readonly [string, ViewRequest, readonly string[], Themes?][] = [
     ["--measure", "measure:nettoumsatz", "--color-by", "system", "--audience", "expert"],
     ["light", "dark"],
   ],
+  // The process map: the first value stream for every department, and one area of a named
+  // stream as a key user sees it (with the hint counts).
+  ["processMap", { type: "processMap", audience: "management", filters: {}, ref: "workspace" }, []],
+  [
+    "processMap-vertrieb",
+    {
+      type: "processMap",
+      valueStream: "valueStream:auftragsabwicklung",
+      area: "org:vertrieb",
+      audience: "keyUser",
+      filters: {},
+      ref: "workspace",
+    },
+    ["--stream", "auftragsabwicklung", "--area", "org:vertrieb", "--audience", "keyUser"],
+    ["light"],
+  ],
 ];
 for (const [name, request, flags, themes = ["light", "dark"] satisfies Themes] of cases)
   for (const theme of themes) {

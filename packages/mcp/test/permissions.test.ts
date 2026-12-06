@@ -15,6 +15,7 @@ const CALLS: Readonly<Record<(typeof READ_TOOL_NAMES)[number], Record<string, un
   get_element: { key: "element:erp" },
   list_diagnostics: {},
   get_process_journey: { process: "o2c" },
+  get_process_map: { area: "vertrieb" },
   get_masterdata_lineage: { data: "material" },
   get_capability_coverage: {},
   validate_dsl: {

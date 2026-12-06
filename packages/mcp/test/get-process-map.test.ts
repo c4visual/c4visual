@@ -1,0 +1,134 @@
+import { deriveView } from "@c4visual/views";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { compiledExample, connect, exampleContext } from "./helpers";
+
+// get_process_map and the hand-offs of get_element and get_process_journey (#235, ADR-0043) on
+// the golden example's value stream „Auftragsabwicklung“: the map as data shows the same
+// stages, departments and processes as the canvas's view (deriveView), the area narrows it, and
+// roles are respected as for every read tool.
+
+beforeAll(async () => {
+  await compiledExample();
+});
+
+const session = await connect();
+afterAll(() => session.close());
+
+interface MapAnswer {
+  readonly valueStreams: readonly string[];
+  readonly valueStream?: string;
+  readonly area?: string;
+  readonly stages?: readonly string[];
+  readonly rows?: readonly {
+    readonly department: string;
+    readonly partOf?: string;
+    readonly processes: readonly { readonly process: string; readonly stage: string }[];
+  }[];
+  readonly followUps?: readonly { readonly process: string; readonly followUp: string }[];
+  readonly names: Readonly<Record<string, string>>;
+}
+
+async function map(args: Record<string, unknown> = {}): Promise<MapAnswer> {
+  const outcome = await session.call("get_process_map", args);
+  expect(outcome.isError, outcome.text).toBe(false);
+  return outcome.json as MapAnswer;
+}
+
+describe("get_process_map", () => {
+  test("the first value stream by default: its stages, rows and follow-ups", async () => {
+    const answer = await map();
+    expect(answer.valueStreams).toEqual(["valueStream:auftragsabwicklung"]);
+    expect(answer.valueStream).toBe("valueStream:auftragsabwicklung");
+    expect(answer.stages).toEqual([
+      "stage:auftragsabwicklung.auftrag",
+      "stage:auftragsabwicklung.beschaffung",
+      "stage:auftragsabwicklung.fertigung",
+      "stage:auftragsabwicklung.versand",
+    ]);
+    expect(answer.rows?.map((row) => [row.department, row.partOf])).toEqual([
+      ["org:vertrieb", "org:geschaeftsfuehrung"],
+      ["org:einkauf", "org:geschaeftsfuehrung"],
+      ["org:produktion", "org:geschaeftsfuehrung"],
+    ]);
+    expect(answer.rows?.[0]?.processes).toEqual([
+      { process: "process:o2c", stage: "stage:auftragsabwicklung.auftrag" },
+    ]);
+    expect(answer.followUps).toContainEqual({ process: "process:o2c", followUp: "process:p2p" });
+    expect(answer.names["valueStream:auftragsabwicklung"]).toBe("Auftragsabwicklung");
+  });
+
+  test("shows what the canvas's process map shows", async () => {
+    const result = await compiledExample();
+    const graph = deriveView(
+      result.model,
+      { type: "processMap", audience: "keyUser", filters: {}, ref: "main" },
+      result.diagnostics,
+    );
+    const drawn = graph.processMap;
+    const answer = await map();
+    expect(answer.stages).toEqual(drawn?.stages);
+    // Every card of a department row, with its stage, as the tool's rows list them.
+    const cards = graph.nodes
+      .filter((node) => node.parent?.startsWith("group:org:") === true)
+      .map((node) => ({
+        department: node.parent?.slice("group:".length),
+        process: node.id,
+        stage: drawn?.stages[drawn.columns[node.id] ?? -1],
+      }));
+    const rows = (answer.rows ?? []).flatMap((row) =>
+      row.processes.map((entry) => ({ department: row.department, ...entry })),
+    );
+    const byKey = (a: { process: string }, b: { process: string }) =>
+      a.process < b.process ? -1 : a.process > b.process ? 1 : 0;
+    expect(rows.sort(byKey)).toEqual(cards.sort(byKey));
+  });
+
+  test("an area narrows it to the department and those below it", async () => {
+    const answer = await map({ valueStream: "auftragsabwicklung", area: "vertrieb" });
+    expect(answer.area).toBe("org:vertrieb");
+    expect(answer.rows?.map((row) => row.department)).toEqual(["org:vertrieb"]);
+    // A follow-up to a process outside the area is not on this map.
+    expect(answer.followUps ?? []).toEqual([]);
+  });
+
+  test("an unknown stream and an area that is no department are refused", async () => {
+    const unknown = await session.call("get_process_map", { valueStream: "nope" });
+    expect(unknown.isError).toBe(true);
+    expect(JSON.parse(unknown.text).error.code).toBe("not_found");
+    const wrong = await session.call("get_process_map", { area: "werk_a" });
+    expect(wrong.isError).toBe(true);
+    expect(["wrong_kind", "not_found"]).toContain(JSON.parse(wrong.text).error.code);
+  });
+
+  test("a role without read access gets nothing", async () => {
+    const denied = await connect(exampleContext({ allow: () => false }));
+    const outcome = await denied.call("get_process_map", {});
+    await denied.close();
+    expect(outcome.isError).toBe(true);
+    expect(JSON.parse(outcome.text).error.code).toBe("forbidden");
+  });
+});
+
+describe("a process's hand-offs", () => {
+  test("get_element and get_process_journey name its stage, follow-ups and predecessors", async () => {
+    const element = (await session.call("get_element", { key: "process:p2p" })).json as {
+      handOffs: unknown;
+    };
+    const journey = (await session.call("get_process_journey", { process: "p2p" })).json as {
+      handOffs: unknown;
+    };
+    expect(element.handOffs).toEqual(journey.handOffs);
+    expect(element.handOffs).toMatchObject({
+      stages: [
+        {
+          valueStream: "valueStream:auftragsabwicklung",
+          stage: "stage:auftragsabwicklung.beschaffung",
+        },
+      ],
+      predecessors: ["process:o2c"],
+    });
+    // Elements that are no process have none.
+    const system = (await session.call("get_element", { key: "element:erp" })).json as object;
+    expect(system).not.toHaveProperty("handOffs");
+  });
+});

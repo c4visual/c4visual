@@ -1002,7 +1002,8 @@ there instead of guessing them.
 | `search_elements` | Elements by words in key, name, other names (aliases: the other name Umsatz finds the KPI Nettoumsatz), description or tags; schemas, tables and columns also by their physical name, qualified too (`RECHNUNGSPOS.NETTO`), and a table by its dbt model; filter by kind or department, or local elements only |
 | `get_element` | One element: its fields, its source file and line, its parts, interfaces, users, steps and findings; for a KPI the reports that show it, for data and fields the KPIs that use them; for a schema, table or column its qualified physical name (as written and as its SQL dialect writes it), dialect and system, a table's columns, role (source, fact, dimension or other warehouse table), what it stores and its loads, a column's field, lineage and the foreign keys that point to it |
 | `list_diagnostics` | Findings, filtered by severity, code, target, department or file |
-| `get_process_journey` | A process: its steps in order, the systems and interfaces it uses, the handovers and Medienbrüche |
+| `get_process_journey` | A process: its steps in order, the systems and interfaces it uses, the handovers and Medienbrüche, and its hand-offs: its stage on each value stream, its follow-ups, predecessors and hand-off hints (`get_element` names them for a process too) |
+| `get_process_map` | A value stream's process map as data: its stages, the departments with the processes on each stage, the management and support processes, the processes on no value stream, and the follow-ups and hand-off hints between them; narrowed to a department with `area` |
 | `get_masterdata_lineage` | Stammdaten: the objects, or one object with its groups, leading systems, consumers and gaps |
 | `get_capability_coverage` | The capabilities and how they are covered, or one capability in full |
 | `validate_dsl` | The findings of changed file texts against the ref, without saving anything |

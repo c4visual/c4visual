@@ -12,6 +12,7 @@ import {
   type PerformerKey,
   type PhysicalElement,
   type Process,
+  processHandOffs,
   type SchemaKey,
   SQL_DIALECTS,
   type StepSequence,
@@ -25,6 +26,7 @@ import type { McpCompiled } from "../context";
 import { semanticOf } from "../format/business";
 import { compact } from "../format/compact";
 import { diagnosticOutput } from "../format/diagnostics";
+import { HandOffsOutputSchema, handOffsOutput } from "../format/hand-offs";
 import { kindLabel, namesOf } from "../format/names";
 import { dialectOf, physicalName, schemaOf, sqlName } from "../format/physical";
 import { sourceOutput } from "../format/source";
@@ -123,6 +125,9 @@ export const GetElementOutputSchema = z.strictObject({
     .describe(
       "For a schema, table or column: its qualified physical name, dialect and system; for a table its role, what it stores and its loads; for a column the field it stores and its lineage.",
     ),
+  handOffs: HandOffsOutputSchema.optional().describe(
+    "For a process: its place on each value stream and its hand-offs (ADR-0043).",
+  ),
   diagnostics: out.diagnostics,
   names: out.names,
 });
@@ -135,8 +140,8 @@ export const getElementTool = defineTool({
   description: [
     "Returns one element of the company architecture model with everything connected to it.",
     "`key` is a full key from search_elements (e.g. element:erp, element:erp.vertrieb, data:material.dispo, interface:erp_wms, process:o2c, org:einkauf, role:vertrieb.innendienst, measure:nettoumsatz, report:monatsbericht, field:kunde.branche) or a bare id/path such as 'erp' when it is unique across namespaces (else the error lists candidates).",
-    "Returns { ref, commit?, element, kindLabel, source: { file, line, department?, local? }, parts?, interfaces?, usedBy?, measures?, reports?, steps?, physical?, diagnostics?, names }:",
-    "element = the element's own fields (references are keys; absent lists are empty, absent flags false); parts = modules/containers/attribute groups/sub-capabilities/fields whose parent or group it is; interfaces = interfaces from/to a system (its parts included) or carrying a data element; usedBy = departments, roles, actors and processes using a system; measures = for data or a field the KPIs that use it, for a KPI the KPIs whose formula uses it; reports = the reports that show a KPI (explain_measure explains a KPI in full, get_data_object a data object's fields); steps = process steps running on, reading, writing or calling it, or performed by it (a step's role or its BPMN lane); physical = for a schema, table or column (schema:<schema>, schema:<schema>.<table>, schema:<schema>.<table>.<column>) its qualified physical name as written and as its SQL dialect writes it, its system, a table's role (source, fact, dimension, dwh), what it stores and its loads, a column's field and lineage (find_source and get_join_path give more); diagnostics = findings about it, with localized messages; names = display name per key in the answer.",
+    "Returns { ref, commit?, element, kindLabel, source: { file, line, department?, local? }, parts?, interfaces?, usedBy?, measures?, reports?, steps?, physical?, handOffs?, diagnostics?, names }:",
+    "element = the element's own fields (references are keys; absent lists are empty, absent flags false); parts = modules/containers/attribute groups/sub-capabilities/fields whose parent or group it is; interfaces = interfaces from/to a system (its parts included) or carrying a data element; usedBy = departments, roles, actors and processes using a system; measures = for data or a field the KPIs that use it, for a KPI the KPIs whose formula uses it; reports = the reports that show a KPI (explain_measure explains a KPI in full, get_data_object a data object's fields); steps = process steps running on, reading, writing or calling it, or performed by it (a step's role or its BPMN lane); physical = for a schema, table or column (schema:<schema>, schema:<schema>.<table>, schema:<schema>.<table>.<column>) its qualified physical name as written and as its SQL dialect writes it, its system, a table's role (source, fact, dimension, dwh), what it stores and its loads, a column's field and lineage (find_source and get_join_path give more); handOffs = for a process its place on each value stream and its hand-offs: { stages: [{ valueStream, stage }], followUps, predecessors, declined?, hints: [{ process, data }] } (get_process_map draws a whole stream); diagnostics = findings about it, with localized messages; names = display name per key in the answer.",
     'Example: get_element {"key":"element:crm"} -> {"element":{"kind":"system","key":"element:crm","id":"crm","name":"CRM","category":"crm","owner":"org:vertrieb","level":4,…},"interfaces":[{"key":"interface:crm_erp_kunde","source":"element:crm","target":"element:erp",…}],"usedBy":["process:o2c","role:vertrieb.aussendienst",…],"names":{…}}',
   ].join("\n"),
   input: {
@@ -184,6 +189,9 @@ export const getElementTool = defineTool({
       ...(reports.length === 0 ? {} : { reports }),
       ...(steps.length === 0 ? {} : { steps }),
       ...(physical === undefined ? {} : { physical }),
+      ...(element.kind === "process"
+        ? { handOffs: handOffsOutput(processHandOffs(model)[element.key]) }
+        : {}),
       ...(findings.length === 0 ? {} : { diagnostics: findings }),
     };
     return { ...refOf(compiled), ...body, names: namesOf(model, body) };
