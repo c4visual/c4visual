@@ -148,6 +148,17 @@ test("an operation outside the interview is refused as that operation of the bat
       refused: { field: "operation", reason: "Only this department's maintenance may change" },
       index: 1,
     });
+    // Deleting a process (ADR-0022 update 2026-12-06) is the process page's, never the interview's.
+    expect(await host.applyOperations([{ op: "removeProcess", process: "process:drawn" }])).toEqual(
+      {
+        ok: false,
+        refused: {
+          field: "operation",
+          reason: "Deleting a process belongs to the process page, not the interview",
+        },
+        index: 0,
+      },
+    );
   } finally {
     await drafts.options.sessions.finishTurn(cursor.fence, "complete");
   }

@@ -456,6 +456,10 @@ export function summaryKey(summary: OperationSummary): SummaryKey {
       return "edit.summary.removeFollowUp";
     case "declineHandOff":
       return "edit.summary.declineHandOff";
+    case "removeProcess":
+      return params.removeReferences === true
+        ? "edit.summary.removeProcess_references"
+        : "edit.summary.removeProcess";
   }
 }
 

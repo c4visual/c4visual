@@ -2034,6 +2034,8 @@
       "promoteLocal": "Promote {{local}} to the catalog",
       "removeDeclaration": "Remove {{element}}",
       "removeFollowUp": "{{followUp}} is no longer a follow-up process of {{process}}",
+      "removeProcess": "Delete process {{process}}",
+      "removeProcess_references": "Delete process {{process}} with its own department's references to it",
       "removeStep": "Remove the step {{step}} from {{process}}",
       "removeStep_unnamed": "Remove a step from {{process}}",
       "removeUsage": "{{by}} stops using {{target}}",
@@ -3868,6 +3870,30 @@
       "steps_one": "{{count}} step",
       "steps_other": "{{count}} steps",
       "title": "Value streams"
+    },
+    "removeProcess": {
+      "action": "Delete process",
+      "changes": "Change",
+      "description": "“{{process}}” is deleted from {{department}} with its steps, lanes and links.",
+      "ends": {
+        "capabilities": "It no longer supports a capability: {{capabilities}}.",
+        "diagram": "Its diagram is deleted.",
+        "diagramFile": "The diagram {{file}} is deleted.",
+        "nothing": "Nothing but the process itself.",
+        "stages": "It leaves its place on the value stream: {{stages}}.",
+        "title": "What ends with the process"
+      },
+      "menu": "Edit",
+      "references": {
+        "none": "No other process names it.",
+        "notTriggers": "“{{name}}” declined the hand-off to it",
+        "other": "{{department}} removes these references itself. While they stand, the process cannot be deleted.",
+        "remove": "Also remove these references in {{department}}",
+        "removeHint": "Without this the process cannot be deleted: the references would point nowhere.",
+        "title": "What still names the process",
+        "triggers": "“{{name}}” names it as a follow-up"
+      },
+      "title": "Delete process"
     },
     "start": {
       "action": "Set up your own company",

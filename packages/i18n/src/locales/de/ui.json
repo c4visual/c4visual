@@ -2034,6 +2034,8 @@
       "promoteLocal": "{{local}} in den Katalog übernehmen",
       "removeDeclaration": "{{element}} entfernen",
       "removeFollowUp": "{{followUp}} ist kein Nachfolger von Prozess {{process}} mehr",
+      "removeProcess": "Prozess {{process}} löschen",
+      "removeProcess_references": "Prozess {{process}} löschen, mit den Verweisen der eigenen Abteilung auf ihn",
       "removeStep": "Schritt {{step}} aus {{process}} entfernen",
       "removeStep_unnamed": "Einen Schritt aus {{process}} entfernen",
       "removeUsage": "{{by}} nutzt {{target}} nicht mehr",
@@ -3868,6 +3870,30 @@
       "steps_one": "{{count}} Schritt",
       "steps_other": "{{count}} Schritte",
       "title": "Wertströme"
+    },
+    "removeProcess": {
+      "action": "Prozess löschen",
+      "changes": "Änderung",
+      "description": "„{{process}}“ wird mit seinen Schritten, Lanes und Verknüpfungen aus {{department}} gelöscht.",
+      "ends": {
+        "capabilities": "Er unterstützt danach keine Fähigkeit mehr: {{capabilities}}.",
+        "diagram": "Sein Diagramm wird gelöscht.",
+        "diagramFile": "Das Diagramm {{file}} wird gelöscht.",
+        "nothing": "Nichts außer dem Prozess selbst.",
+        "stages": "Er verlässt seinen Platz im Wertstrom: {{stages}}.",
+        "title": "Was mit dem Prozess endet"
+      },
+      "menu": "Bearbeiten",
+      "references": {
+        "none": "Kein anderer Prozess nennt ihn.",
+        "notTriggers": "„{{name}}“ hat die Übergabe an ihn abgelehnt",
+        "other": "{{department}} entfernt diese Verweise selbst. Solange sie stehen, lässt sich der Prozess nicht löschen.",
+        "remove": "Diese Verweise in {{department}} mitlöschen",
+        "removeHint": "Ohne sie lässt sich der Prozess nicht löschen: Die Verweise zeigten danach ins Leere.",
+        "title": "Was den Prozess noch nennt",
+        "triggers": "„{{name}}“ nennt ihn als Nachfolger"
+      },
+      "title": "Prozess löschen"
     },
     "start": {
       "action": "Eigenes Unternehmen anlegen",
