@@ -503,26 +503,42 @@ test("nearby KPI connections select the clicked line at the initial and fitted z
     const edge = diagram.locator(`.react-flow__edge[data-id="${id}"]`);
     const line = edge.locator(".react-flow__edge-path");
     await expect(line).toBeAttached();
-    const point = await line.evaluate((el, index) => {
-      const path = el as SVGPathElement;
-      const coords = path
-        .getAttribute("d")
-        ?.match(/-?[\d.]+/gu)
-        ?.map(Number);
-      const matrix = path.getScreenCTM();
-      if (!coords || !matrix || coords.length < index * 2 + 4)
-        throw new Error("Missing edge route");
-      const [x, y, nextX, nextY] = coords.slice(index * 2, index * 2 + 4) as [
-        number,
-        number,
-        number,
-        number,
-      ];
-      const at = new DOMPoint(x + (nextX - x) * 0.55, y + (nextY - y) * 0.55).matrixTransform(
-        matrix,
-      );
-      return { x: at.x, y: at.y };
-    }, segment);
+    const readPoint = () =>
+      line.evaluate((el, index) => {
+        const path = el as SVGPathElement;
+        const coords = path
+          .getAttribute("d")
+          ?.match(/-?[\d.]+/gu)
+          ?.map(Number);
+        const matrix = path.getScreenCTM();
+        if (!coords || !matrix || coords.length < index * 2 + 4)
+          throw new Error("Missing edge route");
+        const [x, y, nextX, nextY] = coords.slice(index * 2, index * 2 + 4) as [
+          number,
+          number,
+          number,
+          number,
+        ];
+        const at = new DOMPoint(x + (nextX - x) * 0.55, y + (nextY - y) * 0.55).matrixTransform(
+          matrix,
+        );
+        return { x: at.x, y: at.y };
+      }, segment);
+    // Fit also scrolls the page. Wait for the line to settle in screen coordinates
+    // before clicking, as a person would after pressing the fit control.
+    let point = await readPoint();
+    let stable = 0;
+    await expect
+      .poll(
+        async () => {
+          const current = await readPoint();
+          stable = current.x === point.x && current.y === point.y ? stable + 1 : 0;
+          point = current;
+          return stable;
+        },
+        { intervals: [250] },
+      )
+      .toBeGreaterThanOrEqual(2);
     await page.mouse.click(point.x, point.y);
     await expect(edge).toHaveClass(/\bselected\b/u);
   };
