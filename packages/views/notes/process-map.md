@@ -89,11 +89,28 @@ page's card (`fitPadding` 0):
   next line: they belong to no stage.
 - **Cards** wrap their names at spaces (`processCardRows`, 11.5px semibold on 15px lines, at
   most three lines): 34px for one line, 48px for two.
-- **Lines** (for the selection) take the first route that runs through no other card: out of
-  the source's right side along its row into the target's top or bottom, 16px from its left
-  edge (clear of the tags); down or up the source's column into the target's left side; through
-  the gap before the target's column. Between cards at the same height straight across; within
-  a column 16px from the left edge; back to the left out of the left side.
+- **Lines** (#267, `layout/process-map-lines.ts`): the canvas draws a selection's declared lines
+  together and one hint's line at a time, so each line of a card gets a track of its own.
+  - *Routes*, the first that runs through no other card: out of the source's right side along
+    its row into the target's top or bottom; down or up the source's column into the target's
+    left side; through the gap before the target's column (straight across at the same height);
+    else up or down the gap after the source's column to the boundary of the target's row, along
+    it and into the target's top, bottom or (through the gap before its column) left side. Within
+    a column card to card, else through the gap on its left; back to the left through the gap
+    before the source's column, else along the target's row boundary. Row boundaries are the rows
+    below their heading strips (the layout passes them): they and the column gaps hold no card.
+  - *Ports*: a side hands each line a point of its own, spread evenly along a left or right side,
+    16px in and then 10px apart on a top or bottom (clear of the tags), ordered so the lines at
+    a side do not cross there; a side's hints share one port (only one shows at a time). A line
+    through the gap before its target runs straight across when its source port lies along the
+    target's side and no other port is near.
+  - *Tracks*: a line's stretches between its first and its last (in a column gap, along a row
+    boundary) stand 3px apart from those of the card's other lines in the same channel, centred
+    on it (three in a gap, five along a boundary). Moved ports or tracks that would cross a card
+    send the line to its next route (a few rounds).
+  - The test `process-map-lines.test.ts` builds a made-up hub with seven follow-ups, five
+    predecessors and twelve hints: no two of a card's shown lines share a stretch, none crosses a
+    card.
 
 The constants the canvas needs are exported (`PROCESS_CARD_*`, `PROCESS_CHIP_*`,
 `PROCESS_MAP_*`): change diagram-ui's side with them.

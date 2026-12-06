@@ -58,7 +58,7 @@ size; drag it to see the last stages.
 
 *Click a process*: the map marks whom it hands over to and who hands over to it.
 
-![The Angebot konfigurieren und kalkulieren selected: its predecessor and its follow-up marked, the hint to Einkauf with its line, and the details below the map](../img/process-map-selected-en.png "A selected process with its predecessor, its follow-up and one hint.")
+![The Angebot konfigurieren und kalkulieren selected: its predecessor and its follow-up marked, the hint to Einkauf under the pointer with its line, and the details below the map](../img/process-map-selected-en.png "A selected process with its predecessor, its follow-up and one hint.")
 
 | Mark | Means |
 |---|---|
@@ -66,7 +66,9 @@ size; drag it to see the last stages.
 | **Follow-up →** | A process the selected one hands over to |
 | **Hint** | A process that probably follows, but nobody has said so yet |
 
-Lines lead from the selected process to each of them; every other process fades. The details
+Lines lead from the selected process to its predecessors and follow-ups; every other process
+fades. A hint's line shows while the pointer rests on the hint's card (or it has the keyboard
+focus), so a process with many hints stays readable. The details
 below the map name the stage and department, the **Predecessors** and **Follow-ups**, and each hint
 in a sentence. **Open process** (or a double click on the card, or <kbd>Enter</kbd>) opens the
 process page; **Clear selection** or a click on an empty spot ends the selection. A process

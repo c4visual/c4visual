@@ -346,6 +346,10 @@ function CanvasBody({
   // The edge with the keyboard focus (`edgesFocusable`): React Flow's own focus look needs
   // selectable edges, so the edge draws it (a halo, its label on demand).
   const [focusedEdge, setFocusedEdge] = useState<string | null>(null);
+  // The process map's card under the pointer and the one with the keyboard focus: a hint's line
+  // shows while its card is pointed at (#267).
+  const [pointerCard, setPointerCard] = useState<string | null>(null);
+  const [focusedCard, setFocusedCard] = useState<string | null>(null);
 
   // The item that Tab reaches: the last focused one, else the selection, else the first.
   const tabStop =
@@ -372,9 +376,13 @@ function CanvasBody({
   // The process map: a selected process marks its predecessors, follow-ups and hints and fades
   // the rest; its lines are the only ones drawn (`process-map.ts`).
   const roles = useMemo(() => processMapRoles(graph, selection), [graph, selection]);
+  const cardIds = useMemo(() => new Set(graph.nodes.map((node) => node.id)), [graph]);
   const shownEdges = useMemo(
-    () => (graph.processMap === undefined ? undefined : processMapEdges(graph, selection)),
-    [graph, selection],
+    () =>
+      graph.processMap === undefined
+        ? undefined
+        : processMapEdges(graph, selection, [pointerCard, focusedCard]),
+    [graph, selection, pointerCard, focusedCard],
   );
   const nodes = useMemo(
     () =>
@@ -600,6 +608,7 @@ function CanvasBody({
     const id = itemOf(event.target);
     if (id === undefined) return;
     setActive(id);
+    if (graph.processMap !== undefined && cardIds.has(id)) setFocusedCard(id);
     // Keyboard focus only: a click never moves the card under the pointer (a double click).
     const element = event.nativeEvent.target;
     if (
@@ -621,6 +630,8 @@ function CanvasBody({
 
   // A line that loses the focus shows nothing of it any more.
   const onBlur = (event: FocusEvent<HTMLDivElement>) => {
+    const card = itemOf(event.target);
+    if (card !== undefined) setFocusedCard((current) => (current === card ? null : current));
     const element = event.nativeEvent.target;
     if (!(element instanceof SVGElement) || !element.classList.contains("react-flow__edge")) return;
     const id = element.dataset.id;
@@ -647,6 +658,12 @@ function CanvasBody({
   };
   const onEdgeMouseLeave = (_event: MouseEvent, edge: CanvasFlowEdge) => {
     setHovered((current) => (current === edge.id ? null : current));
+  };
+  const onNodeMouseEnter = (_event: MouseEvent, node: Node) => {
+    if (graph.processMap !== undefined) setPointerCard(node.id);
+  };
+  const onNodeMouseLeave = (_event: MouseEvent, node: Node) => {
+    setPointerCard((current) => (current === node.id ? null : current));
   };
 
   return (
@@ -692,6 +709,8 @@ function CanvasBody({
                   onEdgeClick={onEdgeClick}
                   onEdgeMouseEnter={onEdgeMouseEnter}
                   onEdgeMouseLeave={onEdgeMouseLeave}
+                  onNodeMouseEnter={onNodeMouseEnter}
+                  onNodeMouseLeave={onNodeMouseLeave}
                   onPaneClick={onPaneClick}
                   minZoom={0.1}
                   maxZoom={2}
