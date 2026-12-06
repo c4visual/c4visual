@@ -3,7 +3,8 @@
  * Feinschliff“): what a selected process marks. Its predecessors (a white card with a dark
  * border and „← Vorgänger“), its follow-ups (the accent tint with „Nachfolger →“) and the
  * processes a derived hint names (the info card with „Hinweis“); every other card fades. Lines
- * show for the selection only. Pure: graph and selection in, roles out.
+ * show for the selection only, a hint's while its card is pointed at. Pure: graph and selection
+ * in, roles out.
  */
 import type { ViewGraph } from "@c4visual/views";
 
@@ -36,14 +37,30 @@ export function processMapRoles(
   return roles;
 }
 
-/** The lines drawn: those of the selected process; none without a selection. */
-export function processMapEdges(graph: ViewGraph, selection: string | null): ReadonlySet<string> {
+/**
+ * The lines drawn (#267): those of the selected process to its declared predecessors and
+ * follow-ups, and a hint's line only while its card is `pointed` at (the card under the pointer,
+ * the card with the keyboard focus); none without a selection. A hint's card keeps its tag either way.
+ */
+export function processMapEdges(
+  graph: ViewGraph,
+  selection: string | null,
+  pointed: readonly (string | null)[] = [],
+): ReadonlySet<string> {
+  if (selection === null) return new Set();
   return new Set(
-    selection === null
-      ? []
-      : graph.edges
-          .filter((edge) => edge.source === selection || edge.target === selection)
-          .map((edge) => edge.id),
+    graph.edges
+      .filter((edge) => {
+        const other =
+          edge.source === selection
+            ? edge.target
+            : edge.target === selection
+              ? edge.source
+              : undefined;
+        if (other === undefined) return false;
+        return edge.kind !== "handOffHint" || pointed.includes(other);
+      })
+      .map((edge) => edge.id),
   );
 }
 

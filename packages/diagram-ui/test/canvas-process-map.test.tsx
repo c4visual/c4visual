@@ -118,6 +118,15 @@ describe("the process map's selection", () => {
     expect([...processMapEdges(GRAPH, "process:angebot")]).toEqual([
       "followUp:process:angebot->process:auftrag",
     ]);
+    // A hint's line only while its card is pointed at (#267).
+    expect([...processMapEdges(GRAPH, "process:auftrag")]).toEqual([
+      "followUp:process:angebot->process:auftrag",
+    ]);
+    expect([...processMapEdges(GRAPH, "process:auftrag", [null, "process:aendern"])]).toEqual([
+      "followUp:process:angebot->process:auftrag",
+      "handOffHint:process:auftrag->process:aendern",
+    ]);
+    expect([...processMapEdges(GRAPH, "process:auftrag", ["process:reklamation"])]).toHaveLength(1);
     expect(Object.fromEntries(processHintCounts(GRAPH))).toEqual({ "process:auftrag": 1 });
   });
 });
@@ -157,8 +166,36 @@ describe("the process map on the canvas", () => {
         .querySelector("[data-process-role]")
         ?.getAttribute("data-process-role"),
     ).toBe("faded");
-    // Both of its lines, nothing else.
-    expect(document.querySelectorAll(".react-flow__edge")).toHaveLength(2);
+    // Its declared line only: the hint keeps its tag, its line waits for the pointer (#267).
+    expect(document.querySelectorAll(".react-flow__edge")).toHaveLength(1);
+  });
+
+  test("a hint's line shows while its card is under the pointer or has the focus", () => {
+    renderWithI18n(<ViewCanvas graph={GRAPH} selection="process:auftrag" />, i18n);
+    const hint = nodeOf("process:aendern");
+    const lines = () =>
+      [...document.querySelectorAll<SVGElement>(".react-flow__edge")].map(
+        (line) => line.dataset.id,
+      );
+    expect(lines()).toEqual(["followUp:process:angebot->process:auftrag"]);
+    act(() => {
+      hint.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+      hint.dispatchEvent(new MouseEvent("mouseenter"));
+    });
+    expect(lines()).toContain("handOffHint:process:auftrag->process:aendern");
+    expect(lines()).toHaveLength(2);
+    act(() => {
+      hint.dispatchEvent(new MouseEvent("mouseout", { bubbles: true }));
+      hint.dispatchEvent(new MouseEvent("mouseleave"));
+    });
+    expect(lines()).toHaveLength(1);
+    // Another card under the pointer shows no hint's line.
+    act(() => nodeOf("process:reklamation").dispatchEvent(new MouseEvent("mouseenter")));
+    expect(lines()).toHaveLength(1);
+    act(() => hint.focus());
+    expect(lines()).toContain("handOffHint:process:auftrag->process:aendern");
+    act(() => hint.blur());
+    expect(lines()).toHaveLength(1);
   });
 
   test("the grid: lane heads, a focused stage's column, a group's heading, chips, corner, zoom", () => {

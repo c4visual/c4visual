@@ -346,9 +346,15 @@ the department list (#232, ADR-0043 §9).
   „Nachfolger →“ (`accent-fill`, `on-accent`); a process a **hint** names is an `info-card` with
   `info-card-border` and the tag „Hinweis“: never dashed (dashed blue stays manual transfer).
   Lightness and the tag tell them apart, never colour alone. Every other card fades. Lines
-  (1.5px `connector`, the canvas's arrowhead) show for the selection only and never run through
-  another card: along the row into the target's top, else down the source's column into its
-  side.
+  (1.5px `connector`, the canvas's arrowhead) show for the selection only, to its predecessors and
+  follow-ups; a hint's line only while the pointer rests on the hint's card or it has the keyboard
+  focus (#267, the owner's decision: a process with a dozen hints stays readable). They never run
+  through another card: along the row into the target's top, else down the source's column into
+  its side, else along a row boundary. Each line of a card leaves and enters at a point of its
+  own (spread along a side at least 8.5px apart, at most three on a one-line card, the rest over
+  its top or bottom; 10px apart on a top or bottom from 16px in). The stage columns stand 20px
+  apart, so lines sharing a column gap run 5px apart (4px along a row boundary): every arrow can
+  be followed to its card.
 - **Hint count:** without a selection, a card with hints carries „1 Hinweis“ on its top edge
   (`surface`, `info-card-border`, `info-text`); Management sees no hints.
 - **Legend row** above the map, shown and hidden by „Legende“ at the filter row's right end; the

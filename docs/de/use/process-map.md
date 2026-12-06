@@ -60,7 +60,7 @@ zu sehen.
 
 *Klicken Sie auf einen Prozess*: Die Karte markiert, an wen er übergibt und wer an ihn übergibt.
 
-![Angebot konfigurieren und kalkulieren ausgewählt: sein Vorgänger und sein Nachfolger markiert, der Hinweis zum Einkauf mit seiner Linie und die Angaben unter der Karte](../../img/process-map-selected-de.png "Ein ausgewählter Prozess mit seinem Vorgänger, seinem Nachfolger und einem Hinweis.")
+![Angebot konfigurieren und kalkulieren ausgewählt: sein Vorgänger und sein Nachfolger markiert, der Hinweis zum Einkauf mit dem Fokus und seiner Linie und die Angaben unter der Karte](../../img/process-map-selected-de.png "Ein ausgewählter Prozess mit seinem Vorgänger, seinem Nachfolger und einem Hinweis.")
 
 | Markierung | Bedeutet |
 |---|---|
@@ -68,7 +68,9 @@ zu sehen.
 | **Nachfolger →** | Ein Prozess, an den der ausgewählte übergibt |
 | **Hinweis** | Ein Prozess, der wahrscheinlich folgt, was aber noch niemand eingetragen hat |
 
-Linien führen vom ausgewählten Prozess zu jedem von ihnen; alle anderen Prozesse treten zurück. Die
+Linien führen vom ausgewählten Prozess zu seinen Vorgängern und Nachfolgern; alle anderen Prozesse
+treten zurück. Die Linie eines Hinweises erscheint, solange der Mauszeiger auf seiner Karte ruht
+(oder sie den Tastaturfokus hat), so bleibt auch ein Prozess mit vielen Hinweisen lesbar. Die
 Angaben unter der Karte nennen Abschnitt und Abteilung, die **Vorgänger** und **Nachfolger** und
 jeden Hinweis in einem Satz. **Prozess öffnen** (oder ein Doppelklick auf die Karte, oder
 <kbd>Enter</kbd>) öffnet die Prozessseite; **Auswahl aufheben** oder ein Klick auf eine leere Stelle

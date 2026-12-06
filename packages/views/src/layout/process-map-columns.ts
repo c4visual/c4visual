@@ -4,11 +4,13 @@ import type {
   ViewGraph,
   ViewGroup,
   ViewNode,
-  ViewPoint,
   ViewProcessMap,
   ViewProcessMapGrid,
 } from "../types";
-import { simplified } from "./geometry";
+import { PROCESS_MAP_CARD_INSET, routeProcessMapLines } from "./process-map-lines";
+
+export { PROCESS_MAP_CARD_INSET };
+
 import { type LabelText, labelWidth, textWidth } from "./sizes";
 
 /**
@@ -38,10 +40,8 @@ import { type LabelText, labelWidth, textWidth } from "./sizes";
  *   their own width, flowing from the first column to the right edge, then the next line.
  * - **Cards** wrap their names at spaces into at most `PROCESS_CARD_LINES` lines
  *   (`processCardRows`): the canvas and the export draw the same lines.
- * - **Lines** (follow-ups and hints, drawn for a selection): out of the card's right side along
- *   its row, then into the target from above or below, `PROCESS_MAP_LINE_ENTRY` from its left
- *   edge (clear of the tags on the right); straight across between cards at the same height;
- *   on the left side within a column; back to the left out of the card's left side.
+ * - **Lines** (follow-ups and hints, drawn for a selection): `process-map-lines.ts`, each of a
+ *   card's lines on a track of its own (#267).
  */
 
 /** The drawing's padding: none, the grid fills the page's card. */
@@ -79,8 +79,6 @@ const LABEL_END = 8;
 export const PROCESS_MAP_LABEL_TOP = 20;
 /** The line under „Nicht zugeordnet“ („ohne Abschnitt“), and an empty band's: 12px regular. */
 export const PROCESS_MAP_META_SIZE = 12;
-/** A card's distance from its column's edges; two cards side by side stand twice that apart. */
-export const PROCESS_MAP_CARD_INSET = 5;
 /** Between two cards of a cell (room for a tag on the lower one's edge). */
 export const PROCESS_MAP_GAP = 10;
 /** A row's padding above and below its cards. */
@@ -91,9 +89,6 @@ export const PROCESS_MAP_LANE_MIN_HEIGHT = 58;
 export const PROCESS_MAP_HEADING_HEIGHT = 30;
 /** The lowest band: one line of chips. */
 export const PROCESS_MAP_BAND_MIN_HEIGHT = 52;
-/** Where a line enters its target card from above or below, from the card's left edge. */
-export const PROCESS_MAP_LINE_ENTRY = 16;
-
 /** A process card: 11.5px semibold names on 15px lines, 8px from the sides (7px plus the border). */
 export const PROCESS_CARD_SIZE = 11.5;
 export const PROCESS_CARD_LINE_HEIGHT = 15;
@@ -245,6 +240,8 @@ export function layoutProcessMap(
   const height = (node: ViewNode) => processCardHeight(node.label, wideCard);
 
   let top = PROCESS_MAP_PADDING + header;
+  // Each row below its heading strip: the lines run along these boundaries (#267).
+  const bodies: ViewBox[] = [];
   for (const lane of map.lanes) {
     const cards = cardsOf.get(lane.group) ?? [];
     let laneHeight: number;
@@ -313,21 +310,31 @@ export function layoutProcessMap(
       }
     }
     boxes.set(lane.group, { x: PROCESS_MAP_PADDING, y: top, width: right, height: laneHeight });
+    const strip =
+      lane.kind === "department" && lane.heading !== true && lane.titled === true
+        ? PROCESS_MAP_HEADING_HEIGHT
+        : 0;
+    if (lane.heading !== true)
+      bodies.push({
+        x: PROCESS_MAP_PADDING,
+        y: top + strip,
+        width: right,
+        height: laneHeight - strip,
+      });
     top += laneHeight;
   }
   const totalHeight = top + PROCESS_MAP_PADDING;
 
   const nodes = graph.nodes.map((node) => withBox(node, boxes));
   const laidGroups = graph.groups.map((group) => withBox(group, boxes));
+  const cards = graph.nodes.flatMap((node) => {
+    const box = boxes.get(node.id);
+    return box === undefined ? [] : [{ id: node.id, box }];
+  });
+  const routes = routeProcessMapLines({ edges: graph.edges, boxes, cards, rows: bodies });
   const edges = graph.edges.map((edge): ViewEdge => {
-    const source = boxes.get(edge.source);
-    const target = boxes.get(edge.target);
-    if (source === undefined || target === undefined) return edge;
-    const others = graph.nodes.flatMap((node) => {
-      const box = boxes.get(node.id);
-      return box === undefined || node.id === edge.source || node.id === edge.target ? [] : [box];
-    });
-    return { ...edge, layout: { points: route(source, target, others) } };
+    const points = routes.get(edge.id);
+    return points === undefined ? edge : { ...edge, layout: { points } };
   });
   return {
     ...graph,
@@ -388,89 +395,4 @@ function withBox<T extends { readonly id: string }>(
 ): T {
   const box = boxes.get(item.id);
   return box === undefined ? item : { ...item, layout: box };
-}
-
-/** Whether a polyline runs through a card (a box other than its ends, 1px kept clear). */
-function blocked(points: readonly ViewPoint[], cards: readonly ViewBox[]): boolean {
-  for (let index = 1; index < points.length; index++) {
-    const from = points[index - 1] as ViewPoint;
-    const to = points[index] as ViewPoint;
-    const left = Math.min(from.x, to.x);
-    const right = Math.max(from.x, to.x);
-    const top = Math.min(from.y, to.y);
-    const bottom = Math.max(from.y, to.y);
-    for (const card of cards)
-      if (
-        right > card.x + 1 &&
-        left < card.x + card.width - 1 &&
-        bottom > card.y + 1 &&
-        top < card.y + card.height - 1
-      )
-        return true;
-  }
-  return false;
-}
-
-/**
- * The line between two cards (see the module comment). A line to the right takes the first of
- * its routes that runs through no other card (`others`): along the source's row into the
- * target's top or bottom; down or up the source's column into the target's left side; through
- * the gap before the target's column. Between cards at the same height it runs straight across.
- */
-function route(a: ViewBox, b: ViewBox, others: readonly ViewBox[] = []): ViewPoint[] {
-  const ay = a.y + a.height / 2;
-  const by = b.y + b.height / 2;
-  let points: ViewPoint[];
-  const straight = [
-    { x: a.x + a.width, y: ay },
-    { x: b.x, y: ay },
-  ];
-  if (b.x > a.x + a.width / 2 && Math.abs(by - ay) < 2 && !blocked(straight, others)) {
-    points = straight;
-  } else if (b.x > a.x + a.width / 2) {
-    const down = by > ay;
-    const entry = b.x + PROCESS_MAP_LINE_ENTRY;
-    const column = a.x + PROCESS_MAP_LINE_ENTRY;
-    const gap = b.x - PROCESS_MAP_CARD_INSET;
-    const routes: ViewPoint[][] = [
-      [
-        { x: a.x + a.width, y: ay },
-        { x: entry, y: ay },
-        { x: entry, y: down ? b.y : b.y + b.height },
-      ],
-      [
-        { x: column, y: down ? a.y + a.height : a.y },
-        { x: column, y: by },
-        { x: b.x, y: by },
-      ],
-      [
-        { x: a.x + a.width, y: ay },
-        { x: gap, y: ay },
-        { x: gap, y: by },
-        { x: b.x, y: by },
-      ],
-    ];
-    points = routes.find((candidate) => !blocked(candidate, others)) ?? (routes[0] as ViewPoint[]);
-  } else if (Math.abs(b.x - a.x) < 1) {
-    const x = a.x + PROCESS_MAP_LINE_ENTRY;
-    points =
-      b.y > a.y
-        ? [
-            { x, y: a.y + a.height },
-            { x, y: b.y },
-          ]
-        : [
-            { x, y: a.y },
-            { x, y: b.y + b.height },
-          ];
-  } else {
-    const x = a.x - PROCESS_MAP_CARD_INSET;
-    points = [
-      { x: a.x, y: ay },
-      { x, y: ay },
-      { x, y: by },
-      { x: b.x + b.width, y: by },
-    ];
-  }
-  return simplified(points.map((point) => ({ x: Math.round(point.x), y: Math.round(point.y) })));
 }

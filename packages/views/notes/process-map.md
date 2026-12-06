@@ -74,7 +74,7 @@ page's card (`fitPadding` 0):
   longest stream name (13px semibold plus `PICKER_CHROME`, the select's padding, arrow, border
   and the corner's 8px on each side), so no stream name is cut (#250).
 - **Columns**: equally wide, a card (`processColumnWidth`: at least 114px, room for every card's
-  longest word at 11.5px semibold, at most 180px) and 5px on each side
+  longest word at 11.5px semibold, at most 180px) and 10px on each side
   (`PROCESS_MAP_CARD_INSET`). Given the canvas's width (`LayoutViewOptions.width`, apps/web
   passes the card's), a map narrower than it widens every column, and its cards with it, to fill
   it in whole pixels: no gutter beside the grid (#250). A wider map keeps its natural columns and
@@ -89,11 +89,32 @@ page's card (`fitPadding` 0):
   next line: they belong to no stage.
 - **Cards** wrap their names at spaces (`processCardRows`, 11.5px semibold on 15px lines, at
   most three lines): 34px for one line, 48px for two.
-- **Lines** (for the selection) take the first route that runs through no other card: out of
-  the source's right side along its row into the target's top or bottom, 16px from its left
-  edge (clear of the tags); down or up the source's column into the target's left side; through
-  the gap before the target's column. Between cards at the same height straight across; within
-  a column 16px from the left edge; back to the left out of the left side.
+- **Lines** (#267, `layout/process-map-lines.ts`): the canvas draws a selection's declared lines
+  together and one hint's line at a time, so each line of a card gets a track of its own.
+  - *Routes*, the first that runs through no other card: out of the source's right side along
+    its row into the target's top or bottom; down or up the source's column into the target's
+    left side; through the gap before the target's column (straight across at the same height);
+    else up or down the gap after the source's column to the boundary of the target's row, along
+    it and into the target's top, bottom or (through the gap before its column) left side. Within
+    a column card to card, else through the gap on its left; back to the left through the gap
+    before the source's column, else along the target's row boundary. Row boundaries are the rows
+    below their heading strips (the layout passes them): they and the column gaps hold no card.
+  - *Ports*: a side hands each line a point of its own, spread evenly along a left or right side,
+    16px in and then 10px apart on a top or bottom (clear of the tags), ordered so the lines at
+    a side do not cross there; a side's hints share one port (only one shows at a time). A line
+    through the gap before its target runs straight across when its source port lies along the
+    target's side and no other port is near.
+  - *Tracks*: a line's stretches between its first and its last (in a column gap, along a row
+    boundary) stand 5px apart in a column gap (20px wide since #267, the owner's „more space“:
+    three lines) and 4px along a boundary (five) from those of the card's other lines in the
+    same channel, centred on it; a track is taken only where the line keeps 3px clear of every
+    line shown with it. A left or right side takes at most as many lines as fit 8.5px apart
+    (three on a one-line card, so the 6.4px arrowheads never touch); the lines to the cards
+    furthest away move over the top or bottom. Moved ports or tracks that would cross a card send
+    the line to its next route (a few rounds).
+  - The test `process-map-lines.test.ts` builds a made-up hub with seven follow-ups, five
+    predecessors and twelve hints: no two of a card's shown lines share a stretch, none crosses a
+    card.
 
 The constants the canvas needs are exported (`PROCESS_CARD_*`, `PROCESS_CHIP_*`,
 `PROCESS_MAP_*`): change diagram-ui's side with them.

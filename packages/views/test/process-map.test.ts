@@ -348,9 +348,9 @@ describe("layout", () => {
       const column = first.processMap?.columns[node.id];
       if (column !== undefined) {
         const stage = first.processMap?.stages[column] as string;
-        // A card stands 5px inside its stage's column.
-        expect(node.layout?.x, node.id).toBe(box(`group:${stage}`).x + 5);
-        expect(node.layout?.width).toBe(box(`group:${stage}`).width - 10);
+        // A card stands 10px inside its stage's column.
+        expect(node.layout?.x, node.id).toBe(box(`group:${stage}`).x + 10);
+        expect(node.layout?.width).toBe(box(`group:${stage}`).width - 20);
       }
     }
     // No two cards and no two rows overlap; the rows follow `lanes` top to bottom.
@@ -543,8 +543,8 @@ describe("the grid in its card (#250)", () => {
       const column = wide.processMap?.columns[node.id];
       if (column === undefined) continue;
       const cell = grid?.columns[column];
-      expect(node.layout?.x, node.id).toBe((cell?.x ?? 0) + 5);
-      expect(node.layout?.width, node.id).toBe((cell?.width ?? 0) - 10);
+      expect(node.layout?.x, node.id).toBe((cell?.x ?? 0) + 10);
+      expect(node.layout?.width, node.id).toBe((cell?.width ?? 0) - 20);
     }
     // A canvas narrower than the map changes nothing: the canvas scales the map down instead.
     expect(await layoutView(graph, { width: naturalWidth - 200 })).toEqual(natural);
