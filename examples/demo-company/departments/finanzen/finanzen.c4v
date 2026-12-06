@@ -22,6 +22,8 @@ department finanzen "Finanzen" {
 
   process mahnwesen "Zahlungseingang überwachen und mahnen" {
     category core
+    stage maschinenauftrag.faktura
+    stage aftermarket.faktura
     bpmn "processes/mahnwesen.bpmn"
     capabilities forderungsmanagement, zahlungsverkehr
 

@@ -33,6 +33,9 @@ department vertrieb "Vertrieb" {
 
   process anfrage_klaeren "Kundenanfrage erfassen und klären" {
     category core
+    stage maschinenauftrag.anfrage
+    triggers angebot_kalkulieren
+    notTriggers o2c
     bpmn "processes/anfrage-klaeren.bpmn"
     capabilities kundenbetreuung, angebotserstellung
 
@@ -69,6 +72,8 @@ department vertrieb "Vertrieb" {
       Die Einzelschritte beschreiben die Prozesse der Abteilungen genauer.
       """
     category core
+    stage maschinenauftrag.auftrag
+    triggers auftrag_anlegen
     bpmn "processes/order-to-cash.bpmn"
     capabilities angebotserstellung, auftragsabwicklung, versandabwicklung
 

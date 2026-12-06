@@ -18,6 +18,8 @@ department aussendienst "Vertrieb Außendienst" {
 
   process lead_qualifizieren "Lead qualifizieren und Besuch planen" {
     category core
+    stage maschinenauftrag.anfrage
+    triggers verkaufschance
     bpmn "processes/lead-qualifizieren.bpmn"
     capabilities leadmanagement, kundenbetreuung
 
@@ -46,6 +48,9 @@ department aussendienst "Vertrieb Außendienst" {
 
   process verkaufschance "Verkaufschance bearbeiten" {
     category core
+    stage maschinenauftrag.anfrage
+    triggers anfrage_klaeren
+    notTriggers o2c
     bpmn "processes/verkaufschance.bpmn"
     capabilities kundenbetreuung, angebotserstellung
 

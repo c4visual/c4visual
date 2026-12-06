@@ -24,6 +24,8 @@ department teilefertigung "Verzahnung und Teilefertigung" {
 
   process teile_fertigen "Verzahnte Teile fertigen und zurückmelden" {
     category core
+    stage maschinenauftrag.fertigung
+    triggers montage
     bpmn "processes/teile-fertigen.bpmn"
     capabilities fertigungssteuerung, bde_mde
 

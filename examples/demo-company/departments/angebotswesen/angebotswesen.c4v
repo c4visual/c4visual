@@ -14,6 +14,9 @@ department angebotswesen "Angebotswesen und Kalkulation" {
 
   process angebot_kalkulieren "Angebot konfigurieren und kalkulieren" {
     category core
+    stage maschinenauftrag.angebot
+    triggers angebot_freigeben
+    notTriggers o2c
     bpmn "processes/angebot-kalkulieren.bpmn"
     capabilities produktkonfiguration, angebotserstellung
 
@@ -48,6 +51,9 @@ department angebotswesen "Angebotswesen und Kalkulation" {
 
   process angebot_freigeben "Angebot freigeben und versenden" {
     category core
+    stage maschinenauftrag.angebot
+    triggers auftrag_anlegen
+    notTriggers o2c
     bpmn "processes/angebot-freigeben.bpmn"
     capabilities angebotserstellung
 

@@ -185,7 +185,7 @@ describe("examples/demo-company: the demo's main", () => {
     const expected = companyExpected();
     expect(identities(main)).toEqual(tableRows(expected));
     expect(main.stats.diagnostics).toEqual(writtenCounts(expected));
-    expect(main.stats.diagnostics).toEqual({ error: 0, warning: 31, info: 17 });
+    expect(main.stats.diagnostics).toEqual({ error: 0, warning: 31, info: 19 });
   });
 
   test("the o2c Medienbruch: the customer order typed into the assembly plant's own ERP", () => {
@@ -872,7 +872,7 @@ describe("examples/demo-company-layer: what the refs show", () => {
         .sort(),
     );
     expect(scenario.stats.diagnostics).toEqual(writtenCounts(section));
-    expect(scenario.stats.diagnostics).toEqual({ error: 0, warning: 27, info: 17 });
+    expect(scenario.stats.diagnostics).toEqual({ error: 0, warning: 27, info: 19 });
   });
 
   test("the scenario: the assembly plant on the central ERP, the test bench through its software", () => {

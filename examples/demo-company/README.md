@@ -28,6 +28,7 @@ company of this size has.
 | Interfaces | 95 (5 of them local), 6 manual |
 | Stammdaten | 15 master data objects (one local), 40 transaction data; fields on Kunde, Material and Lieferant and on 12 Order-to-Cash and Procure-to-Pay records (4 headers with their lines, 2 periodic snapshots) |
 | Kennzahlen | 19 KPIs (14 of Controlling, Vertrieb's „Umsatz“, 3 of Einkauf, 1 of Service), 18 of them linked to data, 15 traced to a source column; 3 reports, the „Monatsbericht Geschäftsführung“ with 12 KPIs |
+| Value streams | 2 (spec 1.3): the Maschinenauftrag (8 stages from Anfrage to Faktura, the new business) and the Aftermarket-Auftrag (6 stages from Meldung to Faktura: spare parts, exchange drives, service); all 29 core processes on a stage, shipping and invoicing on both, follow-ups along both chains across departments and sub-departments, the overview processes `o2c` and `p2p` declined as predecessors (`notTriggers`), two deliberate hand-off hints |
 | Capabilities | 37 leaf capabilities under 7 areas, two gaps |
 | Datenquellen | 3 physical schemas (spec 1.2): the ERP's document and master data tables (14), the CRM's accounts and the DWH of the hosted BI service (7 fact tables, 6 dimensions), 28 tables in all |
 
@@ -41,6 +42,7 @@ company of this size has.
 | `catalog/systems.c4v` | IT | The catalog systems with the well-known properties (spec §5); the ERP with modules, containers and a component; the assembly plant's own ERP |
 | `catalog/interfaces.c4v` | IT | Interfaces by area: REST, file, DB, EDI (two hops and a middleware), bidirectional CAD↔PLM and E-CAD↔PLM, one manual Excel export |
 | `catalog/masterdata.c4v` | IT | Stammdaten with attribute groups (Material, Stückliste, Kunde, Mitarbeiter) and implicit groups, transaction data along lead-to-cash; fields (spec 1.1) with types, keys, code lists, references and units, headers and lines, periodic snapshots |
+| `catalog/value-streams.c4v` | IT | The two value streams (spec 1.3), the Maschinenauftrag and the Aftermarket-Auftrag, with their stages in order; the departments place their core processes on them (`stage`) and name their follow-ups (`triggers`) |
 | `catalog/capabilities.c4v` | IT | Seven L1 capabilities with L2 children, two gaps, `criticality` with its declared order |
 | `catalog/ot.c4v` | IT | OT zones of the Stammwerk, the Montagewerk and its test benches, assets and shop-floor interfaces |
 | `catalog/schemas/*.c4v` | IT | The physical schemas (spec 1.2): `erp.c4v` (`erp_dbo` on `erp.db`, the ERP's tables), `crm.c4v` (`crm_dbo` on the CRM, no dialect), `bi.c4v` (`bi_mart` on `bi.dwh`, the hosted service's DWH with its facts and dimensions) |
@@ -55,7 +57,7 @@ Stammwerk to the Montagewerk and Versand).
 ## Expected diagnostics
 
 `packages/engine/test/demo-layer.test.ts` asserts **exactly** this list on the demo's `main`:
-0 errors, 31 warnings, 17 infos. Each finding is intentional. No finding blocks: the demo loads
+0 errors, 31 warnings, 19 infos. Each finding is intentional. No finding blocks: the demo loads
 through the write path's "no new errors" gate. One date-relative finding is intentional too: the
 hosted BI service's contract ends on 2027-09-30 with twelve months' notice, so from 2026-09-30
 until it ends `c4visual validate` and Architektur › Überblick show its contract-end hint
@@ -113,6 +115,8 @@ automation's notice period).
 | info | C4V-SRC-003 | `schema:bi_mart.fakt_lieferung` | The same load from `LIEFERSCHEINPOS`, for the delivery note lines |
 | info | C4V-SRC-003 | `schema:bi_mart.dim_material` | The material dimension loads the material numbers from the ERP's `MATERIAL`, which receives them from the PLM that leads them |
 | info | C4V-SRC-009 | `data:lagerbestand` | Bestandswert uses `lagerbestand.wert`, but the ERP's month-end stock (`BESTAND_MONATSENDE`) has quantities only: the hosted service values the stock in its DWH |
+| info | C4V-VS-004 | `process:angebot_kalkulieren` | Maschinenauftrag: Einkauf's „Zukaufkomponenten beschaffen“ reads the supplier inquiries (`lieferantenanfrage`) the quotation calculation writes, but no follow-up leads from the order into Einkauf |
+| info | C4V-VS-004 | `process:reklamation` | Aftermarket-Auftrag: Service's „Serviceeinsatz planen“ reads the service order (`serviceauftrag`) the 8D complaint writes, but the complaint names only the exchange drive as its follow-up |
 
 By type: 7 Medienbrüche (C4V-PR-003) and one read without a source (C4V-PR-005), 15 local
 elements awaiting review in 9 departments (C4V-LOC-001) and one that looks like a catalog element
@@ -126,7 +130,10 @@ customer dimension loaded without an agreed interface (C4V-SRC-005), the CRM's s
 dialect (C4V-SRC-020), five loads from the ERP's copies of data another system creates or leads
 (C4V-SRC-003: the confirmations, the delivery notes and their lines, the material numbers) and
 the stock value the ERP does not store (C4V-SRC-009); no other SRC rule (C4V-SRC-001, -002, -004,
--006 to -008, -010 to -019) has a finding.
+-006 to -008, -010 to -019) has a finding. The value streams (spec 1.3) have two: the hand-off
+hints (C4V-VS-004) the tour shows on the process map, one in each stream; every core process sits
+on a stage and every stage holds a process, so no other VS rule (C4V-VS-001 to -003, -005 to -008)
+has one.
 
 ## KPIs, reports and the data model
 
@@ -266,5 +273,5 @@ pnpm --filter @c4visual/cli build
 node apps/cli/dist/c4visual.mjs validate examples/demo-company --lang en --today 2026-12-01
 ```
 
-It prints the 48 findings of the table above, the BI platform's contract-end hint (C4V-VAL-009,
-due from 2026-09-30) and `0 errors, 31 warnings, 18 infos`.
+It prints the 50 findings of the table above, the BI platform's contract-end hint (C4V-VAL-009,
+due from 2026-09-30) and `0 errors, 31 warnings, 20 infos`.
