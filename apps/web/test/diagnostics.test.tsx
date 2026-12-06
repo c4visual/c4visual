@@ -144,6 +144,48 @@ describe("diagnostics list", () => {
     expect(within(table).getByRole("link", { name: "o2c" }).className).toContain("font-mono");
   });
 
+  test.each([
+    ["org:vertrieb", true],
+    ["org:einkauf", false],
+  ] as const)(
+    "shows the handover action only in the KeyUser's scope (%s)",
+    async (department, eligible) => {
+      await openList({
+        url: "/r/main/diagnostics?department=all",
+        session: session({ role: "keyuser", departments: [department] }),
+      });
+      const link = screen.queryByRole("link", { name: "Datenfluss erfassen" });
+      if (eligible) expect(link?.getAttribute("href")).toContain("/r/main/my-area?");
+      else expect(link).toBeNull();
+      expect(screen.queryByRole("link", { name: "Lokales Element prüfen" })).toBeNull();
+    },
+  );
+
+  test("opens maintenance on the selected scenario and hides it in Management mode", async () => {
+    const { user } = await openList({ url: "/r/scenario%2Ferp-2027/diagnostics", session: EXPERT });
+    const action = await screen.findByRole("link", { name: "Datenfluss erfassen" });
+    expect(action.getAttribute("href")).toContain("/r/scenario%2Ferp-2027/my-area?");
+    await user.click(screen.getByRole("button", { name: "Management" }));
+    expect(screen.queryByRole("link", { name: "Datenfluss erfassen" })).toBeNull();
+  });
+
+  test("hides maintenance for a viewer using Expert mode", async () => {
+    await openList({ preferences: { audience: "expert" } });
+    expect(screen.getByRole("link", { name: "o2c" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Datenfluss erfassen" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Lokales Element prüfen" })).toBeNull();
+  });
+
+  test.each(["snapshot/ist-2026-q4", EXAMPLE_COMMIT])(
+    "keeps actions out of read-only ref %s",
+    async (ref) => {
+      await openList({ url: `/r/${encodeURIComponent(ref)}/diagnostics`, session: EXPERT });
+      expect(screen.queryByRole("link", { name: "Lokales Element prüfen" })).toBeNull();
+      expect(screen.queryByRole("link", { name: "Datenfluss erfassen" })).toBeNull();
+      expect(screen.getByRole("link", { name: "o2c" })).toBeTruthy();
+    },
+  );
+
   test("filters by severity, kept in the URL", async () => {
     const { user, router } = await openList();
 

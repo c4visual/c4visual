@@ -37,6 +37,10 @@
   the URL with replace; the diagnostics query waits (`enabled`) until session and model are
   loaded, so the unfiltered list is never fetched first. "Alle Abteilungen" then writes
   `department=all` (`ALL_DEPARTMENTS`, only in Key-User mode; other modes leave the key out).
+- Eligible findings link to their existing guided edits. Local review and candidate successors
+  use focusable card fragments. The data-flow link carries a handover identity in `?flow=`;
+  Mein Bereich looks it up in the current department's compiled findings before opening its usual
+  form. Role, audience, proposal and ref checks follow the destination. Source links stay available.
 - **Upload** (overview §7, ADR-0007): `UploadProvider` (in the `/r/$ref` layout, around the
   shell) holds the dialog of the ref; `UploadButton` (primary "Hochladen" in the headers of the
   landscape, as on the Expert design's system context, and the diagnostics list) and the palette's

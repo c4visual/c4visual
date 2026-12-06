@@ -5,6 +5,7 @@ import { useLocale } from "../../i18n/use-locale";
 import { cn } from "../../lib/utils";
 import { SourceLink } from "../editor/source-link";
 import { SEVERITY_TEXT } from "../views/ui/panel";
+import { FindingAction, type FindingActionContext } from "./finding-action";
 import { type DiagnosticLabels, diagnosticMessage } from "./render";
 
 const HEAD = "py-2.5 text-left font-semibold text-text-muted text-xs uppercase tracking-[0.04em]";
@@ -17,6 +18,7 @@ const CELL = "py-2.5 align-top";
  */
 export function DiagnosticsTable(props: {
   readonly diagnostics: readonly Diagnostic[];
+  readonly actionContext?: FindingActionContext | undefined;
   readonly labels: DiagnosticLabels;
   readonly currentRef: string;
   /** Used to link only targets that exist; without a model every target links. */
@@ -76,7 +78,16 @@ export function DiagnosticsTable(props: {
                   {diagnostic.code}
                 </td>
               )}
-              <td className={cn(CELL, "px-2")}>{diagnosticMessage(locale, diagnostic, labels)}</td>
+              <td className={cn(CELL, "px-2")}>
+                {diagnosticMessage(locale, diagnostic, labels)}
+                {props.actionContext && (
+                  <FindingAction
+                    context={props.actionContext}
+                    diagnostic={diagnostic}
+                    currentRef={props.currentRef}
+                  />
+                )}
+              </td>
               <td className={cn(CELL, "px-4")}>
                 <Target {...props} diagnostic={diagnostic} />
               </td>

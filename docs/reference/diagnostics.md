@@ -22,7 +22,11 @@ each rule exactly.
 
 - **Diagnostics** in the app lists every finding of the version you look at, filtered by
   severity or department. Management sees the counts, KeyUsers their own department's findings,
-  Experts every finding.
+  Experts every finding. On a writable version, **Record data flow** opens the responsible
+  department's form with both systems and the data filled in. Recording a manual transfer keeps
+  its warning visible. **Review successor** opens the suggested hand-off on its process for
+  confirmation or dismissal. Experts in Expert mode can also use **Review local element** to
+  promote or map the tool behind a finding. Each action follows the access rules of its form.
 - **The editor** and the **VS Code extension** underline the finding in the file, as you type.
 - **`c4visual validate`** prints them on the command line and in CI
   ([CLI reference](cli.md#c4visual-validate)).

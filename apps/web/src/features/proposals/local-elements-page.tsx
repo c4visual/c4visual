@@ -10,6 +10,7 @@ import { useLocale } from "../../i18n/use-locale";
 import { useSession } from "../../lib/api";
 import { useAudience } from "../../preferences/audience-provider";
 import { diagnosticLabels, diagnosticMessage } from "../diagnostics/render";
+import { useFindingFocus } from "../diagnostics/use-finding-focus";
 import { UploadButton } from "../upload/upload-provider";
 import { useCompiled } from "../views/compiled";
 import { enumLabel, nameOf, usePlainT } from "../views/text";
@@ -81,6 +82,8 @@ export function LocalElementsPage(props: {
   );
   const groups = queue === undefined ? undefined : groupsOf(queue, search.department);
   const shown = groups?.reduce((sum, group) => sum + group.items.length, 0) ?? 0;
+
+  useFindingFocus("local-", shown > 0);
 
   // The Vorschläge tab counts what it shows when opened: the list under the audience's defaults.
   const viewer = { userId: session?.user.id ?? "", departments: session?.departments ?? [] };
@@ -264,6 +267,8 @@ function LocalRow(props: {
   return (
     <article
       aria-label={element.name}
+      id={`local-${element.key}`}
+      tabIndex={-1}
       data-element={element.key}
       className="flex flex-wrap items-center gap-4 rounded-lg border-[1.5px] border-local-border border-dashed bg-warning-card px-3.5 py-3"
     >

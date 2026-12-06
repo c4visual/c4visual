@@ -58,7 +58,7 @@ import type { DataFieldStart } from "../edit/edit-form";
 import { EditPanel, type EditPanelOpen, PANEL_FORM } from "../edit/edit-panel";
 import { DATA_FIELD_FORM } from "../edit/forms/data-field-form";
 import { departmentFieldHolders, type FieldHolder, holderName } from "../edit/forms/data-fields";
-import { MEDIENBRUCH } from "../edit/forms/data-flow";
+import { dataFlowFindingId, MEDIENBRUCH } from "../edit/forms/data-flow";
 import { DATA_FLOW_FORM } from "../edit/forms/data-flow-form";
 import { MAINTENANCE_FORM } from "../edit/forms/maintenance-form";
 import { MEASURE_FORM } from "../edit/forms/measure-form";
@@ -101,6 +101,7 @@ const DataKeySearch = z
 export const MyAreaSearch = z.object({
   department: OrgKeySchema.optional().catch(undefined),
   edit: z.boolean().optional().catch(undefined),
+  flow: z.string().optional().catch(undefined),
   data: DataKeySearch.optional().catch(undefined),
   describe: z.boolean().optional().catch(undefined),
 });
@@ -157,6 +158,7 @@ export function MyAreaPage(props: {
       compiled={compiled.data}
       currentRef={props.currentRef}
       openEdit={props.search.edit === true}
+      flow={props.search.flow}
       {...(props.search.data === undefined
         ? {}
         : { openField: { holder: props.search.data, describe: props.search.describe === true } })}
@@ -183,6 +185,7 @@ function MyArea(props: {
   readonly departmentSelect: ReactNode;
   /** Open "Änderung vorschlagen" in the rail and bring it into view once it shows (`?edit=true`). */
   readonly openEdit: boolean;
+  readonly flow: string | undefined;
   /** Open „Feld vorschlagen / beschreiben“ on that data once the panel shows (`?data=…`). */
   readonly openField?: DataFieldStart;
 }) {
@@ -291,6 +294,31 @@ function MyArea(props: {
     setRequest({ key: panelKey, open: { form: DATA_FIELD_FORM.id, dataField: openField } });
     revealPanelLater();
   }, [openField, showsPanel, panelKey]);
+  // Re-read the exact handover from this ref. URL parameters never supply editable form values.
+  const flow = props.flow;
+  const requestedFlow =
+    flow === undefined
+      ? undefined
+      : area.findings.find((finding) => {
+          const process = finding.target === undefined ? undefined : model.elements[finding.target];
+          return (
+            process?.kind === "process" &&
+            process.department === area.key &&
+            dataFlowFindingId(finding) === flow
+          );
+        });
+  const openedFlow = useRef<string | undefined>(undefined);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: open each linked form once and preserve subsequent input
+  useEffect(() => {
+    if (flow === undefined) {
+      openedFlow.current = undefined;
+      return;
+    }
+    const identity = `${panelKey} ${flow}`;
+    if (!showsPanel || requestedFlow === undefined || openedFlow.current === identity) return;
+    openedFlow.current = identity;
+    openPanelForm({ form: DATA_FLOW_FORM.id, finding: requestedFlow });
+  }, [flow, requestedFlow, showsPanel, panelKey]);
   // "Neuer Prozess" wherever the panel submits: on main and scenarios a proposal of
   // its own or an Expert's commit, on a proposal ref one more commit of that proposal ("Zum
   // Vorschlag hinzufügen" for its author, an Expert's commit), its template included.
@@ -493,6 +521,14 @@ function MyArea(props: {
             data-rail=""
             className="flex min-w-0 flex-col gap-4 @min-[68rem]:sticky @min-[68rem]:top-6 @min-[68rem]:max-h-[calc(100dvh-3rem)] @min-[68rem]:overflow-y-auto"
           >
+            {showsPanel &&
+              flow !== undefined &&
+              requestedFlow === undefined &&
+              railForm === undefined && (
+                <p role="status" className="text-sm text-text-muted">
+                  {t("review.diagnostics.action.flowUnavailable")}
+                </p>
+              )}
             {railFormContent}
             <FindingsPanel
               findings={area.findings}

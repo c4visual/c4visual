@@ -6240,6 +6240,11 @@
   },
   "review": {
     "diagnostics": {
+      "action": {
+        "flowUnavailable": "This handover is no longer listed in this department’s current findings.",
+        "local": "Review local element",
+        "successor": "Review successor"
+      },
       "column": {
         "code": "Code",
         "element": "Element",

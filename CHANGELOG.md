@@ -24,6 +24,11 @@ existing files.
 
 ## Unreleased
 
+### Added
+
+- Findings can link to the local element under review, a candidate process successor or a
+  prefilled data-flow form in the responsible department, according to the reader's access (#289).
+
 ## [0.3.1] - 2026-12-06
 
 ### Fixed

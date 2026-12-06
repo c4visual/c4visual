@@ -6240,6 +6240,11 @@
   },
   "review": {
     "diagnostics": {
+      "action": {
+        "flowUnavailable": "Diese Übergabe ist in den aktuellen Befunden dieser Abteilung nicht mehr aufgeführt.",
+        "local": "Lokales Element prüfen",
+        "successor": "Nachfolge prüfen"
+      },
       "column": {
         "code": "Code",
         "element": "Element",

@@ -1,7 +1,7 @@
 import { DiagnosticCodeSchema, OrgKeySchema, SeveritySchema } from "@c4visual/api-contract";
 import { compareDiagnostics, type OrgKey, type Severity } from "@c4visual/model";
 import { useQuery } from "@tanstack/react-query";
-import { type ReactNode, useEffect, useId, useRef } from "react";
+import { type ReactNode, useEffect, useId, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 import { PageHeader } from "../../components/shell/page-header";
@@ -11,6 +11,7 @@ import { useAudience } from "../../preferences/audience-provider";
 import { ImportButton } from "../import/import-provider";
 import { FilterChip } from "../landscape/filter-menu";
 import { scopeDepartment } from "../my-area/my-area-data";
+import { useProposalAuthor } from "../process-edit/proposal-author";
 import { UploadButton, useUpload } from "../upload/upload-provider";
 import { useCompiled } from "../views/compiled";
 import { DiagnosticsTable } from "./diagnostics-table";
@@ -77,6 +78,16 @@ export function DiagnosticsPage(props: {
   // The compiled model of the views (one query per ref): names for the labels and departments.
   const compiled = useCompiled(currentRef);
   const model = compiled.data?.model;
+  const proposal = useProposalAuthor(session.data, currentRef);
+  const localItems = useMemo(
+    () =>
+      new Set(
+        compiled.data?.diagnostics.flatMap((d) =>
+          d.code === "C4V-LOC-001" && d.target !== undefined ? [d.target] : [],
+        ),
+      ),
+    [compiled.data],
+  );
   // The KeyUser's own department, for a list opened without one, chosen as Mein Bereich
   // does: the first of the session's scope that the ref's model declares. None means all.
   const keyUser = audience === "keyuser";
@@ -157,7 +168,17 @@ export function DiagnosticsPage(props: {
     );
   } else {
     body = (
-      <DiagnosticsTable diagnostics={shown} labels={labels} currentRef={currentRef} model={model} />
+      <DiagnosticsTable
+        diagnostics={shown}
+        labels={labels}
+        currentRef={currentRef}
+        model={model}
+        actionContext={
+          model && session.data && compiled.data?.commit === diagnostics.data?.commit
+            ? { model, session: session.data, audience, proposal, localItems }
+            : undefined
+        }
+      />
     );
   }
 
