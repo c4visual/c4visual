@@ -168,8 +168,11 @@ export function scoreOperationShare(
       case "addFollowUp":
       case "removeFollowUp":
       case "declineHandOff":
-      // A delete is no interview operation; a stray one still names its process.
+      // A delete, an archive or a restore is no interview operation; a stray one still names its
+      // process.
       case "removeProcess":
+      case "archiveProcess":
+      case "restoreProcess":
         entity(op.process);
         break;
       case "setMaintainedBy":

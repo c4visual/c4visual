@@ -3,7 +3,8 @@
  * the KeyUser design): name and category, description, BPMN and step count, coverage and
  * Medienbruch chips, and the system path. Above them the process map (`ProcessMapSection`); the
  * cards follow its area (a department with its sub-departments). The filter „Archiviert“ lists
- * the archived processes (`lifecycle end_of_life`, #272) instead, which no other card shows.
+ * the archived processes (`lifecycle end_of_life`, #272) instead, which no other card shows, each
+ * with „Wiederherstellen“ for who may change its department's processes.
  */
 import type { UserRole } from "@c4visual/api-contract";
 import {
@@ -13,6 +14,7 @@ import {
   elementsOfKind,
   isArchivedProcess,
   type OrgKey,
+  type ProcessKey,
 } from "@c4visual/model";
 import { Link } from "@tanstack/react-router";
 import { type ReactNode, useMemo, useState } from "react";
@@ -31,6 +33,7 @@ import { PresentationFrame } from "../views/presentation";
 import { dslPath, enumLabel, nameOf, qualifiedName, usePlainT } from "../views/text";
 import { Chip, PanelMessage } from "../views/ui/panel";
 import { StateMessage } from "../views/view-frame";
+import { ArchiveProcessDialog } from "./archive-process-dialog";
 import { type ProcessSummary, processSummary } from "./journey-data";
 import { departmentsBelow, type ProcessMapSearch } from "./process-map-search";
 import { ProcessMapSection } from "./process-map-section";
@@ -182,16 +185,29 @@ function ProcessCards({
                 <h2 className="min-w-0 break-words font-semibold text-base">
                   {nameOf(compiled.model, department)}
                 </h2>
-                {summaries.map((summary) => (
-                  <ProcessCard
-                    key={summary.process.key}
-                    descriptionPreview
-                    archived
-                    summary={summary}
-                    compiled={compiled}
-                    currentRef={currentRef}
-                  />
-                ))}
+                {summaries.map((summary) => {
+                  const modes = modesFor(department);
+                  return (
+                    <div key={summary.process.key} className="flex flex-col gap-2">
+                      <ProcessCard
+                        descriptionPreview
+                        archived
+                        summary={summary}
+                        compiled={compiled}
+                        currentRef={currentRef}
+                      />
+                      {modes !== undefined && (
+                        <RestoreProcess
+                          compiled={compiled}
+                          currentRef={currentRef}
+                          process={summary.process.key}
+                          name={summary.process.name}
+                          modes={modes}
+                        />
+                      )}
+                    </div>
+                  );
+                })}
               </section>
             ))}
           </div>
@@ -274,6 +290,41 @@ function ProcessCards({
             ))}
           </div>
         </section>
+      )}
+    </>
+  );
+}
+
+/** „Wiederherstellen“ under an archived process's card: the restore dialog (#272). */
+function RestoreProcess(props: {
+  readonly compiled: Compiled;
+  readonly currentRef: string;
+  readonly process: ProcessKey;
+  readonly name: string;
+  readonly modes: EditSubmitModes;
+}) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <span className="flex justify-end">
+        <Button
+          aria-label={t("explore.processes.archived.restoreNamed", { process: props.name })}
+          onClick={() => setOpen(true)}
+          data-process-restore=""
+        >
+          {t("explore.processes.archived.restore")}
+        </Button>
+      </span>
+      {open && (
+        <ArchiveProcessDialog
+          currentRef={props.currentRef}
+          compiled={props.compiled}
+          process={props.process}
+          restore
+          modes={props.modes}
+          onClose={() => setOpen(false)}
+        />
       )}
     </>
   );

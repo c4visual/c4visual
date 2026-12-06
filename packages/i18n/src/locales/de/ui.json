@@ -2021,6 +2021,7 @@
       "addUsage_purpose": "{{by}} nutzt künftig {{target}} ({{purpose}})",
       "addValueStream": "Wertstrom „{{name}}“ in den Katalog aufnehmen",
       "addValueStream_stages": "Wertstrom „{{name}}“ in den Katalog aufnehmen, mit den Abschnitten {{stages}}",
+      "archiveProcess": "Prozess {{process}} archivieren",
       "attributesToFields": "Attribute von {{data}} in Felder umwandeln",
       "declineHandOff": "Übergabehinweis von Prozess {{process}} an {{followUp}} ablehnen",
       "ensureDepartment": "Abteilung „{{name}}“ anlegen, falls es sie noch nicht gibt",
@@ -2040,6 +2041,7 @@
       "removeStep_unnamed": "Einen Schritt aus {{process}} entfernen",
       "removeUsage": "{{by}} nutzt {{target}} nicht mehr",
       "renameProcess": "Prozess {{process}} umbenennen in „{{name}}“",
+      "restoreProcess": "Prozess {{process}} wiederherstellen",
       "setColumnField": "Spalte {{column}} ändern",
       "setColumnField_caveats": "Hinweise von {{column}} auf {{caveats}} setzen",
       "setColumnField_caveats_removed": "Hinweise von {{column}} entfernen",
@@ -2924,6 +2926,24 @@
     }
   },
   "explore": {
+    "archiveProcess": {
+      "archive": {
+        "action": "Prozess archivieren",
+        "description": "„{{process}}“ aus {{department}} wird archiviert: Die Abteilung führt ihn nicht mehr aus.",
+        "followedBy": "Diese Prozesse nennen ihn noch als Nachfolger und bekommen danach einen Hinweis: {{processes}}.",
+        "leaves": "Er verlässt die Prozessliste, die Prozesslandkarte und die Übergaben. Unter Prozesse · Archiviert finden Sie ihn und können ihn wiederherstellen.",
+        "stays": "Er bleibt mit seinen Schritten, seinem Diagramm und seiner Geschichte erhalten.",
+        "title": "Prozess archivieren"
+      },
+      "changes": "Änderung",
+      "effects": "Was das bedeutet",
+      "restore": {
+        "action": "Prozess wiederherstellen",
+        "description": "„{{process}}“ aus {{department}} wird wiederhergestellt.",
+        "returns": "Er kehrt in die Prozessliste, die Prozesslandkarte und die Übergaben zurück.",
+        "title": "Prozess wiederherstellen"
+      }
+    },
     "capabilities": {
       "colorBy": "Einfärben nach",
       "counts": {
@@ -3870,7 +3890,9 @@
         "filterActive": "Aktiv",
         "filterArchived_one": "Archiviert ({{count}})",
         "filterArchived_other": "Archiviert ({{count}})",
-        "filterLabel": "Prozesse anzeigen"
+        "filterLabel": "Prozesse anzeigen",
+        "restore": "Wiederherstellen",
+        "restoreNamed": "„{{process}}“ wiederherstellen"
       },
       "bpmn": "BPMN",
       "description": "Prozessbeschreibung",

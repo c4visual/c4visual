@@ -68,6 +68,8 @@ const PLANNED: readonly string[] = [
   "removeFollowUp",
   "declineHandOff",
   "removeProcess",
+  "archiveProcess",
+  "restoreProcess",
 ];
 
 const files = {

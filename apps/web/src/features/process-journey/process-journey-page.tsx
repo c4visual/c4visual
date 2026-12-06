@@ -13,7 +13,7 @@
  * highlighted and the first of them is shown, until a step or an item is chosen.
  */
 import { BpmnView, type BpmnViewChanges, type BpmnViewHandle } from "@c4visual/diagram-ui";
-import type { Diagnostic, Process, ProcessKey } from "@c4visual/model";
+import { type Diagnostic, isArchivedProcess, type Process, type ProcessKey } from "@c4visual/model";
 import {
   drawnItem,
   type ProcessJourneyRequest,
@@ -291,6 +291,10 @@ function JourneyHeader(props: {
                 {enumLabel(pt, "processCategory", summary.process.category)}
               </Chip>
             )}
+            {props.compiled !== undefined &&
+              isArchivedProcess(props.compiled.model, summary.process) && (
+                <Chip>{t("explore.processes.archived.chip")}</Chip>
+              )}
             <Chip>
               {t(
                 summary.process.bpmnFile === undefined

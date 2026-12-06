@@ -52,8 +52,8 @@ import type {
  * operations (update 2026-11-14), `renameProcess` (2026-11-17), the department
  * operations of KPIs and reports (ADR-0022 update 2026-11-28) and the field and record
  * structure operations (same update), the schema operations (ADR-0022 update
- * 2026-11-29), the value stream operations (2026-12-05) and `removeProcess` (2026-12-06). Append
- * only;
+ * 2026-11-29), the value stream operations (2026-12-05), `removeProcess` (2026-12-06) and
+ * `archiveProcess` and `restoreProcess` (2026-12-06, #272). Append only;
  * `packages/i18n` renders a summary per name (`edit.summary.<op>`).
  */
 export const EDIT_OPERATION_KINDS = [
@@ -112,6 +112,8 @@ export const EDIT_OPERATION_KINDS = [
   "removeFollowUp",
   "declineHandOff",
   "removeProcess",
+  "archiveProcess",
+  "restoreProcess",
 ] as const;
 
 export type EditOperationKind = (typeof EDIT_OPERATION_KINDS)[number];
@@ -1366,7 +1368,9 @@ export type EditOperation =
   | AddFollowUp
   | RemoveFollowUp
   | DeclineHandOff
-  | RemoveProcess;
+  | RemoveProcess
+  | ArchiveProcess
+  | RestoreProcess;
 
 /** A stage of a new value stream (`AddValueStream.stages`), in the stream's order. */
 export interface NewStage {
@@ -1463,6 +1467,29 @@ export interface RemoveProcess {
    * in its department's folder. Absent or `false`: they stay.
    */
   readonly removeReferences?: boolean;
+}
+
+/**
+ * Archives a department's process (ADR-0022 update 2026-12-06, #272; ADR-0009 update 2026-12-06):
+ * sets its `properties` entry `lifecycle` to `end_of_life` (the first entry's value replaced,
+ * else an entry added, else a `properties` block). Its files, steps and history stay; it leaves
+ * the process list, the map and the hand-offs (`isArchivedProcess`). A department operation: the
+ * process's own folder (planned-path). Idempotent.
+ */
+export interface ArchiveProcess {
+  readonly op: "archiveProcess";
+  readonly process: ProcessKey;
+}
+
+/**
+ * Restores an archived process (ADR-0022 update 2026-12-06, #272): removes its `lifecycle`
+ * entries, and a `properties` block left empty, when the first one says `end_of_life`; a process
+ * that is not archived is left as it is. `lifecycle_until` stays. A department operation, as
+ * `archiveProcess`. Idempotent.
+ */
+export interface RestoreProcess {
+  readonly op: "restoreProcess";
+  readonly process: ProcessKey;
 }
 
 /** Maximum UTF-16 code units in one interview fallback (bounded before parsing). */

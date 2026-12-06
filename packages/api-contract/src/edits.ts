@@ -1284,6 +1284,16 @@ const RemoveProcessSchema = z
     removeReferences: z.boolean().optional(),
   })
   .readonly();
+/**
+ * `archiveProcess` and `restoreProcess` (ADR-0022 update 2026-12-06, #272): a department's
+ * process's `lifecycle "end_of_life"` set or removed.
+ */
+const ArchiveProcessSchema = z
+  .strictObject({ op: z.literal("archiveProcess"), process: ProcessKeySchema })
+  .readonly();
+const RestoreProcessSchema = z
+  .strictObject({ op: z.literal("restoreProcess"), process: ProcessKeySchema })
+  .readonly();
 
 export const EditOperationSchema = z.discriminatedUnion("op", [
   SetDescriptionSchema,
@@ -1341,6 +1351,8 @@ export const EditOperationSchema = z.discriminatedUnion("op", [
   RemoveFollowUpSchema,
   DeclineHandOffSchema,
   RemoveProcessSchema,
+  ArchiveProcessSchema,
+  RestoreProcessSchema,
 ]);
 
 /** The fallback is accepted only by trusted interview callers, never the ordinary edit schema. */

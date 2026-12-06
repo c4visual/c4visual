@@ -225,26 +225,30 @@ export function planSetProperty(linked: Workspace, operation: SetProperty): Plan
   if (!isPropertyTarget(kind, match.node)) {
     return editFailure("wrong_kind", { element: operation.element });
   }
-  const { node } = match;
-  const blocks = statementsOf(node, ast.isPropertiesStatement);
-  const edits = (() => {
-    if (operation.value === null) return propertyRemoval(blocks, operation.key);
-    const value = stringLiteral(operation.value);
-    const entry = blocks
-      .flatMap((block) => block.entries)
-      .find((candidate) => candidate.key === operation.key);
-    if (entry !== undefined) {
-      return entry.value === operation.value ? [] : replaceValue(entry, "value", value);
-    }
-    const line = `${propertyKey(operation.key)} ${value}`;
-    const [first] = blocks;
-    if (first !== undefined) return insertStatement(first, line, "end");
-    const snippet = isOneLineBlock(node)
-      ? `properties { ${line} }`
-      : blockSnippet("properties {", [line]);
-    return insertStatement(node, snippet, statementAnchor(node));
-  })();
+  const edits = propertyEdits(match.node, operation.key, operation.value);
   return createWorkspaceEdit({ files: [{ file: match.file, edits }] });
+}
+
+/**
+ * The edits that set the `properties` entry `key` of the declaration `node` to `value` (`null`:
+ * remove every entry with the key, and a block left empty), as `planSetProperty` describes. Shared
+ * with `archiveProcess` and `restoreProcess` (`archive-process.ts`).
+ */
+export function propertyEdits(node: AstNode, key: string, value: string | null): TextEdit[] {
+  const blocks = statementsOf(node, ast.isPropertiesStatement);
+  if (value === null) return propertyRemoval(blocks, key);
+  const literal = stringLiteral(value);
+  const entry = blocks.flatMap((block) => block.entries).find((candidate) => candidate.key === key);
+  if (entry !== undefined) {
+    return entry.value === value ? [] : replaceValue(entry, "value", literal);
+  }
+  const line = `${propertyKey(key)} ${literal}`;
+  const [first] = blocks;
+  if (first !== undefined) return insertStatement(first, line, "end");
+  const snippet = isOneLineBlock(node)
+    ? `properties { ${line} }`
+    : blockSnippet("properties {", [line]);
+  return insertStatement(node, snippet, statementAnchor(node));
 }
 
 /** Whether the declaration found for a key of `kind` is one `setProperty` edits. */

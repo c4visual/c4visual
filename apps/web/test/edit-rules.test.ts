@@ -840,6 +840,14 @@ const SUMMARIES: readonly (readonly [OperationSummary, string])[] = [
     { op: "removeProcess", process: "process:auftrag", removeReferences: true },
     "Prozess Auftrag erfassen löschen, mit den Verweisen der eigenen Abteilung auf ihn",
   ),
+  sample(
+    { op: "archiveProcess", process: "process:auftrag" },
+    "Prozess Auftrag erfassen archivieren",
+  ),
+  sample(
+    { op: "restoreProcess", process: "process:auftrag" },
+    "Prozess Auftrag erfassen wiederherstellen",
+  ),
 ];
 
 /** A text with every placeholder filled and no key left raw. */

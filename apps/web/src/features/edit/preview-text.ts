@@ -460,6 +460,10 @@ export function summaryKey(summary: OperationSummary): SummaryKey {
       return params.removeReferences === true
         ? "edit.summary.removeProcess_references"
         : "edit.summary.removeProcess";
+    case "archiveProcess":
+      return "edit.summary.archiveProcess";
+    case "restoreProcess":
+      return "edit.summary.restoreProcess";
   }
 }
 
