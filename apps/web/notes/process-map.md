@@ -56,5 +56,9 @@ drawn by diagram-ui's canvas (`process-map-nodes.tsx`, `process-map.ts`).
   A stream without stages says so.
 - **Presenting:** `DiagramPanel`'s `presentation.controls` puts the area chips and the hints
   switch into the floating bar; the picker stays in the map's corner. Export: `GraphExportMenu` (SVG, PNG, PDF), the views' `renderViewSvg`.
+- **Archived processes** (#272): `list=archived` in the same address switches the cards under
+  the map (`process-list-page.tsx`, „Aktiv“ / „Archiviert (n)“, shown once the area has an
+  archived process) to the archived ones, each with „Wiederherstellen“; the map itself never
+  draws an archived process (`activeProcesses`).
 - **Tests:** `test/process-map-search.test.ts` (address, keys, areas, show or hide),
   `e2e/process-map.spec.ts` (selection, area, hiding on the golden example).

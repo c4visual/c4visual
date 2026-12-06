@@ -730,6 +730,12 @@ byte-identical.
       with `removeNodes`). References elsewhere stay and break (C4V-REF-001, the gate's). Not
       idempotent. `test/edit-remove-process.test.ts` (a fixture across two departments and two
       files of one, CRLF and tabs, the example).
+    - `archiveProcess` and `restoreProcess` (`ops/archive-process.ts`, ADR-0022 update
+      2026-12-06, #272): the process (`processTarget`) gets `lifecycle "end_of_life"` through
+      `propertyEdits` (`set-element-field.ts`, `planSetProperty`'s body: the first entry's value
+      replaced, else an entry in the first block, else a block at `statementAnchor`, one line in
+      a one-line block); restore removes every `lifecycle` entry (and a block left empty) only
+      when the first says `end_of_life`. Both idempotent. `test/edit-archive-process.test.ts`.
   - `setMaintainedBy` (`ops/set-maintained-by.ts`, ADR-0026; `test/edit-maintained-by.test.ts`):
     one department in a Stammdaten group's `maintainedBy` (spec §8), the one planner that edits
     the catalog for a KeyUser (authorization is the server's, ADR-0026). The group is an attribute

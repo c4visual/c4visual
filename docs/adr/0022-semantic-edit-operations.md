@@ -513,6 +513,35 @@ rule above, with its planner, schema accept and reject tests, `edit.summary.remo
   process's header line, with `removeReferences` and, for a client that deletes files, the
   diagram as a `DeleteFile` with `ignoreIfNotExists`.
 
+## Update 2026-12-06 (archiving and restoring a process)
+
+An additive amendment (issue #272; the owner's decision of 2026-12-06: an archived process is
+`lifecycle "end_of_life"`, [ADR-0009](0009-first-class-domain-concepts.md#update-2026-12-06-lifecycle-of-a-process)):
+two new department variants under the vocabulary rule above, with their planners, schema accept
+and reject tests, `edit.summary.archiveProcess` and `edit.summary.restoreProcess` in de and en and
+round-trip tests (formatting and comments kept, invariant 4).
+
+| Variant | Kind | Writes |
+|---|---|---|
+| `archiveProcess` | department | the process's `properties` entry `lifecycle "end_of_life"`: the first `lifecycle` entry's value replaced, else an entry added to its first `properties` block, else a `properties` block after its statements (before lanes and steps), as `setProperty` writes it |
+| `restoreProcess` | department | when the process's first `lifecycle` entry says `end_of_life`, removes every `lifecycle` entry and a `properties` block left empty; any other process is left as it is; `lifecycle_until` stays |
+
+- **Dedicated variants, not `setProperty`:** `setProperty` addresses catalog-shaped keys
+  (`propertyTargetKind`) and is a catalog operation; a process is a department's, and
+  archiving says what it means in the summary, the audit and the review.
+- **Authorization is the planned path** ([ADR-0021](0021-one-write-path.md)): both plan the
+  process's department file only, so a KeyUser proposes them for the own department's processes
+  and is refused on another department's (403 `department`); Experts and admins also commit them.
+- **Idempotent:** archiving an archived process and restoring an active one plan no edit.
+- **The gate:** archiving adds no error. An active process that still `triggers` the archived
+  one gets C4V-VS-009, a warning the preview lists among the introduced findings; restoring
+  resolves it.
+- **Not in the interview:** like `removeProcess`, both are the process page's and the editor's;
+  the interview's vocabulary leaves them out and its draft route refuses them.
+- **The UI:** the process page's „Bearbeiten“ menu has „Prozess archivieren“ beside „Prozess
+  löschen“ („Prozess wiederherstellen“ on an archived process); the process list's filter
+  „Archiviert“ lists the archived processes, each with „Wiederherstellen“.
+
 ## Consequences
 
 - One contract for every UI-driven change: new features add variants instead of new shapes.

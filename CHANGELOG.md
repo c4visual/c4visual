@@ -34,14 +34,19 @@ existing files.
   their own department's processes, Experts and admins also save it at once. In the DSL editor
   the light bulb on a process's first line offers the same delete. A new edit operation
   `removeProcess` (ADR-0022); the `.c4v` language is unchanged.
-- Archive a process the department no longer runs instead of deleting it: Experts write
-  `lifecycle "end_of_life"` in its `properties` (language spec 1.3, additive: `lifecycle` and
-  `lifecycle_until` are now known on processes, no new keyword). An archived process leaves the
-  process list, the process map, „Vorher / Nachher“, the hand-off hints and the value-stream
-  findings, Medienbrüche and the step × system matrix; it stays in search, the editor, its own
-  page and the comparison. A process whose `triggers` still names an archived one gets the new
-  warning C4V-VS-009. A process that already carried a `lifecycle` property is now checked like a
-  system's, and one written `end_of_life` is archived after the upgrade.
+- **Archive a process.** A process your department no longer runs but wants to keep is archived
+  instead of deleted: a process page's **Edit** › **Archive process** („Bearbeiten“ › „Prozess
+  archivieren“). It keeps its steps, diagram and history, its page (marked **Archived**) and its
+  place in search, the editor and the comparison, but leaves the process list, the process map,
+  „Vorher / Nachher“, the hand-off hints and the value-stream findings, Medienbrüche and the step
+  × system matrix. **Processes** › **Archived** below the map lists the archived processes with
+  **Restore**. KeyUsers send it as a proposal for their own department's processes, Experts and
+  admins also save it at once. In the files it is `lifecycle "end_of_life"` (language spec 1.3,
+  additive: `lifecycle` and `lifecycle_until` are now known on processes, no new keyword); a
+  process whose `triggers` still names an archived one gets the new warning C4V-VS-009. A process
+  that already carried a `lifecycle` property is now checked like a system's, and one written
+  `end_of_life` is archived after the upgrade. New edit operations `archiveProcess` and
+  `restoreProcess` (ADR-0022).
 
 ## [0.2.6] - 2026-12-05
 
