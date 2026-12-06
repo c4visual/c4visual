@@ -60,7 +60,7 @@ zu sehen.
 
 *Klicken Sie auf einen Prozess*: Die Karte markiert, an wen er übergibt und wer an ihn übergibt.
 
-![Angebot konfigurieren und kalkulieren ausgewählt: sein Vorgänger und sein Nachfolger markiert, der Hinweis zum Einkauf unter dem Mauszeiger mit seiner Linie und die Angaben unter der Karte](../../img/process-map-selected-de.png "Ein ausgewählter Prozess mit seinem Vorgänger, seinem Nachfolger und einem Hinweis.")
+![Angebot konfigurieren und kalkulieren ausgewählt: sein Vorgänger und sein Nachfolger markiert, der Hinweis zum Einkauf mit dem Fokus und seiner Linie und die Angaben unter der Karte](../../img/process-map-selected-de.png "Ein ausgewählter Prozess mit seinem Vorgänger, seinem Nachfolger und einem Hinweis.")
 
 | Markierung | Bedeutet |
 |---|---|

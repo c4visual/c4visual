@@ -58,7 +58,7 @@ size; drag it to see the last stages.
 
 *Click a process*: the map marks whom it hands over to and who hands over to it.
 
-![The Angebot konfigurieren und kalkulieren selected: its predecessor and its follow-up marked, the hint to Einkauf under the pointer with its line, and the details below the map](../img/process-map-selected-en.png "A selected process with its predecessor, its follow-up and one hint.")
+![The Angebot konfigurieren und kalkulieren selected: its predecessor and its follow-up marked, the hint to Einkauf focused, with its line, and the details below the map](../img/process-map-selected-en.png "A selected process with its predecessor, its follow-up and one hint.")
 
 | Mark | Means |
 |---|---|
