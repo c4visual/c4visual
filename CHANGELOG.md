@@ -28,6 +28,7 @@ existing files.
 
 ### Fixed
 
+- Opening a new DSL file handles cancelled language-service requests while the file is being indexed (#290).
 - Clicking closely spaced KPI connections selects the line closest to the pointer (#288).
 - The Zone and Asset starter uses distinct IDs and links the asset to its zone. It can be
   inserted in a catalog without a pre-existing site (#287).
