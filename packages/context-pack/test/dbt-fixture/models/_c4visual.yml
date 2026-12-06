@@ -49,7 +49,7 @@ sources:
                   config:
                     severity: warn
           - name: "SEGMENT"
-            description: "Kundengruppe: Einstufung nach Umsatz und Potenzial, jährlich von der Vertriebsleitung festgelegt."
+            description: "Kundengruppe: Einstufung nach Umsatz und Potenzial,\njährlich von der Vertriebsleitung festgelegt."
             data_type: "CHAR(1)"
             config:
               meta:
@@ -97,7 +97,7 @@ sources:
                   config:
                     severity: warn
   - name: "c4v_erp_dbo"
-    description: "Belegtabellen der ERP-Datenbank: Aufträge, Bestellungen, Rückmeldungen, Bestände, Lieferungen, Rechnungen und offene Posten"
+    description: "Belegtabellen der ERP-Datenbank: Aufträge, Bestellungen, Rückmeldungen,\nBestände, Lieferungen, Rechnungen und offene Posten"
     database: "BIDW"
     schema: "raw_erp"
     quoting:
@@ -109,7 +109,7 @@ sources:
     tables:
       - name: "auftragskopf"
         identifier: "AUFTRAGSKOPF"
-        description: "Enthält Kundenauftrag. Konfigurierter Auftrag, Serienabruf, Austauschantrieb, Ersatzteil- oder Serviceauftrag Auch genannt: Auftrag, Sales order."
+        description: "Enthält Kundenauftrag. Konfigurierter Auftrag, Serienabruf,\nAustauschantrieb, Ersatzteil- oder Serviceauftrag Auch genannt: Auftrag, Sales order."
         quoting:
           identifier: false
         config:
@@ -612,7 +612,7 @@ sources:
                   config:
                     severity: warn
           - name: "TERMINGERECHT"
-            description: "Termingerecht vollständig: Wahr, wenn die Position vollständig bis zum bestätigten Liefertermin versandt wurde."
+            description: "Termingerecht vollständig: Wahr, wenn die Position vollständig\nbis zum bestätigten Liefertermin versandt wurde."
             data_type: "BIT"
             config:
               meta:
@@ -1026,7 +1026,7 @@ exposures:
     type: analysis
     owner:
       name: "Einkauf"
-    description: "Bestellvolumen und Liefertermintreue je Lieferant, Grundlage der Lieferantenbewertung. Zeigt Bestellvolumen, Lieferverzug, Aktive Lieferanten."
+    description: "Bestellvolumen und Liefertermintreue je Lieferant,\nGrundlage der Lieferantenbewertung. Zeigt Bestellvolumen, Lieferverzug, Aktive Lieferanten."
     depends_on:
       - "ref('fct_purchase_orders')"
     config:
@@ -1038,7 +1038,7 @@ exposures:
     type: dashboard
     owner:
       name: "Controlling"
-    description: "Die Steuerungskennzahlen des Vormonats von Auftragseingang bis Forderungen, kommentiert vom Controlling. Zeigt Auftragseingang, Nettoumsatz, Deckungsbeitrag, Liefertreue, Forderungslaufzeit (DSO), Offene Forderungen, Bestandswert, Bestandsreichweite, Ausschussquote, Bestellvolumen, Lieferverzug, Kundenzufriedenheit. Auch genannt: Monatsreport, Management-Report."
+    description: "Die Steuerungskennzahlen des Vormonats von Auftragseingang bis Forderungen,\nkommentiert vom Controlling. Zeigt Auftragseingang, Nettoumsatz, Deckungsbeitrag, Liefertreue, Forderungslaufzeit (DSO), Offene Forderungen, Bestandswert, Bestandsreichweite, Ausschussquote, Bestellvolumen, Lieferverzug, Kundenzufriedenheit. Auch genannt: Monatsreport, Management-Report."
     depends_on:
       - "ref('fct_confirmations')"
       - "ref('fct_deliveries')"
@@ -1545,7 +1545,7 @@ metrics:
           - "Scrap rate"
   - name: c4v_bestandsreichweite
     label: "Bestandsreichweite"
-    description: "Wie viele Tage der Bestand am Monatsende reicht, gemessen an den Herstellkosten des Umsatzes im Monat."
+    description: "Wie viele Tage der Bestand am Monatsende reicht,\ngemessen an den Herstellkosten des Umsatzes im Monat."
     type: derived
     type_params:
       expr: "c4v_bestandswert / c4v_herstellkosten * 30"
@@ -1612,7 +1612,7 @@ metrics:
           - "DB"
   - name: c4v_dso
     label: "Forderungslaufzeit (DSO)"
-    description: "Tage, bis eine Forderung im Mittel bezahlt ist: offene Forderungen am Monatsende im Verhältnis zum Nettoumsatz des Monats."
+    description: "Tage, bis eine Forderung im Mittel bezahlt ist:\noffene Forderungen am Monatsende im Verhältnis zum Nettoumsatz des Monats."
     type: derived
     type_params:
       expr: "c4v_offene_forderungen / c4v_nettoumsatz * 30"
@@ -1674,7 +1674,7 @@ metrics:
         owner: "org:controlling"
   - name: c4v_liefertreue
     label: "Liefertreue"
-    description: "Anteil der Lieferpositionen, die vollständig zum bestätigten Liefertermin versandt wurden."
+    description: "Anteil der Lieferpositionen,\ndie vollständig zum bestätigten Liefertermin versandt wurden."
     type: derived
     type_params:
       expr: "c4v_termingerechte_positionen / c4v_lieferpositionen * 100"
@@ -1695,7 +1695,7 @@ metrics:
           - "Teillieferungen zählen als eigene Position; ein vom Kunden verschobener Abruf nicht."
   - name: c4v_nettoumsatz
     label: "Nettoumsatz"
-    description: "Fakturierter Nettowert nach Gutschriften, ohne Intercompany-Rechnungen zwischen den Gesellschaften."
+    description: "Fakturierter Nettowert nach Gutschriften,\nohne Intercompany-Rechnungen zwischen den Gesellschaften."
     type: simple
     type_params:
       measure: c4v_nettoumsatz
@@ -1733,7 +1733,7 @@ metrics:
         direction: "down"
   - name: c4v_termingerechte_positionen
     label: "Termingerecht versandte Lieferpositionen"
-    description: "Anzahl der Lieferscheinpositionen, die vollständig zum bestätigten Liefertermin versandt wurden."
+    description: "Anzahl der Lieferscheinpositionen,\ndie vollständig zum bestätigten Liefertermin versandt wurden."
     type: simple
     type_params:
       measure: c4v_termingerechte_positionen
@@ -1745,7 +1745,7 @@ metrics:
         owner: "org:controlling"
   - name: c4v_umsatz
     label: "Umsatz"
-    description: "Fakturierter Wert der Rechnungen des Monats, wie ihn die Vertriebsleitung bespricht: mit Intercompany-Rechnungen an das Montagewerk, ohne Gutschriften."
+    description: "Fakturierter Wert der Rechnungen des Monats, wie ihn die Vertriebsleitung bespricht:\nmit Intercompany-Rechnungen an das Montagewerk, ohne Gutschriften."
     type: simple
     type_params:
       measure: c4v_umsatz

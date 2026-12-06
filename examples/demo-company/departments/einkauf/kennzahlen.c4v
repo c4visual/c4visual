@@ -13,7 +13,10 @@ department einkauf {
 
   // An average: never summed over suppliers or months, recomputed from the goods receipts.
   measure lieferverzug "Lieferverzug" {
-    description "Durchschnittliche Verspätung der Wareneingänge in Arbeitstagen gegenüber dem bestätigten Liefertermin."
+    description """
+      Durchschnittliche Verspätung der Wareneingänge in Arbeitstagen
+      gegenüber dem bestätigten Liefertermin.
+      """
     unit "Tage"
     direction down
     target "≤ 3 Tage"
@@ -35,7 +38,10 @@ department einkauf {
   // Expected finding C4V-KPI-010: the report runs on the local workbook Lieferantenbewertung.xlsx
   // (einkauf.c4v), reporting outside the catalog.
   report lieferantenbericht "Lieferantenbericht" {
-    description "Bestellvolumen und Liefertermintreue je Lieferant, Grundlage der Lieferantenbewertung."
+    description """
+      Bestellvolumen und Liefertermintreue je Lieferant,
+      Grundlage der Lieferantenbewertung.
+      """
     system lieferantenbewertung
     measures bestellvolumen, lieferverzug, aktive_lieferanten
     recipients einkaufsleitung, einkaeufer

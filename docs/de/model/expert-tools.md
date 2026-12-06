@@ -208,11 +208,11 @@ Der Editor prüft die Dateien, während Sie tippen, bevor Sie speichern:
   und `notTriggers` der anderen Prozesse seiner Abteilung und löscht die `.bpmn`-Datei, die er
   nennt, wenn kein anderer Prozess sie nennt. Die Verweise einer anderen Abteilung bleiben; die
   Diagnosen zeigen sie dann als neue Fehler, und das Speichern wird abgelehnt, bis sie weg sind.
-  **Bearbeiten** › **Prozess löschen** auf der Seite des Prozesses tut dasselbe als geführte
+  **Weitere Aktionen** (⋯) › **Prozess löschen** auf der Seite des Prozesses tut dasselbe als geführte
   Änderung.
 - **Einen Prozess archivieren**, statt ihn zu löschen: Schreiben Sie `lifecycle "end_of_life"` in
   seine `properties` ([Die Sprache .c4v](language.md#prozesse-und-bpmn)); entfernen Sie den
-  Eintrag, ist er wiederhergestellt. **Bearbeiten** › **Prozess archivieren** und **Prozess
+  Eintrag, ist er wiederhergestellt. **Weitere Aktionen** (⋯) › **Prozess archivieren** und **Prozess
   wiederherstellen** auf der Seite des Prozesses schreiben dasselbe als geführte Änderung.
 - **F1** listet die Befehle des Editors mit ihren Tasten. **Strg+/** (auf einer deutschen Tastatur
   **Strg+#**) kommentiert eine Zeile aus und wieder ein, **Umschalt+Alt+0** faltet jeden Block und

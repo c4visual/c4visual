@@ -86,7 +86,7 @@ band collapsed, the window ending just below the diagram's panel so the whole ov
 whole context so its names are readable, the window grown to the diagram's panel;
 `master-data-matrix` at 2080×900 (columns are as wide as their headings need, so 1920 no longer holds every leading system) with „Nur führende Systeme“ (`?leadingOnly=true`), wide enough
 that every column stands beside the others (the spec asserts no sideways scroll), so the picture
-ends on a whole column; `editor-dark`, the editor on `versand_export.c4v` line 35 in dark theme,
+ends on a whole column; `editor-dark`, the editor on `versand_export.c4v` line 41 in dark theme,
 Expert mode, without focus) and `e2e/guides/readme-sent-proposal.spec.ts` (the Key user of
 Vertrieb, the local account `vertrieb` (Julia Schneider, the quick start's person) that the admin
 creates, fills the "tool that is missing" form in My area, `my-area-form` at 2560 wide, a

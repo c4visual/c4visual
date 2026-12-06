@@ -78,7 +78,7 @@ import {
 } from "./actions";
 import { useClickSequence } from "./click-sequence";
 import { answers, type DrillOpen, drillFocus, openedItem } from "./drill";
-import { EdgeMarkers, MarkerPrefix } from "./edges";
+import { EdgeMarkers, MarkerPrefix, nearestEdgeAt } from "./edges";
 import { type FitAlign, type FitFill, type GroupToggle, toggledGroup, useFitView } from "./fit";
 import { EDGE_TYPES, GROUP_NODE_TYPE, NODE_TYPES } from "./kinds";
 import { ViewLegend } from "./legend";
@@ -650,7 +650,8 @@ function CanvasBody({
   const onNodeDoubleClick = (_event: MouseEvent, node: Node) => {
     if (focusable.has(node.id) && onOpen !== undefined) open(node.id);
   };
-  const onEdgeClick = (_event: MouseEvent, edge: CanvasFlowEdge) => onSelect?.(edge.id);
+  const onEdgeClick = (event: MouseEvent, edge: CanvasFlowEdge) =>
+    onSelect?.(nearestEdgeAt(event.target, event.clientX, event.clientY, edge.id));
   // The colours of the graph's coloured property (ADR-0039): Standard's defaults and the profile's.
   const valueColours = useValueColours(colouredProperty(graph), graph.propertyColoring?.buckets);
   const onEdgeMouseEnter = (_event: MouseEvent, edge: CanvasFlowEdge) => {

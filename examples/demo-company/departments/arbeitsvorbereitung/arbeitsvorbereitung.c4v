@@ -1,5 +1,8 @@
 department arbeitsvorbereitung "Arbeitsvorbereitung" {
-  description "Arbeitsplanung, Disposition, Kanban-Steuerung, Fertigungssteuerung und NC-Programmierung für beide Werke"
+  description """
+    Arbeitsplanung, Disposition, Kanban-Steuerung,
+    Fertigungssteuerung und NC-Programmierung für beide Werke
+    """
   partOf produktion
   sites stammwerk, montagewerk
 
@@ -38,7 +41,10 @@ department arbeitsvorbereitung "Arbeitsvorbereitung" {
   }
 
   process artikel_anlegen "Artikel mit Stückliste anlegen" {
-    description "Abteilungsübergreifend: acht Rollen aus sieben Abteilungen pflegen ihre Sicht auf den Artikel."
+    description """
+      Abteilungsübergreifend: acht Rollen aus sieben Abteilungen
+      pflegen ihre Sicht auf den Artikel.
+      """
     category support
     bpmn "processes/artikel-anlegen.bpmn"
     capabilities produktentwicklung, produktionsplanung, beschaffung

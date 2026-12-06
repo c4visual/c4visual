@@ -34,7 +34,10 @@ department service "Service und Ersatzteile" {
   // The installed base is kept a second time in the Access database.
   // Its leading system is the Access database, a local tool.
   local masterData antriebsliste "Antriebsliste (Access)" {
-    description "Seriennummern und Typenschlüssel, parallel zur installierten Basis im Service-Management"
+    description """
+      Seriennummern und Typenschlüssel,
+      parallel zur installierten Basis im Service-Management
+      """
     leading ersatzteilanfragen
     maintainedBy service
   }

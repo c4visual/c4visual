@@ -488,3 +488,55 @@ test("the Monatsbericht's lineage diagram, Präsentieren and the dbt file for th
   // Nothing was written.
   expect(await mainHead(page)).toBe(head);
 });
+
+test("nearby KPI connections select the clicked line at the initial and fitted zoom", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await signInAsExpert(page);
+  const diagram = page.getByRole("region", { name: t("explore.lineage.diagram") });
+  const delivery = "edge:basisFor:schema:bi_mart.fakt_lieferung|measure:liefertreue";
+
+  // The detail panel changes the available canvas width after the first selection.
+  // Read each position from the rendered line immediately before the physical click.
+  const clickSegment = async (id: string, segment: number) => {
+    const edge = diagram.locator(`.react-flow__edge[data-id="${id}"]`);
+    const line = edge.locator(".react-flow__edge-path");
+    await expect(line).toBeAttached();
+    const point = await line.evaluate((el, index) => {
+      const path = el as SVGPathElement;
+      const coords = path
+        .getAttribute("d")
+        ?.match(/-?[\d.]+/gu)
+        ?.map(Number);
+      const matrix = path.getScreenCTM();
+      if (!coords || !matrix || coords.length < index * 2 + 4)
+        throw new Error("Missing edge route");
+      const [x, y, nextX, nextY] = coords.slice(index * 2, index * 2 + 4) as [
+        number,
+        number,
+        number,
+        number,
+      ];
+      const at = new DOMPoint(x + (nextX - x) * 0.55, y + (nextY - y) * 0.55).matrixTransform(
+        matrix,
+      );
+      return { x: at.x, y: at.y };
+    }, segment);
+    await page.mouse.click(point.x, point.y);
+    await expect(edge).toHaveClass(/\bselected\b/u);
+  };
+  for (const zoom of ["initial", "fit"]) {
+    for (const segment of [1, 2]) {
+      // Start without a selection so the assertion proves each single click worked.
+      await page.goto("/r/main/kpis/report%3Amonatsbericht/lineage");
+      await expect(diagram.locator(NODE(NETTOUMSATZ))).toBeVisible();
+      if (zoom === "fit") {
+        await diagram
+          .getByRole("button", { name: t("canvas.controls.fitView"), exact: true })
+          .click();
+      }
+      await clickSegment(delivery, segment);
+    }
+  }
+});

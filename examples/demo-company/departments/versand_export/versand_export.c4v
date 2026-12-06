@@ -1,5 +1,8 @@
 department versand_export "Versand und Export" {
-  description "Verpackung, Versand, Zoll und Exportabwicklung; regionaler Versand ab dem Montagewerk"
+  description """
+    Verpackung, Versand, Zoll und Exportabwicklung;
+    regionaler Versand ab dem Montagewerk
+    """
   partOf logistik
   sites stammwerk, montagewerk
 

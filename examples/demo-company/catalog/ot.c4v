@@ -1,5 +1,6 @@
 // Shop floor (OT). Levels follow ISA-95:
-// 4 business (ERP) · 3 operations (MES) · 2 supervisory (SCADA, HMI, terminals) · 1 control (PLC) · 0 process
+// 4 business (ERP) · 3 operations (MES) · 2 supervisory (SCADA, HMI, terminals)
+// 1 control (PLC) · 0 process
 
 zone ot_stammwerk "Fertigungsnetz Stammwerk" {
   description "Verzahnung, Dreherei, Härterei, Messraum und automatisches Kleinteilelager"

@@ -10,13 +10,16 @@ diff --git a/catalog/interfaces.c4v b/catalog/interfaces.c4v
    protocol rest
    format json
    trigger schedule "wöchentlich"
-@@ -84,10 +84,11 @@ interface erp_cpq_preise erp -> cpq "Preise und Vorkalkulation" {
+@@ -87,10 +87,14 @@ interface erp_cpq_preise erp -> cpq "Preise und Vorkalkulation" {
    owner it
  }
  
 -interface crm_bi crm -> bi "Vertriebspipeline" {
 +interface crm_bi_eigen crm -> bi_eigen "Vertriebspipeline und Kunden" {
-+  description "Verkaufschancen und Kundenkonten für das eigene DWH; ersetzt die Lieferung an den gehosteten Berichtsdienst"
++  description """
++    Verkaufschancen und Kundenkonten für das eigene DWH;
++    ersetzt die Lieferung an den gehosteten Berichtsdienst
++    """
    protocol db
    trigger schedule "nächtlich"
 -  carries verkaufschance
@@ -24,7 +27,7 @@ diff --git a/catalog/interfaces.c4v b/catalog/interfaces.c4v
    owner controlling
  }
  
-@@ -224,16 +225,6 @@ interface leitstand_erp_rm leitstand -> erp "Montagerückmeldungen" {
+@@ -230,16 +234,6 @@ interface leitstand_erp_rm leitstand -> erp "Montagerückmeldungen" {
    owner it
  }
  
@@ -41,16 +44,20 @@ diff --git a/catalog/interfaces.c4v b/catalog/interfaces.c4v
  interface werkzeug_mes werkzeugverwaltung -> mes "Werkzeugdaten" {
    protocol rest
    format json
-@@ -439,7 +430,8 @@ interface banking_erp banking -> erp "Kontoauszüge zum Ausgleich" {
+@@ -445,8 +439,12 @@ interface banking_erp banking -> erp "Kontoauszüge zum Ausgleich" {
    owner finanzen
  }
  
 -interface erp_bi erp -> bi "Bewegungs- und Finanzdaten" {
 +interface erp_bi_eigen erp -> bi_eigen "Bewegungs- und Finanzdaten" {
-+  description "Bewegungs- und Finanzdaten beider Werke für das eigene DWH; ersetzt die Lieferung an den gehosteten Berichtsdienst"
++  description """
++    Bewegungs- und Finanzdaten beider Werke für das eigene DWH;
++    ersetzt die Lieferung an den gehosteten Berichtsdienst
++    """
    protocol db
    trigger schedule "nächtlich"
-   carries kundenauftrag, fertigungsauftrag, bestellung, rechnung, abschlussbuchung, kostenstelle, sachkonto
+   carries kundenauftrag, fertigungsauftrag, bestellung, rechnung, abschlussbuchung,
+     kostenstelle, sachkonto
 diff --git a/catalog/masterdata.c4v b/catalog/masterdata.c4v
 --- a/catalog/masterdata.c4v
 +++ b/catalog/masterdata.c4v
@@ -63,7 +70,7 @@ diff --git a/catalog/masterdata.c4v b/catalog/masterdata.c4v
  }
  
  masterData stueckliste "Stückliste" {
-@@ -230,7 +230,7 @@ masterData kostenstelle "Kostenstelle" {
+@@ -239,7 +239,7 @@ masterData kostenstelle "Kostenstelle" {
    owner controlling
    leading erp.kore
    maintainedBy controlling
@@ -72,7 +79,7 @@ diff --git a/catalog/masterdata.c4v b/catalog/masterdata.c4v
  }
  
  masterData sachkonto "Sachkonto" {
-@@ -238,7 +238,7 @@ masterData sachkonto "Sachkonto" {
+@@ -247,7 +247,7 @@ masterData sachkonto "Sachkonto" {
    owner finanzen
    leading erp.fibu
    maintainedBy finanzen
@@ -81,7 +88,7 @@ diff --git a/catalog/masterdata.c4v b/catalog/masterdata.c4v
  }
  
  masterData werkzeug "Werkzeugstamm" {
-@@ -587,7 +587,7 @@ transactionData abschlussbuchung "Abschlussbuchung" {
+@@ -602,7 +602,7 @@ transactionData abschlussbuchung "Abschlussbuchung" {
  }
  
  transactionData bericht "Managementbericht" {
@@ -93,7 +100,7 @@ diff --git a/catalog/masterdata.c4v b/catalog/masterdata.c4v
 diff --git a/catalog/ot.c4v b/catalog/ot.c4v
 --- a/catalog/ot.c4v
 +++ b/catalog/ot.c4v
-@@ -194,12 +194,12 @@ interface kmg_qms_direkt kmg_01 -> qms "Messprotokolle (Direktzugriff)" {
+@@ -195,12 +195,12 @@ interface kmg_qms_direkt kmg_01 -> qms "Messprotokolle (Direktzugriff)" {
    owner qualitaet
  }
  
@@ -114,11 +121,14 @@ diff --git a/catalog/ot.c4v b/catalog/ot.c4v
 diff --git a/catalog/schemas/bi.c4v b/catalog/schemas/bi.c4v
 --- a/catalog/schemas/bi.c4v
 +++ b/catalog/schemas/bi.c4v
-@@ -6,10 +6,37 @@
+@@ -6,13 +6,40 @@
  // `history` the validity columns and `kind date` the date dimension.
  
  schema bi_mart "mart" {
--  description "Kennzahlenmodell der Berichtsplattform: Aufträge, Einkauf, Fertigung, Bestände, Lieferungen, Umsätze, Forderungen und ihre Dimensionen"
+-  description """
+-    Kennzahlenmodell der Berichtsplattform: Aufträge, Einkauf, Fertigung,
+-    Bestände, Lieferungen, Umsätze, Forderungen und ihre Dimensionen
+-    """
 +  description "Kundenhistorie des gehosteten Berichtsdienstes bis zum Vertragsende"
    system bi.dwh                     // its technology "Microsoft SQL Server" gives the dialect tsql
    database "BIDW"
@@ -146,14 +156,17 @@ diff --git a/catalog/schemas/bi.c4v b/catalog/schemas/bi.c4v
 +// crm_bi_eigen). The database keeps its name, so the landing of the sources (raw_erp, raw_crm in
 +// BIDW) and the dbt project stay as they are.
 +schema bi_eigen_mart "mart" {
-+  description "Kennzahlenmodell des eigenen DWH: Aufträge, Einkauf, Fertigung, Bestände, Lieferungen, Umsätze, Forderungen und ihre Dimensionen"
++  description """
++    Kennzahlenmodell des eigenen DWH: Aufträge, Einkauf, Fertigung,
++    Bestände, Lieferungen, Umsätze, Forderungen und ihre Dimensionen
++    """
 +  system bi_eigen.dwh               // its technology "Microsoft SQL Server" gives the dialect tsql
 +  database "BIDW"
 +
    // The invoice lines at their grain (invoice and position), with a column for every role of the
    // line and the date Nettoumsatz is reported by.
    table fakt_umsatz "FACT_SALES" {
-@@ -22,7 +49,7 @@ schema bi_mart "mart" {
+@@ -25,7 +52,7 @@ schema bi_mart "mart" {
      // Joined through the customer dimension's surrogate key: no validity condition.
      column kunde_key "CUSTOMER_KEY" {
        datatype "INT"
@@ -162,7 +175,7 @@ diff --git a/catalog/schemas/bi.c4v b/catalog/schemas/bi.c4v
        maps rechnung.rechnungsempfaenger
      }
      // Joined by the business key, valid at the invoice date.
-@@ -30,7 +57,7 @@ schema bi_mart "mart" {
+@@ -33,7 +60,7 @@ schema bi_mart "mart" {
      column gesellschaft "COMPANY_CODE" { datatype "NCHAR(4)"  maps rechnung.gesellschaft }
      column datum_key "DATE_KEY" {
        datatype "INT"
@@ -171,7 +184,7 @@ diff --git a/catalog/schemas/bi.c4v b/catalog/schemas/bi.c4v
        maps rechnung.rechnungsdatum
      }
      column datum "INVOICE_DATE" { datatype "DATE"  maps rechnung.rechnungsdatum }
-@@ -45,7 +72,7 @@ schema bi_mart "mart" {
+@@ -48,7 +75,7 @@ schema bi_mart "mart" {
    }
  
    // The other facts, each at the grain of its records and loaded from the ERP's tables through
@@ -180,7 +193,7 @@ diff --git a/catalog/schemas/bi.c4v b/catalog/schemas/bi.c4v
    // (dim_kunde.kunde_key); materials, suppliers, plants and dates join by their codes and values.
    // The order lines: Auftragseingang.
    table fakt_auftrag "FACT_ORDERS" {
-@@ -165,8 +192,7 @@ schema bi_mart "mart" {
+@@ -168,8 +195,7 @@ schema bi_mart "mart" {
  
    // The customers, historized behind a surrogate key: each version of a customer has its own
    // CUSTOMER_KEY, the business key is CUSTOMER_NO. It loads from the CRM, which leads the data,
@@ -193,7 +206,7 @@ diff --git a/catalog/schemas/bi.c4v b/catalog/schemas/bi.c4v
 diff --git a/catalog/systems.c4v b/catalog/systems.c4v
 --- a/catalog/systems.c4v
 +++ b/catalog/systems.c4v
-@@ -7,7 +7,7 @@ system erp "ERP" {
+@@ -10,7 +10,7 @@ system erp "ERP" {
    vendor "Beispiel ERP AG"
    owner it
    level 4
@@ -202,14 +215,17 @@ diff --git a/catalog/systems.c4v b/catalog/systems.c4v
    tags "geschäftskritisch"
    url "https://erp.muster.example"
    properties {
-@@ -57,27 +57,6 @@ system erp "ERP" {
+@@ -60,30 +60,6 @@ system erp "ERP" {
    app -> db "liest und schreibt"
  }
  
 -// The assembly plant's own small ERP instance: its stock, missing parts and the books of the
 -// s.r.o. The scenario soll-2027 moves the plant onto the central ERP and retires it.
 -system erp_montage "ERP Montagewerk" {
--  description "Eigene kleine ERP-Instanz des Montagewerks: Montagelager, Fehlteile, regionaler Versand und Buchhaltung der s.r.o."
+-  description """
+-    Eigene kleine ERP-Instanz des Montagewerks: Montagelager,
+-    Fehlteile, regionaler Versand und Buchhaltung der s.r.o.
+-    """
 -  category erp
 -  vendor "Beispiel ERP AG"
 -  owner it
@@ -230,7 +246,7 @@ diff --git a/catalog/systems.c4v b/catalog/systems.c4v
  system crm "CRM" {
    description "Leads, Kundenkontakte, Verkaufschancen und Besuchsberichte"
    category crm
-@@ -577,7 +556,8 @@ system bi "Berichtsplattform (BI)" {
+@@ -608,7 +584,8 @@ system bi "Berichtsplattform (BI)" {
    vendor "Beispiel Reporting Services GmbH"
    owner controlling
    properties {
@@ -240,7 +256,7 @@ diff --git a/catalog/systems.c4v b/catalog/systems.c4v
      contract_end "2027-09-30"
      notice_period_months "12"
      criticality "mittel"
-@@ -586,7 +566,7 @@ system bi "Berichtsplattform (BI)" {
+@@ -617,7 +594,7 @@ system bi "Berichtsplattform (BI)" {
      it_owner "Dienstleister (Managed Service)"
      cost_per_year "31000"
      users "65"
@@ -249,14 +265,17 @@ diff --git a/catalog/systems.c4v b/catalog/systems.c4v
    }
    supports berichtswesen
  
-@@ -597,6 +577,31 @@ system bi "Berichtsplattform (BI)" {
+@@ -628,6 +605,34 @@ system bi "Berichtsplattform (BI)" {
    }
  }
  
 +// Eigenes DWH: the company's own reporting platform with its own data warehouse, operated by its
 +// own IT. It takes over the reports of the hosted service and the plant's spreadsheet report.
 +system bi_eigen "Eigene Berichtsplattform mit DWH" {
-+  description "Kennzahlen, Werksberichte und Managementberichte beider Werke auf dem eigenen DWH; ersetzt den gehosteten Berichtsdienst und die Excel-Berichte"
++  description """
++    Kennzahlen, Werksberichte und Managementberichte beider Werke auf dem eigenen DWH;
++    ersetzt den gehosteten Berichtsdienst und die Excel-Berichte
++    """
 +  category bi
 +  vendor "Beispiel Analytics GmbH"
 +  owner controlling
@@ -284,7 +303,7 @@ diff --git a/catalog/systems.c4v b/catalog/systems.c4v
 diff --git a/departments/arbeitsvorbereitung/arbeitsvorbereitung.c4v b/departments/arbeitsvorbereitung/arbeitsvorbereitung.c4v
 --- a/departments/arbeitsvorbereitung/arbeitsvorbereitung.c4v
 +++ b/departments/arbeitsvorbereitung/arbeitsvorbereitung.c4v
-@@ -274,9 +274,9 @@ department arbeitsvorbereitung "Arbeitsvorbereitung" {
+@@ -282,9 +282,9 @@ department arbeitsvorbereitung "Arbeitsvorbereitung" {
      capabilities produktionsplanung, projektmanagement
  
      step rueckstand "Rückstandsliste auswerten" {
@@ -332,7 +351,7 @@ diff --git a/departments/controlling/controlling.c4v b/departments/controlling/c
 diff --git a/departments/controlling/kennzahlen.c4v b/departments/controlling/kennzahlen.c4v
 --- a/departments/controlling/kennzahlen.c4v
 +++ b/departments/controlling/kennzahlen.c4v
-@@ -157,12 +157,11 @@ department controlling {
+@@ -172,15 +172,14 @@ department controlling {
    }
  
    // A report (Bericht): the tool it runs on, the KPIs it shows, its recipients and its rhythm.
@@ -340,7 +359,10 @@ diff --git a/departments/controlling/kennzahlen.c4v b/departments/controlling/ke
 -  // scenario soll-2027 moves the report to the company's own DWH.
 +  // Eigenes DWH: the report runs on the company's own platform.
    report monatsbericht "Monatsbericht Geschäftsführung" {
-     description "Die Steuerungskennzahlen des Vormonats von Auftragseingang bis Forderungen, kommentiert vom Controlling."
+     description """
+       Die Steuerungskennzahlen des Vormonats von Auftragseingang bis Forderungen,
+       kommentiert vom Controlling.
+       """
      aliases "Monatsreport", "Management-Report"
 -    system bi
 +    system bi_eigen
@@ -350,7 +372,7 @@ diff --git a/departments/controlling/kennzahlen.c4v b/departments/controlling/ke
 diff --git a/departments/einkauf/einkauf.c4v b/departments/einkauf/einkauf.c4v
 --- a/departments/einkauf/einkauf.c4v
 +++ b/departments/einkauf/einkauf.c4v
-@@ -192,9 +192,9 @@ department einkauf "Einkauf" {
+@@ -198,9 +198,9 @@ department einkauf "Einkauf" {
      capabilities beschaffung
  
      step liste "Überfällige Bestellungen auswerten" {
@@ -365,7 +387,7 @@ diff --git a/departments/einkauf/einkauf.c4v b/departments/einkauf/einkauf.c4v
 diff --git a/departments/finanzen/finanzen.c4v b/departments/finanzen/finanzen.c4v
 --- a/departments/finanzen/finanzen.c4v
 +++ b/departments/finanzen/finanzen.c4v
-@@ -72,9 +72,9 @@ department finanzen "Finanzen" {
+@@ -74,9 +74,9 @@ department finanzen "Finanzen" {
        role finanzbuchhalter
      }
      step berichten "Abschlussberichte erstellen" {
@@ -411,7 +433,7 @@ diff --git a/departments/it/it.c4v b/departments/it/it.c4v
 diff --git a/departments/marketing/marketing.c4v b/departments/marketing/marketing.c4v
 --- a/departments/marketing/marketing.c4v
 +++ b/departments/marketing/marketing.c4v
-@@ -85,7 +85,7 @@ department marketing "Marketing" {
+@@ -87,7 +87,7 @@ department marketing "Marketing" {
        role onlinemarketing
      }
      step auswertung "Kampagnenerfolg auswerten" {
@@ -423,7 +445,7 @@ diff --git a/departments/marketing/marketing.c4v b/departments/marketing/marketi
 diff --git a/departments/montage/montage.c4v b/departments/montage/montage.c4v
 --- a/departments/montage/montage.c4v
 +++ b/departments/montage/montage.c4v
-@@ -5,7 +5,7 @@ department montage "Montage und Endprüfung" {
+@@ -8,7 +8,7 @@ department montage "Montage und Endprüfung" {
  
    role montagemeister "Montagemeister/in" {
      count 3
@@ -432,7 +454,7 @@ diff --git a/departments/montage/montage.c4v b/departments/montage/montage.c4v
    }
    role monteur "Monteur/in" {
      count 95
-@@ -13,14 +13,7 @@ department montage "Montage und Endprüfung" {
+@@ -16,14 +16,7 @@ department montage "Montage und Endprüfung" {
    }
    role endpruefer "Endprüfer/in" {
      count 12
@@ -448,7 +470,7 @@ diff --git a/departments/montage/montage.c4v b/departments/montage/montage.c4v
    }
  
    process montage "Getriebemotoren montieren und prüfen" {
-@@ -42,10 +35,9 @@ department montage "Montage und Endprüfung" {
+@@ -47,10 +40,9 @@ department montage "Montage und Endprüfung" {
        system wms
        reads fertigungsauftrag
      }
@@ -461,7 +483,7 @@ diff --git a/departments/montage/montage.c4v b/departments/montage/montage.c4v
        reads fertigungsauftrag, material
      }
      step Task_Montieren {
-@@ -72,12 +64,12 @@ department montage "Montage und Endprüfung" {
+@@ -77,12 +69,12 @@ department montage "Montage und Endprüfung" {
      category management
      capabilities berichtswesen
  
@@ -480,7 +502,7 @@ diff --git a/departments/montage/montage.c4v b/departments/montage/montage.c4v
 diff --git a/departments/service/service.c4v b/departments/service/service.c4v
 --- a/departments/service/service.c4v
 +++ b/departments/service/service.c4v
-@@ -184,9 +184,9 @@ department service "Service und Ersatzteile" {
+@@ -197,9 +197,9 @@ department service "Service und Ersatzteile" {
      capabilities ersatzteilverkauf, berichtswesen
  
      step auswerten "Liefertreue auswerten" {
@@ -495,7 +517,7 @@ diff --git a/departments/service/service.c4v b/departments/service/service.c4v
 diff --git a/departments/vertrieb/kennzahlen.c4v b/departments/vertrieb/kennzahlen.c4v
 --- a/departments/vertrieb/kennzahlen.c4v
 +++ b/departments/vertrieb/kennzahlen.c4v
-@@ -17,7 +17,7 @@ department vertrieb {
+@@ -20,7 +20,7 @@ department vertrieb {
  
    report wochenbericht "Wochenbericht Vertrieb" {
      description "Auftragseingang und Umsatz der Woche je Land, für die Vertriebsrunde am Dienstag."
@@ -507,7 +529,7 @@ diff --git a/departments/vertrieb/kennzahlen.c4v b/departments/vertrieb/kennzahl
 diff --git a/departments/vertrieb/vertrieb.c4v b/departments/vertrieb/vertrieb.c4v
 --- a/departments/vertrieb/vertrieb.c4v
 +++ b/departments/vertrieb/vertrieb.c4v
-@@ -104,10 +104,9 @@ department vertrieb "Vertrieb" {
+@@ -117,10 +117,9 @@ department vertrieb "Vertrieb" {
        writes stueckliste.konstruktion
        via erp_plm_auftrag
      }
@@ -520,7 +542,7 @@ diff --git a/departments/vertrieb/vertrieb.c4v b/departments/vertrieb/vertrieb.c
        reads kundenauftrag
        writes fertigungsauftrag
      }
-@@ -169,9 +168,9 @@ department vertrieb "Vertrieb" {
+@@ -182,9 +181,9 @@ department vertrieb "Vertrieb" {
        role aussendienst.gebietsverkaeufer
      }
      step auswerten "Pipeline auswerten" {

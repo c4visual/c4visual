@@ -329,13 +329,6 @@ function JourneyHeader(props: {
         <>
           {props.exportMenu}
           {props.toggle}
-          {props.compiled !== undefined && (
-            <ProcessEditMenu
-              compiled={props.compiled}
-              currentRef={props.currentRef}
-              process={props.processKey}
-            />
-          )}
           {editable && (
             <Button asChild>
               <Link
@@ -352,6 +345,13 @@ function JourneyHeader(props: {
                 )}
               </Link>
             </Button>
+          )}
+          {props.compiled !== undefined && (
+            <ProcessEditMenu
+              compiled={props.compiled}
+              currentRef={props.currentRef}
+              process={props.processKey}
+            />
           )}
         </>
       }

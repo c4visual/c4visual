@@ -214,7 +214,7 @@ link**, choose system, role and data in the form **Link step** and **Send propos
 A process your department no longer wants, a test, a mistake or a duplicate, is deleted from its
 page:
 
-1. Open the process under **Processes** or **My processes** and choose **Edit** › **Delete
+1. Open the process under **Processes** or **My processes** and choose **More actions** (⋯) › **Delete
    process**.
 2. The dialog names the process and lists **What still names the process**: other processes that
    name it as a follow-up or declined the hand-off to it.
@@ -235,7 +235,7 @@ no longer changes is not deleted: its history stays in the snapshots either way.
 A process your department no longer runs, but whose steps and history you want to keep, is
 archived instead of deleted:
 
-1. Open the process and choose **Edit** › **Archive process**.
+1. Open the process and choose **More actions** (⋯) › **Archive process**.
 2. **What this means** says what happens: the process keeps its steps, its diagram and its
    history, but leaves the process list, the process map and the hand-offs. Processes that still
    name it as a follow-up are listed; they get a hint afterwards, and their department removes the
@@ -245,7 +245,7 @@ archived instead of deleted:
 
 An archived process keeps its page, marked **Archived**, and stays in the search. On
 **Processes**, **Archived** below the process map lists your archived processes; **Restore** under
-one, or **Edit** › **Restore process** on its page, brings it back the same way. In the files an
+one, or **More actions** (⋯) › **Restore process** on its page, brings it back the same way. In the files an
 archived process carries `lifecycle "end_of_life"` ([The .c4v language](../model/language.md#processes-and-bpmn)).
 
 ## Upload files

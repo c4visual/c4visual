@@ -1,5 +1,8 @@
 department auftragsabwicklung "Auftragszentrum" {
-  description "Auftragsabwicklung von der Bestellung bis zur Rechnung, Projektleitung der Serienprojekte"
+  description """
+    Auftragsabwicklung von der Bestellung bis zur Rechnung,
+    Projektleitung der Serienprojekte
+    """
   partOf vertrieb
   sites stammwerk
 

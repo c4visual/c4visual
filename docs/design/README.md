@@ -662,6 +662,9 @@ processes without BPMN, so the approved journey stays read-only otherwise and ea
 has one save flow. bpmn-js keeps its layout and icons; only colours, placement and the panel are
 designed. The designs use only the tokens, sizes and shapes above.
 
+- **Process actions:** The diagram action opens directly from the journey header. The compact
+  ellipsis beside it is labeled “More actions” (“Weitere Aktionen”) and contains archive or
+  restore, followed by delete.
 - **Entries** (`ProcessEntry`): the journey header's "BPMN bearbeiten" (the `Journey` design stays
   unchanged) and "Verknüpfung bearbeiten" in the step details of a BPMN task, which deep-links to
   the editor with the task selected. A process without BPMN gets no "BPMN bearbeiten": one without

@@ -1,5 +1,8 @@
 department konstruktion "Entwicklung und Konstruktion" {
-  description "Baureihenentwicklung, Variantenkonstruktion, Motor- und Elektronikentwicklung, technische Dokumentation"
+  description """
+    Baureihenentwicklung, Variantenkonstruktion,
+    Motor- und Elektronikentwicklung, technische Dokumentation
+    """
   partOf geschaeftsfuehrung
   sites stammwerk
 

@@ -138,6 +138,7 @@ export function editorOptions(
     bracketPairColorization: { enabled: false },
     glyphMargin: false,
     padding: { top: 8, bottom: 8 },
+    wordWrap: "on",
     scrollBeyondLastLine: false,
     automaticLayout: true,
     fixedOverflowWidgets: true,

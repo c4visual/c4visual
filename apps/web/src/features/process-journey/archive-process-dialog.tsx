@@ -1,6 +1,6 @@
 /**
  * „Prozess archivieren“ and „Prozess wiederherstellen“ (#272): the confirmation behind the process
- * page's Bearbeiten menu and the list's „Wiederherstellen“. It names the process and its
+ * page's Weitere Aktionen menu and the list's „Wiederherstellen“. It names the process and its
  * department, says what archiving (or restoring) does and which active processes still name it as
  * a follow-up (they get C4V-VS-009), then previews `archiveProcess` or `restoreProcess` through
  * features/edit as the other guided edits do (the gate, the change in words, the findings) and

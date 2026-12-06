@@ -84,6 +84,8 @@ export type PlaceholderRole =
  */
 export const PLACEHOLDER_ROLES = {
   id: "id",
+  zoneId: "id",
+  assetId: "id",
   name: "text",
   description: "text",
   measureDescription: "text",
@@ -192,14 +194,13 @@ export const DECLARATION_TEMPLATES: readonly DeclarationTemplate[] = [
     keyword: "zone",
     places: ["catalog"],
     lines: [
-      'zone ${1:id} "${2:name}" {',
-      "\tsite ${3:site}",
-      "\tlevel ${4:=2}",
+      'zone ${1:zoneId} "${2:name}" {',
+      "\tlevel ${3:=2}",
       "}",
       "",
-      'asset ${5:id} "${6:name}" {',
+      'asset ${4:assetId} "${5:name}" {',
       "\tzone ${1}",
-      "\tkind ${7:=machine}",
+      "\tkind ${6:=machine}",
       "}",
     ],
   },

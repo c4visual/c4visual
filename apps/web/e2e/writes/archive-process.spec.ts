@@ -1,6 +1,6 @@
 // „Prozess archivieren“ and „Wiederherstellen“ against the Docker stack (#272, ADR-0022 update
 // 2026-12-06). The local admin adds a run-unique process to Vertrieb. The OIDC `expert` opens it,
-// chooses Bearbeiten › „Prozess archivieren“ and saves: the page marks it „Archiviert“, main's
+// chooses Weitere Aktionen › „Prozess archivieren“ and saves: the page marks it „Archiviert“, main's
 // file says `lifecycle "end_of_life"`, the active cards no longer show it and the filter
 // „Archiviert“ does. „Wiederherstellen“ under its card saves the restore: main's file is as it was
 // added, and the active cards show it again. The local admin restores Vertrieb's file afterwards,
@@ -97,7 +97,7 @@ test("the expert archives the process and restores it from the list", async ({ p
   await signIn(page, "expert", `/r/main/process/${PROCESS.id}`);
   await expect(page.getByRole("heading", { level: 1 })).toContainText(PROCESS.name);
 
-  await test.step("Bearbeiten › „Prozess archivieren“ saves the archive", async () => {
+  await test.step("Weitere Aktionen › „Prozess archivieren“ saves the archive", async () => {
     await page.getByRole("button", { name: t("explore.removeProcess.menu"), exact: true }).click();
     await page
       .getByRole("menuitem", { name: t("explore.archiveProcess.archive.action"), exact: true })

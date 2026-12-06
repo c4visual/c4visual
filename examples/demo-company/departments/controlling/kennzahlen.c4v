@@ -19,7 +19,10 @@ department controlling {
   }
 
   measure nettoumsatz "Nettoumsatz" {
-    description "Fakturierter Nettowert nach Gutschriften, ohne Intercompany-Rechnungen zwischen den Gesellschaften."
+    description """
+      Fakturierter Nettowert nach Gutschriften,
+      ohne Intercompany-Rechnungen zwischen den Gesellschaften.
+      """
     // Expected finding C4V-KPI-008: its alias "Umsatz" is the name of Vertrieb's `umsatz`.
     aliases "Umsatz", "Net sales"
     unit "EUR"
@@ -67,7 +70,10 @@ department controlling {
   }
 
   measure termingerechte_positionen "Termingerecht versandte Lieferpositionen" {
-    description "Anzahl der Lieferscheinpositionen, die vollständig zum bestätigten Liefertermin versandt wurden."
+    description """
+      Anzahl der Lieferscheinpositionen,
+      die vollständig zum bestätigten Liefertermin versandt wurden.
+      """
     from lieferscheinposition
     aggregation count
     time lieferschein.versanddatum
@@ -75,7 +81,10 @@ department controlling {
   }
 
   measure liefertreue "Liefertreue" {
-    description "Anteil der Lieferpositionen, die vollständig zum bestätigten Liefertermin versandt wurden."
+    description """
+      Anteil der Lieferpositionen,
+      die vollständig zum bestätigten Liefertermin versandt wurden.
+      """
     aliases "On-time delivery", "OTD"
     unit "%"
     direction up
@@ -96,7 +105,10 @@ department controlling {
   }
 
   measure dso "Forderungslaufzeit (DSO)" {
-    description "Tage, bis eine Forderung im Mittel bezahlt ist: offene Forderungen am Monatsende im Verhältnis zum Nettoumsatz des Monats."
+    description """
+      Tage, bis eine Forderung im Mittel bezahlt ist:
+      offene Forderungen am Monatsende im Verhältnis zum Nettoumsatz des Monats.
+      """
     aliases "Days Sales Outstanding"
     unit "Tage"
     direction down
@@ -117,7 +129,10 @@ department controlling {
   }
 
   measure bestandsreichweite "Bestandsreichweite" {
-    description "Wie viele Tage der Bestand am Monatsende reicht, gemessen an den Herstellkosten des Umsatzes im Monat."
+    description """
+      Wie viele Tage der Bestand am Monatsende reicht,
+      gemessen an den Herstellkosten des Umsatzes im Monat.
+      """
     aliases "Days Inventory Outstanding"
     unit "Tage"
     direction down
@@ -160,7 +175,10 @@ department controlling {
   // The BI platform is a hosted service of an external provider (catalog/systems.c4v); the
   // scenario soll-2027 moves the report to the company's own DWH.
   report monatsbericht "Monatsbericht Geschäftsführung" {
-    description "Die Steuerungskennzahlen des Vormonats von Auftragseingang bis Forderungen, kommentiert vom Controlling."
+    description """
+      Die Steuerungskennzahlen des Vormonats von Auftragseingang bis Forderungen,
+      kommentiert vom Controlling.
+      """
     aliases "Monatsreport", "Management-Report"
     system bi
     measures auftragseingang, nettoumsatz, deckungsbeitrag, liefertreue, dso, offene_forderungen

@@ -129,7 +129,10 @@ masterData kunde "Kundenstamm" {
     }
     field kundengruppe "Kundengruppe" {
       type code
-      description "Einstufung nach Umsatz und Potenzial, jährlich von der Vertriebsleitung festgelegt."
+      description """
+        Einstufung nach Umsatz und Potenzial,
+        jährlich von der Vertriebsleitung festgelegt.
+        """
       value "A" "Serienkunde (OEM)"
       value "B" "Stammkunde"
       value "C" "Gelegenheitskunde"
@@ -194,14 +197,20 @@ masterData preis "Preisliste und Konditionen" {
 }
 
 masterData baukasten "Produktbaukasten" {
-  description "Typenschlüssel, Übersetzungen, Motorleistungen, Optionen und Konfigurationsregeln der Baureihen"
+  description """
+    Typenschlüssel, Übersetzungen, Motorleistungen,
+    Optionen und Konfigurationsregeln der Baureihen
+    """
   owner angebotswesen
   leading cpq
   maintainedBy angebotswesen, konstruktion
 }
 
 masterData antrieb "Installierte Basis" {
-  description "Jeder ausgelieferte Antrieb mit Seriennummer, Typenschlüssel, Kunde und Servicehistorie"
+  description """
+    Jeder ausgelieferte Antrieb mit Seriennummer,
+    Typenschlüssel, Kunde und Servicehistorie
+    """
   key "Seriennummer"
   owner service
   leading fsm
@@ -281,7 +290,10 @@ transactionData vorkalkulation "Vorkalkulation" {
 
 // Order-to-Cash with fields (spec 1.1): a header and its lines, the grain from the key fields.
 transactionData kundenauftrag "Kundenauftrag" {
-  description "Konfigurierter Auftrag, Serienabruf, Austauschantrieb, Ersatzteil- oder Serviceauftrag"
+  description """
+    Konfigurierter Auftrag, Serienabruf,
+    Austauschantrieb, Ersatzteil- oder Serviceauftrag
+    """
   origin erp.vertrieb
   aliases "Auftrag", "Sales order"
   grain "Ein Kundenauftrag"
@@ -391,7 +403,10 @@ transactionData lieferscheinposition "Lieferscheinposition" {
   field mengeneinheit "Mengeneinheit" { type code }
   field termingerecht "Termingerecht vollständig" {
     type boolean
-    description "Wahr, wenn die Position vollständig bis zum bestätigten Liefertermin versandt wurde."
+    description """
+      Wahr, wenn die Position vollständig
+      bis zum bestätigten Liefertermin versandt wurde.
+      """
   }
 }
 

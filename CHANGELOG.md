@@ -28,6 +28,9 @@ existing files.
 
 ### Fixed
 
+- Clicking closely spaced KPI connections selects the line closest to the pointer (#288).
+- The Zone and Asset starter uses distinct IDs and links the asset to its zone. It can be
+  inserted in a catalog without a pre-existing site (#287).
 - The DSL editor’s delete action targets the process under the cursor when several declarations
   share a line (#276).
 - Resuming an interrupted interview evaluation keeps the token allowances for every prior crash.
@@ -41,6 +44,10 @@ existing files.
 
 ### Changed
 
+- The web editor wraps long source lines to the available width. Long demo descriptions use
+  multiline DSL text blocks and long reference lists are split across lines.
+- On a process page, **Edit BPMN** opens the diagram directly. The **More actions** (⋯)
+  menu beside it contains archive, restore and delete.
 - For an existing company installation, follow the [standard upgrade procedure](docs/operate/install.md#upgrade).
   The database schema and DSL version are unchanged from 0.3.0.
 - A dedicated public demo seeded with 0.3.0 must be recreated and reseeded to load the

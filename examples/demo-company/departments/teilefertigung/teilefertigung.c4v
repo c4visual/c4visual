@@ -1,5 +1,8 @@
 department teilefertigung "Verzahnung und Teilefertigung" {
-  description "Stammwerk: Drehen, Verzahnen, Härten und Schleifen von Wellen, Ritzeln und Zahnrädern"
+  description """
+    Stammwerk: Drehen, Verzahnen, Härten und Schleifen
+    von Wellen, Ritzeln und Zahnrädern
+    """
   partOf produktion
   sites stammwerk
 

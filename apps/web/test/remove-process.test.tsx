@@ -1,5 +1,5 @@
 // „Prozess löschen“ (#264): what still names a process (pure, on a small workspace and the golden
-// example), who gets Bearbeiten · „Prozess löschen“ on the process page, and the dialog through to
+// example), who gets Weitere Aktionen · „Prozess löschen“ on the process page, and the dialog through to
 // one proposal with `removeProcess`: the own department's references along by default, unchecked
 // without them, another department's listed with that department.
 import type {
@@ -176,7 +176,7 @@ async function heading() {
   await shown(() => screen.queryByRole("heading", { level: 1, name: /Testprozess/ }));
 }
 
-describe("Bearbeiten · „Prozess löschen“", () => {
+describe("Weitere Aktionen · „Prozess löschen“", () => {
   test("only who may change the process gets the menu", async () => {
     for (const [role, department] of [
       ["viewer", "org:vertrieb"],
@@ -184,7 +184,7 @@ describe("Bearbeiten · „Prozess löschen“", () => {
     ] as const) {
       const app = await renderProcess({ role, department });
       await heading();
-      expect(screen.queryByRole("button", { name: "Bearbeiten" }), role).toBeNull();
+      expect(screen.queryByRole("button", { name: "Weitere Aktionen" }), role).toBeNull();
       app.unmount();
     }
   });
@@ -193,7 +193,7 @@ describe("Bearbeiten · „Prozess löschen“", () => {
     const { previews, proposals, routes } = recording();
     const { user } = await renderProcess({ role: "keyuser", routes });
     await heading();
-    await user.click(screen.getByRole("button", { name: "Bearbeiten" }));
+    await user.click(screen.getByRole("button", { name: "Weitere Aktionen" }));
     await user.click(await screen.findByRole("menuitem", { name: "Prozess löschen" }));
     const dialog = await screen.findByRole("dialog", { name: "Prozess löschen" });
     expect(dialog.textContent).toContain(
@@ -249,7 +249,7 @@ describe("Bearbeiten · „Prozess löschen“", () => {
     };
     const { user, router } = await renderProcess({ role: "expert", routes });
     await heading();
-    await user.click(screen.getByRole("button", { name: "Bearbeiten" }));
+    await user.click(screen.getByRole("button", { name: "Weitere Aktionen" }));
     await user.click(await screen.findByRole("menuitem", { name: "Prozess löschen" }));
     const dialog = await screen.findByRole("dialog", { name: "Prozess löschen" });
     await previewSettled();

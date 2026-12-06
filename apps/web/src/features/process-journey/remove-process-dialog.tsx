@@ -1,5 +1,5 @@
 /**
- * „Prozess löschen“ (#264): the confirmation behind Bearbeiten · „Prozess löschen“ on the process
+ * „Prozess löschen“ (#264): the confirmation behind Weitere Aktionen · „Prozess löschen“ on the process
  * page. It names the process and its department, lists what still names it (`removeProcessView`:
  * the own department's `triggers` and `notTriggers`, with the checkbox „Diese Verweise in
  * <Abteilung> mitlöschen“, on by default; another department's, which that department removes

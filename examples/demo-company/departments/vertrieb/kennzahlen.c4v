@@ -4,7 +4,10 @@ department vertrieb {
   // counts the invoices with the intercompany ones and before credit notes, so the two figures
   // differ although both are called "Umsatz".
   measure umsatz "Umsatz" {
-    description "Fakturierter Wert der Rechnungen des Monats, wie ihn die Vertriebsleitung bespricht: mit Intercompany-Rechnungen an das Montagewerk, ohne Gutschriften."
+    description """
+      Fakturierter Wert der Rechnungen des Monats, wie ihn die Vertriebsleitung bespricht:
+      mit Intercompany-Rechnungen an das Montagewerk, ohne Gutschriften.
+      """
     unit "EUR"
     direction up
     from rechnungsposition.nettowert

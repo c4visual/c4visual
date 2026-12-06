@@ -5,7 +5,9 @@ capability markt_kunde "Markt & Kunde" {
   capability kampagnen "Kampagnen und Messen" { properties { criticality "niedrig" } }
   capability kundenbetreuung "Kundenbetreuung"
   capability angebotserstellung "Angebotserstellung" { properties { criticality "hoch" } }
-  capability produktkonfiguration "Produktkonfiguration und Kalkulation" { properties { criticality "hoch" } }
+  capability produktkonfiguration "Produktkonfiguration und Kalkulation" {
+    properties { criticality "hoch" }
+  }
   capability auftragsabwicklung "Auftragsabwicklung" { properties { criticality "hoch" } }
   capability projektmanagement "Serienprojekte und Abrufplanung"
 }
@@ -14,7 +16,9 @@ capability entwicklung "Entwicklung & Konstruktion" {
   capability produktentwicklung "Mechanische Konstruktion"
   capability elektrokonstruktion "Elektrokonstruktion"
   capability aenderungswesen "Änderungswesen"
-  capability technische_dokumentation "Technische Dokumentation" { properties { criticality "niedrig" } }
+  capability technische_dokumentation "Technische Dokumentation" {
+    properties { criticality "niedrig" }
+  }
 }
 
 capability supply_chain "Supply Chain" {

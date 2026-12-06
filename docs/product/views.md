@@ -522,7 +522,7 @@ beside them.
 - **Process page:** „Vorher / Nachher“ shows a process's predecessors, follow-ups and hints, with
   „In der Prozesslandkarte zeigen“; who may change the process answers a hint there („Als
   Nachfolger eintragen“, „Kein Nachfolger“) or removes a follow-up, as a guided edit. Its header's
-  „Bearbeiten“ menu holds „Prozess löschen“ (#264): a confirmation that names the process, lists
+  „Weitere Aktionen“ (⋯) menu next to the diagram action holds „Prozess löschen“ (#264): a confirmation that names the process, lists
   what still names it (the own department's references, taken along when ticked; another
   department's, which that department removes) and what ends with it, then the guided edit
   `removeProcess`. Beside it „Prozess archivieren“ (#272) sets `lifecycle "end_of_life"`
