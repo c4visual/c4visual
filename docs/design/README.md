@@ -353,8 +353,12 @@ the department list (#232, ADR-0043 §9).
   (`surface`, `info-card-border`, `info-text`); Management sees no hints.
 - **Legend row** above the map, shown and hidden by „Legende“ at the filter row's right end; the
   canvas's zoom controls (+, −, fit) stand bottom right, clear of the band and row names.
-- **Header actions** in the Landschaft's order: „Karte ausblenden“, „Exportieren“, then
-  „Präsentieren“ last (the shared text button).
+- **The page's header** in the Landschaft's pattern (#265): the eyebrow „Prozesse“, the title
+  „Wertströme“, the subtitle the chosen stream's facts („Maschinenauftrag · 8 Abschnitte · 23
+  Prozesse · 14 Abteilungen · 1 Hinweis“), and „Karte ausblenden“, „Exportieren“, then
+  „Präsentieren“ last (the shared text button) at the header's right. The map's card has no title
+  row of its own: it starts with its filter row. The canvas is as tall as the map at its whole
+  width, never capped by the window, so a fit never shrinks a long map; the page scrolls.
 - **Details strip** under the map: the place („Order-to-Cash › Auftrag · Innendienst“), the
   name, „Prozess öffnen“, the predecessors and follow-ups with their departments („Beginnt den
   Wertstrom“, „Beendet den Wertstrom“ when there are none) and each hint in a sentence.

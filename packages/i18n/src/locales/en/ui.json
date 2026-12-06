@@ -3867,7 +3867,7 @@
       "emptyDepartments": "Departments without processes",
       "steps_one": "{{count}} step",
       "steps_other": "{{count}} steps",
-      "subtitle": "Pick a process: its flow, the systems involved and manual handovers"
+      "title": "Value streams"
     },
     "start": {
       "action": "Set up your own company",

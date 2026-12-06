@@ -180,7 +180,7 @@ for (const locale of LOCALES) {
       await page.goto("/r/main/process?stream=maschinenauftrag");
       const map = page.locator("[data-process-map]");
       await expect(
-        map.getByRole("heading", { name: tr("explore.processMap.title"), exact: true }),
+        page.getByRole("heading", { level: 1, name: tr("explore.processes.title"), exact: true }),
       ).toBeVisible();
       await expect(map.getByRole("button", { name: /Angebot konfigurieren/ })).toContainText(
         tr("views.processMap.hintCount", { count: 1 }),

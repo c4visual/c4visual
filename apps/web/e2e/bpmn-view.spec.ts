@@ -182,7 +182,7 @@ async function openJourney(page: Page) {
   await nav.getByRole("link", { name: t("nav.processes"), exact: true }).click();
   await expect(page).toHaveURL(/\/r\/main\/process$/);
   await expect(
-    page.getByRole("heading", { level: 1, name: t("shell.pages.processes"), exact: true }),
+    page.getByRole("heading", { level: 1, name: t("explore.processes.title"), exact: true }),
   ).toBeVisible();
   await page.getByRole("link", { name: /Order-to-Cash/ }).click();
   await expect(page).toHaveURL(/\/r\/main\/process\/o2c$/);

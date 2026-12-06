@@ -12,7 +12,10 @@ test("the process map: selection, area and hiding", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/r/main/process");
   const map = page.locator("[data-process-map]");
-  await expect(map.getByRole("heading", { name: t("explore.processMap.title") })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { level: 1, name: t("explore.processes.title"), exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole("region", { name: t("explore.processMap.title") })).toBeVisible();
   // The value stream picker sits in the grid's top-left corner; the legend's button stands at the
   // filter row's right end, and hiding the legend removes its row.
   await expect(

@@ -206,6 +206,12 @@ export interface CanvasHeightOptions {
    * diagram whose legend toggle sits in its toolbar hides the row while the legend is collapsed.
    */
   readonly legend?: boolean;
+  /**
+   * The graph's own height at its start zoom, not capped by the window: a tall graph that starts
+   * at its whole width (the process map, #265) gets the room it needs and the page scrolls past
+   * it, instead of a canvas of the window's height that shows a part of it.
+   */
+  readonly uncapped?: boolean;
 }
 
 /** Whether a graph has anything for the legend row: entries, a heatmap or a colouring. */
@@ -240,7 +246,7 @@ export function canvasHeight(graph: ViewGraph, options: CanvasHeightOptions = {}
   const zoom = Math.min(1, Math.max(across, options.minFitZoom ?? 0));
   const needed = Math.ceil((bounds?.height ?? 480) * zoom * (1 + padding)) + legend;
   const cap =
-    size === undefined
+    size === undefined || options.uncapped === true
       ? Number.POSITIVE_INFINITY
       : Math.max(CANVAS_MIN_CAP, size.height - CANVAS_WINDOW_MARGIN);
   return Math.min(Math.max(needed, options.min ?? 240), cap);
@@ -297,6 +303,11 @@ export function DiagramPanel(props: {
   readonly fitFrom?: readonly number[];
   /** The canvas's width where the page measured it, for its height (`canvasHeight`). */
   readonly canvasWidth?: number;
+  /**
+   * The canvas as tall as the graph at its start zoom, not capped by the window
+   * (`canvasHeight`'s `uncapped`): the page scrolls past a tall graph. Not while presenting.
+   */
+  readonly heightFollowsGraph?: boolean;
   /**
    * The space the fit leaves around the graph (ViewCanvas `fitPadding`): `0` for the process
    * map's grid, edge to edge in its card. Not while presenting.
@@ -356,6 +367,7 @@ export function DiagramPanel(props: {
           legend: hasLegend && !(toolbarRow && legendCollapsed),
           ...(props.fitPadding === undefined ? {} : { fitPadding: props.fitPadding }),
           ...(props.canvasWidth === undefined ? {} : { width: props.canvasWidth }),
+          ...(props.heightFollowsGraph === true ? { uncapped: true } : {}),
         });
   const canvas = useRef<ViewCanvasHandle>(null);
   // The floating bar's height: the presented diagram is fitted below it.

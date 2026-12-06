@@ -367,7 +367,7 @@ test("the process journey of Order-to-Cash opens from the process list", async (
   await openFromSidebar(page, t("nav.processes"));
   await expect(page).toHaveURL(/\/r\/main\/process$/);
   await expect(
-    page.getByRole("heading", { level: 1, name: t("shell.pages.processes"), exact: true }),
+    page.getByRole("heading", { level: 1, name: t("explore.processes.title"), exact: true }),
   ).toBeVisible();
   const process = page
     .getByRole("region", { name: "Vertrieb", exact: true })

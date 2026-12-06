@@ -123,6 +123,20 @@ describe("canvasHeight", () => {
     );
   });
 
+  test("a graph whose height follows it is not capped by the window (the process map, #265)", () => {
+    // 1600 wide, 3000 tall in a 1600px card: at its whole width (zoom 1) it needs 3000px; the
+    // window's 1080 no longer caps it, so a fit never shrinks the map to the window's height.
+    const tall = graph(1600, 3000);
+    expect(canvasHeight(tall, { window: DESKTOP, width: 1600, fitPadding: 0 })).toBe(1080 - 24);
+    expect(
+      canvasHeight(tall, { window: DESKTOP, width: 1600, fitPadding: 0, uncapped: true }),
+    ).toBe(3000);
+    // A narrower card starts smaller: the height follows that zoom.
+    expect(
+      canvasHeight(tall, { window: DESKTOP, width: 1200, fitPadding: 0, uncapped: true }),
+    ).toBe(Math.ceil(3000 * (1200 / 1600)));
+  });
+
   test("without a window (no browser) the height is uncapped, at zoom 1", () => {
     expect(canvasHeight(graph(4000, 2000))).toBe(needs(2000));
     expect(canvasHeight(graph(300, 100), { min: 216 })).toBe(216);

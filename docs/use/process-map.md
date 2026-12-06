@@ -14,9 +14,11 @@ data and stay as the company wrote them.
 
 ## Find the map
 
-**Processes** in the navigation opens with the **Process map** above the list of departments. The
-line under its title counts what it shows, such as *Maschinenauftrag · 8 stages · 23 processes ·
-14 departments · 1 hint*.
+**Processes** in the navigation opens the page **Value streams**: the **Process map** above the
+list of departments. The line under the title names the value stream and counts what the map
+shows, such as *Maschinenauftrag · 8 stages · 23 processes · 14 departments · 1 hint*; in
+**Management** mode it names the stream and its stages. The map is as tall as it needs at its
+whole width, and the page scrolls past it.
 
 - **Hide map** folds the map away and **Show map** brings it back; the browser remembers your
   choice. On a narrow screen the map starts hidden.
@@ -104,7 +106,7 @@ there to answer a hint or to remove a follow-up;
 For a workshop with a department, or a meeting about one stage:
 
 1. Choose the **Value stream** and the **Area**, such as Vertrieb.
-2. Click **Present** in the map's header. The map fills the screen, and the **Presentation bar**
+2. Click **Present** at the top of the page. The map fills the screen, and the **Presentation bar**
    at the top holds the area, **Hints from data flows**, the zoom, **Legend** and **End
    presentation**.
 3. Switch the area in the bar as the discussion moves on; click a process to show its neighbours,

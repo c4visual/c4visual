@@ -12,7 +12,7 @@ import {
   type OrgKey,
 } from "@c4visual/model";
 import { Link } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "../../components/shell/page-header";
 import { Button } from "../../components/ui/button";
@@ -40,7 +40,6 @@ export function ProcessListPage({
   readonly search?: ProcessMapSearch;
   readonly onSearch?: (next: ProcessMapSearch, replace?: boolean) => void;
 }) {
-  const { t } = useTranslation();
   const compiled = useCompiled(currentRef);
   const model = compiled.data?.model;
   const area = useMemo(() => {
@@ -50,11 +49,10 @@ export function ProcessListPage({
   }, [model, search.area]);
   return (
     <PresentationFrame>
-      <PageHeader
-        eyebrow={t("nav.processes")}
-        title={t("shell.pages.processes")}
-        subtitle={t("explore.processes.subtitle")}
-      />
+      {/* The Landscape's pattern (#265): the section as the eyebrow, the leading view as the
+          title, the chosen stream's facts and the map's buttons in the header (the map section
+          fills them in once the model is there). */}
+      {compiled.data === undefined && <ProcessesHeader />}
       <StateMessage
         loading={compiled.isPending}
         error={compiled.error}
@@ -67,12 +65,31 @@ export function ProcessListPage({
           currentRef={currentRef}
           search={search}
           onSearch={onSearch}
+          header={(parts) => <ProcessesHeader {...parts} />}
         />
       )}
       {compiled.data !== undefined && (
         <ProcessCards compiled={compiled.data} currentRef={currentRef} area={area} />
       )}
     </PresentationFrame>
+  );
+}
+
+/**
+ * The Processes page's header: „Prozesse“ as the eyebrow (the navigation's section), „Wertströme“
+ * as the title (the page's leading view, the process map), the browser tab named after the
+ * section. The map section passes the chosen stream's facts as the subtitle and its buttons.
+ */
+function ProcessesHeader(props: { readonly subtitle?: string; readonly actions?: ReactNode }) {
+  const { t } = useTranslation();
+  return (
+    <PageHeader
+      eyebrow={t("nav.processes")}
+      title={t("explore.processes.title")}
+      documentTitle={t("shell.pages.processes")}
+      {...(props.subtitle === undefined ? {} : { subtitle: props.subtitle })}
+      {...(props.actions === undefined ? {} : { actions: props.actions })}
+    />
   );
 }
 

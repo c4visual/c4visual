@@ -99,7 +99,7 @@ describe("routes", () => {
     ["/r/main/landscape", "Unternehmenslandschaft", "Landschaft"],
     ["/r/main/my-area", "Mein Bereich", "Mein Bereich"],
     ["/r/main/my-area?department=org%3Avertrieb", "Mein Bereich", "Mein Bereich"],
-    ["/r/main/process", "Prozesse", "Prozesse"],
+    ["/r/main/process", "Wertströme", "Prozesse"],
     ["/r/main/process/order_to_cash", "Prozess-Journey", "Prozesse"],
     ["/r/main/masterdata/data-ownership", "Datenhoheitsmatrix", "Stammdaten"],
     ["/r/main/masterdata/material", "Stammdaten-Karte", "Stammdaten"],
