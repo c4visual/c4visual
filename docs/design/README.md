@@ -315,7 +315,10 @@ the department list (#232, ADR-0043 §9).
 
 - **Tokens only,** light and dark from one set; no new colour.
 - **One grid, edge to edge** in its card: a label column, then one equally wide column per
-  stage; rows join without gaps, lines between them (`border`, `border-control` where a group of
+  stage; a map narrower than the card widens its columns to fill it, never a gutter beside the
+  grid, and the card is no taller than the map at its fit (#250); the label column shows
+  department names whole up to 280px and is wide enough for the picker's longest stream name;
+  rows join without gaps, lines between them (`border`, `border-control` where a group of
   departments, a band or „Nicht zugeordnet“ starts). Never a dashed border.
 - **Header row:** the value stream picker in the top-left corner (a select, also with one
   stream); the **stage heads** are arrows (a new shape): `track` with `text-2`, 12.5px semibold,

@@ -201,12 +201,24 @@ export interface CanvasHeightOptions {
   readonly width?: number;
   /** The space the fit leaves around the graph (ViewCanvas `fitPadding`); default `FIT_PADDING`. */
   readonly fitPadding?: number;
+  /**
+   * Whether the legend row shows below the canvas; default: whenever the graph has a legend. A
+   * diagram whose legend toggle sits in its toolbar hides the row while the legend is collapsed.
+   */
+  readonly legend?: boolean;
+}
+
+/** Whether a graph has anything for the legend row: entries, a heatmap or a colouring. */
+function hasLegendRow(graph: ViewGraph): boolean {
+  return (
+    graph.legend.length > 0 || graph.heatmap !== undefined || graph.propertyColoring !== undefined
+  );
 }
 
 /**
  * Height of a diagram: the height the canvas needs for its first view, i.e. the graph
  * (`viewBounds`: the laid-out graph with its edge routes) at the zoom it starts with, the fit's
- * padding included, plus the legend row; never more than the window, so that the whole canvas is
+ * padding included, plus the legend row where it shows; never more than the window, so that the whole canvas is
  * on screen once the page is scrolled to it.
  *
  * The start zoom is at most 1 (small graphs keep the design's type sizes), at least `minFitZoom`,
@@ -217,10 +229,7 @@ export interface CanvasHeightOptions {
  * with the page, so nothing is taken off for it.
  */
 export function canvasHeight(graph: ViewGraph, options: CanvasHeightOptions = {}): number {
-  const legend =
-    graph.legend.length > 0 || graph.heatmap !== undefined || graph.propertyColoring !== undefined
-      ? LEGEND_ROW_HEIGHT
-      : 0;
+  const legend = (options.legend ?? hasLegendRow(graph)) ? LEGEND_ROW_HEIGHT : 0;
   const bounds = viewBounds(graph);
   const size = options.window;
   const padding = options.fitPadding ?? FIT_PADDING;
@@ -324,16 +333,6 @@ export function DiagramPanel(props: {
   // The canvas fits the graph again when it changes size (a side panel opens or closes), unless
   // the user zoomed or panned: then the zoom and the centre stay.
   const windowSize = useWindowSize();
-  const height =
-    props.graph === undefined
-      ? undefined
-      : canvasHeight(props.graph, {
-          min: props.minHeight,
-          minFitZoom: props.minFitZoom,
-          window: windowSize,
-          ...(props.fitPadding === undefined ? {} : { fitPadding: props.fitPadding }),
-          ...(props.canvasWidth === undefined ? {} : { width: props.canvasWidth }),
-        });
   // "Präsentieren" keeps the wheel zoom: the diagram is what the room looks at.
   const presenting = usePresenting();
   // Whether the legend shows its entries: one choice for every diagram, kept by the browser.
@@ -345,11 +344,19 @@ export function DiagramPanel(props: {
     setLegendCollapsed(!legendCollapsed);
   };
   const toolbarRow = !presenting && props.title === undefined && props.toolbar !== undefined;
-  const hasLegend =
-    props.graph !== undefined &&
-    (props.graph.legend.length > 0 ||
-      props.graph.heatmap !== undefined ||
-      props.graph.propertyColoring !== undefined);
+  const hasLegend = props.graph !== undefined && hasLegendRow(props.graph);
+  // The toolbar's toggle hides the whole legend row; the canvas then takes no room for it.
+  const height =
+    props.graph === undefined
+      ? undefined
+      : canvasHeight(props.graph, {
+          min: props.minHeight,
+          minFitZoom: props.minFitZoom,
+          window: windowSize,
+          legend: hasLegend && !(toolbarRow && legendCollapsed),
+          ...(props.fitPadding === undefined ? {} : { fitPadding: props.fitPadding }),
+          ...(props.canvasWidth === undefined ? {} : { width: props.canvasWidth }),
+        });
   const canvas = useRef<ViewCanvasHandle>(null);
   // The floating bar's height: the presented diagram is fitted below it.
   const [barHeight, setBarHeight] = useState(PRESENTATION_BAR_HEIGHT);

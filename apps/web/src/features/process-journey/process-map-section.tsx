@@ -30,7 +30,7 @@ import {
 import type { ProcessMapRequest, ViewGraph, ViewProcessRelations } from "@c4visual/views";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ChevronDownIcon, ChevronUpIcon } from "lucide-react";
-import { type ReactNode, useId, useMemo, useState } from "react";
+import { type ReactNode, useId, useLayoutEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { useSession } from "../../lib/api";
@@ -107,7 +107,13 @@ export function ProcessMapSection(props: {
           },
     [stream, keys.area, keys.stage, search.hints, audience, currentRef],
   );
-  const view = useViewGraph(compiled, open ? request : undefined);
+  // Laid out once the card's width is known: a narrower map widens its columns to fill it.
+  const cardWidth = useCardWidth();
+  const view = useViewGraph(
+    compiled,
+    open && cardWidth !== undefined ? request : undefined,
+    cardWidth?.canvas === undefined ? {} : { width: cardWidth.canvas },
+  );
   const graph = view.error === null ? view.data : undefined;
   const selection =
     keys.process !== undefined && graph?.nodes.some((node) => node.id === keys.process) === true
@@ -281,6 +287,8 @@ export function ProcessMapSection(props: {
             toolbar={filters}
             // A map with few rows (a fresh value stream) keeps no tall blank below its bands.
             minHeight={280}
+            // The height follows the card's width: a map scaled down to fit leaves no blank.
+            {...(cardWidth?.canvas === undefined ? {} : { canvasWidth: cardWidth.canvas })}
             // The whole width of a value stream's eight stages on a laptop, the cards still
             // readable; a map wider than the canvas (a phone) starts at its left edge and pans.
             minFitZoom={PROCESS_MAP_MIN_ZOOM}
@@ -303,6 +311,41 @@ export function ProcessMapSection(props: {
       )}
     </MapFrame>
   );
+}
+
+/** The canvas's width is rounded down to this step, so a resize lays the map out less often. */
+const CARD_WIDTH_STEP = 8;
+
+/**
+ * The width the map's canvas has (#250): the page's content column (`main#content` without its
+ * padding), measured before the first paint and again when it resizes, less the card's 1px border
+ * on each side, rounded down to `CARD_WIDTH_STEP`. The grid fills it edge to edge (`fitPadding`
+ * 0), so it is also what the layout fills. `undefined` until measured; `{}` where nothing is laid
+ * out (jsdom): the layout's natural width.
+ */
+function useCardWidth(): { readonly canvas?: number } | undefined {
+  const [width, setWidth] = useState<number | undefined>(undefined);
+  useLayoutEffect(() => {
+    const content = document.getElementById("content");
+    const measure = () => {
+      if (content === null) return setWidth(0);
+      const style = getComputedStyle(content);
+      const padding =
+        (Number.parseFloat(style.paddingLeft) || 0) + (Number.parseFloat(style.paddingRight) || 0);
+      setWidth(Math.max(0, Math.floor(content.clientWidth - padding)));
+    };
+    measure();
+    if (content === null || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(content);
+    return () => observer.disconnect();
+  }, []);
+  return useMemo(() => {
+    if (width === undefined) return undefined;
+    const canvas = width - 2;
+    if (canvas <= 0) return {};
+    return { canvas: Math.floor(canvas / CARD_WIDTH_STEP) * CARD_WIDTH_STEP };
+  }, [width]);
 }
 
 /** The map's card on the page: its heading row with the count line and the buttons. */
