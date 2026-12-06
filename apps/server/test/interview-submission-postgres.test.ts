@@ -241,7 +241,7 @@ async function fixture() {
   });
   const first = contexts[0];
   if (!first) throw new Error("Missing first context");
-  await first.sessions.begin(id, owner, "5", await repo.workspace.resolve("main"));
+  await first.sessions.begin(id, owner, "6", await repo.workspace.resolve("main"));
   const lease = await first.sessions.acquire(id, owner, { takeover: false }, loginSessionHash);
   if (!lease.writer) throw new Error("Missing writer");
   const writer = lease.writer;

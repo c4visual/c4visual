@@ -174,7 +174,8 @@ reports) keeps its 1.0 role; `triggers` is a word of its own. As declaration ids
   folder: a department sets them for its own processes and never for another department's. No
   exception to the folder rule is needed (unlike ADR-0026 and ADR-0041): naming another
   department's process or a catalog stage is a read-only reference. KeyUsers do it through guided
-  forms and proposals (the operations are #230's ADR-0022 amendment), the interview later (#239).
+  forms and proposals (the operations are #230's ADR-0022 amendment), the interview since
+  ADR-0017's update of 2026-12-06 (#239).
 
 ### 9. Derived views
 

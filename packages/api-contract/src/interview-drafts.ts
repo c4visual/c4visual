@@ -45,7 +45,8 @@ export const InterviewFindingsSchema = z.strictObject({
 /**
  * Actual compiled own elements, catalog names only (plus the key/kind/name of another department's
  * role an own step or lane performs, ADR-0017 2026-11-11, and the key/kind/name and aliases of
- * other departments' KPIs, ADR-0017 2026-11-28), and rendered diagrams; never a company-wide
+ * other departments' KPIs, ADR-0017 2026-11-28, and the key/kind/name and stages of other
+ * departments' processes, ADR-0017 2026-12-06), and rendered diagrams; never a company-wide
  * model. The catalog's fields are those of the data the department maintains or writes.
  */
 export const InterviewDraftPreview = z.strictObject({
@@ -63,6 +64,8 @@ export const InterviewDraftPreview = z.strictObject({
       name: z.string(),
       /** Another department's KPI only: its other names (C4V-KPI-008 compares them). */
       aliases: z.array(z.string()).optional(),
+      /** Another department's process only: the stages it sits on (ADR-0043). */
+      stages: z.array(ElementKeySchema).optional(),
     }),
   ),
   stepSequences: StepSequencesSchema,

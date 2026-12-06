@@ -39,7 +39,7 @@ function settings(options: { enabled?: boolean; key?: boolean } = {}): AiSetting
     availability: !enabled ? "disabled" : keyConfigured ? "available" : "missing_key",
     usage: { month: "2026-11", consumedTokens: 12400, reservedTokens: 8000 },
     dataNotice: {
-      version: "5",
+      version: "6",
       provider: "Anthropic",
       fields: ["answers", "department-excerpt", "catalog-summary", "pasted-notes"],
       retention,

@@ -17,9 +17,10 @@ on the session and identity answers for a caller with a role, absent in the logi
 charged/pending tokens in one UTC accounting month owns reservation/settlement.
 `consumedTokens` includes conservative charges for expired unknown usage, not only known actual
 usage; it is an application charge counter, not a provider billing receipt.
-The structured notice names all five outbound data categories (other departments' role names; the project briefing, version 3; other departments' KPI names and the department's
-data fields, version 4; other departments' names, version 5) and actual configured
-retention; its `version` is `INTERVIEW_NOTICE_VERSION` ("5");
+The structured notice names all its outbound data categories (other departments' role names; the project briefing, version 3; other departments' KPI names and the department's
+data fields, version 4; other departments' names, version 5; the value streams with their stages
+and other departments' process names with their stages, version 6) and actual configured
+retention; its `version` is `INTERVIEW_NOTICE_VERSION` ("6");
 consent/session deadline and deletion enforcement are. Absolute expiry fields for active
 and paused states both count from first start. AI policy writes add `ai-settings-change` to the audit log and
 `ai-settings` to its kind filter (actor/time, no setting values).

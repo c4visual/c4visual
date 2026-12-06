@@ -27,6 +27,9 @@ import {
 import { type DeclaredTargets, scoreOperationShare } from "./score-operations.ts";
 
 /**
+ * /8: a process's place on the value streams (`stages`: process and stage) and its declared
+ * follow-ups (`followUps`: process and follow-up), ADR-0017 update 2026-12-06, are two further
+ * populations (`VALUE_STREAM_SCORE_CATEGORIES`). The other categories are unchanged.
  * /7: free-text share distinguishes equally named steps by planner ID.
  * /6: the department's KPIs (`measures`) and reports (`reports`) with their business
  * statements, and the fields of the data the key-user field exception (ADR-0041) opens to the
@@ -40,7 +43,7 @@ import { type DeclaredTargets, scoreOperationShare } from "./score-operations.ts
  * by field name, with aliased keys, and the differing fields of same-identity pairs).
  * /2: `integration.d4` is `applied_by_interview_d4` (/1 reports carry `"pending"`).
  */
-export const INTERVIEW_SCORE_VERSION = "interview-score/7" as const;
+export const INTERVIEW_SCORE_VERSION = "interview-score/8" as const;
 export const SCORE_CATEGORIES = [
   "roles",
   "usages",
@@ -63,7 +66,17 @@ export const SCORE_CATEGORIES = [
  * interview-d4/9 their completeness gates bind only with the focus `kpis-and-reports`.
  */
 export const KPI_SCORE_CATEGORIES = ["measures", "reports", "fields"] as const;
-export const ALL_SCORE_CATEGORIES = [...SCORE_CATEGORIES, ...KPI_SCORE_CATEGORIES] as const;
+/**
+ * The populations of the focus „Prozesskette und Übergaben“ (`value-stream`, ADR-0017 update
+ * 2026-12-06): each stage an own process sits on, and each follow-up it declares (`triggers`).
+ * Their completeness gates bind only with that focus (interview-d4/11).
+ */
+export const VALUE_STREAM_SCORE_CATEGORIES = ["stages", "followUps"] as const;
+export const ALL_SCORE_CATEGORIES = [
+  ...SCORE_CATEGORIES,
+  ...KPI_SCORE_CATEGORIES,
+  ...VALUE_STREAM_SCORE_CATEGORIES,
+] as const;
 export type ScoreCategory = (typeof ALL_SCORE_CATEGORIES)[number];
 const layout = (fields: readonly string[], identity: readonly string[]): ClaimLayout => ({
   fields,
@@ -133,6 +146,8 @@ export const CLAIM_LAYOUTS: Readonly<Record<ScoreCategory, ClaimLayout>> = {
     ["key"],
   ),
   fields: layout(["key", "name", "description", "values", "aliases", "caveats"], ["key"]),
+  stages: layout(["process", "stage"], ["process", "stage"]),
+  followUps: layout(["process", "followUp"], ["process", "followUp"]),
 };
 export interface ScoringPopulation {
   readonly compiled: CompileResult;
@@ -258,6 +273,8 @@ function populations(
     measures: [],
     reports: [],
     fields: [],
+    stages: [],
+    followUps: [],
   };
   const bpmnSemantics: {
     process: string;
@@ -357,6 +374,11 @@ function populations(
       sorted(e.capabilities.map(ref)),
       literal(e.description),
     ]);
+    // The process's place and declared follow-ups (ADR-0043): the stages are catalog keys, a
+    // follow-up may be another department's process (both compared by key).
+    for (const stage of e.stages) add("stages", `${e.key}/${stage}`, [key, ref(stage)]);
+    for (const followUp of e.triggers)
+      add("followUps", `${e.key}/${followUp}`, [key, ref(followUp)]);
     const measured = e.bpmnFile ? bpmnFacts(e, bpmnFiles?.get(e.bpmnFile), ref) : null;
     const unsupportedCycle =
       measured?.state.status === "not_run" && measured.state.reason === "unsupported_cycle";

@@ -39,7 +39,9 @@ const DepartmentKey = z
  * interviewer asks about these areas first and goes deeper there. None: the general interview.
  * `roles-and-people` covers roles, headcounts, responsibilities and performers; skills the model
  * cannot hold become open points. `kpis-and-reports` (ADR-0017, update 2026-11-28):
- * the department's KPIs and reports and the fields of the data it maintains. Append only: the
+ * the department's KPIs and reports and the fields of the data it maintains. `value-stream`
+ * (ADR-0017, update 2026-12-06): the department's processes along the value stream, their stages
+ * and hand-offs. Append only: the
  * database check `interviews_focus_areas_check` lists them (a new area needs a migration).
  */
 export const INTERVIEW_FOCUS_AREAS = [
@@ -50,6 +52,7 @@ export const INTERVIEW_FOCUS_AREAS = [
   "roles-and-people",
   "capabilities",
   "kpis-and-reports",
+  "value-stream",
 ] as const;
 export const InterviewFocusArea = z.enum(INTERVIEW_FOCUS_AREAS);
 export type InterviewFocusArea = z.infer<typeof InterviewFocusArea>;

@@ -156,3 +156,29 @@ The briefing, the inviter's focus, the plain notice and the explicit consent are
   department's `nettoumsatz`, also called „Umsatz“, is in the catalog summary as key, name and
   aliases; the drafted `umsatz` is the department's own, the other KPI stays a catalog entry, and
   the preview carries C4V-KPI-008 on `measure:umsatz`).
+
+## Value streams and follow-up processes (ADR-0017 update 2026-12-06)
+
+- **The focus `value-stream`** „Prozesskette und Übergaben“ is appended to
+  `INTERVIEW_FOCUS_AREAS` (migration `0047_interview_value_stream_focus` widens
+  `interviews_focus_areas_check`). The fixed block defines it: walk the department's processes
+  along the value stream in its order, each one's stage, what starts it and what follows it, and
+  every hand-off to or from another department.
+- **The fixed block's rules** ("Value streams and hand-offs"): ask once per clear core process
+  where it sits (naming the stages) and what starts and follows it; `setProcessStage` one stage per
+  stream, never for a management or support process; `addFollowUp` an existing process of this
+  department or another's from the catalog; never invent or change another department's process,
+  a missing follow-up becomes an open point; what starts a process is drafted on that process when
+  it is the department's own, else an open point; `declineHandOff` for "not a follow-up";
+  without a value stream no stage question; outside the focus brief, one per process.
+- **What is sent:** the value streams and stages in the catalog summary (catalog data), and other
+  departments' processes as key, kind, name and `stages` (`compiledDraftPreview`), so the notice
+  goes to version 6 (`value-streams`, `other-department-processes`). The SHA-256 of `SYSTEM`
+  (UTF-8) goes from `8b0d273f93feaf4d0537110601bf09a86aaf16d7d7d2f2baf013de16e1756f18` to
+  `8c4e80c6d69c083931272eb8175c366f335894c29f31a1e3503c275e53291800`. Running interviews keep
+  their frozen prefix.
+- **Tests:** `test/interview-agent-value-stream.test.ts` (the focus places a process and names
+  another department's process as its follow-up; what the provider reads; a missing follow-up and
+  another department's process refused, on the tools and the manual route),
+  `test/interview-opening-notice.test.ts` (the opening sends the two new fields, the sentence on
+  Begin names them).

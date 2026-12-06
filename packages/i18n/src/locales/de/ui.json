@@ -312,9 +312,11 @@
         "department-excerpt": "Der Ausschnitt Ihrer Abteilung",
         "other-department-kpi-names": "Die Kennzahlnamen anderer Abteilungen und ihre weiteren Bezeichnungen",
         "other-department-names": "Die Namen anderer Abteilungen",
+        "other-department-processes": "Die Prozessnamen anderer Abteilungen und die Abschnitte, in denen sie stehen",
         "other-department-role-names": "Die Rollennamen anderer Abteilungen",
         "pasted-notes": "Von Ihnen eingefügte Notizen",
-        "project-briefing": "Ein Projektbriefing der Administration und der Schwerpunkt der Einladung (falls festgelegt), die die Fragen lenken"
+        "project-briefing": "Ein Projektbriefing der Administration und der Schwerpunkt der Einladung (falls festgelegt), die die Fragen lenken",
+        "value-streams": "Die Wertströme des Unternehmens und ihre Abschnitte"
       },
       "dataGuide": "Konfiguration und Umgang mit Interviewdaten",
       "dataNotice": "Datenhinweis",
@@ -4688,7 +4690,7 @@
       "unresolved": "Die Übermittlung konnte nicht bestätigt werden. Die IT muss diesen Versuch prüfen. Ein erfolgreicher Versand ist nicht bestätigt."
     },
     "dataNotice": {
-      "counting": "Sobald Sie eine Antwort senden, geht sie an Anthropic – auch wenn danach keine Antwort kommt, etwa weil ein Limit erreicht ist. Das Öffnen der Einladung sendet nichts. Mit „Interview beginnen“ eröffnet der Assistent das Gespräch: Dafür gehen der Auszug Ihrer Abteilung, die benötigten Katalogeinträge (mit den Feldern der Daten, die Ihre Abteilung pflegt oder erzeugt), die Namen anderer Abteilungen, ihre Rollennamen und ihre Kennzahlnamen mit deren weiteren Bezeichnungen sowie, falls vorhanden, das Projektbriefing und der Schwerpunkt Ihrer Einladung an Anthropic, noch keine Antworten oder Notizen."
+      "counting": "Sobald Sie eine Antwort senden, geht sie an Anthropic – auch wenn danach keine Antwort kommt, etwa weil ein Limit erreicht ist. Das Öffnen der Einladung sendet nichts. Mit „Interview beginnen“ eröffnet der Assistent das Gespräch: Dafür gehen der Auszug Ihrer Abteilung, die benötigten Katalogeinträge (mit den Feldern der Daten, die Ihre Abteilung pflegt oder erzeugt), die Wertströme mit ihren Abschnitten, die Namen anderer Abteilungen, ihre Rollennamen, ihre Kennzahlnamen mit deren weiteren Bezeichnungen und ihre Prozessnamen mit ihren Abschnitten sowie, falls vorhanden, das Projektbriefing und der Schwerpunkt Ihrer Einladung an Anthropic, noch keine Antworten oder Notizen."
     },
     "evidence": {
       "approximate": "Datenübergaben bitte mit der IT prüfen",
@@ -4739,7 +4741,8 @@
         "process-review": "Prozesse prüfen",
         "roles-and-people": "Rollen und Personen",
         "systems": "Systeme",
-        "tools-and-spreadsheets": "Werkzeuge und Excel-Dateien"
+        "tools-and-spreadsheets": "Werkzeuge und Excel-Dateien",
+        "value-stream": "Prozesskette und Übergaben"
       },
       "hint": "Ohne Auswahl wird ein allgemeines Interview geführt. Mit einem Schwerpunkt fragt die KI dort zuerst und genauer nach und prüft danach kurz die übrigen großen Lücken.",
       "legend": "Schwerpunkt",
@@ -4848,7 +4851,7 @@
       "noticeAnswers": "Ihre Antworten und die Notizen, die Sie einfügen (nur Text, bis {{limit}} Bytes je Antwort)",
       "noticeChanged": "Der Datenhinweis hat sich geändert. Lesen Sie den aktuellen Hinweis, bevor Sie erneut beginnen.",
       "noticeConfirm": "Ohne Ihre Bestätigung kommt nichts ins Architekturmodell: Erst wenn Sie den Entwurf bestätigen, wird er ein Vorschlag, und die IT prüft ihn, bevor er übernommen wird.",
-      "noticeContext": "ein Auszug Ihrer Abteilung, die benötigten Katalogeinträge (mit den Feldern der Daten, die Ihre Abteilung pflegt oder erzeugt), die Namen anderer Abteilungen, ihre Rollennamen und ihre Kennzahlnamen mit deren weiteren Bezeichnungen",
+      "noticeContext": "ein Auszug Ihrer Abteilung, die benötigten Katalogeinträge (mit den Feldern der Daten, die Ihre Abteilung pflegt oder erzeugt), die Wertströme mit ihren Abschnitten, die Namen anderer Abteilungen, ihre Rollennamen, ihre Kennzahlnamen mit deren weiteren Bezeichnungen und ihre Prozessnamen mit ihren Abschnitten",
       "noticeTitle": "Bevor Sie beginnen",
       "open": "Interview öffnen",
       "openingNotice": "Das Öffnen startet noch keine KI-Anfrage. Vor der ersten Antwort sehen Sie den Datenhinweis.",

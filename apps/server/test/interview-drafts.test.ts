@@ -49,7 +49,7 @@ const BASE = {
   [DSL]: '// authored comment\ndepartment sales "Sales" { role clerk "Clerk" {} }\n',
   "departments/sales/original.c4v": "// original author note\n",
   "departments/other/other.c4v":
-    'department other "Other" { description "OTHER_PRIVATE_DETAIL" role secret "Secret" {} }',
+    'department other "Other" { description "OTHER_PRIVATE_DETAIL" role secret "Secret" {} process liefern "Liefern" {} }',
 };
 // Repeated reads of objects come from memory (git-seed.ts): about a third of the git
 // processes of a test, seconds of a loaded CI machine. So do the reads of objects another
@@ -176,7 +176,7 @@ async function arrange(server: TestServer, expert: boolean): Promise<Arranged> {
     method: "POST",
     url: `/api/v1/interviews/${id}/begin`,
     headers: { cookie: owner.cookie },
-    payload: { noticeVersion: "5" },
+    payload: { noticeVersion: "6" },
   });
   expect(begin.statusCode, begin.body).toBe(200);
   const acquire = await server.app.inject({
@@ -475,9 +475,17 @@ test("Expert roles still cannot write another department or arbitrary catalog me
     { op: "setSchemaField", schema: "schema:erp_dbo", database: "ERPDB" },
     { op: "setTableField", table: "schema:erp_dbo.head", dbt: "stg_head" },
     { op: "setColumnField", column: "schema:erp_dbo.head.nr", key: true },
-    // Value streams are catalog text; a process's place and hand-offs wait for #239.
+    // Value streams are catalog text; another department's process is never placed or changed,
+    // only named read-only as a follow-up (ADR-0017 update 2026-12-06).
     { op: "addValueStream", name: "Forbidden" },
-    { op: "addFollowUp", process: "process:forbidden", followUp: "process:forbidden" },
+    { op: "addFollowUp", process: "process:liefern", followUp: "process:liefern" },
+    {
+      op: "setProcessStage",
+      process: "process:liefern",
+      valueStream: "valueStream:o2c",
+      stage: "stage:o2c.auftrag",
+    },
+    { op: "declineHandOff", process: "process:liefern", followUp: "process:liefern" },
     // A KPI's data links are the Expert's modelling, never an interview's.
     { op: "setMeasureField", measure: "measure:forbidden", from: "field:customer.number" },
     { op: "setMeasureField", measure: "measure:forbidden", by: [["field:customer.number"]] },

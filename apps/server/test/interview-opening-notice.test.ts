@@ -17,6 +17,8 @@ import { scriptedEvents, sendAnthropicEvents } from "./scripted-anthropic.ts";
 // (`interview.dataNotice.counting`) names each of them. Offline: a scripted provider.
 
 withAgentFiles({
+  "catalog/value-streams.c4v":
+    'valueStream o2c "Order-to-Cash" { stage auftrag "Auftrag" stage versand "Versand" }\n',
   "catalog/data.c4v": [
     'masterData kunde "Kunde" {',
     '  group vertrieb "Vertriebsdaten" { leading erp maintainedBy sales',
@@ -26,7 +28,7 @@ withAgentFiles({
   [AGENT_DSL]:
     'department sales "Sales" { role clerk "Clerk" {} process order "Order" { step erfassen "Erfassen" { system erp role other.secret } } }\n',
   "departments/other/other.c4v":
-    'department other "Other" { description "OTHER_PRIVATE_DETAIL" role secret "Secret" {} measure umsatz "Umsatz" { description "OTHER_KPI_DEFINITION" aliases "Erlös" } }',
+    'department other "Other" { description "OTHER_PRIVATE_DETAIL" role secret "Secret" {} measure umsatz "Umsatz" { description "OTHER_KPI_DEFINITION" aliases "Erlös" } process liefern "Liefern" { category core stage o2c.versand description "OTHER_PROCESS_DETAIL" step packen "OTHER_STEP_NAME" { system erp } } }',
 });
 
 type Fixture = Awaited<ReturnType<typeof agentFixture>>;
@@ -64,6 +66,11 @@ const NAMED: Readonly<Record<Exclude<Field, "answers" | "pasted-notes">, [string
     "den Feldern der Daten, die Ihre Abteilung pflegt oder erzeugt",
   ],
   "other-department-names": ["other departments' names", "die Namen anderer Abteilungen"],
+  "value-streams": ["the value streams with their stages", "die Wertströme mit ihren Abschnitten"],
+  "other-department-processes": [
+    "their process names with their stages",
+    "ihre Prozessnamen mit ihren Abschnitten",
+  ],
   "other-department-role-names": ["their role names", "ihre Rollennamen"],
   "other-department-kpi-names": [
     "their KPI names with their other names",
@@ -110,12 +117,19 @@ function sentFields(body: MessageCreateParamsStreaming): Set<Field> {
     kind: string;
     name: string;
     aliases?: string[];
+    stages?: string[];
   }[];
   for (const entry of catalog) {
     expect(Object.keys(entry).filter((key) => !["key", "kind", "name"].includes(key))).toEqual(
-      entry.kind === "measure" && entry.aliases ? ["aliases"] : [],
+      entry.kind === "measure" && entry.aliases
+        ? ["aliases"]
+        : entry.kind === "process" && entry.stages
+          ? ["stages"]
+          : [],
     );
     if (entry.kind === "field") fields.add("department-data-fields");
+    else if (entry.kind === "valueStream" || entry.kind === "stage") fields.add("value-streams");
+    else if (entry.kind === "process") fields.add("other-department-processes");
     else if (entry.kind === "department") fields.add("other-department-names");
     else if (entry.kind === "role") fields.add("other-department-role-names");
     else if (entry.kind === "measure") fields.add("other-department-kpi-names");
@@ -159,6 +173,9 @@ test("the opening call sends exactly the notice's fields but answers and notes, 
   const request = JSON.stringify(body);
   expect(request).not.toContain("OTHER_PRIVATE_DETAIL");
   expect(request).not.toContain("OTHER_KPI_DEFINITION");
+  // Of its process the key, name and stage only: no description, step or diagram.
+  expect(request).not.toContain("OTHER_PROCESS_DETAIL");
+  expect(request).not.toContain("OTHER_STEP_NAME");
   // The token count before the call carries the same content.
   const counted = s.provider.requests.find((request) => request.path.endsWith("count_tokens"))
     ?.body as MessageCreateParamsStreaming;

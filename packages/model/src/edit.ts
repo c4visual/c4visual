@@ -166,8 +166,8 @@ export function isCatalogOperationKind(op: string): op is CatalogOperationKind {
 
 /**
  * The department operations on a process's place and hand-offs (ADR-0043, spec 1.3): they edit
- * the process's department file (planned-path authorization, ADR-0021). The interview does not
- * draft them yet: they join its vocabulary with ADR-0017's value-stream update (#239).
+ * the process's department file (planned-path authorization, ADR-0021). The interview drafts them
+ * for its own department's processes (ADR-0017 update 2026-12-06).
  */
 export const HAND_OFF_OPERATION_KINDS = [
   "setProcessStage",

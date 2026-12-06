@@ -203,8 +203,8 @@ change there is deliberate and updates this section.
   `AddValueStream` (with `NewStage`s), `AddStage` are catalog operations
   (`CATALOG_OPERATION_KINDS`); `SetProcessStage`, `AddFollowUp`, `RemoveFollowUp`,
   `DeclineHandOff` are department operations, listed in `HAND_OFF_OPERATION_KINDS`
-  (`isHandOffOperationKind`), which the interview leaves out until ADR-0017's value-stream
-  update (#239).
+  (`isHandOffOperationKind`), which the interview drafts for its own department's processes
+  (ADR-0017 update 2026-12-06).
 - **Value sets** (`types/values.ts`): open sets are `string` with `KNOWN_SYSTEM_CATEGORIES`,
   `KNOWN_INTERFACE_PROTOCOLS`, `KNOWN_DATA_FORMATS`; closed sets are unions (`AssetKind`,
   `ProcessCategory`, `Trigger`, `MeasureDirection`, `MeasureAggregation`, `OverTimeAggregation`,

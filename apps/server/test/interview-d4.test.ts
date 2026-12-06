@@ -148,7 +148,7 @@ const gateOf = (gates: readonly { id: string }[], id: string) => {
   return found;
 };
 
-describe("applyD4 (interview-d4/10)", () => {
+describe("applyD4 (interview-d4/11)", () => {
   test("the scripted partial result (roles recall 0.5) fails the gates although every run was measured", () => {
     const d4 = applyD4({
       runs: three(() => workflow(golden, partial)),
@@ -625,6 +625,7 @@ describe("completeness gates bind only in the interview's focus (interview-d4/9)
       "roles-and-people": ["roles", "lanePerformers"],
       capabilities: [],
       "kpis-and-reports": ["measures", "reports", "fields"],
+      "value-stream": ["stages", "followUps"],
     });
     expect(Object.keys(D4_FOCUS_COMPLETENESS)).toEqual([...INTERVIEW_FOCUS_AREAS]);
     expect(D4_GENERAL_COMPLETENESS).toEqual([

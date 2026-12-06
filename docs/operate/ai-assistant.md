@@ -76,6 +76,9 @@ Each request carries:
   KPI instead of a duplicate: no definition, target, data link or report of another department;
 - other departments' names, so a report can go to a department as a whole: no description,
   parent, site or anything else of another department;
+- the value streams with their stages, so the assistant can ask where a process sits along them;
+- other departments' process names with the stages they sit on, so a process can name an existing
+  process of another department as its follow-up: no step, diagram, data or finding of it;
 - the project briefing with the department's note, and the interview's focus, when an admin or
   the inviter set them ([below](#project-briefing-and-focus)): background for the questions;
 - what the assistant looked up while answering: text from the department's own files and the

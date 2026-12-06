@@ -24,7 +24,6 @@ import {
   type InterviewOperation,
   isCatalogOperationKind,
   isElementKey,
-  isHandOffOperationKind,
   isSafeWorkspacePath,
   type KeyUserFieldOperation,
   keyUserFieldOperation,
@@ -216,6 +215,9 @@ const REFERENCE_FIELDS = new Set([
   "recipients",
   "measure",
   "report",
+  "valueStream",
+  "stage",
+  "followUp",
 ]);
 const TARGET_FIELDS = new Set([
   "department",
@@ -230,11 +232,12 @@ const TARGET_FIELDS = new Set([
 /**
  * Another department's existing, reviewed element of `kind` in its own folder: a role a step,
  * lane or report recipient may name (ADR-0017, 2026-11-11), a KPI a report may list (2026-11-28),
- * or the department itself, which a report may name as a recipient.
+ * the department itself, which a report may name as a recipient, or a process a process of this
+ * department may name as its follow-up (2026-12-06).
  */
 function foreignDepartmentElement(
   element: ModelElement,
-  kind: "role" | "measure" | "department",
+  kind: "role" | "measure" | "department" | "process",
 ): boolean {
   return (
     element.kind === kind &&
@@ -286,10 +289,6 @@ function scopedOperation(
     )
   )
     throw outside("A KPI's data links belong to Experts", index);
-  // A process's place and hand-offs (ADR-0043) join the interview with ADR-0017's value-stream
-  // update (#239); until then they are Expert and form edits.
-  if (isHandOffOperationKind(operation.op))
-    throw outside("Process placements and hand-offs are not interview operations yet", index);
   if (isCatalogOperationKind(operation.op)) {
     // ADR-0041: the one catalog change an interview plans beside `setMaintainedBy` is a
     // key user's field operation on the department's data; its planned path is checked again.
@@ -310,14 +309,16 @@ function scopedOperation(
       const element = model.elements[value];
       if (element === undefined) return; // Real sequential planning resolves same-draft creates.
       // Another department's existing role may perform a step or lane or receive a report, the
-      // department itself may receive a report, and its KPI may be listed in a report, read-only:
-      // none is ever a target, and nothing else of that department is a reference (ADR-0017,
-      // 2026-11-11, 2026-11-28 and 2026-11-29).
+      // department itself may receive a report, its KPI may be listed in a report, and its
+      // process may be a process's follow-up, read-only: none is ever a target, and nothing else
+      // of that department is a reference (ADR-0017, 2026-11-11, 2026-11-28, 2026-11-29 and
+      // 2026-12-06).
       if (
         ((field === "performer" || field === "recipients") &&
           foreignDepartmentElement(element, "role")) ||
         (field === "recipients" && foreignDepartmentElement(element, "department")) ||
-        (field === "measures" && foreignDepartmentElement(element, "measure"))
+        (field === "measures" && foreignDepartmentElement(element, "measure")) ||
+        (field === "followUp" && foreignDepartmentElement(element, "process"))
       )
         return;
       const own = element.key === department || ownDraftPath(element.provenance.file, department);
@@ -877,6 +878,23 @@ export function compiledDraftPreview(
       (element) => element.key !== department && foreignDepartmentElement(element, "department"),
     )
     .map(({ key, kind, name }) => ({ key, kind, name }));
+  // Other departments' processes as key, kind, name and the stages they sit on only, so the
+  // interview names an existing process as a follow-up (ADR-0017, 2026-12-06): no step, lane,
+  // diagram, data, follow-up or finding.
+  const foreignProcesses = allElements(compiled.model).flatMap((element) =>
+    element.kind === "process" &&
+    element.department !== department &&
+    foreignDepartmentElement(element, "process")
+      ? [
+          {
+            key: element.key,
+            kind: element.kind,
+            name: element.name,
+            ...(element.stages.length ? { stages: [...element.stages] } : {}),
+          },
+        ]
+      : [],
+  );
   const processes = elements.filter((element) => element.kind === "process");
   // Another department's role that an own step or lane names as its performer, or an own report
   // as a recipient: key, kind and name only, so the participant sees its name (ADR-0017,
@@ -927,7 +945,13 @@ export function compiledDraftPreview(
     planHash,
     department,
     elements,
-    catalog: [...catalog, ...foreignDepartments, ...foreignRoles, ...foreignMeasures],
+    catalog: [
+      ...catalog,
+      ...foreignDepartments,
+      ...foreignRoles,
+      ...foreignMeasures,
+      ...foreignProcesses,
+    ],
     stepSequences,
     diagnostics,
     ...(findings === undefined ? {} : { findings }),

@@ -201,7 +201,9 @@ Guided forms and the review queue send edit operations (`EditOperationSchema`), 
   operations; `setProcessStage`, `addFollowUp`, `removeFollowUp` and `declineHandOff` plan only
   the process's department file, so a KeyUser's preview and proposal pass for the own
   department's processes (naming another department's process changes nothing there) and get
-  403 for another department's. The interview's manual draft route refuses the four
-  (`isHandOffOperationKind` in `scopedOperation`) until ADR-0017's value-stream update (#239).
+  403 for another department's. The interview's manual draft route accepts the four for the own
+  department's processes since ADR-0017's update of 2026-12-06 (`scopedOperation`: `process` a
+  target, `valueStream`, `stage` and `followUp` references, `followUp` also another department's
+  existing process, read-only) and refuses them on another department's process.
   Tests: `test/value-stream-operations-auth.test.ts`, the refusals in
-  `test/interview-drafts.test.ts`.
+  `test/interview-drafts.test.ts`, `test/interview-agent-value-stream.test.ts`.

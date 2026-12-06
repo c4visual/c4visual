@@ -568,7 +568,7 @@ test("the session response reads its budget before the final disclosure read, wh
     method: "POST",
     url: `/api/v1/interviews/${id}/begin`,
     headers: { cookie: invitee.cookie },
-    payload: { noticeVersion: "5" },
+    payload: { noticeVersion: "6" },
   });
   expect(begin.statusCode, begin.body).toBe(200);
   // Calls through: only counts the statements started after the disclosure read.
@@ -643,7 +643,7 @@ test("a poll before the start and after the end runs no budget query; a started 
       method: "POST",
       url: `/api/v1/interviews/${id}/begin`,
       headers: { cookie: invitee.cookie },
-      payload: { noticeVersion: "5" },
+      payload: { noticeVersion: "6" },
     });
     expect(begin.statusCode, begin.body).toBe(200);
     const started = await poll();
@@ -672,13 +672,13 @@ test("session lifecycle exposes the notice before start and never exposes a writ
   expect(response.headers["cache-control"]).toBe("no-store");
   expect(InterviewSessionResponse.parse(response.json())).toMatchObject({
     session: null,
-    dataNotice: { provider: "Anthropic", version: "5" },
+    dataNotice: { provider: "Anthropic", version: "6" },
   });
   const begin = await server.app.inject({
     method: "POST",
     url: `/api/v1/interviews/${id}/begin`,
     headers: { cookie: invitee.cookie },
-    payload: { noticeVersion: "5" },
+    payload: { noticeVersion: "6" },
   });
   expect(begin.statusCode, begin.body).toBe(200);
   const writer = await server.app.inject({
@@ -753,7 +753,7 @@ test("session lifecycle exposes the notice before start and never exposes a writ
   expect(refused.statusCode).toBe(404);
 });
 
-test("a session that accepted an older notice shows the current notice until begin accepts version 5 (ADR-0017 2026-11-16)", async () => {
+test("a session that accepted an older notice shows the current notice until begin accepts version 6 (ADR-0017 2026-11-16)", async () => {
   let clock = NOW;
   const { server, admin } = await setup(() => clock);
   const invitee = await person(server);
@@ -765,7 +765,7 @@ test("a session that accepted an older notice shows the current notice until beg
       headers: { cookie: invitee.cookie },
       payload: { noticeVersion },
     });
-  const started = await begin("5");
+  const started = await begin("6");
   expect(started.statusCode, started.body).toBe(200);
   expect(InterviewSessionResponse.parse(started.json()).session?.noticeAccepted).toBe(true);
   // A participant who began before the project briefing accepted a notice without it.
@@ -779,12 +779,12 @@ test("a session that accepted an older notice shows the current notice until beg
     headers: { cookie: invitee.cookie },
   });
   expect(InterviewSessionResponse.parse(read.json())).toMatchObject({
-    dataNotice: { version: "5" },
+    dataNotice: { version: "6" },
     session: { noticeAccepted: false },
   });
   expect((await begin("2")).statusCode).toBe(400);
   clock = new Date(NOW.getTime() + 3_600_000);
-  const accepted = await begin("5");
+  const accepted = await begin("6");
   expect(accepted.statusCode, accepted.body).toBe(200);
   expect(InterviewSessionResponse.parse(accepted.json())).toMatchObject({
     invitation: { status: "active" },
@@ -794,7 +794,7 @@ test("a session that accepted an older notice shows the current notice until beg
     .select()
     .from(interviewSessions)
     .where(eq(interviewSessions.interviewId, id));
-  expect(row).toMatchObject({ noticeVersion: "5", noticeAcceptedAt: clock, firstStartedAt: NOW });
+  expect(row).toMatchObject({ noticeVersion: "6", noticeAcceptedAt: clock, firstStartedAt: NOW });
 });
 
 test.each(["cancelled", "expired", "abandoned"] as const)(
@@ -815,7 +815,7 @@ test.each(["cancelled", "expired", "abandoned"] as const)(
       method: "POST",
       url: `/api/v1/interviews/${id}/begin`,
       headers: { cookie: invitee.cookie },
-      payload: { noticeVersion: "5" },
+      payload: { noticeVersion: "6" },
     });
     expect(begin.statusCode, begin.body).toBe(200);
     const [row] = await server.db
@@ -912,7 +912,7 @@ test("disconnect after a complete request body aborts pending resume and never p
     method: "POST",
     url: `/api/v1/interviews/${id}/begin`,
     headers: { cookie: invitee.cookie },
-    payload: { noticeVersion: "5" },
+    payload: { noticeVersion: "6" },
   });
   expect(begin.statusCode, begin.body).toBe(200);
   const acquired = await server.app.inject({
@@ -975,7 +975,7 @@ test("a cancellation SQL failure cannot log private retained session data throug
     method: "POST",
     url: `/api/v1/interviews/${id}/begin`,
     headers: { cookie: invitee.cookie },
-    payload: { noticeVersion: "5" },
+    payload: { noticeVersion: "6" },
   });
   expect(begin.statusCode, begin.body).toBe(200);
   const [row] = await server.db
@@ -1026,7 +1026,7 @@ test("an expired submitting lifetime hides retained contents without blindly cha
     method: "POST",
     url: `/api/v1/interviews/${id}/begin`,
     headers: { cookie: invitee.cookie },
-    payload: { noticeVersion: "5" },
+    payload: { noticeVersion: "6" },
   });
   expect(begun.statusCode, begun.body).toBe(200);
   const [row] = await server.db

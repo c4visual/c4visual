@@ -34,3 +34,11 @@ gates are binding since `interview-d4/8` (the maintainer approved them); since
 The evaluation workflow owns provenance, gates, findings parity and repeated personas. Expected answers never enter interview prompts.
 
 `interview-score/7` gives repeated process step names distinct planner IDs when scoring the free-text share.
+
+`interview-score/8` adds the populations of the focus `value-stream` (ADR-0017 update
+2026-12-06, `VALUE_STREAM_SCORE_CATEGORIES`): `stages` (one claim per stage an own process sits
+on: process and stage) and `followUps` (one claim per declared follow-up: process and follow-up,
+also another department's process), each identified by all its fields. Their `claims.*` and
+`fidelity.*` gates have the other populations' bars; since `interview-d4/11` their completeness
+gates bind only with the focus `value-stream`, never in the general interview. The other
+categories are unchanged.

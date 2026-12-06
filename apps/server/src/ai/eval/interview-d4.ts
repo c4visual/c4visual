@@ -4,6 +4,7 @@ import {
   INTERVIEW_SCORE_VERSION,
   KPI_SCORE_CATEGORIES,
   type ScoreCategory,
+  VALUE_STREAM_SCORE_CATEGORIES,
 } from "./interview-score.ts";
 import type { InterviewWorkflowReport, WorkflowCheck } from "./interview-workflow.ts";
 import { PERSONA_REPETITIONS } from "./persona-options.ts";
@@ -59,8 +60,14 @@ import { INTERVIEW_WORKFLOW_VERSION } from "./workflow-version.ts";
  *
  * /10: evaluation requires workflow /6 and scoring /7 so the normalization gate uses
  * the corrected declaration and step identities. The gate thresholds are unchanged.
+ *
+ * /11: evaluation requires scoring /8 (the populations `stages` and `followUps`,
+ * `D4_VALUE_STREAM_CATEGORIES`); the workflow version (/6) is unchanged. Their
+ * `claims.*` and `fidelity.*` gates have the bars of the other populations; their completeness
+ * gates bind only with the focus `value-stream`, never in the general interview (as KPIs,
+ * reports and fields since /9). ADR-0017 update 2026-12-06.
  */
-export const INTERVIEW_D4_VERSION = "interview-d4/10" as const;
+export const INTERVIEW_D4_VERSION = "interview-d4/11" as const;
 /** `informational`: a completeness gate outside the run's focus; its value is kept, it never fails. */
 export type D4GateStatus = "pass" | "fail" | "not_applicable" | "not_run" | "informational";
 /** `minimum`: the value must reach the bar; `maximum`: it must not exceed it; `check`: verified. */
@@ -84,6 +91,8 @@ export const D4_FREE_TEXT_BAR = 0.1;
  * precision 1, recall and F1 at least 0.90).
  */
 export const D4_KPI_CATEGORIES = KPI_SCORE_CATEGORIES;
+/** The populations of the focus „Prozesskette und Übergaben“: stages and follow-ups. */
+export const D4_VALUE_STREAM_CATEGORIES = VALUE_STREAM_SCORE_CATEGORIES;
 export const D4_FIDELITY_CATEGORIES = [
   "roles",
   "usages",
@@ -95,6 +104,7 @@ export const D4_FIDELITY_CATEGORIES = [
   "links",
   "lanePerformers",
   ...D4_KPI_CATEGORIES,
+  ...D4_VALUE_STREAM_CATEGORIES,
 ] as const satisfies readonly ScoreCategory[];
 export const D4_STRUCTURE_CATEGORIES = [
   "order",
@@ -109,7 +119,8 @@ export const D4_STRUCTURE_CATEGORIES = [
  * `master-data` what the department maintains; `systems` the system usages;
  * `tools-and-spreadsheets` the local tools and their interfaces; `roles-and-people` the roles and
  * who performs which step; `capabilities` none (no population scores capabilities);
- * `kpis-and-reports` the KPIs, reports and fields. Several areas bind their union.
+ * `kpis-and-reports` the KPIs, reports and fields; `value-stream` the stages and follow-ups.
+ * Several areas bind their union.
  */
 export const D4_FOCUS_COMPLETENESS = {
   "process-review": ["processes", "steps", "links", "lanePerformers", ...D4_STRUCTURE_CATEGORIES],
@@ -119,15 +130,22 @@ export const D4_FOCUS_COMPLETENESS = {
   "roles-and-people": ["roles", "lanePerformers"],
   capabilities: [],
   "kpis-and-reports": [...D4_KPI_CATEGORIES],
+  "value-stream": [...D4_VALUE_STREAM_CATEGORIES],
 } as const satisfies Record<InterviewFocusArea, readonly ScoreCategory[]>;
 const COMPLETENESS_CATEGORIES: readonly ScoreCategory[] = [
   ...D4_FIDELITY_CATEGORIES,
   ...D4_STRUCTURE_CATEGORIES,
 ];
-const KPI_CATEGORIES: readonly ScoreCategory[] = D4_KPI_CATEGORIES;
-/** Without a focus (the general interview): every completeness population but KPIs, reports, fields. */
+const FOCUS_ONLY_CATEGORIES: readonly ScoreCategory[] = [
+  ...D4_KPI_CATEGORIES,
+  ...D4_VALUE_STREAM_CATEGORIES,
+];
+/**
+ * Without a focus (the general interview): every completeness population but KPIs, reports,
+ * fields, stages and follow-ups.
+ */
 export const D4_GENERAL_COMPLETENESS: readonly ScoreCategory[] = ALL_SCORE_CATEGORIES.filter(
-  (c) => COMPLETENESS_CATEGORIES.includes(c) && !KPI_CATEGORIES.includes(c),
+  (c) => COMPLETENESS_CATEGORIES.includes(c) && !FOCUS_ONLY_CATEGORIES.includes(c),
 );
 /** The focus areas in `INTERVIEW_FOCUS_AREAS` order, each once; empty: the general interview. */
 const focusOf = (focus: readonly InterviewFocusArea[] | undefined): InterviewFocusArea[] =>

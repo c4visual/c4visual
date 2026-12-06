@@ -294,6 +294,7 @@ Experts and admins invite; an admin must first have switched on the AI assistant
 | **Roles and people** | Roles, headcounts, responsibilities and who does which step. The model holds no skills of individual people; such points become open points. |
 | **Capabilities** | What the department provides for the company and which systems support it. |
 | **KPIs and reports** | The KPIs the department owns, what each means, its unit, target and other names, the reports that show them, for whom and how often, and what the fields of the data the department maintains or creates mean. How a figure is computed from data stays with IT: the assistant records it as a description or an open point ([what the assistant asks](#when-the-focus-is-kpis-and-reports)). |
+| **Process chain and hand-offs** | Where each of the department's processes sits along the value stream, what starts it and what follows it, and every hand-off to or from another department. A follow-up in another department must exist there already; one that does not becomes an open point for the review. In an interview without this focus the assistant asks about it briefly, once per process. |
 
 ## Where next
 

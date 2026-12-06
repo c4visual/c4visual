@@ -86,6 +86,11 @@ Jede Anfrage enthält:
 - die Namen anderer Abteilungen, damit ein Bericht an eine Abteilung als Ganzes gehen kann: keine
   Beschreibung, keine übergeordnete Abteilung, kein Standort und nichts anderes einer anderen
   Abteilung;
+- die Wertströme mit ihren Abschnitten, damit der Assistent fragen kann, wo ein Prozess darin
+  steht;
+- die Prozessnamen anderer Abteilungen mit den Abschnitten, in denen sie stehen, damit ein Prozess
+  einen vorhandenen Prozess einer anderen Abteilung als Nachfolger nennen kann: kein Schritt, kein
+  Diagramm, keine Daten und kein Befund davon;
 - das Projektbriefing mit dem Hinweis zur Abteilung und den Schwerpunkt des Interviews, wenn ein
   Admin oder die einladende Person sie festgelegt hat ([unten](#projektbriefing-und-schwerpunkt)):
   Hintergrund für die Fragen;

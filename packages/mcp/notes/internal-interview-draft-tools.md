@@ -16,11 +16,19 @@ here.
   structure operations `addField`, `attributesToFields`, `setGrain`, `setPartOf`, `setSnapshot`, and
   the schema operations `addSchema`, `addTable`, `addColumn`, `setSchemaField`, `setTableField`,
   `setColumnField`, and the value stream operations `addValueStream`, `addStage`), which are
-  Experts' (ADR-0017: one department), and without the hand-off operations
-  (`HAND_OFF_OPERATION_KINDS`: `setProcessStage`, `addFollowUp`, `removeFollowUp`,
-  `declineHandOff`), which wait for ADR-0017's value-stream update (#239); `operationAllowed` refuses them
-  as it refuses `promoteLocal` and `mapLocal`, and the server's manual draft API does too
+  Experts' (ADR-0017: one department); `operationAllowed` refuses them as it refuses
+  `promoteLocal` and `mapLocal`, and the server's manual draft API does too
   (`apps/server/src/ai/interview-draft-plan.ts`, `scopedOperation`).
+- **A process's place and hand-offs (ADR-0017 update 2026-12-06).** The hand-off operations
+  (`HAND_OFF_OPERATION_KINDS`: `setProcessStage`, `addFollowUp`, `removeFollowUp`,
+  `declineHandOff`) are part of the vocabulary for the own department's processes (`process` is
+  a mutation field). `valueStream`, `stage` and `followUp` are reference fields: the stage and
+  stream exist in the catalog summary, a follow-up is an own process or another department's
+  existing process (`foreignProcess`, read-only). `scope()` lists another department's processes
+  reduced to key, name and the stages they sit on (no step, lane, BPMN, data, follow-up or
+  description), so `search_elements` finds them by name; a follow-up that does not exist is
+  refused `forbidden` as the operation. Tests: `test/interview-tools.test.ts` ("a process's place
+  and hand-offs").
 - **KPIs, reports and fields (ADR-0017 update 2026-11-28).** The KPI and report
   operations (`addMeasure`, `addReport`, `setMeasureField`, `setReportField`) are
   department operations and in the vocabulary of every interview (a focus steers questions, it

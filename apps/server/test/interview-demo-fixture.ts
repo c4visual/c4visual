@@ -108,7 +108,7 @@ export function useDemoInterview(keep: (path: string) => boolean = () => true) {
         headers: { cookie: owner.cookie },
         payload,
       });
-    expect((await post("begin", { noticeVersion: "5" })).statusCode).toBe(200);
+    expect((await post("begin", { noticeVersion: "6" })).statusCode).toBe(200);
     const lease = await post("writer", { takeover: false });
     expect(lease.statusCode, lease.body).toBe(200);
     const writer = InterviewWriter.parse(lease.json().writer);

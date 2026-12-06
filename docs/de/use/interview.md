@@ -307,6 +307,7 @@ Experten und Administratoren laden ein; ein Administrator muss den KI-Assistente
 | **Rollen und Personen** | Rollen, Anzahl, Zuständigkeiten und wer welchen Schritt ausführt. Kompetenzen einzelner Personen kann das Modell nicht abbilden; sie werden offene Punkte. |
 | **Fähigkeiten** | Was die Abteilung für das Unternehmen leistet und welche Systeme das stützen. |
 | **Kennzahlen und Berichte** | Welche Kennzahlen die Abteilung verantwortet, was jede bedeutet, ihre Einheit, ihr Ziel und ihre weiteren Namen, welche Berichte sie zeigen, für wen und wie oft, und was die Felder der Daten bedeuten, die die Abteilung pflegt oder erzeugt. Wie eine Zahl aus den Daten berechnet wird, bleibt bei der IT: Der Assistent hält es als Beschreibung oder offenen Punkt fest ([was der Assistent fragt](#wenn-der-schwerpunkt-kennzahlen-und-berichte-ist)). |
+| **Prozesskette und Übergaben** | Wo jeder Prozess der Abteilung im Wertstrom steht, was ihn anstößt und was danach folgt, und jede Übergabe an eine oder von einer anderen Abteilung. Ein Nachfolger in einer anderen Abteilung muss dort schon vorhanden sein; sonst wird er ein offener Punkt für die Prüfung. In einem Interview ohne diesen Schwerpunkt fragt der Assistent kurz danach, einmal je Prozess. |
 
 ## Wie es weitergeht
 
