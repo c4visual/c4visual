@@ -4,6 +4,7 @@ import {
   allElements,
   fieldHolderDepartments,
   type InterviewOperation,
+  isArchivedProcess,
   isElementKey,
   type ModelElement,
   type OrgKey,
@@ -198,13 +199,20 @@ const json = (value: unknown): string => {
 const sorted = (items: readonly string[]) => [...new Set(items)].sort(stableOrder);
 const literal = (value: string | undefined) => (value === undefined ? null : literalText(value));
 const literals = (values: readonly string[]) => sorted(values.map(literalText));
+/**
+ * The department's roles, processes, KPIs, reports and local systems and interfaces. An archived
+ * process (`lifecycle end_of_life`, #272) is no interview's work and is left out on both sides: a
+ * model without one scores as before, so the version stays /8.
+ */
 function scopedElements(result: CompileResult, department: OrgKey): ModelElement[] {
   return allElements(result.model).filter((e) =>
-    e.kind === "role" || e.kind === "process" || e.kind === "measure" || e.kind === "report"
-      ? e.department === department
-      : (e.kind === "system" || e.kind === "interface") &&
-        e.provenance.local &&
-        e.provenance.department === department,
+    e.kind === "process"
+      ? e.department === department && !isArchivedProcess(result.model, e)
+      : e.kind === "role" || e.kind === "measure" || e.kind === "report"
+        ? e.department === department
+        : (e.kind === "system" || e.kind === "interface") &&
+          e.provenance.local &&
+          e.provenance.department === department,
   );
 }
 /**

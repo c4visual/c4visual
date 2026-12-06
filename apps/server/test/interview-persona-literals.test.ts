@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { compile } from "@c4visual/engine";
-import { allElements, type OrgKey } from "@c4visual/model";
+import { allElements, isArchivedProcess, type OrgKey } from "@c4visual/model";
 import { beforeAll, expect, test } from "vitest";
 import { DEPARTMENT_PERSONAS, PERSONA_SET_VERSION } from "../src/ai/eval/department-personas.ts";
 import {
@@ -83,7 +83,12 @@ function scoredNames(result: typeof compiled, department: OrgKey): string[] {
     if (e.kind === "role" && e.department === department) names.push(`role:${e.name}`);
     if ((e.kind === "measure" || e.kind === "report") && e.department === department)
       names.push(`${e.kind}:${e.name}`);
-    if (e.kind === "process" && e.department === department) {
+    // An archived process (#272) is out of the scorer's scope: no persona names it.
+    if (
+      e.kind === "process" &&
+      e.department === department &&
+      !isArchivedProcess(result.model, e)
+    ) {
       names.push(`process:${e.name}`);
       for (const step of e.steps) if (step.name) names.push(`step:${step.name}`);
     }
@@ -273,7 +278,10 @@ test("each persona whose golden process sits on a stage names the stream, the st
   const placed: Record<string, string[]> = {};
   for (const persona of DEPARTMENT_PERSONAS) {
     const processes = elements.filter(
-      (element) => element.kind === "process" && element.department === persona.department,
+      (element) =>
+        element.kind === "process" &&
+        element.department === persona.department &&
+        !isArchivedProcess(compiled.model, element),
     );
     const names: string[] = [];
     for (const process of processes)
