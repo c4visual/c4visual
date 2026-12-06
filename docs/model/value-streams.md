@@ -185,6 +185,10 @@ workspace without one gets no new finding.
 | C4V-VS-006 | info | A core process on no value stream |
 | C4V-VS-007 | warning | A process names the same process in `triggers` and `notTriggers`; `triggers` counts |
 | C4V-VS-008 | warning | A value stream without stages |
+| C4V-VS-009 | warning | A process names an archived process in `triggers`; the hand-off ends there |
+
+An archived process (`lifecycle "end_of_life"`, [The .c4v language](language.md#processes-and-bpmn))
+sits on no stage, is no follow-up, predecessor or hint, and gets none of these findings.
 
 [Diagnostics](../reference/diagnostics.md) gives each message in full.
 

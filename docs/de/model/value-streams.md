@@ -190,6 +190,11 @@ Wertstrom anlegt. Ein Arbeitsbereich ohne Wertstrom bekommt keinen neuen Befund.
 | C4V-VS-006 | Info | Ein Kernprozess in keinem Wertstrom |
 | C4V-VS-007 | Warnung | Ein Prozess nennt denselben Prozess in `triggers` und `notTriggers`; `triggers` zählt |
 | C4V-VS-008 | Warnung | Ein Wertstrom ohne Abschnitte |
+| C4V-VS-009 | Warnung | Ein Prozess nennt bei `triggers` einen archivierten Prozess; die Übergabe endet dort |
+
+Ein archivierter Prozess (`lifecycle "end_of_life"`, [Die Sprache .c4v](language.md#prozesse-und-bpmn))
+liegt auf keinem Abschnitt, ist kein Folge- oder Vorgängerprozess und kein Hinweis und bekommt keinen
+dieser Befunde.
 
 [Diagnostics](../../reference/diagnostics.md) nennt jede Meldung vollständig.
 

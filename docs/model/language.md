@@ -116,7 +116,7 @@ system erp "ERP" {
 | `category` | The kind of system: `erp`, `crm`, `mes`, `plm`, `spreadsheet` … It sets the icon. |
 | `owner` | The department accountable for it. Every internal system should have one. |
 | `level` | Its ISA-95 level, 0 to 4: 4 for business systems, 3 for the MES, below that the shop floor |
-| `properties` | Portfolio facts. A set of keys is known and checked: `lifecycle`, `criticality`, `hosting`, `business_owner`, `it_owner`, `vendor_support_until`, `contract_end`, `notice_period_months`, `cost_per_year`, `users`, `disposition`. Dates are `YYYY-MM-DD`. |
+| `properties` | Portfolio facts. A set of keys is known and checked: `lifecycle` (also on processes), `criticality`, `hosting`, `business_owner`, `it_owner`, `vendor_support_until`, `contract_end`, `notice_period_months`, `cost_per_year`, `users`, `disposition`. Dates are `YYYY-MM-DD`. |
 | `module` | A functional part, as users think of it. `supports` names the capabilities it carries. |
 | `container`, `component` | Technical parts, for Experts |
 
@@ -285,6 +285,24 @@ order.
 Along the flow, C4visual follows the data: when `quote` is written in the CRM and read in the ERP,
 and no interface carries it, that is a **manual handover** (Medienbruch), the finding departments
 look at first.
+
+A process the department no longer runs can be **archived** instead of deleted: its `lifecycle` is
+`end_of_life`. It keeps its files and history and stays in search, the editor and the diff, but
+leaves the process list, the process map, the hand-offs and the findings about value streams and
+manual handovers. Removing the key, or another value, restores it:
+
+```c4v
+process quote_by_fax "Quote by fax" {
+  properties {
+    lifecycle "end_of_life"
+  }
+  step type_in "Type in the fax" { manual }
+}
+```
+
+`lifecycle_until` gives the date the current phase ends, as on a system. A process that still
+names an archived one as its follow-up (`triggers`) gets a warning
+([Value streams and hand-offs](value-streams.md)).
 
 ## KPIs, fields and physical sources
 
