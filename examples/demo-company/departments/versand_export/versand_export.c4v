@@ -14,6 +14,9 @@ department versand_export "Versand und Export" {
 
   process auftragsversand "Getriebemotoren verpacken, verzollen und versenden" {
     category core
+    stage maschinenauftrag.versand
+    stage aftermarket.versand
+    triggers faktura
     bpmn "processes/auftragsversand.bpmn"
     capabilities versandabwicklung, exportabwicklung
 

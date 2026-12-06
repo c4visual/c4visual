@@ -32,6 +32,9 @@ department einkauf "Einkauf" {
 
   process beschaffung_komponenten "Zukaufkomponenten beschaffen (Lager, Elektronik, Guss)" {
     category core
+    stage maschinenauftrag.beschaffung
+    triggers wareneingang
+    notTriggers p2p
     bpmn "processes/beschaffung-komponenten.bpmn"
     capabilities beschaffung, lieferantenmanagement
 
@@ -80,6 +83,8 @@ department einkauf "Einkauf" {
 
   process p2p "Procure-to-Pay" {
     category core
+    stage maschinenauftrag.beschaffung
+    triggers bestellvorschlaege
     capabilities beschaffung
 
     step bedarf "Bedarf ermitteln" {
@@ -210,6 +215,9 @@ department einkauf "Einkauf" {
 
   process bestellvorschlaege "Bestellvorschläge der Disposition bearbeiten" {
     category core
+    stage maschinenauftrag.beschaffung
+    triggers beschaffung_komponenten
+    notTriggers p2p
     capabilities beschaffung, bestandsfuehrung
 
     step pruefen "Bestellvorschläge prüfen" {

@@ -41,6 +41,8 @@ department service "Service und Ersatzteile" {
 
   process ersatzteilauftrag "Ersatzteilauftrag abwickeln" {
     category core
+    stage aftermarket.auftrag
+    triggers auftragsversand
     bpmn "processes/ersatzteilauftrag.bpmn"
     capabilities ersatzteilverkauf, versandabwicklung
 
@@ -87,6 +89,8 @@ department service "Service und Ersatzteile" {
 
   process wartung "Wartung von Industriegetrieben beim Kunden durchführen" {
     category core
+    stage aftermarket.einsatz
+    triggers faktura
     capabilities serviceeinsatz
 
     step planen "Fällige Wartungen einplanen" {
@@ -112,6 +116,8 @@ department service "Service und Ersatzteile" {
 
   process serviceeinsatz "Serviceeinsatz planen" {
     category core
+    stage aftermarket.einsatz
+    triggers wartung
     capabilities serviceeinsatz
 
     step annehmen "Serviceanfrage annehmen" {
@@ -138,6 +144,8 @@ department service "Service und Ersatzteile" {
 
   process fernwartung "Störung per Fernservice beheben" {
     category core
+    stage aftermarket.einsatz
+    triggers serviceeinsatz
     capabilities fernservice
 
     step verbinden "Verbindung zum Servoantrieb aufbauen" {

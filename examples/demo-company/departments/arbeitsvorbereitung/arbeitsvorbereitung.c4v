@@ -149,6 +149,8 @@ department arbeitsvorbereitung "Arbeitsvorbereitung" {
 
   process fertigung_planen "Fertigungsaufträge planen und freigeben" {
     category core
+    stage maschinenauftrag.fertigung
+    triggers materialbereitstellung
     bpmn "processes/fertigung-planen.bpmn"
     capabilities produktionsplanung, fertigungssteuerung
 

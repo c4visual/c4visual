@@ -18,6 +18,9 @@ department auftragsabwicklung "Auftragszentrum" {
 
   process auftrag_anlegen "Kundenauftrag anlegen und bestätigen" {
     category core
+    stage maschinenauftrag.auftrag
+    triggers auftragsklaerung
+    notTriggers o2c
     bpmn "processes/auftrag-anlegen.bpmn"
     capabilities auftragsabwicklung
 
@@ -53,6 +56,9 @@ department auftragsabwicklung "Auftragszentrum" {
 
   process auftragsklaerung "Auftragsklärung und Terminierung" {
     category core
+    stage maschinenauftrag.auftrag
+    triggers variantenkonstruktion, fertigung_planen
+    notTriggers o2c
     bpmn "processes/auftragsklaerung.bpmn"
     capabilities auftragsabwicklung, projektmanagement
 
@@ -90,6 +96,9 @@ department auftragsabwicklung "Auftragszentrum" {
 
   process faktura "Ausgangsrechnung stellen" {
     category core
+    stage maschinenauftrag.faktura
+    stage aftermarket.faktura
+    triggers mahnwesen
     bpmn "processes/faktura.bpmn"
     capabilities auftragsabwicklung, forderungsmanagement
 
@@ -203,6 +212,8 @@ department auftragsabwicklung "Auftragszentrum" {
 
   process austauschauftrag "Austauschantriebe für die installierte Basis anbieten" {
     category core
+    stage aftermarket.angebot
+    triggers ersatzteilauftrag
     capabilities auftragsabwicklung
 
     step antrieb "Typenschlüssel und Ausführung des installierten Antriebs klären" {

@@ -28,6 +28,8 @@ department qualitaet "Qualitätsmanagement" {
 
   process endpruefung "Endprüfung am Prüfstand" {
     category core
+    stage maschinenauftrag.fertigung
+    triggers auftragsversand
     bpmn "processes/endpruefung.bpmn"
     capabilities endpruefung, qualitaetspruefung
 
@@ -61,6 +63,9 @@ department qualitaet "Qualitätsmanagement" {
 
   process reklamation "Kundenreklamation bearbeiten (8D)" {
     category core
+    stage aftermarket.meldung
+    triggers austauschauftrag
+    notTriggers wartung
     bpmn "processes/reklamation.bpmn"
     capabilities reklamationsmanagement
 

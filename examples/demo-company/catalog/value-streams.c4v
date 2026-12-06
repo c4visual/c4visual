@@ -1,0 +1,24 @@
+// Die Wertströme: der Durchlauf eines Auftrags über alle Abteilungen, Abschnitt für Abschnitt.
+// Der Maschinenauftrag ist das Neugeschäft (Getriebemotoren aus dem Baukasten, nach Auftrag
+// konfiguriert), der Aftermarket-Auftrag das Geschäft mit der installierten Basis (Ersatzteile,
+// Austauschantriebe, Service). Die Abteilungen ordnen ihre Prozesse den Abschnitten zu.
+
+valueStream maschinenauftrag "Maschinenauftrag" {
+  stage anfrage "Anfrage"
+  stage angebot "Angebot"
+  stage auftrag "Auftrag"
+  stage konstruktion "Konstruktion"
+  stage beschaffung "Beschaffung"
+  stage fertigung "Fertigung"
+  stage versand "Versand"
+  stage faktura "Faktura"
+}
+
+valueStream aftermarket "Aftermarket-Auftrag" {
+  stage meldung "Meldung"
+  stage angebot "Angebot"
+  stage auftrag "Auftrag"
+  stage einsatz "Einsatz"
+  stage versand "Versand"
+  stage faktura "Faktura"
+}

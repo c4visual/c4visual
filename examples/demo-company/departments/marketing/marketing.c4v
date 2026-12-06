@@ -31,6 +31,8 @@ department marketing "Marketing" {
   process lead_gewinnen "Leads aus Kampagnen und Messen gewinnen" {
     description "Vom Kampagnenstart bis zum vertriebsreifen Lead im CRM."
     category core
+    stage maschinenauftrag.anfrage
+    triggers lead_qualifizieren
     bpmn "processes/lead-gewinnen.bpmn"
     capabilities leadmanagement, kampagnen
 

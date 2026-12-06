@@ -25,6 +25,8 @@ department montage "Montage und Endprüfung" {
 
   process montage "Getriebemotoren montieren und prüfen" {
     category core
+    stage maschinenauftrag.fertigung
+    triggers endpruefung
     bpmn "processes/montage.bpmn"
     capabilities fertigungssteuerung, endpruefung
 

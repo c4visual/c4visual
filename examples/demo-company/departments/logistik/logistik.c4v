@@ -18,6 +18,9 @@ department logistik "Lager und Logistik" {
 
   process wareneingang "Wareneingang buchen und einlagern" {
     category core
+    stage maschinenauftrag.beschaffung
+    triggers materialbereitstellung
+    notTriggers p2p
     capabilities bestandsfuehrung
 
     step annehmen "Lieferung annehmen und gegen die Bestellung prüfen" {
@@ -43,6 +46,8 @@ department logistik "Lager und Logistik" {
 
   process materialbereitstellung "Material für die Fertigung kommissionieren" {
     category core
+    stage maschinenauftrag.fertigung
+    triggers teile_fertigen
     capabilities bestandsfuehrung
 
     step auftrag "Kommissionierauftrag übernehmen" {
