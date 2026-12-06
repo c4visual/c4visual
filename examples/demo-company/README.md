@@ -28,7 +28,7 @@ company of this size has.
 | Interfaces | 95 (5 of them local), 6 manual |
 | Stammdaten | 15 master data objects (one local), 40 transaction data; fields on Kunde, Material and Lieferant and on 12 Order-to-Cash and Procure-to-Pay records (4 headers with their lines, 2 periodic snapshots) |
 | Kennzahlen | 19 KPIs (14 of Controlling, Vertrieb's „Umsatz“, 3 of Einkauf, 1 of Service), 18 of them linked to data, 15 traced to a source column; 3 reports, the „Monatsbericht Geschäftsführung“ with 12 KPIs |
-| Value streams | 2 (spec 1.3): the Maschinenauftrag (8 stages from Anfrage to Faktura, the new business) and the Aftermarket-Auftrag (6 stages from Meldung to Faktura: spare parts, exchange drives, service); all 29 core processes on a stage, shipping and invoicing on both, follow-ups along both chains across departments and sub-departments, the overview processes `o2c` and `p2p` declined as predecessors (`notTriggers`), two deliberate hand-off hints |
+| Value streams | 2 (spec 1.3): the Maschinenauftrag (8 stages from Anfrage to Faktura, the new business) and the Aftermarket-Auftrag (6 stages from Meldung to Faktura: spare parts, exchange drives, service); all 29 core processes on a stage, shipping and invoicing on both, follow-ups along both chains across departments and sub-departments, the end-to-end overviews `o2c` and `p2p` distinguish their component processes from follow-ups, two deliberate hand-off hints |
 | Capabilities | 37 leaf capabilities under 7 areas, two gaps |
 | Datenquellen | 3 physical schemas (spec 1.2): the ERP's document and master data tables (14), the CRM's accounts and the DWH of the hosted BI service (7 fact tables, 6 dimensions), 28 tables in all |
 
@@ -53,6 +53,10 @@ company of this size has.
 Processes span departments and sites: a lane or step names another department's role
 (`artikel_anlegen` has eight roles from seven departments, `o2c` six lanes from Vertrieb in the
 Stammwerk to the Montagewerk and Versand).
+
+Order-to-Cash covers order entry through invoicing. Procure-to-Pay covers requisition through
+supplier invoice posting. The exchange-drive order hands off to spare-parts fulfilment, which
+includes shipping and invoicing. After either customer invoice, dunning follows if payment is overdue.
 
 ## Expected diagnostics
 

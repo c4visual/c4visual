@@ -39,6 +39,7 @@ import {
 import {
   DocumentHighlightKind,
   type InitializeParams,
+  LSPErrorCodes,
   type ProtocolConnection,
   SymbolKind,
 } from "vscode-languageserver-protocol";
@@ -842,6 +843,19 @@ describe("document highlights and the outline", () => {
 });
 
 describe("semantic tokens", () => {
+  test("a document the server has not added yet falls back to local syntax colouring", async () => {
+    const file = fakeModel(
+      "catalog/new.c4v",
+      'system newly_created "New" {}',
+    ) as unknown as Monaco.editor.ITextModel;
+    await expect(client.semanticTokens(file.uri.toString(), TOKEN)).rejects.toMatchObject({
+      code: LSPErrorCodes.ServerCancelled,
+    });
+    await expect(
+      provider("semanticTokens").provideDocumentSemanticTokens(file, null, TOKEN),
+    ).resolves.toBeNull();
+  });
+
   test("the client asks for whole files' tokens in the dsl's legend when it initializes", async () => {
     const toServer = new PassThrough();
     const toClient = new PassThrough();

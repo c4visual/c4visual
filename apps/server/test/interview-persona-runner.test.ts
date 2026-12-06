@@ -722,10 +722,30 @@ test(
     expect(resumed.report?.resumed).toEqual({
       keptRuns: 2,
       priorTokens: String(prior),
+      interruptedTokens: String(SETTINGS.interviewTokens),
       interrupted: true,
     });
     // The persona was prepared again: one control record, the new one.
     expect(resumed.report?.controls).toHaveLength(1);
+    // Interrupt the same slot again until the conservative budget is exhausted.
+    // Every checkpoint comes from the actual runner, with the two ended runs retained.
+    for (const [index, expectedCalls] of [2, 0].entries()) {
+      const currentPath =
+        index === 0
+          ? join(outputRoot, "resumed", "report.json")
+          : join(outputRoot, "repeat0", "report.json");
+      const checkpoint = JSON.parse(await readFile(currentPath, "utf8"));
+      checkpoint.summary.departments[0].runs[2] = crashed.summary.departments[0].runs[2];
+      await writeFile(crashedPath, JSON.stringify(checkpoint));
+      generations = 0;
+      const next = await run(current, { args: ["--resume", crashedPath], out: `repeat${index}` });
+      expect(generations).toBe(expectedCalls);
+      expect(next.report?.resumed?.interruptedTokens).toBe(
+        String((index + 2) * SETTINGS.interviewTokens),
+      );
+      if (expectedCalls === 0)
+        expect(next.report?.summary.departments[0]?.runs[2]?.reason).toBe("batch_budget_exhausted");
+    }
     // A report of another batch (here another focus) is refused before anything is sent.
     generations = 0;
     provider.requests.splice(0);

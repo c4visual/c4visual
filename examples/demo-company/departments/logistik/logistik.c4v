@@ -1,5 +1,8 @@
 department logistik "Lager und Logistik" {
-  description "Wareneingang, Zentrallager mit Kanban-Nachschub und Materialbereitstellung für beide Werke"
+  description """
+    Wareneingang, Zentrallager mit Kanban-Nachschub
+    und Materialbereitstellung für beide Werke
+    """
   partOf geschaeftsfuehrung
   sites stammwerk, montagewerk
 

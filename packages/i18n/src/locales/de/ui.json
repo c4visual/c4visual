@@ -2316,6 +2316,7 @@
       "openBlocks": "Bausteine öffnen",
       "openElements": "Elemente suchen",
       "placeholders": {
+        "assetId": "neue_anlage",
         "city": "Ort",
         "columnName": "SPALTE",
         "data": "daten",
@@ -2346,7 +2347,8 @@
         "target": "nach",
         "technology": "Technologie",
         "unit": "EUR",
-        "vendor": "Hersteller"
+        "vendor": "Hersteller",
+        "zoneId": "neue_zone"
       },
       "tabs": {
         "blocks": "Bausteine",
@@ -3915,7 +3917,7 @@
         "stages": "Er verlässt seinen Platz im Wertstrom: {{stages}}.",
         "title": "Was mit dem Prozess endet"
       },
-      "menu": "Bearbeiten",
+      "menu": "Weitere Aktionen",
       "references": {
         "none": "Kein anderer Prozess nennt ihn.",
         "notTriggers": "„{{name}}“ hat die Übergabe an ihn abgelehnt",

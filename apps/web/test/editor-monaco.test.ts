@@ -808,6 +808,7 @@ describe("editor session", () => {
       fontFamily: '"IBM Plex Mono", ui-monospace, monospace',
       fontSize: 13,
       lineHeight: 20,
+      wordWrap: "on",
       fontLigatures: false,
       minimap: { enabled: false },
       bracketPairColorization: { enabled: false },

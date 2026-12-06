@@ -2,7 +2,10 @@
 // Parts (modules, containers, components) are referenced by dot path, e.g. erp.pps.
 
 system erp "ERP" {
-  description "Zentrales ERP des Stammwerks: Vertrieb, Einkauf, Disposition, Fertigungsaufträge, Finanzbuchhaltung und Kostenrechnung"
+  description """
+    Zentrales ERP des Stammwerks: Vertrieb, Einkauf, Disposition,
+    Fertigungsaufträge, Finanzbuchhaltung und Kostenrechnung
+    """
   category erp
   vendor "Beispiel ERP AG"
   owner it
@@ -60,7 +63,10 @@ system erp "ERP" {
 // The assembly plant's own small ERP instance: its stock, missing parts and the books of the
 // s.r.o. The scenario soll-2027 moves the plant onto the central ERP and retires it.
 system erp_montage "ERP Montagewerk" {
-  description "Eigene kleine ERP-Instanz des Montagewerks: Montagelager, Fehlteile, regionaler Versand und Buchhaltung der s.r.o."
+  description """
+    Eigene kleine ERP-Instanz des Montagewerks: Montagelager,
+    Fehlteile, regionaler Versand und Buchhaltung der s.r.o.
+    """
   category erp
   vendor "Beispiel ERP AG"
   owner it
@@ -137,7 +143,10 @@ system website "Website und Produktportal" {
 }
 
 system cpq "Produktkonfigurator (CPQ)" {
-  description "Konfiguriert Getriebemotoren aus dem Baukasten, kalkuliert und erzeugt das Angebotsdokument"
+  description """
+    Konfiguriert Getriebemotoren aus dem Baukasten,
+    kalkuliert und erzeugt das Angebotsdokument
+    """
   category cpq
   vendor "Beispiel Konfigurator GmbH"
   owner angebotswesen
@@ -231,7 +240,10 @@ system redaktion "Redaktionssystem" {
 }
 
 system mes "MES" {
-  description "Stammwerk: Feinplanung, Betriebs- und Maschinendatenerfassung der Verzahnung und Teilefertigung"
+  description """
+    Stammwerk: Feinplanung, Betriebs- und Maschinendatenerfassung
+    der Verzahnung und Teilefertigung
+    """
   category mes
   owner produktion
   properties {
@@ -309,7 +321,10 @@ system dnc "DNC-Server" {
 }
 
 system werkzeugverwaltung "Werkzeugverwaltung" {
-  description "Werkzeugstamm mit Wälzfräsern und Schleifscheiben, Voreinstellung und Werkzeugausgabe"
+  description """
+    Werkzeugstamm mit Wälzfräsern und Schleifscheiben,
+    Voreinstellung und Werkzeugausgabe
+    """
   category other
   owner produktion
   properties {
@@ -328,7 +343,10 @@ system werkzeugverwaltung "Werkzeugverwaltung" {
 }
 
 system wms "Lagerverwaltung (LVS)" {
-  description "Lagerplätze, Wareneingang, Kanban-Nachschub, Kommissionierung und Versand des Zentrallagers"
+  description """
+    Lagerplätze, Wareneingang, Kanban-Nachschub,
+    Kommissionierung und Versand des Zentrallagers
+    """
   category wms
   owner logistik
   properties {
@@ -366,7 +384,10 @@ system qms "QM-System" {
 }
 
 system pruefstand "Prüfstandsoftware" {
-  description "Steuert die Endprüfung der Getriebemotoren (Lauf, Geräusch, Temperatur, Drehmoment) und erzeugt die Prüfprotokolle"
+  description """
+    Steuert die Endprüfung der Getriebemotoren (Lauf, Geräusch, Temperatur, Drehmoment)
+    und erzeugt die Prüfprotokolle
+    """
   category other
   owner qualitaet
   properties {
@@ -405,7 +426,10 @@ system dms "DMS" {
 }
 
 system edi "EDI-Konverter" {
-  description "Wandelt Bestellungen, Auftragsbestätigungen und Lieferavise in EDIFACT um und versendet sie per AS2"
+  description """
+    Wandelt Bestellungen, Auftragsbestätigungen und Lieferavise
+    in EDIFACT um und versendet sie per AS2
+    """
   category edi
   owner it
   properties {
@@ -475,7 +499,10 @@ system fsm "Service-Management" {
 }
 
 system fernwartung "Fernservice-Portal" {
-  description "Gesicherter Zugriff auf vernetzte Servoantriebe beim Kunden: Zustandsdaten und Ferndiagnose"
+  description """
+    Gesicherter Zugriff auf vernetzte Servoantriebe beim Kunden:
+    Zustandsdaten und Ferndiagnose
+    """
   category other
   owner service
   properties {
@@ -572,7 +599,11 @@ system projektplanung "Projektplanung" {
 // months' notice, so its contract-end hint (C4V-VAL-009) shows from 2026-09-30 on purpose. The
 // rest of the reporting lives in spreadsheets; the scenario soll-2027 builds the company's own DWH.
 system bi "Berichtsplattform (BI)" {
-  description "Gehosteter Berichtsdienst: Vertriebs-Datamart, Kennzahlen, Rückstandslisten und Managementberichte; betrieben von einem externen Dienstleister"
+  description """
+    Gehosteter Berichtsdienst: Vertriebs-Datamart, Kennzahlen,
+    Rückstandslisten und Managementberichte;
+    betrieben von einem externen Dienstleister
+    """
   category bi
   vendor "Beispiel Reporting Services GmbH"
   owner controlling

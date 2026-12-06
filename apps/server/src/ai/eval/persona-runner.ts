@@ -170,6 +170,7 @@ function batchSnapshot(
           resumed: {
             keptRuns: input.resume.runs.length,
             priorTokens: String(input.resume.priorTokens),
+            interruptedTokens: String(input.resume.interruptedTokens),
             interrupted: input.resume.interrupted,
           },
         }

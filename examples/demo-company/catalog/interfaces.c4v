@@ -59,7 +59,10 @@ interface crm_cpq_anfrage crm -> cpq "Anfragen und Kundendaten" {
 }
 
 interface cpq_crm_angebot cpq -> crm "Angebotsstatus" {
-  description "Angebotsnummer, Wert und Status für die Verkaufschance; das Angebot selbst bleibt im Konfigurator"
+  description """
+    Angebotsnummer, Wert und Status für die Verkaufschance;
+    das Angebot selbst bleibt im Konfigurator
+    """
   protocol rest
   format json
   trigger event
@@ -110,7 +113,10 @@ interface erp_kunde_rechnung erp -> kunde "Ausgangsrechnungen (E-Rechnung)" {
 // Entwicklung und Arbeitsvorbereitung
 
 interface plm_erp_freigabe plm -> erp "Material- und Stücklistenfreigabe" {
-  description "Bei Freigabe im PLM werden Material, Baukastenstückliste und Änderungsstand ins ERP übertragen"
+  description """
+    Bei Freigabe im PLM werden Material, Baukastenstückliste
+    und Änderungsstand ins ERP übertragen
+    """
   protocol file
   format xml
   trigger event
@@ -442,7 +448,8 @@ interface banking_erp banking -> erp "Kontoauszüge zum Ausgleich" {
 interface erp_bi erp -> bi "Bewegungs- und Finanzdaten" {
   protocol db
   trigger schedule "nächtlich"
-  carries kundenauftrag, fertigungsauftrag, bestellung, rechnung, abschlussbuchung, kostenstelle, sachkonto
+  carries kundenauftrag, fertigungsauftrag, bestellung, rechnung, abschlussbuchung,
+    kostenstelle, sachkonto
   carries lieferschein, wareneingang, rueckmeldung, lagerbestand, offene_posten
   carries material, lieferant
   owner controlling

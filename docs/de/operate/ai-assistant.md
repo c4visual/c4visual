@@ -415,8 +415,8 @@ Bevor Sie „Modell“ für echte Interviews ändern:
    Evaluation), stehen die fertigen Interviews in seiner `report.json`, die er nach jedem
    Interview neu schreibt. Führen Sie denselben Befehl mit `--resume PFAD/report.json` erneut aus:
    Die fertigen Interviews bleiben, die übrigen laufen erneut in einen neuen Ordner, und die
-   Tokens der behaltenen zählen gegen `--total-tokens`, dazu einmal `--interview-tokens` für das
-   Interview, das beim Absturz lief. Ein Absturz von Node ist kein Fehler der Evaluation. Um den
+   Tokens der behaltenen zählen gegen `--total-tokens`, dazu einmal `--interview-tokens` für jedes durch einen
+   Absturz unterbrochene Interview. Jede weitere Fortsetzung übernimmt diese Beträge. Ein Absturz von Node ist kein Fehler der Evaluation. Um den
    Rechner ohne API-Aufruf zu prüfen, bauen Sie einmal (`pnpm build`) und starten
    `node scripts/compile-loop.mjs`: Es kompiliert das Beispielunternehmen 400-mal im
    Compile-Worker des Servers, 20-mal hintereinander, und zählt die Läufe, die abstürzen. Ein

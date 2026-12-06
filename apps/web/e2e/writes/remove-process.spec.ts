@@ -1,6 +1,6 @@
 // „Prozess löschen“ against the Docker stack (#264, ADR-0022 update 2026-12-06). The local admin
 // adds a run-unique test process with its diagram to Vertrieb, and a second process of Vertrieb
-// that names it as a follow-up. The OIDC `expert` opens the test process, chooses Bearbeiten ›
+// that names it as a follow-up. The OIDC `expert` opens the test process, chooses Weitere Aktionen ›
 // „Prozess löschen“: the dialog names the process, lists the follow-up reference with the checkbox
 // that takes it along (ticked), what ends with it (the diagram), and previews the delete without
 // new errors. „Speichern“ commits it; closing goes to the process list. main has neither the
@@ -100,8 +100,16 @@ test("the expert deletes the test process with its diagram and the own reference
   await signIn(page, "expert", `/r/main/process/${PROCESS.id}`);
   await expect(page.getByRole("heading", { level: 1 })).toContainText(PROCESS.name);
 
-  await test.step("Bearbeiten › „Prozess löschen“ opens the confirmation", async () => {
-    await page.getByRole("button", { name: t("explore.removeProcess.menu"), exact: true }).click();
+  await test.step("Weitere Aktionen › „Prozess löschen“ opens the confirmation", async () => {
+    const diagram = page.getByRole("link", { name: t("processEdit.entry.edit"), exact: true });
+    await expect(diagram).toHaveAttribute("href", `/r/main/process/${PROCESS.id}/edit`);
+    const menuLabel = t("explore.removeProcess.menu");
+    const more = page.getByRole("button", { name: menuLabel, exact: true });
+    await expect(more).toHaveAttribute("title", menuLabel);
+    await diagram.focus();
+    await page.keyboard.press("Tab");
+    await expect(more).toBeFocused();
+    await page.keyboard.press("Enter");
     await page
       .getByRole("menuitem", { name: t("explore.removeProcess.action"), exact: true })
       .click();

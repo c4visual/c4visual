@@ -1,6 +1,6 @@
 import { deriveView } from "@c4visual/views";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { compiledExample, connect, exampleContext } from "./helpers";
+import { compiledExample, compiledModel, connect, exampleContext } from "./helpers";
 
 // get_process_map and the hand-offs of get_element and get_process_journey (#235, ADR-0043) on
 // the golden example's value stream „Auftragsabwicklung“: the map as data shows the same
@@ -25,6 +25,7 @@ interface MapAnswer {
     readonly processes: readonly { readonly process: string; readonly stage: string }[];
   }[];
   readonly followUps?: readonly { readonly process: string; readonly followUp: string }[];
+  readonly hints?: readonly { readonly process: string; readonly followUp: string }[];
   readonly names: Readonly<Record<string, string>>;
 }
 
@@ -35,6 +36,52 @@ async function map(args: Record<string, unknown> = {}): Promise<MapAnswer> {
 }
 
 describe("get_process_map", () => {
+  test("MCP and the canvas agree on hint direction for each stream", async () => {
+    const files = new Map([
+      ["c4visual.json", '{"dslVersion":"0"}'],
+      ["catalog/organization.c4v", 'company muster "Muster" {}'],
+      [
+        "catalog/streams.c4v",
+        'valueStream forward "Forward" { stage early "Early" stage late "Late" }\nvalueStream backward "Backward" { stage early "Early" stage late "Late" }',
+      ],
+      [
+        "catalog/data.c4v",
+        'system erp "ERP" {}\ntransactionData order_record "Order" { origin erp }',
+      ],
+      [
+        "departments/sales/sales.c4v",
+        'department sales "Sales" { process writer "Writer" { stage forward.early stage backward.late step write_order "Write order" { system erp writes order_record } } process reader "Reader" { stage forward.late stage backward.early step read_order "Read order" { system erp reads order_record } } }',
+      ],
+    ]);
+    const compiled = await compiledModel(files);
+    expect(compiled.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+    const client = await connect(exampleContext({ model: files }));
+    try {
+      for (const [stream, count] of [
+        ["forward", 1],
+        ["backward", 0],
+      ] as const) {
+        const answer = await client.call("get_process_map", { valueStream: stream });
+        expect(answer.isError).toBe(false);
+        const graph = deriveView(
+          compiled.model,
+          {
+            type: "processMap",
+            valueStream: `valueStream:${stream}`,
+            audience: "keyUser",
+            filters: {},
+            ref: "main",
+          },
+          compiled.diagnostics,
+        );
+        expect((answer.json as MapAnswer).hints ?? []).toHaveLength(count);
+        expect(graph.processMap?.counts?.hints).toBe(count);
+        expect(graph.edges.filter((edge) => edge.kind === "handOffHint")).toHaveLength(count);
+      }
+    } finally {
+      await client.close();
+    }
+  });
   test("the first value stream by default: its stages, rows and follow-ups", async () => {
     const answer = await map();
     expect(answer.valueStreams).toEqual(["valueStream:auftragsabwicklung"]);

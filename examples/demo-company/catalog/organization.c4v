@@ -20,7 +20,10 @@ company muster "Muster Antriebstechnik GmbH" {
   }
 
   site stammwerk "Stammwerk" {
-    description "Hauptsitz: Vertrieb, Entwicklung, Verzahnung und Teilefertigung, Zentrallager und Versand"
+    description """
+      Hauptsitz: Vertrieb, Entwicklung, Verzahnung und Teilefertigung,
+      Zentrallager und Versand
+      """
     city "Beispielstadt"
     legalEntity ma_gmbh
     properties { code "1000" }

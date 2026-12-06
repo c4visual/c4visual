@@ -3,10 +3,14 @@
 // tables and their columns. Keys are id paths: schema:erp_dbo.rechnungskopf.nummer.
 
 schema erp_dbo "dbo" {
-  description "Belegtabellen der ERP-Datenbank: Aufträge, Bestellungen, Rückmeldungen, Bestände, Lieferungen, Rechnungen und offene Posten"
+  description """
+    Belegtabellen der ERP-Datenbank: Aufträge, Bestellungen, Rückmeldungen,
+    Bestände, Lieferungen, Rechnungen und offene Posten
+    """
   system erp.db                     // its technology "Microsoft SQL Server" gives the dialect tsql
   database "ERPDB"
-  landing "BIDW" "raw_erp"          // where the nightly loads into the DWH land: dbt sources read it
+  // where the nightly loads into the DWH land: dbt sources read it
+  landing "BIDW" "raw_erp"
 
   // A column for every field the KPIs use on the invoice and its lines, so Nettoumsatz,
   // Herstellkosten and Vertrieb's Umsatz can be followed down to a source column.

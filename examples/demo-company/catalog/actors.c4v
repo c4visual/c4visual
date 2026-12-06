@@ -7,7 +7,10 @@ actor interessent "Interessent" {
 }
 
 actor kunde "Kunde" {
-  description "Maschinen- und Anlagenbauer, Händler und Betreiber (B2B); bestellt Ersatzteile im Webshop und nutzt den Fernservice"
+  description """
+    Maschinen- und Anlagenbauer, Händler und Betreiber (B2B);
+    bestellt Ersatzteile im Webshop und nutzt den Fernservice
+    """
   uses webshop, fernwartung
 }
 
@@ -17,7 +20,10 @@ actor lieferant "Lieferant" {
 }
 
 actor lohnfertiger "Lohnfertiger" {
-  description "Übernimmt Arbeitsgänge wie Nitrieren, Beschichten oder Strahlen mit beigestelltem Material"
+  description """
+    Übernimmt Arbeitsgänge wie Nitrieren, Beschichten oder Strahlen
+    mit beigestelltem Material
+    """
 }
 
 actor spediteur "Spediteur" {

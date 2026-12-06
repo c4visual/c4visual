@@ -6,12 +6,12 @@ import {
   type Diagnostic,
   type ElementKey,
   elementsOfKind,
+  handOffHintsOnStream,
   isCoreProcess,
   type OrderedValueStream,
   type OrgKey,
   type Process,
   type ProcessHandOffs,
-  type ProcessKey,
   processHandOffs,
   valueStreamsInOrder,
 } from "@c4visual/model";
@@ -178,15 +178,12 @@ export function deriveProcessMap(
 
   // The relations each drawn process highlights: its declared follow-ups and predecessors, and
   // the hints to processes placed on this value stream too.
-  const onStream = (key: ProcessKey) =>
-    (handOffs[key]?.places ?? []).some((entry) => entry.valueStream === streamKey);
   const relations: ViewProcessRelations[] = [];
   let hintCount = 0;
   for (const card of [...cards].sort((a, b) => compareElementKeys(a.process.key, b.process.key))) {
     const key = card.process.key;
     const own = handOffs[key] as ProcessHandOffs;
-    const hints =
-      showHints && onStream(key) ? own.hints.filter((hint) => onStream(hint.process)) : [];
+    const hints = showHints ? handOffHintsOnStream(handOffs, key, streamKey) : [];
     relations.push({
       process: key,
       predecessors: own.predecessors,

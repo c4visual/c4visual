@@ -8,6 +8,7 @@ import {
   templateSnippet,
   templateText,
 } from "@c4visual/dsl/templates";
+import { compile } from "@c4visual/engine";
 import { getResources, locales } from "@c4visual/i18n";
 import { SnippetParser } from "monaco-editor/editor/contrib/snippet/browser/snippetParser";
 import { afterEach, describe, expect, test } from "vitest";
@@ -237,6 +238,28 @@ describe("the layout with the panel", () => {
     );
   });
 });
+
+test.each(locales)(
+  "%s: the zone and asset starter links its own zone in an empty catalog",
+  async (locale) => {
+    const template = DECLARATION_TEMPLATES.find((entry) => entry.id === "zoneAndAsset");
+    if (!template) throw new Error("Missing zone and asset starter");
+    const words = getResources(locale, "ui").editor.blocks.placeholders;
+    const source = templateText(template, (key) => words[key]);
+    const result = await compile(
+      new Map([
+        ["c4visual.json", '{"dslVersion":"0"}'],
+        ["catalog/organization.c4v", 'company example "Example" {}'],
+        ["catalog/ot.c4v", source],
+      ]),
+    );
+    expect(result.diagnostics.filter((entry) => entry.severity === "error")).toEqual([]);
+    expect(source).toContain(`zone ${words.zoneId}`);
+    expect(
+      Object.values(result.model.elements).find((element) => element.kind === "asset")?.zone,
+    ).toBe(`element:${words.zoneId}`);
+  },
+);
 
 describe("every template's snippet in Monaco's snippet parser", () => {
   test.each(locales)(

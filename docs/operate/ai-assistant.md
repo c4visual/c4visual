@@ -370,8 +370,8 @@ Before you change „Model“ for real interviews:
    the interviews it finished are in its `report.json`, which it rewrites after each one. Run the
    same command again with `--resume PATH/report.json`: the finished interviews are kept, the
    others run again into a new folder, and the tokens the kept ones used count against
-   `--total-tokens`, with one `--interview-tokens` more for the interview that was running when it
-   crashed. A crash of Node is no fault of the evaluation. To check the machine without any API
+   `--total-tokens`, plus one `--interview-tokens` allowance for each crash in the batch’s resume
+   history. Each subsequent resume carries those allowances forward. A crash of Node is no fault of the evaluation. To check the machine without any API
    call, build once (`pnpm build`) and run `node scripts/compile-loop.mjs`: it compiles the
    example company 400 times in the server's compile worker, 20 times in a row, and counts the
    runs that crash. A crash there lies with the Node build or the machine, not with the

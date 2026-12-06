@@ -107,6 +107,48 @@ export function midpoint(points: readonly ViewPoint[]): ViewPoint {
   return points[0] ?? { x: 0, y: 0 };
 }
 
+/** Overlapping pointer targets should select the closest drawn line. Keep paint order for ties. */
+export function nearestEdgeAt(
+  target: EventTarget | null,
+  x: number,
+  y: number,
+  fallback: string,
+): string {
+  if (!(target instanceof SVGElement) || !target.matches(".react-flow__edge-interaction"))
+    return fallback;
+  const canvas = target.closest(".react-flow");
+  let nearest = fallback;
+  let distance = Infinity;
+  for (const hit of target.ownerDocument.elementsFromPoint(x, y)) {
+    if (
+      !(hit instanceof SVGPolylineElement) ||
+      !hit.matches(".react-flow__edge-interaction") ||
+      hit.closest(".react-flow") !== canvas
+    )
+      continue;
+    const id = hit.closest(".react-flow__edge")?.getAttribute("data-id");
+    const matrix = hit.getScreenCTM();
+    if (!id || !matrix) continue;
+    for (let i = 1; i < hit.points.numberOfItems; i++) {
+      const start = hit.points.getItem(i - 1).matrixTransform(matrix);
+      const end = hit.points.getItem(i).matrixTransform(matrix);
+      const dx = end.x - start.x;
+      const dy = end.y - start.y;
+      const lengthSquared = dx * dx + dy * dy;
+      const fraction =
+        lengthSquared === 0
+          ? 0
+          : Math.max(0, Math.min(1, ((x - start.x) * dx + (y - start.y) * dy) / lengthSquared));
+      const d = Math.hypot(x - start.x - fraction * dx, y - start.y - fraction * dy);
+      if (d < distance) {
+        nearest = id;
+        distance = d;
+      }
+    }
+  }
+  return nearest;
+}
+
 /** Every edge kind; the look comes from the kind's entry in `EDGE_KIND_STYLES`. */
 export const CanvasEdge = memo(function CanvasEdge({
   data,
@@ -189,11 +231,13 @@ export const CanvasEdge = memo(function CanvasEdge({
         data-change={edge.change}
         data-bundle={edge.bundle?.count}
       />
-      <path
-        d={path}
+      <polyline
+        points={points.map(({ x, y }) => `${x},${y}`).join(" ")}
         fill="none"
         className="react-flow__edge-interaction"
-        strokeOpacity={0}
+        stroke="transparent"
+        pointerEvents="stroke"
+        vectorEffect="non-scaling-stroke"
         strokeWidth={16}
       />
       {(label !== undefined || steps.length > 0 || badges.length > 0) && (

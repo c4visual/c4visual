@@ -1,5 +1,5 @@
 /**
- * The process page's „Bearbeiten“ menu (#264) beside the diagram entry, with the actions on the
+ * The process page's „Weitere Aktionen“ menu (#264) beside the diagram entry, with the actions on the
  * whole process: „Prozess archivieren“ (#272; „Prozess wiederherstellen“ on an archived one), which
  * opens `ArchiveProcessDialog`, and „Prozess löschen“, which opens `RemoveProcessDialog`. Shown to
  * who may change the process here, as „Vorher / Nachher“'s guided edits (`editPanelAccess` for its
@@ -7,7 +7,7 @@
  * (invariant 8).
  */
 import { isArchivedProcess, type ProcessKey } from "@c4visual/model";
-import { ArchiveIcon, ArchiveRestoreIcon, ChevronDownIcon, Trash2Icon } from "lucide-react";
+import { ArchiveIcon, ArchiveRestoreIcon, EllipsisIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
@@ -32,6 +32,7 @@ export function ProcessEditMenu(props: {
   readonly process: ProcessKey;
 }) {
   const { t } = useTranslation();
+  const menuLabel = t("explore.removeProcess.menu");
   const { audience } = useAudience();
   const session = useSession().data;
   const proposal = useProposalAuthor(session, props.currentRef);
@@ -61,9 +62,8 @@ export function ProcessEditMenu(props: {
       {modes !== undefined && (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button data-process-edit-menu="">
-              {t("explore.removeProcess.menu")}
-              <ChevronDownIcon aria-hidden="true" className="size-4" strokeWidth={1.8} />
+            <Button size="icon" aria-label={menuLabel} title={menuLabel} data-process-edit-menu="">
+              <EllipsisIcon aria-hidden="true" className="size-4" strokeWidth={1.8} />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">

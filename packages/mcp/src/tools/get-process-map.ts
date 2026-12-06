@@ -3,6 +3,7 @@ import {
   compareElementKeys,
   type Department,
   elementsOfKind,
+  handOffHintsOnStream,
   isCoreProcess,
   type OrgKey,
   type ProcessKey,
@@ -169,7 +170,7 @@ export const getProcessMapTool = defineTool({
       const own = handOffs[process];
       for (const followUp of own?.followUps ?? [])
         if (drawn.has(followUp)) followUps.push({ process, followUp });
-      for (const hint of own?.hints ?? [])
+      for (const hint of handOffHintsOnStream(handOffs, process, streamKey))
         if (drawn.has(hint.process))
           hints.push({ process, followUp: hint.process, data: [...hint.data] });
     }

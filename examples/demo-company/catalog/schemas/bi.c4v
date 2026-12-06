@@ -6,7 +6,10 @@
 // `history` the validity columns and `kind date` the date dimension.
 
 schema bi_mart "mart" {
-  description "Kennzahlenmodell der Berichtsplattform: Aufträge, Einkauf, Fertigung, Bestände, Lieferungen, Umsätze, Forderungen und ihre Dimensionen"
+  description """
+    Kennzahlenmodell der Berichtsplattform: Aufträge, Einkauf, Fertigung,
+    Bestände, Lieferungen, Umsätze, Forderungen und ihre Dimensionen
+    """
   system bi.dwh                     // its technology "Microsoft SQL Server" gives the dialect tsql
   database "BIDW"
 
@@ -203,7 +206,10 @@ schema bi_mart "mart" {
     loadsFrom erp_dbo.lieferant
     column nummer "SUPPLIER_NO" { key  datatype "NVARCHAR(10)"  maps lieferant.nummer }
     column name "SUPPLIER_NAME" { datatype "NVARCHAR(60)"  maps lieferant.name }
-    column lieferantengruppe "SUPPLIER_GROUP" { datatype "NCHAR(3)"  maps lieferant.lieferantengruppe }
+    column lieferantengruppe "SUPPLIER_GROUP" {
+      datatype "NCHAR(3)"
+      maps lieferant.lieferantengruppe
+    }
     column land "COUNTRY" { datatype "NCHAR(2)"  maps lieferant.land }
   }
 

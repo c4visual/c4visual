@@ -18,7 +18,7 @@ import {
   type FullScreenLayout,
   fullScreenLayout,
 } from "../../src/features/editor/editor-layout";
-import { editorUrl, goTo, source, tab, viewLine, workerErrors } from "../support/editor";
+import { editorUrl, goTo, source, statusAt, tab, viewLine, workerErrors } from "../support/editor";
 import { signIn } from "../support/oidc";
 import { expect, test } from "../support/test";
 import { t } from "../support/texts";
@@ -192,6 +192,30 @@ async function expectFilesButton(page: Page, name: string) {
   await expect(source(page, FILE)).toBeAttached();
   await expectMonacoFills(page);
 }
+
+test("long source lines wrap to the pane without moving the logical line or showing a bottom scrollbar", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1180, height: 820 });
+  await signIn(page, "expert", editorUrl(FILE));
+  const input = source(page, FILE);
+  await input.focus();
+  await page.keyboard.press("Control+a");
+  const line = `// begin_marker ${"readable text ".repeat(20)}end_marker`;
+  await page.keyboard.insertText(line);
+  await expect(statusAt(page, 1, line.length + 1)).toBeVisible();
+
+  const first = viewLine(page, /begin_marker/);
+  const last = viewLine(page, /end_marker/);
+  await expect(first).toBeVisible();
+  await expect(last).toBeVisible();
+  expect((await box(last)).y).toBeGreaterThan((await box(first)).y);
+  const horizontal = panels(page)
+    .editor.locator(".monaco-scrollable-element > .scrollbar.horizontal")
+    .first();
+  await first.hover();
+  await expect(horizontal).toHaveClass(/\binvisible\b/);
+});
 
 test("the editor's panels follow the content's width; Monaco fills its panel after a resize", async ({
   page,

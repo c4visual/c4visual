@@ -22,11 +22,12 @@ export interface PersonaResume {
   /** The control records of the departments whose runs all ended: they are not prepared again. */
   readonly controls: readonly unknown[];
   /**
-   * The tokens the kept runs charged or still held reserved, plus one interview's limit
-   * (`--interview-tokens`) when the earlier batch ended without its final report: the run that
-   * was going then is in no report, and its spend counts against `--total-tokens` at its cap.
+   * The tokens the kept runs charged or still held reserved, plus the cumulative allowance
+   * for every interrupted run whose usage never reached a report.
    */
   readonly priorTokens: bigint;
+  /** Cumulative allowance for interrupted runs whose usage never reached a report. */
+  readonly interruptedTokens: bigint;
   /** Whether the earlier batch ended without its final report (a crash, a kill). */
   readonly interrupted: boolean;
 }
@@ -92,6 +93,14 @@ export function personaResume(previous: unknown, current: PersonaResumeContext):
   );
   const controls = field(previous, "controls");
   const interrupted = all.some((r) => r.state === "not_run" && r.reason === "pending");
+  const resumed = field(previous, "resumed");
+  const carried = resumed === undefined ? "0" : field(resumed, "interruptedTokens");
+  if (typeof carried !== "string" || !/^\d+$/.test(carried))
+    throw new PersonaResumeMismatch(
+      "The report to resume lacks cumulative interruption accounting",
+    );
+  const interruptedTokens =
+    BigInt(carried) + (interrupted ? BigInt(current.settings.interviewTokens) : 0n);
   const spent = runs.reduce(
     (n, r) => n + BigInt(r.usage?.chargedTokens ?? "0") + BigInt(r.usage?.reservedTokens ?? "0"),
     0n,
@@ -101,7 +110,8 @@ export function personaResume(previous: unknown, current: PersonaResumeContext):
     controls: Array.isArray(controls)
       ? controls.filter((c) => done.has(String(field(c, "department"))))
       : [],
-    priorTokens: spent + (interrupted ? BigInt(current.settings.interviewTokens) : 0n),
+    priorTokens: spent + interruptedTokens,
+    interruptedTokens,
     interrupted,
   };
 }

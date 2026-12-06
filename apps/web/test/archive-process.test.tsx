@@ -1,5 +1,5 @@
 // „Prozess archivieren“ and „Wiederherstellen“ (#272): what the dialog shows (pure, on a small
-// workspace), Bearbeiten · „Prozess archivieren“ on the process page through to one proposal with
+// workspace), Weitere Aktionen · „Prozess archivieren“ on the process page through to one proposal with
 // `archiveProcess`, „Prozess wiederherstellen“ on an archived process's page, and the list's
 // „Wiederherstellen“ under the filter „Archiviert“ for who may change the department's processes.
 import type {
@@ -143,12 +143,12 @@ function render(options: {
   });
 }
 
-describe("Bearbeiten · „Prozess archivieren“", () => {
+describe("Weitere Aktionen · „Prozess archivieren“", () => {
   test("a KeyUser archives the own process as a proposal; who follows on it is named", async () => {
     const { previews, proposals, routes } = recording();
     const { user } = await render({ url: "/r/main/process/fax", role: "keyuser", routes });
     await shown(() => screen.queryByRole("heading", { level: 1, name: /Auftrag per Fax/ }));
-    await user.click(screen.getByRole("button", { name: "Bearbeiten" }));
+    await user.click(screen.getByRole("button", { name: "Weitere Aktionen" }));
     await user.click(await screen.findByRole("menuitem", { name: "Prozess archivieren" }));
     const dialog = await screen.findByRole("dialog", { name: "Prozess archivieren" });
     expect(dialog.textContent).toContain(
@@ -176,7 +176,7 @@ describe("Bearbeiten · „Prozess archivieren“", () => {
         "Ein archivierter Prozess hat keine Vorgänger, Nachfolger oder Hinweise: Er verlässt die Übergaben, bis er wiederhergestellt ist.",
       ),
     ).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Bearbeiten" }));
+    await user.click(screen.getByRole("button", { name: "Weitere Aktionen" }));
     expect(screen.queryByRole("menuitem", { name: "Prozess archivieren" })).toBeNull();
     await user.click(await screen.findByRole("menuitem", { name: "Prozess wiederherstellen" }));
     const dialog = await screen.findByRole("dialog", { name: "Prozess wiederherstellen" });

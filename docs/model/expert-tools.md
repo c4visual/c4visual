@@ -176,11 +176,11 @@ The editor checks the files as you type, before you save:
   lanes and comments, takes it out of the `triggers` and `notTriggers` of its own department's
   other processes, and deletes the `.bpmn` file it names when no other process names it. Another
   department's references stay; the diagnostics then show them as new errors, and the save is
-  refused until they are gone. The process page's **Edit** › **Delete process** does the same as
+  refused until they are gone. The process page's **More actions** (⋯) › **Delete process** does the same as
   a guided edit.
 - **Archive a process** instead of deleting it: write `lifecycle "end_of_life"` in its
   `properties` ([The .c4v language](language.md#processes-and-bpmn)); removing the entry restores
-  it. The process page's **Edit** › **Archive process** and **Restore process** write the same as
+  it. The process page's **More actions** (⋯) › **Archive process** and **Restore process** write the same as
   a guided edit.
 - **F1** lists the editor's commands with their keys. **Ctrl+/** (on a German keyboard **Ctrl+#**)
   comments a line out and in, **Shift+Alt+0** folds every block and **Shift+Alt+J** unfolds them.

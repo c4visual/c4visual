@@ -67,6 +67,7 @@ import type {
   Position,
   Range,
 } from "vscode-languageserver-protocol";
+import { LSPErrorCodes, ResponseError } from "vscode-languageserver-protocol";
 import { C4V_LANGUAGE, EDITOR_URI_SCHEME, editorPath } from "../editor-files";
 import { isRenameRefused, type LanguageClient, type QuickFix } from "../language-client/lsp-client";
 import type { CursorPosition } from "./editor-session";
@@ -387,6 +388,9 @@ export function bindLanguageFeatures(
       const result = await run(target);
       return token.isCancellationRequested || target !== client ? undefined : result;
     } catch (error) {
+      // Langium can cancel a request for a new file before its document is available.
+      if (error instanceof ResponseError && error.code === LSPErrorCodes.ServerCancelled)
+        return undefined;
       if (token.isCancellationRequested || target !== client) return undefined;
       throw error;
     }

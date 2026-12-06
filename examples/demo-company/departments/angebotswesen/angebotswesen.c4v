@@ -1,5 +1,8 @@
 department angebotswesen "Angebotswesen und Kalkulation" {
-  description "Konfiguration, Kalkulation und Angebotserstellung für Getriebemotoren und Servoantriebe"
+  description """
+    Konfiguration, Kalkulation und Angebotserstellung
+    für Getriebemotoren und Servoantriebe
+    """
   partOf vertrieb
   sites stammwerk
 

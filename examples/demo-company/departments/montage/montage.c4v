@@ -1,5 +1,8 @@
 department montage "Montage und Endprüfung" {
-  description "Montagewerk: Endmontage der Getriebemotoren und Servoantriebe, Endprüfung und regionaler Versand"
+  description """
+    Montagewerk: Endmontage der Getriebemotoren und Servoantriebe,
+    Endprüfung und regionaler Versand
+    """
   partOf produktion
   sites montagewerk
 

@@ -2316,6 +2316,7 @@
       "openBlocks": "Open building blocks",
       "openElements": "Search elements",
       "placeholders": {
+        "assetId": "new_asset",
         "city": "City",
         "columnName": "COLUMN",
         "data": "data",
@@ -2346,7 +2347,8 @@
         "target": "target",
         "technology": "Technology",
         "unit": "EUR",
-        "vendor": "Vendor"
+        "vendor": "Vendor",
+        "zoneId": "new_zone"
       },
       "tabs": {
         "blocks": "Building blocks",
@@ -3915,7 +3917,7 @@
         "stages": "It leaves its place on the value stream: {{stages}}.",
         "title": "What ends with the process"
       },
-      "menu": "Edit",
+      "menu": "More actions",
       "references": {
         "none": "No other process names it.",
         "notTriggers": "“{{name}}” declined the hand-off to it",

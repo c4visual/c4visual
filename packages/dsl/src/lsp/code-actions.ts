@@ -12,7 +12,7 @@ import type {
   RemoveProcess,
   RenamedKeys,
 } from "@c4visual/model";
-import { AstUtils, isReference, type LangiumDocument, type Reference } from "langium";
+import { AstUtils, GrammarUtils, isReference, type LangiumDocument, type Reference } from "langium";
 import type { CodeActionProvider } from "langium/lsp";
 import type {
   CodeAction,
@@ -151,14 +151,17 @@ function wantsRefactorings(params: CodeActionParams): boolean {
 }
 
 /**
- * The process of `document` whose header line (`process <id> "<name>" {`) holds `range`'s start,
+ * The process of `document` whose header (`process <id> "<name>" {`) holds `range`'s start,
  * or `undefined`.
  */
 function processAt(document: LangiumDocument, range: Range): ast.Process | undefined {
+  const offset = document.textDocument.offsetAt(range.start);
   for (const node of AstUtils.streamAst(document.parseResult.value)) {
-    if (!ast.isProcess(node)) continue;
-    const start = node.$cstNode?.range.start;
-    if (start !== undefined && start.line === range.start.line) return node;
+    const cst = node.$cstNode;
+    if (!ast.isProcess(node) || cst === undefined || offset < cst.offset || offset >= cst.end)
+      continue;
+    const open = GrammarUtils.findNodeForKeyword(cst, "{");
+    if (open !== undefined && offset < open.end) return node;
   }
   return undefined;
 }
