@@ -146,14 +146,24 @@ partial result, suppress the finding or increase a budget to make it pass.
    The first copy creates the `c4visual` container package on GHCR, and a package can start
    private (for one first published while the repository is private, for example). Before any
    doc points to the image, open the package settings on GitHub, check that the package is linked
-   to the repository and set its visibility to **Public**. Then check an anonymous pull on both
-   architectures:
+   to the repository and set its visibility to **Public**. Then check, as an anonymous visitor,
+   that the version tag lists both architectures and that its image downloads:
 
    ```sh
-   docker logout ghcr.io
-   docker pull --platform linux/amd64 ghcr.io/c4visual/c4visual:<version>
-   docker pull --platform linux/arm64 ghcr.io/c4visual/c4visual:<version>
+   anon=$(mktemp -d)
+   DOCKER_CONFIG="$anon" docker buildx imagetools inspect ghcr.io/c4visual/c4visual:<version>
+   DOCKER_CONFIG="$anon" docker pull ghcr.io/c4visual/c4visual:<version>
+   rm -r "$anon"
    ```
+
+   The inspect must list `linux/amd64` and `linux/arm64`; it reads the published index and stores
+   no image. The empty configuration (buildx writes a folder into it) makes both commands
+   anonymous and keeps your own ghcr.io login, which `docker logout` would end. With it, Docker
+   talks to the local engine of its default context. The pull, without `--platform`, fetches the
+   image for this machine's architecture. Do not pull both architectures with `--platform`: the
+   local tag names one image only, the last pull keeps it, and a later `docker run` or
+   `docker compose up`, which does not pull an image that is already there, then starts the
+   other architecture under emulation.
 8. **Rollout and announce.** Once the anonymous pull of step 7 works, check the running
    version/commit, CLI `--version` and installed `.vsix`. Verify the signed checksums and image
    identity as below. Only after an actual image exists, update the reference deployment,
