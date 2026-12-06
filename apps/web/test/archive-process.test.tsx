@@ -25,7 +25,10 @@ const VERTRIEB = "departments/vertrieb/vertrieb.c4v";
 const FILES: ReadonlyMap<string, string> = new Map([
   ["c4visual.json", '{ "dslVersion": "0" }\n'],
   // A value stream, so the process page shows „Vorher / Nachher“.
-  ["catalog/value-streams.c4v", 'valueStream o2c "Order-to-Cash" {\n  stage auftrag "Auftrag"\n}\n'],
+  [
+    "catalog/value-streams.c4v",
+    'valueStream o2c "Order-to-Cash" {\n  stage auftrag "Auftrag"\n}\n',
+  ],
   [
     VERTRIEB,
     [
