@@ -257,7 +257,11 @@ async function planInOrder(
       : { department: options.interview.department, basePaths, createdPaths };
   await pipeline.parseHintBpmn();
   for (const [index, operation] of operations.entries()) {
-    const plan = planOperation(linked, operation, pipeline.plannerHints(linked, interview));
+    const plan = planOperation(
+      linked,
+      operation,
+      pipeline.plannerHints(linked, interview, current),
+    );
     if (isEditFailure(plan)) return { ok: false, index, failure: plan };
     for (const { file } of plan.creates) if (!basePaths.has(file)) createdPaths.add(file);
     for (const file of plan.deletes) createdPaths.delete(file);
@@ -268,7 +272,8 @@ async function planInOrder(
     if (change.upsert.length > 0 || change.delete.length > 0) {
       linked = (await session.update(change)).linked;
     }
-    current = next;
+    // A plan without edits, creates or deletes keeps the files, and with them the hints.
+    if (plan.files.length > 0 || plan.creates.length > 0 || plan.deletes.length > 0) current = next;
     planned(plan, linked);
   }
   return { ok: true, current, linked };
@@ -388,7 +393,13 @@ class Pipeline {
   readonly #partials = new WeakMap<ParsedFile, PartialModel>();
   readonly #bpmn = new Map<string, { content: string; result: Promise<BpmnParseResult> }>();
   readonly #stepOrders = new WeakMap<BpmnParseResult, readonly string[]>();
-  #hints: { readonly linked: LinkedWorkspace; readonly lazy: LazyHints } | undefined;
+  #hints:
+    | {
+        readonly linked: LinkedWorkspace;
+        readonly files: ReadonlyMap<string, string>;
+        readonly lazy: LazyHints;
+      }
+    | undefined;
 
   constructor(files: FileSet, extra: ExtraChanges | undefined) {
     const bpmn = new Map(classifyFiles(files).bpmnSources);
@@ -422,13 +433,24 @@ class Pipeline {
   }
 
   /**
-   * The planner hints on the linked files: `interview` as given, and `stepOrder`, the BPMN step
-   * order of every process whose `.bpmn` file parses, computed when first read (see the class).
+   * The planner hints on the linked files: `interview` as given, `workspacePaths` the paths of
+   * `files` (the workspace as the operations before left it, `.bpmn` files included), and
+   * `stepOrder`, the BPMN step order of every process whose `.bpmn` file parses, computed when
+   * first read (see the class).
    */
-  plannerHints(linked: LinkedWorkspace, interview: PlanHints["interview"]): PlanHints {
-    if (this.#hints?.linked !== linked) {
+  plannerHints(
+    linked: LinkedWorkspace,
+    interview: PlanHints["interview"],
+    files: ReadonlyMap<string, string>,
+  ): PlanHints {
+    if (this.#hints?.linked !== linked || this.#hints.files !== files) {
       this.retireHints();
-      this.#hints = { linked, lazy: lazyHints(() => this.#stepOrderHint(linked), interview) };
+      const paths = new Set(files.keys());
+      this.#hints = {
+        linked,
+        files,
+        lazy: lazyHints(() => this.#stepOrderHint(linked), interview, paths),
+      };
     }
     return this.#hints.lazy.hints;
   }
@@ -518,10 +540,12 @@ interface LazyHints {
 function lazyHints(
   compute: () => Readonly<Record<ProcessKey, readonly string[]>>,
   interview: PlanHints["interview"],
+  workspacePaths: ReadonlySet<string>,
 ): LazyHints {
   let stepOrder: Readonly<Record<ProcessKey, readonly string[]>> | undefined;
   let retired = false;
-  const hints: PlanHints = interview === undefined ? {} : { interview };
+  const hints: PlanHints =
+    interview === undefined ? { workspacePaths } : { interview, workspacePaths };
   Object.defineProperty(hints, "stepOrder", {
     enumerable: true,
     get: () => {

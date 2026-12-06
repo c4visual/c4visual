@@ -268,6 +268,7 @@ export {
   REPORT_FIELDS,
   type RemoveDeclaration,
   type RemoveFollowUp,
+  type RemoveProcess,
   type RemoveStep,
   type RemoveUsage,
   type RenameProcess,

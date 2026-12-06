@@ -185,6 +185,7 @@ const SAMPLES: readonly EditOperation[] = [
   { op: "addFollowUp", process: "process:o2c", followUp: "process:versand" },
   { op: "removeFollowUp", process: "process:o2c", followUp: "process:versand" },
   { op: "declineHandOff", process: "process:o2c", followUp: "process:reklamation" },
+  { op: "removeProcess", process: "process:o2c", removeReferences: true },
 ];
 
 /** The summary of the sample of `op`. */

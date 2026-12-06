@@ -181,10 +181,11 @@ export interface InterviewDraftTool {
  * report operations (ADR-0022 update 2026-11-28) and a process's place and hand-offs
  * (`setProcessStage`, `addFollowUp`, `removeFollowUp`, `declineHandOff`; ADR-0017 update
  * 2026-12-06) are department operations and part of it in every interview: a focus steers the
- * questions, it grants nothing.
+ * questions, it grants nothing. `removeProcess` (ADR-0022 update 2026-12-06) is not: deleting a
+ * process is the process page's and the editor's, never the interview's.
  */
 function isInterviewOperationKind(op: string): boolean {
-  return !isCatalogOperationKind(op);
+  return !isCatalogOperationKind(op) && op !== "removeProcess";
 }
 
 /**
