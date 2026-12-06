@@ -46,6 +46,14 @@ export interface DataFlowValue {
 /** No field chosen. */
 export const EMPTY_DATA_FLOW: DataFlowValue = {};
 
+/** Identifies the same handover after unrelated source edits, also when several share a step. */
+export function dataFlowFindingId(finding: Diagnostic): string | undefined {
+  if (finding.code !== MEDIENBRUCH || finding.target === undefined) return undefined;
+  const { fromStep, toStep, fromSystem, toSystem, data } = finding.params;
+  const parts = [finding.target, fromStep, toStep, fromSystem, toSystem, data];
+  return parts.every((part) => typeof part === "string") ? JSON.stringify(parts) : undefined;
+}
+
 /**
  * The fields a Medienbruch finding fills ("Datenfluss erfassen"): Von, Nach and Daten from its
  * handover. Any other finding fills nothing.

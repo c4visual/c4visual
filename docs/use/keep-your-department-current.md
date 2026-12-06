@@ -30,6 +30,8 @@ Before you change anything, check three things at the top:
 between systems) in one of your processes, or a tool of your own that IT does not know yet. This
 is where you see first what needs doing.
 
+In **Diagnostics**, choose **Record data flow** on a manual handover to open your department’s form with the systems and data filled in. **Review successor** takes you to the suggested process hand-off where you can confirm or decline it.
+
 ## How a change becomes a proposal
 
 Every change you make goes to IT as a change proposal. Today's state stays as it is until an

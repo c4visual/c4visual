@@ -18,6 +18,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { useSession } from "../../lib/api";
 import { useAudience } from "../../preferences/audience-provider";
+import { useFindingFocus } from "../diagnostics/use-finding-focus";
 import { editPanelAccess } from "../edit/panel-access";
 import { useProposalAuthor } from "../process-edit/proposal-author";
 import type { Compiled } from "../views/compiled";
@@ -57,6 +58,7 @@ export function HandOffsSection(props: {
     [compiled.model, props.process],
   );
   const [pending, setPending] = useState<Pending | undefined>(undefined);
+  useFindingFocus("successor-", view !== undefined && audience !== "management");
   if (view === undefined) return null;
   const management = audience === "management";
   const modes = proposal.interview
@@ -201,6 +203,8 @@ export function HandOffsSection(props: {
               <div
                 key={hint.key}
                 className="relative flex min-w-0 flex-col gap-0.5 rounded-lg border border-info-card-border bg-info-card px-3 py-2.5"
+                id={`successor-${hint.key}`}
+                tabIndex={-1}
                 data-hand-off-hint={hint.key}
               >
                 <span className="font-semibold text-[12px] text-info-text uppercase tracking-[0.04em]">

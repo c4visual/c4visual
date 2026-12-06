@@ -31,6 +31,8 @@ Bevor Sie etwas ändern, prüfen Sie oben drei Dinge:
 zwischen Systemen) in einem Ihrer Prozesse oder ein eigenes Werkzeug, das die IT noch nicht kennt.
 Hier sehen Sie zuerst, was zu tun ist.
 
+Unter **Diagnosen** öffnet **Datenfluss erfassen** bei einem Medienbruch das Formular Ihrer Abteilung mit den beiden Systemen und den übergebenen Daten. **Nachfolge prüfen** führt zur vorgeschlagenen Prozessübergabe. Dort können Sie die Nachfolge bestätigen oder ablehnen.
+
 ## Wie eine Änderung zum Vorschlag wird
 
 Jede Änderung geht als Änderungsvorschlag an die IT. Der heutige Stand bleibt, wie er ist, bis ein
