@@ -85,8 +85,9 @@ export interface LayoutViewOptions {
    * The canvas the view is drawn in, in px at zoom 1: the capability map chooses its
    * column count by it and fills its width (`capability-columns.ts`; apps/web passes its panel's
    * width and the height the window leaves it). Without them the map takes the aspect of
-   * `CAPABILITY_MAP_WIDTH` × `CAPABILITY_MAP_HEIGHT` with its columns at their narrowest. Every
-   * other view ignores them.
+   * `CAPABILITY_MAP_WIDTH` × `CAPABILITY_MAP_HEIGHT` with its columns at their narrowest. The
+   * process map's stage columns grow to fill `width` (`process-map-columns.ts`). Every other view
+   * ignores them.
    */
   readonly width?: number;
   readonly height?: number;
@@ -407,6 +408,7 @@ export async function layoutView(
   if (graph.type === "processMap") {
     const laidOut = layoutProcessMap(graph, {
       ...(options.labelText === undefined ? {} : { labelText: options.labelText }),
+      ...(options.width === undefined ? {} : { width: options.width }),
     });
     options.onWork?.(noWork());
     return laidOut;

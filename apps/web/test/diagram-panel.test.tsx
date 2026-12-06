@@ -61,6 +61,16 @@ describe("canvasHeight", () => {
       legend: [{ facet: "kind", value: "system", label: { text: "System" } }],
     } as Partial<ViewGraph>);
     expect(canvasHeight(withLegend, { window: DESKTOP })).toBe(needs(500) + LEGEND);
+    // A legend row the toolbar's toggle hid takes no room (#250).
+    expect(canvasHeight(withLegend, { window: DESKTOP, legend: false })).toBe(needs(500));
+  });
+
+  test("a map in a measured card fills it to its fit's height, no blank below (#250)", () => {
+    // 1475 wide in a 994px card, no padding: the fit's zoom, never the window's 1920.
+    const wide = graph(1475, 900);
+    expect(canvasHeight(wide, { window: DESKTOP, width: 994, fitPadding: 0 })).toBe(
+      Math.ceil(900 * (994 / 1475)),
+    );
   });
 
   test("is never more than the window: its height minus the margin, 12px above and below", () => {

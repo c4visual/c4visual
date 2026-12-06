@@ -17,11 +17,18 @@ drawn by diagram-ui's canvas (`process-map-nodes.tsx`, `process-map.ts`).
 - **Value stream picker** (`StreamPicker`): a select in the map's top-left corner, passed to
   `DiagramPanel` as `processMapCorner` and drawn on the canvas there (`ViewportPortal`, it pans
   and zooms with the grid); without stages it stands left of the filters instead.
+- **Width** (`useCardWidth`, #250): the card's canvas width, measured before the first paint and
+  on every resize of `main#content` (its width less its padding and the card's 1px borders,
+  rounded down to 8px so a resize lays out less often). The map is derived only once it is
+  known; the layout fills it (`width`), and `DiagramPanel` gets it as `canvasWidth`, so the
+  canvas's height follows the zoom the card's width gives: a map scaled down leaves no blank
+  below it. A map wider than the card starts at `PROCESS_MAP_MIN_ZOOM` and pans.
 - **Grid:** `fitPadding={0}`, so the grid fills the card edge to edge, and
   `controlsPosition="bottom-right"`: the canvas's zoom controls stand bottom right, clear of the
   band and row names at the left edge.
 - **Legend:** „Legende“ at the filter row's right end hides and shows the legend row
   (`DiagramPanel`, for every diagram with a filter row; `c4v.legend.collapsed` for every diagram).
+  A hidden legend row takes no height (`canvasHeight`'s `legend: false`).
 - **Header actions** in the Landschaft's order: „Karte ausblenden“, „Exportieren“,
   „Präsentieren“ last.
 - **Area chips** (`processMapAreas`): the departments at the top of the stream's hierarchy, or

@@ -23,7 +23,11 @@ import { type LabelText, labelWidth, textWidth } from "./sizes";
  *
  * - **Columns** are equally wide: a card (the widest of `PROCESS_CARD_MIN_WIDTH` and every card's
  *   longest word, so a name breaks only at its spaces, at most `PROCESS_CARD_MAX_WIDTH`) and
- *   `PROCESS_MAP_CARD_INSET` on each side.
+ *   `PROCESS_MAP_CARD_INSET` on each side. Given the canvas's `width`, a map narrower than it
+ *   widens its columns (and cards) to fill it: the grid fills the card, no gutter beside it.
+ * - **The label column** fits the widest row name at its indent and the corner's value stream
+ *   picker with the longest stream name, within `PROCESS_MAP_LABEL_MIN_WIDTH` and
+ *   `PROCESS_MAP_LABEL_MAX_WIDTH`.
  * - **Department rows:** each card in its stage's column, the cards of one cell one below the
  *   other in key order; a row is as tall as its tallest cell. A parent department without
  *   processes of its own is a slim heading row; a top-level parent with processes of its own
@@ -57,7 +61,14 @@ export const PROCESS_MAP_STAGE_POINT = 6;
 /** The label column's narrowest width, as the design's; a longer name widens it. */
 export const PROCESS_MAP_LABEL_MIN_WIDTH = 164;
 /** The label column's widest width: a longer name is cut with an ellipsis. */
-export const PROCESS_MAP_LABEL_MAX_WIDTH = 220;
+export const PROCESS_MAP_LABEL_MAX_WIDTH = 280;
+/**
+ * The corner's value stream picker around its text: 8px inside on the left, the select's arrow
+ * and its room on the right (28px), the corner's 8px on each side and the select's border.
+ */
+const PICKER_CHROME = 8 + 28 + 16 + 2;
+/** The picker's text: 13px semibold. */
+const PICKER_SIZE = 13;
 /** A row's name: 12.5px, `LABEL_INSET` from the left edge, a sub-department one indent more. */
 export const PROCESS_MAP_LABEL_SIZE = 12.5;
 export const PROCESS_MAP_LABEL_INSET = 14;
@@ -105,6 +116,8 @@ const PROCESS_CHIP_MAX_WIDTH = 320;
 
 export interface ProcessMapLayoutOptions {
   readonly labelText?: LabelText;
+  /** The canvas's width at zoom 1: a narrower map widens its columns to fill it. */
+  readonly width?: number;
 }
 
 /**
@@ -169,10 +182,18 @@ export function layoutProcessMap(
   const cardWidth = processColumnWidth(
     graph.nodes.filter((node) => !isBand(map, node.parent)).map((node) => node.label),
   );
-  const columnWidth = cardWidth + 2 * PROCESS_MAP_CARD_INSET;
   const groups = new Map(graph.groups.map((group) => [group.id, group]));
   const label = labelColumnWidth(map, groups, options.labelText);
   const columns = Math.max(1, map.stages.length);
+  // The columns fill the canvas when the map is narrower than it (whole pixels, the rest of the
+  // division left over at the right edge is less than one px per column).
+  const natural = cardWidth + 2 * PROCESS_MAP_CARD_INSET;
+  const fill =
+    options.width === undefined
+      ? 0
+      : Math.floor((options.width - 2 * PROCESS_MAP_PADDING - label) / columns);
+  const columnWidth = Math.max(natural, fill);
+  const wideCard = columnWidth - 2 * PROCESS_MAP_CARD_INSET;
   const columnX = (index: number) => PROCESS_MAP_PADDING + label + index * columnWidth;
   const cardX = (index: number) => columnX(index) + PROCESS_MAP_CARD_INSET;
   const right = columnX(columns);
@@ -207,7 +228,7 @@ export function layoutProcessMap(
     list.push(node);
     cardsOf.set(node.parent ?? "", list);
   }
-  const height = (node: ViewNode) => processCardHeight(node.label, cardWidth);
+  const height = (node: ViewNode) => processCardHeight(node.label, wideCard);
 
   let top = PROCESS_MAP_PADDING + header;
   for (const lane of map.lanes) {
@@ -226,7 +247,7 @@ export function layoutProcessMap(
         const column = map.columns[node.id] ?? 0;
         const y = cells.get(column) ?? body + LANE_INSET;
         const h = height(node);
-        boxes.set(node.id, { x: cardX(column), y, width: cardWidth, height: h });
+        boxes.set(node.id, { x: cardX(column), y, width: wideCard, height: h });
         cells.set(column, y + h + PROCESS_MAP_GAP);
         bottom = Math.max(bottom, y + h);
       }
@@ -244,7 +265,7 @@ export function layoutProcessMap(
       for (const [row, line] of lines.entries()) {
         for (const [index, node] of line.entries()) {
           const h = height(node);
-          boxes.set(node.id, { x: cardX(index), y, width: cardWidth, height: h });
+          boxes.set(node.id, { x: cardX(index), y, width: wideCard, height: h });
         }
         y += (tallest[row] ?? 0) + PROCESS_MAP_GAP;
       }
@@ -316,6 +337,12 @@ function labelColumnWidth(
   labelText: LabelText | undefined,
 ): number {
   let widest = PROCESS_MAP_LABEL_MIN_WIDTH;
+  // The corner's picker shows the longest value stream name whole.
+  for (const key of map.valueStreams) {
+    const name = map.refs[key]?.name ?? key;
+    const text = labelText === undefined ? name : labelText({ text: name });
+    widest = Math.max(widest, Math.ceil(textWidth(text, PICKER_SIZE) + PICKER_CHROME));
+  }
   for (const lane of map.lanes) {
     const group = groups.get(lane.group);
     if (group === undefined) continue;

@@ -62,12 +62,19 @@ page's card (`fitPadding` 0):
 - **Header row** (44px): the corner over the label column (the page's value stream picker), the
   stage heads as arrows (32px high, 6px from the top, the notch of each over the point of the
   one before; no numbers).
-- **Label column**: at least 164px, at most 220px; names 12.5px, 14px from the edge, every
-  sub-department one 14px indent in, however deep (`titled` rows' own names too).
+- **Label column**: at least 164px, at most 280px (`PROCESS_MAP_LABEL_MAX_WIDTH`, a longer name
+  ends in an ellipsis); names 12.5px, 14px from the edge, every sub-department one 14px indent
+  in, however deep (`titled` rows' own names too). It also fits the corner's picker with the
+  longest stream name (13px semibold plus `PICKER_CHROME`, the select's padding, arrow, border
+  and the corner's 8px on each side), so no stream name is cut (#250).
 - **Columns**: equally wide, a card (`processColumnWidth`: at least 114px, room for every card's
   longest word at 11.5px semibold, at most 180px) and 5px on each side
-  (`PROCESS_MAP_CARD_INSET`). `ViewProcessMap.grid` gives the label width and each column's x
-  and width, for the canvas's and the export's column shading.
+  (`PROCESS_MAP_CARD_INSET`). Given the canvas's width (`LayoutViewOptions.width`, apps/web
+  passes the card's), a map narrower than it widens every column, and its cards with it, to fill
+  it in whole pixels: no gutter beside the grid (#250). A wider map keeps its natural columns and
+  the canvas scales it down. The cards' heights follow the wider card. `ViewProcessMap.grid`
+  gives the label width and each column's x and width, for the canvas's and the export's column
+  shading. The export and the CLI pass no width: the natural grid.
 - **Rows** join without a gap. A department row is at least 58px, as tall as its tallest cell
   (12px padding, cards of a cell 10px apart); a heading row 30px; a `titled` row the 30px
   heading plus its own row. „Nicht zugeordnet“ fills the columns left to right, one line in its

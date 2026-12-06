@@ -524,3 +524,66 @@ describe("the header row", () => {
     expect(height(badged) - height(plain)).toBe(14);
   });
 });
+
+describe("the grid in its card (#250)", () => {
+  test("a map narrower than the canvas widens its columns and cards to fill it", async () => {
+    const graph = map();
+    const natural = await layoutView(graph);
+    const naturalWidth = natural.layout?.width ?? 0;
+    const wide = await layoutView(graph, { width: naturalWidth + 400 });
+    const grid = wide.processMap?.grid;
+    const columns = grid?.columns.length ?? 1;
+    // The grid ends within one px per column of the canvas's edge.
+    expect(wide.layout?.width).toBeLessThanOrEqual(naturalWidth + 400);
+    expect(wide.layout?.width).toBeGreaterThan(naturalWidth + 400 - columns);
+    // Cards fill their wider column, 5px inside it.
+    for (const node of wide.nodes) {
+      const column = wide.processMap?.columns[node.id];
+      if (column === undefined) continue;
+      const cell = grid?.columns[column];
+      expect(node.layout?.x, node.id).toBe((cell?.x ?? 0) + 5);
+      expect(node.layout?.width, node.id).toBe((cell?.width ?? 0) - 10);
+    }
+    // A canvas narrower than the map changes nothing: the canvas scales the map down instead.
+    expect(await layoutView(graph, { width: naturalWidth - 200 })).toEqual(natural);
+  });
+
+  test("the label column fits the corner picker's longest value stream name", async () => {
+    const graph = map();
+    const long = "Aftermarket-Auftrag mit einem langen Namen";
+    const named = await layoutView({
+      ...graph,
+      processMap: {
+        ...(graph.processMap as NonNullable<typeof graph.processMap>),
+        valueStreams: [...(graph.processMap?.valueStreams ?? []), "valueStream:lang"],
+        refs: {
+          ...graph.processMap?.refs,
+          "valueStream:lang": { name: long, kind: "valueStream" },
+        } as NonNullable<typeof graph.processMap>["refs"],
+      },
+    });
+    const plain = await layoutView(graph);
+    expect(named.processMap?.grid?.labelWidth).toBeGreaterThan(
+      plain.processMap?.grid?.labelWidth ?? 0,
+    );
+    expect(named.processMap?.grid?.labelWidth).toBeLessThanOrEqual(280);
+  });
+
+  test("a sub-department's long name shows whole beyond 220px, at most 280px", async () => {
+    const graph = map();
+    const lane = graph.processMap?.lanes.find((row) => row.kind === "department" && row.depth > 0);
+    expect(lane).toBeDefined();
+    const renamed = (name: string) =>
+      layoutView({
+        ...graph,
+        groups: graph.groups.map((group) =>
+          group.id === lane?.group ? { ...group, label: { text: name } } : group,
+        ),
+      });
+    // „Angebotswesen und Kalkulation“ at its indent needs more than the old 220px.
+    const long = await renamed("Angebotswesen und Kalkulation");
+    expect(long.processMap?.grid?.labelWidth).toBeGreaterThan(220);
+    const tooLong = await renamed("Angebotswesen, Kalkulation und Projektierung der Sonderanlagen");
+    expect(tooLong.processMap?.grid?.labelWidth).toBe(280);
+  });
+});
