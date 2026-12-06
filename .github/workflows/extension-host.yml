@@ -38,4 +38,13 @@ jobs:
           tar -xzf vscode.tar.gz
           sudo chown root:root VSCode-linux-x64/chrome-sandbox
           sudo chmod 4755 VSCode-linux-x64/chrome-sandbox
-          xvfb-run -a node "$GITHUB_WORKSPACE/apps/vscode/smoke/extension-host.mjs" "$RUNNER_TEMP/VSCode-linux-x64/code"
+          xvfb-run -a node "$GITHUB_WORKSPACE/apps/vscode/smoke/extension-host.mjs" "$RUNNER_TEMP/VSCode-linux-x64/code" "$RUNNER_TEMP/smoke-artifacts"
+      # On a failure the smoke keeps a Playwright trace and a screenshot of the VS Code window.
+      - name: Upload the smoke's trace and screenshot
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: extension-host-smoke
+          path: ${{ runner.temp }}/smoke-artifacts
+          if-no-files-found: ignore
+          retention-days: 5
