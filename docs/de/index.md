@@ -29,6 +29,7 @@ title: C4visual-Dokumentation
     <p>Sehen, welche Systeme das Unternehmen betreibt, wo Daten von Hand weitergegeben werden und was eine geplante Änderung berührt.</p>
     <ul>
       <li><a href="use/read-the-architecture">Die Unternehmensarchitektur lesen</a></li>
+      <li><a href="use/process-map">Die Prozesslandkarte lesen</a></li>
       <li><a href="use/kpis">Kennzahlen und woher die Zahlen kommen</a></li>
     </ul>
   </div>

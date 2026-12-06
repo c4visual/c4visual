@@ -28,6 +28,7 @@ title: C4visual documentation
     <p>See which systems the company runs, where data changes hands by hand and what a planned change would touch.</p>
     <ul>
       <li><a href="use/read-the-architecture">Read the company architecture</a></li>
+      <li><a href="use/process-map">Read the process map</a></li>
       <li><a href="use/kpis">KPIs and where the numbers come from</a></li>
     </ul>
   </div>

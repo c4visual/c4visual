@@ -1,0 +1,210 @@
+# Wertströme und Übergaben
+
+<p class="lead">Wie Sie die Prozesse des Unternehmens entlang seiner Wertströme aufreihen: einen Wertstrom mit seinen Abschnitten anlegen, jeden Prozess einem Abschnitt zuordnen, die nachfolgenden Prozesse eintragen und die Hinweise beantworten, die C4visual aus den Datenflüssen ableitet, in .c4v und in den Formularen.</p>
+
+Ein **Wertstrom** ist ein Ablauf durch das ganze Unternehmen, etwa Order-to-Cash, in geordnete
+**Abschnitte** geteilt. Drei Anweisungen in den Prozessen einer Abteilung stellen die Prozesse
+darauf:
+
+| Anweisung | In | Sagt |
+|---|---|---|
+| `stage <stream>.<stage>` | Einem Prozess | Der Prozess läuft in diesem Abschnitt des Wertstroms |
+| `triggers <process>, …` | Einem Prozess | Diese Prozesse beginnen, wenn dieser übergibt: seine **Nachfolger** |
+| `notTriggers <process>, …` | Einem Prozess | Dieser Prozess übergibt nicht an diese, was auch immer die Datenflüsse nahelegen |
+
+Daraus leitet C4visual die [Prozesslandkarte](../use/process-map.md), das „Vorher / Nachher“ der
+Prozessseite und die Übergabehinweise ab. Nichts auf der Karte ist von Hand gezeichnet. Die
+Beispiele stammen aus dem Beispielunternehmen Muster Antriebstechnik; die
+[Sprachspezifikation](../../reference/language-specification.md#value-streams-spec-13) nennt jede
+Regel.
+
+## Einen Wertstrom anlegen
+
+Wertströme gehören in den Katalog, üblicherweise in `catalog/value-streams.c4v`. Experten und
+Admins pflegen sie, wie jede Katalogdatei.
+
+```c4v
+// catalog/value-streams.c4v
+valueStream maschinenauftrag "Maschinenauftrag" {
+  stage anfrage "Anfrage"
+  stage angebot "Angebot"
+  stage auftrag "Auftrag"
+  stage konstruktion "Konstruktion"
+  stage beschaffung "Beschaffung"
+  stage fertigung "Fertigung"
+  stage versand "Versand"
+  stage faktura "Faktura"
+}
+
+valueStream aftermarket "Aftermarket-Auftrag" {
+  stage meldung "Meldung"
+  stage angebot "Angebot"
+  stage auftrag "Auftrag"
+  stage einsatz "Einsatz"
+  stage versand "Versand"
+  stage faktura "Faktura"
+}
+```
+
+- **Die geschriebene Reihenfolge ist die Reihenfolge der Abschnitte.** Um einen Abschnitt zu
+  verschieben, verschieben Sie seine Zeile.
+- Der Schlüssel eines Abschnitts ist sein Wertstrom und seine Kennung: `maschinenauftrag.angebot`.
+  Zwei Wertströme dürfen beide einen Abschnitt `angebot` haben.
+- Wertstrom und Abschnitt können eine `description` tragen, wie jedes Element.
+- Ein Unternehmen kann beliebig viele Wertströme anlegen; keiner ist eingebaut. Die
+  Prozesslandkarte zeigt zuerst den ersten.
+- Ein Wertstrom ist nie `local` und steht nie im Ordner einer Abteilung.
+
+Halten Sie die Abschnitte grob: Ein Abschnitt ist eine Phase des Ablaufs, in der mehrere
+Abteilungen arbeiten, etwa das Angebot, keine einzelne Aufgabe. Sechs bis zehn Abschnitte lassen
+sich auf einem Bildschirm gut lesen.
+
+## Mit der Vorlage beginnen
+
+Ohne Wertstrom bietet die Prozesslandkarte Experten und Admins „Order-to-Cash als Vorlage
+übernehmen“ an. Der Dialog zeigt die acht Abschnitte, von der Anfrage bis zur Zahlung, und speichert
+sie als `catalog/value-streams.c4v`, direkt oder als Vorschlag. Benennen Sie die Abschnitte danach
+im Editor um, ergänzen, entfernen oder ordnen Sie sie neu, und legen Sie weitere Wertströme daneben
+an.
+
+Zwei weitere Wege zum Anfang:
+
+- Der Dialog, der auf einem leeren System ein eigenes Unternehmen anlegt, hat das Kästchen „Mit dem
+  Wertstrom Order-to-Cash beginnen“, das dieselbe Vorlage hinzufügt.
+- Im DSL-Editor fügt der Baustein „Wertstrom“ einen Wertstrom mit seinem ersten Abschnitt zum
+  Ausfüllen ein.
+
+## Einen Prozess einem Abschnitt zuordnen
+
+Eine Abteilung ordnet ihre eigenen Prozesse zu, im Prozess selbst:
+
+```c4v
+// departments/angebotswesen/angebotswesen.c4v
+department angebotswesen {
+  process angebot_kalkulieren "Angebot konfigurieren und kalkulieren" {
+    category core
+    stage maschinenauftrag.angebot
+    triggers angebot_freigeben
+  }
+}
+```
+
+- `stage` nimmt den vollen Pfad, `maschinenauftrag.angebot`; ein bloßes `angebot` ist ein Fehler,
+  der den Pfad vorschlägt.
+- Ein Prozess steht in **einem Abschnitt je Wertstrom** und kann in mehreren Wertströmen stehen.
+  Im Beispielunternehmen stehen Versand und Rechnungsstellung in beiden.
+- Abschnitte sind für **Kernprozesse** (`category core` oder ohne Kategorie). Prozesse der Kategorie
+  `management` oder `support` erscheinen in eigenen Bändern über und unter der Karte, in jedem
+  Wertstrom, ob sie einen Abschnitt nennen oder nicht.
+- Ein Kernprozess ohne Abschnitt steht unter „Nicht zugeordnet“, bis ihn jemand zuordnet.
+
+## Die nachfolgenden Prozesse eintragen
+
+`triggers` nennt die Prozesse, die beginnen, wenn dieser übergibt, in der eigenen oder einer anderen
+Abteilung, mit ihrer Kennung. Der Prozess der anderen Abteilung wird nur gelesen, nie geändert:
+
+```c4v
+// departments/auftragsabwicklung/auftragsabwicklung.c4v
+department auftragsabwicklung {
+  process auftragsklaerung "Auftragsklärung und Terminierung" {
+    category core
+    stage maschinenauftrag.auftrag
+    triggers variantenkonstruktion, fertigung_planen
+  }
+}
+```
+
+Die Auftragsklärung des Auftragszentrums übergibt an die Konstruktion, für eine Variante, und an
+die Arbeitsvorbereitung, die die Fertigung plant.
+
+Für Vorgänger gibt es keine Anweisung: C4visual leitet sie aus den `triggers` der anderen Prozesse
+ab. So trägt jede Abteilung nur ihre eigenen Übergaben ein, und die ganze Kette über die Abteilungen
+ergibt sich. Ein Nachfolger muss nicht im nächsten Abschnitt stehen: Eine Übergabe im selben
+Abschnitt oder eine, die einen Abschnitt überspringt, ist in Ordnung.
+
+## Die Hinweise aus den Datenflüssen beantworten
+
+C4visual sucht Übergaben, die niemand eingetragen hat. Es meldet einen **Hinweis** (C4V-VS-004, eine
+Info) an einem Prozess A für einen Prozess B, wenn all das gilt:
+
+1. ein Schritt von A schreibt Bewegungsdaten, die ein Schritt von B liest;
+2. A und B stehen in einem gemeinsamen Wertstrom, und der Abschnitt von B liegt nicht vor dem von A;
+3. keiner ist ein Management- oder Unterstützungsprozess;
+4. keiner erreicht den anderen über `triggers`, direkt oder über andere Prozesse;
+5. A lehnt B nicht mit `notTriggers` ab.
+
+Die Abteilung von A antwortet im Prozess A, auf eine von zwei Arten:
+
+- **B folgt auf A:** Tragen Sie B in `triggers` ein. Aus dem Hinweis wird ein Nachfolger.
+- **B folgt nicht auf A:** Tragen Sie B in `notTriggers` ein. Der Hinweis ist dauerhaft weg, und
+  der Grund steht in Git wie jede andere Anweisung.
+
+```c4v
+process reklamation "Kundenreklamation bearbeiten (8D)" {
+  category core
+  stage aftermarket.meldung
+  triggers austauschauftrag
+  notTriggers wartung
+}
+```
+
+Im Beispielunternehmen lehnt die 8D-Reklamation die Wartung beim Kunden ab: Beide lesen den
+Serviceauftrag, aber eine Reklamation löst keine Wartung aus. Ihr Hinweis auf die Einsatzplanung
+bleibt absichtlich offen, damit man sieht, wie ein Hinweis aussieht.
+
+Stammdaten ergeben keinen Hinweis, und ein Prozess mit vielen Lesern meldet höchstens 64.
+
+## Einen Hinweis im Formular beantworten
+
+Das „Vorher / Nachher“ der Prozessseite zeigt die Vorgänger und Nachfolger des Prozesses und
+darunter seine Hinweise. Wer den Prozess ändern darf, die Key-User seiner Abteilung, Experten und
+Admins, findet dort Knöpfe:
+
+| Knopf | Wo | Schreibt |
+|---|---|---|
+| „Als Nachfolger eintragen“ | An einem Hinweis | Den Prozess in `triggers` |
+| „Kein Nachfolger“ | An einem Hinweis | Den Prozess in `notTriggers` |
+| × | An einem eingetragenen Nachfolger | Entfernt ihn aus `triggers` |
+
+Jeder Knopf öffnet einen Dialog, der die Änderung nennt und die Befunde, die sie hinterließe. Er
+speichert wie jedes geführte Formular: Key-User als Vorschlag zur Prüfung, Experten und Admins
+direkt oder als Vorschlag ([Den eigenen Bereich pflegen](../use/keep-your-department-current.md)).
+Das Formular ändert nur den Prozess, auf dem es steht; den Prozess einer anderen Abteilung berührt
+es nie.
+
+Für die Zuordnung zu einem Abschnitt gibt es noch kein Formular: Schreiben Sie die Zeile `stage`
+im Editor, in VS Code oder über Git ([Editor, Git, VS Code und MCP](expert-tools.md)).
+
+## Was C4visual prüft
+
+Die Prüfungen zu Zuordnung und Hinweisen beginnen, sobald der Arbeitsbereich seinen ersten
+Wertstrom anlegt. Ein Arbeitsbereich ohne Wertstrom bekommt keinen neuen Befund.
+
+| Code | Schwere | Befund |
+|---|---|---|
+| C4V-VS-001 | Warnung | Zwei Abschnitte eines Wertstroms haben denselben Namen |
+| C4V-VS-002 | Warnung | Ein Prozess steht in zwei Abschnitten eines Wertstroms; der zuerst geschriebene zählt |
+| C4V-VS-003 | Warnung | Ein Prozess nennt sich selbst in `triggers` oder `notTriggers` |
+| C4V-VS-004 | Info | Ein Übergabehinweis, wie oben |
+| C4V-VS-005 | Info | Ein Abschnitt, in dem kein Prozess steht |
+| C4V-VS-006 | Info | Ein Kernprozess in keinem Wertstrom |
+| C4V-VS-007 | Warnung | Ein Prozess nennt denselben Prozess in `triggers` und `notTriggers`; `triggers` zählt |
+| C4V-VS-008 | Warnung | Ein Wertstrom ohne Abschnitte |
+
+[Diagnostics](../../reference/diagnostics.md) nennt jede Meldung vollständig.
+
+## Wo es sich zeigt
+
+- Die [Prozesslandkarte](../use/process-map.md) unter „Prozesse“ und „Vorher / Nachher“ auf jeder
+  Prozessseite.
+- Die Kommandozeile exportiert die Karte: `c4visual export process-map --stream maschinenauftrag
+  --area vertrieb` ([CLI](../../reference/cli.md)).
+- KI-Clients lesen sie über MCP mit `get_process_map`; `get_element` und `get_process_journey`
+  nennen Vorgänger, Nachfolger und Hinweise eines Prozesses
+  ([Editor, Git, VS Code und MCP](expert-tools.md)).
+
+## Wie es weitergeht
+
+- [Die Prozesslandkarte lesen](../use/process-map.md): was die Karte ihren Lesern zeigt.
+- [Die Sprache .c4v](language.md): Prozesse, Schritte und die Daten, die sie lesen und schreiben.
+- [Konzepte](concepts.md): Katalog und Abteilungen, und wer was ändern darf.

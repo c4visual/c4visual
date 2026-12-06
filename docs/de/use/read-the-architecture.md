@@ -202,7 +202,8 @@ Blick zählen.
 
 **Prozesse** listet jeden Prozess mit der Zahl seiner Schritte, seinen Medienbrüchen (*2
 Medienbrüche*) und wie viele Schritte mit Systemen verknüpft sind (*7 von 8 Schritten verknüpft*).
-Ein Klick öffnet seinen Ablauf.
+Ein Klick öffnet seinen Ablauf. Über der Liste reiht die **Prozesslandkarte** die Prozesse entlang
+der Wertströme des Unternehmens auf ([Die Prozesslandkarte lesen](process-map.md)).
 
 ![Der Prozessablauf von Order-to-Cash: der BPMN-Ablauf mit den System- und Datenmarken jedes Schritts](../../img/process-journey-de.png "Order-to-Cash: Jeder Schritt nennt sein System und seine Daten; die Details zeigen einen Medienbruch.")
 

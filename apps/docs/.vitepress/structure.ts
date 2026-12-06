@@ -70,6 +70,12 @@ export const PARTS: readonly Part[] = [
         german: true,
       },
       {
+        path: "use/process-map",
+        en: "Read the process map",
+        de: "Die Prozesslandkarte lesen",
+        german: true,
+      },
+      {
         path: "use/kpis",
         en: "KPIs and where the numbers come from",
         de: "Kennzahlen und woher die Zahlen kommen",
@@ -119,6 +125,12 @@ export const PARTS: readonly Part[] = [
         path: "model/language",
         en: "The .c4v language",
         de: "Die Sprache .c4v",
+        german: true,
+      },
+      {
+        path: "model/value-streams",
+        en: "Value streams and hand-offs",
+        de: "Wertströme und Übergaben",
         german: true,
       },
       {

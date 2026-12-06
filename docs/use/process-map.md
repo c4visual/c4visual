@@ -1,0 +1,126 @@
+# Read the process map
+
+<p class="lead">How the company's processes line up along its value streams: which department works on which stage, who hands over to whom, and where the data flows suggest a hand-off nobody has written down. For management, department heads and everyone who discusses a flow across departments.</p>
+
+A *value stream* is a flow through the whole company, such as an order from the first inquiry to
+the payment, cut into *stages*. The **Process map** shows one value stream at a time: the stages
+from left to right, the departments from top to bottom, and in each cell the processes a
+department runs at that stage.
+
+In the demo company Muster Antriebstechnik there are two: the Maschinenauftrag, the new business
+from the inquiry to the invoice in eight stages, and the Aftermarket-Auftrag for spare parts,
+exchange drives and service in six. The names of value streams, stages and processes are company
+data and stay as the company wrote them.
+
+## Find the map
+
+**Processes** in the navigation opens with the **Process map** above the list of departments. The
+line under its title counts what it shows, such as *Maschinenauftrag · 8 stages · 23 processes ·
+14 departments · 1 hint*.
+
+- **Hide map** folds the map away and **Show map** brings it back; the browser remembers your
+  choice. On a narrow screen the map starts hidden.
+- **Value stream** in the map's top left corner switches between the value streams.
+- **Area** shows the whole company with **All**, or one department with its sub-departments. The
+  department list below the map follows the area.
+
+The value stream, the area, a chosen stage and a selected process are part of the address. Copy
+it to send someone exactly the picture you are looking at.
+
+::: info No value stream yet
+Until IT declares a value stream, the map explains what it needs. Experts and admins can start
+from a template there: [Value streams and hand-offs](../model/value-streams.md) shows how.
+:::
+
+## Read the grid
+
+![The process map of the Maschinenauftrag: eight stages from left to right, the departments of the Geschäftsführung from top to bottom, the processes in their cells](../img/process-map-en.png "The Maschinenauftrag: each process at its stage, in the row of its department.")
+
+| Part | Shows |
+|---|---|
+| The stage arrows | The stages in the order the flow passes them |
+| A row | One department; a sub-department stands indented below its parent's heading |
+| A card | A process the department runs at that stage; a click selects it |
+| **Management processes** | Steering processes on top, such as the monthly reports; they belong to no stage |
+| **Support processes** | Supporting processes at the bottom, such as maintaining master data |
+| **Not placed** | Core processes of the area that sit on no stage yet, marked **no stage** |
+
+A process may appear on several value streams, on one stage each. Management and support
+processes show on every value stream, since they serve all of them.
+
+**Legend** at the right end of the filter row shows and hides the legend. The canvas works like
+every diagram: *drag* to move it, **Zoom in**, **Zoom out** and **Fit all** at its bottom right,
+and <kbd>Ctrl</kbd> with the mouse wheel to zoom. A map wider than the screen starts at a readable
+size; drag it to see the last stages.
+
+## Follow a process along the stream
+
+*Click a process*: the map marks whom it hands over to and who hands over to it.
+
+![The Angebot konfigurieren und kalkulieren selected: its predecessor and its follow-up marked, the hint to Einkauf with its line, and the details below the map](../img/process-map-selected-en.png "A selected process with its predecessor, its follow-up and one hint.")
+
+| Mark | Means |
+|---|---|
+| **← Predecessor** | A process that hands over to the selected one |
+| **Follow-up →** | A process the selected one hands over to |
+| **Hint** | A process that probably follows, but nobody has said so yet |
+
+Lines lead from the selected process to each of them; every other process fades. The details
+below the map name the stage and department, the **Predecessors** and **Follow-ups**, and each hint
+in a sentence. **Open process** (or a double click on the card, or <kbd>Enter</kbd>) opens the
+process page; **Clear selection** or a click on an empty spot ends the selection. A process
+without predecessors **Starts the value stream**; one without follow-ups **Ends the value stream**.
+
+*Click a stage arrow*: the stage's column stays highlighted and the rest fades, so a discussion
+can stay on one stage. Click it again to see the whole stream.
+
+## Understand the hints
+
+A hint comes from the data flows: one process writes data, such as a supplier inquiry, that a
+process at the same or a later stage reads, and the first process does not say whether it hands
+over to the second. In the demo company the quotation calculation writes supplier inquiries
+that Einkauf reads when it buys components, but no follow-up leads from the order into Einkauf.
+
+A card with open hints carries their number, such as **1 hint**. A hint is a question for the
+department that owns the first process: it either names the second process as its follow-up or
+declines the hint for good. Either answer removes the hint.
+
+- **Hints from data flows** shows and hides them.
+- In **Management** mode the map shows no hints, only what the departments declared. Switch to
+  **Key user** or **Expert** at the top to see them.
+
+## See a process's neighbours on its page
+
+The process page shows the same neighbours under **Before / After**: its predecessors, the
+process itself and its follow-ups, and below them its hints, **Hint · not declared**. **Show on
+the process map** opens the map with the process selected, on its value stream.
+
+Whoever may change the process, its department's key users, Experts and admins, sees buttons
+there to answer a hint or to remove a follow-up;
+[Value streams and hand-offs](../model/value-streams.md#answer-a-hint-in-the-form) describes them.
+
+## Discuss an area in full screen
+
+For a workshop with a department, or a meeting about one stage:
+
+1. Choose the **Value stream** and the **Area**, such as Vertrieb.
+2. Click **Present** in the map's header. The map fills the screen, and the **Presentation bar**
+   at the top holds the area, **Hints from data flows**, the zoom, **Legend** and **End
+   presentation**.
+3. Switch the area in the bar as the discussion moves on; click a process to show its neighbours,
+   a stage to stay on it. In a presentation the mouse wheel zooms without a key.
+4. **End presentation** or <kbd>Esc</kbd> ends it.
+
+![The process map presented in full screen for the area Vertrieb, with the presentation bar at the top](../img/process-map-present-en.png "Presenting the Maschinenauftrag for the area Vertrieb.")
+
+**Export** saves the map of the chosen value stream and area as SVG, PNG or PDF, for the minutes
+or a slide.
+
+## Where next
+
+- [Read the company architecture](read-the-architecture.md): the landscape, a process's journey
+  and every other view.
+- [Value streams and hand-offs](../model/value-streams.md): how IT declares the value streams and
+  how the departments place their processes and name their follow-ups.
+- [Keep your department current](keep-your-department-current.md): correcting what you see as a
+  key user.
