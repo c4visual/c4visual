@@ -102,16 +102,21 @@ export interface QuickFixCreate {
 
 /**
  * A quick fix of the language server: promote or map a local element, or a reference's
- * suggestion. `changes` are text edits per existing document URI, `creates` the files it makes,
- * `renamedKeys` the keys it renames (a promote's, for the save gate; empty otherwise).
+ * suggestion; or a refactoring („Prozess löschen“, kind `refactor`). `changes` are text edits per
+ * existing document URI, `creates` the files it makes, `deletes` the document URIs it deletes
+ * where they exist (a deleted process's diagram), `renamedKeys` the keys it renames (a
+ * promote's, for the save gate; empty otherwise).
  */
 export interface QuickFix {
   readonly title: string;
+  /** `quickfix` or `refactor`. */
+  readonly kind: "quickfix" | "refactor";
   readonly isPreferred: boolean;
   /** The findings it fixes, as published. */
   readonly diagnostics: readonly Diagnostic[];
   readonly changes: Readonly<Record<string, readonly TextEdit[]>>;
   readonly creates: readonly QuickFixCreate[];
+  readonly deletes: readonly string[];
   readonly renamedKeys: RenamedKeys;
 }
 
@@ -160,7 +165,10 @@ export interface LanguageClient {
     newName: string,
     token?: CancellationToken,
   ): Promise<RenameResult | RenameRefused>;
-  /** The quick fixes for `diagnostics` (published ones of `range`) in the document `uri`. */
+  /**
+   * The quick fixes for `diagnostics` (published ones of `range`) in the document `uri`, and the
+   * refactorings at `range`.
+   */
   codeActions(
     uri: string,
     range: Range,
@@ -227,24 +235,32 @@ function documentSymbolsOf(
 
 /**
  * A code action of the server as a `QuickFix`, or `undefined` for one the editor does not apply:
- * a command, an action without an edit, an edit that renames or deletes files or a snippet edit. A created
- * file's text is what the edits of its document insert (the server writes it at the start).
+ * a command, an action without an edit or of another kind, an edit that renames files, deletes
+ * one without `ignoreIfNotExists`, or a snippet edit. A created file's text is what the edits of
+ * its document insert (the server writes it at the start).
  */
 export function quickFixOf(action: Command | CodeAction): QuickFix | undefined {
   // A bare `Command` names its command by id (a string); a `CodeAction` has an edit.
   if (typeof action.command === "string") return undefined;
-  const { title, isPreferred, diagnostics, edit } = action as CodeAction & {
+  const { title, isPreferred, diagnostics, edit, kind } = action as CodeAction & {
     readonly edit?: WorkspaceEdit & { readonly renamedKeys?: RenamedKeys };
   };
   if (edit === undefined) return undefined;
+  const fixKind = kind === "refactor" ? "refactor" : kind === "quickfix" ? "quickfix" : undefined;
+  if (fixKind === undefined) return undefined;
   const changes: Record<string, TextEdit[]> = {};
   const created = new Map<string, string>();
+  const deletes: string[] = [];
   const add = (uri: string, edits: readonly TextEdit[]) => {
     changes[uri] = [...(changes[uri] ?? []), ...edits];
   };
   for (const [uri, edits] of Object.entries(edit.changes ?? {})) add(uri, edits);
   for (const change of edit.documentChanges ?? []) {
     if ("kind" in change) {
+      if (change.kind === "delete" && change.options?.ignoreIfNotExists === true) {
+        deletes.push(change.uri);
+        continue;
+      }
       if (change.kind !== "create" || created.has(change.uri)) return undefined;
       created.set(change.uri, "");
       continue;
@@ -262,10 +278,12 @@ export function quickFixOf(action: Command | CodeAction): QuickFix | undefined {
   }
   return {
     title,
+    kind: fixKind,
     isPreferred: isPreferred === true,
     diagnostics: diagnostics ?? [],
     changes,
     creates: [...created].map(([uri, text]) => ({ uri, text })),
+    deletes,
     renamedKeys: edit.renamedKeys ?? {},
   };
 }
@@ -313,14 +331,18 @@ export function createLanguageClient(connection: ProtocolConnection): LanguageCl
             overlappingTokenSupport: false,
           },
           rename: { prepareSupport: true },
-          // Quick fixes: literals of kind `quickfix`, `isPreferred` for the suggestion.
+          // Quick fixes: literals of kind `quickfix`, `isPreferred` for the suggestion; the
+          // refactoring „Prozess löschen“ of kind `refactor`.
           codeAction: {
-            codeActionLiteralSupport: { codeActionKind: { valueSet: ["quickfix"] } },
+            codeActionLiteralSupport: { codeActionKind: { valueSet: ["quickfix", "refactor"] } },
             isPreferredSupport: true,
           },
         },
-        // A promote into a new catalog file creates it (`documentChanges` with `CreateFile`).
-        workspace: { workspaceEdit: { documentChanges: true, resourceOperations: ["create"] } },
+        // A promote into a new catalog file creates it (`documentChanges` with `CreateFile`), a
+        // deleted process its diagram (`DeleteFile`).
+        workspace: {
+          workspaceEdit: { documentChanges: true, resourceOperations: ["create", "delete"] },
+        },
       },
     });
     await connection.sendNotification(InitializedNotification.type, {});
@@ -465,7 +487,7 @@ export function createLanguageClient(connection: ProtocolConnection): LanguageCl
         {
           textDocument: textDocument(uri),
           range,
-          context: { diagnostics: [...diagnostics], only: ["quickfix"] },
+          context: { diagnostics: [...diagnostics], only: ["quickfix", "refactor"] },
         },
         token,
       );

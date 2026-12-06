@@ -2493,6 +2493,7 @@
     "codeAction": {
       "mapLocal": "{{local}} dem vorhandenen Element {{target}} zuordnen",
       "promoteLocal": "{{local}} in den Katalog übernehmen",
+      "removeProcess": "Prozess {{process}} löschen (mit den Verweisen der eigenen Abteilung und dem Diagramm)",
       "replaceReference": "Durch {{suggestion}} ersetzen"
     },
     "compare": {

@@ -77,6 +77,7 @@ describe("the editor opener", () => {
         calls.log.push(`page ${path} ${position.line}:${position.column}`),
       onRenamed: () => undefined,
       onCreateFile: () => undefined,
+      onDeleteFile: () => undefined,
       onDeclaration: () => undefined,
     };
     const view = render(

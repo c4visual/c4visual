@@ -102,6 +102,8 @@ export interface CodeEditorProps {
   readonly onRenamed: (renamedKeys: RenamedKeys) => void;
   /** A quick fix creates the file `path` with `text` (a promote into a new catalog file). */
   readonly onCreateFile: (path: string, text: string) => void;
+  /** A refactoring deletes the file `path` if it is there (a deleted process's diagram). */
+  readonly onDeleteFile: (path: string) => void;
   /**
    * The keyed declaration at the cursor (`c4v/declarationAt`), shortly after the cursor moved,
    * the shown file changed or its text changed: the live preview follows it.
@@ -274,6 +276,7 @@ export function CodeEditor(props: CodeEditorProps) {
       },
       onRenamed: (renamedKeys) => latest.current.onRenamed(renamedKeys),
       onCreateFile: (path, text) => latest.current.onCreateFile(path, text),
+      onDeleteFile: (path) => latest.current.onDeleteFile(path),
       kindLabel: (keyword) => kindLabel.current(keyword),
       snippetLabel: (template) => snippetLabel.current(template),
     });

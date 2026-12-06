@@ -478,6 +478,10 @@ describe("language server on a local checkout", () => {
     expect(quickFixTitleText(LOCALE, promote)).toBe(
       "einkauf.lieferantenbewertung in den Katalog übernehmen",
     );
+    // „Prozess löschen“ (#264), the refactoring on a process's header line.
+    expect(quickFixTitleText(LOCALE, { fix: "removeProcess", process: "process:o2c" })).toBe(
+      "Prozess o2c löschen (mit den Verweisen der eigenen Abteilung und dem Diagramm)",
+    );
     // Targeted edits of both files; a client that applies them asks the server nothing more.
     const edit = actions?.[0]?.edit as
       | { changes?: Record<string, unknown[]>; renamedKeys?: Record<string, string> }

@@ -83,6 +83,8 @@ export function quickFixTitleText(locale: Locale, fix: QuickFix): string | undef
       ? { reference: fix.reference, suggestion: fix.suggestion }
       : fix.fix === "mapLocal"
         ? { local: dslPath(fix.local), target: dslPath(fix.target) }
-        : { local: dslPath(fix.local) };
+        : fix.fix === "removeProcess"
+          ? { process: dslPath(fix.process) }
+          : { local: dslPath(fix.local) };
   return interpolate(template, params);
 }

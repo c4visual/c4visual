@@ -325,3 +325,69 @@ system dms "DMS" {} // Dokumente
     expect(action?.edit.renamedKeys).toEqual({ "element:einkauf.liste": "element:liste" });
   });
 });
+
+describe("„Prozess löschen“ (#264): a refactoring on a process's header line", () => {
+  const VERTRIEB = "departments/vertrieb/vertrieb.c4v";
+  const PROCESSES: Readonly<Record<string, string>> = {
+    [VERTRIEB]: `department vertrieb "Vertrieb" {
+  process angebot "Angebot" {
+    triggers testprozess
+  }
+
+  process testprozess "Testprozess" {
+    bpmn "processes/test.bpmn"
+    step pruefen {}
+  }
+}
+`,
+  };
+  const at = (ws: Workspace, line: number, only?: string[]) =>
+    ws.provider.getCodeActions(ws.document(VERTRIEB), {
+      textDocument: { uri: workspaceDocumentUri(VERTRIEB).toString() },
+      range: { start: { line, character: 4 }, end: { line, character: 4 } },
+      context: { diagnostics: [], ...(only === undefined ? {} : { only }) },
+    });
+
+  test("removes the process and the own department's references", async () => {
+    const ws = await workspace(PROCESSES, {
+      codeActionTitle: (fix) => (fix.fix === "removeProcess" ? `Löschen ${fix.process}` : ""),
+    });
+    expect(at(ws, 2)).toEqual([]);
+    expect(at(ws, 5, ["quickfix"])).toEqual([]);
+    const [action, ...more] = at(ws, 5, ["refactor"]);
+    expect(more).toEqual([]);
+    expect(action?.title).toBe("Löschen process:testprozess");
+    expect(action?.kind).toBe("refactor");
+    // Without a client that deletes files, the diagram stays (C4V-PR-008 then names it).
+    expect(
+      ws.applied(action as C4visualCodeAction)[VERTRIEB],
+    ).toBe(`department vertrieb "Vertrieb" {
+  process angebot "Angebot" {
+  }
+}
+`);
+  });
+
+  test("a client that deletes files also gets the diagram's DeleteFile", async () => {
+    const ws = await workspace(
+      PROCESSES,
+      {},
+      {
+        processId: null,
+        rootUri: null,
+        capabilities: {
+          workspace: {
+            workspaceEdit: { documentChanges: true, resourceOperations: ["create", "delete"] },
+          },
+        },
+      },
+    );
+    const [action] = at(ws, 5);
+    expect(action?.edit.changes).toBeUndefined();
+    expect(action?.edit.documentChanges?.at(-1)).toEqual({
+      kind: "delete",
+      uri: workspaceDocumentUri("departments/vertrieb/processes/test.bpmn").toString(),
+      options: { ignoreIfNotExists: true },
+    });
+  });
+});

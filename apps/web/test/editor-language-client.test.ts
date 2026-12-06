@@ -433,6 +433,7 @@ let client: LanguageClient;
 const opened: [string, CursorPosition][] = [];
 const renamed: RenamedKeys[] = [];
 const created: [string, string][] = [];
+const deleted: string[] = [];
 
 beforeAll(async () => {
   const toServer = new PassThrough();
@@ -450,6 +451,7 @@ beforeAll(async () => {
     onOpen: (path, position) => opened.push([path, position]),
     onRenamed: (keys) => renamed.push(keys),
     onCreateFile: (path, text) => created.push([path, text]),
+    onDeleteFile: (path) => deleted.push(path),
     kindLabel: (keyword) => ELEMENT_KINDS[keyword] ?? keyword,
     snippetLabel: (template) => snippetLabel(snippetLocale, template),
   });
@@ -549,21 +551,45 @@ describe("quick fixes: texts and the client's half", () => {
       }),
     ).toEqual({
       title: "promote",
+      kind: "quickfix",
       isPreferred: false,
       diagnostics: [],
       changes: { "c4visual:/departments/a/a.c4v": [edit] },
       creates: [{ uri: "c4visual:/catalog/systems.c4v", text: "system x {}\n" }],
+      deletes: [],
       renamedKeys: { "element:a.x": "element:x" },
     });
-    // A command, an action without an edit, or one that deletes a file: nothing to apply.
+    // A command, an action without an edit, or one that deletes a file that must exist: nothing
+    // to apply.
     expect(quickFixOf({ title: "run", command: "c4visual.run" })).toBeUndefined();
     expect(quickFixOf({ title: "nothing", kind: "quickfix" })).toBeUndefined();
     expect(
       quickFixOf({
         title: "delete",
+        kind: "refactor",
         edit: { documentChanges: [{ kind: "delete", uri: "c4visual:/a.c4v" }] },
       }),
     ).toBeUndefined();
+    // „Prozess löschen“: a refactoring whose diagram goes where it is there.
+    expect(
+      quickFixOf({
+        title: "delete process",
+        kind: "refactor",
+        edit: {
+          documentChanges: [
+            {
+              textDocument: { uri: "c4visual:/departments/a/a.c4v", version: null },
+              edits: [edit],
+            },
+            { kind: "delete", uri: "c4visual:/a.bpmn", options: { ignoreIfNotExists: true } },
+          ],
+        },
+      }),
+    ).toMatchObject({
+      kind: "refactor",
+      changes: { "c4visual:/departments/a/a.c4v": [edit] },
+      deletes: ["c4visual:/a.bpmn"],
+    });
   });
 
   test("the command creates the files, edits each model, records the keys; a stale fix does nothing", async () => {
@@ -573,6 +599,7 @@ describe("quick fixes: texts and the client's half", () => {
     const uri = workspaceDocumentUri(department).toString();
     const fix: QuickFix = {
       title: "promote",
+      kind: "quickfix",
       isPreferred: false,
       diagnostics: [
         {
@@ -591,6 +618,7 @@ describe("quick fixes: texts and the client's half", () => {
         ],
       },
       creates: [{ uri: workspaceDocumentUri(SYSTEMS).toString(), text: 'system x "X" {}\n' }],
+      deletes: [],
       renamedKeys: { "element:a.x": "element:x" },
     };
     const asked: unknown[] = [];
@@ -612,6 +640,7 @@ describe("quick fixes: texts and the client's half", () => {
       onOpen() {},
       onRenamed: (renamedKeys) => keys.push(renamedKeys),
       onCreateFile: (path, content) => files.push([path, content]),
+      onDeleteFile() {},
       kindLabel: (keyword) => keyword,
       snippetLabel: () => "Vorlage",
     });
@@ -653,14 +682,19 @@ describe("quick fixes: texts and the client's half", () => {
     expect(model?.getValue()).toBe('department a "A" {\n}\n');
     expect(keys).toEqual([{ "element:a.x": "element:x" }]);
 
-    // No finding at the cursor: the server is not asked.
+    // No finding at the cursor: the server is asked for its refactorings only, without findings.
     await codeActions?.provideCodeActions(
       shown,
       { startLineNumber: 3, startColumn: 2, endLineNumber: 3, endColumn: 2 } as Monaco.Range,
       context,
       TOKEN,
     );
-    expect(asked).toHaveLength(2);
+    expect(asked).toHaveLength(3);
+    expect(asked[2]).toEqual([
+      uri,
+      { start: { line: 2, character: 1 }, end: { line: 2, character: 1 } },
+      [],
+    ]);
     bound.dispose();
   });
 });
@@ -887,6 +921,7 @@ describe("Monaco models are the language server's documents", () => {
       onOpen() {},
       onRenamed() {},
       onCreateFile() {},
+      onDeleteFile() {},
       kindLabel: (keyword) => keyword,
       snippetLabel: () => "Vorlage",
     });
@@ -1559,6 +1594,30 @@ describe("language client against the working-copy language server", () => {
     systems?.setValue(before[1]);
     renamed.length = 0;
     await fake.markersWhere(() => local() !== undefined);
+  });
+
+  test("a process's header offers „Prozess löschen“; the command removes it and its diagram", async () => {
+    const vertrieb = fake.models.get(VERTRIEB);
+    const before = vertrieb?.getValue() ?? "";
+    const line = before.split("\n").findIndex((each) => each.includes('process o2c "')) + 1;
+    expect(line).toBeGreaterThan(0);
+    const cursor = { startLineNumber: line, startColumn: 5, endLineNumber: line, endColumn: 5 };
+    const list = await provider("codeAction").provideCodeActions(
+      model(VERTRIEB),
+      cursor as Monaco.Range,
+      { markers: [], trigger: 1 } as unknown as Monaco.languages.CodeActionContext,
+      TOKEN,
+    );
+    const remove = list?.actions.find(({ kind }) => kind === "refactor");
+    expect(remove?.title).toBe(
+      "Prozess o2c löschen (mit den Verweisen der eigenen Abteilung und dem Diagramm)",
+    );
+    deleted.length = 0;
+    fake.run(remove as Monaco.languages.CodeAction);
+    expect(vertrieb?.getValue()).not.toContain('process o2c "');
+    expect(deleted).toEqual(["departments/vertrieb/processes/order-to-cash.bpmn"]);
+    vertrieb?.setValue(before);
+    deleted.length = 0;
   });
 
   test("a stopped language server leaves no markers; the same client again brings them back", () => {

@@ -2493,6 +2493,7 @@
     "codeAction": {
       "mapLocal": "Map {{local}} to the existing element {{target}}",
       "promoteLocal": "Promote {{local}} to the catalog",
+      "removeProcess": "Delete process {{process}} (with its own department's references and its diagram)",
       "replaceReference": "Replace with {{suggestion}}"
     },
     "compare": {

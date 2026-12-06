@@ -4,7 +4,14 @@
 // local actions are the review queue's planners (`promoteLocal`, `mapLocal`), so every action is
 // targeted text edits (root CLAUDE.md invariant 4), never a reformatted file.
 
-import type { ElementKey, MapLocal, PromoteLocal, RenamedKeys } from "@c4visual/model";
+import type {
+  ElementKey,
+  MapLocal,
+  ProcessKey,
+  PromoteLocal,
+  RemoveProcess,
+  RenamedKeys,
+} from "@c4visual/model";
 import { AstUtils, isReference, type LangiumDocument, type Reference } from "langium";
 import type { CodeActionProvider } from "langium/lsp";
 import type {
@@ -19,6 +26,9 @@ import type {
 import { isEditFailure } from "../edit/failure.js";
 import { planOperation } from "../edit/plan-operation.js";
 import type { WorkspaceEdit } from "../edit/text-edit.js";
+import * as ast from "../generated/ast.js";
+import { resolveRelativePath } from "../model-builder.js";
+import { elementKeyOf } from "../names.js";
 import { workspaceDocumentUri, workspaceFilePath } from "../workspace-session.js";
 import { linkedDocuments } from "./linked-documents.js";
 import type { C4visualLspServices } from "./lsp-module.js";
@@ -31,13 +41,19 @@ export type QuickFix =
   /** `mapLocal` of `local` onto the catalog element `target` (C4V-LOC-002's `catalogElement`). */
   | { readonly fix: "mapLocal"; readonly local: ElementKey; readonly target: ElementKey }
   /** The reference `reference` as written becomes the finding's `suggestion`. */
-  | { readonly fix: "replaceReference"; readonly reference: string; readonly suggestion: string };
+  | { readonly fix: "replaceReference"; readonly reference: string; readonly suggestion: string }
+  /**
+   * `removeProcess` of the process whose header the cursor is on (a refactoring, #264): with the
+   * own department's references and its `.bpmn` file.
+   */
+  | { readonly fix: "removeProcess"; readonly process: ProcessKey };
 
 /** The kinds of quick fix (`QuickFix["fix"]`). */
 export const QUICK_FIXES: readonly QuickFix["fix"][] = [
   "mapLocal",
   "promoteLocal",
   "replaceReference",
+  "removeProcess",
 ];
 
 /**
@@ -55,6 +71,8 @@ export function quickFixTitle(fix: QuickFix): string {
       return `mapLocal ${fix.local} → ${fix.target}`;
     case "replaceReference":
       return `${fix.reference} → ${fix.suggestion}`;
+    case "removeProcess":
+      return `removeProcess ${fix.process}`;
   }
 }
 
@@ -72,6 +90,8 @@ export type C4visualCodeAction = CodeAction & { readonly edit: QuickFixEdit };
 
 /** The LSP code action kind of every quick fix. */
 const QUICK_FIX_KIND = "quickfix";
+/** The LSP code action kind of the refactorings (`removeProcess`). */
+const REFACTOR_KIND = "refactor";
 
 const PROMOTE = "C4V-LOC-001";
 const MAP = "C4V-LOC-002";
@@ -119,6 +139,30 @@ function wantsQuickFixes(params: CodeActionParams): boolean {
   return only === undefined || only.some((kind) => kind === "" || kind === QUICK_FIX_KIND);
 }
 
+/** Whether the client asked for refactorings (`context.only` absent, `""` or `refactor…`). */
+function wantsRefactorings(params: CodeActionParams): boolean {
+  const only = params.context.only;
+  return (
+    only === undefined ||
+    only.some(
+      (kind) => kind === "" || kind === REFACTOR_KIND || kind.startsWith(`${REFACTOR_KIND}.`),
+    )
+  );
+}
+
+/**
+ * The process of `document` whose header line (`process <id> "<name>" {`) holds `range`'s start,
+ * or `undefined`.
+ */
+function processAt(document: LangiumDocument, range: Range): ast.Process | undefined {
+  for (const node of AstUtils.streamAst(document.parseResult.value)) {
+    if (!ast.isProcess(node)) continue;
+    const start = node.$cstNode?.range.start;
+    if (start !== undefined && start.line === range.start.line) return node;
+  }
+  return undefined;
+}
+
 /**
  * The quick fixes of the findings the client sends (`context.diagnostics`, those of the range
  * asked about, as published by `publishWorkspaceDiagnostics`):
@@ -143,6 +187,8 @@ export class C4visualCodeActionProvider implements CodeActionProvider {
   readonly #title: CodeActionTitle;
   /** Whether the client can create files in a workspace edit (from `initialize`). */
   #createsFiles = false;
+  /** Whether the client can delete files in a workspace edit (from `initialize`). */
+  #deletesFiles = false;
 
   constructor(services: C4visualLspServices, title: CodeActionTitle) {
     this.#services = services;
@@ -151,11 +197,18 @@ export class C4visualCodeActionProvider implements CodeActionProvider {
       const edit = params.capabilities.workspace?.workspaceEdit;
       this.#createsFiles =
         edit?.documentChanges === true && (edit.resourceOperations ?? []).includes("create");
+      this.#deletesFiles =
+        edit?.documentChanges === true && (edit.resourceOperations ?? []).includes("delete");
     });
   }
 
   getCodeActions(document: LangiumDocument, params: CodeActionParams): C4visualCodeAction[] {
-    if (workspaceFilePath(document.uri) === undefined || !wantsQuickFixes(params)) return [];
+    const file = workspaceFilePath(document.uri);
+    if (file === undefined) return [];
+    const refactorings = wantsRefactorings(params)
+      ? this.#refactorings(document, file, params.range)
+      : [];
+    if (!wantsQuickFixes(params)) return refactorings;
     const actions: C4visualCodeAction[] = [];
     const seen = new Set<string>();
     let linked: ReturnType<typeof linkedDocuments> | undefined;
@@ -178,7 +231,36 @@ export class C4visualCodeActionProvider implements CodeActionProvider {
         edit: found.edit,
       });
     }
-    return actions;
+    return [...actions, ...refactorings];
+  }
+
+  /**
+   * „Prozess löschen“ on a process's header line (#264): `removeProcess` with the own
+   * department's references (`removeReferences`), and, for a client that deletes files, the
+   * `.bpmn` file the process names when no other process names it (`ignoreIfNotExists`: the
+   * language server sees only `.c4v` files). Offered only when the plan succeeds.
+   */
+  #refactorings(document: LangiumDocument, file: string, range: Range): C4visualCodeAction[] {
+    const node = processAt(document, range);
+    if (node === undefined) return [];
+    const process = elementKeyOf(node) as ProcessKey | undefined;
+    if (process === undefined) return [];
+    const bpmn = node.statements.find(ast.isBpmnStatement);
+    const workspacePaths =
+      this.#deletesFiles && bpmn !== undefined
+        ? new Set([resolveRelativePath(file, bpmn.value)])
+        : undefined;
+    const operation: RemoveProcess = { op: "removeProcess", process, removeReferences: true };
+    const plan = planOperation(
+      linkedDocuments(this.#services),
+      operation,
+      workspacePaths === undefined ? {} : { workspacePaths },
+    );
+    if (isEditFailure(plan)) return [];
+    const edit = lspWorkspaceEdit(plan, this.#createsFiles, this.#deletesFiles);
+    if (edit === undefined) return [];
+    const fix: QuickFix = { fix: "removeProcess", process };
+    return [{ title: this.#title(fix), kind: REFACTOR_KIND, edit }];
   }
 
   #fixOf(
@@ -237,24 +319,25 @@ export class C4visualCodeActionProvider implements CodeActionProvider {
 
 /**
  * A plan as an LSP `WorkspaceEdit`: `changes` by URI when it only edits files; with files to
- * create, `documentChanges` (each `CreateFile`, then an edit that writes its text, then the edits
- * of the other files, unversioned), or `undefined` when the client cannot create files. A plan
- * that deletes files is `undefined` (no quick fix deletes one).
+ * create or delete, `documentChanges` (each `CreateFile`, then an edit that writes its text, then
+ * the edits of the other files, unversioned, then each `DeleteFile` with `ignoreIfNotExists`),
+ * or `undefined` when the client cannot create (delete) files.
  */
 export function lspWorkspaceEdit(
   plan: WorkspaceEdit,
   createsFiles: boolean,
+  deletesFiles = false,
 ): LspWorkspaceEdit | undefined {
-  if (plan.deletes.length > 0) return undefined;
+  if (plan.deletes.length > 0 && !deletesFiles) return undefined;
   const uriOf = (file: string) => workspaceDocumentUri(file).toString();
-  if (plan.creates.length === 0) {
+  if (plan.creates.length === 0 && plan.deletes.length === 0) {
     const changes: NonNullable<LspWorkspaceEdit["changes"]> = {};
     for (const { file, edits } of plan.files) {
       changes[uriOf(file)] = edits.map(({ range, newText }) => ({ range, newText }));
     }
     return { changes };
   }
-  if (!createsFiles) return undefined;
+  if (plan.creates.length > 0 && !createsFiles) return undefined;
   const start = { line: 0, character: 0 };
   const documentChanges: NonNullable<LspWorkspaceEdit["documentChanges"]> = [];
   const textEdit = (uri: string, edits: TextDocumentEdit["edits"]): TextDocumentEdit => ({
@@ -275,6 +358,13 @@ export function lspWorkspaceEdit(
         edits.map(({ range, newText }) => ({ range, newText })),
       ),
     );
+  }
+  for (const file of plan.deletes) {
+    documentChanges.push({
+      kind: "delete",
+      uri: uriOf(file),
+      options: { ignoreIfNotExists: true },
+    });
   }
   return { documentChanges };
 }
