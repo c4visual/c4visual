@@ -521,7 +521,11 @@ beside them.
   (a count on each card, „Hinweise aus Datenflüssen“ to hide them).
 - **Process page:** „Vorher / Nachher“ shows a process's predecessors, follow-ups and hints, with
   „In der Prozesslandkarte zeigen“; who may change the process answers a hint there („Als
-  Nachfolger eintragen“, „Kein Nachfolger“) or removes a follow-up, as a guided edit.
+  Nachfolger eintragen“, „Kein Nachfolger“) or removes a follow-up, as a guided edit. Its header's
+  „Bearbeiten“ menu holds „Prozess löschen“ (#264): a confirmation that names the process, lists
+  what still names it (the own department's references, taken along when ticked; another
+  department's, which that department removes) and what ends with it, then the guided edit
+  `removeProcess`.
 - **Without a value stream:** an explanation, and for Experts and admins „Order-to-Cash als
   Vorlage übernehmen“.
 - **Present and export:** „Präsentieren“ with the area and the hints in the presentation bar;

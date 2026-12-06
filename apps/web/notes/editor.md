@@ -363,7 +363,7 @@ the DSL path), as the designs' breadcrumb does.
   | Shift+F8 | previous problem (the status row's ↑; F8 is its ↓) |
   | F12 (Ctrl+click), Shift+F12, Alt+F12 | go to definition, references, peek; a target in another file opens in a tab at its line |
   | Ctrl+Space, F2 (in Monaco) | completion; rename the id under the cursor in every file (a refusal says why) |
-  | Ctrl+. (in Monaco), the light bulb | the quick fixes of the findings at the cursor: promote or map a local element, a reference's suggestion |
+  | Ctrl+. (in Monaco), the light bulb | the quick fixes of the findings at the cursor: promote or map a local element, a reference's suggestion; on a process's first line „Prozess löschen“ |
   | File tree: ↑ ↓, Home, End | the previous, next, first, last row |
   | File tree: → ← | open a folder, then go to its first row; close a folder, then go to its parent |
   | File tree: Enter, Space | open the file in a tab, or toggle the folder |
@@ -734,6 +734,13 @@ port that ends disposes its client; the next one opens every `.c4v` model again.
   rename's; a map has none: `{ local → target }` is no rename the server accepts). The light bulb
   takes `text-2` (`accent` for the preferred fix), its menu the list colours (design README).
   Read-only editors have none (Monaco's own rule).
+  **Refactorings** (#264): the provider asks also without findings at the cursor (`only:
+  ["quickfix", "refactor"]`); the client declares the kinds `quickfix` and `refactor` and
+  `resourceOperations: ["create", "delete"]`. A `refactor` action („Prozess … löschen“ on a
+  process's header line) keeps its kind in Monaco; its `DeleteFile`s with `ignoreIfNotExists`
+  become `QuickFix.deletes` (a delete without it is still dropped), which the command hands to
+  `onDeleteFile`: the page deletes the file from the working copy if it is there and closes its
+  tab, without a dialog (the save then commits the delete).
 - **Semantic tokens**: the client declares `semanticTokens` (whole files, the legend of
   `@c4visual/dsl/semantic-tokens`, no multi-line or overlapping tokens) and asks
   `textDocument/semanticTokens/full`; `registerDocumentSemanticTokensProvider` gives Monaco the

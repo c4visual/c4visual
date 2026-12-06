@@ -183,8 +183,8 @@ test("the actual public definitions reuse strict shared schemas and remain separ
   // operations are department operations and part of it; `setMeasureField` in its
   // interview form, without a KPI's data links (ADR-0017 update 2026-11-28).
   // A process's place and hand-offs (ADR-0043) are department operations too (ADR-0017 update
-  // 2026-12-06).
-  const interviewKind = (kind: string) => !isCatalogOperationKind(kind);
+  // 2026-12-06). Deleting a process (`removeProcess`, ADR-0022 update 2026-12-06) is not.
+  const interviewKind = (kind: string) => !isCatalogOperationKind(kind) && kind !== "removeProcess";
   const semanticOptions = (semantic.shape.operation as typeof EditOperationSchema).options;
   expect(semanticOptions).toEqual([
     ...EditOperationSchema.options

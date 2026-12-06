@@ -611,6 +611,10 @@ describe("EditOperationSchema", () => {
       accept: { op: "declineHandOff", process: "process:o2c", followUp: "process:p2p" },
       reject: { op: "declineHandOff", process: "process:vertrieb.o2c", followUp: "process:p2p" },
     },
+    removeProcess: {
+      accept: { op: "removeProcess", process: "process:o2c", removeReferences: true },
+      reject: { op: "removeProcess", process: "process:o2c", removeReferences: "yes" },
+    },
   };
 
   for (const [name, { accept, reject }] of Object.entries(cases)) {

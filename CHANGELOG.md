@@ -24,6 +24,17 @@ existing files.
 
 ## Unreleased
 
+### Added
+
+- **Delete a process.** A process page's **Edit** › **Delete process** („Bearbeiten“ ›
+  „Prozess löschen“) deletes a test process, a mistake or a duplicate with its steps, lanes and
+  diagram. The dialog lists what still names the process: the own department's follow-ups and
+  declined hand-offs go along when ticked, another department's are listed with that department,
+  which removes them itself; until then the delete is refused. KeyUsers send it as a proposal for
+  their own department's processes, Experts and admins also save it at once. In the DSL editor
+  the light bulb on a process's first line offers the same delete. A new edit operation
+  `removeProcess` (ADR-0022); the `.c4v` language is unchanged.
+
 ## [0.2.6] - 2026-12-05
 
 ### Added

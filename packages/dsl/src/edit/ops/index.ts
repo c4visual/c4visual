@@ -24,6 +24,7 @@ import {
 import { planPromoteLocal } from "./promote-local.js";
 import { planSetGrain, planSetPartOf, planSetSnapshot } from "./record-structure.js";
 import { planRemoveDeclaration } from "./remove-declaration.js";
+import { planRemoveProcess } from "./remove-process.js";
 import { planRemoveStep } from "./remove-step.js";
 import { planAddRole, planUpdateRole } from "./role.js";
 import {
@@ -58,6 +59,11 @@ import {
 export interface PlanHints {
   /** Per process with BPMN: its flow-node ids in step order, where `linkStep` places a new step. */
   readonly stepOrder?: Readonly<Record<ProcessKey, readonly string[]>>;
+  /**
+   * Every path of the workspace as the operations before left it, `.bpmn` files included:
+   * `removeProcess` deletes a process's diagram only when it is there. Absent: no file is deleted.
+   */
+  readonly workspacePaths?: ReadonlySet<string>;
   /** Trusted engine context; never client body fields. Replayed from the original draft base. */
   readonly interview?: {
     readonly department: OrgKey;
@@ -129,4 +135,5 @@ export const PLANNERS: { readonly [K in EditOperationKind]?: OperationPlanner<K>
   addFollowUp: planAddFollowUp,
   removeFollowUp: planRemoveFollowUp,
   declineHandOff: planDeclineHandOff,
+  removeProcess: planRemoveProcess,
 };

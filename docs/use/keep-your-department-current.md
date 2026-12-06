@@ -209,6 +209,27 @@ page itself instead, they are lost.
 A process without a diagram, only a list of steps, is linked in its journey: click a step, **Edit
 link**, choose system, role and data in the form **Link step** and **Send proposal**.
 
+## Delete a process
+
+A process your department no longer wants, a test, a mistake or a duplicate, is deleted from its
+page:
+
+1. Open the process under **Processes** or **My processes** and choose **Edit** › **Delete
+   process**.
+2. The dialog names the process and lists **What still names the process**: other processes that
+   name it as a follow-up or declined the hand-off to it.
+   - Your own department's are taken along while **Also remove these references in <department>**
+     is ticked. Without them the process cannot be deleted: the references would point nowhere.
+   - Another department's are listed with that department. It removes them itself; while they
+     stand, the delete is refused, and the dialog says why.
+3. **What ends with the process** shows what goes with it: its diagram, the capabilities it
+   supports and its place on the value stream.
+4. Check the **Change** and the **Proposal title**, then **Send proposal**. An Expert deletes the
+   process when the proposal is merged; the review lists the diagram as a deleted file.
+
+Experts and admins may also **Save** the delete at once. A process your department still runs but
+no longer changes is not deleted: its history stays in the snapshots either way.
+
 ## Upload files
 
 If you write your department's files yourself (`.c4v` and `.bpmn`), you can upload them. Most key

@@ -50,6 +50,7 @@ describe("Monaco that cannot be loaded", () => {
       onOpenFile: () => undefined,
       onRenamed: () => undefined,
       onCreateFile: () => undefined,
+      onDeleteFile: () => undefined,
       onDeclaration: () => undefined,
     };
     const view = render(

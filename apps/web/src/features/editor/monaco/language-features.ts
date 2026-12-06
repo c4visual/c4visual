@@ -90,6 +90,8 @@ export interface LanguageFeatureOptions {
   readonly onRenamed: (renamedKeys: RenamedKeys) => void;
   /** A quick fix creates the file `path` with `text` (a promote into a new catalog file). */
   readonly onCreateFile: (path: string, text: string) => void;
+  /** A refactoring deletes the file `path` if it is there (a deleted process's diagram). */
+  readonly onDeleteFile: (path: string) => void;
   /** The label of a declaration keyword (`system` → "IT-System"). */
   readonly kindLabel: (keyword: string) => string;
   /**
@@ -411,6 +413,10 @@ export function bindLanguageFeatures(
       creates.push([path, text]);
     }
     for (const [path, text] of creates) options.onCreateFile(path, text);
+    for (const uri of fix.deletes) {
+      const path = editorPath(uriOf(uri));
+      if (path !== undefined) options.onDeleteFile(path);
+    }
     for (const [target, edits] of targets) {
       target.pushStackElement();
       target.pushEditOperations(
@@ -589,7 +595,6 @@ export function bindLanguageFeatures(
           const diagnostics = (published.get(uri) ?? []).filter((diagnostic) =>
             rangesMeet(diagnostic.range, asked),
           );
-          if (diagnostics.length === 0) return none;
           // The texts the server plans on: a model edited before the fix is applied is not fixed.
           const versions = new Map(
             monaco.editor.getModels().map((each) => [each.uri.toString(), each.getVersionId()]),
@@ -600,7 +605,7 @@ export function bindLanguageFeatures(
           return {
             actions: (fixes ?? []).map((fix) => ({
               title: fix.title,
-              kind: "quickfix",
+              kind: fix.kind,
               isPreferred: fix.isPreferred,
               diagnostics: fix.diagnostics.map((diagnostic) => toMarker(monaco, diagnostic)),
               command: { id: applyQuickFixCommand, title: fix.title, arguments: [fix, versions] },
@@ -609,7 +614,7 @@ export function bindLanguageFeatures(
           };
         },
       },
-      { providedCodeActionKinds: ["quickfix"] },
+      { providedCodeActionKinds: ["quickfix", "refactor"] },
     ),
     monaco.editor.registerEditorOpener({
       openCodeEditor(source, resource, selectionOrPosition) {

@@ -718,6 +718,18 @@ byte-identical.
       departments.
     - Not idempotent by nature: `addRole` (a second role), `removeUsage` and `removeDeclaration`
       (`not_found` the second time); their round trips pass `idempotent: false`.
+    - `removeProcess` (`ops/remove-process.ts`, ADR-0022 update 2026-12-06): every copy of the
+      process (`processTarget` for the first: `not_found`, `not_department_owned`, then each copy
+      in a department folder, else `not_department_owned`) with `removeNodes(…, {
+      leadingComments: true, blankLines: "collapse" })`. Its `.bpmn` file (the first `bpmn`
+      statement, `resolveRelativePath`) goes into `deletes` when `PlanHints.workspacePaths` holds
+      it, it is a safe workspace path ending in `.bpmn`, and no other process's first `bpmn`
+      resolves to it; without the hint nothing is deleted. `removeReferences: true`: in every
+      file of the department's folder, each other process's `triggers` and `notTriggers` lose the
+      items whose `referenceKey` is the process (`removeListItems`; a statement left empty goes
+      with `removeNodes`). References elsewhere stay and break (C4V-REF-001, the gate's). Not
+      idempotent. `test/edit-remove-process.test.ts` (a fixture across two departments and two
+      files of one, CRLF and tabs, the example).
   - `setMaintainedBy` (`ops/set-maintained-by.ts`, ADR-0026; `test/edit-maintained-by.test.ts`):
     one department in a Stammdaten group's `maintainedBy` (spec §8), the one planner that edits
     the catalog for a KeyUser (authorization is the server's, ADR-0026). The group is an attribute

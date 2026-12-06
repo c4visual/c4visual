@@ -1273,6 +1273,17 @@ const followUp = <Op extends string>(op: Op) =>
 const AddFollowUpSchema = followUp("addFollowUp");
 const RemoveFollowUpSchema = followUp("removeFollowUp");
 const DeclineHandOffSchema = followUp("declineHandOff");
+/**
+ * `removeProcess` (ADR-0022 update 2026-12-06): a department's process, with the own department's
+ * `triggers` and `notTriggers` naming it when `removeReferences` is `true`.
+ */
+const RemoveProcessSchema = z
+  .strictObject({
+    op: z.literal("removeProcess"),
+    process: ProcessKeySchema,
+    removeReferences: z.boolean().optional(),
+  })
+  .readonly();
 
 export const EditOperationSchema = z.discriminatedUnion("op", [
   SetDescriptionSchema,
@@ -1329,6 +1340,7 @@ export const EditOperationSchema = z.discriminatedUnion("op", [
   AddFollowUpSchema,
   RemoveFollowUpSchema,
   DeclineHandOffSchema,
+  RemoveProcessSchema,
 ]);
 
 /** The fallback is accepted only by trusted interview callers, never the ordinary edit schema. */

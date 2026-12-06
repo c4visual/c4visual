@@ -97,6 +97,8 @@ test("EDIT_OPERATION_KINDS names every variant of EditOperation, each once", () 
     "addFollowUp",
     "removeFollowUp",
     "declineHandOff",
+    // ADR-0022 update 2026-12-06: deleting a process.
+    "removeProcess",
   ]);
 });
 

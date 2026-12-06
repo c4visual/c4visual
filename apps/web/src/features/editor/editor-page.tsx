@@ -1086,6 +1086,14 @@ function EditorWorkspace(props: {
     setTabs(next);
     if (tabs.active === path) show(next.active);
   };
+  // A refactoring's delete (a deleted process's diagram): no dialog, a missing file is no change.
+  const onDeleteQuietly = (path: string) => {
+    if (store === undefined || !store.files.has(path)) return;
+    setStore((current) => current && deleteFile(current, path));
+    const next = closeTab(tabs, path);
+    setTabs(next);
+    if (tabs.active === path) show(next.active);
+  };
   const checkFolder = (from: string, to: string) =>
     store === undefined ? { problem: "empty" as const } : checkFolderPath(store, from, to);
   // A folder: every file below it moves, or goes, as one file would; their tabs follow.
@@ -1228,6 +1236,7 @@ function EditorWorkspace(props: {
               return edit.ok ? edit.store : current;
             })
           }
+          onDeleteFile={onDeleteQuietly}
           allowUnload={props.allowUnload}
           focusRequest={focusRequest}
           onFocusTaken={onFocusTaken}
@@ -1313,6 +1322,8 @@ function EditorPanel(props: {
   readonly onRenamed: (renamedKeys: RenamedKeys) => void;
   /** A quick fix creates a file with its text (a promote into a new catalog file). */
   readonly onCreateFile: (path: string, text: string) => void;
+  /** A refactoring deletes a file if it is there (a deleted process's diagram). */
+  readonly onDeleteFile: (path: string) => void;
   readonly allowUnload: () => void;
   /** The file picked in the file search, for the editor to focus (`CodeEditorProps`). */
   readonly focusRequest: FocusRequest | undefined;
@@ -1508,6 +1519,7 @@ function EditorPanel(props: {
                   onOpenFile={props.onOpenFile}
                   onRenamed={props.onRenamed}
                   onCreateFile={props.onCreateFile}
+                  onDeleteFile={props.onDeleteFile}
                   onDeclaration={props.onDeclaration}
                   onProblemNavigation={onProblemNavigation}
                 />

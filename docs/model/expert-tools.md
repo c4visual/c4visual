@@ -170,6 +170,14 @@ The editor checks the files as you type, before you save:
   reference with a typo offers its suggestion („Replace with dms“, „Durch dms ersetzen“). A fix
   changes only the lines it needs; one the review queue would refuse (an identifier already
   taken, a dependency on another local element) is not offered.
+- **Delete a process** (the light bulb on a process's first line, or Ctrl+. there): „Delete
+  process o2c (with its own department's references and its diagram)“ („Prozess o2c löschen (mit
+  den Verweisen der eigenen Abteilung und dem Diagramm)“) removes the process with its steps,
+  lanes and comments, takes it out of the `triggers` and `notTriggers` of its own department's
+  other processes, and deletes the `.bpmn` file it names when no other process names it. Another
+  department's references stay; the diagnostics then show them as new errors, and the save is
+  refused until they are gone. The process page's **Edit** › **Delete process** does the same as
+  a guided edit.
 - **F1** lists the editor's commands with their keys. **Ctrl+/** (on a German keyboard **Ctrl+#**)
   comments a line out and in, **Shift+Alt+0** folds every block and **Shift+Alt+J** unfolds them.
   Ctrl+K is the app's palette here too, so the editor has no Ctrl+K key combinations.

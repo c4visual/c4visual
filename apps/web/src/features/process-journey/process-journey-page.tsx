@@ -75,6 +75,7 @@ import {
   stepsOfItem,
 } from "./journey-data";
 import { type JourneySystem, NO_SYSTEM, stepsOnSystem } from "./journey-search";
+import { ProcessEditMenu } from "./process-edit-menu";
 import { CoverageChip } from "./process-list-page";
 import { StepLinkEdit } from "./step-link-edit";
 import { type StepLinkEntry, stepLinkEntry } from "./step-links";
@@ -324,6 +325,13 @@ function JourneyHeader(props: {
         <>
           {props.exportMenu}
           {props.toggle}
+          {props.compiled !== undefined && (
+            <ProcessEditMenu
+              compiled={props.compiled}
+              currentRef={props.currentRef}
+              process={props.processKey}
+            />
+          )}
           {editable && (
             <Button asChild>
               <Link

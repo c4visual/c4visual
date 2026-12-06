@@ -466,3 +466,16 @@ adds the ID (made from the name, editable) and the files in Plex Mono. The texts
 
 Each new operation proposal submission gets a UUID `requestId`. **Erneut versuchen** sends the
 original request with the same ID, even if a preview has since refreshed.
+
+**„Prozess löschen“** (#264, `features/process-journey/process-edit-menu.tsx`,
+`remove-process-dialog.tsx`, `remove-process.ts`): the process page's header gets a secondary
+„Bearbeiten“ menu beside the diagram entry for who may change the process there (the rule of
+„Vorher / Nachher“: `editPanelAccess` for its department, never on an interview's proposal, never
+in Management mode); its one item „Prozess löschen“ (later „Prozess archivieren“ beside it, #272)
+opens the dialog. `removeProcessView` (pure) lists the other processes whose `triggers` or
+`notTriggers` name it, the own department's and each other department's, and what ends with it
+(diagram, capability support, places). The checkbox „Diese Verweise in <Abteilung> mitlöschen“
+(on by default, shown only with own references) sends `removeReferences`; the preview, the gate,
+the change in words, the findings and the submit are the hand-off dialog's (`useEditPreview`,
+`useEditSubmit`, `ReviewSent`). After a save at this ref (a commit, or an append to the own
+proposal) closing goes to the process list. Tests: `test/remove-process.test.tsx`.

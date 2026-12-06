@@ -225,6 +225,29 @@ Ein Prozess ohne Diagramm, nur mit einer Liste von Schritten, wird in seinem Abl
 Klicken Sie auf einen Schritt, **Verknüpfung bearbeiten**, wählen Sie im Formular **Schritt
 verknüpfen** System, Rolle und Daten und **Vorschlag senden**.
 
+## Einen Prozess löschen
+
+Ein Prozess, den Ihre Abteilung nicht mehr haben will, ein Test, ein Versehen oder ein Duplikat,
+wird auf seiner Seite gelöscht:
+
+1. Öffnen Sie den Prozess unter **Prozesse** oder **Meine Prozesse** und wählen Sie
+   **Bearbeiten** › **Prozess löschen**.
+2. Der Dialog nennt den Prozess und listet **Was den Prozess noch nennt**: andere Prozesse, die
+   ihn als Nachfolger nennen oder die Übergabe an ihn abgelehnt haben.
+   - Die Ihrer eigenen Abteilung werden mitgelöscht, solange **Diese Verweise in <Abteilung>
+     mitlöschen** angehakt ist. Ohne sie lässt sich der Prozess nicht löschen: Die Verweise
+     zeigten danach ins Leere.
+   - Die einer anderen Abteilung stehen bei dieser Abteilung. Sie entfernt sie selbst; solange sie
+     stehen, wird das Löschen abgelehnt, und der Dialog sagt, warum.
+3. **Was mit dem Prozess endet** zeigt, was mit ihm geht: sein Diagramm, die Fähigkeiten, die er
+   unterstützt, und sein Platz im Wertstrom.
+4. Prüfen Sie die **Änderung** und den **Titel des Vorschlags**, dann **Vorschlag senden**.
+   Ein Experte löscht den Prozess, wenn er den Vorschlag übernimmt; die Prüfung listet das
+   Diagramm als gelöschte Datei.
+
+Experten und Admins können das Löschen auch sofort **Speichern**. Die Geschichte des Prozesses
+bleibt in den Ständen (Snapshots) erhalten.
+
 ## Dateien hochladen
 
 Schreiben Sie die Dateien Ihrer Abteilung selbst (`.c4v` und `.bpmn`), können Sie sie hochladen. Die

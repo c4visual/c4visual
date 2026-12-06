@@ -835,6 +835,11 @@ const SUMMARIES: readonly (readonly [OperationSummary, string])[] = [
     { op: "declineHandOff", process: "process:auftrag", followUp: "process:versand" },
     "Übergabehinweis von Prozess Auftrag erfassen an Versand planen ablehnen",
   ),
+  sample({ op: "removeProcess", process: "process:auftrag" }, "Prozess Auftrag erfassen löschen"),
+  sample(
+    { op: "removeProcess", process: "process:auftrag", removeReferences: true },
+    "Prozess Auftrag erfassen löschen, mit den Verweisen der eigenen Abteilung auf ihn",
+  ),
 ];
 
 /** A text with every placeholder filled and no key left raw. */

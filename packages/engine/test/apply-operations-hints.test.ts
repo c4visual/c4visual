@@ -63,7 +63,10 @@ beforeAll(async () => {
 
 test("each operation gets the BPMN step order of the example", () => {
   expect(exampleHints).toHaveLength(2);
-  expect(exampleHints[0]).toEqual({ stepOrder: { "process:o2c": O2C_ORDER } });
+  expect(exampleHints[0]).toEqual({
+    stepOrder: { "process:o2c": O2C_ORDER },
+    workspacePaths: new Set(readExample().keys()),
+  });
   expect(exampleHints[1]).toEqual(exampleHints[0]);
 });
 
@@ -86,17 +89,19 @@ test("the step order reads the .bpmn files as the extra changes leave them", asy
 
   hints.length = 0;
   await applyOperations(vertrieb, [describe], NO_BASE);
-  expect(hints).toEqual([{ stepOrder: {} }]);
+  expect(hints).toEqual([{ stepOrder: {}, workspacePaths: expect.any(Set) }]);
 
   hints.length = 0;
   await applyOperations(vertrieb, [describe], upsert(exampleFile(BPMN)));
-  expect(hints).toEqual([{ stepOrder: { "process:o2c": O2C_ORDER } }]);
+  expect(hints).toEqual([
+    { stepOrder: { "process:o2c": O2C_ORDER }, workspacePaths: expect.any(Set) },
+  ]);
 
   // An extra change that breaks the file takes the order away.
   const withBpmn = new Map([...vertrieb, [BPMN, exampleFile(BPMN)]]);
   hints.length = 0;
   await applyOperations(withBpmn, [describe], upsert("<kein-bpmn/>"));
-  expect(hints).toEqual([{ stepOrder: {} }]);
+  expect(hints).toEqual([{ stepOrder: {}, workspacePaths: expect.any(Set) }]);
 });
 
 test("an operation that changes no .c4v file keeps the linked workspace and the hints", async () => {
@@ -120,5 +125,33 @@ test("an operation that changes no .c4v file keeps the linked workspace and the 
   expect(workspaces[1]).not.toBe(workspaces[0]);
   expect(workspaces[2]).toBe(workspaces[1]);
   expect(hints[2]).toBe(hints[1]);
-  expect(hints[1]).toEqual({ stepOrder: { "process:o2c": O2C_ORDER } });
+  expect(hints[1]).toEqual({
+    stepOrder: { "process:o2c": O2C_ORDER },
+    workspacePaths: new Set(vertrieb.keys()),
+  });
+});
+
+test("removeProcess deletes the process's .bpmn file, which the hints name", async () => {
+  const vertrieb = fileSet({
+    "departments/vertrieb/vertrieb.c4v": [
+      'department vertrieb "Vertrieb" {',
+      '  process o2c "Order-to-Cash" {',
+      '    bpmn "processes/order-to-cash.bpmn"',
+      "  }",
+      "}",
+      "",
+    ].join("\n"),
+    [BPMN]: exampleFile(BPMN),
+  });
+  const result = await applyOperations(
+    vertrieb,
+    [{ op: "removeProcess", process: "process:o2c" }],
+    NO_BASE,
+  );
+  if (!result.ok) throw new Error(result.failure.reason);
+  expect(result.deleted).toEqual([BPMN]);
+  expect(result.files.get("departments/vertrieb/vertrieb.c4v")).toBe(
+    'department vertrieb "Vertrieb" {\n}\n',
+  );
+  expect(result.summaries).toEqual([{ op: "removeProcess", params: { process: "process:o2c" } }]);
 });
