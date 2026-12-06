@@ -3,6 +3,7 @@
 // one proposal with `removeProcess`: the own department's references along by default, unchecked
 // without them, another department's listed with that department.
 import type {
+  CommitEditsRequest,
   CreateOperationsProposalRequest,
   EditPreview,
   PreviewEditsRequest,
@@ -16,7 +17,7 @@ import {
   removeProcessView,
 } from "../src/features/process-journey/remove-process";
 import { compiledExample } from "./example";
-import { type ApiRequest, json, renderApp, session } from "./helpers";
+import { type ApiRequest, currentPath, json, renderApp, session } from "./helpers";
 import { proposal } from "./proposal-fixtures";
 import { BASE_COMMIT } from "./review-fixtures";
 import { holds, previewSettled, shown } from "./settle";
@@ -236,15 +237,32 @@ describe("Bearbeiten · „Prozess löschen“", () => {
     expect(dialog.querySelector(".border-t")).not.toBeNull();
   });
 
-  test("an Expert may save it directly or send a proposal", async () => {
-    const { routes } = recording();
-    const { user } = await renderProcess({ role: "expert", routes });
+  test("an Expert saves it directly (or sends a proposal); closing goes to the list", async () => {
+    const { routes: previews } = recording();
+    const commits: CommitEditsRequest[] = [];
+    const routes = (request: ApiRequest): Response | undefined => {
+      if (request.method === "POST" && request.url === "/api/v1/refs/main/edits") {
+        commits.push(request.body as CommitEditsRequest);
+        return json(200, { ref: "main", commit: "3".repeat(40), parent: BASE_COMMIT });
+      }
+      return previews(request);
+    };
+    const { user, router } = await renderProcess({ role: "expert", routes });
     await heading();
     await user.click(screen.getByRole("button", { name: "Bearbeiten" }));
     await user.click(await screen.findByRole("menuitem", { name: "Prozess löschen" }));
     const dialog = await screen.findByRole("dialog", { name: "Prozess löschen" });
     await previewSettled();
-    expect(within(dialog).getByRole("button", { name: "Speichern" })).toBeTruthy();
     expect(within(dialog).getByRole("button", { name: /Vorschlag/ })).toBeTruthy();
+    await user.click(within(dialog).getByRole("button", { name: "Speichern" }));
+    await holds(() => commits.length === 1);
+    expect(commits[0]).toMatchObject({
+      operations: [{ op: "removeProcess", process: "process:testprozess", removeReferences: true }],
+      planHash: "planhash-264",
+    });
+    // Saved: the dialog says so, and closing goes to the process list (the process is gone here).
+    await shown(() => within(dialog).queryByRole("status"));
+    await user.click(within(dialog).getByRole("button", { name: "Schließen" }));
+    await holds(() => currentPath(router) === "/r/main/process");
   });
 });

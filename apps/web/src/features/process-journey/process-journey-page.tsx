@@ -325,7 +325,7 @@ function JourneyHeader(props: {
         <>
           {props.exportMenu}
           {props.toggle}
-          {props.compiled !== undefined && process !== undefined && (
+          {props.compiled !== undefined && (
             <ProcessEditMenu
               compiled={props.compiled}
               currentRef={props.currentRef}

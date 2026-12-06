@@ -56,10 +56,8 @@ export function RemoveProcessDialog(props: {
   const navigate = useNavigate();
   const session = useSession().data;
   const { currentRef, compiled, modes } = props;
-  const view = useMemo(
-    () => removeProcessView(compiled.model, props.process),
-    [compiled.model, props.process],
-  );
+  // What the process was when the dialog opened: once the delete is saved it is gone.
+  const [view] = useState(() => removeProcessView(compiled.model, props.process));
   const [removeReferences, setRemoveReferences] = useState(true);
   const withReferences = removeReferences && (view?.own.length ?? 0) > 0;
   const operations = useMemo(

@@ -19,6 +19,7 @@ import {
 import { useSession } from "../../lib/api";
 import { useAudience } from "../../preferences/audience-provider";
 import { editPanelAccess } from "../edit/panel-access";
+import type { EditSubmitModes } from "../edit/submit";
 import { useProposalAuthor } from "../process-edit/proposal-author";
 import type { Compiled } from "../views/compiled";
 import { RemoveProcessDialog } from "./remove-process-dialog";
@@ -32,43 +33,46 @@ export function ProcessEditMenu(props: {
   const { audience } = useAudience();
   const session = useSession().data;
   const proposal = useProposalAuthor(session, props.currentRef);
-  const [removing, setRemoving] = useState(false);
+  // The dialog's submit modes, fixed when it opens: once the delete is saved here the process is
+  // gone from the model, and the dialog stays to say so.
+  const [removing, setRemoving] = useState<EditSubmitModes | undefined>(undefined);
   const element = props.compiled.model.elements[props.process];
-  if (element?.kind !== "process") return null;
-  const modes = proposal.interview
-    ? undefined
-    : editPanelAccess({
-        role: session?.role,
-        scope: session?.departments ?? [],
-        department: element.department,
-        ref: props.currentRef,
-        audience,
-        ownProposal: proposal.author !== undefined && proposal.author === session?.user.id,
-      });
-  if (modes === undefined) return null;
+  const modes =
+    element?.kind !== "process" || proposal.interview
+      ? undefined
+      : editPanelAccess({
+          role: session?.role,
+          scope: session?.departments ?? [],
+          department: element.department,
+          ref: props.currentRef,
+          audience,
+          ownProposal: proposal.author !== undefined && proposal.author === session?.user.id,
+        });
   return (
     <>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button data-process-edit-menu="">
-            {t("explore.removeProcess.menu")}
-            <ChevronDownIcon aria-hidden="true" className="size-4" strokeWidth={1.8} />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <DropdownMenuItem onSelect={() => setRemoving(true)}>
-            <Trash2Icon aria-hidden="true" className="size-4 text-text-2" strokeWidth={1.8} />
-            {t("explore.removeProcess.action")}
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-      {removing && (
+      {modes !== undefined && (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button data-process-edit-menu="">
+              {t("explore.removeProcess.menu")}
+              <ChevronDownIcon aria-hidden="true" className="size-4" strokeWidth={1.8} />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onSelect={() => setRemoving(modes)}>
+              <Trash2Icon aria-hidden="true" className="size-4 text-text-2" strokeWidth={1.8} />
+              {t("explore.removeProcess.action")}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
+      {removing !== undefined && (
         <RemoveProcessDialog
           currentRef={props.currentRef}
           compiled={props.compiled}
           process={props.process}
-          modes={modes}
-          onClose={() => setRemoving(false)}
+          modes={removing}
+          onClose={() => setRemoving(undefined)}
         />
       )}
     </>
