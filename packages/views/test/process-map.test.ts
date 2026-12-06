@@ -477,11 +477,12 @@ describe("the golden example", () => {
     // The departments are part of the Geschäftsführung, which has a row above them.
     expect(rows(graph).filter((row) => row.startsWith("group:org:"))).toEqual([
       "group:org:geschaeftsfuehrung@0",
-      "group:org:vertrieb@1",
-      "group:org:einkauf@1",
-      "group:org:produktion@1",
+      "group:org:vertrieb@0",
+      "group:org:einkauf@0",
+      "group:org:produktion@0",
     ]);
-    // Three departments hold processes; the Geschäftsführung above them is a heading row.
+    // Three departments hold processes; the Geschäftsführung above them is a heading row, and
+    // they are the map's top departments (#253).
     expect(graph.processMap?.counts?.departments).toBe(3);
     const laidOut = await layoutView(graph);
     expect(laidOut.layout?.width).toBeGreaterThan(0);
@@ -585,5 +586,48 @@ describe("the grid in its card (#250)", () => {
     expect(long.processMap?.grid?.labelWidth).toBeGreaterThan(220);
     const tooLong = await renamed("Angebotswesen, Kalkulation und Projektierung der Sonderanlagen");
     expect(tooLong.processMap?.grid?.labelWidth).toBe(280);
+  });
+});
+
+describe("a heading above all departments (#253)", () => {
+  /** The workspace with every department below `gf`, which holds `own` (if given) itself. */
+  async function underGf(own?: string): Promise<CompileResult> {
+    const files = new Map(Object.entries(FILES));
+    for (const id of ["vertrieb", "logistik", "einkauf"]) {
+      const path = `departments/${id}/${id}.c4v`;
+      const text = files.get(path) ?? "";
+      files.set(path, text.replace(/^(department \w+ "[^"]*" \{)/, "$1\n  partOf gf"));
+    }
+    const gf = ['department gf "Geschäftsführung" {', ...(own === undefined ? [] : [own]), "}"];
+    files.set("departments/gf/gf.c4v", `${gf.join("\n")}\n`);
+    return compile(files);
+  }
+
+  test("stays the heading on top; the departments below it are the top departments", async () => {
+    const graph = map({}, await underGf());
+    expect(rows(graph).filter((row) => row.startsWith("group:org:"))).toEqual([
+      "group:org:gf@0",
+      "group:org:vertrieb@0",
+      "group:org:innendienst@1",
+      "group:org:logistik@0",
+    ]);
+    const lane = (id: string) => graph.processMap?.lanes.find((row) => row.group === id);
+    expect(lane("group:org:gf")).toMatchObject({ heading: true });
+    // Vertrieb holds processes and Innendienst below it: its group opens with its heading.
+    expect(lane("group:org:vertrieb")).toMatchObject({ titled: true });
+    expect(lane("group:org:logistik")?.titled).toBeUndefined();
+  });
+
+  test("with core processes of its own it is the one top department", async () => {
+    const own = ['  process ziele "Ziele vereinbaren" {', "    stage o2c.anfrage", "  }"].join(
+      "\n",
+    );
+    const graph = map({}, await underGf(own));
+    expect(rows(graph).filter((row) => row.startsWith("group:org:"))).toEqual([
+      "group:org:gf@0",
+      "group:org:vertrieb@1",
+      "group:org:innendienst@2",
+      "group:org:logistik@1",
+    ]);
   });
 });

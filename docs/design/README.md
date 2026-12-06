@@ -330,7 +330,9 @@ the department list (#232, ADR-0043 §9).
   `surface-subtle`. Top-level departments 12.5px semibold `text`; every sub-department one indent
   in, 500 weight `text-2`, however deep (no sub-sub-department levels). A group of departments
   opens with a slim white heading row (30px, the parent's name in semibold); a parent with
-  processes of its own then has its own row below it.
+  processes of its own then has its own row below it. A heading above all departments (a
+  Geschäftsführung without processes of its own) stays on top, and the departments below it are
+  the top-level ones, each group with its heading.
 - **Bands:** management processes on top and support processes at the bottom in the grey
   `lane-capability`, both always drawn („noch keine eingetragen“ when empty); their processes
   are chips at their own width (12.5px, `border-control`), not in the stage columns: they belong
