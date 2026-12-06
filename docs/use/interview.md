@@ -232,14 +232,16 @@ The interview sends to the AI provider Anthropic:
 - the names of other departments' KPIs and their other names (no definition, target or report), so
   that a report of yours can list them,
 - the names of other departments, so that a report of yours can go to a department as a whole,
+- the value streams and their stages, plus the keys, names and stage assignments of other
+  departments’ processes, so you can identify the process that receives a hand-off,
 - the fields of the data your department maintains or creates, as part of the catalog summary,
 - the project briefing that IT may have written for the interviews, and the focus of your
   invitation: they guide which questions come first, they are not taken as facts about your
   department. You see the focus, not the briefing.
 
-Of other departments only their names, role names and KPI names go along, not their systems,
-processes or findings. **Begin interview** sends all of this except your answers and notes, so the
-assistant can open the conversation; nothing you write is sent before your first answer. When you
+Other departments’ process steps, diagrams and findings stay on your installation.
+**Begin interview** sends this context so the assistant can open the conversation. Your first
+answer is sent when you submit it. When you
 choose **Send**, the text may first go to Anthropic to be counted, even if a usage limit then
 prevents the answer.
 

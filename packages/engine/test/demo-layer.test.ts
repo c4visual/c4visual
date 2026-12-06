@@ -12,6 +12,7 @@ import {
   type ModelElement,
   type Process,
   portfolioDateFindings,
+  processHandOffs,
   processJourney,
   type Report,
   type SchemaKey,
@@ -186,6 +187,21 @@ describe("examples/demo-company: the demo's main", () => {
     expect(identities(main)).toEqual(tableRows(expected));
     expect(main.stats.diagnostics).toEqual(writtenCounts(expected));
     expect(main.stats.diagnostics).toEqual({ error: 0, warning: 31, info: 19 });
+  });
+
+  test("end-to-end processes lead beyond their final step on both demo streams", () => {
+    const handOffs = processHandOffs(main.model);
+    expect(handOffs["process:o2c"]?.followUps).toEqual(["process:mahnwesen"]);
+    expect(handOffs["process:p2p"]?.followUps).toEqual([]);
+    expect(handOffs["process:austauschauftrag"]?.followUps).toEqual(["process:ersatzteilauftrag"]);
+    expect(handOffs["process:ersatzteilauftrag"]?.followUps).toEqual(["process:mahnwesen"]);
+    const hints = Object.entries(handOffs).flatMap(([from, entry]) =>
+      entry.hints.map((hint) => [from, hint.process]),
+    );
+    expect(hints.sort()).toEqual([
+      ["process:angebot_kalkulieren", "process:beschaffung_komponenten"],
+      ["process:reklamation", "process:serviceeinsatz"],
+    ]);
   });
 
   test("the o2c Medienbruch: the customer order typed into the assembly plant's own ERP", () => {

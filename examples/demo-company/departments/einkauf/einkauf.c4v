@@ -84,8 +84,9 @@ department einkauf "Einkauf" {
   process p2p "Procure-to-Pay" {
     category core
     stage maschinenauftrag.beschaffung
-    triggers bestellvorschlaege
     capabilities beschaffung
+    // Diese Schritte liegen vor der abschließenden Buchung der Lieferantenrechnung.
+    notTriggers bestellvorschlaege, beschaffung_komponenten, wareneingang
 
     step bedarf "Bedarf ermitteln" {
       system erp.pps

@@ -24,6 +24,28 @@ existing files.
 
 ## Unreleased
 
+## [0.3.1] - 2026-12-06
+
+### Fixed
+
+- The DSL editor’s delete action targets the process under the cursor when several declarations
+  share a line (#276).
+- Resuming an interrupted interview evaluation keeps the token allowances for every prior crash.
+  Repeated resumes respect the original total budget (#277).
+- The English and German interview guides explain which value-stream and cross-department
+  process information the participant shares with Anthropic (#278).
+- The process map and its MCP tool show a hand-off hint only on streams where the reader is at
+  the same stage as the writer or later (#279).
+- The demo company distinguishes steps inside Order-to-Cash, Procure-to-Pay and spare-parts
+  fulfilment from the work that follows them (#280).
+
+### Changed
+
+- For an existing company installation, follow the [standard upgrade procedure](docs/operate/install.md#upgrade).
+  The database schema and DSL version are unchanged from 0.3.0.
+- A dedicated public demo seeded with 0.3.0 must be recreated and reseeded to load the
+  corrected company. See [Public demo upgrades](docs/operate/public-demo.md#upgrades) (#281).
+
 ## [0.3.0] - 2026-12-06
 
 ### Added
@@ -96,6 +118,9 @@ existing files.
 - To upgrade from 0.2.6, take a matched Git and PostgreSQL [backup](docs/operate/backup.md),
   then follow the [upgrade procedure](docs/operate/install.md#upgrade). The server applies one
   database migration at startup, which allows the new interview focus.
+- For a dedicated public demo seeded with 0.2.6, the new image detects that the bundled
+  company has changed and refuses to start with the old demo data. Recreate and reseed that
+  disposable installation following [Public demo upgrades](docs/operate/public-demo.md#upgrades).
 - The `.c4v` language moves to version 1.3, which only adds: existing files compile unchanged and
   mean the same. `valueStream`, `stage`, `triggers` and `notTriggers` are soft keywords, so
   identifiers with these names stay valid, and `dslVersion` stays `"0"`. The `C4V-VS-*` findings

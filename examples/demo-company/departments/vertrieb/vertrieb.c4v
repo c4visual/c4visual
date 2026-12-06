@@ -73,7 +73,10 @@ department vertrieb "Vertrieb" {
       """
     category core
     stage maschinenauftrag.auftrag
-    triggers auftrag_anlegen
+    // Der Überblick endet mit der Rechnung. Bei Zahlungsverzug folgt das Mahnwesen.
+    triggers mahnwesen
+    // Die Fachprozesse führen die Schritte innerhalb dieses Auftrags aus.
+    notTriggers auftrag_anlegen, auftragsklaerung, variantenkonstruktion, fertigung_planen, materialbereitstellung, teile_fertigen, montage, endpruefung, auftragsversand, faktura
     bpmn "processes/order-to-cash.bpmn"
     capabilities angebotserstellung, auftragsabwicklung, versandabwicklung
 

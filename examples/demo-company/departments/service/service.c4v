@@ -42,7 +42,9 @@ department service "Service und Ersatzteile" {
   process ersatzteilauftrag "Ersatzteilauftrag abwickeln" {
     category core
     stage aftermarket.auftrag
-    triggers auftragsversand
+    // Versand und Faktura sind Teil dieses Ablaufs. Offene Rechnungen gehen ins Mahnwesen.
+    triggers mahnwesen
+    notTriggers auftragsversand, faktura
     bpmn "processes/ersatzteilauftrag.bpmn"
     capabilities ersatzteilverkauf, versandabwicklung
 

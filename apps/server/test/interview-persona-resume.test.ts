@@ -105,6 +105,21 @@ test("a batch that wrote its final report (the time limit) adds no allowance for
   expect(resume.interrupted).toBe(false);
 });
 
+test("a later cancellation preserves the lost-run allowance and counts newly recorded usage once", () => {
+  const first = personaResume(report(CRASHED), CONTEXT);
+  const later = [
+    ...CRASHED.slice(0, 4),
+    run("org:purchasing", 2, "measured", undefined, "200"),
+    run("org:purchasing", 3, "not_run", "batch_cancelled"),
+  ];
+  const next = personaResume(
+    report(later, { resumed: { interruptedTokens: String(first.interruptedTokens) } }),
+    CONTEXT,
+  );
+  expect(next.interrupted).toBe(false);
+  expect(next.priorTokens).toBe(first.priorTokens + 205n);
+});
+
 test("a report of another batch is refused, naming the difference", () => {
   const refused = (overrides: Record<string, unknown>, runs = CRASHED) =>
     expect(() => personaResume(report(runs, overrides), CONTEXT)).toThrow(PersonaResumeMismatch);
@@ -117,6 +132,8 @@ test("a report of another batch is refused, naming the difference", () => {
   refused({ personaHashes: { "org:sales": "s" } });
   refused({}, CRASHED.slice(1));
   refused({ summary: null });
+  refused({ resumed: { priorTokens: "10000" } });
+  refused({ resumed: { interruptedTokens: "-1" } });
   expect(() => personaResume(report(CRASHED, { focus: ["kpis-and-reports"] }), CONTEXT)).toThrow(
     "The report to resume has another focus",
   );

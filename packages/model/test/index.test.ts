@@ -112,6 +112,7 @@ test("the package exports exactly the documented runtime API", () => {
     "foldIdentifier",
     "formulaOperands",
     "formulaText",
+    "handOffHintsOnStream",
     "introducesErrors",
     "isArchivedProcess",
     "isCanonicalMapping",

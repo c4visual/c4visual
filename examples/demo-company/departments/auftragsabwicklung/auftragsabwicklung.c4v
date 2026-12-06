@@ -214,6 +214,8 @@ department auftragsabwicklung "Auftragszentrum" {
     category core
     stage aftermarket.angebot
     triggers ersatzteilauftrag
+    // Der Ersatzteilauftrag übernimmt bereits den Versand und die Faktura des Austauschantriebs.
+    notTriggers auftragsversand, faktura
     capabilities auftragsabwicklung
 
     step antrieb "Typenschlüssel und Ausführung des installierten Antriebs klären" {

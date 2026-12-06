@@ -341,10 +341,10 @@ describe("„Prozess löschen“ (#264): a refactoring on a process's header lin
 }
 `,
   };
-  const at = (ws: Workspace, line: number, only?: string[]) =>
+  const at = (ws: Workspace, line: number, only?: string[], character = 4) =>
     ws.provider.getCodeActions(ws.document(VERTRIEB), {
       textDocument: { uri: workspaceDocumentUri(VERTRIEB).toString() },
-      range: { start: { line, character: 4 }, end: { line, character: 4 } },
+      range: { start: { line, character }, end: { line, character } },
       context: { diagnostics: [], ...(only === undefined ? {} : { only }) },
     });
 
@@ -366,6 +366,44 @@ describe("„Prozess löschen“ (#264): a refactoring on a process's header lin
   }
 }
 `);
+  });
+
+  test("compact declarations remove only the process at the cursor and its diagram", async () => {
+    const text =
+      'department vertrieb "Vertrieb" { process first "First" { bpmn "first.bpmn" } process second "Second" { bpmn "second.bpmn" triggers first } }';
+    const ws = await workspace(
+      { [VERTRIEB]: text },
+      {},
+      {
+        processId: null,
+        rootUri: null,
+        capabilities: {
+          workspace: { workspaceEdit: { documentChanges: true, resourceOperations: ["delete"] } },
+        },
+      },
+    );
+    for (const [target, remaining] of [
+      ["first", "second"],
+      ["second", "first"],
+    ] as const) {
+      const actions = at(ws, 0, ["refactor"], text.indexOf(target));
+      expect(actions.map((action) => action.title)).toEqual([`removeProcess process:${target}`]);
+      const changes = actions[0]?.edit.documentChanges ?? [];
+      expect(changes).toHaveLength(2);
+      const edit = changes[0];
+      if (!edit || !("textDocument" in edit)) throw new Error("Missing process text edit");
+      if (!edit.edits.every((change) => "newText" in change))
+        throw new Error("Unexpected snippet edit");
+      const after = applyTextEdits(text, edit.edits);
+      expect(after).toContain(`process ${remaining}`);
+      expect(after).not.toContain(`process ${target}`);
+      expect(after).not.toContain("triggers first");
+      expect(changes[1]).toMatchObject({
+        kind: "delete",
+        uri: workspaceDocumentUri(`departments/vertrieb/${target}.bpmn`).toString(),
+      });
+    }
+    expect(at(ws, 0, ["refactor"], text.indexOf("triggers"))).toEqual([]);
   });
 
   test("a client that deletes files also gets the diagram's DeleteFile", async () => {

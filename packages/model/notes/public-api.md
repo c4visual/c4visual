@@ -103,6 +103,8 @@ change there is deliberate and updates this section.
   (#229). `processHandOffs(model)` (`analysis/process-handoffs.ts`) derives them per process: its
   `places` (the first stage per stream), `followUps`, `predecessors` (by key), `declined` and the
   hand-off `hints` (spec §13, at most `MAX_HAND_OFF_HINTS` = 64 each, with the data behind each);
+  `handOffHintsOnStream(handOffs, process, stream)` selects hints whose reader is at the same
+  or a later stage on that stream.
   `valueStreamsInOrder` gives the streams by file path and position with their stages by `order`,
   `isCoreProcess` the hints' notion of core (`category core` or none).
   `isArchivedProcess(model, process)` (`portfolio.ts`): its `lifecycle` is `end_of_life`

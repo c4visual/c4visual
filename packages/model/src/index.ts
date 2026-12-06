@@ -50,6 +50,7 @@ export {
 } from "./analysis/ot-boundary";
 export {
   type HandOffHint,
+  handOffHintsOnStream,
   isCoreProcess,
   MAX_HAND_OFF_HINTS,
   type OrderedValueStream,

@@ -50,6 +50,18 @@ export interface OrderedValueStream {
   readonly stages: readonly Stage[];
 }
 
+/** Global hints whose reader is at the same or a later stage on this particular stream. */
+export function handOffHintsOnStream(
+  handOffs: Readonly<Record<ProcessKey, ProcessHandOffs>>,
+  process: ProcessKey,
+  stream: ValueStreamKey,
+): readonly HandOffHint[] {
+  const own = handOffs[process];
+  const place = own?.places.find((entry) => entry.valueStream === stream);
+  if (!own || !place) return [];
+  return own.hints.filter((hint) => followsPlace(place, handOffs[hint.process]?.places ?? []));
+}
+
 /**
  * The value streams in their order: by file path, then position (ADR-0043 §1, the first is the one
  * a view shows first), each with its stages by `order`.
@@ -230,10 +242,12 @@ function follows(
   places: ReadonlyMap<ProcessKey, readonly ProcessPlace[]>,
 ): boolean {
   const readerPlaces = places.get(reader.key) ?? [];
-  return (places.get(handing.key) ?? []).some((place) =>
-    readerPlaces.some(
-      (other) => other.valueStream === place.valueStream && other.order >= place.order,
-    ),
+  return (places.get(handing.key) ?? []).some((place) => followsPlace(place, readerPlaces));
+}
+
+function followsPlace(place: ProcessPlace, readerPlaces: readonly ProcessPlace[]): boolean {
+  return readerPlaces.some(
+    (other) => other.valueStream === place.valueStream && other.order >= place.order,
   );
 }
 

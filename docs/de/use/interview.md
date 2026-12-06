@@ -243,16 +243,17 @@ Das Interview sendet an den KI-Anbieter Anthropic:
   Bericht), damit ein Bericht von Ihnen sie auflisten kann,
 - die Namen anderer Abteilungen, damit ein Bericht von Ihnen an eine Abteilung als Ganzes gehen
   kann,
+- die Wertströme und ihre Abschnitte sowie die Schlüssel, Namen und Abschnittszuordnungen der
+  Prozesse anderer Abteilungen, damit Sie den Folgeprozess bei einer Übergabe benennen können,
 - die Felder der Daten, die Ihre Abteilung pflegt oder anlegt, als Teil der Katalogübersicht,
 - das Projektbriefing, das die IT für die Interviews hinterlegt haben kann, und den Schwerpunkt
   Ihrer Einladung: Sie lenken, welche Fragen zuerst kommen, und gelten nicht als Angaben über Ihre
   Abteilung. Den Schwerpunkt sehen Sie, das Briefing nicht.
 
-Von anderen Abteilungen gehen nur ihre Namen und die Namen ihrer Rollen und Kennzahlen mit, nicht
-ihre Systeme, Abläufe oder Befunde. **Interview beginnen** sendet all das außer Ihren Antworten und
-Notizen, damit der Assistent das Gespräch eröffnen kann; was Sie schreiben, wird erst mit Ihrer
-ersten Antwort gesendet. Wenn Sie **Senden** wählen, kann der Text zuerst zum Zählen an Anthropic
-gehen, auch wenn danach ein Nutzungslimit die Antwort verhindert.
+Prozessschritte, Diagramme und Befunde anderer Abteilungen bleiben auf Ihrer Installation.
+**Interview beginnen** sendet diesen Kontext, damit der Assistent das Gespräch eröffnen kann.
+Was Sie schreiben, wird erst mit Ihrer ersten Antwort gesendet. Wenn Sie **Senden** wählen, kann
+der Text zuerst zum Zählen an Anthropic gehen, auch wenn danach ein Nutzungslimit die Antwort verhindert.
 
 ::: info Wer das Gespräch sieht
 Die KI ändert selbst nichts: Sie schlägt nur vor, was Sie prüfen und senden. Den Vorschlag
