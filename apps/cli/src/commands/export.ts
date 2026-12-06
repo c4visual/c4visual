@@ -103,8 +103,13 @@ function requestOf(options: ViewExportArguments, ref: string): ViewRequest {
         ...(options.lineageColorBy === undefined ? {} : { colorBy: options.lineageColorBy }),
       };
     case "processMap":
-      // The first value stream, every department (#235 adds the stream and the area).
-      return { ...common, type: "processMap" };
+      // `--stream` (default: the first value stream) and `--area` (default: every department).
+      return {
+        ...common,
+        type: "processMap",
+        ...(options.valueStream === undefined ? {} : { valueStream: options.valueStream }),
+        ...(options.area === undefined ? {} : { area: options.area }),
+      };
   }
 }
 
@@ -165,8 +170,15 @@ export const exportCommand: Command = async (dir, options, context) => {
           ? "cli.error.exportProperty"
           : selected.view === "lineage"
             ? "cli.error.lineageNotFound"
-            : "cli.error.exportFocus",
-        { focus: selected.focus ?? "" },
+            : selected.view === "processMap"
+              ? "cli.error.processMapNotFound"
+              : "cli.error.exportFocus",
+        {
+          focus:
+            selected.view === "processMap"
+              ? [selected.valueStream, selected.area].filter((key) => key !== undefined).join(", ")
+              : (selected.focus ?? ""),
+        },
         { cause: error, usage: true },
       );
     throw error;

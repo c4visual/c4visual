@@ -1312,6 +1312,7 @@
       "name": "The company name must not be empty or contain control characters.",
       "notFound": "Workspace folder not found: “{{path}}”.",
       "notRepository": "“{{path}}” is not a git repository. --ref reads a bare repository, the .git folder of a clone, its top folder or a folder inside it.",
+      "processMapNotFound": "--stream and --area name a value stream and a department of the workspace (given: {{focus}}).",
       "read": "Could not read “{{path}}”: {{reason}}",
       "refFolderMissing": "{{ref}} (commit {{commit}}) of the git repository “{{path}}” has no folder “{{folder}}”.",
       "today": "--today needs a date as YYYY-MM-DD, not “{{value}}”.",
@@ -1348,6 +1349,7 @@
       "mcpAccess": "There is no sign-in: every MCP tool may read the folder (with --ref: every ref of the repository). Logs go to stderr.",
       "option": {
         "apply": "Write the planned files into the folder; without it, only the preview is printed.",
+        "area": "Process map: the area, a department with its sub-departments, by id (vertrieb) or key (org:vertrieb); default: every department.",
         "audience": "Audience: management (default), keyUser or expert.",
         "collapsed": "Landscape: auto (default), all or none.",
         "colorBy": "Landscape: a property key (lifecycle, criticality, hosting, disposition or a key with a propertyScale). Capabilities: coverage, local, property or systemProperty. Data model: standard (default) or leadingSystem. Lineage: standard (default) or system.",
@@ -1373,6 +1375,7 @@
         "ref": "Read the commit <rev> (a branch, tag, commit id or other git revision) from the git repository in the folder (bare, a clone or its .git folder) instead of the folder's files. In a folder inside a clone, that folder of the commit.",
         "refMcp": "Serve the git repository in the folder (bare, a clone or its .git folder) instead of the folder's files: list_refs lists main, scenario/*, proposal/* and snapshot/*, and the tools read <rev> by default. In a folder inside a clone, that folder of each commit.",
         "report": "Lineage: the report whose KPIs are drawn, by id (monatsbericht) or key (report:monatsbericht).",
+        "stream": "Process map: the value stream, by id (auftragsabwicklung) or key (valueStream:auftragsabwicklung); default: the workspace's first.",
         "system": "dbt: the DWH system the file is for, by id (bi) or key (element:bi).",
         "theme": "Picture theme: light (default) or dark.",
         "today": "Reference date of the date-relative hints (vendor support ended, contract end within the notice period) as YYYY-MM-DD (default: today).",

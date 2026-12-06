@@ -1312,6 +1312,7 @@
       "name": "Der Name des Unternehmens darf nicht leer sein und keine Steuerzeichen enthalten.",
       "notFound": "Workspace-Ordner nicht gefunden: „{{path}}“.",
       "notRepository": "„{{path}}“ ist kein Git-Repository. --ref liest ein Bare-Repository, den .git-Ordner eines Klons, dessen obersten Ordner oder einen Ordner darin.",
+      "processMapNotFound": "--stream und --area nennen einen Wertstrom und eine Abteilung des Arbeitsbereichs (gegeben: {{focus}}).",
       "read": "„{{path}}“ konnte nicht gelesen werden: {{reason}}",
       "refFolderMissing": "{{ref}} (Commit {{commit}}) des Git-Repositorys „{{path}}“ hat keinen Ordner „{{folder}}“.",
       "today": "--today braucht ein Datum als JJJJ-MM-TT, nicht „{{value}}“.",
@@ -1348,6 +1349,7 @@
       "mcpAccess": "Es gibt keine Anmeldung: Jedes MCP-Werkzeug darf den Ordner lesen (mit --ref: jede Ref des Repositorys). Protokollausgaben gehen nach stderr.",
       "option": {
         "apply": "Schreibt die geplanten Dateien in den Ordner; ohne die Option wird nur die Vorschau ausgegeben.",
+        "area": "Prozesslandkarte: der Bereich, eine Abteilung mit ihren Unterabteilungen, als ID (vertrieb) oder Schlüssel (org:vertrieb); Standard: alle Abteilungen.",
         "audience": "Anzeigemodus: management (Standard), keyUser oder expert.",
         "collapsed": "Landschaft: auto (Standard), all oder none.",
         "colorBy": "Landschaft: ein Eigenschaftsschlüssel (lifecycle, criticality, hosting, disposition oder ein Schlüssel mit propertyScale). Fähigkeiten: coverage, local, property oder systemProperty. Datenmodell: standard (Vorgabe) oder leadingSystem. Herkunft: standard (Vorgabe) oder system.",
@@ -1373,6 +1375,7 @@
         "ref": "Liest den Commit <Revision> (Branch, Tag, Commit-ID oder andere Git-Revision) aus dem Git-Repository im Ordner (Bare-Repository, Klon oder dessen .git-Ordner) statt der Dateien des Ordners. In einem Ordner innerhalb eines Klons diesen Ordner des Commits.",
         "refMcp": "Stellt das Git-Repository im Ordner (Bare-Repository, Klon oder dessen .git-Ordner) statt der Dateien des Ordners bereit: list_refs listet main, scenario/*, proposal/* und snapshot/*, und die Werkzeuge lesen standardmäßig <Revision>. In einem Ordner innerhalb eines Klons diesen Ordner jedes Commits.",
         "report": "Herkunft: der Bericht, dessen Kennzahlen gezeichnet werden, als ID (monatsbericht) oder Schlüssel (report:monatsbericht).",
+        "stream": "Prozesslandkarte: der Wertstrom, als ID (auftragsabwicklung) oder Schlüssel (valueStream:auftragsabwicklung); Standard: der erste des Arbeitsbereichs.",
         "system": "dbt: das DWH-System, für das die Datei ist, als ID (bi) oder Schlüssel (element:bi).",
         "theme": "Bildthema: light (Standard) oder dark.",
         "today": "Stichtag der datumsabhängigen Hinweise (Herstellersupport abgelaufen, Vertragsende innerhalb der Kündigungsfrist) als JJJJ-MM-TT (Standard: heute).",

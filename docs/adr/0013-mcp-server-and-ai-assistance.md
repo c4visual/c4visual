@@ -215,6 +215,25 @@ the pack carries no ref name and no time), ADR-0042 §3 ("not derivable", never 
 (no SQL text without a dialect), and the rule that the tools and the pack read
 `packages/model`'s derived model, never `packages/views`.
 
+## Update 2026-12-06 — the process map and hand-offs
+
+[ADR-0043](0043-value-streams-and-process-hand-offs.md) adds value streams and the hand-offs
+between processes. An AI that answers "who takes over after us?" needs them; this update adds
+read access to them and nothing else (#235).
+
+- **`get_process_map(valueStream?, area?)`**, a new read tool: a value stream's process map as
+  data (its stages, the departments with the core processes on each stage, the management and
+  support processes, the core processes on no value stream, and the declared follow-ups and the
+  hand-off hints between them), the same processes per row as the Prozesse page's map.
+- **`get_element` and `get_process_journey`** return a process's `handOffs`: its stage on each
+  value stream, its follow-ups, predecessors, declined processes and hints.
+- They are read tools like the others: on a ref, with the token scope `read`, for every role from
+  `viewer` on, through the same role checks as the REST API. `READ_TOOL_NAMES`, the MCP pins, the
+  expert-tools table and `docs/operate/security.md` list them.
+- **The AI context pack is unchanged:** its chunks stay those of the updates of 2026-11-28 and
+  2026-11-29 (a header, one per Stammdaten object, fact and KPI, one physical chunk per fact and
+  system); value streams are not part of it.
+
 ## Consequences
 
 - MCP adds value with little effort, because it reads the compiled model.

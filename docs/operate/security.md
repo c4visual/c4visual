@@ -113,7 +113,7 @@ install through git or an upload, like any other change.
   file and the push mirror each hold the map, or part of it, outside C4visual's roles and audit log. A clone
   holds `main`, the scenarios, the open proposals and the snapshots with their history; an MCP
   client reads with its person's rights
-  (the model, its findings and files, the proposals, the KPI definitions, fields with their
+  (the model with its value streams and hand-offs (`get_process_map`), its findings and files, the proposals, the KPI definitions, fields with their
   code lists and the derived facts and dimensions, and the physical names of the company's
   databases: schemas, tables and columns with their datatypes and keys, where each field is
   stored and loaded from, and the join predicates C4visual derives (`get_join_path`,

@@ -25,6 +25,7 @@ export const READ_TOOL_NAMES = [
   "get_element",
   "list_diagnostics",
   "get_process_journey",
+  "get_process_map",
   "get_masterdata_lineage",
   "get_capability_coverage",
   "validate_dsl",

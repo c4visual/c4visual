@@ -10,7 +10,8 @@ expected, a bare id is accepted when it is unique across the allowed namespaces 
 | `search_elements` | `query?`, `kinds?`, `department?`, `local?`, `limit` (20, ≤ 50), `cursor?` | `total`, `items: { key, kind, name, local? }`, `nextCursor?` |
 | `get_element` | `key` | `element` (compacted model fields), `kindLabel`, `source { file, line, department?, local? }`, `parts?`, `interfaces?`, `usedBy?` (systems), `measures?`, `reports?`, `steps?` (a performer by its step `role`, else its BPMN lane, as the journey resolves it), `diagnostics?` |
 | `list_diagnostics` | `severity?`, `code?`, `target?`, `department?`, `file?` (trailing `/` = folder), `limit` (50, ≤ 200), `cursor?` | `counts` (whole model), `total`, `items: DiagnosticOutput[]`, `nextCursor?` |
-| `get_process_journey` | `process` | `process { key, department, bpmnFile?, order }`, `systems`, `interfaces`, `steps`, `flows`, `unplacedSteps?`, `diagnostics?` |
+| `get_process_journey` | `process` | `process { key, department, bpmnFile?, order }`, `systems`, `interfaces`, `steps`, `flows`, `unplacedSteps?`, `handOffs` (`format/hand-offs.ts`), `diagnostics?` |
+| `get_process_map` | `valueStream?` (default the first), `area?` (a department) | `valueStreams`, `valueStream?`, `area?`, `stages?`, `rows?: { department, partOf?, processes: { process, stage }[] }`, `management?`, `support?`, `unplaced?`, `followUps?`, `hints?`; the same processes per row as the view's `processMap` (`test/get-process-map.test.ts` compares them) |
 | `get_masterdata_lineage` | `data?` (object or group) | overview `objects`; or `object`, `owner?`, `focus?`, `groups`, `consumers`, `gaps`, `diagnostics?` |
 | `get_capability_coverage` | `capability?`, `status?` | list `capabilities`; or `capability` (the full `CapabilityCoverage`), `diagnostics?` |
 | `validate_dsl` | `files: { path, content }[]` (1–50) | `valid`, `counts`, `resolved`, `total`, `diagnostics` (≤ 100), `truncated?`, `ignored?` |

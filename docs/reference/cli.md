@@ -121,7 +121,7 @@ DWH system. Compiler errors exit with code `1` and write nothing; warnings are a
 | `capabilityHeatmap` | The capability map |
 | `data-model` | The data model diagram; with `--focus <record>` that record's star |
 | `lineage` | Where the numbers of a KPI (`--measure`) or a report (`--report`) come from |
-| `process-map` | The process map: the first value stream's stages × the departments with their processes |
+| `process-map` | The process map: a value stream's stages × the departments with their processes (`--stream`, default the first; `--area`) |
 | `context` | The AI context pack: the business data model for an AI assistant, no records |
 | `dbt` | `models/_c4visual.yml` for the DWH system `--system` names |
 
@@ -141,6 +141,8 @@ DWH system. Compiler errors exit with code `1` and write nothing; warnings are a
 | `--property <key>` | The property key of a capability colouring. |
 | `--measure <id>` | Lineage: the KPI, by id (`nettoumsatz`) or key (`measure:nettoumsatz`). |
 | `--report <id>` | Lineage: the report, by id (`monatsbericht`) or key (`report:monatsbericht`). |
+| `--stream <id>` | Process map: the value stream, by id (`auftragsabwicklung`) or key (`valueStream:auftragsabwicklung`). Default: the workspace's first. |
+| `--area <id>` | Process map: a department and the departments below it, by id (`vertrieb`) or key (`org:vertrieb`). Default: every department. |
 | `--system <id>` | dbt: the DWH system, by id (`bi`) or key (`element:bi`). |
 | `--prefix <text>` | dbt: the prefix of the source, exposure and semantic model names. Default: `c4v_`. |
 | `--metric-prefix <text>` | dbt: the prefix of the metric and measure names. Default: none, they keep the KPI's id. |
@@ -150,6 +152,7 @@ DWH system. Compiler errors exit with code `1` and write nothing; warnings are a
 c4visual export landscape . --out landscape.svg
 c4visual export processJourney . --focus process:o2c --audience expert --out o2c.svg
 c4visual export lineage . --report monatsbericht --color-by system --out herkunft.svg
+c4visual export process-map . --stream auftragsabwicklung --area vertrieb --out prozesslandkarte.svg
 c4visual export context . --format json --lang en --out context-pack.json
 c4visual export dbt . --ref main --system bi --out models/_c4visual.yml
 ```
