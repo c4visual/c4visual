@@ -18,7 +18,9 @@ import { chromium } from "playwright-core";
 
 // Use an installed VSIX in an empty profile. Inspect the workbench and its real webview;
 // a missing extension, language server, or webview bundle must fail the same journey.
-const executable = process.argv[2];
+// An optional second argument names a folder that keeps a trace and a screenshot of the window
+// when the journey fails (CI uploads it).
+const [executable, artifacts] = process.argv.slice(2);
 if (!executable) throw new Error("Pass the absolute path of the VS Code desktop executable");
 const app = fileURLToPath(new URL("../", import.meta.url));
 const root = dirname(executable);
@@ -38,6 +40,8 @@ const fixture = join(tmp, "muster-fertigung");
 const args = ["--user-data-dir", profile, "--extensions-dir", join(tmp, "extensions")];
 let child;
 let browser;
+let workbench;
+let tracing;
 try {
   cpSync(resolve(app, "../../examples/muster-fertigung"), fixture, { recursive: true });
   mkdirSync(join(profile, "User"), { recursive: true });
@@ -90,23 +94,46 @@ try {
   browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
   const context = browser.contexts()[0];
   const page = context.pages()[0] ?? (await context.waitForEvent("page"));
+  workbench = page;
+  if (artifacts) {
+    tracing = await context.tracing
+      .start({ screenshots: true, snapshots: true })
+      .then(() => context.tracing)
+      .catch((error) => console.error("No trace:", error.message));
+  }
   await page.bringToFront();
   // Give both editor groups a desktop viewport on headless and interactive displays.
   await page.setViewportSize({ width: 1600, height: 1000 });
   const editor = page.locator(".editor-instance .monaco-editor").first();
   await editor.waitFor();
+  // Open Preview is in the palette only while `editorLangId == c4visual`: the file opens before
+  // VS Code has read the installed extension, as plain text, until the status bar names the
+  // extension's language.
+  await page.locator('[id="status.editor.mode"]').getByText("C4visual", { exact: true }).waitFor();
   await page
     .getByRole("tab", { name: /systems\.c4v/ })
     .first()
     .click();
-  await page.keyboard.press("F1");
   const commands = page.locator(".quick-input-widget");
-  await commands.locator("input").fill(">C4visual: Open Preview");
+  const input = commands.locator(".quick-input-box input");
+  await page.keyboard.press("F1");
+  // A key press that reaches the window before its keybindings do opens nothing: press it once more.
+  if (
+    !(await input.waitFor({ timeout: 5000 }).then(
+      () => true,
+      () => false,
+    ))
+  ) {
+    console.error("The command palette did not open on F1; pressing it again.");
+    await page.keyboard.press("F1");
+  }
+  await input.fill(">C4visual: Open Preview");
   const command = commands.getByText("C4visual: Open Preview", { exact: true });
   try {
+    await command.waitFor();
     await command.click();
   } catch (error) {
-    console.error("Command palette", await commands.textContent({ timeout: 1000 }));
+    console.error("Command palette", await palette(page));
     throw error;
   }
   // The graph and this label require a successful declarationAt and view request over LSP.
@@ -133,13 +160,28 @@ try {
   }
   await view.getByText("ERP", { exact: true }).first().waitFor();
   console.log("Installed VSIX activated and its language server populated the ERP system preview.");
+  await tracing?.stop();
+  tracing = undefined;
+} catch (error) {
+  if (artifacts && workbench) {
+    mkdirSync(artifacts, { recursive: true });
+    await workbench
+      .screenshot({ path: join(artifacts, "window.png"), timeout: 5000 })
+      .catch((e) => console.error("No screenshot:", e.message));
+    await tracing
+      ?.stop({ path: join(artifacts, "trace.zip") })
+      .catch((e) => console.error("No trace:", e.message));
+    tracing = undefined;
+  }
+  throw error;
 } finally {
   if (child && child.exitCode === null && child.signalCode === null) {
     const exited = once(child, "exit");
-    const window = browser?.contexts()[0]?.pages()[0];
-    if (window) {
+    await tracing?.stop().catch(() => {});
+    const page = browser?.contexts()[0]?.pages()[0];
+    if (page) {
       // Let the workbench stop its extension host and release the isolated profile.
-      await window.close().catch(() => {});
+      await page.close().catch(() => {});
       await Promise.race([exited, delay(5000, undefined, { ref: false })]);
     }
     if (child.exitCode === null && child.signalCode === null) child.kill();
@@ -147,4 +189,27 @@ try {
   }
   await browser?.close();
   rmSync(tmp, { recursive: true, force: true, maxRetries: 8, retryDelay: 200 });
+}
+
+/**
+ * What the command palette shows: whether it is open, the input's value, the visible entries'
+ * labels (not the widget's text, whose first node is its stylesheet) and the status bar's
+ * language of the active editor.
+ */
+async function palette(page) {
+  return page
+    .evaluate(() => {
+      const widget = document.querySelector(".quick-input-widget");
+      const shown = (element) => !!element && element.getClientRects().length > 0;
+      return {
+        visible: shown(widget),
+        value: widget?.querySelector(".quick-input-box input")?.value,
+        entries: [...(widget?.querySelectorAll(".quick-input-list .monaco-list-row") ?? [])]
+          .filter(shown)
+          .map((row) => row.getAttribute("aria-label") ?? row.textContent),
+        message: widget?.querySelector(".quick-input-message")?.textContent,
+        language: document.getElementById("status.editor.mode")?.textContent,
+      };
+    })
+    .catch((error) => `not readable: ${error.message}`);
 }

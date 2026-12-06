@@ -6,7 +6,16 @@ context canvas and the ERP node inside the webview. Producing that graph exercis
 both language-server requests and the packaged webview bundle. CI uses a checksummed Linux
 VS Code desktop build under Xvfb. To run locally, build the VSIX and run
 `node apps/vscode/smoke/extension-host.mjs "<absolute path to the VS Code executable>"`
-from the repository root.
+from the repository root; a second argument names a folder for a Playwright trace (`trace.zip`)
+and a screenshot (`window.png`) of the window when the journey fails, which CI uploads as the
+artifact `extension-host-smoke`.
+
+Before F1 the smoke waits until the status bar names the language `C4visual`: Open Preview is in
+the palette only while `editorLangId == c4visual`, and the file opened at start is plain text
+until VS Code has read the installed extension. It presses F1 once more if the palette does not
+open within 5 s, and waits for the entry before clicking. On a palette failure the log prints
+whether the palette is open, the input's value, the visible entries' labels and the status bar's
+language.
 
 Before a release, the wider manual checks cover the remaining editor interactions.
 Record the VS Code version, the operating system and the commit the `.vsix` was built from, then:
