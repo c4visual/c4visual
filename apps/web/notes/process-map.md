@@ -1,0 +1,42 @@
+# The process map on Prozesse
+
+Read before changing `features/process-journey/process-map-section.tsx`,
+`process-map-search.ts`, the Prozesse route's search or the process list's area filter.
+
+ADR-0043 §9; the look is docs/design/README.md „Prozesslandkarte“ (approved 2026-12-05). The
+view is `packages/views`' `processMap` ([process-map.md](../../../packages/views/notes/process-map.md)),
+drawn by diagram-ui's canvas (`process-map-nodes.tsx`, `process-map.ts`).
+
+- **Where:** the section above the department cards of `/r/$ref/process`; the cards follow its
+  area (`departmentsBelow`). The page is wrapped in `PresentationFrame`.
+- **Address** (`parseProcessMapSearch`, the route's `validateSearch`): `stream`, `area`, `stage`
+  (an id within the stream), `hints=off`, `process` (the selection), each by DSL id;
+  `processMapKeys` turns them into keys. Filters push a history entry, a selection replaces one.
+- **Request:** `ProcessMapRequest` with the stream (default the first), area, stage, hints and
+  the audience; derived only while the map is open (`useViewGraph` gets no request when hidden).
+- **Value stream picker** (`StreamPicker`): a select in the map's top-left corner, passed to
+  `DiagramPanel` as `processMapCorner` and drawn on the canvas there (`ViewportPortal`, it pans
+  and zooms with the grid); without stages it stands left of the filters instead.
+- **Grid:** `fitPadding={0}`, so the grid fills the card edge to edge, and
+  `controlsPosition="bottom-right"`: the canvas's zoom controls stand bottom right, clear of the
+  band and row names at the left edge.
+- **Legend:** „Legende“ at the filter row's right end hides and shows the legend row
+  (`DiagramPanel`, for every diagram with a filter row; `c4v.legend.collapsed` for every diagram).
+- **Header actions** in the Landschaft's order: „Karte ausblenden“, „Exportieren“,
+  „Präsentieren“ last.
+- **Area chips** (`processMapAreas`): the departments at the top of the stream's hierarchy, or
+  the level below one department above all others (a Geschäftsführung); an area from the address
+  that is no chip still shows as chosen.
+- **Canvas events:** a click on a stage header (`group:stage:…`) toggles `stage`; on a card
+  toggles `process`; on the background clears it. Enter or a double click opens the process page.
+- **Details strip** (`SelectionDetails`): place, name, Expert key, „Prozess öffnen“,
+  predecessors and follow-ups from `processMap.relations` (names from `refs`, departments from
+  `processMap.departments`), the hints in a sentence.
+- **Show or hide:** `c4v.processMap.open` (`initiallyOpen`): the browser's choice, else open
+  from `PROCESS_MAP_OPEN_FROM` (1024px) on.
+- **Without a value stream:** an explanation; Experts and admins read where to create one (the
+  starter Order-to-Cash comes with #234). A stream without stages says so.
+- **Presenting:** `DiagramPanel`'s `presentation.controls` puts the area chips and the hints
+  switch into the floating bar; the picker stays in the map's corner. Export: `GraphExportMenu` (SVG, PNG, PDF), the views' `renderViewSvg`.
+- **Tests:** `test/process-map-search.test.ts` (address, keys, areas, show or hide),
+  `e2e/process-map.spec.ts` (selection, area, hiding on the golden example).

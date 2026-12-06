@@ -1237,6 +1237,8 @@
       "expand": "Expand {{name}}"
     },
     "legend": {
+      "hide": "Hide legend",
+      "show": "Show legend",
       "title": "Legend"
     },
     "minimap": "Minimap",
@@ -1244,6 +1246,21 @@
       "label": "{{kind}}: {{name}}"
     },
     "open": "Open {{name}}",
+    "processMap": {
+      "legend": {
+        "selected": "Selected"
+      },
+      "role": {
+        "followUp": "follow-up",
+        "hint": "hint: derived from data flows",
+        "predecessor": "predecessor"
+      },
+      "tag": {
+        "followUp": "Follow-up →",
+        "hint": "Hint",
+        "predecessor": "← Predecessor"
+      }
+    },
     "status": {
       "local": "local"
     },
@@ -3738,7 +3755,40 @@
       "start": "Present"
     },
     "processMap": {
-      "title": "Process map"
+      "area": "Area",
+      "areaAll": "All",
+      "clear": "Clear selection",
+      "closed": "The map is hidden. “Show map” shows it again.",
+      "count": {
+        "departments_one": "{{count}} department",
+        "departments_other": "{{count}} departments",
+        "hints_one": "{{count}} hint",
+        "hints_other": "{{count}} hints",
+        "processes_one": "{{count}} process",
+        "processes_other": "{{count}} processes",
+        "stages_one": "{{count}} stage",
+        "stages_other": "{{count}} stages"
+      },
+      "details": "Selected: {{name}}",
+      "empty": "No value stream yet: a value stream lines up the processes of all departments along the flow of an order, such as Order-to-Cash. Experts create it in the catalog.",
+      "emptyExpert": "No value stream yet: a value stream lines up the processes of all departments along the flow of an order, such as Order-to-Cash. Create it in the catalog (catalog/value-streams.c4v); the departments then place their processes on its stages.",
+      "ends": "Ends the value stream",
+      "fileName": "process-map",
+      "followUps": "Follow-ups",
+      "hide": "Hide map",
+      "hint": "Click a process: its predecessors and follow-ups are marked. Click a stage: only it stays highlighted.",
+      "hintText": "{{process}} ({{department}}) reads {{data}}, which this process writes, but is not declared as its follow-up.",
+      "hintTitle": "Hint · not declared",
+      "hints": "Hints from data flows",
+      "noStages": "{{stream}} has no stages yet.",
+      "open": "Open process",
+      "place": "{{stream}} › {{stage}} · {{department}}",
+      "predecessors": "Predecessors",
+      "show": "Show map",
+      "starts": "Starts the value stream",
+      "stream": "Value stream",
+      "title": "Process map",
+      "unplaced": "not placed"
     },
     "processMatrix": {
       "cellParts": "{{cell}} ({{parts}})",
@@ -7021,6 +7071,7 @@
       "wholeObject": "whole object"
     },
     "processMap": {
+      "emptyBand": "none declared yet",
       "group": {
         "managementBand": "Management processes",
         "supportBand": "Support processes",

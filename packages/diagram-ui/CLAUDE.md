@@ -71,7 +71,8 @@ events out, never data fetching or business rules.
   React Flow), `nodes.tsx`, `edges.tsx`, `badges.tsx`, `legend.tsx`, `icons.tsx`, `kinds.ts` and
   `edge-styles.ts` (kind tables), `fit.ts` (fit, start view, reveal), `drill.ts` (semantic zoom),
   `actions.tsx` (chevron, open button), `click-sequence.ts` (double click), `navigation.ts`
-  (keyboard), `heatmap.ts` (capability tiles), `vocabulary.ts`, `use-translate.ts`,
+  (keyboard), `heatmap.ts` (capability tiles), `process-map.ts` and `process-map-nodes.tsx` (the
+  process map's selection roles, stage headers, rows and cards), `vocabulary.ts`, `use-translate.ts`,
   `view-canvas.css` (React Flow variables → tokens).
 - `src/bpmn/`: `bpmn-view.tsx` (viewer), `bpmn-modeler-view.tsx` (Modeler), `overlay-layer.tsx`
   (`useBpmnOverlayLayer`), `overlay-model.ts`, `task-overlay.tsx`, `diagram-nodes.ts`,

@@ -55,6 +55,10 @@ const INPUT_BORDER_USES: Record<string, { readonly uses: number; readonly what: 
   "apps/web/src/features/process-edit/new-tool-dialog.tsx": { uses: 1, what: "tool fields" },
   "apps/web/src/features/process-edit/save-dialog.tsx": { uses: 1, what: "save fields" },
   "apps/web/src/features/process-edit/step-link-form.tsx": { uses: 1, what: "system picker" },
+  "apps/web/src/features/process-journey/process-map-section.tsx": {
+    uses: 1,
+    what: "the process map's value stream picker",
+  },
   "apps/web/src/features/process-journey/step-link-edit.tsx": { uses: 1, what: "role picker" },
   "apps/web/src/features/proposals/conflict-text-editor.tsx": {
     uses: 2,

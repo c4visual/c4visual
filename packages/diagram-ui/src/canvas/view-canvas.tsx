@@ -37,7 +37,7 @@
 // view-canvas.css first: it orders the cascade layers before React Flow's `@layer xyflow`.
 import "./view-canvas.css";
 import "@xyflow/react/dist/style.css";
-import type { ViewBox, ViewGraph } from "@c4visual/views";
+import { PROCESS_MAP_STAGE_HEIGHT, type ViewBox, type ViewGraph } from "@c4visual/views";
 import { colouredProperty } from "@c4visual/views/export";
 import {
   type AriaLabelConfig,
@@ -49,6 +49,7 @@ import {
   ReactFlowProvider,
   useReactFlow,
   useReactFlowStoreApi,
+  ViewportPortal,
 } from "@xyflow/react";
 import {
   type FocusEvent,
@@ -83,6 +84,7 @@ import { EDGE_TYPES, GROUP_NODE_TYPE, NODE_TYPES } from "./kinds";
 import { ViewLegend } from "./legend";
 import { ARROW_DIRECTIONS, nextInDirection } from "./navigation";
 import { CanvasColours, useValueColours } from "./palette";
+import { processMapEdges, processMapRoles } from "./process-map";
 import { type CanvasFlowEdge, type CanvasFlowNode, FALLBACK_SIZE, toFlow } from "./to-flow";
 import { useTranslate } from "./use-translate";
 import { cx } from "./vocabulary";
@@ -114,10 +116,38 @@ export interface ViewCanvasProps {
   readonly edgesFocusable?: boolean;
   /** Show the legend above the diagram (default `true`). */
   readonly legend?: boolean;
+  /**
+   * The legend's entries are hidden, only its title (a button) shows. Without it the canvas
+   * keeps the choice itself, starting shown; with it `onLegendToggle` changes it (apps/web
+   * remembers it per browser).
+   */
+  readonly legendCollapsed?: boolean;
+  readonly onLegendToggle?: () => void;
+  /**
+   * Where the legend's show/hide button stands: in the legend row's title (default), or on the
+   * page (`"page"`, a diagram with a filter row: `LegendToggle` at its right end). Then the row
+   * holds the entries only and is gone while the legend is hidden.
+   */
+  readonly legendToggle?: "title" | "page";
   /** Show the minimap (default `true`). */
   readonly minimap?: boolean;
   /** Show the zoom controls (default `true`). */
   readonly controls?: boolean;
+  /**
+   * The corner of the canvas's zoom controls: bottom left (default) or bottom right (the process
+   * map, whose band and row names stand at the left edge).
+   */
+  readonly controlsPosition?: "bottom-left" | "bottom-right";
+  /**
+   * The space a fit leaves around the graph, as a fraction of the canvas (default
+   * `FIT_PADDING`); `0` shows the graph edge to edge (the process map's grid).
+   */
+  readonly fitPadding?: number;
+  /**
+   * What the process map's top-left corner holds (the page's value stream picker), drawn on the
+   * diagram there and moving with it; nothing on other views.
+   */
+  readonly processMapCorner?: ReactNode;
   /**
    * The smallest zoom the canvas starts with (e.g. `READABLE_ZOOM`): a larger graph is panned to
    * instead of shrunk further. The fit-view control still shows the whole graph. Default: none.
@@ -208,8 +238,14 @@ function CanvasBody({
   onToggleGroup,
   edgesFocusable = false,
   legend = true,
+  legendCollapsed,
+  onLegendToggle,
+  legendToggle = "title",
   minimap = true,
   controls = true,
+  controlsPosition = "bottom-left",
+  fitPadding,
+  processMapCorner,
   minFitZoom,
   fitFill,
   fitFrom,
@@ -240,8 +276,13 @@ function CanvasBody({
     ...(fitFill === undefined ? {} : { fill: fitFill }),
     ...(fitFrom === undefined ? {} : { from: fitFrom }),
     ...(fitCentre === undefined ? {} : { centre: fitCentre }),
+    ...(fitPadding === undefined ? {} : { padding: fitPadding }),
   });
   const wheelHint = usePageWheel(area, wheel === "page");
+  // The legend's own choice when the page keeps none.
+  const [ownCollapsed, setOwnCollapsed] = useState(false);
+  const collapsed = legendCollapsed ?? ownCollapsed;
+  const toggleLegend = onLegendToggle ?? (() => setOwnCollapsed((value) => !value));
   const { zoomIn, zoomOut } = useReactFlow();
   useImperativeHandle(
     ref,
@@ -328,39 +369,61 @@ function CanvasBody({
     );
   }, [uncleared]);
 
+  // The process map: a selected process marks its predecessors, follow-ups and hints and fades
+  // the rest; its lines are the only ones drawn (`process-map.ts`).
+  const roles = useMemo(() => processMapRoles(graph, selection), [graph, selection]);
+  const shownEdges = useMemo(
+    () => (graph.processMap === undefined ? undefined : processMapEdges(graph, selection)),
+    [graph, selection],
+  );
   const nodes = useMemo(
-    () => flow.nodes.map((node) => withState(node, node.id === selection, node.id === tabStop)),
-    [flow, selection, tabStop],
+    () =>
+      flow.nodes.map((node) => {
+        const state = withState(node, node.id === selection, node.id === tabStop);
+        const role = roles.get(node.id);
+        if (role === undefined) return state;
+        return {
+          ...state,
+          data: { ...state.data, processRole: role },
+          ariaLabel:
+            role === "selected" || role === "faded"
+              ? state.ariaLabel
+              : `${state.ariaLabel ?? ""}, ${t(`canvas.processMap.role.${role}`)}`,
+        } as CanvasFlowNode;
+      }),
+    [flow, selection, tabStop, roles, t],
   );
   const edges = useMemo(
     () =>
-      flow.edges.map((edge): CanvasFlowEdge => {
-        const state = edge.id === selection ? { ...edge, selected: true } : edge;
-        const isHovered = edge.id === hovered;
-        const isFocused = edgesFocusable && edge.id === focusedEdge;
-        const highlighted =
-          (isHovered || isFocused) && edge.data
+      flow.edges
+        .filter((edge) => shownEdges === undefined || shownEdges.has(edge.id))
+        .map((edge): CanvasFlowEdge => {
+          const state = edge.id === selection ? { ...edge, selected: true } : edge;
+          const isHovered = edge.id === hovered;
+          const isFocused = edgesFocusable && edge.id === focusedEdge;
+          const highlighted =
+            (isHovered || isFocused) && edge.data
+              ? {
+                  ...state,
+                  data: {
+                    ...edge.data,
+                    ...(isHovered ? { hovered: true } : {}),
+                    ...(isFocused ? { focused: true } : {}),
+                  },
+                }
+              : state;
+          return edgesFocusable
             ? {
-                ...state,
-                data: {
-                  ...edge.data,
-                  ...(isHovered ? { hovered: true } : {}),
-                  ...(isFocused ? { focused: true } : {}),
+                ...highlighted,
+                domAttributes: {
+                  ...highlighted.domAttributes,
+                  tabIndex: edge.id === tabStop ? 0 : -1,
+                  "aria-pressed": edge.id === selection,
                 },
               }
-            : state;
-        return edgesFocusable
-          ? {
-              ...highlighted,
-              domAttributes: {
-                ...highlighted.domAttributes,
-                tabIndex: edge.id === tabStop ? 0 : -1,
-                "aria-pressed": edge.id === selection,
-              },
-            }
-          : highlighted;
-      }),
-    [flow, selection, hovered, focusedEdge, edgesFocusable, tabStop],
+            : highlighted;
+        }),
+    [flow, selection, hovered, focusedEdge, edgesFocusable, tabStop, shownEdges],
   );
 
   const ariaLabelConfig = useMemo(
@@ -594,14 +657,21 @@ function CanvasBody({
         className,
       )}
     >
-      {legend && (graph.legend.length > 0 || graph.heatmap || graph.propertyColoring) && (
-        <ViewLegend
-          entries={graph.legend}
-          heatmap={graph.heatmap}
-          propertyColoring={graph.propertyColoring}
-          className="border-border border-b px-[18px] py-3.5"
-        />
-      )}
+      {legend &&
+        (graph.legend.length > 0 || graph.heatmap || graph.propertyColoring) &&
+        // With the button on the page, the row is gone while the legend is hidden.
+        !(legendToggle === "page" && collapsed) && (
+          <ViewLegend
+            entries={graph.legend}
+            heatmap={graph.heatmap}
+            propertyColoring={graph.propertyColoring}
+            processMap={graph.processMap}
+            className="border-border border-b px-[18px] py-3"
+            {...(legendToggle === "page"
+              ? { title: false }
+              : { collapsed, onToggle: toggleLegend })}
+          />
+        )}
       <div ref={area} className="relative min-h-0 flex-1">
         <CanvasColours colours={valueColours}>
           <MarkerPrefix.Provider value={prefix}>
@@ -641,8 +711,22 @@ function CanvasBody({
                   panActivationKeyCode={null}
                 >
                   <EdgeMarkers prefix={prefix} />
+                  {processMapCorner !== undefined && graph.processMap?.grid !== undefined && (
+                    <ViewportPortal>
+                      <ProcessMapCorner
+                        width={graph.processMap.grid.labelWidth}
+                        top={graph.processMap.grid.stageTop}
+                      >
+                        {processMapCorner}
+                      </ProcessMapCorner>
+                    </ViewportPortal>
+                  )}
                   {controls && (
-                    <Controls showInteractive={false} showFitView={false} position="bottom-left">
+                    <Controls
+                      showInteractive={false}
+                      showFitView={false}
+                      position={controlsPosition}
+                    >
                       <ControlButton
                         className="react-flow__controls-fitview"
                         onClick={fit}
@@ -691,4 +775,30 @@ function withState(node: CanvasFlowNode, selected: boolean, tabStop: boolean): C
     data: { ...node.data, active: true },
     domAttributes: { ...node.domAttributes, "aria-pressed": selected, tabIndex: tabStop ? 0 : -1 },
   } as CanvasFlowNode;
+}
+
+/**
+ * The process map's top-left corner (the header row's left cell): what the page puts there, the
+ * value stream picker, on the diagram so it pans and zooms with the grid. Pointer and wheel
+ * events stay inside it: it is no part of the diagram to select, pan or zoom.
+ */
+function ProcessMapCorner(props: {
+  readonly width: number;
+  readonly top: number;
+  readonly children: ReactNode;
+}) {
+  return (
+    <div
+      className="nodrag nopan nowheel pointer-events-auto absolute"
+      style={{
+        left: 8,
+        top: props.top,
+        width: props.width - 16,
+        height: PROCESS_MAP_STAGE_HEIGHT,
+      }}
+      data-process-map-corner=""
+    >
+      {props.children}
+    </div>
+  );
 }

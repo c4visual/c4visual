@@ -561,6 +561,9 @@ describe("selection and keyboard", () => {
     );
     expect(stops).toHaveLength(1);
 
+    // The legend's show/hide button comes first, then the diagram.
+    await user.tab();
+    expect(document.activeElement?.hasAttribute("data-legend-toggle")).toBe(true);
     await user.tab();
     // the first item in reading order (top to bottom, left to right)
     expect(document.activeElement).toBe(nodeElement("element:kalkulation"));

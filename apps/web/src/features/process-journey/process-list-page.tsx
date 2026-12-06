@@ -1,7 +1,8 @@
 /**
  * The processes to pick a journey from, per department, as cards (the "Meine Prozesse" cards of
  * the KeyUser design): name and category, description, BPMN and step count, coverage and
- * Medienbruch chips, and the system path.
+ * Medienbruch chips, and the system path. Above them the process map (`ProcessMapSection`); the
+ * cards follow its area (a department with its sub-departments).
  */
 import type { UserRole } from "@c4visual/api-contract";
 import {
@@ -22,16 +23,33 @@ import { editPanelAccess } from "../edit/panel-access";
 import type { EditSubmitModes } from "../edit/submit";
 import { useProposalAuthor } from "../process-edit/proposal-author";
 import { type Compiled, useCompiled } from "../views/compiled";
+import { PresentationFrame } from "../views/presentation";
 import { dslPath, enumLabel, nameOf, qualifiedName, usePlainT } from "../views/text";
 import { Chip, PanelMessage } from "../views/ui/panel";
 import { StateMessage } from "../views/view-frame";
 import { type ProcessSummary, processSummary } from "./journey-data";
+import { departmentsBelow, type ProcessMapSearch } from "./process-map-search";
+import { ProcessMapSection } from "./process-map-section";
 
-export function ProcessListPage({ currentRef }: { readonly currentRef: string }) {
+export function ProcessListPage({
+  currentRef,
+  search = {},
+  onSearch = () => {},
+}: {
+  readonly currentRef: string;
+  readonly search?: ProcessMapSearch;
+  readonly onSearch?: (next: ProcessMapSearch, replace?: boolean) => void;
+}) {
   const { t } = useTranslation();
   const compiled = useCompiled(currentRef);
+  const model = compiled.data?.model;
+  const area = useMemo(() => {
+    if (model === undefined || search.area === undefined) return undefined;
+    const key = `org:${search.area}` as OrgKey;
+    return model.elements[key]?.kind === "department" ? departmentsBelow(model, key) : undefined;
+  }, [model, search.area]);
   return (
-    <>
+    <PresentationFrame>
       <PageHeader
         eyebrow={t("nav.processes")}
         title={t("shell.pages.processes")}
@@ -44,18 +62,29 @@ export function ProcessListPage({ currentRef }: { readonly currentRef: string })
         currentRef={currentRef}
       />
       {compiled.data !== undefined && (
-        <ProcessCards compiled={compiled.data} currentRef={currentRef} />
+        <ProcessMapSection
+          compiled={compiled.data}
+          currentRef={currentRef}
+          search={search}
+          onSearch={onSearch}
+        />
       )}
-    </>
+      {compiled.data !== undefined && (
+        <ProcessCards compiled={compiled.data} currentRef={currentRef} area={area} />
+      )}
+    </PresentationFrame>
   );
 }
 
 function ProcessCards({
   compiled,
   currentRef,
+  area,
 }: {
   readonly compiled: Compiled;
   readonly currentRef: string;
+  /** The process map's area: only its departments' cards. */
+  readonly area?: ReadonlySet<OrgKey>;
 }) {
   const { t } = useTranslation();
   const { audience } = useAudience();
@@ -82,8 +111,10 @@ function ProcessCards({
         summary,
       ]);
     }
-    return [...byDepartment].sort(([a], [b]) => compareElementKeys(a, b));
-  }, [compiled]);
+    return [...byDepartment]
+      .filter(([department]) => area === undefined || area.has(department))
+      .sort(([a], [b]) => compareElementKeys(a, b));
+  }, [compiled, area]);
   const populated = allGroups.filter(([, summaries]) => summaries.length > 0);
   const empty = allGroups.filter(
     ([department, summaries]) => summaries.length === 0 && modesFor(department) !== undefined,

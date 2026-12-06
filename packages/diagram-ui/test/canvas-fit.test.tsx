@@ -390,6 +390,15 @@ describe("minFitZoom", () => {
 describe("startViewport", () => {
   const bounds = { x: 10, y: 20, width: 1000, height: 200 };
 
+  test("without padding the graph's width fills the area edge to edge (the process map)", () => {
+    const grid = { x: 0, y: 0, width: 1156, height: 1200 };
+    const viewport = startViewport(grid, 1156, 700, 0.1, 0.7, "top", 1, "width", [], 0);
+    expect(viewport).toEqual({ x: 0, y: 0, zoom: 1 });
+    expect(fitRoom(1156, 0)).toBe(1156);
+    // The default keeps its padding.
+    expect(startViewport(grid, 1156, 700, 0.1, 0.7, "top", 1, "width").zoom).toBeLessThan(1);
+  });
+
   test("is the whole fit when that is at least minFitZoom", () => {
     expect(startViewport(bounds, 2000, 1000, 0.1, 0.8)).toEqual(
       fitViewport(bounds, 2000, 1000, 0.1),

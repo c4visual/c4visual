@@ -5,11 +5,16 @@ import {
   PROCESS_CARD_LINES,
   PROCESS_CARD_PADDING_X,
   PROCESS_CARD_SIZE,
-  PROCESS_MAP_GAP,
+  PROCESS_CHIP_PADDING_X,
+  PROCESS_CHIP_SIZE,
+  PROCESS_MAP_HEADING_HEIGHT,
   PROCESS_MAP_LABEL_INDENT,
   PROCESS_MAP_LABEL_INSET,
   PROCESS_MAP_LABEL_SIZE,
+  PROCESS_MAP_LABEL_TOP,
   PROCESS_MAP_META_SIZE,
+  PROCESS_MAP_STAGE_HEIGHT,
+  PROCESS_MAP_STAGE_POINT,
   processCardRows,
 } from "../layout/process-map-columns";
 import {
@@ -929,11 +934,14 @@ export function renderViewSvg(graph: ViewGraph, options: ViewSvgOptions): SvgExp
 }
 
 /**
- * The process map (ADR-0043 §9) as the canvas draws it without a selection: the stage headers as
- * arrows, the rows with their labels in the label column (a sub-department indented, with its
- * „Teil von …“ line), the cards with their names on at most `PROCESS_CARD_LINES` lines and,
- * where hints are drawn, the count of a card's hints as a tag. Follow-up and hint lines are drawn
- * for a selection only, so the picture has none. A stage focus fades the other cards.
+ * The process map (ADR-0043 §9, the approved design „Prozesslandkarte · Matrix“) as the canvas
+ * draws it without a selection: one grid edge to edge, the value stream's name in the corner, the
+ * stage heads as arrows, the management and support bands in grey with their processes as chips,
+ * the department rows with their names in a tinted label column, the stage columns alternating
+ * white and `surface-subtle` (a focused stage's column `accent-tint`), the cards with their names
+ * on at most `PROCESS_CARD_LINES` lines and, where hints are drawn, the count of a card's hints as
+ * a tag. Follow-up and hint lines are drawn for a selection only, so the picture has none. A
+ * stage focus fades the other cards.
  */
 function processMapSvg(
   graph: ViewGraph,
@@ -942,57 +950,137 @@ function processMapSvg(
   badges: (id: string) => readonly ViewBadge[],
 ): string {
   const map = graph.processMap;
-  if (map === undefined) return "";
-  let output = "";
+  const grid = map?.grid;
+  if (map === undefined || grid === undefined || graph.layout === undefined) return "";
+  const { width } = graph.layout;
   const groups = new Map(graph.groups.map((group) => [group.id, group]));
-  const stageBoxes = map.stages.flatMap((stage) => {
-    const box = groups.get(`group:${stage}`)?.layout;
-    return box === undefined ? [] : [box];
-  });
-  const firstColumn =
-    stageBoxes[0]?.x ??
-    Math.min(...graph.nodes.map((node) => node.layout?.x ?? Number.POSITIVE_INFINITY));
-  for (const lane of map.lanes) {
+  const focus = map.stages.findIndex((stage) => groups.get(`group:${stage}`)?.emphasis === "focus");
+  const line = (x1: number, y: number, x2: number, colour: string) =>
+    `<path d="M${n(x1)} ${n(y)}H${n(x2)}" stroke="${colour}"/>`;
+  let output = `<rect x="0" y="0" width="${n(width)}" height="${n(graph.layout.height)}" fill="${p.surface}"/>`;
+  // The corner: the value stream drawn (the canvas's picker).
+  const stream = map.valueStream === undefined ? "" : (map.refs[map.valueStream]?.name ?? "");
+  output += text(
+    fitted(stream, grid.labelWidth - 2 * PROCESS_MAP_LABEL_INSET, 13),
+    PROCESS_MAP_LABEL_INSET,
+    grid.stageTop + PROCESS_MAP_STAGE_HEIGHT / 2 + 4.5,
+    p.text,
+    13,
+    600,
+  );
+  const bands = new Set(
+    map.lanes
+      .filter((lane) => lane.kind === "managementBand" || lane.kind === "supportBand")
+      .map((lane) => lane.group),
+  );
+  for (const [index, lane] of map.lanes.entries()) {
     const group = groups.get(lane.group);
     const box = group?.layout;
     if (group === undefined || box === undefined) continue;
     const name = label(group.label);
-    const x = box.x + PROCESS_MAP_LABEL_INSET + lane.depth * PROCESS_MAP_LABEL_INDENT;
-    const room = Math.max(24, firstColumn - 10 - x - PROCESS_MAP_LABEL_INSET);
-    const meta =
-      lane.partOf !== undefined
-        ? label({
-            key: "views.processMap.partOf",
-            params: { department: map.refs[lane.partOf]?.name ?? lane.partOf },
-          })
-        : lane.kind === "unplaced"
-          ? label({ key: "views.processMap.unplacedMeta" })
-          : undefined;
-    const weight = lane.depth > 0 ? 500 : 600;
-    output += `<g data-group="${xml(group.id)}"><title>${xml(name)}</title>${rect(box, lane.kind === "unplaced" ? p["surface-subtle"] : p.lane, p.border)}${text(fitted(name, room, PROCESS_MAP_LABEL_SIZE, weight === 600 ? "semibold" : "regular"), x, box.y + 22, lane.kind === "department" ? p.text : p["text-2"], PROCESS_MAP_LABEL_SIZE, weight)}`;
-    if (meta !== undefined)
-      output += text(
-        fitted(meta, room, PROCESS_MAP_META_SIZE, "regular"),
+    const before = map.lanes[index - 1];
+    let row = `<g data-group="${xml(group.id)}"><title>${xml(name)}</title>`;
+    if (lane.kind === "department" && lane.heading !== true) {
+      // A titled row: the group's heading strip on top, its own swimlane below it.
+      const head = lane.titled === true ? PROCESS_MAP_HEADING_HEIGHT : 0;
+      const body = box.y + head;
+      const bodyHeight = box.height - head;
+      // The stage columns, every second one shaded, a focused stage's tinted.
+      for (const [column, cell] of grid.columns.entries()) {
+        const fill =
+          column === focus ? p["accent-tint"] : column % 2 === 1 ? p["surface-subtle"] : undefined;
+        if (fill !== undefined)
+          row += `<rect x="${n(cell.x)}" y="${n(body)}" width="${n(cell.width)}" height="${n(bodyHeight)}" fill="${fill}"/>`;
+      }
+      // The lane's head: the label cell, tinted, a divider on its right.
+      row += `<rect x="${n(box.x)}" y="${n(body)}" width="${n(grid.labelWidth)}" height="${n(bodyHeight)}" fill="${p["surface-subtle"]}"/><path d="M${n(box.x + grid.labelWidth)} ${n(body)}V${n(box.y + box.height)}" stroke="${p["border-control"]}"/>`;
+      const groupStart = lane.depth === 0 || before?.kind !== "department";
+      row += line(box.x, box.y, box.x + box.width, groupStart ? p["border-control"] : p.border);
+      if (head > 0) {
+        row += line(box.x, body, box.x + box.width, p.border);
+        row += text(
+          fitted(name, grid.labelWidth - PROCESS_MAP_LABEL_INSET - 8, PROCESS_MAP_LABEL_SIZE),
+          box.x + PROCESS_MAP_LABEL_INSET,
+          box.y + head / 2 + 4.5,
+          p.text,
+          PROCESS_MAP_LABEL_SIZE,
+          600,
+        );
+      }
+      const sub = lane.depth > 0 || head > 0;
+      const indent = sub ? PROCESS_MAP_LABEL_INDENT : 0;
+      const x = box.x + PROCESS_MAP_LABEL_INSET + indent;
+      const room = Math.max(24, grid.labelWidth - (x - box.x) - 8);
+      row += text(
+        fitted(name, room, PROCESS_MAP_LABEL_SIZE, sub ? "regular" : "semibold"),
         x,
-        box.y + 38,
-        p["text-muted"],
-        PROCESS_MAP_META_SIZE,
+        body + PROCESS_MAP_LABEL_TOP + 13,
+        sub ? p["text-2"] : p.text,
+        PROCESS_MAP_LABEL_SIZE,
+        sub ? 500 : 600,
       );
-    output += "</g>";
+    } else {
+      // A heading row (white), a band (grey), „Nicht zugeordnet“ (`surface-subtle`).
+      const fill =
+        lane.heading === true
+          ? p.surface
+          : lane.kind === "unplaced"
+            ? p["surface-subtle"]
+            : p["lane-capability"];
+      row += `<rect x="${n(box.x)}" y="${n(box.y)}" width="${n(box.width)}" height="${n(box.height)}" fill="${fill}"/>`;
+      row += line(box.x, box.y, box.x + box.width, p["border-control"]);
+      const room = grid.labelWidth - PROCESS_MAP_LABEL_INSET - 8;
+      const meta =
+        lane.kind === "unplaced" ? label({ key: "views.processMap.unplacedMeta" }) : undefined;
+      const middle = box.y + box.height / 2;
+      row += text(
+        fitted(name, room, PROCESS_MAP_LABEL_SIZE),
+        box.x + PROCESS_MAP_LABEL_INSET,
+        meta === undefined ? middle + 4.5 : middle - 2,
+        lane.heading === true ? p.text : p["text-2"],
+        PROCESS_MAP_LABEL_SIZE,
+        600,
+      );
+      if (meta !== undefined)
+        row += text(
+          fitted(meta, room, PROCESS_MAP_META_SIZE, "regular"),
+          box.x + PROCESS_MAP_LABEL_INSET,
+          middle + 13,
+          p["text-muted"],
+          PROCESS_MAP_META_SIZE,
+        );
+      // A band without processes says so where its chips would stand.
+      if (bands.has(lane.group) && !graph.nodes.some((node) => node.parent === lane.group))
+        row += text(
+          label({ key: "views.processMap.emptyBand" }),
+          (grid.columns[0]?.x ?? grid.labelWidth) + 10,
+          middle + 4.5,
+          p["text-muted"],
+          PROCESS_MAP_META_SIZE,
+        );
+    }
+    output += `${row}</g>`;
   }
+  const last = map.lanes.at(-1);
+  const bottom = last === undefined ? undefined : groups.get(last.group)?.layout;
+  if (bottom !== undefined)
+    output += line(0, bottom.y + bottom.height - 0.5, width, p["border-control"]);
   for (const [index, stage] of map.stages.entries()) {
     const group = groups.get(`group:${stage}`);
     const box = group?.layout;
-    if (group === undefined || box === undefined) continue;
-    // The arrow reaches into the gap after it, and back over the one before (as the design's).
-    const left = box.x - (index > 0 ? 6 : 0);
-    const right = box.x + box.width + PROCESS_MAP_GAP - 2;
-    const mid = box.y + box.height / 2;
-    const bottom = box.y + box.height;
-    const focus = group.emphasis === "focus";
-    const shape = `<path d="M${n(left)} ${n(box.y)}H${n(right - 10)}L${n(right)} ${n(mid)}L${n(right - 10)} ${n(bottom)}H${n(left)}L${n(left + 10)} ${n(mid)}Z" fill="${focus ? p["accent-fill"] : p.track}"/>`;
+    const cell = grid.columns[index];
+    if (group === undefined || box === undefined || cell === undefined) continue;
+    // The arrow: its notch over the point of the one before, its point into the next column.
+    const left = index > 0 ? cell.x - 2 : cell.x + PROCESS_MAP_STAGE_POINT;
+    const next = grid.columns[index + 1];
+    const right = next === undefined ? cell.x + cell.width - 8 : next.x + PROCESS_MAP_STAGE_POINT;
+    const top = box.y + grid.stageTop;
+    const mid = top + PROCESS_MAP_STAGE_HEIGHT / 2;
+    const end = top + PROCESS_MAP_STAGE_HEIGHT;
+    const focused = index === focus;
+    const shape = `<path d="M${n(left)} ${n(top)}H${n(right - 10)}L${n(right)} ${n(mid)}L${n(right - 10)} ${n(end)}H${n(left)}L${n(left + 10)} ${n(mid)}Z" fill="${focused ? p["accent-fill"] : p.track}"/>`;
     const name = label(group.label);
-    output += `<g data-group="${xml(group.id)}"${group.emphasis === "context" ? ' opacity="0.42"' : ""}><title>${xml(name)}</title>${shape}${text(fitted(name, right - left - 30, 12), left + 20, mid + 4, focus ? p["on-accent"] : p["text-2"], 12, 600)}${badgeRow(badges(group.id), box.x, box.y - 10, p, label)}</g>`;
+    output += `<g data-group="${xml(group.id)}"${group.emphasis === "context" ? ' opacity="0.42"' : ""}><title>${xml(name)}</title>${shape}${text(fitted(name, right - left - 30, 12.5), left + 20, mid + 4.5, focused ? p["on-accent"] : p["text-2"], 12.5, 600)}${badgeRow(badges(group.id), left + 14, top - 14, p, label)}</g>`;
   }
   const hintCounts = new Map<string, number>();
   for (const edge of graph.edges)
@@ -1001,29 +1089,50 @@ function processMapSvg(
   for (const node of graph.nodes) {
     const box = node.layout;
     if (box === undefined) throw new Error("Export requires every node to be laid out");
-    const room = box.width - 2 * PROCESS_CARD_PADDING_X;
-    const rows = processCardRows(node.label, room);
-    const shown = rows.slice(0, PROCESS_CARD_LINES - 1);
-    const rest = rows.slice(PROCESS_CARD_LINES - 1).join(" ");
-    const lines = [...shown, ...(rest === "" ? [] : [rest])].map((row) =>
-      fitted(row, room, PROCESS_CARD_SIZE),
-    );
-    let card = `<g data-node="${xml(node.id)}"${node.emphasis === "context" ? ' opacity="0.42"' : ""}><title>${xml(node.label)}</title>${rect(box, p.surface, border(node, p), node.severity !== undefined || node.emphasis === "focus" ? 1.5 : 1)}`;
-    for (const [row, value] of lines.entries())
+    const faded = node.emphasis === "context" ? ' opacity="0.42"' : "";
+    let card = `<g data-node="${xml(node.id)}"${faded}><title>${xml(node.label)}</title>`;
+    if (bands.has(node.parent ?? "")) {
+      // A band's process: a chip, its name on one line.
+      card += rect(box, p.surface, p["border-control"], 1);
       card += text(
-        value,
-        box.x + PROCESS_CARD_PADDING_X,
-        box.y + 20 + row * PROCESS_CARD_LINE_HEIGHT,
+        fitted(node.label, box.width - 2 * PROCESS_CHIP_PADDING_X, PROCESS_CHIP_SIZE),
+        box.x + PROCESS_CHIP_PADDING_X,
+        box.y + box.height / 2 + 4.5,
         p.text,
-        PROCESS_CARD_SIZE,
-        600,
+        PROCESS_CHIP_SIZE,
+        500,
       );
+    } else {
+      const room = box.width - 2 * PROCESS_CARD_PADDING_X;
+      const rows = processCardRows(node.label, room);
+      const shown = rows.slice(0, PROCESS_CARD_LINES - 1);
+      const rest = rows.slice(PROCESS_CARD_LINES - 1).join(" ");
+      const lines = [...shown, ...(rest === "" ? [] : [rest])].map((value) =>
+        fitted(value, room, PROCESS_CARD_SIZE),
+      );
+      card += rect(
+        box,
+        p.surface,
+        border(node, p),
+        node.severity !== undefined || node.emphasis === "focus" ? 1.5 : 1,
+      );
+      const first = box.y + (box.height - lines.length * PROCESS_CARD_LINE_HEIGHT) / 2 + 11;
+      for (const [row, value] of lines.entries())
+        card += text(
+          value,
+          box.x + PROCESS_CARD_PADDING_X,
+          first + row * PROCESS_CARD_LINE_HEIGHT,
+          p.text,
+          PROCESS_CARD_SIZE,
+          600,
+        );
+    }
     const hints = hintCounts.get(node.id) ?? 0;
     if (hints > 0) {
       const tag = label({ key: "views.processMap.hintCount", params: { count: hints } });
-      const width = textWidth(tag, 11) + 12;
-      const x = box.x + box.width - 6 - width;
-      card += `<g data-hint-count="${hints}">${rect({ x, y: box.y - 9, width, height: 16 }, p.surface, p["info-card-border"], 1, "", 4)}${text(tag, x + 6, box.y + 3, p["info-text"], 11, 600)}</g>`;
+      const tagWidth = textWidth(tag, 11) + 12;
+      const x = box.x + box.width - 6 - tagWidth;
+      card += `<g data-hint-count="${hints}">${rect({ x, y: box.y - 8, width: tagWidth, height: 16 }, p.surface, p["info-card-border"], 1, "", 4)}${text(tag, x + 6, box.y + 4, p["info-text"], 11, 600)}</g>`;
     }
     card += badgeRow(badges(node.id), box.x + 8, box.y - 10, p, label);
     output += `${card}</g>`;

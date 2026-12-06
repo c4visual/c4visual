@@ -39,7 +39,7 @@ export {
   tileLook,
 } from "./heatmap";
 export { EDGE_TYPES, GROUP_NODE_TYPE, NODE_TYPES } from "./kinds";
-export { ViewLegend, type ViewLegendProps } from "./legend";
+export { LegendToggle, ViewLegend, type ViewLegendProps } from "./legend";
 export {
   ColourProfileProvider,
   facetColour,
@@ -52,6 +52,12 @@ export {
   useValueColours,
   type ValueColours,
 } from "./palette";
+export {
+  type ProcessRole,
+  processHintCounts,
+  processMapEdges,
+  processMapRoles,
+} from "./process-map";
 export { propertySwatchClass, propertyTextClass } from "./property";
 export {
   type CanvasEdgeData,

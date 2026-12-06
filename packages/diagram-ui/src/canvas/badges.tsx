@@ -1,6 +1,6 @@
 /** Finding and collapsed-children badges (`graph.badges`) on nodes, groups and edges. */
 import type { ViewBadge } from "@c4visual/views";
-import { memo, type ReactNode } from "react";
+import { type CSSProperties, memo, type ReactNode } from "react";
 import { SEVERITY_CHIP, SeverityIcon } from "../shared/severity";
 import { useTranslate } from "./use-translate";
 import { cx, labelText, type Translate } from "./vocabulary";
@@ -42,14 +42,16 @@ function BadgeChip({ badge, t }: { readonly badge: ViewBadge; readonly t: Transl
 export const Badges = memo(function Badges({
   badges,
   className,
+  style,
 }: {
   readonly badges: readonly ViewBadge[];
   readonly className?: string;
+  readonly style?: CSSProperties;
 }): ReactNode {
   const t = useTranslate();
   if (badges.length === 0) return null;
   return (
-    <span className={cx("flex items-center gap-1", className)}>
+    <span className={cx("flex items-center gap-1", className)} style={style}>
       {badges.map((badge) => (
         <BadgeChip key={badge.id} badge={badge} t={t} />
       ))}

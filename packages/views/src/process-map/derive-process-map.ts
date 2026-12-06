@@ -43,6 +43,8 @@ export const PROCESS_MAP_UNPLACED_ID = "group:unplaced";
 
 /** The diagnostics the map shows as badges: the value-stream findings, at a process or stage. */
 const MAP_CODE_PREFIX = "C4V-VS-";
+/** The hand-off hint's finding: the map shows it as the card's hint count instead. */
+const HINT_CODE = "C4V-VS-004";
 
 /** A process on the map and the row it stands in. */
 interface Card {
@@ -117,7 +119,9 @@ export function deriveProcessMap(
     id: string,
     kind: "managementBand" | "supportBand" | "unplaced",
   ) => {
-    if (cards.length === 0) return;
+    // The bands frame every map, also empty (the design draws them always); „Nicht zugeordnet“
+    // only holds something.
+    if (cards.length === 0 && kind === "unplaced") return;
     builder.ensureGroup({
       id,
       kind,
@@ -140,6 +144,8 @@ export function deriveProcessMap(
       kind: "department",
       depth: row.depth,
       ...(row.partOf === undefined ? {} : { partOf: row.partOf }),
+      ...(row.heading === true ? { heading: true as const } : {}),
+      ...(row.titled === true ? { titled: true as const } : {}),
     });
   }
   band(unplaced, PROCESS_MAP_UNPLACED_ID, "unplaced");
@@ -211,7 +217,9 @@ export function deriveProcessMap(
   }
 
   const built = builder.build({
-    diagnostics: diagnostics.filter((diagnostic) => diagnostic.code.startsWith(MAP_CODE_PREFIX)),
+    diagnostics: diagnostics.filter(
+      (diagnostic) => diagnostic.code.startsWith(MAP_CODE_PREFIX) && diagnostic.code !== HINT_CODE,
+    ),
     resolve: (target) => builder.resolve(model, target, false),
     summarizeFindings: preset.summarizeFindings,
     findingDetails: !preset.technicalDetails && !preset.summarizeFindings,
@@ -243,7 +251,7 @@ export function deriveProcessMap(
           counts: {
             stages: stream.stages.length,
             processes: placed.length + unplaced.length,
-            departments: rows.length,
+            departments: rows.filter((row) => row.heading !== true).length,
             hints: hintCount,
           },
         }),
@@ -328,13 +336,19 @@ interface Row {
   readonly department: OrgKey;
   readonly depth: number;
   readonly partOf?: OrgKey;
+  /** A parent drawn only for its sub-departments. */
+  readonly heading?: true;
+  /** A top-level parent with processes of its own: its row opens with the group's heading. */
+  readonly titled?: true;
 }
 
 /**
  * The department rows top to bottom: every department with a placed process and the
  * departments above it in the area, a parent before its sub-departments; siblings by the first
  * stage their processes (and their sub-departments') stand on, then by key. So the rows run with
- * the value stream: who starts it on top.
+ * the value stream: who starts it on top. A parent without processes of its own is a heading
+ * row (`heading`); a top-level parent with processes of its own opens with that heading too
+ * (`titled`), so every group of departments starts alike.
  */
 function departmentRows(
   placed: readonly Card[],
@@ -371,11 +385,21 @@ function departmentRows(
     (first.get(a) ?? 0) - (first.get(b) ?? 0) || compareStrings(a, b);
   const rows: Row[] = [];
   const visited = new Set<OrgKey>();
+  // A parent without processes of its own is a heading row above its sub-departments.
+  const owners = new Set(placed.map((card) => card.process.department));
   const visit = (key: OrgKey, depth: number) => {
     if (visited.has(key)) return;
     visited.add(key);
     const parent = parentOf(key);
-    rows.push({ department: key, depth, ...(parent === undefined ? {} : { partOf: parent }) });
+    rows.push({
+      department: key,
+      depth,
+      ...(parent === undefined ? {} : { partOf: parent }),
+      ...(owners.has(key) ? {} : { heading: true as const }),
+      ...(owners.has(key) && depth === 0 && (children.get(key)?.length ?? 0) > 0
+        ? { titled: true as const }
+        : {}),
+    });
     for (const child of [...(children.get(key) ?? [])].sort(order)) visit(child, depth + 1);
   };
   for (const root of [...(children.get(undefined) ?? [])].sort(order)) visit(root, 0);

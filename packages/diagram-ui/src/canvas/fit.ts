@@ -97,17 +97,18 @@ export function fitViewport(
   minZoom: number,
   align: FitAlign = "top",
   maxZoom: number = FIT_MAX_ZOOM,
+  fraction: number = FIT_PADDING,
 ): Viewport {
   // React Flow 13 reads a padding number as pixels: the fraction's inset per axis (as 12 did).
-  const padding = { x: insetOf(width), y: insetOf(height) };
+  const padding = { x: insetOf(width, fraction), y: insetOf(height, fraction) };
   const centred = getViewportForBounds(bounds, width, height, minZoom, maxZoom, padding);
   if (align === "middle") return centred;
-  return { x: centred.x, y: topOf(bounds, height, centred.zoom), zoom: centred.zoom };
+  return { x: centred.x, y: topOf(bounds, height, centred.zoom, fraction), zoom: centred.zoom };
 }
 
 /** The viewport's `y` that puts the top of `bounds` at the top of the area, after the padding. */
-function topOf(bounds: ViewBox, height: number, zoom: number): number {
-  return insetOf(height) - bounds.y * zoom;
+function topOf(bounds: ViewBox, height: number, zoom: number, fraction = FIT_PADDING): number {
+  return insetOf(height, fraction) - bounds.y * zoom;
 }
 
 /**
@@ -121,8 +122,8 @@ export type FitFill = "whole" | "width";
  * The width a fit shows of an area `size` px wide: the area without the fit's padding
  * (`FIT_PADDING`) on both sides. apps/web lays the capability map out for it.
  */
-export function fitRoom(size: number): number {
-  return size - 2 * insetOf(size);
+export function fitRoom(size: number, fraction: number = FIT_PADDING): number {
+  return size - 2 * insetOf(size, fraction);
 }
 
 /**
@@ -144,13 +145,16 @@ export function startViewport(
   maxZoom: number = FIT_MAX_ZOOM,
   fill: FitFill = "whole",
   from: readonly number[] = [],
+  fraction: number = FIT_PADDING,
 ): Viewport {
-  const whole = fitViewport(bounds, width, height, minZoom, align, maxZoom);
+  const whole = fitViewport(bounds, width, height, minZoom, align, maxZoom, fraction);
   const across =
-    fill === "width" && bounds.width > 0 ? Math.min(maxZoom, fitRoom(width) / bounds.width) : 0;
+    fill === "width" && bounds.width > 0
+      ? Math.min(maxZoom, fitRoom(width, fraction) / bounds.width)
+      : 0;
   const zoom = Math.min(Math.max(minFitZoom, across), FIT_MAX_ZOOM);
   if (whole.zoom >= zoom) return whole;
-  const inset = insetOf(width);
+  const inset = insetOf(width, fraction);
   const right = bounds.x + bounds.width;
   const start =
     from.find((x) => (right - x) * zoom + 2 * inset <= width) ?? from.at(-1) ?? bounds.x;
@@ -158,7 +162,7 @@ export function startViewport(
     bounds.width * zoom + 2 * inset <= width
       ? (width - bounds.width * zoom) / 2 - bounds.x * zoom
       : inset - Math.max(bounds.x, start) * zoom;
-  return { x, y: topOf(bounds, height, zoom), zoom };
+  return { x, y: topOf(bounds, height, zoom, fraction), zoom };
 }
 
 /**
@@ -171,9 +175,10 @@ export function keepInView(
   box: ViewBox,
   width: number,
   height: number,
+  fraction: number = FIT_PADDING,
 ): Viewport {
   const axis = (offset: number, start: number, length: number, size: number) => {
-    const inset = insetOf(size);
+    const inset = insetOf(size, fraction);
     const from = start * viewport.zoom + offset;
     const to = from + length * viewport.zoom;
     if (from < inset || to - from > size - 2 * inset) return offset + inset - from;
@@ -199,6 +204,7 @@ export function centredOn(
   box: ViewBox,
   width: number,
   height: number,
+  fraction: number = FIT_PADDING,
 ): Viewport {
   const { zoom } = viewport;
   const axis = (
@@ -209,9 +215,9 @@ export function centredOn(
     size: number,
     extent: number,
   ) =>
-    length * zoom + 2 * insetOf(size) <= size
+    length * zoom + 2 * insetOf(size, fraction) <= size
       ? offset
-      : clampToBounds(size / 2 - (at + extent / 2) * zoom, start, length, size, zoom);
+      : clampToBounds(size / 2 - (at + extent / 2) * zoom, start, length, size, zoom, fraction);
   return {
     x: axis(viewport.x, bounds.x, bounds.width, box.x, width, box.width),
     y: axis(viewport.y, bounds.y, bounds.height, box.y, height, box.height),
@@ -297,6 +303,7 @@ export function anchoredViewport(
   minZoom: number,
   minFitZoom?: number,
   fill: FitFill = "whole",
+  fraction: number = FIT_PADDING,
 ): Viewport {
   const { zoom } = startViewport(
     bounds,
@@ -307,13 +314,15 @@ export function anchoredViewport(
     "top",
     FIT_MAX_ZOOM,
     fill,
+    [],
+    fraction,
   );
   const within = {
-    x: clampToBounds(screen.x - box.x * zoom, bounds.x, bounds.width, width, zoom),
-    y: clampToBounds(screen.y - box.y * zoom, bounds.y, bounds.height, height, zoom),
+    x: clampToBounds(screen.x - box.x * zoom, bounds.x, bounds.width, width, zoom, fraction),
+    y: clampToBounds(screen.y - box.y * zoom, bounds.y, bounds.height, height, zoom, fraction),
     zoom,
   };
-  return keepInView(within, box, width, height);
+  return keepInView(within, box, width, height, fraction);
 }
 
 /**
@@ -327,8 +336,9 @@ function clampToBounds(
   length: number,
   size: number,
   zoom: number,
+  fraction: number = FIT_PADDING,
 ): number {
-  const inset = insetOf(size);
+  const inset = insetOf(size, fraction);
   const from = start * zoom + offset;
   const to = from + length * zoom;
   const fits = length * zoom + 2 * inset <= size;
@@ -354,9 +364,12 @@ export function scrollIntoWindow(element: HTMLElement | null): void {
   element.scrollIntoView?.({ block: "nearest", behavior: animatesDrill() ? "smooth" : "auto" });
 }
 
-/** The pixel inset of the fraction `FIT_PADDING` (React Flow 12's parsePadding), per side. */
-function insetOf(size: number): number {
-  return Math.floor((size - size / (1 + FIT_PADDING)) / 2);
+/**
+ * The pixel inset of the fraction `padding` (default `FIT_PADDING`; React Flow 12's
+ * parsePadding), per side.
+ */
+function insetOf(size: number, padding: number = FIT_PADDING): number {
+  return Math.floor((size - size / (1 + padding)) / 2);
 }
 
 /**
@@ -413,6 +426,7 @@ export function useFitView(
     fill = "whole",
     from = NO_START,
     centre = false,
+    padding = FIT_PADDING,
   } = options;
   const { optionsStore, viewportStore } = useReactFlowStoreApi();
   const { setViewport, viewportInitialized } = useReactFlow();
@@ -462,15 +476,18 @@ export function useFitView(
           maxZoom,
           fill,
           from,
+          padding,
         );
         const box = selected.current;
         if (box === undefined) return below(viewport);
-        const shown = centre ? centredOn(viewport, bounds, box, room.width, room.height) : viewport;
-        return below(keepInView(shown, box, room.width, room.height));
+        const shown = centre
+          ? centredOn(viewport, bounds, box, room.width, room.height, padding)
+          : viewport;
+        return below(keepInView(shown, box, room.width, room.height, padding));
       };
       const viewport =
         mode === "whole"
-          ? below(fitViewport(bounds, room.width, room.height, minZoom, align, maxZoom))
+          ? below(fitViewport(bounds, room.width, room.height, minZoom, align, maxZoom, padding))
           : mode === "start"
             ? start()
             : anchoredViewport(
@@ -482,6 +499,7 @@ export function useFitView(
                 minZoom,
                 minFitZoom,
                 fill,
+                padding,
               );
       shownSize.current = size;
       fitted.current = { viewport, mode };
@@ -495,7 +513,20 @@ export function useFitView(
       moving.current = performance.now() + motion.duration;
       void setViewport(viewport, { duration: motion.duration });
     },
-    [area, bounds, minFitZoom, align, top, maxZoom, fill, from, centre, setViewport, optionsStore],
+    [
+      area,
+      bounds,
+      minFitZoom,
+      align,
+      top,
+      maxZoom,
+      fill,
+      from,
+      centre,
+      padding,
+      setViewport,
+      optionsStore,
+    ],
   );
 
   // A layout effect: the new graph is never painted at the old graph's viewport.
@@ -551,10 +582,10 @@ export function useFitView(
       void setViewport(centred);
       return;
     }
-    const kept = keepInView(centred, shown.box, size.width, size.height);
+    const kept = keepInView(centred, shown.box, size.width, size.height, padding);
     revealed.current = { box: shown.box, viewport: kept };
     void setViewport(kept);
-  }, [area, fit, setViewport, viewportStore]);
+  }, [area, fit, padding, setViewport, viewportStore]);
 
   const latestResize = useRef(onResize);
   useEffect(() => {
@@ -576,19 +607,19 @@ export function useFitView(
       const last = fitted.current;
       const left = moving.current === undefined ? 0 : moving.current - performance.now();
       if (left > 0 && last !== undefined) {
-        const aim = keepInView(last.viewport, box, size.width, size.height);
+        const aim = keepInView(last.viewport, box, size.width, size.height, padding);
         if (!sameViewport(aim, last.viewport)) void setViewport(aim, { duration: left });
         return false;
       }
       const [x, y, zoom] = viewportStore.getState().transform;
-      const shown = keepInView({ x, y, zoom }, box, size.width, size.height);
+      const shown = keepInView({ x, y, zoom }, box, size.width, size.height, padding);
       // Also for a box that is inside: a resize keeps it there. A viewport that a fit set stays a
       // fit, and its resize fits again.
       revealed.current = { box, viewport: shown };
       if (!sameViewport(shown, { x, y, zoom })) void setViewport(shown);
       return true;
     },
-    [area, setViewport, optionsStore, viewportStore],
+    [area, padding, setViewport, optionsStore, viewportStore],
   );
 
   // The fit control and the key 0: the whole graph in the canvas, and the whole canvas in the
@@ -633,6 +664,11 @@ export interface FitOptions {
    * (`centredOn`; default false).
    */
   readonly centre?: boolean;
+  /**
+   * The space a fit leaves around the graph, as a fraction of the area (default `FIT_PADDING`;
+   * the process map's grid `0`, edge to edge in its card).
+   */
+  readonly padding?: number;
 }
 
 const NO_START: readonly number[] = [];

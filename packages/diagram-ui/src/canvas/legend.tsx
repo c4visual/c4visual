@@ -12,6 +12,7 @@ import {
   LINEAGE_LEGEND_WITHOUT_INTERFACE,
   type ViewHeatmap,
   type ViewLabel,
+  type ViewProcessMap,
   type ViewPropertyColoring,
 } from "@c4visual/views";
 import { colouredProperty, propertyLegendRows } from "@c4visual/views/export";
@@ -116,12 +117,102 @@ function Swatch({ entry, t }: { readonly entry: LegendEntry; readonly t: Transla
   return card ? <span className={cx(CARD, card)} aria-hidden="true" /> : null;
 }
 
+/**
+ * The process map's legend (the approved design): what a selection marks, the hint and the
+ * hand-off line, with the cards' and tags' own looks, then the graph's other entries.
+ */
+function processMapItems(map: ViewProcessMap): readonly LegendItem[] {
+  const card = (look: string) => <span className={cx(CARD, look)} aria-hidden="true" />;
+  const items: LegendItem[] = [
+    {
+      key: "processMap:selected",
+      sample: card("border-2 border-accent-line bg-surface"),
+      label: { key: "canvas.processMap.legend.selected" },
+    },
+    {
+      key: "processMap:predecessor",
+      sample: card("border-[1.5px] border-text bg-surface"),
+      label: { key: "canvas.processMap.tag.predecessor" },
+    },
+    {
+      key: "processMap:followUp",
+      sample: card("border-[1.5px] border-accent-line bg-accent-tint"),
+      label: { key: "canvas.processMap.tag.followUp" },
+    },
+  ];
+  if (map.hints)
+    items.push({
+      key: "processMap:hint",
+      sample: card("border border-info-card-border bg-info-card"),
+      label: { key: "views.legend.edge.handOffHint" },
+    });
+  const style = edgeKindStyle("followUp");
+  items.push({
+    key: "processMap:handOff",
+    sample: <EdgeSwatch tone={edgeTone(PLAIN_EDGE, style)} arrow />,
+    label: { key: "views.legend.edge.followUp" },
+  });
+  return items;
+}
+
 export interface ViewLegendProps {
   readonly entries: readonly LegendEntry[];
+  /** `graph.processMap`: the selection's looks come first, the graph's hint entry is theirs. */
+  readonly processMap?: ViewProcessMap;
   /** `graph.heatmap`: its buckets follow the entries, each with its tile look as sample. */
   readonly heatmap?: ViewHeatmap;
   readonly propertyColoring?: ViewPropertyColoring;
   readonly className?: string;
+  /**
+   * The legend can be hidden: its title is a button that hides and shows the entries
+   * (`collapsed`), the canvas's legend row. Without it the title is plain text (the presentation's
+   * overlay, which has its own button).
+   */
+  readonly onToggle?: () => void;
+  /** Only the title shows (with `onToggle`). */
+  readonly collapsed?: boolean;
+  /**
+   * Draw the title (default `true`). Without it the row holds the entries only: the page's
+   * filter row holds the show/hide button (`LegendToggle`).
+   */
+  readonly title?: boolean;
+}
+
+/**
+ * The legend's show/hide button: „Legende“ with a chevron, `aria-expanded`. In the legend row's
+ * title, or at the right end of a diagram's filter row (apps/web's `DiagramPanel`).
+ */
+export function LegendToggle(props: {
+  readonly collapsed: boolean;
+  readonly onToggle: () => void;
+  /** The colouring's name after the title („Legende · Lebenszyklus“). */
+  readonly suffix?: string;
+  readonly className?: string;
+}): ReactNode {
+  const t = useTranslate();
+  return (
+    <button
+      type="button"
+      onClick={props.onToggle}
+      aria-expanded={!props.collapsed}
+      title={t(props.collapsed ? "canvas.legend.show" : "canvas.legend.hide")}
+      className={cx(
+        "inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 font-sans font-semibold text-[13px] text-text hover:bg-surface-subtle",
+        props.className,
+      )}
+      data-legend-toggle=""
+    >
+      <svg
+        viewBox="0 0 16 16"
+        aria-hidden="true"
+        className={cx("size-3.5 transition-transform", props.collapsed && "-rotate-90")}
+      >
+        <path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.75" />
+      </svg>
+      {t("canvas.legend.title")}
+      {props.suffix !== undefined && ` · ${props.suffix}`}
+    </button>
+  );
 }
 
 /**
@@ -195,14 +286,25 @@ export const ViewLegend = memo(function ViewLegend({
   entries,
   heatmap,
   propertyColoring,
+  processMap,
   className,
+  onToggle,
+  collapsed = false,
+  title: showTitle = true,
 }: ViewLegendProps): ReactNode {
   const t = useTranslate();
   const colours = useValueColours(propertyColoring?.property, propertyColoring?.buckets);
   const heatmapColours = useValueColours(
     colouredProperty(heatmap === undefined ? undefined : { heatmap }),
   );
-  const items = legendItems(entries, heatmap, t, propertyColoring, colours, heatmapColours);
+  const shown =
+    processMap === undefined
+      ? entries
+      : entries.filter((entry) => !(entry.facet === "edge" || entry.facet === "kind"));
+  const items = [
+    ...(processMap === undefined ? [] : processMapItems(processMap)),
+    ...legendItems(shown, heatmap, t, propertyColoring, colours, heatmapColours),
+  ];
   if (items.length === 0) return null;
   const title = t("canvas.legend.title");
   return (
@@ -213,18 +315,36 @@ export const ViewLegend = memo(function ViewLegend({
         className,
       )}
     >
-      <span className="font-semibold text-text">
-        {title}
-        {propertyColoring !== undefined && ` · ${labelText(propertyColoring.label, t)}`}
-      </span>
-      <ul className="contents">
-        {items.map((item) => (
-          <li key={item.key} className="inline-flex items-center gap-2" data-legend={item.key}>
-            {item.sample}
-            {labelText(item.label, t)}
-          </li>
-        ))}
-      </ul>
+      {!showTitle ? (
+        // The page's button says "Legende"; the row still names what colours the cards.
+        propertyColoring !== undefined && (
+          <span className="font-semibold text-text">{labelText(propertyColoring.label, t)}</span>
+        )
+      ) : onToggle === undefined ? (
+        <span className="font-semibold text-text">
+          {title}
+          {propertyColoring !== undefined && ` · ${labelText(propertyColoring.label, t)}`}
+        </span>
+      ) : (
+        <LegendToggle
+          collapsed={collapsed}
+          onToggle={onToggle}
+          className="-ml-1.5"
+          {...(propertyColoring === undefined
+            ? {}
+            : { suffix: labelText(propertyColoring.label, t) })}
+        />
+      )}
+      {!collapsed && (
+        <ul className="contents">
+          {items.map((item) => (
+            <li key={item.key} className="inline-flex items-center gap-2" data-legend={item.key}>
+              {item.sample}
+              {labelText(item.label, t)}
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 });

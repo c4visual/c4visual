@@ -1,0 +1,545 @@
+/**
+ * The process map on the Prozesse page (ADR-0043 §9, #232; the approved design „Prozesslandkarte
+ * – Feinschliff“): a value stream's stages × the departments with their processes, derived and
+ * laid out by `packages/views` in the view worker, drawn by diagram-ui's canvas. Above the
+ * department list, which follows the same area.
+ *
+ * - **Filters** (in the address, `process-map-search.ts`): the value stream (a select in the
+ *   map's top-left corner, the approved design „Prozesslandkarte · Matrix“, also with one), the
+ *   area chips (a department with its sub-departments), a stage focus by clicking a stage, hints
+ *   on or off (not for Management). The chips and the switch stay in the presentation bar while
+ *   presenting.
+ * - **The grid** fills the card edge to edge (`fitPadding` 0); the legend's button stands at
+ *   the filter row's right end (`DiagramPanel`), the canvas's zoom controls bottom right, clear
+ *   of the band and row names.
+ * - **Selection:** a click on a card marks its predecessors, follow-ups and hints and draws
+ *   their lines; the details strip below names them with their departments and links the
+ *   process page. Enter or a double click opens the process.
+ * - **Show or hide:** remembered per browser (`c4v.processMap.open`); without a choice, open from
+ *   `PROCESS_MAP_OPEN_FROM` px on (desktop), closed below (tablet portrait, phone).
+ * - **Without a value stream:** a short explanation; Experts and admins read that they create one
+ *   in the catalog (the starter Order-to-Cash, #234).
+ */
+import type { UserRole } from "@c4visual/api-contract";
+import {
+  type CompanyModel,
+  type OrgKey,
+  type ProcessKey,
+  valueStreamsInOrder,
+} from "@c4visual/model";
+import type { ProcessMapRequest, ViewGraph, ViewProcessRelations } from "@c4visual/views";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { ChevronDownIcon, ChevronUpIcon } from "lucide-react";
+import { type ReactNode, useId, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Button } from "../../components/ui/button";
+import { useSession } from "../../lib/api";
+import { cn } from "../../lib/utils";
+import { useAudience } from "../../preferences/audience-provider";
+import { readPreference, writePreference } from "../../preferences/storage";
+import { GraphExportMenu } from "../export/export-menu";
+import type { Compiled } from "../views/compiled";
+import { PresentButton } from "../views/presentation";
+import { dslPath, nameOf } from "../views/text";
+import { useViewGraph, viewAudience } from "../views/use-view-graph";
+import { DiagramPanel, StateMessage } from "../views/view-frame";
+import { type ProcessMapSearch, processMapAreas, processMapKeys } from "./process-map-search";
+
+/**
+ * The smallest zoom the map starts with: a little below the diagrams' readable zoom (0.8), so the
+ * eight stages of an Order-to-Cash fit a laptop's width whole (12px names at about 8.5px).
+ */
+export const PROCESS_MAP_MIN_ZOOM = 0.7;
+
+/** From this window width on the map starts open (desktop); below it closed. */
+export const PROCESS_MAP_OPEN_FROM = 1024;
+
+const OPEN_PREFERENCE = "processMap.open";
+
+/** Whether the map starts open: the browser's choice, else by the window's width. */
+export function initiallyOpen(width: number | undefined): boolean {
+  const stored = readPreference(OPEN_PREFERENCE);
+  if (stored === "true") return true;
+  if (stored === "false") return false;
+  return (width ?? PROCESS_MAP_OPEN_FROM) >= PROCESS_MAP_OPEN_FROM;
+}
+
+function canCreateStream(role: UserRole | null | undefined): boolean {
+  return role === "expert" || role === "admin";
+}
+
+export function ProcessMapSection(props: {
+  readonly compiled: Compiled;
+  readonly currentRef: string;
+  readonly search: ProcessMapSearch;
+  readonly onSearch: (next: ProcessMapSearch, replace?: boolean) => void;
+}) {
+  const { t } = useTranslation();
+  const { audience } = useAudience();
+  const session = useSession().data;
+  const navigate = useNavigate();
+  const { compiled, currentRef, search, onSearch } = props;
+  const model = compiled.model;
+  const streams = useMemo(() => valueStreamsInOrder(model), [model]);
+  const first = streams[0]?.valueStream.key;
+  const keys = processMapKeys(search, first);
+  const stream = streams.find((entry) => entry.valueStream.key === keys.valueStream);
+  const management = audience === "management";
+  const [open, setOpen] = useState(() =>
+    initiallyOpen(typeof window === "undefined" ? undefined : window.innerWidth),
+  );
+  const toggle = () => {
+    writePreference(OPEN_PREFERENCE, String(!open));
+    setOpen(!open);
+  };
+
+  const request = useMemo(
+    (): ProcessMapRequest | undefined =>
+      stream === undefined || stream.stages.length === 0
+        ? undefined
+        : {
+            type: "processMap",
+            valueStream: stream.valueStream.key,
+            ...(keys.area === undefined ? {} : { area: keys.area }),
+            ...(keys.stage === undefined ? {} : { stage: keys.stage }),
+            ...(search.hints === "off" ? { hints: false } : {}),
+            audience: viewAudience(audience),
+            filters: {},
+            ref: currentRef,
+          },
+    [stream, keys.area, keys.stage, search.hints, audience, currentRef],
+  );
+  const view = useViewGraph(compiled, open ? request : undefined);
+  const graph = view.error === null ? view.data : undefined;
+  const selection =
+    keys.process !== undefined && graph?.nodes.some((node) => node.id === keys.process) === true
+      ? keys.process
+      : null;
+
+  const title = t("explore.processMap.title");
+  const set = (next: Partial<ProcessMapSearch>, replace = false) => {
+    const merged: Record<string, string | undefined> = { ...search, ...next };
+    onSearch(
+      Object.fromEntries(
+        Object.entries(merged).filter(([, value]) => value !== undefined),
+      ) as ProcessMapSearch,
+      replace,
+    );
+  };
+  const onSelect = (id: string | null) => {
+    if (id?.startsWith("group:stage:") === true) {
+      const stage = id.slice(id.lastIndexOf(".") + 1);
+      set({ stage: search.stage === stage ? undefined : stage });
+      return;
+    }
+    if (id === null || !id.startsWith("process:")) {
+      set({ process: undefined }, true);
+      return;
+    }
+    const processId = id.slice("process:".length);
+    set({ process: search.process === processId ? undefined : processId }, true);
+  };
+  const onOpen = (id: string) => {
+    if (!id.startsWith("process:")) return;
+    void navigate({ to: "/r/$ref/process/$id", params: { ref: currentRef, id: dslPath(id) } });
+  };
+
+  if (streams.length === 0) {
+    return (
+      <MapFrame title={title}>
+        <p className="m-0 px-[18px] py-4 text-[14px] text-text-2">
+          {t(
+            canCreateStream(session?.role)
+              ? "explore.processMap.emptyExpert"
+              : "explore.processMap.empty",
+          )}
+        </p>
+      </MapFrame>
+    );
+  }
+
+  const filters = (
+    <MapFilters
+      model={model}
+      areas={stream === undefined ? [] : processMapAreas(model, stream.valueStream.key)}
+      area={keys.area}
+      hints={management ? undefined : search.hints !== "off"}
+      onArea={(value) => set({ area: value?.slice("org:".length), process: undefined })}
+      onHints={(value) => set({ hints: value ? undefined : "off" })}
+    />
+  );
+  const picker = (
+    <StreamPicker
+      label={t("explore.processMap.stream")}
+      streams={streams.map((entry) => ({
+        value: entry.valueStream.key.slice("valueStream:".length),
+        label: entry.valueStream.name,
+      }))}
+      stream={stream?.valueStream.key.slice("valueStream:".length)}
+      onStream={(value) =>
+        set({ stream: value, stage: undefined, process: undefined, area: search.area })
+      }
+    />
+  );
+  const counts = graph?.processMap?.counts;
+  const countLine = [
+    stream?.valueStream.name,
+    t("explore.processMap.count.stages", { count: stream?.stages.length ?? 0 }),
+    ...(counts === undefined
+      ? []
+      : [
+          t("explore.processMap.count.processes", { count: counts.processes }),
+          t("explore.processMap.count.departments", { count: counts.departments }),
+          ...(graph?.processMap?.hints === true && counts.hints > 0
+            ? [t("explore.processMap.count.hints", { count: counts.hints })]
+            : []),
+        ]),
+  ]
+    .filter((part) => part !== undefined)
+    .join(" · ");
+
+  return (
+    <MapFrame
+      title={title}
+      line={open ? countLine : undefined}
+      actions={
+        <>
+          {/* As on Landschaft: the view toggle first, then Exportieren, Präsentieren last. */}
+          <Button aria-expanded={open} onClick={toggle} data-process-map-toggle="">
+            {open ? (
+              <ChevronUpIcon aria-hidden="true" className="size-4" />
+            ) : (
+              <ChevronDownIcon aria-hidden="true" className="size-4" />
+            )}
+            {t(open ? "explore.processMap.hide" : "explore.processMap.show")}
+          </Button>
+          {open && request !== undefined && (
+            <>
+              <GraphExportMenu
+                compiled={compiled}
+                currentRef={currentRef}
+                graph={graph}
+                title={`${title} · ${stream?.valueStream.name ?? ""}`}
+                fileName={t("explore.processMap.fileName")}
+                disabled={view.isPlaceholderData || view.error !== null}
+              />
+              <PresentButton />
+            </>
+          )}
+        </>
+      }
+    >
+      {!open ? (
+        <p className="m-0 px-[18px] py-3.5 text-[13px] text-text-3">
+          {t("explore.processMap.closed")}
+        </p>
+      ) : stream !== undefined && stream.stages.length === 0 ? (
+        <>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-border border-t px-[18px] py-3">
+            <span className="w-[148px]">{picker}</span>
+            {filters}
+          </div>
+          <p className="m-0 px-[18px] pb-4 text-[14px] text-text-2">
+            {t("explore.processMap.noStages", { stream: stream.valueStream.name })}
+          </p>
+        </>
+      ) : (
+        <div className="flex flex-col gap-0 border-border border-t">
+          <DiagramPanel
+            graph={graph}
+            state={
+              <StateMessage
+                key={JSON.stringify(request)}
+                loading={view.isPending}
+                error={view.error}
+                step="view"
+              />
+            }
+            computing={view.isPlaceholderData ? JSON.stringify(request) : undefined}
+            label={title}
+            selection={selection}
+            onSelect={onSelect}
+            onOpen={onOpen}
+            hint={t("explore.processMap.hint")}
+            processMapCorner={picker}
+            // The grid fills the card edge to edge; the zoom controls stand bottom right, clear of
+            // the band and row names on the left.
+            fitPadding={0}
+            controlsPosition="bottom-right"
+            presentation={{
+              title: `${title} · ${stream?.valueStream.name ?? ""}`,
+              controls: filters,
+            }}
+            toolbar={filters}
+            // A map with few rows (a fresh value stream) keeps no tall blank below its bands.
+            minHeight={280}
+            // The whole width of a value stream's eight stages on a laptop, the cards still
+            // readable; a map wider than the canvas (a phone) starts at its left edge and pans.
+            minFitZoom={PROCESS_MAP_MIN_ZOOM}
+            fitFill="width"
+            fitFrom={[0]}
+            className="flex-1 rounded-none border-0"
+          />
+          {selection !== null && graph !== undefined && (
+            <SelectionDetails
+              graph={graph}
+              model={model}
+              process={selection as ProcessKey}
+              streamName={stream?.valueStream.name ?? ""}
+              currentRef={currentRef}
+              expert={audience === "expert"}
+              onClose={() => onSelect(null)}
+            />
+          )}
+        </div>
+      )}
+    </MapFrame>
+  );
+}
+
+/** The map's card on the page: its heading row with the count line and the buttons. */
+function MapFrame(props: {
+  readonly title: string;
+  readonly line?: string;
+  readonly actions?: ReactNode;
+  readonly children: ReactNode;
+}) {
+  const heading = useId();
+  return (
+    <section
+      aria-labelledby={heading}
+      className="overflow-hidden rounded-xl border border-border bg-surface"
+      data-process-map=""
+    >
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-[18px] py-3.5">
+        <div className="min-w-0 flex-1">
+          <h2 id={heading} className="m-0 font-semibold text-base">
+            {props.title}
+          </h2>
+          {props.line !== undefined && (
+            <p className="m-0 text-[13px] text-text-3" data-process-map-count="">
+              {props.line}
+            </p>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">{props.actions}</div>
+      </div>
+      {props.children}
+    </section>
+  );
+}
+
+/**
+ * The value stream picker in the map's top-left corner: a select as wide as the corner, the
+ * stream's name in semibold (also with one stream, so the map says which it shows).
+ */
+function StreamPicker(props: {
+  readonly label: string;
+  readonly streams: readonly { readonly value: string; readonly label: string }[];
+  readonly stream: string | undefined;
+  readonly onStream: (value: string) => void;
+}) {
+  return (
+    <select
+      aria-label={props.label}
+      value={props.stream ?? ""}
+      onChange={(event) => props.onStream(event.currentTarget.value)}
+      className="block h-8 w-full min-w-0 cursor-pointer truncate rounded-lg border border-border-input bg-surface px-2 font-semibold text-[13px] text-text"
+      data-process-map-stream=""
+    >
+      {props.streams.map((option) => (
+        <option key={option.value} value={option.value}>
+          {option.label}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+/** The area chips and the hints switch. */
+function MapFilters(props: {
+  readonly model: CompanyModel;
+  readonly areas: readonly OrgKey[];
+  readonly area: OrgKey | undefined;
+  /** Absent for Management, which never sees hints. */
+  readonly hints: boolean | undefined;
+  readonly onArea: (value: OrgKey | undefined) => void;
+  readonly onHints: (value: boolean) => void;
+}) {
+  const { t } = useTranslation();
+  const hintsId = useId();
+  const chips: readonly { readonly value: OrgKey | undefined; readonly label: string }[] = [
+    { value: undefined, label: t("explore.processMap.areaAll") },
+    ...props.areas.map((key) => ({ value: key, label: nameOf(props.model, key) })),
+    // An area from the address that is no chip (a sub-department) still shows as chosen.
+    ...(props.area !== undefined && !props.areas.includes(props.area)
+      ? [{ value: props.area, label: nameOf(props.model, props.area) }]
+      : []),
+  ];
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2" data-process-map-filters="">
+      <fieldset className="m-0 inline-flex min-w-0 flex-wrap items-center gap-2 border-0 p-0">
+        <legend className="float-left mr-2 p-0 text-[13px] text-text-3">
+          {t("explore.processMap.area")}
+        </legend>
+        <span className="inline-flex flex-wrap gap-0.5 rounded-xl bg-track p-[3px]">
+          {chips.map((chip) => {
+            const active = chip.value === props.area;
+            return (
+              <button
+                key={chip.value ?? "all"}
+                type="button"
+                aria-pressed={active}
+                onClick={() => props.onArea(chip.value)}
+                className={cn(
+                  "inline-flex min-h-8 cursor-pointer items-center rounded-lg px-3 text-[13px]",
+                  active
+                    ? "bg-surface-active font-semibold text-text shadow-[0_1px_2px_var(--c4v-shadow)]"
+                    : "text-text-2 hover:text-text",
+                )}
+              >
+                {chip.label}
+              </button>
+            );
+          })}
+        </span>
+      </fieldset>
+      {props.hints !== undefined && (
+        <label
+          htmlFor={hintsId}
+          className="inline-flex cursor-pointer items-center gap-2 text-[13px] text-text-2"
+        >
+          <input
+            id={hintsId}
+            type="checkbox"
+            checked={props.hints}
+            onChange={(event) => props.onHints(event.currentTarget.checked)}
+            className="size-4 accent-[var(--c4v-accent-fill)]"
+          />
+          {t("explore.processMap.hints")}
+        </label>
+      )}
+    </div>
+  );
+}
+
+/** The selected process: where it sits, what comes before and after it, and its hints. */
+function SelectionDetails(props: {
+  readonly graph: ViewGraph;
+  readonly model: CompanyModel;
+  readonly process: ProcessKey;
+  readonly streamName: string;
+  readonly currentRef: string;
+  readonly expert: boolean;
+  readonly onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const map = props.graph.processMap;
+  const relation: ViewProcessRelations | undefined = map?.relations.find(
+    (entry) => entry.process === props.process,
+  );
+  if (map === undefined || relation === undefined) return null;
+  const name = (key: string) => map.refs[key]?.name ?? nameOf(props.model, key);
+  const department = (key: ProcessKey) => {
+    const owner = map.departments[key];
+    return owner === undefined ? "" : name(owner);
+  };
+  const column = map.columns[props.process];
+  const stage =
+    column === undefined ? t("explore.processMap.unplaced") : name(map.stages[column] as string);
+  const link = (key: ProcessKey) => (
+    <Link
+      to="/r/$ref/process/$id"
+      params={{ ref: props.currentRef, id: dslPath(key) }}
+      className="font-semibold"
+    >
+      {name(key)}
+    </Link>
+  );
+  const list = (
+    heading: string,
+    tag: string,
+    keys: readonly ProcessKey[],
+    none: string,
+    marker: "predecessor" | "followUp",
+  ) => (
+    <div className="flex min-w-0 flex-col gap-1" data-process-relation={marker}>
+      <h3 className="m-0 font-semibold text-[13px] text-text-3">
+        {heading} <span aria-hidden="true">{tag}</span>
+      </h3>
+      {keys.length === 0 ? (
+        <p className="m-0 text-[13px] text-text-3">{none}</p>
+      ) : (
+        <ul className="m-0 flex list-none flex-col gap-0.5 p-0 text-[14px]">
+          {keys.map((key) => (
+            <li key={key}>
+              {link(key)} <span className="text-text-3">· {department(key)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+  return (
+    <section
+      aria-label={t("explore.processMap.details", { name: name(props.process) })}
+      className="flex flex-wrap items-start gap-x-8 gap-y-3 border-border border-t bg-surface-subtle px-[18px] py-3.5"
+      data-process-details=""
+    >
+      <div className="flex min-w-0 flex-col gap-1">
+        <p className="m-0 text-[13px] text-text-3">
+          {t("explore.processMap.place", {
+            stream: props.streamName,
+            stage,
+            department: department(props.process),
+          })}
+        </p>
+        <h3 className="m-0 font-semibold text-base">{name(props.process)}</h3>
+        {props.expert && (
+          <code className="font-mono text-[12px] text-text-muted">{props.process}</code>
+        )}
+        <span className="flex flex-wrap gap-2">
+          <Button asChild>
+            <Link
+              to="/r/$ref/process/$id"
+              params={{ ref: props.currentRef, id: dslPath(props.process) }}
+            >
+              {t("explore.processMap.open")}
+            </Link>
+          </Button>
+          <Button onClick={props.onClose}>{t("explore.processMap.clear")}</Button>
+        </span>
+      </div>
+      {list(
+        t("explore.processMap.predecessors"),
+        "←",
+        relation.predecessors,
+        t("explore.processMap.starts"),
+        "predecessor",
+      )}
+      {list(
+        t("explore.processMap.followUps"),
+        "→",
+        relation.followUps,
+        t("explore.processMap.ends"),
+        "followUp",
+      )}
+      {relation.hints.length > 0 && (
+        <div className="flex min-w-0 max-w-[420px] flex-col gap-1" data-process-relation="hint">
+          <h3 className="m-0 font-semibold text-[13px] text-info-text">
+            {t("explore.processMap.hintTitle")}
+          </h3>
+          {relation.hints.map((hint) => (
+            <p key={hint.process} className="m-0 text-[13px] text-text-2">
+              {t("explore.processMap.hintText", {
+                process: name(hint.process),
+                department: department(hint.process),
+                data: hint.data.map((key) => name(key)).join(", "),
+              })}
+            </p>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}

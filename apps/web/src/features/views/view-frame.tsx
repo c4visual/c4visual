@@ -6,6 +6,7 @@ import {
   FIT_PADDING,
   FitAllIcon,
   type FitFill,
+  LegendToggle,
   PRESENT_FIT_MAX_ZOOM,
   ViewCanvas,
   type ViewCanvasHandle,
@@ -30,6 +31,7 @@ import { Button } from "../../components/ui/button";
 import { ApiRequestError, useRefs } from "../../lib/api";
 import { cn } from "../../lib/utils";
 import { useWindowSize, type WindowSize } from "../../lib/window-size";
+import { readPreference, writePreference } from "../../preferences/storage";
 import { DemoLoadAction } from "../demo/demo-load-dialog";
 import { useImport } from "../import/import-provider";
 import type { LandscapeSearch } from "../landscape/landscape-search";
@@ -197,6 +199,8 @@ export interface CanvasHeightOptions {
    * follows it instead of the window's width.
    */
   readonly width?: number;
+  /** The space the fit leaves around the graph (ViewCanvas `fitPadding`); default `FIT_PADDING`. */
+  readonly fitPadding?: number;
 }
 
 /**
@@ -219,12 +223,13 @@ export function canvasHeight(graph: ViewGraph, options: CanvasHeightOptions = {}
       : 0;
   const bounds = viewBounds(graph);
   const size = options.window;
+  const padding = options.fitPadding ?? FIT_PADDING;
   const across =
     (options.width ?? size?.width) === undefined || bounds === undefined || bounds.width <= 0
       ? 1
-      : (options.width ?? size?.width ?? 0) / (bounds.width * (1 + FIT_PADDING));
+      : (options.width ?? size?.width ?? 0) / (bounds.width * (1 + padding));
   const zoom = Math.min(1, Math.max(across, options.minFitZoom ?? 0));
-  const needed = Math.ceil((bounds?.height ?? 480) * zoom * (1 + FIT_PADDING)) + legend;
+  const needed = Math.ceil((bounds?.height ?? 480) * zoom * (1 + padding)) + legend;
   const cap =
     size === undefined
       ? Number.POSITIVE_INFINITY
@@ -243,6 +248,9 @@ export function canvasHeight(graph: ViewGraph, options: CanvasHeightOptions = {}
  * `PRESENT_FIT_MAX_ZOOM` where it is small (a collapsed overview fills the screen, 2026-11-17),
  * refits it after every expand or collapse, and the plain wheel zooms.
  */
+/** The browser's choice to hide the diagrams' legend entries (`DiagramPanel`). */
+const LEGEND_PREFERENCE = "legend.collapsed";
+
 export function DiagramPanel(props: {
   /** Undefined before the first graph or after layout fails; keep the toolbar mounted. */
   readonly graph: ViewGraph | undefined;
@@ -280,9 +288,22 @@ export function DiagramPanel(props: {
   readonly fitFrom?: readonly number[];
   /** The canvas's width where the page measured it, for its height (`canvasHeight`). */
   readonly canvasWidth?: number;
+  /**
+   * The space the fit leaves around the graph (ViewCanvas `fitPadding`): `0` for the process
+   * map's grid, edge to edge in its card. Not while presenting.
+   */
+  readonly fitPadding?: number;
+  /** The corner of the zoom controls (ViewCanvas `controlsPosition`); default bottom left. */
+  readonly controlsPosition?: "bottom-left" | "bottom-right";
+  /** The process map's top-left corner (ViewCanvas `processMapCorner`): its value stream picker. */
+  readonly processMapCorner?: ReactNode;
   /** Flex sizing; default: grows beside a side panel (basis 640px in a wrapping row). */
   readonly className?: string;
-  /** Controls in a header row above the canvas (the landscape's filter bar); not with `title`. */
+  /**
+   * Controls in a header row above the canvas (the landscape's filter bar); not with `title`.
+   * Its right end holds the legend's show/hide button, so the legend row shows only while the
+   * legend does.
+   */
   readonly toolbar?: ReactNode;
   /**
    * The graph shown is the one before: the next one is being computed, and the header
@@ -290,8 +311,15 @@ export function DiagramPanel(props: {
    * request), so the seconds start anew with each one. With `toolbar` only.
    */
   readonly computing?: string;
-  /** The floating bar's heading while presented: the view's title and its breadcrumb. */
-  readonly presentation?: { readonly title: string; readonly trail?: ReactNode };
+  /**
+   * The floating bar's heading while presented: the view's title and its breadcrumb, and
+   * controls that stay usable while presenting (the process map's filters).
+   */
+  readonly presentation?: {
+    readonly title: string;
+    readonly trail?: ReactNode;
+    readonly controls?: ReactNode;
+  };
 }) {
   // The canvas fits the graph again when it changes size (a side panel opens or closes), unless
   // the user zoomed or panned: then the zoom and the centre stay.
@@ -303,10 +331,25 @@ export function DiagramPanel(props: {
           min: props.minHeight,
           minFitZoom: props.minFitZoom,
           window: windowSize,
+          ...(props.fitPadding === undefined ? {} : { fitPadding: props.fitPadding }),
           ...(props.canvasWidth === undefined ? {} : { width: props.canvasWidth }),
         });
   // "Präsentieren" keeps the wheel zoom: the diagram is what the room looks at.
   const presenting = usePresenting();
+  // Whether the legend shows its entries: one choice for every diagram, kept by the browser.
+  const [legendCollapsed, setLegendCollapsed] = useState(
+    () => readPreference(LEGEND_PREFERENCE) === "true",
+  );
+  const toggleLegend = () => {
+    writePreference(LEGEND_PREFERENCE, String(!legendCollapsed));
+    setLegendCollapsed(!legendCollapsed);
+  };
+  const toolbarRow = !presenting && props.title === undefined && props.toolbar !== undefined;
+  const hasLegend =
+    props.graph !== undefined &&
+    (props.graph.legend.length > 0 ||
+      props.graph.heatmap !== undefined ||
+      props.graph.propertyColoring !== undefined);
   const canvas = useRef<ViewCanvasHandle>(null);
   // The floating bar's height: the presented diagram is fitted below it.
   const [barHeight, setBarHeight] = useState(PRESENTATION_BAR_HEIGHT);
@@ -325,6 +368,7 @@ export function DiagramPanel(props: {
         <PresentationBar
           title={props.presentation?.title ?? props.label}
           trail={props.presentation?.trail}
+          controls={props.presentation?.controls}
           graph={props.graph}
           canvas={canvas}
           onHeight={setBarHeight}
@@ -338,12 +382,15 @@ export function DiagramPanel(props: {
           )}
         </div>
       )}
-      {!presenting && props.title === undefined && props.toolbar !== undefined && (
+      {toolbarRow && (
         <div className={TOOLBAR_ROW}>
           {props.toolbar}
-          {props.computing !== undefined && (
-            <ComputingStatus key={props.computing} className="ml-auto text-[13px] text-text-3" />
-          )}
+          <span className="ml-auto flex flex-wrap items-center gap-3">
+            {props.computing !== undefined && (
+              <ComputingStatus key={props.computing} className="text-[13px] text-text-3" />
+            )}
+            {hasLegend && <LegendToggle collapsed={legendCollapsed} onToggle={toggleLegend} />}
+          </span>
         </div>
       )}
       {/* The diagram fills this height, at most the window's; larger models pan inside it. */}
@@ -365,11 +412,22 @@ export function DiagramPanel(props: {
             edgesFocusable={props.edgesFocusable}
             minimap={!presenting && (props.minimap ?? false)}
             legend={!presenting}
+            legendCollapsed={legendCollapsed}
+            onLegendToggle={toggleLegend}
             controls={!presenting}
+            // A filter row holds the legend's button.
+            {...(toolbarRow ? { legendToggle: "page" as const } : {})}
+            {...(props.controlsPosition === undefined
+              ? {}
+              : { controlsPosition: props.controlsPosition })}
+            {...(props.processMapCorner === undefined
+              ? {}
+              : { processMapCorner: props.processMapCorner })}
             {...(presenting
               ? { fitAlign: "middle" as const }
               : {
                   minFitZoom: props.minFitZoom,
+                  ...(props.fitPadding === undefined ? {} : { fitPadding: props.fitPadding }),
                   ...(props.fitFill === undefined ? {} : { fitFill: props.fitFill }),
                   ...(props.fitFrom === undefined ? {} : { fitFrom: props.fitFrom }),
                 })}
@@ -414,6 +472,8 @@ const PRESENTATION_BAR_TOP = 24;
 function PresentationBar(props: {
   readonly title: string;
   readonly trail?: ReactNode;
+  /** Controls beside the zoom (the process map's filters). */
+  readonly controls?: ReactNode;
   readonly graph: ViewGraph | undefined;
   readonly canvas: RefObject<ViewCanvasHandle | null>;
   /** The bar's own height in px, measured whenever it changes (it wraps on a narrow screen). */
@@ -489,6 +549,7 @@ function PresentationBar(props: {
           {zoom("zoomOut")}
           {zoom("fitView")}
         </div>
+        {props.controls}
         {hasLegend && (
           <Button
             aria-expanded={legendOpen}
@@ -511,6 +572,7 @@ function PresentationBar(props: {
             entries={graph.legend}
             heatmap={graph.heatmap}
             propertyColoring={graph.propertyColoring}
+            processMap={graph.processMap}
             className="px-[18px] py-3.5"
           />
         </div>
