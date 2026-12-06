@@ -33,7 +33,7 @@ Choose one starting path:
 |---|---|---|
 | *A spreadsheet* | A list of systems at hand | An Expert downloads the systems template, fills in the known systems, owner departments, sites and used-by departments, and checks the preview. The first import creates the workspace and the company as well as the departments and sites the systems sheet names. It is a first commit on `main`, not a proposal ([starting an empty install](../model/import.md#starting-an-empty-install)). |
 | *Architecture files* | IT already maintains them | An Expert creates and uploads a workspace with the [tutorial](../model/tutorial.md) and the [workspace guide](../model/concepts.md). |
-| **Set up your own company** (**Eigenes Unternehmen anlegen**) | No list at hand | On the empty landscape, it creates the company and the department IT as the first commit; the import then adds to it. |
+| **Set up your own company** (**Eigenes Unternehmen anlegen**) | No list at hand | On the empty landscape, it creates the company and the department IT as the first commit, by default with the value stream Order-to-Cash; the import then adds to it. |
 
 An initial CLI upload is *not* a prerequisite for the spreadsheet.
 

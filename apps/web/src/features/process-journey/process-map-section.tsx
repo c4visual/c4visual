@@ -17,10 +17,10 @@
  *   process page. Enter or a double click opens the process.
  * - **Show or hide:** remembered per browser (`c4v.processMap.open`); without a choice, open from
  *   `PROCESS_MAP_OPEN_FROM` px on (desktop), closed below (tablet portrait, phone).
- * - **Without a value stream:** a short explanation; Experts and admins read that they create one
- *   in the catalog (the starter Order-to-Cash, #234).
+ * - **Without a value stream:** a short explanation; Experts and admins also get „Order-to-Cash
+ *   als Vorlage übernehmen“ (`StarterStreamAction`, #234), the starter value stream as one
+ *   operation on the guided forms' write path.
  */
-import type { UserRole } from "@c4visual/api-contract";
 import {
   type CompanyModel,
   type OrgKey,
@@ -44,6 +44,8 @@ import { dslPath, nameOf } from "../views/text";
 import { useViewGraph, viewAudience } from "../views/use-view-graph";
 import { DiagramPanel, StateMessage } from "../views/view-frame";
 import { type ProcessMapSearch, processMapAreas, processMapKeys } from "./process-map-search";
+import { starterStreamModes } from "./starter-stream";
+import { StarterStreamAction } from "./starter-stream-dialog";
 
 /**
  * The smallest zoom the map starts with: a little below the diagrams' readable zoom (0.8), so the
@@ -62,10 +64,6 @@ export function initiallyOpen(width: number | undefined): boolean {
   if (stored === "true") return true;
   if (stored === "false") return false;
   return (width ?? PROCESS_MAP_OPEN_FROM) >= PROCESS_MAP_OPEN_FROM;
-}
-
-function canCreateStream(role: UserRole | null | undefined): boolean {
-  return role === "expert" || role === "admin";
 }
 
 export function ProcessMapSection(props: {
@@ -145,15 +143,25 @@ export function ProcessMapSection(props: {
   };
 
   if (streams.length === 0) {
+    const starter = starterStreamModes({ role: session?.role, ref: currentRef, audience });
     return (
       <MapFrame title={title}>
-        <p className="m-0 px-[18px] py-4 text-[14px] text-text-2">
-          {t(
-            canCreateStream(session?.role)
-              ? "explore.processMap.emptyExpert"
-              : "explore.processMap.empty",
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-[18px] py-4">
+          <p className="m-0 min-w-0 flex-[1_1_420px] text-[14px] text-text-2 [text-wrap:pretty]">
+            {/* The text names the button only where it shows. */}
+            {t(
+              starter !== undefined ? "explore.processMap.emptyExpert" : "explore.processMap.empty",
+            )}
+          </p>
+          {starter !== undefined && (
+            <StarterStreamAction
+              model={model}
+              currentRef={currentRef}
+              modes={starter}
+              role={session?.role}
+            />
           )}
-        </p>
+        </div>
       </MapFrame>
     );
   }

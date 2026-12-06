@@ -156,6 +156,10 @@ describe("the dialog", () => {
     );
     expect(install.commits).toEqual([]);
 
+    // The starter value stream is on by default.
+    expect(
+      within(dialog).getByRole("checkbox", { name: /Mit dem Wertstrom Order-to-Cash beginnen/ }),
+    ).toHaveProperty("checked", true);
     await user.type(name, "Müller & Söhne GmbH");
     await user.click(within(dialog).getByRole("button", { name: "Anlegen" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
@@ -168,8 +172,12 @@ describe("the dialog", () => {
       "c4visual.json",
       "catalog/organization.c4v",
       "catalog/systems.c4v",
+      "catalog/value-streams.c4v",
       "departments/it/it.c4v",
     ]);
+    expect(files.get("catalog/value-streams.c4v")).toContain(
+      'valueStream order_to_cash "Order-to-Cash" {\n  stage anfrage "Anfrage"\n',
+    );
     expect(JSON.parse(files.get("c4visual.json") ?? "")).toEqual({
       dslVersion: "0",
       defaultLocale: "de",
@@ -178,7 +186,10 @@ describe("the dialog", () => {
       "// Das Unternehmen mit seinen Gesellschaften und Standorten. Abteilungen deklarieren sich in departments/<id>/.\n\n" +
         'company mueller_soehne_gmbh "Müller & Söhne GmbH" {\n}\n',
     );
-    expect((await compile(files)).diagnostics).toEqual([]);
+    // No error or warning: one info per stage no process stands on yet (C4V-VS-005).
+    expect(
+      (await compile(files)).diagnostics.filter((diagnostic) => diagnostic.code !== "C4V-VS-005"),
+    ).toEqual([]);
     // The landscape of main.
     expect(currentPath(router)).toBe("/r/main/landscape");
     expect(router.state.location.search).toEqual({});
@@ -205,10 +216,14 @@ describe("the dialog", () => {
     const dialog = screen.getByRole("dialog", { name: "Set up your own company?" });
     expect(
       within(dialog).getByText(
-        "Creates the first state of main: c4visual.json, your company, a file for the systems and the department IT.",
+        "Creates the first state of main: c4visual.json, your company, a file for the systems, the department IT and, if you like, the value stream Order-to-Cash.",
       ),
     ).toBeTruthy();
     await user.type(within(dialog).getByRole("textbox", { name: "Company name" }), "System");
+    // Without the starter value stream: no value stream file.
+    await user.click(
+      within(dialog).getByRole("checkbox", { name: /Start with the value stream Order-to-Cash/ }),
+    );
     await user.click(within(dialog).getByRole("button", { name: "Set up" }));
     await waitFor(() => expect(install.commits).toHaveLength(1));
     const files = new Map(
@@ -217,5 +232,6 @@ describe("the dialog", () => {
     expect(JSON.parse(files.get("c4visual.json") ?? "").defaultLocale).toBe("en");
     // A keyword falls back to the default name's identifier.
     expect(files.get("catalog/organization.c4v")).toContain('company my_company "System" {');
+    expect(files.has("catalog/value-streams.c4v")).toBe(false);
   });
 });

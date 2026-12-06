@@ -45,6 +45,7 @@ export {
 } from "./process-draft";
 export {
   identifierOf,
+  SCAFFOLD_VALUE_STREAMS_FILE,
   type ScaffoldInput,
   type ScaffoldTexts,
   scaffoldFiles,

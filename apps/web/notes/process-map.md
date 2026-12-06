@@ -34,8 +34,12 @@ drawn by diagram-ui's canvas (`process-map-nodes.tsx`, `process-map.ts`).
   `processMap.departments`), the hints in a sentence.
 - **Show or hide:** `c4v.processMap.open` (`initiallyOpen`): the browser's choice, else open
   from `PROCESS_MAP_OPEN_FROM` (1024px) on.
-- **Without a value stream:** an explanation; Experts and admins read where to create one (the
-  starter Order-to-Cash comes with #234). A stream without stages says so.
+- **Without a value stream:** an explanation. Experts and admins (`starterStreamModes`, not in
+  Management mode) also get "Order-to-Cash als Vorlage übernehmen" (`starter-stream-dialog.tsx`,
+  #234): the starter value stream (`starterValueStream` of `packages/model`, names from
+  `import.template.starter.valueStream`) as one `addValueStream` operation, previewed and saved
+  or proposed as any guided form (`use-edit.ts`); the text names the button only where it shows.
+  A stream without stages says so.
 - **Presenting:** `DiagramPanel`'s `presentation.controls` puts the area chips and the hints
   switch into the floating bar; the picker stays in the map's corner. Export: `GraphExportMenu` (SVG, PNG, PDF), the views' `renderViewSvg`.
 - **Tests:** `test/process-map-search.test.ts` (address, keys, areas, show or hide),

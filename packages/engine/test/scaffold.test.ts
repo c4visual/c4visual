@@ -1,6 +1,13 @@
 import { stringLiteral } from "@c4visual/dsl";
+import { STARTER_VALUE_STREAM, starterValueStream } from "@c4visual/model";
 import { expect, test } from "vitest";
-import { compile, identifierOf, type ScaffoldTexts, scaffoldFiles } from "../src/index";
+import {
+  compile,
+  identifierOf,
+  SCAFFOLD_VALUE_STREAMS_FILE,
+  type ScaffoldTexts,
+  scaffoldFiles,
+} from "../src/index";
 
 // `scaffoldFiles` (from apps/cli): the four files of a new workspace, which `c4visual init`
 // writes and the web's "Eigenes Unternehmen anlegen" commits. The texts are the caller's.
@@ -95,4 +102,51 @@ test("identifierOf gives a decomposed name the id of the composed one", () => {
   }
   expect(identifierOf("Müller".normalize("NFD"))).toBe("mueller");
   expect(identifierOf("Müller")).toBe("mueller");
+});
+
+test("with the starter value stream: Order-to-Cash with its eight stages, still no diagnostic", async () => {
+  const stream = starterValueStream({
+    name: "Order-to-Cash",
+    stage: { anfrage: "Anfrage", angebot: "Angebot", zahlung: "Zahlung" },
+  });
+  const files = await scaffoldFiles({
+    company: "Muster GmbH",
+    locale: "de",
+    texts: { ...TEXTS, valueStreams: "Die Wertströme." },
+    fallbackName: "Mein Unternehmen",
+    valueStream: stream,
+  });
+  expect([...files.keys()]).toEqual([
+    "c4visual.json",
+    "catalog/organization.c4v",
+    "catalog/systems.c4v",
+    SCAFFOLD_VALUE_STREAMS_FILE,
+    "departments/it/it.c4v",
+  ]);
+  expect(files.get(SCAFFOLD_VALUE_STREAMS_FILE)).toBe(
+    [
+      "// Die Wertströme.",
+      "",
+      'valueStream order_to_cash "Order-to-Cash" {',
+      '  stage anfrage "Anfrage"',
+      '  stage angebot "Angebot"',
+      // A stage without a name in `names` keeps its id as its name.
+      '  stage auftrag "auftrag"',
+      '  stage planung "planung"',
+      '  stage fertigung "fertigung"',
+      '  stage versand "versand"',
+      '  stage faktura "faktura"',
+      '  stage zahlung "Zahlung"',
+      "}",
+      "",
+    ].join("\n"),
+  );
+  const { model, diagnostics } = await compile(files);
+  // No error or warning: only one info per stage that no process stands on yet (C4V-VS-005).
+  expect(diagnostics.map((diagnostic) => `${diagnostic.code} ${diagnostic.severity}`)).toEqual(
+    STARTER_VALUE_STREAM.stages.map(() => "C4V-VS-005 info"),
+  );
+  expect(model.elements["valueStream:order_to_cash"]).toMatchObject({ name: "Order-to-Cash" });
+  for (const id of STARTER_VALUE_STREAM.stages)
+    expect(model.elements[`stage:order_to_cash.${id}`], id).toBeDefined();
 });

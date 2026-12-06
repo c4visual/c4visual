@@ -3796,7 +3796,7 @@
       },
       "details": "Selected: {{name}}",
       "empty": "No value stream yet: a value stream lines up the processes of all departments along the flow of an order, such as Order-to-Cash. Experts create it in the catalog.",
-      "emptyExpert": "No value stream yet: a value stream lines up the processes of all departments along the flow of an order, such as Order-to-Cash. Create it in the catalog (catalog/value-streams.c4v); the departments then place their processes on its stages.",
+      "emptyExpert": "No value stream yet: a value stream lines up the processes of all departments along the flow of an order. Use Order‑to‑Cash as a template or create your own in the catalog (catalog/value-streams.c4v); the departments then place their processes on its stages.",
       "ends": "Ends the value stream",
       "fileName": "process-map",
       "followUps": "Follow-ups",
@@ -3810,6 +3810,13 @@
       "place": "{{stream}} › {{stage}} · {{department}}",
       "predecessors": "Predecessors",
       "show": "Show map",
+      "starter": {
+        "action": "Use Order-to-Cash as a template",
+        "close": "Close",
+        "description": "Creates the value stream Order-to-Cash with eight stages in the catalog (catalog/value-streams.c4v). Then you rename, add, remove or reorder its stages, add further value streams, and the departments place their processes on its stages.",
+        "stages": "Stages",
+        "title": "Use the value stream Order-to-Cash?"
+      },
       "starts": "Starts the value stream",
       "stream": "Value stream",
       "title": "Process map",
@@ -3862,7 +3869,7 @@
       "cancel": "Cancel",
       "confirm": "Set up",
       "creating": "Setting up …",
-      "description": "Creates the first state of main: c4visual.json, your company, a file for the systems and the department IT.",
+      "description": "Creates the first state of main: c4visual.json, your company, a file for the systems, the department IT and, if you like, the value stream Order-to-Cash.",
       "errors": {
         "failed": "The company could not be set up. Nothing was saved; the server log has the details.",
         "forbidden": "Only experts and admins can set up a company.",
@@ -3873,7 +3880,9 @@
       "nameHint": "The views show the company by this name. You can change it later in the editor.",
       "nameTooLong": "The name can be at most {{max}} characters long.",
       "note": "Then add systems, departments and processes with “Import from spreadsheet”, in the editor or with the forms.",
-      "title": "Set up your own company?"
+      "title": "Set up your own company?",
+      "valueStream": "Start with the value stream Order-to-Cash",
+      "valueStreamHint": "Eight stages from the inquiry to the payment as a template for the process map. You adapt them later."
     },
     "state": {
       "deriving": "Computing the view …",
@@ -4442,7 +4451,20 @@
           "vertrieb_service": "Sales & service"
         },
         "company": "Our company",
-        "fileName": "c4visual-capabilities-machine-builder"
+        "fileName": "c4visual-capabilities-machine-builder",
+        "valueStream": {
+          "name": "Order-to-Cash",
+          "stage": {
+            "anfrage": "Inquiry",
+            "angebot": "Quotation",
+            "auftrag": "Order",
+            "faktura": "Invoicing",
+            "fertigung": "Production",
+            "planung": "Planning",
+            "versand": "Shipping",
+            "zahlung": "Payment"
+          }
+        }
       },
       "yes": "yes"
     }
@@ -6327,7 +6349,8 @@
     "template": {
       "department": "A department: its roles, the systems it uses and its processes. The ID must match the folder name.",
       "organization": "The company with its legal entities and sites. Departments declare themselves in departments/<id>/.",
-      "systems": "The IT systems and their modules, maintained by IT. For example:"
+      "systems": "The IT systems and their modules, maintained by IT. For example:",
+      "valueStreams": "The value streams: their stages in the order of the flow. Order-to-Cash is a template: rename, add, remove or reorder its stages and add further value streams."
     }
   },
   "scenarios": {

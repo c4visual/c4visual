@@ -476,6 +476,12 @@ export {
   selectionOf,
 } from "./source";
 export {
+  STARTER_VALUE_STREAM,
+  type StarterStageId,
+  type StarterValueStream,
+  starterValueStream,
+} from "./starter-value-stream";
+export {
   SUGGESTED_ID_MAX_LENGTH,
   suggestId,
   suggestionCandidates,
