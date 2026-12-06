@@ -50,8 +50,8 @@ test("the process map: selection, area and hiding", async ({ page }) => {
   await expect(page.getByRole("region", { name: "Einkauf", exact: true })).toBeVisible();
   await expect(page.getByRole("region", { name: "Vertrieb", exact: true })).toHaveCount(0);
 
-  await map.getByRole("button", { name: t("explore.processMap.hide") }).click();
+  await page.getByRole("button", { name: t("explore.processMap.hide") }).click();
   await expect(map.getByText(t("explore.processMap.closed"))).toBeVisible();
   await page.reload();
-  await expect(map.getByRole("button", { name: t("explore.processMap.show") })).toBeVisible();
+  await expect(page.getByRole("button", { name: t("explore.processMap.show") })).toBeVisible();
 });
