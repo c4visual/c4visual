@@ -3864,6 +3864,14 @@
       "withoutItCell_other": "{{process}}: {{count}} Schritte ohne IT"
     },
     "processes": {
+      "archived": {
+        "chip": "Archiviert",
+        "empty": "In diesem Bereich gibt es keine archivierten Prozesse.",
+        "filterActive": "Aktiv",
+        "filterArchived_one": "Archiviert ({{count}})",
+        "filterArchived_other": "Archiviert ({{count}})",
+        "filterLabel": "Prozesse anzeigen"
+      },
       "bpmn": "BPMN",
       "description": "Prozessbeschreibung",
       "empty": "In diesem Stand gibt es noch keine Prozesse.",

@@ -2,7 +2,8 @@
  * The processes to pick a journey from, per department, as cards (the "Meine Prozesse" cards of
  * the KeyUser design): name and category, description, BPMN and step count, coverage and
  * Medienbruch chips, and the system path. Above them the process map (`ProcessMapSection`); the
- * cards follow its area (a department with its sub-departments).
+ * cards follow its area (a department with its sub-departments). The filter „Archiviert“ lists
+ * the archived processes (`lifecycle end_of_life`, #272) instead, which no other card shows.
  */
 import type { UserRole } from "@c4visual/api-contract";
 import {
@@ -10,6 +11,7 @@ import {
   type CompanyModel,
   compareElementKeys,
   elementsOfKind,
+  isArchivedProcess,
   type OrgKey,
 } from "@c4visual/model";
 import { Link } from "@tanstack/react-router";
@@ -18,6 +20,7 @@ import { useTranslation } from "react-i18next";
 import { PageHeader } from "../../components/shell/page-header";
 import { Button } from "../../components/ui/button";
 import { useSession } from "../../lib/api";
+import { cn } from "../../lib/utils";
 import { useAudience } from "../../preferences/audience-provider";
 import { NewProcessDialog } from "../edit/new-process-dialog";
 import { editPanelAccess } from "../edit/panel-access";
@@ -70,7 +73,16 @@ export function ProcessListPage({
         />
       )}
       {compiled.data !== undefined && (
-        <ProcessCards compiled={compiled.data} currentRef={currentRef} area={area} />
+        <ProcessCards
+          compiled={compiled.data}
+          currentRef={currentRef}
+          area={area}
+          archived={search.list === "archived"}
+          onArchived={(archived) => {
+            const { list: _list, ...rest } = search;
+            onSearch(archived ? { ...rest, list: "archived" } : rest);
+          }}
+        />
       )}
     </PresentationFrame>
   );
@@ -98,11 +110,16 @@ function ProcessCards({
   compiled,
   currentRef,
   area,
+  archived = false,
+  onArchived = () => {},
 }: {
   readonly compiled: Compiled;
   readonly currentRef: string;
   /** The process map's area: only its departments' cards. */
   readonly area?: ReadonlySet<OrgKey>;
+  /** The filter „Archiviert“: the archived processes instead of the active ones. */
+  readonly archived?: boolean;
+  readonly onArchived?: (archived: boolean) => void;
 }) {
   const { t } = useTranslation();
   const { audience } = useAudience();
@@ -134,16 +151,63 @@ function ProcessCards({
       .filter(([department]) => area === undefined || area.has(department))
       .sort(([a], [b]) => compareElementKeys(a, b));
   }, [compiled, area]);
+  const archivedGroups = useMemo(() => archivedByDepartment(compiled, area), [compiled, area]);
+  const archivedCount = archivedGroups.reduce((sum, [, summaries]) => sum + summaries.length, 0);
   const populated = allGroups.filter(([, summaries]) => summaries.length > 0);
   const empty = allGroups.filter(
     ([department, summaries]) => summaries.length === 0 && modesFor(department) !== undefined,
   );
+  // The filter shows once there is an archived process, and stays while it is chosen.
+  const filter =
+    archivedCount > 0 || archived ? (
+      <ArchivedFilter archived={archived} count={archivedCount} onChange={onArchived} />
+    ) : null;
+
+  if (archived) {
+    return (
+      <>
+        {filter}
+        {archivedGroups.length === 0 ? (
+          <div className="rounded-xl border border-border bg-surface">
+            <PanelMessage>{t("explore.processes.archived.empty")}</PanelMessage>
+          </div>
+        ) : (
+          <div className="columns-[340px] gap-4">
+            {archivedGroups.map(([department, summaries]) => (
+              <section
+                key={department}
+                aria-label={nameOf(compiled.model, department)}
+                className="mb-4 flex break-inside-avoid flex-col gap-3 rounded-xl border border-border bg-surface px-5 py-[18px]"
+              >
+                <h2 className="min-w-0 break-words font-semibold text-base">
+                  {nameOf(compiled.model, department)}
+                </h2>
+                {summaries.map((summary) => (
+                  <ProcessCard
+                    key={summary.process.key}
+                    descriptionPreview
+                    archived
+                    summary={summary}
+                    compiled={compiled}
+                    currentRef={currentRef}
+                  />
+                ))}
+              </section>
+            ))}
+          </div>
+        )}
+      </>
+    );
+  }
 
   if (populated.length === 0 && empty.length === 0) {
     return (
-      <div className="rounded-xl border border-border bg-surface">
-        <PanelMessage>{t("explore.processes.empty")}</PanelMessage>
-      </div>
+      <>
+        {filter}
+        <div className="rounded-xl border border-border bg-surface">
+          <PanelMessage>{t("explore.processes.empty")}</PanelMessage>
+        </div>
+      </>
     );
   }
   function createProcess(department: OrgKey) {
@@ -159,6 +223,7 @@ function ProcessCards({
   }
   return (
     <>
+      {filter}
       {populated.length > 0 && (
         <div className="columns-[340px] gap-4">
           {populated.map(([department, summaries]) => (
@@ -214,12 +279,76 @@ function ProcessCards({
   );
 }
 
+/** The archived processes of the area by department (key order), each department's by key. */
+function archivedByDepartment(
+  compiled: Compiled,
+  area: ReadonlySet<OrgKey> | undefined,
+): [OrgKey, ProcessSummary[]][] {
+  const byDepartment = new Map<OrgKey, ProcessSummary[]>();
+  for (const process of elementsOfKind(compiled.model, "process")) {
+    if (!isArchivedProcess(compiled.model, process)) continue;
+    if (area !== undefined && !area.has(process.department)) continue;
+    const summary = processSummary(compiled.model, compiled.diagnostics, compiled, process);
+    byDepartment.set(process.department, [
+      ...(byDepartment.get(process.department) ?? []),
+      summary,
+    ]);
+  }
+  return [...byDepartment].sort(([a], [b]) => compareElementKeys(a, b));
+}
+
+/**
+ * „Prozesse anzeigen“: the active processes or the archived ones (#272), a segmented control as
+ * the findings page's severity filter.
+ */
+function ArchivedFilter(props: {
+  readonly archived: boolean;
+  readonly count: number;
+  readonly onChange: (archived: boolean) => void;
+}) {
+  const { t } = useTranslation();
+  const options = [
+    { archived: false, label: t("explore.processes.archived.filterActive") },
+    {
+      archived: true,
+      label: t("explore.processes.archived.filterArchived", { count: props.count }),
+    },
+  ];
+  return (
+    <fieldset className="m-0 mb-4 inline-flex min-w-0 flex-wrap gap-0.5 rounded-xl border-0 bg-track p-[3px]">
+      <legend className="sr-only">{t("explore.processes.archived.filterLabel")}</legend>
+      {options.map((option) => {
+        const active = option.archived === props.archived;
+        return (
+          <button
+            key={String(option.archived)}
+            type="button"
+            aria-pressed={active}
+            data-process-filter={option.archived ? "archived" : "active"}
+            onClick={() => props.onChange(option.archived)}
+            className={cn(
+              "inline-flex min-h-9 cursor-pointer items-center rounded-lg px-3 text-[13px]",
+              active
+                ? "bg-surface-active font-semibold text-text shadow-[0_1px_2px_var(--c4v-shadow)]"
+                : "text-text-2 hover:text-text",
+            )}
+          >
+            {option.label}
+          </button>
+        );
+      })}
+    </fieldset>
+  );
+}
+
 /**
  * One process card: the "Meine Prozesse" card of the KeyUser design, a link to its journey. Its
- * texts wrap at their spaces; a single word wider than the card breaks inside it.
+ * texts wrap at their spaces; a single word wider than the card breaks inside it. An archived
+ * process's card says so (#272).
  */
 export function ProcessCard(props: {
   readonly descriptionPreview?: boolean;
+  readonly archived?: boolean;
   readonly summary: ProcessSummary;
   readonly compiled: Compiled;
   readonly currentRef: string;
@@ -246,6 +375,9 @@ export function ProcessCard(props: {
           <Chip tone="accent" className="px-1.5 py-0.5">
             {enumLabel(pt, "processCategory", process.category)}
           </Chip>
+        )}
+        {props.archived === true && (
+          <Chip className="px-1.5 py-0.5">{t("explore.processes.archived.chip")}</Chip>
         )}
       </span>
       {props.descriptionPreview && process.description && (

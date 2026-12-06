@@ -113,6 +113,35 @@ describe("process list", () => {
     expect(card.textContent).toContain(
       "CRM → ERP · Vertrieb → Lagerverwaltung (LVS) → ERP · Finanzbuchhaltung",
     );
+    // The archived process (lifecycle end_of_life, #272) is no card of the active list.
+    expect(within(vertrieb).queryByRole("link", { name: /Auftragsannahme per Fax/ })).toBeNull();
+  });
+
+  test("„Archiviert“ lists the archived processes and keeps the choice in the address", async () => {
+    const { router, user } = await renderApp({
+      url: "/r/main/process",
+      workspace: await workspace(),
+    });
+    const filter = await screen.findByRole("group", { name: "Prozesse anzeigen" });
+    const active = within(filter).getByRole("button", { name: "Aktiv" });
+    expect(active.getAttribute("aria-pressed")).toBe("true");
+    await user.click(within(filter).getByRole("button", { name: "Archiviert (1)" }));
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ list: "archived" }));
+    const vertrieb = await screen.findByRole("region", { name: "Vertrieb" });
+    const card = within(vertrieb).getByRole("link", { name: /Auftragsannahme per Fax/ });
+    expect(card.getAttribute("href")).toBe("/r/main/process/auftrag_fax");
+    expect(card.textContent).toContain("Archiviert");
+    expect(within(vertrieb).queryByRole("link", { name: /Order-to-Cash/ })).toBeNull();
+    // Departments without an archived process are not listed.
+    expect(screen.queryByRole("region", { name: "Einkauf" })).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Aktiv" }));
+    await waitFor(() => expect(router.state.location.search).not.toHaveProperty("list"));
+    expect(
+      await within(await screen.findByRole("region", { name: "Vertrieb" })).findByRole("link", {
+        name: /Order-to-Cash/,
+      }),
+    ).toBeDefined();
   });
 });
 
