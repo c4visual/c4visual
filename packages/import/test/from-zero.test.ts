@@ -570,6 +570,36 @@ describe("the capabilities sheet", () => {
     });
   });
 
+  test("flags the parent cell for a self-parent and plans the neighboring child", async () => {
+    const { rows, applied } = await plan(
+      FILES,
+      workbook({
+        Capabilities: [
+          ["ID", "Capability", "Parent"],
+          ["fertigung", "Renamed production", "fertigung"],
+          ["assembly", "Assembly", "fertigung"],
+        ],
+      }),
+    );
+    expect(rows.rows).toMatchObject([
+      {
+        action: "skipped",
+        operations: 0,
+        issues: [{ code: "invalid_value", row: 2, column: "Parent" }],
+      },
+      { action: "new", operations: 1, issues: [] },
+    ]);
+    expect(rows.operations).toEqual([
+      { op: "addCapability", id: "assembly", name: "Assembly", parent: "capability:fertigung" },
+    ]);
+    const parent = applied.result.model.elements["capability:fertigung"];
+    expect(parent?.name).toBe("Produktion");
+    expect(parent?.parent).toBeUndefined();
+    expect(applied.result.model.elements["capability:assembly"]?.parent).toBe(
+      "capability:fertigung",
+    );
+  });
+
   test("a parent from a row further down, a supporter that is no system and a second row are issues", () => {
     const rows = rowsOf(
       base.model,
