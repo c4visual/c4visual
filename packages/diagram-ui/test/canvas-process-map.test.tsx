@@ -8,6 +8,7 @@ import {
   ViewCanvas,
 } from "@c4visual/diagram-ui";
 import type { ViewEdge, ViewGraph, ViewGroup, ViewNode } from "@c4visual/views";
+import { createEvent, fireEvent } from "@testing-library/react";
 import { act } from "react";
 import { describe, expect, test } from "vitest";
 import { createI18n, renderWithI18n } from "./i18n";
@@ -252,6 +253,41 @@ describe("the process map on the canvas", () => {
     expect(document.querySelector(".react-flow__controls.bottom.right")).not.toBeNull();
     expect(document.querySelector("[data-legend-toggle]")).toBeNull();
     expect(document.querySelector('[data-legend="processMap:predecessor"]')).not.toBeNull();
+  });
+
+  test("a key typed into the corner's picker is the picker's: the canvas neither zooms nor refits (#306)", () => {
+    const graph: ViewGraph = {
+      ...GRAPH,
+      processMap: {
+        ...(GRAPH.processMap as NonNullable<ViewGraph["processMap"]>),
+        grid: { labelWidth: 164, stageTop: 6, columns: [{ x: 164, width: 124 }] },
+      },
+    };
+    renderWithI18n(
+      <ViewCanvas graph={graph} processMapCorner={<select aria-label="Wertstrom" />} />,
+      i18n,
+    );
+    const viewport = () =>
+      document.querySelector<HTMLElement>(".react-flow__viewport")?.style.transform;
+    const picker = document.querySelector<HTMLElement>(
+      "[data-process-map-corner] select",
+    ) as HTMLElement;
+    const before = viewport();
+    for (const key of ["+", "=", "-", "0"]) {
+      const typed = createEvent.keyDown(picker, { key });
+      act(() => {
+        fireEvent(picker, typed);
+      });
+      expect(typed.defaultPrevented, key).toBe(false);
+      expect(viewport(), key).toBe(before);
+    }
+    // The same key on a card still zooms.
+    const zoom = createEvent.keyDown(nodeOf("process:angebot"), { key: "+" });
+    act(() => {
+      fireEvent(nodeOf("process:angebot"), zoom);
+    });
+    expect(zoom.defaultPrevented).toBe(true);
+    expect(viewport()).not.toBe(before);
   });
 
   test("the legend can be hidden and shown again", () => {
