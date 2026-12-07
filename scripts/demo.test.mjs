@@ -7,7 +7,7 @@
 // never runs in CI. The seed itself (scripts/demo-seed.mjs) runs against a listening server and a
 // scripted provider in apps/server/test/demo-seed.test.ts.
 
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -17,6 +17,7 @@ import {
   accountPassword,
   DEMO,
   demoStack,
+  down,
   loginLines,
   newSecrets,
   parseArgs,
@@ -246,6 +247,59 @@ test("down keeps the volumes, down --reset removes them", async () => {
     expect(calls).toHaveLength(2);
     expect(composeArgs(calls[1])).toEqual(["down", "-v", "--remove-orphans"]);
   } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("down without kept secrets uses a temporary directory and leaves the state directory as it is", async () => {
+  // The state the issue names: secrets.json is gone, the env file of the kept volumes is not.
+  const dir = mkdtempSync(path.join(tmpdir(), "c4visual-demo-test-"));
+  const log = console.log;
+  try {
+    const kept = "POSTGRES_PASSWORD=the-volumes-password\n";
+    writeFileSync(path.join(dir, "stack.env"), kept);
+    const calls = [];
+    const runner = async (command, args) => {
+      calls.push([command, ...args]);
+      return { stdout: Buffer.alloc(0) };
+    };
+    const envFileOf = (call) => call[call.indexOf("--env-file") + 1];
+    console.log = () => {};
+
+    // A stack asked for a temporary directory gets one, and `dispose` removes only that.
+    const { stack } = demoStack(newSecrets(), null, runner);
+    expect(path.dirname(stack.work)).toBe(path.resolve(tmpdir()));
+    expect(existsSync(stack.envFile)).toBe(true);
+    stack.dispose();
+    expect(existsSync(stack.work)).toBe(false);
+
+    await down({ reset: false }, dir, runner);
+    expect(calls).toHaveLength(1);
+    expect(calls[0].slice(-2)).toEqual(["down", "--remove-orphans"]);
+    // Its throwaway env file was outside the state directory and is gone again ...
+    const thrownAway = envFileOf(calls[0]);
+    expect(path.dirname(thrownAway)).not.toBe(dir);
+    expect(existsSync(path.dirname(thrownAway))).toBe(false);
+    // ... and the state directory holds what it held.
+    expect(readFileSync(path.join(dir, "stack.env"), "utf8")).toBe(kept);
+    expect(readSecrets(dir)).toBeUndefined();
+
+    // With kept secrets the env file is the state directory's, which stays.
+    const secrets = { ...newSecrets(), adminPasswordHash: "h" };
+    writeFileSync(path.join(dir, "secrets.json"), JSON.stringify(secrets));
+    await down({ reset: false }, dir, runner);
+    expect(envFileOf(calls[1])).toBe(path.join(dir, "stack.env"));
+    expect(readSecrets(dir)).toEqual(secrets);
+
+    // Only --reset removes the state directory, with or without kept secrets.
+    await down({ reset: true }, dir, runner);
+    expect(calls[2].slice(-3)).toEqual(["down", "-v", "--remove-orphans"]);
+    expect(existsSync(dir)).toBe(false);
+    await down({ reset: true }, dir, runner);
+    expect(existsSync(path.dirname(envFileOf(calls[3])))).toBe(false);
+    expect(existsSync(dir)).toBe(false);
+  } finally {
+    console.log = log;
     rmSync(dir, { recursive: true, force: true });
   }
 });
