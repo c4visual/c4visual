@@ -25,6 +25,17 @@ provider loop.
   turn/direct draft apply must wait. Old completion cannot release a newer owner or turn.
   `publishTurn` is an internal trusted replacement boundary: its caller supplies real worker,
   planned-path and gate validation before publishing; SQL persistence is not draft validation.
+- **Orphaned turns:** a turn is released by its own `finishTurn`, a takeover, pause, expiry or
+  AI-off fence. A turn whose process was killed has none of them while the participant's tab
+  keeps its lease alive (heartbeat and `acquire` with the tab's own writer only renew the lease),
+  so the start releases them: `releaseOrphanedTurns` runs once in `onReady`, before the server
+  listens, marks every `claimed` turn `aborted` and clears every `activeTurnId` (one process per
+  install; a second process started beside a running one would interrupt its turns, whose next
+  publication then refuses). Like the AI-off fence it keeps the accepted draft and transcript,
+  status, writer, lease, retention and the budget rows; a repeat of the lost request id answers
+  `request_not_completed`, a new answer starts a turn. It logs the count only. A submission is
+  no turn and stays with its recovery. Not covered: a `finishTurn` that fails in a running
+  process (logged as cleanup failed) holds its turn until a takeover, pause or the next start.
 - **Activity and expiry:** first start and accepted notice version/time are immutable across
   retries. Begin with a newer `INTERVIEW_NOTICE_VERSION` on a live session that accepted an older
   notice updates only the notice version and its acceptance time; `claimTurn` refuses
