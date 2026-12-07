@@ -14,7 +14,10 @@
  *   `synchronize.fileEvents`) reads that one file again (`FolderWorkspace.readFile`), unless a
  *   buffer holds it; closing a buffer reads its file again. An event for a folder (deleted, created
  *   or renamed: VS Code reports the folder, not its files) reads the checkout again and takes what
- *   changed. The server registers no file watcher of its own (Langium's watches every file of the
+ *   changed. A read of the whole checkout that fails (a file that is not UTF-8) is logged once per
+ *   failure, and until one succeeds every file event reads the checkout again instead of its one
+ *   file: after the first read failed the server holds nothing, and the fixed file alone would
+ *   not be the checkout. The server registers no file watcher of its own (Langium's watches every file of the
  *   VS Code workspace): the client's watchers under the root send the events. Events inside
  *   `node_modules` and dot-folders (`.git`) are ignored, as `FolderWorkspace` skips them. Changes
  *   are debounced (`UPDATE_DEBOUNCE_MS`) and compiled together with `compiler.update`: a `.c4v`, a
@@ -113,6 +116,13 @@ export function startCheckoutLanguageServer(
   let checkout: FolderWorkspace | undefined;
   /** A folder event's re-read of the checkout is waiting (one is enough for any number). */
   let rescanning = false;
+  /**
+   * The last read of the whole checkout failed, so what the server holds is not the checkout
+   * (nothing, after the first read): until a read succeeds, a file event reads it whole again.
+   */
+  let unread = false;
+  /** The failed read's line in the output channel: the same failure is not logged again. */
+  let readFailure: string | undefined;
 
   const { shared, publishWorkspaceDiagnostics } = createC4visualLspServices({
     connection,
@@ -165,17 +175,29 @@ export function startCheckoutLanguageServer(
     }
   }
 
+  /** The checkout's files, or `undefined` (logged, once per failure) when it cannot be read. */
+  async function readCheckout(
+    folder: FolderWorkspace,
+  ): Promise<ReadonlyMap<string, string> | undefined> {
+    try {
+      const read = await folder.readFiles();
+      unread = false;
+      readFailure = undefined;
+      return read;
+    } catch (error) {
+      unread = true;
+      const failure = `C4visual: ${folder.root}: ${error instanceof Error ? error.message : error}`;
+      if (failure !== readFailure) connection.console.error(failure);
+      readFailure = failure;
+      return undefined;
+    }
+  }
+
   async function load(root: string | undefined): Promise<void> {
     let read: ReadonlyMap<string, string> = new Map();
     if (root !== undefined) {
       checkout = new FolderWorkspace(root, { skipNestedWorkspaces: true });
-      try {
-        read = await checkout.readFiles();
-      } catch (error) {
-        connection.console.error(
-          `C4visual: ${root}: ${error instanceof Error ? error.message : error}`,
-        );
-      }
+      read = (await readCheckout(checkout)) ?? read;
     }
     files.replace(read);
     show(await compiler.load(read));
@@ -210,6 +232,10 @@ export function startCheckoutLanguageServer(
   /** Reads `path` from disk again, unless an open buffer holds it (open buffers win). */
   function reread(path: string): void {
     enqueue(async () => {
+      if (unread) {
+        readAgain();
+        return;
+      }
       if (documents.keys().some((uri) => checkoutFile(uri) === path)) return;
       let text: string | undefined;
       try {
@@ -231,25 +257,27 @@ export function startCheckoutLanguageServer(
     return info?.isDirectory() ?? false;
   }
 
-  /** A folder changed: reads the checkout again and takes every file a buffer does not hold. */
+  /** Reads the checkout again (once for any number of calls) and takes every file a buffer does not hold. */
+  function readAgain(): void {
+    const folder = checkout;
+    if (rescanning || folder === undefined) return;
+    rescanning = true;
+    enqueue(async () => {
+      rescanning = false;
+      const read = await readCheckout(folder);
+      if (read === undefined) return;
+      const open = new Set(documents.keys().map(checkoutFile));
+      for (const file of new Set([...files.paths(), ...read.keys()])) {
+        if (!open.has(file)) change(file, read.get(file));
+      }
+    });
+  }
+
+  /** A folder changed (or any path, while the checkout is unread): reads the checkout again. */
   function rescan(path: string): void {
     enqueue(async () => {
-      if (rescanning || checkout === undefined || !(await isFolder(path))) return;
-      rescanning = true;
-      enqueue(async () => {
-        rescanning = false;
-        let read: ReadonlyMap<string, string>;
-        try {
-          read = (await checkout?.readFiles()) ?? new Map();
-        } catch (error) {
-          connection.console.error(`C4visual: ${error instanceof Error ? error.message : error}`);
-          return;
-        }
-        const open = new Set(documents.keys().map(checkoutFile));
-        for (const file of new Set([...files.paths(), ...read.keys()])) {
-          if (!open.has(file)) change(file, read.get(file));
-        }
-      });
+      if (rescanning || checkout === undefined) return;
+      if (unread || (await isFolder(path))) readAgain();
     });
   }
 
