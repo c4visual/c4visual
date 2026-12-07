@@ -47,15 +47,19 @@ type ContextPackFormat = keyof typeof CONTEXT_PACK_FILES;
 /** The dbt file's media type (RFC 9512). */
 const DBT_TYPE = "application/yaml;charset=utf-8";
 
-/** The view's localized title as an Excel tab name: none of `[]:*?/\`, at most 31 characters. */
+/**
+ * The view's localized title as an Excel tab name: none of `[]:*?/\`, at most 31 characters, no
+ * apostrophe at either end (the cut can leave one there), and never the reserved name "History".
+ */
 export function sheetName(title: string): string {
   const name = title
     .replace(/[[\]:*?/\\]/gu, " ")
     .replace(/\s+/gu, " ")
     .trim()
     .slice(0, 31)
-    .trim();
-  return name === "" ? "C4visual" : name;
+    .replace(/^[\s']+|[\s']+$/gu, "");
+  if (name === "") return "C4visual";
+  return name.toLowerCase() === "history" ? `${name}_` : name;
 }
 /** The exact shown graph or rows; BPMN supplies its own viewer-generated SVG. */
 export interface ExportSource {
