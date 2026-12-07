@@ -17,6 +17,7 @@ import {
   useId,
   useLayoutEffect,
   useMemo,
+  useReducer,
   useRef,
   useState,
 } from "react";
@@ -169,7 +170,7 @@ export function EditorPage(props: { readonly currentRef: string; readonly search
     enabled: access.writable,
   });
   const loaded = useLoadedWorkspace(mode, workspace);
-  const [store, setStore, upstream] = useWorkingCopyStore(
+  const [store, setStore, upstream, onRefChanged] = useWorkingCopyStore(
     currentRef,
     user,
     loaded.data,
@@ -447,6 +448,7 @@ export function EditorPage(props: { readonly currentRef: string; readonly search
           onClose={() => setSaving(undefined)}
           onSaved={onSaved}
           onProposed={onProposed}
+          onRefChanged={onRefChanged}
         />
       )}
       <LeaveDialog
@@ -545,7 +547,10 @@ type SetStore = (
  * "Stand geändert" dialog. `data` is `head` except for a stale draft, whose working
  * copy starts on its own commit and has the head as upstream right away. A commit the
  * working copy moved away from (saved over, updated from) is neither followed nor upstream again,
- * so the answer still cached right after a save offers nothing.
+ * so the answer still cached right after a save offers nothing. That holds only while the refetch
+ * catches up: once the head was seen at the working copy's base, or the server refused a save
+ * because the ref is at such a commit (`refChanged`), a head there is a real move (a proposal
+ * set back by a force push, a restored backup) and is followed or offered like any other.
  */
 function useWorkingCopyStore(
   ref: string,
@@ -553,17 +558,25 @@ function useWorkingCopyStore(
   data: WorkspaceResponse | undefined,
   restore: StoreChanges | undefined,
   head: WorkspaceResponse | undefined,
-): readonly [WorkingCopyStore | undefined, SetStore, WorkspaceResponse | undefined] {
+): readonly [
+  WorkingCopyStore | undefined,
+  SetStore,
+  WorkspaceResponse | undefined,
+  (changed: string, actual: string | null) => void,
+] {
   const [store, setStoreState] = useState<WorkingCopyStore>();
   // Taken once per ref and commit: StrictMode runs the effect twice, and the stash is read once.
   const stash = useRef<{ readonly key: string; readonly changes: StoreChanges } | null>(null);
-  // The bases the working copy moved away from, as `JSON.stringify([ref, commit])`.
-  const left = useRef(new Set<string>());
+  // The bases the working copy moved away from, per ref, until the ref's refetch caught up.
+  const left = useRef(new Map<string, Set<string | null>>());
+  // A commit forgotten on a refused save changes no state of its own: the page renders again.
+  const [forgotten, forget] = useReducer((count: number) => count + 1, 0);
   const setStore = useCallback<SetStore>((update) => {
     setStoreState((current) => {
       const next = update(current);
       if (current?.ref === next?.ref && current !== undefined && next?.base !== current.base) {
-        left.current.add(JSON.stringify([current.ref, current.base]));
+        const commits = left.current.get(current.ref) ?? new Set();
+        left.current.set(current.ref, commits.add(current.base));
       }
       return next;
     });
@@ -572,11 +585,20 @@ function useWorkingCopyStore(
   const clean = store !== undefined && !hasChanges(store);
   // The loaded files make the working copy; once it is there, it follows the head.
   const source = store?.ref === ref ? head : data;
+  // The refetch caught up with the working copy's base: a head at a commit left before is a real
+  // move from here on, not a late answer. (Asked on every move of either: a save's answer and
+  // its refetch may arrive in one render.)
+  const base = store?.ref === ref ? store.base : undefined;
+  const headCommit = head?.commit;
+  useEffect(() => {
+    if (base !== undefined && base === headCommit) left.current.delete(ref);
+  }, [ref, base, headCommit]);
   useEffect(() => {
     if (source === undefined || restore === undefined) return;
+    if (left.current.get(ref)?.has(source.commit) === true) return;
     const key = JSON.stringify([ref, source.commit]);
-    if (left.current.has(key)) return;
     void clean;
+    void forgotten;
     const taken =
       stash.current?.key === key
         ? stash.current
@@ -595,16 +617,21 @@ function useWorkingCopyStore(
         : taken.changes;
       return withChanges(createWorkingCopyStore(ref, source), changes);
     });
-  }, [ref, user, source, restore, clean, setStore]);
+  }, [ref, user, source, restore, clean, forgotten, setStore]);
   const current = store?.ref === ref ? store : undefined;
   const upstream =
     current !== undefined &&
     head !== undefined &&
     head.commit !== current.base &&
-    !left.current.has(JSON.stringify([ref, head.commit]))
+    left.current.get(ref)?.has(head.commit) !== true
       ? head
       : undefined;
-  return [current, setStore, upstream];
+  // The server read the head when it refused the save: the ref is at `actual`, also when the
+  // working copy left that commit before. An answer that names no commit forgets nothing.
+  const refChanged = useCallback((changed: string, actual: string | null) => {
+    if (actual !== null && left.current.get(changed)?.delete(actual) === true) forget();
+  }, []);
+  return [current, setStore, upstream, refChanged];
 }
 
 /**

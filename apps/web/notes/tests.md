@@ -140,7 +140,9 @@
   renamed keys), `editor-rebase.test.tsx` (`web-mocking`, the same stub and a server that a test
   moves: the dialog on a new head and on `ref_changed`, Abbrechen and the save that reopens it,
   Aktualisieren with each resolution and the comparison, a conflict that waits for a choice,
-  following without unsaved work and after Verwerfen, English, no hard-coded strings),
+  following without unsaved work and after Verwerfen, a ref set back to a commit the working
+  copy left (followed, offered after the page's own save, and after a refused save when the
+  refetch had failed), English, no hard-coded strings),
   `editor-monaco.test.ts` (theme against diagram-ui's `tokens.css`, highlighting against the
   grammar, the session against a fake Monaco, its diff editor included, both comparisons'
   `DIFF_EDITOR_OPTIONS`, the comparison's colours by contrast and steps, the find marks'
