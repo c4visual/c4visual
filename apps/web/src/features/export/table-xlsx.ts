@@ -65,8 +65,21 @@ function columnName(index: number): string {
 
 const STYLES = `${XML_DECLARATION}<styleSheet xmlns="${MAIN_NS}"><fonts count="2"><font><sz val="11"/><name val="Calibri"/><family val="2"/></font><font><b/><sz val="11"/><name val="Calibri"/><family val="2"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
 
-/** The sheet name rule of Excel: 1–31 characters, none of `[]:*?/\`. */
+/** The characters of an Excel sheet name: 1–31, none of `[]:*?/\`. */
 const SHEET_NAME = /^[^[\]:*?/\\]{1,31}$/u;
+
+/**
+ * The sheet name rule of Excel: 1–31 characters, none of `[]:*?/\`, no apostrophe at either end,
+ * not the reserved name "History".
+ */
+function validSheetName(name: string): boolean {
+  return (
+    SHEET_NAME.test(name) &&
+    !name.startsWith("'") &&
+    !name.endsWith("'") &&
+    name.toLowerCase() !== "history"
+  );
+}
 
 /**
  * A one-sheet `.xlsx` of the rows, row 1 the bold, frozen header; `""` is an empty cell.
@@ -75,7 +88,7 @@ const SHEET_NAME = /^[^[\]:*?/\\]{1,31}$/u;
  * @throws Error for a sheet name Excel refuses
  */
 export function tableXlsx(sheetName: string, rows: readonly (readonly string[])[]): Uint8Array {
-  if (!SHEET_NAME.test(sheetName)) {
+  if (!validSheetName(sheetName)) {
     throw new Error(`Invalid worksheet name ${JSON.stringify(sheetName)}`);
   }
   const sheetRows = rows.map((cells, r) => {

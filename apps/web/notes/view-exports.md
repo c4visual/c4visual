@@ -11,7 +11,9 @@ language (`export.fileName.*`, the tables' `explore.{interfaces,processMatrix}.f
 transliterated: `faehigkeiten`, never an English stem beside a German view); only DSL IDs (the
 journey's process, `prozess-o2c-ablauf-…`), the ref and the ISO date are not translated. The
 `.xlsx` sheet is the localized view title within Excel's rule (`sheetName`: none of `[]:*?/\`, at
-most 31 characters).
+most 31 characters, no apostrophe at either end, also after the cut, since the title carries
+free-text element names; the reserved name "History" gets a `_`; Microsoft's "Rename a
+worksheet"). `tableXlsx` refuses a name outside that rule.
 
 **The AI context pack.** In Expert mode (`useOptionalAudience`: none outside an
 `AudienceProvider`, so the menu rendered alone has no Expert extras) `ExportMenu` adds the label

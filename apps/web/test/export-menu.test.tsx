@@ -180,6 +180,23 @@ test("the sheet name is the localized view title within Excel's rule", () => {
   expect(sheetName("/*?")).toBe("C4visual");
 });
 
+test("the sheet name neither begins nor ends with an apostrophe and is never Excel's reserved name", () => {
+  expect(sheetName("Stammdaten · Kunden 'A'")).toBe("Stammdaten · Kunden 'A");
+  expect(sheetName("'Altlasten' im Lager")).toBe("Altlasten' im Lager");
+  expect(sheetName("Müller's Werk")).toBe("Müller's Werk");
+  // The cut to 31 characters ends on the apostrophe, and removing it leaves a space at the end.
+  expect(sheetName(`Stammdaten · ${"x".repeat(16)} 'A' und B`)).toBe(
+    `Stammdaten · ${"x".repeat(16)}`,
+  );
+  expect(sheetName(`${"x".repeat(30)}'s`)).toBe("x".repeat(30));
+  expect(sheetName("' 'a' '")).toBe("a");
+  expect(sheetName("'''")).toBe("C4visual");
+  expect(sheetName("' '")).toBe("C4visual");
+  expect(sheetName("History")).toBe("History_");
+  expect(sheetName("'history'")).toBe("history_");
+  expect(sheetName("History · Kunde")).toBe("History · Kunde");
+});
+
 test("an explicit diagram choice remains available while its selected picture is pending, without silently falling back", async () => {
   const change = vi.fn();
   render(
