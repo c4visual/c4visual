@@ -181,6 +181,21 @@ describe("--apply", () => {
     expect(written.length).toBeGreaterThan(lf.length);
   });
 
+  test("a file that mixes CRLF and LF keeps each untouched line's ending", async () => {
+    // One line of an LF file ends in CRLF (#318): the import must not turn the whole file CRLF.
+    const root = await exampleCopy();
+    const path = join(root, "catalog", "systems.c4v");
+    const lf = await readFile(path, "utf8");
+    const first = lf.indexOf("\n");
+    await writeFile(path, `${lf.slice(0, first)}\r\n${lf.slice(first + 1)}`, "utf8");
+    const { code } = await runCli(["import", CSV, root, "--apply"]);
+    expect(code).toBe(0);
+    const written = await readFile(path, "utf8");
+    expect(written).toContain("Prüfmittelverwaltung");
+    expect(written.split("\r\n")).toHaveLength(2);
+    expect(written.indexOf("\r\n")).toBe(first);
+  });
+
   test("reads a fields sheet: a field with its type, key and code list", async () => {
     const root = await exampleCopy();
     const csv = join(await tempDir(), "felder.csv");

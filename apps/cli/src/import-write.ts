@@ -18,6 +18,7 @@ import { checkFileChanges, type FileChanges } from "@c4visual/api-contract";
 import { type CaseTwin, findCaseTwin } from "@c4visual/model";
 import type { FileSet } from "@c4visual/workspace";
 import { CliError } from "./errors";
+import { withLineEndings } from "./line-endings";
 import { workspaceFilePath } from "./paths";
 import { ioErrorParams } from "./workspace";
 
@@ -96,12 +97,14 @@ function workspaceText(bytes: Uint8Array): string | undefined {
   }
 }
 
-/** `content` (LF) with the line endings and byte order mark of `existing`; LF for a new file. */
+/**
+ * `content` (LF) with the line endings and byte order mark of `existing`: every line the plan kept
+ * with its own terminator ({@link withLineEndings}); LF for a new file.
+ */
 function textToWrite(content: string, existing: Uint8Array | undefined): string {
   if (existing === undefined) return content;
   const bom = existing[0] === 0xef && existing[1] === 0xbb && existing[2] === 0xbf;
-  const crlf = new TextDecoder().decode(existing).includes("\r\n");
-  return `${bom ? "﻿" : ""}${crlf ? content.replaceAll("\n", "\r\n") : content}`;
+  return `${bom ? "﻿" : ""}${withLineEndings(content, new TextDecoder().decode(existing))}`;
 }
 
 /**
@@ -205,7 +208,8 @@ class Moved extends Error {
  * dropped silently. A staged replacement is created with the permission bits of the file it
  * replaces (narrowed by the umask, then set exactly), so it is never wider than that file. A changed file keeps its line endings
  * and byte order mark (`FolderWorkspace` reads CRLF as LF and drops a BOM; the planner works on
- * LF), a new file has LF. Failures are exit code 2.
+ * LF): in a file that mixes CRLF and LF, every line the plan kept keeps its own terminator. A new
+ * file has LF. Failures are exit code 2.
  */
 export async function writePlannedFiles(
   root: string,
