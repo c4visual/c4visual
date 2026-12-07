@@ -428,4 +428,45 @@ describe("„Prozess löschen“ (#264): a refactoring on a process's header lin
       options: { ignoreIfNotExists: true },
     });
   });
+
+  // #303: after error recovery a `bpmn` statement exists without its path.
+  const DELETES: InitializeParams = {
+    processId: null,
+    rootUri: null,
+    capabilities: {
+      workspace: { workspaceEdit: { documentChanges: true, resourceOperations: ["delete"] } },
+    },
+  };
+
+  test("a `bpmn` statement without its path yet keeps the other quick fixes (#303)", async () => {
+    const ws = await workspace(
+      {
+        [VERTRIEB]: `department vertrieb "Vertrieb" {
+  process angebot "Angebot" {
+    triggers testprozes
+  }
+
+  process testprozess "Testprozess" {
+    bpmn
+    step pruefen {}
+  }
+}
+`,
+      },
+      {},
+      DELETES,
+    );
+    const diagnostics = (ws.published.get(VERTRIEB) ?? []).filter(
+      ({ code }) => code === "C4V-REF-001",
+    );
+    expect(diagnostics).toHaveLength(1);
+    const actions = ws.provider.getCodeActions(ws.document(VERTRIEB), {
+      textDocument: { uri: workspaceDocumentUri(VERTRIEB).toString() },
+      range: { start: { line: 5, character: 4 }, end: { line: 5, character: 4 } },
+      context: { diagnostics: [...diagnostics] },
+    });
+    // The reference's suggestion; no „Prozess löschen“ in a file with a syntax error.
+    expect(actions.map((action) => action.kind)).toEqual(["quickfix"]);
+    expect(at(ws, 5, ["refactor"])).toEqual([]);
+  });
 });
