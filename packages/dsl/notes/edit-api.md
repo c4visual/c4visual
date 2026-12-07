@@ -102,8 +102,8 @@ byte-identical.
     (`openOneLineBlock`), else `at` and the nodes only spaces separate from it are replaced as
     `replaceNode` replaces a node (on its line with its indentation, a trailing comment and the
     rest of the line stay) and the others go as `removeNodes` removes them, so no insertion lands
-    inside a removal. `attributesToFields`, `lineEdits` (`by`, `where`, `holds`) and `linkStep`
-    (no statement stays) use it. `openOneLineBlock(block, replacements)` rewrites a one-line
+    inside a removal. `attributesToFields`, `lineEdits` (`by`, `where`, `holds`), `linkStep`
+    (no statement stays) and the hand-offs (`{ triggers q }`) use it. `openOneLineBlock(block, replacements)` rewrites a one-line
     block as a multi-line one in one edit (every child on its own line, replaced children by
     their lines); the block comments between its braces stay, one before the first child in
     front of the first line, any other at the end of the line before it.
@@ -339,7 +339,9 @@ byte-identical.
   `addFollowUp` and `declineHandOff` add to the first `triggers`/`notTriggers` (`addListItem`) or
   a new statement after the process's metadata and hand-offs, and take the follow-up out of the
   other list (`removeListItems`; a statement left empty goes, and the new statement is never
-  anchored on it); `removeFollowUp` takes it out of every `triggers`. References through
+  anchored on it: with no statement left to go after it goes first in the block, and when the
+  first child there is an emptied statement inside a line, `{ triggers q }`, it takes that
+  statement's place with `replaceNodes`, `{ notTriggers q }`); `removeFollowUp` takes it out of every `triggers`. References through
   `checkedReference` (`StageStatement`, `TriggersStatement`, `NotTriggersStatement`). The adds
   are not idempotent, the process variants are. Tests: `test/edit-value-stream.test.ts`.
 - **Interview fallback** (`ops/write-department-text.ts`): `planOperation` accepts

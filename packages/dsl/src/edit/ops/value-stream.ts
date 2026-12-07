@@ -18,7 +18,7 @@ import * as ast from "../../generated/ast.js";
 import type { LinkedWorkspace } from "../../link.js";
 import { isIdentifier, referenceKey } from "../../names.js";
 import { statementPosition } from "../../reference-positions.js";
-import { type DeclarationMatch, findDeclaration } from "../declarations.js";
+import { childrenOf, type DeclarationMatch, findDeclaration } from "../declarations.js";
 import { editFailure, isEditFailure, type PlanResult } from "../failure.js";
 import { stringLiteral } from "../literals.js";
 import {
@@ -28,9 +28,11 @@ import {
   removeListItems,
   removeNodes,
   replaceNode,
+  replaceNodes,
 } from "../primitives.js";
 import { reservedWords } from "../rename.js";
 import { blockSnippet } from "../snippet.js";
+import { sourceTextOf, spanOf } from "../source-text.js";
 import { suggestId } from "../suggest-id.js";
 import { createWorkspaceEdit, type TextEdit } from "../text-edit.js";
 import { catalogInsertion, catalogPlace, newId } from "./add-catalog.js";
@@ -206,30 +208,34 @@ export function planSetProcessStage(linked: Workspace, operation: SetProcessStag
 type HandOffStatement = ast.TriggersStatement | ast.NotTriggersStatement;
 
 /**
- * The edits that take `key` out of every statement of `statements`, and the statements they
- * remove whole (each one whose every item is `key`).
+ * Taking `key` out of every statement of `statements`: the edits of the lists that keep an item
+ * (`listEdits`) and the statements that go whole, each one whose every item is `key` (`emptied`,
+ * for `removeNodes` or `replaceNodes`).
  */
 function withoutTarget(
   statements: readonly HandOffStatement[],
   key: ProcessKey,
-): { readonly edits: TextEdit[]; readonly emptied: readonly AstNode[] } {
+): { readonly listEdits: TextEdit[]; readonly emptied: readonly AstNode[] } {
   const emptied: AstNode[] = [];
-  const edits: TextEdit[] = [];
+  const listEdits: TextEdit[] = [];
   for (const statement of statements) {
     const indices = statement.targets.flatMap((target, index) =>
       referenceKey(target) === key ? [index] : [],
     );
     if (indices.length === 0) continue;
     if (indices.length === statement.targets.length) emptied.push(statement);
-    else edits.push(...removeListItems(statement, "targets", indices));
+    else listEdits.push(...removeListItems(statement, "targets", indices));
   }
-  return { edits: [...edits, ...removeNodes(emptied)], emptied };
+  return { listEdits, emptied };
 }
 
 /**
  * Adds `followUp` to the process's `keyword` list (its first such statement, else a new one after
  * the process's metadata and hand-offs) and takes it out of the other list, so a hint is answered
- * one way. No edit when it is there already and not in the other list.
+ * one way. No edit when it is there already and not in the other list. When the new statement
+ * would go first in the block and the first child there is an emptied statement inside a line
+ * (`{ triggers q }`), it takes that statement's place (`replaceNodes`): an insertion in front of
+ * it would land inside its removal, which takes the spaces before it too.
  */
 function planHandOff(
   linked: Workspace,
@@ -260,6 +266,7 @@ function planHandOff(
     statement.targets.some((target) => referenceKey(target) === operation.followUp),
   );
   const removals = withoutTarget(other, operation.followUp);
+  const edit = (edits: TextEdit[]) => createWorkspaceEdit({ files: [{ file: match.file, edits }] });
   let additions: TextEdit[] = [];
   if (!named) {
     const [first] = own;
@@ -271,6 +278,20 @@ function planHandOff(
         (s) => BEFORE_HAND_OFFS.some((guard) => guard(s)) && !removals.emptied.includes(s),
       );
       const last = staying.at(-1);
+      // None stays: the insertion goes in front of the block's first child. An emptied one
+      // inside a line is replaced instead (see above).
+      const firstChild = childrenOf(match.node)[0];
+      if (
+        last === undefined &&
+        firstChild !== undefined &&
+        removals.emptied.includes(firstChild) &&
+        !sourceTextOf(firstChild).startsLine(spanOf(firstChild).start)
+      ) {
+        return edit([
+          ...removals.listEdits,
+          ...replaceNodes(removals.emptied, [`${keyword} ${text}`], firstChild),
+        ]);
+      }
       additions = insertStatement(
         match.node,
         `${keyword} ${text}`,
@@ -278,9 +299,7 @@ function planHandOff(
       );
     }
   }
-  return createWorkspaceEdit({
-    files: [{ file: match.file, edits: [...additions, ...removals.edits] }],
-  });
+  return edit([...additions, ...removals.listEdits, ...removeNodes(removals.emptied)]);
 }
 
 /**
@@ -301,15 +320,11 @@ export function planDeclineHandOff(linked: Workspace, operation: DeclineHandOff)
 export function planRemoveFollowUp(linked: Workspace, operation: RemoveFollowUp): PlanResult {
   const match = processTarget(linked, operation.process);
   if (isEditFailure(match)) return match;
+  const removals = withoutTarget(
+    match.node.statements.filter(ast.isTriggersStatement),
+    operation.followUp,
+  );
   return createWorkspaceEdit({
-    files: [
-      {
-        file: match.file,
-        edits: withoutTarget(
-          match.node.statements.filter(ast.isTriggersStatement),
-          operation.followUp,
-        ).edits,
-      },
-    ],
+    files: [{ file: match.file, edits: [...removals.listEdits, ...removeNodes(removals.emptied)] }],
   });
 }
