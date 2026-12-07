@@ -327,3 +327,44 @@ test("pasted notes and native count/generation context use canonical retention w
   });
   expect(generated).toBe(1);
 });
+
+// U+0000 cannot be stored: PostgreSQL refuses it in the `jsonb` session content (#310).
+test("an answer with a NUL character is refused as invalid input before any claim or provider call", async () => {
+  const result = await post(await body("Notes copied from a PDF\u0000 with a NUL"));
+  expect(result.response.statusCode).toBe(400);
+  expect(result.response.json()).toMatchObject({ code: "bad_request" });
+  expect((await s.current()).content.transcript).toEqual([]);
+  expect(s.provider.requests).toHaveLength(0);
+  // The text without the character is an ordinary answer.
+  const clean = await post(await body("Notes copied from a PDF with a NUL"));
+  expect(clean.events.at(-1)).toMatchObject({ type: "complete", outcome: "complete" });
+});
+
+test("a provider reply with a NUL character stops the turn as an invalid response, not as a storage outage", async () => {
+  script = () => answer("Which exceptions\u0000 does Anna handle?");
+  const text = await post(await body("Anna checks sales orders."));
+  expect(text.response.statusCode).toBe(200);
+  expect(text.events.at(-1)).toMatchObject({
+    type: "complete",
+    outcome: "stopped",
+    reason: "invalid_response",
+  });
+  expect(text.events.some((event) => event.type === "text")).toBe(false);
+  expect((await s.current()).content.transcript.map((message) => message.role)).toEqual(["user"]);
+
+  script = (_request, index) =>
+    useTool(
+      "draft_operation",
+      { operation: { op: "addRole", department: "org:sales", id: "anna", name: "An\u0000na" } },
+      index,
+    );
+  const tool = await post(await body("Anna also releases them."));
+  expect(tool.events.at(-1)).toMatchObject({
+    type: "complete",
+    outcome: "stopped",
+    reason: "invalid_tool_input",
+  });
+  const current = await s.current();
+  expect(current.content.operations).toEqual([]);
+  expect(JSON.stringify(current.content)).not.toContain("\\u0000");
+});

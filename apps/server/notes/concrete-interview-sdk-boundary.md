@@ -66,7 +66,11 @@ history, would make every later request unbuildable), rejects duplicate IDs/uncl
 inconsistent blocks, and preserves native content/thinking/signatures while
 removing SDK-only helper properties. Stream content is bounded at 16 MiB; an internal `responseByteLimit` may only lower that
 ceiling (small local fixtures use the identical SDK/accounting path). Overflowing input is refused,
-not truncated into executable content.
+not truncated into executable content. A response with a NUL character (U+0000) in any string or
+tool-input key is refused too (`invalid_response`, in a tool input `invalid_tool_input`), with its
+usage settled and no text delivered after it: the session's `jsonb` content cannot hold one, and
+its publication would otherwise fail as a storage outage. A participant's answer with one is a
+`bad_request` of the turn request.
 
 The result separates `message` (native SDK Message or null), optional complete `KnownBudgetUsage`,
 and a bounded safe `problem` enum. Terminal message usage overwrites cumulative totals once;

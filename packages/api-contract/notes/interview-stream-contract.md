@@ -5,6 +5,8 @@
 `INTERVIEW_STREAM_TOOLS` (the interview draft tool names, `draw_process_diagram`, plus
 `unknown`), `INTERVIEW_TURN_STOP_REASONS` tuples. No SDK/provider types or Node/DOM
 APIs enter this package. The pure byte checks reject oversized or malformed Unicode strings.
+The request's `text` also refuses a NUL character (U+0000), which the session's `jsonb` content
+cannot hold: an ordinary `bad_request` before any claim.
 
 `interviewTurn` is `POST /api/v1/interviews/:id/turn`, viewer/grant-aware, session-only. Its strict
 body is `{writer,revision,requestId,locale,text}`, never a client model, context or operation.
