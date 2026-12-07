@@ -15,7 +15,8 @@
     "doctype": "Sie enthält eine DOCTYPE-Angabe, die in BPMN-Dateien nicht erlaubt ist",
     "invalid": "Sie ist kein gültiges XML (leer, abgeschnitten oder beschädigt)",
     "notBpmn": "Sie ist XML, aber kein BPMN 2.0",
-    "tooDeep": "Ihre Elemente sind mehr als 100 Ebenen tief verschachtelt"
+    "tooDeep": "Ihre Elemente sind mehr als 100 Ebenen tief verschachtelt",
+    "unsupportedId": "Sie enthält eine Element-ID, die nicht gelesen werden kann (nur Buchstaben ohne Umlaute und Akzente, Ziffern, `_`, `-` und `.`, nicht mit einer Ziffer beginnend)"
   },
   "criticality": {
     "critical": "Kritisch",

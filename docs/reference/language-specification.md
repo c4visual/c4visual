@@ -1368,10 +1368,11 @@ process p2p "Procure-to-Pay" {
 - **`bpmn "<path>"`**: a BPMN 2.0 XML file with diagram interchange (DI), relative to the declaring
   `.c4v` file. BPMN files stay tool-neutral: no custom extension attributes
   ([ADR-0006](../adr/0006-bpmn-files-and-bpmn-js.md)). A missing file is C4V-PR-001; a file that
-  cannot be read (not well-formed XML, not BPMN 2.0, or with a `<!DOCTYPE`) is C4V-PR-007, whose
-  message names which of the three it is. Either way the process gets nothing from BPMN and its
-  steps run in written order. A `.bpmn` file below `departments/<id>/` that no process names is
-  not read; it is reported as C4V-PR-008 (info, at the file), whatever channel left it there.
+  cannot be read (for example not well-formed XML, not BPMN 2.0, or with a `<!DOCTYPE`) is
+  C4V-PR-007, whose message names the reason (§15). Either way the process gets nothing from
+  BPMN and its steps run in written order. A `.bpmn` file below `departments/<id>/` that no
+  process names is not read; it is reported as C4V-PR-008 (info, at the file), whatever channel
+  left it there.
 - **With BPMN**, `step <bpmnId>` and `lane <bpmnId>` reference flow nodes and lanes (or
   participants) by their BPMN id; names come from the BPMN file. A name in the DSL
   (`step <bpmnId> "<name>"`) wins over the flow-node name; a blank one counts as none. Ids
@@ -1870,7 +1871,7 @@ the findings of the other elements on a cycle as they are.
 | C4V-PR-004 | info | BPMN tasks without a step mapping (coverage below 100 %) |
 | C4V-PR-005 | warning | Step reads data in a system that is neither leading nor consumer of it |
 | C4V-PR-006 | error | Step of a process without BPMN has no name |
-| C4V-PR-007 | error | BPMN file cannot be read; the message names the reason (`invalid`: not well-formed XML, also an empty file or one without a root element; `notBpmn`: XML, but not BPMN 2.0; `doctype`: declares a `<!DOCTYPE`; `tooDeep`: elements nested more than 100 levels deep, refused before parsing); the process uses its written step order |
+| C4V-PR-007 | error | BPMN file cannot be read; the message names the reason (`invalid`: not well-formed XML, also an empty file or one without a root element; `notBpmn`: XML, but not BPMN 2.0; `doctype`: declares a `<!DOCTYPE`; `tooDeep`: elements nested more than 100 levels deep, refused before parsing; `unsupportedId`: an element id with anything but ASCII letters, digits, `_`, `-` and `.`, or starting with a digit, `-` or `.`, which the BPMN parser would leave out with everything inside it; an element id used twice is `invalid`); the process uses its written step order |
 | C4V-PR-008 | info | BPMN file below `departments/<id>/` is not named by any process (§13) |
 | C4V-PR-009 | error | Step id or lane id used more than once in one process; reported at each copy after the first (§13) |
 | C4V-SYS-001 | warning | Internal system without `owner` |

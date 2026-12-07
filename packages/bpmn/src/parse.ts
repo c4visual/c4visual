@@ -2,7 +2,12 @@
 // The reference carries the declaration into every package that compiles this source package
 // with its own tsc (engine, server, …); without it they fail with TS7016.
 import { type CompanyModel, elementsOfKind, type FileSet } from "@c4visual/model";
-import { BpmnModdle, type BpmnModdleInstance, type ModdleElement } from "bpmn-moddle";
+import {
+  BpmnModdle,
+  type BpmnModdleInstance,
+  type ModdleElement,
+  type ParseWarning,
+} from "bpmn-moddle";
 import { compareIds } from "./compare";
 import type {
   BpmnBounds,
@@ -13,6 +18,7 @@ import type {
   BpmnLane,
   BpmnLink,
   BpmnMessageFlow,
+  BpmnParseError,
   BpmnParseResult,
   BpmnParticipant,
   BpmnProcess,
@@ -24,7 +30,10 @@ let moddle: BpmnModdleInstance | undefined;
 /**
  * Reads a BPMN 2.0 XML document into plain data. Never throws for bad input: a document that is
  * not well-formed (`invalid`), not BPMN (`notBpmn`), declares a document type (`doctype`) or
- * nests its elements deeper than `MAX_ELEMENT_DEPTH` (`tooDeep`) comes back with `ok: false`.
+ * nests its elements deeper than `MAX_ELEMENT_DEPTH` (`tooDeep`) comes back with `ok: false`. So
+ * does a document the parser read only in part, because it leaves out an element whose id it
+ * refuses, with everything inside it: an id outside its pattern (`unsupportedId`) or an id the
+ * document has already (`invalid`).
  *
  * Asynchronous only because bpmn-moddle's API is; the work itself is synchronous. External
  * entities are never resolved: documents with a `<!DOCTYPE …>` are refused up front, and the
@@ -51,11 +60,10 @@ export async function parseBpmn(xml: string): Promise<BpmnParseResult> {
   moddle ??= BpmnModdle();
   try {
     const { rootElement, warnings } = await moddle.fromXML(xml);
-    return {
-      ok: true,
-      document: readDefinitions(rootElement),
-      warnings: warnings.map((warning) => warning.message),
-    };
+    const messages = warnings.map((warning) => warning.message);
+    const dropped = droppedForItsId(warnings);
+    if (dropped !== undefined) return { ok: false, error: dropped, warnings: messages };
+    return { ok: true, document: readDefinitions(rootElement), warnings: messages };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     return {
@@ -67,6 +75,24 @@ export async function parseBpmn(xml: string): Promise<BpmnParseResult> {
       warnings: warningsOf(error),
     };
   }
+}
+
+/**
+ * The error of a document from which the parser left out an element because of its id. In its lax
+ * mode moddle-xml turns the refusal into a warning and skips the element with its whole subtree
+ * (a task and its flows' ends, a process and everything in it), so what it returns is not what
+ * the file says. An id outside moddle-xml's pattern (ASCII letters, digits, `_`, `-`, `.`, not
+ * starting with a digit, `-` or `.`; `Prüfung_1` is a valid XML name but refused) is
+ * `unsupportedId` and comes first; a second element with an id the document has already is not
+ * valid BPMN (`invalid`). The texts are moddle-xml's (`Context.addElement`), pinned in
+ * `test/parse.test.ts`. Ids of vendor extension elements are never checked.
+ */
+function droppedForItsId(warnings: readonly ParseWarning[]): BpmnParseError | undefined {
+  const nested = warnings.map((warning) => warning.error?.message ?? "");
+  const unsupported = nested.find((message) => message.startsWith("illegal ID <"));
+  if (unsupported !== undefined) return { reason: "unsupportedId", message: unsupported };
+  const duplicate = nested.find((message) => message.startsWith("duplicate ID <"));
+  return duplicate === undefined ? undefined : { reason: "invalid", message: duplicate };
 }
 
 /**

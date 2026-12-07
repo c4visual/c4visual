@@ -134,10 +134,13 @@ export interface BpmnParseError {
    * `doctype`: refused because the file declares a document type, which BPMN never needs and
    * which could declare entities (XXE). `invalid`: not well-formed XML (also an empty file).
    * `notBpmn`: well-formed XML whose root is not BPMN 2.0 `definitions`. `tooDeep`: elements
-   * nested more than 100 levels deep, refused before parsing. C4V-PR-007 carries it as its
+   * nested more than 100 levels deep, refused before parsing. `unsupportedId`: an element id the
+   * parser does not read (anything but ASCII letters, digits, `_`, `-` and `.`, or starting with
+   * a digit, `-` or `.`), which it would leave out with everything inside it. A second element
+   * with an id the file has already is `invalid`. C4V-PR-007 carries it as its
    * `reason` param.
    */
-  readonly reason: "doctype" | "invalid" | "notBpmn" | "tooDeep";
+  readonly reason: "doctype" | "invalid" | "notBpmn" | "tooDeep" | "unsupportedId";
   /** Technical detail from the parser, in English. Not meant for end users. */
   readonly message: string;
 }
