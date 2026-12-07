@@ -20,6 +20,10 @@ test("turn request is bounded well-formed UTF-8 data; no provider/context/operat
     expect(InterviewTurnRequest.safeParse({ ...body, text }).success).toBe(true);
   for (const text of ["a".repeat(16_001), "ä".repeat(8_001), "😀".repeat(4_001), "\ud800", " \n "])
     expect(InterviewTurnRequest.safeParse({ ...body, text }).success).toBe(false);
+  // A NUL character cannot be stored (PostgreSQL `jsonb`); other control characters stay.
+  for (const text of ["\u0000", "Notes\u0000from a PDF", "Notes\u0000"])
+    expect(InterviewTurnRequest.safeParse({ ...body, text }).success).toBe(false);
+  expect(InterviewTurnRequest.safeParse({ ...body, text: "Line\n\tTab\u0001" }).success).toBe(true);
   for (const key of [
     "model",
     "operations",

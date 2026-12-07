@@ -327,7 +327,8 @@ export function useInterviewAnswer(input: {
       return;
     let snapshot = attemptRef.current;
     if (snapshot === null) {
-      if (!text.trim() || !text.isWellFormed()) {
+      // A NUL character is refused by the server too (`InterviewTurnRequest`).
+      if (!text.trim() || !text.isWellFormed() || text.includes("\u0000")) {
         setFieldError("invalid");
         return;
       }

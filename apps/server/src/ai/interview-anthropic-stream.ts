@@ -35,6 +35,17 @@ function boundedInput(value: unknown): boolean {
   };
   return object(value) && visit(value, 0);
 }
+/**
+ * Whether a response value holds a NUL character, in a string or an object key. The message is
+ * kept in the session's `jsonb` content, where PostgreSQL holds none: such a response is refused
+ * before it is kept, instead of failing its publication as a storage outage.
+ */
+function holdsNul(value: unknown): boolean {
+  if (typeof value === "string") return value.includes("\u0000");
+  if (value === null || typeof value !== "object") return false;
+  if (Array.isArray(value)) return value.some(holdsNul);
+  return Object.entries(value).some(([key, item]) => key.includes("\u0000") || holdsNul(item));
+}
 const STOPS = new Set([
   "end_turn",
   "tool_use",
@@ -164,7 +175,9 @@ export class InterviewAnthropicStream {
         block.raw += event.delta.partial_json;
         this.bytes += Buffer.byteLength(event.delta.partial_json);
       } else if (event.delta.type === "text_delta") {
-        if (block.type !== "text") this.problem = "invalid_response";
+        // A NUL is refused here already, so no text of this response is delivered after it.
+        if (block.type !== "text" || event.delta.text.includes("\u0000"))
+          this.problem = "invalid_response";
         this.bytes += Buffer.byteLength(event.delta.text);
       } else if (event.delta.type === "thinking_delta") {
         if (block.type !== "thinking") this.problem = "invalid_response";
@@ -265,7 +278,8 @@ export class InterviewAnthropicStream {
         } catch {
           return "invalid_tool_input";
         }
-      }
+        if (holdsNul(native.input)) return "invalid_tool_input";
+      } else if (holdsNul(native)) return "invalid_response";
     }
     if (this.stopReason === "tool_use") return tools > 0 ? undefined : "invalid_response";
     return this.stopReason === "end_turn" && tools === 0 ? undefined : "unsupported_stop";
