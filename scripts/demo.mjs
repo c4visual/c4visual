@@ -109,8 +109,9 @@ function writeSecrets(dir, secrets) {
 
 /**
  * The stack of the demo: compose.yaml with the stand-in AI, no OIDC (so local accounts are on),
- * the local admin `setup`, its env file in `dir` (undefined: a temporary directory); `runner` runs
- * its compose commands (tests record them).
+ * the local admin `setup`, its env file in `dir` (the state directory by default; `null`: a
+ * temporary directory of the stack's own, which `dispose` removes); `runner` runs its compose
+ * commands (tests record them).
  */
 export function demoStack(secrets, dir = STATE_DIR, runner = run) {
   const stack = createStack({
@@ -120,7 +121,7 @@ export function demoStack(secrets, dir = STATE_DIR, runner = run) {
     version: "demo",
     files: [INTERVIEW_COMPOSE_FILE],
     env: interviewMockSettings(DEMO.port),
-    work: dir,
+    work: dir ?? undefined,
     secrets,
     adminUsername: SETUP_ADMIN,
     runner,
@@ -235,20 +236,27 @@ export function takeDown(stack, { reset }) {
   return reset ? stack.down({ inherit: true }) : stack.stop({ inherit: true });
 }
 
-async function down({ reset }) {
-  // Compose reads the env file even to stop a stack; without kept secrets, throwaway ones do.
-  const secrets = readSecrets();
-  const { stack } = secrets === undefined ? demoStack(newSecrets(), undefined) : demoStack(secrets);
+/**
+ * `pnpm demo down [--reset]` on the state directory `dir`. Compose reads the env file even to stop
+ * a stack: without kept secrets, throwaway ones in a temporary directory do, so a plain `down`
+ * neither writes into `dir` nor removes it (its env file may be the last copy of the secrets the
+ * kept volumes were created with). Only `--reset` removes `dir`.
+ */
+export async function down({ reset }, dir = STATE_DIR, runner = run) {
+  const secrets = readSecrets(dir);
+  const { stack } =
+    secrets === undefined ? demoStack(newSecrets(), null, runner) : demoStack(secrets, dir, runner);
   try {
     await takeDown(stack, { reset });
     if (reset) {
-      rmSync(STATE_DIR, { recursive: true, force: true });
+      rmSync(dir, { recursive: true, force: true });
       console.log(`Removed ${DEMO.project} with its data; pnpm demo up starts over.`);
     } else {
       console.log(`Stopped ${DEMO.project}; its data stays for the next pnpm demo up.`);
     }
   } finally {
-    if (secrets === undefined) stack.dispose();
+    // Only the temporary directory: never the state directory.
+    if (stack.work !== dir) stack.dispose();
   }
 }
 
