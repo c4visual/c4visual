@@ -106,3 +106,58 @@ describe("the SQL block of a physical chunk", () => {
     expect(sqlLines(markdown)).toHaveLength(2);
   });
 });
+
+// A code span's fence is longer than any backtick run inside (#308). Databricks quotes a name
+// with backticks and doubles a backtick inside, so a column physically named with one backtick
+// always holds a run of two.
+describe("the code spans of a physical chunk", () => {
+  const files = new Map([
+    ["c4visual.json", '{ "dslVersion": "0", "defaultLocale": "de" }\n'],
+    [
+      "catalog/systems.c4v",
+      `system dwh "Data Warehouse" {
+  container db "Lakehouse" { technology "Databricks" }
+}
+system erp "ERP" {}
+`,
+    ],
+    [
+      "catalog/data.c4v",
+      `transactionData auftrag "Auftrag" {
+  origin erp
+  field nummer "Auftragsnummer" { key }
+  field art "Art" {
+    type code
+    value "a\`\`b" "Sonderfall"
+    value "N"
+  }
+}
+`,
+    ],
+    [
+      "catalog/schemas/schemas.c4v",
+      `schema mart "mart" {
+  system dwh.db
+  table fakt "fakt" {
+    holds auftrag
+    column nummer "nr" { key  maps auftrag.nummer }
+    column art "net\`amt" { maps auftrag.art }
+  }
+}
+`,
+    ],
+  ]);
+
+  test("a column name with a backtick and a code with two stand in fences longer than their runs", async () => {
+    const { model, diagnostics } = await compile(files);
+    // The workspace declares no company (C4V-ORG-002); nothing else is wrong with it.
+    const errors = diagnostics.filter((diagnostic) => diagnostic.severity === "error");
+    expect(errors.map((diagnostic) => diagnostic.code)).toEqual(["C4V-ORG-002"]);
+    const lines = physicalMarkdown(model).markdown.split("\n");
+    const column = lines.findIndex((line) => line.includes("amt"));
+    expect(lines[column]).toBe(
+      "  - ``` f.`net``amt` ``` (`schema:mart.fakt.art`) · Art (`field:auftrag.art`) · Code",
+    );
+    expect(lines[column + 1]).toBe("    - Values: ``` a``b ``` Sonderfall, `N`");
+  });
+});
