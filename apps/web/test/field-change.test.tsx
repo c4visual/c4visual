@@ -3,12 +3,13 @@
 // changed, a whole record, list items added and removed, a new order, a rename), in de and en and
 // per audience mode: field names translated, values by name, DSL values in Expert mode only.
 import type { StepNames } from "@c4visual/api-contract";
+import { type LocaleResources, resources } from "@c4visual/i18n";
 import type { DiffEntry, FieldChange } from "@c4visual/model";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render } from "@testing-library/react";
-import type { i18n as I18n } from "i18next";
+import { createInstance, type i18n as I18n } from "i18next";
 import type { ReactNode } from "react";
-import { I18nextProvider } from "react-i18next";
+import { I18nextProvider, initReactI18next } from "react-i18next";
 import { describe, expect, test, vi } from "vitest";
 import type { DiagnosticLabels } from "../src/features/diagnostics/render";
 import { FieldLine, FieldRow } from "../src/features/proposals/field-row";
@@ -32,6 +33,9 @@ const NAMES: Readonly<Record<string, string>> = {
   "element:plm_system": "PLM",
   "element:messeleads": "Messeleads",
   "role:vertrieb.innendienst": "Innendienst",
+  "valueStream:o2c": "Auftrag bis Zahlung",
+  "stage:o2c.auftrag": "Auftrag",
+  "stage:o2c.versand": "Versand",
 };
 const STEPS: Readonly<Record<string, string>> = { Task_Auftrag: "Auftrag anlegen" };
 
@@ -72,11 +76,11 @@ interface Rendered {
 }
 
 /** `node` rendered for a user whose default audience is `mode` (a viewer's is Management). */
-function rendered(node: ReactNode, mode: Mode, locale: "de" | "en"): Rendered {
+function rendered(node: ReactNode, mode: Mode, locale: "de" | "en" | I18n): Rendered {
   const client = new QueryClient();
   client.setQueryData(["session"], session({ role: mode === "management" ? "viewer" : mode }));
   const { container, unmount } = render(
-    <Providers client={client} i18n={createI18n(locale)}>
+    <Providers client={client} i18n={typeof locale === "string" ? createI18n(locale) : locale}>
       {node}
     </Providers>,
   );
@@ -112,7 +116,7 @@ function row(
   change: FieldChange,
   mode: Mode,
   element = PROCESS,
-  locale: "de" | "en" = "de",
+  locale: "de" | "en" | I18n = "de",
 ): Rendered {
   return rendered(
     <FieldRow
@@ -315,6 +319,73 @@ describe("FieldLine: the save dialog's sentence", () => {
     };
     expect(line(order).text).toBe("Schritte in neuer Reihenfolge");
     expect(line(order, { locale: "en" }).text).toBe("Steps in a new order");
+  });
+
+  describe("a new order of a process's stages", () => {
+    const order: FieldChange = {
+      type: "order",
+      path: ["stages"],
+      before: ["stage:o2c.auftrag", "stage:o2c.versand"],
+      after: ["stage:o2c.versand", "stage:o2c.auftrag"],
+    };
+
+    test("the line names the stages, not the steps", () => {
+      expect(line(order).text).toBe("Abschnitte in neuer Reihenfolge");
+      expect(line(order, { locale: "en" }).text).toBe("Stages in a new order");
+    });
+
+    test("the row has its own label and names each stage with its value stream", () => {
+      for (const mode of ["keyuser", "management"] as const) {
+        expect(row(order, mode).text).toBe(
+          "Reihenfolge der Abschnitteneue Reihenfolge: Auftrag bis Zahlung · Versand, Auftrag bis Zahlung · Auftrag",
+        );
+      }
+      expect(row(order, "keyuser", PROCESS, "en").text).toBe(
+        "Order of the stagesnew order: Auftrag bis Zahlung · Versand, Auftrag bis Zahlung · Auftrag",
+      );
+    });
+
+    test("Experts read the stage keys in Plex Mono, beside the field path", () => {
+      const expert = row(order, "expert");
+      expect(expert.text).toBe(
+        "Reihenfolge der Abschnitte stagesneue Reihenfolge: stage:o2c.versand, stage:o2c.auftrag",
+      );
+      expect(monoTexts(expert.root)).toEqual(["stages", "stage:o2c.versand", "stage:o2c.auftrag"]);
+    });
+
+    test("every word of the row is a resource: only the names are data", () => {
+      const mark = (node: unknown): unknown =>
+        typeof node === "string"
+          ? `⟦${node}⟧`
+          : Object.fromEntries(
+              Object.entries(node as object).map(([key, value]) => [key, mark(value)]),
+            );
+      const i18n = createInstance();
+      i18n.use(initReactI18next);
+      void i18n.init({
+        resources: { de: { ...resources.de, ui: mark(resources.de.ui) as LocaleResources["ui"] } },
+        lng: "de",
+        ns: ["ui", "diagnostics", "enums", "glossary"],
+        defaultNS: "ui",
+        initAsync: false,
+        interpolation: { escapeValue: false },
+      });
+      expect(row(order, "keyuser", PROCESS, i18n).text).toBe(
+        "⟦Reihenfolge der Abschnitte⟧⟦neue Reihenfolge⟧: Auftrag bis Zahlung · Versand, Auftrag bis Zahlung · Auftrag",
+      );
+    });
+
+    test("the steps' order keeps its label and its step names", () => {
+      const steps: FieldChange = {
+        type: "order",
+        path: ["steps"],
+        before: ["Task_Auftrag", "b"],
+        after: ["b", "Task_Auftrag"],
+      };
+      expect(row(steps, "keyuser").text).toBe(
+        "Schritteneue Reihenfolge: Unbenannter Schritt, Auftrag anlegen",
+      );
+    });
   });
 
   test("a rename: both keys for Experts, the identifier change when the names read the same", () => {

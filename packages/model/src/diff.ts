@@ -49,9 +49,13 @@ export interface ItemsChange {
 }
 
 /**
- * The steps of a process without BPMN in another written order (which is their execution order).
- * `before` and `after` are the step ids (as in `FieldPath`) of both sides in written order; only
- * reported when the steps on both sides are in a different relative order.
+ * A list whose written order is a fact, in another order; only reported when the items both sides
+ * have stand in a different relative order (added and removed items alone are no order change).
+ * - `["steps"]`: the steps of a process without BPMN (the written order is their execution
+ *   order); `before` and `after` are the step ids (as in `FieldPath`) of both sides.
+ * - `["stages"]`: a process's stages (spec 1.3: the first written per value stream is its
+ *   place); `before` and `after` are the stage keys of both sides as written, beside the
+ *   `ItemsChange` of the same path for the stages it gained and lost.
  */
 export interface OrderChange {
   readonly type: "order";
@@ -453,6 +457,10 @@ function diffElement(
     const order = orderChange(before.steps, after.steps);
     if (order !== undefined) out.push(order);
   }
+  if (after.kind === "process" && before.kind === "process") {
+    const order = stageOrderChange(before.stages, after.stages, follow);
+    if (order !== undefined) out.push(order);
+  }
   return out.sort(compareFieldChanges);
 }
 
@@ -697,6 +705,41 @@ function orderChange(
   const b = next.filter((id) => inOld.has(id));
   if (a.every((id, index) => b[index] === id)) return undefined;
   return { type: "order", path: ["steps"], before: old, after: next };
+}
+
+/**
+ * The order of a process's stages, if the stages both sides have stand in a different relative
+ * order: the first stage written per value stream is the process's place (C4V-VS-002, the
+ * process map), so the written order is a fact. Any change of it is reported, also one that
+ * leaves every place where it was. The stages are paired as `itemsChange` pairs them (as written
+ * first, then as `before` reads once it follows the renames; a stage written twice occurrence by
+ * occurrence); added and removed stages are the items change beside it and no order change.
+ */
+function stageOrderChange(
+  before: readonly string[],
+  after: readonly string[],
+  follow: Follow | undefined,
+): OrderChange | undefined {
+  // The positions in `after` no stage of `before` is paired with yet, by key.
+  const open = new Map<string, number[]>();
+  after.forEach((key, index) => {
+    const positions = open.get(key);
+    if (positions === undefined) open.set(key, [index]);
+    else positions.push(index);
+  });
+  const paired: (number | undefined)[] = before.map((key) => open.get(key)?.shift());
+  if (follow !== undefined) {
+    before.forEach((key, index) => {
+      if (paired[index] !== undefined) return;
+      const renamed = follow.get(key);
+      if (renamed !== undefined) paired[index] = open.get(renamed)?.shift();
+    });
+  }
+  const common = paired.filter((position) => position !== undefined);
+  if (common.every((position, index) => index === 0 || position > (common[index - 1] as number))) {
+    return undefined;
+  }
+  return { type: "order", path: ["stages"], before: [...before], after: [...after] };
 }
 
 /** Plain JSON: object keys sorted, provenance and `undefined` fields left out. */

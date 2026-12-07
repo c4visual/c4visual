@@ -96,6 +96,17 @@ function laneRoleOf(change: FieldChange): string | undefined {
   return role(change.after) ?? role(change.before);
 }
 
+/** A process's `stages`: the path of its items change and of its order change. */
+function isStagesPath(path: readonly string[]): boolean {
+  return path.length === 1 && path[0] === "stages";
+}
+
+/** The value stream of a stage key (`stage:<stream>.<stage>`, spec 1.3). */
+function valueStreamOf(stage: string): string | undefined {
+  const match = /^stage:([^.]+)\./.exec(stage);
+  return match === null ? undefined : `valueStream:${match[1]}`;
+}
+
 /** A field name, translated; a field without a label as written. */
 function fieldName(t: Translate, name: string): string {
   const key = fieldNameKey(name);
@@ -169,15 +180,31 @@ function useFieldChange(context: FieldChangeContext, layout: Layout) {
       ? { kind: "text", text: t("proposals.review.changes.diagramAttached") }
       : shownValue(item, element.kind, change.path);
 
+  const value = (item: DiffValue): ReactNode => (
+    <Value value={shown(item)} names={names} expert={expert} layout={layout} />
+  );
+  // An order change (`OrderChange`) is of a process's stages or of its steps without BPMN.
+  const stagesOrder = change.type === "order" && isStagesPath(change.path);
+
   return {
     expert,
-    labelText: parts.map(partText).join(" · "),
+    // The stages' order has a label of its own: the row beside it lists the stages gained and lost.
+    labelText: stagesOrder
+      ? t("proposals.review.field.stagesOrder")
+      : parts.map(partText).join(" · "),
     label,
-    stepName,
+    /**
+     * An item of an order change: a step by name, a stage with its value stream ("Auftrag bis
+     * Zahlung · Versand": the first stage per stream is the process's place), in Expert mode by
+     * its key like every reference.
+     */
+    orderItem: (id: string): ReactNode => {
+      if (!stagesOrder) return stepName(id);
+      const stream = expert ? undefined : valueStreamOf(id);
+      return stream === undefined ? value(id) : `${names.element(stream)} · ${names.element(id)}`;
+    },
     shown,
-    value: (item: DiffValue): ReactNode => (
-      <Value value={shown(item)} names={names} expert={expert} layout={layout} />
-    ),
+    value,
     sameNameRename: !expert && isSameNameRename(change, names.element),
   };
 }
@@ -231,7 +258,14 @@ export function FieldRow(props: {
     body = (
       <span>
         <span className="text-text-3">{t("proposals.review.changes.order")}:</span>{" "}
-        {change.after.map((id) => field.stepName(id)).join(", ")}
+        {change.after.map((id, index) => (
+          // A stage may stand twice (C4V-VS-002); static per render.
+          // biome-ignore lint/suspicious/noArrayIndexKey: the items are static per render
+          <Fragment key={index}>
+            {index > 0 && ", "}
+            {field.orderItem(id)}
+          </Fragment>
+        ))}
       </span>
     );
   } else if (change.type === "items") {

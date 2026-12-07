@@ -6082,6 +6082,7 @@
         "scaleValues": "Values, lowest first",
         "snapshot": "Snapshot",
         "stages": "Stages",
+        "stagesOrder": "Order of the stages",
         "step": "Step {{name}}",
         "surrogate": "Surrogate key",
         "tableKind": "Table kind",

@@ -131,6 +131,9 @@ expected, a bare id is accepted when it is unique across the allowed namespaces 
   structured and text JSON. Its explicit plain-JSON schema avoids projecting branded/custom
   Zod model keys into an MCP JSON schema. `changeCount` includes model/scales plus diagram
   processes not already in the element diff, so a drawing-only count has matching evidence.
+  A field change of type `order` holds a written order that is a fact: step ids at path `steps`,
+  a process's stage keys at path `stages` (the first per value stream is its place); the schema
+  and the description name both.
   The diff is not
   paginated: it is one value, and `changeCount` says how large it is. Refusals: `unknown_ref`
   naming the side (`unknownRef`), `unrelated_histories` (`unrelatedHistories`, naming both).

@@ -47,8 +47,12 @@ const fieldChange = z.discriminatedUnion("type", [
   z.strictObject({
     type: z.literal("order"),
     path: fieldPath,
-    before: z.array(z.string()).describe("Step ids in the written order before."),
-    after: z.array(z.string()).describe("Step ids in the written order after."),
+    before: z
+      .array(z.string())
+      .describe(
+        "The written order before: step ids at path ['steps'] (a process without BPMN), stage keys at path ['stages'] (a process's stages; the first per value stream is its place).",
+      ),
+    after: z.array(z.string()).describe("The written order after, as `before`."),
   }),
 ]);
 
@@ -156,7 +160,7 @@ export const compareRefsTool = defineTool({
   description: [
     "Compares two refs (branches, snapshot tags or commits, see list_refs): which elements (KPIs, reports and fields included) a scenario, proposal or snapshot adds, removes or changes against another ref, field by field, and which findings that brings or resolves. It reads only; it creates nothing.",
     "mode fork (the default) compares from the branch point of base and head to head: only what head changed, also after base moved on. mode direct compares base to head as they are, e.g. a snapshot against main or two scenarios. Without a common history only direct works.",
-    "Returns { mode, base: { ref, commit }, head: { ref, commit }, mergeBase?, from, fromCommittedAt, changeCount, baseCommitsSinceFork?, diagrams?: [{ process, bpmnFile?, beforeBpmnFile?, file, comparison }], diff: { added, removed, changed: [{ key, kind, department?, fields: [{ type, path, before?, after?, added?, removed? }] }], propertyScales?: [{ property, change, before?, after? }], workspaceSettings?: [{ setting, before, after }] }, diagnosticsDelta: { introduced, resolved }, names, steps? }: diff = the semantic diff by element key (a field change is type value with before/after, items with added/removed list items, or order with the step ids before/after; propertyScales = the value scales added, removed or changed, with their values lowest first; workspaceSettings = changes to effective currency or fiscal-year start); diagnosticsDelta = findings as list_diagnostics lists them; diagrams counts structural drawing changes once per process, beyond those already counted by diff, with explicit unavailable comparisons.",
+    "Returns { mode, base: { ref, commit }, head: { ref, commit }, mergeBase?, from, fromCommittedAt, changeCount, baseCommitsSinceFork?, diagrams?: [{ process, bpmnFile?, beforeBpmnFile?, file, comparison }], diff: { added, removed, changed: [{ key, kind, department?, fields: [{ type, path, before?, after?, added?, removed? }] }], propertyScales?: [{ property, change, before?, after? }], workspaceSettings?: [{ setting, before, after }] }, diagnosticsDelta: { introduced, resolved }, names, steps? }: diff = the semantic diff by element key (a field change is type value with before/after, items with added/removed list items, or order with the written order before/after: the step ids of a process without BPMN at path steps, a process's stage keys at path stages, where the first stage per value stream is its place; propertyScales = the value scales added, removed or changed, with their values lowest first; workspaceSettings = changes to effective currency or fiscal-year start); diagnosticsDelta = findings as list_diagnostics lists them; diagrams counts structural drawing changes once per process, beyond those already counted by diff, with explicit unavailable comparisons.",
     'Example: compare_refs {"head":"scenario/erp-2027"} -> {"mode":"fork","base":{"ref":"main","commit":"4f2a…"},"head":{"ref":"scenario/erp-2027","commit":"9c1e…"},"mergeBase":"3b7d…","from":"3b7d…","fromCommittedAt":"2026-11-01T10:00:00.000Z","changeCount":1,"baseCommitsSinceFork":2,"diff":{"added":[{"key":"element:mes","kind":"system"}],"removed":[],"changed":[]},"diagnosticsDelta":{"introduced":[],"resolved":[]},"names":{"element:mes":"MES"}}',
   ].join("\n"),
   input: {

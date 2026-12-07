@@ -90,7 +90,9 @@ environment. Human output: `cli.diff.compared` (or `comparedFolder`), a blank li
 element sorted by key (`+ system plm`, `- system crm`, `~ system sap`: marker, kind, DSL path),
 each changed element's field changes indented by four spaces (`key: "element:erp" →
 "element:sap"`, `+ path: value` set, `- path: value` removed, `tags: + "cloud", - "core"`,
-`steps (order): a, b → b, a`; values as JSON, paths joined with `.`), then the value scales that
+`steps (order): a, b → b, a` for a written order that is a fact: step ids, and at `stages` a
+process's stage keys, `stages (order): stage:o2c.auftrag, stage:o2c.versand → …`; values as JSON,
+an order's ids and keys as they are, paths joined with `.`), then the value scales that
 differ (`ModelDiff.propertyScales`) by property (`+ propertyScale criticality`,
 `- propertyScale lifecycle`, `~ propertyScale criticality` with `values: [...] → [...]` indented
 below; a property that is no identifier quoted, as in the DSL), a blank line and
