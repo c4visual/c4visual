@@ -20,6 +20,7 @@ import {
   proposalReview,
 } from "./proposal-review-fixtures";
 import { reviewRoutes } from "./review-fixtures";
+import { holds } from "./settle";
 
 const SABINE = { id: "u-sabine", displayName: "Sabine Krüger" };
 const DIRK = { id: "u-dirk", displayName: "Dirk Mertens" };
@@ -33,7 +34,8 @@ const COMMENTS = "/api/v1/proposals/10/comments";
 /**
  * A server for proposal #10 that keeps its thread: comments are added, edited and soft-deleted
  * as the server does, and a Rückfrage sets the review state that the author's comment resets.
- * `fail` answers the next write with that error instead.
+ * `failNext` answers the next write with that error instead, `holdNext` answers it only once the
+ * returned function is called.
  */
 function proposalServer(options: {
   readonly user: Session["user"];
@@ -44,9 +46,22 @@ function proposalServer(options: {
   let comments = [...(options.comments ?? proposalComments())];
   const writes: { readonly method: string; readonly url: string; readonly body: unknown }[] = [];
   let failure: Response | undefined;
+  let held: Promise<void> | undefined;
   let next = comments.length + 1;
   const now = () => new Date().toISOString();
-  const routes = (request: ApiRequest): Response | undefined => {
+  const routes = (request: ApiRequest): Response | Promise<Response | undefined> | undefined => {
+    if (request.method === "GET" || held === undefined) return answer(request);
+    const release = held;
+    held = undefined;
+    // Received at once, answered late.
+    record(request);
+    return release.then(() => answer(request, true));
+  };
+  const record = (request: ApiRequest) => {
+    const url = new URL(request.url, "http://localhost").pathname;
+    writes.push({ method: request.method, url, body: request.body });
+  };
+  const answer = (request: ApiRequest, recorded = false): Response | undefined => {
     const url = new URL(request.url, "http://localhost").pathname;
     if (request.method === "GET") {
       if (url === "/api/v1/proposals/10") return json(200, detail);
@@ -57,7 +72,7 @@ function proposalServer(options: {
       return undefined;
     }
     if (!url.startsWith(COMMENTS)) return undefined;
-    writes.push({ method: request.method, url, body: request.body });
+    if (!recorded) record(request);
     if (failure !== undefined) {
       const answer = failure;
       failure = undefined;
@@ -114,6 +129,13 @@ function proposalServer(options: {
     writes,
     failNext: (response: Response) => {
       failure = response;
+    },
+    holdNext: (): (() => void) => {
+      let release: () => void = () => {};
+      held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      return release;
     },
   };
 }
@@ -274,6 +296,55 @@ describe("the Gespräch of a proposal", () => {
       (within(box).getByRole("checkbox", { name: /Als Rückfrage markieren/ }) as HTMLInputElement)
         .checked,
     ).toBe(false);
+  });
+
+  test("what changes while a comment is on its way stays in the box", async () => {
+    const { user, server } = await open({ session: EXPERT });
+    const panel = conversation();
+    const box = within(panel).getByRole("form", { name: "Kommentar" });
+    const text = within(box).getByLabelText("Kommentar") as HTMLTextAreaElement;
+    const select = within(box).getByLabelText("Bezieht sich auf") as HTMLSelectElement;
+    const mark = within(box).getByRole("checkbox", {
+      name: /Als Rückfrage markieren/,
+    }) as HTMLInputElement;
+
+    // The answer to the post is late: the reviewer goes on writing, picks an element and marks
+    // the next comment as a Rückfrage.
+    const answerPost = server.holdNext();
+    await user.type(text, "Erster Satz.");
+    await user.click(within(box).getByRole("button", { name: "Kommentieren" }));
+    await holds(() => server.writes.length === 1);
+    await user.type(text, " Und ein zweiter.");
+    await user.selectOptions(select, "role:vertrieb.aussendienst");
+    await user.click(mark);
+    answerPost();
+
+    // The posted comment is what was sent; nothing typed or chosen since is lost.
+    const posted = await entry("c3");
+    expect(within(posted).getByText("Erster Satz.")).toBeTruthy();
+    expect(server.writes).toEqual([
+      { method: "POST", url: COMMENTS, body: { body: "Erster Satz." } },
+    ]);
+    expect(text.value).toBe("Erster Satz. Und ein zweiter.");
+    expect(select.value).toBe("role:vertrieb.aussendienst");
+    expect(mark.checked).toBe(true);
+
+    // An unchanged box starts over, also after a late answer.
+    await user.clear(text);
+    await user.type(text, "Wie viele davon sind auf Messen?");
+    const answerRequest = server.holdNext();
+    await user.click(within(box).getByRole("button", { name: "Rückfrage senden" }));
+    await holds(() => server.writes.length === 2);
+    answerRequest();
+    await entry("c4");
+    expect(server.writes[1]?.body).toEqual({
+      body: "Wie viele davon sind auf Messen?",
+      elementKey: "role:vertrieb.aussendienst",
+      requestsChanges: true,
+    });
+    expect(text.value).toBe("");
+    expect(select.value).toBe("");
+    expect(mark.checked).toBe(false);
   });
 
   test("edit and delete one's own comment; a deleted one keeps its place", async () => {
