@@ -15,6 +15,9 @@ if [[ ! -f "$state/.runner" ]]; then
   until [[ -s "$state/token" ]]; do sleep 2; done
   token=$(<"$state/token")
   rm -f "$state/token"
+  # A container that was registered before still holds that registration here (a stop and start
+  # keeps it), and config.sh refuses a directory that is already configured.
+  rm -f "${files[@]}"
   ./config.sh --unattended --replace \
     --url "$RUNNER_URL" --token "$token" \
     --name "$RUNNER_NAME" --labels "$RUNNER_LABELS" --work /home/runner/_work
