@@ -10,8 +10,10 @@ import { Link } from "@tanstack/react-router";
 import { MessageSquareIcon } from "lucide-react";
 import {
   createContext,
+  type Dispatch,
   type ReactNode,
   type RefObject,
+  type SetStateAction,
   useCallback,
   useContext,
   useEffect,
@@ -80,9 +82,9 @@ interface ConversationState extends ProposalConversation {
   readonly number: ProposalNumber;
   /** The chosen anchor; `undefined` until chosen (the author's reply takes the Rückfrage's). */
   readonly anchor: ElementKey | null | undefined;
-  readonly setAnchor: (anchor: ElementKey | null | undefined) => void;
+  readonly setAnchor: Dispatch<SetStateAction<ElementKey | null | undefined>>;
   readonly requestsChanges: boolean;
-  readonly setRequestsChanges: (value: boolean) => void;
+  readonly setRequestsChanges: Dispatch<SetStateAction<boolean>>;
   readonly textarea: RefObject<HTMLTextAreaElement | null>;
 }
 
@@ -612,6 +614,16 @@ function EditBox(props: {
   );
 }
 
+/** What one press of the box's button sends, and the box's choices at that moment. */
+interface SentComment {
+  readonly text: string;
+  readonly anchor: ElementKey | null;
+  readonly requestsChanges: boolean;
+  /** The provider's anchor and marking when sent: what the success resets if still the same. */
+  readonly chosenAnchor: ElementKey | null | undefined;
+  readonly chosenRequestsChanges: boolean;
+}
+
 /**
  * The box under the thread: the text, "Bezieht sich auf" (the whole proposal or a changed
  * element) and, for Experts and admins, "Als Rückfrage markieren" with whom it reaches. While the
@@ -639,19 +651,23 @@ function CommentBox(props: {
   const mayRequestChanges = canRequestChanges(session, proposal);
   const requestsChanges = mayRequestChanges && state.requestsChanges;
   const post = useMutation({
-    mutationFn: () =>
+    mutationFn: (sent: SentComment) =>
       callApi(ROUTES.createComment, {
         params: { number: proposal.number },
         body: {
-          body: text,
-          ...(anchor === null ? {} : { elementKey: anchor }),
-          ...(requestsChanges ? { requestsChanges: true } : {}),
+          body: sent.text,
+          ...(sent.anchor === null ? {} : { elementKey: sent.anchor }),
+          ...(sent.requestsChanges ? { requestsChanges: true } : {}),
         },
       }),
-    onSuccess: () => {
-      setText("");
-      state.setAnchor(undefined);
-      state.setRequestsChanges(false);
+    // The box starts over, except for what changed while the comment was on its way: text typed
+    // meanwhile, another anchor or marking are not in the posted comment and stay.
+    onSuccess: (_comment, sent) => {
+      setText((current) => (current === sent.text ? "" : current));
+      state.setAnchor((current) => (current === sent.chosenAnchor ? undefined : current));
+      state.setRequestsChanges((current) =>
+        current === sent.chosenRequestsChanges ? false : current,
+      );
     },
     onSettled: () => refreshAfterWrite(queryClient, proposal.number),
   });
@@ -665,7 +681,15 @@ function CommentBox(props: {
       }
       onSubmit={(event) => {
         event.preventDefault();
-        if (isCommentText(text) && !post.isPending) post.mutate();
+        if (isCommentText(text) && !post.isPending) {
+          post.mutate({
+            text,
+            anchor,
+            requestsChanges,
+            chosenAnchor: state.anchor,
+            chosenRequestsChanges: state.requestsChanges,
+          });
+        }
       }}
     >
       <label htmlFor={`${id}-text`} className={FIELD_LABEL}>

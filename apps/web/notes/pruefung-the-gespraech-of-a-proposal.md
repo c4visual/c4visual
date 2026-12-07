@@ -29,7 +29,9 @@ no React) only hide what the server refuses; the server decides (invariant 8).
   (`canRequestChanges`) "Als Rückfrage markieren" with the hint who sees it, and "Kommentieren".
   Whitespace only or more than 4000 characters cannot be sent (`isCommentText`). A failed write
   keeps the text and says why (`commentErrorKey`; a gone head commit, `proposal_head_missing`,
-  `HEAD_MISSING_KEY`). After a post the box starts over (whole proposal, unmarked).
+  `HEAD_MISSING_KEY`). After a post the box starts over (whole proposal, unmarked); the
+  post sends the box as it was at the press (the mutation's variables), and text typed, an
+  anchor or a marking changed while it was on its way stay.
 - **Diff rows** (`elementActions`): a secondary 36px button with the comment icon and the count
   of anchored comments, "Kommentieren" while there is none (aria "<Name> kommentieren[, n
   Kommentare]"); it preselects the element and focuses the box (`compose`). Where nobody can
