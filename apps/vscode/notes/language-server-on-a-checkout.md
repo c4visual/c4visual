@@ -98,7 +98,10 @@
   ignored. Changes wait `UPDATE_DEBOUNCE_MS` (150 ms, the web editor's; faster service sets
   do not speed up session updates) and compile together (`compiler.update`). Folders in
   `CheckoutFileSystem` list nothing, so the compiler's session is the only loader. A root that cannot be read (missing, not UTF-8)
-  is logged to the output channel and served empty.
+  is logged to the output channel and served empty. Until a read of the whole checkout succeeds
+  (after the first read or a folder event's read failed), every file event and closed buffer
+  reads the checkout again instead of its one file, so fixing the file loads everything; a read
+  that fails the same way again is not logged again (`unreadable-checkout.test.ts`).
 - **Words.** Findings are published per file after every compile with the CLI's messages:
   `renderDiagnosticWith(diagnostic, diagnosticTexts(locale), dslPath)` (ADR-0029). The hover's
   labels (`ui:editor.hover`, `enums:elementKind`) and a refused rename's reason
