@@ -403,13 +403,14 @@ function schemaDialectOf(schema: ast.Schema, system: AstNode | undefined): strin
 
 /**
  * The reference to the field a `maps` path ends at: its last `->` hop, else its start when that
- * names a field (a `<line>.<header>` start names no field).
+ * names a field (a `<line>.<header>` start names no field). A path the parser recovered without
+ * its start (`maps ->`, the field not typed yet) names none.
  */
 function mappedField(path: ast.FieldPath | undefined): Reference | undefined {
   if (path === undefined) return undefined;
   const last = path.hops[path.hops.length - 1];
   if (last !== undefined) return last.target;
-  const start = path.start.ref;
+  const start = path.start?.ref;
   return start !== undefined && ast.isDataField(start) ? path.start : undefined;
 }
 

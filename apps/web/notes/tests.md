@@ -140,13 +140,16 @@
   renamed keys), `editor-rebase.test.tsx` (`web-mocking`, the same stub and a server that a test
   moves: the dialog on a new head and on `ref_changed`, Abbrechen and the save that reopens it,
   Aktualisieren with each resolution and the comparison, a conflict that waits for a choice,
-  following without unsaved work and after Verwerfen, English, no hard-coded strings),
+  following without unsaved work and after Verwerfen, a ref set back to a commit the working
+  copy left (followed, offered after the page's own save, and after a refused save when the
+  refetch had failed), English, no hard-coded strings),
   `editor-monaco.test.ts` (theme against diagram-ui's `tokens.css`, highlighting against the
   grammar, the session against a fake Monaco, its diff editor included, both comparisons'
   `DIFF_EDITOR_OPTIONS`, the comparison's colours by contrast and steps, the find marks'
   forgotten colour against Monaco's own `FindDecorations`, the ruler marks' of every model),
   `editor-drafts.test.ts` (project `web`: the draft adapters' contract, in memory and in
-  IndexedDB through the dev dependency `fake-indexeddb`, the guard,
+  IndexedDB through the dev dependency `fake-indexeddb`, the IndexedDB connection opened again
+  after a failed, throwing or blocked open and a `close`, on open requests the test settles, the guard,
   `draftOf`, `readStoreChanges`, `findDraft`, `leavesEditor`, and `useDraftAutosave` through
   `renderHook` with fake timers: another ref's or user's working copy, or the hook turned off,
   while a write is pending writes it at once; the channel signal on the fake hub of
@@ -239,7 +242,8 @@
   `/login?returnTo=…`),
   ref_changed with the links applied again, with a new tool's taken id (and, a later link
   to that tool following its new id) and with a `.bpmn` changed on both sides ("Fassung aus
-  main", and "Meine Fassung" with the save bar counting against the new head, and the
+  main", and "Meine Fassung" with the save bar counting against the new head, everything
+  undone after it still unsaved and written by the save, and the
   orphans, the 'neu' chips and "Verwerfen" using the new head's drawing); a
   refetch with a newer head opening the rebase dialog without a save, quiet after "Abbrechen" for
   that head, "Speichern" opening it instead of the save dialog, a newer head opening it again, the
@@ -248,7 +252,8 @@
   save request held open: submit, "Abbrechen", a task renamed on the canvas, then the answer: a
   Key-User's proposal stays with the note and its journey link, an Expert's commit moves to its
   commit with the rename unsaved, a commit answered while a later link change is applying moves once
-  it has applied and keeps it (the working copy's apply held), without later changes the journey
+  it has applied and keeps it (the working copy's apply held), "Aktualisieren" while a link change
+  is applying moves to the new head once it has applied and keeps it, without later changes the journey
   opens, a dialog opened again while pending cannot send; a new diagram's first commit, the
   pool renamed after the submit, moves to its commit with only that drawing change unsaved and no
   longer "Neues Diagramm", and the next save sends just the `.bpmn` on that commit; on

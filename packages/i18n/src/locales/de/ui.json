@@ -6082,6 +6082,7 @@
         "scaleValues": "Werte, niedrigster zuerst",
         "snapshot": "Stichtagsdaten",
         "stages": "Abschnitte",
+        "stagesOrder": "Reihenfolge der Abschnitte",
         "step": "Schritt {{name}}",
         "surrogate": "Surrogatschlüssel",
         "tableKind": "Tabellenart",

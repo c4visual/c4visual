@@ -32,8 +32,19 @@ export function neighbourhood(
     add(edge.source, edge.target);
     add(edge.target, edge.source);
   }
-  const kept = new Set([anchor.id]);
-  let frontier = [anchor.id];
+  // Lines end on the innermost drawn card, so a centre with drawn parts (a zone's assets, a
+  // system's modules) starts from all of them: their lines are the centre's, and they stay drawn.
+  const within = (id: string): boolean => {
+    const seen = new Set<string>();
+    for (let at: string | undefined = id; at !== undefined && !seen.has(at); ) {
+      if (at === anchor.id) return true;
+      seen.add(at);
+      at = byId.get(at)?.parent;
+    }
+    return false;
+  };
+  let frontier = graph.nodes.filter((node) => within(node.id)).map((node) => node.id);
+  const kept = new Set(frontier);
   for (let hop = 0; hop < steps; hop++) {
     const next: string[] = [];
     for (const id of frontier)

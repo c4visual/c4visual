@@ -237,8 +237,9 @@ function changedLines(entry: ChangedElement, messages: Messages): string[] {
 
 /**
  * A field change: `path: before → after`, `+ path: after` (set), `- path: before` (removed),
- * `path: + item, - item` (a list's items), `path (order): a, b → b, a` (steps' written order).
- * Values as JSON; the path's segments joined with `.`.
+ * `path: + item, - item` (a list's items), `path (order): a, b → b, a` (a written order that is a
+ * fact: `steps` by step id, a process's `stages` by stage key). Values as JSON, an order's ids
+ * and keys as they are; the path's segments joined with `.`.
  */
 function fieldLine(change: FieldChange, messages: Messages): string {
   const path = change.path.join(".");

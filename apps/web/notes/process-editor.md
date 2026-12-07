@@ -130,7 +130,11 @@ below) are in; the save with "Speichern" and `Strg S` builds on them.
   imports only `process-edit/access.ts` from here, never the modeler or the page
   (`test/process-edit.test.tsx` reads the sources).
 - **Unsaved changes:** `dirty` is the modeler's `onChange` (`commandStack.canUndo()`), or links
-  that differ from the loaded commit's (or a link change still applying). The save bar says
+  that differ from the loaded commit's (or a link change still applying). While the modeler
+  keeps its import source over a move of the loaded commit (`LoadedDiagram.base`: "Meine Fassung",
+  a kept own commit) the drawing counts as changed also with everything undone: the canvas then
+  shows the old import source, not the loaded commit's `.bpmn`, so the drawing is read
+  (`useDrawing`, the links' `.bpmn`) and the save writes it. The save bar says
   "Ungespeicherte Änderungen am Diagramm" (drawing) or "Ungespeicherte Verknüpfungen", plus the
   neutral chip "n Verknüpfungen geändert" (`changedSteps`). "Verwerfen" remounts the modeler (a
   `key`), which imports the loaded diagram again, and resets the links' working copy; after a
@@ -329,7 +333,11 @@ below) are in; the save with "Speichern" and `Strg S` builds on them.
     remounts the modeler on the new drawing, "Meine Fassung" keeps it and sets `base` to the new
     head's `.bpmn` for the save bar's counts, the 'neu' chips and the orphan check) and
     `LinkWorkingCopy.carry` applies the recorded `operations` (`linkStep` and `setLanePerformer`,
-    through the same queue) again once the new head's files are in the worker.
+    through the same queue) again once the new head's files are in the worker. While a link
+    change is still applying (also changes an earlier `carry` keeps), "Aktualisieren" closes the
+    dialog and the update waits (`deferredRebase`) until it has applied, as a late save answer
+    does: the move's reload would drop it. A head that moves on meanwhile drops the pick and asks
+    again.
   - **The process got a diagram meanwhile**: for a new diagram whose process the new head
     names a `.bpmn` for (another path, or the same one when both came from the template;
     `diagramMeanwhile`, only when the head has that file and the loaded commit's process does not

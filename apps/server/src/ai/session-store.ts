@@ -5,7 +5,7 @@ import {
   InterviewProposalEvidence,
   type InterviewStatus,
 } from "@c4visual/api-contract";
-import { and, DrizzleQueryError, eq, getTableColumns, sql } from "drizzle-orm";
+import { and, DrizzleQueryError, eq, getTableColumns, isNotNull, sql } from "drizzle-orm";
 import { hashToken } from "../auth/sessions.ts";
 import type { Database } from "../db/client.ts";
 import {
@@ -1959,6 +1959,27 @@ export class InterviewSessionStore {
         .set({ activeTurnId: null })
         .where(eq(interviewSessions.interviewId, fence.interviewId));
       return true;
+    });
+  }
+
+  /** Startup only, before the server listens: a turn still `claimed` then belongs to a process
+   * that is gone (one process per install), and nothing else would release it while the
+   * participant's tab keeps its lease alive. Like the AI-off fence it aborts the turns and clears
+   * `activeTurnId` (session, then turn), and keeps the accepted draft, transcript, status, writer
+   * lease, retention and budget rows; a submission is never a turn and stays with its recovery.
+   * Returns the number of turns released. */
+  releaseOrphanedTurns(): Promise<number> {
+    return this.options.db.transaction(async (tx) => {
+      await tx
+        .update(interviewSessions)
+        .set({ activeTurnId: null })
+        .where(isNotNull(interviewSessions.activeTurnId));
+      const released = await tx
+        .update(interviewTurns)
+        .set({ status: "aborted", finishedAt: this.options.now?.() ?? new Date() })
+        .where(eq(interviewTurns.status, "claimed"))
+        .returning({ id: interviewTurns.id });
+      return released.length;
     });
   }
 }

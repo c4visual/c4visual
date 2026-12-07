@@ -26,6 +26,8 @@ const UNREADABLE: ReadonlyArray<readonly [string, string, string]> = [
     "notBpmn",
     `<?xml version="1.0"?>\n<svg xmlns="http://www.w3.org/2000/svg"><rect /></svg>`,
   ],
+  ["an element id with an umlaut", "unsupportedId", bpmnXml(`<bpmn:task id="Prüfung_1" />`)],
+  ["an element id used twice", "invalid", bpmnXml(`<bpmn:task id="T" /><bpmn:task id="T" />`)],
 ];
 
 describe("C4V-PR-007: BPMN file cannot be read", () => {

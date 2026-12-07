@@ -23,7 +23,8 @@ both languages, a folder inside the clone, and the refusals.
 action their README lists (as `apps/server/test/import-sample.test.ts` pins for the server) and
 the `planHash` of `planImport` with `applyOperations`; a preview writes nothing; `--apply` writes
 the three catalog files, after which `validate` adds the two C4V-SYS-002 infos and both samples
-plan nothing; CRLF and a BOM are kept; a new error and more than 500 operations exit with 1 and
+plan nothing; CRLF and a BOM are kept, and in a file that mixes CRLF and LF each untouched line
+its own ending (the cases in `import-write.test.ts`); a new error and more than 500 operations exit with 1 and
 write nothing; an unreadable, empty or missing file exits with 2.
 `init.test.ts` holds the criteria: the written example validates with exactly the README's
 diagnostics, and an existing file is never overwritten.

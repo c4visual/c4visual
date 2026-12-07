@@ -6,7 +6,8 @@ export type WorkspaceErrorCode =
   /**
    * A workspace path is empty, absolute, contains a `..` segment or a `.git` segment (any letter
    * case, or one of its NTFS/HFS+ aliases such as `.git.` or `git~1`), or has control
-   * characters; or a quarantine directory lies outside the repository's `objects/`
+   * characters; a workspace file in a tree has such a name or one that is not valid UTF-8
+   * (`reason: "unsupported-name"`); or a quarantine directory lies outside the repository's `objects/`
    * (`reason: "outside-objects"`).
    */
   | "invalid-path"

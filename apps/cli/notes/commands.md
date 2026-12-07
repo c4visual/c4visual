@@ -90,7 +90,9 @@ environment. Human output: `cli.diff.compared` (or `comparedFolder`), a blank li
 element sorted by key (`+ system plm`, `- system crm`, `~ system sap`: marker, kind, DSL path),
 each changed element's field changes indented by four spaces (`key: "element:erp" →
 "element:sap"`, `+ path: value` set, `- path: value` removed, `tags: + "cloud", - "core"`,
-`steps (order): a, b → b, a`; values as JSON, paths joined with `.`), then the value scales that
+`steps (order): a, b → b, a` for a written order that is a fact: step ids, and at `stages` a
+process's stage keys, `stages (order): stage:o2c.auftrag, stage:o2c.versand → …`; values as JSON,
+an order's ids and keys as they are, paths joined with `.`), then the value scales that
 differ (`ModelDiff.propertyScales`) by property (`+ propertyScale criticality`,
 `- propertyScale lifecycle`, `~ propertyScale criticality` with `values: [...] → [...]` indented
 below; a property that is no identifier quoted, as in the DSL), a blank line and
@@ -137,7 +139,10 @@ replacement is created with its file's mode (the umask can only narrow it), then
 exactly, so it is never wider. Tests inject `writeFile` and `beforeApply` (`WriteOptions`) to
 fail a write or save an edit meanwhile. Files are written
 with the line endings and byte order mark they had on disk (`FolderWorkspace` reads CRLF as LF
-and drops a BOM; the planner works on LF), new files with LF; nothing is committed, and there is no role check
+and drops a BOM; the planner works on LF), new files with LF. In a file that mixes CRLF and LF,
+every line the plan kept keeps its own terminator (`withLineEndings` in `src/line-endings.ts`
+aligns the planned lines with the original's by a line diff), and a new or changed line takes the
+ending most lines of the file have, LF on a tie; nothing is committed, and there is no role check
 (the local user, as `init`). The language is `--lang`, else the folder's `defaultLocale`, else the
 environment. Human output: `cli.import.read`, then per content sheet `cli.import.sheet_*` (the kind
 `import.sheet.*` in parentheses unless the sheet's name is the kind's label) and one line per row

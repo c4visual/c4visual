@@ -1015,6 +1015,15 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     await proposals.reconcile().catch((error: unknown) => {
       app.log.error({ err: error }, "proposal reconcile failed");
     });
+    // A turn a killed process left claimed would lock its interview while the tab's lease lives.
+    await interviewSessions
+      .releaseOrphanedTurns()
+      .then((released) => {
+        if (released > 0) app.log.warn({ released }, "Orphaned interview turns released");
+      })
+      .catch(() => {
+        app.log.error({ dependency: "interview_storage" }, "Interview turn release failed");
+      });
     await interviewMaintenance.run();
     interviewMaintenance.start();
     // Users of a sign-in provider that is no longer configured lose their sessions and API

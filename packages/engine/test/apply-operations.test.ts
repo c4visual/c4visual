@@ -192,6 +192,29 @@ describe("applyOperations", () => {
     expect(unchanged.result).toStrictEqual(smallBase);
     expect(unchanged.planHash).not.toBe(applied.planHash);
   });
+
+  test("a hand-off answered the other way in a one-line process is replaced (#304)", async () => {
+    const path = "departments/d/d.c4v";
+    const department = (body: string) =>
+      `department d "D" {\n  process p "P" {${body}}\n  process q "Q" {}\n}\n`;
+    const small = fileSet({ [path]: department("") });
+    const hint = { process: "process:p", followUp: "process:q" } as const;
+    const batch = (operations: readonly EditOperation[]) => applyOperations(small, operations);
+    const declined = ok(
+      await batch([
+        { op: "addFollowUp", ...hint },
+        { op: "declineHandOff", ...hint },
+      ]),
+    );
+    expect(declined.files.get(path)).toBe(department(" notTriggers q "));
+    const added = ok(
+      await batch([
+        { op: "declineHandOff", ...hint },
+        { op: "addFollowUp", ...hint },
+      ]),
+    );
+    expect(added.files.get(path)).toBe(department(" triggers q "));
+  });
 });
 
 describe("applyOperations: a local interface for the o2c Medienbruch", () => {

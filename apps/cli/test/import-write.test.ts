@@ -198,6 +198,96 @@ describe("writePlannedFiles", () => {
     });
   });
 
+  describe("line endings of a rewritten file", () => {
+    /** Writes `planned` (LF) over a file that holds `onDisk`; the file's text afterwards. */
+    async function rewrite(onDisk: string, planned: string, path = "catalog/systems.c4v") {
+      const root = await tempWorkspace({ ...CLEAN_FILES, [path]: "" });
+      const file = join(root, ...path.split("/"));
+      await writeFile(file, onDisk, "utf8");
+      const snapshot = await new FolderWorkspace(root).readFiles();
+      expect(snapshot.get(path)).toBe(onDisk.replace(/^﻿/, "").replaceAll("\r\n", "\n"));
+      const plan = { files: new Map([[path, planned]]), deleted: [] };
+      await writePlannedFiles(root, snapshot, plan, show);
+      return readFile(file, "utf8");
+    }
+
+    test("an LF file stays LF", async () => {
+      expect(
+        await rewrite(
+          'system erp "ERP" {\n}\n',
+          'system erp "ERP" {\n  vendor "SAP"\n}\nsystem crm "CRM" {\n}\n',
+        ),
+      ).toBe('system erp "ERP" {\n  vendor "SAP"\n}\nsystem crm "CRM" {\n}\n');
+    });
+
+    test("a CRLF file stays CRLF, with its byte order mark", async () => {
+      expect(
+        await rewrite(
+          '﻿system erp "ERP" {\r\n}\r\n',
+          'system erp "ERP" {\n  vendor "SAP"\n}\nsystem crm "CRM" {\n}\n',
+        ),
+      ).toBe('﻿system erp "ERP" {\r\n  vendor "SAP"\r\n}\r\nsystem crm "CRM" {\r\n}\r\n');
+    });
+
+    test("a mixed file with an edit in the middle: every other line keeps its terminator", async () => {
+      // An LF file with one line pasted from a Windows editor (#318).
+      expect(
+        await rewrite(
+          '// Systeme\r\nsystem erp "ERP" {\n  vendor "SAP"\n}\nsystem crm "CRM" {\n}\n',
+          '// Systeme\nsystem erp "ERP" {\n  vendor "SAP"\n  hosting "cloud"\n}\nsystem crm "CRM" {\n}\n',
+        ),
+      ).toBe(
+        '// Systeme\r\nsystem erp "ERP" {\n  vendor "SAP"\n  hosting "cloud"\n}\nsystem crm "CRM" {\n}\n',
+      );
+    });
+
+    test("a mixed file: a new or changed line takes the ending of most lines, LF on a tie", async () => {
+      // Three CRLF lines and one LF line: the changed line and the new one get CRLF.
+      expect(
+        await rewrite(
+          '// a\r\nsystem erp "ERP" {\n  vendor "SAP"\r\n}\r\n',
+          '// a\nsystem erp "ERP" {\n  vendor "SAP SE"\n  hosting "cloud"\n}\n',
+        ),
+      ).toBe('// a\r\nsystem erp "ERP" {\n  vendor "SAP SE"\r\n  hosting "cloud"\r\n}\r\n');
+      // One of each: LF.
+      expect(await rewrite("// a\r\n// b\n", "// a\n// b\n// c\n")).toBe("// a\r\n// b\n// c\n");
+    });
+
+    test("a mixed file with an appended element, and edits in two places", async () => {
+      expect(
+        await rewrite(
+          'system erp "ERP" {\r\n}\nsystem crm "CRM" {\n}\r\n// Ende\n',
+          'system erp "ERP" {\n  vendor "SAP"\n}\nsystem crm "CRM" {\n  vendor "X"\n}\n// Ende\nsystem caq "CAQ" {\n}\n',
+        ),
+      ).toBe(
+        'system erp "ERP" {\r\n  vendor "SAP"\n}\nsystem crm "CRM" {\n  vendor "X"\n}\r\n// Ende\nsystem caq "CAQ" {\n}\n',
+      );
+    });
+
+    test("a file without a trailing newline", async () => {
+      // The last line had no terminator: appended to, it takes the file's ending.
+      expect(
+        await rewrite('system erp "ERP" {\r\n}', 'system erp "ERP" {\n}\nsystem crm "CRM" {\n}\n'),
+      ).toBe('system erp "ERP" {\r\n}\r\nsystem crm "CRM" {\r\n}\r\n');
+      expect(await rewrite("// a\r\n// b\n// c\n// d", "// a\n// b\n// c\n// d\n// e")).toBe(
+        "// a\r\n// b\n// c\n// d\n// e",
+      );
+      expect(await rewrite("// a\r\n// b\n// c", "// a\n// x\n// b\n// c")).toBe(
+        "// a\r\n// x\n// b\n// c",
+      );
+    });
+
+    test("a mixed .bpmn keeps its lines' terminators too", async () => {
+      expect(
+        await rewrite(
+          '<?xml version="1.0"?>\r\n<definitions>\n</definitions>\n',
+          '<?xml version="1.0"?>\n<definitions>\n  <process id="p"/>\n</definitions>\n',
+          "departments/it/processes/p.bpmn",
+        ),
+      ).toBe('<?xml version="1.0"?>\r\n<definitions>\n  <process id="p"/>\n</definitions>\n');
+    });
+  });
+
   test("an edit saved while the import writes stops it; what was replaced gets its old text", async () => {
     const root = await tempWorkspace(FILES);
     const snapshot = await new FolderWorkspace(root).readFiles();

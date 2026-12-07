@@ -58,6 +58,11 @@ export interface SaveDialogProps {
    * the page opens its review page, or keeps the work edited since.
    */
   readonly onProposed: (proposal: ProposalSummary, saved: WorkingCopyStore) => void;
+  /**
+   * A save was refused because `ref` is at another commit than the working copy's base
+   * (`ref_changed`, `proposal_changed`): `actual` is the commit the server read, when it named it.
+   */
+  readonly onRefChanged: (ref: string, actual: string | null) => void;
 }
 
 /** Where a save landed: the ref and its new head. */
@@ -202,7 +207,10 @@ function SaveFlow(props: SaveDialogProps & { readonly store: WorkingCopyStore })
     setProblem(next);
     // The rebase flow starts from here: the workspace query loads the new head, and
     // the working copy keeps every unsaved change while it differs from the loaded commit.
-    if (next.refChanged !== undefined) invalidate();
+    if (next.refChanged !== undefined) {
+      props.onRefChanged(currentRef, next.refChanged.actual);
+      invalidate();
+    }
   };
 
   const save = async () => {

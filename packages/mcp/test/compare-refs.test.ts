@@ -418,6 +418,63 @@ test("covers KPIs, reports and fields: added, removed and changed field by field
   }
 });
 
+// A process's `stage` lines in another order (the first per value stream is its place) are an
+// order change of stage keys; the schema and the description say so, not "step ids".
+test("swapped stages of a process are an order change at `stages`, described as such", async () => {
+  const files = (stages: readonly string[]) =>
+    new Map([
+      ["c4visual.json", CONFIG],
+      [
+        "catalog/value-streams.c4v",
+        'valueStream o2c "Order to Cash" {\n  stage auftrag "Auftrag"\n  stage versand "Versand"\n}\n',
+      ],
+      [
+        "departments/vertrieb/vertrieb.c4v",
+        `department vertrieb "Vertrieb" {\n  process abwicklung "Abwicklung" {\n${stages.map((stage) => `    stage o2c.${stage}\n`).join("")}  }\n}\n`,
+      ],
+    ]);
+  const [from, to] = await Promise.all([
+    compile(files(["auftrag", "versand"])),
+    compile(files(["versand", "auftrag"])),
+  ]);
+  const modelDiff = diff(from.model, to.model);
+  const host = comparingHost(() => ({
+    ...comparison,
+    diff: modelDiff,
+    changeCount: diffChangeCount(modelDiff),
+    diagnosticsDelta: { introduced: [], resolved: [] },
+    names: { "process:abwicklung": "Abwicklung" } as Record<ElementKey, string>,
+  }));
+  const session = await connect(host);
+  try {
+    const answer = await session.call("compare_refs", { head: "scenario/erp-2027" });
+    expect(answer.isError, answer.text).toBe(false);
+    const json = CompareRefsOutputSchema.parse(answer.structured);
+    expect(json.diff.changed).toEqual([
+      {
+        key: "process:abwicklung",
+        kind: "process",
+        department: "org:vertrieb",
+        fields: [
+          {
+            type: "order",
+            path: ["stages"],
+            before: ["stage:o2c.auftrag", "stage:o2c.versand"],
+            after: ["stage:o2c.versand", "stage:o2c.auftrag"],
+          },
+        ],
+      },
+    ]);
+    const { tools } = await session.client.listTools();
+    const tool = tools.find((entry) => entry.name === "compare_refs");
+    expect(tool?.description).toContain("a process's stage keys at path stages");
+    expect(JSON.stringify(tool?.outputSchema)).toContain("stage keys at path ['stages']");
+    expect(JSON.stringify(tool)).not.toMatch(/order with the step ids|Step ids in the written/);
+  } finally {
+    await session.close();
+  }
+});
+
 test("covers schemas, tables and columns: added, removed and changed field by field", async () => {
   const catalog = [
     'system erp "ERP" {\n  category erp\n  container db "ERP-DB" {\n    technology "Microsoft SQL Server"\n  }\n}\n',

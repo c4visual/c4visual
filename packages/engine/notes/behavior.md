@@ -41,7 +41,8 @@
   (a sub-process's own lanes sit in the sub-process's lane), then its pool (participant); without
   a mapped one, the innermost lane, else the pool. A missing or
   unreadable BPMN file gives no sequence, so the rules use the written order. A missing file is
-  C4V-PR-001, an unreadable one C4V-PR-007 (both from `bpmn`), so the user learns why. A BPMN file
+  C4V-PR-001, an unreadable one C4V-PR-007 (both from `bpmn`), so the user learns why; a file with
+  an element id the BPMN parser would drop (`Prüfung_1`) is unreadable too (`unsupportedId`). A BPMN file
   built to stop the compile is a finding too (`test/hostile-files.test.ts`): nested deeper than
   100 elements it is C4V-PR-007 `tooDeep` in every runtime, and its flow graph grows with the
   file (connectors, `bpmn`), not with the product of two node sets, except for link events with

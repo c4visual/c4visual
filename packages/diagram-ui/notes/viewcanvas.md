@@ -222,7 +222,11 @@ none of its style sheets and fonts.
   "Präsentieren", the VS Code preview, whose canvas fills its panel). Dragging pans in both.
   The keys + (or =), - and 0 zoom in, out and to the whole view (`zoomKey`; not with Ctrl, ⌘ or
   Alt, which stay the browser's page zoom) while the focus is anywhere in the diagram; the help
-  text of the items (`canvas.a11y.help`) names them. `test/page-wheel.test.tsx` covers the wheel
+  text of the items (`canvas.a11y.help`) names them. A key typed into a form control inside the
+  diagram (`TYPING_SELECTOR`: `select`, `input`, `textarea`, `[contenteditable]`; the process
+  map corner's value stream picker) is that control's: `onKeyDown` leaves it alone, so a
+  select's type-ahead works and the viewport stays (`test/canvas-process-map.test.tsx`).
+  `test/page-wheel.test.tsx` covers the wheel
   (not default-prevented, the viewport unchanged), the gesture per platform, the hint (texts de
   and en, lifetime, pause, no timer after unmount), `wheel="zoom"` and the keys, for ViewCanvas
   and BpmnView.

@@ -29,9 +29,13 @@ export const InterviewTurnRequest = z
     revision: z.int().min(0).max(Number.MAX_SAFE_INTEGER),
     requestId: z.uuid(),
     locale: z.enum(["de", "en"]),
-    /** The participant's answer; absent only with `opening`. */
+    /**
+     * The participant's answer; absent only with `opening`. No NUL character: the answer is
+     * stored in a PostgreSQL `jsonb` column, which holds none.
+     */
     text: boundedText(INTERVIEW_STREAM_LIMITS.answerBytes)
       .refine((text) => !!text.trim())
+      .refine((text) => !text.includes("\u0000"), "must not contain a NUL character")
       .optional(),
     /**
      * The assistant's opening reply after "Interview beginnen": greeting, what the department

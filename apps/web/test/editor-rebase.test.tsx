@@ -24,7 +24,7 @@ import { dialogButton, discardDialog } from "./discard";
 import { editorSettled, warmUpEditor } from "./editor-warm-up";
 import { type ApiRequest, json, REFS, refInfo, renderApp, session } from "./helpers";
 import { clickWhenReady } from "./pointer";
-import { holds, shown } from "./settle";
+import { holds, queriesSettled, shown } from "./settle";
 import { workingCopySettled } from "./working-copy-probe";
 
 const surface = vi.hoisted(() => ({ props: undefined as CodeEditorProps | undefined }));
@@ -120,6 +120,8 @@ function editorProps(): CodeEditorProps {
 
 interface Server {
   head: string;
+  /** The workspace route fails (the page keeps the files it had). */
+  workspaceDown?: boolean;
   readonly trees: Map<string, ReadonlyMap<string, string>>;
   readonly commits: CommitChangesRequest[];
 }
@@ -137,6 +139,7 @@ async function refRoute(server: Server, match: RegExpExecArray): Promise<Respons
   const commit = server.trees.has(ref) ? ref : server.head;
   const files = server.trees.get(commit) ?? new Map();
   if (match[2] === "workspace") {
+    if (server.workspaceDown === true) return json(500, { code: "internal", message: "down" });
     return json(200, { commit, files: [...files].map(([path, content]) => ({ path, content })) });
   }
   const result = await compiled(files);
@@ -527,6 +530,87 @@ describe("the ref moved under unsaved work", () => {
     await workingCopySettled();
     expect(editorProps().files.get(ACTORS)).toBe(THEIRS_ACTORS);
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+// A ref can be set back to a commit the working copy was on before: a proposal branch by a
+// force push (ADR-0023), any ref by a restored backup. The editor ignores such a commit only while
+// the refetch after its own move catches up.
+describe("the ref is set back to a commit the working copy left", () => {
+  test("without unsaved work the page follows it", async () => {
+    const app = await openEditor();
+    app.commitElsewhere({ [ACTORS]: THEIRS_ACTORS });
+    await app.refetch();
+    await holds(() => subtitle() === "Arbeitskopie von main, geladen auf Stand 9b31e07");
+    await workingCopySettled();
+
+    app.server.head = COMMIT;
+    await app.refetch();
+
+    await holds(() => subtitle() === "Arbeitskopie von main, geladen auf Stand 4f2c9a1");
+    await workingCopySettled();
+    expect(editorProps().files.get(ACTORS)).toBe(FILES.get(ACTORS));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  test("after a save of this page, under new work: the dialog opens for it", async () => {
+    const app = await openEditor();
+    edit(VERTRIEB, MINE_VERTRIEB);
+    const save = await openSaveDialog(app.user);
+    fireEvent.click(within(save).getByRole("button", { name: "Speichern" }));
+    await dialogClosed();
+    await holds(() => subtitle() === "Arbeitskopie von main, geladen auf Stand 5d6e7f8");
+    // The refetch after the save has answered the page's own commit.
+    await queriesSettled(app.queryClient);
+    edit(ACTORS, THEIRS_ACTORS);
+    await workingCopySettled();
+
+    app.server.head = COMMIT;
+    await app.refetch();
+
+    const dialog = await dialogShown(TITLE);
+    const description = document.getElementById(dialog.getAttribute("aria-describedby") ?? "");
+    expect(description?.textContent).toBe(
+      "main steht jetzt auf 4f2c9a1. Sie haben auf 5d6e7f8 gearbeitet. Ihre Änderungen bleiben erhalten.",
+    );
+    expect(rows(dialog)).toEqual([
+      `${ACTORS}nur bei Ihnen geändertbleibt`,
+      `${VERTRIEB}nur in main geändertwird übernommen`,
+    ]);
+    await clickIn(app.user, dialog, "Aktualisieren");
+    await dialogClosed();
+    expect(subtitle()).toBe(
+      "Arbeitskopie von main, geladen auf Stand 4f2c9a1 · 1 Datei ungespeichert",
+    );
+    expect(editorProps().files.get(VERTRIEB)).toBe(FILES.get(VERTRIEB));
+    expect(editorProps().files.get(ACTORS)).toBe(THEIRS_ACTORS);
+  });
+
+  test("a save refused because the ref is there again opens the dialog, also when no refetch had answered since", async () => {
+    const app = await openEditor();
+    edit(VERTRIEB, MINE_VERTRIEB);
+    const first = await openSaveDialog(app.user);
+    // The refetch after the save fails: the page keeps the answer of before the save.
+    app.server.workspaceDown = true;
+    fireEvent.click(within(first).getByRole("button", { name: "Speichern" }));
+    await dialogClosed();
+    await holds(() => subtitle() === "Arbeitskopie von main, geladen auf Stand 5d6e7f8");
+    await queriesSettled(app.queryClient);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    app.server.workspaceDown = false;
+    app.server.head = COMMIT;
+    edit(ACTORS, THEIRS_ACTORS);
+
+    const second = await openSaveDialog(app.user);
+    fireEvent.click(within(second).getByRole("button", { name: "Speichern" }));
+
+    const dialog = await dialogShown(TITLE);
+    expect(screen.queryByRole("dialog", { name: "Änderungen speichern" })).toBeNull();
+    expect(app.server.commits.map((commit) => commit.expectedParent)).toEqual([COMMIT, SAVED]);
+    expect(rows(dialog)).toEqual([
+      `${ACTORS}nur bei Ihnen geändertbleibt`,
+      `${VERTRIEB}nur in main geändertwird übernommen`,
+    ]);
   });
 });
 

@@ -287,6 +287,74 @@ describe("parseBpmn", () => {
     expect(!result.ok && result.error.message).not.toBe("");
   });
 
+  // moddle-xml reads an id only inside its ASCII pattern and only once per document. In lax mode
+  // it leaves any other element out with its whole subtree and only warns (#305); such a file is
+  // refused instead of being read in part. The warning texts are moddle-xml's: an update that
+  // changes them fails here.
+  test.each([
+    [
+      "a task id with an umlaut",
+      `<bpmn:task id="Prüfung_1" /><bpmn:task id="B" />
+       <bpmn:sequenceFlow id="F" sourceRef="Prüfung_1" targetRef="B" />`,
+      "illegal ID <Prüfung_1>",
+    ],
+    ["a task id that starts with a digit", `<bpmn:task id="1abc" />`, "illegal ID <1abc>"],
+    ["a task id with a space", `<bpmn:task id="Task 1" />`, "illegal ID <Task 1>"],
+    [
+      "a lane id with an accent",
+      `<bpmn:laneSet id="LS"><bpmn:lane id="Lane_Qualité" /></bpmn:laneSet>`,
+      "illegal ID <Lane_Qualité>",
+    ],
+    [
+      "a shape id with an umlaut",
+      `<bpmn:task id="T" /></bpmn:process><bpmndi:BPMNDiagram id="D"><bpmndi:BPMNPlane id="Pl" bpmnElement="P"><bpmndi:BPMNShape id="Prüfung_di" bpmnElement="T" /></bpmndi:BPMNPlane></bpmndi:BPMNDiagram><bpmn:process id="P2">`,
+      "illegal ID <Prüfung_di>",
+    ],
+    [
+      // The unsupported id wins over a duplicate one, wherever each stands.
+      "a duplicate id before an unsupported one",
+      `<bpmn:task id="T" /><bpmn:task id="T" /><bpmn:task id="Größe" />`,
+      "illegal ID <Größe>",
+    ],
+  ])(
+    "refuses %s as unsupportedId instead of dropping the element",
+    async (_label, content, message) => {
+      const result = await parseBpmn(bpmnXml(content));
+      expect(result.ok).toBe(false);
+      expect(!result.ok && result.error).toEqual({ reason: "unsupportedId", message });
+      expect(result.warnings.some((warning) => warning.includes(`nested error: ${message}`))).toBe(
+        true,
+      );
+    },
+  );
+
+  test("refuses a process id with an umlaut, which would drop the whole process", async () => {
+    const xml = bpmnXml(`<bpmn:task id="A" />`).replace(`id="P"`, `id="Auftragsprüfung"`);
+    const result = await parseBpmn(xml);
+    expect(!result.ok && result.error).toEqual({
+      reason: "unsupportedId",
+      message: "illegal ID <Auftragsprüfung>",
+    });
+  });
+
+  test("refuses an element id used twice as invalid", async () => {
+    const result = await parseBpmn(bpmnXml(`<bpmn:task id="A" /><bpmn:task id="A" />`));
+    expect(!result.ok && result.error).toEqual({ reason: "invalid", message: "duplicate ID <A>" });
+  });
+
+  test("reads the ids the pattern allows, and any id of a vendor extension element", async () => {
+    const result = await parseBpmn(
+      bpmnXml(
+        `<bpmn:task id="_a-b.c_1"><bpmn:extensionElements>
+           <x:check xmlns:x="urn:vendor" id="Prüfung 1" /><x:check xmlns:x="urn:vendor" id="Prüfung 1" />
+         </bpmn:extensionElements></bpmn:task>
+         <bpmn:task id="A" name="Prüfung" />`,
+      ),
+    );
+    expect(result.warnings).toEqual([]);
+    expect(documentOf(result).flowNodes.map(({ id }) => id)).toEqual(["A", "_a-b.c_1"]);
+  });
+
   test("a sub-process's own lanes list its nodes, inside the lane it sits in", async () => {
     const document = documentOf(
       await parseBpmn(

@@ -20,7 +20,9 @@ import { CLEAN_FILES, runCli } from "./helpers";
  * - `topic/nested` off `base`: the workspace of `base` in the folder `ws`, then of `renamed`, with
  *   the trailer; `clone/ws` is made in the working tree (`main` has no `ws`);
  * - `topic/scales` off `base`: `scales` adds two value scales and no element, `rescaled`
- *   changes one, removes the other and adds a third (its property a quoted string).
+ *   changes one, removes the other and adds a third (its property a quoted string);
+ * - `topic/stages` off `base`: `staged` adds a value stream and a process on two of its stages,
+ *   `restaged` swaps the process's two `stage` lines.
  */
 let fixtureDir: string;
 let ids: Record<
@@ -33,7 +35,9 @@ let ids: Record<
   | "nestedRenamed"
   | "scales"
   | "rescaled"
-  | "settings",
+  | "settings"
+  | "staged"
+  | "restaged",
   string
 >;
 
@@ -48,6 +52,11 @@ const SCALES =
   'propertyScale criticality "niedrig", "hoch"\npropertyScale lifecycle "plan", "active"\n';
 const RESCALED =
   'propertyScale criticality "niedrig", "mittel", "hoch"\npropertyScale "t-shirt" "S", "M"\n';
+
+const VALUE_STREAM =
+  'valueStream o2c "Order to Cash" {\n  stage auftrag "Auftrag"\n  stage versand "Versand"\n}\n';
+const placedProcess = (stages: readonly string[]) =>
+  `department it "IT" {\n  process abwicklung "Abwicklung" {\n${stages.map((stage) => `    stage o2c.${stage}\n`).join("")}  }\n}\n`;
 
 /** A commit message as the app writes it: the trailers in their own last paragraph. */
 const renamedMessage = (renames: readonly string[]) =>
@@ -106,6 +115,19 @@ beforeAll(async () => {
       branch: "topic/scales",
       parent: "scales",
       upsert: { "catalog/scales.c4v": RESCALED },
+    },
+    staged: {
+      branch: "topic/stages",
+      parent: "base",
+      upsert: {
+        "catalog/value-streams.c4v": VALUE_STREAM,
+        "departments/it/it.c4v": placedProcess(["auftrag", "versand"]),
+      },
+    },
+    restaged: {
+      branch: "topic/stages",
+      parent: "staged",
+      upsert: { "departments/it/it.c4v": placedProcess(["versand", "auftrag"]) },
     },
   });
   await processGitRunner.run("git", undefined, [
@@ -268,6 +290,35 @@ describe("diff", () => {
         { property: "t-shirt", change: "added", after: ["S", "M"] },
       ],
     });
+  });
+
+  test("swapped stage lines of a process are a change of the stages' order", async () => {
+    const swapped = await cli(["diff", ids.staged, "topic/stages", "company.git", "--lang", "de"]);
+    expect({ code: swapped.code, stderr: swapped.stderr }).toEqual({ code: 0, stderr: "" });
+    expect(swapped.stdout.trimEnd().split("\n").slice(2)).toEqual([
+      "~ process abwicklung",
+      "    stages (Reihenfolge): stage:o2c.auftrag, stage:o2c.versand → stage:o2c.versand, stage:o2c.auftrag",
+      "",
+      "Änderungen am Modell: 0 hinzugefügt, 0 entfernt, 1 geändert.",
+    ]);
+
+    const document = await diffJson(["diff", ids.staged, "topic/stages", "company.git"]);
+    expect(document.changeCount).toBe(1);
+    expect(document.diff.changed).toEqual([
+      {
+        key: "process:abwicklung",
+        kind: "process",
+        department: "org:it",
+        fields: [
+          {
+            type: "order",
+            path: ["stages"],
+            before: ["stage:o2c.auftrag", "stage:o2c.versand"],
+            after: ["stage:o2c.versand", "stage:o2c.auftrag"],
+          },
+        ],
+      },
+    ]);
   });
 
   test("a workspace-only diff names and counts both changed settings", async () => {

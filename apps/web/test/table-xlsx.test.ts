@@ -39,4 +39,10 @@ test("a sheet name Excel refuses is an error", () => {
   expect(() => tableXlsx("a/b", [["x"]])).toThrow(/worksheet name/u);
   expect(() => tableXlsx("", [["x"]])).toThrow(/worksheet name/u);
   expect(() => tableXlsx("x".repeat(32), [["x"]])).toThrow(/worksheet name/u);
+  expect(() => tableXlsx("'a", [["x"]])).toThrow(/worksheet name/u);
+  expect(() => tableXlsx("a'", [["x"]])).toThrow(/worksheet name/u);
+  expect(() => tableXlsx("History", [["x"]])).toThrow(/worksheet name/u);
+  expect(() => tableXlsx("history", [["x"]])).toThrow(/worksheet name/u);
+  expect(() => tableXlsx("a'b", [["x"]])).not.toThrow();
+  expect(() => tableXlsx("History 2026", [["x"]])).not.toThrow();
 });

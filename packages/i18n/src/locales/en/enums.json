@@ -15,7 +15,8 @@
     "doctype": "it declares a DOCTYPE, which BPMN files must not do",
     "invalid": "it is not valid XML (empty, cut off or damaged)",
     "notBpmn": "it is XML, but not BPMN 2.0",
-    "tooDeep": "its elements are nested more than 100 levels deep"
+    "tooDeep": "its elements are nested more than 100 levels deep",
+    "unsupportedId": "it has an element ID the reader does not support (letters without accents, digits, `_`, `-` and `.` only, not starting with a digit)"
   },
   "criticality": {
     "critical": "Critical",

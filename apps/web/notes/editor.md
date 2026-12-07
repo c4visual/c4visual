@@ -60,8 +60,13 @@ the DSL path), as the designs' breadcrumb does.
   nothing of the commit and the server refuses it as `from-not-declared`); `changedFiles` (`modified` / `added` / `deleted` / `moved`, a move
   once) is the save dialog's DATEIEN list and the subtitle's count. The page's hook
   `useWorkingCopyStore` follows a new commit of the ref only while nothing is unsaved (also right
-  after Verwerfen); with unsaved work the new commit is `upstream`, for the rebase dialog (below). A commit the store moved away from (saved over, updated from) is never followed or
-  upstream again, so the answer still cached right after a save offers nothing;
+  after Verwerfen); with unsaved work the new commit is `upstream`, for the rebase dialog (below). A commit the store moved away from (saved over, updated from) is not followed or
+  upstream while the ref's refetch catches up (`left`, per ref), so the answer still cached right
+  after a save offers nothing. Once the head was seen at the store's base, or a save was refused
+  because the ref is at such a commit (`SaveDialog`'s `onRefChanged` with the `actual` the server
+  named; none named forgets nothing), a head there is a real move (a proposal branch set back by
+  a force push, a restored backup) and is followed or offered like any other, as the process
+  editor does with `ownCommit`;
   `useWorkingCopyFeed` hands `baseFiles` to `useWorkingCopy`
   (`features/working-copy`, below) and every store change as
   `workingCopyChange(worker files, store files)`, so a reloaded worker (StrictMode, a crash)
@@ -385,7 +390,9 @@ the DSL path), as the designs' breadcrumb does.
   IndexedDB (database `c4v.editor`, store `drafts`, keys `[user, ref, base]` with `""` for an
   empty `main`; one draft per user and ref, `replace` swaps it in one transaction). The app only
   sees the guarded `Drafts` (`guardDrafts`: no IndexedDB, a refused or failing call is
-  `undefined` / `false`, never a throw; records of another shape are left out), from
+  `undefined` / `false`, never a throw; records of another shape are left out; the adapter
+  keeps one connection and opens again on the next call after a failed or blocked open or a
+  connection that was closed, so one failure does not end drafts until a reload), from
   `useDrafts()` (`lib/drafts-context.tsx`; `App`'s `drafts` prop, else `browserDrafts()`). The
   stored `changes` are untrusted: `readStoreChanges` (shared with the reload stash) and
   `withChanges` keep what fits.

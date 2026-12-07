@@ -35,7 +35,10 @@ own. Lists and flags that are empty or false are left out, like the MCP answers.
   Zahl?). An implicit group's lines stand at the object level.
 - A reference reads ``Kundenstamm (`data:kunde`)``, a field path
   ``Rechnungsempfänger → Branche (`field:rechnung.kunde` → `field:kunde.branche`)``, codes in
-  backticks; enum values by their `enums` label in the locale. Blank lines collapse to one; every
+  backticks; enum values by their `enums` label in the locale. A code span (`code` in
+  `render.ts`) without a backtick stands in single backticks; with one, its fence is one backtick
+  longer than the longest backtick run inside, a space on both sides, so no run closes the span
+  early (a Databricks name with a backtick is quoted with it doubled). Blank lines collapse to one; every
   chunk ends with one newline, and the whole pack joins the chunks with a blank line.
 
 ## JSON

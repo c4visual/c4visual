@@ -321,6 +321,94 @@ describe("hand-offs", () => {
     );
   });
 
+  // #304: the opposite statement is emptied, and the new one goes where it stood when it is the
+  // block's first child inside a line (an insertion in front of it would land in its removal).
+  const DEPARTMENT = "departments/d/d.c4v";
+  const department = (process: string) =>
+    `department d "D" {\n  ${process}\n  process q "Q" {}\n  process r "R" {}\n}\n`;
+
+  /** `op` for the follow-up `q` of the process `p` written as `process`; the process after it. */
+  async function handOff(op: "addFollowUp" | "declineHandOff", process: string): Promise<string> {
+    const files = { [DEPARTMENT]: department(process) };
+    const result = await edit({ op, process: "process:p", followUp: "process:q" }, true, files);
+    expect(result.linked.diagnostics).toEqual([]);
+    const text = result.files[DEPARTMENT] ?? "";
+    expect(text.endsWith(department("").slice(department("").indexOf("\n  process q")))).toBe(true);
+    return text.slice('department d "D" {\n  '.length, text.indexOf("\n  process q"));
+  }
+
+  test("a one-line block's only statement is replaced, back and forth", async () => {
+    const added = await handOff("addFollowUp", 'process p "P" {}');
+    expect(added).toBe('process p "P" { triggers q }');
+    const declined = await handOff("declineHandOff", added);
+    expect(declined).toBe('process p "P" { notTriggers q }');
+    expect(await handOff("addFollowUp", declined)).toBe(added);
+  });
+
+  test.each([
+    // The emptied statement first on the line, other children after it.
+    ['process p "P" { triggers q step a "A" }', 'process p "P" { notTriggers q step a "A" }'],
+    ['process p "P" { triggers q triggers q }', 'process p "P" { notTriggers q }'],
+    [
+      'process p "P" { triggers q step a "A" triggers q }',
+      'process p "P" { notTriggers q step a "A" }',
+    ],
+    [
+      'process p "P" { triggers q\n    step a "A"\n  }',
+      'process p "P" { notTriggers q\n    step a "A"\n  }',
+    ],
+    // Comments beside it stay.
+    ['process p "P" { /* c */ triggers q }', 'process p "P" { /* c */ notTriggers q }'],
+    ['process p "P" { triggers q /* c */ }', 'process p "P" { notTriggers q /* c */ }'],
+    ['process p "P" { triggers q // c\n  }', 'process p "P" { notTriggers q // c\n  }'],
+    [
+      'process p "P" {\n    /* c */ triggers q\n  }',
+      'process p "P" {\n    /* c */ notTriggers q\n  }',
+    ],
+  ])("declineHandOff replaces a first statement inside a line: %j", async (process, expected) => {
+    expect(await handOff("declineHandOff", process)).toBe(expected);
+  });
+
+  test.each([
+    // A statement before the hand-offs stays: the new one goes after it.
+    ['process p "P" { category core triggers q }', 'process p "P" { category core notTriggers q }'],
+    ['process p "P" { triggers q category core }', 'process p "P" { category core notTriggers q }'],
+    // A list that keeps an item stays, the new statement after it.
+    ['process p "P" { triggers q, r }', 'process p "P" { triggers r notTriggers q }'],
+    ['process p "P" { triggers r, q }', 'process p "P" { triggers r notTriggers q }'],
+    // Another first child: the new statement goes in front of it.
+    ['process p "P" { step a "A" triggers q }', 'process p "P" { notTriggers q step a "A" }'],
+    // Statements on their own lines.
+    ['process p "P" {\n    triggers q\n  }', 'process p "P" {\n    notTriggers q\n  }'],
+    [
+      'process p "P" {\n    triggers q\n    triggers q\n  }',
+      'process p "P" {\n    notTriggers q\n  }',
+    ],
+    ['process p "P" {\n    triggers q triggers q\n  }', 'process p "P" {\n    notTriggers q\n  }'],
+    [
+      'process p "P" {\n    step a "A"\n    triggers q\n  }',
+      'process p "P" {\n    notTriggers q\n    step a "A"\n  }',
+    ],
+    [
+      'process p "P" {\n    category core\n    triggers q, r // c\n  }',
+      'process p "P" {\n    category core\n    triggers r // c\n    notTriggers q\n  }',
+    ],
+  ])("declineHandOff beside other statements and lines: %j", async (process, expected) => {
+    expect(await handOff("declineHandOff", process)).toBe(expected);
+  });
+
+  test("addFollowUp mirrors it for notTriggers", async () => {
+    expect(await handOff("addFollowUp", 'process p "P" { notTriggers q step a "A" }')).toBe(
+      'process p "P" { triggers q step a "A" }',
+    );
+    expect(await handOff("addFollowUp", 'process p "P" { notTriggers q, r }')).toBe(
+      'process p "P" { notTriggers r triggers q }',
+    );
+    expect(await handOff("addFollowUp", 'process p "P" {\n    notTriggers q\n  }')).toBe(
+      'process p "P" {\n    triggers q\n  }',
+    );
+  });
+
   test("a follow-up must be a process", () => {
     expect(
       planOperation(before, {

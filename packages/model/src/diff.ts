@@ -49,9 +49,13 @@ export interface ItemsChange {
 }
 
 /**
- * The steps of a process without BPMN in another written order (which is their execution order).
- * `before` and `after` are the step ids (as in `FieldPath`) of both sides in written order; only
- * reported when the steps on both sides are in a different relative order.
+ * A list whose written order is a fact, in another order; only reported when the items both sides
+ * have stand in a different relative order (added and removed items alone are no order change).
+ * - `["steps"]`: the steps of a process without BPMN (the written order is their execution
+ *   order); `before` and `after` are the step ids (as in `FieldPath`) of both sides.
+ * - `["stages"]`: a process's stages (spec 1.3: the first written per value stream is its
+ *   place); `before` and `after` are the stage keys of both sides as written, beside the
+ *   `ItemsChange` of the same path for the stages it gained and lost.
  */
 export interface OrderChange {
   readonly type: "order";
@@ -453,6 +457,10 @@ function diffElement(
     const order = orderChange(before.steps, after.steps);
     if (order !== undefined) out.push(order);
   }
+  if (after.kind === "process" && before.kind === "process") {
+    const order = stageOrderChange(before.stages, after.stages, follow);
+    if (order !== undefined) out.push(order);
+  }
   return out.sort(compareFieldChanges);
 }
 
@@ -605,8 +613,9 @@ function valueChange(
 
 /**
  * Multiset difference by JSON text; `undefined` when both lists hold the same items. With
- * `followed`, the items of `before` are matched as they read once they follow the renames, and a
- * removed item keeps its original value.
+ * `followed`, an item of `before` is matched as it is written first (as `valueChange` does: an
+ * item that reads the same on both sides is no change, also on an old key `after` declares again),
+ * then as it reads once it follows the renames; a removed item keeps its original value.
  */
 function itemsChange(
   path: FieldPath,
@@ -614,23 +623,30 @@ function itemsChange(
   after: readonly unknown[],
   followed?: FollowValue,
 ): ItemsChange | undefined {
-  const counts = new Map<string, { value: DiffValue; count: number }>();
-  for (const item of before) {
-    const value = canonical(item);
-    const key = followed === undefined ? text(value) : text(canonical(followed(item)));
-    const known = counts.get(key);
-    counts.set(key, { value, count: (known?.count ?? 0) + 1 });
-  }
-  const added: DiffValue[] = [];
+  // The items of `after` no item of `before` is matched with yet, by JSON text.
+  const open = new Map<string, { value: DiffValue; count: number }>();
   for (const item of after) {
     const value = canonical(item);
-    const known = counts.get(text(value));
-    if (known !== undefined && known.count > 0) known.count -= 1;
-    else added.push(value);
+    const key = text(value);
+    open.set(key, { value, count: (open.get(key)?.count ?? 0) + 1 });
   }
-  const removed: DiffValue[] = [];
-  for (const { value, count } of counts.values()) {
-    for (let i = 0; i < count; i += 1) removed.push(value);
+  const take = (key: string): boolean => {
+    const known = open.get(key);
+    if (known === undefined || known.count === 0) return false;
+    known.count -= 1;
+    return true;
+  };
+  const unmatched = before
+    .map((item) => ({ item, value: canonical(item) }))
+    .filter(({ value }) => !take(text(value)));
+  const removed = (
+    followed === undefined
+      ? unmatched
+      : unmatched.filter(({ item }) => !take(text(canonical(followed(item)))))
+  ).map(({ value }) => value);
+  const added: DiffValue[] = [];
+  for (const { value, count } of open.values()) {
+    for (let i = 0; i < count; i += 1) added.push(value);
   }
   if (added.length === 0 && removed.length === 0) return undefined;
   return { type: "items", path, added: sortValues(added), removed: sortValues(removed) };
@@ -689,6 +705,41 @@ function orderChange(
   const b = next.filter((id) => inOld.has(id));
   if (a.every((id, index) => b[index] === id)) return undefined;
   return { type: "order", path: ["steps"], before: old, after: next };
+}
+
+/**
+ * The order of a process's stages, if the stages both sides have stand in a different relative
+ * order: the first stage written per value stream is the process's place (C4V-VS-002, the
+ * process map), so the written order is a fact. Any change of it is reported, also one that
+ * leaves every place where it was. The stages are paired as `itemsChange` pairs them (as written
+ * first, then as `before` reads once it follows the renames; a stage written twice occurrence by
+ * occurrence); added and removed stages are the items change beside it and no order change.
+ */
+function stageOrderChange(
+  before: readonly string[],
+  after: readonly string[],
+  follow: Follow | undefined,
+): OrderChange | undefined {
+  // The positions in `after` no stage of `before` is paired with yet, by key.
+  const open = new Map<string, number[]>();
+  after.forEach((key, index) => {
+    const positions = open.get(key);
+    if (positions === undefined) open.set(key, [index]);
+    else positions.push(index);
+  });
+  const paired: (number | undefined)[] = before.map((key) => open.get(key)?.shift());
+  if (follow !== undefined) {
+    before.forEach((key, index) => {
+      if (paired[index] !== undefined) return;
+      const renamed = follow.get(key);
+      if (renamed !== undefined) paired[index] = open.get(renamed)?.shift();
+    });
+  }
+  const common = paired.filter((position) => position !== undefined);
+  if (common.every((position, index) => index === 0 || position > (common[index - 1] as number))) {
+    return undefined;
+  }
+  return { type: "order", path: ["stages"], before: [...before], after: [...after] };
 }
 
 /** Plain JSON: object keys sorted, provenance and `undefined` fields left out. */

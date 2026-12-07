@@ -114,6 +114,8 @@ const TurnInput = z
       .refine(
         (text) =>
           text.trim().length > 0 &&
+          // PostgreSQL's `jsonb` session content holds no NUL character.
+          !text.includes("\u0000") &&
           Buffer.byteLength(text, "utf8") <= INTERVIEW_AGENT_LIMITS.textBytes,
       )
       .optional(),

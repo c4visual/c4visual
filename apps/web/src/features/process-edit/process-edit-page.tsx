@@ -274,15 +274,10 @@ export function ProcessEditPage(props: {
     [key, audience, currentRef],
   );
   const file = useWorkspaceFile(compiled.data?.commit, process?.bpmnFile);
-  // The drawing differs from the loaded one (the modeler's `onChange`); a new diagram is unsaved
-  // from the start.
+  // The modeler's drawing differs from the one it imported (its `onChange`).
   const [modelerDirty, setModelerDirty] = useState(false);
-  const drawingDirty = modelerDirty || created !== undefined;
   // The links differ from the loaded commit's, or a change is applying (from the working copy).
   const [linksDirty, setLinksDirty] = useState(false);
-  const dirty = drawingDirty || linksDirty;
-  const drawingDirtyRef = useRef(drawingDirty);
-  drawingDirtyRef.current = drawingDirty;
   // The page's own commit, answered after its dialog was closed, and the commit it was
   // made on: neither is a newer head of someone else's while the page moves to it, and the page
   // never follows the ref back from the one to the other while the refetch catches up.
@@ -290,9 +285,16 @@ export function ProcessEditPage(props: {
   const [diagram, setDiagram] = useLoadedDiagram(
     created?.generated === true ? generated.generated?.commit : compiled.data?.commit,
     created?.xml ?? file.data,
-    dirty,
+    modelerDirty || created !== undefined || linksDirty,
     ownCommit,
   );
+  // The drawing differs from the loaded one: the modeler says so, a new diagram is unsaved from
+  // the start, and a modeler that kept its import source over a move of the loaded commit
+  // (`LoadedDiagram.base`) shows another drawing than the loaded one also with everything undone.
+  const drawingDirty = modelerDirty || created !== undefined || diagram?.base !== undefined;
+  const dirty = drawingDirty || linksDirty;
+  const drawingDirtyRef = useRef(drawingDirty);
+  drawingDirtyRef.current = drawingDirty;
   useEffect(() => {
     if (generated.generated !== undefined)
       setDiagram({ commit: generated.generated.commit, xml: generated.generated.diagram.xml });
@@ -755,6 +757,12 @@ export function ProcessEditPage(props: {
     setDismissed(upstreamKey);
     setRebase(undefined);
   };
+  // "Aktualisieren" picked while a link change is still applying: the dialog is closed, and the
+  // update waits for the change. A head that moved on meanwhile asks again.
+  const [deferredRebase, setDeferredRebase] = useState<{
+    readonly key: string;
+    readonly choice: DiagramChoice;
+  }>();
   const onRebase = (choice: DiagramChoice) => {
     if (upstream === undefined || diagram === undefined) return;
     if (meanwhile !== undefined && choice === "theirs") {
@@ -767,6 +775,13 @@ export function ProcessEditPage(props: {
       setRebase(undefined);
       return;
     }
+    // A link change still applying would be dropped by the move's reload (as for a late save
+    // answer, `waiting`): the update runs once it has applied, so `carry` takes it along.
+    if (links.applying) {
+      if (upstreamKey !== undefined) setDeferredRebase({ key: upstreamKey, choice });
+      return;
+    }
+    setDeferredRebase(undefined);
     // "Mein neues Diagramm" (or no diagram meanwhile): `setProcessBpmn` applies again on the new
     // head with the carried changes, at a free path of the new head (moved with the commit, so
     // the next load of the working copy names that path).
@@ -791,6 +806,13 @@ export function ProcessEditPage(props: {
     }
     setRebase(undefined);
   };
+  const rebaseAgain = useRef(onRebase);
+  rebaseAgain.current = onRebase;
+  useEffect(() => {
+    if (deferredRebase === undefined) return;
+    if (deferredRebase.key !== upstreamKey) setDeferredRebase(undefined);
+    else if (!links.applying) rebaseAgain.current(deferredRebase.choice);
+  }, [deferredRebase, upstreamKey, links.applying]);
 
   let body: ReactNode;
   if (compiled.data === undefined || proposal.pending) {
@@ -1020,7 +1042,7 @@ export function ProcessEditPage(props: {
       )}
       {upstream !== undefined && diagram !== undefined && (
         <ProcessRebaseDialog
-          open={rebaseOpen}
+          open={rebaseOpen && deferredRebase === undefined}
           currentRef={currentRef}
           from={diagram.commit}
           to={upstream}
@@ -1119,6 +1141,7 @@ function useLoadedDiagram(
     setDiagram((current) =>
       current !== undefined &&
       (dirty ||
+        current.base !== undefined ||
         (current.commit === commit && current.xml === xml) ||
         (current.commit === own?.to && commit === own.from))
         ? current
@@ -1581,6 +1604,14 @@ function Editor(props: {
   // Raised by every modeler change that leaves the drawing changed; 0 while it is as loaded.
   const [revision, setRevision] = useState(0);
   const drawingDirty = useRef(false);
+  // The modeler kept its import source over a move of the loaded commit: its drawing is not the
+  // loaded one, also with everything undone, so it is read like a changed one.
+  const offBase = diagram?.base !== undefined;
+  const offBaseRef = useRef(offBase);
+  offBaseRef.current = offBase;
+  useEffect(() => {
+    if (offBase) setRevision((current) => current + 1);
+  }, [offBase]);
   // A live read leaves an open label edit open: else the read 200 ms after appending a task ends
   // its label edit while the user still types the name.
   const readDrawing = useCallback(
@@ -1635,7 +1666,7 @@ function Editor(props: {
         if (selection !== null) modeler.current?.scrollTo(selection);
       }
       drawingDirty.current = next.dirty;
-      setRevision((current) => (next.dirty ? current + 1 : 0));
+      setRevision((current) => (next.dirty || offBaseRef.current ? current + 1 : 0));
       onChange(next);
     },
     [onChange, selection],
@@ -1666,7 +1697,7 @@ function Editor(props: {
   }, [compiled.model, locale, newTools]);
   // The `.bpmn` a link change plans and compiles against: the drawing, when it changed.
   const bpmnForLinks = useCallback(
-    async () => (drawingDirty.current ? readDrawing() : undefined),
+    async () => (drawingDirty.current || offBaseRef.current ? readDrawing() : undefined),
     [readDrawing],
   );
 
