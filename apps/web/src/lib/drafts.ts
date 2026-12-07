@@ -262,7 +262,9 @@ function done(transaction: IDBTransaction): Promise<void> {
 /**
  * Drafts in IndexedDB (database `c4v.editor`, store `drafts`, keys `[user, ref, base]`; arrays
  * sort after strings, so `[user, ref, []]` bounds every base of a ref). The database opens on the
- * first call; `factory` and `keyRange` are the browser's unless a test passes its own.
+ * first call and stays open; a failed or blocked open and a connection that was closed (another
+ * tab's upgrade, the browser) are not kept, so the next call opens again. `factory` and `keyRange`
+ * are the browser's unless a test passes its own.
  */
 export function indexedDbDraftAdapter(
   factory: IDBFactory = globalThis.indexedDB,
@@ -270,25 +272,47 @@ export function indexedDbDraftAdapter(
 ): DraftAdapter {
   if (factory === undefined || keyRange === undefined) throw new Error("no IndexedDB");
   let database: Promise<IDBDatabase> | undefined;
+  /** Drops a connection (or its failed open) unless a later one took its place. */
+  const forget = (opening: Promise<IDBDatabase>) => {
+    if (database === opening) database = undefined;
+  };
   const open = (): Promise<IDBDatabase> => {
-    database ??= new Promise<IDBDatabase>((resolve, reject) => {
+    if (database !== undefined) return database;
+    const opening: Promise<IDBDatabase> = new Promise<IDBDatabase>((resolve, reject) => {
+      // `blocked` fails the call but does not end the request, which may still succeed.
+      let blocked = false;
       const req = factory.open(DATABASE, 1);
       req.onupgradeneeded = () => {
         if (!req.result.objectStoreNames.contains(STORE)) req.result.createObjectStore(STORE);
       };
       req.onsuccess = () => {
         const db = req.result;
+        if (blocked) {
+          // Nobody waits for this connection any more, and kept open it would block another
+          // tab's upgrade.
+          db.close();
+          return;
+        }
         // Another tab upgrading the database: let it, and open again on the next call.
         db.onversionchange = () => {
           db.close();
-          database = undefined;
+          forget(opening);
         };
+        // Closed by the browser (evicted storage, a backing-store error): open again on the
+        // next call.
+        db.onclose = () => forget(opening);
         resolve(db);
       };
       req.onerror = () => reject(req.error);
-      req.onblocked = () => reject(new Error("IndexedDB blocked"));
+      req.onblocked = () => {
+        blocked = true;
+        reject(new Error("IndexedDB blocked"));
+      };
     });
-    return database;
+    database = opening;
+    // A failed open is not kept: this call fails, the next one opens again.
+    opening.catch(() => forget(opening));
+    return opening;
   };
   const ofRef = (user: string, ref: string) => keyRange.bound([user, ref], [user, ref, []]);
   return {

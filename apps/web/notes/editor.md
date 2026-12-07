@@ -390,7 +390,9 @@ the DSL path), as the designs' breadcrumb does.
   IndexedDB (database `c4v.editor`, store `drafts`, keys `[user, ref, base]` with `""` for an
   empty `main`; one draft per user and ref, `replace` swaps it in one transaction). The app only
   sees the guarded `Drafts` (`guardDrafts`: no IndexedDB, a refused or failing call is
-  `undefined` / `false`, never a throw; records of another shape are left out), from
+  `undefined` / `false`, never a throw; records of another shape are left out; the adapter
+  keeps one connection and opens again on the next call after a failed or blocked open or a
+  connection that was closed, so one failure does not end drafts until a reload), from
   `useDrafts()` (`lib/drafts-context.tsx`; `App`'s `drafts` prop, else `browserDrafts()`). The
   stored `changes` are untrusted: `readStoreChanges` (shared with the reload stash) and
   `withChanges` keep what fits.

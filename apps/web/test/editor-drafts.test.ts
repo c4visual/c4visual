@@ -104,6 +104,140 @@ describe.each(ADAPTERS)("the %s adapter", (_name, create) => {
   });
 });
 
+describe("the IndexedDB adapter's connection", () => {
+  /** An open request the test settles by hand. */
+  interface HeldRequest {
+    result: unknown;
+    error: unknown;
+    onupgradeneeded: (() => void) | null;
+    onsuccess: (() => void) | null;
+    onerror: (() => void) | null;
+    onblocked: (() => void) | null;
+  }
+
+  /**
+   * fake-indexeddb's factory, with the first `held` opens handed to the test instead; `opened`
+   * lists the real requests of the opens after them.
+   */
+  function factoryHolding(held: number) {
+    const real = new IDBFactory();
+    const requests: HeldRequest[] = [];
+    const opened: IDBOpenDBRequest[] = [];
+    const factory = {
+      open(name: string, version?: number) {
+        if (requests.length < held) {
+          const request: HeldRequest = {
+            result: undefined,
+            error: null,
+            onupgradeneeded: null,
+            onsuccess: null,
+            onerror: null,
+            onblocked: null,
+          };
+          requests.push(request);
+          return request;
+        }
+        const request = real.open(name, version);
+        opened.push(request);
+        return request;
+      },
+    } as unknown as IDBFactory;
+    return { factory, requests, opened };
+  }
+
+  function heldRequest(requests: HeldRequest[]): HeldRequest {
+    const [request] = requests;
+    if (request === undefined) throw new Error("nothing was opened");
+    return request;
+  }
+
+  test("a failed open is not kept: the next call opens again", async () => {
+    const { factory, requests } = factoryHolding(1);
+    const adapter = indexedDbDraftAdapter(factory, IDBKeyRange);
+
+    const first = adapter.replace("u-dirk", "main", draft());
+    const request = heldRequest(requests);
+    request.error = new Error("UnknownError");
+    request.onerror?.();
+    await expect(first).rejects.toThrow("UnknownError");
+
+    await adapter.replace("u-dirk", "main", draft());
+    expect(await adapter.list("u-dirk", "main")).toEqual([draft()]);
+  });
+
+  test("a factory that throws on open is asked again by the next call", async () => {
+    const real = new IDBFactory();
+    let calls = 0;
+    const factory = {
+      open(name: string, version?: number) {
+        calls += 1;
+        if (calls === 1) throw new Error("SecurityError");
+        return real.open(name, version);
+      },
+    } as unknown as IDBFactory;
+    const adapter = indexedDbDraftAdapter(factory, IDBKeyRange);
+
+    await expect(adapter.list("u-dirk", "main")).rejects.toThrow("SecurityError");
+    expect(await adapter.list("u-dirk", "main")).toEqual([]);
+    expect(calls).toBe(2);
+  });
+
+  test("a blocked open fails the call; the next opens again, and a late connection is closed", async () => {
+    const { factory, requests } = factoryHolding(1);
+    const adapter = indexedDbDraftAdapter(factory, IDBKeyRange);
+
+    const first = adapter.list("u-dirk", "main");
+    const request = heldRequest(requests);
+    request.onblocked?.();
+    await expect(first).rejects.toThrow("IndexedDB blocked");
+
+    await adapter.replace("u-dirk", "main", draft());
+
+    // `blocked` does not end an open request: it may still succeed. Nobody uses that
+    // connection, and kept open it would block another tab's upgrade.
+    const late = { close: vi.fn(), onversionchange: null, onclose: null };
+    request.result = late;
+    request.onsuccess?.();
+    expect(late.close).toHaveBeenCalledTimes(1);
+
+    // The connection in use is the second one, untouched by the late one.
+    expect(await adapter.list("u-dirk", "main")).toEqual([draft()]);
+  });
+
+  test("a connection the browser closed is not kept: the next call opens again", async () => {
+    const { factory, opened } = factoryHolding(0);
+    const adapter = indexedDbDraftAdapter(factory, IDBKeyRange);
+    await adapter.replace("u-dirk", "main", draft());
+    expect(opened).toHaveLength(1);
+
+    // What the browser does on an abnormal close (evicted storage, a backing-store error):
+    // the connection is closed, then `close` fires on it.
+    const db = opened[0]?.result;
+    if (db === undefined) throw new Error("no connection");
+    db.close();
+    db.onclose?.call(db, new Event("close"));
+
+    expect(await adapter.list("u-dirk", "main")).toEqual([draft()]);
+    expect(opened).toHaveLength(2);
+  });
+
+  test("an old connection's close does not drop the one opened after it", async () => {
+    const { factory, opened } = factoryHolding(0);
+    const adapter = indexedDbDraftAdapter(factory, IDBKeyRange);
+    await adapter.list("u-dirk", "main");
+    const old = opened[0]?.result;
+    if (old === undefined) throw new Error("no connection");
+    old.close();
+    old.onclose?.call(old, new Event("close"));
+    await adapter.list("u-dirk", "main");
+    expect(opened).toHaveLength(2);
+
+    old.onclose?.call(old, new Event("close"));
+    await adapter.list("u-dirk", "main");
+    expect(opened).toHaveLength(2);
+  });
+});
+
 describe("the guard", () => {
   const failing: DraftAdapter = {
     list: () => Promise.reject(new Error("QuotaExceededError")),

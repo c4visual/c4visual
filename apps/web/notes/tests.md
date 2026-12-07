@@ -148,7 +148,8 @@
   `DIFF_EDITOR_OPTIONS`, the comparison's colours by contrast and steps, the find marks'
   forgotten colour against Monaco's own `FindDecorations`, the ruler marks' of every model),
   `editor-drafts.test.ts` (project `web`: the draft adapters' contract, in memory and in
-  IndexedDB through the dev dependency `fake-indexeddb`, the guard,
+  IndexedDB through the dev dependency `fake-indexeddb`, the IndexedDB connection opened again
+  after a failed, throwing or blocked open and a `close`, on open requests the test settles, the guard,
   `draftOf`, `readStoreChanges`, `findDraft`, `leavesEditor`, and `useDraftAutosave` through
   `renderHook` with fake timers: another ref's or user's working copy, or the hook turned off,
   while a write is pending writes it at once; the channel signal on the fake hub of
