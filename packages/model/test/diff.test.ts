@@ -1214,6 +1214,62 @@ describe("renamed keys", () => {
     expect(result.changed.map((element) => element.key)).toEqual(["element:sap"]);
   });
 
+  test("a list reference that reads the same on both sides stays no change", () => {
+    // As the scalar case above, for a list of keys and a list of records (#299).
+    const before = model(
+      capability("a", { name: "A" }),
+      system("erp", { name: "ERP", supports: ["a"] }),
+      system("mes", { relationships: [{ source: "mes", target: "erp" }] }),
+    );
+    const after = model(
+      capability("b", { name: "A" }),
+      capability("a", { name: "Neu" }),
+      system("sap", { name: "ERP", supports: ["a"] }),
+      system("erp", { name: "Neues ERP" }),
+      system("mes", { relationships: [{ source: "mes", target: "erp" }] }),
+    );
+    const result = diff(before, after, {
+      renamedKeys: { "capability:a": "capability:b", "element:erp": "element:sap" },
+    });
+    expect(result.added.map((element) => element.key)).toEqual(["capability:a", "element:erp"]);
+    expect(result.changed).toEqual([
+      {
+        key: "capability:b",
+        kind: "capability",
+        fields: [{ type: "value", path: ["key"], before: "capability:a", after: "capability:b" }],
+      },
+      {
+        key: "element:sap",
+        kind: "system",
+        fields: [{ type: "value", path: ["key"], before: "element:erp", after: "element:sap" }],
+      },
+    ]);
+  });
+
+  test("a list matches its items as written first, then as they follow a rename", () => {
+    const supports = (...ids: string[]) => system("erp", { supports: ids });
+    const fields = (old: string[], next: string[]) =>
+      diff(
+        model(capability("a"), capability("c"), supports(...old)),
+        model(capability("b"), capability("a"), capability("c"), supports(...next)),
+        { renamedKeys: { "capability:a": "capability:b" } },
+      ).changed.find((element) => element.key === "element:erp")?.fields;
+    // The old key stays and the new one is listed beside it: one item added.
+    expect(fields(["a"], ["a", "b"])).toEqual([
+      { type: "items", path: ["supports"], added: ["capability:b"], removed: [] },
+    ]);
+    // Written twice: one item reads the same, the other follows the rename.
+    expect(fields(["a", "a"], ["a", "b"])).toBeUndefined();
+    expect(fields(["a"], ["b"])).toBeUndefined();
+    // A removed item keeps its original value.
+    expect(fields(["a", "c"], ["a"])).toEqual([
+      { type: "items", path: ["supports"], added: [], removed: ["capability:c"] },
+    ]);
+    expect(fields(["a", "c"], ["c"])).toEqual([
+      { type: "items", path: ["supports"], added: [], removed: ["capability:a"] },
+    ]);
+  });
+
   test("an old key a new element declares again is an addition beside the rename", () => {
     const before = model(system("erp", { name: "ERP" }));
     const after = model(system("sap", { name: "ERP" }), system("erp", { name: "Neues ERP" }));
