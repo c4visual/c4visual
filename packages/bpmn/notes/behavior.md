@@ -5,11 +5,20 @@
   entities are never expanded (`&xxe;` stays literal text), so no file or network access and no
   entity expansion attacks. Both layers are tested in `test/xxe.test.ts`.
 - **Parse failures** (`ok: false`: not well-formed XML, not BPMN 2.0, `<!DOCTYPE`, empty file,
-  elements nested more than 100 levels deep) are
+  elements nested more than 100 levels deep, an element id the parser does not read) are
   C4V-PR-007 (error) at the process id, one per process linking the file, and get no
   PR-002/PR-004 and no coverage. The parser's `reason` is the `reason` param, an enum value the
   renderer labels with `enums:bpmnParseError.<reason>`; its `message` (English, technical)
   stays out of the params, and `BpmnFiles` still has it.
+- **Ids the parser refuses:** moddle-xml reads an element id only if it is ASCII letters, digits,
+  `_`, `-` and `.` and does not start with a digit, `-` or `.` (an optional `prefix:` before it),
+  and only once per file. In its lax mode it skips any other element with its whole subtree and
+  only warns, so a task `Prüfung_1` (a valid XML name) would vanish with its flows, a process
+  `Auftragsprüfung` with everything in it. `parseBpmn` refuses such a file instead:
+  `reason: "unsupportedId"` for an id outside the pattern (it wins when both occur), `invalid`
+  for a duplicate id. bpmn-js reads with the same parser, so the modeler would not show the
+  element and a save would drop it. Ids of vendor extension elements are not checked. An unknown
+  element in the BPMN namespace is still skipped with a warning only.
 - **Step order**, per process: a node comes after every node leading to it (joins wait for all
   branches); among ready nodes the one with the leftmost DI shape centre comes first, then the
   lower id; nodes without a shape follow those with one, so without DI the id decides. Flows back

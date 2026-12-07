@@ -32,12 +32,13 @@ Everything is exported from `src/index.ts`; `test/index.test.ts` pins the runtim
   Shared diagram-ui labels use geometric precision so Linux Chromium's fit-scale glyph hinting
   cannot widen canvas-measured text past its shape; this rendering fix does not change XML/DI.
 - **`parseBpmn(xml) → Promise<BpmnParseResult>`**: `{ ok: true, document, warnings }` or
-  `{ ok: false, error: { reason: "doctype" | "invalid" | "notBpmn" | "tooDeep", message }, warnings }`;
+  `{ ok: false, error: { reason: "doctype" | "invalid" | "notBpmn" | "tooDeep" | "unsupportedId", message }, warnings }`;
   never throws. `tooDeep`: an element nested more than 100 levels deep (`MAX_ELEMENT_DEPTH`),
   found by a linear scan of the tags before parsing (comments, CDATA, processing instructions,
   declarations and quoted attribute values skipped; an empty element `<x/>` counts as deep as
   `<x></x>`), so every runtime refuses the same files and
-  no pass over the tree reaches the call stack. `invalid`: not well-formed XML (also an empty file or one without a root element);
+  no pass over the tree reaches the call stack. `invalid`: not well-formed XML (also an empty file or one without a root element) or an element id used twice;
+  `unsupportedId`: an element id the parser does not read and would drop with its subtree (notes/behavior.md);
   `notBpmn`: well-formed XML whose root is not BPMN 2.0 `definitions` (moddle-xml's `failed to
   parse document as <…>` after a start tag, pinned in `test/parse.test.ts`). Async only because
   bpmn-moddle is (the work is synchronous). `warnings` and `message` are the parser's English
