@@ -38,7 +38,13 @@ Texts:
   the upload uses the same FieldRow, and the save dialog the same renderer's `FieldLine`;
  enum keywords by their label, Expert with the keyword; outside Expert mode a lane by its
   role, "Lane <role>" from the change's lane or `performer` (else "Lanes"), and a step without a
-  name as "Unbenannter Schritt", never an id); a KPI's field paths (`time`, `by` items,
+  name as "Unbenannter Schritt", never an id); an order change (`OrderChange`) as „neue
+  Reihenfolge: …“ with the items of `after`: at `steps` the step names, at `stages` (a process's
+  `stage` lines in another order, beside the `+`/`−` row „Abschnitte“) under its own label
+  „Reihenfolge der Abschnitte“ (`proposals.review.field.stagesOrder`) each stage with its value
+  stream, „Wertstrom · Abschnitt“ (the stream's key from the stage key, both by `names.element`),
+  Expert the stage keys in Plex Mono; `FieldLine` reads „Abschnitte in neuer Reihenfolge“ (the
+  `editor.save.field.order` sentence with the field's label); a KPI's field paths (`time`, `by` items,
   `unitPath`) and `where` filters, a field's code list: see
   [kpis.md](kpis.md); schemas, tables and columns: a column by „TABELLE.SPALTE“
   (`qualifiedName`; a removed one from the preview's `names` with its table as `parents`, which

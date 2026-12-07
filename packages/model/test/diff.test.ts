@@ -464,6 +464,118 @@ describe("fields", () => {
     expect(result.changed.map((element) => element.key)).toEqual(["stage:o2c.bestellung"]);
   });
 
+  describe("the order of a process's stages (the first per value stream is its place)", () => {
+    const streams = [
+      valueStream("o2c"),
+      stage("o2c.auftrag", 0),
+      stage("o2c.versand", 1),
+      stage("o2c.rechnung", 2),
+      valueStream("p2p"),
+      stage("p2p.bedarf", 0),
+    ];
+    const placed = (stages: readonly string[], extra: readonly ModelElement[] = streams) =>
+      model(...extra, process("a", { department: "v", stages }));
+    const processFields = (result: ReturnType<typeof diff>) =>
+      result.changed.find((element) => element.key === "process:a")?.fields;
+
+    test("two stages of one stream swapped: an order change at `stages`, no items change", () => {
+      const result = diff(
+        placed(["o2c.auftrag", "o2c.versand"]),
+        placed(["o2c.versand", "o2c.auftrag"]),
+      );
+      expect(processFields(result)).toEqual([
+        {
+          type: "order",
+          path: ["stages"],
+          before: ["stage:o2c.auftrag", "stage:o2c.versand"],
+          after: ["stage:o2c.versand", "stage:o2c.auftrag"],
+        },
+      ]);
+    });
+
+    test("added and removed stages alone are an items change only", () => {
+      const result = diff(
+        placed(["o2c.auftrag", "o2c.versand"]),
+        placed(["p2p.bedarf", "o2c.auftrag", "o2c.rechnung"]),
+      );
+      expect(processFields(result)).toEqual([
+        {
+          type: "items",
+          path: ["stages"],
+          added: ["stage:o2c.rechnung", "stage:p2p.bedarf"],
+          removed: ["stage:o2c.versand"],
+        },
+      ]);
+    });
+
+    test("a stage added and the common ones swapped: the items change, then the order change", () => {
+      const result = diff(
+        placed(["o2c.auftrag", "o2c.versand"]),
+        placed(["o2c.versand", "o2c.rechnung", "o2c.auftrag"]),
+      );
+      expect(processFields(result)).toEqual([
+        { type: "items", path: ["stages"], added: ["stage:o2c.rechnung"], removed: [] },
+        {
+          type: "order",
+          path: ["stages"],
+          before: ["stage:o2c.auftrag", "stage:o2c.versand"],
+          after: ["stage:o2c.versand", "stage:o2c.rechnung", "stage:o2c.auftrag"],
+        },
+      ]);
+    });
+
+    test("a renamed stage or value stream alone is no order change; a swap under a rename is", () => {
+      const before = placed(["o2c.auftrag", "o2c.versand"]);
+      const renamedStage = [
+        valueStream("o2c"),
+        stage("o2c.bestellung", 0),
+        stage("o2c.versand", 1),
+      ];
+      const stageRename = {
+        renamedKeys: { "stage:o2c.auftrag": "stage:o2c.bestellung" },
+      } satisfies { renamedKeys: RenamedKeys };
+      expect(
+        processFields(
+          diff(before, placed(["o2c.bestellung", "o2c.versand"], renamedStage), stageRename),
+        ),
+      ).toBeUndefined();
+      expect(
+        processFields(
+          diff(before, placed(["o2c.versand", "o2c.bestellung"], renamedStage), stageRename),
+        ),
+      ).toEqual([
+        {
+          type: "order",
+          path: ["stages"],
+          before: ["stage:o2c.auftrag", "stage:o2c.versand"],
+          after: ["stage:o2c.versand", "stage:o2c.bestellung"],
+        },
+      ]);
+      const renamedStream = [valueStream("otc"), stage("otc.auftrag", 0), stage("otc.versand", 1)];
+      expect(
+        processFields(
+          diff(before, placed(["otc.auftrag", "otc.versand"], renamedStream), {
+            renamedKeys: {
+              "valueStream:o2c": "valueStream:otc",
+              "stage:o2c.auftrag": "stage:otc.auftrag",
+              "stage:o2c.versand": "stage:otc.versand",
+            },
+          }),
+        ),
+      ).toBeUndefined();
+    });
+
+    test("a stage written twice: its later occurrence is no order change", () => {
+      const result = diff(
+        placed(["o2c.auftrag", "o2c.versand", "o2c.auftrag"]),
+        placed(["o2c.auftrag", "o2c.versand"]),
+      );
+      expect(processFields(result)).toEqual([
+        { type: "items", path: ["stages"], added: [], removed: ["stage:o2c.auftrag"] },
+      ]);
+    });
+  });
+
   test("a field's attributes (spec 1.1) are changes; `references` and `unitField` follow a rename", () => {
     const before = model(
       masterData("kunde"),

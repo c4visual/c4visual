@@ -643,7 +643,15 @@ change there is deliberate and updates this section.
   `ValueChange { path, before?, after? }` (scalars, `properties` entry by entry, other objects
   such as `trigger` whole, added/removed steps and lanes whole, and a field path: a measure's
   `time` and `unitPath`, a column's `maps`, whose keys' order is its meaning, `ReferenceFields.paths`), `ItemsChange { path, added, removed }` (every other list, as multisets: a reorder is no
-  change; items sorted by JSON text; `by` and `where` are lists of paths, an item one path) and `OrderChange` (the steps of a process without BPMN in another relative order). Values are
+  change; items sorted by JSON text; `by` and `where` are lists of paths, an item one path) and `OrderChange { path, before, after }` (a written order that is a fact, when the items both
+  sides have stand in another relative order: at `["steps"]` the steps of a process without BPMN,
+  by step id; at `["stages"]` a process's stages, by stage key as written, beside the
+  `ItemsChange` of the same path for the stages gained and lost. The first stage written per
+  value stream is the process's place (C4V-VS-002, `placesOf`), so swapped `stage` lines move it
+  on the process map. Any change of the common stages' relative order is reported, also one
+  across streams or behind the first stage, which moves no place: the diff reports what was
+  written, not what a view counts. The stages are paired as the items are, as written first, then
+  following the renames, so a renamed stage or value stream alone is no order change). Values are
   `DiffValue`: plain JSON, keys sorted, provenance and `undefined` fields left out. Provenance is
   ignored at any depth, so moves are no change. Relations are keys in fields, so relation changes
   are field changes of the referencing element (`source`, `uses`, `carries`, step `system`).
