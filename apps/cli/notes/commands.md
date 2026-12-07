@@ -137,7 +137,10 @@ replacement is created with its file's mode (the umask can only narrow it), then
 exactly, so it is never wider. Tests inject `writeFile` and `beforeApply` (`WriteOptions`) to
 fail a write or save an edit meanwhile. Files are written
 with the line endings and byte order mark they had on disk (`FolderWorkspace` reads CRLF as LF
-and drops a BOM; the planner works on LF), new files with LF; nothing is committed, and there is no role check
+and drops a BOM; the planner works on LF), new files with LF. In a file that mixes CRLF and LF,
+every line the plan kept keeps its own terminator (`withLineEndings` in `src/line-endings.ts`
+aligns the planned lines with the original's by a line diff), and a new or changed line takes the
+ending most lines of the file have, LF on a tie; nothing is committed, and there is no role check
 (the local user, as `init`). The language is `--lang`, else the folder's `defaultLocale`, else the
 environment. Human output: `cli.import.read`, then per content sheet `cli.import.sheet_*` (the kind
 `import.sheet.*` in parentheses unless the sheet's name is the kind's label) and one line per row
