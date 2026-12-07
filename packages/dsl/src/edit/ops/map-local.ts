@@ -15,8 +15,8 @@ import { insertStatement, removeNode, replaceValue } from "../primitives.js";
 import {
   namedDeclaration,
   namingReferenceText,
-  type ReferenceSite,
   referenceText,
+  type TypedReferenceSite,
 } from "../reference-text.js";
 import type { SnippetLine } from "../snippet.js";
 import { sourceTextOf } from "../source-text.js";
@@ -142,7 +142,7 @@ export function planMapLocal(
 function carriedFieldText(
   linked: Pick<LinkedWorkspace, "files">,
   operation: MapLocal,
-  site: Required<ReferenceSite>,
+  site: TypedReferenceSite,
   key: FieldKey,
   fields: CarriedFields,
   deleted: ReadonlySet<AstNode>,
@@ -168,7 +168,7 @@ function carriedFieldText(
 function targetHeaderId(
   linked: Pick<LinkedWorkspace, "files">,
   operation: MapLocal,
-  site: Required<ReferenceSite>,
+  site: TypedReferenceSite,
   statement: ast.HeaderStatement,
   target: KeyedDeclaration,
 ): string | EditFailure {

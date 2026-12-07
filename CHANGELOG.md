@@ -28,6 +28,9 @@ existing files.
 
 - The AI context pack shows a code, datatype or quoted table or column name that holds two or more
   backticks in a row as one code span, for example a Databricks column name with a backtick (#308).
+- A measure's `from <object>.<id>` names the field when a field and a group of one object share
+  the id, instead of reporting C4V-REF-002 for the group; a `role` or `recipients` likewise names
+  a department's role that shares its id with one of the department's local elements (#301).
 
 ## [0.3.2] - 2026-12-06
 

@@ -28,6 +28,7 @@ import * as ast from "../generated/ast.js";
 import { compareStrings, keywordOfType } from "../names.js";
 import { wellKnownKindOf } from "../property-values.js";
 import { referencePosition } from "../reference-positions.js";
+import { preferredDeclaration } from "../scope-levels.js";
 import type { C4visualScopeProvider } from "../scope-provider.js";
 import { sourceFileArea } from "../source-files.js";
 import {
@@ -184,8 +185,8 @@ export class C4visualCompletionProvider extends DefaultCompletionProvider {
     for (const [level, descriptions] of this.#scopes
       .scopeLevels(container, referenceType)
       .entries()) {
-      for (const description of descriptions) {
-        // A name resolves to its first declaration; a declaration is offered by its first name.
+      for (const description of resolvingDescriptions(descriptions, position?.accepts)) {
+        // A name resolves in its first level; a declaration is offered by its first name.
         if (names.has(description.name)) continue;
         names.add(description.name);
         const declaration = `${description.documentUri.toString()}#${description.path}`;
@@ -454,6 +455,30 @@ export class C4visualCompletionProvider extends DefaultCompletionProvider {
     if (area === "catalog") return keyword.value !== "department";
     return true;
   }
+}
+
+/**
+ * The description each name of one scope level resolves to, in the level's order: the first of
+ * the name, or, when the level has the name in several namespaces, the one of a kind the position
+ * accepts (`preferredDeclaration`, as the linker: a field beside its group of the same id at
+ * `from`).
+ */
+function resolvingDescriptions(
+  level: readonly AstNodeDescription[],
+  accepts: readonly string[] | undefined,
+): AstNodeDescription[] {
+  const byName = new Map<string, AstNodeDescription[]>();
+  for (const description of level) {
+    const named = byName.get(description.name);
+    if (named === undefined) byName.set(description.name, [description]);
+    else named.push(description);
+  }
+  const resolving: AstNodeDescription[] = [];
+  for (const named of byName.values()) {
+    const found = preferredDeclaration(named, (description) => description.type, accepts);
+    if (found !== undefined) resolving.push(found);
+  }
+  return resolving;
 }
 
 /**

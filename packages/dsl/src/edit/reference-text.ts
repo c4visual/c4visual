@@ -20,6 +20,7 @@ import {
   scopingDepartment,
 } from "../names.js";
 import type { ParsedFile } from "../parse.js";
+import { referencePosition } from "../reference-positions.js";
 import {
   compareSourceFiles,
   compareSourceOffsets,
@@ -27,6 +28,7 @@ import {
   headerText,
   inNamespaces,
   lineHeader,
+  preferredDeclaration,
   recordFields,
   type ScopeLevel,
   schemaParts,
@@ -95,7 +97,18 @@ export interface ReferenceSite {
    * key's namespace (`Performer` for a role key).
    */
   readonly type?: ReferenceType;
+  /**
+   * The kinds the position accepts (`ReferencePosition.accepts`, spec §16). Default: those of
+   * `node`'s reference position, when `node` is the statement that holds the reference. A planner
+   * whose `node` is the block a new statement goes into names them itself (`checkedReference`
+   * does): where a level has the text in several namespaces of the type (a field and a group of
+   * one object at `from`), they decide which one it names (`preferredDeclaration`).
+   */
+  readonly accepts?: readonly string[];
 }
+
+/** A reference site whose cross-reference type is given (an existing reference's site). */
+export type TypedReferenceSite = ReferenceSite & { readonly type: ReferenceType };
 
 /**
  * The text to write at `site` for a reference to `key`: the shortest dot-path suffix of the key's
@@ -129,7 +142,7 @@ export function referenceText(
   }
   for (let start = parsed.segments.length - 1; start >= 0; start--) {
     const text = parsed.segments.slice(start).join(".");
-    const resolved = resolveReferenceText(linked, { node: site.node, type }, text, options);
+    const resolved = resolveReferenceText(linked, { ...site, type }, text, options);
     if (resolved !== undefined && keyOf(resolved) === key) return text;
   }
   return editFailure("shadowed_reference", { element: key });
@@ -150,7 +163,7 @@ export function referenceText(
  */
 export function namingReferenceText(
   linked: Pick<LinkedWorkspace, "files">,
-  site: Required<ReferenceSite>,
+  site: TypedReferenceSite,
   key: ElementKey,
   options: ResolveOptions = {},
 ): string | EditFailure {
@@ -161,7 +174,7 @@ export function namingReferenceText(
   for (let start = parsed.segments.length - 1; start >= 0; start--) {
     const text = parsed.segments.slice(start).join(".");
     if (resolveReferenceText(linked, site, text, options) !== undefined) continue;
-    const named = resolveReferenceText(linked, { node: site.node, type: undefined }, text, options);
+    const named = resolveReferenceText(linked, { ...site, type: undefined }, text, options);
     if (named !== undefined && keyOf(named) === key) return text;
   }
   return editFailure("shadowed_reference", { element: key });
@@ -224,8 +237,10 @@ function declaredKey(
  * path relative to it, (3) every declaration by its full path), the system parts, the
  * department-relative names and the namespaces of the site's type from `scope-levels.ts`; here
  * the declarations come from the linked syntax trees alone, so planners need no language services.
- * Within a level the first by file path, then position. Declarations in `options.without` do not
- * count. With `options.promoted`, the promoted declaration and its parts are no longer
+ * Within a level the first by file path, then position, or, when the level has the text in
+ * several namespaces, the one of a kind the position accepts (`preferredDeclaration` with
+ * `site.accepts`, by default the kinds of `site.node`'s reference position, as the scope provider's
+ * `scopeAt`). Declarations in `options.without` do not count. With `options.promoted`, the promoted declaration and its parts are no longer
  * department-scoped: they resolve under their new full paths (`lieferantenbewertung`,
  * `lieferantenbewertung.blatt`) at their place in the global level's order (`Promotion.place`:
  * the catalog file and offset they move to, as the linker orders by file path and position;
@@ -235,17 +250,25 @@ function declaredKey(
  */
 export function resolveReferenceText(
   linked: Pick<LinkedWorkspace, "files">,
-  site: { readonly node: AstNode; readonly type: ReferenceType | undefined },
+  site: {
+    readonly node: AstNode;
+    readonly type: ReferenceType | undefined;
+    readonly accepts?: readonly string[];
+  },
   text: string,
   options: ResolveOptions = {},
 ): KeyedDeclaration | undefined {
   const without = options.without;
   const promoted = promotionOf(options.promoted);
-  const accepts = (node: AstNode): boolean =>
+  const kinds = site.accepts ?? referencePosition(site.node)?.accepts;
+  const counts = (node: AstNode): boolean =>
     inNamespaces(node.$type, site.type) && without?.has(node) !== true;
   // Beyond the system level, a promoted declaration resolves only under its new path.
   const stays = (entry: IndexEntry): boolean =>
-    accepts(entry.node) && promoted?.moved.has(entry.node) !== true;
+    counts(entry.node) && promoted?.moved.has(entry.node) !== true;
+  /** The declaration the text names among those of one level that have it, in resolution order. */
+  const named = <T extends AstNode>(nodes: readonly T[]): T | undefined =>
+    preferredDeclaration(nodes, (node) => node.$type, kinds);
   const index = indexOf(linked);
   const inPromoted = promoted !== undefined && isInside(site.node, promoted.declaration);
   const lookUp = (level: ScopeLevel): KeyedDeclaration | undefined => {
@@ -253,27 +276,37 @@ export function resolveReferenceText(
       case "record":
       case "path": {
         const object = level.kind === "record" ? level.record : level.object;
-        return recordFields(object).find((field) => field.name === text && accepts(field));
+        return recordFields(object).find((field) => field.name === text && counts(field));
       }
       case "system":
-        return systemParts(level.system).find((part) => part.name === text && accepts(part.node))
+        return systemParts(level.system).find((part) => part.name === text && counts(part.node))
           ?.node;
       case "schema":
-        return schemaParts(level.schema).find((part) => part.name === text && accepts(part.node))
+        return schemaParts(level.schema).find((part) => part.name === text && counts(part.node))
           ?.node;
-      case "department":
+      case "department": {
         if (inPromoted) return undefined;
-        return index.byDepartment
-          .get(level.department)
-          ?.find(
-            (entry) =>
-              departmentRelativeName(level.department, entry.path) === text && stays(entry),
-          )?.node;
+        const entries = index.byDepartment.get(level.department) ?? [];
+        return named(
+          entries
+            .filter(
+              (entry) =>
+                departmentRelativeName(level.department, entry.path) === text && stays(entry),
+            )
+            .map((entry) => entry.node),
+        );
+      }
       case "global": {
-        const found = index.byPath.get(text)?.find(stays);
-        const moved = promoted?.entries.find((entry) => entry.path === text && accepts(entry.node));
-        if (moved === undefined || found === undefined) return (moved ?? found)?.node;
-        return promotedFirst(found, promoted?.place) ? moved.node : found.node;
+        const found = (index.byPath.get(text) ?? []).filter(stays);
+        const moved = (promoted?.entries ?? []).filter(
+          (entry) => entry.path === text && counts(entry.node),
+        );
+        // The promoted declarations sit at their place among the others (`promotedFirst`).
+        const after = found.findIndex((entry) => promotedFirst(entry, promoted?.place));
+        const before = after < 0 ? found.length : after;
+        return named(
+          [...found.slice(0, before), ...moved, ...found.slice(before)].map((entry) => entry.node),
+        );
       }
       case "header": {
         // The line resolves at the levels of the path's statement (the scope provider's rule).
@@ -285,7 +318,7 @@ export function resolveReferenceText(
           split.header,
         );
         const header = statement?.target?.ref;
-        return statement !== undefined && accepts(statement) && header !== undefined
+        return statement !== undefined && counts(statement) && header !== undefined
           ? header
           : undefined;
       }

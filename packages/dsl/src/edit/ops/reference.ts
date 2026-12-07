@@ -11,7 +11,8 @@ import { type ReferenceSite, referenceText } from "../reference-text.js";
 /**
  * The reference text for `key` at `site` (`referenceText`), if the key's declaration is of a kind
  * the position accepts (`position.accepts`, spec §16: a step's `system` takes a system or a
- * module, not a container or an actor). Fails with `not_found` for an undeclared key,
+ * module, not a container or an actor); the text resolves as a reference at that position does
+ * (`ReferenceSite.accepts`). Fails with `not_found` for an undeclared key,
  * `wrong_kind` for another kind and `shadowed_reference` as `referenceText`.
  */
 export function checkedReference(
@@ -26,5 +27,5 @@ export function checkedReference(
   if (keyword === undefined || !position.accepts.includes(keyword)) {
     return editFailure("wrong_kind", { element: key });
   }
-  return referenceText(linked, site, key);
+  return referenceText(linked, { accepts: position.accepts, ...site }, key);
 }

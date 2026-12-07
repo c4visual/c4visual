@@ -80,7 +80,10 @@
   `PLANNED`, `file_has_errors`). `test/reference-text.test.ts`: system-relative,
   department-local and full paths, shadowing by a department-local id (also per reference type),
   written texts relinked, and `resolveReferenceText` = the linker on every reference of the
-  example. `test/scope-levels.test.ts`: the levels per site, the order of system parts, the
+  example. `test/scope-preference.test.ts`: one name in several namespaces at a level (a field
+  and a group of one object at `from`, a role and a local system at `role`): the linker, the
+  builder's `from`, `resolveReferenceText`, `setMeasureField`, the rename and completion agree,
+  and a duplicate within a namespace keeps its first. `test/scope-levels.test.ts`: the levels per site, the order of system parts, the
   department-relative names, namespaces and source order (a department without a parsed id has
   no department level). `test/edit-set-description.test.ts`: odd formatting cases, then replace
   or insert, remove and insert on every keyed declaration of the example, one joined plan per
