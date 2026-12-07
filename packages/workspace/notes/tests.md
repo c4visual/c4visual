@@ -43,6 +43,12 @@
   a refused push whose objects and quarantine are gone. The hook's environment has the
   `C4V_GIT_*` variables and none of the test process's secrets. A hand-made quarantine below
   `objects/` tests visibility and the path refusal (incl. a junction/symlink pointing outside).
+- `test/non-utf8-names.test.ts`: trees built from raw bytes with `git mktree -z` (pairs of Latin-1
+  names that decode to the same text, at the root, in `catalog/` and as directories): a commit
+  to the same directory and to the root and a merge commit with a resolution keep every such
+  entry byte for byte; reads ignore one that is no workspace file and refuse a workspace file
+  (`invalid-path`, `unsupported-name`). The push refusal is in
+  `apps/server/test/git-push-rules.test.ts`.
 - `test/find-trailer.test.ts`: one repository per file with trailers on three branches, a body
   line that is no trailer and a longer value (`70` for `7`); `trailersBetween` over a range
   (oldest first, several values on one commit, none outside the range); `commitCount` over the

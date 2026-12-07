@@ -252,14 +252,16 @@ function escapeRegExp(text: string): string {
 
 /**
  * The workspace files of an `ls-tree` listing (`c4visual.json`, `*.c4v`, `*.bpmn`; blobs, no
- * symlinks): what `readFiles` reads. Throws `invalid-path` for one with an unsupported name.
+ * symlinks): what `readFiles` reads. Throws `invalid-path` for one with an unsupported name, a
+ * path that is not valid UTF-8 included (`rawPath`: its text names no file, and two such paths
+ * may share one).
  */
 function workspaceEntries<T extends ListedEntry>(listing: readonly T[]): T[] {
   const files = listing.filter(
     (entry) => entry.type === "blob" && entry.mode !== "120000" && isWorkspaceFile(entry.path),
   );
   for (const file of files) {
-    if (!isNormalizedWorkspacePath(file.path)) {
+    if (file.rawPath !== undefined || !isNormalizedWorkspacePath(file.path)) {
       throw new WorkspaceError("invalid-path", `Unsupported file name: ${file.path}`, {
         path: file.path,
         reason: "unsupported-name",
@@ -577,7 +579,7 @@ export class GitWorkspace {
     const wanted = new Set(paths);
     const entries = new Map<string, MergeStage>();
     for (const entry of parseTreeListing(await this.listTree(tree))) {
-      if (entry.type === "blob" && wanted.has(entry.path)) {
+      if (entry.type === "blob" && entry.rawPath === undefined && wanted.has(entry.path)) {
         entries.set(entry.path, { mode: entry.mode, oid: entry.oid });
       }
     }
@@ -1930,11 +1932,15 @@ export class GitWorkspace {
     const mktree: { process: GitProcess | null } = { process: started };
     const writeTree: WriteTree = async (entries) => {
       mktree.process ??= this.startGit(["mktree", "-z", "--batch"]);
-      let input = "";
+      const input: (string | Buffer)[] = [];
       for (const [name, entry] of entries) {
-        input += `${entry.mode} ${entry.type} ${entry.oid}\t${name}\0`;
+        // A name that is not UTF-8 goes back as the bytes the listing gave.
+        input.push(`${entry.mode} ${entry.type} ${entry.oid}\t`, entry.rawName ?? name, "\0");
       }
-      mktree.process.write(`${input}\0`);
+      input.push("\0");
+      mktree.process.write(
+        Buffer.concat(input.map((part) => (typeof part === "string" ? Buffer.from(part) : part))),
+      );
       const id = await mktree.process.readLine();
       if (!isObjectId(id)) throw this.corrupt(`mktree returned ${JSON.stringify(id)}`);
       return id;
@@ -2184,7 +2190,12 @@ const REGULAR_FILE_MODES = new Set(["100644", "100755"]);
 function requireRegularFiles(entries: readonly ListedEntry[], paths: Iterable<string>): void {
   const files = new Set(
     entries
-      .filter((entry) => entry.type === "blob" && REGULAR_FILE_MODES.has(entry.mode))
+      .filter(
+        (entry) =>
+          entry.type === "blob" &&
+          entry.rawPath === undefined &&
+          REGULAR_FILE_MODES.has(entry.mode),
+      )
       .map((entry) => entry.path),
   );
   for (const path of paths) {

@@ -11,6 +11,17 @@
   built with `mktree` from the parent's `ls-tree` listing.
 - Paths inside a workspace are POSIX and relative. Normalize Windows paths at the boundary; reject
   `..` segments and absolute paths.
+- **A git name is bytes.** A tree entry whose path is not valid UTF-8 (a Latin-1 `ü`) has no
+  text: the `ls-tree` parsers give it `rawPath` (its bytes) beside the lossy `path`, in which two
+  different names may read alike. `editTree` keys such an entry by its bytes and `writeTrees`
+  writes the name back as bytes, so `commit` and `commitMerge` never rename, drop or refuse it;
+  an edit's own paths are normalized text and never name one. A workspace file with such a path
+  is an unsupported name (`workspaceEntries`: `invalid-path`, `reason: "unsupported-name"`, so
+  the server refuses a push that brings one as `unreadable`); any other file with one is ignored
+  by reads, like a README. A new consumer of a listing skips or refuses entries with `rawPath`
+  and never compares their `path`. The diff and merge parsers (`parseDiffTreeEntries`,
+  `parseMergeTree`, `parseRenames`) still decode such a path lossily: their paths are reported,
+  never written to a tree.
 - **Path rules are a deliberate copy** (the maintainer's decision):
   `normalizeWorkspacePath` and `isNormalizedWorkspacePath` (`src/paths.ts`) re-implement the `..`,
   `.git` (any letter case, and git's NTFS/HFS+ aliases such as `.git.`, `git~1` and the stream
