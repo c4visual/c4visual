@@ -249,9 +249,11 @@ export class C4visualCodeActionProvider implements CodeActionProvider {
     const process = elementKeyOf(node) as ProcessKey | undefined;
     if (process === undefined) return [];
     const bpmn = node.statements.find(ast.isBpmnStatement);
+    // After error recovery a `bpmn` statement can lack its path (#303), as the builder guards it.
+    const path: string | undefined = bpmn?.value;
     const workspacePaths =
-      this.#deletesFiles && bpmn !== undefined
-        ? new Set([resolveRelativePath(file, bpmn.value)])
+      this.#deletesFiles && typeof path === "string"
+        ? new Set([resolveRelativePath(file, path)])
         : undefined;
     const operation: RemoveProcess = { op: "removeProcess", process, removeReferences: true };
     const plan = planOperation(
