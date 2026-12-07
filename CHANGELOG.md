@@ -24,6 +24,12 @@ existing files.
 
 ## Unreleased
 
+### Fixed
+
+- A measure's `from <object>.<id>` names the field when a field and a group of one object share
+  the id, instead of reporting C4V-REF-002 for the group; a `role` or `recipients` likewise names
+  a department's role that shares its id with one of the department's local elements (#301).
+
 ## [0.3.2] - 2026-12-06
 
 ### Added

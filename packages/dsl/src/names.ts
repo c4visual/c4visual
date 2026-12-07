@@ -100,6 +100,13 @@ export function namespaceOf(node: AstNode): Namespace | undefined {
   return isKeyedDeclaration(node) ? NAMESPACE_OF_TYPE[node.$type] : undefined;
 }
 
+/** The namespace of an AST `$type` (`AttributeGroup` → `data`); `undefined` for other types. */
+export function namespaceOfType(type: string): Namespace | undefined {
+  return Object.hasOwn(NAMESPACE_OF_TYPE, type)
+    ? NAMESPACE_OF_TYPE[type as KeyedDeclaration["$type"]]
+    : undefined;
+}
+
 /** The declaration keyword (`system`, `group`, `masterData`, …); `undefined` for other nodes. */
 export function declarationKeyword(node: AstNode): string | undefined {
   return keywordOfType(node.$type);

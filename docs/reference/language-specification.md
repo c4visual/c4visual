@@ -282,7 +282,11 @@ capability `produktion` may coexist.
 - Each reference position resolves within the namespace(s) of the kinds it accepts (see §16; a
   lane's `role` shares the namespaces `role`, `element` and `org` with a step's `role`), so the
   same id in different namespaces never collides (`carries kunde` is the masterData, `-> kunde`
-  the actor). A target of a kind the position does not accept is C4V-REF-002, also when the id
+  the actor). Where a position takes several namespaces and a path is declared in more than one
+  of them (a field and a group of one object are both `<object>.<id>`, a role and a `local`
+  element of one department both `<department>.<id>`), it names the declaration of a kind the
+  position accepts: `from material.dispo` is the field, `reads material.dispo` the group, a
+  step's `role pruefer` the role. A target of a kind the position does not accept is C4V-REF-002, also when the id
   exists only in another namespace (`uses einkaeufer`, a role). An id that exists nowhere is
   C4V-REF-001. Both carry a `suggestion` when a visible path of an accepted kind is close, also
   matching a trailing part (`versand` → `logistik.versand`, `pps` → `erp.pps`). A C4V-REF-001 of a

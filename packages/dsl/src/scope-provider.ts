@@ -16,6 +16,7 @@ import {
   WorkspaceCache,
 } from "langium";
 import type * as ast from "./generated/ast.js";
+import { referencePosition } from "./reference-positions.js";
 import type { C4visualDescription } from "./scope-computation.js";
 import {
   compareSourceOrder,
@@ -24,6 +25,7 @@ import {
   type InnerScopeLevel,
   inNamespaces,
   lineHeader,
+  preferredDeclaration,
   type RecordObject,
   recordFields,
   schemaParts,
@@ -50,7 +52,10 @@ import {
  * `DataElement`, `Interface`, `Capability`, or `Performer` = roles, elements and org), so the same
  * id in different namespaces never collides. Within a level, candidates are ordered by file path,
  * then position: with duplicate declarations a reference resolves to the first one, the same one
- * the merge keeps (C4V-ID-001 reports the others).
+ * the merge keeps (C4V-ID-001 reports the others). Where a level has a name in several namespaces
+ * of the reference type (a field and a group of one object at `from`, a role and a `local`
+ * declaration of one department at `role`), the name resolves to the one of a kind the position
+ * accepts (`preferredDeclaration`).
  */
 export class C4visualScopeProvider implements ScopeProvider {
   readonly #reflection: AstReflection;
@@ -74,32 +79,32 @@ export class C4visualScopeProvider implements ScopeProvider {
   /**
    * The scope of a reference written inside `container`, holding the declarations of
    * `referenceType` (an AST type such as `ArchitectureElement`), or of every namespace if it is
-   * `undefined` (used to find references to the wrong namespace, C4V-REF-002).
+   * `undefined` (used to find references to the wrong namespace, C4V-REF-002). `accepts` are the
+   * kinds the position takes (default: those of `container`'s reference position): among the
+   * declarations of one name at a level, they pick the namespace (`preferredDeclaration`).
    */
-  scopeAt(container: AstNode, referenceType: string | undefined): Scope {
-    const levels = scopeLevelsAt(container, referenceType);
-    let scope: Scope = levels.some((level) => level.kind === "header")
-      ? new HeaderScope((text) => this.#lineHeader(container, text))
-      : EMPTY_SCOPE;
-    if (levels.some((level) => level.kind === "global")) {
-      scope =
-        scope === EMPTY_SCOPE
+  scopeAt(
+    container: AstNode,
+    referenceType: string | undefined,
+    accepts: readonly string[] | undefined = referencePosition(container)?.accepts,
+  ): Scope {
+    const levels = scopeLevelsAt(container, referenceType).map(
+      (level): Scope =>
+        level.kind === "global"
           ? this.globalScope(referenceType)
-          : this.#withOuter(referenceType, scope);
-    }
-    for (const level of [...levels].reverse()) {
-      if (level.kind === "global" || level.kind === "header") continue;
-      scope = new StreamScope(stream(this.#innerLevel(level, referenceType)), scope);
-    }
-    return scope;
+          : level.kind === "header"
+            ? new HeaderScope((text) => this.#lineHeader(container, text))
+            : new StreamScope(stream(this.#innerLevel(level, referenceType))),
+    );
+    return levels.length === 0 ? EMPTY_SCOPE : new LevelsScope(levels, accepts);
   }
 
   /**
    * The levels of `scopeAt(container, referenceType)`, innermost first: the record's fields (inside
    * a field), the system's parts (inside a system block), the department-scoped declarations (inside a department block), then the
-   * global index. Each level is in resolution order (file path, then position), so the first
-   * description of a name across all levels is the one the name resolves to. Completion ranks its
-   * candidates by these levels.
+   * global index. Each level is in resolution order (file path, then position): a name resolves
+   * in the first level that has it, to the description `preferredDeclaration` picks among that
+   * level's descriptions of the name. Completion ranks its candidates by these levels.
    */
   scopeLevels(
     container: AstNode,
@@ -120,11 +125,6 @@ export class C4visualScopeProvider implements ScopeProvider {
       const all = this.#indexManager.allElements(referenceType).toArray();
       return new MultiMapScope(all.sort(compareDescriptions));
     });
-  }
-
-  /** The global level of `referenceType` with `outer` (the header level) after it. */
-  #withOuter(referenceType: string | undefined, outer: Scope): Scope {
-    return new ChainedScope(this.globalScope(referenceType), outer);
   }
 
   /**
@@ -222,26 +222,38 @@ class HeaderScope implements Scope {
   }
 }
 
-/** A scope whose names resolve in `inner` first, then in `outer`. */
-class ChainedScope implements Scope {
-  readonly #inner: Scope;
-  readonly #outer: Scope;
+/**
+ * The levels of a reference's scope, innermost first: a name resolves in the first level that has
+ * it, to the declaration `preferredDeclaration` picks among that level's declarations of the name
+ * (the first, or the one of a kind the position accepts when the name is in several namespaces).
+ */
+class LevelsScope implements Scope {
+  readonly #levels: readonly Scope[];
+  readonly #accepts: readonly string[] | undefined;
 
-  constructor(inner: Scope, outer: Scope) {
-    this.#inner = inner;
-    this.#outer = outer;
+  constructor(levels: readonly Scope[], accepts: readonly string[] | undefined) {
+    this.#levels = levels;
+    this.#accepts = accepts;
   }
 
   getElement(name: string): AstNodeDescription | undefined {
-    return this.#inner.getElement(name) ?? this.#outer.getElement(name);
+    for (const level of this.#levels) {
+      const found = preferredDeclaration(
+        level.getElements(name).toArray(),
+        (description) => description.type,
+        this.#accepts,
+      );
+      if (found !== undefined) return found;
+    }
+    return undefined;
   }
 
   getElements(name: string): Stream<AstNodeDescription> {
-    return this.#inner.getElements(name).concat(this.#outer.getElements(name));
+    return stream(this.#levels).flatMap((level) => level.getElements(name));
   }
 
   getAllElements(): Stream<AstNodeDescription> {
-    return this.#inner.getAllElements().concat(this.#outer.getAllElements());
+    return stream(this.#levels).flatMap((level) => level.getAllElements());
   }
 }
 

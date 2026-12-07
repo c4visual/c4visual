@@ -146,9 +146,11 @@ byte-identical.
   words (`Key` with `key_2` taken: `key_2`, `key_3`): an idempotent planner (`addField`,
   `addMeasure`, `addReport`) looks for its earlier result among them.
 - **Reference text** (`reference-text.ts`): `referenceText(linked, site, key)` is what a planner
-  writes for a reference to `key` at `site` (`ReferenceSite { node, type? }`: the statement, or
-  the block a new statement goes into, and the grammar's cross-reference type, by default the one
-  of the key's namespace, `Performer` for a role): the shortest dot-path suffix of the key's path
+  writes for a reference to `key` at `site` (`ReferenceSite { node, type?, accepts? }`: the statement, or
+  the block a new statement goes into, the grammar's cross-reference type, by default the one
+  of the key's namespace, `Performer` for a role, and the kinds the position accepts, by default
+  those of `node`'s reference position, which pick the namespace when a level has the text in
+  several, `preferredDeclaration`; `checkedReference` passes its position's): the shortest dot-path suffix of the key's path
   that resolves to the key there (`pps` inside `erp`, `einkaeufer` inside einkauf, else
   `einkauf.einkaeufer`). Each candidate is checked with `resolveReferenceText(linked, site,
   text)`: the scope provider's lookup (spec §4: system parts, the department's scoped elements,

@@ -256,12 +256,21 @@ describe("a reference position offers only its accepted kinds", () => {
 
 test("a name is offered once, as the declaration it resolves to", async () => {
   // `planer` is first the local system (element namespace), then the role: a step's `role`
-  // resolves it to the system (C4V-REF-002), so neither `planer` nor `einkauf.planer` is offered.
+  // takes both namespaces and resolves the name to the kind it accepts, the role (spec §4), so
+  // `planer` is offered once, as the role, and never as `einkauf.planer`.
   const text = inDepartment(`
 local system planer "Planungstabelle" { }
 role planer "Planer"
 process p "P" { step s1 "S" { role <|> } }`);
-  expect(await namesAt(text)).toEqual(["disponent", "einkauf", "it", "kunde"]);
+  const items = (await itemsAt(text)).filter((item) => item.sortText?.startsWith("0"));
+  expect(items.map((item) => item.label)).toEqual([
+    "disponent",
+    "planer",
+    "einkauf",
+    "it",
+    "kunde",
+  ]);
+  expect(items.find((item) => item.label === "planer")?.detail).toBe("role");
 });
 
 describe("valid keywords", () => {

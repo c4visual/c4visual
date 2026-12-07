@@ -7,7 +7,14 @@
 import type { AstNode } from "langium";
 import * as ast from "./generated/ast.js";
 import { reflection } from "./generated/ast.js";
-import { compareStrings, enclosingDepartment, enclosingSystem, isIdentifier } from "./names.js";
+import {
+  compareStrings,
+  enclosingDepartment,
+  enclosingSystem,
+  isIdentifier,
+  keywordOfType,
+  namespaceOfType,
+} from "./names.js";
 
 /**
  * One level of a reference's scope (spec §4), innermost first:
@@ -34,8 +41,9 @@ import { compareStrings, enclosingDepartment, enclosingSystem, isIdentifier } fr
  * kundengruppe`); a hop after a segment that references nothing has no level at all.
  *
  * Every level holds only the declarations of the reference type's namespaces (`inNamespaces`), in
- * resolution order (`compareSourceOrder`); a reference text resolves to the first declaration of
- * that name, level by level.
+ * resolution order (`compareSourceOrder`); a reference text resolves level by level, to the first
+ * declaration of that name, or, where the level has that name in several namespaces, to the one
+ * of a kind the position accepts (`preferredDeclaration`).
  */
 export type ScopeLevel =
   | { readonly kind: "record"; readonly record: RecordObject }
@@ -293,6 +301,36 @@ export function departmentRelativeName(department: string, path: string): string
  */
 export function inNamespaces(type: string, referenceType: string | undefined): boolean {
   return referenceType === undefined || reflection.isSubtype(type, referenceType);
+}
+
+/**
+ * The declaration a name resolves to among `candidates`, the declarations of that name at one
+ * level in resolution order (`compareSourceOrder`). Each namespace has one declaration of the
+ * name, its first (the one the merge keeps, C4V-ID-001 reports the others). A position whose
+ * reference type spans several namespaces (`from`: `field` and `data`; `role` and `recipients`:
+ * `role`, `element` and `org`) can find the name in more than one of them: a field and a group
+ * of one object are both `<object>.<id>`, a role and a `local` declaration of one department both
+ * `<department>.<id>` (spec §4). The name then resolves to the first of those declarations
+ * whose kind the position accepts (`accepts`, `ReferencePosition.accepts`), so `from
+ * material.dispo` names the field although its group comes first; if none is accepted, or
+ * without `accepts`, to the first of all. `typeOf` gives a candidate's AST `$type`.
+ */
+export function preferredDeclaration<T>(
+  candidates: readonly T[],
+  typeOf: (candidate: T) => string,
+  accepts: readonly string[] | undefined,
+): T | undefined {
+  if (accepts === undefined || candidates.length < 2) return candidates[0];
+  const namespaces = new Set<string>();
+  for (const candidate of candidates) {
+    const type = typeOf(candidate);
+    const namespace = namespaceOfType(type);
+    if (namespace === undefined || namespaces.has(namespace)) continue;
+    namespaces.add(namespace);
+    const kind = keywordOfType(type);
+    if (kind !== undefined && accepts.includes(kind)) return candidate;
+  }
+  return candidates[0];
 }
 
 /**

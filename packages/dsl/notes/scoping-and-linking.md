@@ -117,6 +117,22 @@
   position, so a duplicated id resolves to the declaration the merge keeps.
   `scopeLevels(container, type)` returns the same levels as arrays, innermost first (completion
   ranks by them).
+- **One name in several namespaces** (`preferredDeclaration` in `scope-levels.ts`): a reference
+  type that spans namespaces (`MeasureSource` = data and field at `from`; `Performer` = role,
+  element and org at `role` and `recipients`) can find one name twice at a level: a field and a
+  group of one object are both `<object>.<id>` (`material.dispo`), a role and a `local`
+  declaration of one department both `<department>.<id>`. Each namespace has one declaration of
+  the name, its first (the one the merge keeps); among those the name resolves to the first of a
+  kind the position accepts (`referencePosition(container).accepts`), else to the first of all,
+  so `from material.dispo` is the field although its group comes first, and a duplicate within
+  a namespace (`actor erp` before `system erp` at `leading erp`) still resolves to the first.
+  `scopeAt(container, type, accepts?)` returns a `LevelsScope` over the levels that applies it
+  per level (`accepts` by default from the container's position); `resolveReferenceText` takes
+  `site.accepts` the same way (default: the position of `site.node`; a planner whose site is a
+  block passes the kinds, `checkedReference` does), and completion offers a name by the
+  description it resolves to (`resolvingDescriptions`). Two declarations of accepted kinds
+  under one path (a catalog object's field `kunde.umsatz` and a department `kunde`'s local
+  object `umsatz` at `from`) stay in source order. `test/scope-preference.test.ts`.
 - **Scope levels** (`scope-levels.ts`): the one implementation of those rules, shared by
   `C4visualScopeProvider` (descriptions from Langium's index) and `resolveReferenceText` (entries
   from the linked trees, so `planOperation` stays synchronous): `scopeLevelsAt(node, type?)`
@@ -126,7 +142,8 @@
   `referencedObject(segment)`, `headerText(text)`, `lineHeader(line, id)`,
   `systemParts(system)` (modules, then each container followed by its components, by path
   relative to the system), `departmentRelativeName(department, path)`, `inNamespaces(type,
-  referenceType)` and `compareSourceOrder` (file path, then position; its two keys
+  referenceType)`, `preferredDeclaration(candidates, typeOf, accepts)` and `compareSourceOrder`
+  (file path, then position; its two keys
   `compareSourceFiles` and `compareSourceOffsets` order the edit API's cached per-file index).
   Each side only supplies the declarations of a level from its own source; change a rule here,
   not in either of them.

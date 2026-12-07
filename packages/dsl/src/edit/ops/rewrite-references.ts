@@ -13,7 +13,11 @@ import { elementKeyOf } from "../../names.js";
 import { headerText } from "../../scope-levels.js";
 import { editFailure, isEditFailure } from "../failure.js";
 import { removeListItems, replaceValue } from "../primitives.js";
-import { namedDeclaration, type ReferenceSite, type ReferenceType } from "../reference-text.js";
+import {
+  namedDeclaration,
+  type ReferenceType,
+  type TypedReferenceSite,
+} from "../reference-text.js";
 import type { FileEdits, TextEdit } from "../text-edit.js";
 import { ownFields } from "./field.js";
 
@@ -38,7 +42,7 @@ export interface ReferenceRewrite {
    * The text to write at a reference's site (`namingReferenceText` of `key`: the site's type
    * does not take the key's namespace when the reference is of the wrong kind), or a refusal.
    */
-  readonly textAt: (site: Required<ReferenceSite>, key: ElementKey) => string | EditFailure;
+  readonly textAt: (site: TypedReferenceSite, key: ElementKey) => string | EditFailure;
   /**
    * For a field path's start in the header form whose line is a declaration of `targets`
    * (`zeile.besuch -> datum`, which resolves to the line's `partOf` statement and names the
@@ -47,7 +51,7 @@ export interface ReferenceRewrite {
    * header keeps its id as written (`promoteLocal`: the line's `partOf` moves with it).
    */
   readonly lineHeaderAt?: (
-    site: Required<ReferenceSite>,
+    site: TypedReferenceSite,
     statement: ast.HeaderStatement,
     key: ElementKey,
   ) => string | EditFailure;
