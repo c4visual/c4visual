@@ -59,11 +59,22 @@ export function dimensionText(render: Render, dimension: string): string {
   return ref(render, dimension);
 }
 
-/** Inline code; a backtick inside is widened to a longer fence. */
+/**
+ * Inline code. Text with a backtick stands in a fence one backtick longer than its longest run of
+ * backticks, with a space on both sides, so no run inside closes the span (CommonMark); the runs
+ * are counted in linear time.
+ */
 export function code(text: string): string {
   const single = inline(text);
-  if (!single.includes("`")) return `\`${single}\``;
-  return `\`\` ${single} \`\``;
+  let longest = 0;
+  let run = 0;
+  for (let index = 0; index < single.length; index += 1) {
+    run = single.charCodeAt(index) === 96 ? run + 1 : 0;
+    if (run > longest) longest = run;
+  }
+  if (longest === 0) return `\`${single}\``;
+  const fence = "`".repeat(longest + 1);
+  return `${fence} ${single} ${fence}`;
 }
 
 /**

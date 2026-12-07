@@ -24,6 +24,11 @@ existing files.
 
 ## Unreleased
 
+### Fixed
+
+- The AI context pack shows a code, datatype or quoted table or column name that holds two or more
+  backticks in a row as one code span, for example a Databricks column name with a backtick (#308).
+
 ## [0.3.2] - 2026-12-06
 
 ### Added
