@@ -667,7 +667,8 @@ change there is deliberate and updates this section.
   step's `performer`, `reads`, `system`, `via`, `writes`; a lane's `performer`. Not covered: free
   text (`description`, `name`, a `uses` `purpose`, a relationship's `label`), `properties` and
   the element's own `key` (its change is the rename). A reference that really changed keeps its
-  original `before`; one that reads the same on both sides stays no change, so a rename never adds
+  original `before`; one that reads the same on both sides stays no change (a list matches its
+  items as written first, then as they follow the renames), so a rename never adds
   a field change to a referencing element. The references of a `mapLocal` or a swap (no applied
   rename) stay field changes. `REFERENCE_FIELD_NAMES` exports the names of all of them,
   sorted: the key fields of the three sets and their record lists (`relationships`, `uses`). It is

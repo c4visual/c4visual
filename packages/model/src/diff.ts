@@ -605,8 +605,9 @@ function valueChange(
 
 /**
  * Multiset difference by JSON text; `undefined` when both lists hold the same items. With
- * `followed`, the items of `before` are matched as they read once they follow the renames, and a
- * removed item keeps its original value.
+ * `followed`, an item of `before` is matched as it is written first (as `valueChange` does: an
+ * item that reads the same on both sides is no change, also on an old key `after` declares again),
+ * then as it reads once it follows the renames; a removed item keeps its original value.
  */
 function itemsChange(
   path: FieldPath,
@@ -614,23 +615,30 @@ function itemsChange(
   after: readonly unknown[],
   followed?: FollowValue,
 ): ItemsChange | undefined {
-  const counts = new Map<string, { value: DiffValue; count: number }>();
-  for (const item of before) {
-    const value = canonical(item);
-    const key = followed === undefined ? text(value) : text(canonical(followed(item)));
-    const known = counts.get(key);
-    counts.set(key, { value, count: (known?.count ?? 0) + 1 });
-  }
-  const added: DiffValue[] = [];
+  // The items of `after` no item of `before` is matched with yet, by JSON text.
+  const open = new Map<string, { value: DiffValue; count: number }>();
   for (const item of after) {
     const value = canonical(item);
-    const known = counts.get(text(value));
-    if (known !== undefined && known.count > 0) known.count -= 1;
-    else added.push(value);
+    const key = text(value);
+    open.set(key, { value, count: (open.get(key)?.count ?? 0) + 1 });
   }
-  const removed: DiffValue[] = [];
-  for (const { value, count } of counts.values()) {
-    for (let i = 0; i < count; i += 1) removed.push(value);
+  const take = (key: string): boolean => {
+    const known = open.get(key);
+    if (known === undefined || known.count === 0) return false;
+    known.count -= 1;
+    return true;
+  };
+  const unmatched = before
+    .map((item) => ({ item, value: canonical(item) }))
+    .filter(({ value }) => !take(text(value)));
+  const removed = (
+    followed === undefined
+      ? unmatched
+      : unmatched.filter(({ item }) => !take(text(canonical(followed(item)))))
+  ).map(({ value }) => value);
+  const added: DiffValue[] = [];
+  for (const { value, count } of open.values()) {
+    for (let i = 0; i < count; i += 1) added.push(value);
   }
   if (added.length === 0 && removed.length === 0) return undefined;
   return { type: "items", path, added: sortValues(added), removed: sortValues(removed) };
