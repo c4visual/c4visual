@@ -512,3 +512,49 @@ describe("navigation on the golden example's schemas", () => {
     expect(found.filter((entry) => entry.startsWith(SCHEMAS))).toEqual(maps);
   });
 });
+
+describe("a column whose maps path the parser recovered without its start", () => {
+  // `maps ->` while the field is not typed yet: a FieldPath with neither start nor hop.
+  const FILE = "catalog/schemas/unfinished.c4v";
+  let unfinished: LspWorkspace;
+
+  beforeAll(async () => {
+    unfinished = await lspWorkspace(
+      {
+        "catalog/systems.c4v": `system erp "ERP" { }`,
+        [FILE]: `
+schema s "S" {
+  system erp
+  table t "T" {
+    column <|>c1 "C1" { key maps -> }
+  }
+  table u "U" {
+    column c2 "C2" { references s.t.<|>c1 }
+    column c3 "C3" { references t.<|> }
+  }
+}`,
+      },
+      { formatHover: (info) => JSON.stringify(info) },
+    );
+  });
+
+  const facts = [
+    { name: "physicalName", values: [{ code: "S.T.C1" }] },
+    { name: "keyColumn", values: [] },
+  ];
+
+  test("hover on the column and on a reference to it: its other facts, no maps", async () => {
+    for (const marker of [0, 1]) {
+      const hover = await unfinished.hover(FILE, marker);
+      expect((JSON.parse(hover ?? "{}") as DeclarationInfo).facts).toEqual(facts);
+    }
+  });
+
+  test("completion still offers the column, with its documentation", async () => {
+    const items = await unfinished.completion(FILE, 2);
+    expect(items.map((item) => item.label)).toEqual(["t.c1"]);
+    const documentation = items[0]?.documentation;
+    const value = typeof documentation === "object" ? documentation.value : "{}";
+    expect((JSON.parse(value) as DeclarationInfo).facts).toEqual(facts);
+  });
+});
