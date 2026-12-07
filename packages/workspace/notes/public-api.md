@@ -41,7 +41,10 @@
     the paths in it: one more `cat-file --batch-check` of `<commit>:<folder>` for the folder's
     tree id, which `ls-tree` then lists. A folder off the path rules (not normalized, `..`, `.git`)
     is `invalid-path`; a tree without a folder there (none, or a file) is `not-found` with
-    `details.path` (a missing commit has only `details.rev`). `readTree(tree)` reads
+    `details.path` (a missing commit has only `details.rev`). A workspace file whose path is
+    unsupported (control characters, a `.git` segment, bytes that are not valid UTF-8) is
+    `invalid-path` with `reason: "unsupported-name"` from `readFiles`, `listFiles` and `readTree`;
+    for a path that is not UTF-8, `details.path` is its lossy decoding. `readTree(tree)` reads
     the workspace files of a tree id (e.g. a merge result) through the same code as `readFiles`.
     `readTreeEntries(tree, paths)` → `Map<path, MergeStage>`: the files (mode and blob id) at
     `paths` in a tree, any path (also outside the workspace layout) and symlinks too; one

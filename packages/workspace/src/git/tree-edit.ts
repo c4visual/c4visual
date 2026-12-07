@@ -1,3 +1,4 @@
+import { isUtf8 } from "node:buffer";
 import { WorkspaceError } from "../errors";
 import { comparePaths } from "../file-set";
 import type { ListedEntry } from "./objects";
@@ -6,9 +7,17 @@ export interface TreeEntry {
   readonly mode: string;
   readonly type: string;
   readonly oid: string;
+  /**
+   * The entry's name as bytes, only for a name that is not valid UTF-8: written instead of the
+   * map's key, which then is no name.
+   */
+  readonly rawName?: Buffer;
 }
 
-/** Writes one tree object (`git mktree`) and returns its id. */
+/**
+ * Writes one tree object (`git mktree`) and returns its id. An entry's name is its key, or its
+ * `rawName` when it has one.
+ */
 export type WriteTree = (entries: ReadonlyMap<string, TreeEntry>) => Promise<string>;
 
 export interface TreeEdit {
@@ -38,6 +47,24 @@ function depthOf(dir: string): number {
   return dir === "" ? 0 : dir.split("/").length;
 }
 
+/**
+ * The key of a path that is not valid UTF-8: its segments joined by `/`, a UTF-8 segment as its
+ * text (the key every other path below the same directory uses) and any other as NUL plus one
+ * character per byte. No name holds a NUL, so two different paths never share a key, and none
+ * shares one with a normalized path.
+ */
+function rawKey(rawPath: Buffer): string {
+  const segments: string[] = [];
+  for (let start = 0; start <= rawPath.length; ) {
+    const slash = rawPath.indexOf(0x2f, start);
+    const end = slash === -1 ? rawPath.length : slash;
+    const segment = rawPath.subarray(start, end);
+    segments.push(isUtf8(segment) ? segment.toString("utf8") : `\0${segment.toString("latin1")}`);
+    start = end + 1;
+  }
+  return segments.join("/");
+}
+
 function pathConflict(path: string, reason: string): WorkspaceError {
   return new WorkspaceError("path-conflict", `Cannot change ${path}: ${reason}`, { path, reason });
 }
@@ -63,8 +90,22 @@ export async function editTree(
     return entries;
   };
   for (const entry of base?.entries ?? []) {
-    dirEntries(parentOf(entry.path)).set(nameOf(entry.path), entry);
-    if (entry.type === "tree") dirEntries(entry.path);
+    const { mode, type, oid, rawPath } = entry;
+    if (rawPath === undefined) {
+      dirEntries(parentOf(entry.path)).set(nameOf(entry.path), entry);
+      if (type === "tree") dirEntries(entry.path);
+      continue;
+    }
+    // A path that is not UTF-8: keyed by its bytes, its name written back as they are. An edit's
+    // paths are normalized text, so no upsert or delete ever names such an entry, and a
+    // directory named so is never rewritten (only its parents are).
+    const key = rawKey(rawPath);
+    const rawName = rawPath.subarray(rawPath.lastIndexOf(0x2f) + 1);
+    dirEntries(parentOf(key)).set(
+      nameOf(key),
+      isUtf8(rawName) ? { mode, type, oid } : { mode, type, oid, rawName },
+    );
+    if (type === "tree") dirEntries(key);
   }
 
   // The root is always written: for the first commit, or when anything below it changed.

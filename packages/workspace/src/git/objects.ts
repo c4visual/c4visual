@@ -1,3 +1,4 @@
+import { isUtf8 } from "node:buffer";
 import { WorkspaceError } from "../errors";
 import { comparePaths, toLf } from "../file-set";
 import type { ChangedEntry, ChangedPath, CommitInfo, RecordedSignature, Signature } from "./types";
@@ -7,17 +8,55 @@ export interface ListedEntry {
   readonly mode: string;
   readonly type: string;
   readonly oid: string;
+  /** The path decoded as UTF-8; bytes that are no UTF-8 show as U+FFFD (see `rawPath`). */
   readonly path: string;
+  /**
+   * The path's bytes as git stores them, only for a path that is not valid UTF-8: `path` is then
+   * a lossy decoding (two such paths may decode to the same text) and names no file. A tree edit
+   * keys and writes such an entry by these bytes, so no commit renames or drops it.
+   */
+  readonly rawPath?: Buffer;
+}
+
+/**
+ * The NUL-separated records of a `-z` listing as `[head, path, rawPath]`: the text before the
+ * first tab, the path after it, and the path's bytes when they are not valid UTF-8. A listing
+ * that is valid UTF-8 as a whole (every one but a tree with a non-UTF-8 name) is split as text.
+ */
+function listingRecords(output: Buffer): [head: string, path: string, rawPath?: Buffer][] {
+  const records: [string, string, Buffer?][] = [];
+  if (isUtf8(output)) {
+    for (const record of output.toString("utf8").split("\0")) {
+      if (record === "") continue;
+      const tab = record.indexOf("\t");
+      records.push([record.slice(0, tab), record.slice(tab + 1)]);
+    }
+    return records;
+  }
+  for (let start = 0; start < output.length; ) {
+    const nul = output.indexOf(0, start);
+    const end = nul === -1 ? output.length : nul;
+    if (end > start) {
+      const record = output.subarray(start, end);
+      const tab = record.indexOf(0x09);
+      const head = record.toString("utf8", 0, Math.max(tab, 0));
+      const bytes = record.subarray(tab + 1);
+      const path = bytes.toString("utf8");
+      // A copy: the listing's buffer may be large, and the entry outlives it.
+      if (isUtf8(bytes)) records.push([head, path]);
+      else records.push([head, path, Buffer.from(bytes)]);
+    }
+    start = end + 1;
+  }
+  return records;
 }
 
 /** Parses `git ls-tree -z [-r] [-t]` output: `<mode> <type> <oid>\t<path>\0`. */
 export function parseTreeListing(output: Buffer): ListedEntry[] {
   const entries: ListedEntry[] = [];
-  for (const record of output.toString("utf8").split("\0")) {
-    if (record === "") continue;
-    const tab = record.indexOf("\t");
-    const [mode = "", type = "", oid = ""] = record.slice(0, tab).split(" ");
-    entries.push({ mode, type, oid, path: record.slice(tab + 1) });
+  for (const [head, path, rawPath] of listingRecords(output)) {
+    const [mode = "", type = "", oid = ""] = head.split(" ");
+    entries.push({ mode, type, oid, path, ...(rawPath === undefined ? {} : { rawPath }) });
   }
   return entries;
 }
@@ -34,16 +73,15 @@ export interface SizedEntry extends ListedEntry {
  */
 export function parseSizedTreeListing(output: Buffer): SizedEntry[] {
   const entries: SizedEntry[] = [];
-  for (const record of output.toString("utf8").split("\0")) {
-    if (record === "") continue;
-    const tab = record.indexOf("\t");
-    const [mode = "", type = "", oid = "", size = "-"] = record.slice(0, tab).split(/ +/);
+  for (const [head, path, rawPath] of listingRecords(output)) {
+    const [mode = "", type = "", oid = "", size = "-"] = head.split(/ +/);
     entries.push({
       mode,
       type,
       oid,
       size: /^\d+$/.test(size) ? Number(size) : null,
-      path: record.slice(tab + 1),
+      path,
+      ...(rawPath === undefined ? {} : { rawPath }),
     });
   }
   return entries;

@@ -1,8 +1,9 @@
 // Refused pushes land nothing (ADR-0024 "Push rules"): each rule of git/push-policy.ts with a
 // real `git push` against a listening server; neither the ref nor the pushed objects arrive, and
 // the refusal names the ref and its rule.
+import { execFile } from "node:child_process";
 import { describe, expect, test } from "vitest";
-import { client } from "./git-client.ts";
+import { client, clientEnvironment } from "./git-client.ts";
 import {
   BROKEN_MASTERDATA,
   CRM,
@@ -193,6 +194,37 @@ describe("refused pushes land nothing", () => {
         expect(twin[1]).toContain(
           "“catalog/Systems.c4v” is not a safe workspace path: no leading /,",
         );
+      } finally {
+        await p.cleanup();
+      }
+    },
+    PUSH_TIMEOUT,
+  );
+
+  test(
+    "a file name that is not valid UTF-8",
+    async () => {
+      const p = await pushing(startServer, { seeded });
+      try {
+        const blob = await client(p.work, ["rev-parse", "HEAD:catalog/systems.c4v"]);
+        // Into the index as bytes (a Latin-1 `ü`): no argument and no Windows file name holds them.
+        await new Promise<void>((resolve, reject) => {
+          const child = execFile(
+            "git",
+            ["update-index", "--add", "-z", "--index-info"],
+            { cwd: p.work, env: clientEnvironment() },
+            (error) => (error ? reject(error) : resolve()),
+          );
+          child.stdin?.end(
+            Buffer.concat([
+              Buffer.from(`100644 ${blob}\tcatalog/sch`),
+              Buffer.from([0xfc]),
+              Buffer.from("ler.c4v\0"),
+            ]),
+          );
+        });
+        await client(p.work, ["commit", "--quiet", "-m", "Latin-1"]);
+        await expectRefused(p, ["main"], "unreadable", "refs/heads/main");
       } finally {
         await p.cleanup();
       }
