@@ -214,6 +214,11 @@ export interface ViewCanvasHandle {
 }
 
 const NODE_SELECTOR = ".react-flow__node, .react-flow__edge";
+/**
+ * A control inside the diagram that takes typing (the process map corner's value stream picker):
+ * its keys are its own, a select's type-ahead as much as a text field's characters and arrows.
+ */
+const TYPING_SELECTOR = "select, input, textarea, [contenteditable]";
 
 /**
  * How many frames the focus waits for the new graph's node after a drill-down: React Flow takes
@@ -572,7 +577,9 @@ function CanvasBody({
   useClickSequence(container, itemOf, onOpen === undefined ? undefined : open);
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    // + / − / 0 zoom while the focus is anywhere in the diagram (an item, the pane, a control).
+    // A key typed into a form control is that control's, never the diagram's.
+    if (event.target instanceof Element && event.target.closest(TYPING_SELECTOR) !== null) return;
+    // + / − / 0 zoom while the focus is anywhere else in the diagram (an item, the pane, a button).
     const zoom = zoomKey(event);
     if (zoom !== undefined) {
       event.preventDefault();
