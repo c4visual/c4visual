@@ -153,6 +153,12 @@ const POOL_RENAMED = WITH_TASK.replace(
   'name="Reklamation &amp; Rücksendung"',
   'name="Reklamationen"',
 );
+/** main after someone else committed another file meanwhile, and that commit. */
+const NOTED_FILES: FileSet = new Map(EXAMPLE_FILES).set(
+  "catalog/notes.c4v",
+  "// Notiz von nebenan\n",
+);
+const NEXT = `9b31e07${"0".repeat(33)}`;
 /** The loaded commit's files, and those of the new diagram's first commit. */
 const NEW_FILES: FileSet = new Map(EXAMPLE_FILES).set(VERTRIEB, ORIGINAL);
 const COMMITTED_FILES: FileSet = new Map(NEW_FILES).set(NEW_FILE, WITH_TASK).set(VERTRIEB, NAMED);
@@ -162,6 +168,7 @@ const compiles = new Map<FileSet, Promise<CompileResult>>([
   [EXAMPLE_FILES, compiledExample().catch(() => compile(EXAMPLE_FILES))],
   [NEW_FILES, Promise.resolve(await compile(NEW_FILES))],
   [COMMITTED_FILES, Promise.resolve(await compile(COMMITTED_FILES))],
+  [NOTED_FILES, Promise.resolve(await compile(NOTED_FILES))],
 ]);
 
 const REF_ROUTE =
@@ -502,6 +509,41 @@ describe("a process save answered after the dialog was closed", () => {
     // The change made after the submit applied again on the page's own commit.
     expect(saveBar().textContent).toContain("1 Verknüpfung geändert");
     expect(screen.queryByText("Änderung wird übernommen …")).toBeNull();
+  });
+
+  test("'Aktualisieren' while a link change is still applying: the page moves to the new head once it has applied, the change kept", async () => {
+    const { queryClient } = await openEditor({ session: EXPERT, save: () => undefined });
+    await unlinkAngebot();
+    // A second link change, held in the working copy while the ref moves.
+    let apply: () => void = () => undefined;
+    surfaces.hold = new Promise((resolve) => {
+      apply = resolve;
+    });
+    fireEvent.click(within(panel()).getByRole("button", { name: "Entfernen: Kundenstamm" }));
+    await says('aside[aria-label="Verknüpfung"]', "Änderung wird übernommen …");
+
+    // Someone else commits on main, and the page refetches the ref.
+    served.commits.set(NEXT, NOTED_FILES);
+    surfaces.head = NEXT;
+    await act(() => queryClient.invalidateQueries({ queryKey: refQueryKey("main") }));
+    const rebase = await dialogNamed("main wurde inzwischen geändert");
+    fireEvent.click(within(rebase).getByRole("button", { name: "Aktualisieren" }));
+    await dialogClosed();
+    await requestsSettled(queryClient);
+    await settle();
+    // The page waits for the change before it moves to the new head.
+    expect(document.querySelector("h1")?.parentElement?.textContent).not.toContain("9b31e07");
+    surfaces.hold = undefined;
+    apply();
+
+    await headerSays("geladen auf Stand 9b31e07");
+    await pageSettled(queryClient);
+    // Both changes applied again on the new head, also the one that was still applying.
+    expect(saveBar().textContent).toContain("1 Verknüpfung geändert");
+    expect(screen.queryByText("Änderung wird übernommen …")).toBeNull();
+    expect(within(panel()).queryByRole("button", { name: "Entfernen: Angebot" })).toBeNull();
+    expect(within(panel()).queryByRole("button", { name: "Entfernen: Kundenstamm" })).toBeNull();
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
   });
 
   test("an Expert's commit answered after a later link change, the ref's refetch still on the old head: the page stays on its own commit, the change kept", async () => {

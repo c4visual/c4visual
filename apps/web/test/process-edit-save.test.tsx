@@ -2359,6 +2359,64 @@ describe("errors", () => {
     ]);
   });
 
+  test("ref_changed keeping 'Meine Fassung', then everything undone: the canvas is the old commit's drawing, still unsaved, and the save writes it", async () => {
+    const THEIRS = THEIRS_RENAMED;
+    let refuse = true;
+    const { user, server } = await openEditor({
+      session: EXPERT,
+      answer: (request, current) => {
+        if (request.method !== "POST" || !refuse) return undefined;
+        refuse = false;
+        current.trees.set(NEXT, new Map(EXAMPLE_FILES).set(BPMN_FILE, THEIRS));
+        current.head = NEXT;
+        return json(409, {
+          code: "ref_changed",
+          message: "x",
+          details: { expected: EXAMPLE_COMMIT, actual: NEXT },
+        });
+      },
+    });
+    draw(RENAMED);
+    await unlinkAngebot(user);
+    const dialog = await openDialog("Änderungen speichern");
+    await user.click(within(dialog).getByRole("button", { name: "Speichern" }));
+    await settled();
+    const rebase = screen.getByRole("dialog", { name: "main wurde inzwischen geändert" });
+    const group = within(rebase).getByRole("group", { name: `Fassung für ${BPMN_FILE}` });
+    const mounts = surfaces.mounts;
+    await clickInDialog(user, group, "Meine Fassung");
+    await clickInDialog(user, rebase, "Aktualisieren");
+    await settled();
+    expect(subtitle()).toContain("geladen auf Stand 9b31e07");
+
+    // Ctrl+Z until the command stack is empty: the modeler shows its import source again, the
+    // old commit's drawing, and reports no change. The loaded commit's is the new head's.
+    surfaces.drawing = undefined;
+    act(() => modeler().onChange?.({ dirty: false, flowNodeIds: [], laneIds: [] }));
+    await settled();
+    expect(surfaces.mounts).toBe(mounts);
+    expect(modeler().xml).toBe(XML);
+    // Still a drawing change against the new head: its "Ware kommissionieren" is
+    // "Kommissionieren" on the canvas.
+    expect(saveBar().textContent).toContain("2 ungespeicherte Änderungen");
+    expect(saveBar().textContent).toContain("1 Aufgabe umbenannt");
+    expect(saveBar().textContent).toContain("1 Verknüpfung geändert");
+
+    // The save lists that change and writes the drawing on the canvas.
+    const again = await openDialog("Änderungen speichern");
+    expect(sectionText(again, "Änderungen am Diagramm")).toBe(
+      "Umbenannt · 1Ware kommissionieren → Kommissionieren",
+    );
+    await clickInDialog(user, again, "Speichern");
+    await idle();
+    expect(server.commits).toHaveLength(1);
+    expect(server.commits[0]?.expectedParent).toBe(NEXT);
+    expect(server.commits[0]?.changes.upsert).toEqual([
+      { path: BPMN_FILE, content: XML },
+      { path: VERTRIEB, content: WITHOUT_ANGEBOT },
+    ]);
+  });
+
   test("ref_changed keeping 'Meine Fassung': the orphans, the 'neu' chips and Verwerfen use the new head's drawing", async () => {
     // The new head deleted Task_Auftragsbestaetigung (and its step) and drew Task_Neu, linked.
     const THEIRS = DELETED.replace(
