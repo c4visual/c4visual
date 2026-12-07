@@ -272,6 +272,74 @@ test("takeover and old completion cannot publish or release a new writer's turn"
   expect((await s.store.read(s.id, s.owner)).session?.activeTurnId).toBe(fresh.fence.turnId);
 });
 
+test("a turn left claimed by a process that is gone is released at startup, not by the tab's own lease", async () => {
+  const s = await setup();
+  await s.begin();
+  const writer = await s.acquire();
+  const requestId = randomUUID();
+  const orphan = await s.store.claimTurn(s.id, s.owner, writer, {
+    requestId,
+    inputHash: INPUT,
+    revision: 0,
+  });
+  if (!orphan.fence) throw new Error("Missing orphaned turn");
+  // The process dies here: no finishTurn. The tab keeps its lease alive for five lease periods.
+  const restarted = s.makeStore();
+  for (let step = 1; step <= 10; step++) {
+    s.time(new Date(START.getTime() + (step * INTERVIEW_LEASE_MS) / 2));
+    await restarted.heartbeat(s.id, s.owner, writer);
+  }
+  // Its own writer, even with takeover, only renews the lease.
+  expect(await restarted.acquire(s.id, s.owner, { takeover: true, writer })).toMatchObject({
+    writable: true,
+    writer,
+  });
+  expect((await restarted.read(s.id, s.owner)).session?.activeTurnId).toBe(orphan.fence.turnId);
+  await expect(
+    restarted.claimTurn(s.id, s.owner, writer, {
+      requestId: randomUUID(),
+      inputHash: INPUT,
+      revision: 0,
+    }),
+  ).rejects.toMatchObject({ code: "conflict", details: { reason: "turn_running" } });
+  expect(
+    await restarted.claimTurn(s.id, s.owner, writer, { requestId, inputHash: INPUT, revision: 0 }),
+  ).toMatchObject({ launch: false, turn: { status: "claimed" } });
+
+  const before = (await restarted.read(s.id, s.owner)).session;
+  expect(await restarted.releaseOrphanedTurns()).toBe(1);
+  expect(await restarted.releaseOrphanedTurns()).toBe(0);
+  const after = (await restarted.read(s.id, s.owner)).session;
+  // The turn is gone; the writer, its lease, the draft's revision and the status stay.
+  expect(after).toEqual({ ...before, activeTurnId: null });
+  expect((await restarted.read(s.id, s.owner)).interview.status).toBe("active");
+  await restarted.heartbeat(s.id, s.owner, writer);
+  // A repeat of the lost request answers as not completed; a late owner can no longer publish.
+  expect(
+    await restarted.claimTurn(s.id, s.owner, writer, { requestId, inputHash: INPUT, revision: 0 }),
+  ).toMatchObject({ launch: false, turn: { status: "aborted", stopReason: null } });
+  await expect(restarted.publishTurn(orphan.fence, emptySessionContent())).rejects.toMatchObject({
+    code: "conflict",
+  });
+  expect(await restarted.finishTurn(orphan.fence, "complete")).toBe(false);
+  // The participant answers again, and a finished turn is never touched.
+  const fresh = await restarted.claimTurn(s.id, s.owner, writer, {
+    requestId: randomUUID(),
+    inputHash: INPUT,
+    revision: 0,
+  });
+  if (!fresh.fence) throw new Error("Missing fresh turn");
+  expect(await restarted.finishTurn(fresh.fence, "complete")).toBe(true);
+  expect(await restarted.releaseOrphanedTurns()).toBe(0);
+  expect(
+    await restarted.claimTurn(s.id, s.owner, writer, {
+      requestId: fresh.turn.requestId,
+      inputHash: INPUT,
+      revision: 0,
+    }),
+  ).toMatchObject({ launch: false, turn: { status: "complete" } });
+});
+
 test("pause invalidates outstanding work, uses the paused idle policy and preserves immutable first start", async () => {
   const s = await setup();
   await s.begin();
