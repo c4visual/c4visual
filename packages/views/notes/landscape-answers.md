@@ -2,8 +2,10 @@
 
 Landscape neighbourhood: `around`/`steps` selects the finished comparison's undirected
 one- or two-edge neighbourhood before group folding. Filters still limit neighbours, while the
-selected centre survives; a part represented by its host uses that card. Retain container/group
-ancestors, never unrelated siblings. Mark the centre as focus so its group stays open; other
+selected centre survives; a part represented by its host uses that card. A centre whose parts
+are drawn (a zone's assets, a system's modules) starts from the card and all of them: lines end
+on the innermost drawn card, so their lines are the centre's, and they stay drawn. Retain
+container/group ancestors, never unrelated siblings. Mark the centre as focus so its group stays open; other
 collapsed counts see only the retained graph. `graph.neighbourhood.hidden` counts cards removed
 from the filtered expanded comparison, before collapse. Empty/unknown centres use the existing
 focus-not-found error. Stable node/edge/badge order, findings, ghosts and ordinary default graphs

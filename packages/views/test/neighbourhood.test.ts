@@ -1,7 +1,7 @@
 import { diff } from "@c4visual/model";
 import { deriveView, layoutView } from "@c4visual/views";
 import { describe, expect, test } from "vitest";
-import { department, iface, model, module, system } from "./builders";
+import { asset, department, iface, model, module, system, zone } from "./builders";
 import { expectOrthogonalRoutes, expectRoutesBetweenEndpoints } from "./layout-checks";
 import { landscape } from "./request";
 
@@ -98,6 +98,66 @@ describe("landscape neighbourhood", () => {
     expect(nodes(graph)).toEqual(["element:a", "element:b"]);
     expect(graph.nodes[0]?.emphasis).toBe("focus");
     expect(graph.neighbourhood?.around).toBe("element:a.sales");
+  });
+  describe("a centre whose parts are drawn", () => {
+    const compound = () =>
+      model(
+        department("it"),
+        department("shop"),
+        system("mes", { owner: "it" }),
+        system("erp", { owner: "it" }),
+        module("erp.sales"),
+        module("erp.stock"),
+        system("crm", { owner: "shop" }),
+        system("far", { owner: "shop" }),
+        zone("halle_1"),
+        asset("presse_3", { zone: "halle_1" }),
+        asset("presse_4", { zone: "halle_1" }),
+        iface("int_1", "presse_3", "mes"),
+        iface("int_2", "erp.sales", "crm"),
+        iface("int_3", "crm", "far"),
+        iface("int_4", "mes", "far"),
+      );
+    const ends = (graph: ReturnType<typeof deriveView>) =>
+      graph.edges.map((e) => [e.source, e.target]);
+    test("a zone keeps its assets and the neighbours their lines reach", () => {
+      const graph = deriveView(compound(), { ...landscape(), around: "element:halle_1" as const });
+      expect(nodes(graph)).toEqual([
+        "element:halle_1",
+        "element:mes",
+        "element:presse_3",
+        "element:presse_4",
+      ]);
+      expect(ends(graph)).toEqual([["element:presse_3", "element:mes"]]);
+      expect(graph.nodes.filter((n) => n.emphasis === "focus").map((n) => n.id)).toEqual([
+        "element:halle_1",
+      ]);
+      expect(graph.neighbourhood).toEqual({ around: "element:halle_1", steps: 1, hidden: 3 });
+    });
+    test("a system keeps its modules; the second hop starts at the neighbours", () => {
+      const request = landscape({ level: "L3", focus: "element:erp" });
+      const one = deriveView(compound(), { ...request, around: "element:erp" as const });
+      expect(nodes(one)).toEqual([
+        "element:crm",
+        "element:erp",
+        "element:erp.sales",
+        "element:erp.stock",
+      ]);
+      expect(ends(one)).toEqual([["element:erp.sales", "element:crm"]]);
+      expect(one.neighbourhood?.hidden).toBe(0);
+      const two = deriveView(compound(), {
+        ...landscape(),
+        around: "element:halle_1" as const,
+        steps: 2 as const,
+      });
+      expect(nodes(two)).toEqual([
+        "element:far",
+        "element:halle_1",
+        "element:mes",
+        "element:presse_3",
+        "element:presse_4",
+      ]);
+    });
   });
   test("actual layout stays deterministic, orthogonal and endpoint-connected", async () => {
     const graph = deriveView(fixture(), { ...landscape(), around: "element:b" as const });
