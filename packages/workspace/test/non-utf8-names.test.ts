@@ -196,12 +196,13 @@ describe("names that are not valid UTF-8", () => {
 
   test("reads refuse a workspace file with such a name", async () => {
     const { workspace, head } = await legacyRepo("c4v");
+    // One read at a time: each is started only when the one before it was awaited.
     for (const read of [
-      workspace.readFiles("main"),
-      workspace.listFiles("main"),
-      workspace.readFiles(head, { folder: "catalog" }),
+      () => workspace.readFiles("main"),
+      () => workspace.listFiles("main"),
+      () => workspace.readFiles(head, { folder: "catalog" }),
     ]) {
-      const error = await errorOf(read);
+      const error = await errorOf(read());
       expect(error.code).toBe("invalid-path");
       expect(error.details.reason).toBe("unsupported-name");
     }
