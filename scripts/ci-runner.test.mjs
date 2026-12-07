@@ -247,3 +247,21 @@ test("every command that registers, stops or lists runners checks the repository
     expect(body, command).toMatch(/^ {4}(?:const repository = )?repo\(\);$/);
   }
 });
+
+test("the entrypoint drops the container's old registration before it registers again", () => {
+  const entrypoint = readFileSync(
+    new URL("../.github/runner/entrypoint.sh", import.meta.url),
+    "utf8",
+  );
+  const branches = /^if \[\[ ! -f "\$state\/\.runner" \]\]; then\n(.*?)^else\n(.*?)^fi$/ms.exec(
+    entrypoint,
+  );
+  expect(branches).not.toBeNull();
+  const [, unregistered, registered] = branches;
+  // config.sh refuses a directory that still holds .runner, and a stop and start keeps it.
+  const remove = unregistered.indexOf(`rm -f "$${"{"}files[@]}"\n`);
+  const configure = unregistered.indexOf("./config.sh --unattended --replace");
+  expect(remove).toBeGreaterThan(-1);
+  expect(configure).toBeGreaterThan(remove);
+  expect(registered).not.toMatch(/\brm\b/);
+});
