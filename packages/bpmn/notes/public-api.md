@@ -35,7 +35,8 @@ Everything is exported from `src/index.ts`; `test/index.test.ts` pins the runtim
   `{ ok: false, error: { reason: "doctype" | "invalid" | "notBpmn" | "tooDeep" | "unsupportedId", message }, warnings }`;
   never throws. `tooDeep`: an element nested more than 100 levels deep (`MAX_ELEMENT_DEPTH`),
   found by a linear scan of the tags before parsing (comments, CDATA, processing instructions,
-  declarations and quoted attribute values skipped; an empty element `<x/>` counts as deep as
+  declarations and quoted attribute values skipped, each delimited as the parser does,
+  notes/behavior.md; an empty element `<x/>` counts as deep as
   `<x></x>`), so every runtime refuses the same files and
   no pass over the tree reaches the call stack. `invalid`: not well-formed XML (also an empty file or one without a root element) or an element id used twice;
   `unsupportedId`: an element id the parser does not read and would drop with its subtree (notes/behavior.md);

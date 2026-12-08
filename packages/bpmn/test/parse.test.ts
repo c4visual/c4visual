@@ -424,6 +424,31 @@ describe("parseBpmn", () => {
       expect(!result.ok && result.error.reason, inside).toBe("tooDeep");
     }
   });
+
+  // The parser (saxen) searches a comment's `-->` and a processing instruction's `?>` from the
+  // `<` itself and ignores a quote that nothing closes: the scan must not read on where it stops.
+  test.each([
+    ["an empty processing instruction `<?>`", "<?>", "", "<?x ?>"],
+    ["the comment `<!-->`", "<!-->", "", "<!-- -->"],
+    ["the comment `<!--->`", "<!--->", "", "<!-- -->"],
+    ["a declaration with a lone quote", `<!x ">`, "", ""],
+    ["a start tag with a lone quote", "", ` x="`, ""],
+  ])("the depth scan reads %s as the parser does", async (_label, before, rootAttribute, after) => {
+    // Single-quoted attributes, so the lone double quote of a case stays the document's only one.
+    const xml = (subProcesses: number, declaration: string) => {
+      const open = Array.from({ length: subProcesses }, (_, i) => `<bpmn:subProcess id='S${i}'>`);
+      const close = "</bpmn:subProcess>".repeat(subProcesses);
+      return `${declaration}${before}<bpmn:definitions xmlns:bpmn='http://www.omg.org/spec/BPMN/20100524/MODEL' id='D'${rootAttribute}><bpmn:process id='P'>${open.join("")}<bpmn:task id='T'></bpmn:task>${close}</bpmn:process></bpmn:definitions>${after}`;
+    };
+    for (const declaration of [`<?xml version='1.0'?>`, ""]) {
+      const deepest = documentOf(await parseBpmn(xml(97, declaration)));
+      expect(node(deepest.flowNodes, "T")?.subProcess).toBe("S96");
+      for (const subProcesses of [98, 2000, 20_000]) {
+        const refused = await parseBpmn(xml(subProcesses, declaration));
+        expect(!refused.ok && refused.error.reason, `${subProcesses}`).toBe("tooDeep");
+      }
+    }
+  });
 });
 
 describe("parseBpmnFiles", () => {

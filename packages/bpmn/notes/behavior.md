@@ -1,7 +1,13 @@
 # Behavior
 
-- **Security:** a document whose prolog contains `<!DOCTYPE` is refused (`reason: "doctype"`)
-  before parsing; BPMN never needs one. Underneath, saxen has no DTD support and no IO: declared
+- **Security:** a document with a `<!DOCTYPE` before its first tag is refused (`reason: "doctype"`)
+  before parsing; BPMN never needs one. The guard and the depth scan (`tooDeep`) delimit markup
+  exactly as saxen does (`markupAt` in `parse.ts`): a comment's `-->`, a processing instruction's
+  `?>` and a CDATA section's `]]>` are searched from the `<` itself (`<!-->`, `<!--->` and `<?>`
+  are complete), a declaration and a tag end at the first `>` outside quoted values, and a quote
+  nothing closes opens no value; the DOCTYPE is found behind comments, processing instructions,
+  CDATA, other declarations and text. A scan that read on where the parser stops would let a
+  DOCTYPE or deep nesting through; change `markupAt` only together with saxen's parse loop. Underneath, saxen has no DTD support and no IO: declared
   entities are never expanded (`&xxe;` stays literal text), so no file or network access and no
   entity expansion attacks. Both layers are tested in `test/xxe.test.ts`.
 - **Parse failures** (`ok: false`: not well-formed XML, not BPMN 2.0, `<!DOCTYPE`, empty file,

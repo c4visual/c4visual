@@ -16,9 +16,9 @@ supported structured description. Rendering and editing happen in `diagram-ui`
 - No custom extension attributes are required or assumed
   ([ADR-0006](../../docs/adr/0006-bpmn-files-and-bpmn-js.md)); vendor extensions are opaque.
 - Accept real-world ids: Signavio `sid-…`, Camunda/bpmn.io `Activity_…`, Bizagi GUIDs.
-- XML parsing must not resolve external entities: `<!DOCTYPE` in the prolog is refused
+- XML parsing must not resolve external entities: `<!DOCTYPE` before the first tag is refused
   (`reason: "doctype"`) before parsing, and saxen never expands entities; `test/xxe.test.ts` tests
-  both layers.
+  both layers. The scans before parsing delimit markup as saxen does (notes/behavior.md).
 - Output is plain, sorted data (records by id, code-unit order via `compare.ts`) typed with
   `packages/model` types; absent values are omitted.
 - `parseBpmn` never throws; its `warnings`/`message` are English parser text, not user-facing, and
