@@ -7,9 +7,9 @@
  * copy compiles the drawing, and the links whose element it deleted are links the save removes,
  * `orphanedLinks`). Parsed with `@c4visual/bpmn` (`parseBpmn`, `stepOrder`): the loaded `.bpmn`
  * at once, then the modeler's drawing (`saveXML`) shortly after each change. After a rebase that
- * keeps "Meine Fassung" the drawing is compared with the new head's `.bpmn` (`base`
- * and 842), not with the old commit's the modeler imported: the save bar's counts, the 'neu'
- * chips and the orphan check all see what the save diffs against.
+ * keeps "Meine Fassung" the drawing is compared with the new head's `.bpmn` (`base`),
+ * not with the old commit's the modeler imported: the save bar's counts, the 'neu' chips and the
+ * orphan check all see what the save diffs against.
  */
 import { type BpmnDocument, type BpmnFlowNode, parseBpmn, stepOrder } from "@c4visual/bpmn";
 import { useEffect, useMemo, useState } from "react";

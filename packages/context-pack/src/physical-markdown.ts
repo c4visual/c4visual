@@ -22,6 +22,7 @@ import {
   inline,
   interpolate,
   item,
+  longestBacktickRun,
   oneLine,
   path,
   type Render,
@@ -232,19 +233,13 @@ function columnRef(
 
 /**
  * An SQL block whose fence is longer than any backtick run inside it; a line break in a line
- * becomes a space. Both in linear time: the runs are counted in a loop (a spread of every run
- * overflows the call's arguments), each run of white space is matched once (`oneLine`).
+ * becomes a space. Both in linear time: the runs are counted in a loop (`longestBacktickRun`),
+ * each run of white space is matched once (`oneLine`).
  */
 function fenced(lines: readonly string[]): string[] {
   const body = lines.map(oneLine);
   let longest = 0;
-  for (const line of body) {
-    let run = 0;
-    for (let index = 0; index < line.length; index += 1) {
-      run = line.charCodeAt(index) === 96 ? run + 1 : 0;
-      if (run > longest) longest = run;
-    }
-  }
+  for (const line of body) longest = Math.max(longest, longestBacktickRun(line));
   const fence = "`".repeat(Math.max(3, longest + 1));
   return [`${fence}sql`, ...body, fence];
 }
