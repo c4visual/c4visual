@@ -61,20 +61,29 @@ export function dimensionText(render: Render, dimension: string): string {
 
 /**
  * Inline code. Text with a backtick stands in a fence one backtick longer than its longest run of
- * backticks, with a space on both sides, so no run inside closes the span (CommonMark); the runs
- * are counted in linear time.
+ * backticks, with a space on both sides, so no run inside closes the span (CommonMark).
  */
 export function code(text: string): string {
   const single = inline(text);
-  let longest = 0;
-  let run = 0;
-  for (let index = 0; index < single.length; index += 1) {
-    run = single.charCodeAt(index) === 96 ? run + 1 : 0;
-    if (run > longest) longest = run;
-  }
+  const longest = longestBacktickRun(single);
   if (longest === 0) return `\`${single}\``;
   const fence = "`".repeat(longest + 1);
   return `${fence} ${single} ${fence}`;
+}
+
+/**
+ * The length of the longest run of backticks in `text`, 0 without one: what a code span or a
+ * fenced block around it has to exceed. Counted in a loop, in linear time (a spread of every run
+ * overflows a call's arguments).
+ */
+export function longestBacktickRun(text: string): number {
+  let longest = 0;
+  let run = 0;
+  for (let index = 0; index < text.length; index += 1) {
+    run = text.charCodeAt(index) === 96 ? run + 1 : 0;
+    if (run > longest) longest = run;
+  }
+  return longest;
 }
 
 /**
