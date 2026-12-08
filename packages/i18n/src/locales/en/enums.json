@@ -16,6 +16,7 @@
     "invalid": "it is not valid XML (empty, cut off or damaged)",
     "notBpmn": "it is XML, but not BPMN 2.0",
     "tooDeep": "its elements are nested more than 100 levels deep",
+    "unsupportedElement": "it contains an element the reader does not support",
     "unsupportedId": "it has an element ID the reader does not support (letters without accents, digits, `_`, `-` and `.` only, not starting with a digit)"
   },
   "criticality": {

@@ -137,10 +137,20 @@ export interface BpmnParseError {
    * nested more than 100 levels deep, refused before parsing. `unsupportedId`: an element id the
    * parser does not read (anything but ASCII letters, digits, `_`, `-` and `.`, or starting with
    * a digit, `-` or `.`), which it would leave out with everything inside it. A second element
-   * with an id the file has already is `invalid`. C4V-PR-007 carries it as its
+   * with an id the file has already is `invalid`. `unsupportedElement`: an element the parser
+   * does not read, either one of the BPMN model namespace that it does not know or does not
+   * accept at that place, which it would leave out with everything inside it, or one whose tag
+   * name is a valid XML name with a character outside ASCII, at which it stops. `parseBpmn` says
+   * which reason a file with several of these problems gets. C4V-PR-007 carries it as its
    * `reason` param.
    */
-  readonly reason: "doctype" | "invalid" | "notBpmn" | "tooDeep" | "unsupportedId";
+  readonly reason:
+    | "doctype"
+    | "invalid"
+    | "notBpmn"
+    | "tooDeep"
+    | "unsupportedElement"
+    | "unsupportedId";
   /** Technical detail from the parser, in English. Not meant for end users. */
   readonly message: string;
 }

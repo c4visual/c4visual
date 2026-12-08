@@ -4,10 +4,12 @@ import type { BpmnLinkRule } from "./rule";
 /**
  * C4V-PR-007: the `bpmn` file of a process is in the workspace but cannot be read: not well-formed
  * XML, not BPMN 2.0, it declares a `<!DOCTYPE`, its elements are nested more than 100 levels
- * deep, or an element has an id the parser does not read. Reported at the process id. The process then has
+ * deep, an element has an id the parser does not read, or the parser does not read an element
+ * itself. Reported at the process id. The process then has
  * no step order, coverage or step names from BPMN, so the rules use the written order.
  *
- * `reason` is the parser's reason (`doctype`, `invalid`, `notBpmn`, `tooDeep`, `unsupportedId`), an enum param that the
+ * `reason` is the parser's reason (`doctype`, `invalid`, `notBpmn`, `tooDeep`,
+ * `unsupportedElement`, `unsupportedId`), an enum param that the
  * renderer labels with `enums:bpmnParseError.<reason>`. The parser's message is technical English
  * text and stays out of the params.
  */

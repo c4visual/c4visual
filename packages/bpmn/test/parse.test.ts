@@ -355,6 +355,226 @@ describe("parseBpmn", () => {
     expect(documentOf(result).flowNodes.map(({ id }) => id)).toEqual(["A", "_a-b.c_1"]);
   });
 
+  // In lax mode moddle-xml also leaves out, with its whole subtree, an element of the BPMN model
+  // namespace that it does not know or does not accept where it stands, and only warns (#357).
+  // The nested texts are moddle-xml's, which names the element by its own prefix `bpmn:` whatever
+  // prefix the file uses: an update that changes them fails here.
+  test.each([
+    [
+      "a misspelt <bpmn:usertask>, which would vanish with its flow",
+      bpmnXml(
+        `<bpmn:usertask id="A" /><bpmn:task id="B" />
+         <bpmn:sequenceFlow id="F" sourceRef="A" targetRef="B" />`,
+      ),
+      "unknown type <bpmn:Usertask>",
+    ],
+    [
+      "an unknown <bpmn:foo> around a task and a flow",
+      bpmnXml(
+        `<bpmn:task id="A" />
+         <bpmn:foo><bpmn:task id="B" /><bpmn:sequenceFlow id="F" sourceRef="A" targetRef="B" /></bpmn:foo>
+         <bpmn:task id="C" /><bpmn:sequenceFlow id="G" sourceRef="B" targetRef="C" />`,
+      ),
+      "unknown type <bpmn:Foo>",
+    ],
+    [
+      "a known type in the wrong place (a task inside a task)",
+      bpmnXml(`<bpmn:task id="A"><bpmn:task id="B" /></bpmn:task>`),
+      "unrecognized element <bpmn:task>",
+    ],
+    [
+      "an unknown wrapper at root level around a whole process",
+      bpmnXml(`<bpmn:task id="A" />`).replace(
+        "</bpmn:definitions>",
+        `<bpmn:foo><bpmn:process id="Q"><bpmn:task id="B" /></bpmn:process></bpmn:foo></bpmn:definitions>`,
+      ),
+      "unknown type <bpmn:Foo>",
+    ],
+    [
+      "an unknown element of the BPMN namespace under another prefix",
+      `<sem:definitions xmlns:sem="http://www.omg.org/spec/BPMN/20100524/MODEL" id="D"><sem:process id="P"><sem:foo id="X" /></sem:process></sem:definitions>`,
+      "unknown type <bpmn:Foo>",
+    ],
+    [
+      "an unknown element of the BPMN namespace as the default namespace",
+      `<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" id="D"><process id="P"><task id="A"><task id="B" /></task></process></definitions>`,
+      "unrecognized element <bpmn:task>",
+    ],
+    [
+      "a BPMN element directly in extensionElements",
+      bpmnXml(
+        `<bpmn:task id="A"><bpmn:extensionElements><bpmn:task id="B" /></bpmn:extensionElements></bpmn:task>`,
+      ),
+      "unrecognized element <bpmn:task>",
+    ],
+    [
+      // The unsupported element wins over a duplicate id, wherever each stands.
+      "a duplicate id before an unknown element",
+      bpmnXml(`<bpmn:task id="T" /><bpmn:task id="T" /><bpmn:foo />`),
+      "unknown type <bpmn:Foo>",
+    ],
+  ])(
+    "refuses %s as unsupportedElement instead of dropping the element",
+    async (_label, xml, message) => {
+      const result = await parseBpmn(xml);
+      expect(result.ok).toBe(false);
+      expect(!result.ok && result.error).toEqual({ reason: "unsupportedElement", message });
+      expect(result.warnings.some((warning) => warning.includes(`nested error: ${message}`))).toBe(
+        true,
+      );
+    },
+  );
+
+  test("an unsupported id wins over an unsupported element, wherever each stands", async () => {
+    const result = await parseBpmn(bpmnXml(`<bpmn:foo /><bpmn:task id="Größe" />`));
+    expect(!result.ok && result.error).toEqual({
+      reason: "unsupportedId",
+      message: "illegal ID <Größe>",
+    });
+  });
+
+  // Not part of the model the reader builds: these keep their warning and the file is read.
+  test.each([
+    [
+      "an unknown bpmndi: element",
+      bpmnXml(`<bpmn:task id="A" />`, `<bpmndi:Foo id="X" />`),
+      "unknown type <bpmndi:Foo>",
+    ],
+    [
+      "a bpmndi: element in the wrong place",
+      bpmnXml(
+        `<bpmn:task id="A" />`,
+        `<bpmndi:BPMNShape id="S" bpmnElement="A"><bpmndi:BPMNShape id="S2" bpmnElement="A" /></bpmndi:BPMNShape>`,
+      ),
+      "unrecognized element <bpmndi:BPMNShape>",
+    ],
+    [
+      "an unknown attribute",
+      bpmnXml(`<bpmn:task id="A" bogus="1" />`),
+      "unknown attribute <bogus>",
+    ],
+    [
+      "a vendor element outside extensionElements",
+      bpmnXml(`<x:foo xmlns:x="urn:vendor"><x:bar /></x:foo><bpmn:task id="A" />`),
+      "unrecognized element <x:foo>",
+    ],
+    [
+      "a vendor element whose prefix is bpmn",
+      `<sem:definitions xmlns:sem="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmn="urn:vendor" id="D"><sem:process id="P"><bpmn:foo /><sem:task id="A" /></sem:process></sem:definitions>`,
+      "unrecognized element <ns0:foo>",
+    ],
+  ])("still reads a file with %s, with a warning", async (_label, xml, warning) => {
+    const result = await parseBpmn(xml);
+    expect(result.warnings).toHaveLength(1);
+    expect(result.warnings[0]).toContain(warning);
+    expect(documentOf(result).flowNodes.map(({ id }) => id)).toEqual(["A"]);
+  });
+
+  test("keeps a vendor extension element opaque, whatever it contains", async () => {
+    const result = await parseBpmn(
+      bpmnXml(
+        `<bpmn:task id="A"><bpmn:extensionElements>
+           <x:foo xmlns:x="urn:vendor" pruefung="1"><x:bar /><bpmn:foo /><bpmn:task id="B" /></x:foo>
+         </bpmn:extensionElements></bpmn:task>`,
+      ),
+    );
+    expect(result.warnings).toEqual([]);
+    expect(documentOf(result).flowNodes.map(({ id }) => id)).toEqual(["A"]);
+  });
+
+  // saxen, below moddle-xml, reads ASCII tag names only and stops at any other (#357). A valid XML
+  // name is an element the reader does not support; a name XML does not allow is not XML. saxen
+  // says the same of both (`invalid nodeName`, `illegal first char nodeName`): an update that
+  // changes the texts, or reads such names, fails here.
+  const inExtension = (elements: string) =>
+    bpmnXml(
+      `<bpmn:task id="A"><bpmn:extensionElements>${elements}</bpmn:extensionElements></bpmn:task>`,
+    );
+  test.each([
+    ["a vendor tag with an umlaut", `<x:prüfung xmlns:x="urn:vendor" />`, "invalid nodeName"],
+    [
+      "an unprefixed vendor tag with an umlaut",
+      `<prüfung xmlns="urn:vendor" />`,
+      "invalid nodeName",
+    ],
+    [
+      "a vendor tag that starts with an umlaut",
+      `<übergabe xmlns="urn:vendor" />`,
+      "illegal first char nodeName",
+    ],
+    [
+      "a vendor prefix with an umlaut",
+      `<prüf:check xmlns:prüf="urn:vendor" />`,
+      "invalid nodeName",
+    ],
+    [
+      "such a tag over several lines, behind a quoted `>`",
+      `<x:ok xmlns:x="urn:vendor"\n a="ü>" />\n<x:prüfung\n xmlns:x="urn:vendor"\n/>`,
+      "invalid nodeName",
+    ],
+    [
+      "a tag in Greek letters",
+      `<έλεγχος xmlns="urn:vendor"></έλεγχος>`,
+      "illegal first char nodeName",
+    ],
+    [
+      // The parser stops at the first: the valid name comes before the malformed one.
+      "such a tag before a malformed one",
+      `<x:prüfung xmlns:x="urn:vendor" /><1a />`,
+      "invalid nodeName",
+    ],
+  ])("refuses %s as unsupportedElement, not as invalid XML", async (_label, elements, nested) => {
+    const result = await parseBpmn(inExtension(elements));
+    expect(result.ok).toBe(false);
+    expect(!result.ok && result.error.reason).toBe("unsupportedElement");
+    expect(!result.ok && result.error.message).toMatch(
+      new RegExp(`^unparsable content <[^]*\\n\\tnested error: ${nested}$`),
+    );
+  });
+
+  test("refuses a BPMN tag with an umlaut as unsupportedElement", async () => {
+    const result = await parseBpmn(bpmnXml(`<bpmn:prüfung id="A" />`));
+    expect(!result.ok && result.error.reason).toBe("unsupportedElement");
+  });
+
+  test.each([
+    ["a tag that starts with a digit", `<1a />`, "illegal first char nodeName"],
+    ["a tag with a `$`", `<a$b />`, "invalid nodeName"],
+    ["a tag with a `;`", `<a;b />`, "invalid nodeName"],
+    ["a tag with a multiplication sign", `<a×b />`, "invalid nodeName"],
+    ["a tag that starts with a combining accent", `<́a />`, "illegal first char nodeName"],
+    ["a `<` before a space", `< a />`, "illegal first char nodeName"],
+    ["an empty tag", `<>`, "illegal first char nodeName"],
+    [
+      // The parser stops at the first: the malformed name comes before the valid one.
+      "a malformed tag before one with an umlaut",
+      `<1a /><x:prüfung xmlns:x="urn:vendor" />`,
+      "illegal first char nodeName",
+    ],
+    [
+      // Text of a comment and of an attribute value is no tag.
+      "a malformed tag behind a comment and a value that hold a tag with an umlaut",
+      `<!-- <prüfung /> --><x:ok xmlns:x="urn:vendor" a="<prüfung />" /><1a />`,
+      "illegal first char nodeName",
+    ],
+  ])("still refuses %s as invalid", async (_label, elements, nested) => {
+    const result = await parseBpmn(inExtension(elements));
+    expect(result.ok).toBe(false);
+    expect(!result.ok && result.error.reason).toBe("invalid");
+    expect(!result.ok && result.error.message).toMatch(new RegExp(`nested error: ${nested}$`));
+  });
+
+  test("an end tag with an umlaut that closes nothing is invalid, not an element", async () => {
+    const result = await parseBpmn(inExtension(`<x:a xmlns:x="urn:vendor"></x:ä>`));
+    expect(!result.ok && result.error.reason).toBe("invalid");
+  });
+
+  test("still reads a vendor attribute with an umlaut in its name, with a warning", async () => {
+    const result = await parseBpmn(inExtension(`<x:check xmlns:x="urn:vendor" prüfung="1" />`));
+    expect(result.ok).toBe(true);
+    expect(result.warnings).toHaveLength(1);
+  });
+
   test("a sub-process's own lanes list its nodes, inside the lane it sits in", async () => {
     const document = documentOf(
       await parseBpmn(

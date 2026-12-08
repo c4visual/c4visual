@@ -12,7 +12,10 @@ declare module "bpmn-moddle" {
 
   export interface ParseWarning {
     readonly message: string;
-    /** The error behind an `unparsable content` warning (`illegal ID <…>`, `duplicate ID <…>`). */
+    /**
+     * The error behind an `unparsable content` warning (`illegal ID <…>`, `duplicate ID <…>`,
+     * `unknown type <…>`, `unrecognized element <…>`).
+     */
     readonly error?: { readonly message?: string };
   }
 

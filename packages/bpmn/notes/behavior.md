@@ -11,7 +11,8 @@
   entities are never expanded (`&xxe;` stays literal text), so no file or network access and no
   entity expansion attacks. Both layers are tested in `test/xxe.test.ts`.
 - **Parse failures** (`ok: false`: not well-formed XML, not BPMN 2.0, `<!DOCTYPE`, empty file,
-  elements nested more than 100 levels deep, an element id the parser does not read) are
+  elements nested more than 100 levels deep, an element id or an element the parser does not
+  read) are
   C4V-PR-007 (error) at the process id, one per process linking the file, and get no
   PR-002/PR-004 and no coverage. The parser's `reason` is the `reason` param, an enum value the
   renderer labels with `enums:bpmnParseError.<reason>`; its `message` (English, technical)
@@ -23,8 +24,30 @@
   `Auftragsprüfung` with everything in it. `parseBpmn` refuses such a file instead:
   `reason: "unsupportedId"` for an id outside the pattern (it wins when both occur), `invalid`
   for a duplicate id. bpmn-js reads with the same parser, so the modeler would not show the
-  element and a save would drop it. Ids of vendor extension elements are not checked. An unknown
-  element in the BPMN namespace is still skipped with a warning only.
+  element and a save would drop it. Ids of vendor extension elements are not checked.
+- **Elements the parser refuses** (`reason: "unsupportedElement"`, #357), two cases:
+  - An element of the BPMN model namespace that moddle-xml does not know (a misspelt
+    `<bpmn:usertask>`, a `<bpmn:foo>`) or does not accept where it stands (a task inside a task, a
+    `bpmn:` element directly in `extensionElements` or in a DI plane). Lax mode skips it with its
+    whole subtree and every flow that references something in it, with the warnings `unknown type
+    <bpmn:…>` and `unrecognized element <bpmn:…>`; moddle-xml writes its own prefix `bpmn:` for
+    the namespace whatever prefix the file uses, and a vendor namespace never gets it. Only the
+    model namespace counts: an unknown `bpmndi:` element, an unknown attribute and anything in a
+    vendor namespace (in `extensionElements`, where it is kept opaque with all it contains, or
+    elsewhere, where it is skipped with a warning) are read as before.
+  - A start tag whose name saxen cannot read although it is a valid XML name: a letter outside
+    ASCII in the name or the prefix (`<x:prüfung>`, `<prüf:check>`), in any namespace, vendor
+    extensions included. saxen stops there (`invalid nodeName`, `illegal first char nodeName`), and
+    bpmn-js cannot open the file either. It says the same of a name XML does not allow (`<1a>`,
+    `<a$b>`), so `parseBpmn` finds the tag itself (`firstUnreadableTagName`, on `markupAt`, the
+    name test as in saxen's parse loop) and checks the name against XML 1.0's `Name`: valid is
+    `unsupportedElement`, anything else stays `invalid`. An attribute with such a name is still
+    skipped with a warning only.
+- **Which reason wins** when a file has several problems: `doctype`, then `tooDeep` (the scans
+  before parsing); then what stops the parser, the first in document order (an unreadable tag
+  name: `unsupportedElement` or `invalid`; a root that is not BPMN: `notBpmn`; any other
+  well-formedness error: `invalid`); then what the parser left out of a file it read to the end,
+  wherever each stands: `unsupportedId`, `unsupportedElement`, a duplicate id (`invalid`).
 - **Step order**, per process: a node comes after every node leading to it (joins wait for all
   branches); among ready nodes the one with the leftmost DI shape centre comes first, then the
   lower id; nodes without a shape follow those with one, so without DI the id decides. Flows back
