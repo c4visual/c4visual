@@ -226,28 +226,48 @@ export type HeaderColumn =
   | { readonly type: "property"; readonly key: string }
   | { readonly type: "unknown" };
 
-/** The column a header names in a sheet of `kind`. */
-export function columnOf(kind: ImportSheetKind, header: string): HeaderColumn {
-  const trimmed = header.trim();
-  if (trimmed === "") return { type: "unknown" };
-  const field = ALIASES[kind].get(headerKey(trimmed));
+/**
+ * The longest header cell (untrimmed, in characters) that can name a column. A longer one names
+ * none and is never trimmed, normalised or looked up: a cell's text has no length limit of its own
+ * (one shared string of megabytes can sit in every cell of a header row), and a header's key takes
+ * several passes over its text. Twice the longest display name (`EDIT_LIMITS.name`, a Stammdaten
+ * matrix column headed by a system's name); the template's own headers stay far below it.
+ */
+export const MAX_HEADER_LENGTH = 400;
+
+/** The column a trimmed, non-empty header with its `headerKey` names in a sheet of `kind`. */
+function columnOfKeyed(kind: ImportSheetKind, trimmed: string, key: string): HeaderColumn {
+  const field = ALIASES[kind].get(key);
   if (field !== undefined) return { type: "field", column: field };
   if (kind === "systems") {
-    const wellKnown = WELL_KNOWN_ALIASES.get(headerKey(trimmed));
+    const wellKnown = WELL_KNOWN_ALIASES.get(key);
     if (wellKnown !== undefined) return { type: "property", key: wellKnown };
   }
   const colon = trimmed.indexOf(":");
   if (colon > 0 && WITH_PROPERTIES.has(kind)) {
-    const key = trimmed.slice(colon + 1).trim();
-    if (key !== "" && PROPERTY_ALIASES.has(headerKey(trimmed.slice(0, colon)))) {
-      return { type: "property", key };
+    const property = trimmed.slice(colon + 1).trim();
+    if (property !== "" && PROPERTY_ALIASES.has(headerKey(trimmed.slice(0, colon)))) {
+      return { type: "property", key: property };
     }
   }
   return { type: "unknown" };
 }
 
+/**
+ * The column a header names in a sheet of `kind`: none (`unknown`) for a header longer than
+ * `MAX_HEADER_LENGTH`, which is not read.
+ */
+export function columnOf(kind: ImportSheetKind, header: string): HeaderColumn {
+  if (header.length > MAX_HEADER_LENGTH) return { type: "unknown" };
+  const trimmed = header.trim();
+  if (trimmed === "") return { type: "unknown" };
+  return columnOfKeyed(kind, trimmed, headerKey(trimmed));
+}
+
 /** The kinds whose name column the bare "Name" does not name when the sheet's kind is detected. */
 const NAMED_BY_LABEL: ReadonlySet<ImportSheetKind> = new Set(["measures", "fields"]);
+
+const NAME_KEY = headerKey("name");
 
 /**
  * The content kind a header row describes: the kind whose columns it names most (each column
@@ -257,16 +277,27 @@ const NAMED_BY_LABEL: ReadonlySet<ImportSheetKind> = new Set(["measures", "field
  * durch" make it the capability map; "Abteilung" with the name the Kennzahlenhandbuch;
  * "Datenobjekt" with "Feld" the fields sheet; "Tabelle" with "Spalte" the tables sheet). `undefined`
  * when no kind has its required columns.
+ *
+ * The work is bound by the row's distinct header texts of at most `MAX_HEADER_LENGTH` characters,
+ * each keyed once for all kinds: a file repeats a text at no cost (a shared string, a repeated
+ * `.ods` cell), and a column counts once however often it is named.
  */
 export function detectKind(headers: readonly string[]): ImportSheetKind | undefined {
+  const distinct = new Set<string>();
+  for (const header of headers) if (header.length <= MAX_HEADER_LENGTH) distinct.add(header);
+  const keyed: { trimmed: string; key: string }[] = [];
+  for (const header of distinct) {
+    const trimmed = header.trim();
+    if (trimmed !== "") keyed.push({ trimmed, key: headerKey(trimmed) });
+  }
   let best: { kind: ImportSheetKind; count: number } | undefined;
   for (const kind of IMPORT_SHEET_KINDS) {
     const named = new Set<string>();
-    for (const header of headers) {
-      const column = columnOf(kind, header);
+    for (const { trimmed, key } of keyed) {
       // The bare "Name" does not make a sheet the handbook or the fields sheet: it needs "KPI"
       // ("Kennzahl") or "Field" ("Feld").
-      if (NAMED_BY_LABEL.has(kind) && headerKey(header) === headerKey("name")) continue;
+      if (NAMED_BY_LABEL.has(kind) && key === NAME_KEY) continue;
+      const column = columnOfKeyed(kind, trimmed, key);
       if (column.type === "field") named.add(column.column);
     }
     if (!REQUIRED_COLUMNS[kind].every((column) => named.has(column))) continue;
