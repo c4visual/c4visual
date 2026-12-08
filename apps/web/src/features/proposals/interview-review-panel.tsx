@@ -10,7 +10,7 @@ import { AssistantMarkdown } from "../interviews/assistant-markdown";
 import { InterviewPoints, interviewOperationText } from "../interviews/interview-evidence-text";
 import { FocusSummary } from "../interviews/interview-focus";
 import { summaryLines } from "../interviews/summary-lines";
-import { fetchInterviewReview, interviewReviewQueryKey } from "./description-text";
+import { interviewReviewQuery, interviewReviewQueryKey } from "./description-text";
 import { ReviewPanel } from "./proposal-review-page";
 
 /** Viewer-bound, no-store private evidence. A failed refetch never renders the older transcript. */
@@ -34,14 +34,10 @@ function ViewerInterviewReviewPanel(
   const [denied, setDenied] = useState(false);
   const focused = useRef<HTMLElement | null>(null);
   const explanation = useRef<HTMLParagraphElement>(null);
-  const key = interviewReviewQueryKey(props.number, viewer);
   const query = useQuery({
-    queryKey: key,
-    queryFn: ({ signal }) => fetchInterviewReview(props.number, signal),
+    ...interviewReviewQuery(props.number, viewer),
     enabled: viewer !== "" && !denied,
     refetchInterval: 5000,
-    retry: false,
-    gcTime: 0,
   });
   const forbidden = isForbidden(query.error);
   useEffect(() => {

@@ -8,9 +8,10 @@ import {
   interviewPointText,
 } from "../src/features/interviews/interview-evidence-text";
 import { createI18n } from "../src/i18n";
-import { apiErrorResponse, json, renderApp, session } from "./helpers";
+import { apiErrorResponse, currentPath, json, renderApp, session } from "./helpers";
 import { proposalComments, proposalDetail, proposalReviewRoutes } from "./proposal-review-fixtures";
 import { reviewRoutes } from "./review-fixtures";
+import { holds, macrotask, queriesSettled, shown } from "./settle";
 
 const ID = "00000000-0000-4000-8000-000000000010";
 const VIEWER = "00000000-0000-4000-8000-000000000001";
@@ -488,3 +489,63 @@ test.each([
     else expect(region.textContent).not.toContain("e43089b1");
   },
 );
+
+type OpenedReview = Awaited<ReturnType<typeof open>>;
+const REVIEW_PATH = "/r/main/review/proposals/10";
+const LIST_PATH = "/r/main/review/proposals";
+
+/** The interview review's query in the cache, if it is there. */
+function cachedReview(app: OpenedReview) {
+  return app.queryClient.getQueryCache().find({ queryKey: ["proposals", 10, "interview", VIEWER] });
+}
+
+/** Leaves the review for the proposal list, or comes back, and waits for that page's answers. */
+async function go(app: OpenedReview, path: string) {
+  await act(async () => app.router.history.push(path));
+  await holds(() => currentPath(app.router) === path);
+  await queriesSettled(app.queryClient);
+}
+
+/** An interview review whose description reads the focus: both observers of the query mounted. */
+async function openWithDescription(): Promise<OpenedReview> {
+  const data = interviewEvidence();
+  data.focus = { areas: ["process-review"], note: "" };
+  const app = await open({ data, description: CREATED_DESCRIPTION });
+  const description = await screen.findByRole("region", { name: "Beschreibung" });
+  await within(description).findByText("Schwerpunkt: Prozesse prüfen.", { exact: false });
+  expect(screen.getByRole("region", { name: "Aus dem Interview" }).textContent).toContain(
+    "Private Interview-Antwort",
+  );
+  return app;
+}
+
+test("the transcript leaves the cache with the review, also when the description read its focus", async () => {
+  const app = await openWithDescription();
+  expect(cachedReview(app)?.state.data).toBeDefined();
+
+  await go(app, LIST_PATH);
+  await macrotask();
+  expect(document.body.textContent).not.toContain("Private Interview-Antwort");
+  expect(cachedReview(app)).toBeUndefined();
+});
+
+test("a review opened again after access was revoked never renders the transcript it showed before", async () => {
+  const app = await openWithDescription();
+  await go(app, LIST_PATH);
+  app.deny();
+  let rendered = false;
+  const observer = new MutationObserver(() => {
+    rendered ||= document.body.textContent?.includes("Private Interview-Antwort") ?? false;
+  });
+  observer.observe(document.body, { subtree: true, childList: true, characterData: true });
+  try {
+    await go(app, REVIEW_PATH);
+    await shown(() => screen.queryByText("Diese Interview-Details sind nicht mehr zugänglich."));
+  } finally {
+    observer.disconnect();
+  }
+  expect(rendered).toBe(false);
+  expect(document.body.textContent).not.toContain("Private Interview-Antwort");
+  expect(document.body.textContent).not.toContain("Schwerpunkt: Prozesse prüfen.");
+  expect(cachedReview(app)?.state.data).toBeUndefined();
+});
