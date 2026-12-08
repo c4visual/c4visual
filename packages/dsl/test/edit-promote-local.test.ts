@@ -403,6 +403,11 @@ system dms "DMS" {
 }
 `,
     };
+    // C4V-ID-003: a data object does not take a department's id either.
+    expect(await refusal(files, "data:einkauf.liste", { id: "vertrieb" })).toMatchObject({
+      reason: "id_taken",
+      params: { id: "vertrieb", element: "org:vertrieb", suggestion: "vertrieb_2" },
+    });
     // Among the masterData declarations: before `material`, the smallest id (none is smaller).
     const data = await promote(files, "data:einkauf.liste");
     expect(data.files[DATA]).toBe(`masterData liste "Liste" {

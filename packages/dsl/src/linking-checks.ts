@@ -23,6 +23,7 @@ import {
   isIdentifier,
   isKeyedDeclaration,
   keywordOfType,
+  namespaceOfType,
 } from "./names.js";
 import { findingTarget, recoveredNames } from "./recovered-names.js";
 import { referencePosition } from "./reference-positions.js";
@@ -416,11 +417,25 @@ function misplaced(
 }
 
 // ---------------------------------------------------------------------------------------------
-// C4V-ID-003: a department id must not equal a top-level element id (spec §4)
+// C4V-ID-003: a department id must not equal a top-level element id or data object id (spec §4)
 
-const TOP_LEVEL_ELEMENT_TYPES = new Set(["System", "Actor", "Zone", "Asset"]);
+/**
+ * The top-level declarations a department must not share its id with, per reference type whose
+ * global scope holds them: the heads of the paths `<id>.<part>` that the department's own
+ * `<id>.<role or local>` paths would share at a reference. A system's parts (`element`) meet the
+ * department's local systems and, at `role` and `recipients`, its roles; an object's groups
+ * (`data`) and fields (`field`, at a measure's `from`) meet its local data objects. Actors, zones
+ * and assets have no parts and are top-level elements all the same.
+ */
+const COLLIDING_TOP_LEVEL_TYPES: readonly (readonly [string, ReadonlySet<string>])[] = [
+  ["ArchitectureElement", new Set(["System", "Actor", "Zone", "Asset"])],
+  ["DataElement", new Set(["MasterData", "TransactionData"])],
+];
 
-/** Reported once per department id, at its first block (see `isFirstBlock`). */
+/**
+ * Reported once per department id, at its first block (see `isFirstBlock`), with the first
+ * colliding declaration: an element before a data object.
+ */
 function checkDepartmentIds(
   root: ast.SourceFile,
   scopes: C4visualScopeProvider,
@@ -429,16 +444,25 @@ function checkDepartmentIds(
 ): void {
   for (const department of root.declarations.filter(ast.isDepartment)) {
     if (!isIdentifier(department.name) || recovered(department)) continue;
-    const element = scopes
-      .globalScope("ArchitectureElement")
-      .getElements(department.name)
-      .find((description) => TOP_LEVEL_ELEMENT_TYPES.has(description.type));
-    if (element === undefined || !isFirstBlock(department, scopes)) continue;
+    let namespace: string | undefined;
+    for (const [referenceType, types] of COLLIDING_TOP_LEVEL_TYPES) {
+      // A bare id in the global scope is a top-level declaration: a part's or local's name is dotted.
+      const found = scopes
+        .globalScope(referenceType)
+        .getElements(department.name)
+        .find((description) => types.has(description.type));
+      namespace = found === undefined ? undefined : namespaceOfType(found.type);
+      if (namespace !== undefined) break;
+    }
+    if (namespace === undefined || !isFirstBlock(department, scopes)) continue;
     report(
       {
         code: DEPARTMENT_ID_COLLISION,
         severity: "error",
-        params: { department: `org:${department.name}`, element: `element:${department.name}` },
+        params: {
+          department: `org:${department.name}`,
+          element: `${namespace}:${department.name}`,
+        },
         target: `org:${department.name}`,
       },
       nameRange(department),

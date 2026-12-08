@@ -139,7 +139,8 @@
   block passes the kinds, `checkedReference` does), and completion offers a name by the
   description it resolves to (`resolvingDescriptions`). Two declarations of accepted kinds
   under one path (a catalog object's field `kunde.umsatz` and a department `kunde`'s local
-  object `umsatz` at `from`) stay in source order. `test/scope-preference.test.ts`.
+  object `umsatz` at `from`) stay in source order; the department's id is then C4V-ID-003, an
+  error, so a workspace without errors has no such pair. `test/scope-preference.test.ts`.
 - **Scope levels** (`scope-levels.ts`): the one implementation of those rules, shared by
   `C4visualScopeProvider` (descriptions from Langium's index) and `resolveReferenceText` (entries
   from the linked trees, so `planOperation` stays synchronous): `scopeLevelsAt(node, type?)`

@@ -172,6 +172,11 @@ describe("addTransactionData", () => {
       reason: "id_taken",
       params: { id: "material", element: "data:material" },
     });
+    // A department id is taken for a data object (C4V-ID-003).
+    expect(planOperation(before, add({ id: "einkauf" }))).toMatchObject({
+      reason: "id_taken",
+      params: { id: "einkauf", element: "org:einkauf" },
+    });
     expect(planOperation(before, add({ origin: "element:unbekannt" }))).toMatchObject({
       reason: "not_found",
     });

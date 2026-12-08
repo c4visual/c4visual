@@ -134,8 +134,8 @@ export function isCatalogFile(file: string): boolean {
 
 /**
  * The ids a new top-level declaration of the namespace cannot take, each with the key of the
- * declaration that has it: top-level declarations of the namespace, and for `element` the
- * departments (C4V-ID-003).
+ * declaration that has it: top-level declarations of the namespace, and for `element` and `data`
+ * the departments (C4V-ID-003).
  */
 export function takenTopLevelIds(
   linked: Pick<LinkedWorkspace, "files">,
@@ -145,7 +145,8 @@ export function takenTopLevelIds(
   for (const { ast: root } of linked.files) {
     for (const entry of topLevelIdsOf(root)) {
       if (taken.has(entry.id)) continue;
-      if (entry.namespace === namespace || (namespace === "element" && entry.department)) {
+      const guarded = namespace === "element" || namespace === "data";
+      if (entry.namespace === namespace || (guarded && entry.department)) {
         taken.set(entry.id, entry.key);
       }
     }

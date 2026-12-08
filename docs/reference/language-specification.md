@@ -277,8 +277,13 @@ capability `produktion` may coexist.
   header by `<line>.<header>` (the **header** level) when the line has no field of that id.
   Other departments' roles or local elements need the full path (`logistik.versand`). If an id is declared twice (C4V-ID-001), the
   reference resolves to the first declaration by file path, then position: the one the merge keeps.
-- A department id must not equal a top-level `element` id, because `<department>.<local>` and
-  `<system>.<part>` share the path syntax (C4V-ID-003).
+- A department id must not equal a top-level `element` id (system, actor, zone, asset) or the
+  id of a master data or transaction data object, because `<department>.<local>` shares the path
+  syntax with `<system>.<part>`, with `<object>.<group>` and with `<object>.<field>`
+  (C4V-ID-003): a catalog `masterData kunde` with the field `umsatz` and a department `kunde`
+  with `local transactionData umsatz` would both be `kunde.umsatz` at a measure's `from`. Local
+  objects, parts and the other namespaces may share a department's id: no path of theirs can
+  equal a path of the department.
 - Each reference position resolves within the namespace(s) of the kinds it accepts (see §16; a
   lane's `role` shares the namespaces `role`, `element` and `org` with a step's `role`), so the
   same id in different namespaces never collides (`carries kunde` is the masterData, `-> kunde`
@@ -308,8 +313,8 @@ capability `produktion` may coexist.
   - **Department ids:** the id is the folder name (`departments/<id>/`) and the prefix of every
     role and `local` key of the department (backlog).
   - **Invalid ids:** a new id that is no identifier (§2) or a reserved word.
-  - **Collisions:** a new key that is declared already, a top-level element id equal to a
-    department id (C4V-ID-003), or a rename after which any reference resolves differently (a
+  - **Collisions:** a new key that is declared already, a top-level element id or a master data
+    or transaction data id equal to a department id (C4V-ID-003), or a rename after which any reference resolves differently (a
     department-local id would shadow the renamed one, the renamed one would capture another
     reference, or an unknown name would start to resolve), also a reference of the wrong kind
     that would name another declaration and an unknown name that would become one.
@@ -1678,7 +1683,7 @@ process reklamation_fax "Reklamation per Fax" {
    does not accept (C4V-REF-002) that names the local or a part follows in the same way (another department's `uses einkauf.liste`,
    a local `masterData`, becomes `uses liste`) and stays C4V-REF-002. The promote is refused if
    the new id is taken (a catalog element of the
-   namespace, or a department for a top-level element, C4V-ID-003), if the declaration refers to
+   namespace, or a department for a top-level element or data object, C4V-ID-003), if the declaration refers to
    another department-scoped element, also by a reference of the wrong kind (a catalog element
    must not depend on a local one: promote
    that one first), if a department-local id hides the catalog element at a reference (for a
@@ -1845,7 +1850,7 @@ the findings of the other elements on a cycle as they are.
 | C4V-REF-003 | error | Relationship (`->`) endpoint is a part of another system (§7); integration between systems is an `interface` (with "did you mean …?" suggestion when the own system has a part of that id) |
 | C4V-ID-001 | error | Duplicate identifier in a namespace |
 | C4V-ID-002 | info | Identifier does not follow the `lower_snake_case` convention (BPMN ids exempt: lanes, steps of processes with `bpmn`, steps written as strings) |
-| C4V-ID-003 | error | Department id equals a top-level element id |
+| C4V-ID-003 | error | Department id equals a top-level element id or a master data or transaction data id |
 | C4V-FILE-001 | error | Department block id does not match its folder `departments/<id>/` |
 | C4V-FILE-002 | error | Element declared in the wrong place (catalog kind in a department without `local`, or `department` in the catalog) |
 | C4V-FILE-003 | error | Department declared more than once, or only contributed and never declared |

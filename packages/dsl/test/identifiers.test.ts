@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { link, only } from "./link-helpers.js";
 
-// C4V-ID-002 (naming convention) and C4V-ID-003 (department id = top-level element id).
+// C4V-ID-002 (naming convention) and C4V-ID-003 (department id = top-level element or data id).
 // C4V-ID-001 (duplicates) is the merge's: packages/model/test/merge.test.ts.
 
 describe("C4V-ID-002: lower_snake_case", () => {
@@ -122,7 +122,7 @@ describe("C4V-ID-002: lower_snake_case", () => {
   });
 });
 
-describe("C4V-ID-003: department id = top-level element id", () => {
+describe("C4V-ID-003: department id = top-level element or data object id", () => {
   test("reported at the department's declaration, with both keys", async () => {
     const workspace = await link({
       "catalog/systems.c4v": `system vertrieb "Vertriebssystem" { external }`,
@@ -177,14 +177,85 @@ describe("C4V-ID-003: department id = top-level element id", () => {
     ).toEqual(["departments/vertrieb/a.c4v:0:11"]);
   });
 
-  test("parts, local elements and other namespaces do not collide", async () => {
+  test("master data and transaction data are compared too, with the data key", async () => {
+    const workspace = await link({
+      "catalog/data.c4v": `
+        masterData kunde "Kunde" { leading erp }
+        transactionData auftrag "Auftrag"`,
+      "catalog/systems.c4v": `system erp "ERP" { external }`,
+      "departments/auftrag/auftrag.c4v": `department auftrag "Auftragsabwicklung" {}`,
+      "departments/kunde/kunde.c4v": `department kunde "Kundendienst" {}`,
+    });
+    expect(workspace.diagnostics).toEqual([
+      {
+        code: "C4V-ID-003",
+        severity: "error",
+        params: { department: "org:auftrag", element: "data:auftrag" },
+        target: "org:auftrag",
+        source: {
+          file: "departments/auftrag/auftrag.c4v",
+          range: { start: { line: 0, character: 11 }, end: { line: 0, character: 18 } },
+        },
+      },
+      {
+        code: "C4V-ID-003",
+        severity: "error",
+        params: { department: "org:kunde", element: "data:kunde" },
+        target: "org:kunde",
+        source: {
+          file: "departments/kunde/kunde.c4v",
+          range: { start: { line: 0, character: 11 }, end: { line: 0, character: 16 } },
+        },
+      },
+    ]);
+  });
+
+  test("a catalog object's field and the department's local object under one path (#361)", async () => {
+    // Both are `kunde.umsatz` at `from`, and the catalog field wins by file path.
+    const workspace = await link({
+      "catalog/data.c4v": `masterData kunde "Kunde" { leading erp  field umsatz "Umsatz" }`,
+      "catalog/systems.c4v": `system erp "ERP" { external }`,
+      "departments/kunde/kunde.c4v": `
+        department kunde "Kundendienst" {
+          local transactionData umsatz "Umsatz"
+          measure summe "Summe" { from kunde.umsatz }
+        }`,
+    });
+    expect(only(workspace, "C4V-ID-003")).toEqual([
+      {
+        code: "C4V-ID-003",
+        params: { department: "org:kunde", element: "data:kunde" },
+        at: "departments/kunde/kunde.c4v:1:19",
+        target: "org:kunde",
+      },
+    ]);
+  });
+
+  test("once per department, with the element when the id is an element's and a data object's", async () => {
+    const workspace = await link({
+      "catalog/data.c4v": `transactionData vertrieb "Vertriebsbeleg"`,
+      "catalog/systems.c4v": `system vertrieb "Vertriebssystem" { external }`,
+      "departments/vertrieb/vertrieb.c4v": `department vertrieb "Vertrieb" {}`,
+    });
+    expect(
+      only(workspace, "C4V-ID-003").map((diagnostic) => (diagnostic as { params: unknown }).params),
+    ).toEqual([{ department: "org:vertrieb", element: "element:vertrieb" }]);
+  });
+
+  test("parts, groups, local declarations and other namespaces do not collide", async () => {
     const workspace = await link({
       "catalog/systems.c4v": `system erp "ERP" { external  module vertrieb "Vertrieb" }`,
-      "catalog/data.c4v": `masterData einkauf "Einkauf" { leading erp }`,
+      "catalog/data.c4v": `
+        masterData material "Material" { group einkauf "Einkauf" { leading erp } }`,
       "catalog/capabilities.c4v": `capability produktion "Produktion"`,
+      "catalog/streams.c4v": `valueStream logistik "Logistik" { stage versand "Versand" }`,
       "departments/vertrieb/vertrieb.c4v": `department vertrieb "Vertrieb" {}`,
       "departments/einkauf/einkauf.c4v": `
-        department einkauf "Einkauf" { local system produktion "P" { category spreadsheet } }`,
+        department einkauf "Einkauf" {
+          local system produktion "P" { category spreadsheet }
+          local transactionData logistik "L"
+        }`,
+      "departments/logistik/logistik.c4v": `department logistik "Logistik" {}`,
       "departments/produktion/produktion.c4v": `department produktion "Produktion" {}`,
     });
     expect(workspace.diagnostics).toEqual([]);

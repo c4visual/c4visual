@@ -24,7 +24,7 @@ import { departmentBlocks } from "./department.js";
  * Fails with `not_department_owned` for a department declared outside `departments/<id>/`, with
  * `wrong_kind` for an org key that is no department (`org:werk_a`, a site; a dotted
  * key), `invalid_id` (`{ id }`) for a reserved/malformed id, and `id_taken`
- * (`{ id, element }`, C4V-ID-003) for the id of a top-level element.
+ * (`{ id, element }`, C4V-ID-003) for the id of a top-level element or data object.
  *
  * An id that is a Windows device name (`con`, `prn`, `aux`, `nul`, `com1`-`com9`, `lpt1`-`lpt9`, in
  * any letter case) is `invalid_id` too when the department is not declared yet: its
@@ -68,10 +68,12 @@ export function planEnsureDepartment(
   // The department gets the folder `departments/<id>/`, which Windows cannot create for a device
   // name: git refuses the checkout of the whole tree there.
   if (!isPortablePathSegment(id)) return editFailure("invalid_id", { id });
-  // A department id must not be a top-level element's (C4V-ID-003: `<id>.x` paths would clash).
-  const element = `element:${id}` as const;
-  if (findDeclaration(linked, element) !== undefined) {
-    return editFailure("id_taken", { id, element });
+  // A department id must not be a top-level element's or data object's (C4V-ID-003: `<id>.x`
+  // paths would clash).
+  for (const element of [`element:${id}`, `data:${id}`] as const) {
+    if (findDeclaration(linked, element) !== undefined) {
+      return editFailure("id_taken", { id, element });
+    }
   }
 
   const name = stringLiteral(operation.name);

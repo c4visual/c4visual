@@ -378,6 +378,16 @@ describe("files that the new names affect, without referring into the changed fi
       expect.objectContaining({ at: "departments/einkauf/einkauf.c4v:0:11" }),
     ]);
   });
+
+  test("a data object with the id of the department (C4V-ID-003)", async () => {
+    const result = await relinkAfter({ "catalog/more.c4v": 'transactionData einkauf "E"\n' });
+    expect(only(result.linked, "C4V-ID-003")).toEqual([
+      expect.objectContaining({
+        at: "departments/einkauf/einkauf.c4v:0:11",
+        params: { department: "org:einkauf", element: "data:einkauf" },
+      }),
+    ]);
+  });
 });
 
 describe("a changed `partOf` header that a field path's hop in another file goes through", () => {

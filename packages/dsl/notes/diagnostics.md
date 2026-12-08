@@ -60,7 +60,12 @@
   declarations and steps of processes without `bpmn`; lanes, steps of processes with `bpmn` and
   steps written as strings carry BPMN ids. A department id is checked once, at its first block
   (first declaration in path order, else first contribution); so is **C4V-ID-003**
-  `{ department, element }` (keys), against top-level systems, actors, zones and assets.
+  `{ department, element }` (keys), against top-level systems, actors, zones and assets
+  (`element:<id>`) and, when none has the id, against top-level master data and transaction data
+  (`data:<id>`): the heads of the two-segment paths a department's `<id>.<role or local>` shares a
+  reference position with (`COLLIDING_TOP_LEVEL_TYPES` in `linking-checks.ts`). Schemas and value
+  streams head dotted paths too, but a department declares nothing in their namespaces and no
+  reference type spans them and a department-scoped one, so they stay out.
 - **`propertyScale`** (spec §5): `'propertyScale' property=(ID | STRING) values+=STRING
   (',' values+=STRING)*`, a top-level `Declaration` beside `CatalogDeclaration` and `Department`
   (not a catalog declaration: no `name`, no key, not exported to the index, not renamed). The
