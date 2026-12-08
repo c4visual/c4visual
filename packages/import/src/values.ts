@@ -38,14 +38,51 @@ export function normalizedName(name: string): string {
 // count so that a value which itself holds `'=` there round-trips (`'=x` → `''=x`).
 // `packages/views/src/tables/csv.ts` repeats the rule (`guardCsvFormula`): change them together.
 
-/** A formula start: group 1 and 2 are the text in front of the place of the guard. */
-const FORMULA_START = /(^|[,\t\r\n])([\s"]*)(?='*[=+\-@])/gu;
+/** What Excel runs as a formula at the start of a cell. */
+const FORMULA_CHARACTERS: ReadonlySet<string> = new Set(["=", "+", "-", "@"]);
 
-/** A formula start that already has an apostrophe (a guarded one, or a value's own). */
-const APOSTROPHE_START = /(^|[,\t\r\n])([\s"]*)(?='+[=+\-@])/gu;
+/** What ends a cell for an Excel that splits at commas: the next cell starts behind it. */
+const CELL_BREAKS: ReadonlySet<string> = new Set([",", "\t", "\r", "\n"]);
 
-/** A formula start with its one apostrophe to drop. */
-const GUARDED_START = /(^|[,\t\r\n])([\s"]*)'(?='*[=+\-@])/gu;
+const WHITESPACE = /\s/u;
+
+/** A place of a text where a cell could start like a formula. */
+interface FormulaStart {
+  /** The index of the first apostrophe there, or of the formula character without one. */
+  readonly at: number;
+  /** The apostrophes in front of the formula character. */
+  readonly apostrophes: number;
+}
+
+/**
+ * The formula starts of `text`, in one pass over it (a regular expression for the rule takes
+ * time quadratic in a run of tabs or line breaks, which are both a cell break and whitespace).
+ */
+function formulaStarts(text: string): FormulaStart[] {
+  const starts: FormulaStart[] = [];
+  // Whether only whitespace and double quotes stand between the last cell break (or the start
+  // of the text) and here.
+  let atCellStart = true;
+  let index = 0;
+  while (index < text.length) {
+    const character = text.charAt(index);
+    if (atCellStart && (character === "'" || FORMULA_CHARACTERS.has(character))) {
+      let end = index;
+      while (text.charAt(end) === "'") end += 1;
+      if (FORMULA_CHARACTERS.has(text.charAt(end))) {
+        starts.push({ at: index, apostrophes: end - index });
+      }
+      atCellStart = false;
+      // On behind the apostrophes, or behind the formula character that had none.
+      index = end > index ? end : index + 1;
+      continue;
+    }
+    if (CELL_BREAKS.has(character)) atCellStart = true;
+    else if (character !== '"' && !WHITESPACE.test(character)) atCellStart = false;
+    index += 1;
+  }
+  return starts;
+}
 
 /**
  * The template's formula guard (CSV injection): an apostrophe in front of every place of a text
@@ -56,12 +93,26 @@ const GUARDED_START = /(^|[,\t\r\n])([\s"]*)'(?='*[=+\-@])/gu;
  * reader's drop leaves it as it was.
  */
 export function guardFormula(text: string, format: "csv" | "xlsx"): string {
-  return text.replace(format === "csv" ? FORMULA_START : APOSTROPHE_START, "$1$2'");
+  let guarded = "";
+  let from = 0;
+  for (const start of formulaStarts(text)) {
+    if (format === "xlsx" && start.apostrophes === 0) continue;
+    guarded += `${text.slice(from, start.at)}'`;
+    from = start.at;
+  }
+  return guarded + text.slice(from);
 }
 
 /** The inverse of {@link guardFormula}: one apostrophe before every formula start dropped. */
 export function unguardFormula(text: string): string {
-  return text.replace(GUARDED_START, "$1$2");
+  let value = "";
+  let from = 0;
+  for (const start of formulaStarts(text)) {
+    if (start.apostrophes === 0) continue;
+    value += text.slice(from, start.at);
+    from = start.at + 1;
+  }
+  return value + text.slice(from);
 }
 
 /**

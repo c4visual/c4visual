@@ -427,6 +427,16 @@ describe("CSV text of a table", () => {
     expect(tableCsv([["x,=1+1", "a, -b"]])).toBe('﻿"x,\'=1+1";"a, \'-b"\r\n');
   });
 
+  test("the guard reads a long run of tabs, line breaks or apostrophes in one pass", () => {
+    // Tabs and line breaks are a cell break and whitespace at once: each run is passed once.
+    const run = "\t\r\n ".repeat(100_000);
+    expect(guardCsvFormula(`${run}x`)).toBe(`${run}x`);
+    expect(guardCsvFormula(`${run}=x`)).toBe(`${run}'=x`);
+    const apostrophes = "'".repeat(400_000);
+    expect(guardCsvFormula(`a,${apostrophes}x`)).toBe(`a,${apostrophes}x`);
+    expect(guardCsvFormula(`a,${apostrophes}=x`)).toBe(`a,'${apostrophes}=x`);
+  });
+
   test("the formula guard of ADR-0032: =, +, - and @ never start a field", () => {
     expect(guardCsvFormula("=1+1")).toBe("'=1+1");
     expect(guardCsvFormula("+49 30")).toBe("'+49 30");

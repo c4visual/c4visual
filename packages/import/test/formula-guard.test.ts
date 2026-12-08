@@ -77,6 +77,22 @@ describe("guardFormula inside a cell", () => {
     expect(guardFormula("a, 'b", "csv")).toBe("a, 'b");
   });
 
+  test("a long run of tabs, line breaks or apostrophes is read in one pass", () => {
+    // Tabs and line breaks are a cell break and whitespace at once: each run is passed once.
+    const run = "\t\r\n ".repeat(100_000);
+    const apostrophes = "'".repeat(400_000);
+    for (const format of ["csv", "xlsx"] as const) {
+      expect(guardFormula(`${run}x`, format)).toBe(`${run}x`);
+      expect(guardFormula(`a,${apostrophes}x`, format)).toBe(`a,${apostrophes}x`);
+      expect(guardFormula(`a,${apostrophes}=x`, format)).toBe(`a,'${apostrophes}=x`);
+    }
+    expect(guardFormula(`${run}=x`, "csv")).toBe(`${run}'=x`);
+    expect(guardFormula(`${run}=x`, "xlsx")).toBe(`${run}=x`);
+    expect(unguardFormula(`${run}'=x`)).toBe(`${run}=x`);
+    expect(unguardFormula(`${run}x`)).toBe(`${run}x`);
+    expect(unguardFormula(`a,'${apostrophes}=x`)).toBe(`a,${apostrophes}=x`);
+  });
+
   test("an .xlsx guards only a place that already has an apostrophe", () => {
     expect(guardFormula("x,=1+1", "xlsx")).toBe("x,=1+1");
     expect(guardFormula("a, -b", "xlsx")).toBe("a, -b");
