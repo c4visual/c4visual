@@ -75,7 +75,9 @@ export function InterviewDescription(props: {
     ...interviewReviewQuery(props.proposal.number, viewer),
     enabled: false,
   });
-  const areas = review.data?.focus?.areas ?? [];
+  // A refused or failed refetch keeps the older data in the query's state, and the panel's
+  // `removeQueries` on a 403 notifies no observer: as in the panel, an error shows none of it.
+  const areas = review.isError ? [] : (review.data?.focus?.areas ?? []);
   return (
     <div className="flex flex-col gap-1 text-sm leading-[21px]">
       <p>
