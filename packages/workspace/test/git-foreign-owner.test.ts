@@ -81,11 +81,12 @@ describe("the pack services on a repository directory of another owner", () => {
 
   test("the installed git refuses such a repository without `safe.directory`", async () => {
     // The control: the same process as `service` starts, without the setting. If this stops
-    // failing, the other tests of this file prove nothing.
+    // failing, the other tests of this file prove nothing. receive-pack, because upload-pack
+    // depends on the version: git 2.46 and 2.47 refuse it too, git 2.56 serves any owner's.
     const run = await runGit(
       "git",
       undefined,
-      ["upload-pack", "--stateless-rpc", "--advertise-refs", "--", workspace.gitDir],
+      ["receive-pack", "--stateless-rpc", "--advertise-refs", "--", workspace.gitDir],
       { allowFailure: true },
     );
     expect(run.exitCode).toBe(128);

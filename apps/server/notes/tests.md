@@ -465,8 +465,8 @@
   services assume a foreign owner. It mocks `node:child_process` and adds git's test variable
   `GIT_TEST_ASSUME_DIFFERENT_OWNER=1` to exactly the processes started with `--stateless-rpc`
   (what they start inherits it; the client runs through `execFile` and is left alone), since no
-  test can change a directory's owner without root. A control (`ls-remote` of the folder with
-  the variable) expects git's "detected dubious ownership"; the fixture's explanation is in
+  test can change a directory's owner without root. A control (`receive-pack --advertise-refs` on the folder
+  with the variable) expects git's "detected dubious ownership"; the fixture's explanation is in
   packages/workspace/notes/tests.md.
 - Git pushes: `test/git-push.test.ts` and `test/git-push-rules.test.ts` push with the git CLI
   against a listening server (`test/git-push-fixtures.ts`: a seeded `main` with an inherited

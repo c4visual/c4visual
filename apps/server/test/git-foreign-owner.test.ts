@@ -38,10 +38,13 @@ describe("a repository directory of another owner", () => {
       const p = await pushing(startServer, { seeded });
       try {
         // The control: git refuses this repository when it finds it itself and nothing names it
-        // safe. If this stops failing, the rest of the test proves nothing.
-        const refused = await runClient(p.work, ["ls-remote", p.server.repoPath], {
-          GIT_TEST_ASSUME_DIFFERENT_OWNER: "1",
-        });
+        // safe. If this stops failing, the rest of the test proves nothing. receive-pack, because
+        // upload-pack depends on the version: git 2.46 and 2.47 refuse it too, 2.56 does not.
+        const refused = await runClient(
+          p.work,
+          ["receive-pack", "--advertise-refs", p.server.repoPath],
+          { GIT_TEST_ASSUME_DIFFERENT_OWNER: "1" },
+        );
         expect(refused.code).not.toBe(0);
         expect(refused.stderr).toContain("detected dubious ownership");
 
