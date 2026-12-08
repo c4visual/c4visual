@@ -386,3 +386,106 @@ describe("a pre-receive still running when receive-pack exits", () => {
     PUSH_TIMEOUT,
   );
 });
+
+// A push intent whose branch is at neither of its commits and whose pushed commit the repository
+// lacks is removed (#363). A push in flight never looks like one: its commit is in quarantine,
+// which the server's own workspace does not see, but its branch is at the intent's old commit
+// until git moves it, and the branch's lock keeps a second push away.
+describe("a push in flight beside a push intent whose pushed commit is missing", () => {
+  const BRANCH = "proposal/crm";
+  const REMOVED = "a push intent whose pushed commit the repository lacks was removed";
+
+  test(
+    "two pushes of the branch: the first removes the old intent, its own stays until it is recorded",
+    async () => {
+      const p = await pushing(startServer, { seeded: seededBase });
+      try {
+        const first = await p.commit({ "catalog/systems.c4v": `${SYSTEMS}${CRM}` }, "CRM");
+        const second = await p.commit({ "catalog/mes.c4v": MES }, "MES");
+        // Left by an install whose repository lost the pushed commit: the branch is gone.
+        const lost = "0123456789abcdef0123456789abcdef01234567";
+        await p.server.db.insert(proposalPushIntents).values({
+          branch: BRANCH,
+          actor: p.userId,
+          plan: {
+            branch: BRANCH,
+            old: p.main,
+            head: lost,
+            kind: "commit",
+            number: 9,
+            target: "main",
+            base: p.main,
+            paths: ["catalog/systems.c4v"],
+            title: "",
+            description: "",
+          },
+        });
+        const intents = async () =>
+          (await p.server.db.select().from(proposalPushIntents)).map(({ plan }) => plan.head);
+        const removed = () => p.server.logs.filter((line) => line.includes(REMOVED));
+
+        // The first push stops once its intent is written: git has not moved the branch yet.
+        const real = p.server.app.proposals;
+        const reached = Promise.withResolvers<void>();
+        const gate = Promise.withResolvers<void>();
+        const holding: PushProposalService = {
+          pushedProposal: (branch) => real.pushedProposal(branch),
+          lockPush: (branches, target) => real.lockPush(branches, target),
+          preparePush: async (actor, plans) => {
+            await real.preparePush(actor, plans);
+            reached.resolve();
+            await gate.promise;
+          },
+          discardPush: (plan) => real.discardPush(plan),
+          recordPush: (input) => real.recordPush(input),
+        };
+        const one = await session(p, { proposals: holding });
+        const running = pushLocal(p, HOOKS, one.env, first, `refs/heads/${BRANCH}`);
+        // A push refused before its intent was written fails here, not at the timeout.
+        await Promise.race([
+          reached.promise,
+          running.then((run) => Promise.reject(new Error(run.stderr))),
+        ]);
+        expect(removed()).toHaveLength(1);
+        expect(await intents()).toEqual([first]);
+        // In flight: the commit is in quarantine, unseen by the server's workspace, and the
+        // branch is where the intent's `old` says (it does not exist).
+        expect(await p.repository.resolve(first)).toBeNull();
+        expect(await p.repository.resolve(`refs/heads/${BRANCH}`)).toBeNull();
+
+        // A second push of the branch waits for the lock; a reconcile leaves the intent.
+        const two = await session(p);
+        let finished = false;
+        const waiting = pushLocal(p, HOOKS, two.env, second, `refs/heads/${BRANCH}`).then((run) => {
+          finished = true;
+          return run;
+        });
+        await p.server.app.proposals.reconcile();
+        await delay(300);
+        expect(finished).toBe(false);
+        expect(await intents()).toEqual([first]);
+
+        gate.resolve();
+        const landed = await running;
+        expect(landed.code, landed.stderr).toBe(0);
+        await one.close();
+        expect(await p.server.app.proposals.get(1)).toMatchObject({
+          ref: BRANCH,
+          status: "open",
+          head: first,
+        });
+        // The second read the refs before the first landed: git refuses its update.
+        const late = await waiting;
+        expect(late.code).not.toBe(0);
+        await two.close();
+        expect(await p.repository.resolve(`refs/heads/${BRANCH}`)).toBe(first);
+        expect(await intents()).toEqual([]);
+        expect(removed()).toHaveLength(1);
+        expect(await p.server.db.select().from(proposals)).toHaveLength(1);
+      } finally {
+        await p.cleanup();
+      }
+    },
+    PUSH_TIMEOUT,
+  );
+});

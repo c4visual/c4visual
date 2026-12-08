@@ -3524,7 +3524,9 @@ export class ProposalService {
    * Each row is repaired on its own: one whose repair throws is logged at error and left as it
    * is, and the reconcile goes on with the next. First of all, every push intent
    * (`proposal_push_intents`) whose branch is at the accepted commit is recorded, each on its own
-   * as well: one that throws is logged at error and kept. Run before the server listens.
+   * as well: one that throws is logged at error and kept, and one whose branch is at neither of
+   * its commits and whose pushed commit the repository lacks is removed ({@link recoverPush}).
+   * Run before the server listens.
    */
   async reconcile(): Promise<ReconcileReport> {
     const report: ReconcileReport = { deleted: [], closed: [] };
@@ -3823,25 +3825,43 @@ export class ProposalService {
     return removed.length === 1;
   }
 
-  /** The stored actor and plan came from pre-receive. A mismatched ref proves no accepted push. */
+  /**
+   * The stored actor and plan came from pre-receive. A mismatched ref proves no accepted push.
+   * The branch at the plan's `head`: the push landed and is recorded. At its `old` commit: git
+   * did not move it, and the intent is removed before a write (`beforeWrite`). At neither (or
+   * gone): when the repository lacks the `head` commit, the push can never be recorded or have
+   * landed, so the intent is removed in both modes, logged at warn (an install whose
+   * repository lost the commit, as after a partial restore); when it has the commit, the intent
+   * is kept and a write is refused, as only a person can tell what happened. A push in flight
+   * is never in the last case: its branch is at `old` until git moves it, and its objects,
+   * invisible to this workspace while in quarantine, are in the repository before the ref moves.
+   */
   private async recoverPush(
     intent: typeof proposalPushIntents.$inferSelect,
     beforeWrite = false,
   ): Promise<boolean> {
     const workspace = await this.workspace();
-    const current = await workspace.resolve(`refs/heads/${intent.plan.branch}`);
-    if (current !== intent.plan.head) {
-      if (beforeWrite) {
-        if (current !== intent.plan.old)
-          throw new Error(
-            "Unresolved proposal push: check the repository and database backup pair",
-          );
-        await this.discardPush(intent.plan);
-      }
+    const { branch, old, head } = intent.plan;
+    const current = await workspace.resolve(`refs/heads/${branch}`);
+    if (current === head) {
+      await this.persistPush(intent.plan, intent.actor, true);
+      return true;
+    }
+    if (current === old) {
+      if (beforeWrite) await this.discardPush(intent.plan);
       return false;
     }
-    await this.persistPush(intent.plan, intent.actor, true);
-    return true;
+    if ((await workspace.resolve(head)) === null) {
+      await this.discardPush(intent.plan);
+      this.log.warn(
+        { ref: branch, old, head },
+        "a push intent whose pushed commit the repository lacks was removed",
+      );
+      return false;
+    }
+    if (beforeWrite)
+      throw new Error("Unresolved proposal push: check the repository and database backup pair");
+    return false;
   }
 
   /**
