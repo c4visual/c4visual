@@ -1407,4 +1407,25 @@
     elsewhere (git did not move it; a pushed commit the ref's history lacks or the repository
     does not have; a rewind, which cannot be told from a lost update) is not recorded. Each ref
     lands once; without a `post-receive`, the proposal lock is released after.
+  - **A pre-receive still running when receive-pack exits** (the client went away and the route
+    killed git, or the hook gave up after `C4V_GIT_HOOK_TIMEOUT_MS`): its answer reached nobody,
+    so git moved no ref. The session owns it: `close` waits for it (`judging`, as for a running
+    `post-receive`) before `landUnconfirmed` and the lock release, and `preReceive` checks
+    `closed` after `lockPush`, after `judgePush` and after `preparePush`: it writes no push
+    intent, or removes the ones it just wrote (`discardPush`), accepts nothing and logs `git
+    push: receive-pack exited during pre-receive; nothing was written`. So no
+    `proposal_push_intents` row is written without the proposal lock or for a push that was
+    dropped (one would refuse every later write of its proposal with `Unresolved proposal push`
+    once the branch moved). `test/git-push-unconfirmed.test.ts`.
+  - **A pushed proposal's texts always fit the contract** (`proposals/push-texts.ts`,
+    `pushedProposalTexts`): the title is one line (a run of CR and LF becomes a space: git ends a
+    line only at LF, so a commit subject may hold a lone CR), without NUL (receive-pack's strict
+    fsck refuses a commit with one, `nulInCommit`; not relied on), trimmed and cut to 120, else the slug, cut too; the description loses
+    NUL and is cut to 4000. `pushedTitle` applies it in pre-receive, and `persistPush` again
+    when it records the plan, so a push intent stored by an older version with such a title is
+    recorded at the next startup (the stored plan stays as it is: `discardPush` removes the
+    intent by it). The startup reconcile takes each push intent on its own: one that throws is
+    logged (`reconcile: could not record a pushed proposal from its push intent; left as it
+    is`) and kept, since its push landed, and the reconcile goes on.
+    `test/git-push-proposals.test.ts`.
     Pinned in `test/git-push-unconfirmed.test.ts` (`fixtures/killed-post-receive-hook.mjs`).

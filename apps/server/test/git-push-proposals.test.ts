@@ -7,7 +7,11 @@
 // `C4visual-Renamed-Key` trailer). The push lock: at the end. Every test copies one
 // repository seeded per file; the app's proposals are written without the service.
 import { setTimeout as delay } from "node:timers/promises";
-import type { CompileErrorsDetails } from "@c4visual/api-contract";
+import {
+  type CompileErrorsDetails,
+  ProposalDescription,
+  ProposalTitle,
+} from "@c4visual/api-contract";
 import { renamedKeysProblem } from "@c4visual/model";
 import { processGitRunner } from "@c4visual/workspace";
 import { describe, expect, test, vi } from "vitest";
@@ -17,6 +21,7 @@ import type { Role } from "../src/auth/roles.ts";
 import { proposalEvents, proposalPushIntents, proposals } from "../src/db/schema.ts";
 import { ApiProblem } from "../src/errors.ts";
 import { pushTarget, pushTexts } from "../src/git/push-policy.ts";
+import { pushedProposalTexts } from "../src/proposals/push-texts.ts";
 import { updateProposal } from "../src/proposals/store.ts";
 import { client } from "./git-client.ts";
 import {
@@ -24,6 +29,7 @@ import {
   BROKEN_MASTERDATA,
   CRM,
   expectRefused,
+  hashObject,
   MASTERDATA,
   PUSH_TIMEOUT,
   type Pushing,
@@ -552,6 +558,121 @@ describe("the title of a pushed proposal", () => {
     },
     PUSH_TIMEOUT,
   );
+
+  test(
+    "a commit whose subject holds a lone CR is recorded, the title one line",
+    async () => {
+      const p = await pushing(startServer, { seeded: seededBase });
+      try {
+        // git ends a line only at LF: the subject holds the CR (written as an object, so no
+        // client-side cleanup changes it).
+        await p.commit({ "departments/vertrieb/vertrieb.c4v": VERTRIEB }, "Vertrieb");
+        const tree = await client(p.work, ["rev-parse", "HEAD^{tree}"]);
+        const odd = await hashObject(
+          p.work,
+          `tree ${tree}\nparent ${p.main}\nauthor Seed <seed@example.invalid> 1700000000 +0000\ncommitter Seed <seed@example.invalid> 1700000000 +0000\n\nVertrieb\ranlegen\n\nFehlte noch.\n`,
+        );
+        const run = await p.push([`${odd}:refs/heads/proposal/vertrieb`]);
+        expect(run.code, run.stderr).toBe(0);
+        expect(remoteLines(run.stderr)[1]).toBe(
+          "proposal/vertrieb: proposal #1 created for main; changed files: 1",
+        );
+        expect(await p.server.app.proposals.get(1)).toMatchObject({
+          title: "Vertrieb anlegen",
+          description: "Fehlte noch.",
+          head: odd,
+        });
+        expect(await p.server.db.select().from(proposalPushIntents)).toEqual([]);
+      } finally {
+        await p.cleanup();
+      }
+    },
+    PUSH_TIMEOUT,
+  );
+
+  test(
+    "the reconcile records a stored push intent whose title holds a CR, and goes on after one that throws",
+    async () => {
+      const p = await pushing(startServer, { seeded: seededBase });
+      try {
+        const head = await p.commit({ "departments/vertrieb/vertrieb.c4v": VERTRIEB }, "Vertrieb");
+        // Both branches moved without the hooks (git's local transport): only the intents say so.
+        for (const branch of ["proposal/alt", "proposal/weg"]) {
+          await client(p.work, ["push", "--quiet", p.server.repoPath, `HEAD:refs/heads/${branch}`]);
+        }
+        const plan = {
+          old: null,
+          head,
+          target: "main",
+          base: p.main,
+          paths: ["departments/vertrieb/vertrieb.c4v"],
+          description: "",
+        };
+        await p.server.db.insert(proposalPushIntents).values([
+          // As an older version stored it: the commit's subject, unsanitised.
+          {
+            branch: "proposal/alt",
+            actor: p.userId,
+            plan: {
+              ...plan,
+              branch: "proposal/alt",
+              kind: "create",
+              number: null,
+              title: "Fix\rimport",
+              description: "Mit Text.",
+            },
+          },
+          // One that cannot be recorded: its proposal does not exist.
+          {
+            branch: "proposal/weg",
+            actor: p.userId,
+            plan: { ...plan, branch: "proposal/weg", kind: "commit", number: 99, title: "" },
+          },
+        ]);
+
+        await p.server.app.proposals.reconcile();
+        expect(await p.server.db.select().from(proposals)).toMatchObject([
+          {
+            number: 1,
+            ref: "proposal/alt",
+            title: "Fix import",
+            description: "Mit Text.",
+            headCommit: head,
+            createdBy: p.userId,
+          },
+        ]);
+        // The one that threw is kept (its push landed) and logged.
+        expect(
+          (await p.server.db.select().from(proposalPushIntents)).map(({ branch }) => branch),
+        ).toEqual(["proposal/weg"]);
+        expect(
+          p.server.logs.filter((line) =>
+            line.includes("could not record a pushed proposal from its push intent"),
+          ),
+        ).toHaveLength(1);
+      } finally {
+        await p.cleanup();
+      }
+    },
+    PUSH_TIMEOUT,
+  );
+
+  test("pushedProposalTexts: one line, no NUL, cut; an empty title is the slug", () => {
+    expect(
+      pushedProposalTexts("proposal/crm", { title: " Fix\r\nimport\rnow\0 ", description: "a\0b" }),
+    ).toEqual({ title: "Fix import now", description: "ab" });
+    expect(pushedProposalTexts("proposal/crm", { title: "\r\0", description: "" }).title).toBe(
+      "crm",
+    );
+    const texts = pushedProposalTexts(`proposal/${"s".repeat(130)}`, {
+      title: "",
+      description: "d".repeat(4100),
+    });
+    expect(texts.title).toBe("s".repeat(120));
+    expect(texts.description).toHaveLength(4000);
+    expect(ProposalTitle.safeParse(texts.title).success).toBe(true);
+    expect(ProposalDescription.safeParse(texts.description).success).toBe(true);
+  });
 
   test("pushTexts: the last non-empty title, the description lines in order, both cut", () => {
     expect(pushTexts([])).toEqual({});

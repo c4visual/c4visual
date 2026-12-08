@@ -25,6 +25,13 @@ import {
   type ProposalPushPlan,
   type PushedProposal,
 } from "../proposals/proposal-service.ts";
+import {
+  cut,
+  DESCRIPTION_MAX,
+  pushedProposalTexts,
+  TITLE_MAX,
+  titleLine,
+} from "../proposals/push-texts.ts";
 import { caseTwinOf } from "../write/case-twins.ts";
 
 // The push rules (ADR-0024 "Push rules"), judged in `pre-receive` on the pushed objects in
@@ -553,18 +560,6 @@ function minTextBytes(size: number): number {
   return Math.max(0, Math.ceil((size - BOM_BYTES) / 2));
 }
 
-/** A proposal title is one line of at most this many UTF-16 code units (`ProposalTitle`). */
-const TITLE_MAX = 120;
-/** A proposal description holds at most this many (`ProposalDescription`). */
-const DESCRIPTION_MAX = 4000;
-
-/** `text` cut to `max` UTF-16 code units, never inside a surrogate pair. */
-function cut(text: string, max: number): string {
-  if (text.length <= max) return text;
-  const code = text.charCodeAt(max - 1);
-  return text.slice(0, code >= 0xd800 && code <= 0xdbff ? max - 1 : max);
-}
-
 /** The push option that names a new proposal's title: `git push -o "title=CRM einführen"`. */
 export const TITLE_OPTION = "title";
 /** The push option that adds a line to a new proposal's description (`-o description=…`). */
@@ -610,6 +605,9 @@ export function pushTexts(options: readonly string[]): PushTexts {
  * base takes that commit's subject and body (as a pull request of one commit does); otherwise,
  * or when the subject is empty, the title is the branch's slug and the description is empty.
  * The push options `title=` and `description=` ({@link pushTexts}) take the place of either.
+ * Whatever they hold, the result satisfies the contract's `ProposalTitle` and
+ * `ProposalDescription` (`pushedProposalTexts`: one line, no NUL, cut): a push accepted here is
+ * recorded only after git moved the ref, when nothing can be refused any more.
  */
 async function pushedTitle(
   reader: PushReader,
@@ -619,13 +617,18 @@ async function pushedTitle(
   named: PushTexts,
 ): Promise<{ readonly title: string; readonly description: string }> {
   const fromCommits = await commitTitle(reader, slug, base, tip);
-  return {
+  return pushedProposalTexts(`proposal/${slug}`, {
     title: named.title ?? fromCommits.title,
     description: named.description ?? fromCommits.description,
-  };
+  });
 }
 
-/** {@link pushedTitle} from the commits alone. */
+/**
+ * {@link pushedTitle} from the commits alone. git ends a line only at LF: a lone CR in the
+ * subject (a tool that writes CR line ends) becomes a space, as a line break in a `title=`
+ * option does. A NUL is dropped too (receive-pack's strict fsck refuses a commit that holds one,
+ * `nulInCommit`; the texts do not rely on it).
+ */
 async function commitTitle(
   reader: PushReader,
   slug: string,
@@ -635,7 +638,7 @@ async function commitTitle(
   const commit = await reader.readCommit(tip);
   if (commit !== null && commit.parents.length === 1 && commit.parents[0] === base) {
     const [subject = "", ...body] = commit.message.split(/\r?\n/);
-    const title = cut(subject.trim(), TITLE_MAX).trim();
+    const title = titleLine(subject);
     if (title !== "") {
       return { title, description: cut(body.join("\n").trim(), DESCRIPTION_MAX) };
     }
