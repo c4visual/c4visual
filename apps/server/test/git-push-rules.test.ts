@@ -20,6 +20,29 @@ const startServer = useTestServer({ warm: true, compiles: true });
 /** `main` with BASE, seeded once for the file; every push test runs on a copy. */
 const seeded = useSeededBase();
 
+/**
+ * One `update-index --index-info` record for `catalog/sch<0xfc>ler.c4v` in `work`, its name as
+ * bytes (a Latin-1 `ü`): no argument and no Windows file name holds them. `entry` is the record's
+ * `<mode> <blob>`; mode 0 removes the path.
+ */
+function indexInfo(work: string, entry: string): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
+    const child = execFile(
+      "git",
+      ["update-index", "--add", "-z", "--index-info"],
+      { cwd: work, env: clientEnvironment() },
+      (error) => (error ? reject(error) : resolve()),
+    );
+    child.stdin?.end(
+      Buffer.concat([
+        Buffer.from(`${entry}\tcatalog/sch`),
+        Buffer.from([0xfc]),
+        Buffer.from("ler.c4v\0"),
+      ]),
+    );
+  });
+}
+
 describe("refused pushes land nothing", () => {
   test(
     "a force push that is no fast-forward",
@@ -207,24 +230,40 @@ describe("refused pushes land nothing", () => {
       const p = await pushing(startServer, { seeded });
       try {
         const blob = await client(p.work, ["rev-parse", "HEAD:catalog/systems.c4v"]);
-        // Into the index as bytes (a Latin-1 `ü`): no argument and no Windows file name holds them.
-        await new Promise<void>((resolve, reject) => {
-          const child = execFile(
-            "git",
-            ["update-index", "--add", "-z", "--index-info"],
-            { cwd: p.work, env: clientEnvironment() },
-            (error) => (error ? reject(error) : resolve()),
-          );
-          child.stdin?.end(
-            Buffer.concat([
-              Buffer.from(`100644 ${blob}\tcatalog/sch`),
-              Buffer.from([0xfc]),
-              Buffer.from("ler.c4v\0"),
-            ]),
-          );
-        });
+        await indexInfo(p.work, `100644 ${blob}`);
         await client(p.work, ["commit", "--quiet", "-m", "Latin-1"]);
         await expectRefused(p, ["main"], "unreadable", "refs/heads/main");
+      } finally {
+        await p.cleanup();
+      }
+    },
+    PUSH_TIMEOUT,
+  );
+
+  test(
+    "a base that holds such a file name: also the push that removes the file, which is named",
+    async () => {
+      const p = await pushing(startServer, { seeded });
+      try {
+        const blob = await client(p.work, ["rev-parse", "HEAD:catalog/systems.c4v"]);
+        await indexInfo(p.work, `100644 ${blob}`);
+        await client(p.work, ["commit", "--quiet", "-m", "Altbestand"]);
+        // Into the repository past the server, as a restore or an adopted repository brings it.
+        await client(p.server.repoPath, [
+          "fetch",
+          "--quiet",
+          p.work,
+          "+refs/heads/main:refs/heads/main",
+        ]);
+        // Mode 0 removes the entry from the index.
+        await indexInfo(p.work, `0 ${"0".repeat(blob.length)}`);
+        await client(p.work, ["commit", "--quiet", "-m", "Reparatur"]);
+        const lines = await expectRefused(p, ["main"], "unreadable", "refs/heads/main");
+        // The name as its lossy text: U+FFFD for the byte that is no UTF-8.
+        expect(lines[1]).toBe(
+          "refs/heads/main: “catalog/sch�ler.c4v” cannot be read: not valid UTF-8 or an unsupported file name. (rule unreadable)",
+        );
+        expect(p.server.logs.some((line) => line.includes("git push check failed"))).toBe(false);
       } finally {
         await p.cleanup();
       }
