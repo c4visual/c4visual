@@ -31,9 +31,20 @@ let moddle: BpmnModdleInstance | undefined;
  * Reads a BPMN 2.0 XML document into plain data. Never throws for bad input: a document that is
  * not well-formed (`invalid`), not BPMN (`notBpmn`), declares a document type (`doctype`) or
  * nests its elements deeper than `MAX_ELEMENT_DEPTH` (`tooDeep`) comes back with `ok: false`. So
- * does a document the parser read only in part, because it leaves out an element whose id it
- * refuses, with everything inside it: an id outside its pattern (`unsupportedId`) or an id the
- * document has already (`invalid`).
+ * does a document the parser read only in part, because it leaves out an element with everything
+ * inside it: one whose id is outside its pattern (`unsupportedId`), one of the BPMN model
+ * namespace that it does not know or does not accept at that place (`unsupportedElement`), or one
+ * whose id the document has already (`invalid`). And so does a document with a tag name that is a
+ * valid XML name but that the parser cannot read (`unsupportedElement`).
+ *
+ * A document with several of these problems gets one reason, in this order:
+ *
+ * 1. `doctype`, then `tooDeep`: the two scans before parsing.
+ * 2. What stops the parser, which is the first such problem in document order: a tag name it
+ *    cannot read (`unsupportedElement` for a valid XML name, else `invalid`), a root that is not
+ *    BPMN (`notBpmn`), any other well-formedness error (`invalid`).
+ * 3. What the parser left out of a document it read to the end, wherever each stands:
+ *    `unsupportedId`, then `unsupportedElement`, then a duplicate id (`invalid`).
  *
  * Asynchronous only because bpmn-moddle's API is; the work itself is synchronous. External
  * entities are never resolved: documents with a `<!DOCTYPE …>` are refused up front, and the
@@ -61,38 +72,119 @@ export async function parseBpmn(xml: string): Promise<BpmnParseResult> {
   try {
     const { rootElement, warnings } = await moddle.fromXML(xml);
     const messages = warnings.map((warning) => warning.message);
-    const dropped = droppedForItsId(warnings);
+    const dropped = droppedByTheParser(warnings);
     if (dropped !== undefined) return { ok: false, error: dropped, warnings: messages };
     return { ok: true, document: readDefinitions(rootElement), warnings: messages };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     return {
       ok: false,
-      error: {
-        reason: NOT_BPMN.test(message) && hasRootElement(xml) ? "notBpmn" : "invalid",
-        message,
-      },
+      error: { reason: reasonOfAbort(xml, message), message },
       warnings: warningsOf(error),
     };
   }
 }
 
 /**
- * The error of a document from which the parser left out an element because of its id. In its lax
- * mode moddle-xml turns the refusal into a warning and skips the element with its whole subtree
- * (a task and its flows' ends, a process and everything in it), so what it returns is not what
- * the file says. An id outside moddle-xml's pattern (ASCII letters, digits, `_`, `-`, `.`, not
- * starting with a digit, `-` or `.`; `Prüfung_1` is a valid XML name but refused) is
- * `unsupportedId` and comes first; a second element with an id the document has already is not
- * valid BPMN (`invalid`). The texts are moddle-xml's (`Context.addElement`), pinned in
- * `test/parse.test.ts`. Ids of vendor extension elements are never checked.
+ * Why the parser stopped with `message`. A tag name it cannot read comes first (it is where the
+ * parser stopped), then a root that is not BPMN; anything else is not well-formed XML.
  */
-function droppedForItsId(warnings: readonly ParseWarning[]): BpmnParseError | undefined {
+function reasonOfAbort(xml: string, message: string): BpmnParseError["reason"] {
+  if (UNREADABLE_TAG_NAME.test(message)) {
+    const name = firstUnreadableTagName(xml);
+    return name !== undefined && XML_NAME.test(name) ? "unsupportedElement" : "invalid";
+  }
+  return NOT_BPMN.test(message) && hasRootElement(xml) ? "notBpmn" : "invalid";
+}
+
+/**
+ * The error of a document from which the parser left out an element. In its lax mode moddle-xml
+ * turns the refusal into a warning and skips the element with its whole subtree (a task and its
+ * flows' ends, a process and everything in it), so what it returns is not what the file says.
+ * Three refusals count, in this order of precedence, wherever each stands in the document:
+ *
+ * 1. An id outside moddle-xml's pattern (ASCII letters, digits, `_`, `-`, `.`, not starting with
+ *    a digit, `-` or `.`; `Prüfung_1` is a valid XML name but refused): `unsupportedId`.
+ * 2. An element of the BPMN model namespace that the parser does not know (`<bpmn:usertask>`,
+ *    `<bpmn:foo>`) or does not accept where it stands (a task inside a task):
+ *    `unsupportedElement`. moddle-xml names the element by its own prefix of the namespace,
+ *    `bpmn:`, whatever prefix the file uses, and a vendor namespace never gets that prefix, so
+ *    the test is on the namespace. An unknown `bpmndi:` element, an unknown attribute and an
+ *    element of a vendor namespace stay warnings: they are not part of the model the reader
+ *    builds.
+ * 3. A second element with an id the document has already, which is not valid BPMN: `invalid`.
+ *
+ * The texts are moddle-xml's (`Context.addElement`, `ElementHandler.createElement` and
+ * `.handleChild`), pinned in `test/parse.test.ts`. Ids of vendor extension elements are never
+ * checked.
+ */
+function droppedByTheParser(warnings: readonly ParseWarning[]): BpmnParseError | undefined {
   const nested = warnings.map((warning) => warning.error?.message ?? "");
   const unsupported = nested.find((message) => message.startsWith("illegal ID <"));
   if (unsupported !== undefined) return { reason: "unsupportedId", message: unsupported };
+  const element = nested.find((message) => UNSUPPORTED_BPMN_ELEMENT.test(message));
+  if (element !== undefined) return { reason: "unsupportedElement", message: element };
   const duplicate = nested.find((message) => message.startsWith("duplicate ID <"));
   return duplicate === undefined ? undefined : { reason: "invalid", message: duplicate };
+}
+
+/**
+ * moddle-xml's refusal of an element of the BPMN model namespace: a type the BPMN schema does not
+ * have (`unknown type <bpmn:Foo>`, the name with its first letter in upper case) or a known one
+ * that its parent does not accept (`unrecognized element <bpmn:task>`).
+ */
+const UNSUPPORTED_BPMN_ELEMENT = /^(?:unknown type|unrecognized element) <bpmn:/;
+
+/**
+ * How moddle-xml reports saxen's refusal of a start tag's name (saxen's `illegal first char
+ * nodeName` and `invalid nodeName`; it reports no other tag with these texts). saxen reads ASCII
+ * names only, so it says the same of a name that XML does not allow (`<1a>`, `<a$b>`) and of a
+ * valid one with a letter outside ASCII (`<x:prüfung>`, `<prüf:check>`).
+ */
+const UNREADABLE_TAG_NAME = /\n\tnested error: (?:illegal first char|invalid) nodeName$/;
+
+/**
+ * An XML 1.0 `Name` (productions 4, 4a and 5 of the fifth edition): what a tag name may be,
+ * prefix and `:` included.
+ */
+const NAME_START_CHAR =
+  ":A-Z_a-z\\u{C0}-\\u{D6}\\u{D8}-\\u{F6}\\u{F8}-\\u{2FF}\\u{370}-\\u{37D}\\u{37F}-\\u{1FFF}" +
+  "\\u{200C}\\u{200D}\\u{2070}-\\u{218F}\\u{2C00}-\\u{2FEF}\\u{3001}-\\u{D7FF}\\u{F900}-\\u{FDCF}" +
+  "\\u{FDF0}-\\u{FFFD}\\u{10000}-\\u{EFFFF}";
+const XML_NAME = new RegExp(
+  `^[${NAME_START_CHAR}][${NAME_START_CHAR}\\-.0-9\\u{B7}\\u{300}-\\u{36F}\\u{203F}\\u{2040}]*$`,
+  "u",
+);
+
+/**
+ * The name of the first start tag that saxen refuses for its name, which is where it stops with
+ * `UNREADABLE_TAG_NAME`: the tag's text up to the first whitespace, tested as saxen tests it
+ * (its parse loop, saxen 11.2: an ASCII letter, `_` or `:` first, then ASCII letters, digits,
+ * `:`, `-`, `_` and `.`). The parser's own message is not used for the name: it quotes the
+ * tag without its attributes and, for a tag over several lines, with a line that is not the
+ * tag's. Undefined if every start tag has a name saxen reads.
+ */
+function firstUnreadableTagName(xml: string): string | undefined {
+  for (let i = xml.indexOf("<"); i >= 0; ) {
+    const { kind, end } = markupAt(xml, i);
+    if (end < 0) return undefined;
+    if (kind === "startTag") {
+      const closed = xml.charCodeAt(end - 2) === 0x2f /* / */ ? end - 2 : end - 1;
+      let nameEnd = i + 1;
+      while (nameEnd < closed && !isSaxenWhitespace(xml.charCodeAt(nameEnd))) nameEnd++;
+      const name = xml.slice(i + 1, nameEnd);
+      if (!SAXEN_TAG_NAME.test(name)) return name;
+    }
+    i = xml.indexOf("<", end);
+  }
+  return undefined;
+}
+
+const SAXEN_TAG_NAME = /^[A-Za-z_:][A-Za-z0-9:\-_.]*$/;
+
+/** What ends a tag's name for saxen: a space, or a tab, line feed, vertical tab, form feed or carriage return. */
+function isSaxenWhitespace(code: number): boolean {
+  return code === 0x20 || (code > 8 && code < 14);
 }
 
 /**

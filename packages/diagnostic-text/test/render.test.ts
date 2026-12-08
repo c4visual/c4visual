@@ -468,6 +468,7 @@ describe("enum params (diagnosticEnumParams)", () => {
         "invalid",
         "notBpmn",
         "tooDeep",
+        "unsupportedElement",
         "unsupportedId",
       ]);
     }

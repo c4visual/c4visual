@@ -31,7 +31,8 @@ Value conventions:
   renderer interpolates its label `enums:<set>.<value>`, so messages must read well with the label
   in their place. `reason` (C4V-PR-007): why the BPMN file cannot be read, `doctype`,
   `invalid` (not well-formed XML), `notBpmn`, `tooDeep` (elements nested more than 100 levels
-  deep) or `unsupportedId` (an element id the BPMN parser does not read), labelled by `enums:bpmnParseError`, whose labels
+  deep), `unsupportedElement` (an element the BPMN parser does not read) or `unsupportedId` (an
+  element id it does not read), labelled by `enums:bpmnParseError`, whose labels
   are clauses ("it is XML, but not BPMN 2.0"; German capitalised after the colon: "Sie ist XML,
   aber kein BPMN 2.0"). `test/enums.test.ts` lists the set with the spec value sets.
 - Counts and levels are numbers. No param may be an i18next option name (`count`, `context`, …).

@@ -28,6 +28,14 @@ const UNREADABLE: ReadonlyArray<readonly [string, string, string]> = [
   ],
   ["an element id with an umlaut", "unsupportedId", bpmnXml(`<bpmn:task id="Prüfung_1" />`)],
   ["an element id used twice", "invalid", bpmnXml(`<bpmn:task id="T" /><bpmn:task id="T" />`)],
+  ["a misspelt BPMN element", "unsupportedElement", bpmnXml(`<bpmn:usertask id="T" />`)],
+  [
+    "a vendor tag with an umlaut",
+    "unsupportedElement",
+    bpmnXml(
+      `<bpmn:task id="T"><bpmn:extensionElements><x:prüfung xmlns:x="urn:vendor" /></bpmn:extensionElements></bpmn:task>`,
+    ),
+  ],
 ];
 
 describe("C4V-PR-007: BPMN file cannot be read", () => {

@@ -22,7 +22,7 @@
  * - Enum params (listed in `diagnosticEnumParams`) hold a value of a closed set; the renderer
  *   interpolates its label `enums:<set>.<value>` instead (an unknown value as it is). `reason`
  *   (C4V-PR-007): why the BPMN file cannot be read, `doctype`, `invalid`, `notBpmn`,
- *   `tooDeep` or `unsupportedId`, labelled with `enums:bpmnParseError`. `valueFormat` (C4V-VAL-005): what a well-known property holds,
+ *   `tooDeep`, `unsupportedElement` or `unsupportedId`, labelled with `enums:bpmnParseError`. `valueFormat` (C4V-VAL-005): what a well-known property holds,
  *   `date`, `integer` or `number`, labelled with `enums:propertyFormat`. `tableRole` (C4V-SRC-017): a
  *   table's derived role, labelled with `enums:tableRole`. `dbtProblem` (C4V-SRC-018): `invalid`
  *   or `duplicate`, labelled with `enums:dbtNameProblem`. `fieldType` (C4V-KPI-015): a field's
@@ -218,8 +218,8 @@ export const diagnosticParams = {
   /**
    * `file`: the BPMN path that is in the workspace but does not parse; `reason`: why (enum param,
    * `enums:bpmnParseError`): `doctype`, `invalid` (not well-formed XML), `notBpmn`, `tooDeep`
-   * (elements nested more than 100 levels deep) or `unsupportedId` (an element id the BPMN parser
-   * does not read).
+   * (elements nested more than 100 levels deep), `unsupportedElement` (an element the BPMN parser
+   * does not read) or `unsupportedId` (an element id it does not read).
    */
   "C4V-PR-007": ["process", "file", "reason"],
   /** `file`: a `.bpmn` file below `departments/<id>/` that no process's `bpmn` statement names. */
