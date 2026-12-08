@@ -92,5 +92,9 @@
   unsupported `dslVersion` the session is still updated, partial models are not built, and the
   result is that one C4V-FILE-005; fixing the version compiles the current files. On shared
   services, a document a language server has open wins over the upserted text (the session's
-  rule), and so does a `c4visual:/` document another caller adds: the result is then what those
-  texts compile to.
+  rule), and so does a `c4visual:/` document of a catalog or department file that another caller
+  adds: the result is then what those texts compile to. The compiler limits its session to the
+  catalog and department `.c4v` files (`session.limitTo`), so a document the language server
+  builds for a file outside the layout (an open buffer, a file event) is no part of the compile
+  and exports nothing: the file stays C4V-FILE-006 and nothing else, as in `compile`
+  (`test/incremental-outside-layout.test.ts`).

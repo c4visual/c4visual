@@ -51,6 +51,13 @@
   `shared`, the session creates its own services and updates without Langium's validation; given
   shared services (a language server's) need the C4visual language and `C4visualSharedModule`, and
   their build options stay as they are. An open `TextDocuments` document wins over upserted text.
+  `limitTo(includes)` limits the workspace to some paths (the engine's compiler: the catalog and
+  department files): `load` and `update` skip another path, and a `c4visual:/` document of one
+  that another caller builds (a language server's open buffer or file event for a file outside the
+  layout) is not in `linked` and exports nothing (`C4visualIndexManager.limitExports`), so no
+  reference of the workspace reaches its declarations, no change of it relinks a file, and
+  `linkedDocuments` (rename, code actions) leaves it out. It is still linked against the
+  workspace, so its buffer has hovers and completion. Called before the first build.
 - **What a change relinks** (`incremental-build.ts`, injected by `createC4visualServices`):
   Langium relinks a document whose references point into a changed document or do not resolve,
   and decides that before the changed documents are parsed again. Path-ordered resolution needs

@@ -19,6 +19,7 @@ import {
   DefinitionRequest,
   DidChangeTextDocumentNotification,
   DidChangeWatchedFilesNotification,
+  DidCloseTextDocumentNotification,
   DidOpenTextDocumentNotification,
   FileChangeType,
   InitializedNotification,
@@ -315,6 +316,60 @@ describe("language server in the working-copy worker", () => {
     const restored = await compiled;
     expect(restored.version).toBe(2);
     sameResult(restored.result, await compiledExample());
+    expect(publishedNow()).toEqual(expectedPublished(await compiledExample(), "de"));
+  });
+
+  test("an open document outside the layout stays ignored: C4V-FILE-006 and nothing else", async () => {
+    // The language server builds a document for the buffer; the compile ignores the file (#356).
+    const notes = "notes.c4v";
+    const text = 'system notiz "Notiz" {}\n';
+    let compiled = nextCompiled();
+    await client.sendNotification(DidOpenTextDocumentNotification.type, {
+      textDocument: { uri: uri(notes), languageId: "c4visual", version: 1, text },
+    });
+    let expected = await compileWith({ upsert: [[notes, text]] });
+    sameResult((await compiled).result, expected);
+    expect(publishedNow()).toEqual(expectedPublished(expected, "de"));
+    expect(received.published.get(uri(notes))?.map(({ code }) => code)).toEqual(["C4V-FILE-006"]);
+
+    const edited = `${text}system crm "Zweites CRM" {}\n`;
+    compiled = nextCompiled();
+    await client.sendNotification(DidChangeTextDocumentNotification.type, {
+      textDocument: { uri: uri(notes), version: 2 },
+      contentChanges: [{ text: edited }],
+    });
+    expected = await compileWith({ upsert: [[notes, edited]] });
+    sameResult((await compiled).result, expected);
+    expect(publishedNow()).toEqual(expectedPublished(expected, "de"));
+
+    // A change of a layout file beside it compiles as compile() does.
+    const systems = EXAMPLE_FILES.get(SYSTEMS) ?? "";
+    compiled = nextCompiled();
+    server.handle({
+      type: "update",
+      version: 3,
+      change: { upsert: [[SYSTEMS, `${systems}\nsystem archiv "Archiv" {\n  owner it\n}\n`]] },
+    });
+    sameResult(
+      (await compiled).result,
+      await compileWith({
+        upsert: [
+          [notes, edited],
+          [SYSTEMS, `${systems}\nsystem archiv "Archiv" {\n  owner it\n}\n`],
+        ],
+      }),
+    );
+
+    await client.sendNotification(DidCloseTextDocumentNotification.type, {
+      textDocument: { uri: uri(notes) },
+    });
+    compiled = nextCompiled();
+    server.handle({
+      type: "update",
+      version: 4,
+      change: { upsert: [[SYSTEMS, systems]], delete: [notes] },
+    });
+    sameResult((await compiled).result, await compiledExample());
     expect(publishedNow()).toEqual(expectedPublished(await compiledExample(), "de"));
   });
 

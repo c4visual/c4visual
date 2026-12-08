@@ -699,6 +699,79 @@ describe("createWorkspaceSession", () => {
   });
 });
 
+describe("a session limited to some paths (limitTo)", () => {
+  const SYSTEMS_TEXT = 'system erp "ERP" {}\ninterface erp_notiz erp -> notiz "Notizen" {}\n';
+  const NOTES = "notes.c4v";
+  const NOTES_TEXT = 'system notiz "Notiz" {}\ninterface notiz_erp notiz -> erp "Zurück" {}\n';
+  const files = new Map([[SYSTEMS, SYSTEMS_TEXT]]);
+  const { shared } = createC4visualServices();
+  const session = createWorkspaceSession({ shared });
+  session.limitTo((file) => file.startsWith("catalog/"));
+  const results: WorkspaceLinkResult[] = [];
+  session.onLinked((result) => results.push(result));
+
+  /** Builds `NOTES` as a language server does for an open buffer: not through the session. */
+  async function otherCallerBuilds(text: string): Promise<void> {
+    const uri = workspaceDocumentUri(NOTES);
+    const documents = shared.workspace.LangiumDocuments;
+    if (documents.hasDocument(uri)) documents.deleteDocument(uri);
+    const document = shared.workspace.LangiumDocumentFactory.fromString(text, uri);
+    documents.addDocument(document);
+    await shared.workspace.DocumentBuilder.build([document], { validation: false });
+  }
+
+  function notes() {
+    const document = shared.workspace.LangiumDocuments.getDocument(workspaceDocumentUri(NOTES));
+    return document ?? never();
+  }
+
+  test("load and update skip a path outside the limit", async () => {
+    const loaded = await session.load([...files, [NOTES, NOTES_TEXT]]);
+    await expectLinked(loaded, files, undefined);
+    expect(shared.workspace.LangiumDocuments.hasDocument(workspaceDocumentUri(NOTES))).toBe(false);
+
+    const updated = await session.update({ upsert: [[NOTES, NOTES_TEXT]] });
+    await expectLinked(updated, files, loaded);
+    expect(shared.workspace.LangiumDocuments.hasDocument(workspaceDocumentUri(NOTES))).toBe(false);
+  });
+
+  test("a document outside it that another caller builds is no workspace document", async () => {
+    await otherCallerBuilds(NOTES_TEXT);
+
+    const result = results.at(-1) ?? never();
+    expect(result.linked.files.map(({ file }) => file)).toEqual([SYSTEMS]);
+    expect(result.relinked).toEqual([]);
+    await expectLinked(result, files, results.at(-2));
+    // No reference of the workspace reaches its declarations …
+    expect(targetFiles(result.linked, SYSTEMS, "notiz")).toEqual([undefined]);
+    // … while its own references reach the workspace's.
+    const references = AstUtils.streamAst(notes().parseResult.value)
+      .flatMap((node) => AstUtils.streamReferences(node))
+      .map(({ reference }) => (isReference(reference) ? reference.ref !== undefined : false))
+      .toArray();
+    expect(references).toEqual([false, true]);
+  });
+
+  test("a change of the workspace beside it links as a full link does", async () => {
+    files.set(SYSTEMS, `${SYSTEMS_TEXT}system notiz "Notiz im Katalog" {}\n`);
+    const before = results.at(-1);
+    const result = await session.update({ upsert: [...files] });
+
+    await expectLinked(result, files, before);
+    expect(targetFiles(result.linked, SYSTEMS, "notiz")).toEqual([`/${SYSTEMS}`]);
+  });
+
+  test("its change and its deletion relink nothing", async () => {
+    await otherCallerBuilds('system erp "Zweites ERP" {}\n');
+    expect(results.at(-1)?.relinked).toEqual([]);
+    await expectLinked(results.at(-1) ?? never(), files, results.at(-2));
+
+    await shared.workspace.DocumentBuilder.update([], [workspaceDocumentUri(NOTES)]);
+    expect(results.at(-1)?.relinked).toEqual([]);
+    await expectLinked(results.at(-1) ?? never(), files, results.at(-2));
+  });
+});
+
 function never(): never {
   throw new Error("unexpected");
 }

@@ -15,7 +15,9 @@ export interface CompilerOptions {
   /**
    * The workspace session that links the `.c4v` files, e.g. one on a language server's shared
    * services (`createWorkspaceSession({ shared })` of `@c4visual/dsl`). Default: a session of its
-   * own. The compiler owns the session's workspace: `load` replaces it.
+   * own. The compiler owns the session's workspace: `load` replaces it, and the compiler limits it
+   * to the catalog and department files (`limitTo`), so a document those services build for a
+   * file outside the layout is no part of a compile.
    */
   readonly session?: WorkspaceSession;
 }
@@ -86,6 +88,9 @@ class IncrementalCompiler implements Compiler {
 
   constructor(session: WorkspaceSession) {
     this.session = session;
+    // On shared services another caller builds documents too (a language server's open buffer,
+    // its file events): one of a file outside the layout is no part of the compile (C4V-FILE-006).
+    session.limitTo(isSourceFile);
   }
 
   load(files: FileSet): Promise<CompileResult> {
