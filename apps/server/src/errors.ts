@@ -1,4 +1,5 @@
 import { API_ERROR_STATUS, type ApiErrorCode } from "@c4visual/api-contract";
+import { WorkspaceError } from "@c4visual/workspace";
 
 /**
  * API error body: the shape of `ApiError` in `@c4visual/api-contract`, with its codes.
@@ -34,6 +35,30 @@ export class ApiProblem extends Error {
   get body(): ApiError {
     return apiError(this.code, this.message, this.details);
   }
+}
+
+/** `details` of a 500 `internal_error` whose cause is one workspace file the server cannot read. */
+export interface UnreadableFileDetails {
+  /** `unsupported-name` (the file's name) or `invalid-encoding` (its content is not UTF-8). */
+  readonly reason: string;
+  /** The file's path; a name that is not valid UTF-8 as its lossy text (U+FFFD). */
+  readonly path: string;
+}
+
+/**
+ * The file a `WorkspaceError` names when a ref's tree holds a workspace file the server cannot
+ * read: one with an unsupported name (`invalid-path`, `unsupported-name`: a control character or a
+ * name that is not valid UTF-8) or with content that is not UTF-8 (`invalid-encoding`). `null`
+ * for every other error, also another `invalid-path`, whose path may be a directory of the
+ * server (`outside-objects`).
+ */
+export function unreadableFileDetails(error: unknown): UnreadableFileDetails | null {
+  if (!(error instanceof WorkspaceError)) return null;
+  const { path, reason } = error.details;
+  if (typeof path !== "string") return null;
+  if (error.code === "invalid-path" && reason === "unsupported-name") return { reason, path };
+  if (error.code === "invalid-encoding") return { reason: error.code, path };
+  return null;
 }
 
 const CODES_BY_STATUS: Readonly<Record<number, string>> = {

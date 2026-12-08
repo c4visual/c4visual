@@ -33,7 +33,17 @@
   (`config.undeclaredErrors` `fail`: tests and `pnpm dev`), or logged at warn and sent as thrown
   (`log`: `NODE_ENV=production`, the Docker image). A new code a handler can throw goes into the
   route's `errors` in the same change. A `WorkspaceError` `git-failed` becomes 503
-  `service_unavailable`. A handler that returns `undefined` answers 204 (logout: `NoContent` or
+  `service_unavailable`. A `WorkspaceError` for one workspace file the server cannot read
+  (`invalid-path` with `reason: "unsupported-name"`: a control character or backslash in a tree's
+  file name, or a name that is not valid UTF-8; `invalid-encoding`: content that is not UTF-8)
+  stays 500 `internal_error`, logged as `request failed` like every 500, and its answer carries
+  `details: { reason, path }` (`unreadableFileDetails` in `errors.ts`; `reason` is
+  `unsupported-name` or `invalid-encoding`, the path of a name that is not UTF-8 its lossy text
+  with U+FFFD): only on a route that passed a role check (`request.auth`), never on a public
+  route or for the public demo's visitor, and for no other `invalid-path` (`outside-objects`
+  names a directory of the server). No write or push repairs such a ref: the recipe with git on
+  the volume is docs/operate/backup.md, "A file the app cannot read"
+  (`test/unreadable-file-details.test.ts`). A handler that returns `undefined` answers 204 (logout: `NoContent` or
   200 `{ endSessionUrl }`); a 302 route's handler (the OIDC redirects) returns the reply it
   redirected. A response that has started (headers sent or the socket destroyed: a stream whose
   client went away never ends) counts as answered, never followed by a 204. Server-only routes (the MCP endpoint, git over smart HTTP, the OAuth endpoints, the
