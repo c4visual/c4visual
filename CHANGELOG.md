@@ -24,6 +24,52 @@ existing files.
 
 ## Unreleased
 
+## [0.3.4] - 2026-12-08
+
+### Fixed
+
+- Git clone and push over `/git/c4visual.git` work when the repository directory belongs to
+  another user than the server, for example the root of an NFS volume; before, every request
+  failed with git's "detected dubious ownership" (#378).
+- After a restart, an interview whose update to the current state was interrupted can be
+  resumed again, and a turn whose release failed on a short database error is released by a
+  second attempt (#352).
+- In the process editor, a drawing change that is undone after **Speichern** but before the
+  save's answer arrives stays undone and shows as an unsaved change (#355).
+- In the web editor and the VS Code extension, a `.c4v` file outside `catalog/` and
+  `departments/<id>/` stays ignored (C4V-FILE-006) while it is open or after it changes on disk;
+  before, its declarations were compiled and reported (#356).
+- On a proposal's review page, the interview's focus line no longer stays visible after access
+  to the interview details was revoked while the page was open (#362).
+- A proposal whose recorded push names a commit the repository no longer holds is no longer
+  blocked for pushes and changes: the leftover record is removed and logged (#363).
+- A push onto a branch that holds a file the server cannot read is refused with the file's name
+  instead of "could not check the push", and a read of such a branch still answers 500 but names
+  the file in `details.reason` and `details.path`. [Backup and restore](docs/operate/backup.md)
+  describes how to rename the file with git on the repository volume (#354).
+
+### Changed
+
+- To upgrade from 0.3.3, follow the [standard upgrade procedure](docs/operate/install.md#upgrade).
+  This release uses the same database schema, language version (1.3) and demo model as 0.3.3.
+- **A department ID must differ from every master data and transaction data ID** as well as from
+  every element ID (C4V-ID-003, an error). Before, a department and a data object could share an
+  ID, and a path such as `kunde.umsatz` then named the catalog field by file order. A workspace
+  that has such a pair gets the error on its next compile; it does not block unrelated changes,
+  and the app no longer creates such a pair itself (#361).
+- A BPMN file with an element of the BPMN namespace the reader does not know or does not accept
+  at that place (for example a misspelt `<bpmn:usertask>`), or with a tag name the reader cannot
+  read, is refused as unreadable (C4V-PR-007, new reason) on upload, save and push. Before, the
+  element, everything inside it and the flows to it were left out without a finding, or the file
+  was reported as damaged XML (#357).
+- The spreadsheet import refuses a file whose cells hold more than 50 million characters in all,
+  or a workbook cell longer than 32,767 characters (Excel's own limit), and lists at most 20
+  issues per row; the preview shortens a long row name.
+
+### Security
+
+- Bounded the work the spreadsheet import does on long cell texts and the size of its preview.
+
 ## [0.3.3] - 2026-12-08
 
 ### Fixed

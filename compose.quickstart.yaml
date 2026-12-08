@@ -65,7 +65,7 @@ services:
 
   c4visual:
     # The image of compose.yaml: the released one, by the same tag (scripts/version.test.mjs).
-    image: ${C4V_IMAGE:-ghcr.io/c4visual/c4visual:0.3.3}
+    image: ${C4V_IMAGE:-ghcr.io/c4visual/c4visual:0.3.4}
     restart: unless-stopped
     init: true
     depends_on:
