@@ -24,7 +24,10 @@ are explicit and architecture evidence may outlive it.
 The description an interview proposal is created with ("Interview <id>\nDepartment: <key>",
 `interview-submit.ts`) is shown in words (`description-text.tsx`): the department's name, the
 proposal's date and, once the interview panel has loaded it (a cache read, no request of its own),
-the focus areas; Experts also read the interview's id. The change list under it names lanes from
+the focus areas; Experts also read the interview's id. The focus line follows the panel: while the
+query is in error (a refetch refused with 403 or failed) it is not shown, because the query's
+state keeps the older data beside the error and the panel's `removeQueries` notifies no observer,
+so a disabled observer would keep its last result until its next render. The change list under it names lanes from
 the drawings of the proposal's head (`useOperationLaneNames`).
 
 The panel and the description observe one query, and both take its options from

@@ -529,6 +529,23 @@ test("the transcript leaves the cache with the review, also when the description
   expect(cachedReview(app)).toBeUndefined();
 });
 
+test("the description's focus line leaves with the evidence when a poll is refused on the open review", async () => {
+  const app = await openWithDescription();
+  const description = screen.getByRole("region", { name: "Beschreibung" });
+  app.deny();
+  await act(() =>
+    app.queryClient.invalidateQueries({ queryKey: ["proposals", 10, "interview", VIEWER] }),
+  );
+  await shown(() => screen.queryByText("Diese Interview-Details sind nicht mehr zugänglich."));
+  await queriesSettled(app.queryClient);
+  await macrotask();
+  expect(document.body.textContent).not.toContain("Private Interview-Antwort");
+  expect(description.isConnected).toBe(true);
+  expect(description.textContent).toContain("Vorschlag aus dem Interview mit");
+  expect(description.textContent).not.toContain("Schwerpunkt:");
+  expect(cachedReview(app)?.state.data).toBeUndefined();
+});
+
 test("a review opened again after access was revoked never renders the transcript it showed before", async () => {
   const app = await openWithDescription();
   await go(app, LIST_PATH);
