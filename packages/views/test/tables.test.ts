@@ -404,10 +404,37 @@ describe("CSV text of a table", () => {
     expect(tableCsv([])).toBe("﻿");
   });
 
-  test("quotes a field with a delimiter, a quote or a line break", () => {
-    expect(tableCsv([["a;b", 'say "hi"', "two\nlines", "plain, comma"]])).toBe(
-      '﻿"a;b";"say ""hi""";"two\nlines";plain, comma\r\n',
+  test("quotes a field with a delimiter, a comma, a tab, a quote or a line break", () => {
+    // A comma and a tab too: an Excel with another list separator splits the line there.
+    expect(tableCsv([["a;b", 'say "hi"', "two\nlines", "plain, comma", "a\tb", "plain"]])).toBe(
+      '﻿"a;b";"say ""hi""";"two\nlines";"plain, comma";"a\tb";plain\r\n',
     );
+  });
+
+  test("the formula guard inside a field: after a comma, a tab and a line break", () => {
+    // ADR-0032, update of 2026-12-08: an Excel whose list separator is `,` starts a cell there.
+    expect(guardCsvFormula("x,=cmd|'/c calc'!A1,y")).toBe("x,'=cmd|'/c calc'!A1,y");
+    expect(guardCsvFormula("a, -b, c, +d")).toBe("a, '-b, c, '+d");
+    expect(guardCsvFormula("x\t@a")).toBe("x\t'@a");
+    expect(guardCsvFormula("one\r\n=two")).toBe("one\r\n'=two");
+    // Past whitespace and double quotes, at the start as inside; after apostrophes as well.
+    expect(guardCsvFormula(" =1+1")).toBe(" '=1+1");
+    expect(guardCsvFormula('a,"=1+1"')).toBe('a,"\'=1+1"');
+    expect(guardCsvFormula("a,'=b")).toBe("a,''=b");
+    // `;` is the file's own delimiter (the field is quoted), and other places start no cell.
+    expect(guardCsvFormula("a;=b")).toBe("a;=b");
+    expect(guardCsvFormula("a=b, c-d, e@f")).toBe("a=b, c-d, e@f");
+    expect(tableCsv([["x,=1+1", "a, -b"]])).toBe('﻿"x,\'=1+1";"a, \'-b"\r\n');
+  });
+
+  test("the guard reads a long run of tabs, line breaks or apostrophes in one pass", () => {
+    // Tabs and line breaks are a cell break and whitespace at once: each run is passed once.
+    const run = "\t\r\n ".repeat(100_000);
+    expect(guardCsvFormula(`${run}x`)).toBe(`${run}x`);
+    expect(guardCsvFormula(`${run}=x`)).toBe(`${run}'=x`);
+    const apostrophes = "'".repeat(400_000);
+    expect(guardCsvFormula(`a,${apostrophes}x`)).toBe(`a,${apostrophes}x`);
+    expect(guardCsvFormula(`a,${apostrophes}=x`)).toBe(`a,'${apostrophes}=x`);
   });
 
   test("the formula guard of ADR-0032: =, +, - and @ never start a field", () => {

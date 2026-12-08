@@ -569,8 +569,9 @@ describe("Schnittstellen", () => {
     expect(lines[0]).toBe(
       "\uFEFFName;Von;Nach;Daten;Art;Format;Auslöser;Richtung;Eigentümer / Abteilung;Befunde;DSL-Pfad;Quelle",
     );
+    // A cell that holds a comma is quoted (ADR-0032, update of 2026-12-08).
     expect(lines[1]).toMatch(
-      /^Umsätze je Lieferant;ERP;Lieferantenbewertung\.xlsx;Lieferantenstamm;manuell;Excel \(XLSX\);Manuell;einseitig;Einkauf \(lokal\);1 Warnung, 1 Hinweis;einkauf\.erp_bewertung;departments\/einkauf\/.+\.c4v:\d+$/,
+      /^Umsätze je Lieferant;ERP;Lieferantenbewertung\.xlsx;Lieferantenstamm;manuell;Excel \(XLSX\);Manuell;einseitig;Einkauf \(lokal\);"1 Warnung, 1 Hinweis";einkauf\.erp_bewertung;departments\/einkauf\/.+\.c4v:\d+$/,
     );
     expect(lines[2]).toBe("");
   });

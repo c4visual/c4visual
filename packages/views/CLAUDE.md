@@ -54,8 +54,9 @@ presentation only.
   sizes are estimated from texts, never measured; results are rounded with routes kept exactly
   orthogonal.
 - **Never use `elk.layered.layering.strategy: STRETCH_WIDTH`:** it hangs on these graphs.
-- `tableCsv`'s `guardCsvFormula` repeats `packages/import`'s `guardFormula` rule (ADR-0032):
-  change them together.
+- `tableCsv`'s `guardCsvFormula` and quoting repeat `packages/import`'s `guardFormula` and
+  `writeCsv` rules (ADR-0032): change them together (`apps/cli/test/csv-formula-guard.test.ts`
+  compares them).
 - **Pinned elkjs workarounds:** `test/elk-minimum-size.test.ts` fails once elkjs applies a
   compound's minimum as written: then switch `minimumWidth` in `layout-view.ts` to `(w, 0)`.
  `test/layout-retry.test.ts` fails when ELK stops throwing on its fixture: then the

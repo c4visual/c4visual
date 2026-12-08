@@ -984,8 +984,8 @@ them.
 - **Table downloads:** „Exportieren“ → CSV or Excel saves exactly the shown rows and columns in
   the page's language (the picture formats are described below). CSV uses:
   UTF-8 with a byte order mark, `;` between fields, and the formula guard of
-  [ADR-0032](../adr/0032-spreadsheet-import.md) (an apostrophe before a text that starts with
-  `=`, `+`, `-` or `@`), as the import template's `.csv`. Built in the browser; nothing is sent.
+  [ADR-0032](../adr/0032-spreadsheet-import.md) (an apostrophe before `=`, `+`, `-` or `@` at the start of a cell and after a comma, a tab or
+  a line break inside it; a cell that holds a comma is quoted), as the import template's `.csv`. Built in the browser; nothing is sent.
 
 *Where the design leaves a choice: „ohne IT“
 counts the steps without a system (the journey's "manual work"), whatever their `manual` flag;

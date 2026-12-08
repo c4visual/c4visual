@@ -113,7 +113,10 @@ Was die Vorlage enthält:
   dieses Blatt; Sie können es in der Arbeitsmappe lassen oder löschen.
 - **Der Formelschutz in der `.csv`.** Excel führt eine CSV-Zelle, die mit `=`, `+`, `-` oder `@`
   beginnt, als Formel aus. Die CSV-Datei der Vorlage setzt deshalb einen Apostroph vor eine solche
-  Zelle, zum Beispiel `'-> MES` oder `'=SUM(...) is no formula`. Der Import entfernt diesen Apostroph
+  Zelle, zum Beispiel `'-> MES` oder `'=SUM(...) is no formula`. Ein Excel, das Listen mit Komma
+  trennt, teilt die Datei an Kommas; deshalb steht der Apostroph auch nach einem Komma, einem
+  Tabulator oder einem Zeilenumbruch in einer Zelle, zum Beispiel `kern, '-kritisch`. Der Import
+  entfernt diesen Apostroph
   wieder, auch aus einer `.xlsx`, die Excel aus der geöffneten CSV gespeichert hat (Excel lässt den
   Apostroph sichtbar). Lassen Sie ihn stehen; in der `.xlsx` müssen Sie ihn nie eintippen.
 - **Datumswerte in einer geöffneten `.csv`.** Excel macht aus einem datumsähnlichen Text wie

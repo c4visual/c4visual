@@ -73,6 +73,14 @@ browser sends the file and shows the server's preview.
   `values` (`cellValue`, the formula guard, `directionValue`, `listItems` and its inverse `listCell`: a list item
   that holds `,` or `;` in double quotes), `csv` (`decodeCsv`, `detectDelimiter`, `parseCsv`),
   the writers (`writeXlsx`, `writeCsv`, `columnName`), `sheets` (`requireRowLimit`).
+- **The formula guard** (`guardFormula`, `unguardFormula` in `values.ts`; ADR-0032 updates
+  2026-11-13 and 2026-12-08): one apostrophe before `=`, `+`, `-` or `@` (after any apostrophes)
+  at the start of a cell and after every `,`, tab and line break inside it, past whitespace and
+  double quotes, since an Excel whose list separator is `,` splits the `;` file there; the
+  `.xlsx` only where an apostrophe already stands. `cellValue` drops it again for every format,
+  the exact inverse (trim first, then drop, then split a list cell). `writeCsv` quotes a field
+  that holds `;`, `,`, a tab, a quote or a line break. `packages/views`' `tableCsv` repeats both
+  rules: change them together (`apps/cli/test/csv-formula-guard.test.ts` compares the two).
 
 ## Layout
 
@@ -109,6 +117,8 @@ capability map.
 `planner_failed` and the re-plan, no plan for 0 operations, unticked rows) and `ImportError`;
 `test/list-cells.test.ts` covers `listItems`, `listCell` and the template round trip of tags and
 attributes that hold `,` or `;`, and the `invalid_value` row of an item with a line break;
+`test/formula-guard.test.ts` the formula guard inside a cell (every text of up to four characters
+round-trips and starts no formula, the writer's quotes, the reader, the template's round trip);
 `test/cell-budget.test.ts` covers the cell budget (the 16-sheet `.ods` of repeated cells
 and the `.xlsx` of cells in column XFD, each refused without being expanded) and the rows past
 the row limit, which are skipped unread; `test/zip.test.ts` the zip reader and `ZipPackage`

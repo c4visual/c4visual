@@ -614,17 +614,26 @@ describe("the CSV formula guard", () => {
     expect(systems).toContain(";'=SUMME(A1:A3) ist keine Formel;");
     expect(systems).toContain(";'@erp-support\r\n");
     expect(systems).toContain(";''=quoted;");
-    // Only a cell's start runs as a formula: an item later in a list stays as it is.
-    expect(systems).toContain(";kern, -kritisch;");
+    // An Excel whose list separator is `,` starts a cell after a comma too: a later item of a
+    // list is guarded as well, and a cell that holds a comma is quoted (update of 2026-12-08).
+    expect(systems).toContain(';"kern, \'-kritisch";');
+    expect(systems).toContain(';"werk_a, werk_b";');
     expect(interfaces).toContain(";'-> MES;'-24h\r\n");
     expect(masterData).toContain(";'=Import\r\n");
   });
 
   test("guardFormula and unguardFormula undo each other; cellValue drops the guard", () => {
-    for (const text of ["=1+1", "+49", "-x", "@a", "'=x", "''+x", "'plain", "a=b", "", "-"]) {
+    for (const text of [
+      ...["=1+1", "+49", "-x", "@a", "'=x", "''+x", "'plain", "a=b", "", "-"],
+      // Inside a cell: after a comma, a tab and a line break, past spaces and quotes.
+      ...["kern, -kritisch", "a,'=b", "x\t+y", "one\n@two", 'a, "=b"', " =x", "a, 'b"],
+    ]) {
       expect(unguardFormula(guardFormula(text, "csv")), text).toBe(text);
       expect(unguardFormula(guardFormula(text, "xlsx")), text).toBe(text);
     }
+    expect(guardFormula("kern, -kritisch", "csv")).toBe("kern, '-kritisch");
+    expect(guardFormula("kern, -kritisch", "xlsx")).toBe("kern, -kritisch");
+    expect(cellValue("kern, '-kritisch")).toBe("kern, -kritisch");
     expect(guardFormula("=1+1", "csv")).toBe("'=1+1");
     expect(guardFormula("=1+1", "xlsx")).toBe("=1+1");
     expect(guardFormula("'=1", "xlsx")).toBe("''=1");
