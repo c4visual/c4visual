@@ -30,33 +30,44 @@ export function normalizedName(name: string): string {
   return name.normalize("NFC").trim().replace(/\s+/gu, " ").toLowerCase();
 }
 
-/**
- * A text Excel runs as a formula when it opens a CSV file: one that starts with `=`, `+`, `-` or
- * `@`, here also after apostrophes (so that a value which itself starts with `'=` round-trips).
- */
-const FORMULA_START = /^'*[=+\-@]/u;
+// Where Excel may start a cell when it opens a CSV file, and what it runs as a formula there
+// (ADR-0032, update of 2026-12-08): the start of the field and, since an Excel whose list
+// separator is `,` splits this `;` file at commas and takes a quote in the middle of a line as
+// plain text, also the place after every `,`, tab, CR and LF inside the field; from there past
+// whitespace and double quotes, then any apostrophes, then `=`, `+`, `-` or `@`. The apostrophes
+// count so that a value which itself holds `'=` there round-trips (`'=x` → `''=x`).
+// `packages/views/src/tables/csv.ts` repeats the rule (`guardCsvFormula`): change them together.
+
+/** A formula start: group 1 and 2 are the text in front of the place of the guard. */
+const FORMULA_START = /(^|[,\t\r\n])([\s"]*)(?='*[=+\-@])/gu;
+
+/** A formula start that already has an apostrophe (a guarded one, or a value's own). */
+const APOSTROPHE_START = /(^|[,\t\r\n])([\s"]*)(?='+[=+\-@])/gu;
+
+/** A formula start with its one apostrophe to drop. */
+const GUARDED_START = /(^|[,\t\r\n])([\s"]*)'(?='*[=+\-@])/gu;
 
 /**
- * The template's formula guard (CSV injection): an apostrophe in front of a text that starts
- * like a formula, which {@link cellValue} drops again. A `.csv` guards every such text, since Excel
- * would run it; an `.xlsx` writes inline strings, which are never formulas, and only guards a text
- * that already starts with an apostrophe before a formula character (`'=x` → `''=x`), so the
+ * The template's formula guard (CSV injection): an apostrophe in front of every place of a text
+ * where a cell of Excel could start like a formula (the start, and after a `,`, tab or line break
+ * inside it), which {@link cellValue} drops again. A `.csv` guards every such place, since Excel
+ * would run it; an `.xlsx` writes inline strings, which are never formulas, and only guards a
+ * place that already has an apostrophe before the formula character (`'=x` → `''=x`), so the
  * reader's drop leaves it as it was.
  */
 export function guardFormula(text: string, format: "csv" | "xlsx"): string {
-  if (!FORMULA_START.test(text)) return text;
-  return format === "csv" || text.startsWith("'") ? `'${text}` : text;
+  return text.replace(format === "csv" ? FORMULA_START : APOSTROPHE_START, "$1$2'");
 }
 
-/** The inverse of {@link guardFormula}: one apostrophe before a formula start dropped. */
+/** The inverse of {@link guardFormula}: one apostrophe before every formula start dropped. */
 export function unguardFormula(text: string): string {
-  return text.startsWith("'") && FORMULA_START.test(text) ? text.slice(1) : text;
+  return text.replace(GUARDED_START, "$1$2");
 }
 
 /**
- * A cell's text as a value: trimmed, the template's formula guard dropped (`'=x` → `=x`, also when
- * Excel kept the apostrophe of an opened CSV file in a workbook saved from it); `undefined` for an
- * empty cell (it leaves the value).
+ * A cell's text as a value: trimmed, the template's formula guard dropped (`'=x` → `=x`,
+ * `a, '-b` → `a, -b`, also when Excel kept the apostrophe of an opened CSV file in a workbook
+ * saved from it); `undefined` for an empty cell (it leaves the value).
  */
 export function cellValue(text: string | undefined): string | undefined {
   const value = unguardFormula(text?.trim() ?? "");

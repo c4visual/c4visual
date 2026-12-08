@@ -6,6 +6,8 @@
   ([update](#update-2026-11-28-the-kennzahlenhandbuch-and-the-fields-sheet)).
 - **Updated:** 2026-11-29: the `tables` sheet (the schema import)
   ([update](#update-2026-11-29-the-tables-sheet)).
+- **Updated:** 2026-12-08: the formula guard also inside a cell, and quotes around a cell that
+  holds a comma or a tab ([update](#update-2026-12-08-the-formula-guard-inside-a-cell)).
 - **Extends:** [ADR-0021](0021-one-write-path.md) (a new write channel; see its
   [Update 2026-11-12 (import channel)](0021-one-write-path.md#update-2026-11-12-import-channel))
   and [ADR-0022](0022-semantic-edit-operations.md) (the import's rows become operations; the
@@ -927,3 +929,43 @@ What the sheet does, following this update and the precedent of the
 - **No `holds`:** the sheet does not say what a table stores; a new table holds nothing until an
   Expert says so (C4V-SRC-002, a warning). The import derives no `holds`: ambiguity is shown, not
   guessed.
+
+## Update 2026-12-08 (the formula guard inside a cell)
+
+Update 2026-12-08 (following "CSV formula guard" of the update 2026-11-13). The guard looked only
+at the start of a field, and a field was quoted only for `;`, a quote or a line break. The files
+use `;` and carry no `sep=` line; an Excel whose list separator is `,` (an English Windows)
+splits a double-clicked `.csv` at commas instead, and it takes a double quote in the middle of
+such a piece as plain text. A name such as `x,=cmd|'/c calc'!A1,y` then put a formula at the
+start of a cell although the field started harmlessly. Every other rule stays.
+
+- **A cell can start inside a field.** The guard's place is the start of the field and the place
+  after every `,`, tab, CR and LF inside it; from there past whitespace and double quotes, then
+  any apostrophes, then `=`, `+`, `-` or `@`. The `.csv` puts one apostrophe at every such place
+  (`a, -b` → `a, '-b`, ` =x` → ` '=x`, `a,'=b` → `a,''=b`): one rule for the start and for the
+  inside. `;` is no such place: it is the file's own delimiter, and a field that holds one is
+  quoted in a file every reader splits at `;`.
+- **The import drops one apostrophe at every such place again,** for every format (`cellValue`,
+  on the trimmed cell and before a list cell is split), so the template still plans zero
+  operations; the `.xlsx` adds an apostrophe only where one already stands before the formula
+  character, as before. The drop is the exact inverse of the guard: the tests enumerate every
+  text of up to four characters over the separators, quotes, apostrophes, formula characters and
+  whitespace. A cell somebody typed as `a, '-b` is therefore read as `a, -b`, as a cell typed as
+  `'-b` has been read as `-b` since 2026-11-13.
+- **A field that holds `,` or a tab is quoted** (RFC 4180), beside `;`, a quote and a line break.
+  A reader that splits at `;` reads the same cells; one that honours quotes after splitting at
+  commas or tabs keeps the field whole.
+- **Both writers.** The table downloads (`tableCsv` of `packages/views`) and the template
+  (`writeCsv` of `packages/import`) repeat the rule, since neither package may depend on the
+  other; a test in `apps/cli`, which depends on both, holds them to the same output.
+- Consequences: a downloaded CSV shows the apostrophe inside a cell in every locale (a tag list
+  `kern, -kritisch` reads `kern, '-kritisch`, a text ` =x` reads ` '=x`); cells that hold a
+  comma are now quoted, which a reader that splits at `;` does not show. Excel's splitting was
+  reasoned from its documented behaviour, not run against Excel.
+- Alternatives: quoting alone (Excel in a comma locale ignores a quote in the middle of a
+  `;`-delimited line, so the cell after the comma still starts with the formula character); a
+  `sep=;` first line (an Excel convention only: every other reader, the import's own included,
+  sees it as a row, and the guard would then rest on one program's handling of that line);
+  writing `,` as the delimiter (German Excel then opens the file as one column); guarding only
+  where no whitespace or quote stands in between (it depends on how a spreadsheet trims a cell,
+  which was not tested).

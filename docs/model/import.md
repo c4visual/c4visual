@@ -105,7 +105,9 @@ What the template holds:
   sheet; you can keep it in the workbook or delete it.
 - **The formula guard in the `.csv`.** Excel runs a CSV cell that starts with `=`, `+`, `-` or
   `@` as a formula. The template's CSV therefore puts an apostrophe in front of such a cell, for
-  example `'-> MES` or `'=SUM(...) is no formula`. The import drops that apostrophe again, also
+  example `'-> MES` or `'=SUM(...) is no formula`. An Excel that separates lists with a comma
+  splits the file at commas, so the apostrophe also stands after a comma, a tab or a line break
+  inside a cell, for example `core, '-critical`. The import drops that apostrophe again, also
   from an `.xlsx` that Excel saved from the opened CSV (Excel keeps the apostrophe visible). Leave
   it in place; you never need to type it in the `.xlsx`.
 - **Dates in an opened `.csv`.** Excel turns a date-like text such as `2028-12-31` into a date

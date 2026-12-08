@@ -42,8 +42,12 @@ and exports can reuse them.
 - `tableCsv(rows) → string` (`src/tables/csv.ts`): a table as CSV text for a download, by the
   rules of the import template's `.csv` (ADR-0032; `packages/import` writes bytes with `fflate`
   and is not for the browser, so the rule is repeated here): a byte order mark, `;` between
-  fields, CRLF after every record, RFC 4180 quotes, and `guardCsvFormula(text)`: an apostrophe
-  before a text that starts with `=`, `+`, `-` or `@` (also after apostrophes). The caller
+  fields, CRLF after every record, RFC 4180 quotes (a field that holds `;`, `,`, a tab, a quote or
+  a line break), and `guardCsvFormula(text)`: an apostrophe before `=`, `+`, `-` or `@` (also
+  after apostrophes) at the start of the text and after every `,`, tab and line break inside it,
+  past whitespace and double quotes: an Excel whose list separator is `,` splits the `;` file
+  there (ADR-0032, update of 2026-12-08; `a, -b` → `a, '-b`). `apps/cli/test/csv-formula-guard.test.ts`
+  holds it to the import's `guardFormula` and `writeCsv`. The caller
   builds the rows of text (labels are i18n) and saves the text as UTF-8.
 - `deriveMeasureCatalog(model, diagnostics?, compareNames?) → MeasureCatalog { rows, refs }`
   (`src/tables/measure-catalog.ts`): one `MeasureCatalogRow` per measure:

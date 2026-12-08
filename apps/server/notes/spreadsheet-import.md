@@ -54,8 +54,9 @@ with `readImportFile` (above); the server keeps nothing between preview and subm
   (case-insensitive), else any DSL value. `trigger`: a kind by id or label, a schedule as
   `schedule: <text>` (or `Zeitgesteuert: <text>`). Matrix cells: L, `führend`, `leading`; C, K,
   `Konsument`, `consumer`. **Formula guard** (`guardFormula` / `unguardFormula`): `cellValue`
-  drops one apostrophe before a leading `=`, `+`, `-` or `@` (after any apostrophes), for every
-  format, so the template's guarded `.csv` cells, and a workbook Excel saved from that CSV (it
+  drops one apostrophe before a `=`, `+`, `-` or `@` (after any apostrophes) at the cell's start
+  and after every `,`, tab and line break inside it (past whitespace and double quotes; ADR-0032
+  update 2026-12-08), for every format, so the template's guarded `.csv` cells, and a workbook Excel saved from that CSV (it
   keeps the apostrophe visible), read as the model's value. **Dates:** the reader ignores styles (ADR-0032), so a cell Excel
   formats as a date arrives as its serial number (`46338`) and a property column stores that
   text; no vocabulary field is a date. Acceptable: the import guide
@@ -159,7 +160,9 @@ with `readImportFile` (above); the server keeps nothing between preview and subm
   each row's list joined with `, ` by `listCell`; one column per catalog system, then per
   other element a group leads or consumes (modules, assets), headed by its ID path, or by its name
   when the ID would read as a field column (a system `pflege`) and the name names it alone; the
-  markers `L` and `C`. The `.csv` guards every cell starting like a formula with an apostrophe;
+  markers `L` and `C`. The `.csv` guards with an apostrophe every place where a cell could start like a
+  formula (its start, and after a `,`, tab or line break inside it) and quotes a cell that holds
+  `,` or a tab;
   the `.xlsx` writes inline strings (never formulas) and adds one only before an apostrophe-led
   formula start, so `cellValue`'s drop leaves it. Excel turns a date-like text (`2028-12-31`) of
   an opened `.csv` into a date (a workbook saved from it holds the serial number); the `.xlsx`
