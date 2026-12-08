@@ -44,6 +44,10 @@ the `.vsix` with the config of `pnpm build` into a temporary folder once per run
   key the newest compile lacks, no watcher registered though the client allows it. One
   server for the file, the cases in order; one case per laid-out view, the expected view laid out
   once in the `c4v/view` hook.
+- `outside-layout.test.ts`: a `.c4v` file outside the layout (C4V-FILE-006) on a tiny workspace:
+  after a file event for it alone, in an open buffer (edited, closed), new, changed, deleted,
+  moved into the layout and back, the server publishes what `compile` of the checkout reports,
+  and F12 on a reference in the layout does not reach its declarations.
 - `nested-checkouts.test.ts`: a root and a root inside it, each with its server over
   in-memory streams on tiny workspaces: every finding once, from its own root's server, as each
   root compiles on its own, also after a folder event re-reads the outer checkout.

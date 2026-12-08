@@ -321,7 +321,8 @@
   `PassThrough` + `vscode-languageserver/node`: silent until `initialized`, then findings and
   `c4v/compiled` equal to `compile()` with the page's messages; definition and completion in a
   file never opened; a typo in an open document marked and cleared; a file deleted by
-  `didChangeWatchedFiles` gives C4V-REF-001 and restoring it clears them; a locale re-publishes;
+  `didChangeWatchedFiles` gives C4V-REF-001 and restoring it clears them; an open document outside
+  the layout stays C4V-FILE-006 alone, equal to `compile()`; a locale re-publishes;
   the in-memory file system and the JSON-RPC port).
 - `landscape.test.tsx` covers the click-through: the `collapsed` param and its helpers,
   `openableItems` (with the focus items that have no view below), Management's overview as the

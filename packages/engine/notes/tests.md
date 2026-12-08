@@ -64,6 +64,10 @@
   counts: an edit in a department file nothing refers into rebuilds only its partial model, one
   others refer into rebuilds exactly what the session relinked, an unchanged text nothing, a BPMN
   edit one parse and no partial model.
+  `test/incremental-outside-layout.test.ts`: a `.c4v` file outside the layout loaded, edited,
+  added, moved into the layout and back, removed, on the compiler's own services and on shared
+  services where another caller builds a document for every changed file (as a language server
+  does for an open buffer or a file event); each step `toStrictEqual`s `compile(files)`.
 - **Applying operations** (`test/apply-operations.test.ts`): on the example, `setDescription`
   changes one line and introduces nothing; a refusal returns its index; the result is the same
   with or without `base` and for a reordered `FileSet`; an extra `.bpmn` change is included,

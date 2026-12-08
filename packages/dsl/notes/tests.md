@@ -7,8 +7,10 @@
   reference, delete a referenced file, an earlier duplicate id, move a department file, break and
   fix a syntax error); after each step the session's result equals `linkWorkspace` of the current
   files (texts, diagnostics, partial models, reference targets by file), and the files outside
-  `relinked` keep their `ParsedFile`. Plus builds by other callers on shared services and two
-  name-only effects on tiny fixtures. Scripted edits, no fuzzing; the full link of a state
+  `relinked` keep their `ParsedFile`. Plus builds by other callers on shared services, two
+  name-only effects on tiny fixtures and a session limited to some paths (`limitTo`: a skipped
+  path, another caller's document outside the limit that is no workspace document, exports
+  nothing and relinks nothing). Scripted edits, no fuzzing; the full link of a state
   is made once and reused by the steps back to it. The sequence loads the example and links
   it in full once, in `beforeAll` (the cold start is paid there), and the load's cases each check
   one thing of that result.

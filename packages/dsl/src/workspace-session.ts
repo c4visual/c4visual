@@ -51,7 +51,10 @@ export interface WorkspaceSessionOptions {
   readonly shared?: LangiumSharedCoreServices;
 }
 
-/** A change of workspace files. Paths that do not end in `.c4v` are skipped. */
+/**
+ * A change of workspace files. Paths that do not end in `.c4v` are skipped, and so are paths
+ * outside the session's limit (`WorkspaceSession.limitTo`).
+ */
 export interface WorkspaceChange {
   /** New or changed files: workspace-relative POSIX path → content (the last entry of a path wins). */
   readonly upsert?: Iterable<readonly [file: string, text: string]>;
@@ -83,6 +86,15 @@ export interface WorkspaceSession {
   load(files: Iterable<readonly [file: string, text: string]>): Promise<WorkspaceLinkResult>;
   /** Applies a change and returns the workspace linked after it. */
   update(change: WorkspaceChange): Promise<WorkspaceLinkResult>;
+  /**
+   * Limits the workspace to the paths `includes` accepts (default: every `.c4v` path), e.g. the
+   * files of the workspace layout (spec §3). `load` and `update` skip another path, and a
+   * `c4visual:/` document of one that another caller builds on the shared services (a language
+   * server's open buffer or file event) is no workspace document: it is not in `linked`, and it
+   * exports nothing, so no reference of the workspace reaches its declarations. Call it before
+   * the first `load` or `update` and before the shared services build a document.
+   */
+  limitTo(includes: (file: string) => boolean): void;
   /**
    * Calls `listener` after every build of the shared services that leaves all workspace documents
    * linked: this session's updates and builds by other callers (a language server's
@@ -125,6 +137,8 @@ class Session implements WorkspaceSession {
   readonly #linkedSince = new Set<string>();
   #last: WorkspaceLinkResult | undefined;
   #queue: Promise<unknown> = Promise.resolve();
+  /** The `.c4v` paths of the workspace (`limitTo`). */
+  #includes: (file: string) => boolean = () => true;
 
   constructor(shared: LangiumSharedCoreServices) {
     this.shared = shared;
@@ -168,6 +182,20 @@ class Session implements WorkspaceSession {
     return this.#enqueue(() => this.#apply(upsert, deleted));
   }
 
+  limitTo(includes: (file: string) => boolean): void {
+    this.#includes = includes;
+    // `c4visualServicesOf` checked that the index manager is a `C4visualIndexManager`.
+    (this.shared.workspace.IndexManager as C4visualIndexManager).limitExports((uri) => {
+      const file = workspaceFilePath(uri);
+      return file === undefined || includes(file);
+    });
+  }
+
+  /** `true` for a `.c4v` path of the workspace. */
+  #isSource(file: string): boolean {
+    return file.endsWith(SOURCE_EXTENSION) && this.#includes(file);
+  }
+
   onLinked(listener: WorkspaceLinkListener): Disposable {
     const wrapped: WorkspaceLinkListener = (result) => listener(result);
     this.#listeners.add(wrapped);
@@ -193,7 +221,7 @@ class Session implements WorkspaceSession {
     const changed: URI[] = [];
     const removed: URI[] = [];
     for (const [file, text] of upsert) {
-      if (!file.endsWith(SOURCE_EXTENSION)) continue;
+      if (!this.#isSource(file)) continue;
       const uri = workspaceDocumentUri(file);
       const document = documents.getDocument(uri);
       const current =
@@ -205,7 +233,7 @@ class Session implements WorkspaceSession {
       if (document === undefined || current !== text) changed.push(uri);
     }
     for (const file of deleted) {
-      if (!file.endsWith(SOURCE_EXTENSION)) continue;
+      if (!this.#isSource(file)) continue;
       const uri = workspaceDocumentUri(file);
       this.#factory.releaseText(uri);
       if (documents.hasDocument(uri)) removed.push(uri);
@@ -290,7 +318,7 @@ class Session implements WorkspaceSession {
       }))
       .filter(
         (entry): entry is { file: string; document: LangiumDocument<SourceFile> } =>
-          entry.file?.endsWith(SOURCE_EXTENSION) ?? false,
+          entry.file !== undefined && this.#isSource(entry.file),
       )
       .toArray()
       .sort((a, b) => compareStrings(a.file, b.file));

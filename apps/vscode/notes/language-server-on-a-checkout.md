@@ -97,7 +97,11 @@
   folder, not its files) reads the checkout again; events in `node_modules` and dot-folders are
   ignored. Changes wait `UPDATE_DEBOUNCE_MS` (150 ms, the web editor's; faster service sets
   do not speed up session updates) and compile together (`compiler.update`). Folders in
-  `CheckoutFileSystem` list nothing, so the compiler's session is the only loader. A root that cannot be read (missing, not UTF-8)
+  `CheckoutFileSystem` list nothing, so the compiler's session is the only loader. A `.c4v` file
+  outside the layout (C4V-FILE-006) stays ignored when a buffer or a file event makes Langium
+  build its document: the compiler limits the session to the layout's files, so the document has
+  no part in the compile and exports nothing (`outside-layout.test.ts`; its buffer still has
+  hovers and completion against the workspace). A root that cannot be read (missing, not UTF-8)
   is logged to the output channel and served empty. Until a read of the whole checkout succeeds
   (after the first read or a folder event's read failed), every file event and closed buffer
   reads the checkout again instead of its one file, so fixing the file loads everything; a read

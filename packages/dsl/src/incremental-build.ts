@@ -61,10 +61,31 @@ export class C4visualIndexManager extends DefaultIndexManager {
   readonly #signatures = new Map<string, readonly ExportSignature[]>();
   /** The signatures each document had before the changes since the last `takeChangedNames`. */
   readonly #previous = new Map<string, readonly ExportSignature[]>();
+  /** Which documents export their symbols (`limitExports`). */
+  #exports: (uri: URI) => boolean = () => true;
+  /** The indexed documents that export nothing, by URI. */
+  readonly #silent = new Set<string>();
+
+  /**
+   * Limits the exports to the documents `exports` accepts (default: every document). Another
+   * document is still built and linked against the others (an editor's buffer of a file outside
+   * the workspace layout, spec §3), but it exports nothing: no reference reaches its
+   * declarations and no change of it relinks a document. Call it before the first build: a
+   * document indexed earlier keeps what it exported until it is indexed again.
+   */
+  limitExports(exports: (uri: URI) => boolean): void {
+    this.#exports = exports;
+  }
+
+  /** `true` if `uri` is a document whose symbols are exported (`limitExports`). */
+  exports(uri: URI): boolean {
+    return this.#exports(uri);
+  }
 
   override removeContent(uri: URI): void {
     this.#remember(uri.toString());
     this.#signatures.delete(uri.toString());
+    this.#silent.delete(uri.toString());
     super.removeContent(uri);
   }
 
@@ -72,10 +93,19 @@ export class C4visualIndexManager extends DefaultIndexManager {
     document: LangiumDocument,
     cancelToken?: Cancellation.CancellationToken,
   ): Promise<void> {
-    await super.updateContent(document, cancelToken);
     const key = document.uri.toString();
+    if (this.#exports(document.uri)) this.#silent.delete(key);
+    else this.#silent.add(key);
+    await super.updateContent(document, cancelToken);
     this.#remember(key);
-    this.#signatures.set(key, signaturesOf(this.symbolIndex.get(key) ?? []));
+    this.#signatures.set(
+      key,
+      signaturesOf(this.#silent.has(key) ? [] : (this.symbolIndex.get(key) ?? [])),
+    );
+  }
+
+  protected override getFileDescriptions(uri: string, nodeType?: string): AstNodeDescription[] {
+    return this.#silent.has(uri) ? [] : super.getFileDescriptions(uri, nodeType);
   }
 
   /**
