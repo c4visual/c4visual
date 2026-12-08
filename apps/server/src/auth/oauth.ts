@@ -7,9 +7,22 @@
 
 import { createHash, randomBytes } from "node:crypto";
 import { OAUTH_SCOPES, type OAuthRefusal, type OAuthScope } from "@c4visual/api-contract";
-import { and, count, eq, gt, isNotNull, isNull, lt, lte, notInArray, or, sql } from "drizzle-orm";
+import {
+  and,
+  count,
+  eq,
+  gt,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  lte,
+  notInArray,
+  or,
+  sql,
+} from "drizzle-orm";
 import type { Database } from "../db/client.ts";
-import { apiTokens, oauthClients, oauthCodes } from "../db/schema.ts";
+import { apiTokens, oauthClients, oauthCodes, oauthRefreshHistory } from "../db/schema.ts";
 import { type AuthContext, loadAuthContext } from "./grants.ts";
 import type { Role } from "./roles.ts";
 import { hashToken } from "./sessions.ts";
@@ -30,6 +43,12 @@ export const UNUSED_CLIENT_TTL_MS = 24 * 60 * 60 * 1000;
 export const IDLE_CLIENT_TTL_DAYS = 30;
 /** Registrations that were never approved, at most; more answer 503 until some are pruned. */
 export const MAX_UNUSED_CLIENTS = 1000;
+/**
+ * Replaced refresh tokens kept per connection (`oauth_refresh_history`), at most: a refresh beyond
+ * them ends the connection, so a client refreshing in a loop cannot grow the table without bound.
+ * A client that refreshes once an hour replaces about 2,160 in a connection's 90 days.
+ */
+export const MAX_SUPERSEDED_REFRESH_TOKENS = 4096;
 export const MAX_REDIRECT_URIS = 10;
 export const MAX_REDIRECT_URI_LENGTH = 2000;
 export const MAX_CLIENT_NAME_LENGTH = 80;
@@ -678,8 +697,10 @@ export function connectionLockKey(userId: string, clientId: string): string {
 /**
  * Refreshes a connection (grant type `refresh_token`): the client's current refresh token gets a
  * new access token and a new refresh token, and the old refresh token stops working (rotation,
- * OAuth 2.1 §4.3.1). The connection keeps its scopes and its end. The previous refresh token
- * presented again means it was copied: the connection ends (`revoked`).
+ * OAuth 2.1 §4.3.1). The connection keeps its scopes and its end. A replaced refresh token
+ * presented again, however many refreshes ago it was replaced, means it was copied: the
+ * connection ends (`revoked`, reason `replay`). A connection that already replaced
+ * {@link MAX_SUPERSEDED_REFRESH_TOKENS} refresh tokens ends on its next refresh (reason `limit`).
  */
 export async function refreshConnection(
   db: Database,
@@ -692,9 +713,14 @@ export async function refreshConnection(
   now = new Date(),
 ): Promise<
   | { readonly tokens: TokenResponse }
-  | { readonly revoked: ConnectionEvent; readonly error: OAuthError }
+  | {
+      readonly revoked: ConnectionEvent;
+      readonly reason: "replay" | "limit";
+      readonly error: OAuthError;
+    }
 > {
-  if (request.clientId === undefined) {
+  const { clientId } = request;
+  if (clientId === undefined) {
     throw new OAuthError("invalid_request", "client_id is required");
   }
   if (!resourceMatches(request.resource, server)) {
@@ -706,39 +732,63 @@ export async function refreshConnection(
   }
   const presented = hashToken(request.refreshToken);
   const tokens = newTokens(now);
-  const [row] = await db
-    .update(apiTokens)
-    .set({
-      tokenHash: hashToken(tokens.accessToken),
-      accessExpiresAt: tokens.accessExpiresAt,
-      refreshTokenHash: hashToken(tokens.refreshToken),
-      previousRefreshTokenHash: presented,
-    })
-    .where(
-      and(
-        eq(apiTokens.refreshTokenHash, presented),
-        eq(apiTokens.oauthClientId, request.clientId),
-        gt(apiTokens.expiresAt, now),
-      ),
-    )
-    .returning({ scopes: apiTokens.scopes, expiresAt: apiTokens.expiresAt });
-  if (row !== undefined) {
+  const event = {
+    tokenId: apiTokens.id,
+    userId: apiTokens.userId,
+    name: apiTokens.name,
+    scopes: apiTokens.scopes,
+    expiresAt: apiTokens.expiresAt,
+  };
+  // One transaction: the rotation holds the connection's row lock until the replaced token is in
+  // the history, so refreshes of one connection count and insert one after the other.
+  const rotated = await db.transaction(async (tx) => {
+    const [row] = await tx
+      .update(apiTokens)
+      .set({
+        tokenHash: hashToken(tokens.accessToken),
+        accessExpiresAt: tokens.accessExpiresAt,
+        refreshTokenHash: hashToken(tokens.refreshToken),
+        previousRefreshTokenHash: presented,
+      })
+      .where(
+        and(
+          eq(apiTokens.refreshTokenHash, presented),
+          eq(apiTokens.oauthClientId, clientId),
+          gt(apiTokens.expiresAt, now),
+        ),
+      )
+      .returning(event);
+    if (row === undefined) return null;
+    const [kept] = await tx
+      .select({ count: count() })
+      .from(oauthRefreshHistory)
+      .where(eq(oauthRefreshHistory.tokenId, row.tokenId));
+    if ((kept?.count ?? 0) >= MAX_SUPERSEDED_REFRESH_TOKENS) {
+      await tx.delete(apiTokens).where(eq(apiTokens.id, row.tokenId));
+      return { row, full: true };
+    }
+    await tx
+      .insert(oauthRefreshHistory)
+      .values({ refreshTokenHash: presented, tokenId: row.tokenId, createdAt: now });
+    return { row, full: false };
+  });
+  if (rotated !== null) {
+    const { row } = rotated;
+    if (rotated.full) {
+      return {
+        revoked: { ...row, scopes: scopesOf(row.scopes), expiresAt: row.expiresAt ?? now },
+        reason: "limit",
+        error: invalid,
+      };
+    }
     return {
       tokens: tokenResponse(tokens, scopesOf(row.scopes), now, row.expiresAt ?? now),
     };
   }
   const [replayed] = await db
     .delete(apiTokens)
-    .where(
-      and(eq(apiTokens.previousRefreshTokenHash, presented), isNotNull(apiTokens.oauthClientId)),
-    )
-    .returning({
-      tokenId: apiTokens.id,
-      userId: apiTokens.userId,
-      name: apiTokens.name,
-      scopes: apiTokens.scopes,
-      expiresAt: apiTokens.expiresAt,
-    });
+    .where(and(isNotNull(apiTokens.oauthClientId), supersededBy(presented)))
+    .returning(event);
   if (replayed === undefined) throw invalid;
   return {
     revoked: {
@@ -746,14 +796,29 @@ export async function refreshConnection(
       scopes: scopesOf(replayed.scopes),
       expiresAt: replayed.expiresAt ?? now,
     },
+    reason: "replay",
     error: invalid,
   };
 }
 
 /**
+ * The connections that replaced the refresh token of `hash`: in the history, or in
+ * `previous_refresh_token_hash` for a connection last refreshed before the history existed.
+ */
+function supersededBy(hash: string) {
+  return or(
+    eq(apiTokens.previousRefreshTokenHash, hash),
+    inArray(
+      apiTokens.id,
+      sql`(select ${oauthRefreshHistory.tokenId} from ${oauthRefreshHistory} where ${oauthRefreshHistory.refreshTokenHash} = ${hash})`,
+    ),
+  );
+}
+
+/**
  * Revokes the connection of an access or refresh token (RFC 7009) of `clientId`: the whole
- * connection ends. `null` when no connection of that client has the token (the endpoint answers
- * 200 anyway, RFC 7009 §2.2).
+ * connection ends, also for a refresh token the connection has replaced. `null` when no
+ * connection of that client has the token (the endpoint answers 200 anyway, RFC 7009 §2.2).
  */
 export async function revokeConnectionToken(
   db: Database,
@@ -768,7 +833,7 @@ export async function revokeConnectionToken(
     .where(
       and(
         eq(apiTokens.oauthClientId, clientId),
-        or(eq(apiTokens.tokenHash, hash), eq(apiTokens.refreshTokenHash, hash)),
+        or(eq(apiTokens.tokenHash, hash), eq(apiTokens.refreshTokenHash, hash), supersededBy(hash)),
       ),
     )
     .returning({

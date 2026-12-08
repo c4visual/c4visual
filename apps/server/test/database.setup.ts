@@ -53,6 +53,7 @@ export const TEST_DATABASE = {
     "0019_interview_submission_recovery",
     "0030_app_commits",
     "0040_ai_budget_calls_interview_input",
+    "0048_oauth_refresh_history",
   ],
 } as const;
 

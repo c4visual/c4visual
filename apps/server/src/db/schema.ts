@@ -289,7 +289,11 @@ export const apiTokens = pgTable(
     accessExpiresAt: timestamptz("access_expires_at"),
     /** ADR-0034: the connection's current refresh token, replaced on every refresh. */
     refreshTokenHash: text("refresh_token_hash").unique("api_tokens_refresh_token_hash_key"),
-    /** ADR-0034: the refresh token before the last refresh; presented again, it ends the connection. */
+    /**
+     * ADR-0034: the refresh token before the last refresh; presented again, it ends the connection.
+     * `oauth_refresh_history` holds every replaced one since migration 0048; this column still
+     * covers a connection last refreshed before it.
+     */
     previousRefreshTokenHash: text("previous_refresh_token_hash"),
   },
   (table) => [
@@ -306,6 +310,24 @@ export const apiTokens = pgTable(
       sql`(${table.oauthClientId} is null) = (${table.accessExpiresAt} is null) and (${table.oauthClientId} is null) = (${table.refreshTokenHash} is null) and (${table.oauthClientId} is null or ${table.expiresAt} is not null)`,
     ),
   ],
+);
+
+/**
+ * The refresh tokens an OAuth connection replaced (ADR-0034, update 2026-12-08): one row per
+ * rotation, the SHA-256 hash of the superseded token. Any of them presented again means it was
+ * copied, and the connection ends. Gone with the connection; at most
+ * `MAX_SUPERSEDED_REFRESH_TOKENS` (`auth/oauth.ts`) per connection.
+ */
+export const oauthRefreshHistory = pgTable(
+  "oauth_refresh_history",
+  {
+    refreshTokenHash: text("refresh_token_hash").primaryKey(),
+    tokenId: uuid("token_id")
+      .notNull()
+      .references(() => apiTokens.id, { onDelete: "cascade" }),
+    createdAt: timestamptz("created_at").notNull().defaultNow(),
+  },
+  (table) => [index("oauth_refresh_history_token_id_idx").on(table.tokenId)],
 );
 
 /**

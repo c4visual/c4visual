@@ -50,6 +50,7 @@ describe("migrations", () => {
       "mail_scanned_events",
       "oauth_clients",
       "oauth_codes",
+      "oauth_refresh_history",
       "proposal_change_summaries",
       "proposal_comments",
       "proposal_events",

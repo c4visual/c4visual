@@ -382,7 +382,9 @@ export function registerOAuthRoutes(
             if ("revoked" in refreshed) {
               request.log.warn(
                 { tokenId: refreshed.revoked.tokenId, userId: refreshed.revoked.userId },
-                "oauth connection ended: a replaced refresh token was used again",
+                refreshed.reason === "replay"
+                  ? "oauth connection ended: a replaced refresh token was used again"
+                  : "oauth connection ended: it replaced as many refresh tokens as a connection may",
               );
               await auditRevoke(request, refreshed.revoked, null);
               throw refreshed.error;

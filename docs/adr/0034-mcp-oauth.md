@@ -14,6 +14,15 @@
   last approval. A connection lasts 90 days, so the old rule had always deleted the client by the
   time its connection ended, and the promised one-click approval after 90 days found no client
   (the "Tokens and lifetimes" table says so).
+- **Amended 2026-12-08:** every refresh token a connection replaced ends it when presented again,
+  not only the one before the last refresh. The server kept one previous hash, so someone who
+  copied a refresh token and refreshed twice kept the connection: the rightful client's next
+  refresh then got `invalid_grant` and nothing ended. The replaced hashes now stand in
+  `oauth_refresh_history`, one row per refresh, gone with the connection, at most 4096 per
+  connection: a connection that replaced that many ends on its next refresh (the token endpoint
+  has no request limit, so this cap bounds the table). A client's revocation with a replaced
+  refresh token ends the connection too ("The flow" step 5, the "Tokens and lifetimes" table,
+  the audit line and Consequences say so).
 - **Extends:** [ADR-0024](0024-api-tokens-and-git-access.md) ("MCP authentication": OAuth 2.1
   later, `resource_metadata` in the 401) and [ADR-0008](0008-roles-department-scope-oidc.md)
   (sign-in through the company IdP). API tokens stay as ADR-0024 has them, for git, the CLI and
@@ -94,7 +103,8 @@ authorization server in front of the configured IdP**.
    client's `client_id`. No client authentication beyond the `client_id`: the clients are public,
    PKCE protects the code. Answers `no-store`.
 5. **Revocation** (`POST /oauth/revoke`, RFC 7009): an access or refresh token of the client ends
-   the whole connection. 200 also for an unknown token.
+   the whole connection, also a refresh token the connection has replaced (update 2026-12-08).
+   200 also for an unknown token.
 
 ### Scopes
 
@@ -116,22 +126,23 @@ authorization server in front of the configured IdP**.
 |---|---|---|
 | Authorization code | 5 minutes, once | A second redemption ends the connection the first one created (RFC 6749 §4.1.2) |
 | Access token | 1 hour | `c4va_` + 256 random bits; accepted **on `/mcp` only** (its audience), every other route answers 401 `invalid_token` |
-| Refresh token | Until the connection ends | `c4vr_` + 256 random bits; **rotated** on every refresh. The previous one presented again means it was copied: the connection ends |
+| Refresh token | Until the connection ends | `c4vr_` + 256 random bits; **rotated** on every refresh. A replaced one presented again, however many refreshes ago it was replaced, means it was copied: the connection ends. A connection replaces at most 4096; the refresh after that ends it (update 2026-12-08) |
 | Connection | **90 days from the approval** | Refreshes do not extend it; the user approves again (one click). Matches the API token default |
 | Registered client | While a connection uses it | Never approved: deleted after 24 hours. Without a connection: deleted 30 days after its last connection could have ended, 120 days after its last approval (amended 2026-12-02). At most 1000 never-approved registrations; more answer 503 until some are pruned |
 
 - Only SHA-256 hashes of codes and tokens are stored. Tokens are opaque (not JWTs): the server
   looks each up, so a revoke applies on the next request.
 - **Each approval is one connection, a row of `api_tokens`** (the client, the current access and
-  refresh token hashes): the token pages list it as `<client name> (OAuth)` with its scopes,
+  refresh token hashes; the hashes of the refresh tokens it replaced in `oauth_refresh_history`,
+  update 2026-12-08): the token pages list it as `<client name> (OAuth)` with its scopes,
   its end and its last use. Approving the same client again replaces the user's earlier
   connection to it.
 - **Revoking:** the user in „API-Tokens", admins in „API-Tokens (alle)" (one, or all of a user's
   tokens when offboarding), the client at `/oauth/revoke`. A revoked connection's access
   token answers 401 on its next request and its refresh token `invalid_grant`.
 - **Audit** (ADR-0021's port): a new connection is a `token-create` (actor the user), its end by
-  replacement, revocation or a replayed refresh token a `token-revoke` (a replay's actor is the
-  server, `null`). Ended connections that expired are deleted without an event.
+  replacement, revocation, a replayed refresh token or the limit of replaced refresh tokens a
+  `token-revoke` (the actor of a replay and of the limit is the server, `null`). Ended connections that expired are deleted without an event.
 - ADR-0024's offboarding applies: OIDC groups refresh only at sign-in, so a person removed only in
   the IdP keeps the grants of their last sign-in on their connections until each ends (at most 90
   days) or an admin revokes it. A removed sign-in provider takes its users' connections with it.
@@ -147,7 +158,7 @@ authorization server in front of the configured IdP**.
 | Confused deputy: an attacker registers a client and sends the user the link | Consent on every authorization, naming the client as unverified and the redirect host; the user's session alone never approves |
 | CSRF on the consent | The decision is a JSON `POST` (preflighted cross-origin) with the `SameSite=Lax` session cookie; the form parser of the token endpoint serves only the OAuth routes |
 | Clickjacking of the consent page | `frame-ancestors 'none'` on every answer |
-| Refresh token theft | Rotation; reuse of a replaced refresh token ends the connection |
+| Refresh token theft | Rotation; reuse of any refresh token the connection replaced ends the connection (update 2026-12-08) |
 | Registration flooding | Small bodies (16 KB), at most 10 redirect URIs, never-approved clients pruned after 24 hours, a cap of 1000; a proxy rate limit on `/oauth/register` is the deployment's choice |
 | Token leakage | Hashes at rest, `no-store` answers, `Referrer-Policy: same-origin` |
 | More rights than the user | Scopes limited by the role; grants resolved on every request; `commit` never offered |
@@ -157,8 +168,11 @@ authorization server in front of the configured IdP**.
 - A user connects an MCP client with the server URL alone: Claude Desktop and claude.ai custom
   connectors, Claude Code and VS Code find the metadata, register and open the consent page.
 - `api_tokens` gains `oauth_client_id`, `access_expires_at`, `refresh_token_hash` and
-  `previous_refresh_token_hash`; `oauth_clients` and `oauth_codes` are new. The token pages need
-  no change to list and revoke connections.
+  `previous_refresh_token_hash`; `oauth_clients` and `oauth_codes` are new, and since 2026-12-08
+  `oauth_refresh_history` (`refresh_token_hash`, `token_id`, `created_at`; migration
+  `0048_oauth_refresh_history`). `previous_refresh_token_hash` stays: a connection last refreshed
+  before that migration still ends on it. The token pages need no
+  change to list and revoke connections.
 - The reverse proxy must pass `/.well-known/oauth-*` and `/oauth/*` to C4visual. The web app gets
   one page without the shell (`/oauth/consent`, the sign-in page's panel of the `Access` design).
 - A connection ends after 90 days; the client then asks the user to approve again.

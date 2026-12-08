@@ -6,7 +6,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { decodeAuthorizationRequest, type OAuthRefusal, ROUTES } from "@c4visual/api-contract";
 import { LATEST_PROTOCOL_VERSION } from "@modelcontextprotocol/sdk/types.js";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { describe, expect, test } from "vitest";
 import {
@@ -14,13 +14,14 @@ import {
   CONNECTION_TTL_DAYS,
   IDLE_CLIENT_TTL_DAYS,
   issueCode,
+  MAX_SUPERSEDED_REFRESH_TOKENS,
   OAuthError,
   redeemCode,
 } from "../src/auth/oauth.ts";
 import type { Role } from "../src/auth/roles.ts";
 import { createSession, deleteUnlinkedOAuthCodes } from "../src/auth/sessions.ts";
 import type { Database } from "../src/db/client.ts";
-import { apiTokens, oauthClients, oauthCodes } from "../src/db/schema.ts";
+import { apiTokens, oauthClients, oauthCodes, oauthRefreshHistory } from "../src/db/schema.ts";
 import type { AuditEvent } from "../src/write/audit.ts";
 import { sessionFor, type TestServer, type TestServerOptions, useTestServer } from "./helpers.ts";
 
@@ -633,6 +634,114 @@ describe("POST /oauth/token", () => {
     ]);
   });
 
+  test("a refresh token replaced several refreshes ago ends the connection too", async () => {
+    const server = await oauthServer();
+    const connected = await connect(server);
+    const refresh = (token: string) =>
+      tokenRequest(server.app, {
+        grant_type: "refresh_token",
+        refresh_token: token,
+        client_id: connected.client,
+      });
+
+    // Someone copied the first refresh token and refreshed twice with it and its successor.
+    const second = (await refresh(connected.refreshToken)).json();
+    const third = (await refresh(second.refresh_token)).json();
+    expect((await mcp(server.app, third.access_token)).statusCode).toBe(200);
+    expect(await server.db.select().from(oauthRefreshHistory)).toHaveLength(2);
+
+    // The client's own next refresh, with the token it still has, ends the connection.
+    const replay = await refresh(connected.refreshToken);
+    expect([replay.statusCode, replay.json().error]).toEqual([400, "invalid_grant"]);
+    expect((await mcp(server.app, third.access_token)).statusCode).toBe(401);
+    expect((await refresh(third.refresh_token)).json().error).toBe("invalid_grant");
+    expect(await server.db.select().from(apiTokens)).toEqual([]);
+    // The history goes with its connection.
+    expect(await server.db.select().from(oauthRefreshHistory)).toEqual([]);
+    expect(server.events.map((event) => [event.type, "actor" in event ? event.actor : 0])).toEqual([
+      ["token-create", expect.anything()],
+      ["token-revoke", null],
+    ]);
+    // Nothing of a token in the audit event.
+    expect(JSON.stringify(server.events)).not.toMatch(/c4v[ar]_/);
+  });
+
+  test("a connection that replaced as many refresh tokens as it may ends on the next refresh", async () => {
+    const server = await oauthServer();
+    const connected = await connect(server);
+    const other = await connect(server);
+    const refresh = (from: Connected, token: string) =>
+      tokenRequest(server.app, {
+        grant_type: "refresh_token",
+        refresh_token: token,
+        client_id: from.client,
+      });
+    const [connection] = await server.db
+      .select({ id: apiTokens.id })
+      .from(apiTokens)
+      .where(eq(apiTokens.userId, connected.userId));
+    const fill = (rows: number) =>
+      server.db.execute(
+        sql`insert into oauth_refresh_history (refresh_token_hash, token_id) select 'filled-' || n, ${connection?.id}::uuid from generate_series(1, ${rows}::int) n`,
+      );
+
+    // One below the limit: the refresh goes through and takes the last place.
+    await fill(MAX_SUPERSEDED_REFRESH_TOKENS - 1);
+    const last = await refresh(connected, connected.refreshToken);
+    expect(last.statusCode, last.body).toBe(200);
+    expect(await server.db.select().from(oauthRefreshHistory)).toHaveLength(
+      MAX_SUPERSEDED_REFRESH_TOKENS,
+    );
+
+    // At the limit: the connection ends instead, with its history; another connection goes on.
+    const refused = await refresh(connected, last.json().refresh_token);
+    expect([refused.statusCode, refused.json().error]).toEqual([400, "invalid_grant"]);
+    expect((await mcp(server.app, last.json().access_token)).statusCode).toBe(401);
+    expect(await server.db.select().from(oauthRefreshHistory)).toEqual([]);
+    expect(server.events.at(-1)).toMatchObject({
+      type: "token-revoke",
+      actor: null,
+      ownerId: connected.userId,
+    });
+    expect((await refresh(other, other.refreshToken)).statusCode).toBe(200);
+  });
+
+  test("of two refreshes with one refresh token at once, one rotates and one ends the connection", async () => {
+    const server = await oauthServer();
+    const connected = await connect(server);
+    const refresh = () =>
+      tokenRequest(server.app, {
+        grant_type: "refresh_token",
+        refresh_token: connected.refreshToken,
+        client_id: connected.client,
+      });
+
+    const answers = await Promise.all([refresh(), refresh()]);
+    expect(answers.map((answer) => answer.statusCode).sort()).toEqual([200, 400]);
+    // The second presented a token the first had replaced: the connection and its history are gone.
+    expect(await server.db.select().from(apiTokens)).toEqual([]);
+    expect(await server.db.select().from(oauthRefreshHistory)).toEqual([]);
+    expect(server.events.filter((event) => event.type === "token-revoke")).toHaveLength(1);
+  });
+
+  test("the history of replaced refresh tokens goes with an expired connection", async () => {
+    const server = await oauthServer();
+    const connected = await connect(server);
+    const refreshed = await tokenRequest(server.app, {
+      grant_type: "refresh_token",
+      refresh_token: connected.refreshToken,
+      client_id: connected.client,
+    });
+    expect(refreshed.statusCode, refreshed.body).toBe(200);
+    expect(await server.db.select().from(oauthRefreshHistory)).toHaveLength(1);
+
+    server.advance(CONNECTION_TTL_DAYS * DAY_MS + 1000);
+    // A registration prunes what ended.
+    await clientId(server.app);
+    expect(await server.db.select().from(apiTokens)).toEqual([]);
+    expect(await server.db.select().from(oauthRefreshHistory)).toEqual([]);
+  });
+
   test("the connection ends after 90 days, refreshes or not", async () => {
     const server = await oauthServer();
     const connected = await connect(server);
@@ -825,6 +934,34 @@ describe("revocation", () => {
     expect((await mcp(server.app, connected.accessToken)).statusCode).toBe(401);
     // Unknown or already revoked: 200 all the same.
     expect((await revoke(connected.refreshToken)).statusCode).toBe(200);
+    expect(server.events.at(-1)).toMatchObject({ type: "token-revoke", ownerId: connected.userId });
+  });
+
+  test("the client revokes it with a refresh token the connection has replaced", async () => {
+    const server = await oauthServer();
+    const connected = await connect(server);
+    const refresh = (token: string) =>
+      tokenRequest(server.app, {
+        grant_type: "refresh_token",
+        refresh_token: token,
+        client_id: connected.client,
+      });
+    const revoke = (token: string, client: string) =>
+      server.app.inject({
+        method: "POST",
+        url: "/oauth/revoke",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        payload: new URLSearchParams({ token, client_id: client }).toString(),
+      });
+    const second = (await refresh(connected.refreshToken)).json();
+    const third = (await refresh(second.refresh_token)).json();
+
+    // Another client's id ends nothing.
+    expect((await revoke(connected.refreshToken, await clientId(server.app))).statusCode).toBe(200);
+    expect((await mcp(server.app, third.access_token)).statusCode).toBe(200);
+
+    expect((await revoke(connected.refreshToken, connected.client)).statusCode).toBe(200);
+    expect((await mcp(server.app, third.access_token)).statusCode).toBe(401);
     expect(server.events.at(-1)).toMatchObject({ type: "token-revoke", ownerId: connected.userId });
   });
 

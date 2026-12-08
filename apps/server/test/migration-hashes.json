@@ -190,5 +190,9 @@
   "0047_interview_value_stream_focus": {
     "sha256": "32af30484e64a4be50fd2d614e190847977f0945d4116eefcd76c54a422011bf",
     "when": 1796553395226
+  },
+  "0048_oauth_refresh_history": {
+    "sha256": "b47f4217f3c44c237a46695cf5769d4111d4460784ce0e20c8088da66a843428",
+    "when": 1796710532449
   }
 }
