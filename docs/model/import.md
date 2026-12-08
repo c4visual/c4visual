@@ -151,7 +151,10 @@ its name or position (section 2).
   would be stored as that text.
 - **Limits:** at most 1000 rows per sheet and at most 5 million cells over all sheets, the file
   within the server's upload size (20 MB unless the admin changed it), and per cell the length
-  the forms allow (the preview names it).
+  the forms allow (the preview names it). A workbook cell holds at most 32,767 characters
+  (Excel's own limit), a sheet name at most 255, and all cells of a file together at most
+  50 million characters; a file beyond these is refused as one that cannot be read. The preview
+  shows a long name shortened and at most 20 reasons per skipped row.
 - **Files:** `.xlsx` (Excel 2007 and later), `.xls` (Excel 97–2003) and `.ods` (LibreOffice,
   OpenDocument), each without a password, and `.csv` with `;`, `,` or tab as the separator, in
   UTF-8 or Windows-1252 (German Excel's CSV (Trennzeichen-getrennt) works as it is). The three

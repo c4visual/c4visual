@@ -593,17 +593,21 @@ class RowReader {
   }
 
   issue(code: ImportIssueCode, column: string, params: EditParams = {}): void {
-    this.issues.push({
-      code,
-      sheet: this.sheet,
-      row: this.row.number,
-      column: this.header(column),
-      params,
-    });
+    this.issueAt(code, this.header(column), params);
   }
 
+  /** An issue on the column with this header text; a row lists its first `MAX_ROW_ISSUES`. */
   issueAt(code: ImportIssueCode, header: string, params: EditParams = {}): void {
+    if (this.full) return;
     this.issues.push({ code, sheet: this.sheet, row: this.row.number, column: header, params });
+  }
+
+  /**
+   * The row lists `MAX_ROW_ISSUES` issues: it is skipped whatever its other cells hold, so a
+   * reader's loop over the columns stops reading them.
+   */
+  get full(): boolean {
+    return this.issues.length >= MAX_ROW_ISSUES;
   }
 
   info(code: ImportInfo["code"], column: string, params: EditParams): void {
@@ -717,6 +721,15 @@ function clipHeader(header: string): string {
  * columns (an `INFORMATION_SCHEMA.COLUMNS` export has about 25).
  */
 const MAX_COLUMN_NOTES = 200;
+
+/**
+ * The issues one row lists: a row holds up to 16384 cells, a sheet may name a property or system
+ * column for each, and every such cell that does not fit is an issue with its header and value.
+ * A row with one issue is skipped already, so the others only say what else to correct; past this
+ * many a preview repeats none, and the next import of the corrected file names the rest. Above
+ * the columns of any content sheet's own fields that can be wrong at once in a real file.
+ */
+const MAX_ROW_ISSUES = 20;
 
 /** A content sheet's header: which column holds which field, property or system. */
 class ParsedSheet {
@@ -870,7 +883,8 @@ export function importRows(input: ImportRowsInput): ImportRows {
           }
         }
       }
-      const name = read.name;
+      // Echoed as every other cell value: clipped, for a planned row and a skipped one alike.
+      const name = read.name === undefined ? undefined : clip(read.name);
       previews.set(id, rows.length);
       rows.push({
         sheet: sheet.name,
@@ -1329,6 +1343,7 @@ abstract class BaseReader implements SheetReader {
   ): { key: string; header: string; value: string }[] {
     const values: { key: string; header: string; value: string }[] = [];
     for (const { key, header, index } of this.sheet.properties) {
+      if (read.full) break;
       const cell = cellValue(read.row.cells[index]);
       if (cell === undefined) continue;
       const property = this.wellKnown(key);
@@ -2599,6 +2614,7 @@ class MasterDataReader extends BaseReader {
     const leading: Marker[] = [];
     const consumers: Marker[] = [];
     for (const column of this.#systems) {
+      if (read.full) break;
       const value = cellValue(read.row.cells[column.index]);
       if (value === undefined) continue;
       const marker = matrixMarker(value);

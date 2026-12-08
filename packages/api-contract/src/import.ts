@@ -27,6 +27,28 @@ export const IMPORT_LIMITS = {
    */
   maxCells: 5_000_000,
   /**
+   * Characters of the cells the reader keeps of one file, over all its visible sheets; a text
+   * that many cells share (an `.xlsx` shared string, a repeated `.ods` cell) counts once per cell.
+   * The longest texts an import carries are a description of 4,000 characters and names of 200
+   * (`EDIT_LIMITS`): 7 content sheets × 1,000 rows × (4,000 + a dozen cells of 200) are about
+   * 45 million, a file no catalog fills. A reader's budget is this or the upload limit in bytes,
+   * whichever is larger, so a file whose text is in its own bytes is never refused for it. A file
+   * over it is `unsupported_format`.
+   */
+  maxCharacters: 50_000_000,
+  /**
+   * Characters of one cell of a workbook (`.xlsx`, `.xls`, `.ods`): Excel's own limit. A workbook
+   * with a longer cell is `unsupported_format`. Not for a `.csv`, whose cells the file's bytes
+   * and `maxCharacters` bound.
+   */
+  cellCharacters: 32_767,
+  /**
+   * Characters of a sheet's name, which every row, issue and note of the sheet repeats (Excel
+   * allows 31). A workbook with a longer one is `unsupported_format`; a CSV file's sheet is
+   * named after the file, within `fileName`.
+   */
+  sheetName: 255,
+  /**
    * Operations one import writes as one commit or one proposal (the ADR-0022 amendment of
    * 2026-11-12): the import routes only, never a client flag.
    */
@@ -43,7 +65,9 @@ export const IMPORT_LIMITS = {
  *
  * - `unsupported_format`: not an `.xlsx` workbook or a CSV text the reader can read: `.xls`,
  *   `.ods`, `.xlsb`, any other file, or a damaged one (an unreadable zip or XML, a CSV quote that
- *   is never closed), or a file whose kept rows hold more than `IMPORT_LIMITS.maxCells` cells.
+ *   is never closed), or a file whose kept rows hold more than `IMPORT_LIMITS.maxCells` cells or
+ *   `IMPORT_LIMITS.maxCharacters` characters, or a workbook with a cell over
+ *   `IMPORT_LIMITS.cellCharacters` or a sheet name over `IMPORT_LIMITS.sheetName`.
  * - `encrypted`: a password-protected (encrypted) workbook.
  * - `empty`: no sheet has a non-blank cell.
  * - `too_many_rows`: a sheet the import reads as content (a CSV file's one sheet) has more than
@@ -423,7 +447,10 @@ export const ImportRowPreview = z.object({
    * row is skipped before it names one.
    */
   element: ElementKeySchema.optional(),
-  /** The row's name cell (trimmed), for the table's Name column. */
+  /**
+   * The row's name cell for the table's Name column, as an issue echoes a cell: one line, at most
+   * 80 characters (a longer one ends in `…`).
+   */
   name: z.string().optional(),
   action: ImportRowAction,
   /** Unticked by the Expert (`excludedRows`): skipped without an issue. */
@@ -496,7 +523,7 @@ export type ImportTargetParams = z.infer<typeof ImportTargetParams>;
 
 /** A row of a content sheet, as the preview names it. */
 export const ImportRowRef = z.strictObject({
-  sheet: z.string().max(255),
+  sheet: z.string().max(IMPORT_LIMITS.sheetName),
   row: z.number().int().positive(),
 });
 

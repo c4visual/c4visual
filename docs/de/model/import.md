@@ -160,7 +160,11 @@ an seinem Namen oder seiner Position (Abschnitt 2).
   ISO-Datum (`2026-11-12`), und würde als dieser Text gespeichert.
 - **Grenzen:** höchstens 1000 Zeilen je Blatt und höchstens 5 Millionen Zellen über alle Blätter,
   die Datei innerhalb der Upload-Größe des Servers (20 MB, sofern der Admin sie nicht geändert hat),
-  und je Zelle die Länge, die die Formulare erlauben (die Vorschau nennt sie).
+  und je Zelle die Länge, die die Formulare erlauben (die Vorschau nennt sie). Eine Zelle einer
+  Arbeitsmappe fasst höchstens 32.767 Zeichen (Excels eigene Grenze), ein Blattname höchstens 255,
+  und alle Zellen einer Datei zusammen höchstens 50 Millionen Zeichen; eine Datei darüber wird als
+  nicht lesbare Datei abgelehnt. Die Vorschau zeigt einen langen Namen gekürzt und höchstens
+  20 Gründe je übersprungener Zeile.
 - **Dateien:** `.xlsx` (Excel 2007 und neuer), `.xls` (Excel 97–2003) und `.ods` (LibreOffice,
   OpenDocument), jeweils ohne Kennwort, und `.csv` mit `;`, `,` oder Tabulator als Trennzeichen, in
   UTF-8 oder Windows-1252 (CSV (Trennzeichen-getrennt) aus deutschem Excel funktioniert so, wie es

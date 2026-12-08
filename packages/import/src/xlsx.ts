@@ -1,5 +1,12 @@
 import type { ImportReadLimits } from "./errors";
-import { CellBudget, type ImportSheet, SheetRows, type WorkbookSheets } from "./sheets";
+import {
+  CellBudget,
+  type ImportSheet,
+  requireCellLength,
+  requireSheetName,
+  SheetRows,
+  type WorkbookSheets,
+} from "./sheets";
 import {
   damaged,
   MAX_COLUMN,
@@ -123,7 +130,7 @@ function readSheetList(
       }
       parts.add(relationship.target);
       const hidden = state === "hidden" || state === "veryHidden";
-      sheets.push({ name: sheetName, part: relationship.target, hidden });
+      sheets.push({ name: requireSheetName(sheetName), part: relationship.target, hidden });
     },
   });
   return sheets;
@@ -270,6 +277,8 @@ function readWorksheet(
           if (cells === undefined || rows.full) return;
           const text = cellText();
           if (text === "") return;
+          // A shared string is checked where a cell takes it: one no kept cell names costs nothing.
+          requireCellLength(text, "xlsx");
           while (cells.length < column) cells.push("");
           cells[column] = text;
           if (type === "n") numeric.add(column);

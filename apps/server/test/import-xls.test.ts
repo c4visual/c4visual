@@ -268,6 +268,46 @@ describe("readXls", () => {
     expect(sheet?.rows).toHaveLength(IMPORT_LIMITS.maxRows + 1);
   });
 
+  test("a cell over Excel's characters per cell is refused, as in an .ods: shared and inline", () => {
+    const max = IMPORT_LIMITS.cellCharacters;
+    const shared = (length: number) =>
+      xls([{ name: "Lang", records: [labelSst(0, 0, 0)] }], { sst: [sst(["x".repeat(length)])] });
+    const inline = (length: number) =>
+      xls([
+        {
+          name: "Lang",
+          records: [record(XLS.label, [...at(0, 0), ...xlString("x".repeat(length))])],
+        },
+      ]);
+    for (const file of [shared, inline]) {
+      expect(readXls(file(max)).sheets[0]?.rows[0]?.cells[0]).toHaveLength(max);
+      expect(() => readXls(file(max + 1))).toThrow(refusal("unsupported_format"));
+    }
+    // A long string that no cell names refuses nothing.
+    const unused = xls([{ name: "Kurz", records: [labelSst(0, 0, 1)] }], {
+      sst: [sst(["x".repeat(max + 1), "ok"])],
+    });
+    expect(readXls(unused).sheets[0]?.rows[0]?.cells).toEqual(["ok"]);
+  });
+
+  test("cells that share one long string count its characters each: the file is refused", () => {
+    // 2,000 cells × 30,000 characters: 60 million from one string of the table.
+    const records = Array.from({ length: 2000 }, (_, index) =>
+      labelSst(Math.floor(index / 4), index % 4, 0),
+    );
+    const data = xls([{ name: "Geteilt", records }], { sst: [sst(["x".repeat(30_000)])] });
+    expect(() => readImportFile({ name: "geteilt.xls", data }, DEFAULT_IMPORT_READ_LIMITS)).toThrow(
+      refusal("unsupported_format"),
+    );
+    const fewer = xls([{ name: "Geteilt", records: records.slice(0, 1600) }], {
+      sst: [sst(["x".repeat(30_000)])],
+    });
+    expect(
+      readImportFile({ name: "geteilt.xls", data: fewer }, DEFAULT_IMPORT_READ_LIMITS).sheets[0]
+        ?.rows,
+    ).toHaveLength(400);
+  });
+
   test("sheets that share or overlap a substream are refused, not read again for each sheet", () => {
     /** A Workbook stream: globals with these sheets (name, offset, hidden), then `substreams`. */
     const stream = (

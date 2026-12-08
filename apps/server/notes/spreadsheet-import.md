@@ -67,6 +67,21 @@ with `readImportFile` (above); the server keeps nothing between preview and subm
   tells users to enter dates as text (`2026-11-12`), and the template writes
   property values as strings, so they round-trip. No `numFmt` lookup: it would read `styles.xml`,
   against ADR-0032's "styles are ignored".
+- **Cell bounds** (`packages/import/CLAUDE.md`, "Cell bounds"; the numbers in `IMPORT_LIMITS`):
+  the import runs in the server process and `planImport` reads the rows again after each refused
+  row, and a row reader passes over a cell's whole text before any length check, so the file's
+  readers bound the text first. The kept cells of a file hold at most 50 million characters
+  (`maxCharacters`; a shared string or a repeated `.ods` cell counted once per cell; 7 sheets ×
+  1,000 rows × a 4,000-character description and a dozen names of 200 are about 45 million), or
+  `C4V_UPLOAD_MAX_MB` in bytes when that is more, so only shared or repeated texts are refused
+  that were read before; a workbook cell at most 32,767 (`cellCharacters`, Excel's limit; not a
+  `.csv` cell); a workbook's sheet name at most 255 (`sheetName`, `ImportRowRef`'s maximum; a
+  longer one is refused, not cut, since `rowId` and `excludedRows` name a sheet by it). Each is
+  422 `invalid_import` `unsupported_format` before a row is read. In the preview a row's `name`
+  is clipped as an echoed cell value (80 characters, also for a skipped row and the tables
+  sheet's `table.column`), and a row lists its first 20 issues (`MAX_ROW_ISSUES`; its property
+  and system columns are not read after them). Not bounded per response: the row notes
+  (`new_department`, one per list item) and the header text an issue repeats (400 characters).
 - **Matching** (`BaseReader.match`): an ID cell (a DSL identifier, else `invalid_id`) matches the
   key of its namespace (another kind there: `wrong_kind`; unknown: a new element with that ID,
   with the `same_name` info when another catalog element has its name); else the normalized name

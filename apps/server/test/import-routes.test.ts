@@ -342,6 +342,52 @@ describe("import routes", () => {
   );
 
   test(
+    "long cells: a preview clips a row's name, and a workbook over the cell or character limits is 422",
+    async () => {
+      const { server } = await serverOn();
+      const { cookie } = await sessionFor(server, [{ role: "expert" }]);
+      // 200 names of 20,000 characters: each row is skipped as too long and names itself clipped.
+      const names = Array.from({ length: 200 }, (_, i) => [`System ${i} ${"n".repeat(20_000)}`]);
+      const long = xlsx([{ name: "Systeme", data: table([["Name"], ...names]) }]);
+      const answer = await server.app.inject({
+        method: "POST",
+        url: url("main", "/preview"),
+        headers: { cookie },
+        payload: { file: fileOf(long) },
+      });
+      expect(answer.statusCode).toBe(200);
+      // It was 200 × 20,000 characters of names.
+      expect(answer.body.length).toBeLessThan(200_000);
+      const seen = ImportPreview.parse(answer.json());
+      expect(seen.rows).toHaveLength(200);
+      expect(seen.rows.every((row) => row.action === "skipped" && row.name?.length === 80)).toBe(
+        true,
+      );
+      // One cell over Excel's 32,767 characters.
+      const cell = xlsx([{ name: "Systeme", data: table([["Name"], ["x".repeat(32_768)]]) }]);
+      const refused = await preview(server.app, { cookie }, "main", cell);
+      expect([refused.status, refused.body.code, refused.body.details]).toEqual([
+        422,
+        "invalid_import",
+        { reason: "unsupported_format" },
+      ]);
+      // 2,000 cells that name one shared string of 30,000 characters: 60 million characters.
+      const sharing = `<row>${'<c t="s"><v>0</v></c>'.repeat(4)}</row>`.repeat(500);
+      const shared = xlsx(
+        [{ name: "Systeme", data: sharing }],
+        `<si><t>${"x".repeat(30_000)}</t></si>`,
+      );
+      const budget = await preview(server.app, { cookie }, "main", shared);
+      expect([budget.status, budget.body.code, budget.body.details]).toEqual([
+        422,
+        "invalid_import",
+        { reason: "unsupported_format" },
+      ]);
+    },
+    UPLOAD_TIMEOUT,
+  );
+
+  test(
     "a proposal from an import: origin import, its operations stored",
     async () => {
       const { server, main } = await serverOn();

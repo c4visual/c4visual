@@ -81,14 +81,29 @@ export type ImportWorkbook =
  */
 export class CellBudget {
   private kept = 0;
+  private characters = 0;
+  private readonly maxCharacters: number;
 
   /**
-   * Counts `cells` more kept cells.
+   * `maxCharacters`: the characters the kept cells may hold together. The cells do not bound
+   * them either: an `.xlsx` cell that names a shared string holds that string by reference, so
+   * thousands of cells share one long text at no cost in the file, and every later pass over the
+   * rows (trimming, matching, the checks of each column) reads it once per cell.
+   * `IMPORT_LIMITS.maxCharacters` states the arithmetic; `readImportFile` passes that or the
+   * upload limit in bytes, whichever is larger: a file's own bytes hold at least one byte per
+   * character of a CSV text and of an inline string, so only shared or repeated texts pass it.
+   */
+  constructor(maxCharacters: number = IMPORT_LIMITS.maxCharacters) {
+    this.maxCharacters = maxCharacters;
+  }
+
+  /**
+   * Counts `cells` more kept cells that hold `characters` together.
    *
    * @throws ImportError `invalid_import` `unsupported_format` once the file keeps more than
-   *   `IMPORT_LIMITS.maxCells` cells
+   *   `IMPORT_LIMITS.maxCells` cells or more characters than the budget's
    */
-  add(cells: number): void {
+  add(cells: number, characters = 0): void {
     this.kept += cells;
     if (this.kept > IMPORT_LIMITS.maxCells) {
       throw invalidImport(
@@ -96,13 +111,52 @@ export class CellBudget {
         `The file holds more than ${IMPORT_LIMITS.maxCells} cells`,
       );
     }
+    this.characters += characters;
+    if (this.characters > this.maxCharacters) {
+      throw invalidImport(
+        "unsupported_format",
+        `The file's cells hold more than ${this.maxCharacters} characters`,
+      );
+    }
   }
+}
+
+/**
+ * A workbook cell's text within `IMPORT_LIMITS.cellCharacters` (Excel's own limit); checked by
+ * length alone, before any pass over the text.
+ *
+ * @throws ImportError `invalid_import` `unsupported_format` for a longer one, as a damaged file
+ */
+export function requireCellLength(text: string, format: WorkbookFormat): void {
+  if (text.length > IMPORT_LIMITS.cellCharacters) {
+    throw invalidImport(
+      "unsupported_format",
+      `A cell of the .${format} file holds more than ${IMPORT_LIMITS.cellCharacters} characters`,
+    );
+  }
+}
+
+/**
+ * A workbook sheet's name within `IMPORT_LIMITS.sheetName`: every row, issue and note of a sheet
+ * repeats it, and a row is named by it (`rowId`, `ImportRowRef`), so a longer one is refused
+ * rather than cut (two sheets may share their first characters).
+ *
+ * @throws ImportError `invalid_import` `unsupported_format` for a longer one, as a damaged file
+ */
+export function requireSheetName(name: string): string {
+  if (name.length > IMPORT_LIMITS.sheetName) {
+    throw invalidImport(
+      "unsupported_format",
+      `A sheet's name is longer than ${IMPORT_LIMITS.sheetName} characters`,
+    );
+  }
+  return name;
 }
 
 /**
  * Collects the non-blank rows of one sheet. After the header and `IMPORT_LIMITS.maxRows` data rows
  * it keeps no further row and marks the sheet `overLimit`, so a huge sheet is not kept in memory.
- * Every kept row's cells count against the file's `budget`.
+ * Every kept row's cells and their characters count against the file's `budget`.
  */
 export class SheetRows {
   private readonly name: string;
@@ -120,7 +174,7 @@ export class SheetRows {
    * row's number cells (`ImportRow.numeric`).
    *
    * @throws ImportError `invalid_import` `unsupported_format` when the file's kept cells pass
-   *   `IMPORT_LIMITS.maxCells` (`CellBudget`)
+   *   `IMPORT_LIMITS.maxCells` or their characters the budget's (`CellBudget`)
    */
   add(number: number, cells: string[], numeric?: ReadonlySet<number>): void {
     let end = cells.length;
@@ -130,8 +184,11 @@ export class SheetRows {
       this.overLimit = true;
       return;
     }
-    // The row's length with its empty cells: what the array holds, not what is filled.
-    this.budget.add(end);
+    // The row's length with its empty cells: what the array holds, not what is filled; and the
+    // characters of its texts, a shared one each time a cell holds it (a length, never a pass).
+    let characters = 0;
+    for (let index = 0; index < end; index++) characters += (cells[index] as string).length;
+    this.budget.add(end, characters);
     cells.length = end;
     const numbers = [...(numeric ?? [])].filter((index) => index < end).sort((a, b) => a - b);
     this.rows.push(numbers.length > 0 ? { number, cells, numeric: numbers } : { number, cells });
