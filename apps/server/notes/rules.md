@@ -838,7 +838,10 @@
     (step names of the named processes, staged). Keys neither model has are left out; all sorted
     by key.
   - Staged uploads live in memory (`StagedUploads`; one process per install, and they are not
-    architecture facts yet): 30 minutes, at most 16 (the oldest is dropped), bound to the user and
+    architecture facts yet): 30 minutes, at most 3 per user (`STAGED_UPLOADS_PER_USER`: one more
+    drops that user's own oldest, never another user's; a user's session and API tokens count
+    together, by the user id `find` binds to) and at most 16 over all users (the oldest of all is
+    dropped only when more users stage than fit), bound to the user and
     the ref that staged them. Restoring a preview after a failed commit preserves its original
     expiry and follows the same capacity limit. A restart drops them (`upload_not_found`: stage again).
   - Commit: `compile_errors` (`details.introduced`) if the upload introduces an error (errors the
