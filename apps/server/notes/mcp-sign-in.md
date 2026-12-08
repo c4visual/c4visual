@@ -6,7 +6,7 @@ API token. On unless `C4V_MCP_OAUTH=false` (`config.mcpOAuth`); off, none of the
 registered, `/mcp`'s 401s carry no `resource_metadata` and access control refuses `c4va_` tokens.
 
 - **`auth/oauth.ts`** (the logic, on `oauth_clients`, `oauth_codes` and `api_tokens`, migration
-  `0028_mcp_oauth`): `registerClient` (RFC 7591, public clients only: `token_endpoint_auth_method`
+  `0028_mcp_oauth`, and on `oauth_refresh_history`, migration `0048_oauth_refresh_history`): `registerClient` (RFC 7591, public clients only: `token_endpoint_auth_method`
   always `none`; `redirectUriProblem`: https, loopback http, a native app's private-use scheme,
   never `javascript:`/`data:`/`file:`/…, no fragment or user info, at most 10 URIs of at most
   2000 characters; `client_name` at most 80 characters, control characters dropped; 503
@@ -31,8 +31,10 @@ registered, `/mcp`'s 401s carry no `resource_metadata` and access control refuse
   deleted while it was redeemed, by `endUserSessions` or `revokeUserApiTokens`, which delete the
   user's codes not linked to a connection (`deleteUnlinkedOAuthCodes`, in `auth/sessions.ts`)
   before tokens, answers `invalid_grant` and leaves the existing connection as it was; a linked code stays, so a second redemption after an
-  offboarding still ends its connection); `refreshConnection` (rotation; the previous refresh
-  token again deletes the connection); `revokeConnectionToken` (RFC 7009);
+  offboarding still ends its connection); `refreshConnection` (rotation; any refresh
+  token the connection replaced, presented again, deletes the connection, see "Replaced refresh
+  tokens" below); `revokeConnectionToken` (RFC 7009; also with a replaced refresh token of the
+  same client);
   `resolveOAuthAccessToken` (the owner's current grants, the connection's scopes, `via: "token"`,
   `last_used_at` as for API tokens); `pruneOAuth` (expired codes and connections, clients never
   approved within 24 hours, clients without a connection 30 days after their last connection
@@ -46,6 +48,21 @@ registered, `/mcp`'s 401s carry no `resource_metadata` and access control refuse
   `<client name> (OAuth)`. A check constraint keeps the OAuth columns all set or all null. So the
   token routes list and revoke connections unchanged (owner, admin, all of a user, the startup
   revocation of a removed provider); `resolveApiToken` skips these rows.
+- **Replaced refresh tokens** (ADR-0034 update 2026-12-08): `oauth_refresh_history` holds the
+  SHA-256 hash of every refresh token a connection replaced (primary key the hash, `token_id` →
+  `api_tokens` with cascade on delete, so every way a connection ends takes its history along:
+  revoke, replacement, expiry prune, offboarding). `refreshConnection` rotates and inserts the
+  replaced hash in one transaction; the guarded `UPDATE` (the presented hash is still the
+  current one) decides the winner of two refreshes at once and holds the row lock until the
+  insert, so a refresh that lost inserts nothing. A presented token that is not current is
+  looked up in the history and in `previous_refresh_token_hash` (`supersededBy`; the column
+  covers a connection last refreshed before migration 0048, whose history starts empty): found,
+  the connection is deleted (`reason: "replay"`), as before whatever `client_id` came with it.
+  `MAX_SUPERSEDED_REFRESH_TOKENS` (4096; an hourly refresh over 90 days is about 2,160) is the
+  table's only bound, since `/oauth/token` has no request limit: the count runs in the rotation's
+  transaction, and a rotation that finds the history full deletes the connection instead
+  (`reason: "limit"`, `invalid_grant`). Both reasons are the audit event `token-revoke` with
+  actor `null` and a warning log line with the token and user ids, never token material.
 - **`routes/oauth.ts`** (`registerOAuthRoutes`; `oauthServer(publicUrl)`: issuer =
   `C4V_PUBLIC_URL` without a trailing slash, resource `<issuer>/mcp`):
   `GET /.well-known/oauth-protected-resource/mcp` and `/.well-known/oauth-protected-resource`
@@ -67,7 +84,8 @@ registered, `/mcp`'s 401s carry no `resource_metadata` and access control refuse
   not `ApiError`.
 - **Audit:** a new connection is `token-create` (actor the user, transport `rest`); a replaced
   connection, a client's revocation and a second code redemption's victim are `token-revoke`; a
-  replayed refresh token is `token-revoke` with actor `null` (and a warning log line).
+  replayed refresh token and a connection at the limit of replaced refresh tokens are
+  `token-revoke` with actor `null` (and a warning log line).
 - **Access control** (`auth/access.ts`): `registerAccessControl`'s `resourceMetadataUrl` (from
   `app.ts`, `null` when off). A `c4va_` bearer is resolved on `mcp` routes only; elsewhere it is
   401 `invalid_token`. `mcpChallenge` builds the `/mcp` 401 header with `resource_metadata`.
@@ -80,8 +98,12 @@ registered, `/mcp`'s 401s carry no `resource_metadata` and access control refuse
   "Authenticate" in a session. The connection then shows in "API-Tokens" as `Claude (OAuth)`
   (Claude's `client_name`); revoking it there disconnects the client.
 - **Tests:** `test/oauth.test.ts` (metadata, the 401 header, registration rules, the authorize
-  route, the consent API, codes, PKCE, refresh rotation and replay, the 90 days, the revokes, the
-  replaced connection; the clock moved through `deps.now`), `test/oauth-sdk.test.ts` (the MCP
+  route, the consent API, codes, PKCE, refresh rotation and replay, also of a token replaced several
+  refreshes ago, the limit with the history filled by one `insert … generate_series`, the history
+  gone with an expired connection, the 90 days, the revokes, the
+  replaced connection; the clock moved through `deps.now`),
+  `test/oauth-refresh-history-migration.test.ts` (a database upgraded from 0047: a connection
+  still ends on its previous refresh token, another starts its history), `test/oauth-sdk.test.ts` (the MCP
   SDK's own OAuth client against a listening server and the mock IdP: discovery, registration,
   the consent after an OIDC sign-in, the code exchange, `listTools`), `test/config.test.ts`
   (`C4V_MCP_OAUTH`); the browser flow against the compose stack's mock IdP is
