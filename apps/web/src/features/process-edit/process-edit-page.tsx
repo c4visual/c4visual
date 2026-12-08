@@ -501,12 +501,13 @@ export function ProcessEditPage(props: {
     [],
   );
   const { loaded: loadedFiles, files: workingFiles, operations } = links;
-  // Each prepared save with what it was prepared from, for its answer, and the
-  // modeler's change count then: unchanged, the drawing needs no second `saveXML`.
+  // Each prepared save with what it was prepared from, for its answer, the modeler's change
+  // count then (unchanged, the drawing needs no second `saveXML`) and the modeler it was read
+  // from (`generation`: "Verwerfen" mounts another).
   const snapshots = useRef(
     new WeakMap<
       PreparedProcessSave,
-      { readonly snapshot: SaveSnapshot; readonly version: number }
+      { readonly snapshot: SaveSnapshot; readonly version: number; readonly generation: number }
     >(),
   );
   const drawingVersion = useRef(0);
@@ -540,10 +541,12 @@ export function ProcessEditPage(props: {
       snapshots.current.set(prepared, {
         snapshot: { ref: currentRef, commit: loadedCompiled.commit, operations, drawing },
         version,
+        generation,
       });
     }
     return prepared;
   }, [
+    generation,
     bpmnFile,
     loadedFiles,
     workingFiles,
@@ -559,8 +562,8 @@ export function ProcessEditPage(props: {
 
   // A save's answer may come after its dialog was closed: it reads the page as it is
   // then. The page is keyed by ref and process, so an answer for another ref finds it unmounted.
-  const latest = useRef({ diagram, links, drawingDirty });
-  latest.current = { diagram, links, drawingDirty };
+  const latest = useRef({ diagram, links, drawingDirty, generation });
+  latest.current = { diagram, links, drawingDirty, generation };
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -650,7 +653,12 @@ export function ProcessEditPage(props: {
     if (created !== undefined) setCommittedDiagram(created.path);
     working.carry(readDrawing, snapshot.operations);
     const theirs = bpmnFile === undefined ? undefined : sent.files.get(bpmnFile);
-    if (drawn || theirs === undefined) {
+    // The modeler the save read is still the one on screen (no "Verwerfen" since): the canvas
+    // is the user's, also when the modeler reports no change. With the saved drawing undone it
+    // shows its import source, which is not the committed `.bpmn`: it stays, unsaved against
+    // that file (`base`), and is never replaced by an import of the commit.
+    const sameModeler = snapshots.current.get(sent)?.generation === latest.current.generation;
+    if (drawn || sameModeler || theirs === undefined) {
       setDiagram({
         commit: result.commit,
         xml: current.xml,

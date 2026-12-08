@@ -290,7 +290,12 @@ below) are in; the save with "Speichern" and `Strg S` builds on them.
     the refetch: once the ref named the page's own commit, or a save was refused because the head
     is another (`ref_changed`, `proposal_changed`), `ownCommit` is cleared, and a head at the parent
     (a proposal rewound to it) is a move like any other (rebase dialog, or followed when clean). Then the modeler keeps the drawing (`base` =
-    the saved `.bpmn` when the drawing changed meanwhile), `carry(bpmn, saved)` applies only the
+    the saved `.bpmn` when the drawing changed meanwhile; also when the saved drawing was undone
+    until the modeler reports no change: the canvas then shows its import source, which stays as
+    an unsaved drawing change against the commit and is never replaced by an import of it; the
+    page compares the import source's text with the sent `.bpmn`, no `saveXML` for it; only after
+    "Verwerfen", which mounted another modeler (the `generation` recorded with the prepared save),
+    the page imports the committed `.bpmn`), `carry(bpmn, saved)` applies only the
     link changes made after the submit again (`savedBatches`: the batches whose operations start the
     saved ones; a new tool never twice), neither the commit left nor the new one counts as someone
     else's newer head (`ownCommit`, while the refetch catches up), and a polite status says
