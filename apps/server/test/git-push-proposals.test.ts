@@ -933,6 +933,180 @@ describe("refused proposal pushes", () => {
   );
 });
 
+// A push intent is kept until its push is recorded or proven not to have landed. One whose
+// branch is at neither of its commits can only be cleared when the repository does not hold the
+// pushed commit at all (#363): then no push of it landed, and none can be recorded.
+describe("a push intent whose branch is at neither of its commits", () => {
+  const REMOVED = "a push intent whose pushed commit the repository lacks was removed";
+  const UNRESOLVED = "Unresolved proposal push";
+
+  /** The intent of a push of `head` onto `old` that added commits to proposal `number`. */
+  const intentOf = (p: Pushing, branch: string, number: number, old: string, head: string) => ({
+    branch,
+    actor: p.userId,
+    plan: {
+      branch,
+      old,
+      head,
+      kind: "commit" as const,
+      number,
+      target: "main",
+      base: p.main,
+      paths: ["departments/einkauf/einkauf.c4v"],
+      title: "",
+      description: "",
+    },
+  });
+  /** What the log says about removed intents: one line each. */
+  const removals = (p: Pushing) =>
+    p.server.logs
+      .filter((line) => line.includes(REMOVED))
+      .map((line) => {
+        const { level, ref, old, head } = JSON.parse(line) as Record<string, unknown>;
+        return { level, ref, old, head };
+      });
+  const branches = async (p: Pushing) =>
+    (await p.server.db.select().from(proposalPushIntents)).map(({ branch }) => branch);
+  /** Proposal #1 as pushed and, in the clone only, a commit on top of it. */
+  async function withLostCommit(p: Pushing) {
+    const head = await seedPushed(p);
+    await checkout(p, "proposal/1");
+    const lost = await p.commit({ "departments/einkauf/einkauf.c4v": EINKAUF }, "Einkauf");
+    expect(await p.repository.resolve(lost)).toBeNull();
+    return { head, lost };
+  }
+
+  test(
+    "the pushed commit is missing: the startup reconcile removes it and logs the branch and both commits",
+    async () => {
+      const p = await pushing(startServer, { seeded: seededBase });
+      try {
+        const { head, lost } = await withLostCommit(p);
+        await p.server.db.insert(proposalPushIntents).values([
+          // The branch is elsewhere, and a branch that is gone.
+          intentOf(p, "proposal/1", 1, p.main, lost),
+          intentOf(p, "proposal/weg", 7, p.main, lost),
+        ]);
+
+        await p.server.app.proposals.reconcile();
+        expect(await branches(p)).toEqual([]);
+        expect(removals(p)).toEqual(
+          expect.arrayContaining([
+            { level: 40, ref: "proposal/1", old: p.main, head: lost },
+            { level: 40, ref: "proposal/weg", old: p.main, head: lost },
+          ]),
+        );
+        expect(removals(p)).toHaveLength(2);
+        // Nothing else changed.
+        expect(await p.repository.resolve("refs/heads/proposal/1")).toBe(head);
+        expect(await p.server.app.proposals.get(1)).toMatchObject({ status: "open", head });
+        expect(p.events).toEqual([]);
+      } finally {
+        await p.cleanup();
+      }
+    },
+    PUSH_TIMEOUT,
+  );
+
+  test(
+    "the pushed commit is missing: the next push of the branch removes it and lands, also the very commit it named",
+    async () => {
+      const p = await pushing(startServer, { seeded: seededBase });
+      try {
+        const { head, lost } = await withLostCommit(p);
+        await p.server.db
+          .insert(proposalPushIntents)
+          .values(intentOf(p, "proposal/1", 1, p.main, lost));
+
+        // The retry sends the commit the intent names: in quarantine during pre-receive, so the
+        // repository still lacks it when the intent is judged.
+        const run = await p.push(["HEAD:refs/heads/proposal/1"]);
+        expect(run.code, run.stderr).toBe(0);
+        expect(remoteLines(run.stderr).slice(0, 2)).toEqual([
+          ACCEPTED,
+          "proposal/1: proposal #1 updated; changed files: 2",
+        ]);
+        expect(removals(p)).toEqual([{ level: 40, ref: "proposal/1", old: p.main, head: lost }]);
+        expect(await p.repository.resolve("refs/heads/proposal/1")).toBe(lost);
+        expect(await p.server.app.proposals.get(1)).toMatchObject({ status: "open", head: lost });
+        // The push's own intent was recorded with it.
+        expect(await branches(p)).toEqual([]);
+        expect(p.events).toMatchObject([{ ref: "proposal/1", old: head, new: lost }]);
+      } finally {
+        await p.cleanup();
+      }
+    },
+    PUSH_TIMEOUT,
+  );
+
+  test(
+    "the pushed commit is missing: an app write of the proposal removes it and goes through",
+    async () => {
+      const p = await pushing(startServer, { seeded: seededBase });
+      try {
+        const { lost } = await withLostCommit(p);
+        await p.server.db
+          .insert(proposalPushIntents)
+          .values(intentOf(p, "proposal/1", 1, p.main, lost));
+        await p.server.app.proposals.withdraw({
+          principal: await principalOf(p.server, p.userId),
+          transport: "rest",
+          number: 1,
+        });
+        expect((await p.server.app.proposals.get(1))?.status).toBe("withdrawn");
+        expect(await branches(p)).toEqual([]);
+        expect(removals(p)).toEqual([{ level: 40, ref: "proposal/1", old: p.main, head: lost }]);
+      } finally {
+        await p.cleanup();
+      }
+    },
+    PUSH_TIMEOUT,
+  );
+
+  test(
+    "the repository has the pushed commit, on no branch: kept, and pushes and app writes stay refused",
+    async () => {
+      const p = await pushing(startServer, { seeded: seededBase });
+      try {
+        const head = await seedPushed(p);
+        await checkout(p, "proposal/1");
+        // A commit the repository holds on no ref: as a push's that an older version dropped.
+        const tree = await client(p.work, ["rev-parse", "HEAD^{tree}"]);
+        const unreachable = await hashObject(
+          p.server.repoPath,
+          `tree ${tree}\nparent ${head}\nauthor Seed <seed@example.invalid> 1700000000 +0000\ncommitter Seed <seed@example.invalid> 1700000000 +0000\n\nVerloren\n`,
+        );
+        expect(await p.repository.resolve(unreachable)).toBe(unreachable);
+        await p.server.db
+          .insert(proposalPushIntents)
+          .values(intentOf(p, "proposal/1", 1, p.main, unreachable));
+
+        await p.server.app.proposals.reconcile();
+        expect(await branches(p)).toEqual(["proposal/1"]);
+
+        await p.commit({ "departments/einkauf/einkauf.c4v": EINKAUF }, "Einkauf");
+        const run = await p.push(["HEAD:refs/heads/proposal/1"]);
+        expect(run.code, run.stderr).not.toBe(0);
+        expect(await p.repository.resolve("refs/heads/proposal/1")).toBe(head);
+        await expect(
+          p.server.app.proposals.withdraw({
+            principal: await principalOf(p.server, p.userId),
+            transport: "rest",
+            number: 1,
+          }),
+        ).rejects.toThrow(UNRESOLVED);
+        expect(await p.server.app.proposals.get(1)).toMatchObject({ status: "open", head });
+        expect(await branches(p)).toEqual(["proposal/1"]);
+        expect(removals(p)).toEqual([]);
+        expect(p.events).toEqual([]);
+      } finally {
+        await p.cleanup();
+      }
+    },
+    PUSH_TIMEOUT,
+  );
+});
+
 describe("the push lock", () => {
   test(
     "a push holds its proposals: a withdraw waits until the push releases them",

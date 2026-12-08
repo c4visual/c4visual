@@ -1441,3 +1441,20 @@
     is`) and kept, since its push landed, and the reconcile goes on.
     `test/git-push-proposals.test.ts`.
     Pinned in `test/git-push-unconfirmed.test.ts` (`fixtures/killed-post-receive-hook.mjs`).
+  - **A push intent is kept until its push is settled** (`ProposalService.recoverPush`, called
+    by the startup reconcile, by `lockPush` for the next push of the branch and by
+    `requireWritesFinished` before an app write of the proposal): the branch at the plan's
+    `head` → the push landed and is recorded (`persistPush`); at its `old` commit → git did not
+    move it, and the next push or write removes the intent (the reconcile leaves it); at neither
+    (or gone) → when the repository lacks the `head` commit (`GitWorkspace.resolve(<sha>)` is
+    `null`), no push of it landed and none can be recorded, so the intent is removed
+    (`discardPush`, by branch and exact plan) in every one of the three, logged at warn with
+    the branch and both commits (`a push intent whose pushed commit the repository lacks was
+    removed`; no audit event: no ref moved), and the push or write goes on. When the repository
+    has the commit, on a branch or on none, the intent is kept and every push and write of the
+    proposal is refused (`Unresolved proposal push`): only a person can tell what happened. A
+    push in flight never meets the removal: its commit is in quarantine, which the server's own
+    workspace does not see (pre-receive reads it through `GitWorkspace.quarantined`), but its
+    branch is at `old` until git moves it, the objects are in the repository before the ref
+    moves, and the branch's lock keeps other pushes and writes away meanwhile.
+    `test/git-push-proposals.test.ts`, `test/git-push-unconfirmed.test.ts`.
