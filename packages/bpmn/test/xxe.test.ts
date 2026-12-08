@@ -30,6 +30,22 @@ describe("external entities are never resolved", () => {
     });
   });
 
+  // The parser (saxen) searches a comment's `-->` and a processing instruction's `?>` from the
+  // `<` itself, so `<!-->`, `<!--->` and `<?>` are complete: the DOCTYPE after one is in the prolog.
+  test.each([
+    ["an empty processing instruction `<?>`", "<?>", "<?x ?>"],
+    ["the comment `<!-->`", "<!-->", "<!-- -->"],
+    ["the comment `<!--->`", "<!--->", "<!-- -->"],
+    ["text", "text", ""],
+    ["another declaration", "<!x>", ""],
+    ["a CDATA section", "<![CDATA[x]]>", ""],
+  ])("parseBpmn refuses a DOCTYPE behind %s", async (_label, before, after) => {
+    for (const declaration of [`<?xml version="1.0"?>`, ""]) {
+      const result = await parseBpmn(`${declaration}${before}${DTD}\n${BODY}${after}`);
+      expect(!result.ok && result.error.reason, declaration).toBe("doctype");
+    }
+  });
+
   test("entity references without a DTD stay literal text", async () => {
     const document = documentOf(await parseBpmn(BODY));
     expect(document.flowNodes[0]?.name).toBe("&xxe;|&remote;|&lol3;");
@@ -63,6 +79,13 @@ describe("declaresDoctype", () => {
       "<?xml version='1.0'?><!-- a --><?pi b?>\n\t<!-- c -->\r\n<!DOCTYPE x><x/>",
     ],
     ["in lower case", "<!doctype x><x/>"],
+    ["after `<?>`, before a later processing instruction", "<?><!DOCTYPE x><x/><?pi ?>"],
+    ["after `<!-->`, before a later comment", "<!--><!DOCTYPE x><x/><!-- -->"],
+    ["after `<!--->`, before a later comment", "<!---><!DOCTYPE x><x/><!-- -->"],
+    ["after a declaration with a quoted `>`", `<!x ">"><!DOCTYPE x><x/>`],
+    ["after a declaration with a lone quote", `<!x "><!DOCTYPE x><x/>`],
+    ["after text", "text<!DOCTYPE x><x/>"],
+    ["that is not closed", "<!DOCTYPE x"],
   ])("finds a DOCTYPE %s", (_label, xml) => {
     expect(declaresDoctype(xml)).toBe(true);
   });
@@ -75,6 +98,10 @@ describe("declaresDoctype", () => {
     ],
     ["the text inside a comment", "<!-- <!DOCTYPE x> --><x/>"],
     ["an unterminated comment", "<!-- <!DOCTYPE x>"],
+    ["the text inside a processing instruction", "<?pi <!DOCTYPE x> ?><x/>"],
+    ["the text inside a quoted value of a declaration", `<!x "<!DOCTYPE x>"><x/>`],
+    ["a declaration after the root's start tag", "<x><!DOCTYPE x></x>"],
+    ["a declaration after an end tag", "</x><!DOCTYPE x>"],
     ["an empty string", ""],
   ])("ignores %s", (_label, xml) => {
     expect(declaresDoctype(xml)).toBe(false);

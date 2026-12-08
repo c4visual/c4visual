@@ -105,55 +105,66 @@ function droppedForItsId(warnings: readonly ParseWarning[]): BpmnParseError | un
 const MAX_ELEMENT_DEPTH = 100;
 
 /**
- * True if an element of `xml` is nested more than `max` levels deep. A linear scan of the tags
- * that skips comments, CDATA sections, processing instructions and declarations and the quoted
- * attribute values of start tags; it does not check well-formedness (the parser does).
+ * True if an element of `xml` is nested more than `max` levels deep. A linear scan of the markup
+ * as the parser delimits it (`markupAt`): comments, CDATA sections, processing instructions and
+ * declarations are skipped, and so are the quoted attribute values of tags. It does not check
+ * well-formedness (the parser does).
  */
 function nestedDeeperThan(xml: string, max: number): boolean {
   let depth = 0;
-  for (let i = xml.indexOf("<"); i >= 0; i = xml.indexOf("<", i)) {
-    const skip = SKIPPED.find(([open]) => xml.startsWith(open, i));
-    if (skip !== undefined) {
-      const [open, close] = skip;
-      const end = xml.indexOf(close, i + open.length);
-      if (end < 0) return false;
-      i = end + close.length;
-      continue;
-    }
-    if (xml.startsWith("</", i)) {
+  for (let i = xml.indexOf("<"); i >= 0; ) {
+    const { kind, end } = markupAt(xml, i);
+    if (end < 0) return false;
+    if (kind === "endTag") {
       depth = Math.max(0, depth - 1);
-      i += 2;
-      continue;
+    } else if (kind === "startTag") {
+      // An empty element (`<x/>`) is as deep as `<x></x>`; `/>` only closes it at once.
+      if (depth + 1 > max) return true;
+      if (xml.charCodeAt(end - 2) !== 0x2f /* / */) depth++;
     }
-    // A start tag: up to its `>` outside quoted attribute values. An empty element (`<x/>`) is
-    // as deep as `<x></x>`; `/>` only closes it at once.
-    let quote = 0;
-    let j = i + 1;
-    for (; j < xml.length; j++) {
-      const code = xml.charCodeAt(j);
-      if (quote !== 0) {
-        if (code === quote) quote = 0;
-      } else if (code === 0x22 /* " */ || code === 0x27 /* ' */) {
-        quote = code;
-      } else if (code === 0x3e /* > */) {
-        break;
-      }
-    }
-    if (j >= xml.length) return false;
-    if (depth + 1 > max) return true;
-    if (xml.charCodeAt(j - 1) !== 0x2f /* / */) depth++;
-    i = j + 1;
+    i = xml.indexOf("<", end);
   }
   return false;
 }
 
-/** What the depth scan skips: comments, CDATA sections, processing instructions, declarations. */
-const SKIPPED: readonly (readonly [string, string])[] = [
-  ["<!--", "-->"],
-  ["<![CDATA[", "]]>"],
-  ["<?", "?>"],
-  ["<!", ">"],
-];
+type MarkupKind = "comment" | "cdata" | "instruction" | "declaration" | "endTag" | "startTag";
+
+/**
+ * The markup that starts with the `<` at `i`: its kind and the index after it, -1 if it is not
+ * closed. It delimits markup exactly as saxen, the parser below bpmn-moddle, does (its parse
+ * loop, saxen 11.2), so the guards before parsing see the document the parser reads:
+ *
+ * - a comment (`<!--`), a CDATA section (`<![CDATA[`) and a processing instruction (`<?`) end
+ *   at the first `-->`, `]]>` and `?>` searched from the `<` itself, so `<!-->`, `<!--->` and
+ *   `<?>` are complete;
+ * - a declaration (any other `<!`), an end tag and a start tag end at the first `>` outside
+ *   quoted values, where a quote that nothing closes in the rest of the document opens no value.
+ *
+ * `test/parse.test.ts` and `test/xxe.test.ts` hold it to the parser, so a saxen update that
+ * delimits differently fails there.
+ */
+function markupAt(xml: string, i: number): { readonly kind: MarkupKind; readonly end: number } {
+  const after = (close: string): number => {
+    const at = xml.indexOf(close, i);
+    return at < 0 ? -1 : at + close.length;
+  };
+  if (xml.startsWith("![CDATA[", i + 1)) return { kind: "cdata", end: after("]]>") };
+  if (xml.startsWith("!--", i + 1)) return { kind: "comment", end: after("-->") };
+  const next = xml.charCodeAt(i + 1);
+  if (next === 0x3f /* ? */) return { kind: "instruction", end: after("?>") };
+  const kind =
+    next === 0x21 /* ! */ ? "declaration" : next === 0x2f /* / */ ? "endTag" : "startTag";
+  for (let j = i + 1; j < xml.length; j++) {
+    const code = xml.charCodeAt(j);
+    if (code === 0x22 /* " */ || code === 0x27 /* ' */) {
+      const closing = xml.indexOf(code === 0x22 ? '"' : "'", j + 1);
+      if (closing >= 0) j = closing;
+    } else if (code === 0x3e /* > */) {
+      return { kind, end: j + 1 };
+    }
+  }
+  return { kind, end: -1 };
+}
 
 /**
  * How moddle-xml reports a document it read to the end without an XML error but whose root is not
@@ -187,12 +198,19 @@ export function bpmnFilePaths(model: CompanyModel): readonly string[] {
 }
 
 /**
- * True if the prolog (before the root element) contains `<!DOCTYPE`. A linear scan instead of a
- * regular expression, so hostile input cannot cause backtracking.
+ * True if `xml` has a `<!DOCTYPE` (in any case, closed or not) before its first tag, as the
+ * parser delimits the markup (`markupAt`): behind any comments, processing instructions, CDATA
+ * sections, other declarations and text, all of which the parser passes over there. A linear
+ * scan instead of a regular expression, so hostile input cannot cause backtracking.
  */
 export function declaresDoctype(xml: string): boolean {
-  const i = endOfProlog(xml);
-  return i >= 0 && xml.slice(i, i + 9).toUpperCase() === "<!DOCTYPE";
+  for (let i = xml.indexOf("<"); i >= 0; ) {
+    const { kind, end } = markupAt(xml, i);
+    if (kind === "declaration" && xml.slice(i, i + 9).toUpperCase() === "<!DOCTYPE") return true;
+    if (end < 0 || kind === "startTag" || kind === "endTag") return false;
+    i = xml.indexOf("<", end);
+  }
+  return false;
 }
 
 /**
@@ -208,23 +226,18 @@ function hasRootElement(xml: string): boolean {
 
 /**
  * The index of the first character after the leading byte order mark, whitespace, processing
- * instructions and comments, or -1 if one of them is not closed.
+ * instructions and comments (each as the parser delimits it, `markupAt`), or -1 if one of them
+ * is not closed.
  */
 function endOfProlog(xml: string): number {
   let i = xml.charCodeAt(0) === 0xfeff ? 1 : 0;
   for (;;) {
     while (i < xml.length && isXmlWhitespace(xml.charCodeAt(i))) i++;
-    if (xml.startsWith("<?", i)) {
-      const end = xml.indexOf("?>", i + 2);
-      if (end < 0) return -1;
-      i = end + 2;
-    } else if (xml.startsWith("<!--", i)) {
-      const end = xml.indexOf("-->", i + 4);
-      if (end < 0) return -1;
-      i = end + 3;
-    } else {
-      return i;
-    }
+    if (xml.charCodeAt(i) !== 0x3c /* < */) return i;
+    const { kind, end } = markupAt(xml, i);
+    if (kind !== "instruction" && kind !== "comment") return i;
+    if (end < 0) return -1;
+    i = end;
   }
 }
 
