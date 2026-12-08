@@ -140,6 +140,7 @@ import { ConflictCheck } from "./conflict-check.ts";
 import { planCounterChange } from "./counter-change.ts";
 import { KeyedLock, type KeyWait } from "./keyed-lock.ts";
 import { type ProposalScope, proposalScope, scopeOf } from "./paths.ts";
+import { pushedProposalTexts } from "./push-texts.ts";
 import {
   type PlannedRefreshMerge,
   planRefreshMerge,
@@ -3521,12 +3522,24 @@ export class ProposalService {
    * ({@link finishWriteIntents}). Then
    * (g), every closed row without its archive ref gets it back ({@link archiveClosedHeads}).
    * Each row is repaired on its own: one whose repair throws is logged at error and left as it
-   * is, and the reconcile goes on with the next. Run before the server listens.
+   * is, and the reconcile goes on with the next. First of all, every push intent
+   * (`proposal_push_intents`) whose branch is at the accepted commit is recorded, each on its own
+   * as well: one that throws is logged at error and kept. Run before the server listens.
    */
   async reconcile(): Promise<ReconcileReport> {
     const report: ReconcileReport = { deleted: [], closed: [] };
+    // Each push intent on its own, as each open row below: one that cannot be recorded is
+    // logged and kept (its push landed; the next push or write of its branch tries again), and
+    // the reconcile goes on.
     for (const intent of await this.db.select().from(proposalPushIntents)) {
-      await this.recoverPush(intent);
+      try {
+        await this.recoverPush(intent);
+      } catch (error) {
+        this.log.error(
+          { ref: intent.plan.branch, commit: intent.plan.head, err: error },
+          "reconcile: could not record a pushed proposal from its push intent; left as it is",
+        );
+      }
     }
     const [open, closed, restoreFacts] = await Promise.all([
       listProposalRecords(this.db, { status: ["open"], limit: Number.MAX_SAFE_INTEGER }),
@@ -3867,8 +3880,12 @@ export class ProposalService {
     const scope = scopeOf(plan.paths);
     const now = new Date();
     if (plan.kind === "create") {
-      const title = parseOrBadRequest(ProposalTitle, plan.title, "title");
-      const description = parseOrBadRequest(ProposalDescription, plan.description, "description");
+      // Sanitised again here: an intent stored before pre-receive did so (a commit subject with
+      // a lone CR) is still recorded. The stored plan itself
+      // stays as it is: `discardPush` removes the intent by it.
+      const texts = pushedProposalTexts(plan.branch, plan);
+      const title = parseOrBadRequest(ProposalTitle, texts.title, "title");
+      const description = parseOrBadRequest(ProposalDescription, texts.description, "description");
       const workspace = await this.workspace();
       const branches = await workspace.listBranches();
       const heads = targetHeads(branches);

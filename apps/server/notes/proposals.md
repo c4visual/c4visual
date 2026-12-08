@@ -614,7 +614,10 @@
   filtered by `readableOriginRefs` as the list is.
 - **`reconcile()`** runs in `onReady` (a failure is logged, the server starts) for every open
   row, each on its own (`reconcileOpen`; a row whose repair throws is logged at error and left as
-  it is, and the next row is still repaired; the closed rows of (g) likewise). Without a branch: no archive ref and no `created` event → the row is deleted; a close
+  it is, and the next row is still repaired; the closed rows of (g) likewise). Before the rows,
+  every push intent (`proposal_push_intents`) whose branch is at the accepted commit is recorded,
+  each on its own as well: one that throws is logged at error and kept (its push landed), see
+  [rules.md](rules.md), "A pushed proposal's texts always fit the contract". Without a branch: no archive ref and no `created` event → the row is deleted; a close
   intent and the archive ref → the intent is applied (and the branch deletion audited once, as
   the intent's actor over its transport, else as the server, `actor: null`); otherwise
   merged if the target's history carries `C4visual-Proposal: <n>`, else declined, with a

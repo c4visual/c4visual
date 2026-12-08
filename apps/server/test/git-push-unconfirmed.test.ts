@@ -2,11 +2,18 @@
 // recordAudit): the hook is killed after git moved the refs, and the push session records them
 // once receive-pack exited. Real pushes: over smart HTTP through the git route, and over git's
 // local transport into a session the test closes itself, so it can check what close recorded.
+import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { FILE_CHANGES_LIMITS } from "@c4visual/api-contract";
 import { describe, expect, test, vi } from "vitest";
 import { principalFromAuth } from "../src/auth/permissions.ts";
-import { defaultGitHooks, hookProgramEnvironment, openPushSession } from "../src/git/receive.ts";
+import { proposalPushIntents, proposals } from "../src/db/schema.ts";
+import {
+  defaultGitHooks,
+  hookProgramEnvironment,
+  openPushSession,
+  type PushProposalService,
+} from "../src/git/receive.ts";
 import type { AuditEvent } from "../src/write/audit.ts";
 import { client, runClient } from "./git-client.ts";
 import {
@@ -35,14 +42,18 @@ const UNCONFIRMED = "git push: post-receive did not confirm the ref update";
 const MES = 'system mes "MES" {\n  category mes\n}\n';
 
 /** A push session on `p`'s repository, as the git route opens one, and what it logged and audited. */
-async function session(p: Pushing) {
+async function session(
+  p: Pushing,
+  options: { readonly proposals?: PushProposalService; readonly hookTimeoutMs?: number } = {},
+) {
   const events: AuditEvent[] = [];
   const logs: string[] = [];
   const log = (_object: object, message: string) => void logs.push(message);
   const opened = await openPushSession({
+    ...(options.hookTimeoutMs === undefined ? {} : { hookTimeoutMs: options.hookTimeoutMs }),
     workspace: p.repository,
     models: p.server.app.models,
-    proposals: p.server.app.proposals,
+    proposals: options.proposals ?? p.server.app.proposals,
     principal: principalFromAuth(
       { userId: p.userId, role: "expert", departments: [], tokenId: p.tokenId },
       "git",
@@ -56,18 +67,22 @@ async function session(p: Pushing) {
   return { ...opened, events, logs };
 }
 
-/** Pushes `source` (`work`'s HEAD) to main over git's local transport, receive-pack with `hooks`. */
+/**
+ * Pushes `source` (`work`'s HEAD) to `target` (main) over git's local transport, receive-pack
+ * with `hooks`.
+ */
 function pushLocal(
   p: Pushing,
   hooks: typeof HOOKS,
   env: Readonly<Record<string, string>>,
   source = "HEAD",
+  target = "main",
 ) {
   // git runs the --receive-pack command through its shell.
   const receivePack = `git -c "core.hooksPath=${forSh(hooks.hooksPath)}" receive-pack`;
   return runClient(
     p.work,
-    ["push", `--receive-pack=${receivePack}`, p.repository.gitDir, `${source}:main`],
+    ["push", `--receive-pack=${receivePack}`, p.repository.gitDir, `${source}:${target}`],
     { LANGUAGE: "en", ...hookProgramEnvironment(hooks), ...env },
   );
 }
@@ -264,6 +279,106 @@ describe("a post-receive that never called back", () => {
         await killed.close();
         expect(killed.events).toEqual([]);
         expect(killed.logs).not.toContain(UNCONFIRMED);
+      } finally {
+        await p.cleanup();
+      }
+    },
+    PUSH_TIMEOUT,
+  );
+});
+
+// receive-pack exits while pre-receive still checks (the client went away, or, as here, the hook
+// gave up waiting): the session waits for it, and it leaves no push intent and no lock behind.
+describe("a pre-receive still running when receive-pack exits", () => {
+  const BRANCH = "proposal/crm";
+  const ABANDONED = "git push: receive-pack exited during pre-receive; nothing was written";
+
+  /** The server's proposal service for a push, holding `step` until the test lets it go. */
+  function holding(p: Pushing, step: "judge" | "prepare") {
+    const real = p.server.app.proposals;
+    const reached = Promise.withResolvers<void>();
+    const gate = Promise.withResolvers<void>();
+    const hold = async () => {
+      reached.resolve();
+      await gate.promise;
+    };
+    const preparePush = vi.fn<PushProposalService["preparePush"]>(async (actor, plans) => {
+      await real.preparePush(actor, plans);
+      if (step === "prepare") await hold();
+    });
+    const discardPush = vi.fn<PushProposalService["discardPush"]>((plan) => real.discardPush(plan));
+    const service: PushProposalService = {
+      // judgePush reads the branch's proposal first.
+      pushedProposal: async (branch) => {
+        if (step === "judge") await hold();
+        return real.pushedProposal(branch);
+      },
+      lockPush: (branches, target) => real.lockPush(branches, target),
+      preparePush,
+      discardPush,
+      recordPush: (input) => real.recordPush(input),
+    };
+    return {
+      proposals: service,
+      preparePush,
+      discardPush,
+      reached: reached.promise,
+      release: () => gate.resolve(),
+    };
+  }
+
+  /** Pushes to {@link BRANCH} with a hook that gives up while `step` is held, then closes. */
+  async function abandon(p: Pushing, step: "judge" | "prepare") {
+    const held = holding(p, step);
+    await p.commit({ "catalog/systems.c4v": `${SYSTEMS}${CRM}` }, "CRM");
+    const opened = await session(p, { proposals: held.proposals, hookTimeoutMs: 1000 });
+    const run = await pushLocal(p, HOOKS, opened.env, "HEAD", `refs/heads/${BRANCH}`);
+    // The hook got no answer in time: git refused the push and exited.
+    expect(run.code).not.toBe(0);
+    await held.reached;
+    expect(await p.repository.resolve(`refs/heads/${BRANCH}`)).toBeNull();
+
+    let closed = false;
+    const closing = opened.close().then(() => {
+      closed = true;
+    });
+    // close waits for the running pre-receive: the proposal lock is still held.
+    await delay(300);
+    expect(closed).toBe(false);
+    held.release();
+    await closing;
+    expect(opened.logs).toEqual([ABANDONED]);
+    expect(opened.events).toEqual([]);
+    expect(await p.server.db.select().from(proposalPushIntents)).toEqual([]);
+    expect(await p.server.db.select().from(proposals)).toEqual([]);
+    // The lock is free again.
+    (await p.server.app.proposals.lockPush([BRANCH]))();
+    return held;
+  }
+
+  test(
+    "during the check: no push intent is written",
+    async () => {
+      const p = await pushing(startServer, { seeded: seededBase });
+      try {
+        const held = await abandon(p, "judge");
+        expect(held.preparePush).not.toHaveBeenCalled();
+        expect(held.discardPush).not.toHaveBeenCalled();
+      } finally {
+        await p.cleanup();
+      }
+    },
+    PUSH_TIMEOUT,
+  );
+
+  test(
+    "while the push intent is written: it is removed again",
+    async () => {
+      const p = await pushing(startServer, { seeded: seededBase });
+      try {
+        const held = await abandon(p, "prepare");
+        expect(held.preparePush).toHaveBeenCalledTimes(1);
+        expect(held.discardPush).toHaveBeenCalledTimes(1);
       } finally {
         await p.cleanup();
       }

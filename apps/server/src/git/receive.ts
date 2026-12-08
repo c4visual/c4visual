@@ -174,7 +174,12 @@ export interface PushSessionOptions {
  *   commit did not move (git's compare-and-swap lost, or the push failed) and is not recorded;
  *   neither is one whose pushed commit the ref's history lacks, nor a rewind (the pushed commit
  *   an ancestor of the old one), which cannot be told from a lost update. Without a
- *   `post-receive`, the proposal lock is held until this is done.
+ *   `post-receive`, the proposal lock is held until this is done. A `pre-receive` still running
+ *   then (the client went away and the route killed git, or the hook gave up after its timeout)
+ *   got no answer through, so git moved nothing: `close` waits for it, and it stops at its next
+ *   step (after the lock, after `judgePush`, after `preparePush`), writes no push intent or
+ *   removes the ones it just wrote (`discardPush`), and accepts nothing. The wait is bounded by
+ *   the check itself (the compile pool's own limits); the lock is released when it returned.
  */
 export async function openPushSession(options: PushSessionOptions): Promise<HookChannel> {
   const { workspace, models, principal, locale, log, proposals } = options;
@@ -183,12 +188,22 @@ export async function openPushSession(options: PushSessionOptions): Promise<Hook
   const landed = new Set<string>();
   // The running `post-receive`: close waits for it before it reconciles.
   let landing: Promise<unknown> | null = null;
+  // The running `pre-receive`: close waits for it before it reconciles and frees the proposals.
+  let judging: Promise<unknown> | null = null;
   let releaseProposals: (() => void) | null = null;
-  // receive-pack exited: a lock that arrives afterwards is released at once.
+  // receive-pack exited (the client went away and git was killed, or the hook gave up waiting):
+  // its `pre-receive` got no answer, so git moved no ref. One still running stops at its next
+  // step and leaves nothing behind.
   let closed = false;
   const release = () => {
     releaseProposals?.();
     releaseProposals = null;
+  };
+  /** The answer of a `pre-receive` nobody waits for any more; the proposals are free again. */
+  const abandoned = (): HookAnswer => {
+    release();
+    log.info({}, "git push: receive-pack exited during pre-receive; nothing was written");
+    return { accept: false, messages: [internalMessage(locale)] };
   };
 
   const preReceive = async (call: HookCall): Promise<HookAnswer> => {
@@ -205,8 +220,8 @@ export async function openPushSession(options: PushSessionOptions): Promise<Hook
         branches,
         "target" in named ? named.target : undefined,
       );
-      if (closed) release();
     }
+    if (closed) return abandoned();
     // No quarantine: the push sent no objects (a delete, a ref at a commit the repository has).
     const reader: PushReader =
       call.objectDirectory === null
@@ -231,10 +246,18 @@ export async function openPushSession(options: PushSessionOptions): Promise<Hook
       );
       return { accept: false, messages: refusalMessages(verdict.refusals, locale) };
     }
-    await proposals.preparePush(
-      principal.userId,
-      verdict.updates.flatMap((judged) => (judged.kind === "proposal" ? [judged.plan] : [])),
+    // The check may have taken long (the gate compiles): no intent for a push that is gone.
+    if (closed) return abandoned();
+    const plans = verdict.updates.flatMap((judged) =>
+      judged.kind === "proposal" ? [judged.plan] : [],
     );
+    await proposals.preparePush(principal.userId, plans);
+    if (closed) {
+      // receive-pack exited while the intents were written: they are removed again, still under
+      // the proposal lock, which close holds until this handler has returned.
+      for (const plan of plans) await proposals.discardPush(plan);
+      return abandoned();
+    }
     accepted = verdict.updates;
     return { accept: true, messages: [] };
   };
@@ -375,11 +398,17 @@ export async function openPushSession(options: PushSessionOptions): Promise<Hook
     texts: hookTexts(locale),
     handle: async (call) => {
       try {
-        if (call.hook === "pre-receive") return await preReceive(call);
+        if (call.hook === "pre-receive") {
+          const judged = preReceive(call);
+          judging = judged;
+          return await judged;
+        }
         const running = postReceive(call);
         landing = running;
         return await running;
       } catch (error) {
+        // A check that fails after receive-pack exited read a quarantine git has removed.
+        if (call.hook === "pre-receive" && closed) return abandoned();
         log.error({ err: error, hook: call.hook }, "git push check failed");
         // pre-receive refuses: nothing moves, so nothing needs the proposals any more.
         if (call.hook === "pre-receive") release();
@@ -393,13 +422,16 @@ export async function openPushSession(options: PushSessionOptions): Promise<Hook
   });
   return {
     env: channel.env,
-    // receive-pack exited: no hook calls back any more. What post-receive did not land is
+    // receive-pack exited: no hook calls back any more. A pre-receive still running (the client
+    // went away, the hook timed out) is waited for: it stops at its next step and removes what
+    // it wrote, and the proposal lock stays held until then. What post-receive did not land is
     // landed now; then the proposals are free again.
     close: async () => {
       if (closed) return;
       closed = true;
       try {
         await channel.close();
+        await judging?.catch(() => {});
         await landing?.catch(() => {});
         await landUnconfirmed();
       } finally {
