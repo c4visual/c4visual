@@ -26,6 +26,7 @@ import { describe, expect, test, vi } from "vitest";
 import { newDiagramTemplate } from "../src/features/process-edit/new-diagram";
 import { refQueryKey } from "../src/lib/api";
 import { APP_VERSION } from "../src/lib/version";
+import { discardConfirmed } from "./discard";
 import { warmUpSettled } from "./editor-warm-up";
 import { compiledExample, EXAMPLE_COMMIT, EXAMPLE_FILES } from "./example";
 import {
@@ -460,6 +461,122 @@ describe("a process save answered after the dialog was closed", () => {
     expect(screen.getByText("aaaaaaa")).toBeTruthy();
     expect(screen.getByText("Gespeichert: main steht jetzt auf aaaaaaa.")).toBeTruthy();
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  test("an Expert's commit of a drawing change, undone on the canvas before the answer: the canvas stays, the undo unsaved against the commit", async () => {
+    const pending = deferred();
+    const commits: CommitChangesRequest[] = [];
+    const { router, queryClient } = await openEditor({
+      session: EXPERT,
+      save: (request) => {
+        if (request.url !== "/api/v1/refs/main/commits") return undefined;
+        commits.push(request.body as CommitChangesRequest);
+        if (commits.length === 1) return pending.answer;
+        return Promise.resolve(
+          json(201, {
+            ref: "main",
+            commit: "b".repeat(40),
+            files: [{ path: BPMN_FILE, change: "modified" }],
+          }),
+        );
+      },
+    });
+    // A task renamed on the canvas, then the save: the commit carries that drawing.
+    draw(RENAMED);
+    await saveBarSays("1 Aufgabe umbenannt");
+    await workingCopySettled();
+    const dialog = await openDialog("Änderungen speichern");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Speichern" }));
+    await holds(() => commits.length === 1);
+    expect(commits[0]?.changes.upsert).toEqual([{ path: BPMN_FILE, content: RENAMED }]);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Abbrechen" }));
+    await dialogClosed();
+    // Ctrl+Z until the command stack is empty: the modeler shows its import source again and
+    // reports no change.
+    modelerSurface.drawn = undefined;
+    act(() => modeler().onChange?.({ dirty: false, flowNodeIds: [], laneIds: [] }));
+    await saveBarSays("Keine ungespeicherten Änderungen");
+    await workingCopySettled();
+
+    served.commits.set(OWN_COMMIT, new Map(EXAMPLE_FILES).set(BPMN_FILE, RENAMED));
+    surfaces.head = OWN_COMMIT;
+    pending.release(
+      json(201, {
+        ref: "main",
+        commit: OWN_COMMIT,
+        files: [{ path: BPMN_FILE, change: "modified" }],
+      }),
+    );
+    await headerSays("geladen auf Stand aaaaaaa");
+    await pageSettled(queryClient);
+    await settle();
+
+    // The page moved to its own commit, but the canvas is still the user's: the drawing with the
+    // rename undone, never the committed one imported over it.
+    expect(currentPath(router)).toBe(EDIT_PATH);
+    expect(modelerSurface.mounts).toBe(1);
+    expect(modeler().xml).toBe(XML);
+    // The undo is an unsaved drawing change against the commit: its "Angebot schreiben" is
+    // "Angebot erstellen" on the canvas.
+    await saveBarSays("1 Aufgabe umbenannt");
+    expect(
+      (within(saveBar()).getByRole("button", { name: "Verwerfen" }) as HTMLButtonElement).disabled,
+    ).toBe(false);
+
+    // The next save writes the drawing on the canvas onto the page's own commit.
+    const next = await openDialog("Änderungen speichern");
+    fireEvent.click(within(next).getByRole("button", { name: "Speichern" }));
+    await holds(() => commits.length === 2);
+    expect(commits[1]?.expectedParent).toBe(OWN_COMMIT);
+    expect(commits[1]?.changes).toEqual({
+      upsert: [{ path: BPMN_FILE, content: XML }],
+      delete: [],
+    });
+  });
+
+  test("an Expert's commit of a drawing change, discarded with 'Verwerfen' before the answer: the page loads its own commit, nothing unsaved", async () => {
+    const pending = deferred();
+    const commits: CommitChangesRequest[] = [];
+    const { router, queryClient } = await openEditor({
+      session: EXPERT,
+      save: (request) => {
+        if (request.url !== "/api/v1/refs/main/commits") return undefined;
+        commits.push(request.body as CommitChangesRequest);
+        return pending.answer;
+      },
+    });
+    draw(RENAMED);
+    await saveBarSays("1 Aufgabe umbenannt");
+    await workingCopySettled();
+    const dialog = await openDialog("Änderungen speichern");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Speichern" }));
+    await holds(() => commits.length === 1);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Abbrechen" }));
+    await dialogClosed();
+    // "Verwerfen" mounts another modeler on the loaded diagram: no canvas of the user's is left.
+    modelerSurface.drawn = undefined;
+    discardConfirmed(within(saveBar()).getByRole("button", { name: "Verwerfen" }));
+    await modelerMounted(2);
+    await saveBarSays("Keine ungespeicherten Änderungen");
+    await workingCopySettled();
+
+    served.commits.set(OWN_COMMIT, new Map(EXAMPLE_FILES).set(BPMN_FILE, RENAMED));
+    surfaces.head = OWN_COMMIT;
+    pending.release(
+      json(201, {
+        ref: "main",
+        commit: OWN_COMMIT,
+        files: [{ path: BPMN_FILE, change: "modified" }],
+      }),
+    );
+    await headerSays("geladen auf Stand aaaaaaa");
+    await pageSettled(queryClient);
+    await settle();
+
+    // The page shows what it saved, as a clean page that follows the ref's new head does.
+    expect(currentPath(router)).toBe(EDIT_PATH);
+    expect(modeler().xml).toBe(RENAMED);
+    expect(saveBar().textContent).toContain("Keine ungespeicherten Änderungen");
   });
 
   test("an Expert's commit answered while a later link change is applying: the page moves once it has applied, the change kept", async () => {
