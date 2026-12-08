@@ -83,6 +83,10 @@ und wie Admins sie widerrufen: [API-Tokens](running.md#api-tokens).
 - **Die Hooks:** Das Image liefert die Git-Hooks mit, die die Prüfungen beim Push ausführen
   (`/app/git-hooks`, `/app/git-hook.mjs`); sie brauchen nichts Beschreibbares außer dem Volume des
   Repositorys und `/tmp`, sodass der schreibgeschützte Container Pushs annimmt.
+- **Das Volume des Repositorys:** Sein Wurzelverzeichnis darf einem anderen Benutzer gehören als
+  dem des Servers (uid 1000), wie oft bei der Wurzel eines NFS-Volumes, solange der Server darin
+  lesen und schreiben kann. Klonen und Pushen funktionieren dort wie die Lese- und
+  Schreibzugriffe der App selbst.
 - **Ausschalter:** `C4V_GIT_HTTP=false` in `.env`, dann `docker compose up -d`. Jeder Pfad unter
   `/git` antwortet dann mit 404, und „Token angelegt“ zeigt keine Git-Zeilen.
 - **Reverse Proxy:** Leiten Sie `/git` ungepuffert und unkomprimiert durch, mit unverändertem

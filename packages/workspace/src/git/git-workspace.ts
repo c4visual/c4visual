@@ -1629,7 +1629,9 @@ export class GitWorkspace {
    * `config` keys come from `GIT_SERVICE_CONFIG_KEYS`, `env` names match `C4V_GIT_*`; anything
    * else throws `invalid-option` before a process starts. The process and its hooks get a minimal
    * environment (`PATH`, temp dirs, what Windows needs), never the server's own variables.
-   * Service processes don't go through the `GitRunner`: they stream.
+   * Service processes don't go through the `GitRunner`: they stream. They are also the only
+   * processes that cannot take `--git-dir`, so `serviceArgs` names this repository safe for them
+   * (`safe.directory`): a repository directory of another owner is served like any other.
    */
   service(request: GitServiceRequest): GitStream {
     const args = serviceArgs(this.gitDir, request);

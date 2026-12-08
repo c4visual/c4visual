@@ -222,8 +222,9 @@
     `reason` `conflicted`, `not-in-merge` or `duplicate-path` otherwise); an edit never adds,
     deletes or moves a file.
   - `service({ service, advertise?, protocolV2?, config?, env? })` → `GitStream` (`{ stdin, stdout,
-    exited, kill }`): spawns `git [-c <key>=<value>…] <service> --stateless-rpc [--advertise-refs]
-    -- <gitDir>` for `service` `upload-pack` or `receive-pack` (`GIT_SERVICES`). `advertise`
+    exited, kill }`): spawns `git -c safe.directory=<gitDir> [-c <key>=<value>…] <service>
+    --stateless-rpc [--advertise-refs] -- <gitDir>` for `service` `upload-pack` or `receive-pack`
+    (`GIT_SERVICES`). `advertise`
     answers `GET info/refs?service=git-<service>`, without it one `POST git-<service>` is served;
     `protocolV2` sets `GIT_PROTOCOL=version=2` (only `upload-pack` has a v2). The caller pipes the
     request body into `stdin` and `stdout` into the response, unbuffered; `exited` resolves with
@@ -236,6 +237,21 @@
       `uploadpack.{allowFilter,hideRefs}`. Values are strings, booleans or non-negative integers
       without newline or NUL; an array gives a multi-valued key one `-c` per value, in order. The
       options are sorted by key.
+    - `safe.directory=<gitDir>` comes first, set by `serviceArgs` itself and not on the
+      allow-list (#378). A pack service is the one git process that cannot take `--git-dir`: it
+      enters the directory it is given and runs git's ownership check, which refuses a repository
+      whose directory belongs to another user ("detected dubious ownership"; the root of an NFS
+      volume owned by `nobody`), and neither an operator's config nor the environment can name it
+      safe (no system or global config, no inherited `GIT_*`). The check keeps git from reading
+      the config and running the hooks of a repository someone else prepared; this one is the
+      repository the caller opened and already reads and writes with `--git-dir`. The value is
+      exactly this process's directory (the same string as its last argument, never `*`): git
+      compares it with the path it was given or, from 2.46 on, with both resolved, so a linked
+      path matches. It reaches only the service and what it starts (`GIT_CONFIG_PARAMETERS`:
+      `index-pack`, `unpack-objects`, `rev-list`, the hooks, which run with `GIT_DIR` set and
+      discover nothing). No other process of the package lets git find the repository: every
+      `GitRunner` process and the mirror push pass `--git-dir`, `init` creates one, `gitVersion`
+      needs none.
     - The environment is minimal: only `PATH`, `PATHEXT`, `SYSTEMROOT`, `WINDIR`, `COMSPEC`,
       `TEMP`, `TMP`, `TMPDIR` and `GIT_EXEC_PATH` of the parent, git's fixed variables (below),
       `GIT_PROTOCOL` and the caller's `env`, whose names must match `C4V_GIT_[A-Z0-9_]+`. Hooks

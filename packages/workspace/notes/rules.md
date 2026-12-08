@@ -49,3 +49,7 @@
 - Never widen `GIT_SERVICE_CONFIG_KEYS` with a key that runs a program
   (`uploadpack.packObjectsHook`, `core.sshCommand`, `core.fsmonitor`, `*.command`, …), and never
   let a service inherit the server's environment.
+- A pack service names its own repository safe (`-c safe.directory=<gitDir>`, `serviceArgs`, #378),
+  because it is the one process that cannot take `--git-dir` and git refuses a repository
+  directory of another owner there. Never `*`, never a caller's value, never another path, and
+  never by reading system or global config again (notes/public-api.md, `service`).
