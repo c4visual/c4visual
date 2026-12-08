@@ -38,7 +38,10 @@ function git(gitDir: string, args: readonly string[], input?: Buffer): Promise<s
       { env: GIT_ENV },
       (error, stdout) => (error ? reject(error) : resolve(stdout.trim())),
     );
-    child.stdin?.end(input ?? Buffer.alloc(0));
+    // A git that reads no stdin may have exited before the write (`EPIPE`): its exit code tells.
+    child.stdin?.on("error", () => {});
+    if (input === undefined) child.stdin?.end();
+    else child.stdin?.end(input);
   });
 }
 
