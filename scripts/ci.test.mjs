@@ -467,6 +467,89 @@ test("e2e installs the browsers, on a GitHub-hosted runner their system packages
   );
 });
 
+test("e2e keeps apt's downloaded packages with actions/cache: restored before the apt step, saved after it also when it failed", () => {
+  const e2e = job("e2e");
+  const HOSTED = `vars.CI_RUNNER != 'self-hosted' && ${NOT_DOCS}`;
+  const DIRECTORY = `path: ${expression("runner.temp")}/apt-archives`;
+  const key = "Name the cache of the browser system packages";
+  const restore = "Restore the browser system packages";
+  const handOver = "Hand the restored packages to apt";
+  const apt = "Install browser system packages on a GitHub-hosted runner";
+  const collect = "Collect the downloaded browser system packages";
+  const save = "Save the browser system packages";
+  // In this order, before the browsers.
+  const places = [
+    key,
+    restore,
+    handOver,
+    apt,
+    collect,
+    save,
+    "Install browsers for Playwright",
+  ].map((name) => e2e.indexOf(`- name: ${name}\n`));
+  expect(places.every((place) => place > -1)).toBe(true);
+  expect(places).toEqual([...places].sort((a, b) => a - b));
+  // Only on a GitHub-hosted runner, as the apt step: the self-hosted image holds the packages.
+  for (const name of [key, restore, handOver]) expect(condition(e2e, name), name).toBe(HOSTED);
+  // After the apt step also when it failed or timed out, so the cache fills across attempts.
+  expect(condition(e2e, collect)).toBe(`always() && ${HOSTED}`);
+  expect(condition(e2e, save)).toBe(
+    `always() && ${HOSTED} && steps.apt-archives.outputs.save == 'true'`,
+  );
+  // The cache never turns a green job red, and the apt step keeps its cap and stays as it was.
+  for (const name of [restore, handOver, collect, save]) {
+    expect(step(e2e, name), name).toMatch(/^ {8}continue-on-error: true$/m);
+  }
+  expect(step(e2e, apt)).not.toContain("continue-on-error");
+  expect(step(e2e, apt)).toMatch(/^ {8}id: apt$/m);
+  expect(step(e2e, apt)).toMatch(/^ {8}timeout-minutes: 5$/m);
+
+  // The prefix: the runner's Ubuntu release and the Playwright version the lockfile installed.
+  expect(step(e2e, key)).toMatch(/^ {8}id: apt-key$/m);
+  expect(run(e2e, key)).toBe(
+    `echo "prefix=apt-archives-\${ImageOS:-linux}-playwright-$(node -p "require('./apps/web/node_modules/@playwright/test/package.json').version")" | tee -a "$GITHUB_OUTPUT"`,
+  );
+  // The restore's own key never exists, so the newest set of the prefix is restored.
+  const restored = step(e2e, restore);
+  expect(restored).toMatch(/^ {8}id: apt-restore$/m);
+  expect(restored).toMatch(/^ {8}uses: actions\/cache\/restore@v\d+$/m);
+  expect(restored).toContain(`          ${DIRECTORY}\n`);
+  expect(restored).toContain(
+    `          key: ${expression("steps.apt-key.outputs.prefix")}-${expression("github.run_id")}-${expression("github.run_attempt")}\n`,
+  );
+  expect(restored).toContain(
+    `          restore-keys: ${expression("steps.apt-key.outputs.prefix")}-\n`,
+  );
+  // Into apt's own archive directory, which verifies each file against its signed index.
+  expect(step(e2e, handOver)).toContain(
+    `find "$RUNNER_TEMP/apt-archives" -name '*.deb' -exec sudo cp --target-directory=/var/cache/apt/archives {} +\n`,
+  );
+  // Collected: the complete archives only (not partial/), superseded versions dropped only
+  // after a complete install, and the log says how many files there are.
+  const collected = step(e2e, collect);
+  expect(collected).toMatch(/^ {8}id: apt-archives$/m);
+  expect(collected).toContain(`APT_OUTCOME: ${expression("steps.apt.outcome")}\n`);
+  expect(collected).toContain(
+    `RESTORED_KEY: ${expression("steps.apt-restore.outputs.cache-matched-key")}\n`,
+  );
+  expect(collected).toContain('if [ "$APT_OUTCOME" = success ]; then sudo apt-get autoclean; fi\n');
+  expect(collected).toContain("find /var/cache/apt/archives -maxdepth 1 -name '*.deb' -exec cp ");
+  expect(collected).toContain("/var/cache/apt/archives holds $count .deb files");
+  // An unchanged or empty set is not saved again: no second entry of 176 MB, no warning.
+  expect(collected).toContain(
+    'if [ "$count" -gt 0 ] && [ -n "$PREFIX" ] && [ "$PREFIX-$hash" != "$RESTORED_KEY" ]; then\n',
+  );
+  const saved = step(e2e, save);
+  expect(saved).toMatch(/^ {8}uses: actions\/cache\/save@v\d+$/m);
+  expect(saved).toContain(`          ${DIRECTORY}\n`);
+  expect(saved).toContain(`          key: ${expression("steps.apt-archives.outputs.key")}\n`);
+  // The only cache of the workflows (docs/process/ci-runner.md).
+  const caches = readdirSync(new URL("../.github/workflows/", import.meta.url))
+    .flatMap((file) => read(`.github/workflows/${file}`).split("\n"))
+    .filter((line) => /^\s*[^\s#].*actions\/cache/.test(line));
+  expect(caches).toHaveLength(2);
+});
+
 test("main builds the VS Code extension after every check and uploads its .vsix", () => {
   const verify = job("verify");
   const MAIN = "github.ref == 'refs/heads/main'";

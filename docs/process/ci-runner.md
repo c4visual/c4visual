@@ -46,6 +46,35 @@ step took 3 to 25 minutes, so two jobs hit the job's limit of 25 minutes without
 (issue 358). The step therefore carries `timeout-minutes: 5`. When it times out, the cause is the
 mirror, not the change: rerun the job. The rest of the job takes 9 to 14 minutes.
 
+**The downloaded packages are cached.** On 2026-12-08 the mirror was slow for every runner, the
+step timed out on every attempt and a rerun did not help (issue 376). So `e2e` keeps apt's
+downloaded archives with `actions/cache`, the only use of it in the workflows, on GitHub-hosted
+runners only:
+
+- **What.** The complete `.deb` files of `/var/cache/apt/archives` (about 176 MB), never
+  `partial/`. Before the apt step the newest saved set is restored and copied there, and apt
+  downloads only what is missing. After it, also when it failed or timed out (`always()`), the
+  set is collected and saved, so a slow window fills the cache across attempts: each rerun starts
+  with what the attempts before it fetched. After a complete install `apt-get autoclean` first
+  drops the versions the package index no longer offers.
+- **Key.** `apt-archives-<ImageOS>-playwright-<version>-<hash>`: the runner's Ubuntu release
+  (`ubuntu24`), the Playwright version (both decide the package list) and the SHA-256 of the
+  sorted file names and sizes. The restore asks for a key that never exists and takes the newest
+  of the prefix (`restore-keys`). A set equal to the restored one is not saved again, so an
+  unchanged package list adds no entry.
+- **Trust.** apt checks every archive's size and checksum against its signed package index before
+  using it and downloads the package again when they differ. A cached file is as trustworthy as a
+  downloaded one.
+- **Scope.** A cache saved by a pull request's run is visible to that pull request only, one
+  saved on `main` to every pull request. The cache therefore works for everyone after the first
+  run on `main` that saves it; until then each pull request fills its own.
+- **Quota.** A repository has 10 GB of cache; GitHub removes entries nobody read for 7 days and,
+  over the quota, the least recently used. List and clear by hand:
+  `gh cache list --repo c4visual/c4visual --key apt-archives-` and `gh cache delete <id or key>`
+  (`gh cache delete --all` clears everything; the next run downloads and saves again).
+- **Failures.** The helper steps carry `continue-on-error`: a cache that cannot be restored or
+  saved leaves the job as it was without it. The cap of 5 minutes stays.
+
 ## What a pull request runs and what `main` runs
 
 **Drafts run nothing.** A draft pull request skips every job (job-level
@@ -357,7 +386,9 @@ volume of every project on the machine, the runners' registrations among them.
 Self-hosted runners save Actions **minutes**, not Actions **storage**. Every
 `actions/upload-artifact` stores its files on GitHub, wherever the job ran, and they count
 against the account's included storage (2 GB on GitHub Free) for as long as the artifact is
-kept. No workflow uses `actions/cache`, so artifacts are the whole of it.
+kept. The one use of `actions/cache`, the browsers' system packages of `e2e` on GitHub-hosted
+runners (above, "The downloaded packages are cached"), has its own quota of 10 GB per repository
+and is no artifact.
 
 **Why the rule is needed.** A private repository's artifact storage is small (2 GB on the plan in
 use). An e2e run's `review-screenshots` (about 19.5 MB) and `guide-screenshots` (about 1.8 MB),
@@ -407,7 +438,8 @@ Screenshot baselines). `gh variable set CI_RUNNER --body self-hosted` switches b
 - The runners have passwordless sudo in their container, and the `docker:dind` containers are
   privileged (they need it to run Docker). Neither publishes a port.
 - Licenses: the runner (`actions/runner`) is MIT; `docker:dind` and `docker:cli` (Moby, Compose)
-  are Apache-2.0, and so is the weekly scan's Trivy (`aquasec/trivy`). They are development
+  are Apache-2.0, and so is the weekly scan's Trivy (`aquasec/trivy`); the action `actions/cache`
+  of the job `e2e` is MIT. They are development
   infrastructure: nothing of them enters C4visual's dependencies or its image, so ADR-0014 and
   `pnpm check-licenses` are not affected. Docker Desktop's own subscription terms apply to the
   host as before.

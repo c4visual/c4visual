@@ -319,10 +319,82 @@ jobs:
       # 2026-12-07, when a runner's path to the Ubuntu mirror was slow, which ran the job into
       # its own limit without a failing test (#358). So the step stops after 5 minutes: when it
       # times out, rerun the job.
+      #
+      # In such a window every job timed out and a rerun did not help (#376), so the downloaded
+      # packages are kept with actions/cache: the four steps around the apt step restore the
+      # newest saved set into apt's own archive directory before it and save what is there after
+      # it, also when the step failed or timed out, so the set fills up across attempts. apt
+      # then downloads only what is missing. A cached file is as trustworthy as a downloaded
+      # one: apt checks every archive's size and checksum against its signed package index
+      # before it uses it, and downloads the package again when they differ.
+      #
+      # The key's prefix names what the package list depends on: the runner's Ubuntu release
+      # (ImageOS, "ubuntu24") and the Playwright version. The restore's own key never exists
+      # (run id and attempt), so `restore-keys` restores the newest set of the prefix.
+      - name: Name the cache of the browser system packages
+        id: apt-key
+        if: vars.CI_RUNNER != 'self-hosted' && steps.scope.outputs.scope != 'docs'
+        run: echo "prefix=apt-archives-${ImageOS:-linux}-playwright-$(node -p "require('./apps/web/node_modules/@playwright/test/package.json').version")" | tee -a "$GITHUB_OUTPUT"
+
+      - name: Restore the browser system packages
+        id: apt-restore
+        if: vars.CI_RUNNER != 'self-hosted' && steps.scope.outputs.scope != 'docs'
+        continue-on-error: true
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ runner.temp }}/apt-archives
+          key: ${{ steps.apt-key.outputs.prefix }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ${{ steps.apt-key.outputs.prefix }}-
+
+      - name: Hand the restored packages to apt
+        if: vars.CI_RUNNER != 'self-hosted' && steps.scope.outputs.scope != 'docs'
+        continue-on-error: true
+        env:
+          RESTORED_KEY: ${{ steps.apt-restore.outputs.cache-matched-key }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/apt-archives"
+          echo "Restored $(find "$RUNNER_TEMP/apt-archives" -name '*.deb' | wc -l) .deb files from the cache ${RESTORED_KEY:-(none)}"
+          find "$RUNNER_TEMP/apt-archives" -name '*.deb' -exec sudo cp --target-directory=/var/cache/apt/archives {} +
+
       - name: Install browser system packages on a GitHub-hosted runner
+        id: apt
         if: vars.CI_RUNNER != 'self-hosted' && steps.scope.outputs.scope != 'docs'
         timeout-minutes: 5
         run: pnpm --filter @c4visual/web exec playwright install-deps chromium firefox webkit
+
+      # The complete archives only (apt keeps an unfinished download in partial/). After a
+      # complete install `apt-get autoclean` first drops the versions the package index no
+      # longer offers, so the set does not grow with every package update. The key ends in a
+      # hash of the file names and sizes: an unchanged set is the restored key and is not
+      # saved again. Neither step turns a green job red.
+      - name: Collect the downloaded browser system packages
+        id: apt-archives
+        if: always() && vars.CI_RUNNER != 'self-hosted' && steps.scope.outputs.scope != 'docs'
+        continue-on-error: true
+        env:
+          APT_OUTCOME: ${{ steps.apt.outcome }}
+          PREFIX: ${{ steps.apt-key.outputs.prefix }}
+          RESTORED_KEY: ${{ steps.apt-restore.outputs.cache-matched-key }}
+        run: |
+          if [ "$APT_OUTCOME" = success ]; then sudo apt-get autoclean; fi
+          rm -rf "$RUNNER_TEMP/apt-archives"
+          mkdir -p "$RUNNER_TEMP/apt-archives"
+          find /var/cache/apt/archives -maxdepth 1 -name '*.deb' -exec cp --target-directory="$RUNNER_TEMP/apt-archives" {} +
+          count=$(find "$RUNNER_TEMP/apt-archives" -name '*.deb' | wc -l)
+          hash=$(find "$RUNNER_TEMP/apt-archives" -name '*.deb' -printf '%f %s\n' | LC_ALL=C sort | sha256sum | cut -d ' ' -f 1)
+          echo "The apt step: $APT_OUTCOME. /var/cache/apt/archives holds $count .deb files, $(du -sh "$RUNNER_TEMP/apt-archives" | cut -f 1)"
+          echo "key=$PREFIX-$hash" | tee -a "$GITHUB_OUTPUT"
+          if [ "$count" -gt 0 ] && [ -n "$PREFIX" ] && [ "$PREFIX-$hash" != "$RESTORED_KEY" ]; then
+            echo "save=true" | tee -a "$GITHUB_OUTPUT"
+          fi
+
+      - name: Save the browser system packages
+        if: always() && vars.CI_RUNNER != 'self-hosted' && steps.scope.outputs.scope != 'docs' && steps.apt-archives.outputs.save == 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ runner.temp }}/apt-archives
+          key: ${{ steps.apt-archives.outputs.key }}
 
       - name: Install browsers for Playwright
         if: steps.scope.outputs.scope != 'docs'
