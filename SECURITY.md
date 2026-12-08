@@ -12,7 +12,7 @@ release with a signed image, `ghcr.io/c4visual/c4visual:<version>`
 
 | Version | Supported |
 |---|---|
-| 0.3.x, the latest release (0.3.2) | Yes |
+| 0.3.x, the latest release (0.3.3) | Yes |
 | 0.2.x | No |
 | 0.1.x | No |
 | 0.1.0-rc.1 and other release candidates | No |

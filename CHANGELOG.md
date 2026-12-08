@@ -24,13 +24,84 @@ existing files.
 
 ## Unreleased
 
+## [0.3.3] - 2026-12-08
+
 ### Fixed
 
+- In the landscape, **Umfeld zeigen** on a card with drawn parts (a zone with its assets, a
+  system with its modules) keeps the parts and the neighbours their lines lead to (#298).
+- A comparison of two versions no longer reports a list reference as added and removed when a
+  renamed element's old ID is declared again, and it shows a changed order of a process's
+  stages (#299, #300).
+- Hover and completion in the DSL editor work on a column whose `maps` path is unfinished, and
+  the code actions on a process whose `bpmn` statement has no path yet (#302, #303).
+- Adding a follow-up or declining a hand-off works for a process written on one line (#304).
+- The process map's value stream picker takes the keys `+`, `-` and `0` itself; they no longer
+  zoom the diagram while it has the focus (#306).
+- A repository file whose name is not valid UTF-8 keeps its name byte for byte in commits made
+  by the app; before, the next commit could rename or drop it (#307).
+- After a server restart, an interview no longer stays locked by a turn the stopped server left
+  running (#309), and an answer or AI reply that holds a NUL character is refused with a clear
+  error instead of a storage failure (#310).
+- In a proposal's conversation, text typed while a comment is being posted stays in the box
+  (#311).
+- The process editor keeps link changes that are still being applied when the diagram is
+  updated to a newer version, and saves a drawing that was undone back to an earlier kept
+  version (#312, #313).
+- The DSL editor follows a branch that was set back to a version the editor had already left,
+  instead of refusing every save until the page is reloaded (#314).
+- An Excel export gives its sheet a name Excel accepts when the view's title begins or ends
+  with an apostrophe (#315).
+- Unsaved editor drafts are stored again after the browser's draft store failed once or was
+  closed (#316).
+- The VS Code extension loads the whole folder once a file it could not read has been fixed
+  (#317).
+- `c4visual import --apply` keeps each line's ending in a file that mixes CRLF and LF (#318).
+- `pnpm ci-runner up` registers a runner again that GitHub had dropped (#319), and `pnpm demo
+  down` without kept secrets leaves the demo's state directory alone (#320).
 - The AI context pack shows a code, datatype or quoted table or column name that holds two or more
   backticks in a row as one code span, for example a Databricks column name with a backtick (#308).
 - A measure's `from <object>.<id>` names the field when a field and a group of one object share
   the id, instead of reporting C4V-REF-002 for the group; a `role` or `recipients` likewise names
   a department's role that shares its id with one of the department's local elements (#301).
+
+### Changed
+
+- **This release changes the database schema.** Follow the
+  [standard upgrade procedure](docs/operate/install.md#upgrade) and take the backup it asks for
+  first: after the upgrade the 0.3.2 image no longer starts on this database. The language
+  version (1.3) and the demo model are the same as in 0.3.2.
+- A BPMN file with an element ID the reader does not support (anything but letters without
+  accents, digits, `_`, `-` and `.`, or an ID that starts with a digit) is now reported as
+  unreadable (C4V-PR-007) and refused on upload, save and push. Before, the element and
+  everything inside it were left out without a finding. A file that is already in the
+  repository gets the finding on the next compile; it does not block unrelated changes (#305).
+- A `.c4v` or `.bpmn` file whose name is not valid UTF-8 is refused on push. **Before you
+  upgrade,** check that the repository holds no such file, because the workspace cannot be read
+  while one is there and only git on the volume can rename it:
+  `git ls-tree -r -z --name-only main | tr "\0" "\n" | LC_ALL=C.UTF-8 grep -axv ".*"` prints
+  nothing when all names are fine (#307).
+- CSV downloads and the import template's `.csv` put quotes around a cell that holds a comma or
+  a tab, and an apostrophe before `=`, `+`, `-` or `@` also after a comma, a tab or a line break
+  inside a cell (`a, -b` is written as `a, '-b`). The import removes these apostrophes again,
+  so the template still imports without changes; a cell typed as `a, '-b` in your own
+  spreadsheet is read as `a, -b`.
+- The spreadsheet import ignores a column whose header is longer than 400 characters and lists
+  at most 200 unknown columns per sheet.
+- An MCP client that has refreshed its sign-in 4,096 times within one connection is asked for
+  approval again.
+
+### Security
+
+- An MCP connection ends when any refresh token it has replaced is presented again, not only
+  the most recent one.
+- Bounded the work on spreadsheet header rows, and BPMN files are checked for a `DOCTYPE` and
+  for nesting depth exactly as the parser reads them.
+- CSV files guard formula characters inside a cell as well as at its start.
+- A git push that is cut off no longer leaves a proposal locked, and a pushed commit's subject
+  can no longer keep its proposal from being recorded.
+- One user's upload previews no longer displace another user's, and an interview's transcript
+  is not kept in the browser's memory after the review is left.
 
 ## [0.3.2] - 2026-12-06
 
