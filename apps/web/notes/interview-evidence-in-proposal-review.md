@@ -26,3 +26,11 @@ The description an interview proposal is created with ("Interview <id>\nDepartme
 proposal's date and, once the interview panel has loaded it (a cache read, no request of its own),
 the focus areas; Experts also read the interview's id. The change list under it names lanes from
 the drawings of the proposal's head (`useOperationLaneNames`).
+
+The panel and the description observe one query, and both take its options from
+`interviewReviewQuery(number, viewer)` (`description-text.tsx`: the key, `retry: false`,
+`gcTime: 0`), adding only `enabled` and the panel's `refetchInterval`. TanStack Query keeps a
+query for the longest `gcTime` any of its observers set, and an observer that sets none counts as
+five minutes: a further reader of this key spreads the same options, or the transcript stays in
+the cache after the review is left and a review opened again shows it before the refetch's 403
+(`interview-review.test.tsx`).

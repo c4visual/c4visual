@@ -7,7 +7,7 @@ import {
 import type { BpmnDocument } from "@c4visual/bpmn";
 import type { Locale } from "@c4visual/i18n";
 import type { CompanyModel } from "@c4visual/model";
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { queryOptions, useQueries, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { callApi, useSession } from "../../lib/api";
 import { useAudience } from "../../preferences/audience-provider";
@@ -33,16 +33,26 @@ export function interviewDescription(
     : { interview: match[1] as string, department: match[2] as string };
 }
 
-/** The interview review's query (`proposalInterview`), shared by its panel and the description. */
+/** The key of the interview review's query (`proposalInterview`), per proposal and viewer. */
 export function interviewReviewQueryKey(number: number, viewer: string) {
   return [...PROPOSALS_QUERY_KEY, number, "interview", viewer] as const;
 }
 
-export function fetchInterviewReview(
-  number: number,
-  signal: AbortSignal,
-): Promise<InterviewProposalReview> {
-  return callApi(ROUTES.proposalInterview, { params: { number }, signal });
+/**
+ * The interview review's query (`proposalInterview`): viewer-bound private evidence that is never
+ * kept. Every observer of the key takes these options (the panel that loads it, the description
+ * that reads it): a query lives as long as the longest `gcTime` any of its observers set, and an
+ * observer that sets none counts as five minutes, so one without `gcTime: 0` would keep the
+ * transcript in the cache after the review is left.
+ */
+export function interviewReviewQuery(number: number, viewer: string) {
+  return queryOptions({
+    queryKey: interviewReviewQueryKey(number, viewer),
+    queryFn: ({ signal }): Promise<InterviewProposalReview> =>
+      callApi(ROUTES.proposalInterview, { params: { number }, signal }),
+    retry: false,
+    gcTime: 0,
+  });
 }
 
 /**
@@ -62,8 +72,7 @@ export function InterviewDescription(props: {
   const viewer = useSession().data?.user.id ?? "";
   // Read from the cache the interview panel fills: never a request of its own.
   const review = useQuery({
-    queryKey: interviewReviewQueryKey(props.proposal.number, viewer),
-    queryFn: ({ signal }) => fetchInterviewReview(props.proposal.number, signal),
+    ...interviewReviewQuery(props.proposal.number, viewer),
     enabled: false,
   });
   const areas = review.data?.focus?.areas ?? [];
