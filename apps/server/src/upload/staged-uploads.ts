@@ -30,10 +30,19 @@ export interface StagedUpload {
   readonly expiresAt: number;
 }
 
+/**
+ * Staged uploads one user keeps at most: the preview of the upload dialog, with room for a second
+ * tab and a preview staged again. One more drops that user's own oldest, never another user's.
+ */
+export const STAGED_UPLOADS_PER_USER = 3;
+
 export interface StagedUploadsOptions {
   /** How long a preview can be committed. */
   readonly ttlMs: number;
-  /** Uploads kept at most; staging one more drops the oldest. */
+  /**
+   * Uploads kept at most, over all users. A user over {@link STAGED_UPLOADS_PER_USER} loses their
+   * own oldest first; only when more users stage than fit does the oldest of all go.
+   */
   readonly capacity: number;
   readonly now?: () => number;
 }
@@ -41,7 +50,7 @@ export interface StagedUploadsOptions {
 /**
  * Staged uploads, in memory: one server process per install (ADR-0001), and a staged upload is
  * neither app data worth keeping nor an architecture fact yet (invariant 1). A restart drops them;
- * the client stages again. Bounded by count and lifetime.
+ * the client stages again. Bounded by count (per user and over all users) and lifetime.
  */
 export class StagedUploads {
   private readonly uploads = new Map<string, StagedUpload>();
@@ -90,10 +99,21 @@ export class StagedUploads {
     this.sweep();
     if (upload.expiresAt <= this.now()) return;
     this.uploads.set(upload.id, upload);
-    if (this.uploads.size <= this.capacity) return;
     // A restore retains its original lifetime. It may itself be the oldest preview.
+    // The user's own previews go first, so that nobody stages another user's preview away.
+    let own = 0;
+    for (const candidate of this.uploads.values()) {
+      if (candidate.userId === upload.userId) own++;
+    }
+    for (; own > STAGED_UPLOADS_PER_USER; own--) this.dropOldest(upload.userId);
+    while (this.uploads.size > this.capacity) this.dropOldest();
+  }
+
+  /** Drops the upload that expires first: of `userId`, or of all users. */
+  private dropOldest(userId?: string): void {
     let oldest: StagedUpload | undefined;
     for (const candidate of this.uploads.values()) {
+      if (userId !== undefined && candidate.userId !== userId) continue;
       if (!oldest || candidate.expiresAt < oldest.expiresAt) oldest = candidate;
     }
     if (oldest) this.uploads.delete(oldest.id);

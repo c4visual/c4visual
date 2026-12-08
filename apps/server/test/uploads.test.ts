@@ -10,7 +10,7 @@ import {
 import { compile } from "@c4visual/engine";
 import { GitWorkspace } from "@c4visual/workspace";
 import { describe, expect, test, vi } from "vitest";
-import { StagedUploads } from "../src/upload/staged-uploads.ts";
+import { STAGED_UPLOADS_PER_USER, StagedUploads } from "../src/upload/staged-uploads.ts";
 import { commitUpload, stageUpload } from "../src/upload/uploads.ts";
 import type { AuditEvent } from "../src/write/audit.ts";
 import { refsOf, useSeededRepository, writeCommit, writeCommits } from "./git-seed.ts";
@@ -710,6 +710,77 @@ describe("committing", () => {
       status: 404,
     });
     expect((await commitStaged(server.app, cookie, "main", ids[2] as string)).status).toBe(200);
+  });
+
+  describe("which staged upload is dropped", () => {
+    const entry = (userId: string) =>
+      ({ userId, ref: "main", baseCommit: null }) as unknown as Parameters<StagedUploads["add"]>[0];
+
+    test("a user who stages many drops their own oldest, never another user's", () => {
+      let now = 0;
+      const staged = new StagedUploads({ capacity: 16, ttlMs: 1_000, now: () => now });
+      const expert = staged.add(entry("expert"));
+      const own: string[] = [];
+      for (let index = 0; index < 16; index++) {
+        now++;
+        own.push(staged.add(entry("keyuser")).id);
+      }
+      expect(staged.find(expert.id, "main", "expert")).toBe(expert);
+      // The KeyUser keeps the newest of their own.
+      const kept = own.filter((id) => staged.find(id, "main", "keyuser") !== undefined);
+      expect(kept).toEqual(own.slice(-STAGED_UPLOADS_PER_USER));
+      expect(staged.size).toBe(1 + STAGED_UPLOADS_PER_USER);
+    });
+
+    test("more users than fit drop the oldest of all", () => {
+      let now = 0;
+      const staged = new StagedUploads({ capacity: 2, ttlMs: 1_000, now: () => now });
+      const first = staged.add(entry("a"));
+      now++;
+      const second = staged.add(entry("b"));
+      now++;
+      const third = staged.add(entry("c"));
+      expect(staged.size).toBe(2);
+      expect(staged.find(first.id, "main", "a")).toBeUndefined();
+      expect(staged.find(second.id, "main", "b")).toBe(second);
+      expect(staged.find(third.id, "main", "c")).toBe(third);
+    });
+
+    test("an upload expires as before, whoever stages meanwhile", () => {
+      let now = 0;
+      const staged = new StagedUploads({ capacity: 16, ttlMs: 100, now: () => now });
+      const first = staged.add(entry("a"));
+      now = 99;
+      expect(staged.find(first.id, "main", "a")).toBe(first);
+      const later = staged.add(entry("a"));
+      now = 100;
+      expect(staged.find(first.id, "main", "a")).toBeUndefined();
+      expect(staged.find(later.id, "main", "a")).toBe(later);
+      expect(staged.size).toBe(1);
+    });
+  });
+
+  test("another user's uploads leave a staged upload committable", async () => {
+    const server = await startServer({ deps: { uploads: { capacity: 4 } } });
+    const { cookie: mine } = await sessionFor(server, [{ role: "expert" }]);
+    const { cookie: other } = await sessionFor(server, [{ role: "expert" }]);
+    const preview = await stage(server.app, mine, "main", filesBody(BASE));
+    const ids: string[] = [];
+    for (const name of ["a", "b", "c", "d", "e"]) {
+      const staged = await stage(
+        server.app,
+        other,
+        "main",
+        filesBody({ ...BASE, "catalog/systems.c4v": systems("erp", name) }),
+      );
+      ids.push(staged.body.id);
+    }
+    // The other user lost their own oldest previews, as before with `upload_not_found`.
+    expect(await commitStaged(server.app, other, "main", ids[0] as string)).toMatchObject({
+      status: 404,
+      body: { code: "upload_not_found" },
+    });
+    expect((await commitStaged(server.app, mine, "main", preview.body.id)).status).toBe(200);
   });
 
   test("a failed commit restores its preview within the original lifetime and capacity", async () => {
