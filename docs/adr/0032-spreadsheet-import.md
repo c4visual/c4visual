@@ -228,6 +228,13 @@ The maintainer decided: up to 500 operations as one change, on the import routes
   `invalid_import` `unsupported_format`. The declared bytes do not bound the cells a workbook
   expands to: a repeated `.ods` cell in repeated rows, or an `.xlsx` row whose only cell is in
   column XFD, is 16384 cells per row from a few bytes.
+- **Character budget** (2026-12-08): the kept cells of a file hold at most 50 million characters
+  (`IMPORT_LIMITS.maxCharacters`, or the upload limit in bytes when that is more), a text that
+  cells share counted once per cell; a workbook cell holds at most 32,767 characters (Excel's
+  limit; not a `.csv` cell) and a workbook's sheet name at most 255; else `invalid_import`
+  `unsupported_format`. The cells do not bound the characters: an `.xlsx` cell names a shared
+  string by reference. The preview repeats a row's name clipped to 80 characters and a row's
+  first 20 issues.
 - **At most 500 operations per import**, as one commit or one proposal, chosen by the import
   routes and never by a client flag (the
   [ADR-0022 amendment](0022-semantic-edit-operations.md#update-2026-11-12-import-routes)).

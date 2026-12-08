@@ -7,6 +7,12 @@
   visible sheets, a kept row counted from column A to its last filled cell. A file over it is
   `unsupported_format`: its bytes do not bound the cells it declares (repeated `.ods` cells, an
   `.xlsx` cell in column XFD).
+- `IMPORT_LIMITS.maxCharacters` (50 million): characters of the kept cells of one file, a text
+  many cells share counted per cell (the reader's budget is this or the upload limit in bytes,
+  whichever is larger); `IMPORT_LIMITS.cellCharacters` (32,767, Excel's limit): one cell of a
+  workbook, not of a `.csv`; `IMPORT_LIMITS.sheetName` (255): a workbook sheet's name, the
+  maximum of `ImportRowRef.sheet`. A file over one of them is `unsupported_format`.
+  `ImportRowPreview.name` is clipped to 80 characters, and a row lists at most 20 issues.
 - `INVALID_IMPORT_REASONS` / `InvalidImportReason`: `unsupported_format` (`.xlsb`, BIFF5
   `.xls`, other OpenDocument files, other files, a damaged zip or XML, a CSV quote never closed), `encrypted`, `empty` (no
   filled cell), `too_many_rows` (a content sheet only: a CSV file, or a workbook sheet the import

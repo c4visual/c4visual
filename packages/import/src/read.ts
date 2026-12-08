@@ -1,3 +1,4 @@
+import { IMPORT_LIMITS } from "@c4visual/api-contract";
 import { isCompoundFile, isEncryptedPackage } from "./cfb";
 import { readCsv } from "./csv";
 import { type ImportReadLimits, invalidImport, tooLarge } from "./errors";
@@ -34,7 +35,10 @@ function isZip(data: Uint8Array): boolean {
  * a file without a filled cell in a visible sheet with `empty` (422 `invalid_import`,
  * `InvalidImportDetails`). One `CellBudget` covers the whole file: a file whose kept rows hold
  * more than `IMPORT_LIMITS.maxCells` cells is `unsupported_format` before its rows fill the
- * memory (the declared bytes do not bound the cells a workbook expands to). A workbook sheet over
+ * memory (the declared bytes do not bound the cells a workbook expands to), and so is one whose
+ * kept cells hold more than `IMPORT_LIMITS.maxCharacters` characters (or `maxBytes`, when that is
+ * more: cells may share one text), a workbook with a cell over `IMPORT_LIMITS.cellCharacters` or
+ * a sheet name over `IMPORT_LIMITS.sheetName`, before any row is read. A workbook sheet over
  * the row limit is only marked `overLimit`: the
  * import refuses it with `requireRowLimit` when it reads that sheet as content (ADR-0032), and it
  * lists `hiddenSheets` as ignored.
@@ -46,7 +50,8 @@ export function readImportFile(file: ImportFile, limits: ImportReadLimits): Impo
   if (data.byteLength > limits.maxBytes) throw tooLarge(limits);
   if (data.byteLength === 0) throw invalidImport("empty", "The file is empty");
   let workbook: ImportWorkbook;
-  const budget = new CellBudget();
+  // At least the file's own bytes: a text that is in them (a CSV, an inline string) never passes.
+  const budget = new CellBudget(Math.max(IMPORT_LIMITS.maxCharacters, limits.maxBytes));
   if (isZip(data)) {
     const pkg = new ZipPackage(data, limits);
     workbook = isOpenDocumentSpreadsheet(pkg)

@@ -1,6 +1,14 @@
+import { IMPORT_LIMITS } from "@c4visual/api-contract";
 import type { ImportReadLimits } from "./errors";
 import { invalidImport } from "./errors";
-import { CellBudget, type ImportSheet, SheetRows, type WorkbookSheets } from "./sheets";
+import {
+  CellBudget,
+  type ImportSheet,
+  requireCellLength,
+  requireSheetName,
+  SheetRows,
+  type WorkbookSheets,
+} from "./sheets";
 import { damaged, MAX_COLUMN, MAX_ROW, numberText, parseXml, ZipPackage } from "./zip-xml";
 
 // An `.ods` workbook (OpenDocument spreadsheet, ODF 1.2/1.3, as LibreOffice and Excel save it)
@@ -12,10 +20,11 @@ const MIMETYPE = "application/vnd.oasis.opendocument.spreadsheet";
 const CONTENT = "content.xml";
 const MANIFEST = "META-INF/manifest.xml";
 /**
- * Excel's characters per cell. A longer `.ods` cell is refused, so that `text:s` (a few bytes for
- * thousands of spaces) never builds texts much larger than the file.
+ * Excel's characters per cell, the limit of every workbook format. A longer `.ods` cell is
+ * refused, so that `text:s` (a few bytes for thousands of spaces) never builds texts much larger
+ * than the file.
  */
-const MAX_CELL_CHARACTERS = 32_767;
+const MAX_CELL_CHARACTERS = IMPORT_LIMITS.cellCharacters;
 
 const NAMESPACES = {
   "urn:oasis:names:tc:opendocument:xmlns:office:1.0": "office",
@@ -194,7 +203,7 @@ function readContent(xml: string, budget: CellBudget): WorkbookSheets {
         tableDepth++;
         if (tableDepth > 1) return;
         const { "table:name": tableName, "table:style-name": style } = attrs();
-        const sheetName = tableName ?? "";
+        const sheetName = requireSheetName(tableName ?? "");
         hidden = style !== undefined && hiddenStyles.has(style);
         if (hidden) hiddenSheets.push(sheetName);
         rows = hidden ? undefined : new SheetRows(sheetName, budget);
@@ -270,6 +279,8 @@ function readContent(xml: string, budget: CellBudget): WorkbookSheets {
         case "table:covered-table-cell": {
           if (cells === undefined || cell === undefined) return;
           const { text, numeric: isNumber } = cellText(cell);
+          // A value an attribute holds (a formula's text, a date as written) is a cell's text too.
+          requireCellLength(text, "ods");
           const start = column;
           column += cell.repeat;
           cell = undefined;

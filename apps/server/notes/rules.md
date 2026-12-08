@@ -779,7 +779,10 @@
     row's cells (column A to its last filled one) count, and past `IMPORT_LIMITS.maxCells`
     (5 million) the file is `unsupported_format`. The bytes do not bound the cells: a repeated
     `.ods` cell in repeated rows, or an `.xlsx` row with one cell in column XFD, is 16384 cells
-    per row, which read as gigabytes of rows on the server's own thread before. Past the row
+    per row, which read as gigabytes of rows on the server's own thread before. The budget
+    counts the kept cells' characters as well (`IMPORT_LIMITS.maxCharacters`, a shared string
+    once per cell), and a workbook cell over `IMPORT_LIMITS.cellCharacters` or a sheet name over
+    `IMPORT_LIMITS.sheetName` is `unsupported_format` (spreadsheet-import.md, "Cell bounds"). Past the row
     limit a sheet's later rows are skipped, their cells neither read nor padded nor filled in.
     Each part or substream is read once: an `.xlsx` sheet list naming one part twice, two `.xls`
     BoundSheet8 records of one offset and `.xls` substreams that overlap (a worksheet's records

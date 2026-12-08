@@ -18,6 +18,7 @@ browser sends the file and shows the server's preview.
   file draws on it, and a file whose kept rows hold more than `IMPORT_LIMITS.maxCells` (5 million)
   cells is `unsupported_format`. A new reader passes the budget on to its `SheetRows`; the
   file's bytes never bound the cells (repeated `.ods` cells, an `.xlsx` cell in column XFD).
+  The budget counts the kept cells' characters too ("Cell bounds" below).
   A workbook row names its number cells in `ImportRow.numeric` (`.xlsx` type `n`, `.xls`
   NUMBER/RK/MULRK/formula numbers, `.ods` float/percentage/currency); a new reader passes them to
   `SheetRows.add`, a CSV never has any.
@@ -94,7 +95,7 @@ src/
   xls.ts          the .xls reader (BIFF8)
   csv.ts          RFC 4180, delimiter and encoding detection
   cfb.ts          OLE2 directory and streams: .xls or an encrypted workbook
-  sheets.ts       ImportSheet, SheetRows (the row limit), CellBudget (the file's cells), requireRowLimit, requireContent
+  sheets.ts       ImportSheet, SheetRows (the row limit), CellBudget (the file's cells and characters), requireCellLength, requireSheetName, requireRowLimit, requireContent
   errors.ts       ImportError, invalidImport, tooLarge, ImportReadLimits, DEFAULT_IMPORT_READ_LIMITS
   columns.ts      header aliases (de, en, DSL keywords), detectKind
   values.ts       cell values, the formula guard, list cells (listItems, listCell: quoted items)
@@ -133,11 +134,35 @@ rename reaches the later rows' name lookups, `Registry.rename`: two groups that 
 old name finds the element while no other has it, `Registry.named` and `withName`),
 the group ID's length and `validateOperations`' `too_long` (the schema's limit as `max`, the column per
 operation kind: `operationColumn`); `test/date-system.test.ts` the 1904 date system;
-`test/header-bounds.test.ts` the header row's bounds.
+`test/header-bounds.test.ts` the header row's bounds, `test/cell-bounds.test.ts` the cells'.
+
+## Cell bounds
+
+The row readers pass over a cell's whole text before any length check (`cellValue`, the name
+lookups, the list split), once per column and again after each refused row, so the readers of
+the file bound the text before a row is read (`sheets.ts`, the numbers in `IMPORT_LIMITS`):
+
+- **The character budget**: `SheetRows.add` counts the characters of the cells it keeps on the
+  file's `CellBudget`, a shared `.xlsx` or `.xls` string and a repeated `.ods` cell once per
+  cell; past `IMPORT_LIMITS.maxCharacters` (50 million: 7 sheets × 1,000 rows × a 4,000-character
+  description and a dozen names of 200 are about 45 million) the file is `unsupported_format`.
+  `readImportFile` takes the upload limit in bytes when that is more, so a text that is in the
+  file's own bytes (a CSV, an inline string) never passes it.
+- **A workbook cell** holds at most `IMPORT_LIMITS.cellCharacters` (32,767, Excel's limit):
+  `requireCellLength` where a kept cell takes its text (`.xlsx`, `.xls`, `.ods`), a longer one
+  `unsupported_format` as the `.ods` reader always answered it. Never a `.csv` cell (a list cell
+  may be longer; the bytes and the budget bound it).
+- **A sheet's name** is at most `IMPORT_LIMITS.sheetName` (255, `ImportRowRef`'s): a workbook
+  with a longer one is `unsupported_format` (`requireSheetName`; never cut, a `rowId` names its
+  sheet by it), a CSV's is the start of its file name.
+- **The preview** repeats a row's name clipped as a cell value (`clip`, 80 characters; a skipped
+  row's and the tables sheet's `table.column` too) and a row's first `MAX_ROW_ISSUES` (20)
+  issues: `RowReader.issueAt` adds none after them and the loops over property and system
+  columns stop (`RowReader.full`). A new loop over a row's columns checks `full` as well.
 
 ## Header bounds
 
-A cell's text has no length limit and the `CellBudget` counts cells, not characters, so every
+A header's text goes into the notes, issues and changes of every row, so every
 pass over a header row is bound in `columns.ts` and `plan-rows.ts`: a header cell longer than
 `MAX_HEADER_LENGTH` (400, untrimmed) names no column and is checked by length before any `trim`,
 `headerKey` or lookup (`columnOf`, `detectKind`, `ParsedSheet`, `headerLocale`); `detectKind` keys

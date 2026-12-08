@@ -1,6 +1,12 @@
 import { compoundFileStream } from "./cfb";
 import { invalidImport } from "./errors";
-import { CellBudget, type ImportSheet, SheetRows, type WorkbookSheets } from "./sheets";
+import {
+  CellBudget,
+  type ImportSheet,
+  requireCellLength,
+  SheetRows,
+  type WorkbookSheets,
+} from "./sheets";
 import { damaged, normalizeLineBreaks } from "./zip-xml";
 
 // An `.xls` workbook (Excel 97-2003, BIFF8 in the compound file stream `Workbook`, [MS-XLS]) read
@@ -334,6 +340,8 @@ function readWorksheet(
       throw damaged(`A cell of sheet ${JSON.stringify(sheet.name)} lies beyond column IV`);
     }
     if (text === "") return;
+    // A BIFF8 string counts its characters in 16 bits: up to twice a cell's limit.
+    requireCellLength(text, "xls");
     let entry = byRow.get(row);
     if (entry === undefined) {
       entry = { cells: [], numeric: new Set() };

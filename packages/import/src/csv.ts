@@ -1,3 +1,4 @@
+import { IMPORT_LIMITS } from "@c4visual/api-contract";
 import { invalidImport } from "./errors";
 import {
   CellBudget,
@@ -161,11 +162,14 @@ export function parseCsv(
   return rows.sheet();
 }
 
-/** The sheet name of a CSV file: its file name without folders and extension. */
+/**
+ * The sheet name of a CSV file: its file name without folders and extension, cut to
+ * `IMPORT_LIMITS.sheetName` characters (the file has one sheet, so a cut name still names it).
+ */
 export function csvSheetName(fileName: string): string {
   const base = fileName.slice(Math.max(fileName.lastIndexOf("/"), fileName.lastIndexOf("\\")) + 1);
   const dot = base.lastIndexOf(".");
-  return dot > 0 ? base.slice(0, dot) : base;
+  return (dot > 0 ? base.slice(0, dot) : base).slice(0, IMPORT_LIMITS.sheetName);
 }
 
 /**
