@@ -58,7 +58,7 @@
   (`test/mcp.test.ts` also compiles its in-process reference in a hook apart from the seed's).
   Those 10 s are every hook's timeout, also under `pnpm test` and in CI ("Hook timeout" below). The files that use it:
   - `warm` and `compiles`: `test/append-operations.test.ts`, `test/edits.test.ts`,
-    `test/git-push.test.ts`,
+    `test/git-foreign-owner.test.ts`, `test/git-push.test.ts`,
     `test/git-push-proposals.test.ts`, `test/git-push-rules.test.ts`,
     `test/interview-agent-fixture.ts`, `test/interview-drafts.test.ts`,
     `test/interview-invitations.test.ts`, `test/interview-participation.test.ts`,
@@ -460,6 +460,14 @@
   connection after a 50 ms `gitFetch.lingerMs` (without keep-alive the 413 says
   `connection: close` and the client ends it itself). No log line holds the token or its
   `Authorization` header.
+- A repository directory of another owner (#378): `test/git-foreign-owner.test.ts` runs one
+  `ls-remote` and one push to `main` with the git CLI against a listening server whose pack
+  services assume a foreign owner. It mocks `node:child_process` and adds git's test variable
+  `GIT_TEST_ASSUME_DIFFERENT_OWNER=1` to exactly the processes started with `--stateless-rpc`
+  (what they start inherits it; the client runs through `execFile` and is left alone), since no
+  test can change a directory's owner without root. A control (`receive-pack --advertise-refs` on the folder
+  with the variable) expects git's "detected dubious ownership"; the fixture's explanation is in
+  packages/workspace/notes/tests.md.
 - Git pushes: `test/git-push.test.ts` and `test/git-push-rules.test.ts` push with the git CLI
   against a listening server (`test/git-push-fixtures.ts`: a seeded `main` with an inherited
   error, a token, a clone made from the repository's folder; `PUSH_TIMEOUT` 30 s per test): an

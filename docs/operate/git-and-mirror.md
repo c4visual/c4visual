@@ -75,6 +75,9 @@ and how admins revoke them: [API tokens](running.md#api-tokens).
 - **The hooks:** the image ships the git hooks that run the push checks (`/app/git-hooks`,
   `/app/git-hook.mjs`); they need nothing writable but the repository volume and `/tmp`, so the
   read-only container takes pushes.
+- **The repository volume:** its root directory may belong to another user than the server's
+  (uid 1000), as the root of an NFS volume often does, as long as the server can read and write
+  it. Clone and push work there like the app's own reads and writes.
 - **Off switch:** `C4V_GIT_HTTP=false` in `.env`, then `docker compose up -d`. Every `/git` path
   then answers 404, and „Token created“ shows no git lines.
 - **Reverse proxy:** pass `/git` through unbuffered and uncompressed, with the `Authorization`

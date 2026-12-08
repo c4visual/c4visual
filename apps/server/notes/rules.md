@@ -1291,6 +1291,14 @@
     its own encodings and the pack data is compressed already. Reverse proxies must pass `/git`
     unbuffered
     (docs/operate/git-and-mirror.md, Git access).
+  - **A repository directory of another owner** (#378: the root of an NFS volume owned by
+    `nobody`, the server running as uid 1000): both services get `-c safe.directory=<repository>`
+    from `GitWorkspace.service` itself (packages/workspace/notes/public-api.md, `service`), since
+    they are the only git processes that find the repository themselves and git refuses a foreign
+    directory there ("detected dubious ownership"). Everything else passes `--git-dir`: the app's
+    reads and writes, the hook callbacks (`quarantined`), the mirror push, and the health probe
+    (`GitWorkspace.open`), which therefore never saw this failure. `git-hook.mjs` starts no git.
+    `test/git-foreign-owner.test.ts`.
 
 - **Git pushes** (`git/`, ADR-0024 "Push rules" and "Push mechanism"):
   - **receive-pack** runs as `git -c core.hooksPath=<git-hooks> -c receive.fsckObjects=true -c

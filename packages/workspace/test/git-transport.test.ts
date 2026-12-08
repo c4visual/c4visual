@@ -68,7 +68,7 @@ describe("service options", () => {
     }
   });
 
-  test("builds `git -c … <service> --stateless-rpc [--advertise-refs] -- <dir>`", () => {
+  test("builds `git -c safe.directory=<dir> -c … <service> --stateless-rpc [--advertise-refs] -- <dir>`", () => {
     expect(
       serviceArgs("/srv/c4visual.git", {
         service: "receive-pack",
@@ -80,6 +80,8 @@ describe("service options", () => {
         },
       }),
     ).toEqual([
+      "-c",
+      "safe.directory=/srv/c4visual.git",
       "-c",
       "receive.fsckObjects=true",
       "-c",
@@ -94,13 +96,22 @@ describe("service options", () => {
       "--",
       "/srv/c4visual.git",
     ]);
+    // Always the service's own directory, the same string as its last argument (#378).
     expect(serviceArgs("/r.git", { service: "upload-pack" })).toEqual([
+      "-c",
+      "safe.directory=/r.git",
       "upload-pack",
       "--stateless-rpc",
       "--",
       "/r.git",
     ]);
     expect(GIT_SERVICE_CONFIG_KEYS).toContain("core.hooksPath");
+    // No caller sets it: it is not on the allow-list.
+    expect(
+      errorOf(() =>
+        serviceArgs("/r.git", { service: "upload-pack", config: { "safe.directory": "*" } }),
+      ),
+    ).toMatchObject({ code: "invalid-option", details: { reason: "config-key" } });
   });
 });
 

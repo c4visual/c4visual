@@ -128,8 +128,22 @@ export function serviceEnvironment(request: GitServiceRequest): Record<string, s
 }
 
 /**
- * The argument array of `git [-c …] <service> --stateless-rpc [--advertise-refs] -- <gitDir>`.
- * Throws `invalid-option` for an unknown service or a config key off the allow-list.
+ * The argument array of `git -c safe.directory=<gitDir> [-c …] <service> --stateless-rpc
+ * [--advertise-refs] -- <gitDir>`. Throws `invalid-option` for an unknown service or a config key
+ * off the allow-list.
+ *
+ * `safe.directory` (#378): a pack service is the one git process that cannot take `--git-dir`. It
+ * enters the directory it is given and runs git's ownership check, which refuses a repository
+ * whose directory belongs to another user ("detected dubious ownership"): the root of an NFS
+ * volume owned by `nobody`, for example. Every other process of a `GitWorkspace` names the
+ * repository with `--git-dir`, which has no such check. The check exists so that git does not
+ * read the config and run the hooks of a repository someone else prepared. This repository is the
+ * one the caller opened and already reads and writes with `--git-dir`, so the setting trusts
+ * nothing new. It is not on the callers' allow-list: the value is always exactly the directory of
+ * this process (the same string as its last argument, never `*`), it reaches only this process
+ * and the ones it starts (`GIT_CONFIG_PARAMETERS`), and system and global config stay off, so no
+ * operator setting and no inherited `GIT_*` variable can widen it. git compares the value with
+ * the path it was given or, from 2.46 on, with both resolved, so a linked path matches too.
  */
 export function serviceArgs(gitDir: string, request: GitServiceRequest): string[] {
   if (!(GIT_SERVICES as readonly string[]).includes(request.service)) {
@@ -139,6 +153,8 @@ export function serviceArgs(gitDir: string, request: GitServiceRequest): string[
     });
   }
   return [
+    "-c",
+    `safe.directory=${gitDir}`,
     ...configArgs(request.config),
     request.service,
     "--stateless-rpc",

@@ -43,6 +43,15 @@
   a refused push whose objects and quarantine are gone. The hook's environment has the
   `C4V_GIT_*` variables and none of the test process's secrets. A hand-made quarantine below
   `objects/` tests visibility and the path refusal (incl. a junction/symlink pointing outside).
+- `test/git-foreign-owner.test.ts`: the pack services on a repository directory of another owner
+  (#378). No test can change an owner without root, so the file mocks `node:child_process` and adds
+  `GIT_TEST_ASSUME_DIFFERENT_OWNER=1` (the variable of git's own tests, as old as
+  `safe.directory`) to exactly the processes started with `--stateless-rpc`; what they start
+  inherits it. A control runs `receive-pack` without the setting and expects git's "detected
+  dubious ownership" (it needs a git that checks ownership in the pack services: 2.45.1, or a
+  maintenance release with that fix such as 2.39.4; `upload-pack` is no control, since git 2.46
+  and 2.47 refuse it too but the 2.56 of CI's Linux runners serves any owner's); then clone and `ls-remote` over v0 and v2, a
+  push through `pre-receive`, and a repository opened through a junction or symlink.
 - `test/non-utf8-names.test.ts`: trees built from raw bytes with `git mktree -z` (pairs of Latin-1
   names that decode to the same text, at the root, in `catalog/` and as directories): a commit
   to the same directory and to the root and a merge commit with a resolution keep every such
