@@ -437,12 +437,12 @@ test("docker and e2e end by trimming the build cache, also after a failed or can
   for (const id of ["verify", "server"]) expect(job(id), id).not.toMatch(/run: docker /);
 });
 
-test("e2e installs only the browser: its system packages are in the runner image", () => {
+test("e2e installs the browsers, on a GitHub-hosted runner their system packages first, with apt and within 5 minutes", () => {
   const e2e = job("e2e");
   expect(run(e2e, "Install browsers for Playwright")).toBe(
     "pnpm --filter @c4visual/web exec playwright install chromium firefox webkit",
   );
-  // A GitHub-hosted runner has no such image: it installs the packages first.
+  // A GitHub-hosted runner installs the browsers' system packages with apt before that.
   const hosted = "Install browser system packages on a GitHub-hosted runner";
   expect(run(e2e, hosted)).toBe(
     "pnpm --filter @c4visual/web exec playwright install-deps chromium firefox webkit",
@@ -451,6 +451,17 @@ test("e2e installs only the browser: its system packages are in the runner image
   expect(e2e.indexOf(`- name: ${hosted}`)).toBeLessThan(
     e2e.indexOf("- name: Install browsers for Playwright"),
   );
+  // The download normally takes under 75 s. A slow mirror fails the job here after 5 minutes,
+  // with the cause named, and not at the job's own limit without a failing test (#358).
+  expect(step(e2e, hosted)).toMatch(/^ {8}timeout-minutes: 5$/m);
+  expect(e2e).toMatch(/^ {4}timeout-minutes: 25$/m);
+  // No other step of a workflow installs them, so no other step needs the limit.
+  const installers = readdirSync(new URL("../.github/workflows/", import.meta.url))
+    .map((file) => read(`.github/workflows/${file}`))
+    .flatMap((text) => text.split("\n"))
+    .filter((line) => /^\s*[^\s#].*(install-deps|install --with-deps)/.test(line));
+  expect(installers).toEqual([`        run: ${run(e2e, hosted)}`]);
+  // The self-hosted runner image holds the same packages.
   expect(read(".github/runner/Dockerfile")).toMatch(
     /npx --yes "playwright@\$\{PLAYWRIGHT_VERSION\}" install-deps chromium firefox webkit/,
   );

@@ -315,8 +315,13 @@ jobs:
       # The browsers' system packages are part of the self-hosted runner image
       # (.github/runner/Dockerfile), and the browser stays in the runner's cache volume: after the
       # first run this downloads nothing. A GitHub-hosted runner installs the packages first.
+      # That is an apt download of 176 MB: normally under 75 s, but up to 25 minutes on
+      # 2026-12-07, when a runner's path to the Ubuntu mirror was slow, which ran the job into
+      # its own limit without a failing test (#358). So the step stops after 5 minutes: when it
+      # times out, rerun the job.
       - name: Install browser system packages on a GitHub-hosted runner
         if: vars.CI_RUNNER != 'self-hosted' && steps.scope.outputs.scope != 'docs'
+        timeout-minutes: 5
         run: pnpm --filter @c4visual/web exec playwright install-deps chromium firefox webkit
 
       - name: Install browsers for Playwright
