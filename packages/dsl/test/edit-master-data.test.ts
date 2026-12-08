@@ -273,6 +273,14 @@ describe("addMasterData", () => {
           params: { id: "auftrag", element: "data:auftrag", suggestion: "auftrag_2" },
         },
       ],
+      // A department id is taken for a data object (C4V-ID-003).
+      [
+        { id: "einkauf" },
+        {
+          reason: "id_taken",
+          params: { id: "einkauf", element: "org:einkauf", suggestion: "einkauf_2" },
+        },
+      ],
       [
         { id: "masterData" },
         { reason: "invalid_id", params: { id: "masterData", suggestion: "masterdata" } },

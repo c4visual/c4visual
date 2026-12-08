@@ -468,8 +468,8 @@ byte-identical.
     C4V-REF-002. `renamedKeys` = every key,
     parts included (`element:einkauf.tabelle.blatt` → `element:tabelle.blatt`). Refusals:
     `not_found` (`element`; `file` for no `catalog/**/*.c4v` path), `id_taken` (`id`, `suggestion`,
-    `element` = the key that has it: a top-level declaration of the namespace, or for `element` a
-    department, C4V-ID-003), `invalid_id` (`id`, `suggestion`: reserved word or no identifier),
+    `element` = the key that has it: a top-level declaration of the namespace, or for `element`
+    and `data` a department, C4V-ID-003), `invalid_id` (`id`, `suggestion`: reserved word or no identifier),
     `depends_on_local` (`element`, `local`: a reference inside it names a role or another local or its part,
     `namedDeclaration`: resolved, or of the wrong kind by its text),
     `shadowed_reference` (`element` = the new key: a department-local id of the same path hides
@@ -501,7 +501,7 @@ byte-identical.
     missing file is created with two-space indentation and `\n` line breaks. Ids:
     `operation.id`, else `suggestId(name)` (prefix `system` / `interface`); taken
     (`takenTopLevelIds`, shared with promote) are the namespace's top-level ids and, for
-    `element`, department ids (C4V-ID-003); a department's local id is free. A taken id is
+    `element` and `data` (`addMasterData`, `addTransactionData`), department ids (C4V-ID-003); a department's local id is free. A taken id is
     `id_taken` (`{ id, element, suggestion }`), a reserved or malformed one `invalid_id`.
     References are written from the top level (`checkedReference` on a file root: global scope,
     full paths such as `erp.pps`) against the accepted kinds (spec §16). Not idempotent.
@@ -688,7 +688,8 @@ byte-identical.
       gets the declaration appended. A department declared outside its folder (also beside
       contributions in it) is `not_department_owned`: a second declaration would only add
       C4V-FILE-003. `invalid_id` for a malformed/reserved id (`{ id }`); `id_taken` for a
-      top-level element id (`{ id, element }`, C4V-ID-003). A new department whose id is a
+      top-level element id or a master data or transaction data id (`{ id, element }`,
+      C4V-ID-003). A new department whose id is a
       Windows device name (`con`, `prn`, `aux`, `nul`, `com1`-`com9`, `lpt1`-`lpt9`, any letter
       case) is `invalid_id` too (`isPortablePathSegment` of `@c4visual/model`): Windows
       cannot check out `departments/<id>/`, and the save would refuse the path. A department
@@ -801,7 +802,7 @@ byte-identical.
     are backlog), `invalid_id` (no identifier or one of the 56 `reservedWords()` from the
     grammar; `suggestion` = the lower_snake_case form if valid; a valid non-snake id is allowed
     and gets C4V-ID-002), `id_taken` (`id`, `key`: a new key declared elsewhere, or for a
-    top-level element the department `org:<newId>`, C4V-ID-003), `reference_conflict` (`file`,
+    top-level element or data object the department `org:<newId>`, C4V-ID-003), `reference_conflict` (`file`,
     `reference`), `file_has_errors` (`file`).
   - **Verified by relinking:** the renamed texts are linked again (`linkWorkspace`), and every
     reference must name its old target mapped through `renamedKeys`, pairwise per file in stream

@@ -236,6 +236,24 @@ describe("the systems sheet creates the departments and sites it names", () => {
     });
   });
 
+  test("a new department's id avoids the id of a data object (C4V-ID-003)", async () => {
+    const data = 'masterData kunde "Kunde" {}\ntransactionData auftrag "Auftrag"\n';
+    const withData = await compile(new Map([...FILES, ["catalog/data.c4v", data]]));
+    const rows = rowsOf(
+      withData.model,
+      workbook({
+        Systeme: [
+          ["Name", "Verantwortlich", "Genutzt von"],
+          ["BI", "Kunde", "Auftrag"],
+        ],
+      }),
+    );
+    expect(rows.operations.slice(0, 2)).toEqual([
+      { op: "ensureDepartment", department: "org:kunde_2", name: "Kunde" },
+      { op: "ensureDepartment", department: "org:auftrag_2", name: "Auftrag" },
+    ]);
+  });
+
   test("a department name in compatibility forms gets the id the scaffold gives it", () => {
     // Raw cell text: the ligature ﬁ and fullwidth ＡＧ, as typed or pasted, not normalized.
     const name = "ﬁnanz ＡＧ";

@@ -367,11 +367,15 @@ class Registry {
 
   /**
    * The ids a new department or site cannot take: those of the `org` namespace (company, legal
-   * entities, sites, departments) and, as a department's id must not be a top-level element's
-   * (C4V-ID-003), the top-level element ids.
+   * entities, sites, departments) and, as a department's id must not be a top-level element's or
+   * data object's (C4V-ID-003), the top-level element and data ids.
    */
   orgTaken(id: string): boolean {
-    return this.#byKey.has(`org:${id}`) || this.#byKey.has(`element:${id}`);
+    return (
+      this.#byKey.has(`org:${id}`) ||
+      this.#byKey.has(`element:${id}`) ||
+      this.#byKey.has(`data:${id}`)
+    );
   }
 
   model(key: ElementKey): ModelElement | undefined {
@@ -479,7 +483,8 @@ class Registry {
   taken(namespace: Namespace): (id: string) => boolean {
     return (id) =>
       this.#byKey.has(`${namespace}:${id}`) ||
-      (namespace === "element" && this.#byKey.get(`org:${id}`)?.kind === "department");
+      ((namespace === "element" || namespace === "data") &&
+        this.#byKey.get(`org:${id}`)?.kind === "department");
   }
 
   /**

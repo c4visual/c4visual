@@ -139,7 +139,7 @@ export function renameTargetAt(
  * `element:sap.pps`, `data:material.dispo` → …).
  *
  * Refuses (see `RENAME_FAILURE_REASONS`) departments, invalid and reserved ids, a new key that is
- * declared already or a new top-level element id that is a department's (C4V-ID-003), files with
+ * declared already or a new top-level element or data id that is a department's (C4V-ID-003), files with
  * a syntax error (`isSyntaxError`), and a rename after which any reference of the workspace names
  * another declaration than before: the plan is verified by linking the renamed files again, so
  * neither does a renamed reference fall to a shadowing declaration nor does another reference
@@ -234,7 +234,8 @@ function renamedKeysOf(
 
 /**
  * A key the rename would collide with: a new key declared by another declaration, or, for a
- * top-level element (system, actor, zone, asset), the department with the new id (C4V-ID-003).
+ * top-level element (system, actor, zone, asset) or data object (masterData, transactionData), the
+ * department with the new id (C4V-ID-003).
  */
 function takenKey(
   linked: Pick<LinkedWorkspace, "files">,
@@ -245,7 +246,9 @@ function takenKey(
   const newKeys = new Set(renamedKeys.values());
   const department: ElementKey = `org:${newId}`;
   // A role's or local's path owner is its department, so this holds for top-level ones only.
-  const topLevelElement = namespaceOf(first) === "element" && pathOwner(first) === undefined;
+  // A top-level data object (masterData, transactionData) counts as one here, C4V-ID-003.
+  const guarded = namespaceOf(first) === "element" || namespaceOf(first) === "data";
+  const topLevelElement = guarded && pathOwner(first) === undefined;
   for (const { ast: root } of linked.files) {
     for (const node of AstUtils.streamAst(root)) {
       const key = elementKeyOf(node);

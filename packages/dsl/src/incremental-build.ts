@@ -130,7 +130,7 @@ export class C4visualIndexManager extends DefaultIndexManager {
    * Whether a linked document has to be relinked because the exports of `names` changed: a
    * reference that may resolve to one of them now (by its text, or relative to its department), a
    * department whose id is one of them (C4V-ID-002/003 go to its first block and look for top-level
-   * elements of that id), a field path's hop or a field's `unit` whose id ends one of them (spec
+   * elements and data objects of that id), a field path's hop or a field's `unit` whose id ends one of them (spec
    * 1.1), a field path's start whose `<line>` (the `header` level) is one of them, or a reference
    * finding whose suggestion depends on every visible name (C4V-REF-001, C4V-REF-002). When an
    * object with a record changed (`records`: added, removed, or another `partOf` header), also

@@ -187,8 +187,12 @@ describe("ensureDepartment", () => {
     ).toBe('department qs "QS" {}\n');
   });
 
-  test("refuses org keys that are no department, reserved words and element ids", async () => {
-    const files = { ...FILES, "catalog/org.c4v": 'company mm "MM" {\n  site werk_a "Werk A"\n}\n' };
+  test("refuses org keys that are no department, reserved words, element and data ids", async () => {
+    const files = {
+      ...FILES,
+      "catalog/org.c4v": 'company mm "MM" {\n  site werk_a "Werk A"\n}\n',
+      "catalog/data.c4v": 'masterData kunde "Kunde" {}\ntransactionData auftrag "Auftrag"\n',
+    };
     const linked = await link(files);
     const ensure = (department: `org:${string}`) =>
       planOperation(linked, { op: "ensureDepartment", department, name: "X" });
@@ -201,6 +205,14 @@ describe("ensureDepartment", () => {
     expect(ensure("org:erp")).toEqual({
       reason: "id_taken",
       params: { id: "erp", element: "element:erp" },
+    });
+    expect(ensure("org:kunde")).toEqual({
+      reason: "id_taken",
+      params: { id: "kunde", element: "data:kunde" },
+    });
+    expect(ensure("org:auftrag")).toEqual({
+      reason: "id_taken",
+      params: { id: "auftrag", element: "data:auftrag" },
     });
   });
 

@@ -78,7 +78,7 @@ import { rewriteReferences } from "./rewrite-references.js";
  * `file`: the local is declared more than once, C4V-ID-001; `file` holds the second copy, which
  * would keep the department-scoped key), `id_taken` (`id`, `suggestion`, and
  * `element` for the declaration that has it: the key is declared, or a department has the id of a
- * new top-level element, C4V-ID-003), `invalid_id` (`id`, `suggestion`: reserved or malformed id),
+ * new top-level element or data object, C4V-ID-003), `invalid_id` (`id`, `suggestion`: reserved or malformed id),
  * `depends_on_local` (`element`, `local`: the declaration refers to a department-scoped element
  * that is not part of it, which the catalog must not; also by a reference of the wrong kind whose
  * text names one), `shadowed_reference` (`element`: at a reference no text resolves to the new

@@ -770,6 +770,19 @@ describe("renameDeclaration refuses", () => {
     });
   });
 
+  test("a top-level data object named like a department (C4V-ID-003)", async () => {
+    const files = {
+      ...department,
+      "catalog/data.c4v": 'masterData kunde "Kunde" {\n  group basis "Basis" {}\n}\n',
+    };
+    expect(await refusal(files, "data:kunde", "einkauf")).toEqual({
+      reason: "id_taken",
+      params: { id: "einkauf", key: "org:einkauf" },
+    });
+    // A group's id is no top-level id: `kunde.einkauf` shares no path with the department.
+    expect(await refusal(files, "data:kunde.basis", "einkauf")).not.toHaveProperty("reason");
+  });
+
   test("a catalog id that a department-local id would shadow", async () => {
     // `uses erp` inside einkauf would resolve to the local `liste`'s new namesake.
     expect(await refusal(department, "element:erp", "liste")).toEqual({
@@ -823,6 +836,7 @@ describe("renameDeclaration refuses", () => {
     const files = {
       "model/all.c4v": [
         'department sap "SAP" { role kopf "Kopf" }',
+        'system crm "CRM" { module kopf "Kopf" }',
         'masterData erp "ERP-Stamm" { group kopf "Kopf" }',
         'actor kunde "Kunde" { uses erp.kopf }',
         'actor lieferant "Lieferant" { uses stamm }',
@@ -834,10 +848,15 @@ describe("renameDeclaration refuses", () => {
       reason: "reference_conflict",
       params: { file: "model/all.c4v", reference: "stamm" },
     });
-    // `uses erp.kopf` names the group and would name the role sap.kopf, declared first.
-    expect(await refusal(files, "data:erp", "sap")).toEqual({
+    // `uses erp.kopf` names the group and would name the module crm.kopf, declared first.
+    expect(await refusal(files, "data:erp", "crm")).toEqual({
       reason: "reference_conflict",
-      params: { file: "model/all.c4v", reference: "sap.kopf" },
+      params: { file: "model/all.c4v", reference: "crm.kopf" },
+    });
+    // A department's id is refused before that: `sap.kopf` would be the role and the group.
+    expect(await refusal(files, "data:erp", "sap")).toEqual({
+      reason: "id_taken",
+      params: { id: "sap", key: "org:sap" },
     });
     expect(isRenameFailure(await refusal(files, "data:erp", "erp_stamm"))).toBe(false);
   });
