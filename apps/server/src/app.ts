@@ -47,7 +47,7 @@ import {
   requireNoProposals,
   requirePublicDemoContent,
 } from "./demo/public-demo-content.ts";
-import { ApiProblem, apiError, codeForStatus } from "./errors.ts";
+import { ApiProblem, apiError, codeForStatus, unreadableFileDetails } from "./errors.ts";
 import { defaultGitHooks, type GitHooks } from "./git/receive.ts";
 import type { LoadMonitor } from "./load-monitor.ts";
 import { serializeError } from "./logging.ts";
@@ -643,7 +643,16 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     }
     if (!requestError || !(error instanceof Error)) {
       request.log.error({ err: error }, "request failed");
-      return reply.code(500).send(apiError("internal_error", "Internal server error"));
+      // A workspace file the server cannot read (#354): the answer names it, for whoever passed
+      // a route's role check and may read the ref. Never for a public route or the public
+      // demo's visitor. No retry helps: the file is renamed in the repository itself.
+      const unreadable =
+        request.auth !== null && request.auth.visitor !== true
+          ? unreadableFileDetails(error)
+          : null;
+      return reply
+        .code(500)
+        .send(apiError("internal_error", "Internal server error", unreadable ?? undefined));
     }
     // 4xx errors raised by Fastify itself, e.g. an unparsable JSON body.
     return reply.code(status).send(apiError(codeForStatus(status), error.message));

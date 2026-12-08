@@ -239,3 +239,65 @@ chain of consent and evidence. A restore cannot bring back text pruned before th
 and the retention cleanup at startup may prune content that has meanwhile expired. What to do
 when a submission's outcome is unknown: [Interview submission
 recovery](interview-submission-recovery.md).
+
+## A file the app cannot read
+
+A restored or adopted repository can hold a `.c4v`, `.bpmn` or `c4visual.json` file that the app
+cannot read: its name has a control character or a backslash or is not valid UTF-8, or its content
+is not UTF-8. The app and git pushes never write such a file. While a branch holds one, nothing of
+that branch loads and a git push onto it is refused, also the push that would remove the file:
+it is repaired with git on the repository volume.
+
+How it shows:
+
+- Every view of the branch fails to load. The API answers 500 `internal_error` with
+  `details.reason` (`unsupported-name` or `invalid-encoding`) and `details.path`.
+- The server log has a line `request failed` per read, with `err.code` (`invalid-path` or
+  `invalid-encoding`) and `err.details.path`.
+- A name that is not valid UTF-8 appears with `�` in place of each invalid byte, in the answer
+  and in the log.
+
+To repair it, on the Docker host, with the same project and `.env` as the install:
+
+1. Take a backup, then stop the app and list the names in question on `main`. `cat -v` shows a
+   control character as `^A` and an invalid byte as `M-|`; no output means no name has either
+   (a name with a backslash is not listed: take it from the answer or the log):
+
+   ```sh
+   docker compose stop c4visual
+   docker compose run --rm --no-deps -T c4visual sh -c '
+     git -C /data/repo ls-tree -r -z --name-only main | tr "\0" "\n" |
+       LC_ALL=C.UTF-8 grep -axv "[^[:cntrl:]]*" | cat -v
+   '
+   ```
+
+2. Rename the file in a temporary working tree and commit. Write the old name with `*` in
+   place of the characters that cannot be typed (here `catalog/sch*ler.c4v`); `git mv` fails
+   without changing anything when the pattern matches more than one file:
+
+   ```sh
+   docker compose run --rm --no-deps -T c4visual sh -c '
+     set -e
+     git -C /data/repo worktree add -q /tmp/repair main
+     cd /tmp/repair
+     git mv -- catalog/sch*ler.c4v catalog/schueler.c4v
+     git -c user.name="Admin" -c user.email="admin@example.com" commit -q -m "Rename a file the app cannot read"
+     cd /
+     git -C /data/repo worktree remove /tmp/repair
+   '
+   ```
+
+3. Run the command of step 1 again: it prints nothing. Start the app and open the branch:
+
+   ```sh
+   docker compose up -d --wait c4visual
+   ```
+
+- For content that is not UTF-8 (`invalid-encoding`), convert the file instead of the `git mv`
+  line, from the encoding it was written in:
+  `iconv -f ISO-8859-1 -t UTF-8 catalog/systems.c4v > /tmp/converted && cat /tmp/converted > catalog/systems.c4v && git add -- catalog/systems.c4v`.
+- A scenario that holds the file needs the same steps with its branch (`scenario/erp-2027`) in
+  place of `main`, in step 1 and in `worktree add`.
+- A snapshot keeps the commit it was taken from, so one taken while the file was there stays
+  unreadable. Open proposals made from such a state are not covered by these steps.
+- This runs past the app, so the audit log does not record it: note it in your own change log.

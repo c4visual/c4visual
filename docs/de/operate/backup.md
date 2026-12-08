@@ -257,3 +257,71 @@ Wiederherstellung kann keinen Text zurückbringen, der vor dem Dump bereinigt wu
 Aufbewahrungsbereinigung beim Start kann Inhalte bereinigen, die inzwischen abgelaufen sind. Was zu
 tun ist, wenn der Ausgang einer Übermittlung unbekannt ist:
 [Wiederherstellung von Interview-Übermittlungen](interview-submission-recovery.md).
+
+## Eine Datei, die die App nicht lesen kann
+
+Ein wiederhergestelltes oder übernommenes Repository kann eine `.c4v`-, `.bpmn`- oder
+`c4visual.json`-Datei enthalten, die die App nicht lesen kann: Ihr Name enthält ein Steuerzeichen
+oder einen Backslash oder ist kein gültiges UTF-8, oder ihr Inhalt ist kein UTF-8. Die App und
+git-Pushes schreiben eine solche Datei nie. Solange ein Branch eine enthält, lädt nichts von
+diesem Branch, und ein git-Push darauf wird abgelehnt, auch der Push, der die Datei entfernen
+würde: Repariert wird mit git auf dem Repository-Volume.
+
+So zeigt es sich:
+
+- Jede Ansicht des Branches lädt nicht. Die API antwortet mit 500 `internal_error`, mit
+  `details.reason` (`unsupported-name` oder `invalid-encoding`) und `details.path`.
+- Das Server-Log hat je Lesezugriff eine Zeile `request failed` mit `err.code` (`invalid-path`
+  oder `invalid-encoding`) und `err.details.path`.
+- Ein Name, der kein gültiges UTF-8 ist, erscheint in der Antwort und im Log mit `�` an der
+  Stelle jedes ungültigen Bytes.
+
+Zur Reparatur arbeiten Sie auf dem Docker-Host mit demselben Projekt und derselben `.env` wie die
+Installation:
+
+1. Erstellen Sie eine Sicherung, halten Sie dann die App an und listen Sie die betroffenen Namen
+   auf `main`. `cat -v` zeigt ein Steuerzeichen als `^A` und ein ungültiges Byte als `M-|`; keine
+   Ausgabe heißt, dass kein Name eines von beiden hat (ein Name mit Backslash wird nicht
+   gelistet: Entnehmen Sie ihn der Antwort oder dem Log):
+
+   ```sh
+   docker compose stop c4visual
+   docker compose run --rm --no-deps -T c4visual sh -c '
+     git -C /data/repo ls-tree -r -z --name-only main | tr "\0" "\n" |
+       LC_ALL=C.UTF-8 grep -axv "[^[:cntrl:]]*" | cat -v
+   '
+   ```
+
+2. Benennen Sie die Datei in einem temporären Arbeitsverzeichnis um und committen Sie. Schreiben
+   Sie den alten Namen mit `*` an der Stelle der Zeichen, die sich nicht tippen lassen (hier
+   `catalog/sch*ler.c4v`); `git mv` schlägt fehl, ohne etwas zu ändern, wenn das Muster auf mehr
+   als eine Datei passt:
+
+   ```sh
+   docker compose run --rm --no-deps -T c4visual sh -c '
+     set -e
+     git -C /data/repo worktree add -q /tmp/repair main
+     cd /tmp/repair
+     git mv -- catalog/sch*ler.c4v catalog/schueler.c4v
+     git -c user.name="Admin" -c user.email="admin@example.com" commit -q -m "Rename a file the app cannot read"
+     cd /
+     git -C /data/repo worktree remove /tmp/repair
+   '
+   ```
+
+3. Führen Sie den Befehl aus Schritt 1 noch einmal aus: Er gibt nichts aus. Starten Sie die App
+   und öffnen Sie den Branch:
+
+   ```sh
+   docker compose up -d --wait c4visual
+   ```
+
+- Bei Inhalt, der kein UTF-8 ist (`invalid-encoding`), wandeln Sie die Datei anstelle der
+  `git mv`-Zeile um, aus der Kodierung, in der sie geschrieben wurde:
+  `iconv -f ISO-8859-1 -t UTF-8 catalog/systems.c4v > /tmp/converted && cat /tmp/converted > catalog/systems.c4v && git add -- catalog/systems.c4v`.
+- Ein Szenario, das die Datei enthält, braucht dieselben Schritte mit seinem Branch
+  (`scenario/erp-2027`) anstelle von `main`, in Schritt 1 und bei `worktree add`.
+- Ein Snapshot behält den Commit, von dem er erstellt wurde: Einer, der mit der Datei erstellt
+  wurde, bleibt unlesbar. Offene Vorschläge aus einem solchen Stand decken diese Schritte nicht ab.
+- Das läuft an der App vorbei, das Protokoll hält es also nicht fest: Notieren Sie es in Ihrem
+  eigenen Änderungsprotokoll.
