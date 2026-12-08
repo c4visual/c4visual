@@ -1337,7 +1337,13 @@
     file away; the gate (`compileOverlay` of the base and the change: `compile-errors`,
     each introduced error with file, line, code and its `renderDiagnostic` text, at most
     `MAX_LISTED_ERRORS` (20) over all refs of the push, a ref with more gets a `… and <n> more
-    errors` line, then the hint to run `c4visual validate` in the clone). A failure inside the check
+    errors` line, then the hint to run `c4visual validate` in the clone). A base whose workspace
+    files cannot be read (`compileOverlay` throws `invalid-path` for an unsupported file name, a
+    control character or a name that is not UTF-8, or `invalid-encoding`: a repository that got
+    such a file past these rules, as after a restore) refuses every push as `unreadable` with the
+    path, also the push that removes the file; a name that is not UTF-8 is printed as its lossy
+    text (U+FFFD for each invalid byte). Whether such a push may repair the repository is open
+    (#354); until then the file is removed in the repository itself. A failure inside the check
     refuses (the `internal` text, logged `git push check failed`). Messages come from `ui:gitPush`
     (git/push-messages.ts) in the language of git's `Accept-Language` (`localeFromAcceptLanguage`,
     default German). An accepted update carries its `PushSummary` (`pushSummary`: changed files;

@@ -330,7 +330,9 @@ function sameFiles(a: FileSet, b: FileSet): boolean {
  *    not checked, so a push can move such a file away.
  * 5. The gate compiles the tip against the base and refuses an introduced error. Only the tip
  *    is gated; a push carries no renamed keys. An accepted update carries its summary
- *    (`pushSummary`) for the lines post-receive prints.
+ *    (`pushSummary`) for the lines post-receive prints. A base whose workspace files cannot be
+ *    read (an unsupported file name, a file that is not UTF-8) refuses every push as
+ *    `unreadable`, naming the file.
  *
  * A `proposal/<id>` branch follows the proposal rules instead ({@link judgeProposalUpdate}).
  */
@@ -406,6 +408,17 @@ async function judgeUpdate(
     // A deleted path the base's workspace files lack (the base had it as a symlink).
     if (error instanceof ApiProblem && error.code === "invalid_changes") {
       const path = (error.details as { path?: unknown } | undefined)?.path;
+      return refuse("unreadable", typeof path === "string" ? { path } : {});
+    }
+    // The base itself cannot be read: it holds a workspace file with an unsupported name or one
+    // that is not UTF-8 (a repository that got it past these rules). No push is gated against
+    // it, also not one that removes the file (#354); the refusal names it, the name of a path
+    // that is not UTF-8 as its lossy text (U+FFFD for each invalid byte).
+    if (
+      error instanceof WorkspaceError &&
+      (error.code === "invalid-path" || error.code === "invalid-encoding")
+    ) {
+      const path = error.details.path;
       return refuse("unreadable", typeof path === "string" ? { path } : {});
     }
     throw error;
