@@ -58,7 +58,7 @@ runners only:
   with what the attempts before it fetched. After a complete install `apt-get autoclean` first
   drops the versions the package index no longer offers.
 - **Key.** `apt-archives-<ImageOS>-playwright-<version>-<hash>`: the runner's Ubuntu release
-  (`ubuntu24`), the Playwright version (both decide the package list) and the SHA-256 of the
+  (`ubuntu26`), the Playwright version (both decide the package list) and the SHA-256 of the
   sorted file names and sizes. The restore asks for a key that never exists and takes the newest
   of the prefix (`restore-keys`). A set equal to the restored one is not saved again, so an
   unchanged package list adds no entry.

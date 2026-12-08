@@ -329,7 +329,7 @@ jobs:
       # before it uses it, and downloads the package again when they differ.
       #
       # The key's prefix names what the package list depends on: the runner's Ubuntu release
-      # (ImageOS, "ubuntu24") and the Playwright version. The restore's own key never exists
+      # (ImageOS, "ubuntu26") and the Playwright version. The restore's own key never exists
       # (run id and attempt), so `restore-keys` restores the newest set of the prefix.
       - name: Name the cache of the browser system packages
         id: apt-key
