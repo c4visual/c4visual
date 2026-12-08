@@ -37,6 +37,15 @@ CI also runs **once per commit**: for pull requests, for `main` after a merge, a
 hand ("Run workflow"). A push to a branch without a PR starts nothing; story branches get CI when
 `/story-finish` opens their PR.
 
+**The apt step on GitHub-hosted runners stops after 5 minutes.** On the public repository the
+`e2e` step "Install browser system packages on a GitHub-hosted runner"
+(`playwright install-deps chromium firefox webkit`) downloads 176 MB with apt. Measured over the
+E2E jobs of 200 runs (2026-12-05 to 2026-12-08): 130 of 136 finished steps took 18 to 75 s, the
+median 25 s. In one window on 2026-12-07 a runner's path to the Ubuntu mirror was slow and the
+step took 3 to 25 minutes, so two jobs hit the job's limit of 25 minutes without a failing test
+(issue 358). The step therefore carries `timeout-minutes: 5`. When it times out, the cause is the
+mirror, not the change: rerun the job. The rest of the job takes 9 to 14 minutes.
+
 ## What a pull request runs and what `main` runs
 
 **Drafts run nothing.** A draft pull request skips every job (job-level

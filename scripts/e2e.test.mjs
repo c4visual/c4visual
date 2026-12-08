@@ -105,7 +105,8 @@ test("the compose file of the mock IdP shares the server's network and waits on 
 test("the CI job runs the suite and keeps the report on failure", () => {
   const ci = readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8");
   const job = ci.slice(ci.indexOf("\n  e2e:"));
-  // Only the browser: its system packages are in the runner image (.github/runner/Dockerfile).
+  // The browsers; a GitHub-hosted runner installs their system packages with apt in the step
+  // before, which stops after 5 minutes (scripts/ci.test.mjs).
   expect(job).toContain("playwright install chromium");
   // The suite's build stays for the stacks after it.
   expect(job).toContain("run: pnpm e2e --keep-image\n");
