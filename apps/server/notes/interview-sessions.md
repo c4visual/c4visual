@@ -25,17 +25,30 @@ provider loop.
   turn/direct draft apply must wait. Old completion cannot release a newer owner or turn.
   `publishTurn` is an internal trusted replacement boundary: its caller supplies real worker,
   planned-path and gate validation before publishing; SQL persistence is not draft validation.
-- **Orphaned turns:** a turn is released by its own `finishTurn`, a takeover, pause, expiry or
-  AI-off fence. A turn whose process was killed has none of them while the participant's tab
+- **Orphaned turns and replans:** a turn is released by its own `finishTurn`, a takeover, pause,
+  expiry or AI-off fence; a replan claim by its `finishReplan`, a takeover, pause or expiry. A
+  turn or replan whose process was killed has none of them while the participant's tab
   keeps its lease alive (heartbeat and `acquire` with the tab's own writer only renew the lease),
-  so the start releases them: `releaseOrphanedTurns` runs once in `onReady`, before the server
-  listens, marks every `claimed` turn `aborted` and clears every `activeTurnId` (one process per
-  install; a second process started beside a running one would interrupt its turns, whose next
-  publication then refuses). Like the AI-off fence it keeps the accepted draft and transcript,
-  status, writer, lease, retention and the budget rows; a repeat of the lost request id answers
-  `request_not_completed`, a new answer starts a turn. It logs the count only. A submission is
-  no turn and stays with its recovery. Not covered: a `finishTurn` that fails in a running
-  process (logged as cleanup failed) holds its turn until a takeover, pause or the next start.
+  so the start releases them: `releaseOrphanedClaims` runs once in `onReady`, before the server
+  listens, and in one transaction marks every `claimed` turn `aborted`, clears every
+  `activeTurnId` and sets every `replanning` session that holds a claim id back to
+  `replan_required` without it, as a takeover does (one process per
+  install; a second process started beside a running one would interrupt its turns and replans,
+  whose next publication or `finishReplan` then refuses). Like the AI-off fence it keeps the
+  accepted draft and transcript, status, writer, lease, retention and the budget rows; a repeat
+  of the lost request id answers `request_not_completed`, a new answer starts a turn, and the
+  next resume claims the replan again. A late `finishReplan` of the lost claim writes nothing: it
+  refuses `replan_changed` on the state and, beside a newer claim, on the claim id. It logs the
+  two counts only. A submission is neither and stays with its recovery.
+- **Release at a turn's end:** the agent's and the correction's `finally` call `releaseTurn`:
+  `finishTurn`, tried again at once when the storage failed (`service_unavailable` or an error
+  that is no `ApiProblem`), `TURN_RELEASE_ATTEMPTS` (3) times in all, no delay and no timer, so
+  nothing outlives the request. `false` and every other refusal are final. Each failed attempt
+  is the store's "Interview SQL operation failed" line, the last one the caller's cleanup-failed
+  line. Not covered: a storage that stays down for all attempts, a publication whose commit
+  succeeded while its answer was lost (the fence is a revision behind, `finishTurn` answers
+  `false`) and a `finishReplan` that fails in a running process; each holds its claim until a
+  takeover, pause or the next start. A general fix is a turn lease (a column and a migration).
 - **Activity and expiry:** first start and accepted notice version/time are immutable across
   retries. Begin with a newer `INTERVIEW_NOTICE_VERSION` on a live session that accepted an older
   notice updates only the notice version and its acceptance time; `claimTurn` refuses
