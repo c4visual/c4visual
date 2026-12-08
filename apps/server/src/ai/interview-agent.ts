@@ -754,7 +754,7 @@ export class InterviewAgent {
       controller.abort();
       release();
       try {
-        await this.options.sessions.finishTurn(cursor.fence, finish, durableStop);
+        await this.options.sessions.releaseTurn(cursor.fence, finish, durableStop);
       } catch {
         this.options.log?.error(
           { dependency: "interview_storage" },

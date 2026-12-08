@@ -53,6 +53,8 @@ import {
 } from "./session-types.ts";
 
 export const INTERVIEW_LEASE_MS = 60_000;
+/** How often the end of a turn tries to release it (`releaseTurn`): a fixed number, no timer. */
+export const TURN_RELEASE_ATTEMPTS = 3;
 type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 type Identity = typeof interviews.$inferSelect;
 type Session = typeof interviewSessions.$inferSelect;
@@ -1962,24 +1964,58 @@ export class InterviewSessionStore {
     });
   }
 
-  /** Startup only, before the server listens: a turn still `claimed` then belongs to a process
-   * that is gone (one process per install), and nothing else would release it while the
-   * participant's tab keeps its lease alive. Like the AI-off fence it aborts the turns and clears
-   * `activeTurnId` (session, then turn), and keeps the accepted draft, transcript, status, writer
-   * lease, retention and budget rows; a submission is never a turn and stays with its recovery.
-   * Returns the number of turns released. */
-  releaseOrphanedTurns(): Promise<number> {
+  /** The release at the end of a turn's owner (the agent's and the correction's `finally`):
+   * {@link finishTurn}, tried again at once when the storage failed, {@link TURN_RELEASE_ATTEMPTS}
+   * times in all and without a timer, so nothing of it outlives the request. A `false` (the turn
+   * is no longer this fence's) and every other refusal are final. A release that fails every time
+   * throws the last error: the turn then stays claimed until a takeover, a pause or the next
+   * start. */
+  async releaseTurn(
+    fence: SessionTurnFence,
+    status: "complete" | "aborted" | "failed",
+    stopReason: SessionTurnStopReason | null = null,
+  ): Promise<boolean> {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await this.finishTurn(fence, status, stopReason);
+      } catch (error) {
+        const final = error instanceof ApiProblem && error.code !== "service_unavailable";
+        if (final || attempt >= TURN_RELEASE_ATTEMPTS) throw error;
+      }
+    }
+  }
+
+  /** Startup only, before the server listens: a turn still `claimed` and a replan still
+   * `replanning` then belong to a process that is gone (one process per install), and nothing
+   * else would release them while the participant's tab keeps its lease alive. Like the AI-off
+   * fence it aborts the turns and clears `activeTurnId` (session, then turn); like a takeover it
+   * sets a claimed replan back to `replan_required` without its claim id, so a late
+   * `finishReplan` of that claim refuses. It keeps the accepted draft, transcript, status, writer
+   * lease, retention and budget rows; a submission is neither and stays with its recovery.
+   * Returns the numbers released. */
+  releaseOrphanedClaims(): Promise<{ readonly turns: number; readonly replans: number }> {
     return this.options.db.transaction(async (tx) => {
       await tx
         .update(interviewSessions)
         .set({ activeTurnId: null })
         .where(isNotNull(interviewSessions.activeTurnId));
-      const released = await tx
+      // An ended session has no claim id (the expiry fence cleared it) and stays as it is.
+      const replans = await tx
+        .update(interviewSessions)
+        .set({ replanState: "replan_required", replanClaimId: null })
+        .where(
+          and(
+            eq(interviewSessions.replanState, "replanning"),
+            isNotNull(interviewSessions.replanClaimId),
+          ),
+        )
+        .returning({ id: interviewSessions.interviewId });
+      const turns = await tx
         .update(interviewTurns)
         .set({ status: "aborted", finishedAt: this.options.now?.() ?? new Date() })
         .where(eq(interviewTurns.status, "claimed"))
         .returning({ id: interviewTurns.id });
-      return released.length;
+      return { turns: turns.length, replans: replans.length };
     });
   }
 }

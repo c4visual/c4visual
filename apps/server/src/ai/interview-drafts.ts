@@ -506,7 +506,7 @@ export class InterviewDraftService {
       status = "complete";
     } finally {
       try {
-        await this.options.sessions.finishTurn(cursor.fence, status);
+        await this.options.sessions.releaseTurn(cursor.fence, status);
       } catch {
         this.options.log?.error(
           { interviewId: id },

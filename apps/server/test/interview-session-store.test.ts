@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { eq, sql } from "drizzle-orm";
+import { DrizzleQueryError, eq, sql } from "drizzle-orm";
 import { expect, test, vi } from "vitest";
 import { defaultAiSettings } from "../src/ai/defaults.ts";
 import { freezeInterviewIntent } from "../src/ai/interview-confirmation.ts";
@@ -8,6 +8,7 @@ import {
   INTERVIEW_LEASE_MS,
   InterviewSessionStore,
   type SessionWriter,
+  TURN_RELEASE_ATTEMPTS,
 } from "../src/ai/session-store.ts";
 import { emptySessionContent, type InterviewSessionContent } from "../src/ai/session-types.ts";
 import type { Database } from "../src/db/client.ts";
@@ -307,8 +308,8 @@ test("a turn left claimed by a process that is gone is released at startup, not 
   ).toMatchObject({ launch: false, turn: { status: "claimed" } });
 
   const before = (await restarted.read(s.id, s.owner)).session;
-  expect(await restarted.releaseOrphanedTurns()).toBe(1);
-  expect(await restarted.releaseOrphanedTurns()).toBe(0);
+  expect(await restarted.releaseOrphanedClaims()).toEqual({ turns: 1, replans: 0 });
+  expect(await restarted.releaseOrphanedClaims()).toEqual({ turns: 0, replans: 0 });
   const after = (await restarted.read(s.id, s.owner)).session;
   // The turn is gone; the writer, its lease, the draft's revision and the status stay.
   expect(after).toEqual({ ...before, activeTurnId: null });
@@ -330,7 +331,7 @@ test("a turn left claimed by a process that is gone is released at startup, not 
   });
   if (!fresh.fence) throw new Error("Missing fresh turn");
   expect(await restarted.finishTurn(fresh.fence, "complete")).toBe(true);
-  expect(await restarted.releaseOrphanedTurns()).toBe(0);
+  expect(await restarted.releaseOrphanedClaims()).toEqual({ turns: 0, replans: 0 });
   expect(
     await restarted.claimTurn(s.id, s.owner, writer, {
       requestId: fresh.turn.requestId,
@@ -338,6 +339,147 @@ test("a turn left claimed by a process that is gone is released at startup, not 
       revision: 0,
     }),
   ).toMatchObject({ launch: false, turn: { status: "complete" } });
+});
+
+test("a replan left claimed by a process that is gone is set back at startup, and its claim id fences a late answer (#352)", async () => {
+  const s = await setup();
+  await s.begin();
+  const writer = await s.acquire();
+  const content = {
+    ...emptySessionContent(),
+    generatedBpmn: [{ path: "departments/vertrieb/p.bpmn", content: "<definitions/>" }],
+  };
+  await s.db
+    .update(interviewSessions)
+    .set({ content })
+    .where(eq(interviewSessions.interviewId, s.id));
+  await s.store.resume(s.id, s.owner, writer, NEXT);
+  const orphan = await s.store.claimReplan(s.id, s.owner, writer);
+  // The process dies here: no finishReplan. The tab keeps its lease alive for five lease periods.
+  const restarted = s.makeStore();
+  for (let step = 1; step <= 10; step++) {
+    s.time(new Date(START.getTime() + (step * INTERVIEW_LEASE_MS) / 2));
+    await restarted.heartbeat(s.id, s.owner, writer);
+  }
+  expect(await restarted.acquire(s.id, s.owner, { takeover: true, writer })).toMatchObject({
+    writable: true,
+    writer,
+  });
+  await expect(restarted.resume(s.id, s.owner, writer, NEXT)).rejects.toMatchObject({
+    code: "conflict",
+    details: { reason: "replan_running" },
+  });
+  await expect(restarted.claimReplan(s.id, s.owner, writer)).rejects.toMatchObject({
+    code: "conflict",
+    details: { reason: "replan_not_required" },
+  });
+
+  const before = (await restarted.read(s.id, s.owner)).session;
+  expect(before).toMatchObject({ replanState: "replanning", replanClaimId: orphan.claimId });
+  expect(await restarted.releaseOrphanedClaims()).toEqual({ turns: 0, replans: 1 });
+  expect(await restarted.releaseOrphanedClaims()).toEqual({ turns: 0, replans: 0 });
+  // The claim is gone; the writer, its lease, the accepted draft, its base and the status stay.
+  expect((await restarted.read(s.id, s.owner)).session).toEqual({
+    ...before,
+    replanState: "replan_required",
+    replanClaimId: null,
+  });
+  expect(await storedContent(s)).toEqual(content);
+  expect((await restarted.read(s.id, s.owner)).interview.status).toBe("active");
+  // A late answer of the orphaned replan writes nothing, neither now nor beside a newer claim.
+  const late = () =>
+    restarted.finishReplan(
+      s.id,
+      s.owner,
+      writer,
+      { ...orphan, candidateMainCommit: NEXT },
+      { ok: true, content: emptySessionContent() },
+    );
+  await expect(late()).rejects.toMatchObject({ details: { reason: "replan_changed" } });
+  await restarted.resume(s.id, s.owner, writer, NEXT);
+  const fresh = await restarted.claimReplan(s.id, s.owner, writer);
+  expect(fresh).toMatchObject({ revision: orphan.revision });
+  expect(fresh.claimId).not.toBe(orphan.claimId);
+  await expect(late()).rejects.toMatchObject({ details: { reason: "replan_changed" } });
+  expect(await storedContent(s)).toEqual(content);
+  expect(
+    await restarted.finishReplan(
+      s.id,
+      s.owner,
+      writer,
+      { ...fresh, candidateMainCommit: NEXT },
+      { ok: true, content },
+    ),
+  ).toBe(true);
+  expect((await restarted.read(s.id, s.owner)).session).toMatchObject({
+    replanState: "ready",
+    replanClaimId: null,
+    acceptedBaseCommit: NEXT,
+    revision: 1,
+  });
+  expect(await restarted.releaseOrphanedClaims()).toEqual({ turns: 0, replans: 0 });
+});
+
+test("the end of a turn tries its release a fixed number of times when the storage fails, and no refusal twice (#352)", async () => {
+  const s = await setup();
+  await s.begin();
+  const writer = await s.acquire();
+  const claim = async () => {
+    const turn = await s.store.claimTurn(s.id, s.owner, writer, {
+      requestId: randomUUID(),
+      inputHash: INPUT,
+      revision: 0,
+    });
+    if (!turn.fence) throw new Error("Missing turn");
+    return turn.fence;
+  };
+  const sqlFailure = () =>
+    new DrizzleQueryError("select 1", [], new Error("connection terminated unexpectedly"));
+  const active = async () => (await s.store.read(s.id, s.owner)).session?.activeTurnId;
+
+  // One transient failure: the second attempt releases the turn.
+  const first = await claim();
+  const transactions = vi.spyOn(s.db, "transaction");
+  transactions.mockRejectedValueOnce(sqlFailure());
+  expect(await s.store.releaseTurn(first, "complete")).toBe(true);
+  expect(transactions).toHaveBeenCalledTimes(2);
+  expect(s.log.error.mock.calls).toEqual([
+    [{ dependency: "interview_storage", interviewId: s.id }, "Interview SQL operation failed"],
+  ]);
+  expect(await active()).toBeNull();
+
+  // A failure that is no query error (no connection) is tried again as well.
+  const second = await claim();
+  transactions.mockClear();
+  transactions.mockRejectedValueOnce(new Error("no connection"));
+  expect(await s.store.releaseTurn(second, "failed", "draft_unavailable")).toBe(true);
+  expect(transactions).toHaveBeenCalledTimes(2);
+
+  // A storage that stays down: exactly the fixed number of attempts, then the last error.
+  const third = await claim();
+  transactions.mockClear();
+  transactions.mockRejectedValue(sqlFailure());
+  await expect(s.store.releaseTurn(third, "complete")).rejects.toMatchObject({
+    code: "service_unavailable",
+    details: { dependency: "interview_storage" },
+  });
+  expect(transactions).toHaveBeenCalledTimes(TURN_RELEASE_ATTEMPTS);
+  transactions.mockRestore();
+  expect(await active()).toBe(third.turnId);
+
+  // Neither a release that no longer applies nor a refusal is tried again.
+  const counted = vi.spyOn(s.db, "transaction");
+  expect(await s.store.releaseTurn({ ...third, token: "wrong-token" }, "complete")).toBe(false);
+  expect(counted).toHaveBeenCalledTimes(1);
+  counted.mockClear();
+  await expect(
+    s.store.releaseTurn({ ...third, userId: randomUUID() }, "complete"),
+  ).rejects.toMatchObject({ code: "not_found" });
+  expect(counted).toHaveBeenCalledTimes(1);
+  counted.mockRestore();
+  expect(await active()).toBe(third.turnId);
+  expect(await s.store.releaseTurn(third, "complete")).toBe(true);
+  expect(await active()).toBeNull();
 });
 
 test("pause invalidates outstanding work, uses the paused idle policy and preserves immutable first start", async () => {
