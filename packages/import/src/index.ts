@@ -16,6 +16,7 @@ export {
   headerKey,
   INFORMATION_SCHEMA_ALIASES,
   LIST_FORM_COLUMNS,
+  MAX_HEADER_LENGTH,
   namesAnyColumn,
   REQUIRED_COLUMNS,
   readColumns,

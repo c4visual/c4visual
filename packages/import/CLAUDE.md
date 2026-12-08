@@ -132,7 +132,19 @@ always written when the default moves, and one import is final); `test/line-brea
 rename reaches the later rows' name lookups, `Registry.rename`: two groups that swap names; the
 old name finds the element while no other has it, `Registry.named` and `withName`),
 the group ID's length and `validateOperations`' `too_long` (the schema's limit as `max`, the column per
-operation kind: `operationColumn`); `test/date-system.test.ts` the 1904 date system.
+operation kind: `operationColumn`); `test/date-system.test.ts` the 1904 date system;
+`test/header-bounds.test.ts` the header row's bounds.
+
+## Header bounds
+
+A cell's text has no length limit and the `CellBudget` counts cells, not characters, so every
+pass over a header row is bound in `columns.ts` and `plan-rows.ts`: a header cell longer than
+`MAX_HEADER_LENGTH` (400, untrimmed) names no column and is checked by length before any `trim`,
+`headerKey` or lookup (`columnOf`, `detectKind`, `ParsedSheet`, `headerLocale`); `detectKind` keys
+each distinct text once for all kinds; `ParsedSheet` keeps such a header clipped (`clipHeader`,
+`overlong`), so no header text over the limit reaches a note, an issue or a change; a sheet
+notes its first `MAX_COLUMN_NOTES` (200) `unknown_column` and `catalog_column` headers. New code
+that reads `rows[0].cells` checks the length first.
 
 ## Well-known property columns (ADR-0032 update 2026-11-14)
 

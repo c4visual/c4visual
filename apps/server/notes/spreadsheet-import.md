@@ -44,7 +44,11 @@ with `readImportFile` (above); the server keeps nothing between preview and subm
   lowercased without whitespace; the first header of a column counts, a repeated one is
   `unknown_column`. A property column is `<Eigenschaft|Property|properties>: <key>` and plans
   `setProperty`. A missing required column is `missing_required` on every row, named by its
-  label in the language most headers use.
+  label in the language most headers use. A header cell longer than `MAX_HEADER_LENGTH` (400
+  characters, untrimmed) names no column and is never normalised: an `unknown_column` whose text
+  is clipped as a cell value is (never a Stammdaten system column); `detectKind` keys each
+  distinct header text once for all kinds. A sheet notes its first 200 unknown columns
+  (`unknown_column`, and likewise `catalog_column`), the others without a note.
 - **Cells** (`values.ts`): texts trimmed; an empty cell leaves the value. Lists (`sites`, `tags`,
   `carries`, "Pflege") split at `,`, `;` and line breaks; an item in double quotes is one item as
   written, `""` inside is one quote (`listItems`, ADR-0032 update 2026-11-14). Yes/no:

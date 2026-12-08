@@ -58,6 +58,7 @@ import {
   columnOf,
   DISPLAY_ONLY_COLUMNS,
   detectKind,
+  MAX_HEADER_LENGTH,
   namesAnyColumn,
   REQUIRED_COLUMNS,
 } from "./columns";
@@ -701,6 +702,22 @@ function clip(value: string): string {
   return line.length <= 80 ? line : `${line.slice(0, 79)}…`;
 }
 
+/**
+ * A header longer than `MAX_HEADER_LENGTH` for messages: its start, clipped as a value and always
+ * ending in `…`. Only the start is read, whatever the text's length.
+ */
+function clipHeader(header: string): string {
+  const line = clip(header.slice(0, MAX_HEADER_LENGTH));
+  return line.endsWith("…") ? line : `${line}…`;
+}
+
+/**
+ * The notes one sheet gets per column code (`unknown_column`, `catalog_column`): a header row holds
+ * up to 16384 cells, and a preview repeats none of them past this many. Far above a real export's
+ * columns (an `INFORMATION_SCHEMA.COLUMNS` export has about 25).
+ */
+const MAX_COLUMN_NOTES = 200;
+
 /** A content sheet's header: which column holds which field, property or system. */
 class ParsedSheet {
   readonly sheet: ImportSheet;
@@ -711,8 +728,12 @@ class ParsedSheet {
   readonly headers = new Map<string, string>();
   /** Property columns: key, header text, cell index. */
   readonly properties: { key: string; header: string; index: number }[] = [];
-  /** Other headers: text and cell index (a Stammdaten sheet's system columns among them). */
-  readonly others: { header: string; index: number }[] = [];
+  /**
+   * Other headers: text and cell index (a Stammdaten sheet's system columns among them). A header
+   * longer than `MAX_HEADER_LENGTH` is `overlong`: its text is clipped for messages and names
+   * nothing.
+   */
+  readonly others: { header: string; index: number; overlong?: true }[] = [];
   /** The workbook counts date serials from 1904-01-01 (`WorkbookSheets.date1904`). */
   readonly date1904: boolean;
   readonly #locale: Locale;
@@ -724,6 +745,12 @@ class ParsedSheet {
     const cells = sheet.rows[0]?.cells ?? [];
     const seenProperties = new Set<string>();
     for (const [index, raw] of cells.entries()) {
+      // Before any pass over the text: a cell's text has no length limit, and a header's text
+      // goes into the notes, issues and changes of every row.
+      if (raw.length > MAX_HEADER_LENGTH) {
+        this.others.push({ header: clipHeader(raw), index, overlong: true });
+        continue;
+      }
       const header = raw.trim();
       if (header === "") continue;
       const column = columnOf(kind, header);
@@ -762,7 +789,9 @@ function headerLocale(kind: ImportSheetKind, cells: readonly string[]): Locale {
     const labels = Object.values(
       getResources(locale, "ui").import.column[kind] as Record<string, string>,
     );
-    const count = cells.filter((cell) => labels.includes(cell.trim())).length;
+    const count = cells.filter(
+      (cell) => cell.length <= MAX_HEADER_LENGTH && labels.includes(cell.trim()),
+    ).length;
     if (count > best.count) best = { locale, count };
   }
   return best.locale;
@@ -1070,9 +1099,9 @@ const LOCAL_SHEET_READERS: Readonly<
   },
 };
 
-/** The notes of a sheet's unknown columns. */
+/** The notes of a sheet's unknown columns: of its first `MAX_COLUMN_NOTES`, the others unnamed. */
 function unknownColumns(sheet: ParsedSheet, headers: readonly { header: string }[]): ImportInfo[] {
-  return headers.map(({ header }) => ({
+  return headers.slice(0, MAX_COLUMN_NOTES).map(({ header }) => ({
     code: "unknown_column",
     sheet: sheet.sheet.name,
     column: header,
@@ -1854,7 +1883,7 @@ function catalogColumns(sheet: ParsedSheet, columns: readonly string[]): ImportI
     }),
     ...sheet.properties.map(({ header }) => header),
   ];
-  return headers.map((header) => ({
+  return headers.slice(0, MAX_COLUMN_NOTES).map((header) => ({
     code: "catalog_column",
     sheet: sheet.sheet.name,
     column: header,
@@ -2143,7 +2172,12 @@ class MasterDataReader extends BaseReader {
   constructor(sheet: ParsedSheet, registry: Registry) {
     super(sheet, registry);
     const unknown: { header: string }[] = [];
-    for (const { header, index } of sheet.others) {
+    for (const { header, index, overlong } of sheet.others) {
+      // An overlong header names no system: its clipped text is not the header.
+      if (overlong) {
+        unknown.push({ header });
+        continue;
+      }
       const resolved = this.resolve<LandscapeKey>("consumer", header);
       const markers = sheet.rows
         .map((row) => cellValue(row.cells[index]))
