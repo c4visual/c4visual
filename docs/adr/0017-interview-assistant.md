@@ -595,6 +595,46 @@ department's process is named read-only); following the updates of 2026-11-11, 2
 2026-11-29 for read-only key-and-name references to another department and for the notice
 version; following invariant 10: the interview's output stays one department proposal.
 
+## Update 2026-12-10 — inviting a person before their first sign-in
+
+A company that has just installed C4visual with single sign-on wants to begin with interviews of
+people who have never opened the app; an invitation named an account that had signed in once, and
+an OIDC account exists only from its first sign-in. An invitation may now name an **email
+address** instead (story #385).
+
+- **A pending invitation** (`interview_pending_invitations`, app data, apart from `interviews`):
+  the address (trimmed, lower case), one department, the inviter's focus, the inviter, and the
+  expiry of an unstarted invitation (`invitationExpiryDays`, default 14 days). At most one per
+  address and department. Experts and admins create, list and revoke them under the rules of an
+  invitation: session only, the assistant on with a key, the department on `main`. An address
+  that already belongs to an account with a recorded sign-in is refused (`known_account`, with
+  that account's id): that account is invited instead.
+- **Bound at the first single sign-on:** when a person signs in over OIDC and the IdP's `email`
+  claim equals a pending address (case-insensitive, exact), each live pending invitation for that
+  address becomes an ordinary invitation for that account, through the same admission as an
+  Expert's invitation (`createInvitation`: locks, policy, open-slot index), and the pending row is
+  deleted. From then on nothing differs from an invitation of a known account: the grant, the
+  data notice, consent and the proposal. A claim with `email_verified: false` never binds; an
+  expired pending invitation never binds; local accounts and the bootstrap admin never bind. A
+  pending invitation for a department in which the person already has an open interview is
+  dropped; while the assistant is off it waits for a later sign-in. A failure to bind never fails
+  the sign-in.
+- **Trust:** the match is only as good as the claim. It is an operator prerequisite, documented in
+  the sign-in guide, that the IdP issues `email` from a directory attribute people cannot change
+  themselves (AD FS from the AD mail attribute; Entra ID for member accounts of verified domains;
+  Keycloak with verified email). C4visual does not check it. The bound invitation grants no more
+  than any invitation: proposal rights through the interview for one department.
+- **Personal data:** the address of a person who has not used C4visual is stored until their
+  first sign-in, a revoke or the expiry; the daily interview maintenance deletes expired rows. The
+  audit event `interview-pending` (create, revoke, bind) carries the pending id, the department
+  and, on a bind, the person and interview; never the address. The address reaches no provider.
+- **No mail:** C4visual sends no invitation mail here; the Expert gets a text with the link to My
+  Interviews to send. A mail for invitations is story #386 (an update of ADR-0036).
+
+Following ADR-0008 (identities come from the IdP; an address is never an identity key beyond this
+one match) and the original decision (an invitation grants one department, through the interview
+only, for a bounded time).
+
 ## Consequences
 
 - Department heads and KeyUsers contribute by talking; Experts review instead of typing.

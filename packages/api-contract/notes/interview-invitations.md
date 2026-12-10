@@ -1,8 +1,14 @@
 # Interview invitations
 
 `interviews.ts` owns strict known-user UUID + single `org:<department>` create and self-start
-requests; no email-only identity, expiry override, file, model setting or client transport is
-accepted. The invitations create invited/cancelled/expired identities; the sessions own the
+requests; no expiry override, file, model setting or client transport is accepted. An address
+is accepted only by the separate pending-invitation routes (ADR-0017, update 2026-12-10):
+`createPendingInterviewInvitation`, `listPendingInterviewInvitations` and
+`revokePendingInterviewInvitation` under `/api/v1/interview-invitations/pending`, Expert and
+session only; `InterviewInviteEmail` trims and lower-cases it; a 409 carries
+`PendingInvitationConflict` (`known_account` with `userId`, `pending_exists`). The audit type
+`interview-pending` carries `AuditPendingInvitation` (action, id, department, user and interview
+on a bind), never the address. The invitations create invited/cancelled/expired identities; the sessions own the
 session transitions.
 All invitation/start/list/cancel descriptors are session-only. Cancellation is grant-aware;
 own listing is explicitly authenticated and owner-filtered, including ended history.

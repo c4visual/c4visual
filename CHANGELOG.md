@@ -24,6 +24,15 @@ existing files.
 
 ## Unreleased
 
+### Added
+
+- Experts and admins can invite someone who has never signed in to an interview by their email
+  address. The invitation waits under **Awaiting first sign-in** and becomes theirs at their first
+  single sign-on whose `email` claim equals the address; an address marked unverified never
+  matches. The IdP must issue `email` from a directory attribute people cannot change themselves
+  (the sign-in guide says how for AD FS, Entra ID and Keycloak). The upgrade adds one table; no
+  step of its own (#385).
+
 ## [0.3.4] - 2026-12-08
 
 ### Fixed

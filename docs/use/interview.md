@@ -9,9 +9,10 @@ until then nothing in the company architecture changes.
 
 ## The invitation
 
-1. IT invites you in the app. C4visual sends no invitation email; IT tells you. Only people who
-   have signed in to C4visual once can be invited, so sign in once when IT asks you to, even if
-   there is nothing for you yet.
+1. IT invites you in the app. C4visual sends no invitation email; IT tells you, usually with a
+   short text and the link to C4visual. If you have never signed in, IT invites your email
+   address: the invitation waits for you and appears when you first sign in with your company
+   account.
 2. Sign in. If you have no other role in C4visual, **My Interviews** opens straight away. Otherwise
    you find the page under your initials at the top right.
 3. **My Interviews** lists your invitations with **Department**, **Status**, **Invitation expires**
@@ -274,18 +275,28 @@ Experts and admins invite; an admin must first have switched on the AI assistant
 **Administration** › **AI assistant** ([setup](../operate/ai-assistant.md)).
 
 1. In **Review** open the tab **Interviews**. It lists **Invitations and interviews**.
-2. **Invite** opens **Invite to an interview**. Under **Person** pick an account
-   (**Choose known account**) and under **Department** the department (**Choose department**), then
-   **Invite**.
+2. **Invite** opens **Invite to an interview**. Under **Invite by** choose how you name the
+   person:
+   - **Known account** for someone who has signed in before: pick them under **Person**
+     (**Choose known account**).
+   - **Email address** for someone who has never signed in: enter it under **Email address of
+     their company sign-in**. It must be the address the company sign-in reports for them; if it
+     belongs to an account that has signed in, the dialog switches to that account.
+
+   Then choose the department under **Department** (**Choose department**) and **Invite**.
 3. Optionally set a **Focus**: the assistant asks about these areas first and goes deeper there,
    then checks other big gaps only briefly. Choose any of the focuses in the table below.
    **Note on the focus (optional)** takes up to 500 characters, for example *Above all the
    quotation costing, please*. The person sees the focus before beginning, and the review shows it
    with the proposal.
 4. Tell the person: C4visual sends no invitation email. The list shows until when the invitation is
-   valid.
-5. **Revoke** ends the access of an invitation that is no longer needed. The person's other roles
-   stay.
+   valid. After inviting an email address, the page shows a text with the link to **My Interviews**
+   to send; **Copy text** copies it.
+5. An invitation by email address waits under **Awaiting first sign-in** until the person first
+   signs in with that address; it then moves to **Invitations and interviews** as an ordinary
+   invitation. It expires like any other invitation, and so does the stored address.
+6. **Revoke** ends the access of an invitation that is no longer needed, or deletes one that is
+   still waiting. The person's other roles stay.
 
 | Focus | What the assistant asks about |
 |---|---|

@@ -41,3 +41,13 @@ count visible, then provides an explicit Open link to the real participant page.
 is not labelled as a successful resume: ownership and resume require their own server calls.
 the handoff/data-notice/browser controls add to the invitation management and idempotent
 start-transport coverage; chat/provider execution remains a separate integration.
+
+**Invite by email address (ADR-0017, update 2026-12-10).** The invite dialog's „Einladen über“
+radios choose „Bekanntes Konto“ (the known-account picker, labelled „Person“) or „E-Mail-Adresse“
+(an address field, checked with the contract's `InterviewInviteEmail` before sending). A 409
+`known_account` switches the dialog to that account and preselects it; `pending_exists` names
+the waiting invitation. After a pending invitation the page shows a ready text with the link to
+My Interviews (`myInterviewsLink`, the page's origin) and „Text kopieren“, since C4visual sends no
+mail. Pending rows are listed in their own panel „Warten auf erste Anmeldung“ (shown only when
+there is one, or its list failed) from `pendingInvitationListQuery`, with Revoke
+(`RevokePendingInvitationDialog`, a delete).

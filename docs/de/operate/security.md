@@ -144,7 +144,7 @@ erreicht die Installation über Git oder einen Upload, wie jede andere Änderung
 | PostgreSQL: API-Tokens und MCP-Verbindungen | Ein Hash jedes Tokens, sein Name, seine Scopes, sein Ablauf und seine letzte Verwendung; die registrierten MCP-Clients | 90 Tage nach Ablauf gelöscht, oder sofort beim Widerruf ([Lebensdauer](running.md#lebensdauer)) |
 | PostgreSQL: Vorschläge | Titel, Beschreibung, Verlauf, Kommentare, Lesemarkierungen, die gespeicherten Bearbeitungsoperationen und Zusammenfassungen. Der Inhalt selbst liegt in Git | Dauerhaft; ein Admin kann Texte schwärzen und Kommentare löschen ([Personenbezogene Daten](running.md#personenbezogene-daten)) |
 | PostgreSQL: Audit-Log | Wer was wann über welchen Kanal geändert hat. Keine IP-Adressen, keine Dateiinhalte | Standardmäßig 365 Tage ([Audit-Log](#audit-log)) |
-| PostgreSQL: Interviews | Einladungen mit dem Schwerpunkt der einladenden Person, das Gespräch, der Entwurf, der akzeptierte Datenhinweis, Token-Zählungen; das Projektbriefing der Admins mit seinen Abteilungshinweisen und seinem Versionsverlauf (die neuesten 50 Versionen, jede mit dem Admin, der sie gespeichert hat) | Gespräch und Entwurf werden immer nach einer festgelegten Frist gelöscht, standardmäßig 90 Tage nach dem Schließen des Vorschlags ([Was aufbewahrt wird und wie lange](ai-assistant.md#was-aufbewahrt-wird-und-wie-lange)) |
+| PostgreSQL: Interviews | Einladungen mit dem Schwerpunkt der einladenden Person; für eine Person, die sich noch nicht angemeldet hat, die E-Mail-Adresse, auf die die Einladung wartet; das Gespräch, der Entwurf, der akzeptierte Datenhinweis, Token-Zählungen; das Projektbriefing der Admins mit seinen Abteilungshinweisen und seinem Versionsverlauf (die neuesten 50 Versionen, jede mit dem Admin, der sie gespeichert hat) | Gespräch und Entwurf werden immer nach einer festgelegten Frist gelöscht, standardmäßig 90 Tage nach dem Schließen des Vorschlags ([Was aufbewahrt wird und wie lange](ai-assistant.md#was-aufbewahrt-wird-und-wie-lange)) |
 | PostgreSQL: Mail-Ausgang | Bei konfigurierter Mail je wartender Benachrichtigung: die Benutzer-ID der Person, die Nummer des Vorschlags und die Art des Ereignisses. Keine Adresse und kein Text. Die zwei Mail-Schalter jeder Person liegen bei ihren Einstellungen | Ein gesendeter Eintrag wird nach einem Tag gelöscht; ein wartender wird gesendet oder 24 Stunden nach seiner Fälligkeit verworfen ([E-Mail-Benachrichtigungen](email-notifications.md#personenbezogene-daten-und-das-protokoll)) |
 | PostgreSQL: Farbprofile | Die Namen und Farben der Farbprofile, die ein Admin gespeichert hat, und welches davon der Unternehmensstandard ist ([Farben](customization.md#farben)). Keine personenbezogenen Daten | Bis ein Admin sie löscht |
 | PostgreSQL: Caches | Kompilierte Modelle je Commit; bei Bedarf aus Git neu gebaut | Stündlich bereinigt ([Kompilieren](running.md#kompilieren)) |
@@ -232,7 +232,11 @@ werden dort ignoriert
 **Interview-Einladungen.** Ein Experte oder Admin kann eine Person ohne Rolle (eine
 Abteilungsleitung) zu einem Interview einladen. Die Einladung erlaubt ihr, für diese eine Abteilung
 nur über das Interview vorzuschlagen, und endet mit ihm
-([ADR-0017](../../adr/0017-interview-assistant.md)).
+([ADR-0017](../../adr/0017-interview-assistant.md)). Wer sich noch nie angemeldet hat, wird über
+die E-Mail-Adresse eingeladen: Die Einladung wartet auf eine Anmeldung, deren Claim `email` dieser
+Adresse entspricht, nie auf eine als unbestätigt markierte, und die Adresse wird dann gelöscht,
+ebenso beim Widerruf oder wenn die Einladung abläuft. Der Abgleich vertraut dem Claim `email` des
+IdP ([Einladungen über die E-Mail-Adresse](sign-in.md#die-vier-rollen)).
 
 **Was keine Anmeldung braucht:** die eigenen Dateien der Web-App und die Anmeldeseite, die
 Zustandsprüfung (`/api/v1/health`: Status, Version, Commit, Bereitschaft und Zugriff des Repositorys
@@ -473,7 +477,7 @@ Snapshot), gleich über welchen Kanal, ist ein Ereignis: wer, mit welchem API-To
 geänderten Pfade. Ebenso das Anlegen und Widerrufen von Tokens, Rollenzuordnungen und direkte Rollen,
 Anmeldungen und fehlgeschlagene lokale Anmeldungen (eine Zählung je Minute, kein versuchter Name und
 keine Adresse), beendete Sitzungen, lokale Konten (angelegt, Passwort zurückgesetzt, deaktiviert,
-aktiviert, gelöscht, Passwort geändert; nie ein Passwort), Interview-Einladungen, Änderungen der
+aktiviert, gelöscht, Passwort geändert; nie ein Passwort), Interview-Einladungen (auch solche, die auf eine erste Anmeldung warten, ohne ihre Adresse), Änderungen der
 KI-Einstellungen und des Projektbriefings der Interviews (Aktion und Version, nie sein Text), jedes
 „Verbindung prüfen“ beim KI-Anbieter mit seiner Antwort, Schwärzungen, jedes „Jetzt spiegeln“ des
 Mirrors, jede für eine Person eingereihte Benachrichtigungsmail (ihre Art, der Vorschlag und der

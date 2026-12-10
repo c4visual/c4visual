@@ -48,3 +48,19 @@ transcript. Existing audit presentation has DE/EN sentences. Route tests use act
 and PGlite; concurrent route requests plus independent SQL uniqueness regressions are not described
 as independent PostgreSQL lock-interleaving proof. An upgrade test preserves identities, policy,
 usage and audit. No application/demo database is migrated by these tests.
+
+**Pending invitations (ADR-0017, update 2026-12-10).** `ai/pending-invitations.ts` keeps
+invitations for an address that has not signed in (`interview_pending_invitations`: address
+trimmed and lower case, department, focus, inviter, expiry from `invitationExpiryDays`; unique per
+address and department; never a row of `interviews`, so grants, sessions and the open-slot index
+always name an account). Create refuses an address of an account with a recorded sign-in (409
+`conflict`, `{ reason: "known_account", userId }`) and a second live one (`pending_exists`); an
+expired one for the same pair is replaced. `routes/oidc.ts` calls `bindPendingInvitations` after
+`upsertOidcUser`: an `email` claim marked `email_verified: false` binds nothing; each live match
+goes through `createInvitation` (same locks, policy and index as an Expert's invitation), then its
+pending row is deleted; an open interview for that department drops it (`conflict`), the assistant
+off leaves it waiting (`service_unavailable`). A bind failure is logged and never fails the
+sign-in. Local accounts and the bootstrap admin never bind (only the OIDC callback calls it). The
+daily interview maintenance deletes expired rows. Audit `interview-pending` (create, revoke, bind;
+pending id, department, on a bind `ownerId` and `interviewId`), never the address. Tests:
+`test/interview-pending-invitations.test.ts` (real sign-ins against the mock IdP).

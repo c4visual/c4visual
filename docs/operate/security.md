@@ -131,7 +131,7 @@ install through git or an upload, like any other change.
 | PostgreSQL: API tokens and MCP connections | A hash of each token, its name, scopes, expiry and last use; the registered MCP clients | Deleted 90 days after expiry, or at once when revoked ([Lifetime](running.md#lifetime)) |
 | PostgreSQL: proposals | Title, description, timeline, comments, read markers, the stored edit operations and summaries. The content itself is in git | For good; an admin can redact texts and delete comments ([Personal data](running.md#personal-data)) |
 | PostgreSQL: audit log | Who changed what, when and through which channel. No IP addresses, no file content | 365 days by default ([Audit log](#audit-log)) |
-| PostgreSQL: interviews | Invitations with the inviter's focus, the conversation, the draft, the accepted data notice, token counts; the admins' project briefing with its department notes and its version history (the newest 50 versions, each with the admin who saved it) | The conversation and draft are always deleted after a set period, by default 90 days after the proposal is closed ([What is kept, and for how long](ai-assistant.md#what-is-kept-and-for-how-long)) |
+| PostgreSQL: interviews | Invitations with the inviter's focus; for a person who has not signed in yet, the email address the invitation waits for; the conversation, the draft, the accepted data notice, token counts; the admins' project briefing with its department notes and its version history (the newest 50 versions, each with the admin who saved it) | The conversation and draft are always deleted after a set period, by default 90 days after the proposal is closed ([What is kept, and for how long](ai-assistant.md#what-is-kept-and-for-how-long)) |
 | PostgreSQL: mail outbox | With mail configured, per waiting notification: the person's user id, the proposal's number and the kind of event. No address and no text. Each person's two mail switches are with their preferences | A sent entry is deleted after a day; a waiting one is sent, or dropped 24 hours after it was due ([Email notifications](email-notifications.md#personal-data-and-the-audit-log)) |
 | PostgreSQL: colour profiles | The names and colours of the colour profiles an admin saved, and which one is the company default ([Colours](customization.md#colours)). No personal data | Until an admin deletes them |
 | PostgreSQL: caches | Compiled models per commit; rebuilt from git on demand | Pruned hourly ([Compiling](running.md#compiling)) |
@@ -209,7 +209,11 @@ sessions are ignored there
 
 **Interview invitations.** An Expert or admin can invite a person without a role (a department
 head) to one interview. The invitation lets them propose for that one department through the
-interview only, and ends with it ([ADR-0017](../adr/0017-interview-assistant.md)).
+interview only, and ends with it ([ADR-0017](../adr/0017-interview-assistant.md)). Someone who
+has never signed in is invited by email address: the invitation waits until a single sign-on
+whose `email` claim equals that address, never one marked unverified, and the address is deleted
+then, on revoke or when the invitation expires. The match trusts the IdP's `email` claim
+([Invitations by email address](sign-in.md#the-four-roles)).
 
 **What needs no sign-in:** the web app's own files and the sign-in page, the health check
 (`/api/v1/health`: status, version, commit, repository readiness/access and aggregate compile counters; no model content),
@@ -442,7 +446,7 @@ git, interview), which ref, the commits before and after and the changed paths. 
 creations and revocations, role mappings and direct roles, sign-ins and failed local sign-ins
 (one count per minute, no attempted name or address), ended sessions, local accounts
 (created, password reset, disabled, enabled, deleted, password changed; never a password),
-interview invitations, changes of the AI settings and of the interview's project briefing (the
+interview invitations (also those waiting for a first sign-in, without their address), changes of the AI settings and of the interview's project briefing (the
 action and version, never its text), each „Check connection“ of the AI provider with its
 answer, redactions, each „Sync now“ of the mirror, each notification mail queued for a person
 (its kind, the proposal and the recipient, never the address or the text), each test mail and

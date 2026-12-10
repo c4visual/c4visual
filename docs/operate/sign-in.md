@@ -173,8 +173,17 @@ How a person's role is worked out, on every request:
   („Kein Zugriff“) page. So map a group for everyone who should read the company model.
 - **A department head without a role** can still take part in an interview: an Expert or admin
   invites them by name, and the invitation alone lets them propose for that one department until
-  the interview ends ([ADR-0017](../adr/0017-interview-assistant.md)). They must have signed in
-  once, so that they can be found.
+  the interview ends ([ADR-0017](../adr/0017-interview-assistant.md)). Someone who has signed in
+  is invited as a known account; someone who has not is invited by email address, and the
+  invitation waits for their first sign-in.
+- **Invitations by email address rely on the `email` claim.** At a person's first sign-in,
+  C4visual compares the `email` claim with the addresses that invitations wait for, exactly and
+  ignoring case, and turns a match into their invitation. A claim marked `email_verified: false`
+  never matches. So the IdP must issue `email` from a directory attribute people cannot change
+  themselves: with AD FS the AD mail attribute (the claim rule above), with Entra ID only for
+  member accounts of verified domains, with Keycloak only verified addresses. C4visual cannot
+  check this; if people can edit their own address in your directory, invite known accounts
+  only.
 
 ### Naming the groups
 

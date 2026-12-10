@@ -52,8 +52,9 @@ was vertraulich ist.
 | Experten und Admins | Das Gespräch im Prüfbereich des Vorschlags („Interview-Transkript (nur lesen)“) | Bis es gelöscht wird, standardmäßig 90 Tage nachdem der Vorschlag übernommen oder abgelehnt wurde |
 | Andere Key-User und Betrachter der Abteilung | Nichts vom Gespräch; den Vorschlag wie jeden anderen | — |
 
-Das Protokoll hält fest, wer wen für welche Abteilung eingeladen hat, Abbrüche, entzogenen Zugriff
-auf Vorschläge, Änderungen an den KI-Einstellungen (wer und wann, nicht die Werte), jede
+Das Protokoll hält fest, wer wen für welche Abteilung eingeladen hat, Einladungen über die
+E-Mail-Adresse, die auf eine erste Anmeldung warten (angelegt, widerrufen, bei der Anmeldung
+zugeordnet; nie die Adresse), Abbrüche, entzogenen Zugriff auf Vorschläge, Änderungen an den KI-Einstellungen (wer und wann, nicht die Werte), jede
 gespeicherte, wiederhergestellte oder zurückgesetzte Version des Projektbriefings (wer, wann und
 die Version, nicht der Text) und jede Verbindungsprüfung (wer, wann und ihre Antwort). Es hält
 keinen Gesprächsinhalt fest und nie den Schlüssel.
@@ -327,7 +328,10 @@ Start fest; danach gilt die Einstellung „Modell“ auf der Admin-Seite.
 **3. Einschalten.** Öffnen Sie **Administration · KI-Assistent**, prüfen Sie die Grenzen und
 Fristen, haken Sie „KI-Assistent aktivieren“ an und wählen Sie „Einstellungen speichern“. Experten
 und Admins können jetzt Menschen einladen (Reiter „Interviews“ neben den Vorschlägen), und
-Key-User können ein Interview für ihre eigene Abteilung beginnen.
+Key-User können ein Interview für ihre eigene Abteilung beginnen. Wer sich noch nie angemeldet
+hat, wird über die E-Mail-Adresse eingeladen; die Einladung wartet auf die erste Anmeldung über die
+Firmenanmeldung, die diese Adresse im Claim `email` melden muss
+([Einladungen über die E-Mail-Adresse](sign-in.md#die-vier-rollen)).
 
 Das Kontingent je Antwort (`maxOutputTokens`, 16.000 Tokens) und der Aufwand des Modells
 (`effort`, `medium`; einer von `low`, `medium`, `high`, `xhigh`, `max`) stehen nicht auf der Seite;
