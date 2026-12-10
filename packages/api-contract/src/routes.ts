@@ -98,6 +98,7 @@ import {
 } from "./interview-submit";
 import {
   CreateInterviewInvitationRequest,
+  CreatePendingInterviewInvitationRequest,
   InterviewInvitation,
   InterviewInvitationResponse,
   InterviewInvitationsResponse,
@@ -105,6 +106,8 @@ import {
   InterviewListQuery,
   InterviewParams,
   OwnInterviewResponse,
+  PendingInterviewInvitationResponse,
+  PendingInterviewInvitationsResponse,
   StartOwnInterviewRequest,
 } from "./interviews";
 import {
@@ -1342,6 +1345,36 @@ export const ROUTES = {
     request: { query: InterviewListQuery },
     response: InterviewInvitationsResponse,
     errors: [],
+  },
+  createPendingInterviewInvitation: {
+    method: "POST",
+    path: "/api/v1/interview-invitations/pending",
+    role: "expert",
+    tokenScope: "none",
+    status: 201,
+    request: { body: CreatePendingInterviewInvitationRequest },
+    response: PendingInterviewInvitationResponse,
+    errors: ["not_found", "conflict", "service_unavailable"],
+  },
+  listPendingInterviewInvitations: {
+    method: "GET",
+    path: "/api/v1/interview-invitations/pending",
+    role: "expert",
+    tokenScope: "none",
+    status: 200,
+    request: { query: InterviewListQuery },
+    response: PendingInterviewInvitationsResponse,
+    errors: [],
+  },
+  revokePendingInterviewInvitation: {
+    method: "DELETE",
+    path: "/api/v1/interview-invitations/pending/:id",
+    role: "expert",
+    tokenScope: "none",
+    status: 204,
+    request: { params: InterviewParams },
+    response: NoContent,
+    errors: ["not_found"],
   },
   listInterviewKnownUsers: {
     method: "GET",

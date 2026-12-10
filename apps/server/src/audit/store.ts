@@ -7,6 +7,7 @@ import {
   type AuditEntry,
   type AuditKind,
   AuditLogin,
+  AuditPendingInvitation,
   type AuditQuery,
   type AuditUser,
   isTokenScope,
@@ -149,6 +150,18 @@ function rowOf(event: AuditEvent): NewAuditRow {
     case "ai-connection-check":
       // The outcome only: never the key, the model or a provider text.
       return { ...acting, details: { outcome: event.outcome } };
+    case "interview-pending":
+      // Never the address: the pending id, its department, and on a bind whose invitation.
+      return {
+        ...acting,
+        details: {
+          action: event.action,
+          pendingId: event.pendingId,
+          department: event.department,
+          ownerId: event.userId,
+          interviewId: event.interviewId,
+        },
+      };
     case "interview-briefing-change":
       // The action and version only: never the briefing's or a note's text.
       return {
@@ -238,6 +251,7 @@ const KIND_CONDITIONS: Readonly<Record<AuditKind, SQL>> = {
     "interview-invite",
     "interview-cancel",
     "interview-proposal-revoke",
+    "interview-pending",
   ]),
   mirror: eq(auditEvents.type, "mirror-sync"),
   mail: inArray(auditEvents.type, ["mail-queue", "mail-test"]),
@@ -469,6 +483,9 @@ function entryOf(row: JoinedRow): AuditEntry {
     ...(isProposalEdit ? { edit: editOf(details.fields) } : {}),
     ...(event.type === "ai-connection-check" ? { aiCheck: aiCheckOf(details) } : {}),
     ...(event.type === "interview-briefing-change" ? { briefing: briefingOf(details) } : {}),
+    ...(event.type === "interview-pending"
+      ? { pendingInvitation: pendingInvitationOf(details, ownerId, row) }
+      : {}),
     ...(event.type === "login" || event.type === "login-failed" ? { login: loginOf(details) } : {}),
     ...(isMailQueue && ownerId !== null && mailKind.success
       ? {
@@ -541,6 +558,26 @@ function briefingOf(details: Record<string, unknown>): AuditEntry["briefing"] {
     restoredFrom: details.restoredFrom ?? null,
   });
   return briefing.success ? briefing.data : null;
+}
+
+/**
+ * The pending invitation of an `interview-pending` event: action, id and department, and on a
+ * bind whose invitation it became. Never the address (the log has none).
+ */
+function pendingInvitationOf(
+  details: Record<string, unknown>,
+  ownerId: string | null,
+  row: JoinedRow,
+): AuditEntry["pendingInvitation"] {
+  const pending = AuditPendingInvitation.safeParse({
+    id: details.pendingId,
+    action: details.action,
+    department: details.department,
+    user:
+      ownerId === null ? null : userOf(ownerId, row.ownerUserId, row.ownerName, row.ownerProvider),
+    interviewId: details.interviewId ?? null,
+  });
+  return pending.success ? pending.data : null;
 }
 
 /** The comment of a `comment-delete` event: its id and the proposal's status. */

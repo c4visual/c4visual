@@ -3,6 +3,12 @@ import { and, asc, eq, gt, isNotNull } from "drizzle-orm";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { createInvitation, invitationOut, listInvitations } from "../ai/invitations.ts";
 import { participationDepartmentNames, participationMetadata } from "../ai/participation.ts";
+import {
+  createPendingInvitation,
+  listPendingInvitations,
+  pendingOut,
+  revokePendingInvitation,
+} from "../ai/pending-invitations.ts";
 import { fenceInterviewSession, materializeInterviewExpiry } from "../ai/session-fence.ts";
 import { describeAiSettings } from "../ai/settings.ts";
 import { livePrincipalOf, principalOf, requireAuth, transportOf } from "../auth/access.ts";
@@ -194,6 +200,74 @@ export function registerInterviewRoutes(
     },
     { transport: "interview" },
   );
+  // Invitations that wait for a person's first sign-in (ADR-0017, update 2026-12-10).
+  const auditPending = (
+    request: FastifyRequest,
+    action: "create" | "revoke",
+    row: { readonly id: string; readonly department: string },
+  ) => {
+    const auth = requireAuth(request);
+    return recordAuditSafely(
+      deps.recordAudit,
+      {
+        type: "interview-pending",
+        actor: { userId: auth.userId, tokenId: auth.tokenId, transport: transportOf(request) },
+        action,
+        pendingId: row.id,
+        department: row.department,
+        userId: null,
+        interviewId: null,
+      },
+      request.log,
+    );
+  };
+  const departmentNameOnMain = async (id: string) => {
+    const compiled = await models.getCompiled("main");
+    const element = compiled?.result.model.elements[`org:${id}`];
+    return element?.kind === "department" ? element.name : undefined;
+  };
+  addContractRoute(app, API.createPendingInterviewInvitation, async ({ body }, request) => {
+    const availability = await describeAiSettings(db, deps.keyConfigured, deps.defaultModel, now());
+    if (!availability.aiAvailable)
+      throw new ApiProblem("service_unavailable", "Interview AI is unavailable", {
+        reason: availability.availability,
+      });
+    const id = body.department.slice(4);
+    const name = await departmentNameOnMain(id);
+    if (name === undefined) throw new ApiProblem("not_found", "No such department on main");
+    const row = await createPendingInvitation(db, {
+      email: body.email,
+      department: id,
+      invitedBy: requireAuth(request).userId,
+      focus: body.focus ?? null,
+      keyConfigured: deps.keyConfigured,
+      now,
+    });
+    await auditPending(request, "create", row);
+    return { invitation: pendingOut(row, name) };
+  });
+  addContractRoute(app, API.listPendingInterviewInvitations, async ({ query }, request, reply) => {
+    reply.header("cache-control", "no-store");
+    const compiled = await models.getCompiled("main");
+    const page = await listPendingInvitations(db, query, now());
+    // The addresses are disclosed to a live Expert or admin only, as the invitation roster is.
+    const principal = await livePrincipalOf(request, db, undefined, now);
+    if (principal === null) throw new ApiProblem("unauthenticated", "Login session ended");
+    if (principal.role === null || !hasRole(principal.role, "expert"))
+      throw new ApiProblem("forbidden", "Interview administration requires an Expert role");
+    return {
+      items: page.rows.map((row) => {
+        const element = compiled?.result.model.elements[`org:${row.department}`];
+        return pendingOut(row, element?.kind === "department" ? element.name : null);
+      }),
+      nextCursor: page.nextCursor,
+    };
+  });
+  addContractRoute(app, API.revokePendingInterviewInvitation, async ({ params }, request) => {
+    const row = await revokePendingInvitation(db, params.id);
+    await auditPending(request, "revoke", row);
+    return undefined;
+  });
   addContractRoute(app, API.listInterviewKnownUsers, async ({ query }) => {
     const limit = query.limit ?? 50;
     const rows = await db

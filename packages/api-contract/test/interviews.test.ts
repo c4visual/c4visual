@@ -27,3 +27,44 @@ test("a department start cannot nominate another person; list queries are bounde
     cursor: person,
   });
 });
+
+test("a pending invitation takes one address, trimmed and lower case, and one department", () => {
+  const schema = API.CreatePendingInterviewInvitationRequest;
+  expect(schema.parse({ email: "  Anna.Berg@Example.TEST ", department: "org:vertrieb" })).toEqual({
+    email: "anna.berg@example.test",
+    department: "org:vertrieb",
+  });
+  expect(
+    schema.parse({
+      email: "anna.berg@example.test",
+      department: "org:vertrieb",
+      focus: { areas: ["value-stream"], note: "" },
+    }).focus,
+  ).toEqual({ areas: ["value-stream"], note: "" });
+  for (const body of [
+    { email: "not an address", department: "org:vertrieb" },
+    { email: `${"a".repeat(250)}@example.test`, department: "org:vertrieb" },
+    { email: "anna.berg@example.test", department: "vertrieb" },
+    { email: "anna.berg@example.test", department: "org:vertrieb", userId: person },
+    { email: "anna.berg@example.test", department: "org:vertrieb", expiresAt: "2099-01-01" },
+  ])
+    expect(schema.safeParse(body).success, JSON.stringify(body)).toBe(false);
+});
+
+test("pending invitations are listed with their address; the audit carries no address", () => {
+  const listed = {
+    id: person,
+    email: "anna.berg@example.test",
+    department: "org:vertrieb",
+    invitedBy: null,
+    createdAt: "2026-12-10T10:00:00.000Z",
+    expiresAt: "2026-12-24T10:00:00.000Z",
+    focus: null,
+  };
+  expect(
+    API.PendingInterviewInvitationsResponse.parse({ items: [listed], nextCursor: null }).items[0],
+  ).toEqual(listed);
+  expect(API.PENDING_INVITATION_CONFLICTS).toEqual(["known_account", "pending_exists"]);
+  expect(Object.keys(API.AuditPendingInvitation.shape)).not.toContain("email");
+  expect(API.AUDIT_EVENT_TYPES).toContain("interview-pending");
+});

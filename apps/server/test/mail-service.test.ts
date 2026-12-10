@@ -457,6 +457,7 @@ describe("leavers (ADR-0036: ending a person's sessions pauses their mails)", ()
       subject: user.subject,
       displayName: user.displayName,
       email: user.email,
+      emailVerified: null,
       groups: user.groups,
       groupsOverage: false,
       idToken: "id-token",

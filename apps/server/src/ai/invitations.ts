@@ -16,9 +16,10 @@ import { materializeInterviewExpiry } from "./session-fence.ts";
 
 const DAY = 86_400_000;
 /** The inviter's focus of an interview row (ADR-0017, 2026-11-17); `null`: the general one. */
-export function focusOf(
-  row: Pick<typeof interviews.$inferSelect, "focusAreas" | "focusNote">,
-): InterviewFocus | null {
+export function focusOf(row: {
+  readonly focusAreas: readonly string[];
+  readonly focusNote: string | null;
+}): InterviewFocus | null {
   const areas = INTERVIEW_FOCUS_AREAS.filter((area) => row.focusAreas.includes(area));
   const note = row.focusNote?.trim() ?? "";
   return areas.length || note ? { areas, note } : null;
@@ -129,7 +130,8 @@ export async function createInvitation(
   input: {
     readonly userId: string;
     readonly department: string;
-    readonly invitedBy: string;
+    /** `null`: the inviter of a pending invitation (ADR-0017, 2026-12-10) no longer exists. */
+    readonly invitedBy: string | null;
     /** The inviter's focus; `null` for the general interview and for a KeyUser's own one. */
     readonly focus?: InterviewFocus | null;
     readonly keyConfigured: boolean;

@@ -12,6 +12,7 @@ import { InterviewDraftService, interviewPreviewPoolKey } from "./ai/interview-d
 import { InterviewSubmissionRecovery } from "./ai/interview-submission-recovery.ts";
 import { InterviewSubmissionService } from "./ai/interview-submit.ts";
 import { invitationGrantSource } from "./ai/invitations.ts";
+import { deleteExpiredPendingInvitations } from "./ai/pending-invitations.ts";
 import { AiProviderStatus } from "./ai/provider-status.ts";
 import {
   maintainInterviewSessions,
@@ -731,6 +732,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
   const interviewMaintenance = scheduleInterviewMaintenance({
     run: async () => {
       await readAiSettings(db, ai.defaultModel);
+      await deleteExpiredPendingInvitations(db, deps.now?.() ?? new Date());
       return maintainInterviewSessions(db, interviewSessions);
     },
     log: app.log,
@@ -875,6 +877,10 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     sessionTtlHours,
     publicUrl: config.publicUrl,
     recordAudit,
+    interviews: {
+      keyConfigured: ai.apiKey !== null,
+      cancelLocal: (id) => cancelInterviewWork(id, "session"),
+    },
     ...(deps.now ? { now: deps.now } : {}),
   });
   registerApiTokenRoutes(app, { db, recordAudit, ...(deps.now ? { now: deps.now } : {}) });
