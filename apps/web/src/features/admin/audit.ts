@@ -180,6 +180,12 @@ export type AuditWhat =
       readonly person: AuditPerson;
       readonly department: string;
     }
+  /**
+   * An invitation that waits for a person's first sign-in (ADR-0017, 2026-12-10): an Expert
+   * created or revoked it (the log has no address), or the person's first sign-in bound it.
+   */
+  | { readonly key: "pendingInvited" | "pendingRevoked"; readonly department: string }
+  | { readonly key: "pendingBound"; readonly person: AuditPerson; readonly department: string }
   | { readonly key: "aiSettingsChanged" }
   /** An admin pressed "Verbindung prüfen": the check's outcome; the log has no key. */
   | {
@@ -328,6 +334,22 @@ export function auditWhat(entry: AuditEntry): AuditWhat {
             person: auditPerson(entry.interview.user),
             department: entry.interview.department,
           };
+    case "interview-pending": {
+      const pending = entry.pendingInvitation;
+      if (pending == null) return { key: "unknown" };
+      if (pending.action === "bind")
+        return pending.user === null
+          ? { key: "unknown" }
+          : {
+              key: "pendingBound",
+              person: auditPerson(pending.user),
+              department: pending.department,
+            };
+      return {
+        key: pending.action === "create" ? "pendingInvited" : "pendingRevoked",
+        department: pending.department,
+      };
+    }
     case "ai-settings-change":
       return { key: "aiSettingsChanged" };
     case "ai-connection-check":

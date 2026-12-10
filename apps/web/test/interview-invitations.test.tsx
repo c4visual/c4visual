@@ -1,4 +1,8 @@
-import type { InterviewInvitation, Session } from "@c4visual/api-contract";
+import type {
+  InterviewInvitation,
+  PendingInterviewInvitation,
+  Session,
+} from "@c4visual/api-contract";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { expect, test } from "vitest";
 import {
@@ -11,7 +15,15 @@ import {
 } from "../src/features/interviews/invitations";
 import { invitationListQuery, knownInterviewUsersQuery } from "../src/features/interviews/queries";
 import { compiledExample, EXAMPLE_COMMIT, EXAMPLE_FILES } from "./example";
-import { type ApiFixture, type ApiRequest, apiCalls, json, renderApp, session } from "./helpers";
+import {
+  type ApiFixture,
+  type ApiRequest,
+  apiCalls,
+  json,
+  pasteInto,
+  renderApp,
+  session,
+} from "./helpers";
 import { INTERVIEW_NOTICE as NOTICE, INTERVIEW_STARTED as STARTED } from "./interview-fixtures";
 
 const PAGE = "/r/main/review/interviews";
@@ -51,6 +63,21 @@ function invitation(
     expiresAt: EXPIRES,
   };
 }
+function pendingInvitation(
+  n: number,
+  email: string,
+  department: `org:${string}` = "org:vertrieb",
+): PendingInterviewInvitation {
+  return {
+    id: UUID(n),
+    email,
+    department,
+    invitedBy: UUID(99),
+    createdAt: CREATED,
+    expiresAt: EXPIRES,
+    focus: null,
+  };
+}
 async function setup(
   options: {
     readonly person?: Session;
@@ -65,9 +92,12 @@ async function setup(
     readonly startOthers?: number;
     readonly mine?: readonly InterviewInvitation[];
     readonly reply?: ApiFixture["routes"];
+    readonly pending?: readonly PendingInterviewInvitation[];
+    readonly pendingError?: "known_account" | "pending_exists";
   } = {},
 ) {
   let rows = [...(options.rows ?? [invitation()])];
+  let pending = [...(options.pending ?? [])];
   const calls: ApiRequest[] = [];
   const workspace = {
     result: await compiledExample(),
@@ -95,6 +125,31 @@ async function setup(
           nextCursor:
             options.usersSecondPage && !parsed.searchParams.has("cursor") ? UUID(1) : null,
         });
+      if (parsed.pathname === "/api/v1/interview-invitations/pending" && request.method === "GET")
+        return json(200, { items: pending, nextCursor: null });
+      if (
+        parsed.pathname === "/api/v1/interview-invitations/pending" &&
+        request.method === "POST"
+      ) {
+        const body = request.body as { email: string; department: `org:${string}` };
+        if (options.pendingError)
+          return json(409, {
+            code: "conflict",
+            message: "internal detail must not be shown",
+            details:
+              options.pendingError === "known_account"
+                ? { reason: "known_account", userId: UUID(2) }
+                : { reason: "pending_exists" },
+          });
+        const row = pendingInvitation(40, body.email.trim().toLowerCase(), body.department);
+        pending = [...pending, row];
+        return json(201, { invitation: row });
+      }
+      if (parsed.pathname.startsWith("/api/v1/interview-invitations/pending/")) {
+        const id = parsed.pathname.split("/").at(-1);
+        pending = pending.filter((row) => row.id !== id);
+        return new Response(null, { status: 204 });
+      }
       if (parsed.pathname === "/api/v1/interview-invitations" && request.method === "GET")
         return json(200, {
           items:
@@ -851,4 +906,83 @@ test("without an area or a note the invitation sends no focus, and a row with on
     app.calls.find((call) => call.method === "POST" && call.url.endsWith("interview-invitations"))
       ?.body,
   ).toEqual({ userId: UUID(2), department: "org:vertrieb" });
+});
+
+test("an Expert invites an email address that has not signed in, sees it wait and revokes it (ADR-0017, 2026-12-10)", async () => {
+  const app = await setup({ rows: [] });
+  await app.user.click(await screen.findByRole("button", { name: "Einladen" }));
+  const dialog = await screen.findByRole("dialog", { name: "Zum Interview einladen" });
+  await app.user.click(within(dialog).getByRole("radio", { name: "E-Mail-Adresse" }));
+  const address = within(dialog).getByLabelText("E-Mail-Adresse der Firmenanmeldung");
+  await pasteInto(app.user, address, "kein-at-zeichen");
+  await app.user.selectOptions(within(dialog).getByLabelText("Abteilung"), "org:vertrieb");
+  await app.user.click(within(dialog).getByRole("button", { name: "Einladen" }));
+  expect(within(dialog).getByRole("alert").textContent).toContain("gültige E-Mail-Adresse");
+  expect(document.activeElement).toBe(address);
+  expect(app.calls.some((call) => call.url.endsWith("/pending") && call.method === "POST")).toBe(
+    false,
+  );
+  await app.user.clear(address);
+  await pasteInto(app.user, address, "Anna.Berg@Example.com");
+  await app.user.click(within(dialog).getByRole("button", { name: "Einladen" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  const post = app.calls.find((call) => call.url.endsWith("/pending") && call.method === "POST");
+  expect(post?.body).toEqual({ email: "Anna.Berg@Example.com", department: "org:vertrieb" });
+
+  // C4visual sends no mail: the Expert gets a text with the link to My Interviews.
+  expect(await screen.findByText(/wartet auf die erste Anmeldung/)).toBeTruthy();
+  const text = screen.getByLabelText("Text für die eingeladene Person") as HTMLTextAreaElement;
+  expect(text.value).toContain(`${window.location.origin}/interviews`);
+  expect(text.value).toContain("Meine Interviews");
+
+  const panel = (
+    await screen.findByRole("heading", { name: "Warten auf erste Anmeldung" })
+  ).closest("section") as HTMLElement;
+  const row = within(panel).getByRole("row", { name: /anna\.berg@example\.com/ });
+  expect(within(row).getByText("Wartet auf Anmeldung")).toBeTruthy();
+  await app.user.click(within(row).getByRole("button", { name: "Widerrufen" }));
+  const revoke = await screen.findByRole("dialog", { name: "Einladung widerrufen?" });
+  expect(revoke.textContent).toContain("anna.berg@example.com");
+  await app.user.click(within(revoke).getByRole("button", { name: "Widerrufen" }));
+  await waitFor(() =>
+    expect(screen.queryByRole("heading", { name: "Warten auf erste Anmeldung" })).toBeNull(),
+  );
+  expect(
+    app.calls.some((call) => call.method === "DELETE" && call.url.endsWith(`/pending/${UUID(40)}`)),
+  ).toBe(true);
+});
+
+test("an address of a known account switches the dialog to that account; a waiting one is named (ADR-0017, 2026-12-10)", async () => {
+  const known = await setup({ rows: [], pendingError: "known_account" });
+  await known.user.click(await screen.findByRole("button", { name: "Einladen" }));
+  let dialog = await screen.findByRole("dialog", { name: "Zum Interview einladen" });
+  await known.user.click(within(dialog).getByRole("radio", { name: "E-Mail-Adresse" }));
+  await pasteInto(
+    known.user,
+    within(dialog).getByLabelText("E-Mail-Adresse der Firmenanmeldung"),
+    "anna@example.com",
+  );
+  await known.user.selectOptions(within(dialog).getByLabelText("Abteilung"), "org:vertrieb");
+  await known.user.click(within(dialog).getByRole("button", { name: "Einladen" }));
+  expect(await within(dialog).findByText(/unter Bekanntes Konto gewählt/)).toBeTruthy();
+  expect(
+    (within(dialog).getByRole("radio", { name: "Bekanntes Konto" }) as HTMLInputElement).checked,
+  ).toBe(true);
+  expect((within(dialog).getByLabelText("Person") as HTMLSelectElement).value).toBe(UUID(2));
+  known.unmount();
+
+  const waiting = await setup({ rows: [], pendingError: "pending_exists" });
+  await waiting.user.click(await screen.findByRole("button", { name: "Einladen" }));
+  dialog = await screen.findByRole("dialog", { name: "Zum Interview einladen" });
+  await waiting.user.click(within(dialog).getByRole("radio", { name: "E-Mail-Adresse" }));
+  await pasteInto(
+    waiting.user,
+    within(dialog).getByLabelText("E-Mail-Adresse der Firmenanmeldung"),
+    "ben@example.com",
+  );
+  await waiting.user.selectOptions(within(dialog).getByLabelText("Abteilung"), "org:vertrieb");
+  await waiting.user.click(within(dialog).getByRole("button", { name: "Einladen" }));
+  expect((await within(dialog).findByRole("alert")).textContent).toContain(
+    "wartet in dieser Abteilung bereits",
+  );
 });

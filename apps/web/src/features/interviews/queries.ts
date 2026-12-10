@@ -1,7 +1,9 @@
 import {
   type CreateInterviewInvitationRequest,
+  type CreatePendingInterviewInvitationRequest,
   type InterviewInvitationsResponse,
   type InterviewKnownUsersResponse,
+  type PendingInterviewInvitationsResponse,
   ROUTES,
 } from "@c4visual/api-contract";
 import { infiniteQueryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -66,6 +68,54 @@ export function useCreateInvitation(viewer: string, onForbidden?: () => void) {
     },
     mutationFn: (body: CreateInterviewInvitationRequest) =>
       callApi(ROUTES.createInterviewInvitation, { body }),
+    onSettled: (_data, error) =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: viewerKey(viewer) }),
+        ...(isForbidden(error)
+          ? [client.invalidateQueries({ queryKey: sessionQuery.queryKey })]
+          : []),
+      ]),
+  });
+}
+/** Invitations that wait for a person's first sign-in (ADR-0017, update 2026-12-10). */
+export function pendingInvitationListQuery(viewer: string) {
+  return infiniteQueryOptions({
+    queryKey: [...viewerKey(viewer), "pending"],
+    initialPageParam: null as string | null,
+    queryFn: ({ pageParam, signal }): Promise<PendingInterviewInvitationsResponse> =>
+      callApi(ROUTES.listPendingInterviewInvitations, {
+        query: { limit: INTERVIEW_PAGE_SIZE, ...(pageParam === null ? {} : { cursor: pageParam }) },
+        signal,
+      }),
+    getNextPageParam: (last, _pages, _lastParam, params) => nextCursor(last, params),
+    staleTime: 30_000,
+  });
+}
+export function useCreatePendingInvitation(viewer: string, onForbidden?: () => void) {
+  const client = useQueryClient();
+  return useMutation({
+    onError: (error) => {
+      if (isForbidden(error)) onForbidden?.();
+    },
+    mutationFn: (body: CreatePendingInterviewInvitationRequest) =>
+      callApi(ROUTES.createPendingInterviewInvitation, { body }),
+    onSettled: (_data, error) =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: viewerKey(viewer) }),
+        ...(isForbidden(error)
+          ? [client.invalidateQueries({ queryKey: sessionQuery.queryKey })]
+          : []),
+      ]),
+  });
+}
+export function useRevokePendingInvitation(viewer: string, onForbidden?: () => void) {
+  const client = useQueryClient();
+  return useMutation({
+    onError: (error) => {
+      if (isForbidden(error)) onForbidden?.();
+    },
+    mutationFn: (id: string) =>
+      callApi(ROUTES.revokePendingInterviewInvitation, { params: { id } }),
     onSettled: (_data, error) =>
       Promise.all([
         client.invalidateQueries({ queryKey: viewerKey(viewer) }),
