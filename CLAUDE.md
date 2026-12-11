@@ -24,7 +24,7 @@ It adapts the C4 model idea ("one model, many views", inspired by Structurizr) b
 
 ## Status
 
-C4visual's current release is 0.3.4 (tag `v0.3.4`, 2026-12-08; the first was 0.1.1 on 2026-12-02;
+C4visual's current release is 0.3.5 (tag `v0.3.5`, 2026-12-11; the first was 0.1.1 on 2026-12-02;
 [releases](https://github.com/c4visual/c4visual/releases), [CHANGELOG.md](CHANGELOG.md)); the
 root `package.json` carries the released version. The language is at spec 1.3
 ([ADR-0002](docs/adr/0002-own-dsl-with-langium.md), [ADR-0043](docs/adr/0043-value-streams-and-process-hand-offs.md)):
