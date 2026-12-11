@@ -186,6 +186,9 @@ export type AuditWhat =
    */
   | { readonly key: "pendingInvited" | "pendingRevoked"; readonly department: string }
   | { readonly key: "pendingBound"; readonly person: AuditPerson; readonly department: string }
+  /** An invitation mail was queued (ADR-0036, 2026-12-11): to a known account, or an address. */
+  | { readonly key: "invitationMailed"; readonly person: AuditPerson; readonly department: string }
+  | { readonly key: "invitationMailedAddress"; readonly department: string }
   | { readonly key: "aiSettingsChanged" }
   /** An admin pressed "Verbindung prüfen": the check's outcome; the log has no key. */
   | {
@@ -349,6 +352,17 @@ export function auditWhat(entry: AuditEntry): AuditWhat {
         key: pending.action === "create" ? "pendingInvited" : "pendingRevoked",
         department: pending.department,
       };
+    }
+    case "interview-mail": {
+      const mail = entry.invitationMail;
+      if (mail == null) return { key: "unknown" };
+      return mail.user === null
+        ? { key: "invitationMailedAddress", department: mail.department }
+        : {
+            key: "invitationMailed",
+            person: auditPerson(mail.user),
+            department: mail.department,
+          };
     }
     case "ai-settings-change":
       return { key: "aiSettingsChanged" };

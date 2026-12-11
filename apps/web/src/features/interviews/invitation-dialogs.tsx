@@ -51,6 +51,8 @@ export function InviteDialog(props: {
   readonly onCreated: (value: InterviewInvitationResponse) => void;
   /** A pending invitation for someone who has not signed in yet (ADR-0017, 2026-12-10). */
   readonly onPendingCreated: (value: PendingInterviewInvitation) => void;
+  /** Email notifications are on: the invitation goes out by mail (ADR-0036, 2026-12-11). */
+  readonly mail: boolean;
 }) {
   const { t } = useTranslation();
   const known = useCreateInvitation(props.viewer, props.onForbidden);
@@ -140,7 +142,8 @@ export function InviteDialog(props: {
           <div className="border-border border-b px-[18px] py-3.5">
             <DialogTitle>{t("interview.invitations.inviteTitle")}</DialogTitle>
             <DialogDescription className="mt-1">
-              {t("interview.invitations.knownOnly")}
+              {t("interview.invitations.knownOnly")}{" "}
+              {t(props.mail ? "interview.invitations.mailNote" : "interview.invitations.noMail")}
             </DialogDescription>
           </div>
           <div className="flex flex-col gap-4 px-[18px] py-4">

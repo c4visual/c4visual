@@ -148,6 +148,7 @@ export function InterviewInvitationsPage() {
       )}
       {createdPending && (
         <PendingCreatedNote
+          mail={session?.mail === true}
           invitation={createdPending}
           department={departmentName(createdPending.department)}
           date={formatDateTime(locale, createdPending.expiresAt)}
@@ -357,6 +358,7 @@ export function InterviewInvitationsPage() {
             setCreatedPending(undefined);
             setRevoked(false);
           }}
+          mail={session?.mail === true}
           onPendingCreated={(invitation) => {
             setInviting(false);
             setCreatedPending(invitation);
@@ -401,10 +403,11 @@ export function InterviewInvitationsPage() {
 }
 
 /**
- * After a pending invitation: C4visual sends no invitation mail (ADR-0017, 2026-12-10), so the
+ * After a pending invitation: without mail (ADR-0017, 2026-12-10) C4visual sends nothing, so the
  * Expert gets a text to send the person, with the link to My Interviews.
  */
 function PendingCreatedNote(props: {
+  readonly mail: boolean;
   readonly invitation: PendingInterviewInvitation;
   readonly department: string;
   readonly date: string;
@@ -425,7 +428,11 @@ function PendingCreatedNote(props: {
             department: props.department,
           })}{" "}
           {t("interview.invitations.validUntil", { date: props.date })}{" "}
-          {t("interview.invitations.pendingTell")}
+          {t(
+            props.mail
+              ? "interview.invitations.pendingMailed"
+              : "interview.invitations.pendingTell",
+          )}
         </span>
         <textarea
           readOnly

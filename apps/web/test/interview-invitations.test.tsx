@@ -986,3 +986,20 @@ test("an address of a known account switches the dialog to that account; a waiti
     "wartet in dieser Abteilung bereits",
   );
 });
+
+test("with email notifications on, the dialog and the note say an invitation email goes out (ADR-0036, 2026-12-11)", async () => {
+  const app = await setup({ rows: [], person: { ...EXPERT, mail: true } });
+  await app.user.click(await screen.findByRole("button", { name: "Einladen" }));
+  const dialog = await screen.findByRole("dialog", { name: "Zum Interview einladen" });
+  expect(dialog.textContent).toContain("Einladungs-E-Mail mit dem Link zu Meine Interviews");
+  expect(dialog.textContent).not.toContain("versendet keine E-Mail");
+  await app.user.click(within(dialog).getByRole("radio", { name: "E-Mail-Adresse" }));
+  await pasteInto(
+    app.user,
+    within(dialog).getByLabelText("E-Mail-Adresse der Firmenanmeldung"),
+    "anna.berg@example.com",
+  );
+  await app.user.selectOptions(within(dialog).getByLabelText("Abteilung"), "org:vertrieb");
+  await app.user.click(within(dialog).getByRole("button", { name: "Einladen" }));
+  expect(await screen.findByText(/Sie können diesen Text auch selbst schicken/)).toBeTruthy();
+});
