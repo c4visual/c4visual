@@ -37,6 +37,8 @@ existing files.
 
 ## Unreleased
 
+## [0.3.5] - 2026-12-11
+
 ### Upgrade notes
 
 - Database schema: migrates forward (backup first)
