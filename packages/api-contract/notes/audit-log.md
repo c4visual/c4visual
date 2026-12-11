@@ -16,7 +16,10 @@ IP addresses.
   { action, version, restoredFrom }`), never a text), and `interview-pending` (an invitation that
   waits for a first sign-in was created, revoked or bound, ADR-0017 2026-12-10; kind `interviews`,
   the entry's optional `pendingInvitation` (`AuditPendingInvitation { id, action, department,
-  user, interviewId }`, `user` and `interviewId` on a bind only), never the address). **Kinds**
+  user, interviewId }`, `user` and `interviewId` on a bind only), never the address), and
+  `interview-mail` (an invitation mail was queued, ADR-0036 2026-12-11; kind `interviews`, the
+  entry's optional `invitationMail` (`AuditInvitationMail { interviewId, pendingId, department,
+  user }`, exactly one id, `user` `null` for an address), never the address or the text). **Kinds**
   `AUDIT_KINDS` (the page's "Art" filter): `model` (ref updates outside `proposal/*`),
   `proposals` (ref updates of `proposal/*`, a merge naming its proposal, `proposal-redact`,
   `comment-delete` and `proposal-edit` events), `role-mappings`, `api-tokens`, `role-assignments`, `sessions` (`sessions-end`, `login`, `login-failed`).

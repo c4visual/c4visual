@@ -204,6 +204,34 @@ Following the ADRs named above and the cheap safe default:
 - **No per-install switch in the UI and no digest setting**: the environment turns mail on, each
   person turns it off; the window is fixed at 10 minutes.
 
+## Update 2026-12-11 — the interview invitation by mail
+
+A person invited to an interview, above all one who has never signed in
+([ADR-0017, update 2026-12-10](0017-interview-assistant.md)), had to be told by IT by hand. While
+mail is on, the invitation now goes out by mail (story #386).
+
+- **When:** an Expert or admin invites a known account (`createInterviewInvitation`) or an
+  address (`createPendingInterviewInvitation`). A KeyUser's own interview gets none. Queued in
+  the same request, in `interview_invitation_mails`: which invitation (an interview or a pending
+  invitation, never both) and the department's display name; no address, no text.
+- **Who, read when it goes out:** a known account's invitation while it is `invited` and
+  unexpired, to the account's address unless the account is paused (`users.mail_paused`); a
+  pending invitation while unexpired, to the address it waits for. A bound, revoked or expired
+  invitation sends nothing (its row goes with it). There is no switch: the mail is the invitation
+  itself, sent once.
+- **Content:** who invited, the department, the focus areas, the note's first 200 characters as
+  one line, the expiry (date and time in UTC) and one link to My Interviews (`C4V_PUBLIC_URL` +
+  `/interviews`), in the account's language, for an address the workspace's, else German; the
+  same escaping as every mail. No workspace content.
+- **Delivery:** each round after the notifications; one mail per invitation; the claim, backoff
+  (1 min doubling to 1 h) and 24-hour drop of a notification. The row is deleted once sent.
+- **Audit:** `interview-mail` with the actor (who invited), the invitation's id, department and the
+  invitee's user id when known; never the address or the text. It is listed with the interview
+  events (kind `interviews`): `mail-queue` names a proposal, which an invitation does not have.
+
+Following this decision's rules (environment only, no workspace content, never an address in a
+log or the audit) and ADR-0017's (the invitation grants nothing the mail could widen).
+
 ## Consequences
 
 - An install that sets no `C4V_SMTP_URL` behaves exactly as before: no outbound connection, no

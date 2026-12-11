@@ -9,8 +9,9 @@ ihn, bevor er gilt; bis dahin ändert sich an der Unternehmensarchitektur nichts
 
 ## Die Einladung
 
-1. Die IT lädt Sie in der App ein. Es kommt keine Einladungs-E-Mail von C4visual; die IT sagt Ihnen
-   Bescheid, meist mit einem kurzen Text und dem Link zu C4visual. Haben Sie sich noch nie
+1. Die IT lädt Sie in der App ein. Versendet Ihre Installation E-Mails, erhalten Sie eine
+   Einladungs-E-Mail mit dem Link; sonst sagt Ihnen die IT Bescheid, meist mit einem kurzen Text und
+   dem Link zu C4visual. Haben Sie sich noch nie
    angemeldet, lädt die IT Ihre E-Mail-Adresse ein: Die Einladung wartet auf Sie und erscheint,
    sobald Sie sich zum ersten Mal mit Ihrem Firmenkonto anmelden.
 2. Melden Sie sich an. Haben Sie in C4visual sonst keine Rolle, öffnet sich gleich
@@ -302,9 +303,10 @@ Experten und Administratoren laden ein; ein Administrator muss den KI-Assistente
    Tabelle unten. **Hinweis zum Schwerpunkt (optional)** nimmt bis zu 500 Zeichen auf, etwa
    *Bitte vor allem die Angebotskalkulation*. Die Person sieht den Schwerpunkt vor dem Beginn, und
    die Prüfung zeigt ihn mit dem Vorschlag.
-4. Sagen Sie der Person Bescheid: C4visual sendet keine Einladungs-E-Mail. Die Liste zeigt, bis
-   wann die Einladung gilt. Nach der Einladung einer E-Mail-Adresse zeigt die Seite einen Text mit
-   dem Link zu **Meine Interviews** zum Weitergeben; **Text kopieren** kopiert ihn.
+4. Sagen Sie der Person Bescheid. Versendet Ihre Installation E-Mails, schickt C4visual ihr eine
+   Einladungs-E-Mail mit dem Link zu **Meine Interviews**; sonst versendet es nichts. Die Liste
+   zeigt, bis wann die Einladung gilt. Nach der Einladung einer E-Mail-Adresse zeigt die Seite
+   zusätzlich einen Text mit diesem Link zum Weitergeben; **Text kopieren** kopiert ihn.
 5. Eine Einladung über die E-Mail-Adresse wartet unter **Warten auf erste Anmeldung**, bis sich die
    Person zum ersten Mal mit dieser Adresse anmeldet; dann steht sie als gewöhnliche Einladung unter
    **Einladungen und Interviews**. Sie läuft ab wie jede Einladung, und mit ihr die gespeicherte

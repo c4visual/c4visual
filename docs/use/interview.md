@@ -9,8 +9,8 @@ until then nothing in the company architecture changes.
 
 ## The invitation
 
-1. IT invites you in the app. C4visual sends no invitation email; IT tells you, usually with a
-   short text and the link to C4visual. If you have never signed in, IT invites your email
+1. IT invites you in the app. If your installation sends email, you get an invitation email with
+   the link; otherwise IT tells you, usually with a short text and the link to C4visual. If you have never signed in, IT invites your email
    address: the invitation waits for you and appears when you first sign in with your company
    account.
 2. Sign in. If you have no other role in C4visual, **My Interviews** opens straight away. Otherwise
@@ -289,9 +289,10 @@ Experts and admins invite; an admin must first have switched on the AI assistant
    **Note on the focus (optional)** takes up to 500 characters, for example *Above all the
    quotation costing, please*. The person sees the focus before beginning, and the review shows it
    with the proposal.
-4. Tell the person: C4visual sends no invitation email. The list shows until when the invitation is
-   valid. After inviting an email address, the page shows a text with the link to **My Interviews**
-   to send; **Copy text** copies it.
+4. Tell the person. If your installation sends email, C4visual sends them an invitation email
+   with the link to **My Interviews**; otherwise it sends nothing. The list shows until when the
+   invitation is valid. After inviting an email address, the page also shows a text with that
+   link to send yourself; **Copy text** copies it.
 5. An invitation by email address waits under **Awaiting first sign-in** until the person first
    signs in with that address; it then moves to **Invitations and interviews** as an ordinary
    invitation. It expires like any other invitation, and so does the stored address.

@@ -32,6 +32,10 @@ existing files.
   matches. The IdP must issue `email` from a directory attribute people cannot change themselves
   (the sign-in guide says how for AD FS, Entra ID and Keycloak). The upgrade adds one table; no
   step of its own (#385).
+- With email notifications set up, an interview invitation goes out by email: to a known
+  account, or to the address an invitation waits for. It names who invited, the department, the
+  focus and the expiry, and links to **My Interviews**; it is sent once, and not after the
+  person began, the invitation was revoked or it expired. No switch and no upgrade step (#386).
 
 ## [0.3.4] - 2026-12-08
 

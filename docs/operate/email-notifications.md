@@ -24,6 +24,7 @@ address and gets no mail.
 | The author replied | everyone who asked a Rückfrage on that proposal |
 | The proposal was accepted or declined | the author |
 | An Expert updated the proposal to the current state (a refresh) | the author |
+| An Expert or admin invited someone to an interview | the invited person: their account's address, or the address an invitation for someone who has not signed in yet waits for |
 
 - **Never about one's own action**, and only to people who may open the proposal: their role is
   checked when the mail is queued and again when it is sent. A review request also goes out only
@@ -44,6 +45,14 @@ address and gets no mail.
   one for activity on their own proposals. Both are on by default. An interview participant
   without another role who did not tick the box sees no switch there, only that no mail was
   agreed.
+
+- **An interview invitation** goes out once, shortly after the invitation, while it still waits:
+  not for a KeyUser's own interview, not once the person has begun, not after a revoke or the
+  expiry, and not to a paused account. It says who invited them, for which department, the focus
+  and the first 200 characters of the note, until when the invitation is valid and the link to
+  „My Interviews“ („Meine Interviews“). It is in the person's language, for an address that has
+  not signed in yet in the workspace's. It has no switch: it is the invitation itself. Without
+  mail, the invitation dialog gives a text to send instead.
 
 The in-app notifications (the badge at „Review“, the unread markers, „My proposals“) work with or
 without mail.
@@ -135,7 +144,9 @@ The log lines are `mail sent`, `mail delivery failed` (with the server's answer,
   admin who sent it. It never records an address or a mail's text.
 - The **outbox** in the database holds, per waiting notification, the person's user id, the
   proposal's number and the kind; no address and no text. A sent entry is deleted after a day, a
-  waiting one with its person or proposal.
+  waiting one with its person or proposal. A waiting invitation mail holds only which invitation
+  and the department's name; it is deleted once sent or with its invitation, and its queueing is
+  in the audit log (kind „Interviews“), without the address.
 - The mails themselves are in your mail system and the recipients' mailboxes, under your mail
   retention. Redacting a proposal's title or deleting a comment in C4visual
   ([Personal data](running.md#personal-data)) does not reach mails already sent.
