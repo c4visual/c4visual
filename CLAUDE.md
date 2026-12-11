@@ -469,7 +469,11 @@ pnpm --filter @c4visual/<pkg> <script>   # run a script in one package
   release asset and an embedded copy in the `.vsix`. Keep their turbo inputs current.
 - **Release notes.** `prepare` copies the CHANGELOG section (`Unreleased` while the version is
   `0.0.0`) byte for byte into the GitHub release body. It refuses text before the first `###`
-  heading and any heading other than Added, Changed, Deprecated, Removed, Fixed and Security.
+  heading and any heading other than Added, Changed, Deprecated, Removed, Fixed and Security,
+  except a first `### Upgrade notes` block: exactly `Database schema` (`unchanged` | `migrates
+  forward (backup first)`), `PostgreSQL image`, `Configuration`, `Manual steps`, none empty
+  (`upgradeNotesOf`, the metadata's `upgradeNotes`); the CHANGELOG lint (`changelogProblems` in
+  `scripts/release.test.mjs`) requires it in every release after 0.3.4 and a non-empty Unreleased.
 
 ## Operations
 

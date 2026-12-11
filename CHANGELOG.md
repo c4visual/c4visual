@@ -6,7 +6,20 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 candidate, published as a prerelease.
 The [roadmap](docs/product/roadmap.md) says what C4visual covers and where it may go next.
 
-Each release lists its changes under these headings, leaving out the empty ones:
+Each release opens with its **upgrade notes**, four fixed lines that tools can read (a bump
+pull request, for example), with "unchanged" and "none" written out:
+
+```
+### Upgrade notes
+
+- Database schema: unchanged | migrates forward (backup first)
+- PostgreSQL image: unchanged | <the new major or digest>
+- Configuration: none | <the variable added, renamed or removed>
+- Manual steps: none | <the steps>
+```
+
+Releases up to 0.3.4 have no such block. Then each release lists its changes under these
+headings, leaving out the empty ones:
 
 - **Added** for new features.
 - **Changed** for changes in existing behaviour.
@@ -24,6 +37,13 @@ existing files.
 
 ## Unreleased
 
+### Upgrade notes
+
+- Database schema: migrates forward (backup first)
+- PostgreSQL image: unchanged
+- Configuration: none
+- Manual steps: none
+
 ### Added
 
 - Experts and admins can invite someone who has never signed in to an interview by their email
@@ -36,6 +56,12 @@ existing files.
   account, or to the address an invitation waits for. It names who invited, the department, the
   focus and the expiry, and links to **My Interviews**; it is sent once, and not after the
   person began, the invitation was revoked or it expired. No switch and no upgrade step (#386).
+
+### Changed
+
+- Each release's notes now open with **Upgrade notes**: whether the database schema migrates,
+  whether the PostgreSQL image changes, which configuration changes and which manual steps there
+  are, with "unchanged" and "none" written out, so tools can read them (#383).
 
 ## [0.3.4] - 2026-12-08
 

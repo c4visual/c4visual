@@ -867,7 +867,10 @@ Was das Vertrauen in eine Unternehmens-CA für die Verbindungen der Installation
 
 Lesen Sie vor dem Aktualisieren den Eintrag des neuen Release in den [Änderungen](changelog.md):
 Er nennt die Schritte, die ein Update braucht, etwa eine Einstellung, die vor dem Start der neuen
-Version zu ändern ist.
+Version zu ändern ist. Ab dem Release nach 0.3.4 beginnt jeder Eintrag mit **Upgrade notes**, vier
+Zeilen dazu, ob das Datenbankschema migriert, ob sich das PostgreSQL-Image ändert, welche
+Konfiguration sich ändert und welche Handgriffe nötig sind („unchanged“ und „none“ stehen
+ausdrücklich da). Lesen Sie sie auch für jedes Release, das Sie überspringen.
 
 1. Lesen Sie die Release Notes und **erstellen Sie eine Sicherung**
    ([Sichern und wiederherstellen](backup.md#eine-sicherung-erstellen)). Datenbankmigrationen

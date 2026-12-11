@@ -77,7 +77,11 @@ partial result, suppress the finding or increase a budget to make it pass.
    `compose.yaml` and `compose.quickstart.yaml` (`ghcr.io/c4visual/c4visual:<version>`, which the
    quick start's readers download from `main`); keep the version consistency tests green.
    Add the real `## [x.y.z] - YYYY-MM-DD` section to [CHANGELOG.md](../../CHANGELOG.md), with upgrade
-   steps and language compatibility notes. A tag must be exactly `v<root-version>`; placeholder
+   steps and language compatibility notes. It opens with the `### Upgrade notes` block (database
+   schema, PostgreSQL image, configuration, manual steps; "unchanged"/"none" written out), which
+   `scripts/release.mjs` parses into the release metadata (`upgradeNotes`) and the CHANGELOG lint
+   (`changelogProblems`, run by `scripts/release.test.mjs`) requires for every release after 0.3.4
+   and for a non-empty Unreleased section (#383). A tag must be exactly `v<root-version>`; placeholder
    `0.0.0`, mismatches and empty notes are refused. Numeric prerelease identifiers obey SemVer
    (no leading zeroes). A valid `+build` suffix remains in the canonical version/Git tag/labels;
    only the derived Docker tag encodes `+` as `_`, since registries do not permit `+` in tags.
