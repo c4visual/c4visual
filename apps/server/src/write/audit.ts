@@ -296,8 +296,23 @@ export interface PendingInvitationEvent {
   readonly interviewId: string | null;
 }
 
+/**
+ * An invitation mail was queued (ADR-0036, update 2026-12-11): for a known account's invitation
+ * (`interviewId`, `userId` the invitee) or a pending one (`pendingId`, `userId` `null`); `actor` is
+ * whoever invited. Never the address or the text.
+ */
+export interface InvitationMailEvent {
+  readonly type: "interview-mail";
+  readonly actor: AuditActor;
+  readonly interviewId: string | null;
+  readonly pendingId: string | null;
+  readonly department: string;
+  readonly userId: string | null;
+}
+
 export type AuditEvent =
   | InterviewInvitationEvent
+  | InvitationMailEvent
   | PendingInvitationEvent
   | RefUpdateEvent
   | TokenCreateEvent

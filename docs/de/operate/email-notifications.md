@@ -24,6 +24,7 @@ keine E-Mail). Der lokale Administrator hat keine Adresse und bekommt keine E-Ma
 | Der Verfasser hat geantwortet | alle, die zu diesem Vorschlag eine Rückfrage gestellt haben |
 | Der Vorschlag wurde übernommen oder abgelehnt | der Verfasser |
 | Ein Experte hat den Vorschlag auf den aktuellen Stand gebracht (eine Aktualisierung) | der Verfasser |
+| Ein Experte oder Administrator hat jemanden zu einem Interview eingeladen | die eingeladene Person: die Adresse ihres Kontos oder die Adresse, auf die eine Einladung für jemanden wartet, der sich noch nicht angemeldet hat |
 
 - **Nie über die eigene Aktion**, und nur an Personen, die den Vorschlag öffnen dürfen: Ihre Rolle
   wird geprüft, wenn die E-Mail in die Warteschlange kommt, und noch einmal beim Versand. Eine
@@ -45,6 +46,15 @@ keine E-Mail). Der lokale Administrator hat keine Adresse und bekommt keine E-Ma
   Aktivität zu den eigenen Vorschlägen. Beide sind standardmäßig an. Ein Interviewteilnehmer ohne
   weitere Rolle, der das Kästchen nicht angekreuzt hat, sieht dort keinen Schalter, nur den Hinweis,
   dass keine E-Mail vereinbart wurde.
+
+- **Eine Interview-Einladung** geht einmal hinaus, kurz nach der Einladung, solange sie noch
+  wartet: nicht für das eigene Interview eines Key-Users, nicht mehr, wenn die Person begonnen hat,
+  nach einem Widerruf oder dem Ablauf, und nicht an ein pausiertes Konto. Sie nennt, wer eingeladen
+  hat, für welche Abteilung, den Schwerpunkt und die ersten 200 Zeichen des Hinweises, bis wann die
+  Einladung gilt und den Link zu „Meine Interviews“. Sie ist in der Sprache der Person, für eine
+  Adresse, die sich noch nicht angemeldet hat, in der des Arbeitsbereichs. Sie hat keinen Schalter:
+  Sie ist die Einladung selbst. Ohne E-Mail gibt der Einladungsdialog stattdessen einen Text zum
+  Weitergeben.
 
 Die Benachrichtigungen in der App (das Abzeichen an „Prüfung“, die Ungelesen-Markierungen, „Meine
 Vorschläge“) funktionieren mit und ohne E-Mail.
@@ -142,7 +152,9 @@ und `mail round failed`; keine enthält eine Adresse.
 - Der **Postausgang** in der Datenbank hält je wartender Benachrichtigung die Benutzer-ID der
   Person, die Nummer des Vorschlags und die Art; keine Adresse und keinen Text. Ein gesendeter
   Eintrag wird nach einem Tag gelöscht, ein wartender zusammen mit seiner Person oder seinem
-  Vorschlag.
+  Vorschlag. Eine wartende Einladungs-E-Mail hält nur fest, zu welcher Einladung sie gehört, und
+  den Namen der Abteilung; sie wird nach dem Versand oder mit ihrer Einladung gelöscht, und dass
+  sie in die Warteschlange kam, steht im Protokoll (Typ „Interviews“), ohne die Adresse.
 - Die E-Mails selbst liegen in Ihrem Mailsystem und in den Postfächern der Empfänger, unter Ihrer
   Aufbewahrung für E-Mails. Den Titel eines Vorschlags in C4visual zu schwärzen oder einen Kommentar
   zu löschen ([Personenbezogene Daten](running.md#personenbezogene-daten)) erreicht bereits

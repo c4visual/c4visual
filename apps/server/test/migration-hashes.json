@@ -198,5 +198,9 @@
   "0049_interview_pending_invitations": {
     "sha256": "924136785ff9acd5187b457b99f7892a36e3d28b0063e6921b504ce75d9deead",
     "when": 1796940653455
+  },
+  "0050_interview_invitation_mails": {
+    "sha256": "8d5024be159757f26fa26407a466ccb3c7375c929c3fdddf073ba9195a0f7556",
+    "when": 1796967082343
   }
 }

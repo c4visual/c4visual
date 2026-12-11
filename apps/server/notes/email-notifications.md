@@ -62,3 +62,17 @@ error names the variable, never a value). nodemailer 10 (MIT-0), a server depend
   retries and drop, content and language, audit; rows written as `ProposalService` writes them),
   `test/mail-transport.test.ts` (nodemailer against `test/fake-smtp.ts`, a fake SMTP server on
   loopback), `test/mail-config.test.ts`, `test/mail-routes.test.ts`.
+
+**Interview invitations (ADR-0036, update 2026-12-11).** `routes/interviews.ts` queues one row
+in `interview_invitation_mails` (`MailService.queueInvitation`: an interview or a pending
+invitation, never both, and the department's display name; nothing while mail is off) when an
+Expert or admin invites a known account or an address, never for a KeyUser's own start, and
+records `interview-mail` (actor, the invitation's id, department, invitee's user id or `null`).
+`tick` runs `deliverInvitations` after `deliver`: rows past `dropAfterMs` are dropped and logged
+by invitation id; each due row is claimed (`next_attempt_at` + 2 min), its recipient read now
+(`invitationRecipient`: a known account's interview `invited`, unexpired, address, not paused; a
+pending row unexpired), rendered (`renderInvitation`: inviter, department, focus labels, note
+excerpt, expiry in UTC, `/interviews` link; the account's locale, else the workspace's) and sent;
+the row is deleted once sent or when the invitation no longer qualifies (a bound, revoked or
+expired invitation's row goes by cascade). A failure backs off as a notification does and ends
+the round. Tests: `test/interview-pending-invitations.test.ts` (the mail tests at its end).

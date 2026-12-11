@@ -39,6 +39,7 @@ describe("migrations", () => {
       "compiled_models",
       "direct_commit_intents",
       "interview_briefing_versions",
+      "interview_invitation_mails",
       "interview_pending_invitations",
       "interview_proposal_evidence",
       "interview_sessions",

@@ -19,6 +19,7 @@ import { hasRole } from "../auth/roles.ts";
 import type { Database } from "../db/client.ts";
 import { aiSettings, interviews, users } from "../db/schema.ts";
 import { ApiProblem } from "../errors.ts";
+import type { MailService } from "../mail/mail-service.ts";
 import type { ModelService } from "../model/model-service.ts";
 import { type RecordAudit, recordAuditSafely } from "../write/audit.ts";
 import { addContractRoute } from "./descriptors.ts";
@@ -49,6 +50,8 @@ export function registerInterviewRoutes(
     readonly defaultModel: string;
     readonly now?: () => Date;
     readonly cancelSession?: (id: string) => void;
+    /** Queues an invitation's mail while mail is on (ADR-0036, update 2026-12-11). */
+    readonly mail?: Pick<MailService, "enabled" | "queueInvitation">;
   },
 ): void {
   const { db, models } = deps;
@@ -67,6 +70,34 @@ export function registerInterviewRoutes(
         interviewId: row.id,
         userId: row.userId,
         department: row.department,
+      },
+      request.log,
+    );
+  };
+  /** Queues the invitation's mail and records it; nothing while mail is off. */
+  const queueMail = async (
+    request: FastifyRequest,
+    invitation: {
+      readonly interviewId?: string;
+      readonly pendingId?: string;
+      readonly department: string;
+      readonly departmentName: string;
+      readonly userId: string | null;
+    },
+  ) => {
+    if (!deps.mail?.enabled) return;
+    const queued = await deps.mail.queueInvitation(invitation);
+    if (!queued) return;
+    const auth = requireAuth(request);
+    await recordAuditSafely(
+      deps.recordAudit,
+      {
+        type: "interview-mail",
+        actor: { userId: auth.userId, tokenId: auth.tokenId, transport: transportOf(request) },
+        interviewId: invitation.interviewId ?? null,
+        pendingId: invitation.pendingId ?? null,
+        department: invitation.department,
+        userId: invitation.userId,
       },
       request.log,
     );
@@ -112,6 +143,14 @@ export function registerInterviewRoutes(
       ...(deps.cancelSession ? { cancelLocal: deps.cancelSession } : {}),
     });
     if (result.created) await audit(request, "interview-invite", result.row);
+    // An Expert's or admin's invitation tells the person by mail; a KeyUser's own start does not.
+    if (result.created && !resumeExisting)
+      await queueMail(request, {
+        interviewId: result.row.id,
+        department: id,
+        departmentName: element.name,
+        userId,
+      });
     return {
       invitation: invitationOut(result.row),
       otherOpenInterviews: result.otherOpenInterviews,
@@ -244,6 +283,12 @@ export function registerInterviewRoutes(
       now,
     });
     await auditPending(request, "create", row);
+    await queueMail(request, {
+      pendingId: row.id,
+      department: id,
+      departmentName: name,
+      userId: null,
+    });
     return { invitation: pendingOut(row, name) };
   });
   addContractRoute(app, API.listPendingInterviewInvitations, async ({ query }, request, reply) => {

@@ -35,8 +35,9 @@ import { TokenScope } from "./scopes";
  * profile id and name, never its colours) and changes of the interview's project briefing
  * (`interview-briefing-change`: action and version, never a text) and invitations that wait for
  * a person's first sign-in (`interview-pending`: action, pending id, department, and on a bind the
- * person and interview; never the address). One event per action except collapsed failed
- * sign-ins.
+ * person and interview; never the address) and invitation mails queued (`interview-mail`: the
+ * invitation's id, department and person when known; never the address or the text). One event
+ * per action except collapsed failed sign-ins.
  */
 export const AUDIT_EVENT_TYPES = [
   "ref-update",
@@ -64,6 +65,7 @@ export const AUDIT_EVENT_TYPES = [
   "colour-profile",
   "interview-briefing-change",
   "interview-pending",
+  "interview-mail",
 ] as const;
 
 export const AuditEventType = z.enum(AUDIT_EVENT_TYPES);
@@ -317,6 +319,20 @@ export const AuditPendingInvitation = z.object({
 
 export type AuditPendingInvitation = z.infer<typeof AuditPendingInvitation>;
 
+/**
+ * An `interview-mail` event (ADR-0036, update 2026-12-11): an invitation mail was queued for the
+ * invitation `interviewId` of a known account (`user`) or the pending invitation `pendingId` of an
+ * address (`user` `null`). Never the address or the text.
+ */
+export const AuditInvitationMail = z.object({
+  interviewId: z.uuid().nullable(),
+  pendingId: z.uuid().nullable(),
+  department: z.string(),
+  user: AuditUser.nullable(),
+});
+
+export type AuditInvitationMail = z.infer<typeof AuditInvitationMail>;
+
 /** How a sign-in happened: a local password, or the company login (OIDC). */
 export const AUDIT_LOGIN_METHODS = ["local", "oidc"] as const;
 
@@ -380,7 +396,7 @@ export type AuditColourProfile = z.infer<typeof AuditColourProfile>;
  * `ai-connection-check` event `aiCheck`, `login` and `login-failed` events `login`,
  * `mail-queue` events `proposal` and `mail`, `local-account` events `account`,
  * `colour-profile` events `colourProfile`, `interview-briefing-change` events `briefing` and
- * `interview-pending` events `pendingInvitation`.
+ * `interview-pending` events `pendingInvitation` and `interview-mail` events `invitationMail`.
  * Fields of other event types are null or empty; optional fields are left out.
  */
 export const AuditEntry = z.object({
@@ -424,6 +440,8 @@ export const AuditEntry = z.object({
   briefing: AuditBriefing.nullable().optional(),
   /** Set on an `interview-pending` event only; left out on every other event. */
   pendingInvitation: AuditPendingInvitation.nullable().optional(),
+  /** Set on an `interview-mail` event only; left out on every other event. */
+  invitationMail: AuditInvitationMail.nullable().optional(),
 });
 
 export type AuditEntry = z.infer<typeof AuditEntry>;

@@ -836,6 +836,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
   });
   registerInterviewRoutes(app, {
     cancelSession: (id) => cancelInterviewWork(id, "session"),
+    mail,
     db,
     models,
     recordAudit,

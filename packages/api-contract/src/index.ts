@@ -59,6 +59,7 @@ export {
   AuditEventId,
   AuditEventsResponse,
   AuditEventType,
+  AuditInvitationMail,
   AuditKind,
   AuditLocalAccount,
   AuditLogin,

@@ -527,9 +527,11 @@ function whatValues(
     case "interviewCancelled":
     case "interviewProposalRevoked":
     case "pendingBound":
+    case "invitationMailed":
       return { person: personText(t, what.person), department: departmentOf(what.department) };
     case "pendingInvited":
     case "pendingRevoked":
+    case "invitationMailedAddress":
       return { department: departmentOf(what.department) };
     case "aiConnectionChecked":
       // The outcome in the words of the AI settings page's chip.

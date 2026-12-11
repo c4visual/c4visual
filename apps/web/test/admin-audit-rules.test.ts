@@ -392,3 +392,33 @@ test("interview invitation audit names the person and department without draft/t
     expect(auditWhat(entry({ type }))).toEqual({ key: "unknown" });
   }
 });
+
+test("an invitation mail names the person or an address, and the department, never the address (ADR-0036, 2026-12-11)", () => {
+  expect(
+    auditWhat(
+      entry({
+        type: "interview-mail",
+        invitationMail: {
+          interviewId: UUID(3),
+          pendingId: null,
+          department: "vertrieb",
+          user: BEN,
+        },
+      }),
+    ),
+  ).toEqual({ key: "invitationMailed", person: auditPerson(BEN), department: "vertrieb" });
+  expect(
+    auditWhat(
+      entry({
+        type: "interview-mail",
+        invitationMail: {
+          interviewId: null,
+          pendingId: UUID(4),
+          department: "vertrieb",
+          user: null,
+        },
+      }),
+    ),
+  ).toEqual({ key: "invitationMailedAddress", department: "vertrieb" });
+  expect(auditWhat(entry({ type: "interview-mail" }))).toEqual({ key: "unknown" });
+});

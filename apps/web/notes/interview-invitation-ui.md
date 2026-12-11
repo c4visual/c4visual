@@ -51,3 +51,9 @@ My Interviews (`myInterviewsLink`, the page's origin) and „Text kopieren“, s
 mail. Pending rows are listed in their own panel „Warten auf erste Anmeldung“ (shown only when
 there is one, or its list failed) from `pendingInvitationListQuery`, with Revoke
 (`RevokePendingInvitationDialog`, a delete).
+
+**The invitation mail (ADR-0036, update 2026-12-11).** With `Session.mail`, the invite dialog's
+description says C4visual sends the invitation email (`mailNote`) instead of „sends no email“
+(`noMail`), and the note after a pending invitation offers its text as an addition
+(`pendingMailed`) rather than the only way (`pendingTell`). The audit page reads `interview-mail`
+events: „invitationMailed“ with the person, „invitationMailedAddress“ without one.
