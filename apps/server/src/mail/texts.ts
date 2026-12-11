@@ -176,3 +176,81 @@ export function renderTestMail(input: {
     ]),
   };
 }
+
+/** What an invitation mail says (ADR-0036, update 2026-12-11). */
+export interface InvitationInput {
+  readonly locale: Locale;
+  readonly product: string;
+  /** The invitee's display name; `null`: unknown, as for an address not signed in yet. */
+  readonly recipient: string | null;
+  /** The inviting Expert's or admin's display name; `null`: unknown or gone. */
+  readonly inviter: string | null;
+  /** The department's display name. */
+  readonly department: string;
+  /** Until when the invitation is valid. */
+  readonly expiresAt: Date;
+  /** The focus areas' labels, in the invitation's order; empty: the general interview. */
+  readonly focusAreas: readonly string[];
+  /** The inviter's note; at most its first {@link MAIL_EXCERPT_LENGTH} characters are quoted. */
+  readonly note: string | null;
+  /** My Interviews on this installation. */
+  readonly url: string;
+}
+
+/** An invitation's expiry as the mail states it: date and time in UTC, named as such. */
+export function invitationExpiry(locale: Locale, at: Date): string {
+  const formatted = new Intl.DateTimeFormat(locale, {
+    dateStyle: "long",
+    timeStyle: "short",
+    timeZone: "UTC",
+  }).format(at);
+  return `${formatted} UTC`;
+}
+
+/** The mail that tells a person about their interview invitation, with the link to sign in. */
+export function renderInvitation(input: InvitationInput): RenderedMail {
+  const texts = getResources(input.locale, "ui").mail.invitation;
+  const all: MailTexts = getResources(input.locale, "ui").mail;
+  const values = {
+    product: input.product,
+    department: oneLine(input.department),
+    inviter: input.inviter === null ? "" : oneLine(input.inviter),
+    date: invitationExpiry(input.locale, input.expiresAt),
+  };
+  const greeting =
+    input.recipient === null
+      ? all.greetingNoName
+      : fill(all.greeting, { name: oneLine(input.recipient) });
+  const intro = fill(input.inviter === null ? texts.introNoInviter : texts.intro, values);
+  const focus =
+    input.focusAreas.length === 0
+      ? null
+      : fill(texts.focus, { areas: input.focusAreas.map(oneLine).join(", ") });
+  const note = input.note === null || input.note.trim() === "" ? null : commentExcerpt(input.note);
+  const signIn = fill(texts.signIn, values);
+  const footer = fill(texts.footer, values);
+  const text = [
+    greeting,
+    "",
+    intro,
+    ...(focus === null ? [] : ["", focus]),
+    ...(note === null ? [] : ["", `${texts.note}`, `  > ${note}`]),
+    "",
+    signIn,
+    `${texts.link}: ${input.url}`,
+    "",
+    "-- ",
+    footer,
+    "",
+  ].join("\n");
+  const html = page(input.locale, [
+    `<p>${escapeHtml(greeting)}</p>`,
+    `<p>${escapeHtml(intro)}</p>`,
+    ...(focus === null ? [] : [`<p>${escapeHtml(focus)}</p>`]),
+    ...(note === null ? [] : [`<p>${escapeHtml(texts.note)}<br><q>${escapeHtml(note)}</q></p>`]),
+    `<p>${escapeHtml(signIn)}</p>`,
+    `<p><a href="${escapeHtml(input.url)}">${escapeHtml(texts.link)}</a></p>`,
+    `<p style="font-size: 12px;">${escapeHtml(footer)}</p>`,
+  ]);
+  return { subject: fill(texts.subject, values), text, html };
+}

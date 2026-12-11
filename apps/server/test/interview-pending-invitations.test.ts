@@ -13,13 +13,17 @@ import {
   deleteExpiredPendingInvitations,
   listPendingInvitations,
 } from "../src/ai/pending-invitations.ts";
+import { parseSmtpUrl } from "../src/config.ts";
 import {
   aiSettings,
   auditEvents,
+  interviewInvitationMails,
   interviewPendingInvitations,
   interviews,
+  userPreferences,
   users,
 } from "../src/db/schema.ts";
+import type { MailMessage } from "../src/mail/transport.ts";
 import { writeCommits } from "./git-seed.ts";
 import { sessionFor, type TestServer, useSharedRepository, useTestServer } from "./helpers.ts";
 import { MockOidcProvider } from "./mock-oidc-provider.ts";
@@ -49,19 +53,47 @@ afterAll(() => provider.close());
 beforeEach(() => provider.reset());
 
 const NOW = new Date("2026-12-10T12:00:00Z");
+const PUBLIC_URL = "http://c4visual.example.com";
+const MAIL_CONFIG = {
+  smtp: parseSmtpUrl("smtp://mailer:secret-for-invitation-mail-test@mail.example.com:587"),
+  from: "C4visual <c4visual@example.com>",
+};
 const DAY = 86_400_000;
 let clock = NOW;
 
-async function setup(options: { readonly aiEnabled?: boolean } = {}) {
+async function setup(
+  options: {
+    readonly aiEnabled?: boolean;
+    /** Mail on (ADR-0036): the messages the transport took, and a failure it throws while set. */
+    readonly mail?: { readonly sent: MailMessage[]; readonly fail: { message: string | null } };
+  } = {},
+) {
   clock = NOW;
   const repo = repository();
+  const { mail } = options;
   const server = await startServer({
     config: {
       repoPath: repo.repoPath,
       oidc: provider.config(),
       ai: { apiKey: "fictional-key-no-provider", defaultModel: "claude-installation" },
+      ...(mail === undefined ? {} : { mail: MAIL_CONFIG, publicUrl: PUBLIC_URL }),
     },
-    deps: { workspace: repo.seeded, now: () => clock },
+    deps: {
+      workspace: repo.seeded,
+      now: () => clock,
+      ...(mail === undefined
+        ? {}
+        : {
+            mail: {
+              transport: async (message: MailMessage) => {
+                if (mail.fail.message !== null) throw new Error(mail.fail.message);
+                mail.sent.push(message);
+              },
+              settleMs: 0,
+              retryMs: 60_000,
+            },
+          }),
+    },
   });
   const settings = {
     ...defaultAiSettings("claude-installation"),
@@ -273,4 +305,96 @@ test("an Expert revokes a pending invitation; the audit keeps no address", async
   const events = await pendingAudit(server);
   expect(events.map((details) => details.action)).toEqual(["create", "revoke"]);
   expect(JSON.stringify(events)).not.toContain("anna");
+});
+
+// The invitation mail (ADR-0036, update 2026-12-11).
+
+test("with mail on, an address gets one invitation mail with the department, focus and link", async () => {
+  const sent: MailMessage[] = [];
+  const { server, expert } = await setup({ mail: { sent, fail: { message: null } } });
+  await server.db
+    .update(users)
+    .set({ displayName: "Erika Expert" })
+    .where(eq(users.id, expert.userId));
+  const created = await invite(server, expert.cookie, {
+    email: "Anna.Berg@example.test",
+    focus: { areas: ["value-stream"], note: "Der Serviceauftrag, bitte" },
+  });
+  expect(created.statusCode, created.body).toBe(201);
+  const { invitation } = PendingInterviewInvitationResponse.parse(created.json());
+  expect(await server.app.mail.deliverInvitations()).toBe(1);
+  expect(await server.app.mail.deliverInvitations()).toBe(0);
+  expect(sent).toHaveLength(1);
+  const [mail] = sent;
+  expect(mail?.to).toBe("anna.berg@example.test");
+  // The installation's language (German by default) for an address nobody signed in with yet.
+  expect(mail?.subject).toBe("C4visual: Einladung zu einem Interview über Vertrieb");
+  expect(mail?.text).toContain("Erika Expert lädt Sie in C4visual zu einem Interview");
+  expect(mail?.text).toContain("Prozesskette und Übergaben");
+  expect(mail?.text).toContain("> Der Serviceauftrag, bitte");
+  expect(mail?.text).toContain(`${PUBLIC_URL}/interviews`);
+  expect(mail?.text).toContain("24. Dezember 2026");
+  expect(await server.db.select().from(interviewInvitationMails)).toEqual([]);
+
+  // The audit names the pending invitation and its department, never the address.
+  const [event] = await server.db
+    .select()
+    .from(auditEvents)
+    .where(eq(auditEvents.type, "interview-mail"));
+  expect(event?.details).toEqual({
+    interviewId: null,
+    pendingId: invitation.id,
+    department: "vertrieb",
+    ownerId: null,
+  });
+  expect(JSON.stringify(event)).not.toContain("anna");
+});
+
+test("a known account's invitation mail goes to its address in its language; a bind before sending drops the mail", async () => {
+  const sent: MailMessage[] = [];
+  const { server, expert } = await setup({ mail: { sent, fail: { message: null } } });
+  const person = await sessionFor(server, []);
+  await server.db
+    .update(users)
+    .set({ displayName: "Ben Kurz", email: "ben.kurz@example.test", lastLoginAt: NOW })
+    .where(eq(users.id, person.userId));
+  await server.db.insert(userPreferences).values({ userId: person.userId, locale: "en" });
+  const known = await server.app.inject({
+    method: "POST",
+    url: ROUTES.createInterviewInvitation.path,
+    headers: { cookie: expert.cookie },
+    payload: { userId: person.userId, department: "org:einkauf" },
+  });
+  expect(known.statusCode, known.body).toBe(201);
+  await invite(server, expert.cookie, { email: "anna.berg@example.test" });
+  // Anna signs in before the round: her invitation is bound and its mail is not needed.
+  provider.user = { sub: "anna", email: "anna.berg@example.test" };
+  await oidcLogin(server.app);
+  expect(await server.app.mail.deliverInvitations()).toBe(1);
+  expect(sent.map((mail) => [mail.to, mail.subject])).toEqual([
+    ["ben.kurz@example.test", "C4visual: invitation to an interview about Einkauf"],
+  ]);
+  expect(sent[0]?.text).toContain("Hello Ben Kurz,");
+});
+
+test("a failed invitation mail is retried after the backoff; without mail nothing is queued", async () => {
+  const sent: MailMessage[] = [];
+  const fail = { message: "421 try again later" as string | null };
+  const { server, expert } = await setup({ mail: { sent, fail } });
+  await invite(server, expert.cookie, { email: "anna.berg@example.test" });
+  expect(await server.app.mail.deliverInvitations()).toBe(0);
+  const [waiting] = await server.db.select().from(interviewInvitationMails);
+  expect(waiting?.attempts).toBe(1);
+  fail.message = null;
+  expect(await server.app.mail.deliverInvitations()).toBe(0);
+  clock = new Date(NOW.getTime() + 61_000);
+  expect(await server.app.mail.deliverInvitations()).toBe(1);
+  expect(sent.map((mail) => mail.to)).toEqual(["anna.berg@example.test"]);
+
+  const off = await setup();
+  await invite(off.server, off.expert.cookie, { email: "ben.kurz@example.test" });
+  expect(await off.server.db.select().from(interviewInvitationMails)).toEqual([]);
+  expect(
+    await off.server.db.select().from(auditEvents).where(eq(auditEvents.type, "interview-mail")),
+  ).toEqual([]);
 });

@@ -5022,6 +5022,16 @@
     "introRedacted_other": "there are {{count}} news items about proposal #{{number}} (title redacted):",
     "intro_one": "there is news about proposal #{{number}} “{{title}}”:",
     "intro_other": "there are {{count}} news items about proposal #{{number}} “{{title}}”:",
+    "invitation": {
+      "focus": "The interview focuses on: {{areas}}.",
+      "footer": "You get this email because someone invited you to an interview in {{product}}. If you did not expect it, you can ignore it; the invitation then expires.",
+      "intro": "{{inviter}} invites you to an interview about the department {{department}} in {{product}}. An AI assistant asks how your department works; your answers become a proposal that IT reviews before anything changes.",
+      "introNoInviter": "You are invited to an interview about the department {{department}} in {{product}}. An AI assistant asks how your department works; your answers become a proposal that IT reviews before anything changes.",
+      "link": "Open My Interviews",
+      "note": "A note with the invitation:",
+      "signIn": "Sign in with your company account; you find the interview under My Interviews. The invitation is valid until {{date}}.",
+      "subject": "{{product}}: invitation to an interview about {{department}}"
+    },
     "link": "Open the proposal",
     "someone": "Someone",
     "subject": "{{product}}: proposal #{{number}} “{{title}}”",

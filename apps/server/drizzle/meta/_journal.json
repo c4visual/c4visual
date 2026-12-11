@@ -351,6 +351,13 @@
       "when": 1796940653455,
       "tag": "0049_interview_pending_invitations",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1796967082343,
+      "tag": "0050_interview_invitation_mails",
+      "breakpoints": true
     }
   ]
 }

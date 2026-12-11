@@ -5,6 +5,7 @@ import {
   AuditBriefing,
   AuditColourProfile,
   type AuditEntry,
+  AuditInvitationMail,
   type AuditKind,
   AuditLogin,
   AuditPendingInvitation,
@@ -162,6 +163,17 @@ function rowOf(event: AuditEvent): NewAuditRow {
           interviewId: event.interviewId,
         },
       };
+    case "interview-mail":
+      // Never the address or the text: which invitation, its department and the invitee if known.
+      return {
+        ...acting,
+        details: {
+          interviewId: event.interviewId,
+          pendingId: event.pendingId,
+          department: event.department,
+          ownerId: event.userId,
+        },
+      };
     case "interview-briefing-change":
       // The action and version only: never the briefing's or a note's text.
       return {
@@ -252,6 +264,7 @@ const KIND_CONDITIONS: Readonly<Record<AuditKind, SQL>> = {
     "interview-cancel",
     "interview-proposal-revoke",
     "interview-pending",
+    "interview-mail",
   ]),
   mirror: eq(auditEvents.type, "mirror-sync"),
   mail: inArray(auditEvents.type, ["mail-queue", "mail-test"]),
@@ -486,6 +499,9 @@ function entryOf(row: JoinedRow): AuditEntry {
     ...(event.type === "interview-pending"
       ? { pendingInvitation: pendingInvitationOf(details, ownerId, row) }
       : {}),
+    ...(event.type === "interview-mail"
+      ? { invitationMail: invitationMailOf(details, ownerId, row) }
+      : {}),
     ...(event.type === "login" || event.type === "login-failed" ? { login: loginOf(details) } : {}),
     ...(isMailQueue && ownerId !== null && mailKind.success
       ? {
@@ -578,6 +594,22 @@ function pendingInvitationOf(
     interviewId: details.interviewId ?? null,
   });
   return pending.success ? pending.data : null;
+}
+
+/** The invitation of an `interview-mail` event; never the address (the log has none). */
+function invitationMailOf(
+  details: Record<string, unknown>,
+  ownerId: string | null,
+  row: JoinedRow,
+): AuditEntry["invitationMail"] {
+  const mail = AuditInvitationMail.safeParse({
+    interviewId: details.interviewId ?? null,
+    pendingId: details.pendingId ?? null,
+    department: details.department,
+    user:
+      ownerId === null ? null : userOf(ownerId, row.ownerUserId, row.ownerName, row.ownerProvider),
+  });
+  return mail.success ? mail.data : null;
 }
 
 /** The comment of a `comment-delete` event: its id and the proposal's status. */

@@ -976,6 +976,39 @@ export const interviewPendingInvitations = pgTable(
 );
 
 /**
+ * Invitation mails waiting to be sent (ADR-0036, update 2026-12-11): one row per invitation an
+ * Expert or admin made while mail was on, for a known account (`interview_id`) or an address that
+ * waits for its first sign-in (`pending_id`), never both. No address and no text: the recipient
+ * is read from the invitation when the mail goes out. A row is deleted once sent, when its
+ * invitation is gone (cascade: a bound, revoked or expired one) or 24 hours after it was due.
+ */
+export const interviewInvitationMails = pgTable(
+  "interview_invitation_mails",
+  {
+    id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    interviewId: uuid("interview_id").references(() => interviews.id, { onDelete: "cascade" }),
+    pendingId: uuid("pending_id").references(() => interviewPendingInvitations.id, {
+      onDelete: "cascade",
+    }),
+    /** The department's display name when the invitation was made, for the mail's text. */
+    departmentName: text("department_name").notNull(),
+    createdAt: timestamptz("created_at").notNull().defaultNow(),
+    /** Failed deliveries so far. */
+    attempts: integer("attempts").notNull().default(0),
+    /** Not before this: a running delivery's claim, or the backoff after a failure. */
+    nextAttemptAt: timestamptz("next_attempt_at"),
+  },
+  (table) => [
+    check(
+      "interview_invitation_mails_one_invitation_check",
+      sql`(${table.interviewId} is null) <> (${table.pendingId} is null)`,
+    ),
+    uniqueIndex("interview_invitation_mails_interview").on(table.interviewId),
+    uniqueIndex("interview_invitation_mails_pending").on(table.pendingId),
+  ],
+);
+
+/**
  * The interview's project briefing (ADR-0017, update 2026-11-16): one row per saved version, the
  * newest is the current one (none: no briefing). `department_notes` maps department ids (not org
  * keys) to their note. Admin-written guidance for the interviewer, never architecture facts; the

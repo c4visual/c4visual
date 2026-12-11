@@ -62,6 +62,7 @@ test("the package exports exactly the documented runtime API", () => {
     "AuditEventId",
     "AuditEventType",
     "AuditEventsResponse",
+    "AuditInvitationMail",
     "AuditKind",
     "AuditLocalAccount",
     "AuditLogin",

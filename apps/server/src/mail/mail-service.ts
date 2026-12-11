@@ -1,14 +1,18 @@
 import {
+  INTERVIEW_FOCUS_AREAS,
+  type InterviewFocusArea,
   MAIL_VARIABLES,
   type MailKind,
   type MailRequiredVariable,
   type MailState,
 } from "@c4visual/api-contract";
-import type { Locale } from "@c4visual/i18n";
+import { getResources, type Locale } from "@c4visual/i18n";
 import { and, asc, eq, gt, inArray, isNull, lt, lte, notExists, or, sql } from "drizzle-orm";
 import type { MailConfig } from "../config.ts";
 import type { Database } from "../db/client.ts";
 import {
+  interviewInvitationMails,
+  interviewPendingInvitations,
   interviewSubmissionAttempts,
   interviews,
   mailCursor,
@@ -22,7 +26,7 @@ import {
 } from "../db/schema.ts";
 import { type RecordAudit, recordAuditSafely } from "../write/audit.ts";
 import { candidatesOf, isMailAddress, recipientOf } from "./recipients.ts";
-import { type DigestItem, renderDigest, renderTestMail } from "./texts.ts";
+import { type DigestItem, renderDigest, renderInvitation, renderTestMail } from "./texts.ts";
 import { type MailTransport, sanitizeMailError, smtpTransport } from "./transport.ts";
 
 /** Events of one proposal for one person within this window become one mail (ADR-0036). */
@@ -187,6 +191,7 @@ export class MailService {
       try {
         await this.scan();
         await this.deliver();
+        await this.deliverInvitations();
       } catch (error) {
         this.log.error({ err: error }, "mail round failed");
       }
@@ -345,6 +350,203 @@ export class MailService {
       .delete(mailOutbox)
       .where(lt(mailOutbox.sentAt, new Date(now.getTime() - MAIL_DROP_AFTER_MS)));
     return sent;
+  }
+
+  /**
+   * Queues the mail of an invitation an Expert or admin just made (ADR-0036, update 2026-12-11):
+   * for a known account's invitation or a pending one, never both. Nothing while mail is off.
+   * Answers whether a mail was queued. No address and no text are stored: the recipient is read
+   * from the invitation when the mail goes out.
+   */
+  async queueInvitation(invitation: {
+    readonly interviewId?: string;
+    readonly pendingId?: string;
+    readonly departmentName: string;
+  }): Promise<boolean> {
+    if (!this.enabled) return false;
+    const inserted = await this.db
+      .insert(interviewInvitationMails)
+      .values({
+        interviewId: invitation.interviewId ?? null,
+        pendingId: invitation.pendingId ?? null,
+        departmentName: invitation.departmentName,
+        createdAt: this.now(),
+      })
+      .onConflictDoNothing()
+      .returning({ id: interviewInvitationMails.id });
+    return inserted.length > 0;
+  }
+
+  /**
+   * Sends the invitation mails that are due, one per invitation, as long as the invitation still
+   * waits: a known account's while it is `invited`, unexpired, with an address and not paused; a
+   * pending one while unexpired. A row whose invitation no longer qualifies is deleted; a sent row
+   * too. A failure backs off as a notification does and ends the round; a row still unsent 24
+   * hours after it was queued is dropped. Answers how many were sent.
+   */
+  async deliverInvitations(): Promise<number> {
+    const transport = this.transport;
+    const from = this.config.from;
+    if (transport === null || from === null) return 0;
+    const now = this.now();
+    const dropped = await this.db
+      .delete(interviewInvitationMails)
+      .where(lt(interviewInvitationMails.createdAt, new Date(now.getTime() - this.dropAfterMs)))
+      .returning({
+        interviewId: interviewInvitationMails.interviewId,
+        pendingId: interviewInvitationMails.pendingId,
+      });
+    for (const row of dropped)
+      this.log.warn(
+        { interviewId: row.interviewId, pendingId: row.pendingId },
+        "invitation mail dropped after 24 hours",
+      );
+    const due = await this.db
+      .select({ id: interviewInvitationMails.id })
+      .from(interviewInvitationMails)
+      .where(
+        or(
+          isNull(interviewInvitationMails.nextAttemptAt),
+          lte(interviewInvitationMails.nextAttemptAt, now),
+        ),
+      )
+      .orderBy(asc(interviewInvitationMails.id))
+      .limit(BATCH);
+    let sent = 0;
+    for (const { id } of due) {
+      if (this.stopped) break;
+      const outcome = await this.deliverInvitation(transport, from, id);
+      if (outcome === "sent") sent += 1;
+      if (outcome === "failed") break;
+    }
+    return sent;
+  }
+
+  private async deliverInvitation(
+    transport: MailTransport,
+    from: string,
+    id: number,
+  ): Promise<"sent" | "skipped" | "failed"> {
+    const now = this.now();
+    // The claim: another process, or a round after a crash, leaves this row alone meanwhile.
+    const [row] = await this.db
+      .update(interviewInvitationMails)
+      .set({ nextAttemptAt: new Date(now.getTime() + CLAIM_MS) })
+      .where(
+        and(
+          eq(interviewInvitationMails.id, id),
+          or(
+            isNull(interviewInvitationMails.nextAttemptAt),
+            lte(interviewInvitationMails.nextAttemptAt, now),
+          ),
+        ),
+      )
+      .returning();
+    if (!row) return "skipped";
+    const recipient = await this.invitationRecipient(row, now);
+    if (recipient === null) {
+      await this.db.delete(interviewInvitationMails).where(eq(interviewInvitationMails.id, id));
+      return "skipped";
+    }
+    const locale = recipient.locale ?? (await this.workspaceLocale()) ?? FALLBACK_LOCALE;
+    const labels = getResources(locale, "ui").interview.focus.area;
+    const mail = renderInvitation({
+      locale,
+      product: this.product,
+      recipient: recipient.displayName,
+      inviter: recipient.inviter,
+      department: row.departmentName,
+      expiresAt: recipient.expiresAt,
+      focusAreas: INTERVIEW_FOCUS_AREAS.filter((area) => recipient.focusAreas.includes(area)).map(
+        (area: InterviewFocusArea) => labels[area],
+      ),
+      note: recipient.focusNote,
+      url: `${this.publicUrl.replace(/\/+$/, "")}/interviews`,
+    });
+    // Log lines name the invitation, never the address.
+    const ids = { interviewId: row.interviewId, pendingId: row.pendingId };
+    try {
+      await transport({ from, to: recipient.address, ...mail });
+    } catch (error) {
+      const attempts = row.attempts + 1;
+      const retryInMs = Math.min(this.retryMs * 2 ** (attempts - 1), MAIL_RETRY_MAX_MS);
+      const message = this.failed(error);
+      await this.db
+        .update(interviewInvitationMails)
+        .set({ attempts, nextAttemptAt: new Date(this.now().getTime() + retryInMs) })
+        .where(eq(interviewInvitationMails.id, id));
+      this.log.warn({ ...ids, attempts, retryInMs, error: message }, "invitation mail failed");
+      return "failed";
+    }
+    this.succeeded();
+    await this.db.delete(interviewInvitationMails).where(eq(interviewInvitationMails.id, id));
+    this.log.info(ids, "invitation mail sent");
+    return "sent";
+  }
+
+  /** Who an invitation mail goes to, read when it goes out; `null`: it no longer qualifies. */
+  private async invitationRecipient(
+    row: typeof interviewInvitationMails.$inferSelect,
+    now: Date,
+  ): Promise<{
+    readonly address: string;
+    readonly displayName: string | null;
+    readonly locale: Locale | null;
+    readonly inviter: string | null;
+    readonly expiresAt: Date;
+    readonly focusAreas: readonly string[];
+    readonly focusNote: string | null;
+  } | null> {
+    const inviterName = async (id: string | null) => {
+      if (id === null) return null;
+      const [inviter] = await this.db
+        .select({ displayName: users.displayName })
+        .from(users)
+        .where(eq(users.id, id));
+      return inviter?.displayName ?? null;
+    };
+    if (row.pendingId !== null) {
+      const [pending] = await this.db
+        .select()
+        .from(interviewPendingInvitations)
+        .where(eq(interviewPendingInvitations.id, row.pendingId));
+      if (!pending || pending.expiresAt <= now || !isMailAddress(pending.email)) return null;
+      return {
+        address: pending.email,
+        displayName: null,
+        // Nobody has chosen a language yet: the installation's.
+        locale: null,
+        inviter: await inviterName(pending.invitedBy),
+        expiresAt: pending.expiresAt,
+        focusAreas: pending.focusAreas,
+        focusNote: pending.focusNote,
+      };
+    }
+    if (row.interviewId === null) return null;
+    const [invited] = await this.db
+      .select({
+        interview: interviews,
+        email: users.email,
+        displayName: users.displayName,
+        mailPaused: users.mailPaused,
+        locale: userPreferences.locale,
+      })
+      .from(interviews)
+      .innerJoin(users, eq(users.id, interviews.userId))
+      .leftJoin(userPreferences, eq(userPreferences.userId, interviews.userId))
+      .where(eq(interviews.id, row.interviewId));
+    if (!invited) return null;
+    const waiting = invited.interview.status === "invited" && invited.interview.expiresAt > now;
+    if (!waiting || invited.mailPaused || !isMailAddress(invited.email)) return null;
+    return {
+      address: invited.email,
+      displayName: invited.displayName,
+      locale: invited.locale ?? null,
+      inviter: await inviterName(invited.interview.invitedBy),
+      expiresAt: invited.interview.expiresAt,
+      focusAreas: invited.interview.focusAreas,
+      focusNote: invited.interview.focusNote,
+    };
   }
 
   /** Whether the transport is configured, the outbox's size and the last success and failure. */
