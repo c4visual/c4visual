@@ -814,9 +814,9 @@ What trusting a company CA means for the install's connections:
 
 Before you upgrade, read the new release's entry in the [changelog](changelog.md): it names the
 steps an upgrade needs, such as a setting to change before the new version starts. From the
-release after 0.3.4 on, each entry opens with **Upgrade notes**, four lines that say whether the
+release after 0.3.4 on, each entry opens with `Upgrade notes`, four lines that say whether the
 database schema migrates, whether the PostgreSQL image changes, which configuration changes and
-which manual steps there are ("unchanged" and "none" are written out). Read them for every
+which manual steps there are (`unchanged` and `none` are written out). Read them for every
 release you skip over, too.
 
 1. Read the release notes and **take a backup** ([Backup and restore](backup.md#take-a-backup)). Database migrations only go forward; a
