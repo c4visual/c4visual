@@ -11,6 +11,86 @@ const SEMVER =
   /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(?:0|[1-9]\d*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
 /** CHANGELOG.md's change headings (Keep a Changelog), the only `###` headings of release notes. */
 export const NOTE_HEADINGS = ["Added", "Changed", "Deprecated", "Removed", "Fixed", "Security"];
+/**
+ * The block that opens a release section (#383): `### Upgrade notes` and these four lines in
+ * this order, `- <field>: <value>`. "unchanged" and "none" are written out, so an empty value
+ * never means "unknown".
+ */
+export const UPGRADE_NOTES_HEADING = "Upgrade notes";
+export const UPGRADE_NOTE_FIELDS = [
+  "Database schema",
+  "PostgreSQL image",
+  "Configuration",
+  "Manual steps",
+];
+/** The two values of "Database schema"; the other fields take "unchanged"/"none" or a text. */
+export const DATABASE_SCHEMA_VALUES = ["unchanged", "migrates forward (backup first)"];
+/** The last release written before the block existed: every later section must have it. */
+export const UPGRADE_NOTES_SINCE = "0.3.4";
+
+/**
+ * The upgrade notes at the start of release notes, as `{ databaseSchema, postgresImage,
+ * configuration, manualSteps }`; `null` when the notes do not start with the block.
+ *
+ * @throws Error for a block that is not exactly the four fields in order with valid values
+ */
+export function upgradeNotesOf(notes) {
+  const heading = `### ${UPGRADE_NOTES_HEADING}`;
+  if (!notes.startsWith(`${heading}\n`) && notes !== heading) return null;
+  const end = notes.indexOf("\n### ", heading.length);
+  const lines = notes
+    .slice(heading.length, end === -1 ? notes.length : end)
+    .split("\n")
+    .map((line) => line.trimEnd())
+    .filter((line) => line !== "");
+  if (lines.length !== UPGRADE_NOTE_FIELDS.length)
+    throw new Error(`Upgrade notes must have exactly: ${UPGRADE_NOTE_FIELDS.join(", ")}`);
+  const values = UPGRADE_NOTE_FIELDS.map((field, index) => {
+    const prefix = `- ${field}: `;
+    const line = lines[index] ?? "";
+    const value = line.startsWith(prefix) ? line.slice(prefix.length).trim() : "";
+    if (value === "") throw new Error(`Upgrade notes line ${index + 1} must be "${prefix}<value>"`);
+    return value;
+  });
+  if (!DATABASE_SCHEMA_VALUES.includes(values[0]))
+    throw new Error(`"Database schema" must be one of: ${DATABASE_SCHEMA_VALUES.join(" | ")}`);
+  const [databaseSchema, postgresImage, configuration, manualSteps] = values;
+  return { databaseSchema, postgresImage, configuration, manualSteps };
+}
+
+/**
+ * The `## ` sections of CHANGELOG.md, newest first: their title (`Unreleased` or `[x.y.z]`) and
+ * notes, as `releaseMetadata` cuts them.
+ */
+export function changelogSections(changelog) {
+  const headings = [...changelog.matchAll(/^## (.+)$/gm)];
+  return headings.map((match, index) => ({
+    title: match[1].split(" - ")[0],
+    notes: changelog
+      .slice(match.index + match[0].length, headings[index + 1]?.index ?? changelog.length)
+      .split("<!--")[0]
+      .trim(),
+  }));
+}
+
+/**
+ * The CHANGELOG lint (#383): every release section above `[UPGRADE_NOTES_SINCE]`, and the
+ * Unreleased section once it has entries, starts with valid upgrade notes. Answers the problems.
+ */
+export function changelogProblems(changelog) {
+  const problems = [];
+  for (const section of changelogSections(changelog)) {
+    if (section.title === `[${UPGRADE_NOTES_SINCE}]`) break;
+    if (section.title === "Unreleased" && section.notes === "") continue;
+    try {
+      if (upgradeNotesOf(section.notes) === null)
+        problems.push(`${section.title} does not start with ### ${UPGRADE_NOTES_HEADING}`);
+    } catch (error) {
+      problems.push(`${section.title}: ${error.message}`);
+    }
+  }
+  return problems;
+}
 export const REQUIRED_CI = [
   "Lint, typecheck, test, licenses",
   "Server tests",
@@ -45,8 +125,10 @@ export function releaseMetadata({ version, ref, event, sha, changelog, repositor
   // headings CHANGELOG.md names, never before the first one.
   if (!notes.startsWith("### "))
     throw new Error(`Release notes must start with one of: ${NOTE_HEADINGS.join(", ")}`);
-  for (const [, heading] of notes.matchAll(/^### (.*)$/gm))
-    if (!NOTE_HEADINGS.includes(heading))
+  // The upgrade notes, when there, come first and are checked field by field (#383).
+  const upgradeNotes = upgradeNotesOf(notes);
+  for (const [index, [, heading]] of [...notes.matchAll(/^### (.*)$/gm)].entries())
+    if (!NOTE_HEADINGS.includes(heading) && !(index === 0 && upgradeNotes !== null))
       throw new Error(
         `Unknown release-notes heading "${heading}"; use ${NOTE_HEADINGS.join(", ")}`,
       );
@@ -63,6 +145,7 @@ export function releaseMetadata({ version, ref, event, sha, changelog, repositor
     ref,
     publish,
     notes: `${notes}\n`,
+    upgradeNotes,
   };
 }
 

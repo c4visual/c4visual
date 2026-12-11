@@ -6,10 +6,14 @@ import { expect, test } from "vitest";
 import {
   assertReleaseGates,
   assertTagCommit,
+  changelogProblems,
   checksums,
+  DATABASE_SCHEMA_VALUES,
   NOTE_HEADINGS,
   REQUIRED_CI,
   releaseMetadata,
+  UPGRADE_NOTE_FIELDS,
+  upgradeNotesOf,
 } from "./release.mjs";
 import {
   assertFullInventory,
@@ -533,4 +537,65 @@ test("the release's image notices come from the Dockerfile's inputs, the help's 
   expect(dockerfile).toContain(docsBuild);
   expect(workflow.indexOf(docsBuild)).toBeGreaterThan(-1);
   expect(workflow.indexOf(docsBuild)).toBeLessThan(workflow.indexOf("pnpm third-party-notices"));
+});
+
+const UPGRADE = [
+  "### Upgrade notes",
+  "",
+  "- Database schema: migrates forward (backup first)",
+  "- PostgreSQL image: unchanged",
+  "- Configuration: none",
+  "- Manual steps: none",
+].join("\n");
+
+test("upgrade notes open a release with four fixed fields, machine-readable (#383)", () => {
+  expect(UPGRADE_NOTE_FIELDS).toEqual([
+    "Database schema",
+    "PostgreSQL image",
+    "Configuration",
+    "Manual steps",
+  ]);
+  expect(DATABASE_SCHEMA_VALUES).toEqual(["unchanged", "migrates forward (backup first)"]);
+  const release = releaseMetadata({
+    ...input,
+    changelog: `## [1.2.3] - 2026-11-15\n\n${UPGRADE}\n\n### Added\n\n- A.\n`,
+  });
+  expect(release.upgradeNotes).toEqual({
+    databaseSchema: "migrates forward (backup first)",
+    postgresImage: "unchanged",
+    configuration: "none",
+    manualSteps: "none",
+  });
+  expect(release.notes.startsWith("### Upgrade notes\n")).toBe(true);
+  expect(releaseMetadata(input).upgradeNotes).toBeNull();
+  // Only as the first heading; every field in its order, none empty, a known schema value.
+  for (const body of [
+    `### Added\n\n- A.\n\n${UPGRADE}`,
+    UPGRADE.replace("- Configuration: none\n", ""),
+    UPGRADE.replace("Configuration: none", "Configuration:"),
+    UPGRADE.replace("- Manual steps: none", "- Manual steps: none\n- Extra: x"),
+    UPGRADE.replace("migrates forward (backup first)", "changed"),
+    UPGRADE.replace(
+      "- PostgreSQL image: unchanged\n- Configuration: none",
+      "- Configuration: none\n- PostgreSQL image: unchanged",
+    ),
+  ])
+    expect(() =>
+      releaseMetadata({ ...input, changelog: `## [1.2.3] - 2026-11-15\n\n${body}\n` }),
+    ).toThrow();
+  expect(upgradeNotesOf("### Added\n\n- A.")).toBeNull();
+});
+
+test("the CHANGELOG lint: every release after 0.3.4 and a non-empty Unreleased start with upgrade notes (#383)", () => {
+  const sections = (unreleased, newer) =>
+    `# Changelog\n\n## Unreleased\n\n${unreleased}\n\n## [0.4.0] - 2026-12-12\n\n${newer}\n\n## [0.3.4] - 2026-12-08\n\n### Fixed\n\n- Old.\n`;
+  expect(changelogProblems(sections("", `${UPGRADE}\n\n### Added\n\n- A.`))).toEqual([]);
+  expect(
+    changelogProblems(sections("### Added\n\n- B.", `${UPGRADE}\n\n### Added\n\n- A.`)),
+  ).toEqual(["Unreleased does not start with ### Upgrade notes"]);
+  expect(changelogProblems(sections("", "### Added\n\n- A."))).toEqual([
+    "[0.4.0] does not start with ### Upgrade notes",
+  ]);
+  const real = readFileSync(new URL("../CHANGELOG.md", import.meta.url), "utf8");
+  expect(changelogProblems(real)).toEqual([]);
 });
