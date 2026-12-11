@@ -188,8 +188,17 @@ Wie sich die Rolle einer Person ergibt, bei jeder Anfrage:
 - **Eine Abteilungsleitung ohne Rolle** kann trotzdem an einem Interview teilnehmen: Ein Experte
   oder Admin lädt sie namentlich ein, und die Einladung allein erlaubt ihr, für diese eine
   Abteilung vorzuschlagen, bis das Interview endet
-  ([ADR-0017](../../adr/0017-interview-assistant.md)). Sie muss sich einmal angemeldet haben, damit
-  sie gefunden werden kann.
+  ([ADR-0017](../../adr/0017-interview-assistant.md)). Wer sich schon angemeldet hat, wird als
+  bekanntes Konto eingeladen; wer noch nicht, über die E-Mail-Adresse, und die Einladung wartet auf
+  die erste Anmeldung.
+- **Einladungen über die E-Mail-Adresse verlassen sich auf den Claim `email`.** Bei der ersten
+  Anmeldung einer Person vergleicht C4visual den Claim `email` mit den Adressen, auf die
+  Einladungen warten, genau und ohne Groß- und Kleinschreibung, und macht aus einem Treffer ihre
+  Einladung. Ein Claim mit `email_verified: false` passt nie. Der IdP muss `email` daher aus einem
+  Verzeichnisattribut ausgeben, das Personen nicht selbst ändern können: bei AD FS das
+  AD-Attribut E-Mail (die Regel oben), bei Entra ID nur für Mitgliedskonten verifizierter
+  Domänen, bei Keycloak nur bestätigte Adressen. C4visual kann das nicht prüfen; können Personen
+  ihre Adresse in Ihrem Verzeichnis selbst ändern, laden Sie nur bekannte Konten ein.
 
 ### Die Gruppen benennen
 

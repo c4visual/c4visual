@@ -1,4 +1,8 @@
-import type { InterviewInvitation, InterviewInvitationResponse } from "@c4visual/api-contract";
+import type {
+  InterviewInvitation,
+  InterviewInvitationResponse,
+  PendingInterviewInvitation,
+} from "@c4visual/api-contract";
 import { allElements } from "@c4visual/model";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
@@ -11,14 +15,28 @@ import { isForbidden } from "../../lib/auth";
 import { formatDateTime } from "../account/api-tokens";
 import { DialogNote } from "../account/dialog-parts";
 import { useReloadSessionWhenForbidden } from "../admin/admin-page";
+import { INPUT } from "../admin/role-fields";
 import { ReviewTabs } from "../proposals/review-tabs";
 import { compiledQuery } from "../views/compiled";
 import { Chip, Panel, PanelMessage } from "../views/ui/panel";
 import { InterviewExpiryText } from "./interview-expiry";
 import { FocusSummary } from "./interview-focus";
-import { InviteDialog, RevokeInvitationDialog } from "./invitation-dialogs";
-import { canCancelInvitation, canManageInvitations, knownAccountLabel } from "./invitations";
-import { invitationListQuery, knownInterviewUsersQuery } from "./queries";
+import {
+  InviteDialog,
+  RevokeInvitationDialog,
+  RevokePendingInvitationDialog,
+} from "./invitation-dialogs";
+import {
+  canCancelInvitation,
+  canManageInvitations,
+  knownAccountLabel,
+  myInterviewsLink,
+} from "./invitations";
+import {
+  invitationListQuery,
+  knownInterviewUsersQuery,
+  pendingInvitationListQuery,
+} from "./queries";
 
 export function InterviewInvitationsPage() {
   const { t } = useTranslation();
@@ -29,14 +47,21 @@ export function InterviewInvitationsPage() {
   const viewer = session?.user.id ?? "";
   const list = useInfiniteQuery({ ...invitationListQuery(viewer), enabled: allowed });
   const people = useInfiniteQuery({ ...knownInterviewUsersQuery(viewer), enabled: allowed });
+  const waiting = useInfiniteQuery({ ...pendingInvitationListQuery(viewer), enabled: allowed });
   const main = useQuery({ ...compiledQuery("main"), enabled: allowed });
   const [inviting, setInviting] = useState(false);
   const [revoking, setRevoking] = useState<InterviewInvitation>();
   const [created, setCreated] = useState<InterviewInvitationResponse>();
+  const [createdPending, setCreatedPending] = useState<PendingInterviewInvitation>();
+  const [revokingPending, setRevokingPending] = useState<PendingInterviewInvitation>();
   const [revoked, setRevoked] = useState(false);
   const heading = useRef<HTMLDivElement>(null);
   const forbidden =
-    denied || isForbidden(list.error) || isForbidden(people.error) || isForbidden(main.error);
+    denied ||
+    isForbidden(list.error) ||
+    isForbidden(people.error) ||
+    isForbidden(main.error) ||
+    isForbidden(waiting.error);
   useReloadSessionWhenForbidden(forbidden);
   useEffect(() => {
     if (forbidden) {
@@ -44,11 +69,14 @@ export function InterviewInvitationsPage() {
       setInviting(false);
       setRevoking(undefined);
       setCreated(undefined);
+      setCreatedPending(undefined);
+      setRevokingPending(undefined);
       setRevoked(false);
     }
   }, [forbidden]);
   const users = people.data?.pages.flatMap((page) => page.users) ?? [];
   const rows = list.data?.pages.flatMap((page) => page.items) ?? [];
+  const pendingRows = waiting.data?.pages.flatMap((page) => page.items) ?? [];
   const departments =
     main.data === undefined
       ? []
@@ -117,6 +145,13 @@ export function InterviewInvitationsPage() {
             <> {t("interview.invitations.otherOpen", { count: created.otherOpenInterviews })}</>
           )}
         </DialogNote>
+      )}
+      {createdPending && (
+        <PendingCreatedNote
+          invitation={createdPending}
+          department={departmentName(createdPending.department)}
+          date={formatDateTime(locale, createdPending.expiresAt)}
+        />
       )}
       {revoked && <DialogNote role="status">{t("interview.invitations.revoked")}</DialogNote>}
       {(people.isError || main.isError) && (
@@ -223,6 +258,80 @@ export function InterviewInvitationsPage() {
           </>
         )}
       </Panel>
+      {(pendingRows.length > 0 || waiting.isError) && (
+        <Panel title={t("interview.invitations.pendingTitle")}>
+          {waiting.isError && (
+            <div className="p-4">
+              <DialogNote role="alert">
+                {t("interview.invitations.loadFailed")}{" "}
+                <Button onClick={() => void waiting.refetch()}>
+                  {t("interview.invitations.retry")}
+                </Button>
+              </DialogNote>
+            </div>
+          )}
+          {pendingRows.length > 0 && (
+            <div className="relative overflow-x-auto overflow-y-hidden p-4">
+              <table className="w-full text-left text-[13px]">
+                <thead>
+                  <tr>
+                    {(["email", "department", "status", "expires", "action"] as const).map(
+                      (key) => (
+                        <th
+                          key={key}
+                          className="border-border border-b px-2 py-2 font-medium whitespace-nowrap"
+                        >
+                          {t(
+                            key === "email"
+                              ? "interview.invitations.byEmail"
+                              : `interview.invitations.${key}`,
+                          )}
+                        </th>
+                      ),
+                    )}
+                  </tr>
+                </thead>
+                <tbody>
+                  {pendingRows.map((row) => (
+                    <tr key={row.id}>
+                      <td className="border-border border-b px-2 py-3">{row.email}</td>
+                      <td className="border-border border-b px-2 py-3">
+                        <span className="flex flex-col gap-1">
+                          {departmentName(row.department)}
+                          <FocusSummary focus={row.focus} compact />
+                        </span>
+                      </td>
+                      <td className="border-border border-b px-2 py-3">
+                        <Chip tone="neutral">{t("interview.invitations.pendingStatus")}</Chip>
+                      </td>
+                      <td className="border-border border-b px-2 py-3 whitespace-nowrap">
+                        <time dateTime={row.expiresAt}>
+                          {formatDateTime(locale, row.expiresAt)}
+                        </time>
+                      </td>
+                      <td className="border-border border-b px-2 py-3">
+                        <Button onClick={() => setRevokingPending(row)}>
+                          {t("interview.invitations.revoke")}
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {waiting.hasNextPage && (
+            <div className="border-border border-t p-4">
+              <Button
+                disabled={waiting.isFetchingNextPage}
+                onClick={() => void waiting.fetchNextPage()}
+              >
+                {t("interview.invitations.more")}
+              </Button>
+            </div>
+          )}
+        </Panel>
+      )}
       {inviting && (
         <InviteDialog
           open
@@ -245,6 +354,13 @@ export function InterviewInvitationsPage() {
           onCreated={(response) => {
             setInviting(false);
             setCreated(response);
+            setCreatedPending(undefined);
+            setRevoked(false);
+          }}
+          onPendingCreated={(invitation) => {
+            setInviting(false);
+            setCreatedPending(invitation);
+            setCreated(undefined);
             setRevoked(false);
           }}
         />
@@ -265,6 +381,72 @@ export function InterviewInvitationsPage() {
           }}
         />
       )}
+      {revokingPending && (
+        <RevokePendingInvitationDialog
+          invitation={revokingPending}
+          viewer={viewer}
+          onForbidden={() => setDenied(true)}
+          onClose={() => setRevokingPending(undefined)}
+          onFocusLost={() => heading.current?.focus()}
+          onRevoked={() => {
+            setRevokingPending(undefined);
+            setRevoked(true);
+            setCreatedPending(undefined);
+            heading.current?.focus();
+          }}
+        />
+      )}
     </>
+  );
+}
+
+/**
+ * After a pending invitation: C4visual sends no invitation mail (ADR-0017, 2026-12-10), so the
+ * Expert gets a text to send the person, with the link to My Interviews.
+ */
+function PendingCreatedNote(props: {
+  readonly invitation: PendingInterviewInvitation;
+  readonly department: string;
+  readonly date: string;
+}) {
+  const { t } = useTranslation();
+  const [copied, setCopied] = useState(false);
+  const message = t("interview.invitations.pendingMessage", {
+    department: props.department,
+    date: props.date,
+    link: myInterviewsLink(window.location.origin),
+  });
+  return (
+    <DialogNote role="status">
+      <span className="flex flex-col gap-2">
+        <span>
+          {t("interview.invitations.pendingCreated", {
+            email: props.invitation.email,
+            department: props.department,
+          })}{" "}
+          {t("interview.invitations.validUntil", { date: props.date })}{" "}
+          {t("interview.invitations.pendingTell")}
+        </span>
+        <textarea
+          readOnly
+          aria-label={t("interview.invitations.pendingMessageLabel")}
+          className={`${INPUT} min-h-20 w-full resize-y py-2 leading-5`}
+          value={message}
+        />
+        <span className="flex items-center gap-2">
+          <Button
+            onClick={() => {
+              void navigator.clipboard
+                ?.writeText(message)
+                .then(() => setCopied(true))
+                .catch(() => setCopied(false));
+            }}
+          >
+            {t("interview.invitations.copy")}
+          </Button>
+          {copied && <span role="status">{t("interview.invitations.copied")}</span>}
+        </span>
+      </span>
+    </DialogNote>
   );
 }

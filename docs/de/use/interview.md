@@ -10,8 +10,9 @@ ihn, bevor er gilt; bis dahin ändert sich an der Unternehmensarchitektur nichts
 ## Die Einladung
 
 1. Die IT lädt Sie in der App ein. Es kommt keine Einladungs-E-Mail von C4visual; die IT sagt Ihnen
-   Bescheid. Eingeladen werden kann nur, wer sich schon einmal bei C4visual angemeldet hat. Melden
-   Sie sich also einmal an, wenn die IT Sie darum bittet, auch wenn dort noch nichts für Sie steht.
+   Bescheid, meist mit einem kurzen Text und dem Link zu C4visual. Haben Sie sich noch nie
+   angemeldet, lädt die IT Ihre E-Mail-Adresse ein: Die Einladung wartet auf Sie und erscheint,
+   sobald Sie sich zum ersten Mal mit Ihrem Firmenkonto anmelden.
 2. Melden Sie sich an. Haben Sie in C4visual sonst keine Rolle, öffnet sich gleich
    **Meine Interviews**. Sonst finden Sie die Seite über Ihre Initialen oben rechts.
 3. **Meine Interviews** listet Ihre Einladungen mit **Abteilung**, **Status**,
@@ -286,18 +287,30 @@ Experten und Administratoren laden ein; ein Administrator muss den KI-Assistente
 ([Einrichtung](../operate/ai-assistant.md)).
 
 1. Öffnen Sie in **Prüfung** den Reiter **Interviews**. Er listet **Einladungen und Interviews**.
-2. **Einladen** öffnet **Zum Interview einladen**. Wählen Sie unter **Person** ein Konto
-   (**Bekanntes Konto wählen**) und unter **Abteilung** die Abteilung (**Abteilung wählen**), dann
-   **Einladen**.
+2. **Einladen** öffnet **Zum Interview einladen**. Wählen Sie unter **Einladen über**, wie Sie die
+   Person angeben:
+   - **Bekanntes Konto** für jemanden, der sich schon angemeldet hat: Wählen Sie die Person unter
+     **Person** (**Bekanntes Konto wählen**).
+   - **E-Mail-Adresse** für jemanden, der sich noch nie angemeldet hat: Geben Sie sie unter
+     **E-Mail-Adresse der Firmenanmeldung** ein. Es muss die Adresse sein, die die Firmenanmeldung
+     für die Person meldet; gehört sie zu einem Konto, das sich schon angemeldet hat, wechselt der
+     Dialog zu diesem Konto.
+
+   Wählen Sie dann unter **Abteilung** die Abteilung (**Abteilung wählen**) und **Einladen**.
 3. Setzen Sie optional einen **Schwerpunkt**: Der Assistent fragt diese Bereiche zuerst und
    gründlicher ab und prüft danach nur kurz weitere große Lücken. Wählbar sind die Schwerpunkte der
    Tabelle unten. **Hinweis zum Schwerpunkt (optional)** nimmt bis zu 500 Zeichen auf, etwa
    *Bitte vor allem die Angebotskalkulation*. Die Person sieht den Schwerpunkt vor dem Beginn, und
    die Prüfung zeigt ihn mit dem Vorschlag.
 4. Sagen Sie der Person Bescheid: C4visual sendet keine Einladungs-E-Mail. Die Liste zeigt, bis
-   wann die Einladung gilt.
-5. **Widerrufen** beendet den Zugriff einer Einladung, die nicht mehr gebraucht wird. Andere Rollen
-   der Person bleiben.
+   wann die Einladung gilt. Nach der Einladung einer E-Mail-Adresse zeigt die Seite einen Text mit
+   dem Link zu **Meine Interviews** zum Weitergeben; **Text kopieren** kopiert ihn.
+5. Eine Einladung über die E-Mail-Adresse wartet unter **Warten auf erste Anmeldung**, bis sich die
+   Person zum ersten Mal mit dieser Adresse anmeldet; dann steht sie als gewöhnliche Einladung unter
+   **Einladungen und Interviews**. Sie läuft ab wie jede Einladung, und mit ihr die gespeicherte
+   Adresse.
+6. **Widerrufen** beendet den Zugriff einer Einladung, die nicht mehr gebraucht wird, oder löscht
+   eine noch wartende. Andere Rollen der Person bleiben.
 
 | Schwerpunkt | Wonach der Assistent fragt |
 |---|---|

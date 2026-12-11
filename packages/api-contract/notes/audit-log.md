@@ -13,7 +13,10 @@ IP addresses.
   and `login-failed` (failed local password sign-ins of one minute), and
   `interview-briefing-change` (an admin saved, restored or reset the interview's project briefing,
   ADR-0017 2026-11-16; kind `ai-settings`, the entry's optional `briefing` (`AuditBriefing
-  { action, version, restoredFrom }`), never a text). **Kinds**
+  { action, version, restoredFrom }`), never a text), and `interview-pending` (an invitation that
+  waits for a first sign-in was created, revoked or bound, ADR-0017 2026-12-10; kind `interviews`,
+  the entry's optional `pendingInvitation` (`AuditPendingInvitation { id, action, department,
+  user, interviewId }`, `user` and `interviewId` on a bind only), never the address). **Kinds**
   `AUDIT_KINDS` (the page's "Art" filter): `model` (ref updates outside `proposal/*`),
   `proposals` (ref updates of `proposal/*`, a merge naming its proposal, `proposal-redact`,
   `comment-delete` and `proposal-edit` events), `role-mappings`, `api-tokens`, `role-assignments`, `sessions` (`sessions-end`, `login`, `login-failed`).

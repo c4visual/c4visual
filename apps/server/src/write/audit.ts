@@ -1,5 +1,6 @@
 import type {
   AiConnectionOutcome,
+  AuditPendingInvitationAction,
   ColourProfileAction,
   ColourProfileId,
   InterviewBriefingAction,
@@ -280,8 +281,24 @@ export interface InterviewInvitationEvent {
   readonly department: string;
 }
 
+/**
+ * An invitation that waits for a person's first sign-in (ADR-0017, update 2026-12-10): created or
+ * revoked by an Expert, or bound by the person's first single sign-on (`actor` is then that
+ * person, `userId` and `interviewId` the invitation it became). Never the address.
+ */
+export interface PendingInvitationEvent {
+  readonly type: "interview-pending";
+  readonly actor: AuditActor;
+  readonly action: AuditPendingInvitationAction;
+  readonly pendingId: string;
+  readonly department: string;
+  readonly userId: string | null;
+  readonly interviewId: string | null;
+}
+
 export type AuditEvent =
   | InterviewInvitationEvent
+  | PendingInvitationEvent
   | RefUpdateEvent
   | TokenCreateEvent
   | TokenRevokeEvent

@@ -1,7 +1,9 @@
-import type {
-  InterviewInvitation,
-  InterviewInvitationResponse,
-  InterviewKnownUsersResponse,
+import {
+  type InterviewInvitation,
+  type InterviewInvitationResponse,
+  InterviewInviteEmail,
+  type InterviewKnownUsersResponse,
+  type PendingInterviewInvitation,
 } from "@c4visual/api-contract";
 import { type FormEvent, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -16,8 +18,13 @@ import {
   focusRequest,
   NO_FOCUS,
 } from "./interview-focus";
-import { invitationProblem, knownAccountLabels } from "./invitations";
-import { useCancelInvitation, useCreateInvitation } from "./queries";
+import { invitationProblem, knownAccountLabels, pendingConflictOf } from "./invitations";
+import {
+  useCancelInvitation,
+  useCreateInvitation,
+  useCreatePendingInvitation,
+  useRevokePendingInvitation,
+} from "./queries";
 
 export interface InterviewDepartmentChoice {
   readonly key: `org:${string}`;
@@ -42,46 +49,79 @@ export function InviteDialog(props: {
   readonly enabled: boolean;
   readonly onClose: () => void;
   readonly onCreated: (value: InterviewInvitationResponse) => void;
+  /** A pending invitation for someone who has not signed in yet (ADR-0017, 2026-12-10). */
+  readonly onPendingCreated: (value: PendingInterviewInvitation) => void;
 }) {
   const { t } = useTranslation();
-  const create = useCreateInvitation(props.viewer, props.onForbidden);
+  const known = useCreateInvitation(props.viewer, props.onForbidden);
+  const pending = useCreatePendingInvitation(props.viewer, props.onForbidden);
   const id = useId();
   const opener = useRef<Element | null>(null);
   const personSelect = useRef<HTMLSelectElement>(null);
+  const emailInput = useRef<HTMLInputElement>(null);
   const departmentSelect = useRef<HTMLSelectElement>(null);
+  const [mode, setMode] = useState<"account" | "email">("account");
   const [userId, setUserId] = useState("");
+  const [email, setEmail] = useState("");
   const [department, setDepartment] = useState("");
   const [focus, setFocus] = useState<FocusDraft>(NO_FOCUS);
   const [submitted, setSubmitted] = useState(false);
+  /** The address belonged to a known account: the form switched to it. */
+  const [switchedToAccount, setSwitchedToAccount] = useState(false);
+  const isPending = known.isPending || pending.isPending;
+  const reset = () => {
+    known.reset();
+    pending.reset();
+    setSwitchedToAccount(false);
+  };
   const close = () => {
-    if (!create.isPending) {
-      create.reset();
+    if (!isPending) {
+      reset();
       props.onClose();
     }
   };
   const labels = knownAccountLabels(props.users, t("interview.invitations.unnamedAccount"));
-  const personValid = props.users.some((user) => user.id === userId);
+  const personValid =
+    mode === "account"
+      ? props.users.some((user) => user.id === userId)
+      : InterviewInviteEmail.safeParse(email).success;
   const departmentValid = props.departments.some((item) => item.key === department);
+  const pendingConflict = pendingConflictOf(pending.error);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     setSubmitted(true);
-    if (!personValid) return personSelect.current?.focus();
+    if (!personValid)
+      return (mode === "account" ? personSelect.current : emailInput.current)?.focus();
     if (!departmentValid) return departmentSelect.current?.focus();
     if (focusNoteTooLong(focus))
       return document.querySelector<HTMLTextAreaElement>(`[id="${id}-focus"] textarea`)?.focus();
-    if (!props.enabled || create.isPending) return;
+    if (!props.enabled || isPending) return;
     const chosen = focusRequest(focus);
-    create.mutate(
+    const common = {
+      department: department as `org:${string}`,
+      ...(chosen === undefined ? {} : { focus: chosen }),
+    };
+    if (mode === "account") {
+      known.mutate({ userId, ...common }, { onSuccess: props.onCreated });
+      return;
+    }
+    pending.mutate(
+      { email, ...common },
       {
-        userId,
-        department: department as `org:${string}`,
-        ...(chosen === undefined ? {} : { focus: chosen }),
-      },
-      {
-        onSuccess: props.onCreated,
+        onSuccess: (response) => props.onPendingCreated(response.invitation),
+        onError: (error) => {
+          const conflict = pendingConflictOf(error);
+          if (conflict?.reason !== "known_account" || conflict.userId === null) return;
+          // The person has signed in meanwhile: invite their account instead.
+          setMode("account");
+          setUserId(conflict.userId);
+          setSwitchedToAccount(true);
+          pending.reset();
+        },
       },
     );
   };
+  const failure = known.isError ? known.error : pending.isError ? pending.error : null;
   return (
     <Dialog open={props.open} onOpenChange={(open) => !open && close()}>
       <DialogContent
@@ -104,43 +144,106 @@ export function InviteDialog(props: {
             </DialogDescription>
           </div>
           <div className="flex flex-col gap-4 px-[18px] py-4">
-            <label className="flex flex-col gap-1.5" htmlFor={`${id}-person`}>
-              <span className="font-semibold text-xs">{t("interview.invitations.person")}</span>
-              <select
-                ref={personSelect}
-                id={`${id}-person`}
-                value={userId}
-                className={INPUT}
-                disabled={create.isPending || props.usersPending}
-                aria-invalid={submitted && !personValid}
-                onChange={(event) => {
-                  create.reset();
-                  setUserId(event.currentTarget.value);
-                }}
-              >
-                <option value="">{t("interview.invitations.choosePerson")}</option>
-                {props.users.map((user) => (
-                  <option key={user.id} value={user.id}>
-                    {labels.get(user.id)}
-                  </option>
+            <fieldset className="flex flex-col gap-1.5">
+              <legend className="mb-1.5 font-semibold text-xs">
+                {t("interview.invitations.inviteBy")}
+              </legend>
+              <div className="flex flex-wrap gap-4 text-sm">
+                {(["account", "email"] as const).map((value) => (
+                  <label key={value} className="flex items-center gap-2">
+                    <input
+                      type="radio"
+                      name={`${id}-mode`}
+                      value={value}
+                      checked={mode === value}
+                      disabled={isPending}
+                      onChange={() => {
+                        reset();
+                        setMode(value);
+                      }}
+                    />
+                    {t(
+                      value === "account"
+                        ? "interview.invitations.byAccount"
+                        : "interview.invitations.byEmail",
+                    )}
+                  </label>
                 ))}
-              </select>
-            </label>
-            {props.usersPending && (
-              <p role="status" className="text-sm text-text-3">
-                {t("interview.invitations.loading")}
+              </div>
+            </fieldset>
+            {mode === "account" ? (
+              <>
+                <label className="flex flex-col gap-1.5" htmlFor={`${id}-person`}>
+                  <span className="font-semibold text-xs">{t("interview.invitations.person")}</span>
+                  <select
+                    ref={personSelect}
+                    id={`${id}-person`}
+                    value={userId}
+                    className={INPUT}
+                    disabled={isPending || props.usersPending}
+                    aria-invalid={submitted && !personValid}
+                    onChange={(event) => {
+                      reset();
+                      setUserId(event.currentTarget.value);
+                    }}
+                  >
+                    <option value="">{t("interview.invitations.choosePerson")}</option>
+                    {props.users.map((user) => (
+                      <option key={user.id} value={user.id}>
+                        {labels.get(user.id)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {switchedToAccount && (
+                  <DialogNote role="status">
+                    {t("interview.invitations.error.knownAccount")}
+                  </DialogNote>
+                )}
+                {props.usersPending && (
+                  <p role="status" className="text-sm text-text-3">
+                    {t("interview.invitations.loading")}
+                  </p>
+                )}
+                {props.usersError != null && (
+                  <DialogNote role="alert">
+                    {t("interview.invitations.loadFailed")}{" "}
+                    <Button onClick={props.onRetryUsers}>{t("interview.invitations.retry")}</Button>
+                  </DialogNote>
+                )}
+                {props.moreUsers && (
+                  <Button disabled={props.loadingMore} onClick={props.onMoreUsers}>
+                    {t("interview.invitations.moreAccounts")}
+                  </Button>
+                )}
+              </>
+            ) : (
+              <label className="flex flex-col gap-1.5" htmlFor={`${id}-email`}>
+                <span className="font-semibold text-xs">
+                  {t("interview.invitations.emailLabel")}
+                </span>
+                <input
+                  ref={emailInput}
+                  id={`${id}-email`}
+                  type="email"
+                  autoComplete="off"
+                  spellCheck={false}
+                  className={INPUT}
+                  value={email}
+                  disabled={isPending}
+                  aria-invalid={submitted && !personValid}
+                  aria-describedby={`${id}-email-hint`}
+                  onChange={(event) => {
+                    reset();
+                    setEmail(event.currentTarget.value);
+                  }}
+                />
+              </label>
+            )}
+            {mode === "email" && (
+              <p id={`${id}-email-hint`} className="-mt-2.5 text-sm text-text-3">
+                {t("interview.invitations.emailHint")}
               </p>
-            )}
-            {props.usersError != null && (
-              <DialogNote role="alert">
-                {t("interview.invitations.loadFailed")}{" "}
-                <Button onClick={props.onRetryUsers}>{t("interview.invitations.retry")}</Button>
-              </DialogNote>
-            )}
-            {props.moreUsers && (
-              <Button disabled={props.loadingMore} onClick={props.onMoreUsers}>
-                {t("interview.invitations.moreAccounts")}
-              </Button>
             )}
             <label className="flex flex-col gap-1.5" htmlFor={`${id}-department`}>
               <span className="font-semibold text-xs">{t("interview.invitations.department")}</span>
@@ -149,10 +252,10 @@ export function InviteDialog(props: {
                 id={`${id}-department`}
                 className={INPUT}
                 value={department}
-                disabled={create.isPending || props.departmentsPending}
+                disabled={isPending || props.departmentsPending}
                 aria-invalid={submitted && !departmentValid}
                 onChange={(event) => {
-                  create.reset();
+                  reset();
                   setDepartment(event.currentTarget.value);
                 }}
               >
@@ -175,24 +278,34 @@ export function InviteDialog(props: {
             <div id={`${id}-focus`}>
               <FocusFields
                 value={focus}
-                disabled={create.isPending}
+                disabled={isPending}
                 invalid={submitted}
                 onChange={(value) => {
-                  create.reset();
+                  reset();
                   setFocus(value);
                 }}
               />
             </div>
             {submitted && (!personValid || !departmentValid) && (
-              <DialogNote role="alert">{t("interview.invitations.selectionRequired")}</DialogNote>
+              <DialogNote role="alert">
+                {t(
+                  mode === "email" && !personValid
+                    ? "interview.invitations.emailInvalid"
+                    : "interview.invitations.selectionRequired",
+                )}
+              </DialogNote>
             )}
             <p className="text-sm text-text-3">{t("interview.invitations.validityAfterCreate")}</p>
             {!props.enabled && (
               <DialogNote role="status">{t("interview.invitations.error.unavailable")}</DialogNote>
             )}
-            {create.isError && (
+            {failure !== null && (
               <DialogNote role="alert">
-                {t(invitationProblem(create.error))}
+                {t(
+                  pendingConflict?.reason === "pending_exists"
+                    ? "interview.invitations.error.pendingExists"
+                    : invitationProblem(failure),
+                )}
                 <Button
                   onClick={() => {
                     props.onRetryUsers();
@@ -205,19 +318,20 @@ export function InviteDialog(props: {
             )}
           </div>
           <div className="flex flex-wrap justify-end gap-2 border-border border-t px-[18px] py-3">
-            <Button disabled={create.isPending} onClick={close}>
+            <Button disabled={isPending} onClick={close}>
               {t("interview.invitations.back")}
             </Button>
             <Button
               type="submit"
               variant="primary"
               disabled={
-                create.isPending || !props.enabled || props.usersPending || props.departmentsPending
+                isPending ||
+                !props.enabled ||
+                (mode === "account" && props.usersPending) ||
+                props.departmentsPending
               }
             >
-              {t(
-                create.isPending ? "interview.invitations.saving" : "interview.invitations.invite",
-              )}
+              {t(isPending ? "interview.invitations.saving" : "interview.invitations.invite")}
             </Button>
           </div>
         </form>
@@ -289,6 +403,67 @@ export function RevokeInvitationDialog(props: {
           >
             {t(
               cancel.isPending ? "interview.invitations.revoking" : "interview.invitations.revoke",
+            )}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Deletes an invitation that waits for a person's first sign-in (ADR-0017, 2026-12-10). */
+export function RevokePendingInvitationDialog(props: {
+  readonly invitation: PendingInterviewInvitation;
+  readonly viewer: string;
+  readonly onClose: () => void;
+  readonly onRevoked: () => void;
+  readonly onFocusLost: () => void;
+  readonly onForbidden: () => void;
+}) {
+  const { t } = useTranslation();
+  const revoke = useRevokePendingInvitation(props.viewer, props.onForbidden);
+  const opener = useRef<Element | null>(null);
+  const close = () => {
+    if (!revoke.isPending) props.onClose();
+  };
+  return (
+    <Dialog open onOpenChange={(open) => !open && close()}>
+      <DialogContent
+        className="w-[520px]"
+        onOpenAutoFocus={() => {
+          opener.current = document.activeElement;
+        }}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          if (opener.current instanceof HTMLElement && opener.current.isConnected)
+            opener.current.focus();
+          else props.onFocusLost();
+        }}
+      >
+        <div className="border-border border-b px-[18px] py-3.5">
+          <DialogTitle>{t("interview.invitations.revokeTitle")}</DialogTitle>
+          <DialogDescription className="mt-1">
+            {t("interview.invitations.pendingRevokeDescription", {
+              email: props.invitation.email,
+            })}
+          </DialogDescription>
+        </div>
+        {revoke.isError && (
+          <div className="px-[18px] py-4">
+            <DialogNote role="alert">{t(invitationProblem(revoke.error))}</DialogNote>
+          </div>
+        )}
+        <div className="flex flex-wrap justify-end gap-2 border-border border-t px-[18px] py-3">
+          <Button disabled={revoke.isPending} onClick={close}>
+            {t("interview.invitations.back")}
+          </Button>
+          <Button
+            variant="primary"
+            disabled={revoke.isPending}
+            onClick={() => revoke.mutate(props.invitation.id, { onSuccess: props.onRevoked })}
+          >
+            {t(
+              revoke.isPending ? "interview.invitations.revoking" : "interview.invitations.revoke",
             )}
           </Button>
         </div>

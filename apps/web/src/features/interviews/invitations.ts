@@ -2,6 +2,7 @@ import {
   type Audience,
   type InterviewInvitation,
   OPEN_INTERVIEW_STATUSES,
+  PendingInvitationConflict,
   ROUTES,
   roleAllows,
   type Session,
@@ -113,3 +114,22 @@ export function invitationProblem(error: unknown) {
   }
   return "interview.invitations.error.failed" as const;
 }
+/**
+ * Why a pending invitation was refused with 409 (ADR-0017, update 2026-12-10): the address
+ * belongs to a known account (`userId`: choose it instead), or one already waits for the address
+ * and department. `null` for any other error.
+ */
+export function pendingConflictOf(
+  error: unknown,
+): { readonly reason: PendingInvitationConflict; readonly userId: string | null } | null {
+  if (!(error instanceof ApiRequestError) || error.code !== "conflict") return null;
+  const details = (error.details ?? {}) as { reason?: unknown; userId?: unknown };
+  const reason = PendingInvitationConflict.safeParse(details.reason);
+  if (!reason.success) return null;
+  return {
+    reason: reason.data,
+    userId: typeof details.userId === "string" ? details.userId : null,
+  };
+}
+/** The link an invitee opens: My Interviews on this installation. */
+export const myInterviewsLink = (origin: string): string => `${origin}/interviews`;

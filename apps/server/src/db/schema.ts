@@ -13,6 +13,7 @@ import {
   INTERVIEW_BRIEFING_MAX_BYTES,
   INTERVIEW_FOCUS_AREAS,
   INTERVIEW_FOCUS_NOTE_MAX,
+  INTERVIEW_INVITE_EMAIL_MAX,
   INTERVIEW_STATUSES,
   type InterviewProposalEvidenceRecord,
   MAIL_KINDS,
@@ -927,6 +928,50 @@ export const interviews = pgTable(
       .where(sql`${table.status} in (${sqlList(OPEN_INTERVIEW_STATUSES)})`),
     index("interviews_department_status_idx").on(table.department, table.status),
     index("interviews_expiry_idx").on(table.expiresAt),
+  ],
+);
+
+/**
+ * Invitations that wait for a person's first sign-in (ADR-0017, update 2026-12-10). The address
+ * (trimmed, lower case) is the person's only identity until their first single sign-on whose
+ * `email` claim equals it binds the row: it then becomes an ordinary `interviews` row for that
+ * account and this row is deleted, as it is on revoke and once expired. Kept apart from
+ * `interviews`, whose identity, grants, sessions and open-slot index always name an account.
+ */
+export const interviewPendingInvitations = pgTable(
+  "interview_pending_invitations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    email: text("email").notNull(),
+    department: text("department").notNull(),
+    invitedBy: uuid("invited_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamptz("created_at").notNull().defaultNow(),
+    expiresAt: timestamptz("expires_at").notNull(),
+    focusAreas: text("focus_areas", { enum: INTERVIEW_FOCUS_AREAS })
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    focusNote: text("focus_note"),
+  },
+  (table) => [
+    check(
+      "interview_pending_invitations_email_check",
+      sql`${table.email} = lower(btrim(${table.email})) and char_length(${table.email}) between 3 and ${sql.raw(String(INTERVIEW_INVITE_EMAIL_MAX))}`,
+    ),
+    check(
+      "interview_pending_invitations_department_check",
+      sql`${table.department} ~ '^[A-Za-z_][A-Za-z0-9_]{0,63}$'`,
+    ),
+    check(
+      "interview_pending_invitations_focus_areas_check",
+      sql`${table.focusAreas} <@ array[${sqlList(INTERVIEW_FOCUS_AREAS)}]::text[]`,
+    ),
+    check(
+      "interview_pending_invitations_focus_note_check",
+      sql`${table.focusNote} is null or char_length(${table.focusNote}) between 1 and ${sql.raw(String(INTERVIEW_FOCUS_NOTE_MAX))}`,
+    ),
+    uniqueIndex("interview_pending_invitations_email_department").on(table.email, table.department),
+    index("interview_pending_invitations_expiry_idx").on(table.expiresAt),
   ],
 );
 

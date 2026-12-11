@@ -24,6 +24,12 @@ export interface OidcIdentity {
   readonly subject: string;
   readonly displayName: string | null;
   readonly email: string | null;
+  /**
+   * The `email_verified` claim: `false` when the IdP says the address is not verified, `null`
+   * when it sends no such claim (AD FS sends none). An unverified address never binds a pending
+   * interview invitation (ADR-0017, update 2026-12-10).
+   */
+  readonly emailVerified: boolean | null;
   /** From the configured groups claim: deduplicated, sorted; empty if missing. */
   readonly groups: readonly string[];
   /**
@@ -128,6 +134,15 @@ function stringClaim(claims: Record<string, unknown>, name: string): string | nu
   return typeof value === "string" && value.trim() !== ""
     ? value.trim().slice(0, MAX_NAME_LENGTH)
     : null;
+}
+
+/** A boolean claim; some IdPs send it as the text `"true"` or `"false"`. Else `null`. */
+function booleanClaim(claims: Record<string, unknown>, name: string): boolean | null {
+  const value = claims[name];
+  if (typeof value === "boolean") return value;
+  if (value === "true") return true;
+  if (value === "false") return false;
+  return null;
 }
 
 function errorDetail(error: unknown): string | undefined {
@@ -248,6 +263,7 @@ export function createOidcClient(config: OidcConfig): OidcClient {
         subject: claims.sub,
         displayName: stringClaim(profile, "name") ?? stringClaim(profile, "preferred_username"),
         email: stringClaim(profile, "email"),
+        emailVerified: booleanClaim(profile, "email_verified"),
         groups: groups ?? [],
         groupsOverage,
         idToken: tokens.id_token,

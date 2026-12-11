@@ -33,8 +33,10 @@ import { TokenScope } from "./scopes";
  * never password), sign-ins (`login`: actor and method; `login-failed`: a count per minute,
  * no actor, attempted name or address), colour profiles (`colour-profile`, ADR-0039: action,
  * profile id and name, never its colours) and changes of the interview's project briefing
- * (`interview-briefing-change`: action and version, never a text). One event per action except
- * collapsed failed sign-ins.
+ * (`interview-briefing-change`: action and version, never a text) and invitations that wait for
+ * a person's first sign-in (`interview-pending`: action, pending id, department, and on a bind the
+ * person and interview; never the address). One event per action except collapsed failed
+ * sign-ins.
  */
 export const AUDIT_EVENT_TYPES = [
   "ref-update",
@@ -61,6 +63,7 @@ export const AUDIT_EVENT_TYPES = [
   "login-failed",
   "colour-profile",
   "interview-briefing-change",
+  "interview-pending",
 ] as const;
 
 export const AuditEventType = z.enum(AUDIT_EVENT_TYPES);
@@ -290,6 +293,30 @@ export const AuditBriefing = z.object({
 
 export type AuditBriefing = z.infer<typeof AuditBriefing>;
 
+/**
+ * What happened to an invitation that waits for a person's first sign-in (ADR-0017, update
+ * 2026-12-10): an Expert created or revoked it, or the person's first single sign-on bound it.
+ */
+export const AUDIT_PENDING_INVITATION_ACTIONS = ["create", "revoke", "bind"] as const;
+
+export const AuditPendingInvitationAction = z.enum(AUDIT_PENDING_INVITATION_ACTIONS);
+
+export type AuditPendingInvitationAction = z.infer<typeof AuditPendingInvitationAction>;
+
+/**
+ * An `interview-pending` event: the action, the pending invitation's id and its department; on a
+ * bind also the person it became an invitation for and that interview's id. Never the address.
+ */
+export const AuditPendingInvitation = z.object({
+  id: z.uuid(),
+  action: AuditPendingInvitationAction,
+  department: z.string(),
+  user: AuditUser.nullable(),
+  interviewId: z.uuid().nullable(),
+});
+
+export type AuditPendingInvitation = z.infer<typeof AuditPendingInvitation>;
+
 /** How a sign-in happened: a local password, or the company login (OIDC). */
 export const AUDIT_LOGIN_METHODS = ["local", "oidc"] as const;
 
@@ -352,7 +379,8 @@ export type AuditColourProfile = z.infer<typeof AuditColourProfile>;
  * `proposal` and `comment`, a `proposal-edit` event `proposal` and `edit`, an
  * `ai-connection-check` event `aiCheck`, `login` and `login-failed` events `login`,
  * `mail-queue` events `proposal` and `mail`, `local-account` events `account`,
- * `colour-profile` events `colourProfile` and `interview-briefing-change` events `briefing`.
+ * `colour-profile` events `colourProfile`, `interview-briefing-change` events `briefing` and
+ * `interview-pending` events `pendingInvitation`.
  * Fields of other event types are null or empty; optional fields are left out.
  */
 export const AuditEntry = z.object({
@@ -394,6 +422,8 @@ export const AuditEntry = z.object({
   colourProfile: AuditColourProfile.nullable().optional(),
   /** Set on an `interview-briefing-change` event only; left out on every other event. */
   briefing: AuditBriefing.nullable().optional(),
+  /** Set on an `interview-pending` event only; left out on every other event. */
+  pendingInvitation: AuditPendingInvitation.nullable().optional(),
 });
 
 export type AuditEntry = z.infer<typeof AuditEntry>;

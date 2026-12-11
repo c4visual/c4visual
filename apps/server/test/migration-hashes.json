@@ -194,5 +194,9 @@
   "0048_oauth_refresh_history": {
     "sha256": "b47f4217f3c44c237a46695cf5769d4111d4460784ce0e20c8088da66a843428",
     "when": 1796710532449
+  },
+  "0049_interview_pending_invitations": {
+    "sha256": "924136785ff9acd5187b457b99f7892a36e3d28b0063e6921b504ce75d9deead",
+    "when": 1796940653455
   }
 }

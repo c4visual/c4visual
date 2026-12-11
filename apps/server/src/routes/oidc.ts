@@ -5,13 +5,14 @@ import {
   safeReturnTo,
 } from "@c4visual/api-contract";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import { bindPendingInvitations } from "../ai/pending-invitations.ts";
 import type { LoginStateCookie, SessionCookie } from "../auth/cookie.ts";
 import { type OidcClient, OidcLoginError } from "../auth/oidc.ts";
 import { upsertOidcUser } from "../auth/oidc-users.ts";
 import { resolveSession } from "../auth/sessions.ts";
 import type { Database } from "../db/client.ts";
 import { ApiProblem } from "../errors.ts";
-import type { RecordAudit } from "../write/audit.ts";
+import { type RecordAudit, recordAuditSafely } from "../write/audit.ts";
 import { beginSession } from "./auth.ts";
 import { addContractRoute } from "./descriptors.ts";
 
@@ -26,6 +27,14 @@ export interface OidcRouteDependencies {
   readonly now?: () => Date;
   /** The audit port of the sign-in (`login`, method `oidc`). */
   readonly recordAudit: RecordAudit;
+  /**
+   * Binding pending interview invitations at a sign-in (ADR-0017, update 2026-12-10): whether
+   * the assistant has a key, and how to cancel the local work of an interview that expired.
+   */
+  readonly interviews?: {
+    readonly keyConfigured: boolean;
+    readonly cancelLocal?: (id: string) => void;
+  };
 }
 
 function queryString(url: string): string {
@@ -118,6 +127,7 @@ export function registerOidcRoutes(app: FastifyInstance, deps: OidcRouteDependen
     }
 
     const userId = await upsertOidcUser(db, identity);
+    await bindAtSignIn(request, deps, userId, identity);
     if (identity.groupsOverage) {
       request.log.warn(
         { userId },
@@ -129,4 +139,46 @@ export function registerOidcRoutes(app: FastifyInstance, deps: OidcRouteDependen
     request.log.info({ userId, groups: identity.groups.length }, "oidc user logged in");
     return reply.redirect(`${base}${safeReturnTo(pending.returnTo)}`, 302);
   });
+}
+
+/**
+ * Turns the person's pending interview invitations into ordinary ones (ADR-0017, update
+ * 2026-12-10), one audit event each. A failure is logged and never fails the sign-in: the
+ * invitations keep waiting for the next one.
+ */
+async function bindAtSignIn(
+  request: FastifyRequest,
+  deps: OidcRouteDependencies,
+  userId: string,
+  identity: { readonly email: string | null; readonly emailVerified: boolean | null },
+): Promise<void> {
+  if (deps.interviews === undefined) return;
+  try {
+    const bound = await bindPendingInvitations(deps.db, {
+      userId,
+      email: identity.email,
+      emailVerified: identity.emailVerified,
+      keyConfigured: deps.interviews.keyConfigured,
+      now: deps.now ?? (() => new Date()),
+      ...(deps.interviews.cancelLocal ? { cancelLocal: deps.interviews.cancelLocal } : {}),
+    });
+    for (const { pending, interview } of bound)
+      await recordAuditSafely(
+        deps.recordAudit,
+        {
+          type: "interview-pending",
+          actor: { userId, tokenId: null, transport: "rest" },
+          action: "bind",
+          pendingId: pending.id,
+          department: pending.department,
+          userId,
+          interviewId: interview.id,
+        },
+        request.log,
+      );
+    if (bound.length > 0)
+      request.log.info({ userId, bound: bound.length }, "pending interview invitations bound");
+  } catch (error) {
+    request.log.error({ err: error, userId }, "binding pending interview invitations failed");
+  }
 }

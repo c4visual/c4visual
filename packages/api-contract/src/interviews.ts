@@ -109,6 +109,65 @@ export const CreateInterviewInvitationRequest = z.strictObject({
   focus: InterviewFocus.nullable().optional(),
 });
 export type CreateInterviewInvitationRequest = z.infer<typeof CreateInterviewInvitationRequest>;
+/** RFC 5321's limit for a forward path, and so for any address an invitation can wait for. */
+export const INTERVIEW_INVITE_EMAIL_MAX = 254;
+/**
+ * The address a pending invitation waits for (ADR-0017, update 2026-12-10): trimmed and lower
+ * case, so it compares with the sign-in's `email` claim regardless of how either was typed.
+ */
+export const InterviewInviteEmail = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(INTERVIEW_INVITE_EMAIL_MAX)
+  .pipe(z.email());
+export type InterviewInviteEmail = z.infer<typeof InterviewInviteEmail>;
+/**
+ * An invitation for a person who has not signed in yet (ADR-0017, update 2026-12-10): it waits
+ * for their address and becomes an ordinary invitation at their first single sign-on whose
+ * `email` claim equals it. The address is the person's only identity until then.
+ */
+export const PendingInterviewInvitation = z.object({
+  id: z.uuid(),
+  email: InterviewInviteEmail,
+  department: DepartmentKey,
+  invitedBy: z.uuid().nullable(),
+  createdAt: IsoDateTime,
+  expiresAt: IsoDateTime,
+  /** The inviter's focus; `null`: the general interview. */
+  focus: InterviewFocus.nullable(),
+  /** Read-only list metadata: the department's name on `main`, `null` when it has none. */
+  departmentName: z.string().nullable().optional(),
+});
+export type PendingInterviewInvitation = z.infer<typeof PendingInterviewInvitation>;
+export const CreatePendingInterviewInvitationRequest = z.strictObject({
+  email: InterviewInviteEmail,
+  department: DepartmentKey,
+  /** Left out or `null`: the general interview. */
+  focus: InterviewFocus.nullable().optional(),
+});
+export type CreatePendingInterviewInvitationRequest = z.infer<
+  typeof CreatePendingInterviewInvitationRequest
+>;
+/**
+ * Why a pending invitation was refused with 409 `conflict`: the address belongs to an account
+ * that has signed in (invite that account instead, `userId`), or one already waits for this
+ * address and department.
+ */
+export const PENDING_INVITATION_CONFLICTS = ["known_account", "pending_exists"] as const;
+export const PendingInvitationConflict = z.enum(PENDING_INVITATION_CONFLICTS);
+export type PendingInvitationConflict = z.infer<typeof PendingInvitationConflict>;
+export const PendingInterviewInvitationResponse = z.object({
+  invitation: PendingInterviewInvitation,
+});
+export type PendingInterviewInvitationResponse = z.infer<typeof PendingInterviewInvitationResponse>;
+export const PendingInterviewInvitationsResponse = z.object({
+  items: z.array(PendingInterviewInvitation).max(200),
+  nextCursor: z.uuid().nullable(),
+});
+export type PendingInterviewInvitationsResponse = z.infer<
+  typeof PendingInterviewInvitationsResponse
+>;
 export const StartOwnInterviewRequest = z.strictObject({ department: DepartmentKey });
 export type StartOwnInterviewRequest = z.infer<typeof StartOwnInterviewRequest>;
 export const InterviewParams = z.strictObject({ id: z.uuid() });

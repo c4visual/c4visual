@@ -46,8 +46,9 @@ approved for this use. The assistant cannot tell what is confidential.
 | Experts and admins | The conversation in the proposal's review panel („Interview transcript (read only)“) | Until it is deleted, by default 90 days after the proposal is merged or declined |
 | Other KeyUsers and viewers of the department | Nothing of the conversation; the proposal like any other | — |
 
-The audit log records who invited whom for which department, cancellations, revoked proposal
-access, changes to the AI settings (who and when, not the values), every saved, restored or reset
+The audit log records who invited whom for which department, invitations by email address that
+wait for a first sign-in (created, revoked, bound at the sign-in; never the address), cancellations,
+revoked proposal access, changes to the AI settings (who and when, not the values), every saved, restored or reset
 version of the project briefing (who, when and the version, not the text) and every connection
 check (who, when and its answer). It records no conversation content and never the key.
 
@@ -290,6 +291,9 @@ start; after that the admin page's „Model“ setting wins.
 **3. Switch it on.** Open **Administration · AI assistant**, check the limits and periods, tick
 „Enable AI assistant“ and choose „Save settings“. Experts and admins can now invite people (tab
 „Interviews“ beside the proposals), and KeyUsers can start an interview for their own department.
+People who have never signed in are invited by their email address; the invitation waits for
+their first single sign-on, which must report that address in the `email` claim
+([Invitations by email address](sign-in.md#the-four-roles)).
 
 The reply allowance (`maxOutputTokens`, 16,000 tokens) and the model's effort (`effort`, `medium`;
 one of `low`, `medium`, `high`, `xhigh`, `max`) are not on the page; they can be changed through

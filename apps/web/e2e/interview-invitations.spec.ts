@@ -146,10 +146,13 @@ for (const locale of ["de", "en"] as const)
         name: text("interview.invitations.inviteTitle"),
         exact: true,
       });
-      const initialPerson = initialDialog.getByRole("combobox", {
-        name: text("interview.invitations.person"),
+      // The dialog opens on its first control: the chosen „Einladen über“ option, Known account
+      // (ADR-0017, 2026-12-10: an email address is the other option).
+      const initialPerson = initialDialog.getByRole("radio", {
+        name: text("interview.invitations.byAccount"),
         exact: true,
       });
+      await expect(initialPerson).toBeChecked();
       await expect(initialPerson).toBeFocused();
       // main's department choices may still be loading: a disabled submit is correctly
       // skipped by Tab. Prove the wrap only after the actual final control is enabled.
