@@ -23,10 +23,14 @@ export interface DraftLayout {
   readonly labels: ReadonlyMap<string, BpmnBounds>;
   readonly edges: ReadonlyMap<string, DraftEdge>;
 }
-// Leave room for three branch corridors and a full external label between column bands.
-const COLUMN = 900;
 const LABEL_WIDTH = 280;
 const PAD = 40;
+/** The first column's centre in a diagram with gateways. */
+const FIRST_CENTER = 320;
+/** The gap between two column bands that no corridor widens: two 40-unit turn approaches. */
+const MIN_GAP = 80;
+/** The spacing of a split's branch corridors leaving its column band, one per branch. */
+const CORRIDOR = 32;
 const rank = (path: readonly number[]) => (path[0] ?? 0) * 3 + (path[1] ?? 0);
 const labelHeight = (text: string) => Math.max(28, Math.ceil(text.length / 21) * 16 + 12);
 const taskHeight = (text: string) => Math.max(100, Math.ceil(text.length / 20) * 16 + 40);
@@ -120,7 +124,8 @@ export function layoutDraft(value: ProcessDescription): DraftLayout {
     laneTracks.get(byId.get(node.join)?.lane ?? "")?.add(corridor);
   }
   const plain = !value.nodes.some(isGateway);
-  let halfCell = plain ? 60 : 100;
+  // Every node and label height below raises the cell; no fixed floor beyond the plain one.
+  let halfCell = 60;
   for (const node of value.nodes) {
     if (node.kind === "task") halfCell = Math.max(halfCell, taskHeight(node.name) / 2 + 24);
     else if ("name" in node && node.name)
@@ -181,17 +186,64 @@ export function layoutDraft(value: ProcessDescription): DraftLayout {
       previousHalf = half;
     }
   }
+  const width = (node: ProcessDescriptionNode) =>
+    node.kind === "task" ? 300 : isGateway(node) ? 50 : 36;
+  // Diagrams with gateways: each column band is as wide as its nodes and labels (with their
+  // track offsets), and the gap after it is as wide as its corridors need (issue #391).
+  const gatewayCenters = new Map<number, number>();
+  if (!plain) {
+    const extents = new Map<number, { left: number; right: number }>();
+    const gaps = new Map<number, number>();
+    const widen = (column: number, gap: number) =>
+      gaps.set(column, Math.max(gaps.get(column) ?? MIN_GAP, gap));
+    for (const node of value.nodes) {
+      const column = columns.get(node.id) ?? 0;
+      const offset = (tracks.get(node.id) ?? 0) * 18;
+      const half = Math.max(
+        width(node) / 2,
+        node.kind !== "task" && "name" in node && node.name ? LABEL_WIDTH / 2 : 0,
+      );
+      const extent = extents.get(column);
+      extents.set(column, {
+        left: Math.min(extent?.left ?? Infinity, offset - half),
+        right: Math.max(extent?.right ?? -Infinity, offset + half),
+      });
+      if (isSplit(node)) {
+        // The branch corridors leave right of the band, 32 apart, clear of the next band's
+        // 40-unit approaches; an exclusive split's answers sit between them and the targets.
+        const corridors = 40 + (node.branches.length - 1) * CORRIDOR + 20 + 40;
+        widen(column, node.kind === "xorSplit" ? corridors + 20 + LABEL_WIDTH : corridors);
+      } else if (node.kind === "loopSplit") {
+        // The exit answer sits between the split and the target's 40-unit approach.
+        const exit = edgesById.get(node.exit.flow)?.target ?? "";
+        if ((columns.get(exit) ?? 0) === column + 1) widen(column, LABEL_WIDTH + 40);
+      }
+    }
+    let previous: { center: number; right: number } | undefined;
+    for (const [column, extent] of [...extents].sort(([a], [b]) => a - b)) {
+      const center = previous
+        ? previous.center + previous.right + (gaps.get(column - 1) ?? MIN_GAP) - extent.left
+        : FIRST_CENTER;
+      gatewayCenters.set(column, center);
+      previous = { center, right: extent.right };
+    }
+  }
   const nodeBoxes = new Map<string, BpmnBounds>();
   const labels = new Map<string, BpmnBounds>();
   for (const node of value.nodes) {
-    const width = node.kind === "task" ? 300 : isGateway(node) ? 50 : 36;
-    const height = node.kind === "task" ? taskHeight(node.name) : width;
+    const nodeWidth = width(node);
+    const height = node.kind === "task" ? taskHeight(node.name) : nodeWidth;
     const column = columns.get(node.id) ?? 0;
     const centerX = plain
       ? (plainCenters.get(column) ?? 260)
-      : 320 + column * COLUMN + (tracks.get(node.id) ?? 0) * 18;
+      : (gatewayCenters.get(column) ?? FIRST_CENTER) + (tracks.get(node.id) ?? 0) * 18;
     const centerY = trackY(node.lane, tracks.get(node.id) ?? 0);
-    const box = { x: centerX - width / 2, y: centerY - height / 2, width, height };
+    const box = {
+      x: centerX - nodeWidth / 2,
+      y: centerY - height / 2,
+      width: nodeWidth,
+      height,
+    };
     nodeBoxes.set(node.id, box);
     if (node.kind !== "task" && "name" in node && node.name) {
       const h = labelHeight(node.name);

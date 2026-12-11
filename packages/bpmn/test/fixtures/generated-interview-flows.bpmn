@@ -77,13 +77,13 @@
   <bpmndi:BPMNDiagram id="Diagram_Draft_Process">
     <bpmndi:BPMNPlane id="Plane_Draft_Process" bpmnElement="Collaboration_Draft_Process">
       <bpmndi:BPMNShape id="Shape_Draft_Pool" bpmnElement="Draft_Pool" isHorizontal="true">
-        <dc:Bounds x="40" y="40" width="7660" height="1304" />
+        <dc:Bounds x="40" y="40" width="3286" height="1304" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Shape_Draft_Lane_Sales" bpmnElement="Draft_Lane_Sales" isHorizontal="true">
-        <dc:Bounds x="70" y="40" width="7630" height="652" />
+        <dc:Bounds x="70" y="40" width="3256" height="652" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Shape_Draft_Lane_Unknown" bpmnElement="Draft_Lane_Unknown" isHorizontal="true">
-        <dc:Bounds x="70" y="692" width="7630" height="652" />
+        <dc:Bounds x="70" y="692" width="3256" height="652" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Shape_Draft_Start" bpmnElement="Draft_Start">
         <dc:Bounds x="302" y="491" width="36" height="36" />
@@ -92,105 +92,105 @@
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Shape_Draft_Join_Loop" bpmnElement="Draft_Join_Loop">
-        <dc:Bounds x="1195" y="484" width="50" height="50" />
+        <dc:Bounds x="540" y="484" width="50" height="50" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Shape_Draft_Split_Parallel" bpmnElement="Draft_Split_Parallel">
-        <dc:Bounds x="2095" y="484" width="50" height="50" />
+        <dc:Bounds x="785" y="484" width="50" height="50" />
         <bpmndi:BPMNLabel id="Label_Draft_Split_Parallel">
-          <dc:Bounds x="1980" y="428" width="280" height="44" />
+          <dc:Bounds x="670" y="428" width="280" height="44" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Shape_Draft_Task_A_Docs" bpmnElement="Draft_Task_A_Docs">
-        <dc:Bounds x="2870" y="449" width="300" height="120" />
+        <dc:Bounds x="1082" y="449" width="300" height="120" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Shape_Draft_Task_B_Price" bpmnElement="Draft_Task_B_Price">
-        <dc:Bounds x="2924" y="1101" width="300" height="120" />
+        <dc:Bounds x="1136" y="1101" width="300" height="120" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Shape_Draft_Join_Parallel" bpmnElement="Draft_Join_Parallel">
-        <dc:Bounds x="3895" y="484" width="50" height="50" />
+        <dc:Bounds x="1516" y="484" width="50" height="50" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Shape_Draft_Task_Check" bpmnElement="Draft_Task_Check">
-        <dc:Bounds x="4670" y="449" width="300" height="120" />
+        <dc:Bounds x="1646" y="449" width="300" height="120" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Shape_Draft_Split_Loop" bpmnElement="Draft_Split_Loop">
-        <dc:Bounds x="5695" y="484" width="50" height="50" />
+        <dc:Bounds x="2141" y="484" width="50" height="50" />
         <bpmndi:BPMNLabel id="Label_Draft_Split_Loop">
-          <dc:Bounds x="5580" y="546" width="280" height="76" />
+          <dc:Bounds x="2026" y="546" width="280" height="76" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Shape_Draft_Task_Send" bpmnElement="Draft_Task_Send">
-        <dc:Bounds x="6470" y="823" width="300" height="104" />
+        <dc:Bounds x="2626" y="823" width="300" height="104" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Shape_Draft_End" bpmnElement="Draft_End">
-        <dc:Bounds x="7502" y="857" width="36" height="36" />
+        <dc:Bounds x="3128" y="857" width="36" height="36" />
         <bpmndi:BPMNLabel id="Label_Draft_End">
-          <dc:Bounds x="7380" y="905" width="280" height="44" />
+          <dc:Bounds x="3006" y="905" width="280" height="44" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Edge_Draft_Begin" bpmnElement="Draft_Begin">
         <di:waypoint x="338" y="509" />
-        <di:waypoint x="1155" y="509" />
-        <di:waypoint x="1195" y="509" />
+        <di:waypoint x="500" y="509" />
+        <di:waypoint x="540" y="509" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Edge_Draft_Enter" bpmnElement="Draft_Enter">
-        <di:waypoint x="1245" y="509" />
-        <di:waypoint x="1940" y="509" />
-        <di:waypoint x="2095" y="509" />
+        <di:waypoint x="590" y="509" />
+        <di:waypoint x="630" y="509" />
+        <di:waypoint x="785" y="509" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Edge_Draft_Fork_Docs" bpmnElement="Draft_Fork_Docs">
-        <di:waypoint x="2145" y="509" />
-        <di:waypoint x="2332" y="509" />
-        <di:waypoint x="2870" y="509" />
+        <di:waypoint x="835" y="509" />
+        <di:waypoint x="1022" y="509" />
+        <di:waypoint x="1082" y="509" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Edge_Draft_Fork_Price" bpmnElement="Draft_Fork_Price">
-        <di:waypoint x="2145" y="509" />
-        <di:waypoint x="2300" y="509" />
-        <di:waypoint x="2300" y="1161" />
-        <di:waypoint x="2924" y="1161" />
+        <di:waypoint x="835" y="509" />
+        <di:waypoint x="990" y="509" />
+        <di:waypoint x="990" y="1161" />
+        <di:waypoint x="1136" y="1161" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Edge_Draft_Merge_Docs" bpmnElement="Draft_Merge_Docs">
-        <di:waypoint x="3170" y="509" />
-        <di:waypoint x="3855" y="509" />
-        <di:waypoint x="3895" y="509" />
+        <di:waypoint x="1382" y="509" />
+        <di:waypoint x="1476" y="509" />
+        <di:waypoint x="1516" y="509" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Edge_Draft_Merge_Price" bpmnElement="Draft_Merge_Price">
-        <di:waypoint x="3224" y="1161" />
-        <di:waypoint x="3855" y="1161" />
-        <di:waypoint x="3855" y="509" />
-        <di:waypoint x="3895" y="509" />
+        <di:waypoint x="1436" y="1161" />
+        <di:waypoint x="1476" y="1161" />
+        <di:waypoint x="1476" y="509" />
+        <di:waypoint x="1516" y="509" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Edge_Draft_Check" bpmnElement="Draft_Check">
-        <di:waypoint x="3945" y="509" />
-        <di:waypoint x="4630" y="509" />
-        <di:waypoint x="4670" y="509" />
+        <di:waypoint x="1566" y="509" />
+        <di:waypoint x="1606" y="509" />
+        <di:waypoint x="1646" y="509" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Edge_Draft_Ask" bpmnElement="Draft_Ask">
-        <di:waypoint x="4970" y="509" />
-        <di:waypoint x="5540" y="509" />
-        <di:waypoint x="5695" y="509" />
+        <di:waypoint x="1946" y="509" />
+        <di:waypoint x="1986" y="509" />
+        <di:waypoint x="2141" y="509" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Edge_Draft_Repeat" bpmnElement="Draft_Repeat">
-        <di:waypoint x="5720" y="484" />
-        <di:waypoint x="5720" y="223" />
-        <di:waypoint x="1220" y="223" />
-        <di:waypoint x="1220" y="484" />
+        <di:waypoint x="2166" y="484" />
+        <di:waypoint x="2166" y="223" />
+        <di:waypoint x="565" y="223" />
+        <di:waypoint x="565" y="484" />
         <bpmndi:BPMNLabel id="Label_Draft_Repeat">
-          <dc:Bounds x="5732" y="237" width="280" height="60" />
+          <dc:Bounds x="2178" y="237" width="280" height="60" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Edge_Draft_Leave" bpmnElement="Draft_Leave">
-        <di:waypoint x="5745" y="509" />
-        <di:waypoint x="6430" y="509" />
-        <di:waypoint x="6430" y="875" />
-        <di:waypoint x="6470" y="875" />
+        <di:waypoint x="2191" y="509" />
+        <di:waypoint x="2586" y="509" />
+        <di:waypoint x="2586" y="875" />
+        <di:waypoint x="2626" y="875" />
         <bpmndi:BPMNLabel id="Label_Draft_Leave">
-          <dc:Bounds x="5947.5" y="451" width="280" height="44" />
+          <dc:Bounds x="2248.5" y="451" width="280" height="44" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Edge_Draft_Finish" bpmnElement="Draft_Finish">
-        <di:waypoint x="6770" y="875" />
-        <di:waypoint x="7340" y="875" />
-        <di:waypoint x="7502" y="875" />
+        <di:waypoint x="2926" y="875" />
+        <di:waypoint x="2966" y="875" />
+        <di:waypoint x="3128" y="875" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

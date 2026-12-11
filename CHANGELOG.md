@@ -37,6 +37,20 @@ existing files.
 
 ## Unreleased
 
+### Upgrade notes
+
+- Database schema: unchanged
+- PostgreSQL image: unchanged
+- Configuration: none
+- Manual steps: none
+
+### Changed
+
+- A process diagram the interview generates with branches is laid out compactly: each column is
+  as wide as its steps and the lines between them need, instead of a fixed wide grid, so a short
+  process with a parallel or exclusive branch is about half as wide. Diagrams already saved or
+  drawn are not changed (#391).
+
 ## [0.3.5] - 2026-12-11
 
 ### Upgrade notes
