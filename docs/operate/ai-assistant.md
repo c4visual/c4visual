@@ -168,8 +168,10 @@ and MCP clients cannot start one.
 
 The model may answer only with these changes: placing a process on a stage, adding a stage,
 adding or removing a follow-up, declining a hand-off, and the links of a step (its system, data,
-interfaces, performer) or a lane's performer. Any other change in the answer refuses the whole
-draft, and so does a change of a process the review's context did not hold. C4visual then plans the
+interfaces, performer) or a lane's performer, and removing a step's links from a process that has
+a BPMN diagram (the drawn task stays). Any other change in the answer refuses the whole draft, and
+so does a change of a process the review's context did not hold or removing a step of a process
+without a diagram, which would delete the step itself. C4visual then plans the
 changes on `main` as a guided form would and runs its usual check: a change that cannot be applied,
 changes nothing or brings new errors refuses the draft, and the Expert reads why. Nothing is
 written to git.

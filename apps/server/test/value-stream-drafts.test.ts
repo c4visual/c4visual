@@ -469,6 +469,48 @@ describe("drafts from a report's idea", () => {
     expect(await server.db.select().from(valueStreamReportDrafts)).toHaveLength(4);
   });
 
+  test("removeStep: allowed on a drawn process (the task stays), refused on one without BPMN", async () => {
+    let next: Reply = answer({
+      explanation: "Die Prüfung läuft nicht mehr im ERP.",
+      operations: [
+        { op: "removeStep", process: "process:rechnung_stellen", step: "rechnung_pruefen" },
+      ],
+    });
+    const { server, expert, reportId } = await withProvider((response) => next(response));
+    const drawn = CreateValueStreamIdeaDraftResponse.parse(
+      (await draft(server, expert.cookie, reportId, 1)).json(),
+    ).draft;
+    expect(drawn).toMatchObject({ status: "ready", refusal: null });
+    expect(drawn.preview?.summaries.map((summary) => summary.op)).toEqual(["removeStep"]);
+    // Only the .c4v changes: the drawing keeps its task.
+    expect(drawn.preview?.files.map((file) => file.path)).toEqual([
+      "departments/vertrieb/vertrieb.c4v",
+    ]);
+    next = answer({
+      explanation: "x",
+      operations: [
+        { op: "removeStep", process: "process:auftrag_erfassen", step: "auftrag_anlegen" },
+      ],
+    });
+    // Another idea: the first one's ready draft would be answered from the store.
+    const undrawn = CreateValueStreamIdeaDraftResponse.parse(
+      (await draft(server, expert.cookie, reportId, 0)).json(),
+    ).draft;
+    expect(undrawn).toMatchObject({
+      status: "refused",
+      operations: [],
+      preview: null,
+      refusal: {
+        reason: "step_without_bpmn",
+        index: 0,
+        op: "removeStep",
+        key: "process:auftrag_erfassen",
+      },
+    });
+    const proposal = await propose(server, expert.cookie, undrawn.id, "x".repeat(16));
+    expect(proposal.statusCode).toBe(409);
+  });
+
   test("a draft planned on an older main is re-planned before its proposal", async () => {
     const { server, expert, reportId } = await withProvider(answer(FOLLOW_UP));
     const { draft: made } = CreateValueStreamIdeaDraftResponse.parse(
@@ -542,9 +584,28 @@ describe("drafts from a report's idea", () => {
 
 describe("checkDraftAnswer", () => {
   const context = {
-    processes: [],
+    processes: [{ key: "process:a", bpmn: true }],
     names: { "process:a": "A", "process:b": "B", "valueStream:s": "S" },
   } as unknown as Parameters<typeof checkDraftAnswer>[1];
+
+  test("removeStep only on a process with a BPMN diagram (owner, 2026-12-12)", () => {
+    const answer = (process: string) =>
+      JSON.stringify({ explanation: "", operations: [{ op: "removeStep", process, step: "s1" }] });
+    // The context's flags by default: process:a is drawn, process:b is not.
+    expect(checkDraftAnswer(answer("process:a"), context).kind).toBe("operations");
+    expect(checkDraftAnswer(answer("process:b"), context)).toMatchObject({
+      kind: "refused",
+      operations: [],
+      refusal: { reason: "step_without_bpmn", index: 0, op: "removeStep", key: "process:b" },
+    });
+    // The service asks the planned commit's model.
+    expect(checkDraftAnswer(answer("process:b"), context, { hasBpmn: () => true }).kind).toBe(
+      "operations",
+    );
+    expect(checkDraftAnswer(answer("process:a"), context, { hasBpmn: () => false })).toMatchObject({
+      refusal: { reason: "step_without_bpmn" },
+    });
+  });
 
   test("the agreed operations pass; the first fault refuses the whole answer", () => {
     const ok = checkDraftAnswer(

@@ -4110,6 +4110,7 @@
             "no_changes": "Die Änderungen der KI ändern nichts am Modell.",
             "no_operations": "Die KI fand keine erlaubte Änderung für diese Idee.",
             "operation_not_allowed": "Die KI schlug eine Änderung vor, die ein Entwurf nicht enthalten darf ({{op}}). Erlaubt sind nur Abschnitte, Folgeprozesse, abgelehnte Übergaben und Schritt-Verknüpfungen.",
+            "step_without_bpmn": "Die KI wollte einen Schritt des Prozesses {{key}} entfernen, der kein BPMN-Diagramm hat. Dort würde der Schritt selbst gelöscht, nicht nur seine Verknüpfungen; ein Entwurf entfernt Schritte nur aus Prozessen mit Diagramm.",
             "too_many_operations": "Die KI schlug mehr Änderungen vor, als ein Entwurf haben darf.",
             "unknown_target": "Eine Änderung der KI betrifft ein Element außerhalb dieses Wertstroms ({{key}})."
           },

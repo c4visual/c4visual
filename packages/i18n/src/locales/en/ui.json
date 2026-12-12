@@ -4110,6 +4110,7 @@
             "no_changes": "The AI's changes change nothing in the model.",
             "no_operations": "The AI found no allowed change for this idea.",
             "operation_not_allowed": "The AI suggested a change a draft may not contain ({{op}}). Only stages, follow-ups, declined hand-offs and step links are allowed.",
+            "step_without_bpmn": "The AI wanted to remove a step of the process {{key}}, which has no BPMN diagram. There the step itself would be deleted, not only its links; a draft removes steps only from processes with a diagram.",
             "too_many_operations": "The AI suggested more changes than a draft may hold.",
             "unknown_target": "A change of the AI concerns an element outside this value stream ({{key}})."
           },

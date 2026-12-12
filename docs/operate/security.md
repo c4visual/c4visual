@@ -335,7 +335,8 @@ by everyone who can read the value stream; MCP clients read it with `get_value_s
 [ADR-0045](../adr/0045-value-stream-ai-review-report.md)). „Draft as proposal“ on one of its ideas
 sends one more request of the same kind, from a login session of an Expert or admin: the value
 stream's context and the idea, nothing else. The answer may hold only a fixed set of changes
-(stages, follow-ups, declined hand-offs, step and lane links); anything else refuses the draft,
+(stages, follow-ups, declined hand-offs, step and lane links; a step's links removed only where a
+BPMN diagram keeps the task); anything else refuses the draft,
 which is then planned and checked like a guided form's edit and written nowhere. Only an Expert's
 „Create proposal“ turns it into an ordinary change proposal of origin „AI draft“ for review
 ([From an idea to a draft proposal](ai-assistant.md#from-an-idea-to-a-draft-proposal)).

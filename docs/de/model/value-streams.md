@@ -353,7 +353,8 @@ Reifegrad-Panel der Prozesslandkarte. Das braucht die von einem Admin eingeschal
 - **Von der Idee zum Vorschlagsentwurf:** Eine Idee bietet Experten und Admins „Als Vorschlag
   entwerfen“ an. Die KI entwirft die Änderungen dafür, beschränkt auf die Zuordnung von Prozessen
   zu Abschnitten, einen neuen Abschnitt, `triggers` und `notTriggers` und die Verknüpfungen von
-  Schritten und Lanes; C4visual plant sie auf `main` mit der üblichen Prüfung und zeigt die
+  Schritten und Lanes (die eines Schritts nur aus einem Prozess mit BPMN-Diagramm entfernt, nie den
+  Schritt selbst); C4visual plant sie auf `main` mit der üblichen Prüfung und zeigt die
   Auswirkung auf jeden Wertstrom, auf dem ein geänderter Prozess steht: den Reifegrad vorher und
   nachher und die Folgeprozesse und Hinweise, die hinzukommen oder entfallen; die anderen
   Wertströme sind als ebenfalls betroffen markiert. „Vorschlag erstellen“ macht daraus einen gewöhnlichen

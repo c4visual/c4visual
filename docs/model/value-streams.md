@@ -335,7 +335,8 @@ It needs the AI switched on by an admin ([AI assistant](../operate/ai-assistant.
   its department filled in; the report then shows when such an interview was started after it.
 - **From an idea to a draft proposal:** an idea offers „Als Vorschlag entwerfen“ to Experts and
   admins. The AI drafts the changes for it, limited to placing processes on stages, adding a
-  stage, `triggers` and `notTriggers` and the links of steps and lanes; C4visual plans them on
+  stage, `triggers` and `notTriggers` and the links of steps and lanes (a step's links removed
+  only from a process with a BPMN diagram, never the step itself); C4visual plans them on
   `main` with the usual check and shows the impact on every value stream a changed process stands
   on: the score before and after and the follow-ups and hints that appear or disappear, with
   „betrifft auch“ on the other streams. „Vorschlag erstellen“ makes an ordinary change proposal of

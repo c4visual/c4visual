@@ -159,7 +159,8 @@ opens the invitation to a process interview with the process and its department 
 since, the point says so.
 
 An idea offers Experts and admins **Draft as proposal**: the AI drafts the changes for the idea
-(only stages, follow-ups, declined hand-offs and the links of steps and lanes), C4visual checks
+(only stages, follow-ups, declined hand-offs and the links of steps and lanes; a step's links are
+removed only from a process with a BPMN diagram, where the drawn task stays), C4visual checks
 them on the current model and shows them with their impact on every value stream a changed
 process stands on: the score before and after, and the follow-ups and hand-off hints that appear
 or disappear. A value stream other than the reviewed one is marked as also affected. **Create

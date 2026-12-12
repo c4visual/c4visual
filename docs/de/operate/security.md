@@ -368,7 +368,8 @@ aufbewahrt und von jedem gelesen, der den Wertstrom lesen darf; MCP-Clients lese
 sendet eine weitere Anfrage derselben Art, aus der Anmeldesitzung eines Experten oder Admins: den
 Kontext des Wertstroms und die Idee, sonst nichts. Die Antwort darf nur eine feste Menge von
 Änderungen enthalten (Abschnitte, Folgeprozesse, abgelehnte Übergaben, Schritt- und
-Lane-Verknüpfungen); alles andere lehnt den Entwurf ab, der dann wie die Änderung eines Formulars
+Lane-Verknüpfungen; die eines Schritts nur entfernt, wo ein BPMN-Diagramm die Aufgabe behält); alles
+andere lehnt den Entwurf ab, der dann wie die Änderung eines Formulars
 geplant und geprüft und nirgends geschrieben wird. Erst „Vorschlag erstellen“ durch einen Experten
 macht daraus einen gewöhnlichen Änderungsvorschlag der Herkunft „KI-Entwurf“ zur Prüfung
 ([Von der Idee zum Vorschlagsentwurf](ai-assistant.md#von-der-idee-zum-vorschlagsentwurf)).

@@ -434,8 +434,8 @@ describe("validateReport", () => {
       VALUE_STREAM_REPORT_SCHEMA.properties.strengths.items.properties.dimension.enum,
     ).toContain("targetFit");
     expect(valueStreamReportInstructions("de")).toContain("`targets`");
-    // The draft of an idea (#399) reads the same context.
-    expect(VALUE_STREAM_DRAFT_PROMPT_VERSION).toBe("2");
+    // The draft of an idea (#399) reads the same context; 3: `removeStep` only on a drawn process.
+    expect(VALUE_STREAM_DRAFT_PROMPT_VERSION).toBe("3");
     expect(valueStreamDraftInstructions("de")).toContain("`targets`");
     const context = {
       processes: [],
