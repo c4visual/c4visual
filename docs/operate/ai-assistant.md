@@ -123,6 +123,9 @@ AI switched on and a key is configured. API tokens and MCP clients cannot start 
 
 A review request carries:
 
+- the descriptions of the value stream, its stages and its processes, and the targets of the
+  value stream and its stages: the expected and avoided systems and categories and the
+  guideline texts;
 - the value stream's stages and the core processes placed on them: their steps in order with
   lanes, performers, systems and the data they read and write, follow-ups, predecessors and
   declined hand-offs, open hand-off hints, data re-typed by hand between systems, owner and
@@ -130,11 +133,13 @@ A review request carries:
 - the systems, interfaces and data those steps use (with the leading systems of Stammdaten), the
   KPIs over that data with their owning department, and the departments' names;
 - the findings of C4visual's check about the value stream, its stages and its processes, as text;
-- the value stream's maturity score with its dimensions and the elements that lost points;
+- the value stream's maturity score with its dimensions and the elements that lost points, among
+  them the names of the involved departments' core processes that stand on no value stream;
 - C4visual's fixed instructions for the review and the format the answer must have.
 
 Not sent with a review: data records of any kind, the architecture files themselves, processes
-that are not on the value stream (but the names of those its processes hand over to), interview
+that are not on the value stream (but the names of those its processes hand over to, and of the
+involved departments' core processes on no value stream with the maturity score), interview
 conversations, the project briefing, the API key and user accounts.
 The same value stream on the same version of `main` gives the same request, word for word.
 

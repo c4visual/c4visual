@@ -588,6 +588,7 @@ server {
     proxy_pass http://127.0.0.1:3000;
     proxy_http_version 1.1;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_read_timeout 180s;   # an AI value stream review takes up to two minutes
   }
 
   location /git/ {
@@ -993,9 +994,13 @@ Sicherung und Wiederherstellung unten, OIDC und der Push-Spiegel auf Kubernetes.
    Ohne Netzzugang zu GitHub kopieren Sie `deploy/kubernetes/base` aus dem Checkout des
    Release-Tags neben das Overlay und nennen es stattdessen `../base`. Jede weitere Variable kommt
    auf dieselbe Weise in die `literals` (OIDC: [Anmeldung und Rollen](sign-in.md);
-   `C4V_TRUST_PROXY`: der Pod-Bereich des Ingress-Controllers). `c4visual-patch.yaml` gibt dem
-   Server die Unternehmens-CA, die das Zertifikat Ihres Identity Providers oder git-Hosts
-   signiert hat, und andere Ressourcen; lassen Sie weg, was Sie nicht brauchen:
+   `C4V_TRUST_PROXY`: der Pod-Bereich des Ingress-Controllers). `c4visual-patch.yaml` gibt den
+   Node-Verbindungen des Servers (Identity Provider, KI-Anbieter, Mailserver) die
+   Unternehmens-CA, die deren Zertifikate signiert hat, und andere Ressourcen; lassen Sie weg, was
+   Sie nicht brauchen. Der Push-Spiegel führt git aus, das `NODE_EXTRA_CA_CERTS` nicht liest: Für
+   einen Git-Host hinter der Unternehmens-CA kommt zusätzlich
+   `C4V_MIRROR_CA_FILE=/etc/c4visual/ca/company-ca.pem` (dieselbe eingehängte Datei) in die
+   `literals`:
 
    ```yaml
    apiVersion: apps/v1

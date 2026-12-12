@@ -1119,3 +1119,70 @@ test("every page and anchor of the app's help links (apps/web/src/lib/help.ts) e
     if (anchor) expect(anchorsOf(file).has(anchor.toLowerCase()), `${page}#${anchor}`).toBe(true);
   }
 });
+
+describe("the operator guides agree with the code (#430)", () => {
+  const GUIDE_LOCALES = [
+    { prefix: "docs/", locale: "en" },
+    { prefix: "docs/de/", locale: "de" },
+  ];
+
+  test("nginx waits longer for the app than an AI value stream review takes", () => {
+    const source = read("apps/server/src/ai/value-stream-report.ts");
+    const ms = Number(
+      /VALUE_STREAM_REPORT_TIMEOUT_MS = ([\d_]+)/.exec(source)[1].replaceAll("_", ""),
+    );
+    for (const { prefix } of GUIDE_LOCALES) {
+      const install = read(`${prefix}operate/install.md`);
+      const root = /location \/ \{([^}]*)\}/.exec(install);
+      expect(root, prefix).not.toBeNull();
+      const timeout = /proxy_read_timeout (\d+)s;/.exec(root[1]);
+      expect(timeout, `${prefix} location / sets proxy_read_timeout`).not.toBeNull();
+      expect(Number(timeout[1]) * 1000).toBeGreaterThan(ms);
+    }
+  });
+
+  test("the Kubernetes CA step names the mirror's own CA file", () => {
+    for (const { prefix } of GUIDE_LOCALES) {
+      const install = read(`${prefix}operate/install.md`);
+      const kubernetes = install.slice(install.indexOf("## Kubernetes"));
+      expect(kubernetes, prefix).toContain("C4V_MIRROR_CA_FILE=/etc/c4visual/ca/company-ca.pem");
+    }
+  });
+
+  test("the security overview names every MCP read tool on comments and reports", async () => {
+    const { COMMENT_TOOL_NAMES, REPORT_TOOL_NAMES } = await import(
+      "../packages/mcp/src/tools/tool.ts"
+    );
+    for (const { prefix } of GUIDE_LOCALES) {
+      const security = read(`${prefix}operate/security.md`);
+      for (const name of [...COMMENT_TOOL_NAMES, ...REPORT_TOOL_NAMES])
+        expect(security, `${prefix} ${name}`).toContain(`\`${name}\``);
+    }
+  });
+
+  test("the PostgreSQL connection on Kubernetes is not said to stay on the host", () => {
+    expect(read("docs/operate/security.md")).toMatch(/crosses nodes/);
+    expect(read("docs/de/operate/security.md")).toMatch(/zwischen Knoten/);
+  });
+
+  test("the review report lists say that descriptions and guideline texts are sent", () => {
+    expect(read("docs/operate/ai-assistant.md")).toMatch(/guideline texts/);
+    expect(read("docs/de/operate/ai-assistant.md")).toMatch(/Leitlinien-Texte/);
+  });
+
+  test("get_value_stream_report lists no earlier reports", () => {
+    expect(read("docs/model/expert-tools.md")).not.toMatch(/earlier reports/);
+    expect(read("docs/de/model/expert-tools.md")).not.toMatch(/früheren Berichte/);
+  });
+
+  test("the audit log's list names every type of its filter", () => {
+    for (const { prefix, locale } of GUIDE_LOCALES) {
+      const ui = JSON.parse(read(`packages/i18n/src/locales/${locale}/ui.json`));
+      const records = read(`${prefix}operate/running.md`);
+      for (const [key, label] of Object.entries(ui.admin.audit.kind)) {
+        if (key === "all" || key === "label") continue;
+        expect(records, `${prefix} ${key}`).toContain(`„${label}“`);
+      }
+    }
+  });
+});

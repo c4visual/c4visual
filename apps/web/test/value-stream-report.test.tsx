@@ -349,6 +349,32 @@ describe("the AI review report of a value stream", () => {
     // Judged on main's commit: not outdated.
     await waitFor(() => expect(section.querySelector("[data-report-stale]")).toBeNull());
   });
+
+  test("a proxy's timeout reloads the list, so a review the server finished shows (#430)", async () => {
+    let list = reports();
+    const made: ValueStreamReport = {
+      ...LATEST,
+      id: "6f1c2a3b-0000-4000-8000-000000000004",
+      commit: MAIN,
+      overall: "Die Bewertung hinter dem Timeout.",
+    };
+    const api = server(list, async () => {
+      // The server goes on and stores the review; the proxy answers 504 meanwhile.
+      list = { ...list, latest: made, reports: [summary(made), ...list.reports] };
+      return new Response("Gateway Timeout", { status: 504 });
+    });
+    const routes = api.routes;
+    const wrapped: Server = {
+      requests: api.requests,
+      routes: (request) =>
+        request.method === "GET" && request.url.startsWith("/api/v1/value-stream-reports?")
+          ? Promise.resolve(json(200, list))
+          : routes(request),
+    };
+    const { section, user } = await openPanel("expert", wrapped);
+    await user.click(within(section).getByRole("button", { name: "KI-Bewertung erstellen" }));
+    await waitFor(() => expect(section.textContent).toContain("Die Bewertung hinter dem Timeout."));
+  });
 });
 
 const DRAFT: ValueStreamIdeaDraft = {
@@ -470,6 +496,31 @@ describe("„Als Vorschlag entwerfen“ on an idea (#399)", () => {
     expect(requests.find((request) => request.url.endsWith("/proposal"))?.body).toEqual({
       planHash: "plan-hash-0001",
     });
+  });
+
+  test("a proxy's timeout on a draft reloads the report, so a draft the server stored shows (#430)", async () => {
+    let list = reports();
+    const routes = (request: ApiRequest): Promise<Response | undefined> | undefined => {
+      if (!request.url.startsWith("/api/v1/value-stream-report")) return undefined;
+      if (request.method === "GET") return Promise.resolve(json(200, list));
+      if (request.url === `/api/v1/value-stream-reports/${LATEST.id}/drafts`) {
+        list = {
+          ...list,
+          latest: {
+            ...LATEST,
+            drafts: [{ idea: 0, draft: DRAFT.id, status: "ready", proposal: null }],
+          },
+        };
+        return Promise.resolve(new Response("Gateway Timeout", { status: 504 }));
+      }
+      return undefined;
+    };
+    const { section, user } = await openPanel("expert", { requests: [], routes });
+    const idea = section.querySelector('[data-report-section="ideas"]') as HTMLElement;
+    await user.click(within(idea).getByRole("button", { name: "Als Vorschlag entwerfen" }));
+    await waitFor(() =>
+      expect(section.querySelector('[data-idea-draft-state="ready"]')).not.toBeNull(),
+    );
   });
 
   test("a refused draft says why and offers no proposal", async () => {

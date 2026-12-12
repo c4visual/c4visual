@@ -100,9 +100,12 @@ erreicht die Installation über Git oder einen Upload, wie jede andere Änderung
 - **Container → PostgreSQL und das Volume `repo`.** PostgreSQL ist nur innerhalb des
   Compose-Netzwerks erreichbar und wird nicht veröffentlicht; auf [Kubernetes](install.md#kubernetes)
   ist sein Service clusterintern, und eine NetworkPolicy lässt nur den Pod des Servers zu, wo das
-  Netzwerk-Plugin Policies durchsetzt. Die Verbindung ist nicht verschlüsselt
-  und verlässt den Host nicht. Wer den Host (oder seine Sicherungen) hat, hat alles: Die App
-  verschlüsselt ruhende Daten nicht ([Bekannte Grenzen](#bekannte-grenzen)).
+  Netzwerk-Plugin Policies durchsetzt. Die Verbindung ist nicht verschlüsselt.
+  Mit Compose verlässt sie den Host nicht; auf Kubernetes läuft sie über das Pod-Netz des Clusters
+  und geht zwischen Knoten, wenn die beiden Pods auf verschiedenen laufen, es sei denn, das
+  Netzwerk-Plugin verschlüsselt den Pod-Verkehr. Wer den Host oder auf Kubernetes die Knoten und
+  Volumes des Clusters (oder ihre Sicherungen) hat, hat alles: Die App verschlüsselt ruhende
+  Daten nicht ([Bekannte Grenzen](#bekannte-grenzen)).
 - **Server → außen.** Nur die vier optionalen Verbindungen aus
   [Ausgehende Verbindungen](#ausgehende-verbindungen), jede zu einem Ziel aus der Umgebung des Servers.
   Keine Einstellung in der App und keine Anfrage kann den Server auf einen anderen Host richten: Er
@@ -128,7 +131,7 @@ erreicht die Installation über Git oder einen Upload, wie jede andere Änderung
   Landkarte oder einen Teil davon außerhalb der Rollen und des Audit-Logs von C4visual. Ein Klon
   enthält `main`, die Szenarien, die offenen Vorschläge und die Snapshots mit ihrer Historie; ein
   MCP-Client liest mit den Rechten seiner Person
-  (das Modell mit seinen Wertströmen und Übergaben (`get_process_map`) und deren Reifegrad (`get_value_stream_maturity`) mit den KI-Bewertungen (`get_value_stream_report`), seine Befunde und Dateien, die Vorschläge, die Kennzahldefinitionen, Felder mit ihren
+  (das Modell mit seinen Wertströmen und Übergaben (`get_process_map`) und deren Reifegrad (`get_value_stream_maturity`) mit den KI-Bewertungen (`get_value_stream_report`), die Kommentare an Prozessen mit den Namen ihrer Verfasser (`list_process_comments`), seine Befunde und Dateien, die Vorschläge, die Kennzahldefinitionen, Felder mit ihren
   Codelisten und die abgeleiteten Fakten und Dimensionen sowie die physischen Namen der Datenbanken
   des Unternehmens: Schemas, Tabellen und Spalten mit ihren Datentypen und Schlüsseln, wo jedes Feld
   gespeichert ist und woher es geladen wird, und die Join-Bedingungen, die C4visual ableitet
@@ -358,11 +361,14 @@ wenn der Wochenplan läuft, den ein Admin für diesen Wertstrom gesetzt hat (ab 
 Wochentags, nur bei aktiviertem Assistenten, nur wenn sich `main` seit der letzten Bewertung des
 Wertstroms geändert hat, im Budget der Bewertungen); API-Tokens und MCP-Clients können keine
 starten. Ihre Anfrage enthält den Modellkontext dieses
-Wertstroms und sonst nichts: seine Stufen, die Kernprozesse darauf mit Schritten, Bahnen, Systemen,
+Wertstroms und sonst nichts: seine Beschreibungen und Zielbilder (die erwarteten und vermiedenen
+Systeme und Kategorien, die Leitlinien-Texte) und die seiner Stufen, seine Stufen, die
+Kernprozesse darauf mit ihren Beschreibungen, Schritten, Bahnen, Systemen,
 gelesenen und geschriebenen Daten, Folgeprozessen, Übergabe-Hinweisen und den anderen Wertströmen,
 auf denen jeder Prozess steht; die Systeme, Schnittstellen, Daten und Kennzahlen, die sie nutzen, und
 die Namen der Abteilungen; die Befunde der Prüfung dazu als Text; den regelbasierten Reifegrad mit
-seiner Aufschlüsselung; und die festen Anweisungen von C4visual mit dem Format der Antwort. Keine
+seiner Aufschlüsselung (mit den Namen der Kernprozesse beteiligter Abteilungen auf keinem
+Wertstrom); und die festen Anweisungen von C4visual mit dem Format der Antwort. Keine
 Datensätze, keine Dateien, kein Gespräch, kein Briefing, keine Prozesskommentare, kein
 Benutzerkonto. Die Antwort wird auf
 dem Server geprüft (jedes Element, das sie nennt, muss eines sein, das die Anfrage enthielt) und als

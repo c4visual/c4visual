@@ -69,7 +69,7 @@ existing files.
   affects. It runs only while an admin has the AI switched on, sends only that value stream's
   model context, never sets the maturity score and is kept as app data, read by everyone who
   reads the value stream and by MCP clients (`get_value_stream_report`). Two new AI settings
-  limit its tokens per review (200,000) and per month (5,000,000). The upgrade adds a table and two
+  limit its tokens per review (200,000) and per month (5,000,000). The upgrade adds a table and three
   columns; no step of its own (#397).
 - An idea of a value stream's AI review as a draft change proposal: Experts and admins choose
   **Draft as proposal** on an idea, and the AI drafts the changes for it, limited to placing

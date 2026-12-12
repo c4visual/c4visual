@@ -140,6 +140,9 @@ während Sie die KI eingeschaltet haben und ein Schlüssel eingerichtet ist. API
 
 Eine Bewertungsanfrage enthält:
 
+- die Beschreibungen des Wertstroms, seiner Stufen und seiner Prozesse und die Zielbilder des
+  Wertstroms und seiner Stufen: die erwarteten und vermiedenen Systeme und Kategorien und die
+  Leitlinien-Texte;
 - die Stufen des Wertstroms und die Kernprozesse darauf: ihre Schritte in Reihenfolge mit
   Bahnen, Ausführenden, Systemen und den Daten, die sie lesen und schreiben, Folgeprozesse,
   Vorgänger und abgelehnte Übergaben, offene Übergabe-Hinweise, Daten, die zwischen Systemen von
@@ -149,11 +152,13 @@ Eine Bewertungsanfrage enthält:
   Stammdaten), die Kennzahlen über diesen Daten mit ihrer verantwortlichen Abteilung und die Namen
   der Abteilungen;
 - die Befunde der Prüfung von C4visual zum Wertstrom, seinen Stufen und Prozessen, als Text;
-- den Reifegrad des Wertstroms mit seinen Dimensionen und den Elementen, die Punkte verloren haben;
+- den Reifegrad des Wertstroms mit seinen Dimensionen und den Elementen, die Punkte verloren haben,
+  darunter die Namen der Kernprozesse der beteiligten Abteilungen, die auf keinem Wertstrom stehen;
 - die festen Anweisungen von C4visual für die Bewertung und das Format, das die Antwort haben muss.
 
 Nicht mit einer Bewertung gesendet: Datensätze jeder Art, die Architekturdateien selbst, Prozesse,
-die nicht auf dem Wertstrom stehen (nur die Namen derer, an die seine Prozesse übergeben),
+die nicht auf dem Wertstrom stehen (nur die Namen derer, an die seine Prozesse übergeben, und mit
+dem Reifegrad die der Kernprozesse beteiligter Abteilungen auf keinem Wertstrom),
 Interview-Gespräche, das Projektbriefing, der API-Schlüssel und Benutzerkonten. Derselbe Wertstrom
 auf demselben Stand von `main` ergibt dieselbe Anfrage, Wort für Wort.
 

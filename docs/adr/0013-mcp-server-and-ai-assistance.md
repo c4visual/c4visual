@@ -263,7 +263,8 @@ output, and stores the checked report as app data in PostgreSQL, never in git. T
 stays the rules'; the AI never sets it. It is started over REST from a login session only.
 
 - **`get_value_stream_report(valueStream?, report?)`**, a new read tool: a value stream's latest
-  report or one by id, with the list of its earlier reports and their scores. A read tool like the
+  report or one by id (corrected 2026-12-12, #430: one report per answer, no list of earlier
+  reports, as story #397 built it). A read tool like the
   others for every role from `viewer` on; registered only for a host that holds reports (the
   server: `REPORT_TOOL_NAMES`), not over the CLI's stdio. **No MCP tool starts a report.**
 - **The AI context pack is unchanged**; the review's context is its own export of the package.

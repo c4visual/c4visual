@@ -549,6 +549,7 @@ server {
     proxy_pass http://127.0.0.1:3000;
     proxy_http_version 1.1;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_read_timeout 180s;   # an AI value stream review takes up to two minutes
   }
 
   location /git/ {
@@ -933,9 +934,11 @@ distributions, the backup and restore below, OIDC and the push mirror on Kuberne
    Without network access to GitHub, copy `deploy/kubernetes/base` of the release tag's checkout
    beside the overlay and name it as `../base` instead. Every other variable goes into the
    `literals` the same way (OIDC: [Sign-in and roles](sign-in.md); `C4V_TRUST_PROXY`: the
-   ingress controller's pod range). `c4visual-patch.yaml` gives the server the company CA that
-   signed your identity provider's or git host's certificate, and other resources; leave out what
-   you do not need:
+   ingress controller's pod range). `c4visual-patch.yaml` gives the server's Node connections
+   (identity provider, AI provider, mail server) the company CA that signed their certificates,
+   and other resources; leave out what you do not need. The push mirror runs git, which does not
+   read `NODE_EXTRA_CA_CERTS`: for a git host behind the company CA also put
+   `C4V_MIRROR_CA_FILE=/etc/c4visual/ca/company-ca.pem` (the same mounted file) into `literals`:
 
    ```yaml
    apiVersion: apps/v1

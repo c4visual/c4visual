@@ -140,6 +140,11 @@ export function ValueStreamReviewSection(props: {
       client.setQueryData(["valueStreamReport", answer.report.id], answer.report);
       void client.invalidateQueries({ queryKey: ["valueStreamReports", props.valueStream] });
     },
+    // A proxy's timeout (504) can end the request while the server still finishes and stores
+    // the review: the list reloads, so a finished report shows without a reload (#430).
+    onError: () => {
+      void client.invalidateQueries({ queryKey: ["valueStreamReports", props.valueStream] });
+    },
   });
   const canStart =
     session !== undefined &&

@@ -92,9 +92,11 @@ install through git or an upload, like any other change.
 - **Container → PostgreSQL and the `repo` volume.** PostgreSQL is reachable only inside the
   compose network and is not published; on [Kubernetes](install.md#kubernetes) its Service is
   internal to the cluster and a NetworkPolicy admits only the server's pod, where the network
-  plugin enforces policies. The connection is not encrypted and does not leave the
-  host. Whoever has the host (or its backups) has everything: the app does not encrypt data at
-  rest ([Known limits](#known-limits)).
+  plugin enforces policies. The connection is not encrypted. With Compose it does not leave the
+  host; on Kubernetes it runs over the cluster's pod network and crosses nodes when the two pods
+  run on different ones, unless the network plugin encrypts pod traffic. Whoever has the host,
+  or on Kubernetes the cluster's nodes and volumes (or their backups), has everything: the app
+  does not encrypt data at rest ([Known limits](#known-limits)).
 - **Server → outside.** Only the four optional connections of
   [Outbound connections](#outbound-connections), each to a target from the server's environment.
   No setting in the app and no request can point the server at another host: it fetches no
@@ -115,7 +117,7 @@ install through git or an upload, like any other change.
   file and the push mirror each hold the map, or part of it, outside C4visual's roles and audit log. A clone
   holds `main`, the scenarios, the open proposals and the snapshots with their history; an MCP
   client reads with its person's rights
-  (the model with its value streams and hand-offs (`get_process_map`) and their maturity score (`get_value_stream_maturity`) with the AI review reports (`get_value_stream_report`), its findings and files, the proposals, the KPI definitions, fields with their
+  (the model with its value streams and hand-offs (`get_process_map`) and their maturity score (`get_value_stream_maturity`) with the AI review reports (`get_value_stream_report`), the comments on processes with their authors' names (`list_process_comments`), its findings and files, the proposals, the KPI definitions, fields with their
   code lists and the derived facts and dimensions, and the physical names of the company's
   databases: schemas, tables and columns with their datatypes and keys, where each field is
   stored and loaded from, and the join predicates C4visual derives (`get_join_path`,
@@ -327,10 +329,12 @@ when an Expert or admin presses the button, from a login session, or when the we
 admin set for that value stream runs (from the weekday's 00:00 UTC, only while the assistant is
 enabled, only when `main` changed since the stream's last review, within the reviews' budget); API
 tokens and MCP clients cannot start one. Its request carries that value stream's model context and nothing else: its
-stages, the core processes on them with their steps, lanes, systems, data read and written,
+descriptions and targets (the expected and avoided systems and categories, the guideline texts)
+and those of its stages, its stages, the core processes on them with their descriptions, steps, lanes, systems, data read and written,
 follow-ups, hand-off hints and the other value streams each process stands on; the systems,
 interfaces, data and KPIs they use and the departments' names; the check's findings about them as
-text; the rule-based maturity score with its breakdown; and C4visual's fixed instructions with the
+text; the rule-based maturity score with its breakdown (with the names of the involved
+departments' core processes on no value stream); and C4visual's fixed instructions with the
 answer's format. No data records, no files, no conversation, no briefing, no comments on processes, no user
 account. The
 answer is checked on the server (every element it names must be one the request carried) and

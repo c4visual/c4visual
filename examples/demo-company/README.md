@@ -274,7 +274,9 @@ asserts the storage, the lineage, the coverage and the joins below.
   spare-part catalogue and the webshop consume (the webshop only manually).
 - **Capability heatmap:** gaps at Qualitätsprüfung and Instandhaltung.
 - **Process map coloured by „Status“:** most of the order chain is „Abgestimmt“; Marketing's
-  processes are drafts, Service's and Außendienst's mostly „In Abstimmung“, the Liefermahnung,
+  processes are drafts, Service's are mostly still open (three „In Abstimmung“, one draft, one to
+  rework), Außendienst's are mixed (one „Abgestimmt“, one „In Abstimmung“, one draft), the
+  Liefermahnung,
   the Fehlteile and the Maschinenstörung need rework, and Personal's processes have no status.
 - **Betrieb und Portfolio:** the LVS and the assembly control station phase out until 2030-12-31
   (disposition `migrate`), the assembly plant's ERP is to be migrated onto the central ERP, the

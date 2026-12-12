@@ -107,6 +107,8 @@ export function IdeaDraft(props: {
       setOpen(true);
       refresh();
     },
+    // As the report: a proxy may give up while the server still stores the draft (#430).
+    onError: refresh,
   });
   const draft = shown ?? stored.data;
   const proposal = draft?.proposal ?? props.state?.proposal ?? null;
