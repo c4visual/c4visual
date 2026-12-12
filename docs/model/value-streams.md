@@ -1,6 +1,6 @@
 # Value streams and hand-offs
 
-<p class="lead">How to line up the company's processes along its value streams: declare a value stream and its stages, place each process on a stage, name the processes that follow it, and answer the hints C4visual derives from the data flows, in .c4v and in the forms.</p>
+<p class="lead">How to line up the company's processes along its value streams: declare a value stream and its stages, place each process on a stage, name the processes that follow it, answer the hints C4visual derives from the data flows, and state where the value stream should head, in .c4v and in the forms.</p>
 
 A **value stream** is a flow through the whole company, such as Order-to-Cash, cut into ordered
 **stages**. Three statements in a department's processes put the processes on it:
@@ -170,6 +170,60 @@ form changes only the process it is on; it never touches another department's pr
 Placing a process on a stage has no form yet: write the `stage` line in the editor, in VS Code or
 over git ([Editor, git, VS Code and MCP](expert-tools.md)).
 
+## State the target
+
+A value stream can state its **target** („Zielbild“): which systems or system categories its
+steps should run in, which they should avoid, and guidelines in plain words (spec 1.4). The
+target is direction, not a rule: C4visual compares every step with it, reports a step that
+misses it as an info and measures the fit in the [maturity score](#the-maturity-score). Like the
+value stream, the target is IT's and lives in the catalog; a Soll scenario can tighten it.
+
+```c4v
+// catalog/value-streams.c4v
+valueStream maschinenauftrag "Maschinenauftrag" {
+  expects category erp, crm
+  avoids category spreadsheet
+  guideline "Kundendaten, Anfragen und Verkaufschancen werden nur im CRM gepflegt, Aufträge, Bestellungen und Rechnungen nur im ERP."
+
+  stage anfrage "Anfrage" {
+    expects category crm
+    expects system marketing_automation
+  }
+  stage konstruktion "Konstruktion" { expects category plm, cad, erp }
+  stage versand "Versand" {
+    expects category erp, wms
+    expects system zollsoftware
+  }
+}
+```
+
+| Statement | In | Says |
+|---|---|---|
+| `expects category <category>, …` | A value stream or a stage | The steps there should run in a system of one of these categories (a system's `category`) |
+| `expects system <system>, …` | A value stream or a stage | … or in one of these systems |
+| `avoids category <category>, …`, `avoids system <system>, …` | A value stream or a stage | The steps there should not run in these |
+| `guideline "<text>"` | A value stream or a stage | A rule in words, for readers and the AI; never measured |
+
+- **A stage inherits its stream's target.** A stage's own `expects` replaces the stream's for
+  that stage, so a stage like Konstruktion can expect the PLM and the CAD instead of the ERP and
+  the CRM. `avoids` and the guidelines add up: what the stream avoids, every stage avoids.
+- Repeated lines add up; a system counts with its modules (a step on `erp.vertrieb` runs in the
+  ERP).
+- A category is any system category; one close to a known category but not one (`scda`) gets the
+  info C4V-VAL-002, as on a system. A system must be a `system`, not a module.
+- What is avoided misses, even when it is also expected. A stage that only avoids accepts every
+  other system.
+
+**C4V-VS-010** (info) marks each step of an active process on a stage that misses the stage's
+target, at the process, naming the step, the system and what the stage expects (or which avoided
+system or category it matches). A value stream without `expects` or `avoids` gets none, so a
+workspace keeps its findings until it states a target. In the demo company the Maschinenauftrag
+expects CRM and ERP, avoids spreadsheets and names the systems each stage needs; six steps miss
+it: four Excel files and two steps in the separate project planning tool.
+
+To close a miss, link the step to an expected system, or, if the target no longer holds,
+change the target: both are reviewed changes in git.
+
 ## What C4visual checks
 
 The checks about placement and hints start once the workspace declares its first value stream. A
@@ -186,6 +240,7 @@ workspace without one gets no new finding.
 | C4V-VS-007 | warning | A process names the same process in `triggers` and `notTriggers`; `triggers` counts |
 | C4V-VS-008 | warning | A value stream without stages |
 | C4V-VS-009 | warning | A process names an archived process in `triggers`; the hand-off ends there |
+| C4V-VS-010 | info | A step runs outside its stage's target (spec 1.4); only on a value stream that states one |
 
 An archived process (`lifecycle "end_of_life"`, [The .c4v language](language.md#processes-and-bpmn))
 sits on no stage, is no follow-up, predecessor or hint, and gets none of these findings.
@@ -198,7 +253,8 @@ Every value stream gets a maturity score from 1.0 to 10.0. C4visual computes it 
 from the model, so the same version gives the same score, and no AI sets it. It shows how
 completely and consistently the value stream is described: whether every stage has processes,
 whether the hand-offs are recorded, whether systems support the steps, whether the data is
-described and steered, and whether the declarations agree. The process map shows it as a badge
+described and steered, whether the declarations agree, and, when the value stream states a
+target, whether its steps run where the target says. The process map shows it as a badge
 beside the value stream picker ([Read the process map](../use/process-map.md#read-the-maturity-score)),
 `c4visual assess` prints it ([CLI](../reference/cli.md#c4visual-assess)) and AI clients read it with
 `get_value_stream_maturity`.
@@ -210,7 +266,10 @@ or without such a process, is *not assessable yet* and gets no score.
 Each dimension counts its criteria as *met of total* and scores the mean of those that count
 anything, from 0 to 100 %. A dimension where nothing counts (processes without steps, no data
 read or written) scores 0. The score is 1 plus 9 times the weighted mean of the dimensions,
-rounded to one decimal.
+rounded to one decimal. The first six dimensions are always there and weigh 100 together. The
+seventh, **Target fit**, is there only when the value stream states a target; it weighs 15
+beside the others' 100, so each dimension's share shrinks by the same factor (Coverage 17 %,
+Target fit 13 %). A value stream without a target scores as if the dimension did not exist.
 
 | Dimension | Weight | What counts |
 |---|---|---|
@@ -220,10 +279,13 @@ rounded to one decimal.
 | Data | 15 % | The transaction data written on the stream that another of its processes reads at the same or a later stage (data written only at the last stage does not count); the Stammdaten groups read with exactly one leading system; the fields of that data with a description (data without any field counts as one undescribed field) |
 | Steering | 10 % | The transaction data written on the stream that a KPI aggregates (`from`, or through a `formula`); the processes with an owner (the property `business_owner`); the processes with a `lifecycle` |
 | Consistency | 15 % | The value stream, its stages and its processes without a finding of C4V-VS-001, -002, -003, -007 or -008 |
+| Target fit | 15 of 115, only with a target | The steps with a system, on the stages with a target, that run in an expected system or category; a step on an avoided system or category, outside the expected ones, or on a `local` system misses ([State the target](#state-the-target)) |
 
 The score is no finding: it adds no diagnostic and changes none. In the demo company the
-Maschinenauftrag scores 8.2 and the Aftermarket-Auftrag 8.1; both lose most in Steering (no
-process has an owner or a lifecycle yet) and in Data (most fields have no description).
+Maschinenauftrag scores 8.4 (8.2 without its target: 110 of 116 steps run where the target says,
+Target fit 95 %) and the Aftermarket-Auftrag, which states no target, 8.1; both lose most in
+Steering (no process has an owner or a lifecycle yet) and in Data (most fields have no
+description).
 
 **How to raise it:** the panel lists the elements that cost points, each with its reason.
 
@@ -237,6 +299,8 @@ process has an owner or a lifecycle yet) and in Data (most fields have no descri
   exactly one leading system.
 - Define KPIs over the stream's transaction data; set `business_owner` and `lifecycle` on the
   processes.
+- Move the steps that miss the target into an expected system, or state the target the way the
+  company really wants it.
 
 ## The AI review report
 
@@ -286,9 +350,11 @@ It needs the AI switched on by an admin ([AI assistant](../operate/ai-assistant.
   process page.
 - The command line exports the map: `c4visual export process-map --stream maschinenauftrag
   --area vertrieb` ([CLI](../reference/cli.md)).
-- AI clients read it over MCP with `get_process_map`; `get_element` and
+- AI clients read it over MCP with `get_process_map`, the target per stage included; `get_element` and
   `get_process_journey` name a process's predecessors, follow-ups and hints
   ([Editor, git, VS Code and MCP](expert-tools.md)).
+- The target: the stage heads' tooltip on the process map, the „Target fit“ dimension of the
+  maturity score and the findings C4V-VS-010.
 - The maturity score: the badge on the process map, `c4visual assess` and the MCP tool
   `get_value_stream_maturity`.
 - The AI review report: the maturity panel of the process map and the MCP tool

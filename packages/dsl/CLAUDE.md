@@ -27,7 +27,7 @@ pnpm --filter @c4visual/dsl exec vitest run -u   # update snapshots, deliberatel
 - Keep the reserved-word list short (57 words, spec 1.0): value sets (`category`, `protocol`,
   `format`, `trigger`, `kind`) are identifiers checked by the validator, not keywords; a new
   keyword that collides with a value goes into `Value` as a soft keyword. Every keyword spec 1.1,
-  1.2 or 1.3 adds is a soft keyword (`SOFT_KEYWORDS` = the `Id` rule, ADR-0040, ADR-0042, ADR-0043): every id position is an
+  1.2, 1.3 or 1.4 adds is a soft keyword (`SOFT_KEYWORDS` = the `Id` rule, ADR-0040, ADR-0042, ADR-0043): every id position is an
   `Id`, never a bare `ID`, and the reserved words never grow
   ([grammar conventions](notes/grammar-conventions.md)).
 - Grammar shape: `name` is the identifier, `displayName` the quoted name; statements go into

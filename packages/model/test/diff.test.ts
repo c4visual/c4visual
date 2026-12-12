@@ -1607,11 +1607,13 @@ describe("value scales", () => {
 describe("reference field names", () => {
   test("the one list of typed reference fields: of elements, steps and lanes, sorted", () => {
     expect(REFERENCE_FIELD_NAMES).toEqual([
+      "avoidsSystems",
       "by",
       "capabilities",
       "carries",
       "consumers",
       "department",
+      "expectsSystems",
       "formula",
       "from",
       "group",

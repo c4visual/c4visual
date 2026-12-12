@@ -177,6 +177,10 @@
       "description": "Prozess, der startet, wenn dieser übergibt; „notTriggers“ lehnt einen ab",
       "term": "Nachfolger"
     },
+    "guideline": {
+      "description": "Regel eines Wertstroms oder Abschnitts in Worten, für Leser und die KI; wird nie gemessen",
+      "term": "Leitlinie"
+    },
     "handOffHint": {
       "description": "Prozess, der Daten liest, die dieser schreibt, aber nicht als Nachfolger eingetragen ist",
       "term": "Übergabehinweis"
@@ -268,6 +272,10 @@
     "system": {
       "description": "Anwendung oder Plattform",
       "term": "IT-System, Anwendung"
+    },
+    "target": {
+      "description": "Systeme oder Systemkategorien, in denen die Schritte eines Wertstroms oder Abschnitts laufen sollen, und solche, die sie meiden sollen",
+      "term": "Zielbild"
     },
     "transactionData": {
       "description": "Geschäftsvorgänge (Aufträge, Lieferungen, Rechnungen)",

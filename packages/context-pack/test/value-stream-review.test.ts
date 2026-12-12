@@ -205,6 +205,74 @@ describe("value stream review context", () => {
   });
 });
 
+describe("the value stream's target (spec 1.4, #407)", () => {
+  /** The same workspace with a target on Order-to-Cash. */
+  const TARGETED = new Map([
+    ...FILES,
+    [
+      "catalog/value-streams.c4v",
+      `valueStream o2c "Order-to-Cash" {
+  expects category erp
+  avoids category spreadsheet
+  guideline "Aufträge nur im ERP."
+  stage angebot "Angebot" {
+    expects system crm
+    guideline "Angebote im CRM."
+  }
+  stage auftrag "Auftrag"
+}
+
+valueStream service "Service" {
+  stage annahme "Annahme"
+}`,
+    ],
+  ]);
+
+  test("is absent without a target", () => {
+    expect(de).not.toHaveProperty("targets");
+    expect(valueStreamReviewJson(de)).not.toContain('"targets"');
+  });
+
+  test("the last section: the stream's own target and each stage's, with the systems' names", async () => {
+    const targeted = await compile(TARGETED);
+    const context = valueStreamReviewContext(targeted, "valueStream:o2c", { locale: "de" });
+    if (context === undefined) throw new Error("no context");
+    expect(context.targets).toEqual({
+      valueStream: {
+        expectsCategories: ["erp"],
+        avoidsCategories: ["spreadsheet"],
+        guidelines: ["Aufträge nur im ERP."],
+      },
+      stages: [
+        {
+          stage: "stage:o2c.angebot",
+          expectsSystems: ["element:crm"],
+          avoidsCategories: ["spreadsheet"],
+          guidelines: ["Aufträge nur im ERP.", "Angebote im CRM."],
+        },
+        {
+          stage: "stage:o2c.auftrag",
+          expectsCategories: ["erp"],
+          avoidsCategories: ["spreadsheet"],
+          guidelines: ["Aufträge nur im ERP."],
+        },
+      ],
+    });
+    expect(Object.keys(context).at(-2)).toBe("targets");
+    expect(context.names["element:crm"]).toBe("CRM");
+    // Every other section reads as without a target; the maturity gains the „Zielbild“.
+    const { targets: _, maturity, ...rest } = context;
+    const { maturity: before, ...without } = de;
+    expect(rest).toEqual(without);
+    expect(
+      maturity.assessable && maturity.dimensions.map((dimension) => dimension.dimension).at(-1),
+    ).toBe("targetFit");
+    expect(before.assessable && before.dimensions.some((d) => d.dimension === "targetFit")).toBe(
+      false,
+    );
+  });
+});
+
 describe("the demo company", () => {
   test("its value streams' contexts fit the default token limit per report", async () => {
     const demo = await compile(readDemoCompany());

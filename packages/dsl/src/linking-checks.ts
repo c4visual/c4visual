@@ -33,7 +33,7 @@ import { type SourceFileArea, sourceFileArea } from "./source-files.js";
 import { repeatedStatementFindings } from "./statement-checks.js";
 import { closestCandidate, isLowerSnakeCase, toLowerSnakeCase } from "./suggestions.js";
 import { swallowedSoftKeyword } from "./syntax-errors.js";
-import { valueFinding } from "./value-checks.js";
+import { targetCategoryFindings, valueFinding } from "./value-checks.js";
 
 const UNKNOWN_REFERENCE = "C4V-REF-001";
 const WRONG_KIND = "C4V-REF-002";
@@ -330,6 +330,9 @@ function namedId(node: AstNode): string | undefined {
 // known one. At the value, targeting its element
 
 function checkValue(node: AstNode, recovered: Recovered, report: Report): void {
+  for (const hint of targetCategoryFindings(node)) {
+    report({ ...hint.diagnostic, ...targetOf(node, recovered) }, hint.range);
+  }
   const finding = valueFinding(node);
   if (finding === undefined) return;
   // A soft keyword on the next line outside the set: the statement is unfinished (spec §2).

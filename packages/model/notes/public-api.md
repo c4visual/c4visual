@@ -115,6 +115,14 @@ change there is deliberate and updates this section.
   (`analysis/value-stream-maturity.ts`, #396) score a value stream from 1.0 to 10.0 with its
   `MATURITY_DIMENSIONS` (weights, criteria), `MATURITY_LOSS_REASONS` and at most
   `MAX_MATURITY_LOSSES` losses per dimension ([Value stream maturity](value-stream-maturity.md)).
+  `maturityWeightPercent(dimensions, dimension)` is a dimension's share of the weights present.
+  The value stream targets (spec 1.4, `analysis/value-stream-targets.ts`): `stageTarget(stream,
+  stage)` (a stage's own `expects` or its stream's, the `avoids` and guidelines of both),
+  `declaresTarget`, `valueStreamHasTarget` and `targetFit(model, target, system)` (`avoided`,
+  `outside`, `local`, `expected`, `free`); `ValueStream` and `Stage` carry `expectsCategories`,
+  `expectsSystems`, `avoidsCategories`, `avoidsSystems` and `guidelines` (`ValueStreamTarget`; the
+  plural `guidelines` and the split lists are the exceptions to "field names follow the DSL
+  keywords").
   `ModelElement` is the union; `ElementOfKind<K>`,
   `ElementOfNamespace<N>` and `KIND_NAMESPACE` (spec §4 as data) relate kinds and namespaces.
   - Every element has `kind`, `key`, `id` (last path segment), `name`, the common attributes

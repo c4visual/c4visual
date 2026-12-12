@@ -391,9 +391,16 @@ function JourneyHeader(props: {
   );
 }
 
-/** The step to show first: the first with a finding, else the first. */
+/**
+ * The step to show first: the first with the most severe finding (an error before a warning before
+ * an info, so a target hint, C4V-VS-010, never hides a Medienbruch), else the first.
+ */
 function initialStep(journey: ViewJourney): number | undefined {
-  return (journey.steps.find((step) => step.severity !== undefined) ?? journey.steps[0])?.number;
+  for (const severity of ["error", "warning", "info"] as const) {
+    const found = journey.steps.find((step) => step.severity === severity);
+    if (found !== undefined) return found.number;
+  }
+  return journey.steps[0]?.number;
 }
 
 /** "Verknüpfung bearbeiten" in the step details for the session at `ref` (`stepLinkEntry`). */

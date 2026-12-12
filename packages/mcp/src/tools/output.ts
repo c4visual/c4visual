@@ -352,3 +352,22 @@ export const moreJoins = count
 
 /** A table a join answer names, with its physical names (the `FROM` and `JOIN` targets). */
 export const joinTable = z.strictObject({ table: key, ...physicalNames });
+
+/**
+ * The target of each stage of a value stream (spec 1.4, `stageTarget` of `@c4visual/model`): its
+ * own `expects` or its stream's, the `avoids` and guidelines of both; only stages with something.
+ */
+export const stageTargets = z
+  .array(
+    z.strictObject({
+      stage: key,
+      expectsCategories: z.array(z.string()).optional(),
+      expectsSystems: keys.optional(),
+      avoidsCategories: z.array(z.string()).optional(),
+      avoidsSystems: keys.optional(),
+      guidelines: z.array(z.string()).optional(),
+    }),
+  )
+  .describe(
+    "The target of each stage (spec 1.4): the system categories and systems its steps should run in (a stage's own `expects` replaces its stream's), those they should avoid (stream and stage), and the guidelines (for readers, never measured); absent when the value stream states none.",
+  );

@@ -33,11 +33,13 @@ const SOURCE = ["field", "masterData", "transactionData"] as const;
 /** AST types that hold references, i.e. the reference positions of the grammar. */
 type ReferenceContainer =
   | ast.ActorStatement
+  | ast.AvoidsStatement
   | ast.CapabilitiesStatement
   | ast.CarriesStatement
   | ast.ColumnReferencesStatement
   | ast.ConsumersStatement
   | ast.DepartmentStatement
+  | ast.ExpectsStatement
   | ast.FieldUnitStatement
   | ast.FormulaOperand
   | ast.FromStatement
@@ -74,6 +76,8 @@ const POSITIONS: Readonly<
   Record<Exclude<ReferenceContainer["$type"], "RoleStatement">, ReferencePosition>
 > = {
   ActorStatement: { keyword: "actor", accepts: ["actor"] },
+  // The systems a value stream or a stage avoids (spec 1.4): whole systems.
+  AvoidsStatement: { keyword: "avoids", accepts: ["system"] },
   CapabilitiesStatement: { keyword: "capabilities", accepts: CAPABILITY },
   CarriesStatement: { keyword: "carries", accepts: DATA },
   // A physical foreign key (spec 1.2): a column; whether it is a key column of an allowed table
@@ -81,6 +85,8 @@ const POSITIONS: Readonly<
   ColumnReferencesStatement: { keyword: "references", accepts: ["column"] },
   ConsumersStatement: { keyword: "consumers", accepts: USED },
   DepartmentStatement: { keyword: "department", accepts: DEPARTMENT },
+  // The systems a value stream or a stage expects its steps to run in (spec 1.4): whole systems.
+  ExpectsStatement: { keyword: "expects", accepts: ["system"] },
   FieldUnitStatement: { keyword: "unit", accepts: ["field"] },
   FormulaOperand: { keyword: "formula", accepts: ["measure"] },
   FromStatement: { keyword: "from", accepts: SOURCE },

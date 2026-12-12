@@ -20,6 +20,12 @@ report of a value stream reads, and the only keys a report point may name.
   whose target is the stream, a stage or one of the processes (and C4V-VS-004 hints whose
   follow-up is one), rendered with `renderDiagnostic` in the locale, element keys left as keys;
   and the whole `valueStreamMaturity` breakdown.
+- **Targets** (spec 1.4, #407): the last section before `names`, `targets`: the stream's own
+  `expects`/`avoids`/guidelines and per stage its effective target (`stageTarget`: its own
+  `expects` or its stream's, the `avoids` and guidelines of both), empty lists left out; absent
+  when the stream and its stages state nothing, so every other section keeps its bytes. The
+  maturity breakdown then has the dimension `targetFit`, a valid point dimension. Adding it raised
+  the server's `VALUE_STREAM_REPORT_PROMPT_VERSION` to 2.
 - **No records (ADR-0040 §9):** declared names, descriptions, properties, keys and finding messages
   only; never data rows, samples or counts of data.
 - **Caps** (`VALUE_STREAM_REVIEW_LIMITS`): 60 processes, 80 steps per process, 200 findings, 80

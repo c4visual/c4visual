@@ -158,6 +158,8 @@ const valueSets: Record<string, readonly string[]> = {
   tableKind: ["date"],
   // §8: the derived roles of a table (spec 1.2), also the `role` of C4V-SRC-017
   tableRole: ["source", "fact", "dimension", "dwh"],
+  // §13: how a step misses its stage's target, the `targetMiss` of C4V-VS-010 (spec 1.4)
+  targetMiss: ["outside", "avoided"],
   // §9: interface `trigger`
   trigger: ["event", "manual", "ondemand", "schedule"],
   // §5: the well-known property keys

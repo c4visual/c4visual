@@ -18,8 +18,8 @@ describe("list_diagnostics", () => {
   test("lists exactly the README's expected findings, in compile order", async () => {
     const outcome = await session.call("list_diagnostics");
     const { diagnostics } = await compiledExample();
-    expect(outcome.json.counts).toEqual({ error: 0, warning: 15, info: 12 });
-    expect(outcome.json.total).toBe(27);
+    expect(outcome.json.counts).toEqual({ error: 0, warning: 15, info: 13 });
+    expect(outcome.json.total).toBe(28);
     expect(codes(outcome)).toEqual(diagnostics.map((d) => `${d.code} ${d.target}`));
     expect(codes(outcome).sort()).toEqual([
       "C4V-CAP-001 capability:qualitaetspruefung",
@@ -49,6 +49,7 @@ describe("list_diagnostics", () => {
       "C4V-SRC-011 schema:erp_report.bestand",
       "C4V-SRC-016 schema:erp_report.dim_kunde.branche",
       "C4V-VS-005 stage:auftragsabwicklung.versand",
+      "C4V-VS-010 process:o2c",
     ]);
   });
 
@@ -80,9 +81,9 @@ describe("list_diagnostics", () => {
 
   test("filters by severity, target, department and file", async () => {
     const infos = await session.call("list_diagnostics", { severity: ["info"] });
-    expect(infos.json.total).toBe(12);
+    expect(infos.json.total).toBe(13);
     const o2c = await session.call("list_diagnostics", { target: "o2c" });
-    expect(codes(o2c)).toEqual(["C4V-PR-003 process:o2c"]);
+    expect(codes(o2c)).toEqual(["C4V-VS-010 process:o2c", "C4V-PR-003 process:o2c"]);
     // A full key filters as it is, even when it does not resolve (dangling REF targets).
     const dangling = await session.call("list_diagnostics", { target: "element:gibt_es_nicht" });
     expect(dangling.json).toMatchObject({ total: 0, items: [] });
@@ -100,6 +101,7 @@ describe("list_diagnostics", () => {
       "C4V-KPI-008 measure:umsatz",
       "C4V-MD-003 data:kunde",
       "C4V-PR-003 process:o2c",
+      "C4V-VS-010 process:o2c",
     ]);
     const catalog = await session.call("list_diagnostics", { file: "catalog/" });
     expect(catalog.json.total).toBe(17);
@@ -139,8 +141,8 @@ describe("list_diagnostics", () => {
     const first = await session.call("list_diagnostics", { limit: 4 });
     expect(first.json.items).toHaveLength(4);
     expect(first.json.nextCursor).toBe("4");
-    const rest = await session.call("list_diagnostics", { limit: 23, cursor: "4" });
-    expect(rest.json.items).toHaveLength(23);
+    const rest = await session.call("list_diagnostics", { limit: 24, cursor: "4" });
+    expect(rest.json.items).toHaveLength(24);
     expect(rest.json).not.toHaveProperty("nextCursor");
   });
 

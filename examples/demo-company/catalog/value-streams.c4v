@@ -2,16 +2,42 @@
 // Der Maschinenauftrag ist das Neugeschäft (Getriebemotoren aus dem Baukasten, nach Auftrag
 // konfiguriert), der Aftermarket-Auftrag das Geschäft mit der installierten Basis (Ersatzteile,
 // Austauschantriebe, Service). Die Abteilungen ordnen ihre Prozesse den Abschnitten zu.
+//
+// Das Zielbild des Maschinenauftrags: Kunden und Anfragen im CRM, Aufträge, Bestellungen und
+// Rechnungen im ERP, keine Excel-Listen. Jeder Abschnitt nennt die Systeme, die er dafür
+// braucht; was davon abweicht, meldet C4V-VS-010 und zählt in der Bewertung unter „Zielbild“.
 
 valueStream maschinenauftrag "Maschinenauftrag" {
-  stage anfrage "Anfrage"
-  stage angebot "Angebot"
-  stage auftrag "Auftrag"
-  stage konstruktion "Konstruktion"
-  stage beschaffung "Beschaffung"
-  stage fertigung "Fertigung"
-  stage versand "Versand"
-  stage faktura "Faktura"
+  expects category erp, crm
+  avoids category spreadsheet
+  guideline "Kundendaten, Anfragen und Verkaufschancen werden nur im CRM gepflegt, Aufträge, Bestellungen und Rechnungen nur im ERP."
+  guideline "Excel-Listen ersetzen kein System: Was heute in einer Tabelle läuft, wandert ins CRM oder ins ERP."
+  stage anfrage "Anfrage" {
+    expects category crm
+    expects system marketing_automation
+  }
+  stage angebot "Angebot" { expects category crm, cpq, erp }
+  stage auftrag "Auftrag" {
+    expects category erp, crm, cpq, plm, wms
+    guideline "Termine des Auftrags plant das ERP, nicht eine eigene Projektplanung."
+  }
+  stage konstruktion "Konstruktion" { expects category plm, cad, erp }
+  stage beschaffung "Beschaffung" {
+    expects category erp, edi, wms, plm, qms
+    expects system lieferantenportal
+  }
+  stage fertigung "Fertigung" {
+    expects category erp, mes, wms, dms
+    expects system pruefstand
+  }
+  stage versand "Versand" {
+    expects category erp, wms
+    expects system zollsoftware
+  }
+  stage faktura "Faktura" {
+    expects category erp, dms
+    expects system banking
+  }
 }
 
 valueStream aftermarket "Aftermarket-Auftrag" {

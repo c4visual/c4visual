@@ -271,7 +271,7 @@ describe("landscape page", () => {
     // a link to its view, and the way to all of them.
     const findings = screen.getByRole("region", { name: "Auffälligkeiten" });
     expect(within(findings).getByRole("heading", { level: 2 }).textContent).toBe(
-      "Auffälligkeiten · 15 Warnungen, 12 Hinweise",
+      "Auffälligkeiten · 15 Warnungen, 13 Hinweise",
     );
     const links = within(findings).getAllByRole("link");
     expect(links.map((link) => link.getAttribute("href"))).toEqual([

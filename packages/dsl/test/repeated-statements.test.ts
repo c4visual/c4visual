@@ -604,6 +604,7 @@ describe("the statement table", () => {
     "ActorStatement", // a lane's one performer
     "AliasesStatement",
     "AttributesStatement",
+    "AvoidsStatement", // a value stream's or stage's avoided systems and categories (spec 1.4)
     "ByStatement", // a measure's breakdowns (spec 1.1)
     "CapabilitiesStatement",
     "CarriesStatement",
@@ -611,8 +612,10 @@ describe("the statement table", () => {
     "ColumnKeyStatement", // a column's `key` flag (spec 1.2)
     "ConsumersStatement",
     "DepartmentStatement", // a lane's one performer
+    "ExpectsStatement", // a value stream's or stage's expected systems and categories (spec 1.4)
     "ExternalStatement",
     "FieldKeyStatement", // a field's `key` flag
+    "GuidelineStatement", // a value stream's or stage's guidelines (spec 1.4)
     "HoldsStatement", // what a table stores (spec 1.2)
     "LeadingStatement", // C4V-MD-002
     "LoadsFromStatement", // the tables a table loads from (spec 1.2)

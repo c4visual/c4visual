@@ -35,6 +35,7 @@ export type C4visualKeywordNames =
     | "aliases"
     | "asset"
     | "attributes"
+    | "avoids"
     | "bpmn"
     | "by"
     | "capabilities"
@@ -56,6 +57,7 @@ export type C4visualKeywordNames =
     | "description"
     | "dialect"
     | "direction"
+    | "expects"
     | "external"
     | "field"
     | "format"
@@ -63,6 +65,7 @@ export type C4visualKeywordNames =
     | "from"
     | "grain"
     | "group"
+    | "guideline"
     | "history"
     | "holds"
     | "in"
@@ -261,6 +264,23 @@ export const AttributesStatement = {
 
 export function isAttributesStatement(item: unknown): item is AttributesStatement {
     return reflection.isInstance(item, AttributesStatement.$type);
+}
+
+export interface AvoidsStatement extends langium.AstNode {
+    readonly $container: Stage | ValueStream;
+    readonly $type: 'AvoidsStatement';
+    targets: Array<langium.Reference<ArchitectureElement>>;
+    values: Array<Value>;
+}
+
+export const AvoidsStatement = {
+    $type: 'AvoidsStatement',
+    targets: 'targets',
+    values: 'values'
+} as const;
+
+export function isAvoidsStatement(item: unknown): item is AvoidsStatement {
+    return reflection.isInstance(item, AvoidsStatement.$type);
 }
 
 export type BpmnId = Id | string;
@@ -728,6 +748,23 @@ export function isDirectionStatement(item: unknown): item is DirectionStatement 
     return reflection.isInstance(item, DirectionStatement.$type);
 }
 
+export interface ExpectsStatement extends langium.AstNode {
+    readonly $container: Stage | ValueStream;
+    readonly $type: 'ExpectsStatement';
+    targets: Array<langium.Reference<ArchitectureElement>>;
+    values: Array<Value>;
+}
+
+export const ExpectsStatement = {
+    $type: 'ExpectsStatement',
+    targets: 'targets',
+    values: 'values'
+} as const;
+
+export function isExpectsStatement(item: unknown): item is ExpectsStatement {
+    return reflection.isInstance(item, ExpectsStatement.$type);
+}
+
 export interface ExternalStatement extends langium.AstNode {
     readonly $container: System;
     readonly $type: 'ExternalStatement';
@@ -947,6 +984,21 @@ export function isGroupStatement(item: unknown): item is GroupStatement {
     return reflection.isInstance(item, GroupStatement.$type);
 }
 
+export interface GuidelineStatement extends langium.AstNode {
+    readonly $container: Stage | ValueStream;
+    readonly $type: 'GuidelineStatement';
+    value: string;
+}
+
+export const GuidelineStatement = {
+    $type: 'GuidelineStatement',
+    value: 'value'
+} as const;
+
+export function isGuidelineStatement(item: unknown): item is GuidelineStatement {
+    return reflection.isInstance(item, GuidelineStatement.$type);
+}
+
 export interface HeaderStatement extends langium.AstNode {
     readonly $container: TransactionData;
     readonly $type: 'HeaderStatement';
@@ -994,10 +1046,10 @@ export function isHoldsStatement(item: unknown): item is HoldsStatement {
     return reflection.isInstance(item, HoldsStatement.$type);
 }
 
-export type Id = 'aggregation' | 'aliases' | 'by' | 'caveat' | 'column' | 'database' | 'datatype' | 'dbt' | 'dialect' | 'direction' | 'field' | 'formula' | 'from' | 'grain' | 'history' | 'holds' | 'in' | 'landing' | 'loadsFrom' | 'maps' | 'measure' | 'measures' | 'not' | 'notTriggers' | 'overTime' | 'question' | 'recipients' | 'references' | 'report' | 'schema' | 'snapshot' | 'stage' | 'surrogate' | 'table' | 'target' | 'time' | 'triggers' | 'type' | 'unit' | 'value' | 'valueStream' | 'where' | string;
+export type Id = 'aggregation' | 'aliases' | 'avoids' | 'by' | 'caveat' | 'column' | 'database' | 'datatype' | 'dbt' | 'dialect' | 'direction' | 'expects' | 'field' | 'formula' | 'from' | 'grain' | 'guideline' | 'history' | 'holds' | 'in' | 'landing' | 'loadsFrom' | 'maps' | 'measure' | 'measures' | 'not' | 'notTriggers' | 'overTime' | 'question' | 'recipients' | 'references' | 'report' | 'schema' | 'snapshot' | 'stage' | 'surrogate' | 'table' | 'target' | 'time' | 'triggers' | 'type' | 'unit' | 'value' | 'valueStream' | 'where' | string;
 
 export function isId(item: unknown): item is Id {
-    return item === 'aggregation' || item === 'aliases' || item === 'by' || item === 'caveat' || item === 'column' || item === 'database' || item === 'datatype' || item === 'dbt' || item === 'dialect' || item === 'direction' || item === 'field' || item === 'formula' || item === 'from' || item === 'grain' || item === 'history' || item === 'holds' || item === 'in' || item === 'landing' || item === 'loadsFrom' || item === 'maps' || item === 'measure' || item === 'measures' || item === 'not' || item === 'notTriggers' || item === 'overTime' || item === 'question' || item === 'recipients' || item === 'references' || item === 'report' || item === 'schema' || item === 'snapshot' || item === 'stage' || item === 'surrogate' || item === 'table' || item === 'target' || item === 'time' || item === 'triggers' || item === 'type' || item === 'unit' || item === 'value' || item === 'valueStream' || item === 'where' || (typeof item === 'string' && (/[A-Za-z_][A-Za-z0-9_]*/.test(item)));
+    return item === 'aggregation' || item === 'aliases' || item === 'avoids' || item === 'by' || item === 'caveat' || item === 'column' || item === 'database' || item === 'datatype' || item === 'dbt' || item === 'dialect' || item === 'direction' || item === 'expects' || item === 'field' || item === 'formula' || item === 'from' || item === 'grain' || item === 'guideline' || item === 'history' || item === 'holds' || item === 'in' || item === 'landing' || item === 'loadsFrom' || item === 'maps' || item === 'measure' || item === 'measures' || item === 'not' || item === 'notTriggers' || item === 'overTime' || item === 'question' || item === 'recipients' || item === 'references' || item === 'report' || item === 'schema' || item === 'snapshot' || item === 'stage' || item === 'surrogate' || item === 'table' || item === 'target' || item === 'time' || item === 'triggers' || item === 'type' || item === 'unit' || item === 'value' || item === 'valueStream' || item === 'where' || (typeof item === 'string' && (/[A-Za-z_][A-Za-z0-9_]*/.test(item)));
 }
 
 export interface Interface extends langium.AstNode {
@@ -1776,7 +1828,7 @@ export interface Stage extends langium.AstNode {
     readonly $type: 'Stage';
     displayName: string;
     name: Id;
-    statements: Array<CommonStatement>;
+    statements: Array<CommonStatement | StreamTargetStatement>;
 }
 
 export const Stage = {
@@ -1822,6 +1874,16 @@ export const Step = {
 
 export function isStep(item: unknown): item is Step {
     return reflection.isInstance(item, Step.$type);
+}
+
+export type StreamTargetStatement = AvoidsStatement | ExpectsStatement | GuidelineStatement;
+
+export const StreamTargetStatement = {
+    $type: 'StreamTargetStatement'
+} as const;
+
+export function isStreamTargetStatement(item: unknown): item is StreamTargetStatement {
+    return reflection.isInstance(item, StreamTargetStatement.$type);
 }
 
 export interface SupportsStatement extends langium.AstNode {
@@ -2119,7 +2181,7 @@ export interface ValueStream extends langium.AstNode {
     displayName: string;
     name: Id;
     stages: Array<Stage>;
-    statements: Array<CommonStatement>;
+    statements: Array<CommonStatement | StreamTargetStatement>;
 }
 
 export const ValueStream = {
@@ -2241,6 +2303,7 @@ export type C4visualAstType = {
     Asset: Asset
     AttributeGroup: AttributeGroup
     AttributesStatement: AttributesStatement
+    AvoidsStatement: AvoidsStatement
     BpmnStatement: BpmnStatement
     ByStatement: ByStatement
     CapabilitiesStatement: CapabilitiesStatement
@@ -2270,6 +2333,7 @@ export type C4visualAstType = {
     DescriptionStatement: DescriptionStatement
     DialectStatement: DialectStatement
     DirectionStatement: DirectionStatement
+    ExpectsStatement: ExpectsStatement
     ExternalStatement: ExternalStatement
     FieldKeyStatement: FieldKeyStatement
     FieldPath: FieldPath
@@ -2285,6 +2349,7 @@ export type C4visualAstType = {
     FromStatement: FromStatement
     GrainStatement: GrainStatement
     GroupStatement: GroupStatement
+    GuidelineStatement: GuidelineStatement
     HeaderStatement: HeaderStatement
     HistoryStatement: HistoryStatement
     HoldsStatement: HoldsStatement
@@ -2339,6 +2404,7 @@ export type C4visualAstType = {
     Stage: Stage
     StageStatement: StageStatement
     Step: Step
+    StreamTargetStatement: StreamTargetStatement
     SupportsStatement: SupportsStatement
     SurrogateStatement: SurrogateStatement
     System: System
@@ -2467,6 +2533,23 @@ export class C4visualAstReflection extends langium.AbstractAstReflection {
                 }
             },
             superTypes: [GroupStatement.$type]
+        },
+        AvoidsStatement: {
+            name: AvoidsStatement.$type,
+            properties: {
+                targets: {
+                    name: AvoidsStatement.targets,
+                    defaultValue: [],
+                    referenceType: ArchitectureElement.$type,
+                    optional: true
+                },
+                values: {
+                    name: AvoidsStatement.values,
+                    defaultValue: [],
+                    optional: true
+                }
+            },
+            superTypes: [StreamTargetStatement.$type]
         },
         BpmnStatement: {
             name: BpmnStatement.$type,
@@ -2824,6 +2907,23 @@ export class C4visualAstReflection extends langium.AbstractAstReflection {
             },
             superTypes: []
         },
+        ExpectsStatement: {
+            name: ExpectsStatement.$type,
+            properties: {
+                targets: {
+                    name: ExpectsStatement.targets,
+                    defaultValue: [],
+                    referenceType: ArchitectureElement.$type,
+                    optional: true
+                },
+                values: {
+                    name: ExpectsStatement.values,
+                    defaultValue: [],
+                    optional: true
+                }
+            },
+            superTypes: [StreamTargetStatement.$type]
+        },
         ExternalStatement: {
             name: ExternalStatement.$type,
             properties: {
@@ -2972,6 +3072,15 @@ export class C4visualAstReflection extends langium.AbstractAstReflection {
             properties: {
             },
             superTypes: []
+        },
+        GuidelineStatement: {
+            name: GuidelineStatement.$type,
+            properties: {
+                value: {
+                    name: GuidelineStatement.value
+                }
+            },
+            superTypes: [StreamTargetStatement.$type]
         },
         HeaderStatement: {
             name: HeaderStatement.$type,
@@ -3638,6 +3747,12 @@ export class C4visualAstReflection extends langium.AbstractAstReflection {
                     defaultValue: [],
                     optional: true
                 }
+            },
+            superTypes: []
+        },
+        StreamTargetStatement: {
+            name: StreamTargetStatement.$type,
+            properties: {
             },
             superTypes: []
         },

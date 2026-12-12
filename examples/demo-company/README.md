@@ -61,7 +61,7 @@ includes shipping and invoicing. After either customer invoice, dunning follows 
 ## Expected diagnostics
 
 `packages/engine/test/demo-layer.test.ts` asserts **exactly** this list on the demo's `main`:
-0 errors, 31 warnings, 19 infos. Each finding is intentional. No finding blocks: the demo loads
+0 errors, 31 warnings, 25 infos. Each finding is intentional. No finding blocks: the demo loads
 through the write path's "no new errors" gate. One date-relative finding is intentional too: the
 hosted BI service's contract ends on 2027-09-30 with twelve months' notice, so from 2026-09-30
 until it ends `c4visual validate` and Architektur › Überblick show its contract-end hint
@@ -121,6 +121,12 @@ automation's notice period).
 | info | C4V-SRC-009 | `data:lagerbestand` | Bestandswert uses `lagerbestand.wert`, but the ERP's month-end stock (`BESTAND_MONATSENDE`) has quantities only: the hosted service values the stock in its DWH |
 | info | C4V-VS-004 | `process:angebot_kalkulieren` | Maschinenauftrag: Einkauf's „Zukaufkomponenten beschaffen“ reads the supplier inquiries (`lieferantenanfrage`) the quotation calculation writes, but no follow-up leads from the order into Einkauf |
 | info | C4V-VS-004 | `process:reklamation` | Aftermarket-Auftrag: Service's „Serviceeinsatz planen“ reads the service order (`serviceauftrag`) the 8D complaint writes, but the complaint names only the exchange drive as its follow-up |
+| info | C4V-VS-010 | `process:lead_gewinnen`, `Task_Messe` on `stage:maschinenauftrag.anfrage` | The Maschinenauftrag's target avoids spreadsheets: the trade-fair contacts are kept in Messekontakte.xlsx |
+| info | C4V-VS-010 | `process:auftrag_anlegen`, `Task_Projekt` on `stage:maschinenauftrag.auftrag` | The Auftrag stage expects ERP, CRM, CPQ, PLM and LVS: the project schedule runs in the separate project planning tool |
+| info | C4V-VS-010 | `process:auftragsklaerung`, `Task_Freigabe` on `stage:maschinenauftrag.auftrag` | The same tool, for the release of the clarified order |
+| info | C4V-VS-010 | `process:auftragsklaerung`, `Task_Liste` on `stage:maschinenauftrag.auftrag` | The Excel hand-over list (Auftragsübergabe.xlsx), a spreadsheet the target avoids |
+| info | C4V-VS-010 | `process:fertigung_planen`, `Task_Kapazitaet` on `stage:maschinenauftrag.fertigung` | Capacity planning in Excel (Kapazitätsplanung.xlsx), a spreadsheet the target avoids |
+| info | C4V-VS-010 | `process:teile_fertigen`, `Task_Schicht` on `stage:maschinenauftrag.fertigung` | The shift plan in Excel (Schichtplan.xlsx), a spreadsheet the target avoids |
 
 By type: 7 Medienbrüche (C4V-PR-003) and one read without a source (C4V-PR-005), 15 local
 elements awaiting review in 9 departments (C4V-LOC-001) and one that looks like a catalog element
@@ -137,7 +143,10 @@ the stock value the ERP does not store (C4V-SRC-009); no other SRC rule (C4V-SRC
 -006 to -008, -010 to -019) has a finding. The value streams (spec 1.3) have two: the hand-off
 hints (C4V-VS-004) the tour shows on the process map, one in each stream; every core process sits
 on a stage and every stage holds a process, so no other VS rule (C4V-VS-001 to -003, -005 to -008)
-has one.
+has one. The Maschinenauftrag states its target (spec 1.4): CRM and ERP, no spreadsheets, each
+stage with the systems it needs. Six steps miss it (C4V-VS-010): four Excel files the target
+avoids and two steps in the separate project planning tool; the Aftermarket-Auftrag states no
+target, so it has none.
 
 ## KPIs, reports and the data model
 
@@ -277,5 +286,5 @@ pnpm --filter @c4visual/cli build
 node apps/cli/dist/c4visual.mjs validate examples/demo-company --lang en --today 2026-12-01
 ```
 
-It prints the 50 findings of the table above, the BI platform's contract-end hint (C4V-VAL-009,
-due from 2026-09-30) and `0 errors, 31 warnings, 20 infos`.
+It prints the 56 findings of the table above, the BI platform's contract-end hint (C4V-VAL-009,
+due from 2026-09-30) and `0 errors, 31 warnings, 26 infos`.

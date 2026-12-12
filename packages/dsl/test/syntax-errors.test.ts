@@ -39,6 +39,8 @@ const TOP_LEVEL =
   "'zone', 'asset', 'schema', 'valueStream', 'department', 'propertyScale', EOF";
 
 const COMMON = "'description', 'tags', 'url', 'properties'";
+/** The target statements of a value stream and a stage (spec 1.4). */
+const TARGET = "'expects', 'avoids', 'guideline'";
 
 describe("C4V-SYN-001 (spec §15)", () => {
   test("a parser error has code, severity, params and source", () => {
@@ -275,17 +277,29 @@ describe("C4V-SYN-001 (spec §15)", () => {
     ]);
     expect(summary(`department d "D" { valueStream v "V" {} }`)[0]?.[1]).toBe("valueStream");
     expect(summary(`valueStream v {}`)).toEqual([["0:14", "{", "STRING"]]);
-    // Inside a value stream only stages and the common attributes; a stage has no stages.
+    // Inside a value stream only stages, the targets (spec 1.4) and the common attributes; a
+    // stage has no stages.
     expect(summary(`valueStream v "V" { owner it }`)).toEqual([
-      ["0:20", "owner", `'stage', ${COMMON}, '}'`],
+      ["0:20", "owner", `'stage', ${TARGET}, ${COMMON}, '}'`],
     ]);
     expect(summary(`valueStream v "V" { stage a "A" { stage b "B" } }`)[0]).toEqual([
       "0:34",
       "stage",
-      `${COMMON}, '}'`,
+      `${TARGET}, ${COMMON}, '}'`,
     ]);
     // In a process `stage` takes a reference, never a display name.
     expect(summary(`department d "D" { process p "P" { stage a "A" } }`)[0]?.[1]).toBe('"A"');
+  });
+
+  test("a target names a category or a system list (spec 1.4)", () => {
+    expect(summary(`valueStream v "V" { expects erp }`)).toEqual([
+      ["0:28", "erp", "'category', 'system'"],
+    ]);
+    expect(summary(`valueStream v "V" { stage a "A" { avoids category } }`)[0]?.[1]).toBe("}");
+    expect(summary(`valueStream v "V" { guideline leitlinie }`)[0]?.[1]).toBe("leitlinie");
+    expect(
+      summary(`valueStream v "V" { expects category erp, crm avoids system excel guideline "G" }`),
+    ).toEqual([]);
   });
 
   test("expected lists the statements of a schema, a table and a column block (spec 1.2)", () => {

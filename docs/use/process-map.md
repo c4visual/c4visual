@@ -98,7 +98,7 @@ declines the hint for good. Either answer removes the hint.
 
 ## Read the maturity score
 
-The badge at the start of the row above the map, such as **Maturity 8.2 / 10**, is the value
+The badge at the start of the row above the map, such as **Maturity 8.4 / 10**, is the value
 stream's maturity: how completely and consistently it is described, from 1.0 to 10.0. C4visual
 computes it by fixed rules from the model, so the same version always gives the same score. A
 value stream without stages or without a placed core process shows **Maturity: not assessable
@@ -110,16 +110,23 @@ A click on the badge opens the panel below the map:
 | Part | Shows |
 |---|---|
 | The score | The value stream's maturity from 1.0 to 10.0 |
-| A dimension | **Coverage**, **Flow continuity**, **System support**, **Data**, **Steering** and **Consistency**, each with its bar, its percent and its weight |
+| A dimension | **Coverage**, **Flow continuity**, **System support**, **Data**, **Steering** and **Consistency**, each with its bar, its percent and its weight; **Target fit** as a seventh when the value stream states a target |
 | The counts | What the dimension counted, such as *Stages with a process: 8 of 8* |
 | **What costs points** | The elements that lost points, each linked to its page with the reason, such as *no BPMN diagram* |
 
 In **Management** mode the panel shows the score and the dimensions; **Key user** and **Expert**
 also see what costs points.
 
-In the demo company the Maschinenauftrag scores 8.2: complete in **Consistency**, high in
-**Coverage** and **Flow continuity**, low in **Steering**, since no process has an owner or a
-lifecycle yet.
+In the demo company the Maschinenauftrag scores 8.4: complete in **Consistency**, high in
+**Coverage**, **Flow continuity** and **Target fit**, low in **Steering**, since no process has an
+owner or a lifecycle yet.
+
+**Target fit** counts the steps that run in a system the value stream's target expects. Its
+weight is a share: beside it each dimension counts a little less (**Weight 17 %** instead of 20 %).
+Under **What costs points** each step that misses the target names its system and what was
+expected, such as *Projektplanung instead of ERP, CRM, …*. The target itself shows when you hold
+the pointer over a stage's head: what the stage expects, what it avoids and its guidelines.
+[Value streams and hand-offs](../model/value-streams.md#state-the-target) says how to state one.
 
 **Compare with …** in the panel picks the current state, a snapshot or a scenario. The panel then
 shows both scores and the change of each dimension, for example from the Ist 2026-Q3 to today and

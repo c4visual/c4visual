@@ -4,7 +4,9 @@
  *
  * - **Stage heads:** arrows on `track` in the header row, the notch of each over the point of the
  *   one before; the focused stage on `accent-fill` with `on-accent` text. A click focuses the
- *   stage (the page decides). No numbers: the order is the arrows'.
+ *   stage (the page decides). No numbers: the order is the arrows'. Its tooltip is the stage's
+ *   name and, when the value stream states one, the stage's target (spec 1.4): what it expects,
+ *   what it avoids, its guidelines (`stageTargetTitle`).
  * - **Rows:** a top-level department with sub-departments opens its group with a white heading
  *   strip, as a parent without processes of its own (a heading row); with processes of its own its
  *   row then holds them below the strip, its name there indented. A department row starts with its head, the label column tinted `surface-subtle`
@@ -40,6 +42,7 @@ import {
   PROCESS_MAP_STAGE_HEIGHT,
   PROCESS_MAP_STAGE_POINT,
   PROCESS_MAP_STAGE_TOP,
+  type ViewStageTarget,
 } from "@c4visual/views";
 import { Handle, type NodeProps, Position } from "@xyflow/react";
 import { memo, type ReactNode } from "react";
@@ -48,7 +51,40 @@ import { Badges } from "./badges";
 import type { ProcessRole } from "./process-map";
 import type { ElementFlowNode, GroupFlowNode } from "./to-flow";
 import { useTranslate } from "./use-translate";
-import { cx, labelText } from "./vocabulary";
+import { cx, labelText, type Translate } from "./vocabulary";
+
+/**
+ * A stage head's tooltip: the stage's name, then its target, one line each (spec 1.4): „Erwartet:
+ * ERP, CRM“, „Gemieden: Tabellenkalkulation“ (categories by their `enums:systemCategory` label,
+ * systems by name), then the guidelines.
+ */
+export function stageTargetTitle(
+  name: string,
+  target: ViewStageTarget | undefined,
+  t: Translate,
+): string {
+  if (target === undefined) return name;
+  const category = (value: string) =>
+    t(`systemCategory.${value}`, { ns: "enums", defaultValue: value });
+  const line = (
+    key: "expects" | "avoids",
+    categories: readonly string[],
+    systems: readonly string[],
+  ) =>
+    categories.length + systems.length === 0
+      ? []
+      : [
+          t(`views.processMap.stageTarget.${key}`, {
+            targets: [...categories.map(category), ...systems].join(", "),
+          }),
+        ];
+  return [
+    name,
+    ...line("expects", target.expectsCategories, target.expectsSystems),
+    ...line("avoids", target.avoidsCategories, target.avoidsSystems),
+    ...target.guidelines,
+  ].join("\n");
+}
 
 /** Invisible connection points; the lines follow the layout's routes. */
 function Handles(): ReactNode {
@@ -201,6 +237,8 @@ export const ProcessStageNode = memo(function ProcessStageNode({
             "polygon(0 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 0 100%, 10px 50%)",
         }}
         data-stage-focus={focus ? "" : undefined}
+        data-stage-target={group.stageTarget === undefined ? undefined : ""}
+        title={stageTargetTitle(labelText(group.label, t), group.stageTarget, t)}
       >
         <span className="truncate">{labelText(group.label, t)}</span>
       </div>

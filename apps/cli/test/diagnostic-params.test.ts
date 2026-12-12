@@ -436,7 +436,8 @@ propertyScale criticality "low", "high"
   // Value streams (spec 1.3): C4V-VS-001 (two stages named alike), C4V-VS-002 (p1 on two stages),
   // C4V-VS-003 (p1 triggers itself), C4V-VS-004 (p3 reads the order p1 writes), C4V-VS-006 (p2
   // on no stage), C4V-VS-007 (p1 triggers and declines p2), C4V-VS-008 (a stream without
-  // stages) and C4V-VS-009 (p3 triggers the archived p4); the example raises C4V-VS-005.
+  // stages) and C4V-VS-009 (p3 triggers the archived p4); the example raises C4V-VS-005 and
+  // C4V-VS-010 (spec 1.4: the quote in the CRM, outside the Auftrag stage's target).
   valueStreams: {
     "c4visual.json": CONFIG,
     "catalog/org.c4v": `company acme "Acme" {

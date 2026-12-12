@@ -28,7 +28,7 @@ describe("build", () => {
     expect(JSON.parse(written)).toStrictEqual(JSON.parse(JSON.stringify(await exampleResult)));
     expect(written.endsWith("}\n")).toBe(true);
     const lines = stdout.trimEnd().split("\n");
-    expect(lines.slice(-2, -1)).toEqual(["0 errors, 15 warnings, 12 infos"]);
+    expect(lines.slice(-2, -1)).toEqual(["0 errors, 15 warnings, 13 infos"]);
     expect(lines.at(-1)).toMatch(/^Wrote “.+model\.json”: 195 elements from 19 files\.$/);
   });
 
@@ -49,7 +49,7 @@ describe("build", () => {
       const { code, stdout, stderr } = await runCli(argv);
       expect(code).toBe(0);
       expect(JSON.parse(stdout)).toStrictEqual(JSON.parse(JSON.stringify(await exampleResult)));
-      expect(stderr.trimEnd().split("\n").at(-1)).toBe("0 errors, 15 warnings, 12 infos");
+      expect(stderr.trimEnd().split("\n").at(-1)).toBe("0 errors, 15 warnings, 13 infos");
     }
   });
 
@@ -70,9 +70,9 @@ describe("build", () => {
       out,
       locale: "de",
       valid: true,
-      counts: { error: 0, warning: 15, info: 12 },
+      counts: { error: 0, warning: 15, info: 13 },
     });
-    expect(document.diagnostics).toHaveLength(27);
+    expect(document.diagnostics).toHaveLength(28);
   });
 
   test("a workspace with errors is still written, with exit code 1", async () => {

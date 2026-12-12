@@ -100,5 +100,6 @@
   "C4V-VS-006": "The core process “{{process}}” sits on no value stream, so the process map shows it apart from the stages. Place it on a stage with “stage”, or give it the category support or management.",
   "C4V-VS-007": "The process “{{process}}” names “{{followUp}}” both in “triggers” and in “notTriggers”. “triggers” counts: remove one of the two.",
   "C4V-VS-008": "The value stream “{{valueStream}}” has no stages, so no process can be placed on it. Add its stages with “stage”, in the order of the flow.",
-  "C4V-VS-009": "The process “{{process}}” names the archived process “{{followUp}}” in “triggers”. An archived process is no follow-up, so the hand-off ends here. Remove the entry, name another follow-up, or restore “{{followUp}}”."
+  "C4V-VS-009": "The process “{{process}}” names the archived process “{{followUp}}” in “triggers”. An archived process is no follow-up, so the hand-off ends here. Remove the entry, name another follow-up, or restore “{{followUp}}”.",
+  "C4V-VS-010": "The step “{{step}}” of the process “{{process}}” on the stage “{{stage}}” runs in “{{system}}”, against the target of its value stream ({{targetMiss}}: {{targets}}). Link the step to an expected system, or adjust the target if it no longer holds."
 }

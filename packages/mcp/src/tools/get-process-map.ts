@@ -15,6 +15,7 @@ import { z } from "zod";
 import { namesOf } from "../format/names";
 import { resolveElement } from "../search";
 import * as out from "./output";
+import { stageTargetsOf } from "./stage-targets";
 import { defineTool, refArgument, refOf } from "./tool";
 
 /** The successful get_process_map result, also registered as its MCP output schema. */
@@ -26,6 +27,7 @@ export const GetProcessMapOutputSchema = z.strictObject({
     .describe("The value stream drawn; absent when the workspace declares none."),
   area: out.key.optional().describe("The area asked for: a department and those below it."),
   stages: out.keys.optional().describe("The stream's stages in their order: the map's columns."),
+  targets: out.stageTargets.optional(),
   rows: z
     .array(
       z.strictObject({
@@ -64,7 +66,7 @@ export const getProcessMapTool = defineTool({
   description: [
     "Returns a value stream's process map as data (ADR-0043): its stages as columns, the departments with the core processes placed on its stages, the management and support processes, the core processes placed on no value stream, and the follow-ups and hand-off hints between them.",
     "`valueStream` is a value stream key or id (default: the workspace's first); `area` a department key or id, which narrows the map to it and the departments below it.",
-    "Returns { ref, commit?, valueStreams, valueStream?, area?, stages?, rows?, management?, support?, unplaced?, followUps?, hints?, names }: rows = [{ department, partOf?, processes: [{ process, stage }] }] in the stream's order; followUps = [{ process, followUp }] declared with `triggers`; hints = [{ process, followUp, data }] suggested by data flows (C4V-VS-004). Without any value stream only `valueStreams: []` and `names`. A process's own hand-offs are in get_element and get_process_journey (`handOffs`).",
+    "Returns { ref, commit?, valueStreams, valueStream?, area?, stages?, targets?, rows?, management?, support?, unplaced?, followUps?, hints?, names }: rows = [{ department, partOf?, processes: [{ process, stage }] }] in the stream's order; followUps = [{ process, followUp }] declared with `triggers`; hints = [{ process, followUp, data }] suggested by data flows (C4V-VS-004); targets = [{ stage, expectsCategories?, expectsSystems?, avoidsCategories?, avoidsSystems?, guidelines? }], the value stream's target per stage (spec 1.4), absent without one; a step outside it is the info C4V-VS-010. Without any value stream only `valueStreams: []` and `names`. A process's own hand-offs are in get_element and get_process_journey (`handOffs`).",
     'Example: get_process_map {"valueStream":"auftragsabwicklung"} -> {"valueStream":"valueStream:auftragsabwicklung","stages":["stage:auftragsabwicklung.auftrag",…],"rows":[{"department":"org:vertrieb","partOf":"org:geschaeftsfuehrung","processes":[{"process":"process:o2c","stage":"stage:auftragsabwicklung.auftrag"}]},…],"followUps":[{"process":"process:o2c","followUp":"process:p2p"}],…}',
   ].join("\n"),
   input: {
@@ -174,11 +176,13 @@ export const getProcessMapTool = defineTool({
         if (drawn.has(hint.process))
           hints.push({ process, followUp: hint.process, data: [...hint.data] });
     }
+    const targets = stageTargetsOf(chosen);
     const body = {
       valueStreams,
       valueStream: streamKey,
       ...(args.area === undefined || area === undefined ? {} : { area: [...area][0] as OrgKey }),
       stages: chosen.stages.map((stage) => stage.key),
+      ...(targets.length === 0 ? {} : { targets }),
       rows,
       ...(management.length === 0 ? {} : { management }),
       ...(support.length === 0 ? {} : { support }),

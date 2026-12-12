@@ -8,6 +8,7 @@ department report "Berichtswesen" {
     lane Lane_Bearbeitung { role by }
     step aggregation { system field }
     step aliases { system field }
+    step avoids { system field }
     step by { system field }
     step caveat { system field }
     step column { system field }
@@ -16,10 +17,12 @@ department report "Berichtswesen" {
     step dbt { system field }
     step dialect { system field }
     step direction { system field }
+    step expects { system field }
     step field { system field }
     step formula { system field }
     step from { system field }
     step grain { system field }
+    step guideline { system field }
     step history { system field }
     step holds { system field }
     step in { system field }

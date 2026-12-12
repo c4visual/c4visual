@@ -26,6 +26,7 @@ interface MapAnswer {
   }[];
   readonly followUps?: readonly { readonly process: string; readonly followUp: string }[];
   readonly hints?: readonly { readonly process: string; readonly followUp: string }[];
+  readonly targets?: readonly { readonly stage: string; readonly expectsSystems?: string[] }[];
   readonly names: Readonly<Record<string, string>>;
 }
 
@@ -128,6 +129,14 @@ describe("get_process_map", () => {
     const byKey = (a: { process: string }, b: { process: string }) =>
       a.process < b.process ? -1 : a.process > b.process ? 1 : 0;
     expect(rows.sort(byKey)).toEqual(cards.sort(byKey));
+  });
+
+  test("the value stream's target per stage (spec 1.4): the stage's own expects, else the stream's", async () => {
+    const answer = await map();
+    expect(answer.targets?.map((target) => target.stage)).toEqual(answer.stages);
+    expect(answer.targets?.[0]?.expectsSystems).toEqual(["element:erp", "element:wms"]);
+    expect(answer.targets?.[1]).not.toHaveProperty("expectsSystems");
+    expect(answer.names["element:wms"]).toBeDefined();
   });
 
   test("an area narrows it to the department and those below it", async () => {

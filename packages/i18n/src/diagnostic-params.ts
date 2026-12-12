@@ -26,7 +26,8 @@
  *   `date`, `integer` or `number`, labelled with `enums:propertyFormat`. `tableRole` (C4V-SRC-017): a
  *   table's derived role, labelled with `enums:tableRole`. `dbtProblem` (C4V-SRC-018): `invalid`
  *   or `duplicate`, labelled with `enums:dbtNameProblem`. `fieldType` (C4V-KPI-015): a field's
- *   `type`, labelled with `enums:fieldType`.
+ *   `type`, labelled with `enums:fieldType`. `targetMiss` (C4V-VS-010): `outside` or `avoided`,
+ *   labelled with `enums:targetMiss`.
  * - `value` (C4V-VAL-001, C4V-VAL-002) is source text: the value as written. The `value` and `property` of
  *   C4V-VAL-003 are a property's value and key (unquoted), its `expected` the scale's values.
  * - Lists may arrive as `readonly string[]`: the renderer joins them with `", "`, and `cycle` with
@@ -454,6 +455,15 @@ export const diagnosticParams = {
   "C4V-VS-008": ["valueStream"],
   /** `process` names the archived process `followUp` (`lifecycle end_of_life`) in `triggers`. */
   "C4V-VS-009": ["process", "followUp"],
+  /**
+   * Value stream targets (spec 1.4). The step `step` of `process`, placed on `stage`, runs in
+   * `system` (modules collapsed to their system), which misses the stage's target: `targetMiss`
+   * (an enum param, labelled with `enums:targetMiss`) is `outside` (no expected system or
+   * category) or `avoided`. `targets`: for `outside` the expected categories and systems, for
+   * `avoided` the avoided system and category `system` matches; a list of system keys and
+   * categories, which are no keys and stay as written (a renderer's fallback for unknown keys).
+   */
+  "C4V-VS-010": ["process", "step", "stage", "system", "targetMiss", "targets"],
 } as const satisfies Readonly<Record<string, readonly string[]>>;
 
 /**
@@ -493,6 +503,7 @@ export const diagnosticKeyParams = [
   "system",
   "systems",
   "table",
+  "targets",
   "toSystem",
   "unitField",
   "valueStream",
@@ -508,6 +519,7 @@ export const diagnosticEnumParams = {
   fieldType: "fieldType",
   reason: "bpmnParseError",
   tableRole: "tableRole",
+  targetMiss: "targetMiss",
   valueFormat: "propertyFormat",
 } as const satisfies Readonly<Record<string, string>>;
 

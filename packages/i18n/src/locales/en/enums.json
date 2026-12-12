@@ -209,6 +209,10 @@
     "fact": "Fact table",
     "source": "Source table"
   },
+  "targetMiss": {
+    "avoided": "avoided",
+    "outside": "expected"
+  },
   "trigger": {
     "event": "Event-driven",
     "manual": "Manual",

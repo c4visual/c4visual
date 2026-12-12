@@ -2664,9 +2664,11 @@
     "hover": {
       "facts": {
         "aggregation": "Aggregation",
+        "avoids": "Gemieden",
         "datatype": "Datentyp",
         "dbt": "dbt-Modell",
         "dialect": "Dialekt",
+        "expects": "Erwartet",
         "history": "Gültigkeit",
         "holds": "Bildet ab",
         "keyColumn": "Schlüsselspalte",
@@ -3604,7 +3606,8 @@
       "bpmnLabel": "BPMN-Diagramm {{name}}",
       "chip": {
         "dataAccess": "Datenzugriff prüfen",
-        "medienbruch": "Medienbruch"
+        "medienbruch": "Medienbruch",
+        "target": "Abweichung vom Zielbild"
       },
       "coverage": "{{mapped}} von {{total}} Schritten verknüpft",
       "flow": "Ablauf",
@@ -3957,6 +3960,7 @@
       "hintTitle": "Hinweis · nicht eingetragen",
       "hints": "Hinweise aus Datenflüssen",
       "maturity": {
+        "avoided": "{{system}} (gemieden: {{targets}})",
         "badge": "Reifegrad {{score}} / 10",
         "badgeNone": "Reifegrad: noch nicht bewertbar",
         "close": "Schließen",
@@ -3986,6 +3990,7 @@
           "processesWithLifecycle": "Prozesse mit Lebenszyklus",
           "processesWithOwner": "Prozesse mit Verantwortlichen",
           "stagesWithProcess": "Abschnitte mit Prozess",
+          "stepsOnTarget": "Schritte in einem System des Zielbilds",
           "stepsWithSystem": "Schritte mit System",
           "systemsNotLocal": "Systeme und Schnittstellen ohne Schatten-IT",
           "withoutFindings": "Wertstrom, Abschnitte und Prozesse ohne Befund"
@@ -3996,10 +4001,12 @@
           "data": "Daten",
           "flow": "Durchgängigkeit",
           "steering": "Steuerung",
-          "systemSupport": "Systemunterstützung"
+          "systemSupport": "Systemunterstützung",
+          "targetFit": "Zielbild"
         },
         "empty": "Noch nichts erfasst, das diese Dimension stützt: 0 Punkte.",
-        "intro": "Nach festen Regeln aus dem Modell berechnet: derselbe Stand ergibt dieselbe Zahl. Sechs gewichtete Dimensionen, je von 0 bis 100 %.",
+        "instead": "{{system}} statt {{targets}}",
+        "intro": "Nach festen Regeln aus dem Modell berechnet: derselbe Stand ergibt dieselbe Zahl. Sechs gewichtete Dimensionen, eine siebte (Zielbild), wenn der Wertstrom ein Zielbild nennt, je von 0 bis 100 %.",
         "lossesTitle": "Was Punkte kostet",
         "more_one": "… und {{count}} weiteres Element",
         "more_other": "… und {{count}} weitere Elemente",
@@ -4029,6 +4036,9 @@
           "processWithoutOwner": "keine Verantwortlichen (business_owner)",
           "processWithoutPredecessor": "kein Vorgänger",
           "stageWithoutProcess": "Abschnitt ohne Prozess",
+          "stepOnAvoidedSystem": "gemiedenes System",
+          "stepOnLocalSystem": "lokales System (Schatten-IT)",
+          "stepOutsideTarget": "außerhalb des Zielbilds",
           "stepWithoutSystem": "Schritt ohne System"
         },
         "step": "Schritt {{step}}",
@@ -6407,6 +6417,8 @@
       "field": {
         "aggregation": "Aggregation",
         "aliases": "Andere Namen",
+        "avoidsCategories": "Gemiedene Kategorien",
+        "avoidsSystems": "Gemiedene Systeme",
         "bidirectional": "In beide Richtungen",
         "by": "Aufgliederungen",
         "caveats": "Hinweise",
@@ -6415,11 +6427,14 @@
         "dbt": "dbt-Modell",
         "description": "Beschreibung",
         "direction": "Richtung",
+        "expectsCategories": "Erwartete Kategorien",
+        "expectsSystems": "Erwartete Systeme",
         "external": "Extern",
         "formula": "Formel",
         "from": "Berechnet aus",
         "grain": "Körnung",
         "group": "Gruppe",
+        "guidelines": "Leitlinien",
         "history": "Gültigkeit",
         "holds": "Hält",
         "holdsOrg": "Hält Organisationsebene",
@@ -7589,6 +7604,10 @@
       "hintCount_one": "{{count}} Hinweis",
       "hintCount_other": "{{count}} Hinweise",
       "partOf": "Teil von {{department}}",
+      "stageTarget": {
+        "avoids": "Gemieden: {{targets}}",
+        "expects": "Erwartet: {{targets}}"
+      },
       "unplacedMeta": "ohne Abschnitt"
     },
     "table": {

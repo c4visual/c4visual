@@ -104,5 +104,12 @@ drawn by diagram-ui's canvas (`process-map-nodes.tsx`, `process-map.ts`).
   renders an `ai` proposal's description line by line with the report's path as a link
   (`AiDescription` in `features/proposals/description-text.tsx`).
   Tests: `test/value-stream-report.test.tsx`, `test/proposal-review.test.tsx`.
+- **Target** (spec 1.4, #407): the weight shown is `maturityWeightPercent` (the share of the
+  weights present: 17 % beside a „Zielbild“ dimension); a target fit's loss reads „<system> statt
+  <expected>“ or „<system> (gemieden: …)“ (`targetLossParts`, categories by their
+  `enums:systemCategory` label). A stage head's tooltip is `stageTargetTitle` of diagram-ui (the
+  view group's `stageTarget`). On the process page the first step shown is the first with the
+  most severe finding, so the target's info (C4V-VS-010, chip „Abweichung vom Zielbild“) never
+  hides a Medienbruch.
 - **Tests:** `test/process-map-search.test.ts` (address, keys, areas, show or hide),
   `e2e/process-map.spec.ts` (selection, area, hiding on the golden example).

@@ -29,7 +29,7 @@ import {
   TABLE_KINDS,
   TRIGGER_KINDS,
 } from "@c4visual/model";
-import { type AstNode, GrammarUtils } from "langium";
+import { type AstNode, type CstNode, GrammarUtils } from "langium";
 import type { Diagnostic, SourceRange } from "./diagnostic.js";
 import * as ast from "./generated/ast.js";
 import { boundedEditDistance, closestCandidate } from "./suggestions.js";
@@ -95,13 +95,30 @@ export function valueFinding(node: AstNode): ValueFinding | undefined {
 function systemCategoryFinding(node: ast.CategoryStatement): ValueFinding | undefined {
   const value = node.value;
   if (typeof value !== "string" || value === "") return undefined;
+  return categoryHint(value, GrammarUtils.findNodeForProperty(node.$cstNode, "value"));
+}
+
+/**
+ * The C4V-VAL-002 findings of a value stream's or a stage's `expects category` and `avoids
+ * category` (spec 1.4): each category checked as a system's `category` is (`systemCategoryFinding`),
+ * one finding per value close to a known category; none for other statements.
+ */
+export function targetCategoryFindings(node: AstNode): readonly ValueFinding[] {
+  if (!ast.isExpectsStatement(node) && !ast.isAvoidsStatement(node)) return [];
+  return GrammarUtils.findNodesForProperty(node.$cstNode, "values").flatMap(
+    (cst) => categoryHint(cst.text, cst) ?? [],
+  );
+}
+
+/** The C4V-VAL-002 finding of one written system category, at `cst`. */
+function categoryHint(value: string, cst: CstNode | undefined): ValueFinding | undefined {
+  if (value === "") return undefined;
   const known: readonly string[] = KNOWN_SYSTEM_CATEGORIES;
   if (known.includes(value) || value.length < MIN_HINTED_CATEGORY_LENGTH) return undefined;
   const suggestion = closestAllowedValue(value, known);
   if (suggestion === undefined || suggestion.toLowerCase() === value.toLowerCase()) {
     return undefined;
   }
-  const cst = GrammarUtils.findNodeForProperty(node.$cstNode, "value");
   if (cst === undefined || cst.text === "") return undefined;
   return {
     diagnostic: {
@@ -171,13 +188,18 @@ export interface OpenValueSet {
 }
 
 /**
- * The open value set of `node`'s value, if `node` is a statement of one: system `category`,
+ * The open value set of `node`'s value, if `node` is a statement of one: system `category` (also
+ * as a value stream's or a stage's `expects category` and `avoids category`, spec 1.4),
  * interface `protocol` and `format`. The lists are the model's known values
  * (`KNOWN_SYSTEM_CATEGORIES`, `KNOWN_INTERFACE_PROTOCOLS`, `KNOWN_DATA_FORMATS`); any other value
  * is valid too. Completion offers them as suggestions.
  */
 export function openValueSet(node: AstNode): OpenValueSet | undefined {
-  if (ast.isCategoryStatement(node) && ast.isSystem(node.$container)) {
+  if (
+    (ast.isCategoryStatement(node) && ast.isSystem(node.$container)) ||
+    ast.isExpectsStatement(node) ||
+    ast.isAvoidsStatement(node)
+  ) {
     return { keyword: "category", known: KNOWN_SYSTEM_CATEGORIES };
   }
   if (ast.isProtocolStatement(node)) {

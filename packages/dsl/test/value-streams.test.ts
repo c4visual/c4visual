@@ -367,9 +367,9 @@ describe("spec §16 (the grammar summary) matches the grammar", () => {
   test("the value stream, its stages and the process statements of spec 1.3", () => {
     expect(summary).toMatch(/\| Schema \| ValueStream\s*\n\s*\| PropertyScale ;/);
     expect(summary).toContain(
-      'ValueStream     = "valueStream" Id STRING "{" { Stage | Common } "}" ;',
+      'ValueStream     = "valueStream" Id STRING "{" { Stage | Target | Common } "}" ;',
     );
-    expect(summary).toContain('Stage           = "stage" Id STRING [ Block<Common> ] ;');
+    expect(summary).toContain('Stage           = "stage" Id STRING [ Block<Target | Common> ] ;');
     expect(summary).toContain('| "capabilities" RefList | "stage" Ref | "triggers" RefList');
     expect(summary).toContain('| "notTriggers" RefList | Lane | Step | Common } "}" ;');
     expect(summary).toContain("| process `stage` | stage (by `<stream>.<stage>`, spec 1.3) |");
@@ -377,10 +377,10 @@ describe("spec §16 (the grammar summary) matches the grammar", () => {
     // The grammar has exactly these shapes.
     expect(grammar).toMatch(/CatalogDeclaration:[^;]*\| Schema \| ValueStream;/);
     expect(grammar).toMatch(
-      /ValueStream:\s*'valueStream' name=Id displayName=STRING '\{'\s*\(stages\+=Stage \| statements\+=CommonStatement\)\*\s*'\}';/,
+      /ValueStream:\s*'valueStream' name=Id displayName=STRING '\{'\s*\(stages\+=Stage \| statements\+=\(StreamTargetStatement \| CommonStatement\)\)\*\s*'\}';/,
     );
     expect(grammar).toMatch(
-      /Stage:\s*'stage' name=Id displayName=STRING \('\{'\s*statements\+=CommonStatement\*\s*'\}'\)\?;/,
+      /Stage:\s*'stage' name=Id displayName=STRING \('\{'\s*statements\+=\(StreamTargetStatement \| CommonStatement\)\*\s*'\}'\)\?;/,
     );
     expect(grammar).toMatch(/StageStatement:\s*'stage' target=\[Stage:QualifiedName\];/);
     expect(grammar).toMatch(/TriggersStatement:\s*'triggers' targets\+=\[Process:QualifiedName\]/);

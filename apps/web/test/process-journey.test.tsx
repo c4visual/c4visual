@@ -83,12 +83,14 @@ describe("BPMN task data", () => {
         { label: "Angebot", access: "write" },
       ],
       mapped: true,
+      // The quote is written in the CRM, outside the Auftrag stage's target (spec 1.4).
+      findings: [{ severity: "info", label: "Abweichung vom Zielbild", code: "C4V-VS-010" }],
     });
     expect(tasks.Task_Auftrag?.systems).toEqual([{ label: "ERP · Vertrieb" }]);
     expect(tasks.Task_Auftrag?.findings).toEqual([
       { severity: "warning", label: "Medienbruch", code: "C4V-PR-003" },
     ]);
-    expect(tasks.Task_Angebot?.findings).toBeUndefined();
+    expect(tasks.Task_Auftragsbestaetigung?.findings).toBeUndefined();
 
     const english = bpmnTasks(journey, compiled.diagnostics, plain("en"), true);
     expect(english.Task_Auftrag?.findings?.[0]?.label).toBe("Manual handover");
@@ -195,7 +197,8 @@ describe("process journey page", () => {
     expect(bpmn.props?.minFitZoom).toBe(0.8);
     expect(bpmn.props?.tasks?.Task_Auftrag?.findings?.[0]?.code).toBe("C4V-PR-003");
 
-    // The first step with a finding is shown: Auftrag erfassen, with its Medienbruch.
+    // The first step with the most severe finding is shown: Auftrag erfassen, with its
+    // Medienbruch (a warning before the target's info on Angebot erstellen).
     const details = screen.getByRole("region", { name: "Schritt-Details" });
     expect(within(details).getByRole("heading", { level: 2 }).textContent).toBe("Auftrag erfassen");
     expect(within(details).getByText("Schritt 2")).toBeTruthy();

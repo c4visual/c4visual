@@ -17,7 +17,10 @@ its highlighting are apps/web's and diagram-ui's (#232).
 process (`activeProcesses`, `lifecycle end_of_life`, #272) is no card and no relation:
 
 - **Columns:** the stages of the value stream (default the first in `valueStreamsInOrder`) in
-  their order, one `valueStage` group each (`group:<stage key>`), `ViewProcessMap.stages`.
+  their order, one `valueStage` group each (`group:<stage key>`), `ViewProcessMap.stages`. A
+  stage group carries `stageTarget` (spec 1.4, `stageTarget` of the model: categories as
+  written, systems by name, the guidelines) when the stage or its stream states anything; the
+  canvas shows it as the stage head's tooltip, nothing measures it here.
 - **Department rows:** every department with a core process (`isCoreProcess`) placed on the
   stream, and the departments above it (`partOf`) inside the area, each a `department` group
   (`group:<org key>`). A parent comes before its sub-departments; siblings by the first column

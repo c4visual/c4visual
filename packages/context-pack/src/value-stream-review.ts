@@ -30,6 +30,7 @@ import {
   type Severity,
   type StageKey,
   sequenceOf,
+  stageTarget,
   type ValueStreamKey,
   type ValueStreamMaturity,
   valueStreamMaturity,
@@ -163,6 +164,25 @@ export interface ReviewFinding {
   readonly message: string;
 }
 
+/**
+ * The value stream's target (spec 1.4): the system categories and systems its steps should run in
+ * and avoid, and its guidelines, as the stream states them and as each stage's own `expects` (or
+ * its stream's) and the `avoids` and guidelines of both make them (`stageTarget`). Empty lists
+ * are left out.
+ */
+export interface ReviewTargets {
+  readonly valueStream?: ReviewTarget;
+  readonly stages?: readonly (ReviewTarget & { readonly stage: StageKey })[];
+}
+
+export interface ReviewTarget {
+  readonly expectsCategories?: readonly string[];
+  readonly expectsSystems?: readonly LandscapeKey[];
+  readonly avoidsCategories?: readonly string[];
+  readonly avoidsSystems?: readonly LandscapeKey[];
+  readonly guidelines?: readonly string[];
+}
+
 /** The context of one value stream; `undefined` from the builder when there is no such stream. */
 export interface ValueStreamReviewContext {
   readonly format: typeof VALUE_STREAM_REVIEW_FORMAT;
@@ -188,6 +208,11 @@ export interface ValueStreamReviewContext {
   readonly findings: readonly ReviewFinding[];
   /** The rule-based maturity breakdown of #396: the score is the rules', never the AI's. */
   readonly maturity: ValueStreamMaturity;
+  /**
+   * The value stream's target (spec 1.4, #407): absent when neither the stream nor a stage
+   * states `expects`, `avoids` or a guideline. The last section, so the others keep their bytes.
+   */
+  readonly targets?: ReviewTargets;
   /** What the caps cut. */
   readonly truncated?: {
     readonly processes?: number;
@@ -196,6 +221,38 @@ export interface ValueStreamReviewContext {
   };
   /** Every element key above with its display name: the keys a report point may refer to. */
   readonly names: Readonly<Record<string, string>>;
+}
+
+/** The targets section (spec 1.4), or nothing when the stream and its stages state none. */
+function targetsOf(stream: ReturnType<typeof valueStreamsInOrder>[number]): {
+  readonly targets?: ReviewTargets;
+} {
+  const own = targetLists(stream.valueStream);
+  const stages = stream.stages.flatMap((stage) => {
+    const lists = targetLists(stageTarget(stream.valueStream, stage));
+    return Object.keys(lists).length === 0 ? [] : [{ stage: stage.key, ...lists }];
+  });
+  const targets = compact<ReviewTargets>({
+    valueStream: Object.keys(own).length === 0 ? undefined : own,
+    stages,
+  });
+  return Object.keys(targets).length === 0 ? {} : { targets };
+}
+
+function targetLists(target: {
+  readonly expectsCategories: readonly string[];
+  readonly expectsSystems: readonly LandscapeKey[];
+  readonly avoidsCategories: readonly string[];
+  readonly avoidsSystems: readonly LandscapeKey[];
+  readonly guidelines: readonly string[];
+}): ReviewTarget {
+  return compact<ReviewTarget>({
+    expectsCategories: [...target.expectsCategories],
+    expectsSystems: [...target.expectsSystems],
+    avoidsCategories: [...target.avoidsCategories],
+    avoidsSystems: [...target.avoidsSystems],
+    guidelines: [...target.guidelines],
+  });
 }
 
 const OWNER_PROPERTY = "business_owner";
@@ -449,6 +506,7 @@ export function valueStreamReviewContext(
     findings,
     maturity,
     ...(Object.keys(truncated).length > 0 ? { truncated } : {}),
+    ...targetsOf(stream),
   };
   const keys = new Set<string>();
   collectKeys(body, keys);

@@ -169,6 +169,55 @@ describe("the value stream's maturity on the process map", () => {
   });
 });
 
+describe("the target fit („Zielbild“, spec 1.4)", () => {
+  /** Today's workspace with a target: the stream expects the CRM, the step runs in the ERP. */
+  const TARGETED = new Map([
+    ...TODAY,
+    [
+      "catalog/value-streams.c4v",
+      [
+        'valueStream o2c "Order-to-Cash" {',
+        "  expects system crm",
+        '  stage auftrag "Auftrag"',
+        '  stage versand "Versand"',
+        "}",
+        "",
+      ].join("\n"),
+    ],
+    ["catalog/systems.c4v", 'system erp "ERP" {\n}\nsystem crm "CRM" {\n}\n'],
+  ]);
+
+  test("the seventh dimension with its share of the weights and the step that misses it", async () => {
+    const { user } = await renderApp({
+      url: "/r/main/process",
+      workspace: {
+        result: await compile(TARGETED),
+        files: TARGETED,
+        commit: "5555555555555555555555555555555555555555",
+      },
+      session: session({ role: "expert" }),
+    });
+    await user.click(await screen.findByRole("button", { name: /^Reifegrad / }));
+    const panel = screen.getByRole("region", { name: "Reifegrad · Order-to-Cash" });
+    const dimensions = within(panel).getAllByRole("heading", { level: 4 });
+    expect(dimensions.map((heading) => heading.textContent)).toEqual([
+      "Abdeckung Gewicht 17 %",
+      "Durchgängigkeit Gewicht 17 %",
+      "Systemunterstützung Gewicht 17 %",
+      "Daten Gewicht 13 %",
+      "Steuerung Gewicht 9 %",
+      "Konsistenz Gewicht 13 %",
+      "Zielbild Gewicht 13 %",
+      "KI-Bewertung",
+    ]);
+    const fit = panel.querySelector('[data-maturity-dimension="targetFit"]') as HTMLElement;
+    expect(fit.textContent).toContain("Schritte in einem System des Zielbilds: 0 von 1");
+    expect(fit.querySelector("details")?.textContent).toContain(
+      "Auftrag erfassenprocess:erfassen · außerhalb des Zielbilds · Schritt Anlegen · ERP statt CRM",
+    );
+  });
+});
+
 describe("the maturity texts", () => {
   test("every text of the panel comes from @c4visual/i18n, element names and keys aside", async () => {
     const mark = (node: unknown): unknown =>

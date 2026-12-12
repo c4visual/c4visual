@@ -344,6 +344,7 @@ export {
   type ViewPropertyColoring,
   type ViewPropertyFacet,
   type ViewRequest,
+  type ViewStageTarget,
   type ViewStatus,
   type ViewType,
 } from "./types";

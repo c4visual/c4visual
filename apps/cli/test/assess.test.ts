@@ -13,13 +13,14 @@ describe("assess", () => {
     expect(code).toBe(0);
     expect(stderr).toBe("");
     expect(stdout.trimEnd().split("\n")).toEqual([
-      "Maschinenauftrag: maturity 8.2 / 10",
-      "  Coverage: 93 % (weight 20 %)",
-      "  Flow continuity: 93 % (weight 20 %)",
-      "  System support: 91 % (weight 20 %)",
-      "  Data: 59 % (weight 15 %)",
-      "  Steering: 10 % (weight 10 %)",
-      "  Consistency: 100 % (weight 15 %)",
+      "Maschinenauftrag: maturity 8.4 / 10",
+      "  Coverage: 93 % (weight 17 %)",
+      "  Flow continuity: 93 % (weight 17 %)",
+      "  System support: 91 % (weight 17 %)",
+      "  Data: 59 % (weight 13 %)",
+      "  Steering: 10 % (weight 9 %)",
+      "  Consistency: 100 % (weight 13 %)",
+      "  Target fit: 95 % (weight 13 %)",
       "",
       "Aftermarket-Auftrag: maturity 8.1 / 10",
       "  Coverage: 85 % (weight 20 %)",
@@ -55,7 +56,8 @@ describe("assess", () => {
     ]);
     const first = json.valueStreams[0];
     if (first?.assessable !== true) throw new Error("expected a score");
-    expect(first.score).toBe(8.2);
+    expect(first.score).toBe(8.4);
+    expect(first.dimensions.map((entry) => entry.dimension).at(-1)).toBe("targetFit");
     expect(first.dimensions[0]?.criteria).toEqual([
       { criterion: "stagesWithProcess", met: 8, total: 8 },
       { criterion: "coreProcessesPlaced", met: 25, total: 25 },

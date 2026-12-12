@@ -53,7 +53,7 @@ describe("folderMcpContext", () => {
     const { json } = await callTool(client, "list_diagnostics", { code: ["C4V-PR-003"] });
     expect(json).toMatchObject({
       ref: "workspace",
-      counts: { error: 0, warning: 15, info: 12 },
+      counts: { error: 0, warning: 15, info: 13 },
       total: 1,
       items: [{ code: "C4V-PR-003", message: expect.stringMatching(/^Medienbruch im Prozess/) }],
     });
@@ -202,7 +202,7 @@ describe("c4visual mcp (in-process stdio)", () => {
     const { tools } = await client.listTools();
     expect(tools.map((tool) => tool.name)).toEqual([...READ_TOOL_NAMES]);
     const { json } = await callTool(client, "list_diagnostics");
-    expect(json.counts).toEqual({ error: 0, warning: 15, info: 12 });
+    expect(json.counts).toEqual({ error: 0, warning: 15, info: 13 });
     expect(json.items[0].message).toMatch(/^No system or module supports/);
     // The file tools over stdio: the example's files, read from the folder.
     const listed = await callTool(client, "list_files", { prefix: "departments/einkauf/" });

@@ -11,6 +11,7 @@ import {
   type ElementKey,
   type MaturityDimension,
   type MaturityLoss,
+  maturityWeightPercent,
   type ValueStreamKey,
   type ValueStreamMaturity,
   valueStreamMaturity,
@@ -26,7 +27,7 @@ import { useRefs } from "../../lib/api";
 import { refDisplayName } from "../../lib/refs";
 import { cn } from "../../lib/utils";
 import { compiledQuery } from "../views/compiled";
-import { dslPath, nameOf } from "../views/text";
+import { dslPath, enumLabel, nameOf, usePlainT } from "../views/text";
 import {
   comparedDimension,
   formatChange,
@@ -36,6 +37,7 @@ import {
   maturityCompareChoices,
   percentOf,
   stepName,
+  targetLossParts,
 } from "./maturity";
 import { ValueStreamReviewSection } from "./value-stream-report";
 
@@ -138,6 +140,7 @@ export function MaturityPanel(props: {
                 key={dimension.dimension}
                 model={model}
                 dimension={dimension}
+                weight={maturityWeightPercent(maturity.dimensions, dimension)}
                 before={
                   before === undefined
                     ? undefined
@@ -271,6 +274,8 @@ function ComparisonLine(props: {
 function DimensionRow(props: {
   readonly model: CompanyModel;
   readonly dimension: MaturityDimension;
+  /** Its share of the weights present, in percent (`maturityWeightPercent`). */
+  readonly weight: number;
   readonly before: MaturityDimension | undefined;
   readonly compared: boolean;
   readonly details: boolean;
@@ -294,7 +299,7 @@ function DimensionRow(props: {
         <h4 id={headingId} className="m-0 font-semibold text-[14px]">
           {name}{" "}
           <span className="font-normal text-[12px] text-text-3">
-            {t("explore.processMap.maturity.weight", { weight: dimension.weight })}
+            {t("explore.processMap.maturity.weight", { weight: props.weight })}
           </span>
         </h4>
         <span aria-hidden="true" className="relative h-2 overflow-hidden rounded-full bg-track">
@@ -373,10 +378,18 @@ function LossItem(props: {
   readonly content: string;
 }) {
   const { t } = useTranslation();
+  const pt = usePlainT();
   const { model, loss, currentRef } = props;
   const name = (key: ElementKey) => nameOf(model, key);
   const step = stepName(model, loss);
-  const detail = lossDetail(loss, name);
+  const target = targetLossParts(loss, name, (value) => enumLabel(pt, "systemCategory", value));
+  const detail =
+    target === undefined
+      ? lossDetail(loss, name)
+      : t(`explore.processMap.maturity.${target.kind}`, {
+          system: target.system,
+          targets: target.targets,
+        });
   const reason =
     loss.reason === "finding"
       ? t("explore.processMap.maturity.reason.finding", { code: loss.code ?? "" })

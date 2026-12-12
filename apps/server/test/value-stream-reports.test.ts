@@ -17,8 +17,14 @@ import type { defaultAiSettings } from "../src/ai/defaults.ts";
 import { InterviewAnthropic } from "../src/ai/interview-anthropic.ts";
 import { readAiSettings } from "../src/ai/settings.ts";
 import {
+  VALUE_STREAM_DRAFT_PROMPT_VERSION,
+  valueStreamDraftInstructions,
+} from "../src/ai/value-stream-draft.ts";
+import {
   VALUE_STREAM_REPORT_PROMPT_VERSION,
+  VALUE_STREAM_REPORT_SCHEMA,
   validateReport,
+  valueStreamReportInstructions,
 } from "../src/ai/value-stream-report.ts";
 import { createApiToken } from "../src/auth/api-tokens.ts";
 import { aiSettings, interviews, users, valueStreamReports } from "../src/db/schema.ts";
@@ -422,6 +428,40 @@ describe("value stream reports", () => {
 });
 
 describe("validateReport", () => {
+  test("the target (spec 1.4, #407): „Zielbild“ is a point dimension, the prompt reads `targets`", () => {
+    expect(VALUE_STREAM_REPORT_PROMPT_VERSION).toBe("2");
+    expect(
+      VALUE_STREAM_REPORT_SCHEMA.properties.strengths.items.properties.dimension.enum,
+    ).toContain("targetFit");
+    expect(valueStreamReportInstructions("de")).toContain("`targets`");
+    // The draft of an idea (#399) reads the same context.
+    expect(VALUE_STREAM_DRAFT_PROMPT_VERSION).toBe("2");
+    expect(valueStreamDraftInstructions("de")).toContain("`targets`");
+    const context = {
+      processes: [],
+      names: { "process:a": "A" },
+    } as unknown as Parameters<typeof validateReport>[1];
+    const result = validateReport(
+      JSON.stringify({
+        overall: "Gut.",
+        strengths: [],
+        weaknesses: [
+          {
+            text: "Excel statt ERP.",
+            dimension: "targetFit",
+            severity: "high",
+            refs: ["process:a"],
+          },
+        ],
+        ideas: [],
+      }),
+      context,
+    );
+    expect(result.ok && result.report.weaknesses.map((point) => point.dimension)).toEqual([
+      "targetFit",
+    ]);
+  });
+
   test("drops HTML-looking refs, cuts long texts and keeps plain text as it is", () => {
     const context = {
       processes: [],

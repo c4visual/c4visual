@@ -20,13 +20,21 @@ import { summary } from "./helpers";
 
 const SPEC = new URL("../../../docs/reference/language-specification.md", import.meta.url);
 
-/** The words spec 1.3 adds (value streams, ADR-0043): not this example's. */
-const SOFT_KEYWORDS_1_3: readonly string[] = ["notTriggers", "stage", "triggers", "valueStream"];
+/** The words spec 1.3 and 1.4 add (value streams and their targets, ADR-0043): not this example's. */
+const SOFT_KEYWORDS_LATER: readonly string[] = [
+  "notTriggers",
+  "stage",
+  "triggers",
+  "valueStream",
+  "avoids",
+  "expects",
+  "guideline",
+];
 
-/** The words spec 1.2 adds: the soft keywords that neither spec 1.1 nor spec 1.3 has. */
+/** The words spec 1.2 adds: the soft keywords that neither spec 1.1 nor a later spec has. */
 const SOFT_KEYWORDS_1_2 = SOFT_KEYWORDS.filter(
   (word) =>
-    !(SOFT_KEYWORDS_1_1 as readonly string[]).includes(word) && !SOFT_KEYWORDS_1_3.includes(word),
+    !(SOFT_KEYWORDS_1_1 as readonly string[]).includes(word) && !SOFT_KEYWORDS_LATER.includes(word),
 );
 
 /** The section `## 18. …` of the spec, up to the next `## ` heading. */

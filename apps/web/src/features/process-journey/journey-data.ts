@@ -35,13 +35,15 @@ export function stepFindings(
   );
 }
 
-/** Short chip text of a step finding: what it is (Medienbruch), else its severity. */
+/** Short chip text of a step finding: what it is (Medienbruch, outside the target), else its severity. */
 export function findingChipLabel(t: Translate, diagnostic: Diagnostic): string {
   switch (diagnostic.code) {
     case MEDIENBRUCH:
       return t("explore.journey.chip.medienbruch");
     case "C4V-PR-005":
       return t("explore.journey.chip.dataAccess");
+    case "C4V-VS-010":
+      return t("explore.journey.chip.target");
     default:
       return t(`diagnostics.severity.${diagnostic.severity}`);
   }

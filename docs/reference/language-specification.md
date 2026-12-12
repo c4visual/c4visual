@@ -9,11 +9,11 @@ plain words, [Diagnostics](diagnostics.md).
 |---|---|
 | [1](#1-goals-and-principles)–[5](#5-common-attributes) | Goals, lexical structure, files and layout, names and references, common attributes and properties |
 | [6](#6-organization-and-actors)–[11](#11-shop-floor-ot) | The catalog: organization and actors, systems, Stammdaten and transaction data with fields and [physical schemas](#physical-schemas-spec-12), interfaces, capabilities, the shop floor |
-| [12](#12-departments)–[13](#13-processes-and-bpmn-linking) | Departments with their roles, local elements, [KPIs](#measures-spec-11) and [reports](#reports-spec-11), processes and BPMN, [value streams and follow-up processes](#value-streams-spec-13) |
+| [12](#12-departments)–[13](#13-processes-and-bpmn-linking) | Departments with their roles, local elements, [KPIs](#measures-spec-11) and [reports](#reports-spec-11), processes and BPMN, [value streams and follow-up processes](#value-streams-spec-13) and [their targets](#value-stream-targets-spec-14) |
 | [14](#14-merge-semantics) | How the files merge into one model |
 | [15](#15-diagnostics) | Every diagnostic with its severity and rule |
 | [16](#16-grammar-summary-informative) | The grammar in short |
-| [17](#17-example-kpis-reports-and-fields-spec-11)–[19](#19-example-value-streams-and-hand-offs-spec-13) | Three complete examples |
+| [17](#17-example-kpis-reports-and-fields-spec-11)–[19](#19-example-value-streams-hand-offs-and-targets-spec-13-14) | Three complete examples |
 
 Status: **spec 1.0**, the language of the first release. The Langium grammar
 `packages/dsl/src/c4visual.langium` is the normative syntax; this document describes the
@@ -52,12 +52,20 @@ workspace written for spec 1.0 or 1.1 keeps compiling with the same meaning.
 its follow-up processes ([ADR-0043](../adr/0043-value-streams-and-process-hand-offs.md)) are
 written as **spec 1.3**, marked so in this reference; they start with the soft keywords of §2.
 Every workspace written for spec 1.0, 1.1 or 1.2 keeps compiling with the same meaning and the
-same findings. [§19](#19-example-value-streams-and-hand-offs-spec-13) is a complete example of
+same findings. [§19](#19-example-value-streams-hand-offs-and-targets-spec-13-14) is a complete example of
 them. Spec 1.3 also makes `lifecycle` and `lifecycle_until` well-known on processes (§5,
 [ADR-0009](../adr/0009-first-class-domain-concepts.md) update 2026-12-06): `lifecycle
 "end_of_life"` archives a process ([§13](#archived-processes-spec-13)). This adds no keyword and
 no reserved word; a process `lifecycle` that was a free property before is now checked like a
 system's (C4V-VAL-005, C4V-VAL-006), and one written `end_of_life` archives its process.
+
+**Version label (spec 1.4).** The **target** of a value stream and its stages: the systems or
+system categories its steps should run in, those they should not, and guidelines
+([ADR-0043](../adr/0043-value-streams-and-process-hand-offs.md) update 2026-12-12) are written as
+**spec 1.4**, marked so in this reference; they start with the soft keywords of §2. Every
+workspace written for spec 1.0 to 1.3 keeps compiling with the same meaning and the same
+findings: C4V-VS-010 fires only on a value stream that states a target.
+[§19](#19-example-value-streams-hand-offs-and-targets-spec-13-14) shows them beside spec 1.3.
 
 ## 1. Goals and principles
 
@@ -139,6 +147,15 @@ statement start, and an unfinished statement that takes one from the next line i
 The camelCase `valueStream` and `notTriggers` as declaration ids get the info C4V-ID-002, as any
 camelCase id does. `trigger` keeps its spec 1.0 role (an interface's or a report's `trigger`);
 `triggers` is a word of its own. The reserved words stay the 57 keywords of spec 1.0.
+
+**Soft keywords (spec 1.4).** The words spec 1.4 adds for the targets of value streams
+([ADR-0043](../adr/0043-value-streams-and-process-hand-offs.md) update 2026-12-12) are soft
+keywords in the same way, all added at once: `avoids`, `expects`, `guideline`. Everything said for
+spec 1.1 holds for them: they stay ids, references, path segments, `properties` keys, BPMN ids and
+values wherever a workspace of spec 1.0 to 1.3 used them (`system expects "…"`, `expects system
+expects`, `category avoids`), editors colour them only at a statement start, and an unfinished
+statement that takes one from the next line is C4V-SYN-001. The reserved words stay the 57
+keywords of spec 1.0.
 
 A value outside a **closed** set (asset `kind`, process `category`,
 interface and report `trigger`, measure `direction`, field `type`, transaction data `snapshot`) and a `level` outside 0–4 are C4V-VAL-001, at the value, with a "did you mean
@@ -1581,6 +1598,64 @@ A's department answers a hint in its own process, with `triggers` (B follows) or
 one without category, placed on no value stream, at the process) are reported only once the
 workspace declares at least one `valueStream`. A workspace without one gets no new finding.
 
+### Value stream targets (spec 1.4)
+
+A value stream can state its **target** („Zielbild“): the systems or system categories its steps
+should run in, those they should not, and guidelines in plain words. The target is direction, not
+a rule: a step that misses it is an info (C4V-VS-010) and a miss in the maturity score's
+„Zielbild“ dimension, never a warning or an error. Like the value stream it is IT's, in the
+catalog; a scenario (Soll) can tighten it.
+
+```c4v
+// catalog/value-streams.c4v
+valueStream maschinenauftrag "Maschinenauftrag" {
+  expects category erp, crm
+  avoids category spreadsheet, office
+  guideline "Kundendaten werden nur im CRM gepflegt, Aufträge nur im ERP."
+
+  stage angebot "Angebot" { expects category crm }
+  stage auftrag "Auftrag" { expects system erp }
+  stage versand "Versand"
+}
+```
+
+- **`expects category <category>, …`** and **`expects system <system>, …`**, inside a
+  `valueStream` or a `stage`: the steps there should run in one of these systems or in a system
+  of one of these categories (a system's `category`, §7). Both forms may be combined; repeated
+  lines add up, an entry written twice counts once.
+- **`avoids category <category>, …`** and **`avoids system <system>, …`**: the steps there should
+  not run in these systems or categories.
+- **`guideline "<text>"`** (also a `"""` text block), repeatable: for readers and the AI only,
+  never measured.
+- **Scoping.** A system is referenced by its id, as everywhere (§4); it must be a `system` (a
+  module, a container or an actor is C4V-REF-002, an unknown name C4V-REF-001). A category is a
+  value of the open set of §7: any identifier, and one close to a known category but not one
+  (`scda`) is the info C4V-VAL-002, as for a system's `category`.
+- **Inheritance.** A stage's `expects` (categories and systems together) **replaces** its stream's
+  for that stage; a stage without `expects` has its stream's. `avoids` and the guidelines **add
+  up**: the stream's, then the stage's. A stage's target is thus its own `expects` or its
+  stream's, and the `avoids` of both. A value stream **states a target** when it or one of its
+  stages has an `expects` or `avoids` line; guidelines alone state none.
+- **How a step fits.** Only steps with a `system` count; a module counts as its system. A step
+  misses its stage's target when its system, or the system's category, is avoided (avoided wins
+  over expected), or when the stage expects anything and the system is neither expected nor of
+  an expected category. A stage that only avoids accepts every other system.
+- **C4V-VS-010** (info, at the process): a step of an active process placed on a stage misses
+  that stage's target. One finding per step and system, for the first stage (in the value
+  streams' order, §13) it misses; its params name the stage, the system and, as `targets`, the
+  expected categories and systems (`targetMiss` `outside`) or the avoided system or category it
+  matches (`targetMiss` `avoided`). A value stream that states no target gets none, so a
+  workspace keeps exactly its findings until it adopts targets.
+- **The maturity score** (the value stream assessment) adds the dimension „Zielbild“ (target fit)
+  when the stream states a target: the share of the steps with a system, on the stages with a
+  target, that run in an expected system or category; a step on an avoided system or category,
+  or on a `local` system, misses. Without a target the score keeps its six dimensions and weights
+  ([value streams guide](../model/value-streams.md)).
+- **Merge.** The statements belong to their value stream or stage; value streams are catalog
+  declarations without contributions (§14 step 9), so a target is stated in one place. Only in
+  catalog files, never in a department, never `local`; a target statement elsewhere is
+  C4V-SYN-001.
+
 ### Archived processes (spec 1.3)
 
 A process the department no longer runs can be **archived** instead of deleted: it keeps its
@@ -1807,7 +1882,9 @@ process reklamation_fax "Reklamation per Fax" {
    measures, and a gone table or interface lists at most 64 replacements.
 9. **Process hand-offs** (spec 1.3, [ADR-0043](../adr/0043-value-streams-and-process-hand-offs.md)):
    value streams have no contributions (one declaration each, as every catalog element), and
-   their stages keep the written order. Per process the model derives its **place** on each value
+   their stages keep the written order. Their targets (spec 1.4) are their own and their stages'
+   `expects`, `avoids` and `guideline` lines, each list in written order with each entry once;
+   a stage's target is derived from its stream's as §13 says. Per process the model derives its **place** on each value
    stream (the first `stage` of that stream, C4V-VS-002 for the others), its **follow-ups** (the
    `triggers` targets in written order, each once, without itself, a target it also declines
    included: C4V-VS-007), its **predecessors** (every process whose follow-ups name it, by key)
@@ -1940,6 +2017,7 @@ the findings of the other elements on a cycle as they are.
 | C4V-VS-007 | warning | A process that names the same process in `triggers` and in `notTriggers`; `triggers` counts, reported at the process (§13, spec 1.3) |
 | C4V-VS-008 | warning | A value stream without stages (§13, spec 1.3) |
 | C4V-VS-009 | warning | An active process that names an archived process (`lifecycle` `end_of_life`) in `triggers`; the archived process is no follow-up, reported at the active process once per archived process (§5, §13, spec 1.3) |
+| C4V-VS-010 | info | A step with a `system` of an active process placed on a stage runs in a system outside that stage's target: none of its effective `expects` (by system or by category), or one the stage or its stream `avoids`; only on a value stream that declares `expects` or `avoids`; one finding per step and system, at the process, for the first stage (in the value streams' order) it misses; `targetMiss` names which (§13, spec 1.4) |
 
 ## 16. Grammar summary (informative)
 
@@ -1996,8 +2074,10 @@ Interface       = "interface" Id Ref ( "->" | "<->" ) Ref STRING
 Trigger         = Value | "schedule" STRING ;       (* event | manual | ondemand *)
 
 Capability      = "capability" Id STRING [ Block<Capability | Common> ] ;
-ValueStream     = "valueStream" Id STRING "{" { Stage | Common } "}" ;   (* spec 1.3 *)
-Stage           = "stage" Id STRING [ Block<Common> ] ;                 (* spec 1.3 *)
+ValueStream     = "valueStream" Id STRING "{" { Stage | Target | Common } "}" ;   (* spec 1.3 *)
+Stage           = "stage" Id STRING [ Block<Target | Common> ] ;                 (* spec 1.3 *)
+Target          = ( "expects" | "avoids" ) ( "category" Value { "," Value } | "system" RefList )
+                | "guideline" ( STRING | TEXT_BLOCK ) ;                          (* spec 1.4 *)
 Zone            = "zone" Id STRING [ Block<"site" Ref | "level" INT | Common> ] ;
 Asset           = "asset" Id STRING [ Block<"kind" Value | "zone" Ref | "level" INT
                 | "vendor" STRING | Common> ] ;
@@ -2078,6 +2158,7 @@ Accepted kinds per reference position:
 | asset `zone` | zone |
 | process `stage` | stage (by `<stream>.<stage>`, spec 1.3) |
 | process `triggers`, `notTriggers` | process (spec 1.3) |
+| value stream and stage `expects system`, `avoids system` | system (spec 1.4) |
 
 ## 17. Example: KPIs, reports and fields (spec 1.1)
 
@@ -2763,14 +2844,16 @@ system `bi` reads the ERP's and the CRM's tables as the sources `c4v_erp_dbo` an
 in their landings `BIDW.raw_erp` and `BIDW.raw_crm`, and writes the semantic model `c4v_fct_sales`
 with the metric `nettoumsatz`.
 
-## 19. Example: value streams and hand-offs (spec 1.3)
+## 19. Example: value streams, hand-offs and targets (spec 1.3, 1.4)
 
 A small workspace of the example company Muster Fertigung that uses every statement spec 1.3
 adds: a value stream with its stages, processes of three departments placed on them, their
-follow-up processes across departments and a declined hand-off hint. It compiles with **zero
-diagnostics**: `packages/engine/test/spec-example-1-3.test.ts` reads the blocks below, each into
-the file its first line names (the JSON block into `c4visual.json`), and compiles them, as for
-§17 and §18. §13 explains each statement ([value streams](#value-streams-spec-13)).
+follow-up processes across departments and a declined hand-off hint; and every statement spec 1.4
+adds: the value stream's target. It compiles with **zero diagnostics**:
+`packages/engine/test/spec-example-1-3.test.ts` and `spec-example-1-4.test.ts` read the blocks
+below, each into the file its first line names (the JSON block into `c4visual.json`), and compile
+them, as for §17 and §18. §13 explains each statement ([value streams](#value-streams-spec-13),
+[targets](#value-stream-targets-spec-14)).
 
 ```json
 { "dslVersion": "0", "defaultLocale": "de" }
@@ -2824,13 +2907,21 @@ interface crm_erp_vertrieb crm -> erp "Kunden und Angebote" {
 ```
 
 The value stream (§13): five stages in the order an order flows. Every stage has a process
-(no C4V-VS-005):
+(no C4V-VS-005). Its target (spec 1.4): every step runs in the ERP, except on the Angebot stage,
+which expects the CRM instead; spreadsheets and office tools are avoided everywhere. Every step
+fits, so there is no C4V-VS-010:
 
 ```c4v
 // catalog/value-streams.c4v
 valueStream o2c "Order-to-Cash" {
   description "Vom Angebot bis zum Zahlungseingang"
-  stage angebot "Angebot"
+  expects system erp
+  avoids category spreadsheet, office
+  guideline "Kundendaten werden nur im CRM gepflegt, Aufträge nur im ERP."
+  stage angebot "Angebot" {
+    expects category crm
+    guideline "Jedes Angebot entsteht im CRM, nie in einer Tabelle."
+  }
   stage auftrag "Auftrag"
   stage versand "Versand"
   stage faktura "Faktura"
@@ -2946,3 +3037,10 @@ a declared follow-up, or by „Auftrag ändern“, which the order entry decline
 Without its `notTriggers` line, „Auftrag erfassen“ would get the info C4V-VS-004 for „Auftrag
 ändern“ (reads Kundenauftrag); without `triggers lieferung_abwickeln` in „Auftrag ändern“, that
 process would get one for „Lieferung abwickeln“.
+
+The target derives the rest of spec 1.4. The Angebot stage expects the CRM (its own `expects`
+replaces the stream's ERP), every other stage the ERP; all five avoid spreadsheets and office
+tools, and the Angebot stage has both guidelines. Every step with a system runs where its stage
+expects it, so the maturity score's „Zielbild“ dimension is met in full. Were „Angebot anlegen“
+linked to the ERP instead, it would get the info C4V-VS-010 (`targetMiss` `outside`, `targets`
+`crm`).

@@ -253,7 +253,7 @@ Source tables, the data warehouse and their loads, checked against the leading s
 
 ## VS: Value streams and hand-offs
 
-Value streams with their stages, where each process sits on them and which processes it hands over to (spec 1.3). VS-004, VS-005 and VS-006 appear only once the workspace declares a value stream; a workspace without one gets none of them. The rules: [specification](language-specification.md#value-streams-spec-13).
+Value streams with their stages, where each process sits on them and which processes it hands over to (spec 1.3). VS-004, VS-005 and VS-006 appear only once the workspace declares a value stream; a workspace without one gets none of them. VS-010 compares the steps with the target of their stage (`expects`, `avoids`, spec 1.4) and appears only on a value stream that declares one. The rules: [specification](language-specification.md#value-streams-spec-13).
 
 | Code | Severity | What C4visual says |
 |---|---|---|
@@ -266,3 +266,4 @@ Value streams with their stages, where each process sits on them and which proce
 | C4V-VS-007 | warning | The process “*process*” names “*follow-up*” both in “triggers” and in “notTriggers”. “triggers” counts: remove one of the two. |
 | C4V-VS-008 | warning | The value stream “*value stream*” has no stages, so no process can be placed on it. Add its stages with “stage”, in the order of the flow. |
 | C4V-VS-009 | warning | The process “*process*” names the archived process “*follow-up*” in “triggers”. An archived process is no follow-up, so the hand-off ends here. Remove the entry, name another follow-up, or restore “*follow-up*”. |
+| C4V-VS-010 | info | The step “*step*” of the process “*process*” on the stage “*stage*” runs in “*system*”, against the target of its value stream (*expected or avoided*: *targets*). Link the step to an expected system, or adjust the target if it no longer holds. |

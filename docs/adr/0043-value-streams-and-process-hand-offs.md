@@ -2,7 +2,7 @@
 
 - **Status:** Accepted (the owner merged it, #240, before the language work, #228; the points of
   detail are marked in [Further decisions](#further-decisions))
-- **Date:** 2026-12-05
+- **Date:** 2026-12-05; updated 2026-12-12 ([value stream targets](#update-2026-12-12-value-stream-targets-spec-14), #407)
 - **Builds on:** [ADR-0002](0002-own-dsl-with-langium.md) (minor versions only add),
   [ADR-0003](0003-catalog-departments-local-elements.md) (the catalog is IT's, a department owns
   its folder), [ADR-0015](0015-derived-views.md) (views are derived),
@@ -253,3 +253,42 @@ points touch this decision:
   later one.
 - **Hints from BPMN call activities or message flows across processes:** BPMN stays pure and
   per process (ADR-0006); may be a later, additive source.
+
+## Update 2026-12-12: value stream targets (spec 1.4)
+
+The maturity score (#396) measures how complete and consistent a value stream is, not whether it
+heads where the company wants: a stream that runs in spreadsheets and e-mail can score well.
+Decided with the owner on 2026-12-12 (#407):
+
+- **The target is model, not app data.** A value stream and each stage may state `expects
+  category <category>, …`, `expects system <system>, …`, `avoids category …`, `avoids system …`
+  and `guideline "<text>"` (repeatable; spec 1.4, §13 "Value stream targets"). They live in the
+  catalog with the value stream, so they are reviewed in proposals, diffed, and may differ per
+  scenario (a Soll can tighten them). Never in a department, never `local`.
+- **Inheritance.** A stage's own `expects` (categories and systems together) replaces its
+  stream's for that stage; `avoids` and guidelines add up, the stream's first. Avoided wins over
+  expected. A system counts with its modules; `expects system` and `avoids system` accept
+  `system`s only (C4V-REF-002 otherwise); a category is checked like a system's `category`
+  (C4V-VAL-002 for a near miss).
+- **Soft keywords.** `avoids`, `expects` and `guideline` join `SOFT_KEYWORDS` and the `Id` rule
+  exactly as in section 7; the reserved words stay at 57.
+- **C4V-VS-010** (info, reserved in #407): a step with a system of an active process placed on a
+  stage runs outside that stage's target (`targetMiss` `outside`) or in an avoided system or
+  category (`avoided`); one finding per step, at the process, for the first stage in the value
+  streams' order it misses. Direction, not a rule, so info only. It fires only on a value stream
+  that states `expects` or `avoids`: an existing workspace keeps its findings until it adopts a
+  target (as section 6's adoption rule).
+- **The „Zielbild“ dimension** of the maturity score (`targetFit`): the share of the steps with
+  a system, on the stages with a target, that run in an expected system or category; a step on an
+  avoided or a `local` system misses. It is present only when the stream states a target; it then
+  weighs **15** beside the 100 of the six others (the score divides by the weights present, so
+  every other dimension's share shrinks by 100/115, and the readers show each weight as that
+  share). A stream without a target scores exactly as before.
+- **Readers.** The process map's stage heads carry the target as their tooltip; MCP's
+  `get_process_map` and `get_value_stream_maturity` return it per stage; the AI report (#397)
+  reads `expects`, `avoids` and the guidelines as context.
+
+Considered and not chosen: targets as app settings (invisible in review and scenarios, against
+invariant 1); company-wide principles in the `company` block (a later story); targets for data
+(the leading systems of Stammdaten already say where data belongs); warnings (a target is
+direction, and a company adopting one should not see its workspace turn yellow).

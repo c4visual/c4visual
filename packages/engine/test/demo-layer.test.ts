@@ -187,7 +187,7 @@ describe("examples/demo-company: the demo's main", () => {
     const expected = companyExpected();
     expect(identities(main)).toEqual(tableRows(expected));
     expect(main.stats.diagnostics).toEqual(writtenCounts(expected));
-    expect(main.stats.diagnostics).toEqual({ error: 0, warning: 31, info: 19 });
+    expect(main.stats.diagnostics).toEqual({ error: 0, warning: 31, info: 25 });
   });
 
   test("end-to-end processes lead beyond their final step on both demo streams", () => {
@@ -889,7 +889,7 @@ describe("examples/demo-company-layer: what the refs show", () => {
         .sort(),
     );
     expect(scenario.stats.diagnostics).toEqual(writtenCounts(section));
-    expect(scenario.stats.diagnostics).toEqual({ error: 0, warning: 27, info: 19 });
+    expect(scenario.stats.diagnostics).toEqual({ error: 0, warning: 27, info: 25 });
   });
 
   test("the scenario: the assembly plant on the central ERP, the test bench through its software", () => {
@@ -1109,11 +1109,11 @@ describe("examples/demo-company-layer: value stream maturity (#396)", () => {
         : [maturity.valueStream, maturity.reason],
     );
 
-  test("main: Maschinenauftrag 8.2, Aftermarket-Auftrag 8.1", () => {
+  test("main: Maschinenauftrag 8.4 (8.2 without its target), Aftermarket-Auftrag 8.1", () => {
     expect(scores(main)).toEqual([
       [
         "valueStream:maschinenauftrag",
-        8.2,
+        8.4,
         {
           coverage: 0.928,
           flow: 0.934,
@@ -1121,6 +1121,7 @@ describe("examples/demo-company-layer: value stream maturity (#396)", () => {
           data: 0.59,
           steering: 0.1,
           consistency: 1,
+          targetFit: 0.948,
         },
       ],
       [
@@ -1165,8 +1166,44 @@ describe("examples/demo-company-layer: value stream maturity (#396)", () => {
       { criterion: "handoversWithoutMedienbruch", met: 30, total: 34 },
       { criterion: "systemsNotLocal", met: 52, total: 59 },
     ]);
-    expect(scores(predecessor).map((entry) => entry[1])).toEqual([8.2, 8.1]);
-    expect(scores(scenario).map((entry) => entry[1])).toEqual([8.2, 8.1]);
+    expect(scores(predecessor).map((entry) => entry[1])).toEqual([8.4, 8.1]);
+    expect(scores(scenario).map((entry) => entry[1])).toEqual([8.4, 8.1]);
+  });
+
+  test("the Maschinenauftrag's target (spec 1.4): six steps miss it, the score without it is 8.2", async () => {
+    const fit = valueStreamMaturities(main.model, main)
+      .flatMap((maturity) => (maturity.assessable ? maturity.dimensions : []))
+      .find((entry) => entry.dimension === "targetFit");
+    expect(fit?.criteria).toEqual([{ criterion: "stepsOnTarget", met: 110, total: 116 }]);
+    expect(fit?.losses.map((loss) => [loss.reason, loss.key, loss.step])).toEqual([
+      ["stepOutsideTarget", "process:auftrag_anlegen", "Task_Projekt"],
+      ["stepOutsideTarget", "process:auftragsklaerung", "Task_Freigabe"],
+      ["stepOnAvoidedSystem", "process:auftragsklaerung", "Task_Liste"],
+      ["stepOnAvoidedSystem", "process:fertigung_planen", "Task_Kapazitaet"],
+      ["stepOnAvoidedSystem", "process:lead_gewinnen", "Task_Messe"],
+      ["stepOnAvoidedSystem", "process:teile_fertigen", "Task_Schicht"],
+    ]);
+    // Without the target lines the stream scores as before the target existed (#396).
+    const path = "catalog/value-streams.c4v";
+    const untargeted = (workspace.get(path) ?? "")
+      .split("\n")
+      .filter((line) => !/^\s*(expects|avoids|guideline) /.test(line))
+      .join("\n")
+      .replace(/ \{ expects [^}]*\}/g, "");
+    expect(untargeted).not.toMatch(/\bexpects\b/);
+    const result = await compile(new Map([...(refs.get("main") ?? []), [path, untargeted]]));
+    expect(scores(result)[0]).toEqual([
+      "valueStream:maschinenauftrag",
+      8.2,
+      {
+        coverage: 0.928,
+        flow: 0.934,
+        systemSupport: 0.913,
+        data: 0.59,
+        steering: 0.1,
+        consistency: 1,
+      },
+    ]);
   });
 });
 

@@ -188,6 +188,54 @@ describe("deriving the process map", () => {
     ]);
   });
 
+  test("a stage head carries its stage's target for the tooltip (spec 1.4)", async () => {
+    const targeted = await compile(
+      new Map(
+        Object.entries({
+          ...FILES,
+          "catalog/value-streams.c4v": [
+            'valueStream o2c "Order-to-Cash" {',
+            "  expects category erp",
+            "  avoids category spreadsheet",
+            '  guideline "Aufträge nur im ERP."',
+            '  stage anfrage "Anfrage" { expects system erp }',
+            '  stage auftrag "Auftrag"',
+            "}",
+            'valueStream p2p "Procure-to-Pay" {',
+            '  stage bestellung "Bestellung"',
+            "}",
+            "",
+          ].join("\n"),
+        }),
+      ),
+    );
+    const stages = map({}, targeted).groups.filter((group) => group.kind === "valueStage");
+    expect(stages.map((group) => [group.element, group.stageTarget])).toEqual([
+      [
+        "stage:o2c.anfrage",
+        {
+          expectsCategories: [],
+          expectsSystems: ["ERP"],
+          avoidsCategories: ["spreadsheet"],
+          avoidsSystems: [],
+          guidelines: ["Aufträge nur im ERP."],
+        },
+      ],
+      [
+        "stage:o2c.auftrag",
+        {
+          expectsCategories: ["erp"],
+          expectsSystems: [],
+          avoidsCategories: ["spreadsheet"],
+          avoidsSystems: [],
+          guidelines: ["Aufträge nur im ERP."],
+        },
+      ],
+    ]);
+    // Without a target the stage heads carry none.
+    expect(map().groups.some((group) => group.stageTarget !== undefined)).toBe(false);
+  });
+
   test("an archived process (lifecycle end_of_life, #272) is no card and relates to nothing", async () => {
     const archived = await compile(
       new Map(
