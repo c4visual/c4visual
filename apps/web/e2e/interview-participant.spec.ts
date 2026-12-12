@@ -99,6 +99,8 @@ async function fixture(page: Page) {
           processSummaries: [],
         }),
       });
+    // The writer's lease, renewed as soon as the tab writes (#421): no participant write.
+    if (path === `${PREFIX}/heartbeat`) return route.fulfill({ json: { leaseExpiresAt: AT } });
     const body = request.postDataJSON();
     writes.push({ path, body });
     if (path.endsWith("/begin")) {
