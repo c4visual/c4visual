@@ -326,7 +326,20 @@ export interface InvitationMailEvent {
   readonly userId: string | null;
 }
 
+/**
+ * The AI made a value stream's review report (ADR-0044): its id, the value stream and the commit
+ * of `main` it judged. Never the report's text; a stored report returned again records nothing.
+ */
+export interface ValueStreamReportEvent {
+  readonly type: "value-stream-report";
+  readonly actor: AuditActor;
+  readonly reportId: string;
+  readonly valueStream: string;
+  readonly commit: string;
+}
+
 export type AuditEvent =
+  | ValueStreamReportEvent
   | InterviewInvitationEvent
   | InvitationMailEvent
   | PendingInvitationEvent

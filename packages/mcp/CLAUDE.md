@@ -47,7 +47,8 @@ creates or appends to a proposal branch, never writes to `main` or scenarios (in
 - **`MCP_ERROR_CODES` are stable;** add new codes at the end only.
 - **Registration order:** `READ_TOOL_NAMES`, then `PROPOSAL_TOOL_NAMES` (host has `listProposals`
   and `getProposal`), then `COMPARE_TOOL_NAMES` (`compareRefs`), then `COMMENT_TOOL_NAMES`
-  (`listProcessComments`, ADR-0044), then `WRITE_TOOL_NAMES`, each
+  (`listProcessComments`, ADR-0044), then `REPORT_TOOL_NAMES` (`valueStreamReport`, ADR-0045),
+  then `WRITE_TOOL_NAMES`, each
   write tool only when its host method exists (the CLI serves read tools only). One server per
   `ctx`, i.e. per caller.
 - **Interview draft tools** are in-process definitions only, never registered in
@@ -57,7 +58,7 @@ creates or appends to a proposal branch, never writes to `main` or scenarios (in
   `diagnosticsDelta` with `movedPathsOf` like the server's gate.
 - **Pinned together:** `test/index.test.ts` pins the runtime exports; `scripts/docs.test.mjs`
   requires [docs/model/expert-tools.md](../../docs/model/expert-tools.md) to list every tool of
-  the five name lists and every client-facing `MCP_ERROR_CODES` entry (all but `invalid_edit`):
+  the six name lists and every client-facing `MCP_ERROR_CODES` entry (all but `invalid_edit`):
   change them together. `apps/server/test/mcp.test.ts` pins the external tool list and consumes
   the public schemas; `apps/server/test/compare.test.ts` checks `compare_refs` against the route.
 - **Tests:** one file per tool in `test/`, in-memory transport against the compiled example

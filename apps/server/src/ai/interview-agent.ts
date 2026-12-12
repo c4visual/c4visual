@@ -650,7 +650,15 @@ export class InterviewAgent {
                         ? "interrupted"
                         : "accounting_unavailable";
           if (reason === "refusal") await dropRefusedTurn();
-          return stopped(reason, outcome.kind === "budget_exhausted" ? outcome.scope : undefined);
+          // An interview's call is refused by the interview's or the month's limit only.
+          return stopped(
+            reason,
+            outcome.kind !== "budget_exhausted"
+              ? undefined
+              : outcome.scope === "interview"
+                ? "interview"
+                : "month",
+          );
         }
         const result = outcome.value;
         if (result.problem === "refusal") await dropRefusedTurn();

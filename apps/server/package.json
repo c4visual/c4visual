@@ -21,6 +21,7 @@
     "@anthropic-ai/sdk": "1.17.0",
     "@c4visual/api-contract": "workspace:*",
     "@c4visual/bpmn": "workspace:*",
+    "@c4visual/context-pack": "workspace:*",
     "@c4visual/diagnostic-text": "workspace:*",
     "@c4visual/engine": "workspace:*",
     "@c4visual/i18n": "workspace:*",

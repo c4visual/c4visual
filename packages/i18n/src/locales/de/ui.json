@@ -5391,6 +5391,7 @@
       "refMissing": "Die Ref „{{ref}}“ gibt es nicht; list_refs nennt die Refs.",
       "refMoved": "Die Ref hat sich während der Prüfung geändert; nichts wurde vorgeschlagen. Rufen Sie propose_change erneut auf.",
       "refMovedWhileValidating": "Die Ref hat sich während der Prüfung der Dateien geändert; rufen Sie validate_dsl erneut auf.",
+      "reportNotFound": "Es gibt keinen Wertstrom-Bericht {{report}}; lassen Sie `report` weg für den neuesten Bericht eines Wertstroms.",
       "unknownBase": "Base {{base}} ist kein Commit dieses Workspaces; nichts wurde vorgeschlagen. Übergeben Sie den `commit`, den get_file oder list_files genannt hat.",
       "unknownRef": "Unbekannte Ref „{{ref}}“. list_refs nennt die Refs.",
       "unrelatedHistories": "„{{base}}“ und „{{head}}“ haben keine gemeinsame Geschichte und damit keinen Abzweig; vergleichen Sie sie mit mode „direct“.",

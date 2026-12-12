@@ -216,6 +216,7 @@ describe("route token scopes (ADR-0024)", () => {
       "createPendingInterviewInvitation",
       "createRoleAssignment",
       "createRoleMapping",
+      "createValueStreamReport",
       "decideOAuthAuthorization",
       "deleteColourProfile",
       "deleteLocalAccount",

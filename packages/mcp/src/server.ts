@@ -16,6 +16,7 @@ import { getProcessJourneyTool } from "./tools/get-process-journey";
 import { getProcessMapTool } from "./tools/get-process-map";
 import { getProposalTool } from "./tools/get-proposal";
 import { getValueStreamMaturityTool } from "./tools/get-value-stream-maturity";
+import { getValueStreamReportTool } from "./tools/get-value-stream-report";
 import { listDiagnosticsTool } from "./tools/list-diagnostics";
 import { listFilesTool } from "./tools/list-files";
 import { listProcessCommentsTool } from "./tools/list-process-comments";
@@ -57,6 +58,9 @@ const PROPOSAL_TOOLS: readonly RegistrableTool[] = [listProposalsTool, getPropos
 /** The comparison read tools, in `COMPARE_TOOL_NAMES` order: only for a host with `compareRefs`. */
 const COMPARE_TOOLS: readonly RegistrableTool[] = [compareRefsTool];
 
+/** The report read tools, in `REPORT_TOOL_NAMES` order: only for a host with `valueStreamReport`. */
+const REPORT_TOOLS: readonly RegistrableTool[] = [getValueStreamReportTool];
+
 /**
  * The comment read tools, in `COMMENT_TOOL_NAMES` order: only for a host with
  * `listProcessComments` (ADR-0044).
@@ -77,7 +81,7 @@ export const SERVER_INSTRUCTIONS = [
   "C4visual holds the company architecture of a manufacturing company: organization (company, sites, departments, roles), the IT and OT landscape (systems with modules, interfaces, shop-floor assets), Stammdaten (master data with attribute groups and exactly one leading system each), transaction data, business capabilities and processes (with BPMN), and the business data model: KPIs (Kennzahlen) and reports of the departments, and the fields of Stammdaten and transaction data.",
   "Every element has a stable key '<namespace>:<path>' with the namespaces org, element (systems, modules, actors, OT), data, interface, capability, process, role, measure (KPIs), report, field, schema (physical schemas with their tables and columns), valueStream and stage (value streams and their stages), e.g. element:erp.vertrieb (module vertrieb of the ERP), data:material.dispo, role:vertrieb.innendienst, measure:nettoumsatz, field:kunde.branche (field branche of data:kunde), schema:erp_dbo.rechnungsposition.nettowert (column nettowert of table rechnungsposition). Answers contain keys for follow-up calls plus a `names` map from key to display name; show users the names.",
   "Start with search_elements to find keys, then get_element, get_process_journey, get_masterdata_lineage or get_capability_coverage; list_diagnostics lists the gaps the model check found (Medienbruch = data re-typed by hand between systems, missing interfaces, shadow IT, OT bypassing the MES). Everything reads the default ref unless you pass `ref` (list_refs).",
-  "Value streams line up the processes of all departments along the flow of an order (e.g. Order-to-Cash): get_process_map gives a stream's stages, which department's processes stand on them, the management and support processes, and the declared follow-ups and hand-off hints between them; get_element and get_process_journey give one process's stages, follow-ups, predecessors and hints (`handOffs`); get_value_stream_maturity gives a stream's rule-based maturity score (1.0–10.0) with its dimensions and the elements that cost points, per ref.",
+  "Value streams line up the processes of all departments along the flow of an order (e.g. Order-to-Cash): get_process_map gives a stream's stages, which department's processes stand on them, the management and support processes, and the declared follow-ups and hand-off hints between them; get_element and get_process_journey give one process's stages, follow-ups, predecessors and hints (`handOffs`); get_value_stream_maturity gives a stream's rule-based maturity score (1.0–10.0) with its dimensions and the elements that cost points, per ref; where the server lists get_value_stream_report, it gives the AI review report an Expert made of a stream (strengths, weaknesses, ideas), an assessment, not a fact.",
   "For reports and data questions, explain_measure gives a KPI's agreed definition, how it is computed (fact, time, breakdowns, filter or formula) and where its number comes from; get_data_object gives an object's fields with their meaning and codes, its leading systems and consumers; get_fact gives a fact's grain, dimensions and KPIs; get_context_pack gives all of it at once as the AI context pack (Markdown or JSON, the whole pack or one chunk). They return declared meaning only, never data records. For SQL against the company's databases, get_join_path gives a fact's physical joins per role and system (the 'ON …' fragment in the schema's dialect, or the column pairs without one; a join the files do not determine is marked, never guess it) and find_source where a field is stored in the source systems and the data warehouse, with the lineage between them; explain_measure, get_fact and get_data_object name those tables and columns too.",
   "Answers are compact JSON: absent lists are empty and absent flags are false. Diagnostic and error messages are already in the user's language. Errors come as {error:{code,message,candidates?,diagnostics?}}; branch on code, which never changes with the language.",
   "Nothing here changes the model directly. To draft a change, read the exact text of a workspace file with get_file (paths from list_files or get_element's source.file), edit only what has to change and check the edited files with validate_dsl, which saves nothing. Where the server lists propose_change, it submits the change as a proposal that an Expert reviews and merges; it is never applied to main or a scenario directly. Pass it the `commit` get_file answered as `base`, so a file someone changed since you read it is refused (ref_changed) instead of overwritten.",
@@ -97,7 +101,8 @@ export interface McpServerOptions {
  * An MCP server with the read tools of ADR-0013, bound to `ctx`, plus the proposal read tools
  * (`list_proposals`, `get_proposal`) when `ctx` implements `listProposals` and `getProposal`,
  * `compare_refs` when it implements `compareRefs`, `list_process_comments` when it implements
- * `listProcessComments`, and the write tools when `ctx`
+ * `listProcessComments`, `get_value_stream_report` when it implements `valueStreamReport`, and
+ * the write tools when `ctx`
  * implements their write: `propose_change` for `propose`, `comment_on_proposal` for
  * `commentOnProposal`. Transport-agnostic: the host
  * connects it (`await server.connect(transport)`), e.g. to a Streamable HTTP transport in
@@ -117,6 +122,9 @@ export function createMcpServer(ctx: McpContext, options: McpServerOptions = {})
   }
   if (typeof ctx.listProcessComments === "function") {
     for (const tool of COMMENT_TOOLS) tool.register(server, ctx);
+  }
+  if (typeof ctx.valueStreamReport === "function") {
+    for (const tool of REPORT_TOOLS) tool.register(server, ctx);
   }
   for (const [tool, hosted] of WRITE_TOOLS) {
     if (hosted(ctx)) tool.register(server, ctx);

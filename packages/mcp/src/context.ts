@@ -11,6 +11,7 @@ import type {
   ProposalDetail,
   ProposalListItem,
   ProposalStatus,
+  ValueStreamReport,
 } from "@c4visual/api-contract";
 import type { CompileResult } from "@c4visual/engine";
 import type { Locale } from "@c4visual/i18n";
@@ -482,6 +483,15 @@ export interface McpContext {
    * implements it (the server, through its comment service; the CLI does not).
    */
   listProcessComments?(): Promise<McpProcessComments>;
+  /**
+   * A value stream's AI review report (ADR-0045): the newest of `valueStream`, or the report
+   * `report` by id; `undefined` when there is none. Reports are app data of the server, read by
+   * every role that reads the model. Optional: `get_value_stream_report` is registered only when
+   * the host implements it (the server; the CLI has no reports).
+   */
+  valueStreamReport?(
+    query: { readonly valueStream: string } | { readonly report: string },
+  ): Promise<ValueStreamReport | undefined>;
   /** Receives unexpected errors of a tool call, for logging. Optional. */
   onError?(error: unknown, tool: string): void;
 }

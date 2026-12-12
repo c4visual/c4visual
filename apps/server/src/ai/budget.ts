@@ -36,7 +36,17 @@ export type BudgetAdmission =
         | "policy_changed"
         | "ai_disabled";
     }
-  | { readonly kind: "budget_exhausted"; readonly scope: "interview" | "month" };
+  | {
+      readonly kind: "budget_exhausted";
+      readonly scope: "interview" | "month" | "report" | "report_month";
+    };
+/**
+ * What a call is for: an interview turn (its accounting id the session's UUID, its limit
+ * `interviewTokenLimit`), or a value stream report (ADR-0044: its accounting id the report's id,
+ * its limits `reportTokenLimit` and, for all reports of the month, `reportMonthlyTokenLimit`). Both
+ * count against the install's `monthlyTokenLimit`.
+ */
+export type BudgetPurpose = "interview" | "report";
 const uuid = z.uuid();
 
 function duplicate(call: BudgetCall, interviewId: string, hash: string): BudgetAdmission {
@@ -69,8 +79,11 @@ export async function reserveBudgetCall(
     readonly request: unknown;
     readonly count: CountBudgetTokens;
     readonly now?: () => Date;
+    /** Default `interview`; `interviewId` is then the session's UUID, else the report's id. */
+    readonly purpose?: BudgetPurpose;
   },
 ): Promise<BudgetAdmission> {
+  const purpose = input.purpose ?? "interview";
   const { callId, interviewId, count, now: suppliedClock } = input;
   if (!uuid.safeParse(callId).success || !uuid.safeParse(interviewId).success)
     return { kind: "invalid_request" };
@@ -127,11 +140,15 @@ export async function reserveBudgetCall(
 
       const [prior] = await tx.select().from(aiBudgetCalls).where(eq(aiBudgetCalls.id, callId));
       if (prior) return duplicate(prior, interviewId, frozen.hash);
+      const ownLimit = purpose === "report" ? live.reportTokenLimit : live.interviewTokenLimit;
+      if (reservedTokens > ownLimit - interview.consumedTokens - interview.reservedTokens)
+        return { kind: "budget_exhausted", scope: purpose === "report" ? "report" : "interview" };
       if (
+        purpose === "report" &&
         reservedTokens >
-        live.interviewTokenLimit - interview.consumedTokens - interview.reservedTokens
+          live.reportMonthlyTokenLimit - monthly.reportConsumedTokens - monthly.reportReservedTokens
       )
-        return { kind: "budget_exhausted", scope: "interview" };
+        return { kind: "budget_exhausted", scope: "report_month" };
       if (reservedTokens > live.monthlyTokenLimit - monthly.consumedTokens - monthly.reservedTokens)
         return { kind: "budget_exhausted", scope: "month" };
       const [call] = await tx
@@ -141,11 +158,12 @@ export async function reserveBudgetCall(
           interviewId: interviewId,
           month,
           model: frozen.request.model,
+          purpose,
           requestHash: frozen.hash,
           estimatedInputTokens,
           maximumOutputTokens: frozen.request.max_tokens,
           reservedTokens,
-          interviewLimit: live.interviewTokenLimit,
+          interviewLimit: ownLimit,
           monthlyLimit: live.monthlyTokenLimit,
           createdAt: now,
           expiresAt: new Date(now.getTime() + BUDGET_RESERVATION_TTL_MS),
@@ -160,7 +178,14 @@ export async function reserveBudgetCall(
       }
       await tx
         .update(aiMonthlyUsage)
-        .set({ reservedTokens: sql`${aiMonthlyUsage.reservedTokens} + ${reservedTokens}` })
+        .set({
+          reservedTokens: sql`${aiMonthlyUsage.reservedTokens} + ${reservedTokens}`,
+          ...(purpose === "report"
+            ? {
+                reportReservedTokens: sql`${aiMonthlyUsage.reportReservedTokens} + ${reservedTokens}`,
+              }
+            : {}),
+        })
         .where(eq(aiMonthlyUsage.month, month));
       await tx
         .update(aiInterviewUsage)
@@ -192,6 +217,12 @@ async function changeCharge(db: Database, call: BudgetCall, charged: number) {
     .set({
       reservedTokens: sql`${aiMonthlyUsage.reservedTokens} - ${removeReserved}`,
       consumedTokens: sql`${aiMonthlyUsage.consumedTokens} + ${delta}`,
+      ...(call.purpose === "report"
+        ? {
+            reportReservedTokens: sql`${aiMonthlyUsage.reportReservedTokens} - ${removeReserved}`,
+            reportConsumedTokens: sql`${aiMonthlyUsage.reportConsumedTokens} + ${delta}`,
+          }
+        : {}),
     })
     .where(eq(aiMonthlyUsage.month, call.month));
   await db

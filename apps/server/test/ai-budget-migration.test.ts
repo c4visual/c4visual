@@ -1,9 +1,11 @@
+import { AI_REPORT_TOKEN_DEFAULTS } from "@c4visual/api-contract";
+import { sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { defaultAiSettings } from "../src/ai/defaults.ts";
 import { readAiSettings } from "../src/ai/settings.ts";
 import { MIGRATIONS_FOLDER } from "../src/db/migrate.ts";
-import { aiBudgetCalls, aiInterviewUsage, aiMonthlyUsage, aiSettings } from "../src/db/schema.ts";
+import { aiBudgetCalls, aiInterviewUsage, aiMonthlyUsage } from "../src/db/schema.ts";
 import { databaseBefore, type TestDatabase } from "./helpers.ts";
 
 let database: TestDatabase;
@@ -15,19 +17,34 @@ afterAll(async () => {
 });
 test("budget migration preserves configured policy and existing monthly consumption", async () => {
   const { db } = database;
-  const settings = {
+  // Saved before the value stream reports (ADR-0044): without their two limits.
+  const {
+    reportTokenLimit: _,
+    reportMonthlyTokenLimit: __,
+    ...settings
+  } = {
     ...defaultAiSettings("claude-existing-selection"),
     enabled: true,
     monthlyTokenLimit: 1000000,
   };
-  await db.insert(aiSettings).values({ id: 1, settings });
-  await db
-    .insert(aiMonthlyUsage)
-    .values({ month: "2026-11", consumedTokens: 444, reservedTokens: 123 });
+  await db.execute(
+    sql`insert into ai_settings (id, settings) values (1, ${JSON.stringify(settings)}::jsonb)`,
+  );
+  // The columns of this migration's time (the report counters came later).
+  await db.execute(
+    sql`insert into ai_monthly_usage (month, consumed_tokens, reserved_tokens) values ('2026-11', 444, 123)`,
+  );
   await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
-  expect(await readAiSettings(db)).toEqual(settings);
+  // The reports' limits read as their defaults.
+  expect(await readAiSettings(db)).toEqual({ ...settings, ...AI_REPORT_TOKEN_DEFAULTS });
   expect(await db.select().from(aiMonthlyUsage)).toEqual([
-    { month: "2026-11", consumedTokens: 444, reservedTokens: 123 },
+    {
+      month: "2026-11",
+      consumedTokens: 444,
+      reservedTokens: 123,
+      reportConsumedTokens: 0,
+      reportReservedTokens: 0,
+    },
   ]);
   expect(await db.select().from(aiInterviewUsage)).toEqual([]);
   expect(await db.select().from(aiBudgetCalls)).toEqual([]);

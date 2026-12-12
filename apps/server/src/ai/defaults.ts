@@ -1,4 +1,4 @@
-import type { AiSettings } from "@c4visual/api-contract";
+import { AI_REPORT_TOKEN_DEFAULTS, type AiSettings } from "@c4visual/api-contract";
 
 /** Provider docs verified 2026-11-08; see apps/server/CLAUDE.md. One server default only. */
 export const DEFAULT_AI_MODEL = "claude-opus-5-5";
@@ -28,5 +28,7 @@ export function defaultAiSettings(model: string = DEFAULT_AI_MODEL): AiSettings 
       abandonedCleanupDays: 30,
       closedProposalTranscriptDays: 90,
     },
+    // Value stream reports (ADR-0044): sized from the demo company's value streams.
+    ...AI_REPORT_TOKEN_DEFAULTS,
   };
 }

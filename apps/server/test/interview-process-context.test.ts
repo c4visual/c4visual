@@ -1,11 +1,15 @@
 import { compile } from "@c4visual/engine";
+import { valueStreamMaturity } from "@c4visual/model";
 import { expect, test } from "vitest";
-import { interviewProcessContext } from "../src/ai/interview-process-context.ts";
+import {
+  interviewProcessContext,
+  processScorePoints,
+} from "../src/ai/interview-process-context.ts";
 import { PROCESS_FILES } from "./interview-process-fixture.ts";
 
 // The process context of a process interview (ADR-0017, update 2026-12-12): the process in full,
 // its steps in the diagram's order with lanes and links, its gaps, hand-offs and findings, the
-// maturity score's points when there are any. Pure: one compile, no server.
+// maturity score's points against it (#396). Pure: one compile, no server.
 
 const BASE = {
   "c4visual.json": '{"dslVersion":"0"}',
@@ -97,8 +101,41 @@ test("the gaps, hand-offs and findings are the enrich pass's list", () => {
   ]);
 });
 
+test("the maturity score's points are the process's own losses on its value streams (#396)", () => {
+  const points = processScorePoints(compiled, "process:order");
+  // The unlinked step, the Medienbruch at the reading step: the process and its steps lose them.
+  expect(points).toEqual(
+    expect.arrayContaining([
+      {
+        valueStream: "valueStream:o2c",
+        dimension: "systemSupport",
+        reason: "stepWithoutSystem",
+        key: "process:order",
+        step: "freigeben",
+      },
+      {
+        valueStream: "valueStream:o2c",
+        dimension: "systemSupport",
+        reason: "medienbruch",
+        key: "process:order",
+        step: "erfassen",
+      },
+    ]),
+  );
+  // Only losses of this process, every one of them on an assessable stream.
+  const maturity = valueStreamMaturity(compiled.model, "valueStream:o2c", compiled);
+  if (maturity?.assessable !== true) throw new Error("o2c is assessable");
+  const own = maturity.dimensions.flatMap((dimension) =>
+    dimension.losses.filter((loss) => loss.key === "process:order"),
+  );
+  expect(points).toHaveLength(own.length);
+  expect(interviewProcessContext(compiled, "process:order", "de").scorePoints).toEqual(points);
+  // A process without a place on a value stream loses no points of its own.
+  expect(processScorePoints(compiled, "process:gone")).toEqual([]);
+});
+
 test("the maturity score's points come along only when there are any; a missing process is said so", () => {
-  expect(interviewProcessContext(compiled, "process:order", "de")).not.toHaveProperty(
+  expect(interviewProcessContext(compiled, "process:order", "de", [])).not.toHaveProperty(
     "scorePoints",
   );
   const points = [{ dimension: "systemSupport", reason: "unlinked_step", key: "process:order" }];

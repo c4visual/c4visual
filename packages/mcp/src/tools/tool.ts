@@ -68,6 +68,14 @@ export const COMMENT_TOOL_NAMES = ["list_process_comments"] as const;
 export type CommentToolName = (typeof COMMENT_TOOL_NAMES)[number];
 
 /**
+ * The names of the report read tools (ADR-0045), in registration order, after the comment
+ * tools. A host gets them only when it implements `McpContext.valueStreamReport` (the server).
+ */
+export const REPORT_TOOL_NAMES = ["get_value_stream_report"] as const;
+
+export type ReportToolName = (typeof REPORT_TOOL_NAMES)[number];
+
+/**
  * The names of the write tools, in registration order. A host gets each only when it
  * implements its write (`McpContext.propose`, `McpContext.commentOnProposal`); they never commit
  * (invariant 10).
@@ -81,6 +89,7 @@ export type ToolName =
   | ProposalToolName
   | CompareToolName
   | CommentToolName
+  | ReportToolName
   | WriteToolName;
 
 /** The `ref` argument every per-ref tool accepts. */

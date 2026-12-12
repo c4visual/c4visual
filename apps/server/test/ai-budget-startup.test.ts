@@ -65,7 +65,13 @@ test("startup conservatively charges durable crashed calls even when AI is disab
   });
   await server.app.ready();
   expect(await fixture.db.select().from(aiMonthlyUsage)).toEqual([
-    { month: "2026-11", consumedTokens: 466, reservedTokens: 0 },
+    {
+      month: "2026-11",
+      consumedTokens: 466,
+      reservedTokens: 0,
+      reportConsumedTokens: 0,
+      reportReservedTokens: 0,
+    },
   ]);
   expect((await fixture.db.select().from(aiBudgetCalls))[0]).toMatchObject({
     state: "unknown",

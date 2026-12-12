@@ -12,6 +12,7 @@ import {
   processJourney,
   type Severity,
   sequenceOf,
+  valueStreamMaturities,
 } from "@c4visual/model";
 
 /**
@@ -86,24 +87,41 @@ export interface InterviewProcessStep {
 }
 
 /**
- * One point the value stream maturity score (#396) takes off the process or one of its elements:
- * the dimension, the reason code and the element's key.
+ * One point the value stream maturity score (#396) takes off the process: the value stream, the
+ * dimension, the reason code, the process's key and, for a step's loss, the step.
  */
 export interface InterviewProcessScorePoint {
+  readonly valueStream?: string;
   readonly dimension: string;
   readonly reason: string;
   readonly key: string;
+  readonly step?: string;
 }
 
 /**
- * The maturity score's points against `process` (#396). The score does not exist yet: until it
- * does, no points, and the context carries none.
+ * The maturity score's points against `process` (#396): every loss whose element is the process,
+ * on each assessable value stream it counts on, in the streams' and the dimensions' order. A loss
+ * beyond a dimension's listed `MAX_MATURITY_LOSSES` is not among them.
  */
 export function processScorePoints(
-  _model: CompanyModel,
-  _process: ProcessKey,
+  compiled: Pick<CompileResult, "model" | "stepSequences">,
+  process: ProcessKey,
 ): readonly InterviewProcessScorePoint[] {
-  return [];
+  const points: InterviewProcessScorePoint[] = [];
+  for (const maturity of valueStreamMaturities(compiled.model, compiled)) {
+    if (!maturity.assessable) continue;
+    for (const dimension of maturity.dimensions)
+      for (const loss of dimension.losses)
+        if (loss.key === process)
+          points.push({
+            valueStream: maturity.valueStream,
+            dimension: dimension.dimension,
+            reason: loss.reason,
+            key: loss.key,
+            ...(loss.step === undefined ? {} : { step: loss.step }),
+          });
+  }
+  return points;
 }
 
 /** Whether a diagnostic is about `process`: its target, or a hint whose follow-up it is. */
@@ -129,7 +147,7 @@ export function interviewProcessContext(
   compiled: Pick<CompileResult, "model" | "diagnostics" | "stepSequences" | "bpmnCoverage">,
   process: ProcessKey,
   locale: Locale,
-  scorePoints: readonly InterviewProcessScorePoint[] = processScorePoints(compiled.model, process),
+  scorePoints: readonly InterviewProcessScorePoint[] = processScorePoints(compiled, process),
 ): InterviewProcessContext {
   const { model } = compiled;
   const element = model.elements[process];

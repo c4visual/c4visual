@@ -21,6 +21,10 @@ import {
 import { InterviewSessionStore } from "./ai/session-store.ts";
 import type { InterviewReplan } from "./ai/session-types.ts";
 import { describeAiSettings, readAiSettings } from "./ai/settings.ts";
+import {
+  VALUE_STREAM_REPORT_TIMEOUT_MS,
+  ValueStreamReportService,
+} from "./ai/value-stream-report.ts";
 import { AUDIT_PRUNE_INTERVAL_MS, scheduleAuditPrune } from "./audit/prune.ts";
 import { databaseAudit, hasRefUpdate, pruneAuditEvents } from "./audit/store.ts";
 import { type GrantSource, livePrincipalOf, registerAccessControl } from "./auth/access.ts";
@@ -111,6 +115,7 @@ import { registerRoleMappingRoutes } from "./routes/role-mappings.ts";
 import { registerScenarioRoutes } from "./routes/scenarios.ts";
 import { registerSnapshotRoutes } from "./routes/snapshots.ts";
 import { registerUploadRoutes } from "./routes/uploads.ts";
+import { registerValueStreamReportRoutes } from "./routes/value-stream-reports.ts";
 import { StagedUploads } from "./upload/staged-uploads.ts";
 import { buildInfo } from "./version.ts";
 import { registerSecurityHeaders } from "./web/security-headers.ts";
@@ -139,6 +144,8 @@ declare module "fastify" {
 export interface AppDependencies {
   /** Private concrete SDK injection for local scripted HTTP tests; never a provider/endpoint setting. */
   readonly interviewAnthropic?: InterviewAnthropic;
+  /** The same for the value stream reports (ADR-0044); default: a client with their timeout. */
+  readonly reportAnthropic?: InterviewAnthropic;
   /** Trusted moved-main worker/path/gate adapter; absent means nonempty draft remains stale. */
   readonly interviewReplan?: InterviewReplan;
   /** A migrated database (see db/migrate.ts). */
@@ -719,6 +726,27 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     providerStatus: aiProviderStatus,
     ...(deps.now ? { now: deps.now } : {}),
   });
+  // The AI review reports of value streams (ADR-0044): their own client for a longer call.
+  const reportAnthropic =
+    ai.apiKey === null
+      ? null
+      : (deps.reportAnthropic ??
+        deps.interviewAnthropic ??
+        new InterviewAnthropic({ apiKey: ai.apiKey, timeoutMs: VALUE_STREAM_REPORT_TIMEOUT_MS }));
+  const reportsClosing = new AbortController();
+  app.addHook("preClose", async () => reportsClosing.abort());
+  const valueStreamReports = new ValueStreamReportService({
+    db,
+    compiledMain: () => models.getCompiled("main"),
+    anthropic: reportAnthropic,
+    recordAudit,
+    defaultModel: ai.defaultModel,
+    providerStatus: aiProviderStatus,
+    signal: reportsClosing.signal,
+    log: app.log,
+    ...(deps.now ? { now: deps.now } : {}),
+  });
+  registerValueStreamReportRoutes(app, { reports: valueStreamReports });
   // Administration → KI-Assistent → "Projektbriefing" (ADR-0017, update 2026-11-16).
   registerInterviewBriefingRoutes(app, { db, recordAudit });
   // Administration → "Spiegelung": the mirror's status and "Jetzt spiegeln".
@@ -974,6 +1002,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     processComments,
     workspace,
     publicUrl: config.publicUrl,
+    valueStreamReports,
   });
   // Off (C4V_MCP_OAUTH=false): the metadata and the OAuth endpoints answer the JSON 404.
   if (config.mcpOAuth) {
