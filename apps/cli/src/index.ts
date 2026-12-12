@@ -12,6 +12,7 @@ export {
   parseCommandLine,
 } from "./args";
 export { run } from "./cli";
+export type { AssessJson } from "./commands/assess";
 export type { BuildJson } from "./commands/build";
 export type { ValidationJson } from "./commands/compile-folder";
 export type { DiffJson, DiffSideJson } from "./commands/diff";

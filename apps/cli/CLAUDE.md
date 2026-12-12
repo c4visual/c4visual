@@ -13,7 +13,7 @@ pnpm --filter @c4visual/cli build
 node apps/cli/dist/c4visual.mjs validate examples/muster-fertigung
 ```
 
-Commands: `validate`, `build`, `mcp` (each with `--ref <rev>`), `init` (`--example`), `diff
+Commands: `validate`, `build`, `assess` (value stream maturity), `mcp` (each with `--ref <rev>`), `init` (`--example`), `diff
 <base> <head>`, `export <view>` (SVG, `--ref` too), `export context` (the AI context pack,
 Markdown or JSON), `export dbt --system <id>` (the dbt file of a DWH system), `import <file>` (`--apply`). Details per command and option in
 [Commands](notes/commands.md).
@@ -21,7 +21,7 @@ Markdown or JSON), `export dbt --system <id>` (the dbt file of a DWH system), `i
 ## Rules
 
 - **Exit codes** (`EXIT_CODES`): `0` no errors (and at most `--max-warnings` warnings), `1` errors
-  or too many warnings, `2` usage or IO failure. `build` writes its file also with errors; `diff`,
+  or too many warnings, `2` usage or IO failure. `build` writes its file also with errors; `assess`, `diff`,
   `init`, `mcp` exit 0 or 2; `import` exits 1 when refused (`introducedErrors`,
   `tooManyOperations`, `unsafePath`; nothing written, also with `--apply`), else 0 or 2.
 - **Output:** human-readable and localized by default; `--json` prints exactly one JSON document on
@@ -104,7 +104,7 @@ src/
   args.ts            parseCommandLine, COMMANDS, OPTIONS, COMMAND_OPTIONS
   help.ts            localized help texts
   context.ts         CommandContext (io, languages, path display), Command
-  commands/          validate, build, diff, export (views, context and dbt), import, init, mcp; compile-folder (validate + build)
+  commands/          validate, build, assess, diff, export (views, context and dbt), import, init, mcp; compile-folder (validate, build, assess)
   report.ts          renderMessage, counts, exit outcome, human lines, DiagnosticJson
   example.ts         init --example: the example's files, inlined at build time
   mcp-context.ts     folderMcpContext

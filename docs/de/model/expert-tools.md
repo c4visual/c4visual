@@ -793,6 +793,7 @@ Datensätze, keine Stichproben und keine Anzahlen.
 |---|---|
 | `c4visual validate [dir]` | Kompiliert den Arbeitsbereich und gibt seine Befunde aus |
 | `c4visual build [dir] --out model.json` | Schreibt das kompilierte Modell und seine Befunde als JSON (ohne `--out` auf stdout); wird auch bei Fehlern geschrieben |
+| `c4visual assess [dir]` | Gibt den Reifegrad jedes Wertstroms mit seinen Dimensionen aus (`--stream <id>` für einen, `--json` mit den Elementen, die Punkte gekostet haben; [der Reifegrad](value-streams.md#der-reifegrad)) |
 | `c4visual export <view> [dir] --format svg --out picture.svg` | Speichert ein eigenständiges Bild einer abgeleiteten Ansicht, mit Legende, Quelle und Datum |
 | `c4visual export context [dir] --format markdown --out pack.md` | Speichert das KI-Kontextpaket, das fachliche Datenmodell für einen KI-Assistenten, als Markdown oder JSON ([das KI-Kontextpaket exportieren](#das-ki-kontextpaket-exportieren)) |
 | `c4visual export dbt [dir] --system <id> --out models/_c4visual.yml` | Speichert die dbt-Datei eines DWH-Systems: seine Quellen mit Tests, die Berichte als Exposures, die semantischen Modelle und Metriken ([die dbt-Datei exportieren](#die-dbt-datei-exportieren)) |
@@ -805,7 +806,7 @@ Datensätze, keine Stichproben und keine Anzahlen.
 - `init --name` benennt das Unternehmen, nicht einen Abteilungsordner. Der leere Arbeitsbereich
   beginnt immer mit der IT unter `departments/it/it.c4v`; Unternehmensnamen wie Con oder AUX
   bleiben gültig.
-- `--ref <rev>` (validate, build, export, mcp) liest einen Commit eines Git-Repositorys statt des
+- `--ref <rev>` (validate, build, assess, export, mcp) liest einen Commit eines Git-Repositorys statt des
   Ordners: `[dir]` ist dann ein Bare-Repository, der oberste Ordner eines Klons oder sein
   `.git`-Ordner, und `<rev>` ist jede Revision, die Git versteht (`main`,
   `origin/scenario/erp-2027`, `snapshot/ist-2026`, `main~1`, eine Commit-ID). In einem Klon lesen
@@ -1117,6 +1118,7 @@ sie zu raten.
 | `list_diagnostics` | Befunden, gefiltert nach Schweregrad, Code, Ziel, Abteilung oder Datei |
 | `get_process_journey` | Einem Prozess: seinen Schritten in Reihenfolge, den Systemen und Schnittstellen, die er nutzt, den Übergaben und Medienbrüchen, und seinen Übergaben im Wertstrom: seinem Abschnitt in jedem Wertstrom, seinen Nachfolgern, Vorgängern und Übergabe-Hinweisen (`get_element` nennt sie bei einem Prozess ebenso) |
 | `get_process_map` | Der Prozesslandkarte eines Wertstroms als Daten: seinen Abschnitten, den Abteilungen mit den Prozessen je Abschnitt, den Management- und Unterstützungsprozessen, den Prozessen ohne Wertstrom und den Nachfolgern und Übergabe-Hinweisen zwischen ihnen; mit `area` auf eine Abteilung eingegrenzt |
+| `get_value_stream_maturity` | Dem Reifegrad eines Wertstroms von 1,0 bis 10,0, nach festen Regeln berechnet: seinen sechs Dimensionen mit Gewicht, Wert und Zählungen und den Elementen, die Punkte gekostet haben, je mit Grund ([der Reifegrad](value-streams.md#der-reifegrad)); mit `ref` den Wert eines Snapshots oder Szenarios zum Vergleich |
 | `get_masterdata_lineage` | Stammdaten: den Objekten, oder einem Objekt mit seinen Gruppen, führenden Systemen, Konsumenten und Lücken |
 | `get_capability_coverage` | Den Fähigkeiten und wie sie abgedeckt sind, oder einer Fähigkeit vollständig |
 | `validate_dsl` | Den Befunden geänderter Dateitexte gegen den Stand, ohne etwas zu speichern |

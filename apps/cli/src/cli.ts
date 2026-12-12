@@ -1,4 +1,5 @@
 import { type CommandName, parseCommandLine } from "./args";
+import { assess } from "./commands/assess";
 import { build } from "./commands/build";
 import { diffCommand } from "./commands/diff";
 import { exportCommand } from "./commands/export";
@@ -18,6 +19,7 @@ import { VERSION } from "./version";
 const COMMAND_RUNNERS: Readonly<Record<CommandName, Command>> = {
   validate,
   build,
+  assess,
   export: exportCommand,
   diff: diffCommand,
   import: importCommand,

@@ -50,6 +50,19 @@ describe("parseCommandLine", () => {
     expect(parseCommandLine(["init", "demo"])).not.toHaveProperty("options.example");
   });
 
+  test("assess takes --stream and --ref; other commands refuse --stream", () => {
+    expect(parseCommandLine(["assess", "ws", "--stream", "o2c", "--ref", "main"])).toEqual({
+      kind: "run",
+      command: "assess",
+      dir: "ws",
+      options: { json: false, ref: "main", stream: "o2c" },
+    });
+    expect(parseCommandLine(["validate", "--stream", "o2c"])).toMatchObject({
+      kind: "error",
+      error: { key: "cli.error.unknownOption", params: { option: "--stream" } },
+    });
+  });
+
   test("validate, build and mcp take --ref <rev>, kept as typed", () => {
     expect(parseCommandLine(["validate", "repo.git", "--ref", "origin/main"])).toEqual({
       kind: "run",

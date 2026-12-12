@@ -4,6 +4,7 @@
 |---|---|---|
 | `c4visual validate [dir] [--ref <rev>]` | Core | Compile a folder (or a git ref), print diagnostics, exit code reflects errors |
 | `c4visual build [dir] [--ref <rev>] [--out model.json]` | Core | Write the `CompileResult` as JSON (stdout without `--out` or with `-`) |
+| `c4visual assess [dir] [--ref <rev>] [--stream <id>]` | v0.4.0 | Print each value stream's maturity score (`valueStreamMaturities` of `packages/model`, #396) with its dimensions; `--json` the analysis as data (`AssessJson`). Not a check: exit 0 also with errors, 2 for a usage or IO failure or an unknown `--stream` (`cli.assess.unknownStream`). The command was chosen over a change to `build` (which writes the `CompileResult` only) so `build`'s bytes stay what the compile gives |
 | `c4visual mcp [dir] [--ref <rev>]` | Core | Serve the MCP tools over stdio for a local folder (or every ref of a git repository) |
 | `c4visual init [dir]` | Core | Scaffold a workspace (`c4visual.json`, `catalog/`, `departments/`) |
 | `c4visual init --example [dir]` | Core | Write the bundled Muster Fertigung example (`examples/muster-fertigung`, README included) |
@@ -16,7 +17,8 @@
 `scripts/docs.test.mjs` requires [docs/model/expert-tools.md](../../../docs/model/expert-tools.md)
 to list every command of `COMMANDS` (`src/args.ts`): change them together.
 
-Options: `--ref <rev>` (validate, build, mcp), `--json` (validate, build, diff, import, init),
+Options: `--ref <rev>` (validate, build, assess, mcp), `--stream <id>` (assess; the export's
+process map has its own), `--json` (validate, build, diff, import, init),
 `--max-warnings <n>` (validate, build), `-o, --out <file>` (build), `--name <name>` (init: the
 company's display name), `--example` (init), `--content <kind>` and `--apply` (import), `--system <id>`, `--prefix <text>` and
 `--metric-prefix <text>` (export dbt, [dbt export](dbt-export.md)), `--lang de|en` (all), `-h, --help`, `-v, --version`. `c4visual help [command]` = `--help`. Options may come
