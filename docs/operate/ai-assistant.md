@@ -215,7 +215,7 @@ processes never run the same review: each check reserves its schedule in the dat
 
 With [email notifications](email-notifications.md) set up, a scheduled review mails the Experts and
 admins who keep „Activity on my proposals“ on: the value stream's name, its maturity score and the change since
-the previous review, and a link to the process map, never the review's text. A review skipped for
+the previous review, and a link that opens the review on the process map, never the review's text. A review skipped for
 the budget mails the admins (subject *Report skipped: budget exhausted*), each at most once a week. Turning
 the assistant off pauses every schedule; the setting stays.
 

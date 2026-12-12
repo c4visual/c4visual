@@ -622,7 +622,8 @@ export class MailService {
             name: row.valueStreamName,
             score: row.score,
             previousScore: row.previousScore,
-            url: `${base}/r/main/process?stream=${encodeURIComponent(row.valueStream.slice(row.valueStream.indexOf(":") + 1))}`,
+            // The process map with the maturity panel open on the report (`report=`, #399).
+            url: `${base}/r/main/process?stream=${encodeURIComponent(row.valueStream.slice(row.valueStream.indexOf(":") + 1))}${row.reportId === null ? "" : `&report=${row.reportId}`}`,
             settingsUrl,
           })
         : renderValueStreamReportSkipped({

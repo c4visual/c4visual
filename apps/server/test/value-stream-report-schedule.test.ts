@@ -362,7 +362,9 @@ describe("the hourly check", () => {
     }).format(report?.score ?? 0);
     expect(mail.text).toContain(`Reifegrad: ${score} / 10`);
     expect(mail.text).toMatch(/seit dem letzten Bericht/);
-    expect(mail.text).toContain("http://c4visual.example.com/r/main/process?stream=o2c");
+    expect(mail.text).toContain(
+      `http://c4visual.example.com/r/main/process?stream=o2c&report=${report?.id}`,
+    );
     expect(mail.text).toContain("http://c4visual.example.com/account/notifications");
     expect(mail.text).not.toContain(OVERALL);
     expect(mail.html).not.toContain(OVERALL);

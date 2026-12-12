@@ -58,8 +58,8 @@ address and gets no mail.
 
 - **A scheduled value stream review** ([Weekly reviews](ai-assistant.md#weekly-reviews)) mails
   the Experts and admins who keep „Activity on my proposals“ on: the value stream's name, its
-  maturity score and the change since the previous review, and one link to the value stream on
-  the process map. It never contains the review's text. A review the schedule skipped for the
+  maturity score and the change since the previous review, and one link that opens the review
+  on the process map. It never contains the review's text. A review the schedule skipped for the
   budget mails the admins, each at most once a week, with the value stream, the limit that
   refused it and a link to „AI assistant“. A review started by hand mails nobody, nor does a
   quiet week (`main` unchanged) or a schedule that rests while the assistant is off. Both are in

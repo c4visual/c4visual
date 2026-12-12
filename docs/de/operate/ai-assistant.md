@@ -243,8 +243,8 @@ Zeitplan in der Datenbank.
 
 Sind [E-Mail-Benachrichtigungen](email-notifications.md) eingerichtet, schickt eine geplante
 Bewertung den Experten und Admins, die „Aktivität zu meinen Vorschlägen“ eingeschaltet lassen, eine Mail: den Namen des
-Wertstroms, seinen Reifegrad und die Änderung seit der vorigen Bewertung und einen Link zur
-Prozesslandkarte, nie den Text der Bewertung. Eine wegen des Budgets übersprungene Bewertung
+Wertstroms, seinen Reifegrad und die Änderung seit der vorigen Bewertung und einen Link, der die
+Bewertung auf der Prozesslandkarte öffnet, nie den Text der Bewertung. Eine wegen des Budgets übersprungene Bewertung
 schickt den Admins eine E-Mail (Betreff *Bericht übersprungen: Budget erschöpft*), jedem höchstens einmal pro Woche.
 Den Assistenten auszuschalten pausiert jeden Zeitplan; die Einstellung bleibt.
 

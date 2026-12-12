@@ -88,6 +88,6 @@ stream key and name, report (cascade), score, previous score, reason; no address
 `tick` runs `deliverReportMails` after the invitations: drop unsent after `dropAfterMs`, delete
 sent after `REPORT_MAIL_KEEP_MS` (8 days, the skip mark), claim each due row, check the recipient
 again (else delete), render (`renderValueStreamReportAvailable`: name, score and its change as
-the app rounds them, `/r/main/process?stream=<id>`; `renderValueStreamReportSkipped`: the limit,
+the app rounds them, `/r/main/process?stream=<id>&report=<id>`; `renderValueStreamReportSkipped`: the limit,
 `/admin/ai-settings`), send, set `sent_at`. No `mail-queue` audit event. Tests:
 `test/value-stream-report-schedule.test.ts`.

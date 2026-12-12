@@ -61,7 +61,7 @@ keine E-Mail). Der lokale Administrator hat keine Adresse und bekommt keine E-Ma
 - **Eine geplante Wertstrom-Bewertung** ([Wöchentliche Bewertungen](ai-assistant.md#wöchentliche-bewertungen))
   schickt den Experten und Administratoren, die „Aktivität zu meinen Vorschlägen“ eingeschaltet
   lassen, eine E-Mail: den Namen des Wertstroms, seinen Reifegrad und die Änderung seit der vorigen
-  Bewertung und einen Link zum Wertstrom auf der Prozesslandkarte. Sie enthält nie den Text der
+  Bewertung und einen Link, der die Bewertung auf der Prozesslandkarte öffnet. Sie enthält nie den Text der
   Bewertung. Eine Bewertung, die der Zeitplan wegen des Budgets übersprungen hat, schickt den
   Administratoren eine E-Mail, jedem höchstens einmal pro Woche, mit dem Wertstrom, der Grenze, die
   sie abgelehnt hat, und einem Link zu „KI-Assistent“. Eine von Hand gestartete Bewertung schickt

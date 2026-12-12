@@ -249,7 +249,7 @@ is made by the server, not by a person who waits for it, so the Experts hear of 
   is kept eight days as that mark.
 - **Content:** the stream's name, the score at the review's commit and its change against the
   previous review (both rounded as the app shows them, „kein früherer Bericht zum Vergleich“ when
-  there is none), one link to the stream on the process map (`/r/main/process?stream=<id>`), for a
+  there is none), one link to the stream on the process map (`/r/main/process?stream=<id>&report=<report>`, the maturity panel open on it), for a
   skip the limit and a link to Administration → KI-Assistent. Never the review's text. The
   recipient's language, else the workspace's, else German; the same escaping as every mail.
 - **Delivery:** each round after the invitations: claim, backoff and the 24-hour drop of a
