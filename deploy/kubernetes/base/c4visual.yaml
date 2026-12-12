@@ -119,7 +119,9 @@ spec:
               mountPath: /tmp
           # The image's HEALTHCHECK: /api/v1/health answers 200 once the database and the
           # repository answer, within 4 s. The first start waits for PostgreSQL (about a minute
-          # and a half at most) and migrates the database before it listens.
+          # and a half at most) and migrates the database before it listens. Liveness asks only
+          # whether the server listens: a database outage takes the pod out of service
+          # (readiness), never restarts it, so it answers again as soon as PostgreSQL does.
           startupProbe:
             httpGet:
               path: /api/v1/health
@@ -135,8 +137,7 @@ spec:
             timeoutSeconds: 5
             failureThreshold: 3
           livenessProbe:
-            httpGet:
-              path: /api/v1/health
+            tcpSocket:
               port: http
             periodSeconds: 30
             timeoutSeconds: 5

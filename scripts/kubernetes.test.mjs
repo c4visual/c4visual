@@ -110,7 +110,7 @@ test("the server is hardened as compose.yaml's service", () => {
 
 test("the probes ask /api/v1/health, the image's health check", () => {
   expect(read("Dockerfile")).toContain("/api/v1/health");
-  for (const probe of ["startupProbe", "readinessProbe", "livenessProbe"]) {
+  for (const probe of ["startupProbe", "readinessProbe"]) {
     expect(server, probe).toMatch(
       new RegExp(
         `^ {10}${probe}:\\n {12}httpGet:\\n {14}path: /api/v1/health\\n {14}port: http$`,
@@ -118,11 +118,43 @@ test("the probes ask /api/v1/health, the image's health check", () => {
       ),
     );
   }
+  // Liveness never depends on the database: an outage must not restart the server (#431).
+  expect(server).toMatch(/^ {10}livenessProbe:\n {12}tcpSocket:\n {14}port: http$/m);
   // PostgreSQL over TCP, as compose.yaml's healthcheck.
   expect(read("compose.yaml")).toContain('"pg_isready -h 127.0.0.1 -U c4visual -d c4visual"');
   expect(postgres).toContain(
     'command: ["pg_isready", "-h", "127.0.0.1", "-U", "c4visual", "-d", "c4visual"]',
   );
+});
+
+test("PostgreSQL has a startup probe of at least ten minutes before liveness counts (#431)", () => {
+  const block = (name) => {
+    const start = postgres.indexOf(`          ${name}:\n`);
+    expect(start, name).toBeGreaterThan(-1);
+    const end = postgres.slice(start + 1).search(/\n {10}\S/);
+    return postgres.slice(start, start + 1 + end);
+  };
+  const startup = block("startupProbe");
+  expect(startup).toContain(
+    'command: ["pg_isready", "-h", "127.0.0.1", "-U", "c4visual", "-d", "c4visual"]',
+  );
+  const number = (text, key) => Number(text.match(new RegExp(`${key}: (\\d+)`))?.[1]);
+  expect(
+    number(startup, "periodSeconds") * number(startup, "failureThreshold"),
+  ).toBeGreaterThanOrEqual(600);
+  expect(block("livenessProbe")).not.toContain("initialDelaySeconds");
+});
+
+test("k8s-smoke keeps the user's kubeconfig: every cluster call names its own (#431)", () => {
+  const smoke = read("scripts/k8s-smoke.mjs");
+  expect(smoke).toContain(
+    'const clusterArgs = ["--name", cluster, "--kubeconfig", path.join(work, "kubeconfig")];',
+  );
+  const calls = [...smoke.matchAll(/\[\s*"(create|delete)",\s*"cluster",[^\]]*\]/g)].map(
+    ([call]) => call,
+  );
+  expect(calls.length).toBeGreaterThanOrEqual(3);
+  for (const call of calls) expect(call).toContain("...clusterArgs");
 });
 
 /** compose.yaml's `c4visual` environment: the names in order. */

@@ -124,7 +124,9 @@ existing files.
   as a Deployment with one replica and the `Recreate` strategy, its repository volume and Service
   on port 3000, PostgreSQL 17 as a StatefulSet with `compose.yaml`'s image digest, a ConfigMap
   with every variable of `compose.yaml` and a Secret template with its secret keys; both pods
-  meet the Pod Security Standard `restricted`. An install keeps an overlay of its own
+  meet the Pod Security Standard `restricted`. The server's liveness probe asks only its port,
+  so a database outage takes it out of service without restarting it, and PostgreSQL has a
+  startup probe of up to 30 minutes for a crash recovery. An install keeps an overlay of its own
   (hostname, Secret, storage class, CA bundle, ingress, resources): the install guide's new
   section **Kubernetes** shows one, with an ingress example. CI renders the base with kustomize,
   validates it with kubeconform and applies it to a kind cluster (health, a sign-in, an upload, a

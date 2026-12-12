@@ -370,6 +370,9 @@ function gitClient(work, port, token) {
 async function main(options) {
   const { cluster, port, image } = options;
   const work = mkdtempSync(path.join(tmpdir(), `${cluster}-`));
+  // kind writes the cluster's context into this file, never the user's ~/.kube/config: their
+  // kubectl keeps its current context during and after the run (#431).
+  const clusterArgs = ["--name", cluster, "--kubeconfig", path.join(work, "kubeconfig")];
   const node = `${cluster}-control-plane`;
   const kubectl = (args, extra = {}) =>
     docker(
@@ -406,18 +409,14 @@ async function main(options) {
       }
     }
     kind = await kindBinary();
-    await run(kind, ["delete", "cluster", "--name", cluster], { inherit: true });
+    await run(kind, ["delete", "cluster", ...clusterArgs], { inherit: true });
     const config = path.join(work, "kind.json");
     writeFileSync(config, kindConfig(port));
     console.log(`Creating the kind cluster ${cluster} (${KIND.node.split("@")[0]}) ...`);
     created = true;
-    await run(
-      kind,
-      ["create", "cluster", "--name", cluster, "--config", config, "--wait", "180s"],
-      {
-        inherit: true,
-      },
-    );
+    await run(kind, ["create", "cluster", ...clusterArgs, "--config", config, "--wait", "180s"], {
+      inherit: true,
+    });
     await run(kind, ["load", "docker-image", image, "--name", cluster], { inherit: true });
 
     // 3. The overlay with throwaway secrets.
@@ -536,8 +535,10 @@ async function main(options) {
         `Kept the kind cluster ${cluster} with the app on http://127.0.0.1:${port}. Remove it:`,
       );
       console.log(`  ${kind} delete cluster --name ${cluster}`);
+      console.log(`For kubectl, add its context to your kubeconfig deliberately:`);
+      console.log(`  ${kind} export kubeconfig --name ${cluster}`);
     } else if (kind) {
-      await run(kind, ["delete", "cluster", "--name", cluster], { inherit: true }).catch((error) =>
+      await run(kind, ["delete", "cluster", ...clusterArgs], { inherit: true }).catch((error) =>
         console.error(error.message),
       );
     }
