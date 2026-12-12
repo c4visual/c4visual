@@ -489,7 +489,6 @@ describe("C4V-VS-010 (spec 1.4): the target miss as an enum label, the targets a
       targets,
     },
     target: "process:o2c",
-    source: { file: "departments/vertrieb/vertrieb.c4v" },
   });
   const names: Record<string, string> = {
     "process:o2c": "Order-to-Cash",
