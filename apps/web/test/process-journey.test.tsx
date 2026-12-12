@@ -1,7 +1,11 @@
 // The process pages: the list, and the journey with the BPMN pane (badges and findings per task),
 // the step details and the journey pane, kept in sync both ways. BpmnView is replaced by a stub
 // that records its props: bpmn-js needs SVG layout that jsdom lacks (diagram-ui tests it).
-import type { BpmnViewProps } from "@c4visual/diagram-ui";
+import {
+  type BpmnViewHandle,
+  type BpmnViewProps,
+  PRESENT_FIT_MAX_ZOOM,
+} from "@c4visual/diagram-ui";
 import type { ViewGraph, ViewRequest } from "@c4visual/views";
 import type { QueryClient } from "@tanstack/react-query";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
@@ -15,14 +19,20 @@ import { compiledExample, EXAMPLE_COMMIT, EXAMPLE_FILES, exampleCompiled } from 
 import { renderApp, session } from "./helpers";
 import { queriesSettled, viewsSettled } from "./settle";
 
-const bpmn = vi.hoisted(() => ({ props: undefined as BpmnViewProps | undefined }));
+const bpmn = vi.hoisted(() => ({
+  props: undefined as BpmnViewProps | undefined,
+  /** The handle the view publishes (the presentation bar's zoom); none by default. */
+  handle: undefined as BpmnViewHandle | undefined,
+}));
 
 vi.mock("@c4visual/diagram-ui", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@c4visual/diagram-ui")>();
+  const { useImperativeHandle } = await import("react");
   return {
     ...actual,
     BpmnView: (props: BpmnViewProps) => {
       bpmn.props = props;
+      useImperativeHandle(props.ref, () => bpmn.handle ?? (null as unknown as BpmnViewHandle));
       return <div data-testid="bpmn-view" />;
     },
   };
@@ -327,6 +337,153 @@ describe("process journey page", () => {
     await renderApp({ url: "/r/main/process/nope", workspace: await workspace() });
     expect(await screen.findByText("Dieses Element gibt es in diesem Stand nicht.")).toBeTruthy();
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Prozess-Journey");
+  });
+});
+
+describe("„Präsentieren“ on the process page", () => {
+  // jsdom has no Fullscreen API: the tests add it and take it away again.
+  afterEach(() => {
+    bpmn.handle = undefined;
+    Reflect.deleteProperty(HTMLElement.prototype, "requestFullscreen");
+    Reflect.deleteProperty(document, "exitFullscreen");
+    Reflect.deleteProperty(document, "fullscreenEnabled");
+    Reflect.deleteProperty(document, "fullscreenElement");
+    vi.restoreAllMocks();
+  });
+
+  /** The browser grants full screen; returns what is shown full screen. */
+  function fullscreen(): () => Element | null {
+    let shown: Element | null = null;
+    Object.defineProperty(document, "fullscreenEnabled", { configurable: true, value: true });
+    Object.defineProperty(document, "fullscreenElement", { configurable: true, get: () => shown });
+    HTMLElement.prototype.requestFullscreen = vi.fn(function (this: Element) {
+      shown = this;
+      document.dispatchEvent(new Event("fullscreenchange"));
+      return Promise.resolve();
+    });
+    document.exitFullscreen = vi.fn(() => {
+      shown = null;
+      document.dispatchEvent(new Event("fullscreenchange"));
+      return Promise.resolve();
+    });
+    return () => shown;
+  }
+
+  /** The Flow pane's diagram box: the presented element while presenting. */
+  function flowBox(): HTMLElement {
+    const box = screen.getByTestId("bpmn-view").parentElement;
+    if (box === null) throw new Error("no Flow pane box");
+    return box;
+  }
+
+  test("the button is in the Flow pane's actions only with a BPMN diagram", async () => {
+    const { queryClient, router } = await renderApp({
+      url: "/r/main/process/o2c",
+      workspace: await workspace(),
+    });
+    await journeyShown(queryClient);
+    const flow = screen.getByRole("region", { name: "Ablauf" });
+    const names = within(flow).getByRole("button", { name: "Systemnamen anzeigen" });
+    const present = within(flow).getByRole("button", { name: "Präsentieren" });
+    expect(present.parentElement).toBe(names.parentElement);
+    // The step list of a process without BPMN is not presented.
+    await act(() =>
+      router.navigate({ to: "/r/$ref/process/$id", params: { ref: "main", id: "p2p" } }),
+    );
+    await journeyShown(queryClient);
+    expect(screen.getAllByRole("button", { current: true }).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("button", { name: "Präsentieren" })).toBeNull();
+  });
+
+  test("presenting shows the diagram alone under the bar; the button and Esc end it", async () => {
+    const shown = fullscreen();
+    bpmn.handle = {
+      saveSVG: vi.fn(),
+      zoomIn: vi.fn(),
+      zoomOut: vi.fn(),
+      fit: vi.fn(),
+    };
+    const { queryClient, user } = await renderApp({
+      url: "/r/main/process/o2c",
+      workspace: await workspace(),
+    });
+    await journeyShown(queryClient);
+    const heading = screen.getByRole("heading", { level: 1 });
+    const start = screen.getByRole("button", { name: "Präsentieren" });
+    await user.click(start);
+
+    const frame = document.querySelector<HTMLElement>("[data-presenting]");
+    expect(shown()).toBe(frame);
+    // The page (header, hand-offs, step details, journey pane) is hidden; the Flow pane's
+    // diagram covers the screen. The journey pane is not presented.
+    const content = frame?.querySelector("[data-presented-content]");
+    expect(content?.classList.contains("invisible")).toBe(true);
+    expect(content?.contains(heading)).toBe(true);
+    expect(content?.contains(screen.getByRole("region", { name: "Schritt-Details" }))).toBe(true);
+    const box = flowBox();
+    expect(box.dataset.focusMode).toBe("true");
+    for (const name of ["visible", "fixed", "inset-0"]) {
+      expect(box.classList.contains(name)).toBe(true);
+    }
+    expect(box.style.height).toBe("");
+    expect(document.querySelectorAll('[data-focus-mode="true"]')).toHaveLength(1);
+
+    // Fitted to the screen below the bar, zoomed in up to the maximum, again on a resize; the
+    // badges, findings and highlight stay; no own controls, no legend.
+    // The room above the bar and below it (24px) and the bar's measured height.
+    const group = screen.getByRole("group", { name: "Präsentationsleiste" });
+    expect(bpmn.props?.fitTop).toBe(24 + group.offsetHeight);
+    expect(bpmn.props?.fitMaxZoom).toBe(PRESENT_FIT_MAX_ZOOM);
+    expect(bpmn.props?.refitOnResize).toBe(true);
+    expect(bpmn.props?.minFitZoom).toBeUndefined();
+    expect(bpmn.props?.controls).toBeUndefined();
+    expect(bpmn.props?.legend).toBe(false);
+    expect(bpmn.props?.tasks?.Task_Auftrag?.findings?.[0]?.code).toBe("C4V-PR-003");
+    expect(bpmn.props?.highlighted).toEqual(["Task_Auftrag"]);
+
+    // The bar: „Prozesse · Vertrieb“, the process, the zoom through the view's handle, the
+    // system names and the end, which has the focus.
+    const bar = within(group);
+    expect(bar.getByRole("heading", { name: "Order-to-Cash" })).toBeDefined();
+    expect(bar.getByRole("link", { name: "Prozesse" }).parentElement?.textContent).toBe(
+      "Prozesse · Vertrieb",
+    );
+    await user.click(bar.getByRole("button", { name: "Vergrößern" }));
+    expect(bpmn.handle.zoomIn).toHaveBeenCalledOnce();
+    await user.click(bar.getByRole("button", { name: "Verkleinern" }));
+    expect(bpmn.handle.zoomOut).toHaveBeenCalledOnce();
+    await user.click(bar.getByRole("button", { name: "Alles einpassen" }));
+    expect(bpmn.handle.fit).toHaveBeenCalledOnce();
+    const names = bar.getByRole("button", { name: "Systemnamen anzeigen" });
+    await user.click(names);
+    expect(bpmn.props?.showSystemNames).toBe(false);
+    expect(names.getAttribute("aria-pressed")).toBe("false");
+    expect(bar.queryByRole("button", { name: "Legende" })).toBeNull();
+
+    // A task still highlights its step while presenting.
+    act(() => bpmn.props?.onTaskSelect?.("Task_Kommissionieren"));
+    await waitFor(() => expect(bpmn.props?.highlighted).toEqual(["Task_Kommissionieren"]));
+    expect(box.dataset.focusMode).toBe("true");
+
+    // „Präsentation beenden“: the page is back, the focus on „Präsentieren“.
+    await user.click(bar.getByRole("button", { name: "Präsentation beenden" }));
+    expect(shown()).toBeNull();
+    expect(content?.classList.contains("invisible")).toBe(false);
+    expect(flowBox().dataset.focusMode).toBeUndefined();
+    expect(flowBox().style.height).not.toBe("");
+    expect(bpmn.props?.controls).toBe(true);
+    expect(bpmn.props?.minFitZoom).toBe(0.8);
+    expect(bpmn.props?.refitOnResize).toBeUndefined();
+    expect(document.activeElement).toBe(start);
+
+    // Esc ends it too.
+    await user.click(start);
+    expect(flowBox().dataset.focusMode).toBe("true");
+    await act(async () => {
+      fireEvent.keyDown(document, { key: "Escape" });
+    });
+    expect(flowBox().dataset.focusMode).toBeUndefined();
+    expect(screen.queryByRole("group", { name: "Präsentationsleiste" })).toBeNull();
   });
 });
 

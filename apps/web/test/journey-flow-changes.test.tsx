@@ -7,7 +7,7 @@
 import type { CompareResponse } from "@c4visual/api-contract";
 import type { BpmnTaskInfoMap, BpmnViewChanges } from "@c4visual/diagram-ui";
 import type { ChangedElement, Process, ProcessKey } from "@c4visual/model";
-import { screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { flowComparison } from "../src/features/process-journey/flow-changes";
 import { compiledExample, EXAMPLE_FILES } from "./example";
@@ -20,6 +20,8 @@ interface ShownProps {
   readonly tasks?: BpmnTaskInfoMap;
   readonly highlighted?: readonly string[];
   readonly onTaskSelect?: (id: string) => void;
+  readonly details?: unknown;
+  readonly refitOnResize?: boolean;
 }
 
 const diagrams = vi.hoisted(() => ({ shown: [] as ShownProps[] }));
@@ -241,6 +243,23 @@ describe("the live Flow pane", () => {
     await user.click(screen.getByRole("button", { name: "Änderungen zeigen" }));
     await holds(() => diagrams.shown.at(-1)?.changes === undefined);
     expect(diagrams.shown.at(-1)?.tasks).toEqual(props?.tasks);
+  });
+
+  test("presented, the diagram keeps its change marks; the list of removed tasks waits for the page", async () => {
+    const { user } = await open();
+    await holds(() => marked()?.details !== undefined);
+    // jsdom has no Fullscreen API: the focus layout inside the window.
+    await user.click(within(flowPane()).getByRole("button", { name: "Präsentieren" }));
+    await holds(() => diagrams.shown.at(-1)?.refitOnResize === true);
+    const presented = diagrams.shown.at(-1);
+    expect(presented?.changes?.elements.Task_New).toEqual(["added"]);
+    expect(presented?.details).toBeUndefined();
+    await act(async () => {
+      fireEvent.keyDown(document, { key: "Escape" });
+    });
+    await holds(() => diagrams.shown.at(-1)?.refitOnResize === undefined);
+    expect(diagrams.shown.at(-1)?.details).toBeDefined();
+    expect(diagrams.shown.at(-1)?.changes?.elements.Task_New).toEqual(["added"]);
   });
 
   test("without the toggle the Flow pane stays unmarked and reads no compared drawing", async () => {

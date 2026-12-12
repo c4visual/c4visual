@@ -1,7 +1,8 @@
 # BpmnView (`src/bpmn/`)
 
 `<BpmnView xml tasks changes details diagramClassName highlighted scrollToHighlighted onTaskHover
-onTaskSelect onImported onError legend controls minFitZoom label className>` renders BPMN 2.0 XML
+onTaskSelect onImported onError legend controls minFitZoom fitTop fitMaxZoom refitOnResize wheel
+label className>` renders BPMN 2.0 XML
 in the bpmn-js `NavigatedViewer` (pan, zoom).
 
 - **Zoom-stable label geometry:** shared `bpmn-view.css` sets `.c4v-bpmn .djs-label` to
@@ -112,6 +113,25 @@ in the bpmn-js `NavigatedViewer` (pan, zoom).
   current zoom. The clipped HTML canvas stays at scroll origin, so focus does not desynchronise
   SVG, overlays or watermark. Other buttons and default viewer/modeler focus behavior remain
   unchanged.
+- **Presented (apps/web's „Präsentieren“ on a process page, #393):** `fitTop` keeps pixels free
+  above the diagram for the floating bar (`roomFor(controls, overlays, top)` adds it to the
+  overlays' top room), `fitMaxZoom` lets a whole fit zoom in beyond 1 (`fitWhole(canvas, room,
+  maxZoom)`, `fitViewbox`'s `maxScale`; apps/web passes `PRESENT_FIT_MAX_ZOOM`, 1.75), and
+  `refitOnResize` fits again on every resize until the user zooms or pans. A change of `fitTop`,
+  `fitMaxZoom` or `refitOnResize` (a presentation starts or ends) runs the start view again at once
+  (`canvas.resized()`, then `initialViewport` with the current options) on the same viewer, and
+  the following resizes too until the user moves: the full screen arrives or leaves after the
+  layout changed. The fit state lives in one ref (`FitState`: `pending`, `follow`, `own`, the
+  options); `own` marks the view's own fits, and any other `canvas.viewbox.changing` (the
+  controls, keys, wheel, drag, a focus pan) ends `follow`; „Alles einpassen“ (the control, the key
+  0, the handle's `fit`) follows again when `refitOnResize`. `BpmnViewHandle` also has `zoomIn`,
+  `zoomOut` and `fit` (the bar's buttons; the handle is still null until the diagram is ready).
+  `wheel="zoom"` replaces the page wheel: a plain wheel zooms at the pointer with diagram-js's own
+  zoom-wheel arithmetic (`zoomScroll.zoom(delta, position)`, scale 0.75, 0.02 per pixel or 0.32 per
+  line) and is default-prevented, so nothing scrolls under the presented diagram; Ctrl + wheel stays
+  bpmn-js's own. `test/bpmn-viewport.test.tsx` ("a presented diagram") covers the room, the
+  maximum, the refit on resize, the user's zoom that stops it, the wheel, the handle and the way
+  back to the page's start view without a re-import.
 - **Wheel and keys (`src/shared/page-wheel.tsx`):** every read-only BPMN diagram sits in a
   page that scrolls (the journey, the process page, the proposal review, the interview draft), so
   a plain wheel over the diagram area scrolls the page and never pans or zooms the diagram:

@@ -340,12 +340,17 @@ export function DiagramPanel(props: {
     readonly trail?: ReactNode;
     readonly controls?: ReactNode;
   };
+  /**
+   * `false`: the panel stays in the hidden page while the page is presented, for a page that
+   * presents another diagram (the process page presents its BPMN diagram, not the journey pane).
+   */
+  readonly presentable?: boolean;
 }) {
   // The canvas fits the graph again when it changes size (a side panel opens or closes), unless
   // the user zoomed or panned: then the zoom and the centre stay.
   const windowSize = useWindowSize();
   // "Präsentieren" keeps the wheel zoom: the diagram is what the room looks at.
-  const presenting = usePresenting();
+  const presenting = usePresenting() && props.presentable !== false;
   // Whether the legend shows its entries: one choice for every diagram, kept by the browser.
   const [legendCollapsed, setLegendCollapsed] = useState(
     () => readPreference(LEGEND_PREFERENCE) === "true",
@@ -388,8 +393,18 @@ export function DiagramPanel(props: {
           title={props.presentation?.title ?? props.label}
           trail={props.presentation?.trail}
           controls={props.presentation?.controls}
-          graph={props.graph}
-          canvas={canvas}
+          legend={
+            props.graph !== undefined && hasLegend ? (
+              <ViewLegend
+                entries={props.graph.legend}
+                heatmap={props.graph.heatmap}
+                propertyColoring={props.graph.propertyColoring}
+                processMap={props.graph.processMap}
+                className="px-[18px] py-3.5"
+              />
+            ) : undefined
+          }
+          zoom={canvas}
           onHeight={setBarHeight}
         />
       )}
@@ -475,26 +490,36 @@ export function DiagramPanel(props: {
 }
 
 /** The presentation bar's height before it is measured: 40px buttons, 8px padding, the border. */
-const PRESENTATION_BAR_HEIGHT = 58;
+export const PRESENTATION_BAR_HEIGHT = 58;
 
 /** The room above the bar (12px) and between it and the fitted diagram (12px). */
-const PRESENTATION_BAR_TOP = 24;
+export const PRESENTATION_BAR_TOP = 24;
+
+/** What the presentation bar's + / − / „Alles einpassen“ drive: a ViewCanvas or a BpmnView. */
+export interface PresentationZoom {
+  zoomIn(): void;
+  zoomOut(): void;
+  fit(): void;
+}
 
 /**
  * The focus mode's floating bar, in the look of the
  * canvas's zoom controls (`surface`, 1px `border-control`, radius 8, `shadow-sm`) at the canvas's
- * top left: the view's breadcrumb and title, + / − / „Alles einpassen“ (the canvas's own
+ * top left: the view's breadcrumb and title, + / − / „Alles einpassen“ (the diagram's own
  * controls are hidden), „Legende“ (the legend as an overlay under the bar, when the view has
  * one) and „Präsentation beenden“. It takes the focus when it opens, so the keyboard can end it
- * at once; Esc ends it too (`PresentationFrame`).
+ * at once; Esc ends it too (`PresentationFrame`). `DiagramPanel` shows it for a ViewCanvas, the
+ * process page for its BPMN diagram.
  */
-function PresentationBar(props: {
+export function PresentationBar(props: {
   readonly title: string;
   readonly trail?: ReactNode;
-  /** Controls beside the zoom (the process map's filters). */
+  /** Controls beside the zoom (the process map's filters, the BPMN diagram's system names). */
   readonly controls?: ReactNode;
-  readonly graph: ViewGraph | undefined;
-  readonly canvas: RefObject<ViewCanvasHandle | null>;
+  /** The legend „Legende“ shows over the diagram; without it the bar has no „Legende“. */
+  readonly legend?: ReactNode;
+  /** The diagram the zoom buttons drive; nothing while it is not there. */
+  readonly zoom: RefObject<PresentationZoom | null>;
   /** The bar's own height in px, measured whenever it changes (it wraps on a narrow screen). */
   readonly onHeight: (height: number) => void;
 }) {
@@ -520,19 +545,14 @@ function PresentationBar(props: {
   useEffect(() => {
     endButton.current?.focus({ preventScroll: true });
   }, []);
-  const graph = props.graph;
-  const hasLegend =
-    graph !== undefined &&
-    (graph.legend.length > 0 ||
-      graph.heatmap !== undefined ||
-      graph.propertyColoring !== undefined);
+  const hasLegend = props.legend !== undefined;
   const zoom = (action: "zoomIn" | "zoomOut" | "fitView") => (
     <Button
       size="icon"
       aria-label={t(`canvas.controls.${action}`)}
       title={t(`canvas.controls.${action}`)}
       onClick={() => {
-        const handle = props.canvas.current;
+        const handle = props.zoom.current;
         if (action === "zoomIn") handle?.zoomIn();
         else if (action === "zoomOut") handle?.zoomOut();
         else handle?.fit();
@@ -587,13 +607,7 @@ function PresentationBar(props: {
           id={legendId}
           className="min-h-0 max-w-full overflow-auto rounded-lg border border-border-control bg-surface shadow-sm"
         >
-          <ViewLegend
-            entries={graph.legend}
-            heatmap={graph.heatmap}
-            propertyColoring={graph.propertyColoring}
-            processMap={graph.processMap}
-            className="px-[18px] py-3.5"
-          />
+          {props.legend}
         </div>
       )}
     </div>

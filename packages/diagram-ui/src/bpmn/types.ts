@@ -76,7 +76,10 @@ export interface BpmnImportResult {
   readonly warnings: readonly string[];
 }
 
-/** An imported read-only BPMN plane, decorated with its committed visible badges. */
+/**
+ * An imported read-only BPMN plane, decorated with its committed visible badges, and its zoom from
+ * outside the view (apps/web's presentation bar).
+ */
 export interface BpmnViewHandle {
   /** Rejects if the imported XML, badge inputs, language or active plane changes while exporting. */
   saveSVG(options: {
@@ -84,6 +87,12 @@ export interface BpmnViewHandle {
     readonly theme: ExportTheme;
     readonly accent?: ExportAccent;
   }): Promise<SvgExport>;
+  /** One zoom step in, as the zoom-in control. */
+  zoomIn(): void;
+  /** One zoom step out, as the zoom-out control. */
+  zoomOut(): void;
+  /** The whole diagram, as the fit control („Alles einpassen“). */
+  fit(): void;
 }
 
 export interface BpmnViewProps {
@@ -131,6 +140,29 @@ export interface BpmnViewProps {
    * Applied after XML import, never on metadata updates or manual navigation.
    */
   readonly minFitZoom?: number;
+  /**
+   * Pixels at the top of the diagram area that a whole fit leaves free, for an overlay drawn there
+   * (apps/web's presentation bar); default 0. The diagram is fitted into the area below.
+   */
+  readonly fitTop?: number;
+  /**
+   * How far a whole fit may zoom in to fill the view (default 1, so small diagrams keep the
+   * design's type sizes; "Präsentieren" passes `PRESENT_FIT_MAX_ZOOM`).
+   */
+  readonly fitMaxZoom?: number;
+  /**
+   * Fits the diagram again whenever the view changes size, until the user zooms or pans (a
+   * presented diagram, whose screen or window changes size). Default `false`: a resize keeps the
+   * view. A change of `fitTop`, `fitMaxZoom` or `refitOnResize` (a presentation starts or ends)
+   * fits the diagram again either way, and the next resizes too until the user zooms or pans.
+   */
+  readonly refitOnResize?: boolean;
+  /**
+   * What a plain wheel over the diagram does: `"page"` (default) scrolls the page around it and
+   * never reaches the diagram; `"zoom"` zooms the diagram at the pointer, as Ctrl + wheel does, for
+   * a view whose page cannot scroll ("Präsentieren", as ViewCanvas's `wheel="zoom"`).
+   */
+  readonly wheel?: "page" | "zoom";
   /**
    * When `highlighted` changes (and after an import with a highlight), pans the first highlighted
    * element on the shown plane into view with `scrollToElement`, at the current zoom; an element

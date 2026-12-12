@@ -12,7 +12,12 @@
  * from a cell of "Prozesse × Systeme" (`?system=`), the steps on that system are
  * highlighted and the first of them is shown, until a step or an item is chosen.
  */
-import { BpmnView, type BpmnViewChanges, type BpmnViewHandle } from "@c4visual/diagram-ui";
+import {
+  BpmnView,
+  type BpmnViewChanges,
+  type BpmnViewHandle,
+  PRESENT_FIT_MAX_ZOOM,
+} from "@c4visual/diagram-ui";
 import { type Diagnostic, isArchivedProcess, type Process, type ProcessKey } from "@c4visual/model";
 import {
   drawnItem,
@@ -23,7 +28,7 @@ import {
 } from "@c4visual/views";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { EyeIcon, EyeOffIcon } from "lucide-react";
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "../../components/shell/page-header";
 import { Button } from "../../components/ui/button";
@@ -57,10 +62,17 @@ import {
   useRefCompare,
 } from "../scenarios/change-overlay";
 import { type Compiled, useCompiled, useWorkspaceFile } from "../views/compiled";
+import { PresentationFrame, PresentButton, usePresenting } from "../views/presentation";
 import { dslPath, enumLabel, findElement, nameOf, type Translate, usePlainT } from "../views/text";
 import { Chip, FINDING_CARD, Label, Panel, PanelMessage, SEVERITY_TEXT } from "../views/ui/panel";
 import { useViewGraph, viewAudience } from "../views/use-view-graph";
-import { DiagramPanel, StateMessage } from "../views/view-frame";
+import {
+  DiagramPanel,
+  PRESENTATION_BAR_HEIGHT,
+  PRESENTATION_BAR_TOP,
+  PresentationBar,
+  StateMessage,
+} from "../views/view-frame";
 import { type FlowNoteReason, flowComparison } from "./flow-changes";
 import { hasValueStreams, mapSearchOf, processHandOffView } from "./hand-offs";
 import { HandOffsSection, placeText } from "./hand-offs-section";
@@ -151,7 +163,8 @@ export function ProcessJourneyPage(props: {
     );
 
   return (
-    <>
+    // „Präsentieren“ shows the Flow pane's BPMN diagram alone (`Journey`).
+    <PresentationFrame>
       <JourneyHeader
         compiled={compiled.data}
         currentRef={currentRef}
@@ -212,6 +225,29 @@ export function ProcessJourneyPage(props: {
           )}
         </>
       )}
+    </PresentationFrame>
+  );
+}
+
+/** „Prozesse · <Bereich>“: the page header's eyebrow and the presentation bar's breadcrumb. */
+function ProcessTrail(props: {
+  readonly compiled: Compiled | undefined;
+  readonly currentRef: string;
+  readonly process: Process | undefined;
+}) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <Link
+        to="/r/$ref/process"
+        params={{ ref: props.currentRef }}
+        className="text-text-muted no-underline hover:text-text hover:underline"
+      >
+        {t("nav.processes")}
+      </Link>
+      {props.process !== undefined &&
+        props.compiled !== undefined &&
+        ` · ${nameOf(props.compiled.model, props.process.department)}`}
     </>
   );
 }
@@ -255,18 +291,7 @@ function JourneyHeader(props: {
       ? processSummary(props.compiled.model, props.compiled.diagnostics, props.compiled, process)
       : undefined;
   const eyebrow = (
-    <>
-      <Link
-        to="/r/$ref/process"
-        params={{ ref: props.currentRef }}
-        className="text-text-muted no-underline hover:text-text hover:underline"
-      >
-        {t("nav.processes")}
-      </Link>
-      {process !== undefined &&
-        props.compiled !== undefined &&
-        ` · ${nameOf(props.compiled.model, process.department)}`}
-    </>
+    <ProcessTrail compiled={props.compiled} currentRef={props.currentRef} process={process} />
   );
   return (
     <PageHeader
@@ -460,8 +485,22 @@ function Journey(props: {
   const pane = useBpmnPane(xml.data, { min: FLOW_PANE_MIN, chrome: FLOW_PANE_CHROME });
   const { locale } = useLocale();
   const [showSystemNames, setShowSystemNames] = useState(true);
-  const SystemVisibilityIcon = showSystemNames ? EyeIcon : EyeOffIcon;
+  const systemNames = (
+    <SystemNamesToggle
+      pressed={showSystemNames}
+      onToggle={() => setShowSystemNames((value) => !value)}
+    />
+  );
+  // „Präsentieren“ (`PresentationFrame`): the BPMN diagram alone on the screen, fitted below the
+  // floating bar, which drives its zoom through the view's handle.
+  const presenting = usePresenting();
+  const [barHeight, setBarHeight] = useState(PRESENTATION_BAR_HEIGHT);
+  const flowHandle = useRef<BpmnViewHandle | null>(null);
   const [exportHandle, setExportHandle] = useState<BpmnViewHandle | null>(null);
+  const publishHandle = useCallback((handle: BpmnViewHandle | null) => {
+    flowHandle.current = handle;
+    setExportHandle(handle);
+  }, []);
   useEffect(() => {
     onDrawing(
       exportHandle === null ? undefined : { compiled, graph, locale, handle: exportHandle },
@@ -573,17 +612,9 @@ function Journey(props: {
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {marks.details !== undefined && <ProcessChangeCounts changes={marks.details} />}
-            {journey.bpmnFile !== undefined && (
-              <Button
-                type="button"
-                aria-pressed={showSystemNames}
-                className="min-h-9 aria-pressed:bg-accent-tint aria-pressed:text-accent"
-                onClick={() => setShowSystemNames((value) => !value)}
-              >
-                <SystemVisibilityIcon aria-hidden="true" className="size-4" />
-                {t("explore.journey.showSystemNames")}
-              </Button>
-            )}
+            {journey.bpmnFile !== undefined && systemNames}
+            {/* Only a BPMN diagram is presented, not the step list of a process without one. */}
+            {journey.bpmnFile !== undefined && xml.data !== undefined && <PresentButton />}
           </div>
         }
       >
@@ -598,25 +629,63 @@ function Journey(props: {
           />
         ) : xml.data !== undefined ? (
           // Marked, the diagram keeps its height and the removed tasks and the legend's change line
-          // grow the pane; unmarked the pane follows the drawing (at least 400px).
+          // grow the pane; unmarked the pane follows the drawing (at least 400px). Presented, the
+          // pane covers the screen with the diagram alone (no legend, no list of removed tasks)
+          // under the floating bar; the same view stays mounted, so nothing is imported again.
           <div
             ref={pane.ref}
-            className="p-2"
-            {...(marks.changes === undefined ? { style: { height: pane.height } } : {})}
+            data-focus-mode={presenting ? "true" : undefined}
+            className={presenting ? "visible fixed inset-0 z-40 flex flex-col bg-surface" : "p-2"}
+            {...(marks.changes === undefined && !presenting
+              ? { style: { height: pane.height } }
+              : {})}
           >
+            {presenting && (
+              <PresentationBar
+                title={nameOf(compiled.model, journey.process)}
+                trail={
+                  <p className="text-[13px] text-text-muted">
+                    <ProcessTrail
+                      compiled={compiled}
+                      currentRef={currentRef}
+                      process={props.process}
+                    />
+                  </p>
+                }
+                controls={systemNames}
+                zoom={flowHandle}
+                onHeight={setBarHeight}
+              />
+            )}
             <BpmnView
-              ref={setExportHandle}
+              ref={publishHandle}
               xml={xml.data}
-              controls
-              minFitZoom={0.8}
               tasks={tasks}
               showSystemNames={showSystemNames}
+              {...(presenting
+                ? {
+                    // The whole diagram below the bar, zoomed in up to the presentations' maximum,
+                    // fitted again when the window or the full screen changes size.
+                    legend: false,
+                    fitTop: PRESENTATION_BAR_TOP + barHeight,
+                    fitMaxZoom: PRESENT_FIT_MAX_ZOOM,
+                    refitOnResize: true,
+                    wheel: "zoom" as const,
+                    className: "flex-1",
+                  }
+                : { controls: true, minFitZoom: 0.8 })}
               {...(marks.changes === undefined || marks.details === undefined
                 ? {}
                 : {
                     changes: marks.changes,
-                    details: <ProcessChangeLines changes={marks.details} labels={markLabels} />,
-                    diagramClassName: FLOW_DIAGRAM_HEIGHT,
+                    ...(presenting
+                      ? {}
+                      : {
+                          details: (
+                            <ProcessChangeLines changes={marks.details} labels={markLabels} />
+                          ),
+                          diagramClassName: FLOW_DIAGRAM_HEIGHT,
+                        }),
                   })}
               highlighted={highlighted}
               scrollToHighlighted
@@ -693,6 +762,7 @@ function Journey(props: {
         ))}
       <DiagramPanel
         graph={graph}
+        presentable={false}
         title={t("explore.journey.path")}
         hint={t("explore.journey.pathHint")}
         label={t("explore.journey.path")}
@@ -707,6 +777,23 @@ function Journey(props: {
 }
 
 const NO_STEPS: readonly number[] = [];
+
+/** „Systemnamen anzeigen“: the Flow pane's toggle, also in the presentation bar. */
+function SystemNamesToggle(props: { readonly pressed: boolean; readonly onToggle: () => void }) {
+  const { t } = useTranslation();
+  const Icon = props.pressed ? EyeIcon : EyeOffIcon;
+  return (
+    <Button
+      type="button"
+      aria-pressed={props.pressed}
+      className="min-h-9 aria-pressed:bg-accent-tint aria-pressed:text-accent"
+      onClick={props.onToggle}
+    >
+      <Icon aria-hidden="true" className="size-4" />
+      {t("explore.journey.showSystemNames")}
+    </Button>
+  );
+}
 
 /** The marked Flow diagram's height: the unmarked 400px pane less its padding and legend. */
 const FLOW_DIAGRAM_HEIGHT = "basis-[352px]";

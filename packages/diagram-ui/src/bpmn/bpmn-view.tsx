@@ -7,7 +7,8 @@ import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useSt
 import { useTranslation } from "react-i18next";
 import type { Translate } from "../canvas/vocabulary";
 import { FitAllIcon } from "../shared/fit-icon";
-import { usePageWheel, WheelHint, zoomKey } from "../shared/page-wheel";
+import { isZoomWheel, usePageWheel, WheelHint, zoomKey } from "../shared/page-wheel";
+import { browserIsApple } from "../shared/platform";
 import { exportBpmnSvg } from "./export-svg";
 import { type FitRoom, fitWhole, initialViewport, roomFor } from "./initial-viewport";
 import {
@@ -25,6 +26,7 @@ import {
   bpmnTextRendererOptions,
 } from "./viewer-options";
 import type {
+  BpmnJsInstance,
   CanvasService,
   ElementRegistryService,
   EventBusService,
@@ -69,6 +71,10 @@ export function BpmnView({
   legend = true,
   controls = false,
   minFitZoom,
+  fitTop,
+  fitMaxZoom,
+  refitOnResize = false,
+  wheel = "page",
   scrollToHighlighted = false,
   label,
   className,
@@ -84,18 +90,25 @@ export function BpmnView({
   const figureRef = useRef<HTMLElement>(null);
   /** The diagram area: the viewer's host and the controls. */
   const areaRef = useRef<HTMLDivElement>(null);
-  const wheelHint = usePageWheel(areaRef);
+  const wheelHint = usePageWheel(areaRef, wheel === "page");
   const viewerRef = useRef<NavigatedViewer | null>(null);
   const importChain = useRef<Promise<void>>(Promise.resolve());
-  const fitPending = useRef(false);
-  const initialMinimum = useRef(minFitZoom);
-  useLayoutEffect(() => {
-    initialMinimum.current = minFitZoom;
+  const fit = useRef<FitState>({
+    pending: false,
+    minimum: minFitZoom,
+    room: undefined,
+    maxZoom: fitMaxZoom,
+    refit: refitOnResize,
+    follow: false,
+    own: false,
   });
-  /** What a whole fit keeps free: beside the zoom controls, around the task overlays. */
-  const room = useRef<FitRoom | undefined>(undefined);
   useLayoutEffect(() => {
-    room.current = roomFor(controls, Object.keys(tasks).length > 0);
+    fit.current.minimum = minFitZoom;
+    // What a whole fit keeps free: beside the zoom controls, around the task overlays, under an
+    // overlay at the top (the presentation bar).
+    fit.current.room = roomFor(controls, Object.keys(tasks).length > 0, fitTop ?? 0);
+    fit.current.maxZoom = fitMaxZoom;
+    fit.current.refit = refitOnResize;
   });
   // The latest callbacks, so new function props never re-create the viewer or re-import.
   const callbacks = useRef({ onImported, onError });
@@ -118,6 +131,22 @@ export function BpmnView({
     showSystemNames,
     detailMinZoom: BPMN_DETAIL_MIN_ZOOM,
   });
+
+  // A presentation starts or ends (`fitTop`, `fitMaxZoom`, `refitOnResize`): the diagram is fitted
+  // to its new room at once, and at the next resizes (the full screen arriving or leaving) until the
+  // user zooms or pans. The viewer and its import stay (no remount, no re-import).
+  const fitOptions = `${fitTop ?? 0} ${fitMaxZoom ?? 1} ${refitOnResize}`;
+  const shownFitOptions = useRef(fitOptions);
+  useLayoutEffect(() => {
+    if (shownFitOptions.current === fitOptions) return;
+    shownFitOptions.current = fitOptions;
+    // Before the first import the import's own fit takes the new options.
+    const viewer = diagram?.instance;
+    if (viewer === undefined || viewer !== viewerRef.current) return;
+    fit.current.follow = true;
+    viewer.get<CanvasService>("canvas").resized();
+    fitStart(viewer, fit.current);
+  }, [fitOptions, diagram]);
 
   // Measure the committed overlay rows again when their text, visibility or plane changes.
   // biome-ignore lint/correctness/useExhaustiveDependencies: these values affect the rendered bounds of a slot
@@ -189,6 +218,9 @@ export function BpmnView({
       !(diagram.instance.get<CanvasService>("canvas").viewbox().scale < BPMN_DETAIL_MIN_ZOOM) ===
         layer.details;
     return {
+      zoomIn: () => zoomStep(viewerRef.current, 1),
+      zoomOut: () => zoomStep(viewerRef.current, -1),
+      fit: () => fitAll(viewerRef.current, fit.current),
       saveSVG: async (options) => {
         const host = hostRef.current;
         if (host === null || !current())
@@ -213,6 +245,30 @@ export function BpmnView({
   useImperativeHandle<BpmnViewHandle | null, BpmnViewHandle | null>(ref, () => exportHandle, [
     exportHandle,
   ]);
+
+  // `wheel="zoom"`: a plain wheel zooms at the pointer as Ctrl + wheel does (bpmn-js would pan),
+  // and never scrolls the page under the presented diagram. Ctrl + wheel stays bpmn-js's own.
+  useEffect(() => {
+    const area = areaRef.current;
+    if (area === null || wheel !== "zoom") return;
+    const apple = browserIsApple();
+    const onWheel = (event: WheelEvent) => {
+      const viewer = viewerRef.current;
+      const host = hostRef.current;
+      if (isZoomWheel(event, apple) || viewer === null || host === null) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const box = host.getBoundingClientRect();
+      // diagram-js's own zoom wheel: its scale (0.75) and factor per delta mode.
+      const factor = -0.75 * (event.deltaMode === 0 ? 0.02 : 0.32);
+      const delta = Math.hypot(event.deltaX, event.deltaY) * Math.sign(event.deltaY) * factor;
+      viewer
+        .get<ZoomScrollService>("zoomScroll")
+        .zoom(delta, { x: event.clientX - box.left, y: event.clientY - box.top });
+    };
+    area.addEventListener("wheel", onWheel, { capture: true, passive: false });
+    return () => area.removeEventListener("wheel", onWheel, { capture: true });
+  }, [wheel]);
 
   // Opt-in: a new highlight (or a new diagram with one) pans its first element on the shown plane
   // into view at the current zoom; an element already in view stays where it is.
@@ -243,19 +299,26 @@ export function BpmnView({
     });
     viewerRef.current = viewer;
 
-    // A view mounted while hidden (size 0) fits the diagram once it gets a size.
+    // A view mounted while hidden (size 0) fits the diagram once it gets a size; one that follows
+    // its size (`refitOnResize`, a presentation started or ended) fits it again.
     const canvas = viewer.get<CanvasService>("canvas");
     const observer =
       typeof ResizeObserver === "undefined"
         ? undefined
         : new ResizeObserver(() => {
             canvas.resized();
-            if (fitPending.current)
-              fitPending.current = !initialViewport(viewer, initialMinimum.current, room.current);
+            if (fit.current.pending || fit.current.follow) fitStart(viewer, fit.current);
           });
     observer?.observe(host);
+    // The user's zoom or pan (controls, keys, wheel, drag, a focus pan) ends the following.
+    const bus = viewer.get<EventBusService>("eventBus");
+    const onViewboxChanging = () => {
+      if (!fit.current.own) fit.current.follow = false;
+    };
+    bus.on("canvas.viewbox.changing", onViewboxChanging);
 
     return () => {
+      bus.off("canvas.viewbox.changing", onViewboxChanging);
       observer?.disconnect();
       viewerRef.current = null;
       setDiagram(null);
@@ -277,7 +340,8 @@ export function BpmnView({
         const { warnings } = await viewer.importXML(xml);
         if (!current || viewer !== viewerRef.current) return;
         const place = layoutViewerLabels(viewer);
-        fitPending.current = !initialViewport(viewer, initialMinimum.current, room.current);
+        fit.current.follow = fit.current.refit;
+        fitStart(viewer, fit.current);
         setFailed(false);
         setDiagram({ instance: viewer, xml, place });
         callbacks.current.onImported?.({ warnings });
@@ -313,7 +377,8 @@ export function BpmnView({
         className,
       )}
       onFocusCapture={(event) => {
-        if (!controls && !(Number.isFinite(minFitZoom) && (minFitZoom ?? 0) > 0)) return;
+        if (!controls && !refitOnResize && !(Number.isFinite(minFitZoom) && (minFitZoom ?? 0) > 0))
+          return;
         const target = event.target;
         if (!(target instanceof HTMLButtonElement) || !hostRef.current?.contains(target)) return;
         const id = target.dataset.bpmnId;
@@ -337,9 +402,8 @@ export function BpmnView({
         if (zoom === undefined || viewer === null || diagram === null || failed) return;
         if (!(target instanceof Node) || !areaRef.current?.contains(target)) return;
         event.preventDefault();
-        if (zoom === "fit") {
-          fitPending.current = !fitViewport(viewer.get<CanvasService>("canvas"), room.current);
-        } else viewer.get<ZoomScrollService>("zoomScroll").stepZoom(zoom === "in" ? 1 : -1);
+        if (zoom === "fit") fitAll(viewer, fit.current);
+        else zoomStep(viewer, zoom === "in" ? 1 : -1);
       }}
     >
       <div ref={areaRef} className={join("relative min-h-0 flex-1", diagramClassName)}>
@@ -365,17 +429,8 @@ export function BpmnView({
                 className="flex size-10 items-center justify-center border-b border-border last:border-b-0 hover:bg-surface-subtle focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
                 onClick={() => {
                   const viewer = viewerRef.current;
-                  if (viewer === null) return;
-                  if (action === "fitView") {
-                    fitPending.current = !fitViewport(
-                      viewer.get<CanvasService>("canvas"),
-                      room.current,
-                    );
-                  } else {
-                    viewer
-                      .get<ZoomScrollService>("zoomScroll")
-                      .stepZoom(action === "zoomIn" ? 1 : -1);
-                  }
+                  if (action === "fitView") fitAll(viewer, fit.current);
+                  else zoomStep(viewer, action === "zoomIn" ? 1 : -1);
                 }}
               >
                 {icon === "fit" ? (
@@ -425,15 +480,62 @@ function retitleDrilldowns(overlays: OverlaysService, translate: ModelerTranslat
   }
 }
 
+/** How the view fits its diagram: the props of the last render and its own fit's state. */
+interface FitState {
+  /** No fit could run yet (the view had no size): the next resize fits. */
+  pending: boolean;
+  /** `minFitZoom`. */
+  minimum: number | undefined;
+  /** What a whole fit keeps free (`roomFor`). */
+  room: FitRoom | undefined;
+  /** `fitMaxZoom`. */
+  maxZoom: number | undefined;
+  /** `refitOnResize`. */
+  refit: boolean;
+  /** A resize fits again: until the user zooms or pans. */
+  follow: boolean;
+  /** The view's own fit is changing the viewbox (not the user's zoom or pan). */
+  own: boolean;
+}
+
+/** Runs `change` as the view's own viewbox change. */
+function ownChange<T>(state: FitState, change: () => T): T {
+  state.own = true;
+  try {
+    return change();
+  } finally {
+    state.own = false;
+  }
+}
+
+/** The start view (`initialViewport`): after an import, a resize it waited for or follows. */
+function fitStart(viewer: BpmnJsInstance, state: FitState): void {
+  state.pending = !ownChange(state, () =>
+    initialViewport(viewer, state.minimum, state.room, state.maxZoom),
+  );
+}
+
 /**
- * Fits the diagram into the view, clear of `room`; false while the view has no size yet (hidden,
- * jsdom).
+ * The whole diagram, clear of the room (the fit control, the key 0, the handle's `fit`); a view
+ * that follows its size (`refitOnResize`) follows it again. Without a size yet (hidden, jsdom) the
+ * next resize fits.
  */
-function fitViewport(canvas: CanvasService, room: FitRoom | undefined): boolean {
+function fitAll(viewer: NavigatedViewer | null, state: FitState): void {
+  if (viewer === null) return;
+  const canvas = viewer.get<CanvasService>("canvas");
   const { width, height } = canvas.getSize();
-  if (width <= 0 || height <= 0) return false;
-  fitWhole(canvas, room);
-  return true;
+  if (width <= 0 || height <= 0) {
+    state.pending = true;
+    return;
+  }
+  ownChange(state, () => fitWhole(canvas, state.room, state.maxZoom));
+  state.pending = false;
+  state.follow = state.refit;
+}
+
+/** One zoom step in (1) or out (-1), as the controls; the user's, so a resize keeps it. */
+function zoomStep(viewer: NavigatedViewer | null, step: 1 | -1): void {
+  viewer?.get<ZoomScrollService>("zoomScroll").stepZoom(step);
 }
 
 function join(...classes: ReadonlyArray<string | undefined>): string {
