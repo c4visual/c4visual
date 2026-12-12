@@ -16,7 +16,7 @@ import { viewWorker } from "../src/features/views/worker/client";
 import { deriveAndLayout } from "../src/features/views/worker/derive";
 import { createI18n } from "../src/i18n";
 import { compiledExample, EXAMPLE_COMMIT, EXAMPLE_FILES, exampleCompiled } from "./example";
-import { renderApp, session } from "./helpers";
+import { json, renderApp, session } from "./helpers";
 import { queriesSettled, viewsSettled } from "./settle";
 
 const bpmn = vi.hoisted(() => ({
@@ -441,6 +441,10 @@ describe("„Präsentieren“ on the process page", () => {
     expect(bpmn.props?.minFitZoom).toBeUndefined();
     expect(bpmn.props?.controls).toBeUndefined();
     expect(bpmn.props?.legend).toBe(false);
+    // A plain wheel zooms the presented diagram (the page under it cannot scroll).
+    expect(bpmn.props?.wheel).toBe("zoom");
+    // The journey pane stays in the hidden page, out of the Tab order and the reading (#427).
+    expect(content?.querySelector("section[inert]")).not.toBeNull();
     expect(bpmn.props?.tasks?.Task_Auftrag?.findings?.[0]?.code).toBe("C4V-PR-003");
     expect(bpmn.props?.highlighted).toEqual(["Task_Auftrag"]);
 
@@ -482,6 +486,8 @@ describe("„Präsentieren“ on the process page", () => {
     expect(bpmn.props?.controls).toBe(true);
     expect(bpmn.props?.minFitZoom).toBe(0.8);
     expect(bpmn.props?.refitOnResize).toBeUndefined();
+    expect(bpmn.props?.wheel).toBeUndefined();
+    expect(content?.querySelector("section[inert]")).toBeNull();
     expect(document.activeElement).toBe(start);
 
     // Esc ends it too.
@@ -492,6 +498,29 @@ describe("„Präsentieren“ on the process page", () => {
     });
     expect(flowBox().dataset.focusMode).toBeUndefined();
     expect(screen.queryByRole("group", { name: "Präsentationsleiste" })).toBeNull();
+  });
+
+  test("another process ends the presentation: no blank page for one without a diagram (#427)", async () => {
+    // From a process without a diagram to one with, presented, and back (its journey known).
+    const { queryClient, router, user } = await renderApp({
+      url: "/r/main/process/p2p",
+      workspace: await workspace(),
+    });
+    await journeyShown(queryClient);
+    await act(() =>
+      router.navigate({ to: "/r/$ref/process/$id", params: { ref: "main", id: "o2c" } }),
+    );
+    await journeyShown(queryClient);
+    await user.click(screen.getByRole("button", { name: "Präsentieren" }));
+    expect(document.querySelector("[data-presenting]")).not.toBeNull();
+    await act(() =>
+      router.navigate({ to: "/r/$ref/process/$id", params: { ref: "main", id: "p2p" } }),
+    );
+    await journeyShown(queryClient);
+    expect(document.querySelector("[data-presenting]")).toBeNull();
+    expect(
+      document.querySelector("[data-presented-content]")?.classList.contains("invisible"),
+    ).toBe(false);
   });
 });
 
@@ -514,6 +543,66 @@ describe("the status chip in the presentation bar (#402)", () => {
     await user.click(chip);
     expect(await screen.findByRole("menuitemradio", { name: "In Abstimmung" })).toBeDefined();
     expect(screen.getByRole("menuitem", { name: "Status entfernen" })).toBeDefined();
+  });
+
+  test("setting it keeps the presented diagram, its bar and the status line while the new commit loads (#427)", async () => {
+    const NEW = "4444444444444444444444444444444444444444";
+    let committed = false;
+    let asked = false;
+    const base = await workspace();
+    const { queryClient, user } = await renderApp({
+      url: "/r/main/process/o2c",
+      workspace: base,
+      session: session({ role: "expert" }),
+      routes: (request) => {
+        if (request.method === "POST" && request.url.endsWith("/review-status")) {
+          committed = true;
+          return Promise.resolve(
+            json(200, {
+              ref: "main",
+              commit: NEW,
+              parent: EXAMPLE_COMMIT,
+              old: "approved",
+              new: "in_review",
+            }),
+          );
+        }
+        if (!committed || request.method !== "GET") return undefined;
+        if (request.url.startsWith("/api/v1/refs/main/model"))
+          return Promise.resolve(
+            json(200, {
+              commit: NEW,
+              model: base.result.model,
+              stepSequences: base.result.stepSequences,
+              bpmnCoverage: base.result.bpmnCoverage,
+            }),
+          );
+        // The new commit's drawing does not arrive.
+        if (request.url.startsWith(`/api/v1/refs/${NEW}/files/`)) {
+          asked = true;
+          return new Promise(() => {});
+        }
+        return undefined;
+      },
+    });
+    await journeyShown(queryClient);
+    await user.click(screen.getByRole("button", { name: "Präsentieren" }));
+    const pane = document.querySelector('[data-focus-mode="true"]');
+    const bar = within(screen.getByRole("group", { name: "Präsentationsleiste" }));
+    await user.click(bar.getByRole("button", { name: "Status ändern, jetzt: Abgestimmt" }));
+    await user.click(await screen.findByRole("menuitemradio", { name: "In Abstimmung" }));
+    await waitFor(() =>
+      expect(
+        screen.queryAllByRole("status").some((line) => line.textContent?.includes("Rückgängig")),
+      ).toBe(true),
+    );
+    // The page moved to the new commit and asks for its drawing.
+    await waitFor(() => expect(asked).toBe(true));
+    expect(document.querySelector('[data-focus-mode="true"]')).toBe(pane);
+    expect(screen.getByRole("group", { name: "Präsentationsleiste" })).toBeDefined();
+    expect(
+      screen.queryAllByRole("status").some((line) => line.textContent?.includes("Rückgängig")),
+    ).toBe(true);
   });
 });
 

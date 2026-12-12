@@ -345,7 +345,11 @@
 - **The process page presents its BPMN diagram (#393):** `ProcessJourneyPage` is wrapped in
   `PresentationFrame`; the Flow pane's actions hold `PresentButton` after „Systemnamen anzeigen“
   (`SystemNamesToggle`), only once the process's `.bpmn` is loaded (never for the step list).
-  The journey pane's `DiagramPanel` passes `presentable={false}`, so it stays in the hidden page.
+  The journey pane's `DiagramPanel` passes `presentable={false}`, so it stays in the hidden page,
+  `inert` while presenting (#427). The frame is keyed by ref and process: another process or ref
+  ends the presentation and closes the header menu's dialogs (#427). `Journey` reads its `.bpmn`
+  with `useWorkspaceFile(…, { keepPrevious: true })`, so a status change's commit keeps the
+  presented pane, its bar and the chip's line while the new commit's text loads (#427).
   Presented, the Flow pane's box (`pane.ref`, `data-focus-mode`) turns `visible fixed inset-0
   z-40` on `surface` without the `useBpmnPane` height and holds `PresentationBar` (exported from
   `view-frame.tsx` with `PRESENTATION_BAR_HEIGHT` and `PRESENTATION_BAR_TOP`; it takes any

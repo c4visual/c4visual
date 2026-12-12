@@ -352,7 +352,11 @@ export function DiagramPanel(props: {
   // the user zoomed or panned: then the zoom and the centre stay.
   const windowSize = useWindowSize();
   // "Präsentieren" keeps the wheel zoom: the diagram is what the room looks at.
-  const presenting = usePresenting() && props.presentable !== false;
+  const pagePresenting = usePresenting();
+  const presenting = pagePresenting && props.presentable !== false;
+  // A panel left in the hidden page while another diagram is presented: React Flow draws its
+  // nodes `visible` inline, so the panel is made inert, out of the Tab order and the reading (#427).
+  const hidden = pagePresenting && props.presentable === false;
   // Whether the legend shows its entries: one choice for every diagram, kept by the browser.
   const [legendCollapsed, setLegendCollapsed] = useState(
     () => readPreference(LEGEND_PREFERENCE) === "true",
@@ -383,6 +387,7 @@ export function DiagramPanel(props: {
     <section
       aria-label={props.label}
       data-focus-mode={presenting ? "true" : undefined}
+      {...(hidden ? { inert: true } : {})}
       className={cn(
         "min-w-0 overflow-hidden bg-surface",
         presenting

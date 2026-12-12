@@ -50,9 +50,13 @@
   --bio-radius-lg: 8px;
 }
 
-/* The current plane (plain text, not a link) in `text`. */
+/*
+ * The current plane (plain text, not a link) in `text`; below an overlay at the top (the
+ * presentation bar, `fitTop` as `--bpmn-fit-top`), bpmn-js's own 20px otherwise.
+ */
 .c4v-bpmn .bjs-breadcrumbs {
   color: var(--c4v-text);
+  top: calc(var(--bpmn-fit-top, 0px) + 20px);
 }
 
 /*

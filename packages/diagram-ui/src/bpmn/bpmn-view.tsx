@@ -3,7 +3,15 @@ import "bpmn-js/dist/assets/diagram-js.css";
 import "bpmn-js/dist/assets/bpmn-js.css";
 import "./bpmn-view.css";
 import NavigatedViewer from "bpmn-js/lib/NavigatedViewer";
-import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import type { Translate } from "../canvas/vocabulary";
 import { FitAllIcon } from "../shared/fit-icon";
@@ -132,21 +140,27 @@ export function BpmnView({
     detailMinZoom: BPMN_DETAIL_MIN_ZOOM,
   });
 
-  // A presentation starts or ends (`fitTop`, `fitMaxZoom`, `refitOnResize`): the diagram is fitted
-  // to its new room at once, and at the next resizes (the full screen arriving or leaving) until the
-  // user zooms or pans. The viewer and its import stay (no remount, no re-import).
-  const fitOptions = `${fitTop ?? 0} ${fitMaxZoom ?? 1} ${refitOnResize}`;
-  const shownFitOptions = useRef(fitOptions);
+  // A presentation starts or ends (`fitMaxZoom`, `refitOnResize`): the diagram is fitted to its
+  // new room at once, and at the next resizes (the full screen arriving or leaving) until the user
+  // zooms or pans. The room at the top alone (`fitTop`: the presentation bar growing by a status
+  // line) refits only while the diagram still follows its fit, so the presenter's zoom and pan
+  // stay (#427). The viewer and its import stay (no remount, no re-import).
+  const fitMode = `${fitMaxZoom ?? 1} ${refitOnResize}`;
+  const fitRoom = fitTop ?? 0;
+  const shownFit = useRef({ mode: fitMode, room: fitRoom });
   useLayoutEffect(() => {
-    if (shownFitOptions.current === fitOptions) return;
-    shownFitOptions.current = fitOptions;
+    const shown = shownFit.current;
+    if (shown.mode === fitMode && shown.room === fitRoom) return;
+    const modeChanged = shown.mode !== fitMode;
+    shownFit.current = { mode: fitMode, room: fitRoom };
     // Before the first import the import's own fit takes the new options.
     const viewer = diagram?.instance;
     if (viewer === undefined || viewer !== viewerRef.current) return;
-    fit.current.follow = true;
+    if (modeChanged) fit.current.follow = true;
+    else if (!fit.current.follow) return;
     viewer.get<CanvasService>("canvas").resized();
     fitStart(viewer, fit.current);
-  }, [fitOptions, diagram]);
+  }, [fitMode, fitRoom, diagram]);
 
   // Measure the committed overlay rows again when their text, visibility or plane changes.
   // biome-ignore lint/correctness/useExhaustiveDependencies: these values affect the rendered bounds of a slot
@@ -283,7 +297,14 @@ export function BpmnView({
     const first = highlightOrder
       .split("\n")
       .find((id) => registry.get(id) !== undefined && canvas.findRoot(id) === shown);
-    if (first !== undefined) canvas.scrollToElement(first, BPMN_SCROLL_PADDING);
+    if (first === undefined) return;
+    // diagram-js announces a viewbox change also when the element is already in view: only a
+    // real pan ends the following, so a presented diagram still refits on resize (#427).
+    const before = canvas.viewbox();
+    ownChange(fit.current, () => canvas.scrollToElement(first, BPMN_SCROLL_PADDING));
+    const after = canvas.viewbox();
+    if (after.x !== before.x || after.y !== before.y || after.scale !== before.scale)
+      fit.current.follow = false;
   }, [diagram, highlightOrder, scrollToHighlighted]);
 
   // One viewer per mounted view.
@@ -376,6 +397,11 @@ export function BpmnView({
         "c4v-bpmn isolate m-0 flex h-full min-h-80 flex-col bg-surface font-sans",
         className,
       )}
+      // An overlay at the top (the presentation bar) moves bpmn-js's drill-down breadcrumb below
+      // it, so a sub-process's way back stays visible and clickable (#427).
+      {...(fitTop === undefined
+        ? {}
+        : { style: { "--bpmn-fit-top": `${fitTop}px` } as CSSProperties })}
       onFocusCapture={(event) => {
         if (!controls && !refitOnResize && !(Number.isFinite(minFitZoom) && (minFitZoom ?? 0) > 0))
           return;
