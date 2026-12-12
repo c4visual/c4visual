@@ -56,6 +56,7 @@ maintainer's to decide.
 | [0043](0043-value-streams-and-process-hand-offs.md) | Value streams and process hand-offs: catalog value streams with ordered stages, `stage`, `triggers` and `notTriggers` on processes, hand-off hints from the data flows, the VS checks (spec 1.3); value stream targets `expects`, `avoids`, `guideline` and C4V-VS-010 (spec 1.4, update 2026-12-12) | Accepted |
 | [0044](0044-comments-on-processes-are-app-data.md) | Comments on processes and steps are app data: anchored by key, follow renames on `main`, resolved by Experts, admins and the department's KeyUsers, the overview „Kommentare“ and `list_process_comments` | Accepted |
 | [0045](0045-value-stream-ai-review-report.md) | The AI review report of a value stream: on demand by Experts and admins or weekly by an admin's schedule, the stream's model context only, structured and checked, stored as app data, the score stays rule-based | Accepted |
+| [0046](0046-keyusers-commit-process-review-status.md) | KeyUsers commit the review status of their own department's processes directly: the first direct-commit exception to ADR-0007, logged with a „Statusverlauf“ | Accepted |
 
 ## Template
 

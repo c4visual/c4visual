@@ -269,6 +269,36 @@ Prozesse; **Wiederherstellen** darunter oder **Weitere Aktionen** (⋯) › **Pr
 seiner Seite holt ihn auf demselben Weg zurück. In den Dateien trägt ein archivierter Prozess
 `lifecycle "end_of_life"` ([Die Sprache .c4v](../model/language.md#prozesse-und-bpmn)).
 
+## Festhalten, wie weit ein Prozess abgestimmt ist
+
+Jeder Prozess hat einen Status: wie weit seine Modellierung ist, nicht ob er läuft.
+
+| Status | Bedeutet |
+|---|---|
+| **Entwurf** | Aufgeschrieben, noch nicht besprochen; ein Prozess, den das Interview anlegt, beginnt hier |
+| **In Abstimmung** | Wird mit der Abteilung und der IT besprochen |
+| **Abgestimmt** | Abgestimmt; die Beschreibung entspricht der Arbeit der Abteilung |
+| **Überarbeitung nötig** | Besprochen, und etwas muss sich ändern |
+
+Ein Prozess ohne Status zeigt **ohne Status**; er gilt nie als abgestimmt.
+
+1. Öffnen Sie den Prozess. Der Status steht im Kopf neben den übrigen Kennzeichen des Prozesses.
+2. Klicken Sie darauf (oder erreichen Sie ihn mit <kbd>Tab</kbd> und drücken <kbd>Enter</kbd>) und
+   wählen Sie einen Status oder **Status entfernen**.
+3. Der Status wird sofort gespeichert, ohne Vorschlag, wenn Sie Key-User der Abteilung des
+   Prozesses, Experte oder Admin sind. Eine kurze Zeile bestätigt es; **Rückgängig** setzt ihn
+   innerhalb von 10 Sekunden zurück. Wählen Sie **Abgestimmt**, während der Prozess noch offene
+   Kommentare hat, fragt die App zuerst, ob Sie trotzdem abstimmen (**Trotzdem abstimmen** oder
+   **Abbrechen**).
+
+Das ist die eine Änderung, die ein Key-User ohne Vorschlag speichert: Sie betrifft einen Wert
+eines Prozesses der eigenen Abteilung und wird protokolliert. **Statusverlauf** auf der
+Prozessseite listet jede Änderung mit Datum, Person und altem und neuem Status, für alle, die den
+Prozess lesen dürfen. Ein archivierter Prozess bekommt keinen Status. Die Prozessliste zeigt den
+Status jedes Prozesses und filtert danach, und die Prozesslandkarte kann ihre Karten danach
+einfärben ([Die Prozesslandkarte lesen](process-map.md#die-karte-nach-status-lebenszyklus-oder-abteilung-einfärben)).
+In den Dateien heißt der Status `review_status` ([Die Sprache .c4v](../model/language.md#prozesse-und-bpmn)).
+
 ## Dateien hochladen
 
 Schreiben Sie die Dateien Ihrer Abteilung selbst (`.c4v` und `.bpmn`), können Sie sie hochladen. Die

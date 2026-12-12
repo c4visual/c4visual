@@ -195,6 +195,28 @@ Knöpfe, um einen Hinweis zu beantworten oder einen Nachfolger zu entfernen;
 [Wertströme und Übergaben](../model/value-streams.md#einen-hinweis-im-formular-beantworten)
 beschreibt sie.
 
+## Die Karte nach Status, Lebenszyklus oder Abteilung einfärben
+
+**Einfärben nach** in der Filterzeile färbt die Prozesskarten ein. **Standard**, die Vorgabe,
+lässt sie weiß; der Browser merkt sich Ihre Wahl.
+
+| Einfärben nach | Färbt eine Karte nach |
+|---|---|
+| **Status** | Wie weit seine Modellierung ist: **Entwurf** blau, **In Abstimmung** bernsteinfarben, **Abgestimmt** grün, **Überarbeitung nötig** rot; ein Prozess ohne Status (**ohne Status**) bleibt weiß |
+| **Lebenszyklus** | Ob er läuft: geplant, aktiv oder auslaufend |
+| **Abteilung** | Die Abteilung, die ihn ausführt, eine Farbe je Zeile |
+
+Die **Legende** nennt die Werte, die die Karte zeigt. Ein ausgewählter Prozess, seine Vorgänger,
+seine Nachfolger und die Karte eines Hinweises behalten ihre Markierungen über der Farbe; die
+Farbe verdeckt also nie, was eine Auswahl zeigt. Die Präsentation und **Exportieren** zeichnen
+dieselben Farben. Ein Admin ändert die Farben in einem Farbprofil
+([C4visual anpassen](../operate/customization.md#farben)).
+
+Eine Abstimmungsrunde kann die Karte nach Status durchgehen: einen Prozess öffnen, ihn
+abstimmen, seinen Status auf seiner Seite setzen
+([Festhalten, wie weit ein Prozess abgestimmt ist](keep-your-department-current.md#festhalten-wie-weit-ein-prozess-abgestimmt-ist)),
+und die Karte zeigt den Fortschritt.
+
 ## Einen Bereich bildschirmfüllend besprechen
 
 Für einen Workshop mit einer Abteilung oder eine Besprechung zu einem Abschnitt:

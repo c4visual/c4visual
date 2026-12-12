@@ -250,6 +250,35 @@ An archived process keeps its page, marked **Archived**, and stays in the search
 one, or **More actions** (⋯) › **Restore process** on its page, brings it back the same way. In the files an
 archived process carries `lifecycle "end_of_life"` ([The .c4v language](../model/language.md#processes-and-bpmn)).
 
+## Mark how far a process is agreed
+
+Every process has a review status: how far its modelling has got, not whether it runs.
+
+| Status | Means |
+|---|---|
+| **Draft** | Written down, not discussed yet; a process the interview creates starts here |
+| **In review** | Being discussed with the department and IT |
+| **Approved** | Agreed; the description matches how the department works |
+| **Needs rework** | Discussed, and something has to change |
+
+A process without one shows **no status**; it never counts as approved.
+
+1. Open the process. The status chip sits in the header beside the process's other marks.
+2. Click it (or reach it with <kbd>Tab</kbd> and press <kbd>Enter</kbd>) and choose a status, or
+   **Remove the status**.
+3. The status is saved at once, without a proposal, if you are a key user of the process's
+   department, an Expert or an admin. A short line confirms it; **Undo** sets it back within
+   10 seconds. Choosing **Approved** while the process still has open comments first asks
+   whether to approve it anyway (**Approve anyway** or **Cancel**).
+
+This is the one change a key user saves without a proposal: it touches one value of one process
+of your own department, and it is logged. **Status history** on the process page lists every
+change with its date, the person and the old and new status, for everyone who can read the
+process. An archived process gets no status. The process list shows each process's status and
+filters by it, and the process map can colour its cards by it
+([Read the process map](process-map.md#colour-the-map-by-status-lifecycle-or-department)).
+In the files the status is `review_status` ([The .c4v language](../model/language.md#processes-and-bpmn)).
+
 ## Upload files
 
 If you write your department's files yourself (`.c4v` and `.bpmn`), you can upload them. Most key

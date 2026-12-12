@@ -177,6 +177,12 @@
     "sftp": "SFTP",
     "soap": "SOAP"
   },
+  "review_status": {
+    "approved": "Abgestimmt",
+    "draft": "Entwurf",
+    "in_review": "In Abstimmung",
+    "rework": "Überarbeitung nötig"
+  },
   "snapshotKind": {
     "periodic": "Stichtag (je Periode)"
   },
@@ -231,6 +237,7 @@
     "lifecycle": "Lebenszyklus",
     "lifecycle_until": "Phase endet am",
     "notice_period_months": "Kündigungsfrist (Monate)",
+    "review_status": "Status",
     "users": "Nutzerzahl",
     "vendor_support_until": "Herstellersupport bis"
   }

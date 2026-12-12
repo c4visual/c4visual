@@ -32,7 +32,9 @@ import { relativePath } from "./set-process-bpmn.js";
  * kind fallback; blank lines separate it from neighbours on their own lines. The body is in the
  * order the example writes it:
  * - `bpmn "…"` for `operation.bpmn` (a workspace path, written relative to the `.c4v` file as
- *   `setProcessBpmn` does), then a blank line before the steps;
+ *   `setProcessBpmn` does);
+ * - `properties { review_status "…" }` for `operation.reviewStatus` (#402), then a blank line
+ *   before the steps;
  * - one `step <id> "<name>"` per `operation.steps` entry in written order (the execution order
  *   without BPMN), brace-less without fields, else with `system`, `reads`, `writes` in that
  *   order (a key once per list, an empty list writes nothing). Explicit step ids are preserved;
@@ -85,8 +87,11 @@ export function planAddProcess(
   const body: Snippet[] = [];
   if (operation.bpmn !== undefined) {
     body.push(`bpmn ${stringLiteral(relativePath(block.file, operation.bpmn))}`);
-    if (steps.length > 0) body.push("");
   }
+  if (operation.reviewStatus !== undefined) {
+    body.push(`properties { review_status ${stringLiteral(operation.reviewStatus)} }`);
+  }
+  if (body.length > 0 && steps.length > 0) body.push("");
   body.push(...steps);
 
   const header = `process ${id} ${stringLiteral(operation.name)}`;

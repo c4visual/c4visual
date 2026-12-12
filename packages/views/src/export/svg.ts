@@ -498,7 +498,7 @@ export function renderViewSvg(graph: ViewGraph, options: ViewSvgOptions): SvgExp
   const defs = `<defs>${["connector", "error-line", "warning-line", "info-line"].map((t) => `<marker id="c4v-arrow-${t}" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0L8 4L0 8Z" fill="${p[t as keyof Palette]}"/></marker>`).join("")}<pattern id="c4v-hatch" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M-2 2L2 -2M0 8L8 0M6 10L10 6" stroke="${p["info-card-border"]}" stroke-width="1"/></pattern></defs>`;
   let body = `${defs}<g transform="translate(${PAD} 64)">`;
   // The process map draws its own rows, stage arrows and cards (`processMapSvg`).
-  if (graph.type === "processMap") body += processMapSvg(graph, p, label, badges);
+  if (graph.type === "processMap") body += processMapSvg(graph, p, label, badges, colours);
   else {
     for (const group of [...graph.groups].sort(
       (a, b) =>
@@ -941,13 +941,16 @@ export function renderViewSvg(graph: ViewGraph, options: ViewSvgOptions): SvgExp
  * white and `surface-subtle` (a focused stage's column `accent-tint`), the cards with their names
  * on at most `PROCESS_CARD_LINES` lines and, where hints are drawn, the count of a card's hints as
  * a tag. Follow-up and hint lines are drawn for a selection only, so the picture has none. A
- * stage focus fades the other cards.
+ * stage focus fades the other cards. „Einfärben nach“ (#402): a card or chip whose value has a
+ * colour (`colours`, Standard's and the profile's) takes the palette's tint and border, its
+ * title names the value; „ohne Status“ and „nicht angegeben“ stay white.
  */
 function processMapSvg(
   graph: ViewGraph,
   p: Palette,
   label: LabelText,
   badges: (id: string) => readonly ViewBadge[],
+  colours: Colours,
 ): string {
   const map = graph.processMap;
   const grid = map?.grid;
@@ -1090,10 +1093,13 @@ function processMapSvg(
     const box = node.layout;
     if (box === undefined) throw new Error("Export requires every node to be laid out");
     const faded = node.emphasis === "context" ? ' opacity="0.42"' : "";
-    let card = `<g data-node="${xml(node.id)}"${faded}><title>${xml(node.label)}</title>`;
+    const facet = node.propertyFacet;
+    const look = facet === undefined ? undefined : profileLook(facet, p, colours);
+    const title = facet === undefined ? node.label : `${node.label} · ${label(facet.label)}`;
+    let card = `<g data-node="${xml(node.id)}"${faded}${look === undefined ? "" : ` data-palette="${xml(facet?.value ?? "")}"`}><title>${xml(title)}</title>`;
     if (bands.has(node.parent ?? "")) {
       // A band's process: a chip, its name on one line.
-      card += rect(box, p.surface, p["border-control"], 1);
+      card += rect(box, look?.fill ?? p.surface, look?.stroke ?? p["border-control"], 1);
       card += text(
         fitted(node.label, box.width - 2 * PROCESS_CHIP_PADDING_X, PROCESS_CHIP_SIZE),
         box.x + PROCESS_CHIP_PADDING_X,
@@ -1112,8 +1118,11 @@ function processMapSvg(
       );
       card += rect(
         box,
-        p.surface,
-        border(node, p),
+        look?.fill ?? p.surface,
+        // A finding's or the focus's border keeps its priority over the colouring's.
+        look === undefined || node.severity !== undefined || node.emphasis === "focus"
+          ? border(node, p)
+          : look.stroke,
         node.severity !== undefined || node.emphasis === "focus" ? 1.5 : 1,
       );
       const first = box.y + (box.height - lines.length * PROCESS_CARD_LINE_HEIGHT) / 2 + 11;

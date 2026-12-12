@@ -19,6 +19,7 @@ department it "IT" {
   process berechtigungsantrag "Benutzer- und Berechtigungsantrag" {
     category support
     capabilities it_betrieb
+    properties { review_status "approved" }
 
     step antrag "Berechtigung im Servicedesk beantragen" {
       system itsm
@@ -50,6 +51,7 @@ department it "IT" {
   process it_stoerung "IT-Störung bearbeiten" {
     category support
     capabilities it_betrieb
+    properties { review_status "in_review" }
 
     step melden "Störung melden" {
       system itsm

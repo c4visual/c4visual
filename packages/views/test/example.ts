@@ -788,6 +788,7 @@ export function exampleElements(): ModelElement[] {
       department: "einkauf",
       category: "core",
       capabilities: ["beschaffung"],
+      properties: { review_status: "in_review" },
       steps: [
         {
           id: "bedarf",
@@ -862,6 +863,7 @@ export function exampleElements(): ModelElement[] {
       department: "produktion",
       category: "core",
       capabilities: ["produktionsplanung", "fertigungssteuerung", "bde_mde"],
+      properties: { review_status: "draft" },
       steps: [
         {
           id: "planen",
@@ -922,6 +924,7 @@ export function exampleElements(): ModelElement[] {
       category: "core",
       bpmn: "departments/vertrieb/processes/order-to-cash.bpmn",
       capabilities: ["angebotserstellung", "auftragsabwicklung", "versandabwicklung"],
+      properties: { review_status: "approved" },
       lanes: [
         { id: "Lane_Innendienst", role: "vertrieb.innendienst" },
         { id: "Lane_Versand", role: "logistik.versand" },

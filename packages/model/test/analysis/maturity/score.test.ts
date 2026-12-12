@@ -26,7 +26,7 @@ function mature(): CompanyModel {
       stages: ["o2c.angebot"],
       bpmnFile: "a.bpmn",
       triggers: ["erfassen"],
-      properties: { business_owner: "Vertrieb", lifecycle: "active" },
+      properties: { business_owner: "Vertrieb", lifecycle: "active", review_status: "approved" },
       steps: [{ id: "s", system: "crm", writes: ["angebot"] }],
     }),
     process("erfassen", {
@@ -34,14 +34,14 @@ function mature(): CompanyModel {
       stages: ["o2c.auftrag"],
       bpmnFile: "e.bpmn",
       triggers: ["liefern"],
-      properties: { business_owner: "Vertrieb", lifecycle: "active" },
+      properties: { business_owner: "Vertrieb", lifecycle: "active", review_status: "approved" },
       steps: [{ id: "s", system: "crm", reads: ["angebot"], writes: ["kundenauftrag"] }],
     }),
     process("liefern", {
       department: "vertrieb",
       stages: ["o2c.versand"],
       bpmnFile: "l.bpmn",
-      properties: { business_owner: "Vertrieb", lifecycle: "active" },
+      properties: { business_owner: "Vertrieb", lifecycle: "active", review_status: "approved" },
       steps: [{ id: "s", system: "crm", reads: ["kundenauftrag"] }],
     }),
   );
@@ -86,10 +86,11 @@ describe("maturity: the score", () => {
         }),
       ),
     );
-    // coverage (1/3 + 1 + 1) / 3 = 7/9, flow 1, support 0, data 0, steering 1/2, consistency 1:
-    // 1 + 9 × (20 × 7/9 + 20 + 10 × 1/2 + 15) / 100 = 6.0.
-    expect(bare.dimensions.map((entry) => entry.score)).toEqual([0.778, 1, 0, 0, 0.5, 1]);
-    expect(bare.score).toBe(6);
+    // coverage (1/3 + 1 + 1 + 0) / 4 = 7/12 (no review status: not approved), flow 1, support 0,
+    // data 0, steering 1/2, consistency 1: 1 + 9 × (20 × 7/12 + 20 + 10 × 1/2 + 15) / 100 = 5.65
+    // → 5.7.
+    expect(bare.dimensions.map((entry) => entry.score)).toEqual([0.583, 1, 0, 0, 0.5, 1]);
+    expect(bare.score).toBe(5.7);
   });
 
   test("the score has one decimal", () => {

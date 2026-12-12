@@ -272,6 +272,17 @@ export type AuditWhat =
         | "colourProfileDefault";
       readonly name: string;
     }
+  /**
+   * A process's review status set or removed (#402, ADR-0046): the process by its key (the page
+   * names it from `main`), the status before and after (`null` „ohne Status“), and how it came.
+   */
+  | {
+      readonly key: "reviewStatusSet" | "reviewStatusRemoved";
+      readonly process: string;
+      readonly old: string | null;
+      readonly new: string | null;
+      readonly channel: AuditEntry["transport"];
+    }
   | { readonly key: "unknown" };
 
 const COLOUR_PROFILE_WHAT = {
@@ -455,6 +466,17 @@ export function auditWhat(entry: AuditEntry): AuditWhat {
                 : "processCommentReplyDeleted",
             process: entry.processComment.process,
           };
+    case "process-review-status": {
+      const change = entry.reviewStatus;
+      if (change == null) return { key: "unknown" };
+      return {
+        key: change.new === null ? "reviewStatusRemoved" : "reviewStatusSet",
+        process: change.process,
+        old: change.old,
+        new: change.new,
+        channel: entry.transport,
+      };
+    }
     case "colour-profile":
       return entry.colourProfile == null
         ? { key: "unknown" }
@@ -516,12 +538,18 @@ export interface AuditCommits {
   readonly exists: boolean;
   readonly old: string | null;
   readonly new: string | null;
+  /** A review status change (#402): its one commit, no `old → new`. */
+  readonly single?: true;
 }
 
 export function auditCommits(
   entry: AuditEntry,
   refs?: ReadonlySet<string>,
 ): AuditCommits | undefined {
+  if (entry.type === "process-review-status" && entry.ref !== null && entry.new !== null) {
+    const exists = refs === undefined || refs.has(entry.ref);
+    return { ref: entry.ref, exists, old: null, new: entry.new, single: true };
+  }
   if (entry.type !== "ref-update" || entry.ref === null) return undefined;
   const exists = entry.new !== null && (refs === undefined || refs.has(entry.ref));
   return { ref: entry.ref, exists, old: entry.old, new: entry.new };

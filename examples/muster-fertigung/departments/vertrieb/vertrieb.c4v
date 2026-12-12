@@ -26,6 +26,7 @@ department vertrieb "Vertrieb" {
     stage auftragsabwicklung.auftrag
     // A customer order starts the purchase of parts and the production.
     triggers p2p, plan_to_produce
+    properties { review_status "approved" } // how far the modelling has got (spec 1.3)
 
     lane Lane_Innendienst { role innendienst }
     lane Lane_Versand { role logistik.versand }

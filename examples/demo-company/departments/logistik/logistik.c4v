@@ -25,6 +25,7 @@ department logistik "Lager und Logistik" {
     triggers materialbereitstellung
     notTriggers p2p
     capabilities bestandsfuehrung
+    properties { review_status "approved" }
 
     step annehmen "Lieferung annehmen und gegen die Bestellung prüfen" {
       system wms
@@ -52,6 +53,7 @@ department logistik "Lager und Logistik" {
     stage maschinenauftrag.fertigung
     triggers teile_fertigen
     capabilities bestandsfuehrung
+    properties { review_status "approved" }
 
     step auftrag "Kommissionierauftrag übernehmen" {
       system wms
@@ -76,6 +78,7 @@ department logistik "Lager und Logistik" {
   process ungeplante_bewegung "Ungeplante Wareneingänge und -ausgänge buchen" {
     category support
     capabilities bestandsfuehrung
+    properties { review_status "approved" }
 
     step erfassen "Warenbewegung im LVS erfassen" {
       system wms
@@ -93,6 +96,7 @@ department logistik "Lager und Logistik" {
   process inventur "Inventur durchführen" {
     category support
     capabilities bestandsfuehrung
+    properties { review_status "in_review" }
 
     step vorbereiten "Zähllisten erzeugen" {
       system wms

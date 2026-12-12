@@ -35,6 +35,7 @@ import {
   parseElementKey,
   propertyTargetKind,
   REPORT_FIELDS,
+  REVIEW_STATUSES,
   type ReportKey,
   type RoleKey,
   SCHEMA_FIELDS,
@@ -229,7 +230,7 @@ const CapabilityKeySchema = key<CapabilityKey>(
   "Expected an existing catalog capability key such as capability:vertrieb",
   { namespace: "capability", segments: 1 },
 );
-const ProcessKeySchema = key<ProcessKey>("Expected a process key such as process:o2c", {
+export const ProcessKeySchema = key<ProcessKey>("Expected a process key such as process:o2c", {
   namespace: "process",
   segments: 1,
 });
@@ -441,6 +442,7 @@ const AddProcessSchema = z
     id: Identifier.optional(),
     bpmn: BpmnPath.optional(),
     steps: z.array(NewProcessStepSchema).max(EDIT_LIMITS.steps).readonly().optional(),
+    reviewStatus: z.enum(REVIEW_STATUSES).optional(),
   })
   .readonly();
 
@@ -1294,6 +1296,35 @@ const ArchiveProcessSchema = z
 const RestoreProcessSchema = z
   .strictObject({ op: z.literal("restoreProcess"), process: ProcessKeySchema })
   .readonly();
+/**
+ * A process's review status (`review_status`, ADR-0022 update 2026-12-12, #402): set to one of
+ * `REVIEW_STATUSES` or removed (`null`).
+ */
+export const ReviewStatusSchema = z.enum(REVIEW_STATUSES);
+const SetProcessReviewStatusSchema = z
+  .strictObject({
+    op: z.literal("setProcessReviewStatus"),
+    process: ProcessKeySchema,
+    status: ReviewStatusSchema.nullable(),
+  })
+  .readonly();
+
+/**
+ * `setProcessReviewStatus` in its interview form (ADR-0017 update 2026-12-12, #402): `draft` or
+ * `in_review` for the department's processes; „Abgestimmt“ and „Überarbeitung nötig“ are a
+ * review's verdict, never the interview's (the server's draft step refuses them as well).
+ */
+export const InterviewSetProcessReviewStatusSchema = z
+  .strictObject({
+    op: z.literal("setProcessReviewStatus"),
+    process: ProcessKeySchema,
+    status: z
+      .enum(["draft", "in_review"])
+      .describe(
+        "draft (Entwurf) or in_review (In Abstimmung) when the participants say the process is ready to be agreed; never approved",
+      ),
+  })
+  .readonly();
 
 export const EditOperationSchema = z.discriminatedUnion("op", [
   SetDescriptionSchema,
@@ -1353,6 +1384,7 @@ export const EditOperationSchema = z.discriminatedUnion("op", [
   RemoveProcessSchema,
   ArchiveProcessSchema,
   RestoreProcessSchema,
+  SetProcessReviewStatusSchema,
 ]);
 
 /** The fallback is accepted only by trusted interview callers, never the ordinary edit schema. */

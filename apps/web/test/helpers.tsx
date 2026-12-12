@@ -163,6 +163,8 @@ export interface MockWorkspace {
 const REF_ROUTE =
   /^\/api\/v1\/refs\/([^/?]+)\/(model|diagnostics|workspace|files\/([^/?]+))(?:\?.*)?$/;
 
+const REVIEW_HISTORY_ROUTE = /^\/api\/v1\/refs\/[^/?]+\/elements\/([^/?]+)\/review-history$/;
+
 /**
  * Answers the model, diagnostics, workspace and file routes from `workspace`, like the server.
  * With `ref_not_found`, `main` is the empty repository: its workspace route answers the empty
@@ -172,6 +174,15 @@ function workspaceAnswer(
   workspace: MockWorkspace | ApiErrorCode,
   url: string,
 ): Response | undefined {
+  // A process's „Statusverlauf“ (#402): none, unless a test routes its own.
+  const history = REVIEW_HISTORY_ROUTE.exec(url);
+  if (history !== null && typeof workspace !== "string") {
+    return json(200, {
+      process: decodeURIComponent(history[1] ?? ""),
+      entries: [],
+      complete: true,
+    });
+  }
   const match = REF_ROUTE.exec(url);
   if (match === null) return undefined;
   const [, encodedRef, route, encodedPath] = match;

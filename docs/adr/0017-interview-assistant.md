@@ -31,6 +31,9 @@
   department's processes on the stages and names their follow-ups, the value streams and other
   departments' processes (key, name, stage) reach the provider (notice version 6), and the
   focus `value-stream` „Prozesskette und Übergaben“.
+- **Updated:** 2026-12-12: review status: a process the interview creates is `draft`, and it may
+  propose `in_review` for its own department's processes, never `approved` (see
+  [Update 2026-12-12](#update-2026-12-12--review-status)).
 - **Narrows:** [ADR-0013](0013-mcp-server-and-ai-assistance.md) (AI drafting: provider, milestone).
   **Extends:** [ADR-0008](0008-roles-department-scope-oidc.md) (interview invitations).
 
@@ -687,6 +690,25 @@ invitation may now name **one process** of the invited department (story #400).
 Following the original decision (an invitation grants one department, through the interview only,
 for a bounded time); following ADR-0025 for drawn diagrams; following the updates of 2026-11-16
 and 2026-11-17 for the prompt's frozen context block and the notice version.
+
+## Update 2026-12-12 — review status
+
+A process has a review status since story #402 (`review_status`,
+[ADR-0009](0009-first-class-domain-concepts.md#update-2026-12-12-review-status-of-a-process)), and
+the department's KeyUsers set it directly on the process page
+([ADR-0046](0046-keyusers-commit-process-review-status.md)). The interview's part:
+
+- **A process it creates is a draft:** the server gives every `addProcess` of the interview
+  `reviewStatus: "draft"`, whatever the draft step sent; the provider decides nothing here.
+- **It may propose „In Abstimmung“:** `setProcessReviewStatus` with `draft` or `in_review` for its
+  own department's processes, in the same proposal as everything else. `approved` and `rework`
+  are a review's verdict and a removal undoes one: the draft step refuses them (as it refuses
+  another department's processes), so an interview never marks a process „Abgestimmt“.
+- **Nothing more reaches the provider:** the status of the own department's processes is part
+  of the model excerpt it already reads; the notice version is unchanged.
+
+Following ADR-0046 (the status of a reviewed process is the department's and IT's statement, not
+the AI's) and invariant 10 (the interview's output stays one department proposal).
 
 ## Consequences
 

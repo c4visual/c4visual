@@ -13,22 +13,33 @@ import {
   type Process,
   type ProcessHandOffs,
   processHandOffs,
+  processReviewStatus,
+  propertyScaleOf,
   stageTarget,
   valueStreamsInOrder,
+  wellKnownProperty,
+  wellKnownValue,
 } from "@c4visual/model";
 import { AUDIENCE_PRESETS } from "../audience";
+import { heatmapGrade } from "../capabilities/derive-heatmap";
 import { compareStrings } from "../compare";
 import { ViewRequestError } from "../errors";
 import { GraphBuilder, legendOf } from "../graph-builder";
 import { elementRefs } from "../nodes";
-import type {
-  LegendEntry,
-  ProcessMapRequest,
-  ViewGraph,
-  ViewProcessMap,
-  ViewProcessMapLane,
-  ViewProcessRelations,
-  ViewStageTarget,
+import {
+  type LegendEntry,
+  PROCESS_MAP_COLOR_PROPERTIES,
+  type ProcessMapRequest,
+  type ViewGraph,
+  type ViewLabel,
+  type ViewNode,
+  type ViewProcessMap,
+  type ViewProcessMapLane,
+  type ViewProcessRelations,
+  type ViewPropertyBucket,
+  type ViewPropertyColoring,
+  type ViewPropertyFacet,
+  type ViewStageTarget,
 } from "../types";
 
 /**
@@ -233,6 +244,11 @@ export function deriveProcessMap(
     for (const key of relation.followUps) related.add(key);
     for (const hint of relation.hints) related.add(hint.process);
   }
+  const reviewStatuses: Record<string, string> = {};
+  for (const card of [...cards].sort((a, b) => compareElementKeys(a.process.key, b.process.key))) {
+    const status = processReviewStatus(model, card.process);
+    if (status !== undefined) reviewStatuses[card.process.key] = status;
+  }
   const processDepartments: Record<string, OrgKey> = {};
   for (const key of [...related].sort(compareElementKeys)) {
     const process = model.elements[key];
@@ -261,12 +277,116 @@ export function deriveProcessMap(
       ...Object.values(processDepartments),
       ...rows.map((row) => row.department),
     ]),
+    reviewStatuses,
   };
-  return {
+  const graph: ViewGraph = {
     ...built,
     legend: processMapLegend(legendOf(built.nodes, built.edges, built.groups)),
     processMap: map,
   };
+  return colourProcessMap(graph, model, request, lanes);
+}
+
+const UNSET: ViewLabel = { key: "views.heatmap.property.unset" };
+const NO_STATUS: ViewLabel = { key: "views.processMap.colour.noStatus" };
+
+/**
+ * „Einfärben nach“ of the process map (#402): every card (and band chip) gets the `propertyFacet`
+ * of its process's review status, lifecycle or department, and the graph the
+ * `propertyColoring` whose buckets the legend lists (only the values present). Values follow the
+ * landscape's rules (`colorLandscape`): an authored `propertyScale` wins over the built-in values
+ * and orders the buckets; a process without the property is „ohne Status“ (review status) or
+ * „nicht angegeben“ (lifecycle), its bucket last. Departments are ordered as their rows, then by
+ * key. The renderer colours the facets (ADR-0039); the graph carries no colour.
+ */
+function colourProcessMap(
+  graph: ViewGraph,
+  model: CompanyModel,
+  request: ProcessMapRequest,
+  lanes: readonly ViewProcessMapLane[],
+): ViewGraph {
+  const colorBy = request.colorBy ?? "standard";
+  if (colorBy === "standard") return graph;
+  const property = PROCESS_MAP_COLOR_PROPERTIES[colorBy];
+  const byDepartment = colorBy === "department";
+  const authored = byDepartment ? undefined : propertyScaleOf(model, property);
+  const known = byDepartment ? undefined : wellKnownProperty(property, "process");
+  const scale = byDepartment ? [] : (authored?.values ?? known?.values ?? []);
+  const laneOrder = new Map<string, number>(
+    lanes.flatMap((lane, index) =>
+      lane.kind === "department" ? [[lane.group.slice("group:".length), index] as const] : [],
+    ),
+  );
+  const rank = (value: string | undefined) => {
+    if (value === undefined) return -1;
+    return byDepartment ? (laneOrder.get(value) ?? -1) : scale.indexOf(value);
+  };
+  const facetOf = (node: ViewNode): ViewPropertyFacet | undefined => {
+    const process = model.elements[node.element as ElementKey];
+    if (process?.kind !== "process") return undefined;
+    if (byDepartment) {
+      const department = model.elements[process.department];
+      return {
+        value: process.department,
+        label: { text: department?.name ?? process.department },
+      };
+    }
+    const raw = Object.hasOwn(process.properties, property)
+      ? process.properties[property]
+      : undefined;
+    const canonical =
+      raw !== undefined && authored === undefined && known?.type === "value"
+        ? wellKnownValue(known, raw)
+        : undefined;
+    const value = canonical ?? raw;
+    if (value === undefined) return { label: colorBy === "reviewStatus" ? NO_STATUS : UNSET };
+    const r = rank(value);
+    return {
+      value,
+      label:
+        canonical === undefined
+          ? { text: value }
+          : { key: `${property}.${canonical}`, params: { ns: "enums" } },
+      ...(r < 0 ? {} : { grade: heatmapGrade(r, scale.length) }),
+    };
+  };
+  const buckets = new Map<string, { facet: ViewPropertyFacet; items: string[] }>();
+  const nodes = graph.nodes.map((node): ViewNode => {
+    if (node.kind !== "process") return node;
+    const facet = facetOf(node);
+    if (facet === undefined) return node;
+    const key = facet.value === undefined ? "unset" : `value:${facet.value}`;
+    const entry = buckets.get(key) ?? { facet, items: [] };
+    entry.items.push(node.id);
+    buckets.set(key, entry);
+    return { ...node, propertyFacet: facet };
+  });
+  const ordered: ViewPropertyBucket[] = [...buckets.values()]
+    .map(({ facet, items }) => ({
+      ...(facet.value === undefined ? {} : { value: facet.value }),
+      ...(facet.grade === undefined ? {} : { grade: facet.grade }),
+      label: facet.label,
+      items: items.sort(compareStrings),
+    }))
+    .sort((a, b) => {
+      if (a.value === undefined || b.value === undefined) {
+        return (a.value === undefined ? 1 : 0) - (b.value === undefined ? 1 : 0);
+      }
+      const ar = rank(a.value);
+      const br = rank(b.value);
+      if (ar >= 0 && br >= 0) return ar - br;
+      if (ar >= 0 || br >= 0) return ar < 0 ? 1 : -1;
+      return compareStrings(a.value, b.value);
+    });
+  const coloring: ViewPropertyColoring = {
+    property,
+    label: byDepartment
+      ? { key: "views.processMap.colour.department" }
+      : { key: `wellKnownProperty.${property}`, params: { ns: "enums" } },
+    scale: byDepartment ? ordered.flatMap((bucket) => bucket.value ?? []) : [...scale],
+    buckets: ordered,
+  };
+  return { ...graph, nodes, propertyColoring: coloring };
 }
 
 /**
@@ -468,6 +588,7 @@ function emptyMap(request: ProcessMapRequest): ViewGraph {
         : { counts: { stages: 0, processes: 0, departments: 0, hints: 0 } }),
       departments: {},
       refs: {},
+      reviewStatuses: {},
     },
   };
 }

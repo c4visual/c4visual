@@ -869,6 +869,60 @@ describe("authorizeChange: the key-user field exception (ADR-0041)", () => {
   });
 });
 
+describe("authorizeChange: the review status exception (ADR-0046)", () => {
+  const ask = (
+    who: Who | PrincipalSource,
+    request: {
+      paths?: readonly string[];
+      transport?: Transport;
+      target?: string;
+      reviewStatus?: boolean;
+    } = {},
+  ) => {
+    const transport = request.transport ?? "rest";
+    const source = typeof who === "string" ? SOURCES[who] : who;
+    return authorizeChange(principalFromAuth(source, transport), {
+      action: "commit",
+      target: request.target ?? "main",
+      paths: request.paths ?? [EINKAUF],
+      transport,
+      reviewStatus: request.reviewStatus ?? true,
+    });
+  };
+  const refused = (reason: RefusalReason): Authorization => ({ allowed: false, reason });
+
+  test("a keyuser commits the status of the own department's process, on main or a scenario", () => {
+    expect(ask("keyuser")).toEqual({ allowed: true });
+    expect(ask("keyuser", { target: "scenario/soll" })).toEqual({ allowed: true });
+    // Without the exception a keyuser never commits.
+    expect(ask("keyuser", { reviewStatus: false })).toEqual(refused("role"));
+  });
+
+  test("another department, a catalog path, a proposal ref, another transport or a token are refused", () => {
+    expect(ask("keyuser", { paths: [VERTRIEB] })).toEqual(refused("department"));
+    expect(ask("keyuser", { paths: [CATALOG] })).toEqual(refused("department"));
+    expect(ask("keyuser", { target: "proposal/1" })).toEqual(refused("ref"));
+    expect(ask("keyuser", { transport: "mcp" })).toEqual(refused("transport"));
+    expect(ask("keyuser", { transport: "interview" })).toEqual(refused("transport"));
+    expect(
+      ask({
+        userId: "k",
+        role: "keyuser",
+        departments: ["einkauf"],
+        scopes: ["read", "propose"],
+        tokenId: "t",
+      }),
+    ).toEqual(refused("token-scope"));
+  });
+
+  test("experts and admins commit as always; viewers and grants never", () => {
+    expect(ask("expert", { paths: [VERTRIEB] })).toEqual({ allowed: true });
+    expect(ask("admin", { paths: [CATALOG] })).toEqual({ allowed: true });
+    expect(ask("viewer").allowed).toBe(false);
+    expect(ask("vertriebInvitee", { paths: [VERTRIEB] }).allowed).toBe(false);
+  });
+});
+
 describe("principalFromAuth", () => {
   test("a session (no scopes given) carries every scope and no token", () => {
     const principal = principalFromAuth(SOURCES.keyuser, "rest");

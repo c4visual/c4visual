@@ -302,6 +302,11 @@ By the types of the „Type“ filter:
 - **„Colour profiles“** („Farbprofile“): each colour profile created, changed or deleted and each
   change of the company default, with the profile's name, never its colours
   ([Colours](customization.md#colours)).
+- **„Process status“** („Prozessstatus“): each change of a process's review status through the
+  app (the status chip, a form commit, a merged proposal): the person and their role, the
+  process key (never its name), the old and new status, the ref, the commit and the channel. The
+  process page's „Status history“ shows these changes to everyone who reads the process
+  ([ADR-0046](../adr/0046-keyusers-commit-process-review-status.md)).
 
 A record that fails is logged at error (`audit record failed`) and the change it records stands.
 

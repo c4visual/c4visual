@@ -366,13 +366,13 @@ describe("examples/muster-fertigung: golden test", () => {
       [
         "info C4V-KPI-010 report:schichtbericht",
         "departments/produktion/produktion.c4v",
-        "50:9-50:23",
+        "51:9-51:23",
       ],
       ["info C4V-VS-010 process:o2c", "departments/vertrieb/vertrieb.c4v", "17:10-17:13"],
-      ["warning C4V-PR-003 process:o2c", "departments/vertrieb/vertrieb.c4v", "39:9-39:21"],
-      ["warning C4V-KPI-001 measure:umsatz", "departments/vertrieb/vertrieb.c4v", "69:10-69:16"],
-      ["info C4V-KPI-002 measure:umsatz", "departments/vertrieb/vertrieb.c4v", "69:10-69:16"],
-      ["warning C4V-KPI-008 measure:umsatz", "departments/vertrieb/vertrieb.c4v", "69:10-69:16"],
+      ["warning C4V-PR-003 process:o2c", "departments/vertrieb/vertrieb.c4v", "40:9-40:21"],
+      ["warning C4V-KPI-001 measure:umsatz", "departments/vertrieb/vertrieb.c4v", "70:10-70:16"],
+      ["info C4V-KPI-002 measure:umsatz", "departments/vertrieb/vertrieb.c4v", "70:10-70:16"],
+      ["warning C4V-KPI-008 measure:umsatz", "departments/vertrieb/vertrieb.c4v", "70:10-70:16"],
     ]);
   });
 

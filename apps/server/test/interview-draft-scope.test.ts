@@ -240,3 +240,37 @@ test("a correction never names a step of a process drawn before the interview", 
   ]);
   expect(linked.statusCode, linked.body).toBe(200);
 });
+
+test("the interview marks a process „In Abstimmung“ at most; a process it creates is a draft (#402)", async () => {
+  for (const status of ["approved", "rework", null]) {
+    const refused = await correction([
+      { op: "setProcessReviewStatus", process: "process:drawn", status },
+    ]);
+    expect(refused.statusCode, refused.body).toBe(403);
+    expect(refused.json()).toMatchObject({
+      code: "forbidden",
+      details: { reason: "outside_interview", index: 0 },
+    });
+  }
+  const drafted = await correction([
+    { op: "addProcess", department: "org:sales", id: "neu", name: "Neu" },
+    { op: "setProcessReviewStatus", process: "process:drawn", status: "in_review" },
+  ]);
+  expect(drafted.statusCode, drafted.body).toBe(200);
+  // The draft's model: the new process is a draft whatever the step sent, the drawn one in review.
+  const elements: Record<string, unknown>[] = [];
+  const collect = (value: unknown): void => {
+    if (Array.isArray(value)) for (const item of value) collect(item);
+    else if (typeof value === "object" && value !== null) {
+      const record = value as Record<string, unknown>;
+      if (record.kind === "process" && typeof record.key === "string") elements.push(record);
+      for (const item of Object.values(record)) collect(item);
+    }
+  };
+  collect(drafted.json());
+  const statusOf = (key: string) =>
+    (elements.find((element) => element.key === key)?.properties as Record<string, string>)
+      ?.review_status;
+  expect(statusOf("process:neu")).toBe("draft");
+  expect(statusOf("process:drawn")).toBe("in_review");
+});

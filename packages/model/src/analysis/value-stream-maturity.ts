@@ -17,7 +17,7 @@ import {
 } from "../keys";
 import { measureObject } from "../measure-data";
 import { type CompanyModel, elementsOfKind } from "../model";
-import { activeProcesses, isArchivedProcess } from "../portfolio";
+import { activeProcesses, isApprovedProcess, isArchivedProcess } from "../portfolio";
 import { vs001 } from "../rules/vs/vs-001";
 import { vs002 } from "../rules/vs/vs-002";
 import { vs003 } from "../rules/vs/vs-003";
@@ -58,7 +58,12 @@ export const MATURITY_DIMENSIONS = [
   {
     dimension: "coverage",
     weight: 20,
-    criteria: ["stagesWithProcess", "coreProcessesPlaced", "processesWithBpmn"],
+    criteria: [
+      "stagesWithProcess",
+      "coreProcessesPlaced",
+      "processesWithBpmn",
+      "processesApproved",
+    ],
   },
   {
     dimension: "flow",
@@ -97,6 +102,7 @@ export const MATURITY_LOSS_REASONS = [
   "stageWithoutProcess",
   "processOffStream",
   "processWithoutBpmn",
+  "processNotApproved",
   "openHandOffHint",
   "processWithoutPredecessor",
   "processWithoutFollowUp",
@@ -438,6 +444,17 @@ const COUNTERS: Readonly<Record<MaturityCriterionId, (scope: Scope) => Counted>>
       scope.processes.map((process) => {
         const met = process.bpmnFile !== undefined;
         return { met, losses: met ? [] : [{ reason: "processWithoutBpmn", key: process.key }] };
+      }),
+    ),
+  /**
+   * The stream's processes whose review status is `approved` (#402, `isApprovedProcess`): a
+   * process without a status never counts as approved.
+   */
+  processesApproved: (scope) =>
+    tally(
+      scope.processes.map((process) => {
+        const met = isApprovedProcess(scope.model, process);
+        return { met, losses: met ? [] : [{ reason: "processNotApproved", key: process.key }] };
       }),
     ),
 

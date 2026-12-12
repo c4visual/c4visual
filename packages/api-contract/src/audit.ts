@@ -37,13 +37,15 @@ import { TokenScope } from "./scopes";
  * (`interview-briefing-change`: action and version, never a text) and invitations that wait for
  * a person's first sign-in (`interview-pending`: action, pending id, department, and on a bind the
  * person and interview; never the address) and invitation mails queued (`interview-mail`: the
- * invitation's id, department and person when known; never the address or the text) and deleted
+ * invitation's id, department and person when known; never the address or the text), deleted
  * process comments (`process-comment-delete`, ADR-0044: the comment's id, its process and the
- * reply's id; never the text) and value stream reports made by the AI (`value-stream-report`,
+ * reply's id; never the text), value stream reports made by the AI (`value-stream-report`,
  * ADR-0045: the report's id, value stream and commit; never its text; actor `null` for a scheduled
- * one) and an admin's change of a value stream's weekly report schedule
- * (`value-stream-report-schedule`, #398: value stream and weekday, `null` when turned off). One
- * event per action except collapsed failed sign-ins.
+ * one), an admin's change of a value stream's weekly report schedule
+ * (`value-stream-report-schedule`, #398: value stream and weekday, `null` when turned off) and
+ * changes of a process's review status (`process-review-status`, #402, ADR-0046: the process
+ * key, the old and new status, the actor's role, the ref and the commit; never the process's
+ * name). One event per action except collapsed failed sign-ins.
  */
 export const AUDIT_EVENT_TYPES = [
   "ref-update",
@@ -75,6 +77,7 @@ export const AUDIT_EVENT_TYPES = [
   "process-comment-delete",
   "value-stream-report",
   "value-stream-report-schedule",
+  "process-review-status",
 ] as const;
 
 export const AuditEventType = z.enum(AUDIT_EVENT_TYPES);
@@ -89,7 +92,7 @@ export type AuditEventType = z.infer<typeof AuditEventType>;
  * `sessions` = `sessions-end`, `login` and `login-failed`; `mirror` = `mirror-sync`;
  * `mail` = `mail-queue` and `mail-test` (ADR-0036); `local-accounts` = `local-account` (ADR-0038);
  * `colour-profiles` = `colour-profile` (ADR-0039); `process-comments` = `process-comment-delete`
- * (ADR-0044).
+ * (ADR-0044); `review-status` = `process-review-status` (#402).
  */
 export const AUDIT_KINDS = [
   "model",
@@ -105,6 +108,7 @@ export const AUDIT_KINDS = [
   "local-accounts",
   "colour-profiles",
   "process-comments",
+  "review-status",
 ] as const;
 
 export const AuditKind = z.enum(AUDIT_KINDS);
@@ -431,6 +435,20 @@ export const AuditColourProfile = z.object({
 export type AuditColourProfile = z.infer<typeof AuditColourProfile>;
 
 /**
+ * What a `process-review-status` event changed (#402, ADR-0046): the process (its key, never its
+ * name), the status before and after (`null` „ohne Status“), the actor's role then, and the ref
+ * and commit of the change (also the entry's `ref` and `new`).
+ */
+export const AuditReviewStatus = z.object({
+  process: z.string().max(400),
+  old: z.string().max(200).nullable(),
+  new: z.string().max(200).nullable(),
+  role: UserRole.nullable(),
+});
+
+export type AuditReviewStatus = z.infer<typeof AuditReviewStatus>;
+
+/**
  * One audit event. Every event has `actor` (`null`: the server itself, e.g. tokens revoked at
  * startup because their sign-in provider is gone), `token` (when an API token acted) and
  * `transport`. A `ref-update` has `origin`, `ref`, `old` → `new` (`old` `null`: the ref was
@@ -443,8 +461,9 @@ export type AuditColourProfile = z.infer<typeof AuditColourProfile>;
  * `mail-queue` events `proposal` and `mail`, `local-account` events `account`,
  * `colour-profile` events `colourProfile`, `interview-briefing-change` events `briefing` and
  * `interview-pending` events `pendingInvitation`, `interview-mail` events `invitationMail` and
- * `process-comment-delete` events `processComment` and `value-stream-report` events
- * `valueStreamReport` and `value-stream-report-schedule` events `valueStreamReportSchedule`.
+ * `process-comment-delete` events `processComment`, `value-stream-report` events
+ * `valueStreamReport`, `value-stream-report-schedule` events `valueStreamReportSchedule` and
+ * `process-review-status` events `ref`, `new` (the commit) and `reviewStatus`.
  * Fields of other event types are null or empty; optional fields are left out.
  */
 export const AuditEntry = z.object({
@@ -496,6 +515,8 @@ export const AuditEntry = z.object({
   valueStreamReport: AuditValueStreamReport.nullable().optional(),
   /** Set on a `value-stream-report-schedule` event only (#398); left out on every other event. */
   valueStreamReportSchedule: AuditValueStreamReportSchedule.nullable().optional(),
+  /** Set on a `process-review-status` event only (#402); left out on every other event. */
+  reviewStatus: AuditReviewStatus.nullable().optional(),
 });
 
 export type AuditEntry = z.infer<typeof AuditEntry>;

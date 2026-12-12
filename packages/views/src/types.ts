@@ -231,6 +231,35 @@ export interface LineageRequest extends ViewRequestBase {
 }
 
 /**
+ * What the process map's cards are coloured by („Einfärben nach“, #402): `standard` (no
+ * colouring), `reviewStatus` (the process's `review_status`: Entwurf, In Abstimmung, Abgestimmt,
+ * Überarbeitung nötig, „ohne Status“), `lifecycle` (the process's `lifecycle`) or `department`
+ * (the process's department). The colours come from the colour profiles (ADR-0039), filed under
+ * `PROCESS_MAP_COLOR_PROPERTIES`.
+ */
+export const PROCESS_MAP_COLOR_BY = [
+  "standard",
+  "reviewStatus",
+  "lifecycle",
+  "department",
+] as const;
+export type ProcessMapColorBy = (typeof PROCESS_MAP_COLOR_BY)[number];
+
+/**
+ * The key a colour profile files the process map's department colours under (ADR-0039: property
+ * key → value → palette colour): the values are department keys (`org:<id>`). Not
+ * `lower_snake_case`, so no declared property shares it.
+ */
+export const PROCESS_MAP_DEPARTMENT_PROPERTY = "processDepartment";
+
+/** The property each process map colouring is filed under in a colour profile (ADR-0039). */
+export const PROCESS_MAP_COLOR_PROPERTIES = {
+  reviewStatus: "review_status",
+  lifecycle: "lifecycle",
+  department: PROCESS_MAP_DEPARTMENT_PROPERTY,
+} as const satisfies Readonly<Record<Exclude<ProcessMapColorBy, "standard">, string>>;
+
+/**
  * The process map (ADR-0043 §9, spec 1.3): the stages of one value stream as columns, the
  * departments with processes on it as rows (sub-departments under their parent), the processes
  * in the cells; management and support processes in bands above and below, core processes
@@ -253,6 +282,11 @@ export interface ProcessMapRequest extends ViewRequestBase {
    * them (`AudiencePreset.summarizeFindings`, the calm overview).
    */
   readonly hints?: boolean;
+  /**
+   * „Einfärben nach“ (#402): the cards' `propertyFacet` and the graph's `propertyColoring`.
+   * Default `standard` (no colouring).
+   */
+  readonly colorBy?: ProcessMapColorBy;
 }
 
 /** One variant per view type of docs/product/views.md. */
@@ -836,8 +870,8 @@ export interface ViewGraph {
   /** Process map only: the stream, its columns and rows, and the relations of every card. */
   readonly processMap?: ViewProcessMap;
   /**
-   * Landscape and data model (`colorBy: "leadingSystem"`) only: semantic property values/grades,
-   * never actual colors.
+   * Landscape, data model (`colorBy: "leadingSystem"`), lineage and process map (`colorBy`) only:
+   * semantic property values/grades, never actual colors.
    */
   readonly propertyColoring?: ViewPropertyColoring;
   /** Landscape only: the centre, edge distance and number of filtered cards hidden by focus. */
@@ -1201,6 +1235,12 @@ export interface ViewProcessMap {
   readonly departments: Readonly<Record<string, OrgKey>>;
   /** The names of every value stream, process and department the relations and lanes name. */
   readonly refs: ViewElementRefs;
+  /**
+   * The review status (`review_status`, #402) of every drawn process that has one, by process
+   * key: the built-in value, or the text as written (an own scale, a value outside the list). A
+   * drawn process missing here is „ohne Status“.
+   */
+  readonly reviewStatuses: Readonly<Record<string, string>>;
   /** The grid's columns, set by the layout (`layoutProcessMap`); the canvas and export draw it. */
   readonly grid?: ViewProcessMapGrid;
 }

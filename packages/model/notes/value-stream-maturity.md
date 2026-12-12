@@ -21,14 +21,14 @@ reads this breakdown and never sets the number).
 - **The table** `MATURITY_DIMENSIONS` (the six always present add up to 100; `targetFit` carries
   `onlyWithTarget` and is left out of a stream that states no `expects`/`avoids`, so its score is
   unchanged) and one counter per criterion in
-  `COUNTERS`. Adding a criterion (#402's share of approved processes in Coverage) is one id in
+  `COUNTERS`. Adding a criterion (as #402's `processesApproved` in Coverage) is one id in
   the table, one counter, its reason in `MATURITY_LOSS_REASONS`, the i18n texts
   (`explore.processMap.maturity.criterion.*`, `.reason.*`) and the docs; the demo company's pinned
   scores (`packages/engine/test/demo-layer.test.ts`) then move deliberately.
 
 | Dimension | Weight | Criteria (unit) |
 |---|---|---|
-| `coverage` | 20 | `stagesWithProcess` (stage, C4V-VS-005), `coreProcessesPlaced` (core process of the stream's departments, C4V-VS-006), `processesWithBpmn` (process with `bpmn`) |
+| `coverage` | 20 | `stagesWithProcess` (stage, C4V-VS-005), `coreProcessesPlaced` (core process of the stream's departments, C4V-VS-006), `processesWithBpmn` (process with `bpmn`), `processesApproved` (process whose `review_status` is `approved`, `isApprovedProcess`; none is not approved, #402) |
 | `flow` | 20 | `handOffsResolved` (follow-up or decline between the stream's processes, against the open hints on the stream, C4V-VS-004), `processesConnected` (process with a predecessor and a follow-up; the first stage with a process needs no predecessor, the last no follow-up), `followUpsActive` (a `triggers` entry naming a process that is not archived, C4V-VS-009) |
 | `systemSupport` | 20 | `stepsWithSystem` (step not `manual`), `handoversWithoutMedienbruch` (handover of the journey, C4V-PR-003), `systemsNotLocal` (system, collapsed with `systemOf`, or `via` interface a step uses that is not `local`) |
 | `data` | 15 | `dataReadLater` (transaction data written on the stream that another process of it reads at the same or a later stage; header and lines count as one; data written only at the last stage with a process is not counted), `groupsWithOneLeadingSystem` (group read; an object read counts each group, an object without groups itself), `fieldsDescribed` (field of the written transaction data and of the Stammdaten read, with a `description`; an object without fields is one unmet unit) |

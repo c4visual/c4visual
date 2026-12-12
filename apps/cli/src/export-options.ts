@@ -13,6 +13,8 @@ import {
   type LandscapeLevel,
   LINEAGE_COLOR_BY,
   type LineageColorBy,
+  PROCESS_MAP_COLOR_BY,
+  type ProcessMapColorBy,
   SYSTEM_PARTS,
   type SystemParts,
   VIEW_TYPES,
@@ -127,6 +129,8 @@ export interface ViewExportArguments {
   readonly dataModelColorBy?: DataModelColorBy;
   /** Lineage diagram `--color-by standard|system`. */
   readonly lineageColorBy?: LineageColorBy;
+  /** Process map `--color-by standard|reviewStatus|lifecycle|department` (#402). */
+  readonly processMapColorBy?: ProcessMapColorBy;
   readonly property?: string;
   /**
    * Landscape `--color-by <property key>`: checked against the compiled model's
@@ -187,6 +191,10 @@ export function parseExportArguments(
     type === "dataModel" ? choose("--color-by", value("colorBy"), DATA_MODEL_COLOR_BY) : undefined;
   const lineageColorBy =
     type === "lineage" ? choose("--color-by", value("colorBy"), LINEAGE_COLOR_BY) : undefined;
+  const processMapColorBy =
+    type === "processMap"
+      ? choose("--color-by", value("colorBy"), PROCESS_MAP_COLOR_BY)
+      : undefined;
   // The lineage diagram's focus is `--measure <id>` or `--report <id>`, never `--focus`.
   const rawFocus = type === "lineage" ? lineageFocus(value) : value("focus");
   const focus = rawFocus !== undefined && isElementKey(rawFocus) ? rawFocus : undefined;
@@ -216,7 +224,7 @@ export function parseExportArguments(
   only(["measure", "report"], "lineage");
   only(["stream", "area"], "processMap");
   if (type === "lineage") only(["focus"], "landscape");
-  if (type !== "landscape" && type !== "dataModel" && type !== "lineage")
+  if (type !== "landscape" && type !== "dataModel" && type !== "lineage" && type !== "processMap")
     only(["colorBy"], "capabilityHeatmap");
   only(["property"], "capabilityHeatmap");
   if (error !== undefined) return { error };
@@ -234,6 +242,7 @@ export function parseExportArguments(
       ...(colorBy === undefined ? {} : { colorBy }),
       ...(dataModelColorBy === undefined ? {} : { dataModelColorBy }),
       ...(lineageColorBy === undefined ? {} : { lineageColorBy }),
+      ...(processMapColorBy === undefined ? {} : { processMapColorBy }),
       ...(property === undefined ? {} : { property }),
       ...(colorProperty === undefined ? {} : { colorProperty }),
       ...(valueStream === undefined ? {} : { valueStream }),

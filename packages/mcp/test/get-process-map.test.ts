@@ -188,3 +188,23 @@ describe("a process's hand-offs", () => {
     expect(system).not.toHaveProperty("handOffs");
   });
 });
+
+describe("a process's review status (#402)", () => {
+  test("get_element, get_process_journey and get_process_map name it; other elements have none", async () => {
+    const element = (await session.call("get_element", { key: "process:p2p" })).json as {
+      reviewStatus?: string;
+    };
+    const journey = (await session.call("get_process_journey", { process: "p2p" })).json as {
+      reviewStatus?: string;
+    };
+    expect(element.reviewStatus).toBe("in_review");
+    expect(journey.reviewStatus).toBe("in_review");
+    const answer = (await map()) as MapAnswer & { reviewStatuses?: Record<string, string> };
+    expect(answer.reviewStatuses).toMatchObject({
+      "process:o2c": "approved",
+      "process:p2p": "in_review",
+    });
+    const system = (await session.call("get_element", { key: "element:erp" })).json as object;
+    expect(system).not.toHaveProperty("reviewStatus");
+  });
+});

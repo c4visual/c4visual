@@ -14,7 +14,7 @@ describe("assess", () => {
     expect(stderr).toBe("");
     expect(stdout.trimEnd().split("\n")).toEqual([
       "Maschinenauftrag: maturity 8.4 / 10",
-      "  Coverage: 93 % (weight 17 %)",
+      "  Coverage: 90 % (weight 17 %)",
       "  Flow continuity: 93 % (weight 17 %)",
       "  System support: 91 % (weight 17 %)",
       "  Data: 59 % (weight 13 %)",
@@ -22,8 +22,8 @@ describe("assess", () => {
       "  Consistency: 100 % (weight 13 %)",
       "  Target fit: 95 % (weight 13 %)",
       "",
-      "Aftermarket-Auftrag: maturity 8.1 / 10",
-      "  Coverage: 85 % (weight 20 %)",
+      "Aftermarket-Auftrag: maturity 7.9 / 10",
+      "  Coverage: 78 % (weight 20 %)",
       "  Flow continuity: 94 % (weight 20 %)",
       "  System support: 93 % (weight 20 %)",
       "  Data: 55 % (weight 15 %)",
@@ -37,8 +37,8 @@ describe("assess", () => {
       const { code, stdout } = await runCli(["assess", DEMO, "--stream", stream, "--lang", "de"]);
       expect(code).toBe(0);
       expect(stdout.split("\n").slice(0, 3)).toEqual([
-        "Aftermarket-Auftrag: Reifegrad 8,1 / 10",
-        "  Abdeckung: 85 % (Gewicht 20 %)",
+        "Aftermarket-Auftrag: Reifegrad 7,9 / 10",
+        "  Abdeckung: 78 % (Gewicht 20 %)",
         "  Durchgängigkeit: 94 % (Gewicht 20 %)",
       ]);
     }
@@ -62,10 +62,14 @@ describe("assess", () => {
       { criterion: "stagesWithProcess", met: 8, total: 8 },
       { criterion: "coreProcessesPlaced", met: 25, total: 25 },
       { criterion: "processesWithBpmn", met: 18, total: 23 },
+      // #402: the processes whose review status is approved.
+      { criterion: "processesApproved", met: 19, total: 23 },
     ]);
-    expect(first.dimensions[0]?.losses.every((loss) => loss.reason === "processWithoutBpmn")).toBe(
-      true,
-    );
+    expect(
+      first.dimensions[0]?.losses.every(
+        (loss) => loss.reason === "processWithoutBpmn" || loss.reason === "processNotApproved",
+      ),
+    ).toBe(true);
   });
 
   test("an unknown --stream is a usage failure naming the value streams", async () => {

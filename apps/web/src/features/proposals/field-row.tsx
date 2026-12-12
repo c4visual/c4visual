@@ -148,6 +148,9 @@ function useFieldChange(context: FieldChangeContext, layout: Layout) {
           ? t("proposals.review.field.lanes")
           : t("proposals.review.field.laneNamed", { name: names.element(laneRole) });
       case "property":
+        // A process's review status reads „Status: Entwurf → Abgestimmt“ (#402).
+        if (element.kind === "process" && part.key === "review_status")
+          return plain("wellKnownProperty.review_status", { ns: "enums" });
         return t("proposals.review.field.property", { key: part.key });
       case "field":
         return fieldName(plain, part.name);

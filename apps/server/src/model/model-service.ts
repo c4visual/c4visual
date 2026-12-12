@@ -27,6 +27,7 @@ import {
   type GitWorkspace,
   type MergeResolution,
   type MergeTreeResult,
+  type PathCommit,
   type RefConflict,
   type RefHead,
   type Signature,
@@ -560,6 +561,20 @@ export class ModelService {
       workspace.listDemoRefs(),
     ]);
     return [...branches, ...tags, ...demos].map(({ commit }) => commit);
+  }
+
+  /**
+   * The commits of `head`'s first-parent history that changed a line matching `pattern` in one of
+   * `paths`, newest first, at most `limit` (`GitWorkspace.commitsChanging`): the „Statusverlauf“
+   * of a process (#402). Reads git only; the caller checks the reader's rights.
+   */
+  async commitsChanging(
+    head: string,
+    paths: readonly string[],
+    pattern: string,
+    limit: number,
+  ): Promise<PathCommit[]> {
+    return (await this.workspace()).commitsChanging(head, paths, pattern, limit);
   }
 
   /**

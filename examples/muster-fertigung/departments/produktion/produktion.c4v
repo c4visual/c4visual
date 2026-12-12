@@ -22,6 +22,7 @@ department produktion "Produktion" {
     category core
     capabilities produktionsplanung, fertigungssteuerung, bde_mde
     stage auftragsabwicklung.fertigung
+    properties { review_status "draft" }
 
     step planen "Fertigungsauftrag einplanen" {
       system erp.pps

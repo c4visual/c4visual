@@ -116,7 +116,7 @@ system erp "ERP" {
 | `category` | The kind of system: `erp`, `crm`, `mes`, `plm`, `spreadsheet` … It sets the icon. |
 | `owner` | The department accountable for it. Every internal system should have one. |
 | `level` | Its ISA-95 level, 0 to 4: 4 for business systems, 3 for the MES, below that the shop floor |
-| `properties` | Portfolio facts. A set of keys is known and checked: `lifecycle` (also on processes), `criticality`, `hosting`, `business_owner`, `it_owner`, `vendor_support_until`, `contract_end`, `notice_period_months`, `cost_per_year`, `users`, `disposition`. Dates are `YYYY-MM-DD`. |
+| `properties` | Portfolio facts. A set of keys is known and checked: `lifecycle` (also on processes), `review_status` (processes only), `criticality`, `hosting`, `business_owner`, `it_owner`, `vendor_support_until`, `contract_end`, `notice_period_months`, `cost_per_year`, `users`, `disposition`. Dates are `YYYY-MM-DD`. |
 | `module` | A functional part, as users think of it. `supports` names the capabilities it carries. |
 | `container`, `component` | Technical parts, for Experts |
 
@@ -303,6 +303,18 @@ process quote_by_fax "Quote by fax" {
 `lifecycle_until` gives the date the current phase ends, as on a system. A process that still
 names an archived one as its follow-up (`triggers`) gets a warning
 ([Value streams and hand-offs](value-streams.md)).
+
+How far a process's modelling has got is its **review status**, `review_status`: `draft`,
+`in_review`, `approved` or `rework`. Another value is a warning. A process without it has no
+status and never counts as approved. Key users of the department set it on the process page
+without a proposal ([Keep your department current](../use/keep-your-department-current.md#mark-how-far-a-process-is-agreed)):
+
+```c4v
+process q2o "Quote-to-Order" {
+  category core
+  properties { review_status "approved" }
+}
+```
 
 ## KPIs, fields and physical sources
 

@@ -181,6 +181,7 @@ function vocabularyKeys(): EmittedKey[] {
     { key: "views.processMap.hintCount", plural: true },
     // a stage head's tooltip with its target (spec 1.4; diagram-ui's `stageTargetTitle`)
     ...keys("views.processMap.stageTarget", ["avoids", "expects"]),
+    ...keys("views.processMap.colour", ["noStatus", "department"]),
     // the coverage report's reason of a KPI that reads records: the example shows none
     { key: "views.table.measureCoverage.reason.records", plural: false },
   ];

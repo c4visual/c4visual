@@ -4,9 +4,12 @@
  * Medienbruch chips, and the system path. Above them the process map (`ProcessMapSection`); the
  * cards follow its area (a department with its sub-departments). The filter „Archiviert“ lists
  * the archived processes (`lifecycle end_of_life`, #272) instead, which no other card shows, each
- * with „Wiederherstellen“ for who may change its department's processes.
+ * with „Wiederherstellen“ for who may change its department's processes. Each card shows the
+ * process's review status (#402); „Status“ lists only the processes with one status, or „ohne
+ * Status“ (`status` in the address).
  */
 import type { UserRole } from "@c4visual/api-contract";
+import { PALETTE_CLASSES } from "@c4visual/diagram-ui";
 import {
   activeProcesses,
   type CompanyModel,
@@ -15,6 +18,7 @@ import {
   isArchivedProcess,
   type OrgKey,
   type ProcessKey,
+  processReviewStatus,
 } from "@c4visual/model";
 import { Link } from "@tanstack/react-router";
 import { type ReactNode, useMemo, useState } from "react";
@@ -28,6 +32,7 @@ import { NewProcessDialog } from "../edit/new-process-dialog";
 import { editPanelAccess } from "../edit/panel-access";
 import type { EditSubmitModes } from "../edit/submit";
 import { useProposalAuthor } from "../process-edit/proposal-author";
+import { FilterSelect } from "../proposals/proposal-list-page";
 import { type Compiled, useCompiled } from "../views/compiled";
 import { PresentationFrame } from "../views/presentation";
 import { dslPath, enumLabel, nameOf, qualifiedName, usePlainT } from "../views/text";
@@ -37,6 +42,14 @@ import { ArchiveProcessDialog } from "./archive-process-dialog";
 import { type ProcessSummary, processSummary } from "./journey-data";
 import { departmentsBelow, type ProcessMapSearch } from "./process-map-search";
 import { ProcessMapSection } from "./process-map-section";
+import {
+  isReviewStatusFilter,
+  matchesReviewStatus,
+  REVIEW_STATUS_FILTERS,
+  type ReviewStatusFilter,
+  reviewStatusColour,
+  reviewStatusText,
+} from "./review-status";
 
 export function ProcessListPage({
   currentRef,
@@ -85,6 +98,11 @@ export function ProcessListPage({
             const { list: _list, ...rest } = search;
             onSearch(archived ? { ...rest, list: "archived" } : rest);
           }}
+          status={search.status}
+          onStatus={(status) => {
+            const { status: _status, ...rest } = search;
+            onSearch(status === undefined ? rest : { ...rest, status });
+          }}
         />
       )}
     </PresentationFrame>
@@ -115,6 +133,8 @@ function ProcessCards({
   area,
   archived = false,
   onArchived = () => {},
+  status,
+  onStatus = () => {},
 }: {
   readonly compiled: Compiled;
   readonly currentRef: string;
@@ -123,6 +143,9 @@ function ProcessCards({
   /** The filter „Archiviert“: the archived processes instead of the active ones. */
   readonly archived?: boolean;
   readonly onArchived?: (archived: boolean) => void;
+  /** The review status filter (#402): only the processes with that status. */
+  readonly status?: ReviewStatusFilter;
+  readonly onStatus?: (status: ReviewStatusFilter | undefined) => void;
 }) {
   const { t } = useTranslation();
   const { audience } = useAudience();
@@ -144,6 +167,7 @@ function ProcessCards({
     );
     // An archived process (`lifecycle end_of_life`) is no card (#272).
     for (const process of activeProcesses(compiled.model)) {
+      if (!matchesReviewStatus(compiled.model, process, status)) continue;
       const summary = processSummary(compiled.model, compiled.diagnostics, compiled, process);
       byDepartment.set(process.department, [
         ...(byDepartment.get(process.department) ?? []),
@@ -153,12 +177,14 @@ function ProcessCards({
     return [...byDepartment]
       .filter(([department]) => area === undefined || area.has(department))
       .sort(([a], [b]) => compareElementKeys(a, b));
-  }, [compiled, area]);
+  }, [compiled, area, status]);
   const archivedGroups = useMemo(() => archivedByDepartment(compiled, area), [compiled, area]);
   const archivedCount = archivedGroups.reduce((sum, [, summaries]) => sum + summaries.length, 0);
   const populated = allGroups.filter(([, summaries]) => summaries.length > 0);
+  // A status filter lists processes, not the departments waiting for their first one.
   const empty = allGroups.filter(
-    ([department, summaries]) => summaries.length === 0 && modesFor(department) !== undefined,
+    ([department, summaries]) =>
+      status === undefined && summaries.length === 0 && modesFor(department) !== undefined,
   );
   // The restore dialog lives here, not under its card: once saved the process leaves this list,
   // and the dialog stays to say so.
@@ -168,9 +194,12 @@ function ProcessCards({
   // The filter shows once there is an archived process, and stays while it is chosen.
   const filter = (
     <>
-      {(archivedCount > 0 || archived) && (
-        <ArchivedFilter archived={archived} count={archivedCount} onChange={onArchived} />
-      )}
+      <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+        {(archivedCount > 0 || archived) && (
+          <ArchivedFilter archived={archived} count={archivedCount} onChange={onArchived} />
+        )}
+        {!archived && <StatusFilter status={status} onChange={onStatus} />}
+      </div>
       {restoring !== undefined && (
         <ArchiveProcessDialog
           currentRef={currentRef}
@@ -236,7 +265,13 @@ function ProcessCards({
       <>
         {filter}
         <div className="rounded-xl border border-border bg-surface">
-          <PanelMessage>{t("explore.processes.empty")}</PanelMessage>
+          <PanelMessage>
+            {t(
+              status === undefined
+                ? "explore.processes.empty"
+                : "explore.reviewStatus.filter.empty",
+            )}
+          </PanelMessage>
         </div>
       </>
     );
@@ -362,7 +397,7 @@ function ArchivedFilter(props: {
     },
   ];
   return (
-    <fieldset className="m-0 mb-4 inline-flex min-w-0 flex-wrap gap-0.5 self-start rounded-xl border-0 bg-track p-[3px]">
+    <fieldset className="m-0 inline-flex min-w-0 flex-wrap gap-0.5 self-start rounded-xl border-0 bg-track p-[3px]">
       <legend className="sr-only">{t("explore.processes.archived.filterLabel")}</legend>
       {options.map((option) => {
         const active = option.archived === props.archived;
@@ -385,6 +420,38 @@ function ArchivedFilter(props: {
         );
       })}
     </fieldset>
+  );
+}
+
+/**
+ * „Status“ (#402): all processes, or only those with one review status, or „ohne Status“; a
+ * select as the proposal list's filters.
+ */
+function StatusFilter(props: {
+  readonly status: ReviewStatusFilter | undefined;
+  readonly onChange: (status: ReviewStatusFilter | undefined) => void;
+}) {
+  const { t } = useTranslation();
+  const label = t("explore.reviewStatus.filter.label");
+  return (
+    <span className="inline-flex items-center gap-2 text-[13px] text-text-3">
+      {label}
+      <FilterSelect
+        label={label}
+        value={props.status ?? "all"}
+        options={[
+          { value: "all", label: t("explore.reviewStatus.filter.all") },
+          ...REVIEW_STATUS_FILTERS.map((value) => ({
+            value,
+            label: reviewStatusText(t, value === "none" ? null : value),
+          })),
+        ]}
+        parse={(value) => (isReviewStatusFilter(value) || value === "all" ? value : undefined)}
+        onChange={(value) => {
+          if (value !== undefined) props.onChange(value === "all" ? undefined : value);
+        }}
+      />
+    </span>
   );
 }
 
@@ -426,6 +493,7 @@ export function ProcessCard(props: {
         {props.archived === true && (
           <Chip className="px-1.5 py-0.5">{t("explore.processes.archived.chip")}</Chip>
         )}
+        <ReviewStatusTag status={processReviewStatus(props.compiled.model, process)} />
       </span>
       {props.descriptionPreview && process.description && (
         <span className="line-clamp-3 break-words text-[13px] text-text-3">
@@ -449,6 +517,25 @@ export function ProcessCard(props: {
         </span>
       )}
     </Link>
+  );
+}
+
+/** A card's review status (#402) in Standard's colour; „ohne Status“ neutral. */
+function ReviewStatusTag(props: { readonly status: string | undefined }) {
+  const { t } = useTranslation();
+  const colour = reviewStatusColour(props.status);
+  return (
+    <span
+      className={cn(
+        "rounded px-1.5 py-0.5 text-xs",
+        colour === undefined
+          ? "bg-track text-text-2"
+          : cn(PALETTE_CLASSES[colour].fill, PALETTE_CLASSES[colour].text),
+      )}
+      data-review-status={props.status ?? "none"}
+    >
+      {reviewStatusText(t, props.status)}
+    </span>
   );
 }
 

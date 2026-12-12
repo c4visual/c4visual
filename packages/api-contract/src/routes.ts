@@ -170,6 +170,13 @@ import {
 } from "./proposals";
 import { RefInfo, RefParams, RefsResponse } from "./refs";
 import {
+  ProcessReviewHistory,
+  ProcessReviewHistoryParams,
+  ProcessReviewStatusParams,
+  SetProcessReviewStatusRequest,
+  SetProcessReviewStatusResponse,
+} from "./review-status";
+import {
   CreateRoleAssignmentRequest,
   EndUserSessionsResponse,
   RevokeUserApiTokensResponse,
@@ -2736,6 +2743,45 @@ export const ROUTES = {
     request: { body: SetValueStreamReportScheduleRequest },
     response: SetValueStreamReportScheduleResponse,
     errors: ["element_not_found"],
+  },
+  /**
+   * Sets or removes a process's review status on `main` or a scenario and commits it directly
+   * (#402, ADR-0046): the server plans one `setProcessReviewStatus` itself (nothing else in the
+   * batch) and asks `authorizeChange` for a `commit` with that exception, so Experts and admins
+   * and the KeyUsers of the process's department commit; a KeyUser of another department is
+   * `forbidden` (`department`). The one write path otherwise: the "no new errors" gate
+   * (`compile_errors`), compare-and-swap with re-planning (`ref_changed` after the last attempt),
+   * the commit's author and origin trailer (`form`), the audit's `ref-update` and one
+   * `process-review-status` event. An archived process is `invalid_edit` (`archived_process`), a
+   * process not declared in a department file `invalid_edit` too. The same status as before
+   * writes nothing (`commit` `null`). Token scope `commit`: KeyUsers, whose tokens carry no
+   * `commit`, set it from their session.
+   */
+  setProcessReviewStatus: {
+    method: "POST",
+    path: "/api/v1/refs/:ref/elements/:key/review-status",
+    role: "keyuser",
+    tokenScope: "commit",
+    status: 200,
+    request: { params: ProcessReviewStatusParams, body: SetProcessReviewStatusRequest },
+    response: SetProcessReviewStatusResponse,
+    errors: ["ref_not_found", "ref_changed", "compile_errors", "invalid_edit"],
+  },
+  /**
+   * The „Statusverlauf“ of a process (#402): every change of its review status on the ref's
+   * history, newest first, at most `REVIEW_HISTORY_MAX`. Changes the audit log recorded
+   * (`process-review-status`) name the actor and channel; others (a plain git push, the editor)
+   * come from the git history with the commit's author. For everyone who reads the ref.
+   */
+  processReviewHistory: {
+    method: "GET",
+    path: "/api/v1/refs/:ref/elements/:key/review-history",
+    role: "viewer",
+    tokenScope: "read",
+    status: 200,
+    request: { params: ProcessReviewHistoryParams },
+    response: ProcessReviewHistory,
+    errors: ["ref_not_found", "not_found"],
   },
 } as const satisfies Readonly<Record<string, RouteDescriptor>>;
 

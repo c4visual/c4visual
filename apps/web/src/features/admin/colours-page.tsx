@@ -7,7 +7,12 @@ import {
   STANDARD_COLOUR_PROFILE,
 } from "@c4visual/api-contract";
 import { PALETTE_CLASSES, propertySwatchClass, propertyTextClass } from "@c4visual/diagram-ui";
-import { DATA_MODEL_COLOR_PROPERTY, type ViewLabel, type ViewPropertyFacet } from "@c4visual/views";
+import {
+  DATA_MODEL_COLOR_PROPERTY,
+  PROCESS_MAP_DEPARTMENT_PROPERTY,
+  type ViewLabel,
+  type ViewPropertyFacet,
+} from "@c4visual/views";
 import { standardColours } from "@c4visual/views/export";
 import { useQuery } from "@tanstack/react-query";
 import { useBlocker } from "@tanstack/react-router";
@@ -495,7 +500,11 @@ function PropertySection(props: {
         <h3 id={headingId} className="font-semibold text-sm">
           {property.key === DATA_MODEL_COLOR_PROPERTY
             ? t("admin.colours.dataModel")
-            : enumLabel(pt, "wellKnownProperty", property.key)}
+            : property.key === PROCESS_MAP_DEPARTMENT_PROPERTY
+              ? t("admin.colours.processDepartment")
+              : property.key === "review_status"
+                ? t("admin.colours.reviewStatus")
+                : enumLabel(pt, "wellKnownProperty", property.key)}
         </h3>
         {!props.readOnly && (
           <button

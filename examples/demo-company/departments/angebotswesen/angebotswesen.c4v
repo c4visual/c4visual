@@ -22,6 +22,7 @@ department angebotswesen "Angebotswesen und Kalkulation" {
     notTriggers o2c
     bpmn "processes/angebot-kalkulieren.bpmn"
     capabilities produktkonfiguration, angebotserstellung
+    properties { review_status "approved" }
 
     lane Lane_Angebotsingenieur { role angebotsingenieur }
     lane Lane_Kalkulation { role kalkulator }
@@ -59,6 +60,7 @@ department angebotswesen "Angebotswesen und Kalkulation" {
     notTriggers o2c
     bpmn "processes/angebot-freigeben.bpmn"
     capabilities angebotserstellung
+    properties { review_status "approved" }
 
     lane Lane_Angebotsingenieur { role angebotsingenieur }
     lane Lane_Vertriebsleitung { role vertrieb.vertriebsleitung }

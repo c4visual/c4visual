@@ -253,6 +253,33 @@ test("data-model colours by leading system, writes the same SVG twice and refuse
   expect(refused.stderr).toContain("data:kunde");
 });
 
+test("process-map --color-by colours the cards as the web does, with the legend (#402)", async () => {
+  const flags = ["--lang", "de", "--today", "2026-11-15", "--audience", "keyUser"];
+  for (const colorBy of ["reviewStatus", "lifecycle", "department"] as const) {
+    const args = ["export", "process-map", EXAMPLE_ARG, "--color-by", colorBy, ...flags];
+    const result = await runCli(args);
+    expect(result.code, colorBy).toBe(0);
+    expect(result.stdout).toContain("data-legend-heading");
+    expect((await runCli(args)).stdout).toBe(result.stdout);
+    const compiled = await example;
+    const request: ViewRequest = {
+      type: "processMap",
+      colorBy,
+      audience: "keyUser",
+      filters: {},
+      ref: "workspace",
+    };
+    const graph = await layoutView(deriveView(compiled.model, request, compiled.diagnostics), {
+      labelText: viewLabelText("de"),
+    });
+    const heading = { reviewStatus: "Status", lifecycle: "Lebenszyklus", department: "Abteilung" };
+    expect(graph.propertyColoring).toBeDefined();
+    expect(result.stdout).toContain(heading[colorBy]);
+  }
+  const plain = await runCli(["export", "process-map", EXAMPLE_ARG, ...flags]);
+  expect(plain.stdout).not.toContain("data-legend-heading");
+});
+
 test("dated output file is UTF8 deterministic and stdout stays a report", async () => {
   const dir = await tempDir();
   const out = join(dir, "nested", "picture.svg");
@@ -341,6 +368,7 @@ test("invalid CLI view options fail before writing, and compiler errors write no
     ["lineage", "--measure", "nettoumsatz", "--report", "monatsbericht"],
     ["lineage", "--focus", "measure:nettoumsatz"],
     ["lineage", "--measure", "nettoumsatz", "--color-by", "leadingSystem"],
+    ["process-map", "--color-by", "leadingSystem"],
     ["landscape", "--measure", "nettoumsatz"],
     ["context", "--report", "monatsbericht"],
   ]) {

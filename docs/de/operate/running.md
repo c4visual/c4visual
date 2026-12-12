@@ -336,6 +336,11 @@ Nach den Arten des Filters „Art“:
 - **„Farbprofile“:** jedes angelegte, geänderte oder gelöschte Farbprofil und jede Änderung des
   Unternehmensstandards, mit dem Namen des Profils, nie seinen Farben
   ([Farben](customization.md#farben)).
+- **„Prozessstatus“:** jede Änderung des Status eines Prozesses über die App (der Status auf der
+  Prozessseite, ein Formular-Commit, ein übernommener Vorschlag): die Person und ihre Rolle, der
+  Schlüssel des Prozesses (nie sein Name), alter und neuer Status, die Referenz, der Commit und
+  der Kanal. Der „Statusverlauf“ auf der Prozessseite zeigt diese Änderungen allen, die den
+  Prozess lesen dürfen ([ADR-0046](../../adr/0046-keyusers-commit-process-review-status.md)).
 
 Ein Eintrag, der fehlschlägt, wird auf der Stufe error protokolliert (`audit record failed`), und die
 Änderung, die er festhält, bleibt bestehen.

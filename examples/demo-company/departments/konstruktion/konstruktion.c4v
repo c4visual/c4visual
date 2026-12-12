@@ -29,6 +29,7 @@ department konstruktion "Entwicklung und Konstruktion" {
     triggers fertigung_planen
     bpmn "processes/variantenkonstruktion.bpmn"
     capabilities produktentwicklung, elektrokonstruktion
+    properties { review_status "in_review" }
 
     lane Lane_Mechanik { role konstrukteur_mechanik }
     lane Lane_Elektrik { role konstrukteur_elektrik }
@@ -73,6 +74,7 @@ department konstruktion "Entwicklung und Konstruktion" {
     category core
     stage maschinenauftrag.konstruktion
     capabilities aenderungswesen
+    properties { review_status "in_review" }
 
     step antrag "Änderungsantrag stellen" {
       system plm
@@ -109,6 +111,7 @@ department konstruktion "Entwicklung und Konstruktion" {
   process technische_dokumentation "Betriebsanleitung und Ersatzteilliste erstellen" {
     category support
     capabilities technische_dokumentation
+    properties { review_status "draft" }
 
     step struktur "Baureihenstruktur übernehmen" {
       system redaktion

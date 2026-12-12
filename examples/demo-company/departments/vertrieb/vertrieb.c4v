@@ -41,6 +41,7 @@ department vertrieb "Vertrieb" {
     notTriggers o2c
     bpmn "processes/anfrage-klaeren.bpmn"
     capabilities kundenbetreuung, angebotserstellung
+    properties { review_status "approved" }
 
     lane Lane_Innendienst { role innendienst }
     lane Lane_Angebotswesen { role angebotswesen.angebotsingenieur }
@@ -84,6 +85,7 @@ department vertrieb "Vertrieb" {
       faktura
     bpmn "processes/order-to-cash.bpmn"
     capabilities angebotserstellung, auftragsabwicklung, versandabwicklung
+    properties { review_status "approved" }
 
     lane Lane_Innendienst { role innendienst }
     lane Lane_Angebot { role angebotswesen.kalkulator }
@@ -146,6 +148,7 @@ department vertrieb "Vertrieb" {
   process preisliste_pflegen "Preislisten und Konditionen pflegen" {
     category support
     capabilities produktkonfiguration, ersatzteilverkauf
+    properties { review_status "in_review" }
 
     step kalkulieren "Listenpreise kalkulieren" {
       system erp.kore
@@ -175,6 +178,7 @@ department vertrieb "Vertrieb" {
   process auftragseingangsprognose "Auftragseingangsprognose erstellen" {
     category management
     capabilities kundenbetreuung, berichtswesen
+    properties { review_status "draft" }
 
     step chancen "Verkaufschancen und Serienabrufe bewerten" {
       system crm
@@ -196,6 +200,7 @@ department vertrieb "Vertrieb" {
   process kundenstamm_pflegen "Kundenstamm pflegen und bereinigen" {
     category support
     capabilities kundenbetreuung
+    properties { review_status "approved" }
 
     step dubletten "Dubletten im CRM suchen" {
       system crm

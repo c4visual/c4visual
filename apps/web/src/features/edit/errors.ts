@@ -184,6 +184,8 @@ export function invalidProblem(
       return { key: "edit.errors.invalid.duplicate_declaration", params };
     case "shadowed_reference":
       return { key: "edit.errors.invalid.shadowed_reference", params };
+    case "archived_process":
+      return { key: "edit.errors.invalid.archived_process", params };
     case "unsupported_operation":
       return { key: "edit.errors.invalid.unsupported_operation", params: {} };
   }

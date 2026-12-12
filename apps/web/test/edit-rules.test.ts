@@ -848,6 +848,14 @@ const SUMMARIES: readonly (readonly [OperationSummary, string])[] = [
     { op: "restoreProcess", process: "process:auftrag" },
     "Prozess Auftrag erfassen wiederherstellen",
   ),
+  sample(
+    { op: "setProcessReviewStatus", process: "process:auftrag", status: "approved" },
+    "Status von Prozess Auftrag erfassen auf „Abgestimmt“ setzen",
+  ),
+  sample(
+    { op: "setProcessReviewStatus", process: "process:auftrag", status: null },
+    "Status von Prozess Auftrag erfassen entfernen",
+  ),
 ];
 
 /** A text with every placeholder filled and no key left raw. */
@@ -1509,6 +1517,10 @@ describe("editProblem (errors of the edit routes)", () => {
         params: { element: "element:crm", file: "departments/vertrieb/zweite.c4v" },
       },
       "CRM ist mehrfach deklariert. Entfernen Sie zuerst die übrigen Deklarationen, dann lässt es sich zuordnen oder in den Katalog übernehmen.",
+    ],
+    [
+      { reason: "archived_process", params: { process: "process:auftrag" } },
+      "Auftrag erfassen ist archiviert. Ein archivierter Prozess bekommt keinen Status; stellen Sie ihn zuerst wieder her.",
     ],
     [
       { reason: "unsupported_operation", params: { op: "setDescription" } },

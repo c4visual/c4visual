@@ -164,6 +164,29 @@ and blank legend swatches.
   Administration · Farben „Standard“ shows each system's kind colour and a saved profile names it
   as the fallback.
 
+### Update 2026-12-12: the process map's „Einfärben nach“
+
+Story #402 gives the process map „Einfärben nach“ like the landscape: „Standard“ (no colouring,
+the default, remembered per browser), „Status“ (the process's `review_status`), „Lebenszyklus“
+(its `lifecycle`) and „Abteilung“ (its department).
+
+- **Where the profile files them:** the statuses and the lifecycle under their property keys
+  (`review_status`, `lifecycle`), the departments under the pseudo-property `processDepartment`
+  (`PROCESS_MAP_DEPARTMENT_PROPERTY`, values the department keys), not `lower_snake_case`, so no
+  declared property shares it (as `DATA_MODEL_COLOR_PROPERTY`).
+- **„Standard“'s defaults:** Entwurf blue, In Abstimmung amber, Abgestimmt green, Überarbeitung
+  nötig red (`STANDARD_PROPERTY_COLOURS.review_status`); „ohne Status“ and „nicht angegeben“ stay
+  the neutral card. The departments take `STANDARD_DEPARTMENT_COLOURS` (blue, teal, violet, amber,
+  green, pink, indigo, orange; no red, a finding's colour, and no grey, the neutral card) in the
+  order of the map's rows, round and round. A saved profile overrides any of them value by value.
+- **The approved map styling stays on top:** only the plain and the faded cards take the tint;
+  the selection, its predecessors and follow-ups and a hint's card keep their looks (the
+  selection outline above everything), so a colour never hides what a selection shows. The
+  palette's contrast test covers the tints in both themes.
+- **Everywhere the map is drawn:** the canvas, the legend (the values present), the
+  presentation, the SVG, PNG and PDF exports and `c4visual export process-map --color-by`
+  draw the same; the graph carries the facets, never a colour.
+
 ## Further decisions
 - **Scope: the landscape's „Einfärben nach“.** The capability map's colourings (coverage, shadow
   IT share and the properties of capabilities or their systems) keep their looks; the decision

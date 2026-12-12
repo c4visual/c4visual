@@ -21,6 +21,9 @@
   [Update 2026-11-14 (refresh renames)](#update-2026-11-14-refresh-renames))
 - **Exception:** [ADR-0035](0035-read-only-demo-refs.md#not-a-write-channel): the load of the read-only demo refs `refs/demo/*` writes the image's demo layer outside
   these channels; no channel writes a demo ref.
+- **Amended:** 2026-12-12 by [ADR-0046](0046-keyusers-commit-process-review-status.md): a KeyUser
+  commits the review status of the own department's processes directly; `authorizeChange` allows
+  that one `commit` (see [Update 2026-12-12 (review status)](#update-2026-12-12-review-status)).
 
 ## Context
 
@@ -552,3 +555,20 @@ so a pure rename introduced an error. It changes no decision of this ADR.
   survives every change of the other cycles through it, and a rename changes key order); a hint
   param (`HINT_PARAMS` are optional params no message interpolates; `cycle` is interpolated).
 
+## Update 2026-12-12 (review status)
+
+Update 2026-12-12 ([ADR-0046](0046-keyusers-commit-process-review-status.md), story #402): the
+one authorization function gets its first exception for a **commit** below the role `expert`,
+beside the proposal exceptions of ADR-0026 and ADR-0041.
+
+- **`ChangeRequest.reviewStatus`:** set only by the server's route `setProcessReviewStatus`, which
+  plans exactly one `setProcessReviewStatus` itself; it vouches that the change set is that one
+  operation, as `maintainedBy` vouches for ADR-0026's. Never taken from a request.
+- **What it allows:** a `commit` to `main` or a scenario by a KeyUser whose every planned path
+  lies in `departments/<id>/**` of the KeyUser's departments (the process's department file),
+  over `rest` only, with the token scope `commit` (a KeyUser's session; their tokens carry no
+  `commit`). Experts and admins commit as before; grants never commit.
+- **Everything else stays:** the gate, compare-and-swap with re-planning, the author, the origin
+  trailer (`form`) and the `ref-update` event; each status change also records one
+  `process-review-status` event (actor, role, process key, old and new status, ref, commit,
+  transport). A batch with any other operation is no exception: a KeyUser proposes it.

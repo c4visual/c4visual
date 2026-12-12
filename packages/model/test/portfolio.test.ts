@@ -32,7 +32,7 @@ function withScale(base: CompanyModel, property: string, values: readonly string
 }
 
 describe("the table of well-known properties", () => {
-  test("lists the thirteen keys once, in reading order, as lower_snake_case", () => {
+  test("lists the fourteen keys once, in reading order, as lower_snake_case", () => {
     expect(WELL_KNOWN_PROPERTY_KEYS).toEqual([
       "lifecycle",
       "lifecycle_until",
@@ -47,13 +47,15 @@ describe("the table of well-known properties", () => {
       "users",
       "disposition",
       "code",
+      "review_status",
     ]);
     for (const key of WELL_KNOWN_PROPERTY_KEYS) expect(key).toMatch(/^[a-z][a-z0-9_]*$/);
   });
 
-  test("every key but the org code is well-known on systems; value keys list their values", () => {
+  test("every key but the org code and the review status is well-known on systems; value keys list their values", () => {
     for (const property of WELL_KNOWN_PROPERTIES) {
-      if (property.key !== "code") expect(property.kinds, property.key).toContain("system");
+      if (property.key !== "code" && property.key !== "review_status")
+        expect(property.kinds, property.key).toContain("system");
       expect("values" in property, property.key).toBe(property.type === "value");
     }
     expect(wellKnownProperty("lifecycle")?.values).toEqual([
@@ -76,6 +78,14 @@ describe("the table of well-known properties", () => {
       "migrate",
       "retire",
     ]);
+    expect(wellKnownProperty("review_status")?.values).toEqual([
+      "draft",
+      "in_review",
+      "approved",
+      "rework",
+    ]);
+    expect(wellKnownProperty("review_status")?.kinds).toEqual(["process"]);
+    expect(wellKnownProperty("review_status", "system")).toBeUndefined();
   });
 
   test("a key is well-known only on its kinds, compared exactly", () => {

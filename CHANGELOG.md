@@ -99,6 +99,26 @@ existing files.
   a week that a review was skipped for the budget. **Maturity over time** draws the score of each
   review as a small line chart with its date and version. The upgrade adds two tables; no step of
   its own (#398).
+- A process has a review status, how far its modelling has got: Entwurf (`draft`), In
+  Abstimmung (`in_review`), Abgestimmt (`approved`) or Überarbeitung nötig (`rework`). In the
+  files it is the well-known property `review_status` (spec 1.3, additive: no keyword, a value
+  outside the four is the warning C4V-VAL-006); a process without it has no status and never
+  counts as approved. The process page's header carries a status chip; one click sets or removes
+  the status. Experts, admins and the key users of the process's own department save it at once,
+  without a proposal (ADR-0046), with „Rückgängig“ for 10 seconds, and asks first when the process
+  still has open comments; every change is logged
+  (audit type „Prozessstatus“) and listed in the process page's „Statusverlauf“ for everyone who
+  reads the process, a change by a git push or the editor from the git history. The process list
+  shows and filters the status and counts the approved processes; the scenario diff and the
+  proposal review show a change as one line. A process the interview creates starts as a draft,
+  and the interview proposes „In Abstimmung“ at most, never „Abgestimmt“. MCP's `get_element`,
+  `get_process_map` and `get_process_journey` name the status (#402).
+- The process map has „Einfärben nach“: „Status“, „Lebenszyklus“ or „Abteilung“ tint the cards
+  (Standard: Entwurf blue, In Abstimmung amber, Abgestimmt green, Überarbeitung nötig red, „ohne
+  Status“ neutral; one colour per department), the legend lists the values shown, and the
+  choice is remembered per browser. Colour profiles override the colours value by value. The
+  presentation, the SVG, PNG and PDF exports and `c4visual export process-map --color-by`
+  draw the same (#402).
 
 ### Changed
 

@@ -285,7 +285,7 @@ bewertet, als gäbe es die Dimension nicht.
 
 | Dimension | Gewicht | Was zählt |
 |---|---|---|
-| Abdeckung | 20 % | Die Abschnitte mit mindestens einem Prozess (C4V-VS-005); die Kernprozesse der beteiligten Abteilungen, die in einem Wertstrom stehen (C4V-VS-006); die Prozesse mit BPMN-Diagramm |
+| Abdeckung | 20 % | Die Abschnitte mit mindestens einem Prozess (C4V-VS-005); die Kernprozesse der beteiligten Abteilungen, die in einem Wertstrom stehen (C4V-VS-006); die Prozesse mit BPMN-Diagramm; die abgestimmten Prozesse (`review_status "approved"`; ein Prozess ohne Status zählt nicht) |
 | Durchgängigkeit | 20 % | Die zwischen den Prozessen des Wertstroms eingetragenen Nachfolger und die mit `notTriggers` abgelehnten Hinweise, gegen die offenen Übergabehinweise (C4V-VS-004); die Prozesse mit Vorgänger und Nachfolger (der erste Abschnitt mit einem Prozess braucht keinen Vorgänger, der letzte keinen Nachfolger); die Nachfolger, die nicht archiviert sind (C4V-VS-009) |
 | Systemunterstützung | 20 % | Die Schritte mit System (als `manual` markierte Schritte zählen nicht); die Übergaben zwischen Systemen ohne Medienbruch (C4V-PR-003); die Systeme und Schnittstellen der Schritte, die nicht `local` sind (Schatten-IT) |
 | Daten | 15 % | Die im Wertstrom geschriebenen Bewegungsdaten, die ein anderer seiner Prozesse im selben oder einem späteren Abschnitt liest (nur im letzten Abschnitt geschriebene Daten zählen nicht); die gelesenen Datengruppen der Stammdaten mit genau einem führenden System; die Felder dieser Daten mit Beschreibung (Daten ohne Felder zählen als ein Feld ohne Beschreibung) |
@@ -296,14 +296,16 @@ bewertet, als gäbe es die Dimension nicht.
 Der Reifegrad ist kein Befund: Er fügt keine Meldung hinzu und ändert keine. Im
 Beispielunternehmen hat der Maschinenauftrag 8,4 (8,2 ohne sein Zielbild: 110 von 116 Schritten
 laufen dort, wo das Zielbild es sagt, Zielbild 95 %) und der Aftermarket-Auftrag, der kein
-Zielbild nennt, 8,1; beide verlieren
+Zielbild nennt, 7,9; beide verlieren
 am meisten bei der Steuerung (noch kein Prozess hat Verantwortliche oder einen Lebenszyklus) und bei
-den Daten (die meisten Felder haben keine Beschreibung).
+den Daten (die meisten Felder haben keine Beschreibung), der Aftermarket-Auftrag auch bei der
+Abdeckung (mehrere seiner Prozesse sind noch nicht abgestimmt).
 
 **So steigt er:** Das Panel nennt die Elemente, die Punkte kosten, jeweils mit dem Grund.
 
 - Ordnen Sie jedem Abschnitt einen Prozess zu und die Kernprozesse der Abteilungen einem
-  Wertstrom; zeichnen Sie für die Prozesse ein BPMN-Diagramm.
+  Wertstrom; zeichnen Sie für die Prozesse ein BPMN-Diagramm; stimmen Sie sie ab und setzen Sie
+  ihren Status auf „Abgestimmt“.
 - Beantworten Sie jeden Übergabehinweis mit `triggers` oder `notTriggers`; tragen Sie für jeden
   Prozess in der Mitte des Wertstroms einen Nachfolger ein.
 - Verknüpfen Sie jeden Schritt, der auf einem System läuft, mit ihm; ersetzen Sie einen
@@ -369,16 +371,22 @@ Reifegrad-Panel der Prozesslandkarte. Das braucht die von einem Admin eingeschal
 - Die [Prozesslandkarte](../use/process-map.md) unter „Prozesse“ und „Vorher / Nachher“ auf jeder
   Prozessseite.
 - Die Kommandozeile exportiert die Karte: `c4visual export process-map --stream maschinenauftrag
-  --area vertrieb` ([CLI](../../reference/cli.md)).
-- KI-Clients lesen sie über MCP mit `get_process_map`, samt dem Zielbild je Abschnitt;
-  `get_element` und `get_process_journey` nennen Vorgänger, Nachfolger und Hinweise eines
-  Prozesses ([Editor, Git, VS Code und MCP](expert-tools.md)).
+  --area vertrieb` ([CLI](../../reference/cli.md)), mit `--color-by reviewStatus` nach dem
+  Status der Prozesse eingefärbt.
+- KI-Clients lesen sie über MCP mit `get_process_map`, samt dem Zielbild je Abschnitt und dem
+  Status der Prozesse; `get_element` und `get_process_journey` nennen Vorgänger, Nachfolger und
+  Hinweise eines Prozesses und seinen Status ([Editor, Git, VS Code und MCP](expert-tools.md)).
 - Das Zielbild: der Tooltip der Abschnittsköpfe auf der Prozesslandkarte, die Dimension „Zielbild“
   des Reifegrads und die Befunde C4V-VS-010.
 - Der Reifegrad: das Abzeichen auf der Prozesslandkarte, `c4visual assess` und das MCP-Werkzeug
   `get_value_stream_maturity`.
 - Der KI-Bewertungsbericht: das Reifegrad-Panel der Prozesslandkarte und das MCP-Werkzeug
   `get_value_stream_report`.
+- Der Status eines Prozesses (`review_status`: `draft`, `in_review`, `approved`, `rework`; Spec
+  1.3) sagt, wie weit sein Platz, seine Nachfolger und seine Schritte abgestimmt sind. Eine
+  Abstimmungsrunde kann die Karte nach „Status“ eingefärbt durchgehen und den Status jedes
+  Prozesses auf seiner Seite setzen; die Key-User der Abteilung speichern ihn ohne Vorschlag
+  ([ADR-0046](../../adr/0046-keyusers-commit-process-review-status.md)).
 
 ## Wie es weitergeht
 

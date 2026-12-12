@@ -35,6 +35,7 @@ department marketing "Marketing" {
     triggers lead_qualifizieren
     bpmn "processes/lead-gewinnen.bpmn"
     capabilities leadmanagement, kampagnen
+    properties { review_status "draft" }
 
     lane Lane_Marketing { role marketingmanager }
     lane Lane_Aussendienst { role aussendienst.gebietsverkaeufer }
@@ -70,6 +71,7 @@ department marketing "Marketing" {
   process kampagne_planen "Kampagne planen und auswerten" {
     category support
     capabilities kampagnen
+    properties { review_status "draft" }
 
     step zielgruppe "Zielgruppe aus dem CRM selektieren" {
       system crm
@@ -97,6 +99,7 @@ department marketing "Marketing" {
   process messe_vorbereiten "Messeauftritt vorbereiten" {
     category support
     capabilities kampagnen
+    properties { review_status "draft" }
 
     step planung "Messe planen und Budget abstimmen" {
       manual

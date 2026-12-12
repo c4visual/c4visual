@@ -4,8 +4,10 @@
  * discussion: the value stream, the area (a department with its sub-departments), the focused
  * stage, hints off and the selected process, each by its DSL id. Unknown ids are kept and shown
  * as nothing selected; the map's derivation refuses a wrong stream, area or stage. `list=archived`
- * shows the archived processes under the map instead of the active ones (#272). `report=<id>`
- * opens the maturity panel with that AI review report (#399: the link of an AI proposal).
+ * shows the archived processes under the map instead of the active ones (#272); `status=approved`
+ * (or `draft`, `in_review`, `rework`, `none` for „ohne Status“) lists only the processes with that
+ * review status (#402). `report=<id>` opens the maturity panel with that AI review report (#399:
+ * the link of an AI proposal).
  */
 import {
   type CompanyModel,
@@ -18,6 +20,7 @@ import {
   type StageKey,
   type ValueStreamKey,
 } from "@c4visual/model";
+import { isReviewStatusFilter, type ReviewStatusFilter } from "./review-status";
 
 export interface ProcessMapSearch {
   /** The value stream's id (`o2c`); absent: the first. */
@@ -34,6 +37,8 @@ export interface ProcessMapSearch {
   readonly list?: "archived";
   /** An AI review report's id: the maturity panel opens with it (#399). */
   readonly report?: string;
+  /** The cards' review status filter (#402): a status, or `none` for „ohne Status“. */
+  readonly status?: ReviewStatusFilter;
 }
 
 /** The longest id the address carries. */
@@ -63,6 +68,7 @@ export function parseProcessMapSearch(search: Record<string, unknown>): ProcessM
     ...(typeof search.report === "string" && UUID.test(search.report)
       ? { report: search.report }
       : {}),
+    ...(isReviewStatusFilter(search.status) ? { status: search.status } : {}),
   };
 }
 

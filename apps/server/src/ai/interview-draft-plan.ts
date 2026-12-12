@@ -286,6 +286,14 @@ function scopedOperation(
     throw outside("Deleting a process belongs to the process page, not the interview", index);
   if (operation.op === "archiveProcess" || operation.op === "restoreProcess")
     throw outside("Archiving a process belongs to the process page, not the interview", index);
+  // ADR-0017 update 2026-12-12 (#402): the interview marks its processes „Entwurf“ or „In
+  // Abstimmung“ at most; „Abgestimmt“ and „Überarbeitung nötig“ are a review's verdict.
+  if (
+    operation.op === "setProcessReviewStatus" &&
+    operation.status !== "draft" &&
+    operation.status !== "in_review"
+  )
+    throw outside("An interview proposes the status draft or in_review only", index);
   // A KPI's data links are the Expert's modelling (ADR-0017, 2026-11-28): the interview drafts
   // only the business statements, on the manual route and a replayed intent alike.
   if (

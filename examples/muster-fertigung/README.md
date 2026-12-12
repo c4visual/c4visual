@@ -21,10 +21,10 @@ the engine. All companies, vendors and URLs are fictional.
 | `catalog/schemas/wms.c4v` | IT | The warehouse system's own schema `dbo` (no database container, so `dialect tsql`, no C4V-SRC-020) with a customer table `KUNDE` typed in by hand, keyed by a number of its own (`EMPFAENGER_ID`, no column for the customer's number): the warehouse neither leads the customer's contact data (the CRM does), consumes it nor receives it through an interface, so the copy is C4V-SRC-001; the ERP's customer dimension loads from it anyway, from a system without a say in the data (C4V-SRC-003), outside every interface (C4V-SRC-005) and without the key to match its rows (C4V-SRC-004) |
 | `departments/geschaeftsfuehrung/` | Geschäftsführung | Top of the department hierarchy; the KPI (`measure`) **Nettoumsatz** with every statement (definition, aliases, unit, direction, target, caveat, question) and its data: `from` the invoice lines' net value, `aggregation sum`, `time` the header's date (the lines have none), its breakdowns and filter as field paths (`by` the customer's industry two hops through the line's header, the article and the currency, the net value's row-level unit; `where` the industry `not in "SO"`); the KPI **Gutschriftenquote**, a `formula` over Nettoumsatz and Vertrieb's Umsatz (`(umsatz - nettoumsatz) / umsatz * 100`, linked to data through its operands, so no C4V-KPI-002); the report (`report`) **Monatsbericht Geschäftsführung** with its tool, KPIs, recipients and rhythm |
 | `departments/it/` | IT | IT department |
-| `departments/vertrieb/` | Vertrieb | Roles, department-level `uses`, process **Order-to-Cash with BPMN**, the archived process **Auftragsannahme per Fax** (`lifecycle "end_of_life"`, spec 1.3), the KPI **Umsatz** without a definition and data yet |
-| `departments/einkauf/` | Einkauf | Local system + local manual interface (shadow IT), process **Procure-to-Pay without BPMN**, a `manual` step |
+| `departments/vertrieb/` | Vertrieb | Roles, department-level `uses`, process **Order-to-Cash with BPMN** (`review_status "approved"`, Abgestimmt; spec 1.3), the archived process **Auftragsannahme per Fax** (`lifecycle "end_of_life"`, spec 1.3), the KPI **Umsatz** without a definition and data yet |
+| `departments/einkauf/` | Einkauf | Local system + local manual interface (shadow IT), process **Procure-to-Pay without BPMN** (`review_status "in_review"`, In Abstimmung), a `manual` step |
 | `departments/konstruktion/` | Konstruktion | CAD/PLM users |
-| `departments/produktion/` | Produktion | Local system, process **Plan-to-Produce** using OT interfaces, the **Schichtbericht** built in that Excel file |
+| `departments/produktion/` | Produktion | Local system, process **Plan-to-Produce** (`review_status "draft"`, Entwurf) using OT interfaces, the **Schichtbericht** built in that Excel file |
 | `departments/logistik/` | Logistik | Warehouse and shipping roles (perform steps in other departments' processes); the KPI **Lagerbestand** over the periodic snapshot (`from lagerbestand.menge`, `overTime last`), its `time` the snapshot's only date field |
 
 ## Expected diagnostics
@@ -109,10 +109,10 @@ examples/muster-fertigung/catalog/capabilities.c4v:26:14  Info  C4V-CAP-001  No 
 examples/muster-fertigung/catalog/interfaces.c4v:111:11  Info  C4V-IF-002  “erp_webshop_preise” is a manual interface: a person moves the data. Consider automating it.
 examples/muster-fertigung/catalog/masterdata.c4v:58:12  Warning  C4V-MD-003  “webshop” consumes the master data “kunde”, but no interface delivers it.
 …
-examples/muster-fertigung/departments/vertrieb/vertrieb.c4v:40:10  Warning  C4V-PR-003  Manual handover (Medienbruch) in the process “o2c”: “angebot” passes from “crm” (step “Task_Angebot”) to “erp” (step “Task_Auftrag”), but no interface carries it. The data is handed over by hand.
-examples/muster-fertigung/departments/vertrieb/vertrieb.c4v:70:11  Warning  C4V-KPI-001  The KPI “umsatz” has no definition: “description” is missing. Without an agreed definition everyone reads it differently.
-examples/muster-fertigung/departments/vertrieb/vertrieb.c4v:70:11  Info  C4V-KPI-002  The KPI “umsatz” is linked to no data yet: no “from” names the field or the data it is computed from, and no “formula” the KPIs it is computed from.
-examples/muster-fertigung/departments/vertrieb/vertrieb.c4v:70:11  Warning  C4V-KPI-008  The KPIs “umsatz” and “nettoumsatz” (department “geschaeftsfuehrung”) are both called “Umsatz”. Agree on one definition or tell the names apart.
+examples/muster-fertigung/departments/vertrieb/vertrieb.c4v:41:10  Warning  C4V-PR-003  Manual handover (Medienbruch) in the process “o2c”: “angebot” passes from “crm” (step “Task_Angebot”) to “erp” (step “Task_Auftrag”), but no interface carries it. The data is handed over by hand.
+examples/muster-fertigung/departments/vertrieb/vertrieb.c4v:71:11  Warning  C4V-KPI-001  The KPI “umsatz” has no definition: “description” is missing. Without an agreed definition everyone reads it differently.
+examples/muster-fertigung/departments/vertrieb/vertrieb.c4v:71:11  Info  C4V-KPI-002  The KPI “umsatz” is linked to no data yet: no “from” names the field or the data it is computed from, and no “formula” the KPIs it is computed from.
+examples/muster-fertigung/departments/vertrieb/vertrieb.c4v:71:11  Warning  C4V-KPI-008  The KPIs “umsatz” and “nettoumsatz” (department “geschaeftsfuehrung”) are both called “Umsatz”. Agree on one definition or tell the names apart.
 
 0 errors, 15 warnings, 13 infos
 ```

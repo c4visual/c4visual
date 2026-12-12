@@ -79,6 +79,7 @@ export type {
   MergeStage,
   MergeTreeOptions,
   MergeTreeResult,
+  PathCommit,
   RecordedSignature,
   RefConflict,
   RefHead,

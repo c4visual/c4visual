@@ -462,6 +462,11 @@ describe("„Präsentieren“ on the process page", () => {
     expect(bpmn.props?.showSystemNames).toBe(false);
     expect(names.getAttribute("aria-pressed")).toBe("false");
     expect(bar.queryByRole("button", { name: "Legende" })).toBeNull();
+    // The status chip as in the header (#402): read-only for a viewer.
+    const chip = group.querySelector("[data-review-status]");
+    expect(chip?.getAttribute("data-review-status")).toBe("approved");
+    expect(chip?.textContent).toBe("Status: Abgestimmt");
+    expect(chip?.tagName).toBe("SPAN");
 
     // A task still highlights its step while presenting.
     act(() => bpmn.props?.onTaskSelect?.("Task_Kommissionieren"));
@@ -487,6 +492,28 @@ describe("„Präsentieren“ on the process page", () => {
     });
     expect(flowBox().dataset.focusMode).toBeUndefined();
     expect(screen.queryByRole("group", { name: "Präsentationsleiste" })).toBeNull();
+  });
+});
+
+describe("the status chip in the presentation bar (#402)", () => {
+  afterEach(() => {
+    Reflect.deleteProperty(document, "fullscreenEnabled");
+    vi.restoreAllMocks();
+  });
+
+  test("an Expert sets the status while presenting, by the header chip's rules", async () => {
+    const { queryClient, user } = await renderApp({
+      url: "/r/main/process/o2c",
+      workspace: await workspace(),
+      session: session({ role: "expert" }),
+    });
+    await journeyShown(queryClient);
+    await user.click(screen.getByRole("button", { name: "Präsentieren" }));
+    const bar = within(screen.getByRole("group", { name: "Präsentationsleiste" }));
+    const chip = bar.getByRole("button", { name: "Status ändern, jetzt: Abgestimmt" });
+    await user.click(chip);
+    expect(await screen.findByRole("menuitemradio", { name: "In Abstimmung" })).toBeDefined();
+    expect(screen.getByRole("menuitem", { name: "Status entfernen" })).toBeDefined();
   });
 });
 

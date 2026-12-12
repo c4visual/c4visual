@@ -22,6 +22,7 @@ department aussendienst "Vertrieb Außendienst" {
     triggers verkaufschance
     bpmn "processes/lead-qualifizieren.bpmn"
     capabilities leadmanagement, kundenbetreuung
+    properties { review_status "approved" }
 
     lane Lane_Innendienst { role vertrieb.innendienst }
     lane Lane_Aussendienst { role gebietsverkaeufer }
@@ -53,6 +54,7 @@ department aussendienst "Vertrieb Außendienst" {
     notTriggers o2c
     bpmn "processes/verkaufschance.bpmn"
     capabilities kundenbetreuung, angebotserstellung
+    properties { review_status "in_review" }
 
     lane Lane_Aussendienst { role gebietsverkaeufer }
     lane Lane_Anwendungstechnik { role anwendungstechniker }
@@ -83,6 +85,7 @@ department aussendienst "Vertrieb Außendienst" {
   process kundenbesuch "Kundenbesuch vorbereiten und berichten" {
     category support
     capabilities kundenbetreuung
+    properties { review_status "draft" }
 
     step vorbereiten "Besuch vorbereiten" {
       system crm

@@ -121,7 +121,7 @@ system erp "ERP" {
 | `category` | Die Art des Systems: `erp`, `crm`, `mes`, `plm`, `spreadsheet` … Sie bestimmt das Symbol. |
 | `owner` | Die Abteilung, die dafür verantwortlich ist. Jedes interne System sollte eine haben. |
 | `level` | Seine ISA-95-Ebene, 0 bis 4: 4 für betriebswirtschaftliche Systeme, 3 für das MES, darunter der Shopfloor |
-| `properties` | Portfolio-Fakten. Eine Reihe von Schlüsseln ist bekannt und wird geprüft: `lifecycle` (auch bei Prozessen), `criticality`, `hosting`, `business_owner`, `it_owner`, `vendor_support_until`, `contract_end`, `notice_period_months`, `cost_per_year`, `users`, `disposition`. Daten haben die Form `YYYY-MM-DD`. |
+| `properties` | Portfolio-Fakten. Eine Reihe von Schlüsseln ist bekannt und wird geprüft: `lifecycle` (auch bei Prozessen), `review_status` (nur bei Prozessen), `criticality`, `hosting`, `business_owner`, `it_owner`, `vendor_support_until`, `contract_end`, `notice_period_months`, `cost_per_year`, `users`, `disposition`. Daten haben die Form `YYYY-MM-DD`. |
 | `module` | Ein fachlicher Teil, so, wie Anwender ihn sich denken. `supports` nennt die Fähigkeiten, die er trägt. |
 | `container`, `component` | Technische Teile, für Experten |
 
@@ -310,6 +310,19 @@ process quote_by_fax "Angebot per Fax" {
 `lifecycle_until` nennt wie bei einem System das Datum, an dem die aktuelle Phase endet. Ein
 Prozess, der einen archivierten noch als Folgeprozess nennt (`triggers`), bekommt eine Warnung
 ([Wertströme und Übergaben](value-streams.md)).
+
+Wie weit die Modellierung eines Prozesses ist, sagt sein **Status**, `review_status`: `draft`
+(Entwurf), `in_review` (In Abstimmung), `approved` (Abgestimmt) oder `rework` (Überarbeitung
+nötig). Ein anderer Wert ist eine Warnung. Ein Prozess ohne ihn hat keinen Status und gilt nie als
+abgestimmt. Key-User der Abteilung setzen ihn auf der Prozessseite ohne Vorschlag
+([Den eigenen Bereich pflegen](../use/keep-your-department-current.md#festhalten-wie-weit-ein-prozess-abgestimmt-ist)):
+
+```c4v
+process q2o "Quote-to-Order" {
+  category core
+  properties { review_status "approved" }
+}
+```
 
 ## Kennzahlen, Felder und physische Quellen
 

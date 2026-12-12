@@ -11,6 +11,8 @@ import {
   AuditPendingInvitation,
   AuditProcessComment,
   type AuditQuery,
+  AuditReviewStatus,
+  type AuditTransport,
   type AuditUser,
   AuditValueStreamReport,
   AuditValueStreamReportSchedule,
@@ -232,6 +234,14 @@ function rowOf(event: AuditEvent): NewAuditRow {
         ...acting,
         details: { comment: event.comment, process: event.process, reply: event.reply },
       };
+    case "process-review-status":
+      // The process key and the statuses only: never the process's name (#402, ADR-0046).
+      return {
+        ...acting,
+        ref: event.ref,
+        newCommit: event.commit,
+        details: { process: event.process, old: event.old, new: event.new, role: event.role },
+      };
     case "comment-delete":
       // Never the comment's text: its id, the proposal and the proposal's status only.
       return {
@@ -298,6 +308,7 @@ const KIND_CONDITIONS: Readonly<Record<AuditKind, SQL>> = {
   "local-accounts": eq(auditEvents.type, "local-account"),
   "colour-profiles": eq(auditEvents.type, "colour-profile"),
   "process-comments": eq(auditEvents.type, "process-comment-delete"),
+  "review-status": eq(auditEvents.type, "process-review-status"),
 };
 
 /** Display names compare without case and accents, the same on every host. */
@@ -550,6 +561,7 @@ function entryOf(row: JoinedRow): AuditEntry {
     ...(event.type === "process-comment-delete"
       ? { processComment: processCommentOf(details) }
       : {}),
+    ...(event.type === "process-review-status" ? { reviewStatus: reviewStatusOf(details) } : {}),
     ...((event.type === "interview-invite" ||
       event.type === "interview-cancel" ||
       event.type === "interview-proposal-revoke") &&
@@ -605,6 +617,17 @@ function colourProfileOf(details: Record<string, unknown>): AuditEntry["colourPr
     name: details.name,
   });
   return profile.success ? profile.data : null;
+}
+
+/** The process, statuses and role of a `process-review-status` event (#402). */
+function reviewStatusOf(details: Record<string, unknown>): AuditEntry["reviewStatus"] {
+  const change = AuditReviewStatus.safeParse({
+    process: details.process,
+    old: details.old ?? null,
+    new: details.new ?? null,
+    role: details.role ?? null,
+  });
+  return change.success ? change.data : null;
 }
 
 /** The outcome of an `ai-connection-check` event. */
@@ -779,4 +802,55 @@ export async function branchCreatedAt(db: Database, ref: string): Promise<Date |
     .orderBy(desc(auditEvents.id))
     .limit(1);
   return row?.at ?? null;
+}
+
+/** A `process-review-status` event as the „Statusverlauf“ reads it (#402). */
+export interface ReviewStatusLogEntry {
+  readonly commit: string;
+  readonly at: Date;
+  /** The actor's display name; `null` for a deleted user or one without a name. */
+  readonly person: string | null;
+  readonly transport: AuditTransport | null;
+}
+
+/**
+ * The `process-review-status` events of `process` whose commit is one of `commits`, by commit
+ * (the newest event of a commit wins), with the actor's display name joined in (#402, ADR-0046).
+ * The „Statusverlauf“ shows them to every reader of the process: the person and the channel,
+ * nothing else of the log.
+ */
+export async function reviewStatusLog(
+  db: Database,
+  process: string,
+  commits: readonly string[],
+): Promise<Map<string, ReviewStatusLogEntry>> {
+  const found = new Map<string, ReviewStatusLogEntry>();
+  if (commits.length === 0) return found;
+  const rows = await db
+    .select({
+      commit: auditEvents.newCommit,
+      at: auditEvents.at,
+      person: actorUser.displayName,
+      transport: auditEvents.transport,
+    })
+    .from(auditEvents)
+    .leftJoin(actorUser, eq(actorUser.id, auditEvents.actorId))
+    .where(
+      and(
+        eq(auditEvents.type, "process-review-status"),
+        inArray(auditEvents.newCommit, [...commits]),
+        sql`${auditEvents.details} ->> 'process' = ${process}`,
+      ),
+    )
+    .orderBy(auditEvents.id);
+  for (const row of rows) {
+    if (row.commit === null) continue;
+    found.set(row.commit, {
+      commit: row.commit,
+      at: row.at,
+      person: row.person ?? null,
+      transport: row.transport ?? null,
+    });
+  }
+  return found;
 }

@@ -70,6 +70,7 @@ const PLANNED: readonly string[] = [
   "removeProcess",
   "archiveProcess",
   "restoreProcess",
+  "setProcessReviewStatus",
 ];
 
 const files = {

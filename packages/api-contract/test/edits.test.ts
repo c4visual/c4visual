@@ -623,7 +623,28 @@ describe("EditOperationSchema", () => {
       accept: { op: "restoreProcess", process: "process:o2c" },
       reject: { op: "restoreProcess", process: "org:vertrieb" },
     },
+    setProcessReviewStatus: {
+      accept: { op: "setProcessReviewStatus", process: "process:o2c", status: "approved" },
+      reject: { op: "setProcessReviewStatus", process: "process:o2c", status: "done" },
+    },
   };
+
+  test("setProcessReviewStatus: removes the status with null, never without the field", () => {
+    const remove = { op: "setProcessReviewStatus", process: "process:o2c", status: null };
+    expect(EditOperationSchema.parse(remove)).toEqual(remove);
+    expect(
+      EditOperationSchema.safeParse({ op: "setProcessReviewStatus", process: "process:o2c" })
+        .success,
+    ).toBe(false);
+    expect(
+      EditOperationSchema.safeParse({
+        op: "addProcess",
+        department: "org:vertrieb",
+        name: "Neu",
+        reviewStatus: "draft",
+      }).success,
+    ).toBe(true);
+  });
 
   for (const [name, { accept, reject }] of Object.entries(cases)) {
     test(`${name}: accepts a valid operation and refuses an invalid one`, () => {

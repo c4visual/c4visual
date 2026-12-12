@@ -1015,7 +1015,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     loginThrottle,
   });
   registerCompareRoutes(app, { db, models, workspace });
-  registerEditRoutes(app, { db, models, proposals, limits: config.upload });
+  registerEditRoutes(app, { db, models, proposals, limits: config.upload, recordAudit });
   // Import from a spreadsheet (ADR-0032): Experts and admins, onto main or a scenario.
   registerImportRoutes(app, {
     db,

@@ -522,11 +522,16 @@ erstellt hat (der Bericht, sein Wertstrom und Stand, nie sein Text; eine geplant
 jede Änderung des Zeitplans eines Wertstroms (der Wertstrom und der Wochentag), Schwärzungen, jedes „Jetzt spiegeln“ des
 Mirrors, jede für eine Person eingereihte Benachrichtigungsmail (ihre Art, der Vorschlag und der
 Empfänger, nie die Adresse oder der Text), jede Testmail, jede Änderung eines Farbprofils (sein
-Name, nie seine Farben) und jeder gelöschte Kommentar zu einem Prozess (seine ID, der Prozess und die
-Antwort, nie der Text)
+Name, nie seine Farben), jeder gelöschte Kommentar zu einem Prozess (seine ID, der Prozess und die
+Antwort, nie der Text) und jede Änderung des Status eines Prozesses (der Schlüssel des
+Prozesses, alter und neuer Status, die Rolle der Person und der Commit)
 ([Was es aufzeichnet](running.md#was-es-festhält), [ADR-0021](../../adr/0021-one-write-path.md)).
 
-- **Wer es liest:** nur Admins, aus einer Anmeldesitzung; ein API-Token kann es nicht.
+- **Wer es liest:** nur Admins, aus einer Anmeldesitzung; ein API-Token kann es nicht. Eine
+  Ausnahme: Der „Statusverlauf“ auf der Prozessseite zeigt allen, die einen Prozess lesen dürfen,
+  wer seinen Status wann geändert hat, aus diesen Ereignissen und aus den Autoren der Commits in
+  der Git-Historie, die jeder Leser des Modells ohnehin sieht
+  ([ADR-0046](../../adr/0046-keyusers-commit-process-review-status.md)).
 - **Was es auslässt:** IP-Adressen, Dateiinhalte, Texte von Kommentaren und Gesprächen.
 - **Aufbewahrung:** `C4V_AUDIT_RETENTION_DAYS`, standardmäßig 365 Tage, `0` bewahrt Ereignisse für
   immer ([Aufbewahrung](running.md#aufbewahrung)).

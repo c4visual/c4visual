@@ -208,8 +208,9 @@ streams ([Read the process map](process-map.md)).
 
 **Present** beside **Show system names** shows only the flow, full screen and whole, for a
 workshop: the page header, the step details and the system path are hidden. The small bar at the
-top left names the process and holds the zoom buttons, **Fit all**, **Show system names** and
-**End presentation**; <kbd>Esc</kbd> ends it too. Clicking a step still highlights it; its details
+top left names the process and holds the zoom buttons, **Fit all**, **Show system names**, the
+process's status chip (set it there as in the page header, so a review session can agree on the
+process while presenting it) and **End presentation**; <kbd>Esc</kbd> ends it too. Clicking a step still highlights it; its details
 show again when the presentation ends. A process without a BPMN diagram has no **Present**.
 
 ### Note remarks during a review

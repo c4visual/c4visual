@@ -254,6 +254,12 @@ a change needs no proposal, and every scenario and snapshot shows the same colou
   follows the company default, also when it changes later. When a profile is deleted, whoever
   picked it sees the company default again. When you yourself see another profile than the
   company default, „Colours“ says so, with „Follow the company default“.
+- The process map's „Colour by“ (2026-12-12) uses the same profiles: „Review status“ with
+  Standard's Draft blue, In review amber, Approved green, Needs rework red („no status“ stays
+  neutral), „Lifecycle“ as above, and „Department“, which gives each department a colour of its
+  own in the order of the map's rows (blue, teal, violet, amber, green, pink, indigo, orange). A
+  profile overrides any of them value by value; the departments are filed under the key
+  `processDepartment`.
 - The colours show on the landscape, in its legend, while presenting and in every picture
   exported from the app (SVG, PNG, PDF). `c4visual export` on the command line has no database
   and keeps the Standard colours.

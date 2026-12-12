@@ -37,6 +37,7 @@ function files(placed: boolean): Map<string, string> {
         "  }",
         '  process liefern "Liefern" {',
         ...(placed ? ["    stage o2c.versand"] : []),
+        '    properties { review_status "approved" }',
         '    step packen "Packen"',
         "  }",
         "}",
@@ -80,8 +81,8 @@ describe("the value stream's maturity on the process map", () => {
   test("the scores the test expects are the analysis's", async () => {
     const today = valueStreamMaturity((await compile(TODAY)).model, "valueStream:o2c");
     const before = valueStreamMaturity((await snapshotResult).model, "valueStream:o2c");
-    expect(today?.assessable && today.score).toBe(6.7);
-    expect(before?.assessable && before.score).toBe(6.6);
+    expect(today?.assessable && today.score).toBe(6.6);
+    expect(before?.assessable && before.score).toBe(6.4);
   });
 
   test("an Expert opens the panel: dimensions, counts and the elements that lost points", async () => {
@@ -90,7 +91,7 @@ describe("the value stream's maturity on the process map", () => {
       workspace: await workspace(),
       session: session({ role: "expert" }),
     });
-    const badge = await screen.findByRole("button", { name: "Reifegrad 6,7 / 10" });
+    const badge = await screen.findByRole("button", { name: "Reifegrad 6,6 / 10" });
     expect(badge.getAttribute("aria-expanded")).toBe("false");
     await user.click(badge);
     expect(badge.getAttribute("aria-expanded")).toBe("true");
@@ -112,12 +113,15 @@ describe("the value stream's maturity on the process map", () => {
     expect(within(coverage).getByText(/Abschnitte mit Prozess/).textContent).toBe(
       "Abschnitte mit Prozess: 2 von 2",
     );
-    // No process has a BPMN diagram: both lose points, linked to their pages.
+    // No process has a BPMN diagram: both lose points, linked to their pages; Auftrag erfassen
+    // also as not approved (#402).
     const losses = coverage.querySelector("details") as HTMLElement;
-    expect(within(losses).getByText("Was Punkte kostet (2)")).toBeTruthy();
-    const link = within(losses).getByRole("link", { name: "Auftrag erfassen" });
-    expect(link.getAttribute("href")).toBe("/r/main/process/erfassen");
+    expect(within(losses).getByText("Was Punkte kostet (3)")).toBeTruthy();
+    const links = within(losses).getAllByRole("link", { name: "Auftrag erfassen" });
+    expect(links).toHaveLength(2);
+    for (const link of links) expect(link.getAttribute("href")).toBe("/r/main/process/erfassen");
     expect(losses.textContent).toContain("kein BPMN-Diagramm");
+    expect(losses.textContent).toContain("nicht abgestimmt");
     // Experts read the keys too.
     expect(losses.textContent).toContain("process:erfassen");
     // A step without a system names its step.
@@ -136,7 +140,7 @@ describe("the value stream's maturity on the process map", () => {
       workspace: await workspace(),
       session: session({ role: "viewer" }),
     });
-    await user.click(await screen.findByRole("button", { name: "Reifegrad 6,7 / 10" }));
+    await user.click(await screen.findByRole("button", { name: "Reifegrad 6,6 / 10" }));
     const panel = screen.getByRole("region", { name: "Reifegrad · Order-to-Cash" });
     expect(panel.querySelectorAll("[data-maturity-dimension]")).toHaveLength(6);
     expect(panel.querySelector("details")).toBeNull();
@@ -150,7 +154,7 @@ describe("the value stream's maturity on the process map", () => {
       session: session({ role: "expert" }),
       routes,
     });
-    await user.click(await screen.findByRole("button", { name: "Reifegrad 6,7 / 10" }));
+    await user.click(await screen.findByRole("button", { name: "Reifegrad 6,6 / 10" }));
     const panel = screen.getByRole("region", { name: "Reifegrad · Order-to-Cash" });
     const select = within(panel).getByRole("combobox", { name: "Vergleichen mit …" });
     const options = within(select)
@@ -160,12 +164,13 @@ describe("the value stream's maturity on the process map", () => {
     await user.selectOptions(select, "snapshot/ist-2026-q4");
     await waitFor(() =>
       expect(panel.querySelector('[data-maturity-comparison="ready"]')?.textContent).toBe(
-        "snapshot/ist-2026-q4: 6,6 → dieser Stand: 6,7 (+0,1)",
+        "snapshot/ist-2026-q4: 6,4 → dieser Stand: 6,6 (+0,2)",
       ),
     );
     const coverage = panel.querySelector('[data-maturity-dimension="coverage"]') as HTMLElement;
-    // Stages with a process 1/2 → 2/2, core processes placed 1/2 → 2/2, BPMN 0/1 → 0/2.
-    expect(coverage.querySelector("[data-maturity-change]")?.textContent).toBe("33 % → 67 % (+34)");
+    // Stages with a process 1/2 → 2/2, core processes placed 1/2 → 2/2, BPMN 0/1 → 0/2,
+    // approved 0/1 → 1/2 (only Liefern is approved, #402).
+    expect(coverage.querySelector("[data-maturity-change]")?.textContent).toBe("25 % → 63 % (+38)");
   });
 });
 
@@ -242,7 +247,7 @@ describe("the maturity texts", () => {
       workspace: await workspace(),
       session: session({ role: "expert" }),
     });
-    await user.click(await screen.findByRole("button", { name: /⟦Reifegrad 6,7 \/ 10⟧/ }));
+    await user.click(await screen.findByRole("button", { name: /⟦Reifegrad 6,6 \/ 10⟧/ }));
     const panel = screen.getByRole("region", { name: /⟦Reifegrad · Order-to-Cash⟧/ });
     for (const details of panel.querySelectorAll("details")) details.open = true;
     // Element names, keys and ref names are data.

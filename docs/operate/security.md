@@ -484,11 +484,15 @@ answer, each value stream review the AI made (the report, its value stream and v
 text; a scheduled one without a person), each change of a value stream's review schedule (the
 value stream and the weekday), redactions, each „Sync now“ of the mirror, each notification mail queued for a person
 (its kind, the proposal and the recipient, never the address or the text), each test mail,
-each change of a colour profile (its name, never its colours) and each deleted comment on a
-process (its id, the process and the reply, never the text)
+each change of a colour profile (its name, never its colours), each deleted comment on a
+process (its id, the process and the reply, never the text) and each change of a process's
+review status (the process key, the old and new status, the actor's role and the commit)
 ([What it records](running.md#what-it-records), [ADR-0021](../adr/0021-one-write-path.md)).
 
-- **Who reads it:** admins only, from a login session; an API token cannot.
+- **Who reads it:** admins only, from a login session; an API token cannot. One exception: the
+  process page's „Status history“ shows everyone who can read a process who changed its review
+  status and when, from these events and from the git history's commit authors, which a reader
+  of the model can see anyway ([ADR-0046](../adr/0046-keyusers-commit-process-review-status.md)).
 - **What it leaves out:** IP addresses, file content, comment and conversation texts.
 - **Retention:** `C4V_AUDIT_RETENTION_DAYS`, 365 days by default, `0` keeps events forever
   ([Retention](running.md#retention)).

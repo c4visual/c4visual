@@ -303,8 +303,8 @@ diff --git a/catalog/systems.c4v b/catalog/systems.c4v
 diff --git a/departments/arbeitsvorbereitung/arbeitsvorbereitung.c4v b/departments/arbeitsvorbereitung/arbeitsvorbereitung.c4v
 --- a/departments/arbeitsvorbereitung/arbeitsvorbereitung.c4v
 +++ b/departments/arbeitsvorbereitung/arbeitsvorbereitung.c4v
-@@ -282,9 +282,9 @@ department arbeitsvorbereitung "Arbeitsvorbereitung" {
-     capabilities produktionsplanung, projektmanagement
+@@ -289,9 +289,9 @@ department arbeitsvorbereitung "Arbeitsvorbereitung" {
+     properties { review_status "in_review" }
  
      step rueckstand "Rückstandsliste auswerten" {
 -      system bi
@@ -327,8 +327,8 @@ diff --git a/departments/controlling/controlling.c4v b/departments/controlling/c
    }
  
    // Shadow IT: the yearly budget is planned in a workbook.
-@@ -29,7 +29,7 @@ department controlling "Controlling" {
-     capabilities berichtswesen
+@@ -30,7 +30,7 @@ department controlling "Controlling" {
+     properties { review_status "in_review" }
  
      step daten "Istkosten je Kostenstelle auswerten" {
 -      system bi
@@ -336,7 +336,7 @@ diff --git a/departments/controlling/controlling.c4v b/departments/controlling/c
        reads kostenstelle, abschlussbuchung
        role controller
      }
-@@ -54,9 +54,9 @@ department controlling "Controlling" {
+@@ -56,9 +56,9 @@ department controlling "Controlling" {
        role controller
      }
      step vergleichen "Mit der Vorkalkulation vergleichen" {
@@ -372,8 +372,8 @@ diff --git a/departments/controlling/kennzahlen.c4v b/departments/controlling/ke
 diff --git a/departments/einkauf/einkauf.c4v b/departments/einkauf/einkauf.c4v
 --- a/departments/einkauf/einkauf.c4v
 +++ b/departments/einkauf/einkauf.c4v
-@@ -198,9 +198,9 @@ department einkauf "Einkauf" {
-     capabilities beschaffung
+@@ -204,9 +204,9 @@ department einkauf "Einkauf" {
+     properties { review_status "rework" }
  
      step liste "Überfällige Bestellungen auswerten" {
 -      system bi
@@ -387,7 +387,7 @@ diff --git a/departments/einkauf/einkauf.c4v b/departments/einkauf/einkauf.c4v
 diff --git a/departments/finanzen/finanzen.c4v b/departments/finanzen/finanzen.c4v
 --- a/departments/finanzen/finanzen.c4v
 +++ b/departments/finanzen/finanzen.c4v
-@@ -74,9 +74,9 @@ department finanzen "Finanzen" {
+@@ -76,9 +76,9 @@ department finanzen "Finanzen" {
        role finanzbuchhalter
      }
      step berichten "Abschlussberichte erstellen" {
@@ -402,8 +402,8 @@ diff --git a/departments/finanzen/finanzen.c4v b/departments/finanzen/finanzen.c
 diff --git a/departments/geschaeftsfuehrung/geschaeftsfuehrung.c4v b/departments/geschaeftsfuehrung/geschaeftsfuehrung.c4v
 --- a/departments/geschaeftsfuehrung/geschaeftsfuehrung.c4v
 +++ b/departments/geschaeftsfuehrung/geschaeftsfuehrung.c4v
-@@ -16,13 +16,13 @@ department geschaeftsfuehrung "Geschäftsführung" {
-     capabilities berichtswesen
+@@ -17,13 +17,13 @@ department geschaeftsfuehrung "Geschäftsführung" {
+     properties { review_status "approved" }
  
      step kennzahlen "Monatskennzahlen zusammenstellen" {
 -      system bi
@@ -433,7 +433,7 @@ diff --git a/departments/it/it.c4v b/departments/it/it.c4v
 diff --git a/departments/marketing/marketing.c4v b/departments/marketing/marketing.c4v
 --- a/departments/marketing/marketing.c4v
 +++ b/departments/marketing/marketing.c4v
-@@ -87,7 +87,7 @@ department marketing "Marketing" {
+@@ -89,7 +89,7 @@ department marketing "Marketing" {
        role onlinemarketing
      }
      step auswertung "Kampagnenerfolg auswerten" {
@@ -470,7 +470,7 @@ diff --git a/departments/montage/montage.c4v b/departments/montage/montage.c4v
    }
  
    process montage "Getriebemotoren montieren und prüfen" {
-@@ -47,10 +40,9 @@ department montage "Montage und Endprüfung" {
+@@ -48,10 +41,9 @@ department montage "Montage und Endprüfung" {
        system wms
        reads fertigungsauftrag
      }
@@ -483,9 +483,9 @@ diff --git a/departments/montage/montage.c4v b/departments/montage/montage.c4v
        reads fertigungsauftrag, material
      }
      step Task_Montieren {
-@@ -77,12 +69,12 @@ department montage "Montage und Endprüfung" {
-     category management
+@@ -79,12 +71,12 @@ department montage "Montage und Endprüfung" {
      capabilities berichtswesen
+     properties { review_status "draft" }
  
 -    step zahlen "Stückzahlen, Ausschuss und Stunden des Monats in die Mappe übertragen" {
 -      system werksbericht
@@ -502,8 +502,8 @@ diff --git a/departments/montage/montage.c4v b/departments/montage/montage.c4v
 diff --git a/departments/service/service.c4v b/departments/service/service.c4v
 --- a/departments/service/service.c4v
 +++ b/departments/service/service.c4v
-@@ -197,9 +197,9 @@ department service "Service und Ersatzteile" {
-     capabilities ersatzteilverkauf, berichtswesen
+@@ -203,9 +203,9 @@ department service "Service und Ersatzteile" {
+     properties { review_status "in_review" }
  
      step auswerten "Liefertreue auswerten" {
 -      system bi
@@ -529,7 +529,7 @@ diff --git a/departments/vertrieb/kennzahlen.c4v b/departments/vertrieb/kennzahl
 diff --git a/departments/vertrieb/vertrieb.c4v b/departments/vertrieb/vertrieb.c4v
 --- a/departments/vertrieb/vertrieb.c4v
 +++ b/departments/vertrieb/vertrieb.c4v
-@@ -117,10 +117,9 @@ department vertrieb "Vertrieb" {
+@@ -119,10 +119,9 @@ department vertrieb "Vertrieb" {
        writes stueckliste.konstruktion
        via erp_plm_auftrag
      }
@@ -542,7 +542,7 @@ diff --git a/departments/vertrieb/vertrieb.c4v b/departments/vertrieb/vertrieb.c
        reads kundenauftrag
        writes fertigungsauftrag
      }
-@@ -182,9 +181,9 @@ department vertrieb "Vertrieb" {
+@@ -186,9 +185,9 @@ department vertrieb "Vertrieb" {
        role aussendienst.gebietsverkaeufer
      }
      step auswerten "Pipeline auswerten" {

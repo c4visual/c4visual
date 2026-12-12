@@ -1109,13 +1109,13 @@ describe("examples/demo-company-layer: value stream maturity (#396)", () => {
         : [maturity.valueStream, maturity.reason],
     );
 
-  test("main: Maschinenauftrag 8.4 (8.2 without its target), Aftermarket-Auftrag 8.1", () => {
+  test("main: Maschinenauftrag 8.4 (8.2 without its target), Aftermarket-Auftrag 7.9", () => {
     expect(scores(main)).toEqual([
       [
         "valueStream:maschinenauftrag",
         8.4,
         {
-          coverage: 0.928,
+          coverage: 0.902,
           flow: 0.934,
           systemSupport: 0.913,
           data: 0.59,
@@ -1126,9 +1126,9 @@ describe("examples/demo-company-layer: value stream maturity (#396)", () => {
       ],
       [
         "valueStream:aftermarket",
-        8.1,
+        7.9,
         {
-          coverage: 0.852,
+          coverage: 0.778,
           flow: 0.939,
           systemSupport: 0.926,
           data: 0.55,
@@ -1166,8 +1166,8 @@ describe("examples/demo-company-layer: value stream maturity (#396)", () => {
       { criterion: "handoversWithoutMedienbruch", met: 30, total: 34 },
       { criterion: "systemsNotLocal", met: 52, total: 59 },
     ]);
-    expect(scores(predecessor).map((entry) => entry[1])).toEqual([8.4, 8.1]);
-    expect(scores(scenario).map((entry) => entry[1])).toEqual([8.4, 8.1]);
+    expect(scores(predecessor).map((entry) => entry[1])).toEqual([8.4, 7.9]);
+    expect(scores(scenario).map((entry) => entry[1])).toEqual([8.4, 7.9]);
   });
 
   test("the Maschinenauftrag's target (spec 1.4): six steps miss it, the score without it is 8.2", async () => {
@@ -1196,7 +1196,7 @@ describe("examples/demo-company-layer: value stream maturity (#396)", () => {
       "valueStream:maschinenauftrag",
       8.2,
       {
-        coverage: 0.928,
+        coverage: 0.902,
         flow: 0.934,
         systemSupport: 0.913,
         data: 0.59,

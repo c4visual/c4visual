@@ -4,6 +4,7 @@
 - **Date:** 2026-11-04
 - **Updated:** 2026-11-29: the well-known property `code` of sites and legal entities (see [Update 2026-11-29](#update-2026-11-29-the-org-code-code)).
 - **Updated:** 2026-12-06: `lifecycle` and `lifecycle_until` on processes, `end_of_life` an archived process (see [Update 2026-12-06](#update-2026-12-06-lifecycle-of-a-process)).
+- **Updated:** 2026-12-12: the well-known property `review_status` of processes (see [Update 2026-12-12](#update-2026-12-12-review-status-of-a-process)).
 
 ## Context
 
@@ -145,3 +146,28 @@ and can be restored. The form is this ADR's "one table" rule again, not a new st
   process; the spec's 1.3 version note names this.
 - **Deleting stays a separate decision** (#264): archiving keeps the declaration and its
   history, deleting removes them.
+
+## Update 2026-12-12 (review status of a process)
+
+Update 2026-12-12 (story #402, spec 1.3): a process gets a **review status**, how far its
+modelling has got, independent of its `lifecycle` (whether it runs). Teams had renamed processes
+(„… (Entwurf)“) to mark them as ready. Again this ADR's "one table" rule, not a new statement:
+
+| Key | Holds | Well-known on |
+|---|---|---|
+| `review_status` | `draft` (Entwurf), `in_review` (In Abstimmung), `approved` (Abgestimmt) or `rework` (Überarbeitung nötig) | process |
+
+- **One table:** a new row of `WELL_KNOWN_PROPERTIES`, on processes only; spec §5's table names
+  it. A value outside the four is C4V-VAL-006 (warning), as for `lifecycle`; a `propertyScale
+  review_status` replaces the built-in check as for every well-known key. `processReviewStatus`
+  and `isApprovedProcess` in `packages/model` are the one reading.
+- **No status is no status:** a process without the key is „ohne Status“, never treated as
+  approved. The status changes no view's content and no finding; the process map can colour by it
+  ([ADR-0039](0039-colour-profiles-are-app-settings.md)).
+- **Who approved and when** are no model fields: the audit log and the git history answer it
+  (the process page's „Statusverlauf“, [ADR-0046](0046-keyusers-commit-process-review-status.md)).
+- **No keyword, no reserved word:** the grammar is unchanged, the reserved-word list stays at 57.
+  A process `review_status` written before as a free property is checked from spec 1.3 on.
+- **Writing:** the department operation `setProcessReviewStatus`
+  ([ADR-0022](0022-semantic-edit-operations.md#update-2026-12-12-the-review-status-of-a-process)),
+  committed directly by Experts, admins and the department's KeyUsers (ADR-0046).

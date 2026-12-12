@@ -5,6 +5,7 @@ import {
   EditOperationSchema,
   InterfaceTriggerSchema,
   InterviewSetMeasureFieldSchema,
+  InterviewSetProcessReviewStatusSchema,
   KeyUserAddFieldSchema,
   KeyUserSetFieldSchema,
   ProcessDescriptionSchema,
@@ -199,7 +200,8 @@ const PROCESS_PAGE_OPERATIONS: ReadonlySet<string> = new Set([
 /**
  * The vocabulary the interview drafts with: `EditOperationSchema` without the catalog operations,
  * `setMeasureField` in its interview form (ADR-0017 update 2026-11-28: a KPI's business
- * statements, never its data links), plus ADR-0041's two field operations in their key-user form:
+ * statements, never its data links), `setProcessReviewStatus` in its interview form (`draft` or
+ * `in_review`, update 2026-12-12), plus ADR-0041's two field operations in their key-user form:
  * `addField` and `setElementField` on a field with only what a key user sets.
  * `operationAllowed` checks their target (data the department maintains or writes) and refuses
  * every other catalog operation.
@@ -210,7 +212,9 @@ const DepartmentOperationSchema = z.discriminatedUnion("op", [
     .map((option) =>
       option.unwrap().shape.op.value === "setMeasureField"
         ? InterviewSetMeasureFieldSchema
-        : option,
+        : option.unwrap().shape.op.value === "setProcessReviewStatus"
+          ? InterviewSetProcessReviewStatusSchema
+          : option,
     ),
   KeyUserAddFieldSchema,
   KeyUserSetFieldSchema,
@@ -1170,7 +1174,7 @@ export function createInterviewDraftTools(host: InterviewDraftHost): readonly In
     ),
     tool(
       "draft_operations",
-      "Record everything one answer says in one call: the operations of the shared vocabulary, applied in order and accepted together or not at all. Use them for every fact they cover, except a described process: draft each described process with draft_process so it gets a generated diagram; addProcess alone yields no BPMN. Targets are this department's; references are its own or catalog elements, and a performer or report recipient may also be another department's existing role, a report recipient another department (org:<id>) and a report's measures another department's KPI, all found by search_elements or in currentDepartment.catalog (read-only). KPIs and reports: addMeasure, addReport, setMeasureField and setReportField in this department; a process's place and hand-offs: setProcessStage (a catalog stage, one per value stream), addFollowUp, removeFollowUp and declineHandOff on this department's processes, the followUp an existing process of this department or another's (kind process in currentDepartment.catalog, read-only); fields: addField and setElementField on a field (meaning, code list, aliases, caveats) only for data this department maintains or writes; a refusal names the operation (operations.<index>) and nothing of the call is applied. Prefer this to several draft_operation calls: every tool round sends the whole conversation again. On a process whose diagram this interview generated, linkStep (name, performer, links), setLanePerformer and removeStep redraw its diagram. On a process whose diagram was drawn before the interview, only links and performers of existing steps and lanes change; renaming, adding or removing its steps is refused: record it with note_open_point (reason drawn_diagram). A role is removed only after its steps and lanes are reassigned; a refusal says what still refers to it. Never submits or commits. Example: {operations:[{op:'addRole',department:'org:vertrieb',name:'Sales'},{op:'linkStep',process:'process:order',step:'check',performer:'role:vertrieb.sales'}]}.",
+      "Record everything one answer says in one call: the operations of the shared vocabulary, applied in order and accepted together or not at all. Use them for every fact they cover, except a described process: draft each described process with draft_process so it gets a generated diagram; addProcess alone yields no BPMN. Targets are this department's; references are its own or catalog elements, and a performer or report recipient may also be another department's existing role, a report recipient another department (org:<id>) and a report's measures another department's KPI, all found by search_elements or in currentDepartment.catalog (read-only). KPIs and reports: addMeasure, addReport, setMeasureField and setReportField in this department; a process's place and hand-offs: setProcessStage (a catalog stage, one per value stream), addFollowUp, removeFollowUp and declineHandOff on this department's processes, the followUp an existing process of this department or another's (kind process in currentDepartment.catalog, read-only); a process's review status: setProcessReviewStatus draft or in_review on this department's processes when the participants say it is ready to be agreed (a process this interview creates is a draft already; never approved); fields: addField and setElementField on a field (meaning, code list, aliases, caveats) only for data this department maintains or writes; a refusal names the operation (operations.<index>) and nothing of the call is applied. Prefer this to several draft_operation calls: every tool round sends the whole conversation again. On a process whose diagram this interview generated, linkStep (name, performer, links), setLanePerformer and removeStep redraw its diagram. On a process whose diagram was drawn before the interview, only links and performers of existing steps and lanes change; renaming, adding or removing its steps is refused: record it with note_open_point (reason drawn_diagram). A role is removed only after its steps and lanes are reassigned; a refusal says what still refers to it. Never submits or commits. Example: {operations:[{op:'addRole',department:'org:vertrieb',name:'Sales'},{op:'linkStep',process:'process:order',step:'check',performer:'role:vertrieb.sales'}]}.",
       BatchInput,
       async ({ operations }, current) => {
         // A later operation may change what an earlier one of the same call declares: with an

@@ -15,6 +15,7 @@ import {
   type StageKey,
   type ValueStreamKey,
 } from "./keys";
+import type { ReviewStatus } from "./portfolio";
 import type { Usage } from "./types/common";
 import type { FieldValue } from "./types/data";
 import type { DataPath, MeasureFilter, MeasureFormula } from "./types/measure";
@@ -53,7 +54,8 @@ import type {
  * operations of KPIs and reports (ADR-0022 update 2026-11-28) and the field and record
  * structure operations (same update), the schema operations (ADR-0022 update
  * 2026-11-29), the value stream operations (2026-12-05), `removeProcess` (2026-12-06) and
- * `archiveProcess` and `restoreProcess` (2026-12-06, #272). Append only;
+ * `archiveProcess` and `restoreProcess` (2026-12-06, #272) and `setProcessReviewStatus`
+ * (2026-12-12, #402). Append only;
  * `packages/i18n` renders a summary per name (`edit.summary.<op>`).
  */
 export const EDIT_OPERATION_KINDS = [
@@ -114,6 +116,7 @@ export const EDIT_OPERATION_KINDS = [
   "removeProcess",
   "archiveProcess",
   "restoreProcess",
+  "setProcessReviewStatus",
 ] as const;
 
 export type EditOperationKind = (typeof EDIT_OPERATION_KINDS)[number];
@@ -309,6 +312,12 @@ export interface AddProcess {
    * BPMN file's flow-node ids.
    */
   readonly steps?: readonly NewProcessStep[];
+  /**
+   * The new process's `review_status` (ADR-0022 update 2026-12-12, #402): written into a
+   * `properties` block of the declaration. The interview sets `draft` on every process it
+   * creates (ADR-0017 update 2026-12-12). Absent: no status („ohne Status“).
+   */
+  readonly reviewStatus?: ReviewStatus;
 }
 
 /**
@@ -1370,7 +1379,8 @@ export type EditOperation =
   | DeclineHandOff
   | RemoveProcess
   | ArchiveProcess
-  | RestoreProcess;
+  | RestoreProcess
+  | SetProcessReviewStatus;
 
 /** A stage of a new value stream (`AddValueStream.stages`), in the stream's order. */
 export interface NewStage {
@@ -1492,6 +1502,31 @@ export interface RestoreProcess {
   readonly process: ProcessKey;
 }
 
+/**
+ * Sets (a status) or removes (`null`) a process's review status, its `review_status` property
+ * (ADR-0022 update 2026-12-12, #402; ADR-0009 update 2026-12-12): the first entry's value replaced,
+ * else an entry added, else a `properties` block; `null` removes every entry and a `properties`
+ * block left empty. A department operation: the process's own folder (planned-path). Refused on
+ * an archived process (`archived_process`). Experts, admins and the department's KeyUsers commit
+ * it directly when the batch holds nothing else (ADR-0046, `isReviewStatusBatch`). Idempotent.
+ */
+export interface SetProcessReviewStatus {
+  readonly op: "setProcessReviewStatus";
+  readonly process: ProcessKey;
+  readonly status: ReviewStatus | null;
+}
+
+/**
+ * `true` for a batch of exactly one `setProcessReviewStatus` (ADR-0046): the one change a KeyUser
+ * of the process's department commits directly, without a proposal. A batch with anything else
+ * stays a proposal for a KeyUser.
+ */
+export function isReviewStatusBatch(
+  operations: readonly InterviewOperation[],
+): operations is readonly [SetProcessReviewStatus] {
+  return operations.length === 1 && operations[0]?.op === "setProcessReviewStatus";
+}
+
 /** Maximum UTF-16 code units in one interview fallback (bounded before parsing). */
 export const INTERVIEW_TEXT_MAX_LENGTH = 20_000;
 
@@ -1561,6 +1596,8 @@ export const EDIT_FAILURE_REASONS = [
    * the plan would leave or lose a copy; one copy goes first.
    */
   "duplicate_declaration",
+  /** The process is archived (`lifecycle "end_of_life"`): its review status is not set (#402). */
+  "archived_process",
 ] as const;
 
 export type EditFailureReason = (typeof EDIT_FAILURE_REASONS)[number];

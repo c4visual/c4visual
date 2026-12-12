@@ -22,7 +22,7 @@ company of this size has.
 |---|---|
 | Departments | 20, along lead-to-cash (Marketing → Vertrieb → Angebotswesen → Auftragszentrum → Entwicklung und Konstruktion → Arbeitsvorbereitung → Einkauf → Verzahnung und Teilefertigung and Montage und Endprüfung → Qualität → Lager → Versand → Finanzen) plus Geschäftsführung, Produktion, Service, Controlling, Personal and IT |
 | Roles | 55, about 510 people |
-| Processes | 79: 22 with a BPMN file (the lead-to-cash core), 57 as DSL steps |
+| Processes | 79: 22 with a BPMN file (the lead-to-cash core), 57 as DSL steps; their review status (`review_status`, spec 1.3): 41 approved, 14 in review, 14 drafts, 3 to rework, 7 without a status (Personal's and three more) |
 | Systems | 39 catalog systems (the central ERP with five modules and the assembly plant's own small ERP, CRM, CPQ, PLM, CAD, E-CAD, MES, assembly control station, DNC, CAM, LVS, QM, test bench, DMS, EDI, webshop, service management, BI, HR, payroll, time recording, …) and 9 local tools (shadow IT) |
 | Shop floor | 3 OT zones, 15 assets (gear cutting and grinding machines, hardening furnace, PLCs, press-fit robot, AGV, terminals, gateway, test bench SCADA) |
 | Interfaces | 95 (5 of them local), 6 manual |
@@ -273,6 +273,9 @@ asserts the storage, the lineage, the coverage and the joins below.
   Vertrieb and Außenhandel; MES, assembly control station, the assembly plant's ERP, LVS, CAM, the
   spare-part catalogue and the webshop consume (the webshop only manually).
 - **Capability heatmap:** gaps at Qualitätsprüfung and Instandhaltung.
+- **Process map coloured by „Status“:** most of the order chain is „Abgestimmt“; Marketing's
+  processes are drafts, Service's and Außendienst's mostly „In Abstimmung“, the Liefermahnung,
+  the Fehlteile and the Maschinenstörung need rework, and Personal's processes have no status.
 - **Betrieb und Portfolio:** the LVS and the assembly control station phase out until 2030-12-31
   (disposition `migrate`), the assembly plant's ERP is to be migrated onto the central ERP, the
   e-invoice inbox is planned, and the hosted BI service is to be replaced before its contract

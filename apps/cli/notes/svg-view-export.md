@@ -18,6 +18,11 @@ KPI or report of the workspace: `cli.error.lineageNotFound` (exit `2`). The pict
 „Herkunft der Zahl“ for a KPI, „Herkunft der Zahlen“ for a report (`explore.lineage.title.*`).
 Golden SVGs `test/golden/export/lineage-*.svg` in `test/export.test.ts`.
 
+`export process-map` (#235) takes `--stream` and `--area` and, since #402, `--color-by
+standard|reviewStatus|lifecycle|department` (`PROCESS_MAP_COLOR_BY`) as its `colorBy`: the cards
+tinted with Standard's colours, the legend under the colouring's name, as the web page draws it
+(`test/export.test.ts`, „process-map --color-by“).
+
 Defaults: Management, light, landscape L0 grouped by department, audience-default collapse (`auto`).
 `--audience management|keyUser|expert`, `--theme light|dark`, `--focus <ElementKey>`, landscape
 `--level`/`--grouping`/`--parts`/`--collapsed auto|all|none`, and capability
