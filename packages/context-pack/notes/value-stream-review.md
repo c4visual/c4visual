@@ -26,6 +26,7 @@ report of a value stream reads, and the only keys a report point may name.
   KPIs; what is cut is counted in `truncated` / `stepsCut`.
 - **Keys:** `names` maps every element key anywhere in the context (but in finding messages) to
   its display name; `valueStreamReviewKeys` is that set, the refs the server keeps.
-- **Sizing:** the demo company's two value streams give 82 KB and 33 KB of JSON (2026-12-12);
-  `test/value-stream-review.test.ts` keeps their reservation below half the default per-report
-  limit at 2.5 bytes per token.
+- **Sizing:** the demo company's two value streams give 82 KB and 33 KB of JSON; a live run
+  (2026-12-12, ADR-0045) counted 40,549 and 17,288 input tokens, about one token per 2.1 bytes.
+  `test/value-stream-review.test.ts` keeps their reservation (2.0 bytes per token) below half the
+  default per-report limit.

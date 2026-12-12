@@ -381,7 +381,7 @@
       },
       "provider": "An interview sends the following data to {{provider}}:",
       "reloadError": "The settings could not be reloaded. Your input is kept.",
-      "reportLimitsHint": "An AI review of a value stream is one model call with the value stream's model (processes, steps, systems, data, findings, maturity). The demo company's larger value stream takes an estimated 55,000 tokens. The reviews' monthly limit applies within the monthly limit above.",
+      "reportLimitsHint": "An AI review of a value stream is one model call with the value stream's model (processes, steps, systems, data, findings, maturity). A review of the demo company's larger value stream used about 46,000 tokens (measured). The reviews' monthly limit applies within the monthly limit above.",
       "reportMonthlyLimit": "Monthly limit of value stream reviews · tokens",
       "reportUsed": "Value stream reviews this month · tokens",
       "reserved": "Reserved tokens",

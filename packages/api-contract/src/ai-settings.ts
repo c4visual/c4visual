@@ -21,9 +21,11 @@ export const InterviewRetention = z.strictObject({
 });
 export type InterviewRetention = z.infer<typeof InterviewRetention>;
 /**
- * The token limits of the value stream review reports (ADR-0045), sized from the demo company's
- * value streams: per report and per UTC month for all reports together. A settings row saved
- * before the reports existed reads them as these defaults.
+ * The token limits of the value stream review reports (ADR-0045): per report and per UTC month
+ * for all reports together. Sized from a live run on the demo company (2026-12-12): its larger
+ * value stream reserved 60,860 tokens and was charged 45,958, so a report may reserve 3.3 times
+ * that (room for a stream at the context's caps), and a month holds about 108 such reports. A
+ * settings row saved before the reports existed reads them as these defaults.
  */
 export const AI_REPORT_TOKEN_DEFAULTS = {
   reportTokenLimit: 200_000,

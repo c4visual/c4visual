@@ -120,18 +120,26 @@ processes beyond the names its processes hand over to, no user account, no key.
 - Each call has 120 seconds (an interview call 60), the same retry policy on a rate limit or an
   overload.
 
-**Sizing.** No live provider run was made for this decision (a live run needs the maintainer's
-explicit cost approval); the defaults come from the size of the request. The builder's context of
-the demo company's two value streams, measured on 2026-12-12, is 82 KB (Maschinenauftrag, 23
-processes) and 33 KB (Aftermarket, 9 processes) of compact JSON. At a conservative 2.5 bytes per
-token that is about 33,000 and 13,000 input tokens, plus about 2,000 for the instructions and the
-schema. With the margin and the 16,000-token output allowance the larger reserves about 55,000
-tokens, so 200,000 per report covers a value stream about 3.5 times the demo's largest (the caps
-bound the context besides). 5,000,000 a month holds about 90 reports of the larger stream, about
-USD 0.30 each at the list prices of `claude-opus-5-5`, well inside the default monthly limit. A
-test in `packages/context-pack` keeps the demo's reservation below half the per-report default.
-A live measurement on the demo company follows with the owner's approval; the defaults move with
-it.
+**Sizing.** Measured on 2026-12-12 with one live run the owner approved: one report per value
+stream of the demo company through the real route (`claude-opus-5-5`, effort `medium`, the
+16,000-token reply allowance, no prompt caching):
+
+| Value stream | Context | Input tokens | Output tokens | Reserved | Charged | Cost (list price) |
+|---|---|---|---|---|---|---|
+| Maschinenauftrag, 23 processes | 82 KB | 40,549 | 5,409 | 60,860 | 45,958 | about USD 0.27 |
+| Aftermarket-Auftrag, 9 processes | 33 KB | 17,288 | 5,143 | 35,273 | 22,431 | about USD 0.17 |
+
+Each report held 4 strengths, 6 weaknesses and 6 ideas and took about 45 seconds. The context
+counts about one token per 2.1 bytes of JSON (keys and short names), so the guard test in
+`packages/context-pack` now assumes 2.0 bytes per token. The defaults stay:
+
+- **200,000 tokens per report:** 3.3 times the larger stream's reservation. A value stream at the
+  context's caps (60 processes, about 2.6 times the demo's larger one) would count about 105,000
+  input tokens and reserve about 133,000, still inside with room for a longer answer. The reply
+  used about a third of its allowance.
+- **5,000,000 tokens a month for all reports:** about 108 reports of the larger stream at its
+  measured charge, about USD 29 at list prices, and inside the install's default monthly limit
+  shared with the interviews.
 
 ### Targets of a value stream (#407)
 
