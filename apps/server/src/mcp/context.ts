@@ -34,6 +34,7 @@ import {
   type McpRef,
 } from "@c4visual/mcp";
 import type { ChangedPath, Signature } from "@c4visual/workspace";
+import type { ValueStreamReportService } from "../ai/value-stream-report.ts";
 import type { AuthContext } from "../auth/grants.ts";
 import {
   authorizeChange,
@@ -284,6 +285,11 @@ export interface ServerMcpContextOptions {
    * `listProcessComments`, so the tool is not listed.
    */
   readonly processComments?: ProcessCommentService | undefined;
+  /**
+   * The value stream reports (ADR-0045), for `get_value_stream_report`; absent: no
+   * `valueStreamReport`, so the tool is not listed.
+   */
+  readonly reports?: Pick<ValueStreamReportService, "latest" | "report"> | undefined;
 }
 
 /** `ApiProblem`s that mean "no proposal you may read": the tools answer `not_found`. */
@@ -521,6 +527,18 @@ export function serverMcpContext(options: ServerMcpContextOptions): McpContext {
     ...(compare === undefined
       ? {}
       : { compareRefs: (query: McpCompareQuery) => compareMcpRefs(compare, query) }),
+    ...(options.reports === undefined
+      ? {}
+      : {
+          valueStreamReport: (
+            query: { readonly valueStream: string } | { readonly report: string },
+          ) => {
+            const reports = options.reports as NonNullable<typeof options.reports>;
+            return "report" in query
+              ? reports.report(query.report)
+              : reports.latest(query.valueStream);
+          },
+        }),
     ...(proposals === undefined
       ? {}
       : {

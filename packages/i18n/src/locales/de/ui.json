@@ -350,7 +350,9 @@
         "model": "Modell",
         "monthlyTokenLimit": "Monatsgrenze · Tokens",
         "pausedAbsoluteExpiryDays": "Pausierte Interviews: absolute Laufzeit · Tage",
-        "pausedInactivityDays": "Pausierte Interviews: Ablauf nach Inaktivität · Tage"
+        "pausedInactivityDays": "Pausierte Interviews: Ablauf nach Inaktivität · Tage",
+        "reportMonthlyTokenLimit": "Monatsgrenze Wertstrom-Bewertungen · Tokens",
+        "reportTokenLimit": "Grenze je Wertstrom-Bewertung · Tokens"
       },
       "guide": "Anleitung",
       "key": "API-Schlüssel",
@@ -379,6 +381,9 @@
       },
       "provider": "Bei einem Interview werden die folgenden Daten an {{provider}} übermittelt:",
       "reloadError": "Die Einstellungen konnten nicht neu geladen werden. Ihre Eingaben bleiben erhalten.",
+      "reportLimitsHint": "Eine KI-Bewertung eines Wertstroms ist ein Modellaufruf mit dem Modell des Wertstroms (Prozesse, Schritte, Systeme, Daten, Befunde, Reifegrad). Der größere Wertstrom des Beispielunternehmens braucht geschätzt etwa 55.000 Tokens. Die Monatsgrenze der Bewertungen gilt innerhalb der Monatsgrenze oben.",
+      "reportMonthlyLimit": "Monatsgrenze Wertstrom-Bewertungen · Tokens",
+      "reportUsed": "Wertstrom-Bewertungen in diesem Monat · Tokens",
       "reserved": "Reservierte Tokens",
       "retention": "Einladungen und Aufbewahrung",
       "retentionHint": "Für begonnene und pausierte Interviews gelten die weiteren konfigurierten Fristen unten. Diese sind hier schreibgeschützt.",
@@ -586,7 +591,8 @@
         "tokenCreatedOf": "hat {{token}} für {{owner}} angelegt",
         "tokenRevoked": "hat {{token}} widerrufen",
         "tokenRevokedOf": "hat {{token}} von {{owner}} widerrufen",
-        "unknown": "hat etwas geändert"
+        "unknown": "hat etwas geändert",
+        "valueStreamReportMade": "hat eine KI-Bewertung des Wertstroms {{stream}} erstellt (Stand {{commit}})"
       }
     },
     "colours": {
@@ -4033,6 +4039,65 @@
       "open": "Prozess öffnen",
       "place": "{{stream}} › {{stage}} · {{department}}",
       "predecessors": "Vorgänger",
+      "report": {
+        "alsoAffects": "betrifft auch: {{streams}}",
+        "blocked": {
+          "disabled": "Der KI-Assistent ist ausgeschaltet. Ein Admin schaltet ihn unter Administration · KI-Assistent ein.",
+          "missing_key": "Für den KI-Assistenten ist kein Schlüssel eingerichtet.",
+          "month": "Die monatliche Token-Grenze des KI-Assistenten ist aufgebraucht.",
+          "report": "Die Token-Grenze je Wertstrom-Bewertung ist kleiner als eine Bewertung braucht.",
+          "report_month": "Die Token-Grenze für Wertstrom-Bewertungen ist in diesem Monat aufgebraucht."
+        },
+        "bySchedule": "Zeitplan",
+        "earlier": "Alle Bewertungen ({{count}})",
+        "error": {
+          "budget": {
+            "month": "Keine Bewertung: Sie würde die Monatsgrenze des KI-Assistenten überschreiten. Nichts wurde gesendet.",
+            "report": "Keine Bewertung: Sie würde die Token-Grenze je Wertstrom-Bewertung überschreiten. Nichts wurde gesendet.",
+            "report_month": "Keine Bewertung: Sie würde die Monatsgrenze der Wertstrom-Bewertungen überschreiten. Nichts wurde gesendet."
+          },
+          "failed": "Die Bewertung ist fehlgeschlagen. Versuchen Sie es erneut.",
+          "noStream": "Keine Bewertung: main hat diesen Wertstrom nicht.",
+          "reportFailed": {
+            "invalid_response": "Keine Bewertung: Die Antwort der KI war unbrauchbar. Versuchen Sie es erneut.",
+            "max_tokens": "Keine Bewertung: Die Antwort der KI war zu lang und wurde abgeschnitten.",
+            "no_valid_points": "Keine Bewertung: Kein Punkt der KI nannte ein Element des Wertstroms. Versuchen Sie es erneut.",
+            "provider": "Keine Bewertung: Der KI-Anbieter hat nicht geantwortet. Versuchen Sie es später erneut.",
+            "refusal": "Keine Bewertung: Die KI hat die Anfrage abgelehnt."
+          },
+          "unavailable": {
+            "disabled": "Keine Bewertung: Der KI-Assistent ist ausgeschaltet.",
+            "missing_key": "Keine Bewertung: Für den KI-Assistenten ist kein Schlüssel eingerichtet."
+          }
+        },
+        "interview": "Interview zu diesem Prozess: {{process}}",
+        "interviewStarted": "Interview gestartet am {{date}}",
+        "intro": "Stärken, Schwächen und Ideen zum Prozessdesign, jeweils mit den Elementen, um die es geht. Die KI liest das Modell des Wertstroms, keine Datensätze; der Reifegrad oben stammt aus festen Regeln, nie von der KI.",
+        "judged": "Bewertet am {{date}} · Stand {{commit}} von main",
+        "judgesMain": "Eine Bewertung beurteilt immer den Stand von main.",
+        "listItem": "{{date}} · Reifegrad {{score}} · {{author}}",
+        "loadError": "Die Bewertungen konnten nicht geladen werden.",
+        "loading": "Bewertungen werden geladen …",
+        "noScore": "nicht bewertbar",
+        "none": "Noch keine KI-Bewertung dieses Wertstroms.",
+        "progress": "Die KI bewertet den Wertstrom. Das kann bis zu zwei Minuten dauern.",
+        "running": "Wird erstellt …",
+        "scoreThen": "Reifegrad damals {{score}}",
+        "section": {
+          "ideas": "Ideen",
+          "strengths": "Stärken",
+          "weaknesses": "Schwächen"
+        },
+        "severity": {
+          "high": "hoch",
+          "low": "gering",
+          "medium": "mittel"
+        },
+        "stale": "veraltet",
+        "start": "KI-Bewertung erstellen",
+        "title": "KI-Bewertung",
+        "unknownAuthor": "unbekannt"
+      },
       "show": "Karte zeigen",
       "starter": {
         "action": "Order-to-Cash als Vorlage übernehmen",
@@ -5326,6 +5391,7 @@
       "refMissing": "Die Ref „{{ref}}“ gibt es nicht; list_refs nennt die Refs.",
       "refMoved": "Die Ref hat sich während der Prüfung geändert; nichts wurde vorgeschlagen. Rufen Sie propose_change erneut auf.",
       "refMovedWhileValidating": "Die Ref hat sich während der Prüfung der Dateien geändert; rufen Sie validate_dsl erneut auf.",
+      "reportNotFound": "Es gibt keinen Wertstrom-Bericht {{report}}; lassen Sie `report` weg für den neuesten Bericht eines Wertstroms.",
       "unknownBase": "Base {{base}} ist kein Commit dieses Workspaces; nichts wurde vorgeschlagen. Übergeben Sie den `commit`, den get_file oder list_files genannt hat.",
       "unknownRef": "Unbekannte Ref „{{ref}}“. list_refs nennt die Refs.",
       "unrelatedHistories": "„{{base}}“ und „{{head}}“ haben keine gemeinsame Geschichte und damit keinen Abzweig; vergleichen Sie sie mit mode „direct“.",

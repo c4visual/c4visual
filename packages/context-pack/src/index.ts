@@ -2,7 +2,7 @@
  * `@c4visual/context-pack`: the AI context pack (ADR-0013 update 2026-11-28; its physical
  * chunks, update 2026-11-29) and the YAML writer and the dbt export (ADR-0042 §11; its MetricFlow
  * part, ADR-0042 §12). Isomorphic: no Node or DOM API, no IO, no clock, no randomness; depends on
- * `@c4visual/model` and `@c4visual/i18n` only.
+ * `@c4visual/model`, `@c4visual/i18n` and `@c4visual/diagnostic-text` only.
  */
 
 export {
@@ -60,6 +60,23 @@ export {
   type PhysicalTimeData,
   physicalChunkId,
 } from "./physical";
+export {
+  type ReviewData,
+  type ReviewFinding,
+  type ReviewInterface,
+  type ReviewMeasure,
+  type ReviewProcess,
+  type ReviewStep,
+  type ReviewSystem,
+  VALUE_STREAM_REVIEW_FORMAT,
+  VALUE_STREAM_REVIEW_LIMITS,
+  type ValueStreamReviewContext,
+  type ValueStreamReviewInput,
+  type ValueStreamReviewOptions,
+  valueStreamReviewContext,
+  valueStreamReviewJson,
+  valueStreamReviewKeys,
+} from "./value-stream-review";
 export {
   type SqlLiteral,
   sqlLiteral,

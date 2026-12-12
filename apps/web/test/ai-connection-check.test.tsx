@@ -36,6 +36,8 @@ function settings(patch: Partial<AiSettingsResponse> = {}): AiSettingsResponse {
       effort: "high",
       interviewTokenLimit: 43210,
       monthlyTokenLimit: 765432,
+      reportTokenLimit: 200000,
+      reportMonthlyTokenLimit: 500000,
       maxOutputTokens: 2048,
       retention,
     },

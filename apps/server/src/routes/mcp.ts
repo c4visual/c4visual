@@ -5,6 +5,7 @@ import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/
 import { CallToolRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
+import type { ValueStreamReportService } from "../ai/value-stream-report.ts";
 import { requireAuth } from "../auth/access.ts";
 import { authorOf } from "../auth/author.ts";
 import type { ProcessCommentService } from "../comments/service.ts";
@@ -65,6 +66,8 @@ export interface McpRouteDependencies {
   /** The repository, for `compare_refs` (merge base, commit counts, trailers). */
   readonly workspace: () => Promise<GitWorkspace>;
   readonly publicUrl: string;
+  /** The value stream reports, for `get_value_stream_report` (ADR-0045). */
+  readonly valueStreamReports?: ValueStreamReportService;
 }
 
 /**
@@ -105,6 +108,7 @@ export function registerMcpRoutes(app: FastifyInstance, deps: McpRouteDependenci
           proposals,
           compare,
           processComments: deps.processComments,
+          reports: deps.valueStreamReports,
           locale,
           onError: (error, tool) => request.log.error({ err: error, tool }, "mcp tool failed"),
         }),

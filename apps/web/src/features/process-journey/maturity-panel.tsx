@@ -4,6 +4,7 @@
  * counts behind it, the elements that lost points (KeyUser and Expert; Management sees the score
  * and the dimensions only) and „Vergleichen mit …“: a snapshot's or scenario's score of the same
  * value stream beside this one, with the change per dimension. Shown in every audience mode.
+ * Below the dimensions the AI review report of the value stream (#397, `value-stream-report.tsx`).
  */
 import {
   type CompanyModel,
@@ -36,6 +37,7 @@ import {
   percentOf,
   stepName,
 } from "./maturity";
+import { ValueStreamReviewSection } from "./value-stream-report";
 
 /** The id of the panel the badge opens (`aria-controls`). */
 export const MATURITY_PANEL_ID = "value-stream-maturity";
@@ -149,6 +151,13 @@ export function MaturityPanel(props: {
           </ol>
         </>
       )}
+      <ValueStreamReviewSection
+        model={model}
+        valueStream={maturity.valueStream}
+        currentRef={currentRef}
+        details={props.details}
+        technical={props.technical}
+      />
     </section>
   );
 }

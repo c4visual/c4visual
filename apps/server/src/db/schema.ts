@@ -30,6 +30,7 @@ import {
   type ProfileColours,
   THEME_PREFERENCES,
   UI_LOCALES,
+  type ValueStreamReportPoint,
 } from "@c4visual/api-contract";
 import type { CompileResult } from "@c4visual/engine";
 import type { DiffSummary, InterviewOperation, OperationSummary } from "@c4visual/model";
@@ -44,6 +45,7 @@ import {
   jsonb,
   pgTable,
   primaryKey,
+  real,
   text,
   timestamp,
   unique,
@@ -874,8 +876,15 @@ export const aiMonthlyUsage = pgTable(
     month: text("month").primaryKey(),
     consumedTokens: bigint("consumed_tokens", { mode: "number" }).notNull().default(0),
     reservedTokens: bigint("reserved_tokens", { mode: "number" }).notNull().default(0),
+    /** Of the two above, the value stream reports' (ADR-0045), checked against their own limit. */
+    reportConsumedTokens: bigint("report_consumed_tokens", { mode: "number" }).notNull().default(0),
+    reportReservedTokens: bigint("report_reserved_tokens", { mode: "number" }).notNull().default(0),
   },
   (table) => [
+    check(
+      "ai_monthly_usage_report",
+      sql`${table.reportConsumedTokens} between 0 and 9007199254740991 and ${table.reportReservedTokens} between 0 and 9007199254740991`,
+    ),
     check("ai_monthly_usage_month", sql`${table.month} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`),
     check("ai_monthly_usage_consumed", sql`${table.consumedTokens} between 0 and 9007199254740991`),
     check("ai_monthly_usage_reserved", sql`${table.reservedTokens} between 0 and 9007199254740991`),
@@ -883,8 +892,8 @@ export const aiMonthlyUsage = pgTable(
 );
 
 /**
- * Internal stable interview accounting ids, bound to the trusted session UUID, not an authorization
- * grant.
+ * Internal stable accounting ids: an interview's session UUID, or a value stream report's id
+ * (ADR-0045, `ai_budget_calls.purpose` `report`). Not an authorization grant.
  */
 export const aiInterviewUsage = pgTable(
   "ai_interview_usage",
@@ -916,6 +925,10 @@ export const aiBudgetCalls = pgTable(
       .notNull()
       .references(() => aiMonthlyUsage.month),
     model: text("model").notNull(),
+    /** What the call is for: an interview turn, or a value stream report (ADR-0045). */
+    purpose: text("purpose", { enum: ["interview", "report"] })
+      .notNull()
+      .default("interview"),
     requestHash: text("request_hash").notNull(),
     estimatedInputTokens: bigint("estimated_input_tokens", { mode: "number" }).notNull(),
     maximumOutputTokens: integer("maximum_output_tokens").notNull(),
@@ -936,12 +949,69 @@ export const aiBudgetCalls = pgTable(
     // An interview's largest counted input (the budget state) is one index lookup, no scan.
     index("ai_budget_calls_interview_input").on(table.interviewId, table.estimatedInputTokens),
     check("ai_budget_calls_state", sql`${table.state} in ('reserved', 'unknown', 'settled')`),
+    check("ai_budget_calls_purpose", sql`${table.purpose} in ('interview', 'report')`),
     check("ai_budget_calls_hash", sql`${table.requestHash} ~ '^[0-9a-f]{64}$'`),
     check(
       "ai_budget_calls_numbers",
       sql`${table.estimatedInputTokens} >= 0 and ${table.maximumOutputTokens} > 0 and ${table.reservedTokens} between 1 and 9007199254740991 and ${table.chargedTokens} between 0 and 9007199254740991 and ${table.overshootTokens} between 0 and 9007199254740991`,
     ),
     check("ai_budget_calls_deadline", sql`${table.expiresAt} > ${table.createdAt}`),
+  ],
+);
+
+/**
+ * The AI review reports of value streams (ADR-0045, #397): app data, never in git. One per value
+ * stream, commit of `main`, locale, prompt version and model (a second request returns it). The
+ * report holds the AI's text and the element keys it names, validated against the context it was
+ * made from; `score` is the rule-based maturity score of #396 at that commit, never the AI's.
+ * `author_id` names no foreign key (the report outlives its author's account).
+ */
+export const valueStreamReports = pgTable(
+  "value_stream_reports",
+  {
+    id: uuid("id").primaryKey(),
+    valueStream: text("value_stream").notNull(),
+    commit: text("commit").notNull(),
+    locale: text("locale", { enum: UI_LOCALES }).notNull(),
+    promptVersion: text("prompt_version").notNull(),
+    model: text("model").notNull(),
+    score: real("score"),
+    report: jsonb("report")
+      .$type<{
+        readonly overall: string;
+        readonly strengths: readonly ValueStreamReportPoint[];
+        readonly weaknesses: readonly ValueStreamReportPoint[];
+        readonly ideas: readonly ValueStreamReportPoint[];
+      }>()
+      .notNull(),
+    authorKind: text("author_kind", { enum: ["user", "schedule"] }).notNull(),
+    authorId: uuid("author_id"),
+    createdAt: timestamptz("created_at").notNull(),
+    inputTokens: bigint("input_tokens", { mode: "number" }).notNull(),
+    outputTokens: bigint("output_tokens", { mode: "number" }).notNull(),
+  },
+  (table) => [
+    uniqueIndex("value_stream_reports_judged").on(
+      table.valueStream,
+      table.commit,
+      table.locale,
+      table.promptVersion,
+      table.model,
+    ),
+    index("value_stream_reports_stream_created").on(table.valueStream, table.createdAt),
+    check("value_stream_reports_locale", sql`${table.locale} in (${sqlList(UI_LOCALES)})`),
+    check(
+      "value_stream_reports_author",
+      sql`(${table.authorKind} = 'user' and ${table.authorId} is not null) or (${table.authorKind} = 'schedule' and ${table.authorId} is null)`,
+    ),
+    check(
+      "value_stream_reports_tokens",
+      sql`${table.inputTokens} between 0 and 9007199254740991 and ${table.outputTokens} between 0 and 9007199254740991`,
+    ),
+    check(
+      "value_stream_reports_score",
+      sql`${table.score} is null or ${table.score} between 1 and 10`,
+    ),
   ],
 );
 

@@ -10,7 +10,8 @@ admin permission/403 state; non-admins do not fetch the settings. The typed quer
 updates settings and confirmed `Session.aiAvailable`, then reloads session and audit queries.
 Future interview entry controls use that session flag; this page adds no interview entry point.
 
-The form edits enablement, model, both token limits, invitation expiry and transcript retention
+The form edits enablement, model, both token limits, the value stream reviews' two limits
+(ADR-0045: per review, per month), invitation expiry and transcript retention
 following proposal closure. It **preserves loaded effort, maxOutputTokens and every other retention
 value** in the full replacement PUT. The other seven configured deadlines are read-only. Missing
 keys prevent fresh enablement, while a loaded enabled policy can still be restored after cancelling
@@ -26,7 +27,10 @@ the reader's language (`de/operate/ai-assistant#einrichten` and
 stays: a failed background reload shows `reloadError` with „Erneut versuchen“ and keeps the draft;
 when the saved settings change under the form (a reload, a retry, another admin's save),
 `rebaseSettingsDraft` gives untouched fields the new values and keeps the edited ones. Usage shows actual UTC
-month, consumed and reserved tokens, with unknown/pending charges and the billing limitation.
+month, consumed and reserved tokens, with unknown/pending charges and the billing limitation, and,
+from a server that sends them, the month's value stream reviews (consumed plus reserved) beside their
+monthly limit (`data-report-usage`). The audit page reads `value-stream-report` as „hat eine
+KI-Bewertung des Wertstroms <id> erstellt (Stand <commit>)“ (`valueStreamReportMade`).
 The data notice renders only the fields in the server response and the named provider.
 
 Disabling requires the standard Radix dialog: cancellation writes nothing, confirming builds the

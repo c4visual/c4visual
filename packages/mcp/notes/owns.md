@@ -23,6 +23,11 @@
   read tools are registered only when the host implements `listProposals` and `getProposal` (the
   server; not the CLI). `get_proposal` also lists the `files` the proposal changes, so a
   client knows which files to read.
+- **Value stream reports (ADR-0045):** `get_value_stream_report` reads the AI review report the
+  host stores (the newest of a value stream, or one by id) through `ctx.valueStreamReport`
+  (permission `read`, on the default ref, whose model names the keys); `stale` when it judged
+  another commit than the default ref's. Registered only when the host implements it (the server;
+  the CLI has no reports). No MCP tool makes a report.
 - **Comparing refs:** `compare_refs` answers the semantic diff of two refs (`base`,
   default `defaultRef`; `head`; `mode` `fork` or `direct`, default `fork`) through
   `ctx.compareRefs`, which answers exactly the compare route's `CompareResponse` (server:

@@ -39,6 +39,8 @@ export async function describeAiSettings(
     .select({
       consumedTokens: aiMonthlyUsage.consumedTokens,
       reservedTokens: aiMonthlyUsage.reservedTokens,
+      reportConsumedTokens: aiMonthlyUsage.reportConsumedTokens,
+      reportReservedTokens: aiMonthlyUsage.reportReservedTokens,
     })
     .from(aiMonthlyUsage)
     .where(eq(aiMonthlyUsage.month, month));
@@ -56,6 +58,8 @@ export async function describeAiSettings(
       month,
       consumedTokens: usage?.consumedTokens ?? 0,
       reservedTokens: usage?.reservedTokens ?? 0,
+      reportConsumedTokens: usage?.reportConsumedTokens ?? 0,
+      reportReservedTokens: usage?.reportReservedTokens ?? 0,
     },
     dataNotice: {
       version: INTERVIEW_NOTICE_VERSION,

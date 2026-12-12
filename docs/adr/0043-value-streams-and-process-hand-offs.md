@@ -207,6 +207,20 @@ Following the issue and the decisions above, these points of detail are settled:
 - The cap of 64 hints per process follows the other walks' caps (spec §14), so a hostile file
   cannot make the compile slow.
 
+## Update 2026-12-12 — the AI review report
+
+A value stream offers its readers, beside the rule-based maturity score (#396), an AI review report
+([ADR-0045](0045-value-stream-ai-review-report.md), #397): strengths, weaknesses and ideas about
+its process design, started by an Expert or admin on `main`'s head and kept as app data. Two
+points touch this decision:
+
+- **Shared processes.** A process stands on several value streams with one stage each, while its
+  `triggers`, `notTriggers` and step links are global (§ Decision). The review's context lists the
+  other value streams of each process, and a point that suggests changing such a process names
+  them (`alsoAffects`, „betrifft auch“), so a fix for one stream is not mistaken for a local one.
+- **Nothing here changes.** The report reads the hand-offs and hints this ADR derives; it adds no
+  keyword, no finding and no edit operation, and it never changes the model.
+
 ## Consequences
 
 - Every workspace written for spec 1.0–1.2 compiles with the same meaning and the same findings.

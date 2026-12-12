@@ -203,11 +203,23 @@ describe("session-only AI settings", () => {
       undefined,
       new Date("2026-11-01T00:00:00Z"),
     );
-    expect(current.usage).toEqual({ month: "2026-11", consumedTokens: 50, reservedTokens: 25 });
+    expect(current.usage).toEqual({
+      month: "2026-11",
+      consumedTokens: 50,
+      reservedTokens: 25,
+      reportConsumedTokens: 0,
+      reportReservedTokens: 0,
+    });
     expect(
       (await describeAiSettings(server.db, false, undefined, new Date("2026-12-01T00:00:00Z")))
         .usage,
-    ).toEqual({ month: "2026-12", consumedTokens: 0, reservedTokens: 0 });
+    ).toEqual({
+      month: "2026-12",
+      consumedTokens: 0,
+      reservedTokens: 0,
+      reportConsumedTokens: 0,
+      reportReservedTokens: 0,
+    });
     await expect(server.db.insert(aiMonthlyUsage).values({ month: "2026-13" })).rejects.toThrow();
     await expect(
       server.db

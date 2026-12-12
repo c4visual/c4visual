@@ -238,6 +238,40 @@ process has an owner or a lifecycle yet) and in Data (most fields have no descri
 - Define KPIs over the stream's transaction data; set `business_owner` and `lifecycle` on the
   processes.
 
+## The AI review report
+
+The score says *how* complete a value stream is; it cannot say what is good about its process
+design, what is weak and what to try. For that an Expert or admin can ask the AI for a review
+report: „Create AI review“ („KI-Bewertung erstellen“) in the maturity panel of the process map.
+It needs the AI switched on by an admin ([AI assistant](../operate/ai-assistant.md#value-stream-review)).
+
+- **What it reads:** the value stream's model context on the current `main` and nothing else: its
+  stages; its core processes with their steps, lanes, systems, the data they read and write,
+  follow-ups, predecessors, declines, open hand-off hints and Medienbrüche; the systems,
+  interfaces, data and KPIs those use; the findings about the stream and its processes; and the
+  score with its dimensions. Never data records.
+- **What it says:** a short overall comment, then *strengths*, *weaknesses* and *ideas*. Each
+  point is filed under one of the six dimensions above, weighs low, medium or high, and names the
+  elements it is about, linked to their pages. C4visual keeps a point only when every element it
+  names is part of the value stream's context, so a point never refers to something the model
+  does not have; a report without any such point is not kept.
+- **Shared processes:** a process may stand on several value streams (one stage on each), and its
+  `triggers`, `notTriggers` and step links are the same on all of them. The report knows which
+  other value streams each process stands on; a point that suggests changing such a process says
+  which other value streams the change affects too („betrifft auch“).
+- **The score stays the rules':** the AI never sets it. The report shows the score of the version
+  it judged beside it, and the list of earlier reports shows each one's score, so a change of the
+  model shows as a change of the score.
+- **Kept, not regenerated:** a report belongs to one version of `main`, language and model. Asking
+  again for the same returns the kept report without an AI call; once `main` has moved, the
+  report is marked „veraltet“ and a new one can be made. Reports are app data in C4visual's
+  database, not architecture: they never enter git, and nothing in them changes the model.
+- **From a point to an interview:** a weakness or idea about a process offers „Interview zu diesem
+  Prozess“ to Experts and admins, a [process interview](../use/interview.md) with the process and
+  its department filled in; the report then shows when such an interview was started after it.
+- **Who reads it:** everyone who can read the value stream, in the panel and over MCP with
+  `get_value_stream_report` (the latest report of a value stream, or one by its id).
+
 ## Where it shows
 
 - The [process map](../use/process-map.md) on „Processes“, and „Before / After“ on every
@@ -249,6 +283,8 @@ process has an owner or a lifecycle yet) and in Data (most fields have no descri
   ([Editor, git, VS Code and MCP](expert-tools.md)).
 - The maturity score: the badge on the process map, `c4visual assess` and the MCP tool
   `get_value_stream_maturity`.
+- The AI review report: the maturity panel of the process map and the MCP tool
+  `get_value_stream_report`.
 
 ## Where next
 

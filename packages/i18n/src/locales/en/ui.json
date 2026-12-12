@@ -350,7 +350,9 @@
         "model": "Model",
         "monthlyTokenLimit": "Monthly limit · tokens",
         "pausedAbsoluteExpiryDays": "Paused interviews: absolute lifetime · days",
-        "pausedInactivityDays": "Paused interviews: inactivity expiry · days"
+        "pausedInactivityDays": "Paused interviews: inactivity expiry · days",
+        "reportMonthlyTokenLimit": "Monthly limit of value stream reviews · tokens",
+        "reportTokenLimit": "Per value stream review · tokens"
       },
       "guide": "Guide",
       "key": "API key",
@@ -379,6 +381,9 @@
       },
       "provider": "An interview sends the following data to {{provider}}:",
       "reloadError": "The settings could not be reloaded. Your input is kept.",
+      "reportLimitsHint": "An AI review of a value stream is one model call with the value stream's model (processes, steps, systems, data, findings, maturity). The demo company's larger value stream takes an estimated 55,000 tokens. The reviews' monthly limit applies within the monthly limit above.",
+      "reportMonthlyLimit": "Monthly limit of value stream reviews · tokens",
+      "reportUsed": "Value stream reviews this month · tokens",
       "reserved": "Reserved tokens",
       "retention": "Invitations and retention",
       "retentionHint": "Started and paused interviews use the other configured deadlines below. Those are read-only here.",
@@ -586,7 +591,8 @@
         "tokenCreatedOf": "created {{token}} for {{owner}}",
         "tokenRevoked": "revoked {{token}}",
         "tokenRevokedOf": "revoked {{token}} of {{owner}}",
-        "unknown": "made a change"
+        "unknown": "made a change",
+        "valueStreamReportMade": "created an AI review of the value stream {{stream}} (commit {{commit}})"
       }
     },
     "colours": {
@@ -4033,6 +4039,65 @@
       "open": "Open process",
       "place": "{{stream}} › {{stage}} · {{department}}",
       "predecessors": "Predecessors",
+      "report": {
+        "alsoAffects": "also affects: {{streams}}",
+        "blocked": {
+          "disabled": "The AI assistant is switched off. An admin switches it on under Administration · AI assistant.",
+          "missing_key": "No key is set up for the AI assistant.",
+          "month": "The AI assistant's monthly token limit is used up.",
+          "report": "The token limit per value stream review is smaller than a review needs.",
+          "report_month": "The token limit for value stream reviews is used up this month."
+        },
+        "bySchedule": "schedule",
+        "earlier": "All reviews ({{count}})",
+        "error": {
+          "budget": {
+            "month": "No review: it would exceed the AI assistant's monthly limit. Nothing was sent.",
+            "report": "No review: it would exceed the token limit per value stream review. Nothing was sent.",
+            "report_month": "No review: it would exceed the monthly limit of value stream reviews. Nothing was sent."
+          },
+          "failed": "The review failed. Please try again.",
+          "noStream": "No review: main has no such value stream.",
+          "reportFailed": {
+            "invalid_response": "No review: the AI's answer was unusable. Please try again.",
+            "max_tokens": "No review: the AI's answer was too long and was cut off.",
+            "no_valid_points": "No review: no point of the AI named an element of the value stream. Please try again.",
+            "provider": "No review: the AI provider did not answer. Please try again later.",
+            "refusal": "No review: the AI declined the request."
+          },
+          "unavailable": {
+            "disabled": "No review: the AI assistant is switched off.",
+            "missing_key": "No review: no key is set up for the AI assistant."
+          }
+        },
+        "interview": "Interview about this process: {{process}}",
+        "interviewStarted": "Interview started on {{date}}",
+        "intro": "Strengths, weaknesses and ideas on the process design, each with the elements it is about. The AI reads the value stream's model, no records; the maturity score above comes from fixed rules, never from the AI.",
+        "judged": "Reviewed on {{date}} · commit {{commit}} of main",
+        "judgesMain": "A review always judges main.",
+        "listItem": "{{date}} · maturity {{score}} · {{author}}",
+        "loadError": "The reviews could not be loaded.",
+        "loading": "Loading reviews …",
+        "noScore": "not assessable",
+        "none": "No AI review of this value stream yet.",
+        "progress": "The AI is reviewing the value stream. This can take up to two minutes.",
+        "running": "Creating …",
+        "scoreThen": "maturity then {{score}}",
+        "section": {
+          "ideas": "Ideas",
+          "strengths": "Strengths",
+          "weaknesses": "Weaknesses"
+        },
+        "severity": {
+          "high": "high",
+          "low": "low",
+          "medium": "medium"
+        },
+        "stale": "outdated",
+        "start": "Create AI review",
+        "title": "AI review",
+        "unknownAuthor": "unknown"
+      },
       "show": "Show map",
       "starter": {
         "action": "Use Order-to-Cash as a template",
@@ -5326,6 +5391,7 @@
       "refMissing": "Ref \"{{ref}}\" does not exist; call list_refs.",
       "refMoved": "The ref moved while the change was checked; nothing was proposed. Call propose_change again.",
       "refMovedWhileValidating": "The ref moved while the files were checked; call validate_dsl again.",
+      "reportNotFound": "No value stream report {{report}}; leave out `report` for the newest report of a value stream.",
       "unknownBase": "Base {{base}} is not a commit of this workspace; nothing was proposed. Pass the `commit` get_file or list_files answered.",
       "unknownRef": "Unknown ref \"{{ref}}\". Call list_refs for the refs.",
       "unrelatedHistories": "\"{{base}}\" and \"{{head}}\" share no history, so there is no branch point; compare them with mode \"direct\".",

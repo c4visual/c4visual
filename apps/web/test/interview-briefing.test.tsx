@@ -32,6 +32,8 @@ const SETTINGS: AiSettingsResponse = {
     effort: "medium",
     interviewTokenLimit: 200_000,
     monthlyTokenLimit: 2_000_000,
+    reportTokenLimit: 200_000,
+    reportMonthlyTokenLimit: 5_000_000,
     maxOutputTokens: 8192,
     retention: {
       invitationExpiryDays: 14,

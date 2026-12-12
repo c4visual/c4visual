@@ -125,6 +125,32 @@ lifecycle yet.
 shows both scores and the change of each dimension, for example from the Ist 2026-Q3 to today and
 to the Soll 2027. **Close** closes the panel.
 
+## Read the AI review
+
+The score says how complete a value stream is described; an AI review report says what is good
+about its process design, what is weak and what to try. Experts and admins start one with
+**Create AI review** in the panel, while an admin has the AI switched on; the button says why when
+it cannot start (the AI is off, or its limit is used up). Writing a report takes up to two minutes.
+Everyone who can read the value stream reads the reports.
+
+A report shows:
+
+| Part | Shows |
+|---|---|
+| The comment | A short overall judgement of the value stream |
+| **Strengths**, **Weaknesses**, **Ideas** | The points of the report, each with its dimension, how much it weighs and the elements it is about, linked to their pages |
+| The version | The version of the model it judged and its date; **outdated** when the model has changed since |
+| **All reviews (n)** | All the value stream's reports with the score each one judged |
+
+The AI writes the text; the score beside it is always the one C4visual computed by its rules for
+that version. A process can stand on several value streams: a point that suggests changing such
+a process names the other value streams it affects too.
+
+A weakness or idea about a process offers Experts and admins **Interview about this process**: it
+opens the invitation to a process interview with the process and its department filled in
+([The department interview](interview.md)). When an interview about that process has started
+since, the point says so.
+
 ## See a process's neighbours on its page
 
 The process page shows the same neighbours under **Before / After**: its predecessors, the

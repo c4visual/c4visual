@@ -84,6 +84,10 @@ export {
   type GetValueStreamMaturityOutput,
   GetValueStreamMaturityOutputSchema,
 } from "./tools/get-value-stream-maturity";
+export {
+  type GetValueStreamReportOutput,
+  GetValueStreamReportOutputSchema,
+} from "./tools/get-value-stream-report";
 export { type ListDiagnosticsOutput, ListDiagnosticsOutputSchema } from "./tools/list-diagnostics";
 export { type ListFilesOutput, ListFilesOutputSchema } from "./tools/list-files";
 export {
@@ -101,7 +105,9 @@ export {
   PROPOSAL_TOOL_NAMES,
   type ProposalToolName,
   READ_TOOL_NAMES,
+  REPORT_TOOL_NAMES,
   type ReadToolName,
+  type ReportToolName,
   type ToolName,
   WRITE_TOOL_NAMES,
   type WriteToolName,

@@ -68,6 +68,7 @@ describe("migrations", () => {
       "sessions",
       "user_preferences",
       "users",
+      "value_stream_reports",
     ]);
   });
 

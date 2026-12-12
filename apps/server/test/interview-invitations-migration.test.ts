@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { defaultAiSettings } from "../src/ai/defaults.ts";
@@ -23,9 +24,10 @@ test("invitation migration preserves identities, settings, audit and usage, and 
   };
   const settings = defaultAiSettings("claude-installation");
   await db.insert(aiSettings).values({ id: 1, settings });
-  await db
-    .insert(aiMonthlyUsage)
-    .values({ month: "2026-11", consumedTokens: 111, reservedTokens: 222 });
+  // The columns of this migration's time (ADR-0045's report counters came later).
+  await db.execute(
+    sql`insert into ai_monthly_usage (month, consumed_tokens, reserved_tokens) values ('2026-11', 111, 222)`,
+  );
   await db
     .insert(auditEvents)
     .values({ type: "ai-settings-change", actorId: user.id, details: {} });

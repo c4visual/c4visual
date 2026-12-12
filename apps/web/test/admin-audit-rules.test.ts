@@ -422,3 +422,30 @@ test("an invitation mail names the person or an address, and the department, nev
   ).toEqual({ key: "invitationMailedAddress", department: "vertrieb" });
   expect(auditWhat(entry({ type: "interview-mail" }))).toEqual({ key: "unknown" });
 });
+
+test("an AI value stream review names its value stream and commit, never its text (ADR-0045)", () => {
+  const made = {
+    type: "value-stream-report",
+    origin: null,
+    ref: null,
+    old: null,
+    new: null,
+  } as const;
+  expect(
+    auditWhat(
+      entry({
+        ...made,
+        valueStreamReport: {
+          id: "6f1c2a3b-0000-4000-8000-000000000001",
+          valueStream: "valueStream:o2c",
+          commit: "0123456789abcdef0123456789abcdef01234567",
+        },
+      }),
+    ),
+  ).toEqual({
+    key: "valueStreamReportMade",
+    valueStream: "valueStream:o2c",
+    commit: "0123456789abcdef0123456789abcdef01234567",
+  });
+  expect(auditWhat(entry(made))).toEqual({ key: "unknown" });
+});

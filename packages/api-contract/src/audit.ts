@@ -39,7 +39,9 @@ import { TokenScope } from "./scopes";
  * person and interview; never the address) and invitation mails queued (`interview-mail`: the
  * invitation's id, department and person when known; never the address or the text) and deleted
  * process comments (`process-comment-delete`, ADR-0044: the comment's id, its process and the
- * reply's id; never the text). One event per action except collapsed failed sign-ins.
+ * reply's id; never the text) and value stream reports made by the AI (`value-stream-report`,
+ * ADR-0045: the report's id, value stream and commit; never its text). One event per action
+ * except collapsed failed sign-ins.
  */
 export const AUDIT_EVENT_TYPES = [
   "ref-update",
@@ -69,6 +71,7 @@ export const AUDIT_EVENT_TYPES = [
   "interview-pending",
   "interview-mail",
   "process-comment-delete",
+  "value-stream-report",
 ] as const;
 
 export const AuditEventType = z.enum(AUDIT_EVENT_TYPES);
@@ -301,6 +304,18 @@ export const AuditAiCheck = z.object({
 export type AuditAiCheck = z.infer<typeof AuditAiCheck>;
 
 /**
+ * A `value-stream-report` event (ADR-0045): the AI made the review report `id` of `valueStream`
+ * on `commit`. Never the report's text; a stored report returned again records nothing.
+ */
+export const AuditValueStreamReport = z.object({
+  id: z.uuid(),
+  valueStream: z.string(),
+  commit: z.string(),
+});
+
+export type AuditValueStreamReport = z.infer<typeof AuditValueStreamReport>;
+
+/**
  * What an `interview-briefing-change` event did (ADR-0017, update 2026-11-16): saved, restored
  * (`restoredFrom`) or reset the project briefing, and the version it made. Never a text.
  */
@@ -414,7 +429,8 @@ export type AuditColourProfile = z.infer<typeof AuditColourProfile>;
  * `mail-queue` events `proposal` and `mail`, `local-account` events `account`,
  * `colour-profile` events `colourProfile`, `interview-briefing-change` events `briefing` and
  * `interview-pending` events `pendingInvitation`, `interview-mail` events `invitationMail` and
- * `process-comment-delete` events `processComment`.
+ * `process-comment-delete` events `processComment` and `value-stream-report` events
+ * `valueStreamReport`.
  * Fields of other event types are null or empty; optional fields are left out.
  */
 export const AuditEntry = z.object({
@@ -462,6 +478,8 @@ export const AuditEntry = z.object({
   invitationMail: AuditInvitationMail.nullable().optional(),
   /** Set on a `process-comment-delete` event only (ADR-0044); left out on every other event. */
   processComment: AuditProcessComment.nullable().optional(),
+  /** Set on a `value-stream-report` event only (ADR-0045); left out on every other event. */
+  valueStreamReport: AuditValueStreamReport.nullable().optional(),
 });
 
 export type AuditEntry = z.infer<typeof AuditEntry>;

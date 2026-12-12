@@ -1,6 +1,6 @@
 # AI assistant
 
-<p class="lead">Decide whether to switch on the interview assistant, and how: what is sent to the provider, what it costs, what is kept and for how long, and who should agree first.</p>
+<p class="lead">Decide whether to switch on the interview assistant and the value stream review, and how: what is sent to the provider, what it costs, what is kept and for how long, and who should agree first.</p>
 
 The interview assistant lets a department describe its work in a chat instead of writing
 architecture files. An AI model (Anthropic's Claude) asks questions and drafts the department's
@@ -9,9 +9,14 @@ proposal for that department, which an Expert reviews and merges or declines lik
 ([reviewing interview proposals](../use/review-and-decide.md#review-interview-proposals)). The AI never
 changes the architecture by itself.
 
+The same switch and key also allow the **value stream review**: an Expert or admin asks the AI
+for a report on one value stream of the process map, with its strengths, weaknesses and ideas
+([below](#value-stream-review)). The report is a text for people to read; it changes nothing and
+does not set the value stream's maturity score, which C4visual computes by fixed rules.
+
 The assistant is **off** after the install.
 
-The switch and the key cover the interview assistant only: an MCP client that people connect to
+The switch and the key cover the interview assistant and the value stream review only: an MCP client that people connect to
 C4visual (Claude Code, Claude Desktop, VS Code) runs on their own AI provider, neither this switch
 nor this key allows or stops it, and what it reads within its person's rights may go to that
 provider ([Which AI an MCP client uses](../model/expert-tools.md#which-ai-an-mcp-client-uses),
@@ -59,10 +64,12 @@ nothing when a person opens an invitation or pastes notes. A request goes out on
 has accepted the data notice: once when they choose Begin („Interview beginnen“), so the assistant
 opens the conversation with a short greeting, what the department excerpt already holds and its
 first question (no answers or notes yet), and then each time they explicitly send an answer (Send,
-or Ctrl/Command + Enter). The one other request is an admin's „Check connection“
+or Ctrl/Command + Enter). Begin stays disabled until the person ticks „I have read the notice and
+want to begin the interview“. Two other occasions send requests: an admin's „Check connection“
 ([below](#after-adding-a-key-or-changing-the-model)), which carries the model's name and a fixed
-sentence, nothing of your company. Begin stays disabled until the person ticks „I have read the
-notice and want to begin the interview“.
+sentence, nothing of your company; and a value stream review that an Expert or admin starts,
+which carries that value stream's model context ([Value stream review](#value-stream-review)).
+The rest of this section is about interviews.
 
 Each request carries:
 
@@ -100,6 +107,53 @@ nothing left the server.
 
 The admin page **Administration · AI assistant** (German: „KI-Assistent“,
 `<C4V_PUBLIC_URL>/admin/ai-settings`) shows the same list under „Data notice“.
+
+## Value stream review
+
+On the process map, the maturity panel of a value stream has „Create AI review“ („KI-Bewertung
+erstellen“) for Experts and admins. It sends one request (and the token count before it) to
+Anthropic and shows the report it gets back: a short overall comment, then strengths, weaknesses
+and ideas, each with its maturity dimension, how much it weighs and the elements it is about.
+Nothing is sent when someone opens the panel or reads a report, and nothing by itself: only
+when an Expert or admin presses the button, while you have the AI switched on and a key is
+configured. API tokens and MCP clients cannot start one.
+
+A review request carries:
+
+- the value stream's stages and the core processes placed on them: their steps in order with
+  lanes, performers, systems and the data they read and write, follow-ups, predecessors and
+  declined hand-offs, open hand-off hints, data re-typed by hand between systems, owner and
+  lifecycle properties, and the other value streams each process also stands on;
+- the systems, interfaces and data those steps use (with the leading systems of Stammdaten), the
+  KPIs over that data with their owning department, and the departments' names;
+- the findings of C4visual's check about the value stream, its stages and its processes, as text;
+- the value stream's maturity score with its dimensions and the elements that lost points;
+- C4visual's fixed instructions for the review and the format the answer must have.
+
+Not sent with a review: data records of any kind, the architecture files themselves, processes
+that are not on the value stream (but the names of those its processes hand over to), interview
+conversations, the project briefing, the API key and user accounts.
+The same value stream on the same version of `main` gives the same request, word for word.
+
+A process can stand on several value streams, and its follow-ups and steps are the same on all of
+them. The instructions tell the model so; a point that suggests changing such a process names the
+other value streams it affects („also affects“), and the reader sees them beside the point.
+
+What comes back is checked before anyone sees it: every element a point names must be one the
+request carried, a point without such an element is dropped, and a report with no valid point is
+not kept (the Expert reads that the review could not be made). The text is shown as plain text.
+The model never sets the score: the report keeps the score C4visual computed for that version
+beside it.
+
+A report is kept and shown again instead of asking anew when the same value stream, version of
+`main`, language and model are asked for once more; that needs no AI call, so it also works while
+the AI is switched off. Once `main` has changed, the report is marked „outdated“ and a new one can
+be made. Everyone who can read the value stream can read its reports, the earlier ones with their
+scores included.
+
+A weakness or idea about a process offers „Interview about this process“ to Experts and admins: an
+invitation to a process interview with the process and its department filled in. The report then
+shows when an interview about that process was started after it.
 
 ## Project briefing and focus
 
@@ -141,6 +195,11 @@ tokens, not in money: it does not know your price.
 | Per interview | 18,000,000 tokens | „Per-interview limit · tokens“ |
 | Per calendar month (UTC), all interviews together | 200,000,000 tokens | „Monthly limit · tokens“ |
 | Per reply, including the model's thinking | 16,000 tokens | not on the page: `maxOutputTokens` (see [Set it up](#set-it-up)) |
+| Per value stream review | 200,000 tokens | „Per value stream review · tokens“ |
+| Per calendar month (UTC), all value stream reviews together | 5,000,000 tokens | „Monthly limit of value stream reviews · tokens“ |
+
+The monthly limit holds for interviews and value stream reviews together; the reviews' own monthly
+limit keeps them from using up what the interviews need.
 
 The defaults apply to a new install and to one whose settings were never saved. Saved settings
 keep their values: change them on the admin page.
@@ -217,6 +276,32 @@ once. Every other failure stops the reply at once: the person reads that the ans
 completed and that their draft is kept, never the provider's message. What failed is on the admin
 page ([After adding a key or changing the model](#after-adding-a-key-or-changing-the-model)).
 
+### How many tokens a value stream review uses
+
+A review is one call: C4visual's instructions (about 2,000 tokens), the value stream's model
+context and the report, up to the reply allowance of 16,000 tokens including the model's
+thinking. The context grows with the processes and steps on the value stream:
+
+| Value stream | Request (measured) | Tokens (estimate) |
+|---|---|---|
+| The demo company's after-sales stream, 9 processes | about 33 KB | about 15,000 sent, up to 16,000 received |
+| The demo company's machine order stream, 23 processes | about 82 KB | about 35,000 sent, up to 16,000 received |
+
+The estimate counts one token per 2.5 bytes of the request, more than real German or English text
+needs, so the real count is usually lower. Before the call C4visual reserves the counted size, a
+safety margin and the full reply allowance, about 55,000 tokens for the larger stream: the
+per-review default leaves room for a value stream about three and a half times as large (the
+review reads at most 60 processes and 80 steps of each). The monthly default is about 90 reviews of
+the larger stream. At the list prices of `claude-opus-5-5` one review of it costs about USD 0.30.
+These are estimates from the size of the request; check them on your provider's usage report after
+the first reviews and adjust the limits.
+
+The same limits hold as for interviews: the call is refused before anything is sent when the
+smallest possible review no longer fits a limit (the button then says why), the count before the
+call is itself a request with the same content, an unknown usage counts the full reservation, and
+„Usage“ on the admin page shows what the month's reviews used. A review waits at most 120 seconds
+for its answer.
+
 The model is a setting („Model“, default `claude-opus-5-5`). A smaller model costs less per token,
 but the assistant's quality was measured for the default only: read
 [Switching to another or a newly released model](#switching-to-another-or-a-newly-released-model)
@@ -245,6 +330,11 @@ Deletion removes the conversation, the draft, its summaries and open points. It 
 that the interview existed (who, which department, when), its proposal with the proposal's
 comments and audit entries, and the token counts. What an Expert merged is part of the
 architecture in git and stays, with its history.
+
+Value stream reviews are kept in the database with the version of `main` they judged, the
+language, the model, the score, who started them, when and their token counts. They stay until
+they are deleted from the database: no period applies to them in this version. They hold the
+report's text and element names, no conversation and no personal data beyond who started them.
 
 Database backups contain conversations until the backups themselves are rotated out. Back up the
 database together with its git volume, as [Backup and restore](backup.md)
@@ -399,7 +489,8 @@ same kind: measure it the same way (`--effort`).
 Clear „Enable AI assistant“ and save; „Disable AI assistant?“ asks first. Running replies stop and
 no new AI call starts. Drafts are kept, people can still read their own interviews, and proposals
 already sent keep their review and comments. When you switch it on again, a stopped reply does not
-resume by itself; the person sends their answer again.
+resume by itself; the person sends their answer again. No new value stream review can be started;
+the reports already made stay readable.
 
 Removing the key and restarting stops new calls as well; the page then shows the key as „Not
 configured“.

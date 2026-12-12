@@ -474,6 +474,7 @@ describe("Expert tools guide", () => {
       "PROPOSAL_TOOL_NAMES",
       "COMPARE_TOOL_NAMES",
       "COMMENT_TOOL_NAMES",
+      "REPORT_TOOL_NAMES",
       "WRITE_TOOL_NAMES",
     ].flatMap((name) => constNames("packages/mcp/src/tools/tool.ts", name));
     expect(tools.length).toBeGreaterThan(10);
@@ -716,8 +717,9 @@ describe("security and data-flow overview", () => {
   });
 
   test("when the AI provider is contacted is the admin guide's account", () => {
-    // The guide names two occasions; a third one, or another wording, is a reason to read the
-    // page's three places again. Begin's opening reply is an interview request (2026-11-17).
+    // The guide names the interview's occasions and two others (the admin's check and a value
+    // stream review, ADR-0045); a fourth one, or another wording, is a reason to read the page's
+    // three places again. Begin's opening reply is an interview request (2026-11-17).
     const guide = read("docs/operate/ai-assistant.md");
     const when = squash(
       guide.slice(
@@ -729,18 +731,22 @@ describe("security and data-flow overview", () => {
       "A request goes out only after the person has accepted the data notice: once when they choose Begin",
     );
     expect(when).toContain("and then each time they explicitly send an answer");
-    expect(when).toContain("The one other request is an admin's „Check connection“");
-    expect(when.match(/\brequest\b/g)).toHaveLength(2);
+    expect(when).toContain("Two other occasions send requests: an admin's „Check connection“");
+    expect(when).toContain("a value stream review that an Expert or admin starts");
+    expect(when.match(/\brequest\b/g)).toHaveLength(1);
     const opener = squash(section("What the AI feature sends").split("each request of an")[0]);
     expect(opener).toContain("accepted the data notice and chosen Begin");
     expect(opener).toContain("each answer goes out when the person explicitly sends it");
-    expect(opener).toContain("The one other request is an admin's „Check connection“");
+    expect(opener).toContain("Two other occasions send requests: a value stream review");
+    expect(opener).toContain("an admin's „Check connection“");
     const row = section("Outbound connections")
       .split("\n")
       .find((line) => line.startsWith("| AI provider |"));
     expect(row).toContain("accepted the data notice chooses Begin");
     expect(row).toContain("„Check connection“");
+    expect(row).toContain("„Create AI review“ for a value stream");
     expect(squash(section("Audit log"))).toContain("each „Check connection“ of the AI provider");
+    expect(squash(section("Audit log"))).toContain("each value stream review the AI made");
   });
 
   test("the threat model has 10 to 15 rows, each with a mitigation and a source", () => {

@@ -1,0 +1,223 @@
+import { compile } from "@c4visual/engine";
+import { valueStreamMaturity, valueStreamsInOrder } from "@c4visual/model";
+import { beforeAll, describe, expect, test } from "vitest";
+import {
+  type ValueStreamReviewContext,
+  valueStreamReviewContext,
+  valueStreamReviewJson,
+  valueStreamReviewKeys,
+} from "../src";
+import { readDemoCompany } from "./helpers";
+
+// The value stream review's context (#397, ADR-0045): what the AI reads, deterministic per commit
+// and locale, with the keys a point may name; a process on two value streams says so.
+
+const FILES = new Map<string, string>([
+  ["c4visual.json", '{ "dslVersion": "0", "defaultLocale": "de" }'],
+  ["catalog/organization.c4v", 'company muster "Muster Fertigung GmbH" {}'],
+  [
+    "catalog/systems.c4v",
+    `system crm "CRM" {
+  category crm
+  owner it
+}
+
+system erp "ERP" {
+  category erp
+  owner it
+}`,
+  ],
+  [
+    "catalog/data.c4v",
+    `masterData kunde "Kundenstamm" {
+  key "Kundennummer"
+  leading crm
+  maintainedBy vertrieb
+  consumers erp
+}
+
+transactionData angebot "Angebot" { origin crm }
+transactionData kundenauftrag "Kundenauftrag" { origin erp }`,
+  ],
+  [
+    "catalog/value-streams.c4v",
+    `valueStream o2c "Order-to-Cash" {
+  stage angebot "Angebot"
+  stage auftrag "Auftrag"
+}
+
+valueStream service "Service" {
+  stage annahme "Annahme"
+}`,
+  ],
+  ["departments/it/it.c4v", 'department it "IT" {}'],
+  [
+    "departments/vertrieb/vertrieb.c4v",
+    `department vertrieb "Vertrieb" {
+  process angebot_erstellen "Angebot erstellen" {
+    category core
+    stage o2c.angebot
+    triggers auftrag_erfassen
+    properties {
+      business_owner "Leitung Vertrieb"
+    }
+    step angebot_anlegen "Angebot anlegen" {
+      system crm
+      reads kunde
+      writes angebot
+    }
+  }
+
+  process auftrag_erfassen "Auftrag erfassen" {
+    category core
+    stage o2c.auftrag
+    stage service.annahme
+    step auftrag_anlegen "Auftrag anlegen" {
+      system erp
+      reads angebot, kunde
+      writes kundenauftrag
+    }
+  }
+
+  measure auftragseingang "Auftragseingang" {
+    description "Neue Kundenaufträge"
+    from kundenauftrag
+  }
+}`,
+  ],
+]);
+
+let compiled: Awaited<ReturnType<typeof compile>>;
+let de: ValueStreamReviewContext;
+beforeAll(async () => {
+  compiled = await compile(FILES);
+  const context = valueStreamReviewContext(compiled, "valueStream:o2c", { locale: "de" });
+  if (context === undefined) throw new Error("no context");
+  de = context;
+});
+
+describe("value stream review context", () => {
+  test("holds the stages, the placed processes with steps, and the systems and data they use", () => {
+    expect(de.valueStream).toEqual({ key: "valueStream:o2c", name: "Order-to-Cash" });
+    expect(de.stages).toEqual([
+      { key: "stage:o2c.angebot", name: "Angebot", processes: ["process:angebot_erstellen"] },
+      { key: "stage:o2c.auftrag", name: "Auftrag", processes: ["process:auftrag_erfassen"] },
+    ]);
+    const [first, second] = de.processes;
+    expect(first).toMatchObject({
+      key: "process:angebot_erstellen",
+      department: "org:vertrieb",
+      stage: "stage:o2c.angebot",
+      owner: "Leitung Vertrieb",
+      followUps: ["process:auftrag_erfassen"],
+      steps: [
+        {
+          id: "angebot_anlegen",
+          name: "Angebot anlegen",
+          system: "element:crm",
+          reads: ["data:kunde"],
+          writes: ["data:angebot"],
+        },
+      ],
+    });
+    expect(second?.predecessors).toEqual(["process:angebot_erstellen"]);
+    expect(de.systems.map((system) => system.key)).toEqual(["element:crm", "element:erp"]);
+    expect(de.data.map((data) => data.key)).toEqual([
+      "data:angebot",
+      "data:kunde",
+      "data:kundenauftrag",
+    ]);
+    expect(de.data.find((data) => data.key === "data:kunde")?.leading).toEqual(["element:crm"]);
+    expect(de.measures).toEqual([
+      {
+        key: "measure:auftragseingang",
+        name: "Auftragseingang",
+        department: "org:vertrieb",
+        data: "data:kundenauftrag",
+      },
+    ]);
+    expect(de.departments).toEqual([{ key: "org:vertrieb", name: "Vertrieb" }]);
+  });
+
+  test("a process on two value streams names the other one and its stage", () => {
+    const shared = de.processes.find((process) => process.key === "process:auftrag_erfassen");
+    expect(shared?.otherStreams).toEqual([
+      { valueStream: "valueStream:service", stage: "stage:service.annahme" },
+    ]);
+    expect(de.names["valueStream:service"]).toBe("Service");
+    const only = de.processes.find((process) => process.key === "process:angebot_erstellen");
+    expect(only?.otherStreams).toBeUndefined();
+    // From the other stream, the same process names Order-to-Cash.
+    const service = valueStreamReviewContext(compiled, "valueStream:service", { locale: "de" });
+    expect(service?.processes.map((process) => process.otherStreams)).toEqual([
+      [{ valueStream: "valueStream:o2c", stage: "stage:o2c.auftrag" }],
+    ]);
+  });
+
+  test("carries the rule-based maturity breakdown unchanged", () => {
+    expect(de.maturity).toEqual(valueStreamMaturity(compiled.model, "valueStream:o2c", compiled));
+  });
+
+  test("the keys a point may name are the elements of the context, each with its name", () => {
+    const keys = valueStreamReviewKeys(de);
+    for (const key of [
+      "valueStream:o2c",
+      "stage:o2c.angebot",
+      "process:angebot_erstellen",
+      "element:crm",
+      "data:kunde",
+      "measure:auftragseingang",
+      "org:vertrieb",
+    ])
+      expect(keys.has(key), key).toBe(true);
+    // The company is in no part of the context.
+    expect(keys.has("org:muster")).toBe(false);
+    for (const key of keys) expect(compiled.model.elements[key as never], key).toBeDefined();
+  });
+
+  test("is byte-identical for the same compile and locale; the locale changes only the language", async () => {
+    const again = valueStreamReviewContext(await compile(FILES), "valueStream:o2c", {
+      locale: "de",
+    });
+    expect(valueStreamReviewJson(again as ValueStreamReviewContext)).toBe(
+      valueStreamReviewJson(de),
+    );
+    const en = valueStreamReviewContext(compiled, "valueStream:o2c", { locale: "en" });
+    const strip = (context: ValueStreamReviewContext | undefined) => ({
+      ...context,
+      locale: undefined,
+      findings: context?.findings.map(({ message: _, ...rest }) => rest),
+    });
+    expect(strip(en)).toEqual(strip(de));
+    expect(en?.locale).toBe("en");
+  });
+
+  test("an unknown value stream has no context", () => {
+    expect(valueStreamReviewContext(compiled, "valueStream:gibt_es_nicht", { locale: "de" })).toBe(
+      undefined,
+    );
+  });
+
+  test("holds no time, user or ref and no record: every text is declared or a finding's message", () => {
+    const json = valueStreamReviewJson(de);
+    expect(json).not.toMatch(/\d{4}-\d{2}-\d{2}T/);
+    expect(json).not.toMatch(/"(ref|commit|user|createdAt)"/);
+  });
+});
+
+describe("the demo company", () => {
+  test("its value streams' contexts fit the default token limit per report", async () => {
+    const demo = await compile(readDemoCompany());
+    const streams = valueStreamsInOrder(demo.model);
+    expect(streams.length).toBeGreaterThanOrEqual(2);
+    for (const stream of streams) {
+      const context = valueStreamReviewContext(demo, stream.valueStream.key, { locale: "de" });
+      const bytes = new TextEncoder().encode(valueStreamReviewJson(context as never)).length;
+      // ADR-0045's sizing: at most one token per 2.5 bytes of JSON, the 10 % and 256-token count
+      // margin, and the 16,000-token output allowance fit the default per report with room.
+      const reservation = Math.ceil((bytes / 2.5) * 1.1) + 256 + 16_000 + 3_000;
+      // `AI_REPORT_TOKEN_DEFAULTS.reportTokenLimit` of `@c4visual/api-contract`: 200,000.
+      expect(reservation, stream.valueStream.key).toBeLessThan(200_000 / 2);
+    }
+  });
+});

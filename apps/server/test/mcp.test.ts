@@ -15,6 +15,7 @@ import {
   type McpContext,
   PROPOSAL_TOOL_NAMES,
   READ_TOOL_NAMES,
+  REPORT_TOOL_NAMES,
   WRITE_TOOL_NAMES,
 } from "@c4visual/mcp";
 import type { GitWorkspace } from "@c4visual/workspace";
@@ -310,6 +311,7 @@ describe("POST /mcp access", () => {
         ...PROPOSAL_TOOL_NAMES,
         ...COMPARE_TOOL_NAMES,
         ...COMMENT_TOOL_NAMES,
+        ...REPORT_TOOL_NAMES,
         ...WRITE_TOOL_NAMES,
       ]);
       const listed = ListFilesOutputSchema.parse(

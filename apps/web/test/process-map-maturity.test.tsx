@@ -96,7 +96,10 @@ describe("the value stream's maturity on the process map", () => {
     expect(badge.getAttribute("aria-expanded")).toBe("true");
     const panel = screen.getByRole("region", { name: "Reifegrad · Order-to-Cash" });
     expect(badge.getAttribute("aria-controls")).toBe(panel.id);
-    const dimensions = within(panel).getAllByRole("heading", { level: 4 });
+    // The dimensions' headings; the AI review below them (#397) has its own.
+    const dimensions = within(panel.querySelector("ol") as HTMLElement).getAllByRole("heading", {
+      level: 4,
+    });
     expect(dimensions.map((heading) => heading.textContent)).toEqual([
       "Abdeckung Gewicht 20 %",
       "Durchgängigkeit Gewicht 20 %",

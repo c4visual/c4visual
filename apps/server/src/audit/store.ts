@@ -12,6 +12,7 @@ import {
   AuditProcessComment,
   type AuditQuery,
   type AuditUser,
+  AuditValueStreamReport,
   isTokenScope,
   isUserRole,
   LocalAccountAction,
@@ -152,6 +153,16 @@ function rowOf(event: AuditEvent): NewAuditRow {
     case "ai-connection-check":
       // The outcome only: never the key, the model or a provider text.
       return { ...acting, details: { outcome: event.outcome } };
+    case "value-stream-report":
+      // Which report of which value stream and commit: never its text (ADR-0045).
+      return {
+        ...acting,
+        details: {
+          reportId: event.reportId,
+          valueStream: event.valueStream,
+          commit: event.commit,
+        },
+      };
     case "interview-pending":
       // Never the address: the pending id, its department, and on a bind whose invitation.
       return {
@@ -265,6 +276,7 @@ const KIND_CONDITIONS: Readonly<Record<AuditKind, SQL>> = {
     "ai-settings-change",
     "ai-connection-check",
     "interview-briefing-change",
+    "value-stream-report",
   ]),
   interviews: inArray(auditEvents.type, [
     "interview-invite",
@@ -503,6 +515,9 @@ function entryOf(row: JoinedRow): AuditEntry {
     comment: isCommentDelete ? commentOf(details) : null,
     ...(isProposalEdit ? { edit: editOf(details.fields) } : {}),
     ...(event.type === "ai-connection-check" ? { aiCheck: aiCheckOf(details) } : {}),
+    ...(event.type === "value-stream-report"
+      ? { valueStreamReport: valueStreamReportOf(details) }
+      : {}),
     ...(event.type === "interview-briefing-change" ? { briefing: briefingOf(details) } : {}),
     ...(event.type === "interview-pending"
       ? { pendingInvitation: pendingInvitationOf(details, ownerId, row) }
@@ -585,6 +600,16 @@ function colourProfileOf(details: Record<string, unknown>): AuditEntry["colourPr
 function aiCheckOf(details: Record<string, unknown>): AuditEntry["aiCheck"] {
   const check = AuditAiCheck.safeParse({ outcome: details.outcome });
   return check.success ? check.data : null;
+}
+
+/** The report of a `value-stream-report` event (ADR-0045): never its text. */
+function valueStreamReportOf(details: Record<string, unknown>): AuditEntry["valueStreamReport"] {
+  const report = AuditValueStreamReport.safeParse({
+    id: details.reportId,
+    valueStream: details.valueStream,
+    commit: details.commit,
+  });
+  return report.success ? report.data : null;
 }
 
 /** The action and version of an `interview-briefing-change` event (ADR-0017, 2026-11-16). */

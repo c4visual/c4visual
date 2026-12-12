@@ -346,7 +346,13 @@ describe("atomic interview token budgeting", () => {
     await settleBudgetCall(db, call.callId, USAGE, new Date("2026-12-01T00:00:00Z"));
     const totals = await balances(db);
     expect(totals.month).toEqual([
-      { month: "2026-11", consumedTokens: RESERVE, reservedTokens: 0 },
+      {
+        month: "2026-11",
+        consumedTokens: RESERVE,
+        reservedTokens: 0,
+        reportConsumedTokens: 0,
+        reportReservedTokens: 0,
+      },
     ]);
   });
 

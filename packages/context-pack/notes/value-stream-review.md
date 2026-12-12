@@ -1,0 +1,31 @@
+# Value stream review context
+
+Read before changing `src/value-stream-review.ts` (#397, ADR-0045): the model context the AI review
+report of a value stream reads, and the only keys a report point may name.
+
+- **Input:** a compile (`model`, `diagnostics`, `stepSequences`), a value stream key, a locale.
+  Pure: no IO, clock or randomness; the same compile and locale give the same bytes
+  (`valueStreamReviewJson`, compact JSON). The server builds it on `main`'s commit; it names no
+  ref, commit, time or user.
+- **Processes:** the stream's active core processes placed on one of its stages, as the maturity
+  score counts them, in stage order, then by key: steps in the drawn order (`processJourney` with
+  the BPMN step order), lanes, `business_owner` and `lifecycle`, follow-ups, predecessors,
+  declines, the open hand-off hints on this stream (`handOffHintsOnStream`), the Medienbrüche, and
+  `otherStreams`: the other value streams the process stands on with its stage there. Follow-ups,
+  declines and step links are global, so the prompt says that a change for this stream changes
+  those streams too, and a point names them in `alsoAffects`.
+- **Around them:** the systems (`journey.elements`, interface endpoints), interfaces, data read and
+  written (master data and groups with their leading systems, transaction data with its origin),
+  the KPIs over that data (`measureObject`) with their department, the departments, the findings
+  whose target is the stream, a stage or one of the processes (and C4V-VS-004 hints whose
+  follow-up is one), rendered with `renderDiagnostic` in the locale, element keys left as keys;
+  and the whole `valueStreamMaturity` breakdown.
+- **No records (ADR-0040 §9):** declared names, descriptions, properties, keys and finding messages
+  only; never data rows, samples or counts of data.
+- **Caps** (`VALUE_STREAM_REVIEW_LIMITS`): 60 processes, 80 steps per process, 200 findings, 80
+  KPIs; what is cut is counted in `truncated` / `stepsCut`.
+- **Keys:** `names` maps every element key anywhere in the context (but in finding messages) to
+  its display name; `valueStreamReviewKeys` is that set, the refs the server keeps.
+- **Sizing:** the demo company's two value streams give 82 KB and 33 KB of JSON (2026-12-12);
+  `test/value-stream-review.test.ts` keeps their reservation below half the default per-report
+  limit at 2.5 bytes per token.

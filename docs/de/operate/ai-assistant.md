@@ -1,6 +1,6 @@
 # KI-Assistent
 
-<p class="lead">Entscheiden Sie, ob und wie Sie den Interview-Assistenten einschalten: was an den Anbieter geht, was es kostet, was wie lange aufbewahrt wird und wer vorher zustimmen sollte.</p>
+<p class="lead">Entscheiden Sie, ob und wie Sie den Interview-Assistenten und die Wertstrom-Bewertung einschalten: was an den Anbieter geht, was es kostet, was wie lange aufbewahrt wird und wer vorher zustimmen sollte.</p>
 
 Mit dem Interview-Assistenten beschreibt eine Abteilung ihre Arbeit in einem Chat, statt
 Architekturdateien zu schreiben. Ein KI-Modell (Claude von Anthropic) stellt Fragen und entwirft
@@ -10,9 +10,15 @@ und übernimmt oder ablehnt
 ([Interview-Vorschläge prüfen](../use/review-and-decide.md#interview-vorschläge-bearbeiten)). Die KI
 ändert die Architektur nie von sich aus.
 
+Derselbe Schalter und Schlüssel erlauben auch die **Wertstrom-Bewertung**: Ein Experte oder Admin
+bittet die KI um einen Bericht über einen Wertstrom der Prozesslandkarte, mit Stärken, Schwächen
+und Ideen ([unten](#wertstrom-bewertung)). Der Bericht ist ein Text zum Lesen; er ändert nichts
+und setzt nicht den Reifegrad des Wertstroms, den C4visual nach festen Regeln berechnet.
+
 Nach der Installation ist der Assistent **ausgeschaltet**.
 
-Der Schalter und der Schlüssel gelten nur für den Interview-Assistenten: Ein MCP-Client, den
+Der Schalter und der Schlüssel gelten nur für den Interview-Assistenten und die
+Wertstrom-Bewertung: Ein MCP-Client, den
 Menschen mit C4visual verbinden (Claude Code, Claude Desktop, VS Code), läuft über deren eigenen
 KI-Anbieter. Weder dieser Schalter noch dieser Schlüssel erlaubt oder stoppt ihn, und was er im
 Rahmen der Rechte seiner Person liest, kann an diesen Anbieter gehen
@@ -67,10 +73,13 @@ geht erst hinaus, nachdem die Person den Datenhinweis angenommen hat: einmal, we
 „Interview beginnen“ wählt, damit der Assistent das Gespräch mit einer kurzen Begrüßung eröffnet,
 mit dem, was der Ausschnitt der Abteilung schon enthält, und seiner ersten Frage (noch ohne
 Antworten oder Notizen), und danach jedes Mal, wenn sie ausdrücklich eine Antwort sendet
-(„Senden“ oder Strg/Command + Enter). Die einzige andere Anfrage ist „Verbindung prüfen“ durch
-einen Admin ([unten](#nach-einem-neuen-schlüssel-oder-modellwechsel)); sie trägt den Namen des Modells
-und einen festen Satz, nichts aus Ihrem Unternehmen. „Interview beginnen“ bleibt gesperrt, bis die
-Person „Ich habe die Hinweise gelesen und möchte das Interview beginnen“ anhakt.
+(„Senden“ oder Strg/Command + Enter). „Interview beginnen“ bleibt gesperrt, bis die Person „Ich habe
+die Hinweise gelesen und möchte das Interview beginnen“ anhakt. Zwei weitere Anlässe senden
+Anfragen: „Verbindung prüfen“ durch einen Admin
+([unten](#nach-einem-neuen-schlüssel-oder-modellwechsel)), die den Namen des Modells und einen
+festen Satz trägt, nichts aus Ihrem Unternehmen; und eine Wertstrom-Bewertung, die ein Experte
+oder Admin startet und die den Modellkontext dieses Wertstroms trägt
+([Wertstrom-Bewertung](#wertstrom-bewertung)). Der Rest dieses Abschnitts gilt den Interviews.
 
 Jede Anfrage enthält:
 
@@ -114,6 +123,57 @@ gesendet worden: Eine gestoppte Antwort bedeutet nicht, dass nichts den Server v
 
 Die Admin-Seite **Administration · KI-Assistent** (`<C4V_PUBLIC_URL>/admin/ai-settings`) zeigt
 dieselbe Liste unter „Datenhinweis“.
+
+## Wertstrom-Bewertung
+
+Auf der Prozesslandkarte hat das Reifegrad-Panel eines Wertstroms für Experten und Admins
+„KI-Bewertung erstellen“. Das sendet eine Anfrage (und die Token-Zählung davor) an Anthropic und
+zeigt den Bericht, der zurückkommt: einen kurzen Gesamtkommentar, dann Stärken, Schwächen und
+Ideen, jede mit ihrer Reifegrad-Dimension, ihrem Gewicht und den Elementen, um die es geht. Nichts
+wird gesendet, wenn jemand das Panel öffnet oder einen Bericht liest, und nichts von selbst: nur
+wenn ein Experte oder Admin die Schaltfläche drückt, während Sie die KI eingeschaltet haben und ein
+Schlüssel eingerichtet ist. API-Tokens und MCP-Clients können keine starten.
+
+Eine Bewertungsanfrage enthält:
+
+- die Stufen des Wertstroms und die Kernprozesse darauf: ihre Schritte in Reihenfolge mit
+  Bahnen, Ausführenden, Systemen und den Daten, die sie lesen und schreiben, Folgeprozesse,
+  Vorgänger und abgelehnte Übergaben, offene Übergabe-Hinweise, Daten, die zwischen Systemen von
+  Hand abgetippt werden, die Eigenschaften Verantwortlicher und Lebenszyklus, und die anderen
+  Wertströme, auf denen jeder Prozess außerdem steht;
+- die Systeme, Schnittstellen und Daten, die diese Schritte nutzen (mit den führenden Systemen der
+  Stammdaten), die Kennzahlen über diesen Daten mit ihrer verantwortlichen Abteilung und die Namen
+  der Abteilungen;
+- die Befunde der Prüfung von C4visual zum Wertstrom, seinen Stufen und Prozessen, als Text;
+- den Reifegrad des Wertstroms mit seinen Dimensionen und den Elementen, die Punkte verloren haben;
+- die festen Anweisungen von C4visual für die Bewertung und das Format, das die Antwort haben muss.
+
+Nicht mit einer Bewertung gesendet: Datensätze jeder Art, die Architekturdateien selbst, Prozesse,
+die nicht auf dem Wertstrom stehen (nur die Namen derer, an die seine Prozesse übergeben),
+Interview-Gespräche, das Projektbriefing, der API-Schlüssel und Benutzerkonten. Derselbe Wertstrom
+auf demselben Stand von `main` ergibt dieselbe Anfrage, Wort für Wort.
+
+Ein Prozess kann auf mehreren Wertströmen stehen, und seine Folgeprozesse und Schritte sind auf
+allen dieselben. Die Anweisungen sagen das dem Modell; ein Punkt, der eine Änderung an einem
+solchen Prozess vorschlägt, nennt die anderen Wertströme, die sie betrifft, und der Leser sieht
+sie neben dem Punkt.
+
+Was zurückkommt, wird geprüft, bevor es jemand sieht: Jedes Element, das ein Punkt nennt, muss eines
+sein, das die Anfrage enthielt; ein Punkt ohne ein solches Element fällt weg, und ein Bericht ohne
+gültigen Punkt wird nicht aufbewahrt (der Experte liest, dass die Bewertung nicht erstellt werden
+konnte). Der Text wird als reiner Text gezeigt. Das Modell setzt nie den Reifegrad: Der Bericht
+bewahrt den Wert, den C4visual für diesen Stand berechnet hat, daneben auf.
+
+Ein Bericht wird aufbewahrt und wieder gezeigt, statt neu zu fragen, wenn derselbe Wertstrom auf
+demselben Stand von `main`, in derselben Sprache und mit demselben Modell erneut angefragt wird; das
+braucht keinen KI-Aufruf und geht deshalb auch, während die KI ausgeschaltet ist. Sobald sich
+`main` geändert hat, ist der Bericht als „veraltet“ markiert, und ein neuer kann erstellt werden.
+Jeder, der den Wertstrom lesen darf, liest seine Berichte, die früheren mit ihren Reifegraden
+eingeschlossen.
+
+Eine Schwäche oder Idee zu einem Prozess bietet Experten und Admins „Interview zu diesem Prozess“
+an: eine Einladung zu einem Prozess-Interview mit dem Prozess und seiner Abteilung ausgefüllt. Der
+Bericht zeigt dann, wann ein Interview zu diesem Prozess nach ihm begonnen wurde.
 
 ## Projektbriefing und Schwerpunkt
 
@@ -159,6 +219,11 @@ die Nutzung in Tokens, nicht in Geld: Es kennt Ihren Preis nicht.
 | Je Interview | 18.000.000 Tokens | „Grenze je Interview · Tokens“ |
 | Je Kalendermonat (UTC), alle Interviews zusammen | 200.000.000 Tokens | „Monatsgrenze · Tokens“ |
 | Je Antwort, einschließlich des Nachdenkens des Modells | 16.000 Tokens | nicht auf der Seite: `maxOutputTokens` (siehe [Einrichten](#einrichten)) |
+| Je Wertstrom-Bewertung | 200.000 Tokens | „Grenze je Wertstrom-Bewertung · Tokens“ |
+| Je Kalendermonat (UTC), alle Wertstrom-Bewertungen zusammen | 5.000.000 Tokens | „Monatsgrenze Wertstrom-Bewertungen · Tokens“ |
+
+Die Monatsgrenze gilt für Interviews und Wertstrom-Bewertungen zusammen; die eigene Monatsgrenze
+der Bewertungen hält sie davon ab, aufzubrauchen, was die Interviews brauchen.
 
 Die Standardwerte gelten für eine neue Installation und für eine, deren Einstellungen nie
 gespeichert wurden. Gespeicherte Einstellungen behalten ihre Werte: Ändern Sie sie auf der
@@ -247,6 +312,33 @@ Person liest, dass die Antwort nicht abgeschlossen werden konnte und ihr Entwurf
 nie die Meldung des Anbieters. Was fehlgeschlagen ist, steht auf der Admin-Seite
 ([Nach einem neuen Schlüssel oder Modellwechsel](#nach-einem-neuen-schlüssel-oder-modellwechsel)).
 
+### Wie viele Tokens eine Wertstrom-Bewertung verbraucht
+
+Eine Bewertung ist ein Aufruf: die Anweisungen von C4visual (etwa 2.000 Tokens), der Modellkontext
+des Wertstroms und der Bericht, bis zur Antwortgrenze von 16.000 Tokens einschließlich des
+Nachdenkens des Modells. Der Kontext wächst mit den Prozessen und Schritten auf dem Wertstrom:
+
+| Wertstrom | Anfrage (gemessen) | Tokens (Schätzung) |
+|---|---|---|
+| Der Aftermarket-Strom der Demo-Firma, 9 Prozesse | etwa 33 KB | etwa 15.000 gesendet, bis zu 16.000 empfangen |
+| Der Maschinenauftrag-Strom der Demo-Firma, 23 Prozesse | etwa 82 KB | etwa 35.000 gesendet, bis zu 16.000 empfangen |
+
+Die Schätzung zählt ein Token je 2,5 Bytes der Anfrage, mehr als echter deutscher oder englischer
+Text braucht; die echte Zahl liegt meist darunter. Vor dem Aufruf reserviert C4visual die gezählte
+Größe, eine Sicherheitsmarge und die volle Antwortgrenze, für den größeren Strom etwa 55.000
+Tokens: Der Standard je Bewertung lässt Platz für einen Wertstrom, der etwa dreieinhalbmal so groß
+ist (die Bewertung liest höchstens 60 Prozesse und je 80 Schritte). Der Monatsstandard reicht für
+etwa 90 Bewertungen des größeren Stroms. Zu den Listenpreisen von `claude-opus-5-5` kostet eine
+Bewertung davon etwa 0,30 USD. Das sind Schätzungen aus der Größe der Anfrage; prüfen Sie sie nach
+den ersten Bewertungen im Nutzungsbericht Ihres Anbieters und passen Sie die Grenzen an.
+
+Es gelten dieselben Grenzen wie für Interviews: Der Aufruf wird abgelehnt, bevor etwas gesendet
+wird, wenn die kleinstmögliche Bewertung nicht mehr in eine Grenze passt (die Schaltfläche sagt
+dann, warum), die Zählung vor dem Aufruf ist selbst eine Anfrage mit demselben Inhalt, ein
+unbekannter Verbrauch zählt die volle Reservierung, und „Nutzung“ auf der Admin-Seite zeigt, was
+die Bewertungen des Monats verbraucht haben. Eine Bewertung wartet höchstens 120 Sekunden auf ihre
+Antwort.
+
 Das Modell ist eine Einstellung („Modell“, Standard `claude-opus-5-5`). Ein kleineres Modell
 kostet weniger je Token, aber die Qualität des Assistenten wurde nur für den Standard gemessen:
 Lesen Sie
@@ -278,6 +370,12 @@ Das Löschen entfernt das Gespräch, den Entwurf, seine Zusammenfassungen und of
 behält die Tatsache, dass das Interview stattfand (wer, welche Abteilung, wann), seinen Vorschlag
 mit dessen Kommentaren und Protokolleinträgen und die Token-Zähler. Was ein Experte übernommen hat,
 ist Teil der Architektur in git und bleibt, mit seinem Verlauf.
+
+Wertstrom-Bewertungen werden in der Datenbank aufbewahrt, mit dem Stand von `main`, den sie
+bewertet haben, Sprache, Modell, Reifegrad, wer sie gestartet hat, wann und ihren Token-Zahlen. Sie
+bleiben, bis sie aus der Datenbank gelöscht werden: In dieser Version gilt für sie keine Frist.
+Sie enthalten den Text des Berichts und Elementnamen, kein Gespräch und keine personenbezogenen
+Daten außer, wer sie gestartet hat.
 
 Datenbank-Backups enthalten Gespräche, bis die Backups selbst aussortiert werden. Sichern Sie die
 Datenbank zusammen mit ihrem git-Volume, wie [Backup und Wiederherstellung](backup.md)
@@ -448,7 +546,8 @@ Entfernen Sie den Haken bei „KI-Assistent aktivieren“ und speichern Sie; „
 deaktivieren?“ fragt zuerst nach. Laufende Erwiderungen stoppen, und kein neuer KI-Aufruf startet.
 Entwürfe bleiben erhalten, die Menschen können ihre eigenen Interviews weiter lesen, und bereits
 gesendete Vorschläge behalten ihre Prüfung und ihre Kommentare. Schalten Sie ihn wieder ein, setzt
-eine gestoppte Erwiderung nicht von selbst fort; die Person sendet ihre Antwort erneut.
+eine gestoppte Erwiderung nicht von selbst fort; die Person sendet ihre Antwort erneut. Keine neue
+Wertstrom-Bewertung kann starten; die schon erstellten Berichte bleiben lesbar.
 
 Den Schlüssel zu entfernen und neu zu starten stoppt neue Aufrufe ebenfalls; die Seite zeigt den
 Schlüssel dann als „Nicht konfiguriert“.
