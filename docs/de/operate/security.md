@@ -80,7 +80,7 @@ flowchart LR
 | Volume `repo` | Das Git-Repository des Unternehmens: der einzige Ort, der Architekturinhalte enthält | [ADR-0004](../../adr/0004-app-managed-git-repository.md) |
 | Identitätsanbieter | Ihr OIDC-Anbieter (Entra ID, Keycloak, AD FS oder ein anderer) | [Anmeldung und Rollen](sign-in.md) |
 | Git-Host | Eine optionale Kopie des Repositorys in Ihrem GitHub, GitLab oder Azure DevOps | [Push-Mirror](git-and-mirror.md#push-spiegelung) |
-| KI-Anbieter | Die API von Anthropic, für den optionalen Interview-Assistenten | [KI-Assistent](ai-assistant.md) |
+| KI-Anbieter | Die API von Anthropic, für den optionalen Interview-Assistenten und die Wertstrom-Bewertung | [KI-Assistent](ai-assistant.md) |
 | Mailserver | Ihr SMTP-Server, für die optionalen Benachrichtigungsmails zu Änderungsvorschlägen | [E-Mail-Benachrichtigungen](email-notifications.md) |
 
 Die Kommandozeile (`c4visual`) und die VS-Code-Erweiterung sind nicht im Bild: Beide arbeiten mit
@@ -126,7 +126,7 @@ erreicht die Installation über Git oder einen Upload, wie jede andere Änderung
   Landkarte oder einen Teil davon außerhalb der Rollen und des Audit-Logs von C4visual. Ein Klon
   enthält `main`, die Szenarien, die offenen Vorschläge und die Snapshots mit ihrer Historie; ein
   MCP-Client liest mit den Rechten seiner Person
-  (das Modell mit seinen Wertströmen und Übergaben (`get_process_map`) und deren Reifegrad (`get_value_stream_maturity`), seine Befunde und Dateien, die Vorschläge, die Kennzahldefinitionen, Felder mit ihren
+  (das Modell mit seinen Wertströmen und Übergaben (`get_process_map`) und deren Reifegrad (`get_value_stream_maturity`) mit den KI-Bewertungen (`get_value_stream_report`), seine Befunde und Dateien, die Vorschläge, die Kennzahldefinitionen, Felder mit ihren
   Codelisten und die abgeleiteten Fakten und Dimensionen sowie die physischen Namen der Datenbanken
   des Unternehmens: Schemas, Tabellen und Spalten mit ihren Datentypen und Schlüsseln, wo jedes Feld
   gespeichert ist und woher es geladen wird, und die Join-Bedingungen, die C4visual ableitet
@@ -145,6 +145,7 @@ erreicht die Installation über Git oder einen Upload, wie jede andere Änderung
 | PostgreSQL: Vorschläge | Titel, Beschreibung, Verlauf, Kommentare, Lesemarkierungen, die gespeicherten Bearbeitungsoperationen und Zusammenfassungen. Der Inhalt selbst liegt in Git | Dauerhaft; ein Admin kann Texte schwärzen und Kommentare löschen ([Personenbezogene Daten](running.md#personenbezogene-daten)) |
 | PostgreSQL: Audit-Log | Wer was wann über welchen Kanal geändert hat. Keine IP-Adressen, keine Dateiinhalte | Standardmäßig 365 Tage ([Audit-Log](#audit-log)) |
 | PostgreSQL: Interviews | Einladungen mit dem Schwerpunkt der einladenden Person; für eine Person, die sich noch nicht angemeldet hat, die E-Mail-Adresse, auf die die Einladung wartet; das Gespräch, der Entwurf, der akzeptierte Datenhinweis, Token-Zählungen; das Projektbriefing der Admins mit seinen Abteilungshinweisen und seinem Versionsverlauf (die neuesten 50 Versionen, jede mit dem Admin, der sie gespeichert hat) | Gespräch und Entwurf werden immer nach einer festgelegten Frist gelöscht, standardmäßig 90 Tage nach dem Schließen des Vorschlags ([Was aufbewahrt wird und wie lange](ai-assistant.md#was-aufbewahrt-wird-und-wie-lange)) |
+| PostgreSQL: Wertstrom-Bewertungen | Jeder KI-Bewertungsbericht eines Wertstroms: der bewertete Stand von `main`, Sprache, Modell, der regelbasierte Reifegrad, der Text des Berichts mit den Elementschlüsseln, die er nennt, wer ihn gestartet hat, wann, und seine Token-Zahlen | Bis zur Löschung aus der Datenbank ([Was aufbewahrt wird](ai-assistant.md#was-aufbewahrt-wird-und-wie-lange)) |
 | PostgreSQL: Mail-Ausgang | Bei konfigurierter Mail je wartender Benachrichtigung: die Benutzer-ID der Person, die Nummer des Vorschlags und die Art des Ereignisses; je wartender Interview-Einladung per E-Mail: welche Einladung und der Name der Abteilung. Keine Adresse und kein Text. Die zwei Mail-Schalter jeder Person liegen bei ihren Einstellungen | Ein gesendeter Eintrag wird nach einem Tag gelöscht; ein wartender wird gesendet oder 24 Stunden nach seiner Fälligkeit verworfen ([E-Mail-Benachrichtigungen](email-notifications.md#personenbezogene-daten-und-das-protokoll)) |
 | PostgreSQL: Prozesskommentare | Die Kommentare zu Prozessen und ihren Schritten aus den Prüfungen ([ADR-0044](../../adr/0044-comments-on-processes-are-app-data.md)): Prozessschlüssel und Schritt, Art, Status, der Text und seine Antworten, die Benutzer-IDs und Zeiten von Autor und Erlediger, der Commit von `main` und ein Fingerabdruck des Prozesses zu diesem Zeitpunkt | Bis zur Löschung: Der Autor löscht einen Kommentar, solange er keine Antwort hat, ein Admin jeden; der Text wird sofort geleert, die Zeile bleibt ohne ihn. Kein automatisches Ablaufen |
 | PostgreSQL: Farbprofile | Die Namen und Farben der Farbprofile, die ein Admin gespeichert hat, und welches davon der Unternehmensstandard ist ([Farben](customization.md#farben)). Keine personenbezogenen Daten | Bis ein Admin sie löscht |
@@ -270,7 +271,7 @@ Mit den Standardwerten aus `.env.example` verbindet sich der Server mit PostgreS
 | Identitätsanbieter | `C4V_OIDC_PROVIDER` ist gesetzt: Der Server liest Konfiguration und Schlüssel des Anbieters, tauscht bei jeder Anmeldung den Code ein und fragt, wenn das ID-Token keine Gruppen enthält, den Userinfo-Endpunkt des Anbieters | Client-ID und Secret sowie der Code der Anmeldung. Nichts über das Modell | `C4V_OIDC_PROVIDER` leer lassen (Standard); der lokale Admin funktioniert weiter ([Anmeldung und Rollen](sign-in.md)) |
 | Push-Mirror | `C4V_MIRROR_URL` und ein Token sind gesetzt: nach jeder Änderung an einer gespiegelten Ref, beim Start und alle 10 Minuten | `main`, die Szenarien und die Snapshots mit ihrer Historie, einschließlich der Commit-Autoren. Nie Vorschläge, das Archiv oder die Demo | `C4V_MIRROR_URL` leer lassen (Standard) ([Push-Mirror](git-and-mirror.md#push-spiegelung), [ADR-0031](../../adr/0031-push-mirror.md)) |
 | Mailserver | `C4V_SMTP_URL` (oder `C4V_SMTP_URL_FILE`) und `C4V_MAIL_FROM` sind gesetzt: wenn ein Vorschlag angelegt, kommentiert, übernommen, abgelehnt oder aktualisiert wird, höchstens eine Mail je Person und Vorschlag in 10 Minuten, und wenn ein Admin „Testmail an mich senden“ wählt | An die Adresse, die die Anmeldung einer Person mitgebracht hat: wer was getan hat, Nummer und Titel des Vorschlags, die ersten 200 Zeichen eines Kommentars und ein Link. Keine Architekturinhalte, kein Diff. Nur an Personen, die den Vorschlag öffnen dürfen; an Teilnehmende eines Interviews erst nach ihrer Zustimmung | `C4V_SMTP_URL` und `C4V_MAIL_FROM` leer lassen (Standard); jede Person schaltet ihre Mails im Kontomenü ab ([E-Mail-Benachrichtigungen](email-notifications.md), [ADR-0036](../../adr/0036-email-notifications.md)) |
-| KI-Anbieter | Ein Schlüssel ist konfiguriert, und entweder hat ein Admin den Assistenten aktiviert und eine Person, die den Datenhinweis akzeptiert hat, wählt „Interview beginnen“ (die Eröffnungsantwort des Assistenten) oder sendet eine Interviewantwort, oder ein Admin wählt „Verbindung prüfen“ (auch während der Assistent aus ist) | Siehe [Was die KI-Funktion sendet](#was-die-ki-funktion-sendet) | Nach der Installation aus. Entfernen Sie das Häkchen bei „KI-Assistent aktivieren“, um die Anfragen der Interviews zu beenden; ohne Schlüssel wird nichts gesendet, auch die Prüfung nicht ([Abschalten](ai-assistant.md#ausschalten)) |
+| KI-Anbieter | Ein Schlüssel ist konfiguriert, und entweder hat ein Admin den Assistenten aktiviert und eine Person, die den Datenhinweis akzeptiert hat, wählt „Interview beginnen“ (die Eröffnungsantwort des Assistenten) oder sendet eine Interviewantwort, oder ein Admin hat ihn aktiviert und ein Experte oder Admin wählt „KI-Bewertung erstellen“ für einen Wertstrom, oder ein Admin wählt „Verbindung prüfen“ (auch während der Assistent aus ist) | Siehe [Was die KI-Funktion sendet](#was-die-ki-funktion-sendet) | Nach der Installation aus. Entfernen Sie das Häkchen bei „KI-Assistent aktivieren“, um die Anfragen der Interviews und Bewertungen zu beenden; ohne Schlüssel wird nichts gesendet, auch die Prüfung nicht ([Abschalten](ai-assistant.md#ausschalten)) |
 
 - **Die Ziele kommen nur aus der Umgebung.** Der Issuer des IdP und die URL des Mirrors sind
   `https`-Adressen in `.env`; die Adresse des KI-Anbieters ist fest (`https://api.anthropic.com`);
@@ -307,12 +308,13 @@ Mit den Standardwerten aus `.env.example` verbindet sich der Server mit PostgreS
 
 ## Was die KI-Funktion sendet
 
-Der Interview-Assistent ist die einzige KI-Funktion. Er ist aus, bis ein Admin ihn aktiviert und ein
-Anbieterschlüssel konfiguriert ist, und von einem Interview wird nichts gesendet, bevor eine Person
+Der Interview-Assistent und die Wertstrom-Bewertung sind die KI-Funktionen. Sie sind aus, bis ein
+Admin sie aktiviert und ein Anbieterschlüssel konfiguriert ist, und von einem Interview wird nichts gesendet, bevor eine Person
 den Datenhinweis akzeptiert und „Interview beginnen“ gewählt hat: Dann eröffnet der Assistent das
 Gespräch (noch ohne Antworten), und danach geht jede Antwort hinaus, wenn die Person sie ausdrücklich
-sendet. Die einzige andere Anfrage entsteht, wenn ein Admin auf der Administrationsseite des
-Assistenten „Verbindung prüfen“ wählt
+sendet. Zwei weitere Anlässe senden Anfragen: eine Wertstrom-Bewertung, die ein Experte oder Admin
+startet (unten), und „Verbindung prüfen“ durch einen Admin auf der Administrationsseite des
+Assistenten
 ([Nach dem Hinzufügen eines Schlüssels oder einem Modellwechsel](ai-assistant.md#nach-einem-neuen-schlüssel-oder-modellwechsel)):
 Sie bittet den Anbieter, die Tokens eines festen Satzes für das gewählte Modell zu zählen, enthält
 nichts aus Ihrem Unternehmen und erzeugt keine Antwort. Sie braucht einen Schlüssel, aber keinen
@@ -347,6 +349,22 @@ und steht in keinem Inhalt), Benutzerkonten, die Kommentare zu Prozessen
 Abteilung und der Katalogzusammenfassung. Eine Token-Zählung vor jedem Aufruf ist selbst eine Anfrage mit demselben
 Inhalt.
 
+**Eine Wertstrom-Bewertung** („KI-Bewertung erstellen“ im Reifegrad-Panel eines Wertstroms) geht
+nur hinaus, wenn ein Experte oder Admin die Schaltfläche drückt, aus einer Anmeldesitzung;
+API-Tokens und MCP-Clients können keine starten. Ihre Anfrage enthält den Modellkontext dieses
+Wertstroms und sonst nichts: seine Stufen, die Kernprozesse darauf mit Schritten, Bahnen, Systemen,
+gelesenen und geschriebenen Daten, Folgeprozessen, Übergabe-Hinweisen und den anderen Wertströmen,
+auf denen jeder Prozess steht; die Systeme, Schnittstellen, Daten und Kennzahlen, die sie nutzen, und
+die Namen der Abteilungen; die Befunde der Prüfung dazu als Text; den regelbasierten Reifegrad mit
+seiner Aufschlüsselung; und die festen Anweisungen von C4visual mit dem Format der Antwort. Keine
+Datensätze, keine Dateien, kein Gespräch, kein Briefing, kein Benutzerkonto. Die Antwort wird auf
+dem Server geprüft (jedes Element, das sie nennt, muss eines sein, das die Anfrage enthielt) und als
+reiner Text gezeigt; das Modell setzt nie den Reifegrad. Der Bericht wird in der Datenbank
+aufbewahrt und von jedem gelesen, der den Wertstrom lesen darf; MCP-Clients lesen ihn mit
+`get_value_stream_report`
+([Wertstrom-Bewertung](ai-assistant.md#wertstrom-bewertung),
+[ADR-0044](../../adr/0045-value-stream-ai-review-report.md)).
+
 **Was die KI tun kann**, ist auf dem Server begrenzt, nicht durch den Prompt: Sie schlägt nur in den
 eigenen Dateien der Abteilung nach, entwirft nur in die Dateien dieser einen Abteilung (und, wie es
 ein Key-User der Abteilung darf, in deren Pflege von Stammdatengruppen und in die Felder ihrer eigenen
@@ -355,8 +373,9 @@ Daten im Katalog, [ADR-0026](../../adr/0026-keyuser-maintained-by.md) und
 Shell-Werkzeug, und ihr Ergebnis ist ein Entwurf, den die Person bestätigt und der zu einem
 Änderungsvorschlag für einen Experten wird. Sie committet nie
 ([ADR-0017](../../adr/0017-interview-assistant.md),
-[ADR-0013](../../adr/0013-mcp-server-and-ai-assistance.md)). Token-Grenzen je Interview und je Monat
-begrenzen die Nutzung.
+[ADR-0013](../../adr/0013-mcp-server-and-ai-assistance.md)). Eine Wertstrom-Bewertung hat gar keine
+Werkzeuge und ändert nichts. Token-Grenzen je Interview, je Bewertung und je Monat begrenzen die
+Nutzung.
 
 **Das KI-Kontextpaket** ist keine KI-Funktion des Servers: Es sendet nichts an einen KI-Anbieter.
 Es ist das Geschäftsdatenmodell des Unternehmens als ein Text (Markdown oder JSON) für einen
@@ -485,7 +504,8 @@ Anmeldungen und fehlgeschlagene lokale Anmeldungen (eine Zählung je Minute, kei
 keine Adresse), beendete Sitzungen, lokale Konten (angelegt, Passwort zurückgesetzt, deaktiviert,
 aktiviert, gelöscht, Passwort geändert; nie ein Passwort), Interview-Einladungen (auch solche, die auf eine erste Anmeldung warten, ohne ihre Adresse), Änderungen der
 KI-Einstellungen und des Projektbriefings der Interviews (Aktion und Version, nie sein Text), jedes
-„Verbindung prüfen“ beim KI-Anbieter mit seiner Antwort, Schwärzungen, jedes „Jetzt spiegeln“ des
+„Verbindung prüfen“ beim KI-Anbieter mit seiner Antwort, jede Wertstrom-Bewertung, die die KI
+erstellt hat (der Bericht, sein Wertstrom und Stand, nie sein Text), Schwärzungen, jedes „Jetzt spiegeln“ des
 Mirrors, jede für eine Person eingereihte Benachrichtigungsmail (ihre Art, der Vorschlag und der
 Empfänger, nie die Adresse oder der Text), jede Testmail, jede Änderung eines Farbprofils (sein
 Name, nie seine Farben) und jeder gelöschte Kommentar zu einem Prozess (seine ID, der Prozess und die

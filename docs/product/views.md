@@ -556,6 +556,15 @@ beside them.
   is computed by fixed rules from the model (`valueStreamMaturity` of `packages/model`), never
   by an AI; the same commit gives the same score. Also `c4visual assess` and the MCP tool
   `get_value_stream_maturity`.
+- **AI review** (#397, [ADR-0044](../adr/0045-value-stream-ai-review-report.md)): in the maturity
+  panel „KI-Bewertung erstellen“ for Experts and admins (disabled with the reason while the AI is
+  off or a token limit is used up), a progress state, then the report of `main`'s head: the
+  overall comment and „Stärken“, „Schwächen“ and „Ideen“, each point with its dimension, weight
+  and the elements it names (linked) and „betrifft auch: …“ for the other value streams a shared
+  process stands on; the commit and date it judged, „veraltet“ once `main` has moved; the list of
+  earlier reports with their scores. A weakness or idea about a process offers „Interview zu
+  diesem Prozess“ (the process interview's invitation link) and shows an interview about it started
+  since. Every reader of the value stream reads the reports; the score beside them stays the rules'.
 - **Data:** value streams and stages, process `stage`, `triggers`, `notTriggers`, the hand-off
   analysis, the maturity analysis.
 

@@ -130,6 +130,33 @@ Verantwortliche oder einen Lebenszyklus hat.
 zeigt dann beide Zahlen und die Änderung jeder Dimension, etwa vom Ist 2026-Q3 über heute bis zum
 Soll 2027. **Schließen** schließt das Panel.
 
+## Die KI-Bewertung lesen
+
+Der Reifegrad sagt, wie vollständig ein Wertstrom beschrieben ist; ein KI-Bewertungsbericht sagt,
+was an seinem Prozessdesign gut ist, was schwach ist und was sich zu versuchen lohnt. Experten und
+Admins starten einen mit **KI-Bewertung erstellen** im Panel, solange ein Admin die KI eingeschaltet
+hat; die Schaltfläche sagt, warum, wenn er nicht starten kann (die KI ist aus, oder ihre Grenze ist
+aufgebraucht). Ein Bericht entsteht in bis zu zwei Minuten. Jeder, der den Wertstrom lesen darf,
+liest die Berichte.
+
+Ein Bericht zeigt:
+
+| Teil | Zeigt |
+|---|---|
+| Der Kommentar | Ein kurzes Gesamturteil über den Wertstrom |
+| **Stärken**, **Schwächen**, **Ideen** | Die Punkte des Berichts, jeder mit seiner Dimension, seinem Gewicht und den Elementen, um die es geht, verlinkt auf ihre Seiten |
+| Der Stand | Der Stand des Modells, den er bewertet hat, und sein Datum; **veraltet**, wenn sich das Modell seitdem geändert hat |
+| **Alle Bewertungen (n)** | Alle Berichte des Wertstroms mit dem Reifegrad, den jeder bewertet hat |
+
+Den Text schreibt die KI; der Reifegrad daneben ist immer der, den C4visual nach seinen Regeln für
+diesen Stand berechnet hat. Ein Prozess kann auf mehreren Wertströmen stehen: Ein Punkt, der eine
+Änderung an einem solchen Prozess vorschlägt, nennt die anderen Wertströme, die sie auch betrifft.
+
+Eine Schwäche oder Idee zu einem Prozess bietet Experten und Admins **Interview zu diesem Prozess**
+an: Es öffnet die Einladung zu einem Prozess-Interview mit dem Prozess und seiner Abteilung
+ausgefüllt ([Das Abteilungsinterview](interview.md)). Wurde seitdem ein Interview zu diesem
+Prozess begonnen, sagt der Punkt das.
+
 ## Die Nachbarn eines Prozesses auf seiner Seite sehen
 
 Die Prozessseite zeigt dieselben Nachbarn unter **Vorher / Nachher**: seine Vorgänger, den Prozess

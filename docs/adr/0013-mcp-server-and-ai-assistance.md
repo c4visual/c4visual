@@ -9,6 +9,8 @@
   [ADR-0024](0024-api-tokens-and-git-access.md)
 - **Date:** 2026-11-04
 - **Updated:** 2026-11-08: server-owned model configuration clarified for the interview assistant.
+- **Updated:** 2026-12-12: the AI review report of a value stream and its read tool
+  ([ADR-0044](0045-value-stream-ai-review-report.md)).
 - **Updated:** 2026-11-28: the KPI and data-model read tools and the AI context pack
   (`packages/context-pack`, `get_context_pack`).
 - **Updated:** 2026-11-29: the physical read tools `get_join_path` and `find_source`, storage,
@@ -249,6 +251,22 @@ never sets the number. This update adds read access to it and nothing else.
   `viewer` on, through the same role checks as the REST API. `READ_TOOL_NAMES`, the MCP pins, the
   expert-tools table and `docs/operate/security.md` list it.
 - No diagnostic: the score adds no finding and changes none. **The AI context pack is unchanged.**
+
+## Update 2026-12-12 — the AI review report of a value stream
+
+[ADR-0044](0045-value-stream-ai-review-report.md) adds a second AI use beside the interview (#397):
+an Expert or admin asks for a review report of one value stream (strengths, weaknesses, ideas,
+each naming the elements it is about). It runs only while an admin has the AI enabled and a key is
+configured, sends the value stream's model context only (`valueStreamReviewContext` of
+`packages/context-pack`, byte-identical per commit and locale, never records), uses structured
+output, and stores the checked report as app data in PostgreSQL, never in git. The maturity score
+stays the rules'; the AI never sets it. It is started over REST from a login session only.
+
+- **`get_value_stream_report(valueStream?, report?)`**, a new read tool: a value stream's latest
+  report or one by id, with the list of its earlier reports and their scores. A read tool like the
+  others for every role from `viewer` on; registered only for a host that holds reports (the
+  server: `REPORT_TOOL_NAMES`), not over the CLI's stdio. **No MCP tool starts a report.**
+- **The AI context pack is unchanged**; the review's context is its own export of the package.
 
 ## Consequences
 

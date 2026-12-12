@@ -74,7 +74,7 @@ flowchart LR
 | `repo` volume | The company's git repository: the only place that holds architecture content | [ADR-0004](../adr/0004-app-managed-git-repository.md) |
 | Identity provider | Your OIDC provider (Entra ID, Keycloak, AD FS or another) | [Sign-in and roles](sign-in.md) |
 | Git host | An optional copy of the repository in your GitHub, GitLab or Azure DevOps | [Push mirror](git-and-mirror.md#push-mirror) |
-| AI provider | Anthropic's API, for the optional interview assistant | [AI assistant](ai-assistant.md) |
+| AI provider | Anthropic's API, for the optional interview assistant and value stream review | [AI assistant](ai-assistant.md) |
 | Mail server | Your SMTP server, for the optional notification mails about change proposals | [Email notifications](email-notifications.md) |
 
 The command line (`c4visual`) and the VS Code extension are not in the picture: both work on
@@ -113,7 +113,7 @@ install through git or an upload, like any other change.
   file and the push mirror each hold the map, or part of it, outside C4visual's roles and audit log. A clone
   holds `main`, the scenarios, the open proposals and the snapshots with their history; an MCP
   client reads with its person's rights
-  (the model with its value streams and hand-offs (`get_process_map`) and their maturity score (`get_value_stream_maturity`), its findings and files, the proposals, the KPI definitions, fields with their
+  (the model with its value streams and hand-offs (`get_process_map`) and their maturity score (`get_value_stream_maturity`) with the AI review reports (`get_value_stream_report`), its findings and files, the proposals, the KPI definitions, fields with their
   code lists and the derived facts and dimensions, and the physical names of the company's
   databases: schemas, tables and columns with their datatypes and keys, where each field is
   stored and loaded from, and the join predicates C4visual derives (`get_join_path`,
@@ -132,6 +132,7 @@ install through git or an upload, like any other change.
 | PostgreSQL: proposals | Title, description, timeline, comments, read markers, the stored edit operations and summaries. The content itself is in git | For good; an admin can redact texts and delete comments ([Personal data](running.md#personal-data)) |
 | PostgreSQL: audit log | Who changed what, when and through which channel. No IP addresses, no file content | 365 days by default ([Audit log](#audit-log)) |
 | PostgreSQL: interviews | Invitations with the inviter's focus; for a person who has not signed in yet, the email address the invitation waits for; the conversation, the draft, the accepted data notice, token counts; the admins' project briefing with its department notes and its version history (the newest 50 versions, each with the admin who saved it) | The conversation and draft are always deleted after a set period, by default 90 days after the proposal is closed ([What is kept, and for how long](ai-assistant.md#what-is-kept-and-for-how-long)) |
+| PostgreSQL: value stream reviews | Each AI review report of a value stream: the version of `main` it judged, language, model, the rule-based score, the report's text with the element keys it names, who started it, when, and its token counts | Until deleted from the database ([What is kept](ai-assistant.md#what-is-kept-and-for-how-long)) |
 | PostgreSQL: mail outbox | With mail configured, per waiting notification: the person's user id, the proposal's number and the kind of event; per waiting interview invitation mail: which invitation and the department's name. No address and no text. Each person's two mail switches are with their preferences | A sent entry is deleted after a day; a waiting one is sent, or dropped 24 hours after it was due ([Email notifications](email-notifications.md#personal-data-and-the-audit-log)) |
 | PostgreSQL: process comments | The comments on processes and their steps noted in reviews ([ADR-0044](../adr/0044-comments-on-processes-are-app-data.md)): the process key and step, kind, state, the text and its replies, the author's and the resolver's user ids and times, the commit of `main` and a fingerprint of the process then | Until deleted: the author deletes a comment before it has a reply, an admin any; the text is emptied at once, the row stays without it. No automatic expiry |
 | PostgreSQL: colour profiles | The names and colours of the colour profiles an admin saved, and which one is the company default ([Colours](customization.md#colours)). No personal data | Until an admin deletes them |
@@ -244,7 +245,7 @@ With the defaults of `.env.example`, the server connects to PostgreSQL and to no
 | Identity provider | `C4V_OIDC_PROVIDER` is set: the server reads the provider's configuration and keys, exchanges the code at each sign-in and, when the ID token carries no groups, asks the provider's userinfo endpoint | The client ID and secret and the sign-in's code. Nothing about the model | Leave `C4V_OIDC_PROVIDER` empty (the default); the local admin keeps working ([Sign-in and roles](sign-in.md)) |
 | Push mirror | `C4V_MIRROR_URL` and a token are set: after each change to a mirrored ref, at startup and every 10 minutes | `main`, the scenarios and the snapshots with their history, commit authors included. Never proposals, the archive or the demo | Leave `C4V_MIRROR_URL` empty (the default) ([Push mirror](git-and-mirror.md#push-mirror), [ADR-0031](../adr/0031-push-mirror.md)) |
 | Mail server | `C4V_SMTP_URL` (or `C4V_SMTP_URL_FILE`) and `C4V_MAIL_FROM` are set: when a proposal is created, commented, accepted, declined or refreshed, at most one mail per person and proposal in 10 minutes, and when an admin chooses „Send me a test email“ | To the address a person's sign-in brought along: who did what, the proposal's number and title, the first 200 characters of a comment and one link. No architecture content, no diff. Only to people who may open the proposal; an interview participant only after agreeing to it | Leave `C4V_SMTP_URL` and `C4V_MAIL_FROM` empty (the default); each person turns their mails off in the account menu ([Email notifications](email-notifications.md), [ADR-0036](../adr/0036-email-notifications.md)) |
-| AI provider | A key is configured, and either an admin enabled the assistant and a person who accepted the data notice chooses Begin (the assistant's opening reply) or sends an interview answer, or an admin chooses „Check connection“ (also while the assistant is off) | See [What the AI feature sends](#what-the-ai-feature-sends) | It is off after the install. Clear „Enable AI assistant“ to end the interviews' requests; without a key nothing is sent, the check included ([Switch it off](ai-assistant.md#switch-it-off)) |
+| AI provider | A key is configured, and either an admin enabled the assistant and a person who accepted the data notice chooses Begin (the assistant's opening reply) or sends an interview answer, or an admin enabled it and an Expert or admin chooses „Create AI review“ for a value stream, or an admin chooses „Check connection“ (also while the assistant is off) | See [What the AI feature sends](#what-the-ai-feature-sends) | It is off after the install. Clear „Enable AI assistant“ to end the interviews' and reviews' requests; without a key nothing is sent, the check included ([Switch it off](ai-assistant.md#switch-it-off)) |
 
 - **The targets come from the environment only.** The IdP's issuer and the mirror's URL are
   `https` addresses in `.env`; the AI provider's address is fixed (`https://api.anthropic.com`);
@@ -279,11 +280,12 @@ With the defaults of `.env.example`, the server connects to PostgreSQL and to no
 
 ## What the AI feature sends
 
-The interview assistant is the only AI feature. It is off until an admin enables it and a
-provider key is configured, and nothing of an interview is sent before a person has accepted
-the data notice and chosen Begin: then the assistant opens the conversation (no answers yet), and
-later each answer goes out when the person explicitly sends it. The one other request is an admin's „Check
-connection“ on the assistant's admin page
+The interview assistant and the value stream review are the AI features. They are off until an
+admin enables them and a provider key is configured, and nothing of an interview is sent before a
+person has accepted the data notice and chosen Begin: then the assistant opens the conversation
+(no answers yet), and later each answer goes out when the person explicitly sends it. Two other
+occasions send requests: a value stream review that an Expert or admin starts (below), and an
+admin's „Check connection“ on the assistant's admin page
 ([After adding a key or changing the model](ai-assistant.md#after-adding-a-key-or-changing-the-model)):
 it asks the provider to count the tokens of a fixed sentence for the chosen model, carries
 nothing of your company and generates no answer. It needs a key but not the enabled assistant,
@@ -317,6 +319,20 @@ no content), user accounts, the comments on processes
 department and the catalog summary. A
 token count before each call is itself a request with the same content.
 
+**A value stream review** („Create AI review“ in a value stream's maturity panel) goes out only
+when an Expert or admin presses the button, from a login session; API tokens and MCP clients
+cannot start one. Its request carries that value stream's model context and nothing else: its
+stages, the core processes on them with their steps, lanes, systems, data read and written,
+follow-ups, hand-off hints and the other value streams each process stands on; the systems,
+interfaces, data and KPIs they use and the departments' names; the check's findings about them as
+text; the rule-based maturity score with its breakdown; and C4visual's fixed instructions with the
+answer's format. No data records, no files, no conversation, no briefing, no user account. The
+answer is checked on the server (every element it names must be one the request carried) and
+shown as plain text; the model never sets the score. The report is kept in the database and read
+by everyone who can read the value stream; MCP clients read it with `get_value_stream_report`
+([Value stream review](ai-assistant.md#value-stream-review),
+[ADR-0044](../adr/0045-value-stream-ai-review-report.md)).
+
 **What the AI can do** is bounded on the server, not by the prompt: it looks up only the
 department's own files, drafts only into that one department's files (and, as a KeyUser of the
 department may, its maintenance of Stammdaten groups and the fields of its own data in the
@@ -324,8 +340,8 @@ catalog, [ADR-0026](../adr/0026-keyuser-maintained-by.md) and
 [ADR-0041](../adr/0041-keyuser-fields-of-department-data.md)), has no network or shell tool,
 and its result is a draft that the person confirms and that becomes one change proposal for an
 Expert. It never commits ([ADR-0017](../adr/0017-interview-assistant.md),
-[ADR-0013](../adr/0013-mcp-server-and-ai-assistance.md)). Token limits per interview and per
-month cap the usage.
+[ADR-0013](../adr/0013-mcp-server-and-ai-assistance.md)). A value stream review has no tools at
+all and changes nothing. Token limits per interview, per review and per month cap the usage.
 
 **The AI context pack** is not an AI feature of the server: it sends nothing to an AI provider.
 It is the company's business data model as one text (Markdown or JSON) for an AI assistant of
@@ -453,7 +469,8 @@ creations and revocations, role mappings and direct roles, sign-ins and failed l
 (created, password reset, disabled, enabled, deleted, password changed; never a password),
 interview invitations (also those waiting for a first sign-in, without their address), changes of the AI settings and of the interview's project briefing (the
 action and version, never its text), each „Check connection“ of the AI provider with its
-answer, redactions, each „Sync now“ of the mirror, each notification mail queued for a person
+answer, each value stream review the AI made (the report, its value stream and version, never its
+text), redactions, each „Sync now“ of the mirror, each notification mail queued for a person
 (its kind, the proposal and the recipient, never the address or the text), each test mail,
 each change of a colour profile (its name, never its colours) and each deleted comment on a
 process (its id, the process and the reply, never the text)
