@@ -56,6 +56,17 @@ function writerRefused(error: unknown): boolean {
   return reason === "writer_lost" || reason === "not_active";
 }
 
+/** The writer was replaced (`writer_lost`): another tab took the interview over or paused it. */
+function writerReplaced(error: unknown): boolean {
+  return (
+    error instanceof ApiRequestError &&
+    error.code === "conflict" &&
+    error.details !== null &&
+    typeof error.details === "object" &&
+    Reflect.get(error.details, "reason") === "writer_lost"
+  );
+}
+
 /** Lifecycle refusals never imply duplicate creation or rollback of an earlier accepted step. */
 function participantActionProblem(error: unknown) {
   if (error instanceof ApiRequestError) {
@@ -552,32 +563,63 @@ export function InterviewParticipantPage({ id }: { readonly id: string }) {
       setOtherTab(true);
     }
   }, [writer, session]);
+  // The tab renews its own lease (#394): every 20 s, and at once when it becomes visible again or
+  // back online, since a background tab's timers sleep (the server renews a lapsed lease of the
+  // same writer). Only a refusal of the writer itself, a takeover or pause in another tab, makes
+  // this tab read-only; an outage keeps it writable and the next renewal tries again.
   useEffect(() => {
     if (!writer || !writable) return;
     let active = true;
     const controller = new AbortController();
-    const timer = setInterval(() => {
+    const renew = () => {
       void callApi(ROUTES.heartbeatInterviewWriter, {
         params: { id },
         body: { writer },
         signal: controller.signal,
       }).catch((error) => {
-        if (active) {
-          if (isForbidden(error)) setDenied(true);
-          // An outage does not establish another owner's lease. Keep this tab's token for
-          // explicit reacquisition, but stop mutations/heartbeats until the server confirms it.
+        if (!active) return;
+        if (isForbidden(error)) setDenied(true);
+        if (writerRefused(error)) {
           setLost(true);
-          setOtherTab(false);
+          setOtherTab(writerReplaced(error));
           void refresh();
         }
       });
-    }, 20_000);
+    };
+    const visible = () => {
+      if (document.visibilityState === "visible") renew();
+    };
+    const timer = setInterval(renew, 20_000);
+    document.addEventListener("visibilitychange", visible);
+    window.addEventListener("online", renew);
     return () => {
       active = false;
       controller.abort();
       clearInterval(timer);
+      document.removeEventListener("visibilitychange", visible);
+      window.removeEventListener("online", renew);
     };
   }, [id, writer, writable, refresh]);
+  // „Fortsetzen“ (and „Hier übernehmen“ while another tab owns the interview): at the top of the
+  // page and, during the review, again beside its consent box (#394).
+  const readOnlyActions = (
+    <>
+      <Button
+        variant="primary"
+        disabled={action.isPending}
+        onClick={() => action.mutate("continue")}
+      >
+        {t("interview.participant.continue")}
+      </Button>
+      {otherTab && (
+        <ConfirmAction
+          kind="takeover"
+          pending={action.isPending}
+          onConfirm={() => action.mutateAsync("takeover")}
+        />
+      )}
+    </>
+  );
   if (forbidden || metadata.isError || state.isError)
     return withExit(
       <>
@@ -734,22 +776,7 @@ export function InterviewParticipantPage({ id }: { readonly id: string }) {
               if (focusedAction.current?.isConnected) focusedAction.current = null;
             }}
           >
-            {!writable && (
-              <Button
-                variant="primary"
-                disabled={action.isPending}
-                onClick={() => action.mutate("continue")}
-              >
-                {t("interview.participant.continue")}
-              </Button>
-            )}
-            {!writable && otherTab && (
-              <ConfirmAction
-                kind="takeover"
-                pending={action.isPending}
-                onConfirm={() => action.mutateAsync("takeover")}
-              />
-            )}
+            {!writable && readOnlyActions}
             {writable &&
               (pauseConfirm ? (
                 <ConfirmAction
@@ -786,6 +813,7 @@ export function InterviewParticipantPage({ id }: { readonly id: string }) {
               corrections={state.data.aiAvailable && status === "active"}
               onForbidden={() => setDenied(true)}
               onReviewMode={setReviewMode}
+              readOnly={writable ? null : { otherTab, actions: readOnlyActions }}
             >
               {({ showDraft }) => (
                 <Panel

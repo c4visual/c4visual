@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { useLocale } from "../../i18n/use-locale";
@@ -76,15 +76,25 @@ export function InterviewSubmissionStatus({
     </div>
   );
 }
+/** Why this tab cannot write right now, with its „Fortsetzen“ (and „Hier übernehmen“). */
+export interface InterviewReadOnly {
+  /** Another tab owns the interview (a takeover or pause there), not just this tab's lease. */
+  readonly otherTab: boolean;
+  readonly actions: ReactNode;
+}
+
 export function InterviewConfirmationPanel(props: {
   readonly review: InterviewReviewState;
   readonly writable: boolean;
   readonly revision: number;
+  /** The page's read-only state: said beside the consent box, where the participant is (#394). */
+  readonly readOnly?: InterviewReadOnly | null;
 }) {
   const { t } = useTranslation();
   const { locale } = useLocale();
   const [accepted, setAccepted] = useState(false);
   const field = useId();
+  const sendHint = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   const frozen = props.review.confirmation;
   const hash = frozen?.confirmationHash;
@@ -181,43 +191,72 @@ export function InterviewConfirmationPanel(props: {
         </div>
       </div>
       {!attempted && (
-        <Panel>
-          <div className="space-y-3 p-[18px]">
-            <p className="text-[13px] text-text-2">{t("interview.confirmation.endsEditing")}</p>
-            <label htmlFor={field} className="flex items-start gap-3 text-[13px]">
-              <input
-                id={field}
-                type="checkbox"
-                checked={accepted}
-                disabled={locked}
-                onChange={(event) => setAccepted(event.currentTarget.checked)}
-                className="mt-1 accent-accent"
-              />
-              {t("interview.confirmation.consent")}
-            </label>
-          </div>
-          <div className="flex flex-wrap justify-end gap-2 border-border border-t px-[18px] py-3">
-            <Button
-              disabled={locked}
-              onClick={() => void props.review.back()}
-              className="whitespace-normal"
-            >
-              {t("interview.confirmation.back")}
-            </Button>
-            <Button
-              variant="primary"
-              disabled={locked || !accepted}
-              onClick={() => void props.review.send()}
-              className="whitespace-normal"
-            >
-              {t(
-                props.review.busy
-                  ? "interview.confirmation.sending"
-                  : "interview.confirmation.send",
-              )}
-            </Button>
-          </div>
-        </Panel>
+        <>
+          <p className="text-[13px] text-text-2">{t("interview.confirmation.endsEditing")}</p>
+          {/* The consent and both actions stay at the foot of the window while the summary
+              scrolls under them (#394); a read-only reason stands right above the box. */}
+          <section
+            aria-label={t("interview.confirmation.sendBar")}
+            data-interview-send-bar=""
+            className="sticky bottom-0 z-10 rounded-xl border border-border bg-surface shadow-[0_-8px_24px_var(--c4v-shadow)]"
+          >
+            {props.readOnly && (
+              <div className="space-y-3 border-border border-b px-[18px] py-3">
+                <DialogNote role="status">
+                  {t(
+                    props.readOnly.otherTab
+                      ? "interview.participant.otherTab"
+                      : "interview.confirmation.readonly",
+                  )}
+                </DialogNote>
+                <div className="flex flex-wrap gap-2">{props.readOnly.actions}</div>
+              </div>
+            )}
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-[18px] py-3">
+              <label
+                htmlFor={field}
+                className="flex min-w-0 flex-1 basis-80 items-start gap-3 text-[13px]"
+              >
+                <input
+                  id={field}
+                  type="checkbox"
+                  checked={accepted}
+                  disabled={locked}
+                  onChange={(event) => setAccepted(event.currentTarget.checked)}
+                  className="mt-1 accent-accent"
+                />
+                {t("interview.confirmation.consent")}
+              </label>
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                {!accepted && !locked && (
+                  <span id={sendHint} className="text-[13px] text-text-2">
+                    {t("interview.confirmation.consentFirst")}
+                  </span>
+                )}
+                <Button
+                  disabled={locked}
+                  onClick={() => void props.review.back()}
+                  className="whitespace-normal"
+                >
+                  {t("interview.confirmation.back")}
+                </Button>
+                <Button
+                  variant="primary"
+                  disabled={locked || !accepted}
+                  aria-describedby={!accepted && !locked ? sendHint : undefined}
+                  onClick={() => void props.review.send()}
+                  className="whitespace-normal"
+                >
+                  {t(
+                    props.review.busy
+                      ? "interview.confirmation.sending"
+                      : "interview.confirmation.send",
+                  )}
+                </Button>
+              </div>
+            </div>
+          </section>
+        </>
       )}
     </div>
   );

@@ -164,6 +164,63 @@ function requireWriter<S extends LiveSession>(
     throw conflict("writer_lost");
   return row;
 }
+/**
+ * The writer this token and generation name, also once its lease has run out: only a takeover, a
+ * pause, a submission or an ended lifetime changes them, so no other tab can own it meanwhile
+ * (#394). Its lease may be renewed ({@link renewLease}); every other action still needs a live one.
+ */
+function sameWriter(row: LiveSession, writer: SessionWriter): boolean {
+  return (
+    row.leaseHash !== null &&
+    row.generation === writer.generation &&
+    row.leaseHash === hashToken(writer.token)
+  );
+}
+/**
+ * Renews the lease of {@link sameWriter}. A lease that had run out ends what it fenced, as the
+ * expiry did: a claimed turn stays aborted and a replan claim goes back to `replan_required`, so a
+ * renewal never revives either. The confirmation and `needsReconfirmation` stay as they are. The
+ * caller cancels the local work when {@link endsClaims} said so.
+ */
+async function renewLease(
+  lock: Locked<LiveSession>,
+  row: LiveSession,
+  now: Date = lock.now,
+): Promise<Date> {
+  const leaseExpiresAt = new Date(now.getTime() + INTERVIEW_LEASE_MS);
+  const lapsed = row.leaseExpiresAt === null || row.leaseExpiresAt <= now;
+  await lock.tx
+    .update(interviewSessions)
+    .set({
+      leaseExpiresAt,
+      ...(lapsed
+        ? {
+            activeTurnId: null,
+            replanClaimId: null,
+            replanState: row.replanState === "replanning" ? "replan_required" : row.replanState,
+          }
+        : {}),
+    })
+    .where(eq(interviewSessions.interviewId, lock.interview.id));
+  if (lapsed)
+    await lock.tx
+      .update(interviewTurns)
+      .set({ status: "aborted", finishedAt: now })
+      .where(
+        and(
+          eq(interviewTurns.interviewId, lock.interview.id),
+          eq(interviewTurns.status, "claimed"),
+        ),
+      );
+  return leaseExpiresAt;
+}
+/** Whether {@link renewLease} ends a turn or a replan claim: the lease had run out under one. */
+function endsClaims(row: LiveSession, now: Date): boolean {
+  return (
+    (row.activeTurnId !== null || row.replanClaimId !== null) &&
+    (row.leaseExpiresAt === null || row.leaseExpiresAt <= now)
+  );
+}
 /** SQL authority, shared by every process. Never holds a transaction across model/provider work. */
 interface SessionStoreOptions {
   readonly db: Database;
@@ -812,12 +869,8 @@ export class InterviewSessionStore {
           : await this.loginAtBoundary(lock, userId, reviewLoginSessionHash);
       if (effectiveStartedDeadline({ ...interview, ...session }, policy.retention).expiresAt <= now)
         throw conflict("not_active");
-      const owns =
-        input.writer !== undefined &&
-        session.generation === input.writer.generation &&
-        session.leaseHash === hashToken(input.writer.token) &&
-        session.leaseExpiresAt !== null &&
-        session.leaseExpiresAt > now;
+      // The tab's own writer renews its lease, also a lapsed one (#394): the confirmation stays.
+      const owns = input.writer !== undefined && sameWriter(session, input.writer);
       if (
         !owns &&
         !input.takeover &&
@@ -826,11 +879,8 @@ export class InterviewSessionStore {
       )
         return { writable: false as const, writer: null, leaseExpiresAt: session.leaseExpiresAt };
       if (owns) {
-        const leaseExpiresAt = new Date(now.getTime() + INTERVIEW_LEASE_MS);
-        await tx
-          .update(interviewSessions)
-          .set({ leaseExpiresAt })
-          .where(eq(interviewSessions.interviewId, id));
+        invalidated = endsClaims(session, now);
+        const leaseExpiresAt = await renewLease(lock, session, now);
         return { writable: true as const, writer: input.writer ?? null, leaseExpiresAt };
       }
       const token = randomBytes(32).toString("base64url");
@@ -862,16 +912,22 @@ export class InterviewSessionStore {
     return result;
   }
 
-  heartbeat(id: string, userId: string, writer: SessionWriter) {
-    return this.lockedLean(id, userId, async (lock) => {
-      requireWriter(lock, writer);
-      const leaseExpiresAt = new Date(lock.now.getTime() + INTERVIEW_LEASE_MS);
-      await lock.tx
-        .update(interviewSessions)
-        .set({ leaseExpiresAt })
-        .where(eq(interviewSessions.interviewId, id));
-      return { leaseExpiresAt }; // No participant activity, first-start or retention extension.
+  /**
+   * Renews the writer's lease, also one that ran out while the tab's timers slept (#394); a
+   * replaced writer (takeover, pause) is refused as `writer_lost`. No participant activity,
+   * first-start or retention extension.
+   */
+  async heartbeat(id: string, userId: string, writer: SessionWriter) {
+    let invalidated = false;
+    const result = await this.lockedLean(id, userId, async (lock) => {
+      const row = lock.session;
+      if (!row || !mutable(lock.interview.status)) throw conflict("not_active");
+      if (!sameWriter(row, writer)) throw conflict("writer_lost");
+      invalidated = endsClaims(row, lock.now);
+      return { leaseExpiresAt: await renewLease(lock, row) };
     });
+    if (invalidated) this.cancelLocal(id, "writer");
+    return result;
   }
 
   async pause(id: string, userId: string, writer: SessionWriter) {

@@ -354,6 +354,8 @@ test("live own capability refuses foreign writes, workspace access and API-token
 });
 
 test("AI-off consent submits once; a lost real response and original-payload retry recover one receipt", async () => {
+  // It waits once for the server's real 60-second writer lease to lapse (#394): no clock moves it.
+  test.slow();
   expect((await settings(false)).availability).toBe("disabled");
   await owner.reload();
   const readonly = owner.waitForResponse(
@@ -390,9 +392,45 @@ test("AI-off consent submits once; a lost real response and original-payload ret
     .getByRole("button", { name: t("interview.confirmation.review"), exact: true })
     .click();
   await expect(owner.getByText(t("interview.confirmation.gate"), { exact: true })).toBeVisible();
-  await owner
-    .getByRole("checkbox", { name: t("interview.confirmation.consent"), exact: true })
-    .check();
+  // #394: the consent box, „Zurück“ and „Absenden“ stand in a bar at the foot of the window.
+  const consent = owner.getByRole("checkbox", {
+    name: t("interview.confirmation.consent"),
+    exact: true,
+  });
+  await expect(consent).toBeInViewport();
+  await expect(
+    owner.getByRole("button", { name: t("interview.confirmation.send"), exact: true }),
+  ).toBeInViewport();
+  // The tab sleeps past its lease: no heartbeat reaches the server, and no other tab takes over.
+  const heartbeat = `**/api/v1/interviews/${invitation.id}/heartbeat`;
+  await owner.route(heartbeat, (route) => route.abort("failed"));
+  await expect
+    .poll(
+      async () => {
+        const lease = (await state()).session?.leaseExpiresAt;
+        return typeof lease === "string" && Date.parse(lease) + 1_000 < Date.now();
+      },
+      { timeout: 100_000, intervals: [2_000] },
+    )
+    .toBe(true);
+  // Coming back renews the lapsed lease of the same writer: the confirmation stays, and the
+  // participant ticks and sends at once, without „Fortsetzen“ or a pause.
+  await owner.unroute(heartbeat);
+  const renewed = owner.waitForResponse(
+    (response) =>
+      response.url().endsWith(`/interviews/${invitation.id}/heartbeat`) &&
+      response.request().method() === "POST",
+  );
+  await owner.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  expect((await renewed).status()).toBe(200);
+  const renewedSession = (await state()).session;
+  expect(renewedSession?.generation).toBe(writer.generation);
+  expect(Date.parse(renewedSession?.leaseExpiresAt ?? "")).toBeGreaterThan(Date.now());
+  await expect(owner.getByText(t("interview.participant.otherTab"), { exact: true })).toBeHidden();
+  await expect(
+    owner.getByRole("button", { name: t("interview.participant.continue"), exact: true }),
+  ).toBeHidden();
+  await consent.check();
   let dropped = false;
   await owner.route(`**/api/v1/interviews/${invitation.id}/submit`, async (route) => {
     submitted = SubmitInterviewRequest.parse(route.request().postDataJSON());

@@ -79,6 +79,17 @@ existing files.
   process with a parallel or exclusive branch is about half as wide. Diagrams already saved or
   drawn are not changed (#391).
 
+### Fixed
+
+- Interview participants can send their proposal after the tab was in the background. A browser
+  that slows a background tab's timers let the interview's 60-second writer lease lapse, and the
+  page then stayed read-only; the way back threw the prepared summary away. Now the server renews
+  a lapsed lease for the same tab, keeping the summary, and the page renews it as soon as the tab
+  is visible or online again; it goes read-only only when another window took the interview over,
+  and then says so beside the consent box, with „Fortsetzen“. The consent box, „Zurück zum
+  Gespräch“ and „Vorschlag senden“ stay at the foot of the window, with a hint to tick the box
+  first, and „Zusammenfassung prüfen“ stays at the foot of the draft column (#394).
+
 ## [0.3.5] - 2026-12-11
 
 ### Upgrade notes

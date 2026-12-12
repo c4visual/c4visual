@@ -362,6 +362,49 @@ describe.skipIf(!adminUrl)("real PostgreSQL interview session ownership and dura
     ).toBe("aborted");
   });
 
+  test("after a lapsed lease the old writer's renewal and another tab's acquisition race to one writer (#394)", async () => {
+    const s = await fixture();
+    const writer = writerOf(await s.store(0).acquire(s.id, s.owner, { takeover: false }));
+    const turn = await s
+      .store(0)
+      .claimTurn(s.id, s.owner, writer, { requestId: randomUUID(), inputHash: HASH, revision: 0 });
+    if (!turn.fence) throw Error("Missing turn");
+    s.time(new Date(START.getTime() + 120_000));
+    // Both wait behind the identity lock; whichever commits first decides the writer.
+    const started: {
+      renewal?: ReturnType<typeof capture<{ leaseExpiresAt: Date }>>;
+      other?: ReturnType<InterviewSessionStore["acquire"]>;
+    } = {};
+    await holding<unknown>(
+      s.id,
+      () => {
+        started.renewal = capture(s.store(1).heartbeat(s.id, s.owner, writer));
+        started.other = s.store(2).acquire(s.id, s.owner, { takeover: false });
+        return [started.renewal, started.other];
+      },
+      2,
+    );
+    if (!started.renewal || !started.other) throw Error("Missing waiters");
+    const renewed = await started.renewal;
+    const acquired = await started.other;
+    const session = await s.preserved();
+    if (renewed.ok) {
+      // The renewal came first: the lapse's turn stays aborted, the other tab only reads.
+      expect(acquired).toMatchObject({ writable: false, writer: null });
+      expect(session).toMatchObject({ generation: writer.generation, activeTurnId: null });
+    } else {
+      expect(renewed.error).toMatchObject({ details: { reason: "writer_lost" } });
+      expect(session?.generation).toBe(writerOf(acquired).generation);
+      expect(writerOf(acquired).generation).toBe(writer.generation + 1);
+    }
+    expect(await s.store(0).finishTurn(turn.fence, "complete")).toBe(false);
+    expect(
+      (await connection(2).db.select().from(interviewTurns)).find(
+        ({ id }) => id === turn.fence?.turnId,
+      )?.status,
+    ).toBe("aborted");
+  });
+
   test("the production cancellation fence committed by another pool rejects a late publication", async () => {
     const s = await fixture();
     const writer = writerOf(await s.store(0).acquire(s.id, s.owner, { takeover: false }));

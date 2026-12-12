@@ -59,6 +59,8 @@ async function setup(
     admissionBudget?: boolean;
     /** The preview lists the processes whose diagram the interview generated. */
     generated?: InterviewDraftPreview["generated"];
+    /** The heartbeat is refused: another tab took the interview over (#394). */
+    heartbeatRefused?: boolean;
   } = {},
 ) {
   const requests: { path: string; method: string; body: unknown }[] = [];
@@ -161,6 +163,12 @@ async function setup(
           writable: true,
           writer: { token: "a".repeat(43), generation: state.generation },
           leaseExpiresAt: "2026-12-01T00:00:00.000Z",
+        });
+      if (path === `${PREFIX}/heartbeat` && options.heartbeatRefused)
+        return json(409, {
+          code: "conflict",
+          message: "PRIVATE_LEASE_CANARY",
+          details: { reason: "writer_lost" },
         });
       if (path === `${PREFIX}/resume` || path === `${PREFIX}/heartbeat`)
         return path.endsWith("heartbeat")
@@ -578,6 +586,74 @@ test.each([undefined, "keyuser"] as const)(
       expect(
         app.requests.filter((request) => /\/refs\/|\/workspace|\/model$/.test(request.path)),
       ).toHaveLength(0);
+  },
+);
+
+test("the consent, Back and Send stand in one bar at the foot of the window, with a hint until the box is ticked (#394)", async () => {
+  const app = await setup();
+  const consent = await app.review();
+  const bar = screen.getByRole("region", { name: "Confirm and send" });
+  expect(bar.dataset.interviewSendBar).toBe("");
+  expect(bar.className).toContain("sticky");
+  expect(bar.className).toContain("bottom-0");
+  expect(within(bar).getByRole("checkbox")).toBe(consent);
+  expect(within(bar).getByRole("button", { name: "Back to conversation" })).toBeTruthy();
+  const send = within(bar).getByRole("button", { name: "Send proposal" }) as HTMLButtonElement;
+  expect(send.disabled).toBe(true);
+  const hint = within(bar).getByText("Tick the box first, then you can send.");
+  expect(send.getAttribute("aria-describedby")).toBe(hint.id);
+  await app.user.click(consent);
+  expect(send.disabled).toBe(false);
+  expect(screen.queryByText("Tick the box first, then you can send.")).toBeNull();
+  expect(send.getAttribute("aria-describedby")).toBeNull();
+  // The bar comes after the whole summary, so it is the one that stays in view.
+  const summary = screen.getByRole("heading", { name: "What will be sent as a proposal" });
+  expect(summary.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+test("„Zusammenfassung prüfen“ stays at the foot of the draft column (#394)", async () => {
+  const app = await setup({ locale: "de" });
+  await app.own();
+  const review = screen.getByRole("button", { name: "Zusammenfassung prüfen" });
+  const panel = review.closest("[data-interview-review-action]");
+  expect(panel?.className).toContain("lg:sticky");
+  expect(panel?.className).toContain("lg:bottom-0");
+  expect(panel?.parentElement?.dataset.interviewPane).toBe("draft");
+});
+
+test.each(["de", "en"] as const)(
+  "a read-only tab says why beside the consent box and continues there with the confirmation kept (%s, #394)",
+  async (locale) => {
+    const app = await setup({ locale, heartbeatRefused: true });
+    await app.review();
+    act(() => {
+      window.dispatchEvent(new Event("online"));
+    });
+    const bar = screen.getByRole("region", { name: app.i18n.t("interview.confirmation.sendBar") });
+    await within(bar).findByText(app.i18n.t("interview.participant.otherTab"));
+    expect((within(bar).getByRole("checkbox") as HTMLInputElement).disabled).toBe(true);
+    expect(
+      within(bar).getByRole("button", { name: app.i18n.t("interview.participant.takeover") }),
+    ).toBeTruthy();
+    // The locked box needs no tick hint: the reason above it says what to do.
+    expect(within(bar).queryByText(app.i18n.t("interview.confirmation.consentFirst"))).toBeNull();
+    const writers = () => app.requests.filter((request) => request.path === `${PREFIX}/writer`);
+    const before = writers().length;
+    await app.user.click(
+      within(bar).getByRole("button", { name: app.i18n.t("interview.participant.continue") }),
+    );
+    await waitFor(() =>
+      expect((within(bar).getByRole("checkbox") as HTMLInputElement).disabled).toBe(false),
+    );
+    expect(writers()).toHaveLength(before + 1);
+    expect(writers().at(-1)?.body).toMatchObject({
+      takeover: false,
+      writer: { token: "a".repeat(43), generation: 1 },
+    });
+    expect(within(bar).queryByText(app.i18n.t("interview.participant.otherTab"))).toBeNull();
+    expect(
+      screen.getByRole("heading", { name: app.i18n.t("interview.confirmation.title") }),
+    ).toBeTruthy();
   },
 );
 

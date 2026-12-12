@@ -217,7 +217,16 @@ Wenn Sie fertig sind, öffnet **Zusammenfassung prüfen** die Zusammenfassung.
    keine vorgefertigte Änderung passte. **Den tatsächlichen technischen Text lesen** zeigt ihn. Sie
    müssen ihn nicht verstehen; die IT prüft ihn Zeile für Zeile.
 5. Setzen Sie das Häkchen, dass Sie die Änderungen und offenen Punkte geprüft haben, und wählen Sie
-   **Vorschlag senden**. Wollen Sie noch etwas ändern, führt **Zurück zum Gespräch** zurück.
+   **Vorschlag senden**. Wollen Sie noch etwas ändern, führt **Zurück zum Gespräch** zurück. Das
+   Häkchen und beide Schaltflächen bleiben am unteren Fensterrand, während Sie durch die
+   Zusammenfassung blättern.
+
+::: tip Die Zusammenfassung im Hintergrund offen lassen
+Sie können die Zusammenfassung offen lassen, während Sie in einem anderen Tab oder Fenster
+arbeiten: Wenn Sie zurückkommen, setzen Sie das Häkchen und senden. Nur wenn das Interview in einem
+anderen Fenster übernommen wurde, sagt die Zusammenfassung das über dem Häkchen; **Hier übernehmen**
+holt es zurück, und Sie prüfen die Zusammenfassung erneut.
+:::
 
 Das Senden beendet das Interview: Danach ändern Sie den Entwurf nicht mehr.
 
