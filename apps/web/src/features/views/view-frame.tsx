@@ -212,6 +212,11 @@ export interface CanvasHeightOptions {
    * it, instead of a canvas of the window's height that shows a part of it.
    */
   readonly uncapped?: boolean;
+  /**
+   * The legend row's measured height, in place of `LEGEND_ROW_HEIGHT`: a row that wraps (many
+   * departments in the process map's colouring) takes its own room (#424).
+   */
+  readonly legendHeight?: number;
 }
 
 /** Whether a graph has anything for the legend row: entries, a heatmap or a colouring. */
@@ -235,7 +240,8 @@ function hasLegendRow(graph: ViewGraph): boolean {
  * with the page, so nothing is taken off for it.
  */
 export function canvasHeight(graph: ViewGraph, options: CanvasHeightOptions = {}): number {
-  const legend = (options.legend ?? hasLegendRow(graph)) ? LEGEND_ROW_HEIGHT : 0;
+  const legend =
+    (options.legend ?? hasLegendRow(graph)) ? (options.legendHeight ?? LEGEND_ROW_HEIGHT) : 0;
   const bounds = viewBounds(graph);
   const size = options.window;
   const padding = options.fitPadding ?? FIT_PADDING;
@@ -367,6 +373,9 @@ export function DiagramPanel(props: {
   };
   const toolbarRow = !presenting && props.title === undefined && props.toolbar !== undefined;
   const hasLegend = props.graph !== undefined && hasLegendRow(props.graph);
+  // A canvas as tall as its graph measures its legend row, which may wrap (#424).
+  const body = useRef<HTMLDivElement>(null);
+  const legendHeight = useLegendHeight(body, props.heightFollowsGraph === true && !presenting);
   // The toolbar's toggle hides the whole legend row; the canvas then takes no room for it.
   const height =
     props.graph === undefined
@@ -379,6 +388,7 @@ export function DiagramPanel(props: {
           ...(props.fitPadding === undefined ? {} : { fitPadding: props.fitPadding }),
           ...(props.canvasWidth === undefined ? {} : { width: props.canvasWidth }),
           ...(props.heightFollowsGraph === true ? { uncapped: true } : {}),
+          ...(legendHeight === undefined ? {} : { legendHeight }),
         });
   const canvas = useRef<ViewCanvasHandle>(null);
   // The floating bar's height: the presented diagram is fitted below it.
@@ -439,6 +449,7 @@ export function DiagramPanel(props: {
         props.state
       ) : (
         <div
+          ref={body}
           style={presenting ? undefined : { height }}
           className={cn("flex flex-col md:flex-row", presenting && "min-h-0 flex-1")}
         >
@@ -662,3 +673,44 @@ export type ViewTarget =
   /** One object's map (`id` = its DSL path), or without `id` the Datenhoheitsmatrix. */
   | { readonly view: "masterData"; readonly id?: string }
   | { readonly view: "element"; readonly key: ElementKey };
+
+/**
+ * The height of the legend row inside `container` while `active` (`data-view-legend`, measured
+ * with a `ResizeObserver`); `undefined` before the first measurement, without a row or a
+ * `ResizeObserver`, so `canvasHeight` keeps `LEGEND_ROW_HEIGHT`.
+ */
+function useLegendHeight(
+  container: RefObject<HTMLElement | null>,
+  active: boolean,
+): number | undefined {
+  const [height, setHeight] = useState<number | undefined>(undefined);
+  useEffect(() => {
+    const root = container.current;
+    if (!active || root === null || typeof ResizeObserver === "undefined") {
+      setHeight(undefined);
+      return;
+    }
+    let observed: Element | null = null;
+    const sizes = new ResizeObserver(() => {
+      const row = observed as HTMLElement | null;
+      setHeight(row === null || row.offsetHeight === 0 ? undefined : row.offsetHeight);
+    });
+    // The row comes and goes with the legend's toggle and the colouring.
+    const follow = () => {
+      const row = root.querySelector("[data-view-legend]");
+      if (row === observed) return;
+      if (observed !== null) sizes.unobserve(observed);
+      observed = row;
+      if (row === null) setHeight(undefined);
+      else sizes.observe(row);
+    };
+    const changes = new MutationObserver(follow);
+    changes.observe(root, { childList: true, subtree: true });
+    follow();
+    return () => {
+      changes.disconnect();
+      sizes.disconnect();
+    };
+  }, [container, active]);
+  return height;
+}

@@ -310,6 +310,7 @@ export const ViewLegend = memo(function ViewLegend({
   return (
     <section
       aria-label={title}
+      data-view-legend=""
       className={cx(
         "flex flex-wrap items-center gap-x-5 gap-y-2 font-sans text-[13px] text-text-3",
         className,

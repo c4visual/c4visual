@@ -91,7 +91,6 @@ describe("the process map's colouring", () => {
     expect(facetOf(graph, "process:angebot")).toEqual({
       value: "approved",
       label: { key: "review_status.approved", params: { ns: "enums" } },
-      grade: 2,
     });
     expect(facetOf(graph, "process:strategie")).toEqual({
       label: { key: "views.processMap.colour.noStatus" },
@@ -104,6 +103,36 @@ describe("the process map's colouring", () => {
       ["rework", ["process:versand"]],
       [undefined, ["process:strategie"]],
     ]);
+  });
+
+  test("an own scale's values carry no grade: the legend draws no look the cards lack (#424)", async () => {
+    const scaled = await compile(
+      new Map(
+        Object.entries({
+          ...FILES,
+          "catalog/scales.c4v": 'propertyScale review_status "draft", "approved", "rework"\n',
+        }),
+      ),
+    );
+    const graph = deriveView(
+      scaled.model,
+      {
+        type: "processMap",
+        audience: "keyUser",
+        filters: {},
+        ref: "main",
+        colorBy: "reviewStatus",
+      },
+      scaled.diagnostics,
+    );
+    const facets = graph.nodes.flatMap((node) =>
+      node.propertyFacet === undefined ? [] : [node.propertyFacet],
+    );
+    expect(facets.length).toBeGreaterThan(0);
+    expect(facets.some((facet) => facet.grade !== undefined)).toBe(false);
+    expect(graph.propertyColoring?.buckets.some((bucket) => bucket.grade !== undefined)).toBe(
+      false,
+    );
   });
 
   test("by lifecycle: an unset lifecycle is „nicht angegeben“", () => {

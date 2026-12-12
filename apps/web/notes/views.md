@@ -290,7 +290,9 @@
   example at 1024px, `e2e/company-size.spec.ts`.
 - **The canvas fits the window (`canvasHeight` in `view-frame.tsx`):** the canvas is as
   high as the diagram's first view needs: the height of `viewBounds` at the zoom the canvas
-  starts with, times `1 + FIT_PADDING`, plus 64px for the legend row; at least the page's
+  starts with, times `1 + FIT_PADDING`, plus 64px for the legend row (a canvas that follows its
+  graph's height, the process map, measures the row instead, `useLegendHeight` on
+  `data-view-legend`, as a wrapped row is taller; #424); at least the page's
   `minHeight` (default 240), and never more than the window: its inner height minus
   `CANVAS_WINDOW_MARGIN` (24px, 12 above and below), at least `CANVAS_MIN_CAP` (420px). The
   window's cap wins over `minHeight`. So after scrolling to it the whole canvas is on screen;

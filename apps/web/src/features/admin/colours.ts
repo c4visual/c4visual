@@ -117,10 +117,13 @@ export function colourProperties(
   const systems = "elements" in source ? dataModelColorValues(source as CompanyModel) : [];
   const departments = "elements" in source ? processDepartmentValues(source as CompanyModel) : [];
   const known = [
-    ...landscapeColorProperties(source).map((key) => ({
-      key,
-      values: landscapeColorValues(source, key),
-    })),
+    // An own `propertyScale review_status` is one of them too: listed once, below (#424).
+    ...landscapeColorProperties(source)
+      .filter((key) => key !== "review_status")
+      .map((key) => ({
+        key,
+        values: landscapeColorValues(source, key),
+      })),
     ...(systems.length === 0 ? [] : [{ key: DATA_MODEL_COLOR_PROPERTY, values: systems }]),
     // The process map's colourings (#402): the review status, then the departments.
     { key: "review_status", values: reviewStatusValues(source) },
