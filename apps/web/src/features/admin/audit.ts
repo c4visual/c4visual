@@ -214,6 +214,16 @@ export type AuditWhat =
    * `main`; the log has no text of it.
    */
   | { readonly key: "valueStreamReportMade"; readonly valueStream: string; readonly commit: string }
+  /**
+   * An admin scheduled a value stream's AI report weekly on `weekday` (1 Monday … 7 Sunday), or
+   * turned the schedule off (#398).
+   */
+  | {
+      readonly key: "valueStreamScheduleSet";
+      readonly valueStream: string;
+      readonly weekday: number;
+    }
+  | { readonly key: "valueStreamScheduleOff"; readonly valueStream: string }
   /** An admin pressed "Jetzt spiegeln"; the log has no URL, token or error. */
   | { readonly key: "mirrorSynced" }
   /** The actor signed in: with the local admin's password, or with single sign-on. */
@@ -404,6 +414,17 @@ export function auditWhat(entry: AuditEntry): AuditWhat {
             valueStream: entry.valueStreamReport.valueStream,
             commit: entry.valueStreamReport.commit,
           };
+    case "value-stream-report-schedule": {
+      const schedule = entry.valueStreamReportSchedule;
+      if (schedule == null) return { key: "unknown" };
+      return schedule.weekday === null
+        ? { key: "valueStreamScheduleOff", valueStream: schedule.valueStream }
+        : {
+            key: "valueStreamScheduleSet",
+            valueStream: schedule.valueStream,
+            weekday: schedule.weekday,
+          };
+    }
     case "login":
       if (entry.login == null) return { key: "unknown" };
       return { key: entry.login.method === "local" ? "signedInLocal" : "signedInOidc" };

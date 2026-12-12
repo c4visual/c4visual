@@ -286,6 +286,8 @@ describe("route table", () => {
       createValueStreamIdeaDraft: "none",
       valueStreamIdeaDraft: "read",
       createValueStreamDraftProposal: "none",
+      valueStreamReportSchedules: "none",
+      setValueStreamReportSchedule: "none",
     };
     for (const [name, route] of routes) {
       expect(route.tokenScope, name).toBe(expected[name]);

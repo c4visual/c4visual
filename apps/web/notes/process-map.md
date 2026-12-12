@@ -91,6 +91,7 @@ drawn by diagram-ui's canvas (`process-map-nodes.tsx`, `process-map.ts`).
   „Alle Bewertungen (n)“, a `<details>` list (date, score, author) that switches the shown report.
   `?report=<id>` in the address (`process-map-search.ts`, a UUID only) opens the maturity panel
   with that report (the link of an AI proposal's description).
+  The list item names the commit too („Stand 1234567“).
   Tests: `test/value-stream-report.test.tsx`.
 - **Idea → draft proposal** (#399, `value-stream-idea-draft.tsx`): for Experts and admins (the same
   rule as the start button) every idea has „Als Vorschlag entwerfen“ (disabled while a new AI call
@@ -111,5 +112,20 @@ drawn by diagram-ui's canvas (`process-map-nodes.tsx`, `process-map.ts`).
   view group's `stageTarget`). On the process page the first step shown is the first with the
   most severe finding, so the target's info (C4V-VS-010, chip „Abweichung vom Zielbild“) never
   hides a Medienbruch.
+- **Weekly schedule** (#398, `report-schedule.tsx`): „Automatisch bewerten“, a native select (Aus,
+  „Wöchentlich am <Tag>“) below the start button, for admins only
+  (`roleAllows(setValueStreamReportSchedule.role)`, never a visitor), so only an admin's browser
+  asks `GET valueStreamReportSchedules` (key `["valueStreamReportSchedules"]`); a change `PUT`s
+  and invalidates it. Below: the next check (`nextRunAt`), the last check's outcome and reason
+  (`report.schedule.outcome.*`, `reason.*`), „ruht“ while `active` is false, a note while `mail`
+  is false.
+- **Score trend** (#398, `score-trend.tsx`, the dataviz rules): „Verlauf des Reifegrads“ for every
+  audience once two reports have a score: an SVG line chart (viewBox 480×128, time-proportional x,
+  y 0–10 with hairline grid at 0, 5, 10), a 2px `--c4v-accent` line, 8px markers with a
+  `--c4v-surface` ring, the newest score labelled at the end, the first and last date on the axis;
+  one series, no legend. Hover snaps a crosshair and a tooltip (date, commit, score) to the nearest
+  report; the focusable group does the same with ←/→/Home/End (Escape clears) and speaks it through
+  a polite live region; the „Alle Bewertungen“ list is the table view. `trendPoints` and
+  `trendLayout` are pure and tested.
 - **Tests:** `test/process-map-search.test.ts` (address, keys, areas, show or hide),
   `e2e/process-map.spec.ts` (selection, area, hiding on the golden example).

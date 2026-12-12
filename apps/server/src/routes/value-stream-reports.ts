@@ -2,6 +2,7 @@ import { ROUTES as API } from "@c4visual/api-contract";
 import type { FastifyInstance } from "fastify";
 import type { ValueStreamDraftService } from "../ai/value-stream-draft.ts";
 import type { ValueStreamReportService } from "../ai/value-stream-report.ts";
+import type { ValueStreamReportScheduler } from "../ai/value-stream-report-schedule.ts";
 import { principalOf, requireAuth, transportOf } from "../auth/access.ts";
 import { ApiProblem } from "../errors.ts";
 import { addContractRoute } from "./descriptors.ts";
@@ -14,9 +15,13 @@ import { addContractRoute } from "./descriptors.ts";
  */
 export function registerValueStreamReportRoutes(
   app: FastifyInstance,
-  deps: { readonly reports: ValueStreamReportService; readonly drafts: ValueStreamDraftService },
+  deps: {
+    readonly reports: ValueStreamReportService;
+    readonly drafts: ValueStreamDraftService;
+    readonly schedules: ValueStreamReportScheduler;
+  },
 ): void {
-  const { reports, drafts } = deps;
+  const { reports, drafts, schedules } = deps;
   addContractRoute(app, API.valueStreamReports, async ({ query }) =>
     reports.list(query.valueStream),
   );
@@ -54,4 +59,16 @@ export function registerValueStreamReportRoutes(
       transport: transportOf(request),
     }),
   );
+  // The weekly schedules (#398): admins, from a login session (the descriptors say so).
+  addContractRoute(app, API.valueStreamReportSchedules, async () => schedules.list());
+  addContractRoute(app, API.setValueStreamReportSchedule, async ({ body }, request) => {
+    const auth = requireAuth(request);
+    return {
+      schedule: await schedules.set({
+        valueStream: body.valueStream,
+        weekday: body.weekday,
+        actor: { userId: auth.userId, tokenId: auth.tokenId, transport: transportOf(request) },
+      }),
+    };
+  });
 }

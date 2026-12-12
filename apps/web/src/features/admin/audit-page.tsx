@@ -468,6 +468,11 @@ function whatKey(what: AuditWhat): WhatKey {
   return what.key;
 }
 
+/** A weekday's text key: 1 Monday … 7 Sunday (the audit validated the range). */
+function weekdayKey(weekday: number): "1" | "2" | "3" | "4" | "5" | "6" | "7" {
+  return String(Math.min(7, Math.max(1, weekday))) as "1" | "2" | "3" | "4" | "5" | "6" | "7";
+}
+
 /**
  * The parts of a sentence: company data as it is, the app's own words translated; `count` as a
  * number, so the sentence takes its plural form.
@@ -548,6 +553,13 @@ function whatValues(
       return {
         stream: what.valueStream.replace(/^valueStream:/, ""),
         commit: what.commit.slice(0, 7),
+      };
+    case "valueStreamScheduleOff":
+      return { stream: what.valueStream.replace(/^valueStream:/, "") };
+    case "valueStreamScheduleSet":
+      return {
+        stream: what.valueStream.replace(/^valueStream:/, ""),
+        weekday: t(`explore.processMap.report.schedule.weekday.${weekdayKey(what.weekday)}`),
       };
     case "localAccountCreated":
     case "localAccountPasswordReset":

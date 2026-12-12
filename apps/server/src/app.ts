@@ -26,6 +26,10 @@ import {
   VALUE_STREAM_REPORT_TIMEOUT_MS,
   ValueStreamReportService,
 } from "./ai/value-stream-report.ts";
+import {
+  scheduleValueStreamReports,
+  ValueStreamReportScheduler,
+} from "./ai/value-stream-report-schedule.ts";
 import { AUDIT_PRUNE_INTERVAL_MS, scheduleAuditPrune } from "./audit/prune.ts";
 import { databaseAudit, hasRefUpdate, pruneAuditEvents } from "./audit/store.ts";
 import { type GrantSource, livePrincipalOf, registerAccessControl } from "./auth/access.ts";
@@ -147,6 +151,8 @@ export interface AppDependencies {
   readonly interviewAnthropic?: InterviewAnthropic;
   /** The same for the value stream reports (ADR-0045); default: a client with their timeout. */
   readonly reportAnthropic?: InterviewAnthropic;
+  /** How often the report schedules are checked (#398); default hourly. */
+  readonly valueStreamReportScheduleIntervalMs?: number;
   /** Trusted moved-main worker/path/gate adapter; absent means nonempty draft remains stale. */
   readonly interviewReplan?: InterviewReplan;
   /** A migrated database (see db/migrate.ts). */
@@ -760,7 +766,32 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     log: app.log,
     ...(deps.now ? { now: deps.now } : {}),
   });
-  registerValueStreamReportRoutes(app, { reports: valueStreamReports, drafts: valueStreamDrafts });
+  // The weekly schedules of the reports (#398): checked every hour, a lease per schedule.
+  const valueStreamReportScheduler = new ValueStreamReportScheduler({
+    db,
+    reports: valueStreamReports,
+    compiledMain: () => models.getCompiled("main"),
+    workspaceLocale: workspaceLocaleReader(models, app.log),
+    mail,
+    keyConfigured: ai.apiKey !== null,
+    defaultModel: ai.defaultModel,
+    recordAudit,
+    log: app.log,
+    ...(deps.now ? { now: deps.now } : {}),
+  });
+  const valueStreamReportSchedule = scheduleValueStreamReports({
+    run: () => valueStreamReportScheduler.runDue(),
+    log: app.log,
+    ...(deps.valueStreamReportScheduleIntervalMs === undefined
+      ? {}
+      : { intervalMs: deps.valueStreamReportScheduleIntervalMs }),
+  });
+  app.addHook("onClose", () => valueStreamReportSchedule.stop());
+  registerValueStreamReportRoutes(app, {
+    reports: valueStreamReports,
+    drafts: valueStreamDrafts,
+    schedules: valueStreamReportScheduler,
+  });
   // Administration → KI-Assistent → "Projektbriefing" (ADR-0017, update 2026-11-16).
   registerInterviewBriefingRoutes(app, { db, recordAudit });
   // Administration → "Spiegelung": the mirror's status and "Jetzt spiegeln".
@@ -1107,6 +1138,10 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
       });
     await interviewMaintenance.run();
     interviewMaintenance.start();
+    // The scheduled value stream reports (#398): the first check in the background (a report
+    // call takes up to two minutes), then every hour.
+    void valueStreamReportSchedule.run();
+    valueStreamReportSchedule.start();
     // Users of a sign-in provider that is no longer configured lose their sessions and API
     // tokens; a provider that comes back restores neither. Each token revoke is logged and
     // audited with the server itself as the actor (`actor: null`, ADR-0024 Offboarding).

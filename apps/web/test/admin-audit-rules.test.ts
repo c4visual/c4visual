@@ -449,3 +449,27 @@ test("an AI value stream review names its value stream and commit, never its tex
   });
   expect(auditWhat(entry(made))).toEqual({ key: "unknown" });
 });
+
+test("a value stream's report schedule names the stream and the weekday, or that it went off (#398)", () => {
+  const made = {
+    type: "value-stream-report-schedule",
+    origin: null,
+    ref: null,
+    old: null,
+    new: null,
+  } as const;
+  expect(
+    auditWhat(
+      entry({ ...made, valueStreamReportSchedule: { valueStream: "valueStream:o2c", weekday: 1 } }),
+    ),
+  ).toEqual({ key: "valueStreamScheduleSet", valueStream: "valueStream:o2c", weekday: 1 });
+  expect(
+    auditWhat(
+      entry({
+        ...made,
+        valueStreamReportSchedule: { valueStream: "valueStream:o2c", weekday: null },
+      }),
+    ),
+  ).toEqual({ key: "valueStreamScheduleOff", valueStream: "valueStream:o2c" });
+  expect(auditWhat(entry(made))).toEqual({ key: "unknown" });
+});

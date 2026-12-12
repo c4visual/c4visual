@@ -7,6 +7,7 @@ import type {
   Session,
   ValueStreamIdeaDraft,
   ValueStreamReport,
+  ValueStreamReportSchedulesResponse,
   ValueStreamReportsResponse,
 } from "@c4visual/api-contract";
 import { compile } from "@c4visual/engine";
@@ -16,6 +17,7 @@ import { createInstance } from "i18next";
 import { initReactI18next } from "react-i18next";
 import { describe, expect, test } from "vitest";
 import { formatDate, formatDateTime } from "../src/features/account/api-tokens";
+import { trendLayout, trendPoints } from "../src/features/process-journey/score-trend";
 import { type ApiRequest, apiErrorResponse, json, renderApp, session } from "./helpers";
 
 const FILES = new Map<string, string>([
@@ -150,11 +152,35 @@ interface Server {
 function server(
   list: ValueStreamReportsResponse,
   create?: (request: ApiRequest) => Promise<Response>,
+  schedules: ValueStreamReportSchedulesResponse = { schedules: [], active: true, mail: true },
 ): Server {
   const requests: ApiRequest[] = [];
+  let scheduled = schedules;
   return {
     requests,
     routes: (request) => {
+      if (request.url === "/api/v1/admin/value-stream-report-schedules") {
+        requests.push(request);
+        if (request.method === "PUT") {
+          const body = request.body as { valueStream: string; weekday: number | null };
+          const schedule =
+            body.weekday === null
+              ? null
+              : {
+                  valueStream: body.valueStream,
+                  weekday: body.weekday,
+                  updatedAt: "2026-12-12T12:00:00.000Z",
+                  nextRunAt: "2026-12-14T00:00:00.000Z",
+                  lastRun: null,
+                };
+          scheduled = {
+            ...scheduled,
+            schedules: schedule === null ? [] : [schedule as never],
+          };
+          return Promise.resolve(json(200, { schedule }));
+        }
+        return Promise.resolve(json(200, scheduled));
+      }
       if (!request.url.startsWith("/api/v1/value-stream-reports")) return undefined;
       requests.push(request);
       if (request.method === "POST") return create?.(request) ?? Promise.resolve(undefined);
@@ -239,8 +265,8 @@ describe("the AI review report of a value stream", () => {
     const choices = within(list).getAllByRole("button");
     // Dates in the browser's time zone.
     expect(choices.map((choice) => choice.textContent)).toEqual([
-      `${formatDateTime("de", LATEST.createdAt)} · Reifegrad 6,7 · Erik Experte`,
-      `${formatDateTime("de", FIRST.createdAt)} · Reifegrad 5,9 · Zeitplan`,
+      `${formatDateTime("de", LATEST.createdAt)} · Stand 1111111 · Reifegrad 6,7 · Erik Experte`,
+      `${formatDateTime("de", FIRST.createdAt)} · Stand 1111111 · Reifegrad 5,9 · Zeitplan`,
     ]);
     await user.click(choices[1] as HTMLElement);
     await waitFor(() => expect(section.textContent).toContain("Die erste Bewertung."));
@@ -511,6 +537,140 @@ describe("„Als Vorschlag entwerfen“ on an idea (#399)", () => {
   test.each(["viewer", "keyuser"] as const)("a %s gets no draft action", async (role) => {
     const { section } = await openPanel(role, server(reports()));
     expect(section.querySelector("[data-idea-draft]")).toBeNull();
+  });
+});
+
+describe("the weekly schedule (#398)", () => {
+  test("an admin schedules the review weekly and reads the next and the last check", async () => {
+    const api = server(reports(), undefined, {
+      schedules: [
+        {
+          valueStream: "valueStream:o2c",
+          weekday: 3,
+          updatedAt: "2026-12-01T10:00:00.000Z",
+          nextRunAt: "2026-12-16T00:00:00.000Z",
+          lastRun: {
+            at: "2026-12-09T01:00:00.000Z",
+            outcome: "skipped",
+            reason: "report_month",
+            report: null,
+          },
+        },
+      ],
+      active: false,
+      mail: false,
+    });
+    const { section, user } = await openPanel("admin", api);
+    const select = (await within(section).findByLabelText(
+      "Automatisch bewerten",
+    )) as HTMLSelectElement;
+    expect(select.value).toBe("3");
+    expect([...select.options].map((option) => option.textContent)).toEqual([
+      "Aus",
+      "Wöchentlich am Montag",
+      "Wöchentlich am Dienstag",
+      "Wöchentlich am Mittwoch",
+      "Wöchentlich am Donnerstag",
+      "Wöchentlich am Freitag",
+      "Wöchentlich am Samstag",
+      "Wöchentlich am Sonntag",
+    ]);
+    expect(section.querySelector("[data-report-schedule-last]")?.textContent).toBe(
+      `Letzte Prüfung am ${formatDateTime("de", "2026-12-09T01:00:00.000Z")}: übersprungen (Monatsgrenze der Bewertungen aufgebraucht)`,
+    );
+    expect(section.querySelector("[data-report-schedule-inactive]")).not.toBeNull();
+    expect(section.querySelector("[data-report-schedule-no-mail]")).not.toBeNull();
+    expect(section.querySelector("[data-report-schedule-next]")?.textContent).toContain(
+      formatDateTime("de", "2026-12-16T00:00:00.000Z"),
+    );
+
+    await user.selectOptions(select, "1");
+    await waitFor(() =>
+      expect(api.requests.find((request) => request.method === "PUT")?.body).toEqual({
+        valueStream: "valueStream:o2c",
+        weekday: 1,
+      }),
+    );
+    await waitFor(() => expect(select.value).toBe("1"));
+    await user.selectOptions(select, "off");
+    await waitFor(() =>
+      expect(api.requests.filter((request) => request.method === "PUT").at(-1)?.body).toEqual({
+        valueStream: "valueStream:o2c",
+        weekday: null,
+      }),
+    );
+    await waitFor(() => expect(section.querySelector("[data-report-schedule-next]")).toBeNull());
+  });
+
+  test.each(["viewer", "keyuser", "expert"] as const)(
+    "a %s sees no schedule and never asks for it",
+    async (role) => {
+      const api = server(reports());
+      const { section } = await openPanel(role, api);
+      expect(section.querySelector("[data-report-schedule]")).toBeNull();
+      expect(api.requests.some((request) => request.url.includes("/admin/"))).toBe(false);
+    },
+  );
+});
+
+describe("the score trend (#398)", () => {
+  test("the reviews with a score, oldest first, placed in proportion to their time", () => {
+    const points = trendPoints([
+      summary(LATEST),
+      { ...summary(FIRST), score: null },
+      summary(FIRST),
+      {
+        ...summary(FIRST),
+        id: "6f1c2a3b-0000-4000-8000-000000000009",
+        createdAt: "2026-12-06T22:00:00.000Z",
+        score: 10,
+      },
+    ]);
+    expect(points.map((point) => point.score)).toEqual([5.9, 10, 6.7]);
+    const layout = trendLayout(points);
+    // 1 Dec, 6 Dec 22:00 and 12 Dec: the middle one stands at half the width.
+    const [first, middle, last] = layout as [
+      { x: number; y: number },
+      { x: number; y: number },
+      { x: number; y: number },
+    ];
+    expect((middle.x - first.x) / (last.x - first.x)).toBeCloseTo(0.5, 5);
+    // 10 is at the top, higher scores higher up.
+    expect(middle.y).toBeLessThan(last.y);
+    expect(last.y).toBeLessThan(first.y);
+    // One instant spreads evenly.
+    const same = trendLayout(
+      trendPoints([summary(LATEST), { ...summary(FIRST), createdAt: LATEST.createdAt }]),
+    );
+    expect(same[1]?.x).toBeGreaterThan(same[0]?.x ?? 0);
+  });
+
+  test("the chart: one point per scored review, the newest labelled, date, commit and score by keyboard", async () => {
+    const { section, user } = await openPanel("viewer", server(reports()));
+    const figure = section.querySelector("[data-report-trend]") as HTMLElement;
+    expect(figure.querySelector("figcaption")?.textContent).toBe("Verlauf des Reifegrads");
+    expect(figure.querySelectorAll("[data-trend-point]")).toHaveLength(2);
+    const chart = within(figure).getByRole("img");
+    expect(chart.getAttribute("aria-label")).toBe(
+      `Reifegrad von 2 Bewertungen zwischen ${formatDate("de", FIRST.createdAt)} und ${formatDate("de", LATEST.createdAt)}, zuletzt 6,7 von 10`,
+    );
+    const group = within(figure).getByRole("group", { name: "Verlauf des Reifegrads" });
+    group.focus();
+    await user.keyboard("{ArrowRight}");
+    expect(figure.querySelector("[data-trend-tooltip]")?.textContent).toBe(
+      `${formatDateTime("de", FIRST.createdAt)} · Stand 1111111 · Reifegrad 5,9`,
+    );
+    expect(figure.querySelector("[data-trend-crosshair]")).not.toBeNull();
+    await user.keyboard("{End}");
+    expect(figure.querySelector("[data-trend-tooltip]")?.textContent).toContain("Reifegrad 6,7");
+    await user.keyboard("{Escape}");
+    expect(figure.querySelector("[data-trend-tooltip]")).toBeNull();
+  });
+
+  test("no chart for fewer than two scored reviews", async () => {
+    const one = { ...reports(), reports: [summary(LATEST)] };
+    const { section } = await openPanel("expert", server(one));
+    expect(section.querySelector("[data-report-trend]")).toBeNull();
   });
 });
 

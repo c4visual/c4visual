@@ -733,6 +733,8 @@ describe("security and data-flow overview", () => {
     expect(when).toContain("and then each time they explicitly send an answer");
     expect(when).toContain("Two other occasions send requests: an admin's „Check connection“");
     expect(when).toContain("a value stream review that an Expert or admin starts");
+    // A weekly schedule an admin sets starts a review too (#398, ADR-0045 update 2026-12-12).
+    expect(when).toContain("or that an admin's weekly schedule starts");
     expect(when.match(/\brequest\b/g)).toHaveLength(1);
     const opener = squash(section("What the AI feature sends").split("each request of an")[0]);
     expect(opener).toContain("accepted the data notice and chosen Begin");
@@ -745,6 +747,7 @@ describe("security and data-flow overview", () => {
     expect(row).toContain("accepted the data notice chooses Begin");
     expect(row).toContain("„Check connection“");
     expect(row).toContain("„Create AI review“ for a value stream");
+    expect(row).toContain("the weekly schedule an admin set for a value stream starts a review");
     expect(squash(section("Audit log"))).toContain("each „Check connection“ of the AI provider");
     expect(squash(section("Audit log"))).toContain("each value stream review the AI made");
   });

@@ -272,6 +272,7 @@ describe("route token scopes (ADR-0024)", () => {
       "sendTestMail",
       "setDefaultColourProfile",
       "setInterviewProcess",
+      "setValueStreamReportSchedule",
       "startOwnInterview",
       "submitInterview",
       "syncMirror",
@@ -281,6 +282,7 @@ describe("route token scopes (ADR-0024)", () => {
       "updateUserPreferences",
       "userAccess",
       "userPreferences",
+      "valueStreamReportSchedules",
     ]);
     for (const probe of sessionOnly) {
       const response = await call(app, probe, { authorization: `Bearer ${viewer}` });

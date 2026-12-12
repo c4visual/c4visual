@@ -5,6 +5,7 @@ import {
   type MailKind,
   type MailRequiredVariable,
   type MailState,
+  type ValueStreamReportRunReason,
 } from "@c4visual/api-contract";
 import { getResources, type Locale } from "@c4visual/i18n";
 import { and, asc, eq, gt, inArray, isNull, lt, lte, notExists, or, sql } from "drizzle-orm";
@@ -23,11 +24,26 @@ import {
   proposals,
   userPreferences,
   users,
+  valueStreamReportMails,
 } from "../db/schema.ts";
 import { type RecordAudit, recordAuditSafely } from "../write/audit.ts";
 import { candidatesOf, isMailAddress, recipientOf } from "./recipients.ts";
-import { type DigestItem, renderDigest, renderInvitation, renderTestMail } from "./texts.ts";
+import {
+  type DigestItem,
+  type ReportSkipReason,
+  renderDigest,
+  renderInvitation,
+  renderTestMail,
+  renderValueStreamReportAvailable,
+  renderValueStreamReportSkipped,
+} from "./texts.ts";
 import { type MailTransport, sanitizeMailError, smtpTransport } from "./transport.ts";
+import {
+  queueReportAvailable,
+  queueReportSkipped,
+  REPORT_MAIL_KEEP_MS,
+  reportMailRecipient,
+} from "./value-stream-report-mails.ts";
 
 /** Events of one proposal for one person within this window become one mail (ADR-0036). */
 export const MAIL_DIGEST_MS = 10 * 60_000;
@@ -192,6 +208,7 @@ export class MailService {
         await this.scan();
         await this.deliver();
         await this.deliverInvitations();
+        await this.deliverReportMails();
       } catch (error) {
         this.log.error({ err: error }, "mail round failed");
       }
@@ -481,6 +498,164 @@ export class MailService {
     this.succeeded();
     await this.db.delete(interviewInvitationMails).where(eq(interviewInvitationMails.id, id));
     this.log.info(ids, "invitation mail sent");
+    return "sent";
+  }
+
+  /**
+   * Queues „Wertstrom-Bericht verfügbar“ about a report the weekly schedule made (#398) for every
+   * Expert and admin who keeps the activity mails on. Nothing while mail is off. Answers how many.
+   */
+  async queueValueStreamReport(report: {
+    readonly reportId: string;
+    readonly valueStream: string;
+    readonly valueStreamName: string;
+    readonly score: number | null;
+    readonly previousScore: number | null;
+  }): Promise<number> {
+    if (!this.enabled) return 0;
+    return queueReportAvailable(this.db, report, this.now());
+  }
+
+  /**
+   * Queues „Bericht übersprungen: Budget erschöpft“ (#398) for every admin who keeps the activity
+   * mails on and had none within a week. Nothing while mail is off. Answers how many.
+   */
+  async queueValueStreamReportSkipped(skip: {
+    readonly valueStream: string;
+    readonly valueStreamName: string;
+    readonly reason: ValueStreamReportRunReason;
+  }): Promise<number> {
+    if (!this.enabled) return 0;
+    return queueReportSkipped(this.db, skip, this.now());
+  }
+
+  /**
+   * Sends the due mails of the scheduled value stream reports, one per row, oldest first: the
+   * recipient is read again (role, address, pause, the activity switch); a row that no longer
+   * qualifies is deleted. A sent row stays {@link REPORT_MAIL_KEEP_MS} as the mark of the last
+   * skip mail; an unsent one is dropped after the drop limit. A failure backs off as a
+   * notification does and ends the round. Answers how many were sent.
+   */
+  async deliverReportMails(): Promise<number> {
+    const transport = this.transport;
+    const from = this.config.from;
+    if (transport === null || from === null) return 0;
+    const now = this.now();
+    await this.db
+      .delete(valueStreamReportMails)
+      .where(lt(valueStreamReportMails.sentAt, new Date(now.getTime() - REPORT_MAIL_KEEP_MS)));
+    const dropped = await this.db
+      .delete(valueStreamReportMails)
+      .where(
+        and(
+          isNull(valueStreamReportMails.sentAt),
+          lt(valueStreamReportMails.createdAt, new Date(now.getTime() - this.dropAfterMs)),
+        ),
+      )
+      .returning({
+        userId: valueStreamReportMails.userId,
+        kind: valueStreamReportMails.kind,
+        valueStream: valueStreamReportMails.valueStream,
+      });
+    for (const row of dropped)
+      this.log.warn(row, "value stream report mail dropped after 24 hours");
+    const due = await this.db
+      .select({ id: valueStreamReportMails.id })
+      .from(valueStreamReportMails)
+      .where(
+        and(
+          isNull(valueStreamReportMails.sentAt),
+          or(
+            isNull(valueStreamReportMails.nextAttemptAt),
+            lte(valueStreamReportMails.nextAttemptAt, now),
+          ),
+        ),
+      )
+      .orderBy(asc(valueStreamReportMails.id))
+      .limit(BATCH);
+    let sent = 0;
+    for (const { id } of due) {
+      if (this.stopped) break;
+      const outcome = await this.deliverReportMail(transport, from, id);
+      if (outcome === "sent") sent += 1;
+      if (outcome === "failed") break;
+    }
+    return sent;
+  }
+
+  private async deliverReportMail(
+    transport: MailTransport,
+    from: string,
+    id: number,
+  ): Promise<"sent" | "skipped" | "failed"> {
+    const now = this.now();
+    // The claim: another process, or a round after a crash, leaves this row alone meanwhile.
+    const [row] = await this.db
+      .update(valueStreamReportMails)
+      .set({ nextAttemptAt: new Date(now.getTime() + CLAIM_MS) })
+      .where(
+        and(
+          eq(valueStreamReportMails.id, id),
+          isNull(valueStreamReportMails.sentAt),
+          or(
+            isNull(valueStreamReportMails.nextAttemptAt),
+            lte(valueStreamReportMails.nextAttemptAt, now),
+          ),
+        ),
+      )
+      .returning();
+    if (!row) return "skipped";
+    const recipient = await reportMailRecipient(this.db, row.userId, row.kind);
+    if (recipient === null) {
+      await this.db.delete(valueStreamReportMails).where(eq(valueStreamReportMails.id, id));
+      return "skipped";
+    }
+    const base = this.publicUrl.replace(/\/+$/, "");
+    const locale = recipient.locale ?? (await this.workspaceLocale()) ?? FALLBACK_LOCALE;
+    const settingsUrl = `${base}/account/notifications`;
+    const mail =
+      row.kind === "report-available"
+        ? renderValueStreamReportAvailable({
+            locale,
+            product: this.product,
+            recipient: recipient.displayName,
+            name: row.valueStreamName,
+            score: row.score,
+            previousScore: row.previousScore,
+            // The process map with the maturity panel open on the report (`report=`, #399).
+            url: `${base}/r/main/process?stream=${encodeURIComponent(row.valueStream.slice(row.valueStream.indexOf(":") + 1))}${row.reportId === null ? "" : `&report=${row.reportId}`}`,
+            settingsUrl,
+          })
+        : renderValueStreamReportSkipped({
+            locale,
+            product: this.product,
+            recipient: recipient.displayName,
+            name: row.valueStreamName,
+            reason: (row.reason ?? "month") as ReportSkipReason,
+            url: `${base}/admin/ai-settings`,
+            settingsUrl,
+          });
+    // Log lines name the kind, the value stream and the user id, never the address.
+    const ids = { kind: row.kind, valueStream: row.valueStream, userId: row.userId };
+    try {
+      await transport({ from, to: recipient.address, ...mail });
+    } catch (error) {
+      const attempts = row.attempts + 1;
+      const retryInMs = Math.min(this.retryMs * 2 ** (attempts - 1), MAIL_RETRY_MAX_MS);
+      const message = this.failed(error);
+      await this.db
+        .update(valueStreamReportMails)
+        .set({ attempts, nextAttemptAt: new Date(this.now().getTime() + retryInMs) })
+        .where(eq(valueStreamReportMails.id, id));
+      this.log.warn({ ...ids, attempts, retryInMs, error: message }, "report mail failed");
+      return "failed";
+    }
+    this.succeeded();
+    await this.db
+      .update(valueStreamReportMails)
+      .set({ sentAt: this.now(), nextAttemptAt: null })
+      .where(eq(valueStreamReportMails.id, id));
+    this.log.info(ids, "report mail sent");
     return "sent";
   }
 

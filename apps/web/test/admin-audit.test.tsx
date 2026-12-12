@@ -282,6 +282,48 @@ describe("audit log page", () => {
     [
       "de",
       [
+        "hat die KI-Bewertung des Wertstroms o2c wöchentlich am Montag geplant",
+        "hat die geplante KI-Bewertung des Wertstroms o2c ausgeschaltet",
+      ],
+    ],
+    [
+      "en",
+      [
+        "scheduled the AI review of the value stream o2c weekly on Monday",
+        "turned off the scheduled AI review of the value stream o2c",
+      ],
+    ],
+  ] as const)(
+    "a report schedule's audit sentences in %s name the stream and the weekday (#398)",
+    async (locale, sentences) => {
+      const schedule = {
+        type: "value-stream-report-schedule",
+        origin: null,
+        ref: null,
+        old: null,
+        new: null,
+      } as const;
+      await openPage({
+        locale,
+        server: auditServer([
+          entry(2, {
+            ...schedule,
+            valueStreamReportSchedule: { valueStream: "valueStream:o2c", weekday: 1 },
+          }),
+          entry(1, {
+            ...schedule,
+            valueStreamReportSchedule: { valueStream: "valueStream:o2c", weekday: null },
+          }),
+        ]),
+      });
+      await screen.findByRole("table");
+      for (const sentence of sentences) expect(screen.getByText(sentence)).toBeTruthy();
+    },
+  );
+  test.each([
+    [
+      "de",
+      [
         "hat das Projektbriefing gespeichert (Version 4)",
         "hat das Projektbriefing aus Version 2 wiederhergestellt (Version 5)",
         "hat das Projektbriefing zurückgesetzt (Version 6)",

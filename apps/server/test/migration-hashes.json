@@ -218,5 +218,9 @@
   "0054_value_stream_report_drafts": {
     "sha256": "cb3daa9611837b9b38a04b665a880535fc588ed576b5fe729d95e2f00c3dc6e3",
     "when": 1797087066973
+  },
+  "0055_value_stream_report_schedules": {
+    "sha256": "efd68735f1deff98c46d575701a3484a23cdfeccf84dc55d9a9f602d5b4264f5",
+    "when": 1797091844564
   }
 }

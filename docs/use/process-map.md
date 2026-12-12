@@ -147,7 +147,8 @@ A report shows:
 | The comment | A short overall judgement of the value stream |
 | **Strengths**, **Weaknesses**, **Ideas** | The points of the report, each with its dimension, how much it weighs and the elements it is about, linked to their pages |
 | The version | The version of the model it judged and its date; **outdated** when the model has changed since |
-| **All reviews (n)** | All the value stream's reports with the score each one judged |
+| **Maturity over time** | The score of each report as a small line chart, once there are two; point at it, or focus it and use the arrow keys, for a report's date, version and score |
+| **All reviews (n)** | All the value stream's reports with their date, version, score and author (a person, or **schedule**) |
 
 The AI writes the text; the score beside it is always the one C4visual computed by its rules for
 that version. A process can stand on several value streams: a point that suggests changing such
@@ -168,6 +169,12 @@ proposal** turns the draft into an ordinary change proposal that Experts and adm
 any other; the AI never applies a change itself. A draft that the AI could not make with the
 allowed changes, or that the check refused, says why and offers no proposal. Afterwards the idea
 links its proposal and shows its state.
+
+An admin can let the value stream be reviewed every week: **Review automatically** in the panel,
+**Off** or a weekday, such as **Weekly on Monday**. A new report is made only in a week in which the model on
+`main` changed; the panel says when the next check runs and what the last one did. With email set
+up, Experts and admins hear of a new weekly report by mail
+([Weekly reviews](../operate/ai-assistant.md#weekly-reviews)).
 
 ## See a process's neighbours on its page
 
