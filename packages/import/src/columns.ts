@@ -7,7 +7,7 @@ import {
   TABLE_SHEET_COLUMNS,
 } from "@c4visual/api-contract";
 import { getResources, locales } from "@c4visual/i18n";
-import { WELL_KNOWN_PROPERTY_KEYS, type WellKnownPropertyKey } from "@c4visual/model";
+import { WELL_KNOWN_PROPERTIES, type WellKnownPropertyKey } from "@c4visual/model";
 
 // The columns of the content sheets (ADR-0032 "Formats", with the capabilities sheet and
 // "Genutzt von"): which header names which field. A header matches a column by its de or en
@@ -205,9 +205,15 @@ const PROPERTY_ALIASES = new Set([
   ...locales.map((locale) => headerKey(getResources(locale, "ui").import.column.property)),
 ]);
 
-/** The header keys of the well-known properties' own columns: both locales' labels and the key. */
+/**
+ * The header keys of the systems' well-known properties' own columns: both locales' labels and the
+ * key. Only those well-known on a system (as the template writes them): another kind's key, such
+ * as a process's `review_status` („Status“), stays an unknown column there (#424).
+ */
 const WELL_KNOWN_ALIASES: ReadonlyMap<string, WellKnownPropertyKey> = new Map(
-  WELL_KNOWN_PROPERTY_KEYS.flatMap((key) => [
+  WELL_KNOWN_PROPERTIES.filter((property) =>
+    (property.kinds as readonly string[]).includes("system"),
+  ).flatMap(({ key }) => [
     [headerKey(key), key] as const,
     ...locales.map(
       (locale) => [headerKey(getResources(locale, "enums").wellKnownProperty[key]), key] as const,

@@ -643,6 +643,7 @@ export {
   ProcessReviewHistoryParams,
   ProcessReviewStatusParams,
   REVIEW_HISTORY_MAX,
+  REVIEW_STATUS_TEXT_MAX,
   ReviewHistoryEntry,
   ReviewStatusText,
   SetProcessReviewStatusRequest,

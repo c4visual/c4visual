@@ -43,6 +43,15 @@ describe("columns of the systems sheet", () => {
     });
   });
 
+  test("another kind's well-known key, a process's review status, is no column of systems (#424)", () => {
+    for (const header of ["Status", "Review status", "review_status", "code", "Code"])
+      expect(columnOf("systems", header), header).toEqual({ type: "unknown" });
+    expect(columnOf("systems", "Eigenschaft: review_status")).toEqual({
+      type: "property",
+      key: "review_status",
+    });
+  });
+
   test("the field columns keep their names, and other sheets have no such columns", () => {
     expect(columnOf("systems", "Verantwortlich")).toEqual({ type: "field", column: "owner" });
     expect(columnOf("systems", "Kategorie")).toEqual({ type: "field", column: "category" });
@@ -384,6 +393,15 @@ describe("rows", () => {
       { op: "setProperty", element: "element:wiki", key: "criticality", value: "mittel" },
       { op: "setProperty", element: "element:crm", key: "criticality", value: "Hoch" },
     ]);
+  });
+
+  test("a systems sheet's „Status“ is no review status: unknown and not read (#424)", async () => {
+    const { model } = await compile(FILES);
+    const rows = plan(model, csv("ID;Name;Status", "wiki;Wiki;aktiv"));
+    expect(rows.operations).toEqual([]);
+    expect(rows.infos).toContainEqual(
+      expect.objectContaining({ code: "unknown_column", column: "Status" }),
+    );
   });
 
   test("free property columns and other sheets are read as before", async () => {

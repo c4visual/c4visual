@@ -501,6 +501,7 @@ test("the package exports exactly the documented runtime API", () => {
     "RESOLUTION_SIDES",
     "REVIEW_COMPARISONS",
     "REVIEW_HISTORY_MAX",
+    "REVIEW_STATUS_TEXT_MAX",
     "ROLE_TOKEN_SCOPES",
     "ROUTES",
     "ROUTE_TOKEN_SCOPES",

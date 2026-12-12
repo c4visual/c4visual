@@ -1,6 +1,12 @@
+import {
+  AuditEntry,
+  ProcessReviewHistory,
+  SetProcessReviewStatusResponse,
+} from "@c4visual/api-contract";
 import type { EditOperation } from "@c4visual/model";
 import type { FastifyInstance } from "fastify";
 import { describe, expect, test, vi } from "vitest";
+import { createApiToken } from "../src/auth/api-tokens.ts";
 import { useSeededRepository } from "./git-seed.ts";
 import { sessionFor, type TestServer, useTestServer } from "./helpers.ts";
 import { UPLOAD_TIMEOUT, WORKSPACE_CONFIG } from "./model-fixtures.ts";
@@ -17,6 +23,8 @@ const startServer = useTestServer({ warm: true, compiles: true });
 
 const VERTRIEB = "departments/vertrieb/vertrieb.c4v";
 const LOGISTIK = "departments/logistik/logistik.c4v";
+/** A status text past the schemas' 200 characters (#424). */
+const LONG_STATUS = `Wartet auf Freigabe ${"x".repeat(220)}`;
 
 const BASE: Readonly<Record<string, string>> = {
   "c4visual.json": WORKSPACE_CONFIG,
@@ -34,6 +42,9 @@ const BASE: Readonly<Record<string, string>> = {
     'department logistik "Logistik" {',
     '  process versand "Versand" {',
     '    step planen "Planen"',
+    "  }",
+    '  process lang "Lange Prüfung" {',
+    `    properties { review_status "${LONG_STATUS}" }`,
     "  }",
     '  process alt "Alter Versand" {',
     '    properties { lifecycle "end_of_life" }',
@@ -102,6 +113,43 @@ const status = (process: string, value: string | null): EditOperation => ({
 });
 
 describe("setProcessReviewStatus", () => {
+  test("a status text over 200 characters is cut in the answer, the history and the log (#424)", async () => {
+    const { server } = await setup();
+    const expert = await sessionFor(server, [{ role: "expert" }]);
+    const set = await setStatus(server.app, expert.cookie, "lang", "draft");
+    expect(set.status, JSON.stringify(set.body)).toBe(200);
+    expect(SetProcessReviewStatusResponse.safeParse(set.body).success).toBe(true);
+    expect(set.body.old).toBe(LONG_STATUS.slice(0, 200));
+    const history = await historyOf(server.app, expert.cookie, "lang");
+    expect(history.status, JSON.stringify(history.body)).toBe(200);
+    expect(ProcessReviewHistory.safeParse(history.body).success).toBe(true);
+    const events = await auditOf(server);
+    const entry = AuditEntry.parse(events[0]);
+    expect(entry.reviewStatus).toMatchObject({ process: "process:lang", new: "draft" });
+  });
+
+  test("a KeyUser's token never commits it, even one with commit kept from an Expert role (#424)", async () => {
+    const { server } = await setup();
+    const keyuser = await sessionFor(server, [{ role: "keyuser", department: "vertrieb" }]);
+    // Made while the person was an Expert; the stored scopes outlive the role.
+    const token = await createApiToken(server.db, {
+      userId: keyuser.userId,
+      name: "frueher-expert",
+      expiresInDays: 30,
+      scopes: ["read", "propose", "commit"],
+    });
+    const response = await server.app.inject({
+      method: "POST",
+      url: "/api/v1/refs/main/elements/process:angebot/review-status",
+      headers: { authorization: `Bearer ${token.token}` },
+      payload: { status: "approved" },
+    });
+    expect(response.statusCode, response.body).toBe(403);
+    expect(response.json().details).toMatchObject({ reason: "token-scope" });
+    // From a session it works.
+    expect((await setStatus(server.app, keyuser.cookie, "angebot", "approved")).status).toBe(200);
+  });
+
   test(
     "the department's KeyUser commits directly and the change is logged; another department's is refused",
     async () => {

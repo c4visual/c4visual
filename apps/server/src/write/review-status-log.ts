@@ -1,4 +1,4 @@
-import type { Origin } from "@c4visual/api-contract";
+import { type Origin, REVIEW_STATUS_TEXT_MAX } from "@c4visual/api-contract";
 import {
   type CompanyModel,
   type EditOperation,
@@ -25,10 +25,19 @@ export interface ReviewStatusChange {
   readonly new: string | null;
 }
 
-/** The status of `process` on `model`, `null` without one or when the process is not there. */
+/**
+ * The status of `process` on `model`, `null` without one or when the process is not there; a
+ * text longer than `REVIEW_STATUS_TEXT_MAX` cut to it, as the answer, the „Statusverlauf“ and the
+ * audit event carry it (#424).
+ */
 export function statusOn(model: CompanyModel, process: ProcessKey): string | null {
   const element = model.elements[process];
-  return element?.kind === "process" ? (processReviewStatus(model, element) ?? null) : null;
+  if (element?.kind !== "process") return null;
+  const text = processReviewStatus(model, element);
+  if (text === undefined) return null;
+  // The schemas count UTF-16 units; never leave half a surrogate pair.
+  const cut = text.slice(0, REVIEW_STATUS_TEXT_MAX);
+  return /[\uD800-\uDBFF]$/.test(cut) ? cut.slice(0, -1) : cut;
 }
 
 /**
