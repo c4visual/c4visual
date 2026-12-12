@@ -122,9 +122,8 @@ import {
 import { type CompiledModel, requireGenuineRenames } from "../write/renamed-keys.ts";
 import {
   channelOfOrigin,
+  modelReviewStatusChanges,
   recordReviewStatusChanges,
-  reviewStatusChanges,
-  reviewStatusProcesses,
 } from "../write/review-status-log.ts";
 import {
   MOVED_PATH_TRAILER,
@@ -2921,9 +2920,17 @@ export class ProposalService {
         await deleteEvent(this.db, intent);
         throw error;
       }
-      // ADR-0046: the review statuses the proposal's stored operations set, logged once the
-      // target moved, with the proposal's channel.
-      await this.logReviewStatuses(row, actor, principal.role, commit, fromSide, toSide);
+      // ADR-0046: every review status the merge changes, whatever the proposal's channel,
+      // logged once the target moved, under the keys after its renames (#424).
+      await this.logReviewStatuses(
+        row,
+        actor,
+        principal.role,
+        commit,
+        fromSide,
+        toSide,
+        renamedKeys,
+      );
       try {
         await updateEventData(this.db, intent, { ...intentData, commit });
         await this.archiveAndDelete(workspace, row, head);
@@ -4945,17 +4952,21 @@ export class ProposalService {
     commit: string,
     before: { readonly result: { readonly model: CompanyModel } },
     after: { readonly result: { readonly model: CompanyModel } },
+    renamedKeys: RenamedKeys,
   ): Promise<void> {
     try {
-      const stored = await loadProposalOperations(this.db, row.number);
-      const processes = reviewStatusProcesses(stored.flatMap((batch) => batch.operations));
-      if (processes.length === 0) return;
+      const changes = modelReviewStatusChanges(
+        before.result.model,
+        after.result.model,
+        renamedKeys,
+      );
+      if (changes.length === 0) return;
       await recordReviewStatusChanges(this.recordAudit, this.log, {
         actor: { ...actor, transport: channelOfOrigin(row.origin) },
         role,
         ref: row.targetRef,
         commit,
-        changes: reviewStatusChanges(before.result.model, after.result.model, processes),
+        changes,
       });
     } catch (error) {
       this.log.error({ err: error, number: row.number }, "review status log failed");

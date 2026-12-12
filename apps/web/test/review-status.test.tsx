@@ -449,6 +449,19 @@ describe("the status chip after review (#424)", () => {
   });
 });
 
+describe("„Statusverlauf“ cut by the server (#424)", () => {
+  test("no entry of a cut history never reads „noch nicht geändert“", async () => {
+    const cut = (request: ApiRequest): Response | undefined =>
+      request.method === "GET" && request.url.endsWith("/review-history")
+        ? json(200, { process: "process:angebot", entries: [], complete: false })
+        : undefined;
+    await render({ url: "/r/main/process/angebot", role: "viewer", routes: cut });
+    const section = await shown(() => document.querySelector("[data-review-history]"));
+    await shown(() => (section.textContent?.includes("nicht aufgeführt") ? section : null));
+    expect(section.textContent).not.toContain("wurde noch nicht geändert");
+  });
+});
+
 describe("the process list", () => {
   test("each card names its status; the filter lists one status, kept in the address", async () => {
     const { user, router } = await render({ url: "/r/main/process", role: "viewer" });

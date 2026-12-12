@@ -808,28 +808,32 @@ export async function branchCreatedAt(db: Database, ref: string): Promise<Date |
 export interface ReviewStatusLogEntry {
   readonly commit: string;
   readonly at: Date;
+  /** The process key the event names (an earlier key of a renamed process too). */
+  readonly process: string;
+  readonly old: string | null;
+  readonly new: string | null;
   /** The actor's display name; `null` for a deleted user or one without a name. */
   readonly person: string | null;
   readonly transport: AuditTransport | null;
 }
 
 /**
- * The `process-review-status` events of `process` whose commit is one of `commits`, by commit
- * (the newest event of a commit wins), with the actor's display name joined in (#402, ADR-0046).
- * The „Statusverlauf“ shows them to every reader of the process: the person and the channel,
- * nothing else of the log.
+ * The `process-review-status` events of `processes` (a process's keys, its earlier ones too),
+ * newest first, at most `limit`; with `commits` only those whose commit is one of them. The
+ * actor's display name is joined in (#402, ADR-0046). The „Statusverlauf“ shows them to every
+ * reader of the process: the person, the channel and the statuses, nothing else of the log.
  */
 export async function reviewStatusLog(
   db: Database,
-  process: string,
-  commits: readonly string[],
-): Promise<Map<string, ReviewStatusLogEntry>> {
-  const found = new Map<string, ReviewStatusLogEntry>();
-  if (commits.length === 0) return found;
+  processes: readonly string[],
+  options: { readonly commits?: readonly string[]; readonly limit: number },
+): Promise<ReviewStatusLogEntry[]> {
+  if (processes.length === 0 || options.commits?.length === 0) return [];
   const rows = await db
     .select({
       commit: auditEvents.newCommit,
       at: auditEvents.at,
+      details: auditEvents.details,
       person: actorUser.displayName,
       transport: auditEvents.transport,
     })
@@ -838,19 +842,27 @@ export async function reviewStatusLog(
     .where(
       and(
         eq(auditEvents.type, "process-review-status"),
-        inArray(auditEvents.newCommit, [...commits]),
-        sql`${auditEvents.details} ->> 'process' = ${process}`,
+        options.commits === undefined
+          ? undefined
+          : inArray(auditEvents.newCommit, [...options.commits]),
+        inArray(sql<string>`${auditEvents.details} ->> 'process'`, [...processes]),
       ),
     )
-    .orderBy(auditEvents.id);
+    .orderBy(desc(auditEvents.id))
+    .limit(options.limit);
+  const entries: ReviewStatusLogEntry[] = [];
   for (const row of rows) {
-    if (row.commit === null) continue;
-    found.set(row.commit, {
+    const details = (row.details ?? {}) as Record<string, unknown>;
+    if (row.commit === null || typeof details.process !== "string") continue;
+    entries.push({
       commit: row.commit,
       at: row.at,
+      process: details.process,
+      old: typeof details.old === "string" ? details.old : null,
+      new: typeof details.new === "string" ? details.new : null,
       person: row.person ?? null,
       transport: row.transport ?? null,
     });
   }
-  return found;
+  return entries;
 }

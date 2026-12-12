@@ -44,7 +44,14 @@ export function ReviewHistorySection(props: {
       ) : history.error !== null ? (
         <p className="m-0 text-sm text-text-3">{t("explore.reviewStatus.history.error")}</p>
       ) : entries === undefined || entries.length === 0 ? (
-        <p className="m-0 text-sm text-text-3">{t("explore.reviewStatus.history.empty")}</p>
+        <p className="m-0 text-sm text-text-3">
+          {/* A cut history never claims the status was never changed (#424). */}
+          {t(
+            history.data?.complete === false
+              ? "explore.reviewStatus.history.emptyCut"
+              : "explore.reviewStatus.history.empty",
+          )}
+        </p>
       ) : (
         <>
           <ol className="m-0 flex list-none flex-col gap-1.5 p-0 text-sm">

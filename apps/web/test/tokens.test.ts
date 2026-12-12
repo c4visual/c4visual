@@ -382,6 +382,7 @@ describe("colour classes name a token (#422)", () => {
     expect(unknownColours('className="text-accent-text bg-surface-subtle"')).toEqual([
       "accent-text",
     ]);
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: the class text as the source holds it
     expect(unknownColours("`${id}-text-error` border-border-input")).toEqual([]);
   });
 });

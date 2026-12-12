@@ -229,24 +229,33 @@ Guided forms and the review queue send edit operations (`EditOperationSchema`), 
   `setReviewStatus`: per attempt the head, the server's own plan of exactly one
   `setProcessReviewStatus` (`invalid_edit` `archived_process` on an archived process), then
   `authorizePlan` with `reviewStatus: true`, which `authorizeChange` reads as the ADR-0046
-  exception (a KeyUser's `commit` over `rest` on paths of the own departments, the token scope
-  still `commit`, so KeyUsers set it from a session; never set from a request), the limits, the
+  exception (a KeyUser's `commit` over `rest` on paths of the own departments, from a session
+  only: a KeyUser's token is `token-scope` whatever its scopes, #424; never set from a request),
+  a workspace's own `propertyScale review_status` (`invalid_edit` `own_review_scale`), the limits, the
   gate and `commitFiles` (origin `form`, the author, the ref-update audit) with compare-and-swap;
   a lost one re-plans (`EDIT_COMMIT_ATTEMPTS`, then `ref_changed`). The same status answers
   `commit: null` and writes nothing. Every change is one audit event `process-review-status`
   (`write/review-status-log.ts`: process key, old and new status, the actor's role, ref, commit;
   kind `review-status`; migration 0056 adds the type to the check constraint): here, in
   `commitEdits` for a batch that holds the operation (an Expert's form commit), and in
-  `ProposalService.merge` for the stored operations of the merged proposal (the merger as actor,
-  the proposal's channel from its origin, `channelOfOrigin`). Operation proposals, the editor,
+  `ProposalService.merge` for every status the merge changes, whatever the proposal's channel
+  (`modelReviewStatusChanges` over the target head and the merged model, under the keys after
+  the proposal's renames; the merger as actor, the proposal's channel from its origin,
+  `channelOfOrigin`; #424). A status text is cut to 200 characters (`statusText`). Operation proposals, the editor,
   uploads, MCP and git keep the planned-path rules: a KeyUser's batch with anything else stays a
   proposal. `processReviewHistory` (`GET …/elements/:key/review-history`, viewer, `read`;
   `model/review-history.ts`) lists the commits of the ref's first-parent history whose diff
   touches a `review_status` line of the process's file (`GitWorkspace.commitsChanging`,
-  `ModelService.commitsChanging`), each compared on the process itself (compiles of the commit
-  and its first parent, mostly cached), with the audit event's actor and channel where one
-  exists (`reviewStatusLog`) and else the commit's author (`source: "git"`). The interview may
-  draft the operation with `draft` or `in_review` only (`scopedOperation`), and the interview
+  `ModelService.commitsChanging`), page by page (100 candidates, at most 10 pages), each compared
+  on the process itself from a compile of that one file at the commit and its first parent
+  (`ModelService.compileUncached`, never the compile cache), following the renames and moves the
+  app's own commits recorded (`C4visual-Renamed-Key`, `C4visual-Moved-Path`,
+  `appWrittenCommits`); a merge's change is told by the events of the commits it brought in.
+  Each change carries the audit event's actor and channel where one exists (`reviewStatusLog`)
+  and else the commit's author (`source: "git"`); `complete: false` when the history was cut or
+  the process came from a key or file no trailer names (#424). The interview may
+  draft the operation with `draft` or `in_review` only (`scopedOperation`), and no draft, free
+  text included, leaves an own process with another status (#424), and the interview
   planner writes `reviewStatus: "draft"` into every `addProcess` it accepts
   (`asDraftProcesses` in `ai/interview-draft-plan.ts`, ADR-0017 update 2026-12-12). The intent
   carries it, the engine plans operations as given, so a stored submission replays to its

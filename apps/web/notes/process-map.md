@@ -163,10 +163,14 @@ drawn by diagram-ui's canvas (`process-map-nodes.tsx`, `process-map.ts`).
   Management mode, not on an archived process) through `setProcessReviewStatus`, never a
   proposal: a confirmation line with „Rückgängig“ for `UNDO_MS` (a second commit with the old
   status), refusals in the edit forms' words (`editProblem`); „Abgestimmt“ while the process has
-  open comments (#401, `processCommentCountsQuery`) first asks „n offene Kommentare – trotzdem
-  abstimmen?“ (`data-review-status-confirm`, „Trotzdem abstimmen“ or „Abbrechen“). „Statusverlauf“
+  open comments (#401, `processCommentCountsQuery`, read afresh with `fetchQuery`; on `main` only;
+  unreadable counts ask too) first asks „n offene Kommentare – trotzdem
+  abstimmen?“ (`data-review-status-confirm`, „Trotzdem abstimmen“ or „Abbrechen“). An answer
+  without a commit refreshes the ref and confirms without „Rückgängig“; with an own
+  `propertyScale review_status` the chip reads only (#424). „Statusverlauf“
   (`review-history-section.tsx`, `processReviewHistory` under `refQueryKey`) lists the changes
-  for every reader, each commit linked to its landscape as the audit log links them. Test
+  for every reader, each commit linked to its landscape as the audit log links them; a cut
+  history without entries says so (`history.emptyCut`), never „noch nicht geändert“. Test
   helpers answer the history route with no entries (`test/helpers.tsx`).
 - **Tests:** `test/review-status.test.tsx` (access, chip, undo, read-only, history, list filter,
   map colouring), `test/process-map-search.test.ts` (address, keys, areas, show or hide),

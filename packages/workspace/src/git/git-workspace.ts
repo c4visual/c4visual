@@ -1121,10 +1121,11 @@ export class GitWorkspace {
     for (const record of result.stdout.toString("utf8").split("\0")) {
       const [commit, parents, name, email, date] = record.trim().split("\x1f");
       if (commit === undefined || !isObjectId(commit)) continue;
-      const parent = parents?.split(" ")[0];
+      const all = (parents ?? "").split(" ").filter(isObjectId);
       commits.push({
         commit,
-        parent: parent !== undefined && isObjectId(parent) ? parent : null,
+        parent: all[0] ?? null,
+        parents: all,
         author: { name: name ?? "", email: email ?? "" },
         date: date ?? "",
       });

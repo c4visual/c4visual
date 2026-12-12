@@ -40,6 +40,7 @@ import { authorizeChange, exceptionAllows, type Principal } from "../auth/permis
 import { ApiProblem } from "../errors.ts";
 import type { CompilePool, SessionAdmission } from "../model/compile-pool.ts";
 import { maintainedByOfPlan } from "../write/maintained-by.ts";
+import { modelReviewStatusChanges } from "../write/review-status-log.ts";
 import type {
   InterviewProcessBinding,
   InterviewSessionContent,
@@ -688,6 +689,18 @@ export class InterviewDraftPlanner {
         named.get(element.key) !== element.bpmnFile
       )
         throw outside("Process diagram is outside this interview");
+    // Whatever wrote it (an operation or free text, #424): an own process ends up „Entwurf“ or
+    // „In Abstimmung“ at most and keeps its status (ADR-0017 update 2026-12-12).
+    for (const change of modelReviewStatusChanges(
+      baseCompiled.model,
+      applied.result.model,
+      applied.renamedKeys,
+    )) {
+      const element = applied.result.model.elements[change.process];
+      if (element?.kind !== "process" || element.department !== department) continue;
+      if (change.new !== "draft" && change.new !== "in_review")
+        throw outside("An interview proposes the status draft or in_review only");
+    }
     if ("verifyStored" in input) await input.verifyStored();
     else {
       const principal = await input.check();

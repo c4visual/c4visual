@@ -4386,6 +4386,7 @@
           "rest": "im Web"
         },
         "empty": "Der Status dieses Prozesses wurde noch nicht geändert.",
+        "emptyCut": "Im gelesenen Teil der Historie hat sich der Status dieses Prozesses nicht geändert; ältere Änderungen sind nicht aufgeführt.",
         "error": "Der Statusverlauf lässt sich gerade nicht laden.",
         "loading": "Statusverlauf wird geladen …",
         "more": "Ältere Änderungen sind nicht aufgeführt.",

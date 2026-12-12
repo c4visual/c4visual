@@ -5,6 +5,7 @@ import {
   type InterviewOperation,
   type ProcessKey,
   processReviewStatus,
+  type RenamedKeys,
 } from "@c4visual/model";
 import type { Transport } from "../auth/permissions.ts";
 import type { Role } from "../auth/roles.ts";
@@ -33,7 +34,11 @@ export interface ReviewStatusChange {
 export function statusOn(model: CompanyModel, process: ProcessKey): string | null {
   const element = model.elements[process];
   if (element?.kind !== "process") return null;
-  const text = processReviewStatus(model, element);
+  return statusText(processReviewStatus(model, element));
+}
+
+/** A status's text cut to `REVIEW_STATUS_TEXT_MAX`; `null` without one (#424). */
+export function statusText(text: string | undefined): string | null {
   if (text === undefined) return null;
   // The schemas count UTF-16 units; never leave half a surrogate pair.
   const cut = text.slice(0, REVIEW_STATUS_TEXT_MAX);
@@ -57,6 +62,31 @@ export function reviewStatusChanges(
       new: statusOn(after, process),
     }))
     .filter((change) => change.old !== change.new);
+}
+
+/**
+ * Every process's status change between two models, whatever wrote it (a merged proposal of any
+ * channel: operations, an upload, the editor, MCP; #424): each process of `after`, read on
+ * `before` under its key before `renamedKeys` (old key → new key), the change logged under its
+ * key after. A process `after` lacks is no status change; one new with a status is (`old`
+ * `null`). Sorted by key.
+ */
+export function modelReviewStatusChanges(
+  before: CompanyModel,
+  after: CompanyModel,
+  renamedKeys: RenamedKeys = {},
+): ReviewStatusChange[] {
+  const earlier = new Map<string, string>();
+  for (const [old, next] of Object.entries(renamedKeys)) earlier.set(next, old);
+  const changes: ReviewStatusChange[] = [];
+  for (const key of Object.keys(after.elements).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))) {
+    if (after.elements[key as ProcessKey]?.kind !== "process") continue;
+    const process = key as ProcessKey;
+    const old = statusOn(before, (earlier.get(process) ?? process) as ProcessKey);
+    const next = statusOn(after, process);
+    if (old !== next) changes.push({ process, old, new: next });
+  }
+  return changes;
 }
 
 /** The processes the `setProcessReviewStatus` operations of a batch name. */

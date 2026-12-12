@@ -4386,6 +4386,7 @@
           "rest": "on the web"
         },
         "empty": "The status of this process has not changed yet.",
+        "emptyCut": "The status of this process did not change in the part of the history that was read; older changes are not listed.",
         "error": "The status history cannot be loaded right now.",
         "loading": "Loading the status history …",
         "more": "Older changes are not listed.",
