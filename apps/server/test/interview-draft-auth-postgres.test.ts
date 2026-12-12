@@ -166,7 +166,7 @@ describe.skipIf(!adminUrl)("real final draft publication authorization", () => {
       });
       let now = NOW;
       const store = new InterviewSessionStore({ db, keyConfigured: true, now: () => now });
-      await store.begin(id, userId, "6", BASE);
+      await store.begin(id, userId, "7", BASE);
       const acquired = await store.acquire(id, userId, { takeover: false });
       if (!acquired.writer) throw Error("Missing writer");
       const writer = acquired.writer;

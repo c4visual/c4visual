@@ -3,8 +3,9 @@ import type {
   InterviewInvitationResponse,
   PendingInterviewInvitation,
 } from "@c4visual/api-contract";
-import { allElements } from "@c4visual/model";
+import { allElements, isArchivedProcess } from "@c4visual/model";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "../../components/shell/page-header";
@@ -22,6 +23,7 @@ import { Chip, Panel, PanelMessage } from "../views/ui/panel";
 import { InterviewExpiryText } from "./interview-expiry";
 import { FocusSummary } from "./interview-focus";
 import {
+  type InterviewProcessChoice,
   InviteDialog,
   RevokeInvitationDialog,
   RevokePendingInvitationDialog,
@@ -32,14 +34,18 @@ import {
   knownAccountLabel,
   myInterviewsLink,
 } from "./invitations";
+import type { InviteSearch } from "./invite-link";
+import { ProcessLine } from "./process-line";
 import {
   invitationListQuery,
   knownInterviewUsersQuery,
   pendingInvitationListQuery,
 } from "./queries";
 
-export function InterviewInvitationsPage() {
+/** `invite`: the deep link's department and process, which open the invite dialog filled in. */
+export function InterviewInvitationsPage(props: { readonly invite?: InviteSearch } = {}) {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const { locale } = useLocale();
   const session = useSession().data;
   const [denied, setDenied] = useState(false);
@@ -50,6 +56,11 @@ export function InterviewInvitationsPage() {
   const waiting = useInfiniteQuery({ ...pendingInvitationListQuery(viewer), enabled: allowed });
   const main = useQuery({ ...compiledQuery("main"), enabled: allowed });
   const [inviting, setInviting] = useState(false);
+  /** What the dialog opens with: the deep link's department and process, else nothing. */
+  const [opening, setOpening] = useState<{
+    readonly department?: string | undefined;
+    readonly process?: string | undefined;
+  }>({});
   const [revoking, setRevoking] = useState<InterviewInvitation>();
   const [created, setCreated] = useState<InterviewInvitationResponse>();
   const [createdPending, setCreatedPending] = useState<PendingInterviewInvitation>();
@@ -84,6 +95,53 @@ export function InterviewInvitationsPage() {
           .filter((item) => item.kind === "department")
           .map((item) => ({ key: item.key as `org:${string}`, name: item.name }))
           .sort((a, b) => a.name.localeCompare(b.name, locale));
+  // The processes on main the dialog offers per department: not archived, sorted by name.
+  const processes: InterviewProcessChoice[] =
+    main.data === undefined
+      ? []
+      : allElements(main.data.model)
+          .flatMap((item) =>
+            item.kind === "process" && !isArchivedProcess(main.data.model, item)
+              ? [{ key: item.key, name: item.name, department: item.department }]
+              : [],
+          )
+          .sort((a, b) => a.name.localeCompare(b.name, locale));
+  const linked = props.invite ?? {};
+  const linkedDepartment =
+    linked.inviteDepartment ??
+    (linked.inviteProcess === undefined
+      ? undefined
+      : processes.find((item) => item.key === linked.inviteProcess)?.department);
+  const hasLink = linked.inviteDepartment !== undefined || linked.inviteProcess !== undefined;
+  // The deep link opens the dialog once main is loaded (the process names its department there),
+  // then leaves the address, so a reload or Back does not open it again.
+  useEffect(() => {
+    if (!hasLink || !allowed || session?.aiAvailable !== true || main.isPending) return;
+    setOpening({ department: linkedDepartment, process: linked.inviteProcess });
+    setInviting(true);
+    void navigate({
+      to: "/r/$ref/review/interviews",
+      params: { ref: "main" },
+      search: (previous) => ({
+        ...previous,
+        inviteDepartment: undefined,
+        inviteProcess: undefined,
+      }),
+      replace: true,
+    });
+  }, [
+    hasLink,
+    allowed,
+    session?.aiAvailable,
+    main.isPending,
+    linkedDepartment,
+    linked.inviteProcess,
+    navigate,
+  ]);
+  const processName = (row: { process?: string | null; processName?: string | null }) =>
+    row.process == null
+      ? undefined
+      : (row.processName ?? processes.find((item) => item.key === row.process)?.name);
   const personName = (id: string) => {
     const person = users.find((user) => user.id === id);
     return person === undefined
@@ -121,7 +179,13 @@ export function InterviewInvitationsPage() {
           subtitle={t("interview.invitations.mainOnly")}
           actions={
             session?.aiAvailable === true ? (
-              <Button variant="primary" onClick={() => setInviting(true)}>
+              <Button
+                variant="primary"
+                onClick={() => {
+                  setOpening({});
+                  setInviting(true);
+                }}
+              >
                 {t("interview.invitations.invite")}
               </Button>
             ) : undefined
@@ -211,6 +275,7 @@ export function InterviewInvitationsPage() {
                         <td className="border-border border-b px-2 py-3">
                           <span className="flex flex-col gap-1">
                             {departmentName(row.department)}
+                            <ProcessLine process={row.process} name={processName(row)} />
                             <FocusSummary focus={row.focus} compact />
                           </span>
                         </td>
@@ -299,6 +364,7 @@ export function InterviewInvitationsPage() {
                       <td className="border-border border-b px-2 py-3">
                         <span className="flex flex-col gap-1">
                           {departmentName(row.department)}
+                          <ProcessLine process={row.process} name={processName(row)} />
                           <FocusSummary focus={row.focus} compact />
                         </span>
                       </td>
@@ -347,6 +413,9 @@ export function InterviewInvitationsPage() {
           onMoreUsers={() => void people.fetchNextPage()}
           onRetryUsers={() => void people.refetch()}
           departments={departments}
+          processes={processes}
+          initialDepartment={opening.department}
+          initialProcess={opening.process}
           departmentsPending={main.isPending || main.isError}
           departmentsError={main.error}
           onRetryDepartments={() => void main.refetch()}

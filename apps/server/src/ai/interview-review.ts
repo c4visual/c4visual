@@ -24,7 +24,7 @@ import type { ModelService } from "../model/model-service.ts";
 import { previewNames } from "../model/preview-names.ts";
 import { defaultAiSettings } from "./defaults.ts";
 import { readInterviewProposalEvidence } from "./interview-proposal-evidence.ts";
-import { focusOf } from "./invitations.ts";
+import { focusOf, processOf } from "./invitations.ts";
 import { sessionCleanupDeadline } from "./session-deadlines.ts";
 import type { InterviewSessionMessage } from "./session-types.ts";
 
@@ -60,6 +60,7 @@ export class InterviewReviewService {
         identityStatus: interviews.status,
         focusAreas: interviews.focusAreas,
         focusNote: interviews.focusNote,
+        process: interviews.process,
         terminalAt: interviewSessions.terminalAt,
         proposalNumber: interviewSessions.proposalNumber,
         revokedAt: interviewSessions.proposalAccessRevokedAt,
@@ -167,6 +168,9 @@ export class InterviewReviewService {
           for (const key of Array.isArray(value) ? value : [value])
             if (isElementKey(key)) references.add(key);
         }
+      // A process interview's process is named on the review (ADR-0017, 2026-12-12).
+      const process = processOf(initial);
+      if (process !== null) references.add(process);
       for (const summary of evidence.processSummaries) {
         references.add(summary.process);
         for (const point of summary.openPoints)
@@ -253,6 +257,8 @@ export class InterviewReviewService {
         current.canonical && current.focusAreas !== null
           ? focusOf({ focusAreas: current.focusAreas, focusNote: current.focusNote })
           : null,
+      // A process interview's process (ADR-0017, 2026-12-12): the review marks operations on others.
+      process: current.canonical ? processOf(current) : null,
       evidence,
       ...names,
       freeTextFiles,

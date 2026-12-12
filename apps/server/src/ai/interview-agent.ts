@@ -4,6 +4,7 @@ import type {
   ToolResultBlockParam,
 } from "@anthropic-ai/sdk/resources/messages";
 import type { AiProviderFailure, AiSettings, InterviewStreamTool } from "@c4visual/api-contract";
+import type { CompileResult } from "@c4visual/engine";
 import type { Locale } from "@c4visual/i18n";
 import { createInterviewDraftTools } from "@c4visual/mcp";
 import { elementKey } from "@c4visual/model";
@@ -39,12 +40,13 @@ import {
   startInterviewHistory,
   withoutInterviewTurn,
 } from "./interview-history.ts";
+import { interviewProcessContext } from "./interview-process-context.ts";
 import {
   interviewPromptPrefix,
   interviewUserMessage,
   sentInterviewContext,
 } from "./interview-prompt.ts";
-import { focusOf } from "./invitations.ts";
+import { focusOf, processOf } from "./invitations.ts";
 import type { InterviewSessionStore, SessionWriter } from "./session-store.ts";
 import type { SessionTurnStopReason } from "./session-types.ts";
 
@@ -100,6 +102,12 @@ export interface InterviewAgentOptions {
    * page's "last failure". The class and the time only, never the turn or its participant.
    */
   readonly providerFailed?: (reason: AiProviderFailure, at: Date) => void;
+  /**
+   * The compile of a commit (`ModelService.compiledCommit`): a process interview's first call
+   * reads its process there (ADR-0017, 2026-12-12). Without it a process interview's prefix
+   * carries no process.
+   */
+  readonly compiledCommit?: (commit: string) => Promise<CompileResult>;
 }
 const TurnInput = z
   .strictObject({
@@ -212,6 +220,20 @@ export class InterviewAgent {
   }
   cancelAll(): void {
     for (const id of this.active.keys()) this.cancel(id);
+  }
+  /**
+   * A process interview's process at `commit` (the session's accepted base, `main` when the
+   * interview began), `null` for a department interview; `found: false` when the commit has it no
+   * longer (ADR-0017, update 2026-12-12).
+   */
+  private async processContext(
+    process: ReturnType<typeof processOf>,
+    commit: string | null,
+    locale: Locale,
+  ) {
+    if (process === null || this.options.compiledCommit === undefined) return null;
+    if (commit === null) return { key: process, found: false };
+    return interviewProcessContext(await this.options.compiledCommit(commit), process, locale);
   }
   private now(): Date {
     return this.options.now?.() ?? new Date();
@@ -409,14 +431,20 @@ export class InterviewAgent {
       let history = snapshot.session.content.providerHistory.length
         ? readInterviewHistory(snapshot.session.content.providerHistory)
         : startInterviewHistory(
-            // The first call (the opening reply or the first answer) freezes the briefing and the
-            // focus into the history's prefix; its token count, and so admission, includes them.
+            // The first call (the opening reply or the first answer) freezes the briefing, the
+            // focus and a process interview's process into the history's prefix; its token
+            // count, and so admission, includes them.
             interviewPromptPrefix(tools, {
               briefing: await readBriefingForInterview(
                 this.options.db,
                 initial.interview.department,
               ),
               focus: focusOf(initial.interview),
+              process: await this.processContext(
+                processOf(initial.interview),
+                snapshot.session.acceptedBaseCommit,
+                locale,
+              ),
             }),
           );
       let transcript = snapshot.session.content.transcript;

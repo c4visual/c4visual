@@ -17,7 +17,9 @@ ihn, bevor er gilt; bis dahin ändert sich an der Unternehmensarchitektur nichts
 2. Melden Sie sich an. Haben Sie in C4visual sonst keine Rolle, öffnet sich gleich
    **Meine Interviews**. Sonst finden Sie die Seite über Ihre Initialen oben rechts.
 3. **Meine Interviews** listet Ihre Einladungen mit **Abteilung**, **Status**,
-   **Einladung gültig bis** und **Letzte Aktivität**.
+   **Einladung gültig bis** und **Letzte Aktivität**. Eine Einladung zu einem Prozess Ihrer
+   Abteilung nennt diesen Prozess unter der Abteilung; siehe
+   [Ein Interview zu einem Prozess](#ein-interview-zu-einem-prozess).
 4. Jede Zeile hat eine Aktion, je nach Stand, wie die Tabelle unten zeigt. Das Öffnen sendet noch
    nichts an die KI.
 
@@ -128,6 +130,27 @@ Der **Entwurf** zeigt Ihre Kennzahlen, Berichte und Feldbeschreibungen in eigene
 ([Den Entwurf prüfen](#den-entwurf-prüfen)). **Befunde** zeigt etwa eine Kennzahl ohne Definition,
 und **Das wird als Vorschlag gesendet** listet jede von ihnen, bevor Sie senden
 ([Prüfen und senden](#prüfen-und-senden)).
+
+## Ein Interview zu einem Prozess
+
+Die IT kann Sie zu einem einzelnen Prozess Ihrer Abteilung einladen, oft nachdem eine Prüfung
+Lücken darin gefunden hat. Der Startbildschirm nennt dann den Prozess und sagt, dass der Assistent in
+zwei Durchgängen arbeitet:
+
+1. Prüfen: Der Assistent geht den Prozess so durch, wie C4visual ihn heute kennt, Schritt für
+   Schritt und in seiner Reihenfolge: wer den Schritt ausführt, in welchem System, mit welchen
+   Daten. Zu jedem Schritt fragt er, ob das so noch stimmt. Sagen Sie, was sich geändert hat; der
+   Assistent übernimmt die Korrektur gleich in den Entwurf.
+2. Ergänzen: Danach fragt er nach dem, was fehlt, das Wichtigste zuerst: Schritte ohne
+   System, Daten, die ein Schritt liest oder schreibt, Daten, die zwischen Systemen von Hand neu
+   erfasst werden, was vor und nach dem Prozess kommt, die Kennzahlen, die ihn messen, und wer für
+   ihn verantwortlich ist.
+
+Erwähnen Sie dabei einen anderen Prozess Ihrer Abteilung, nimmt der Assistent auch das auf, und die
+Prüfung markiert es als außerhalb des Interviewprozesses. Hat der Prozess ein von der IT
+gezeichnetes Diagramm, zeichnet der Assistent es nicht neu: Ein fehlender Schritt oder eine andere
+Reihenfolge wird ein offener Punkt (**Im Prozesseditor nachzeichnen**), den die IT danach
+einzeichnet.
 
 ## Den Entwurf prüfen
 
@@ -248,6 +271,9 @@ Das Interview sendet an den KI-Anbieter Anthropic:
 - die Wertströme und ihre Abschnitte sowie die Schlüssel, Namen und Abschnittszuordnungen der
   Prozesse anderer Abteilungen, damit Sie den Folgeprozess bei einer Übergabe benennen können,
 - die Felder der Daten, die Ihre Abteilung pflegt oder anlegt, als Teil der Katalogübersicht,
+- bei einem Interview zu einem Prozess: diesen Prozess vollständig, mit seinen Schritten, Lanes,
+  Systemen und Daten, seinem Platz im Wertstrom, seinen Vorgängern und Nachfolgern, offenen
+  Übergabehinweisen und den Befunden der Prüfung dazu,
 - das Projektbriefing, das die IT für die Interviews hinterlegt haben kann, und den Schwerpunkt
   Ihrer Einladung: Sie lenken, welche Fragen zuerst kommen, und gelten nicht als Angaben über Ihre
   Abteilung. Den Schwerpunkt sehen Sie, das Briefing nicht.
@@ -297,7 +323,10 @@ Experten und Administratoren laden ein; ein Administrator muss den KI-Assistente
      für die Person meldet; gehört sie zu einem Konto, das sich schon angemeldet hat, wechselt der
      Dialog zu diesem Konto.
 
-   Wählen Sie dann unter **Abteilung** die Abteilung (**Abteilung wählen**) und **Einladen**.
+   Wählen Sie dann unter **Abteilung** die Abteilung (**Abteilung wählen**). Für ein Interview zu
+   einem einzelnen Prozess wählen Sie ihn unter **Prozess (optional)**: Die Liste bietet die nicht
+   archivierten Prozesse der Abteilung an; **Ganze Abteilung** lässt es beim gewöhnlichen
+   Interview. Dann **Einladen**.
 3. Setzen Sie optional einen **Schwerpunkt**: Der Assistent fragt diese Bereiche zuerst und
    gründlicher ab und prüft danach nur kurz weitere große Lücken. Wählbar sind die Schwerpunkte der
    Tabelle unten. **Hinweis zum Schwerpunkt (optional)** nimmt bis zu 500 Zeichen auf, etwa
@@ -313,6 +342,11 @@ Experten und Administratoren laden ein; ein Administrator muss den KI-Assistente
    Adresse.
 6. **Widerrufen** beendet den Zugriff einer Einladung, die nicht mehr gebraucht wird, oder löscht
    eine noch wartende. Andere Rollen der Person bleiben.
+
+Um jemanden zu dem Prozess einzuladen, den Sie gerade ansehen, öffnen Sie seine Seite unter
+**Prozesse**, wählen **Weitere Aktionen** und **Interview zu diesem Prozess**: Der
+Dialog öffnet sich mit Abteilung und Prozess. Die Liste zeigt den Prozess dann unter der Abteilung,
+und die Prüfung des Vorschlags nennt ihn und markiert Änderungen an anderen Prozessen.
 
 | Schwerpunkt | Wonach der Assistent fragt |
 |---|---|

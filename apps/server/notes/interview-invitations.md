@@ -64,3 +64,20 @@ sign-in. Local accounts and the bootstrap admin never bind (only the OIDC callba
 daily interview maintenance deletes expired rows. Audit `interview-pending` (create, revoke, bind;
 pending id, department, on a bind `ownerId` and `interviewId`), never the address. Tests:
 `test/interview-pending-invitations.test.ts` (real sign-ins against the mock IdP).
+
+**Process interviews (ADR-0017, update 2026-12-12).** `interviews.process` and
+`interview_pending_invitations.process` (migration `0051_interview_process`, checked
+`^process:[A-Za-z_][A-Za-z0-9_]*$`, at most `INTERVIEW_PROCESS_KEY_MAX`) hold the process key of a
+process interview, `null` for a department interview. `routes/interviews.ts`
+(`invitationProcessName`) checks it on `main` at invitation time, for a known account and a
+pending address alike: a process of the invited department that is not archived, else 404
+`not_found` with `details.reason` `process_not_in_department` or `process_archived`
+(`INTERVIEW_PROCESS_REFUSALS`); nothing is checked again later. `createInvitation` stores it only
+on a new row (an open interview kept keeps its own); a KeyUser's own start never names one; a
+pending invitation hands it on at its bind. `processOf(row)` reads it through the contract
+(`null` for a value it no longer reads); `invitationOut` and `pendingOut` send it as `process`,
+the lists (`participationDepartmentNames`, the pending list) add `processName` from `main`
+(`null` when gone, left out without a process). The open-slot index is unchanged: one open
+interview per person and department, with or without a process. Tests:
+`test/interview-invitations.test.ts` (with and without, the three refusals, the lists),
+`test/interview-pending-invitations.test.ts` (kept through the bind).

@@ -39,10 +39,20 @@ existing files.
 
 ### Upgrade notes
 
-- Database schema: unchanged
+- Database schema: migrates forward (backup first)
 - PostgreSQL image: unchanged
 - Configuration: none
 - Manual steps: none
+
+### Added
+
+- A process interview: an interview invitation can name one process of the department
+  (**Process (optional)** in the invite dialog, or **Interview about this process** in a process
+  page's **More actions**). The assistant first walks the process step by step with the people who
+  run it and asks whether each step is still right, then fills in what is missing; the review
+  names the process and marks changes to other processes. The data notice goes to version 7: an
+  interview already begun asks for consent again before its next answer. The upgrade adds a column
+  to two tables; no step of its own (#400).
 
 ### Changed
 

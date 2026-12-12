@@ -39,7 +39,7 @@ test("a start releases the turn and the replan a killed process left claimed and
     expiresAt: new Date(START.getTime() + 14 * 86_400_000),
   });
   const killed = new InterviewSessionStore({ db, now: () => START, keyConfigured: true });
-  await killed.begin(id, owner, "6", "a".repeat(40));
+  await killed.begin(id, owner, "7", "a".repeat(40));
   const { writer } = await killed.acquire(id, owner, { takeover: false });
   if (!writer) throw new Error("Missing writer");
   const turn = await killed.claimTurn(id, owner, writer, {
@@ -64,7 +64,7 @@ test("a start releases the turn and the replan a killed process left claimed and
     updatedAt: START,
     expiresAt: new Date(START.getTime() + 14 * 86_400_000),
   });
-  await killed.begin(replanned, owner, "6", "a".repeat(40));
+  await killed.begin(replanned, owner, "7", "a".repeat(40));
   const second = await killed.acquire(replanned, owner, { takeover: false });
   if (!second.writer) throw new Error("Missing second writer");
   await db

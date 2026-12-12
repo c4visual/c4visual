@@ -1,3 +1,4 @@
+import { isElementKey, type ProcessKey } from "@c4visual/model";
 import { z } from "zod";
 import { IsoDateTime } from "./primitives";
 import { ProposalNumber, ProposalStatus } from "./proposals";
@@ -77,6 +78,32 @@ export const InterviewFocus = z
   })
   .refine((focus) => focus.areas.length > 0 || focus.note.length > 0, "an empty focus is none");
 export type InterviewFocus = z.infer<typeof InterviewFocus>;
+/** The longest process key an invitation stores (the database checks it too). */
+export const INTERVIEW_PROCESS_KEY_MAX = 200;
+/**
+ * The process a process interview is about (ADR-0017, update 2026-12-12): `process:<id>`, one
+ * process of the invited department on `main` when the invitation is made, never archived. Left
+ * out or `null`: the department interview.
+ */
+export const InterviewProcess = z.custom<ProcessKey>(
+  (value) =>
+    typeof value === "string" &&
+    value.length <= INTERVIEW_PROCESS_KEY_MAX &&
+    isElementKey(value, "process") &&
+    !value.slice("process:".length).includes("."),
+  "Expected a process key such as process:o2c",
+);
+export type InterviewProcess = z.infer<typeof InterviewProcess>;
+/**
+ * Why an invitation's process was refused (404 `not_found`, `details.reason`): `main` has no such
+ * process of the invited department (another department's, or none), or it is archived.
+ */
+export const INTERVIEW_PROCESS_REFUSALS = [
+  "process_not_in_department",
+  "process_archived",
+] as const;
+export const InterviewProcessRefusal = z.enum(INTERVIEW_PROCESS_REFUSALS);
+export type InterviewProcessRefusal = z.infer<typeof InterviewProcessRefusal>;
 export const InterviewInvitation = z.object({
   id: z.uuid(),
   userId: z.uuid(),
@@ -91,6 +118,13 @@ export const InterviewInvitation = z.object({
   departmentName: z.string().nullable().optional(),
   /** The inviter's focus (ADR-0017, 2026-11-17); `null` or left out: the general interview. */
   focus: InterviewFocus.nullable().optional(),
+  /** The process of a process interview (ADR-0017, 2026-12-12); `null` or left out: none. */
+  process: InterviewProcess.nullable().optional(),
+  /**
+   * Read-only list metadata: the process's name on `main`; `null` when `main` has it no longer,
+   * left out without a process and on create responses.
+   */
+  processName: z.string().nullable().optional(),
   proposal: z
     .object({
       number: ProposalNumber,
@@ -107,6 +141,12 @@ export const CreateInterviewInvitationRequest = z.strictObject({
   department: DepartmentKey,
   /** Left out or `null`: the general interview. */
   focus: InterviewFocus.nullable().optional(),
+  /**
+   * A process interview (ADR-0017, 2026-12-12): a process of `department` on `main`, not
+   * archived (else 404 `not_found` with the reason of `INTERVIEW_PROCESS_REFUSALS`). Left out or
+   * `null`: the department interview.
+   */
+  process: InterviewProcess.nullable().optional(),
 });
 export type CreateInterviewInvitationRequest = z.infer<typeof CreateInterviewInvitationRequest>;
 /** RFC 5321's limit for a forward path, and so for any address an invitation can wait for. */
@@ -138,6 +178,10 @@ export const PendingInterviewInvitation = z.object({
   focus: InterviewFocus.nullable(),
   /** Read-only list metadata: the department's name on `main`, `null` when it has none. */
   departmentName: z.string().nullable().optional(),
+  /** The process of a process interview; `null` or left out: none (ADR-0017, 2026-12-12). */
+  process: InterviewProcess.nullable().optional(),
+  /** Read-only list metadata: the process's name on `main`, `null` when it has none. */
+  processName: z.string().nullable().optional(),
 });
 export type PendingInterviewInvitation = z.infer<typeof PendingInterviewInvitation>;
 export const CreatePendingInterviewInvitationRequest = z.strictObject({
@@ -145,6 +189,8 @@ export const CreatePendingInterviewInvitationRequest = z.strictObject({
   department: DepartmentKey,
   /** Left out or `null`: the general interview. */
   focus: InterviewFocus.nullable().optional(),
+  /** A process interview, checked as in `CreateInterviewInvitationRequest`. */
+  process: InterviewProcess.nullable().optional(),
 });
 export type CreatePendingInterviewInvitationRequest = z.infer<
   typeof CreatePendingInterviewInvitationRequest

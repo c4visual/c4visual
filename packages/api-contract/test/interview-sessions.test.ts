@@ -23,17 +23,18 @@ test("session writes accept opaque capability plus generation, never nominated o
   expect(AcquireInterviewWriterRequest.safeParse({}).success).toBe(false);
 });
 test("human begin requires the disclosed notice version and cannot provide content or a client main ref", () => {
-  expect(BeginInterviewRequest.safeParse({ noticeVersion: "6" }).success).toBe(true);
+  expect(BeginInterviewRequest.safeParse({ noticeVersion: "7" }).success).toBe(true);
   for (const input of [
     {},
     { noticeVersion: "old" },
-    { noticeVersion: "6", content: {} },
-    { noticeVersion: "6", main: "proposal/7" },
+    { noticeVersion: "7", content: {} },
+    { noticeVersion: "7", main: "proposal/7" },
   ])
     expect(BeginInterviewRequest.safeParse(input).success).toBe(false);
 });
-test("the notice naming the value streams and other departments' processes is version 6; versions 1 to 5 are no longer accepted (ADR-0017 2026-11-16, 2026-11-28, 2026-11-29 and 2026-12-06)", () => {
-  expect(INTERVIEW_NOTICE_VERSION).toBe("6");
+test("the notice naming the process of a process interview is version 7; versions 1 to 6 are no longer accepted (ADR-0017 2026-11-16, 2026-11-28, 2026-11-29, 2026-12-06 and 2026-12-12)", () => {
+  expect(INTERVIEW_NOTICE_VERSION).toBe("7");
+  expect(BeginInterviewRequest.safeParse({ noticeVersion: "6" }).success).toBe(false);
   expect(BeginInterviewRequest.safeParse({ noticeVersion: "5" }).success).toBe(false);
   expect(BeginInterviewRequest.safeParse({ noticeVersion: "1" }).success).toBe(false);
   expect(BeginInterviewRequest.safeParse({ noticeVersion: "4" }).success).toBe(false);
@@ -55,7 +56,8 @@ test("the notice naming the value streams and other departments' processes is ve
     fields: ["answers", "other-department-role-names", "project-briefing"],
     retention,
   };
-  expect(AiDataNotice.safeParse({ ...notice, version: "6" }).success).toBe(true);
+  expect(AiDataNotice.safeParse({ ...notice, version: "7" }).success).toBe(true);
+  expect(AiDataNotice.safeParse({ ...notice, version: "6" }).success).toBe(false);
   expect(AiDataNotice.safeParse({ ...notice, version: "5" }).success).toBe(false);
   expect(AiDataNotice.safeParse({ ...notice, version: "4" }).success).toBe(false);
   expect(AiDataNotice.safeParse({ ...notice, version: "3" }).success).toBe(false);

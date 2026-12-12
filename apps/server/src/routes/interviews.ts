@@ -1,4 +1,11 @@
-import { AiSettings, ROUTES as API, type InterviewFocus } from "@c4visual/api-contract";
+import {
+  AiSettings,
+  ROUTES as API,
+  type InterviewFocus,
+  type InterviewProcess,
+  type InterviewProcessRefusal,
+} from "@c4visual/api-contract";
+import { type CompanyModel, isArchivedProcess } from "@c4visual/model";
 import { and, asc, eq, gt, isNotNull } from "drizzle-orm";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { createInvitation, invitationOut, listInvitations } from "../ai/invitations.ts";
@@ -38,6 +45,28 @@ export function knownUserLogin(user: {
   return user.provider === LOCAL_PROVIDER || user.provider === LOCAL_ACCOUNT_PROVIDER
     ? user.subject
     : null;
+}
+
+/**
+ * The name of an invitation's process (ADR-0017, update 2026-12-12) when `main` has it as a
+ * process of `department` that is not archived; else 404 `not_found` with the refusal's reason.
+ */
+export function invitationProcessName(
+  model: CompanyModel | undefined,
+  department: string,
+  process: InterviewProcess,
+): string {
+  const element = model?.elements[process];
+  const refuse = (reason: InterviewProcessRefusal) =>
+    new ApiProblem("not_found", "No such process of the department on main", { reason });
+  if (
+    model === undefined ||
+    element?.kind !== "process" ||
+    element.department !== `org:${department}`
+  )
+    throw refuse("process_not_in_department");
+  if (isArchivedProcess(model, element)) throw refuse("process_archived");
+  return element.name;
 }
 
 export function registerInterviewRoutes(
@@ -109,6 +138,8 @@ export function registerInterviewRoutes(
     resumeExisting: boolean,
     /** The inviter's focus (ADR-0017, 2026-11-17); a KeyUser's own interview has none. */
     focus: InterviewFocus | null = null,
+    /** The process of a process interview (ADR-0017, 2026-12-12); a KeyUser's own has none. */
+    process: InterviewProcess | null = null,
   ) {
     const availability = await describeAiSettings(db, deps.keyConfigured, deps.defaultModel, now());
     if (!availability.aiAvailable)
@@ -132,11 +163,13 @@ export function registerInterviewRoutes(
     const element = compiled?.result.model.elements[department];
     if (element?.kind !== "department")
       throw new ApiProblem("not_found", "No such department on main");
+    if (process !== null) invitationProcessName(compiled?.result.model, id, process);
     const result = await createInvitation(db, {
       userId,
       department: id,
       invitedBy: requireAuth(request).userId,
       focus,
+      process,
       keyConfigured: deps.keyConfigured,
       now,
       resumeExisting,
@@ -164,6 +197,7 @@ export function registerInterviewRoutes(
       body.userId,
       false,
       body.focus ?? null,
+      body.process ?? null,
     );
     return response;
   });
@@ -260,10 +294,13 @@ export function registerInterviewRoutes(
       request.log,
     );
   };
-  const departmentNameOnMain = async (id: string) => {
+  const departmentOnMain = async (id: string) => {
     const compiled = await models.getCompiled("main");
     const element = compiled?.result.model.elements[`org:${id}`];
-    return element?.kind === "department" ? element.name : undefined;
+    return {
+      name: element?.kind === "department" ? element.name : undefined,
+      model: compiled?.result.model,
+    };
   };
   addContractRoute(app, API.createPendingInterviewInvitation, async ({ body }, request) => {
     const availability = await describeAiSettings(db, deps.keyConfigured, deps.defaultModel, now());
@@ -272,13 +309,16 @@ export function registerInterviewRoutes(
         reason: availability.availability,
       });
     const id = body.department.slice(4);
-    const name = await departmentNameOnMain(id);
+    const { name, model } = await departmentOnMain(id);
     if (name === undefined) throw new ApiProblem("not_found", "No such department on main");
+    const process = body.process ?? null;
+    const processName = process === null ? undefined : invitationProcessName(model, id, process);
     const row = await createPendingInvitation(db, {
       email: body.email,
       department: id,
       invitedBy: requireAuth(request).userId,
       focus: body.focus ?? null,
+      process,
       keyConfigured: deps.keyConfigured,
       now,
     });
@@ -289,7 +329,7 @@ export function registerInterviewRoutes(
       departmentName: name,
       userId: null,
     });
-    return { invitation: pendingOut(row, name) };
+    return { invitation: pendingOut(row, name, processName) };
   });
   addContractRoute(app, API.listPendingInterviewInvitations, async ({ query }, request, reply) => {
     reply.header("cache-control", "no-store");
@@ -303,7 +343,15 @@ export function registerInterviewRoutes(
     return {
       items: page.rows.map((row) => {
         const element = compiled?.result.model.elements[`org:${row.department}`];
-        return pendingOut(row, element?.kind === "department" ? element.name : null);
+        const process =
+          row.process === null
+            ? undefined
+            : compiled?.result.model.elements[row.process as `process:${string}`];
+        return pendingOut(
+          row,
+          element?.kind === "department" ? element.name : null,
+          process?.kind === "process" ? process.name : null,
+        );
       }),
       nextCursor: page.nextCursor,
     };

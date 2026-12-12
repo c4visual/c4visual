@@ -80,7 +80,7 @@ async function setup() {
       firstStartedAt: now,
       lastParticipantActivityAt: now,
       deadlineKind: "idle",
-      noticeVersion: "6",
+      noticeVersion: "7",
       noticeAcceptedAt: now,
       proposalNumber: number,
       content: {

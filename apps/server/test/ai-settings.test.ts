@@ -24,7 +24,7 @@ describe("session-only AI settings", () => {
       settings: defaultAiSettings(),
     });
     expect(off.dataNotice).toMatchObject({
-      version: "6",
+      version: "7",
       provider: "Anthropic",
       fields: [
         "answers",
@@ -38,6 +38,7 @@ describe("session-only AI settings", () => {
         "other-department-names",
         "value-streams",
         "other-department-processes",
+        "process-context",
       ],
       retention: off.settings.retention,
     });

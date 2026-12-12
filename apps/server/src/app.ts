@@ -752,6 +752,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     drafts: interviewDrafts,
     anthropic: interviewAnthropic,
     providerFailed: (reason, at) => aiProviderStatus.recordFailure(reason, at),
+    compiledCommit: (commit) => models.compiledCommit(commit),
     log: app.log,
     ...(deps.now ? { now: deps.now } : {}),
   });

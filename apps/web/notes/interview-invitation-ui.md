@@ -57,3 +57,23 @@ description says C4visual sends the invitation email (`mailNote`) instead of „
 (`noMail`), and the note after a pending invitation offers its text as an addition
 (`pendingMailed`) rather than the only way (`pendingTell`). The audit page reads `interview-mail`
 events: „invitationMailed“ with the person, „invitationMailedAddress“ without one.
+
+**Process interviews (ADR-0017, update 2026-12-12).** After a valid department the invite dialog
+shows „Prozess (optional)“: „Ganze Abteilung“ (the default, no `process`) and the department's
+processes on main that are not archived, sorted by name (`InterviewProcessChoice`, computed by the
+page from `compiledQuery("main")`); another department resets it, a deep-linked process main no
+longer offers blocks sending until a choice. A 404 with `details.reason` from
+`INTERVIEW_PROCESS_REFUSALS` (`processRefusalOf`) reads „archiviert“ or „gehört nicht zu dieser
+Abteilung“. The deep link (`invite-link.ts`, `parseInviteSearch`, `processInterviewSearch`):
+`/r/main/review/interviews?inviteDepartment=org:<id>&inviteProcess=process:<id>`; the page opens
+the dialog with them once main has loaded and the assistant is on, then replaces the address
+without them, so a reload or Back does not open it again. The process page's „…“ menu
+(`process-edit-menu.tsx`) offers „Interview zu diesem Prozess“ for Experts and admins with
+`Session.aiAvailable`, at main, for a process that is not archived, in every audience mode (no
+architecture edit), never on an interview's proposal; the menu shows for it alone too. Rows of
+both lists, My Interviews and the start screen name the process („Interview zum Prozess <Name>“,
+`process-line.tsx`, from `processName`, else main's model; a process gone from main reads as such,
+never as its key); the start screen adds the two passes (`processPasses`), the data notice the
+item `noticeProcess` when the notice lists `process-context`. Tests:
+`test/interview-invitations.test.tsx`, `test/archive-process.test.tsx` (the menu),
+`test/interview-participant.test.tsx`, `test/interview-process-scope.test.ts`.

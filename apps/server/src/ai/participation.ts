@@ -6,7 +6,11 @@ import type { ModelService } from "../model/model-service.ts";
 import { interviewListCondition, invitationOut } from "./invitations.ts";
 import { interviewProposalCondition } from "./proposal-access.ts";
 
-/** Only a bounded authorized page's department names; empty/foreign-id requests never compile. */
+/**
+ * Only a bounded authorized page's department names, by department id, and the names of its
+ * process interviews' processes, by process key (ADR-0017, 2026-12-12); empty/foreign-id requests
+ * never compile.
+ */
 export async function participationDepartmentNames(
   db: Database,
   models: ModelService,
@@ -15,7 +19,7 @@ export async function participationDepartmentNames(
   interviewId?: string,
 ): Promise<ReadonlyMap<string, string>> {
   const rows = await db
-    .select({ department: interviews.department })
+    .select({ department: interviews.department, process: interviews.process })
     .from(interviews)
     .where(interviewListCondition(query, userId, interviewId))
     .orderBy(asc(interviews.id))
@@ -27,6 +31,11 @@ export async function participationDepartmentNames(
   for (const row of rows) {
     const department = compiled?.result.model.elements[`org:${row.department}`];
     if (department?.kind === "department") names.set(row.department, department.name);
+    const process =
+      row.process === null
+        ? undefined
+        : compiled?.result.model.elements[row.process as `process:${string}`];
+    if (row.process !== null && process?.kind === "process") names.set(row.process, process.name);
   }
   return names;
 }
@@ -84,6 +93,7 @@ export async function participationMetadata(
       {
         ...current,
         departmentName: names.get(row.identity.department) ?? null,
+        ...(current.process ? { processName: names.get(current.process) ?? null } : {}),
         lastParticipantActivityAt: row.lastParticipantActivityAt?.toISOString() ?? null,
         proposal:
           row.number === null || row.status === null

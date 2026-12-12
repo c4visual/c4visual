@@ -37,3 +37,10 @@ query for the longest `gcTime` any of its observers set, and an observer that se
 five minutes: a further reader of this key spreads the same options, or the transcript stays in
 the cache after the review is left and a review opened again shows it before the refetch's 403
 (`interview-review.test.tsx`).
+
+A process interview's review (ADR-0017, update 2026-12-12) names its process above the focus
+(„Interview zum Prozess <Name>“, from `names`) and appends „(außerhalb des Interviewprozesses)“ to
+each change line whose operation names another process or adds one (`outsideInterviewProcess`,
+`features/interviews/process-scope.ts`; a department interview marks nothing). The open point of a
+change to a drawn diagram reads „Im Prozesseditor nachzeichnen: <statement>“. Test:
+`test/interview-review.test.tsx`.

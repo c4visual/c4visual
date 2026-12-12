@@ -182,3 +182,38 @@ The briefing, the inviter's focus, the plain notice and the explicit consent are
   another department's process refused, on the tools and the manual route),
   `test/interview-opening-notice.test.ts` (the opening sends the two new fields, the sentence on
   Begin names them).
+
+## The process interview (ADR-0017 update 2026-12-12)
+
+- **Context (`ai/interview-process-context.ts`).** `interviewProcessContext(compiled, process,
+  locale)` builds the process in full from a compile: steps in the journey's order
+  (`processJourney`, `sequenceOf`) with `lane` (the BPMN lane id), performer, system (the step's
+  element as written), reads, writes, via and `manual`; the process's lanes; `unlinkedSteps` (no
+  system, not manual), `unmappedTasks` (`bpmnCoverage`), `medienbrueche` (the journey's manual
+  handovers); `stages`, `followUps`, `predecessors`, `declined`, `hints` (`processHandOffs`);
+  `findings` (diagnostics targeting the process, and C4V-VS-004 naming it as the follow-up, worded
+  by `renderDiagnostic` in the locale with names); `scorePoints` (#396's maturity score through
+  `processScorePoints`, which returns nothing until that score exists, so the part is left out);
+  `names` for every key in it. A process the compile lacks is `{ key, found: false }`. Pure: the
+  model functions on the main thread, no compiler runtime.
+- **When it is read.** `InterviewAgent.processContext` at the first call, beside the briefing and
+  the focus, from `compiledCommit(session.acceptedBaseCommit)` (`InterviewAgentOptions.compiledCommit`,
+  `ModelService.compiledCommit` in `app.ts`), frozen in the prefix like them.
+- **Prompt.** `interviewContextBlock` writes up to two parts into the one context block, each a
+  lead line and one JSON line: `INTERVIEW CONTEXT` (people's texts) and `INTERVIEW PROCESS`
+  (`PROCESS_LEAD`), so one cache marker covers both (still three of four breakpoints). The fixed
+  `SYSTEM` text's "Process interview" paragraph: two passes, validate (steps in order, „Stimmt das
+  so noch?“, corrections as operations; a drawn diagram's step change an open point `drawn_diagram`)
+  then enrich (gaps most important first), the opening names the process and the passes, the focus
+  is soft. The SHA-256 of `SYSTEM` (UTF-8) goes from
+  `8c4e80c6d69c083931272eb8175c366f335894c29f31a1e3503c275e53291800` to
+  `00a50eb4f446e9da20fbb0828b805c2a6500920e7b13976394121b9e86c05d88`. Running interviews keep
+  their frozen prefix.
+- **Notice.** `AI_DATA_NOTICE_FIELDS` gains `process-context`, `INTERVIEW_NOTICE_VERSION` is "7".
+- **Review.** `ai/interview-review.ts` sends the interview's `process` (canonical proposals only)
+  and adds it to the names of the initial commit; the web marks operations on other processes.
+- **Tests:** `test/interview-process-context.test.ts` (order, lanes, gaps, hand-offs, findings,
+  score points, a missing process), `test/interview-agent-process.test.ts` (scripted provider: the
+  opening's process part and the fixed block's mode, a frozen prefix, no part for a department
+  interview, the soft focus and a drawn diagram never rewritten), `test/interview-opening-notice.test.ts`
+  (the process part counts as `process-context`), `test/interview-review.test.ts`.

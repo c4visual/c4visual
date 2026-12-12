@@ -220,3 +220,60 @@ describe("„Wiederherstellen“ under „Archiviert“", () => {
     }
   });
 });
+
+describe("Weitere Aktionen · „Interview zu diesem Prozess“ (ADR-0017, 2026-12-12)", () => {
+  const interviewRoutes = (request: ApiRequest) => {
+    const url = new URL(request.url, "http://test.local");
+    if (url.pathname === "/api/v1/interview-invitations/users")
+      return json(200, { users: [], nextCursor: null });
+    if (url.pathname.startsWith("/api/v1/interview-invitations"))
+      return json(200, { items: [], nextCursor: null });
+    return undefined;
+  };
+  const open = (
+    role: "expert" | "keyuser",
+    aiAvailable: boolean,
+    url = "/r/main/process/angebot",
+  ) =>
+    renderApp({
+      url,
+      session: session({ role, departments: ["org:vertrieb"], aiAvailable }),
+      workspace: { result: small, files: FILES, commit: COMMIT },
+      routes: interviewRoutes,
+    });
+
+  test("an Expert opens the invite dialog with the department and the process filled in", async () => {
+    const { user, router } = await open("expert", true);
+    await shown(() => screen.queryByRole("heading", { level: 1, name: /Angebot/ }));
+    await user.click(screen.getByRole("button", { name: "Weitere Aktionen" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Interview zu diesem Prozess" }));
+    const dialog = await screen.findByRole("dialog", { name: "Zum Interview einladen" });
+    expect(router.state.location.pathname).toBe("/r/main/review/interviews");
+    expect((within(dialog).getByLabelText("Abteilung") as HTMLSelectElement).value).toBe(
+      "org:vertrieb",
+    );
+    expect((within(dialog).getByLabelText("Prozess (optional)") as HTMLSelectElement).value).toBe(
+      "process:angebot",
+    );
+  });
+
+  test("not without the assistant, not for a KeyUser and not for an archived process", async () => {
+    const { user, unmount } = await open("expert", false);
+    await shown(() => screen.queryByRole("heading", { level: 1, name: /Angebot/ }));
+    await user.click(screen.getByRole("button", { name: "Weitere Aktionen" }));
+    expect(await screen.findByRole("menuitem", { name: "Prozess archivieren" })).toBeTruthy();
+    expect(screen.queryByRole("menuitem", { name: "Interview zu diesem Prozess" })).toBeNull();
+    unmount();
+    const keyUser = await open("keyuser", true);
+    await shown(() => screen.queryByRole("heading", { level: 1, name: /Angebot/ }));
+    await keyUser.user.click(screen.getByRole("button", { name: "Weitere Aktionen" }));
+    expect(await screen.findByRole("menuitem", { name: "Prozess archivieren" })).toBeTruthy();
+    expect(screen.queryByRole("menuitem", { name: "Interview zu diesem Prozess" })).toBeNull();
+    keyUser.unmount();
+    const archived = await open("expert", true, "/r/main/process/alt");
+    await shown(() => screen.queryByRole("heading", { level: 1, name: /Alter Auftrag/ }));
+    await archived.user.click(screen.getByRole("button", { name: "Weitere Aktionen" }));
+    expect(await screen.findByRole("menuitem", { name: "Prozess wiederherstellen" })).toBeTruthy();
+    expect(screen.queryByRole("menuitem", { name: "Interview zu diesem Prozess" })).toBeNull();
+  });
+});

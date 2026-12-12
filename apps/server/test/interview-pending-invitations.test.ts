@@ -37,7 +37,8 @@ const repository = useSharedRepository(async (workspace, repoPath) => {
       parent: null,
       files: {
         "c4visual.json": '{"dslVersion":"0"}',
-        "departments/vertrieb/department.c4v": 'department vertrieb "Vertrieb" {}',
+        "departments/vertrieb/department.c4v":
+          'department vertrieb "Vertrieb" { process service "Serviceauftrag" { step s "S" { manual } } }',
         "departments/einkauf/department.c4v": 'department einkauf "Einkauf" {}',
       },
     },
@@ -110,7 +111,7 @@ async function setup(
 const invite = (
   server: TestServer,
   cookie: string,
-  payload: { email: string; department?: string; focus?: unknown },
+  payload: { email: string; department?: string; focus?: unknown; process?: string },
 ) =>
   server.app.inject({
     method: "POST",
@@ -146,6 +147,7 @@ test("an Expert invites an address; the first single sign-on with that email bin
   const created = await invite(server, expert.cookie, {
     email: "  Anna.Berg@Example.TEST ",
     focus: { areas: ["process-review", "value-stream"], note: "Der Serviceauftrag, bitte" },
+    process: "process:service",
   });
   expect(created.statusCode, created.body).toBe(201);
   const { invitation } = PendingInterviewInvitationResponse.parse(created.json());
@@ -156,6 +158,8 @@ test("an Expert invites an address; the first single sign-on with that email bin
     invitedBy: expert.userId,
     expiresAt: new Date(NOW.getTime() + 14 * DAY).toISOString(),
     focus: { areas: ["process-review", "value-stream"], note: "Der Serviceauftrag, bitte" },
+    process: "process:service",
+    processName: "Serviceauftrag",
   });
   expect(await pendingList(server, expert.cookie)).toEqual([invitation]);
 
@@ -169,6 +173,9 @@ test("an Expert invites an address; the first single sign-on with that email bin
     status: "invited",
     invitedBy: expert.userId,
     focus: { areas: ["process-review", "value-stream"], note: "Der Serviceauftrag, bitte" },
+    // The process of a process interview binds with it (ADR-0017, 2026-12-12).
+    process: "process:service",
+    processName: "Serviceauftrag",
   });
   expect(await pendingList(server, expert.cookie)).toEqual([]);
 

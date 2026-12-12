@@ -202,5 +202,9 @@
   "0050_interview_invitation_mails": {
     "sha256": "8d5024be159757f26fa26407a466ccb3c7375c929c3fdddf073ba9195a0f7556",
     "when": 1796967082343
+  },
+  "0051_interview_process": {
+    "sha256": "5ca3030e7fa82185d95856cc76619baa7aa649d4496faf8f56522fe1366539f0",
+    "when": 1797079057862
   }
 }

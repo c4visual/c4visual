@@ -32,7 +32,7 @@ const ROW: InterviewInvitation = {
   lastParticipantActivityAt: null,
 };
 const NOTICE: InterviewSessionResponse["dataNotice"] = {
-  version: "6",
+  version: "7",
   provider: "Anthropic",
   fields: ["answers", "pasted-notes", "department-excerpt", "catalog-summary"],
   retention: {
@@ -185,7 +185,7 @@ for (const locale of ["de", "en"] as const)
       await expect(
         page.getByText(STARTED.transcript[0]?.text ?? "", { exact: true }),
       ).toBeVisible();
-      expect(api.writes[0]).toEqual({ path: `${PREFIX}/begin`, body: { noticeVersion: "6" } });
+      expect(api.writes[0]).toEqual({ path: `${PREFIX}/begin`, body: { noticeVersion: "7" } });
       await page
         .getByRole("button", { name: text("interview.participant.pause"), exact: true })
         .click();

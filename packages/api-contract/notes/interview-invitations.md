@@ -19,3 +19,12 @@ interviews, disclosed as a count rather than another person's private interview 
 The optional audit `interview` carrier contains identity/person/department only; new event types
 are interview-invite/interview-cancel and the filter kind is interviews. Older audit responses
 without that carrier continue to decode.
+
+**Process interviews (ADR-0017, update 2026-12-12).** `InterviewProcess` is one-segment
+`process:<id>` (at most `INTERVIEW_PROCESS_KEY_MAX`, 200). `CreateInterviewInvitationRequest` and
+`CreatePendingInterviewInvitationRequest` take an optional nullable `process`;
+`StartOwnInterviewRequest` takes none. `InterviewInvitation` and `PendingInterviewInvitation`
+carry `process` and the read-only list metadata `processName` (the name on `main`, `null` when
+gone, left out without a process). A refused process is 404 `not_found` with `details.reason`
+from `INTERVIEW_PROCESS_REFUSALS` (`process_not_in_department`, `process_archived`); the routes'
+declared codes are unchanged. Tests: `test/interviews.test.ts`.

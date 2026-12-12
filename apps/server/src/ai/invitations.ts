@@ -4,6 +4,7 @@ import {
   type InterviewFocus,
   type InterviewInvitation,
   type InterviewListQuery,
+  InterviewProcess,
   OPEN_INTERVIEW_STATUSES,
 } from "@c4visual/api-contract";
 import { and, asc, count, eq, gt, inArray, isNotNull, ne, or } from "drizzle-orm";
@@ -24,6 +25,14 @@ export function focusOf(row: {
   const note = row.focusNote?.trim() ?? "";
   return areas.length || note ? { areas, note } : null;
 }
+/**
+ * The process of a process interview row (ADR-0017, 2026-12-12); `null`: the department
+ * interview. A stored value the contract no longer reads is `null`, never a guess.
+ */
+export function processOf(row: { readonly process: string | null }): InterviewProcess | null {
+  const parsed = InterviewProcess.safeParse(row.process);
+  return parsed.success ? parsed.data : null;
+}
 /** The contract's fields only, named one by one: a column added to `interviews` (such as the
  * participant's own mail consent) never reaches an invitation response by itself. */
 export function invitationOut(row: typeof interviews.$inferSelect): InterviewInvitation {
@@ -33,6 +42,7 @@ export function invitationOut(row: typeof interviews.$inferSelect): InterviewInv
     status: row.status,
     invitedBy: row.invitedBy,
     focus: focusOf(row),
+    process: processOf(row),
     department: `org:${row.department}`,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -134,6 +144,11 @@ export async function createInvitation(
     readonly invitedBy: string | null;
     /** The inviter's focus; `null` for the general interview and for a KeyUser's own one. */
     readonly focus?: InterviewFocus | null;
+    /**
+     * The process of a process interview (ADR-0017, 2026-12-12), checked by the caller on `main`;
+     * `null` for a department interview and a KeyUser's own one. An open interview kept keeps its own.
+     */
+    readonly process?: InterviewProcess | null;
     readonly keyConfigured: boolean;
     readonly now: () => Date;
     readonly resumeExisting: boolean;
@@ -193,6 +208,7 @@ export async function createInvitation(
           invitedBy,
           focusAreas: [...(input.focus?.areas ?? [])],
           focusNote: input.focus?.note ? input.focus.note : null,
+          process: input.process ?? null,
           createdAt: now,
           updatedAt: now,
           expiresAt: new Date(now.getTime() + settings.retention.invitationExpiryDays * DAY),

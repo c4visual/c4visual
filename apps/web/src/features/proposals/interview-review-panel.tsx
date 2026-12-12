@@ -9,6 +9,7 @@ import { useAudience } from "../../preferences/audience-provider";
 import { AssistantMarkdown } from "../interviews/assistant-markdown";
 import { InterviewPoints, interviewOperationText } from "../interviews/interview-evidence-text";
 import { FocusSummary } from "../interviews/interview-focus";
+import { outsideInterviewProcess } from "../interviews/process-scope";
 import { summaryLines } from "../interviews/summary-lines";
 import { interviewReviewQuery, interviewReviewQueryKey } from "./description-text";
 import { ReviewPanel } from "./proposal-review-page";
@@ -94,6 +95,13 @@ export function InterviewReviewContent(props: {
   return (
     <>
       <p className="text-[13px] leading-5 text-text-3">{t("proposals.interview.initial")}</p>
+      {data.process != null && (
+        <p className="font-semibold text-sm" data-interview-process={data.process}>
+          {data.names[data.process]
+            ? t("interview.invitations.processLine", { name: data.names[data.process] })
+            : t("interview.invitations.unknownProcess")}
+        </p>
+      )}
       {data.focus && (
         <section className="flex flex-col gap-1.5">
           <h3 className="font-semibold text-sm">{t("interview.focus.reviewTitle")}</h3>
@@ -110,16 +118,22 @@ export function InterviewReviewContent(props: {
           <ol className="list-decimal space-y-1 break-words pl-5 text-[13px]">
             {summaryLines(
               evidence.summaries,
-              (summary) => ({
-                text: interviewOperationText(
+              (summary) => {
+                const text = interviewOperationText(
                   summary,
                   data,
                   audience,
                   t,
                   locale,
                   evidence.processSummaries,
-                ),
-              }),
+                );
+                // A process interview's operation on another process (ADR-0017, 2026-12-12).
+                return {
+                  text: outsideInterviewProcess(summary, data.process)
+                    ? `${text} (${t("interview.evidence.outsideProcess")})`
+                    : text,
+                };
+              },
               t,
             ).map((line, index) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: stored operation order is identity and may repeat.

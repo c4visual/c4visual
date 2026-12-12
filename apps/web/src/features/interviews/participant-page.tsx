@@ -97,6 +97,10 @@ export function ParticipantDataNotice({ notice }: { readonly notice: AiDataNotic
             })}
           </li>
           <li>{t("interview.participant.noticeContext")}</li>
+          {/* ADR-0017 (2026-12-12): a process interview's process goes in full. */}
+          {notice.fields.includes("process-context") && (
+            <li>{t("interview.participant.noticeProcess")}</li>
+          )}
         </ul>
         {/* ADR-0017 (2026-11-16): that a briefing guides the questions, never its text. */}
         {notice.fields.includes("project-briefing") && (
@@ -134,6 +138,25 @@ export function ParticipantDataNotice({ notice }: { readonly notice: AiDataNotic
         </ul>
       </div>
     </Panel>
+  );
+}
+
+/**
+ * „Interview zum Prozess <Name>“ on the start screen of a process interview, with its two passes
+ * (ADR-0017, 2026-12-12); nothing for a department interview.
+ */
+function ParticipantProcess({ row }: { readonly row: InterviewInvitation }) {
+  const { t } = useTranslation();
+  if (row.process == null) return null;
+  return (
+    <section className="flex flex-col gap-2 border-border border-t pt-4">
+      <h3 className="font-semibold text-sm" data-interview-process={row.process}>
+        {row.processName
+          ? t("interview.invitations.processLine", { name: row.processName })
+          : t("interview.invitations.unknownProcess")}
+      </h3>
+      <p className="text-sm text-text-2">{t("interview.participant.processPasses")}</p>
+    </section>
   );
 }
 
@@ -642,6 +665,7 @@ export function InterviewParticipantPage({ id }: { readonly id: string }) {
           <Panel title={t("interview.participant.noticeTitle")}>
             <div className="space-y-4 p-[18px]">
               <p className="text-sm text-text-2">{t("interview.participant.purpose")}</p>
+              <ParticipantProcess row={row} />
               <ParticipantFocus focus={state.data.invitation.focus} />
             </div>
           </Panel>

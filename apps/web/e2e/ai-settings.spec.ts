@@ -41,7 +41,7 @@ function fixture(): AiSettingsResponse {
     availability: "available",
     usage: { month: "2026-11", consumedTokens: 12400, reservedTokens: 8000 },
     dataNotice: {
-      version: "6",
+      version: "7",
       provider: "Anthropic",
       fields: ["answers", "department-excerpt", "catalog-summary", "pasted-notes"],
       retention,

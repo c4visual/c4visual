@@ -14,3 +14,6 @@ other changes to that file; it is not a reconstruction of pruned operation input
 ID, user/assistant role, text, creation time, completeness and truncation; at most 100 messages of
 10,000 characters, with an omitted count. No provider history, thinking, XML, lease or login field
 is accepted. Missing historical evidence never manufactures process facts.
+
+`InterviewProposalReview.process` (optional, nullable; ADR-0017 update 2026-12-12) names a process
+interview's process; its name is in `names`. The web marks operations on other processes.

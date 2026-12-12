@@ -10,6 +10,7 @@ import { Chip, Panel, PanelMessage } from "../views/ui/panel";
 import { InterviewExpiryText } from "./interview-expiry";
 import { FocusSummary } from "./interview-focus";
 import { InterviewNextLink } from "./next-step";
+import { ProcessLine } from "./process-line";
 import { ownInterviewsQuery } from "./queries";
 
 /** The columns of the InterviewAccess design's "Meine Interviews" table, in its order. */
@@ -94,6 +95,9 @@ export function MyInterviewsPage() {
                     <td className="px-[18px] py-4 font-medium">
                       <span className="flex flex-col gap-1">
                         {row.departmentName ?? t("interview.participant.unknownDepartment")}
+                        <span className="font-normal">
+                          <ProcessLine process={row.process} name={row.processName} />
+                        </span>
                         {row.focus && (
                           <span className="font-normal">
                             <FocusSummary focus={row.focus} compact />

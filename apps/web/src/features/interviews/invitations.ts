@@ -1,6 +1,7 @@
 import {
   type Audience,
   type InterviewInvitation,
+  InterviewProcessRefusal,
   OPEN_INTERVIEW_STATUSES,
   PendingInvitationConflict,
   ROUTES,
@@ -130,6 +131,17 @@ export function pendingConflictOf(
     reason: reason.data,
     userId: typeof details.userId === "string" ? details.userId : null,
   };
+}
+/**
+ * Why the invitation's process was refused (404 with `details.reason`, ADR-0017, 2026-12-12):
+ * not a process of the department on main, or archived. `null` for any other error.
+ */
+export function processRefusalOf(error: unknown): InterviewProcessRefusal | null {
+  if (!(error instanceof ApiRequestError) || error.code !== "not_found") return null;
+  const reason = InterviewProcessRefusal.safeParse(
+    (error.details as { reason?: unknown } | null | undefined)?.reason,
+  );
+  return reason.success ? reason.data : null;
 }
 /** The link an invitee opens: My Interviews on this installation. */
 export const myInterviewsLink = (origin: string): string => `${origin}/interviews`;

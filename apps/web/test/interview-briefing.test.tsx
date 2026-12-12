@@ -50,7 +50,7 @@ const SETTINGS: AiSettingsResponse = {
   availability: "available",
   usage: { month: "2026-11", consumedTokens: 0, reservedTokens: 0 },
   dataNotice: {
-    version: "6",
+    version: "7",
     provider: "Anthropic",
     fields: ["answers", "project-briefing"],
     retention: {

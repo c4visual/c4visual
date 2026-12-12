@@ -2,6 +2,7 @@ import {
   AiSettings,
   type InterviewFocus,
   type InterviewListQuery,
+  type InterviewProcess,
   type PendingInterviewInvitation,
   type PendingInvitationConflict,
 } from "@c4visual/api-contract";
@@ -9,7 +10,7 @@ import { and, asc, eq, gt, isNotNull, lte, sql } from "drizzle-orm";
 import type { Database } from "../db/client.ts";
 import { aiSettings, interviewPendingInvitations, type interviews, users } from "../db/schema.ts";
 import { ApiProblem } from "../errors.ts";
-import { createInvitation, focusOf } from "./invitations.ts";
+import { createInvitation, focusOf, processOf } from "./invitations.ts";
 
 /**
  * Invitations that wait for a person's first sign-in (ADR-0017, update 2026-12-10). An Expert
@@ -30,7 +31,9 @@ export function normalizeInviteEmail(email: string): string {
 export function pendingOut(
   row: PendingRow,
   departmentName?: string | null,
+  processName?: string | null,
 ): PendingInterviewInvitation {
+  const process = processOf(row);
   return {
     id: row.id,
     email: row.email,
@@ -39,7 +42,9 @@ export function pendingOut(
     createdAt: row.createdAt.toISOString(),
     expiresAt: row.expiresAt.toISOString(),
     focus: focusOf(row),
+    process,
     ...(departmentName === undefined ? {} : { departmentName }),
+    ...(process === null || processName === undefined ? {} : { processName }),
   };
 }
 
@@ -60,6 +65,8 @@ export async function createPendingInvitation(
     readonly department: string;
     readonly invitedBy: string;
     readonly focus: InterviewFocus | null;
+    /** The process of a process interview, checked by the caller on `main` (2026-12-12). */
+    readonly process: InterviewProcess | null;
     readonly keyConfigured: boolean;
     readonly now: () => Date;
   },
@@ -100,6 +107,7 @@ export async function createPendingInvitation(
         invitedBy: input.invitedBy,
         focusAreas: [...(input.focus?.areas ?? [])],
         focusNote: input.focus?.note ? input.focus.note : null,
+        process: input.process,
         createdAt: now,
         expiresAt: new Date(now.getTime() + settings.retention.invitationExpiryDays * DAY),
       })
@@ -200,6 +208,7 @@ export async function bindPendingInvitations(
         department: pending.department,
         invitedBy: pending.invitedBy,
         focus: focusOf(pending),
+        process: processOf(pending),
         keyConfigured: input.keyConfigured,
         now: input.now,
         resumeExisting: false,
