@@ -5389,6 +5389,31 @@
       "body": "Diese Testmail zeigt, dass {{product}} E-Mails verschicken kann. Sie wurde in der Administration unter E-Mail ausgelöst.",
       "link": "Zur Administration",
       "subject": "{{product}}: Testmail"
+    },
+    "valueStreamReport": {
+      "available": {
+        "footer": "Sie erhalten diese E-Mail, weil Sie in {{product}} Vorschläge prüfen und Benachrichtigungen zu Aktivitäten eingeschaltet sind. Abbestellen unter Konto → Benachrichtigungen:",
+        "intro": "der wöchentliche KI-Bericht zum Wertstrom „{{name}}“ ist verfügbar.",
+        "link": "Wertstrom öffnen",
+        "noScore": "Reifegrad: noch nicht bewertbar",
+        "score": "Reifegrad: {{score}} / 10 ({{trend}})",
+        "subject": "{{product}}: Wertstrom-Bericht verfügbar: {{name}}",
+        "trendChange": "{{change}} seit dem letzten Bericht",
+        "trendNone": "kein früherer Bericht zum Vergleich",
+        "trendSame": "unverändert seit dem letzten Bericht"
+      },
+      "skipped": {
+        "footer": "Sie erhalten diese E-Mail, weil Sie {{product}} verwalten und Benachrichtigungen zu Aktivitäten eingeschaltet sind. Abbestellen unter Konto → Benachrichtigungen:",
+        "intro": "der geplante KI-Bericht zum Wertstrom „{{name}}“ wurde übersprungen: {{reason}}.",
+        "link": "KI-Assistent öffnen",
+        "more": "Geplante Berichte werden übersprungen, bis das Budget wieder reicht. Die Limits stehen in der Administration unter KI-Assistent. Diese E-Mail kommt höchstens einmal pro Woche.",
+        "reason": {
+          "month": "das Monatslimit der KI ist ausgeschöpft",
+          "report": "das Limit pro Bericht reicht für keinen Bericht",
+          "report_month": "das Monatslimit der Berichte ist ausgeschöpft"
+        },
+        "subject": "{{product}}: Bericht übersprungen: Budget erschöpft"
+      }
     }
   },
   "mcp": {

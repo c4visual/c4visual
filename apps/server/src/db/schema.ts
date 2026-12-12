@@ -33,6 +33,8 @@ import {
   UI_LOCALES,
   type ValueStreamDraftRefusal,
   type ValueStreamImpact,
+  VALUE_STREAM_REPORT_RUN_OUTCOMES,
+  VALUE_STREAM_REPORT_RUN_REASONS,
   type ValueStreamReportPoint,
 } from "@c4visual/api-contract";
 import type { CompileResult } from "@c4visual/engine";
@@ -1074,6 +1076,83 @@ export const valueStreamReportDrafts = pgTable(
       "value_stream_report_drafts_tokens",
       sql`${table.inputTokens} between 0 and 9007199254740991 and ${table.outputTokens} between 0 and 9007199254740991`,
     ),
+  ],
+);
+
+/**
+ * The weekly schedules of the value stream reports (#398, ADR-0045 update 2026-12-12): app data,
+ * never in git. A row is a value stream an admin scheduled (no row: off) on an ISO weekday (1
+ * Monday … 7 Sunday). `last_run_at` is the check that used the week's run (a report made, `main`
+ * unchanged since the last report, a failure, no such stream); a skip (AI off, a token limit)
+ * leaves it, so the next hourly check of the week tries again. `last_checked_at`,
+ * `last_outcome`, `last_reason` and `last_report_id` are the last check, for the admins.
+ * `lease_owner` and `lease_until` are a running check's database lease: another server process
+ * leaves the row alone until it ends or the lease expires.
+ */
+export const valueStreamReportSchedules = pgTable(
+  "value_stream_report_schedules",
+  {
+    valueStream: text("value_stream").primaryKey(),
+    weekday: integer("weekday").notNull(),
+    updatedAt: timestamptz("updated_at").notNull(),
+    lastRunAt: timestamptz("last_run_at"),
+    lastCheckedAt: timestamptz("last_checked_at"),
+    lastOutcome: text("last_outcome", { enum: VALUE_STREAM_REPORT_RUN_OUTCOMES }),
+    lastReason: text("last_reason", { enum: VALUE_STREAM_REPORT_RUN_REASONS }),
+    lastReportId: uuid("last_report_id").references(() => valueStreamReports.id, {
+      onDelete: "set null",
+    }),
+    leaseOwner: uuid("lease_owner"),
+    leaseUntil: timestamptz("lease_until"),
+  },
+  (table) => [
+    check("value_stream_report_schedules_weekday", sql`${table.weekday} between 1 and 7`),
+    check(
+      "value_stream_report_schedules_outcome",
+      sql`${table.lastOutcome} is null or ${table.lastOutcome} in (${sqlList(VALUE_STREAM_REPORT_RUN_OUTCOMES)})`,
+    ),
+    check(
+      "value_stream_report_schedules_reason",
+      sql`${table.lastReason} is null or ${table.lastReason} in (${sqlList(VALUE_STREAM_REPORT_RUN_REASONS)})`,
+    ),
+  ],
+);
+
+/**
+ * The mails of the scheduled value stream reports (#398, ADR-0036 update 2026-12-12): one row
+ * per recipient. `report-available` goes to Experts and admins about a scheduled report
+ * (`report_id`, the stream's name then, the score and the previous report's score; never the
+ * report's text); `report-skipped` to admins when a scheduled report was skipped for the budget
+ * (`reason`), at most once per person a week: a sent row stays eight days as that mark
+ * (`sent_at`). No address and no text are stored: the recipient is read when the mail goes out.
+ */
+export const valueStreamReportMails = pgTable(
+  "value_stream_report_mails",
+  {
+    id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    kind: text("kind", { enum: ["report-available", "report-skipped"] }).notNull(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    valueStream: text("value_stream").notNull(),
+    /** The value stream's display name when the mail was queued. */
+    valueStreamName: text("value_stream_name").notNull(),
+    reportId: uuid("report_id").references(() => valueStreamReports.id, { onDelete: "cascade" }),
+    score: real("score"),
+    previousScore: real("previous_score"),
+    reason: text("reason", { enum: VALUE_STREAM_REPORT_RUN_REASONS }),
+    createdAt: timestamptz("created_at").notNull(),
+    attempts: integer("attempts").notNull().default(0),
+    /** Not before this: a running delivery's claim, or the backoff after a failure. */
+    nextAttemptAt: timestamptz("next_attempt_at"),
+    sentAt: timestamptz("sent_at"),
+  },
+  (table) => [
+    check(
+      "value_stream_report_mails_kind",
+      sql`(${table.kind} = 'report-available' and ${table.reportId} is not null) or (${table.kind} = 'report-skipped' and ${table.reason} is not null)`,
+    ),
+    index("value_stream_report_mails_user").on(table.userId, table.kind, table.createdAt),
   ],
 );
 

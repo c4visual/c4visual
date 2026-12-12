@@ -69,6 +69,8 @@ describe("migrations", () => {
       "user_preferences",
       "users",
       "value_stream_report_drafts",
+      "value_stream_report_mails",
+      "value_stream_report_schedules",
       "value_stream_reports",
     ]);
   });

@@ -218,8 +218,11 @@ import {
   CreateValueStreamReportResponse,
   ValueStreamIdeaDraft,
   ValueStreamIdeaDraftParams,
+  SetValueStreamReportScheduleRequest,
+  SetValueStreamReportScheduleResponse,
   ValueStreamReport,
   ValueStreamReportParams,
+  ValueStreamReportSchedulesResponse,
   ValueStreamReportsQuery,
   ValueStreamReportsResponse,
 } from "./value-stream-reports";
@@ -2704,6 +2707,35 @@ export const ROUTES = {
       "compile_errors",
       "payload_too_large",
     ],
+  },
+  /**
+   * Every value stream's weekly report schedule (#398, ADR-0045 update 2026-12-12) with its last
+   * check, whether the job runs now (AI on with a key) and whether mail is set up. Admins, session
+   * only.
+   */
+  valueStreamReportSchedules: {
+    method: "GET",
+    path: "/api/v1/admin/value-stream-report-schedules",
+    role: "admin",
+    tokenScope: "none",
+    status: 200,
+    response: ValueStreamReportSchedulesResponse,
+    errors: [],
+  },
+  /**
+   * Sets a value stream's schedule: weekly on a weekday, or off (`weekday: null`). Admins, session
+   * only; one `value-stream-report-schedule` audit event (value stream and weekday, nothing else).
+   * `element_not_found`: turning one on for a value stream `main` does not have.
+   */
+  setValueStreamReportSchedule: {
+    method: "PUT",
+    path: "/api/v1/admin/value-stream-report-schedules",
+    role: "admin",
+    tokenScope: "none",
+    status: 200,
+    request: { body: SetValueStreamReportScheduleRequest },
+    response: SetValueStreamReportScheduleResponse,
+    errors: ["element_not_found"],
   },
 } as const satisfies Readonly<Record<string, RouteDescriptor>>;
 

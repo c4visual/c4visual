@@ -332,14 +332,27 @@ export interface InvitationMailEvent {
  */
 export interface ValueStreamReportEvent {
   readonly type: "value-stream-report";
-  readonly actor: AuditActor;
+  /** `null`: the weekly schedule made it (#398). */
+  readonly actor: AuditActor | null;
   readonly reportId: string;
   readonly valueStream: string;
   readonly commit: string;
 }
 
+/**
+ * An admin set a value stream's weekly report schedule (#398): the value stream and the weekday
+ * (1 Monday … 7 Sunday), `null` when turned off. Nothing else.
+ */
+export interface ValueStreamReportScheduleEvent {
+  readonly type: "value-stream-report-schedule";
+  readonly actor: AuditActor;
+  readonly valueStream: string;
+  readonly weekday: number | null;
+}
+
 export type AuditEvent =
   | ValueStreamReportEvent
+  | ValueStreamReportScheduleEvent
   | InterviewInvitationEvent
   | InvitationMailEvent
   | PendingInvitationEvent

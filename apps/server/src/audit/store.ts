@@ -13,6 +13,7 @@ import {
   type AuditQuery,
   type AuditUser,
   AuditValueStreamReport,
+  AuditValueStreamReportSchedule,
   isTokenScope,
   isUserRole,
   LocalAccountAction,
@@ -163,6 +164,12 @@ function rowOf(event: AuditEvent): NewAuditRow {
           commit: event.commit,
         },
       };
+    case "value-stream-report-schedule":
+      // The value stream and the weekday (`null`: off), nothing else (#398).
+      return {
+        ...acting,
+        details: { valueStream: event.valueStream, weekday: event.weekday },
+      };
     case "interview-pending":
       // Never the address: the pending id, its department, and on a bind whose invitation.
       return {
@@ -277,6 +284,7 @@ const KIND_CONDITIONS: Readonly<Record<AuditKind, SQL>> = {
     "ai-connection-check",
     "interview-briefing-change",
     "value-stream-report",
+    "value-stream-report-schedule",
   ]),
   interviews: inArray(auditEvents.type, [
     "interview-invite",
@@ -518,6 +526,9 @@ function entryOf(row: JoinedRow): AuditEntry {
     ...(event.type === "value-stream-report"
       ? { valueStreamReport: valueStreamReportOf(details) }
       : {}),
+    ...(event.type === "value-stream-report-schedule"
+      ? { valueStreamReportSchedule: valueStreamReportScheduleOf(details) }
+      : {}),
     ...(event.type === "interview-briefing-change" ? { briefing: briefingOf(details) } : {}),
     ...(event.type === "interview-pending"
       ? { pendingInvitation: pendingInvitationOf(details, ownerId, row) }
@@ -610,6 +621,17 @@ function valueStreamReportOf(details: Record<string, unknown>): AuditEntry["valu
     commit: details.commit,
   });
   return report.success ? report.data : null;
+}
+
+/** The value stream and weekday of a `value-stream-report-schedule` event (#398). */
+function valueStreamReportScheduleOf(
+  details: Record<string, unknown>,
+): AuditEntry["valueStreamReportSchedule"] {
+  const schedule = AuditValueStreamReportSchedule.safeParse({
+    valueStream: details.valueStream,
+    weekday: details.weekday ?? null,
+  });
+  return schedule.success ? schedule.data : null;
 }
 
 /** The action and version of an `interview-briefing-change` event (ADR-0017, 2026-11-16). */

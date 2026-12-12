@@ -50,12 +50,24 @@ function commentOf(data: Record<string, unknown>): number | null {
 }
 
 /** Every account whose effective role is Expert or admin: the reviewers. */
-async function reviewers(db: Database): Promise<string[]> {
+export async function reviewers(db: Database): Promise<string[]> {
+  return accountsWithRole(db, ["expert", "admin"]);
+}
+
+/** Every account with a direct or mapped role among `roles`, by id. */
+export async function accountsWithRole(
+  db: Database,
+  roles: readonly ("expert" | "admin")[],
+): Promise<string[]> {
+  const list = sql.join(
+    roles.map((role) => sql`${role}`),
+    sql`, `,
+  );
   const rows = await db
     .select({ id: users.id })
     .from(users)
     .where(
-      sql`exists (select 1 from ${roleAssignments} where ${roleAssignments.userId} = ${users.id} and ${roleAssignments.role} in ('expert', 'admin')) or exists (select 1 from ${roleMappings} where ${roleMappings.idpGroup} = any(${users.groups}) and ${roleMappings.role} in ('expert', 'admin'))`,
+      sql`exists (select 1 from ${roleAssignments} where ${roleAssignments.userId} = ${users.id} and ${roleAssignments.role} in (${list})) or exists (select 1 from ${roleMappings} where ${roleMappings.idpGroup} = any(${users.groups}) and ${roleMappings.role} in (${list}))`,
     )
     .orderBy(users.id);
   return rows.map((row) => row.id);

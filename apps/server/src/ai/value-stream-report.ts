@@ -428,7 +428,8 @@ export class ValueStreamReportService {
   async create(input: {
     readonly valueStream: string;
     readonly locale: Locale;
-    readonly actor: AuditActor;
+    /** Who asked; `null`: the weekly schedule (#398), stored as author `schedule`. */
+    readonly actor: AuditActor | null;
   }): Promise<CreateValueStreamReportResponse> {
     const { db } = this.options;
     const main = await this.options.compiledMain();
@@ -487,7 +488,7 @@ export class ValueStreamReportService {
     },
     context: ValueStreamReviewContext,
     settings: AiSettings,
-    actor: AuditActor,
+    actor: AuditActor | null,
   ): Promise<CreateValueStreamReportResponse> {
     const { db, anthropic } = this.options;
     if (!settings.enabled)
@@ -557,8 +558,8 @@ export class ValueStreamReportService {
         ...identity,
         score,
         report: validated.report,
-        authorKind: "user",
-        authorId: actor.userId,
+        authorKind: actor === null ? "schedule" : "user",
+        authorId: actor?.userId ?? null,
         createdAt,
         inputTokens: usage
           ? usage.inputTokens + usage.cacheReadInputTokens + usage.cacheCreationInputTokens

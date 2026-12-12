@@ -22,7 +22,10 @@ IP addresses.
   user }`, exactly one id, `user` `null` for an address), never the address or the text), and
   `value-stream-report` (the AI made a value stream's review report, ADR-0045; kind `ai-settings`,
   the entry's optional `valueStreamReport` (`AuditValueStreamReport { id, valueStream, commit }`),
-  never the report's text; a stored report returned again records nothing). **Kinds**
+  never the report's text; a stored report returned again records nothing; actor `null` for a
+  scheduled one), and `value-stream-report-schedule` (an admin set or turned off a value stream's
+  weekly report, #398; kind `ai-settings`, the entry's optional `valueStreamReportSchedule`
+  (`AuditValueStreamReportSchedule { valueStream, weekday }`, `weekday` `null` when off)). **Kinds**
   `AUDIT_KINDS` (the page's "Art" filter): `model` (ref updates outside `proposal/*`),
   `proposals` (ref updates of `proposal/*`, a merge naming its proposal, `proposal-redact`,
   `comment-delete` and `proposal-edit` events), `role-mappings`, `api-tokens`, `role-assignments`, `sessions` (`sessions-end`, `login`, `login-failed`).

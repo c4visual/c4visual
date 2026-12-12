@@ -5389,6 +5389,31 @@
       "body": "This test email shows that {{product}} can send emails. It was sent from Administration, Email.",
       "link": "Open Administration",
       "subject": "{{product}}: test email"
+    },
+    "valueStreamReport": {
+      "available": {
+        "footer": "You receive this email because you review proposals in {{product}} and notifications about activity are on. Unsubscribe under Account → Notifications:",
+        "intro": "the weekly AI report on the value stream “{{name}}” is available.",
+        "link": "Open value stream",
+        "noScore": "Maturity: not yet assessable",
+        "score": "Maturity: {{score}} / 10 ({{trend}})",
+        "subject": "{{product}}: Value stream report available: {{name}}",
+        "trendChange": "{{change}} since the last report",
+        "trendNone": "no earlier report to compare",
+        "trendSame": "unchanged since the last report"
+      },
+      "skipped": {
+        "footer": "You receive this email because you administer {{product}} and notifications about activity are on. Unsubscribe under Account → Notifications:",
+        "intro": "the scheduled AI report on the value stream “{{name}}” was skipped: {{reason}}.",
+        "link": "Open AI assistant",
+        "more": "Scheduled reports are skipped until the budget suffices again. The limits are under Administration → AI assistant. This email comes at most once a week.",
+        "reason": {
+          "month": "the AI's monthly limit is used up",
+          "report": "the limit per report is too small for a report",
+          "report_month": "the reports' monthly limit is used up"
+        },
+        "subject": "{{product}}: Report skipped: budget exhausted"
+      }
     }
   },
   "mcp": {

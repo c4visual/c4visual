@@ -254,3 +254,129 @@ export function renderInvitation(input: InvitationInput): RenderedMail {
   ]);
   return { subject: fill(texts.subject, values), text, html };
 }
+
+/** A score as the app shows it: one decimal, in the locale's digits. */
+function scoreText(locale: Locale, score: number): string {
+  return new Intl.NumberFormat(locale, {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  }).format(score);
+}
+
+/** What the mail of a scheduled value stream report says (#398): never the report's text. */
+export interface ValueStreamReportMailInput {
+  readonly locale: Locale;
+  readonly product: string;
+  readonly recipient: string | null;
+  /** The value stream's display name. */
+  readonly name: string;
+  /** The maturity score at the report's commit; `null`: not assessable. */
+  readonly score: number | null;
+  /** The score of the stream's report before it; `null`: none, or not assessable then. */
+  readonly previousScore: number | null;
+  /** The process map of the value stream on `main`. */
+  readonly url: string;
+  /** Konto → "Benachrichtigungen". */
+  readonly settingsUrl: string;
+}
+
+/** „Wertstrom-Bericht verfügbar“: the stream, the score and its change, one link. */
+export function renderValueStreamReportAvailable(input: ValueStreamReportMailInput): RenderedMail {
+  const all: MailTexts = getResources(input.locale, "ui").mail;
+  const texts = all.valueStreamReport.available;
+  const values = { product: input.product, name: oneLine(input.name) };
+  const greeting =
+    input.recipient === null
+      ? all.greetingNoName
+      : fill(all.greeting, { name: oneLine(input.recipient) });
+  const intro = fill(texts.intro, values);
+  let score: string;
+  if (input.score === null) score = texts.noScore;
+  else {
+    // The change as the two rounded scores show it, so the mail adds up with the app.
+    const shown = Math.round(input.score * 10) / 10;
+    const before = input.previousScore === null ? null : Math.round(input.previousScore * 10) / 10;
+    const change = before === null ? null : Math.round((shown - before) * 10) / 10;
+    const trend =
+      change === null
+        ? texts.trendNone
+        : change === 0
+          ? texts.trendSame
+          : fill(texts.trendChange, {
+              change: new Intl.NumberFormat(input.locale, {
+                minimumFractionDigits: 1,
+                maximumFractionDigits: 1,
+                signDisplay: "exceptZero",
+              }).format(change),
+            });
+    score = fill(texts.score, { score: scoreText(input.locale, shown), trend });
+  }
+  const footer = fill(texts.footer, values);
+  const text = [
+    greeting,
+    "",
+    intro,
+    score,
+    "",
+    `${texts.link}: ${input.url}`,
+    "",
+    "-- ",
+    footer,
+    input.settingsUrl,
+    "",
+  ].join("\n");
+  const html = page(input.locale, [
+    `<p>${escapeHtml(greeting)}</p>`,
+    `<p>${escapeHtml(intro)}<br>${escapeHtml(score)}</p>`,
+    `<p><a href="${escapeHtml(input.url)}">${escapeHtml(texts.link)}</a></p>`,
+    `<p style="font-size: 12px;">${escapeHtml(footer)} <a href="${escapeHtml(input.settingsUrl)}">${escapeHtml(input.settingsUrl)}</a></p>`,
+  ]);
+  return { subject: fill(texts.subject, values), text, html };
+}
+
+/** The token limit that made the schedule skip a report. */
+export type ReportSkipReason = "report" | "report_month" | "month";
+
+/** „Bericht übersprungen: Budget erschöpft“, to the admins, at most once a week each. */
+export function renderValueStreamReportSkipped(input: {
+  readonly locale: Locale;
+  readonly product: string;
+  readonly recipient: string | null;
+  readonly name: string;
+  readonly reason: ReportSkipReason;
+  /** Administration → KI-Assistent. */
+  readonly url: string;
+  readonly settingsUrl: string;
+}): RenderedMail {
+  const all: MailTexts = getResources(input.locale, "ui").mail;
+  const texts = all.valueStreamReport.skipped;
+  const values = { product: input.product, name: oneLine(input.name) };
+  const greeting =
+    input.recipient === null
+      ? all.greetingNoName
+      : fill(all.greeting, { name: oneLine(input.recipient) });
+  const intro = fill(texts.intro, { ...values, reason: texts.reason[input.reason] });
+  const footer = fill(texts.footer, values);
+  const text = [
+    greeting,
+    "",
+    intro,
+    "",
+    texts.more,
+    "",
+    `${texts.link}: ${input.url}`,
+    "",
+    "-- ",
+    footer,
+    input.settingsUrl,
+    "",
+  ].join("\n");
+  const html = page(input.locale, [
+    `<p>${escapeHtml(greeting)}</p>`,
+    `<p>${escapeHtml(intro)}</p>`,
+    `<p>${escapeHtml(texts.more)}</p>`,
+    `<p><a href="${escapeHtml(input.url)}">${escapeHtml(texts.link)}</a></p>`,
+    `<p style="font-size: 12px;">${escapeHtml(footer)} <a href="${escapeHtml(input.settingsUrl)}">${escapeHtml(input.settingsUrl)}</a></p>`,
+  ]);
+  return { subject: fill(texts.subject, values), text, html };
+}

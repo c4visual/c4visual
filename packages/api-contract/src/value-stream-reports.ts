@@ -392,3 +392,96 @@ export type CreateValueStreamDraftProposalResponse = z.infer<
 /** `ref_changed`'s details from `createValueStreamDraftProposal`: the re-planned draft to confirm. */
 export const ValueStreamDraftChangedDetails = z.strictObject({ draft: ValueStreamIdeaDraft });
 export type ValueStreamDraftChangedDetails = z.infer<typeof ValueStreamDraftChangedDetails>;
+
+/**
+ * The weekly schedule of a value stream's report (#398, ADR-0045 update 2026-12-12): an admin
+ * sets it per value stream, off (no schedule) or weekly on one weekday. App data in PostgreSQL,
+ * never in git. The server's hourly job runs the report as author `schedule` on the weekday (from
+ * 00:00 UTC), only while the AI is on, and only when `main` moved since the stream's last report.
+ */
+
+/** ISO weekdays: 1 Monday … 7 Sunday. */
+export const VALUE_STREAM_REPORT_WEEKDAYS = [1, 2, 3, 4, 5, 6, 7] as const;
+export const ValueStreamReportWeekday = z.int().min(1).max(7);
+export type ValueStreamReportWeekday = z.infer<typeof ValueStreamReportWeekday>;
+
+/**
+ * What the schedule's last check did: `created`, a new report; `unchanged`, the stream's last
+ * report already judged `main`'s head (nothing sent); `skipped`, the AI is off, has no key or a
+ * token limit refuses the report (tried again at the next hourly check of the week); `failed`, the
+ * AI made no usable report (its tokens stay charged; the next try is the next week's).
+ */
+export const VALUE_STREAM_REPORT_RUN_OUTCOMES = [
+  "created",
+  "unchanged",
+  "skipped",
+  "failed",
+] as const;
+export const ValueStreamReportRunOutcome = z.enum(VALUE_STREAM_REPORT_RUN_OUTCOMES);
+export type ValueStreamReportRunOutcome = z.infer<typeof ValueStreamReportRunOutcome>;
+
+/**
+ * Why a check made no report: the AI is off (`disabled`) or has no key (`missing_key`); a token
+ * limit refuses it (`report`, `report_month`, `month`, as `ValueStreamReportBlock`); `main` has no
+ * commit (`no_main`) or no such value stream (`no_value_stream`); or a failure of
+ * `VALUE_STREAM_REPORT_FAILURES`.
+ */
+export const VALUE_STREAM_REPORT_RUN_REASONS = [
+  "disabled",
+  "missing_key",
+  ...VALUE_STREAM_REPORT_BLOCKS,
+  "no_main",
+  "no_value_stream",
+  ...VALUE_STREAM_REPORT_FAILURES,
+] as const;
+export const ValueStreamReportRunReason = z.enum(VALUE_STREAM_REPORT_RUN_REASONS);
+export type ValueStreamReportRunReason = z.infer<typeof ValueStreamReportRunReason>;
+
+/** One value stream's schedule with its last check. */
+export const ValueStreamReportSchedule = z.strictObject({
+  valueStream: ElementKeySchema,
+  weekday: ValueStreamReportWeekday,
+  /** When an admin last saved it. */
+  updatedAt: IsoDateTime,
+  /** From when the job runs it next (the weekday's 00:00 UTC; the hourly check after it). */
+  nextRunAt: IsoDateTime,
+  /** The last check, `null` before the first. */
+  lastRun: z
+    .strictObject({
+      at: IsoDateTime,
+      outcome: ValueStreamReportRunOutcome,
+      reason: ValueStreamReportRunReason.nullable(),
+      /** The report it made (`created`), else `null`. */
+      report: z.uuid().nullable(),
+    })
+    .nullable(),
+});
+export type ValueStreamReportSchedule = z.infer<typeof ValueStreamReportSchedule>;
+
+/**
+ * Every value stream's schedule (admins), sorted by value stream. `active`: the job runs reports
+ * now (the AI is on and has a key); `mail`: mail is set up, so Experts and admins hear of a report.
+ */
+export const ValueStreamReportSchedulesResponse = z.strictObject({
+  schedules: z.array(ValueStreamReportSchedule),
+  active: z.boolean(),
+  mail: z.boolean(),
+});
+export type ValueStreamReportSchedulesResponse = z.infer<typeof ValueStreamReportSchedulesResponse>;
+
+/** Sets a value stream's schedule: weekly on `weekday`, or off (`null`). */
+export const SetValueStreamReportScheduleRequest = z.strictObject({
+  valueStream: ElementKeySchema,
+  weekday: ValueStreamReportWeekday.nullable(),
+});
+export type SetValueStreamReportScheduleRequest = z.infer<
+  typeof SetValueStreamReportScheduleRequest
+>;
+
+/** The schedule as saved; `null`: off. */
+export const SetValueStreamReportScheduleResponse = z.strictObject({
+  schedule: ValueStreamReportSchedule.nullable(),
+});
+export type SetValueStreamReportScheduleResponse = z.infer<
+  typeof SetValueStreamReportScheduleResponse
+>;
