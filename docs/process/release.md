@@ -91,8 +91,10 @@ partial result, suppress the finding or increase a budget to make it pass.
    `C4V_VERSION` is the canonical version and
    `C4V_COMMIT` is the full release commit SHA, supplied as image build arguments. Neither an
    ad-hoc environment label nor a tag changes the source version independently.
-3. **Review the release commit.** Require all four normal CI jobs on that exact commit, including
-   Docker smoke and E2E; no missing check counts as success. Run the existing **Images** workflow
+3. **Review the release commit.** Require all five normal CI jobs on that exact commit, including
+   Docker smoke, E2E and the Kubernetes job (`REQUIRED_CI` in `scripts/release.mjs`, which the
+   preflight checks; on a push to `main` and a `v*` tag the Kubernetes job always runs its smoke
+   test, never only its scope step); no missing check counts as success. Run the existing **Images** workflow
    on that commit and require its actual Trivy scan job green. The no-cache image build applies
    Debian security updates even when the Node base digest has not been refreshed. Review the
    per-architecture rehearsal scan as well; it deliberately catches previously invisible npm CVEs.

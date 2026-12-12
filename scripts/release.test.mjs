@@ -1,7 +1,9 @@
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
 import {
   assertReleaseGates,
@@ -150,7 +152,37 @@ function gates() {
     },
   };
 }
-test("release gates require all four actual jobs and a scan on this exact commit", () => {
+test("the required CI jobs are ci.yml's, and none of them skips its checks on main or a tag", () => {
+  const ci = readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8");
+  const names = [...ci.matchAll(/^ {2}([a-z0-9-]+):\n {4}name: (.+)$/gm)].map(([, id, name]) => [
+    name,
+    id,
+  ]);
+  const ids = Object.fromEntries(names);
+  expect(REQUIRED_CI).toEqual([
+    "Lint, typecheck, test, licenses",
+    "Server tests",
+    "Docker image and compose smoke test",
+    "E2E (Playwright against compose)",
+    "Kubernetes manifests and kind smoke test",
+  ]);
+  for (const name of REQUIRED_CI) expect(ids[name], name).toBeDefined();
+  // The kubernetes job's smoke test depends on the scope's `kubernetes`, which every run that is
+  // not a pull request sets to true (a push to main, a v tag): the gate never takes a skipped
+  // step for a run.
+  const kubernetes = ci.slice(
+    ci.indexOf(`  ${ids["Kubernetes manifests and kind smoke test"]}:\n`),
+  );
+  expect(kubernetes).toContain("        if: steps.scope.outputs.kubernetes != 'false'\n");
+  expect(ci).toMatch(/^ {4}tags: \["v\*"\]$/m);
+  const script = fileURLToPath(new URL("./ci-scope.mjs", import.meta.url));
+  for (const event of ["push", "workflow_dispatch"]) {
+    const result = spawnSync(process.execPath, [script, event], { encoding: "utf8" });
+    expect(result.stdout, event).toContain("kubernetes=true\n");
+  }
+});
+
+test("release gates require all five actual jobs and a scan on this exact commit", () => {
   const { ci, image } = gates();
   expect(() => assertReleaseGates(sha, ci, image)).not.toThrow();
   for (const broken of [

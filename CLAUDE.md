@@ -451,7 +451,9 @@ pnpm --filter @c4visual/<pkg> <script>   # run a script in one package
 - **Workflow.** `release.yml` builds multi-architecture OCI output and artifacts.
   **Manual dispatch always rehearses**, including when a tag ref is selected: no login, push,
   release, signature or OIDC request. Only a push event plus a `v*` tag reaches the isolated
-  publisher, after canonical version/changelog and actual exact-head CI/Images gates. Existing
+  publisher, after canonical version/changelog and actual exact-head CI/Images gates (the CI
+  jobs of `REQUIRED_CI` in `scripts/release.mjs`: verify, server, docker, e2e and kubernetes,
+  which runs its smoke test on every non-PR run). Existing
   GitHub releases (including drafts, from the write-permitted publisher's paginated listing) or
   registry version tags refuse publication; auth/network/malformed responses fail closed. The
   publisher pushes by digest with no tag, verifies the remote index, signs the digest and
