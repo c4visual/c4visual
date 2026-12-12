@@ -122,6 +122,14 @@ existing files.
 
 ### Changed
 
+- The interview's project briefing follows the organization: **Notes on the organization**
+  (Administration · AI assistant · Project briefing) shows the main state's company, legal
+  entities, sites and departments as a tree with a filter, and a note can sit on any of them. A
+  department's interview now also receives the notes of its parent departments, its sites and
+  their legal entities and the company, each named by where it comes from, together at most
+  8,000 bytes. The panel and the invite dialog say that only departments on the main state can
+  be given a note or be invited, and how a department gets there. Stored notes stay as they are;
+  the data notice is unchanged (#395).
 - A process diagram the interview generates with branches is laid out compactly: each column is
   as wide as its steps and the lines between them need, instead of a fixed wide grid, so a short
   process with a parallel or exclusive branch is about half as wide. Diagrams already saved or

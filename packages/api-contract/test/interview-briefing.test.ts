@@ -1,12 +1,14 @@
 import {
   AuditBriefing,
   AuditEntry,
+  BriefingOrgKey,
   CreateInterviewInvitationRequest,
   INTERVIEW_BRIEFING_MAX_BYTES,
   INTERVIEW_DEPARTMENT_NOTE_MAX_BYTES,
   INTERVIEW_DEPARTMENT_NOTES_MAX,
   INTERVIEW_FOCUS_AREAS,
   INTERVIEW_FOCUS_NOTE_MAX,
+  INTERVIEW_ORG_NOTES_MAX_BYTES,
   InterviewBriefingResponse,
   InterviewBriefingVersionParams,
   InterviewFocus,
@@ -95,6 +97,19 @@ describe("the interview's project briefing (ADR-0017, 2026-11-16)", () => {
     expect(
       UpdateInterviewBriefingRequest.safeParse({ briefing: "", departmentNotes: [] }).success,
     ).toBe(true);
+  });
+
+  test("a note's key is any org key with a plain id: department, site, legal entity, company", () => {
+    const body = (department: string) => ({
+      briefing: "",
+      departmentNotes: [{ department, note: "Hinweis" }],
+    });
+    for (const key of ["org:produktion", "org:werk_a", "org:mf_gmbh", "org:muster"])
+      expect(UpdateInterviewBriefingRequest.safeParse(body(key)).success, key).toBe(true);
+    expect(BriefingOrgKey.safeParse("org:werk_a").success).toBe(true);
+    for (const key of ["element:erp", "process:order", "role:einkauf.clerk", "org:", "werk_a"])
+      expect(UpdateInterviewBriefingRequest.safeParse(body(key)).success, key).toBe(false);
+    expect(INTERVIEW_ORG_NOTES_MAX_BYTES).toBe(8_000);
   });
 
   test("the answer carries the current version and summaries without texts", () => {

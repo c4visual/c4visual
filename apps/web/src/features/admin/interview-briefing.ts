@@ -1,15 +1,19 @@
 import {
   INTERVIEW_BRIEFING_MAX_BYTES,
   INTERVIEW_DEPARTMENT_NOTE_MAX_BYTES,
+  INTERVIEW_DEPARTMENT_NOTES_MAX,
   type InterviewBriefingVersion,
   type UpdateInterviewBriefingRequest,
   utf8Bytes,
 } from "@c4visual/api-contract";
 
-// The project briefing's form (ADR-0017, 2026-11-16): the briefing and a note per department,
-// checked as the contract checks them, so that a refused draft sends nothing.
+// The project briefing's form (ADR-0017, 2026-11-16): the briefing and a note per org element
+// (update 2026-12-12), checked as the contract checks them, so that a refused draft sends nothing.
 
-/** The form's state: the briefing and the notes by department key (`org:einkauf`). */
+/**
+ * The form's state: the briefing and the notes by org key (`org:einkauf`, `org:werk_a`). A key
+ * present is an open note (also while still empty); a removed note has no key.
+ */
 export interface BriefingDraft {
   readonly briefing: string;
   readonly notes: Readonly<Record<string, string>>;
@@ -19,8 +23,10 @@ export type BriefingFieldError = "tooLong" | "nul";
 
 export interface BriefingErrors {
   readonly briefing?: BriefingFieldError;
-  /** By department key. */
+  /** By org key. */
   readonly notes: Readonly<Record<string, BriefingFieldError>>;
+  /** More than `INTERVIEW_DEPARTMENT_NOTES_MAX` non-blank notes. */
+  readonly tooMany?: true | undefined;
 }
 
 export function briefingDraft(current: InterviewBriefingVersion | null): BriefingDraft {
@@ -34,8 +40,8 @@ export function briefingDraft(current: InterviewBriefingVersion | null): Briefin
 
 /**
  * The draft once the saved briefing changed from `before` to `after` (a reload, another admin's
- * save): the briefing and each department's note the admin left as loaded take the new text, an
- * edited one stays.
+ * save): the briefing and each note the admin left as loaded take the new text, an edited one
+ * stays, and a note the admin removed stays removed.
  */
 export function rebaseBriefingDraft(
   draft: BriefingDraft,
@@ -49,9 +55,11 @@ export function rebaseBriefingDraft(
   for (const department of [...departments].sort()) {
     const mine = draft.notes[department] ?? "";
     const edited = mine !== (old.notes[department] ?? "");
-    // A note the saved version dropped leaves the form unless the admin edited it.
-    if (edited) notes[department] = mine;
-    else if (department in next.notes) notes[department] = next.notes[department] ?? "";
+    // A note the saved version dropped leaves the form unless the admin edited it; one the admin
+    // removed stays removed.
+    if (edited) {
+      if (department in draft.notes) notes[department] = mine;
+    } else if (department in next.notes) notes[department] = next.notes[department] ?? "";
   }
   return {
     briefing: draft.briefing === old.briefing ? next.briefing : draft.briefing,
@@ -65,8 +73,8 @@ function fieldError(text: string, max: number): BriefingFieldError | undefined {
 }
 
 /**
- * The PUT body of a draft, or its errors. Blank notes are left out (a department without a note);
- * the notes go sorted by department key, as the server keeps them.
+ * The PUT body of a draft, or its errors. Blank notes are left out (an element without a note);
+ * the notes go sorted by org key, as the server keeps them.
  */
 export function briefingRequest(
   draft: BriefingDraft,
@@ -79,17 +87,20 @@ export function briefingRequest(
     const error = fieldError(note, INTERVIEW_DEPARTMENT_NOTE_MAX_BYTES);
     if (error !== undefined) notes[department] = error;
   }
-  if (briefing !== undefined || Object.keys(notes).length > 0)
-    return { errors: { ...(briefing === undefined ? {} : { briefing }), notes } };
-  return {
-    body: {
-      briefing: draft.briefing,
-      departmentNotes: Object.entries(draft.notes)
-        .filter(([, note]) => note.trim().length > 0)
-        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-        .map(([department, note]) => ({ department, note })),
-    },
-  };
+  const departmentNotes = Object.entries(draft.notes)
+    .filter(([, note]) => note.trim().length > 0)
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([department, note]) => ({ department, note }));
+  const tooMany = departmentNotes.length > INTERVIEW_DEPARTMENT_NOTES_MAX;
+  if (briefing !== undefined || Object.keys(notes).length > 0 || tooMany)
+    return {
+      errors: {
+        ...(briefing === undefined ? {} : { briefing }),
+        notes,
+        ...(tooMany ? { tooMany: true as const } : {}),
+      },
+    };
+  return { body: { briefing: draft.briefing, departmentNotes } };
 }
 
 /** Whether the draft says the same as the saved version (blank notes count as none). */

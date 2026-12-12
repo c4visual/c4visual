@@ -7,7 +7,7 @@ import type { AiProviderFailure, AiSettings, InterviewStreamTool } from "@c4visu
 import type { CompileResult } from "@c4visual/engine";
 import type { Locale } from "@c4visual/i18n";
 import { createInterviewDraftTools } from "@c4visual/mcp";
-import { elementKey } from "@c4visual/model";
+import { type CompanyModel, elementKey } from "@c4visual/model";
 import { z } from "zod";
 import { authorizeChange } from "../auth/permissions.ts";
 import { hashToken } from "../auth/sessions.ts";
@@ -229,11 +229,28 @@ export class InterviewAgent {
   private async processContext(
     process: ReturnType<typeof processOf>,
     commit: string | null,
+    compiled: () => Promise<CompileResult>,
     locale: Locale,
   ) {
     if (process === null || this.options.compiledCommit === undefined) return null;
     if (commit === null) return { key: process, found: false };
-    return interviewProcessContext(await this.options.compiledCommit(commit), process, locale);
+    return interviewProcessContext(await compiled(), process, locale);
+  }
+  /**
+   * The org structure the briefing's org notes follow (ADR-0017, update 2026-12-12): the model
+   * at `commit`, `main` when the interview began. `null` without one or when it cannot be
+   * compiled: the interview then receives the department's own note only, never fails for it.
+   */
+  private async orgModel(
+    commit: string | null,
+    compiled: () => Promise<CompileResult>,
+  ): Promise<CompanyModel | null> {
+    if (commit === null || this.options.compiledCommit === undefined) return null;
+    try {
+      return (await compiled()).model;
+    } catch {
+      return null;
+    }
   }
   private now(): Date {
     return this.options.now?.() ?? new Date();
@@ -428,21 +445,32 @@ export class InterviewAgent {
       });
       let snapshot = await this.options.sessions.readTurn(cursor.fence);
       if (!snapshot.session) throw interrupted();
+      const base = snapshot.session.acceptedBaseCommit;
+      let baseCompile: Promise<CompileResult> | undefined;
+      // One compile of the base for the org notes and the process (the cache shares it anyway).
+      const compiledBase = () => {
+        const compile = this.options.compiledCommit;
+        if (base === null || compile === undefined) throw new Error("No base commit to compile");
+        baseCompile ??= compile(base);
+        return baseCompile;
+      };
       let history = snapshot.session.content.providerHistory.length
         ? readInterviewHistory(snapshot.session.content.providerHistory)
         : startInterviewHistory(
-            // The first call (the opening reply or the first answer) freezes the briefing, the
-            // focus and a process interview's process into the history's prefix; its token
-            // count, and so admission, includes them.
+            // The first call (the opening reply or the first answer) freezes the briefing with
+            // its org notes, the focus and a process interview's process into the history's
+            // prefix; its token count, and so admission, includes them.
             interviewPromptPrefix(tools, {
               briefing: await readBriefingForInterview(
                 this.options.db,
                 initial.interview.department,
+                await this.orgModel(base, compiledBase),
               ),
               focus: focusOf(initial.interview),
               process: await this.processContext(
                 processOf(initial.interview),
-                snapshot.session.acceptedBaseCommit,
+                base,
+                compiledBase,
                 locale,
               ),
             }),

@@ -149,6 +149,26 @@ describe("the project briefing routes", () => {
     ]);
   });
 
+  test("takes notes on a site, a legal entity and the company; refuses other namespaces", async () => {
+    const { server, call } = await admin();
+    const notes = [
+      { department: "org:mf_gmbh", note: "Gesellschaft" },
+      { department: "org:muster", note: "Unternehmen" },
+      { department: "org:werk_a", note: "Werk" },
+    ];
+    const saved = await call("PUT", URL, { briefing: "", departmentNotes: notes });
+    expect(saved.statusCode, saved.body).toBe(200);
+    expect(saved.json().current.departmentNotes).toEqual(notes);
+    for (const department of ["element:erp", "process:order", "werk_a"]) {
+      const refused = await call("PUT", URL, {
+        briefing: "",
+        departmentNotes: [{ department, note: "x" }],
+      });
+      expect(refused.statusCode, department).toBe(400);
+    }
+    expect(await server.db.select().from(interviewBriefingVersions)).toHaveLength(1);
+  });
+
   test("refuses briefings and notes over their byte limits and keeps the current version", async () => {
     const { server, call } = await admin();
     await call("PUT", URL, { briefing: BRIEFING, departmentNotes: [] });
@@ -233,17 +253,17 @@ describe("the project briefing routes", () => {
     expect(await server.db.select().from(interviewBriefingVersions)).toHaveLength(1);
   });
 
-  test("an interview reads the current briefing and its own department's note only", async () => {
+  test("an interview reads the current briefing and, without a model, its own note only", async () => {
     const { server, call } = await admin();
     expect(await readBriefingForInterview(server.db, "einkauf")).toBeNull();
     await call("PUT", URL, { briefing: `  ${BRIEFING}\n`, departmentNotes: NOTES });
     expect(await readBriefingForInterview(server.db, "einkauf")).toEqual({
       briefing: BRIEFING,
-      departmentNote: "Lieferantenbewertung",
+      orgNotes: [{ origin: "thisDepartment", name: "einkauf", note: "Lieferantenbewertung" }],
     });
     expect(await readBriefingForInterview(server.db, "produktion")).toEqual({
       briefing: BRIEFING,
-      departmentNote: "",
+      orgNotes: [],
     });
     await call("PUT", URL, { briefing: "", departmentNotes: [NOTES[1]] });
     expect(await readBriefingForInterview(server.db, "vertrieb")).toBeNull();

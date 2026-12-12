@@ -14,10 +14,8 @@ writes an old text back.
 
 - **Form.** One textarea „Briefing (Markdown oder Text)“ (`min-h-[16rem]`) with a live counter
   „n von 20.000 Bytes“ (`utf8Bytes` of the contract, `INTERVIEW_BRIEFING_MAX_BYTES`), then
-  „Abteilungshinweise“: one textarea „Hinweis für <Name>“ per department of `main`
-  (`useMainDepartments`) and one per stored note whose department `main` no longer declares
-  („Hinweis für <id> (nicht mehr im Hauptstand)“), each with its counter against
-  `INTERVIEW_DEPARTMENT_NOTE_MAX_BYTES`. `briefingRequest` mirrors the contract (bytes, no NUL):
+  „Hinweise zur Organisation“ (below, update 2026-12-12), each open note with its counter
+  against `INTERVIEW_DEPARTMENT_NOTE_MAX_BYTES`. `briefingRequest` mirrors the contract (bytes, no NUL):
   a refused field shows its error, takes the focus and nothing is sent. The PUT carries the
   briefing and only the non-blank notes, sorted by department key. „Briefing speichern“ is
   disabled while the draft equals the current version (`briefingUnchanged`); a failed write keeps
@@ -37,8 +35,8 @@ writes an old text back.
   (`formatDateTime`), author (display name, `admin.audit.deletedUser` for a deleted user), change
   (gespeichert / aus Version n wiederhergestellt / zurückgesetzt), size („n Bytes, k Hinweise“)
   and „Ansehen“ (`aria-label` „Version n ansehen“). The dialog „Projektbriefing · Version n“ loads
-  the version (`interviewBriefingVersion`), shows its text pre-wrapped and its notes by department
-  name, read-only, and offers „Diese Version wiederherstellen“ for every version but the current.
+  the version (`interviewBriefingVersion`), shows its text pre-wrapped and its notes by element
+  name and kind (an element `main` lacks: its id, „nicht mehr im Hauptstand“), read-only, and offers „Diese Version wiederherstellen“ for every version but the current.
 - Every write answers the whole state: it replaces the query's data, resets the draft to the new
   current version and reloads the audit log, which reads `interview-briefing-change` as
   „hat das Projektbriefing gespeichert (Version n)“, „… aus Version m wiederhergestellt
@@ -84,3 +82,36 @@ writes an old text back.
   body, no focus without input, the list row), `test/interview-participant.test.tsx` (consent,
   notice texts, the focus on the start screen), `test/interview-review.test.tsx` (the review's
   focus), `test/interview-notes.test.tsx` (Begin with consent).
+
+## „Hinweise zur Organisation“ (ADR-0017, update 2026-12-12, #395)
+
+- **Tree.** `useMainOrgTree` (beside `useMainDepartments` in `role-mappings-page.tsx`, the same
+  compiled `main`) → `orgTree` (`features/admin/org-tree.ts`, pure): the company at the top, below
+  it the legal entities, the sites (each by name) and the departments nested by `partOf` (no
+  parent, a parent `main` lacks or a `partOf` cycle: at the top). Without a company the rest stands
+  side by side; `[]` for an empty or missing `main`. Rendered as nested `ul`s, each entry an `h4`
+  with its name, its kind (`briefing.kind.*`) and, in Expert mode (`useOptionalAudience`), its id
+  in Plex Mono. The accessible names carry the kind, since a company and its legal entity often
+  share a name: „Hinweis für Einkauf (Abteilung)“, „Hinweis hinzufügen: Werk A (Standort)“,
+  „Entfernen: Hinweis für … (…)“.
+- **Notes.** An entry without a key in the draft shows „Hinweis hinzufügen“; adding puts the key
+  (empty) into the draft and focuses its textarea (`data-org-note`), „Entfernen“ deletes the key
+  and focuses the entry's add button (`data-org-add`). `rebaseBriefingDraft` keeps a removed note
+  removed. With 100 open notes the add buttons are disabled and the limit is said.
+- **Filter.** „Organisation filtern“ (`type=search`) narrows by name or id (case and accents
+  folded, `filterOrgTree`), keeping each match's ancestors; „Kein Eintrag passt zum Filter.“
+- **Rule.** Above the tree `briefing.orgRule` (`data-org-rule`): the tree is `main`'s
+  organization, only its departments get a note or an invitation, how a department gets there,
+  and „Mehr dazu in der Hilfe“ (`briefingOrgGuide` in `lib/help.ts`, the guide's „Hinweise zur
+  Organisation“). The invite dialog says it short below the department select
+  (`interview.invitations.departmentRule`, the select's `aria-describedby`). An empty `main`:
+  `briefing.orgEmpty` instead of the tree.
+- **Orphans.** Notes on keys the tree lacks stay in the region „Nicht mehr im Hauptstand“ below
+  the tree with their text, counter and „Entfernen“ (label „Hinweis für <id> (nicht mehr im
+  Hauptstand)“).
+- **Tests:** `test/interview-briefing.test.tsx` (tree structure from the example's company, legal
+  entities, sites and nested departments; filter; add on a site and the company, remove with
+  focus, the PUT body; the orphan group; the Expert id; an empty `main`; the rule and its link),
+  `test/interview-invitations.test.tsx` (the dialog's sentence in de and en). E2E:
+  `e2e/interview/briefing.spec.ts` adds the notes through „Hinweis hinzufügen“ and checks the
+  provider's `orgNotes`.

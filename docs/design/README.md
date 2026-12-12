@@ -2601,8 +2601,13 @@ whose field is the input.
 - **Administration · KI-Assistent · „Projektbriefing“:** a panel below the existing ones, the
   full page width, with its own save outside the settings form: the intro, a note that
   participants are told about the briefing but do not see it, the textarea „Briefing (Markdown
-  oder Text)“ with a byte counter, „Datei laden …“ (`.md`/`.txt`), „Abteilungshinweise“ as one
-  textarea per department of `main` in two columns, „Briefing speichern“ (primary) and
+  oder Text)“ with a byte counter, „Datei laden …“ (`.md`/`.txt`), „Hinweise zur Organisation“
+  (since 2026-12-12, #395, instead of one textarea per department in two columns): the rule
+  sentence with its help link, a filter field and `main`'s organization as nested lists with a
+  left rule per level, each entry its name (semibold), its kind (muted, small), its id in Expert
+  mode (Plex Mono, muted) and a secondary „Hinweis hinzufügen“ or the open note with its byte
+  counter and a secondary „Entfernen“; notes on elements `main` lacks in a group „Nicht mehr im
+  Hauptstand“ below; „Briefing speichern“ (primary) and
   „Zurücksetzen“ (secondary, with the standard confirm dialog). The header carries the chip
   „Version n“.
 - **„Versionen“:** a panel with a table (Version with the chip „aktuell“, Datum, Von, Änderung,

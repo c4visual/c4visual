@@ -1,6 +1,8 @@
 import {
   INTERVIEW_BRIEFING_MAX_BYTES,
   INTERVIEW_DEPARTMENT_NOTE_MAX_BYTES,
+  INTERVIEW_DEPARTMENT_NOTES_MAX,
+  INTERVIEW_ORG_NOTES_MAX_BYTES,
   type InterviewBriefingAuthor,
   type InterviewBriefingResponse,
   type InterviewBriefingVersionSummary,
@@ -13,7 +15,9 @@ import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { useLocale } from "../../i18n/use-locale";
 import { isForbidden } from "../../lib/auth";
+import { briefingOrgGuide } from "../../lib/help";
 import { cn } from "../../lib/utils";
+import { useOptionalAudience } from "../../preferences/audience-provider";
 import { formatDateTime } from "../account/api-tokens";
 import { DialogNote } from "../account/dialog-parts";
 import { FieldError, fieldClass, LABEL } from "../edit/fields";
@@ -35,8 +39,8 @@ import {
   interviewBriefingVersionQuery,
   useWriteInterviewBriefing,
 } from "./interview-briefing-query";
-import type { DepartmentChoice } from "./role-mappings";
-import { useMainDepartments } from "./role-mappings-page";
+import { filterOrgTree, type OrgTreeNode, orgNodes } from "./org-tree";
+import { useMainOrgTree } from "./role-mappings-page";
 
 const HEAD =
   "whitespace-nowrap py-2.5 text-left font-semibold text-text-muted text-xs uppercase tracking-[0.04em]";
@@ -44,14 +48,14 @@ const CELL = "py-2.5 align-middle";
 
 /**
  * Administration · KI-Assistent · „Projektbriefing“ (ADR-0017, 2026-11-16): the briefing the
- * interviewers get as background and focus, a note per department, and the version history with
- * view and restore. Its own query and saves, outside the settings form. Rendered for admins only
+ * interviewers get as background and focus, a note per org element of `main` along its org
+ * structure (update 2026-12-12), and the version history with view and restore. Its own query and saves, outside the settings form. Rendered for admins only
  * (`AdminPage`), so a non-admin fetches nothing.
  */
 export function InterviewBriefingSection(props: { readonly onForbidden: () => void }) {
   const { t } = useTranslation();
   const query = useQuery(interviewBriefingQuery);
-  const departments = useMainDepartments(true);
+  const tree = useMainOrgTree(true);
   const forbidden = isForbidden(query.error);
   const { onForbidden } = props;
   useEffect(() => {
@@ -63,7 +67,7 @@ export function InterviewBriefingSection(props: { readonly onForbidden: () => vo
     return (
       <BriefingForm
         data={query.data}
-        departments={departments}
+        tree={tree}
         onForbidden={props.onForbidden}
         reloadFailed={query.isError}
         onRetry={() => void query.refetch()}
@@ -90,7 +94,8 @@ type Done = "saved" | "reset" | { readonly restored: number };
 
 function BriefingForm(props: {
   readonly data: InterviewBriefingResponse;
-  readonly departments: readonly DepartmentChoice[] | undefined;
+  /** `main`'s org structure; `undefined` while it loads, `[]` without one. */
+  readonly tree: readonly OrgTreeNode[] | undefined;
   readonly onForbidden: () => void;
   /** A background reload failed; the form keeps the draft and offers another try. */
   readonly reloadFailed: boolean;
@@ -111,6 +116,9 @@ function BriefingForm(props: {
   const [fileError, setFileError] = useState<BriefingFileError>();
   const [confirmReset, setConfirmReset] = useState(false);
   const [viewing, setViewing] = useState<number>();
+  const [filter, setFilter] = useState("");
+  /** The control that takes the focus after a note is added or removed. */
+  const [focusAfter, setFocusAfter] = useState<{ key: string; on: "note" | "add" }>();
   const write = useWriteInterviewBriefing();
   const id = useId();
   const file = useRef<HTMLInputElement>(null);
@@ -136,15 +144,43 @@ function BriefingForm(props: {
     setErrors((old) => ({ notes: old.notes }));
     touched();
   };
+  const clearNoteError = (department: string) =>
+    setErrors((old) => {
+      const notes = { ...old.notes };
+      delete notes[department];
+      return { ...old, notes, tooMany: undefined };
+    });
   const changeNote = (department: string, note: string) => {
     setDraft((old) => ({ ...old, notes: { ...old.notes, [department]: note } }));
-    setErrors((old) => {
+    clearNoteError(department);
+    touched();
+  };
+  const addNote = (department: string) => {
+    changeNote(department, draft.notes[department] ?? "");
+    setFocusAfter({ key: department, on: "note" });
+  };
+  const removeNote = (department: string) => {
+    setDraft((old) => {
       const notes = { ...old.notes };
       delete notes[department];
       return { ...old, notes };
     });
+    clearNoteError(department);
     touched();
+    setFocusAfter({ key: department, on: "add" });
   };
+  useEffect(() => {
+    if (focusAfter === undefined) return;
+    setFocusAfter(undefined);
+    document
+      .getElementById(`${id}-section`)
+      ?.querySelector<HTMLElement>(
+        focusAfter.on === "note"
+          ? `textarea[data-org-note="${focusAfter.key}"]`
+          : `button[data-org-add="${focusAfter.key}"]`,
+      )
+      ?.focus();
+  }, [focusAfter, id]);
   async function run(
     input: Parameters<typeof write.mutateAsync>[0],
     after: Done,
@@ -188,24 +224,35 @@ function BriefingForm(props: {
     changeBriefing(read.text);
   }
 
-  // `main`'s departments, then any department with a note that `main` no longer declares.
-  const known = new Map((props.departments ?? []).map((choice) => [`org:${choice.id}`, choice]));
-  const extra = Object.keys(draft.notes)
-    .filter((key) => !known.has(key))
-    .sort();
-  const rows: { key: string; label: string }[] = [
-    ...[...known].map(([key, choice]) => ({
-      key,
-      label: t("admin.aiSettings.briefing.noteLabel", { department: choice.name }),
-    })),
-    ...extra.map((key) => ({
-      key,
-      label:
-        props.departments === undefined
-          ? t("admin.aiSettings.briefing.noteLabel", { department: key.slice("org:".length) })
-          : t("admin.aiSettings.briefing.noteGone", { department: key.slice("org:".length) }),
-    })),
-  ];
+  // `main`'s org structure, then every note on a key `main` no longer declares.
+  const { locale } = useLocale();
+  const technical = useOptionalAudience() === "expert";
+  const help = briefingOrgGuide(locale);
+  const known = new Set(orgNodes(props.tree ?? []).map((node) => node.key as string));
+  const visible = filterOrgTree(props.tree ?? [], filter, locale);
+  const orphans =
+    props.tree === undefined
+      ? []
+      : Object.keys(draft.notes)
+          .filter((key) => !known.has(key))
+          .filter((key) =>
+            key.toLocaleLowerCase(locale).includes(filter.trim().toLocaleLowerCase(locale)),
+          )
+          .sort();
+  const full = Object.keys(draft.notes).length >= INTERVIEW_DEPARTMENT_NOTES_MAX;
+  const noteProps = {
+    draft,
+    errors,
+    pending,
+    full,
+    technical,
+    idPrefix: id,
+    errorText: (error: BriefingFieldError | undefined) =>
+      errorText(error, INTERVIEW_DEPARTMENT_NOTE_MAX_BYTES),
+    onAdd: addNote,
+    onChange: changeNote,
+    onRemove: removeNote,
+  };
   const used = utf8Bytes(draft.briefing);
   const unchanged = briefingUnchanged(draft, data.current);
   const empty =
@@ -285,53 +332,83 @@ function BriefingForm(props: {
         </div>
         <div className="flex flex-col gap-3 border-border border-t pt-4">
           <h3 className="font-semibold text-sm">{t("admin.aiSettings.briefing.notesTitle")}</h3>
+          <p className="text-sm text-text-2" data-org-rule="">
+            {t("admin.aiSettings.briefing.orgRule")}{" "}
+            <a
+              href={help.href}
+              hrefLang={help.language}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-accent underline"
+            >
+              {t("admin.aiSettings.briefing.orgRuleHelp")}
+            </a>
+          </p>
           <p className="text-sm text-text-2">
             {t("admin.aiSettings.briefing.notesHint", {
               max: number.format(INTERVIEW_DEPARTMENT_NOTE_MAX_BYTES),
+              total: number.format(INTERVIEW_ORG_NOTES_MAX_BYTES),
             })}
           </p>
-          {props.departments === undefined && (
+          {props.tree === undefined ? (
             <p role="status" className="text-sm text-text-3">
-              {t("admin.aiSettings.briefing.departmentsLoading")}
+              {t("admin.aiSettings.briefing.orgLoading")}
+            </p>
+          ) : props.tree.length === 0 ? (
+            <p className="text-sm text-text-3" data-org-empty="">
+              {t("admin.aiSettings.briefing.orgEmpty")}
+            </p>
+          ) : (
+            <>
+              <div className="flex max-w-[24rem] flex-col gap-1.5">
+                <label htmlFor={`${id}-filter`} className={LABEL}>
+                  {t("admin.aiSettings.briefing.filter")}
+                </label>
+                <input
+                  id={`${id}-filter`}
+                  type="search"
+                  value={filter}
+                  onChange={(event) => setFilter(event.currentTarget.value)}
+                  placeholder={t("admin.aiSettings.briefing.filterPlaceholder")}
+                  className={fieldClass(undefined, "h-9 px-3")}
+                />
+              </div>
+              {visible.length === 0 ? (
+                <p role="status" className="text-sm text-text-3">
+                  {t("admin.aiSettings.briefing.filterEmpty")}
+                </p>
+              ) : (
+                <OrgNoteList nodes={visible} {...noteProps} />
+              )}
+            </>
+          )}
+          {full && (
+            <p className="text-sm text-text-3">
+              {t("admin.aiSettings.briefing.tooMany", { max: INTERVIEW_DEPARTMENT_NOTES_MAX })}
             </p>
           )}
-          {props.departments !== undefined && rows.length === 0 && (
-            <p className="text-sm text-text-3">{t("admin.aiSettings.briefing.noDepartments")}</p>
+          {errors.tooMany && (
+            <p role="alert" className="text-error-text text-sm">
+              {t("admin.aiSettings.briefing.tooMany", { max: INTERVIEW_DEPARTMENT_NOTES_MAX })}
+            </p>
           )}
-          {rows.length > 0 && (
-            <div className="grid min-w-0 gap-4 lg:grid-cols-2">
-              {rows.map((row, index) => {
-                const note = draft.notes[row.key] ?? "";
-                const error = errors.notes[row.key];
-                const field = `${id}-note-${index}`;
-                return (
-                  <div key={row.key} className="flex min-w-0 flex-col gap-1.5">
-                    <label htmlFor={field} className={LABEL}>
-                      {row.label}
-                    </label>
-                    <textarea
-                      id={field}
-                      value={note}
-                      onChange={(event) => changeNote(row.key, event.currentTarget.value)}
-                      disabled={pending}
-                      rows={3}
-                      aria-invalid={error ? true : undefined}
-                      aria-describedby={`${field}-count${error ? ` ${field}-error` : ""}`}
-                      className={fieldClass(error, "min-h-[5rem] resize-y px-3 py-2 leading-5")}
+          {orphans.length > 0 && (
+            <section aria-labelledby={`${id}-orphans`} className="flex flex-col gap-2 pt-2">
+              <h4 id={`${id}-orphans`} className="font-semibold text-sm">
+                {t("admin.aiSettings.briefing.orphansTitle")}
+              </h4>
+              <p className="text-sm text-text-2">{t("admin.aiSettings.briefing.orphansHint")}</p>
+              <ul className="flex flex-col gap-3">
+                {orphans.map((key) => (
+                  <li key={key}>
+                    <OrgNoteEntry
+                      entry={{ key, name: key.slice("org:".length), gone: true }}
+                      {...noteProps}
                     />
-                    <ByteCount
-                      id={`${field}-count`}
-                      used={utf8Bytes(note)}
-                      max={INTERVIEW_DEPARTMENT_NOTE_MAX_BYTES}
-                    />
-                    <FieldError
-                      id={`${field}-error`}
-                      text={errorText(error, INTERVIEW_DEPARTMENT_NOTE_MAX_BYTES)}
-                    />
-                  </div>
-                );
-              })}
-            </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
           )}
         </div>
         <div className="flex flex-wrap items-center gap-3 border-border border-t pt-4">
@@ -458,6 +535,127 @@ function BriefingForm(props: {
         }
       />
     </>
+  );
+}
+
+interface NoteProps {
+  readonly draft: BriefingDraft;
+  readonly errors: BriefingErrors;
+  readonly pending: boolean;
+  /** At most `INTERVIEW_DEPARTMENT_NOTES_MAX` notes: no further one can be added. */
+  readonly full: boolean;
+  /** Expert mode: each entry shows its id. */
+  readonly technical: boolean;
+  readonly idPrefix: string;
+  readonly errorText: (error: BriefingFieldError | undefined) => string | undefined;
+  readonly onAdd: (key: string) => void;
+  readonly onChange: (key: string, note: string) => void;
+  readonly onRemove: (key: string) => void;
+}
+
+/** One level of the org tree as a list; each entry with its children nested below it. */
+function OrgNoteList(props: NoteProps & { readonly nodes: readonly OrgTreeNode[] }) {
+  const { nodes, ...noteProps } = props;
+  return (
+    <ul className="flex flex-col gap-3">
+      {nodes.map((node) => (
+        <li key={node.key} className="flex flex-col gap-3">
+          <OrgNoteEntry entry={node} {...noteProps} />
+          {node.children.length > 0 && (
+            <div className="ml-2 border-border border-l pl-4">
+              <OrgNoteList nodes={node.children} {...noteProps} />
+            </div>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * One entry of the tree (or of the group „Nicht mehr im Hauptstand“): its name as a heading, its
+ * kind, its id in Expert mode, and „Hinweis hinzufügen“ or its open note with the byte counter and
+ * „Entfernen“.
+ */
+function OrgNoteEntry(
+  props: NoteProps & {
+    readonly entry: {
+      readonly key: string;
+      readonly name: string;
+      readonly kind?: OrgTreeNode["kind"];
+      readonly id?: string;
+      readonly gone?: boolean;
+    };
+  },
+) {
+  const { t } = useTranslation();
+  const { entry } = props;
+  const open = Object.hasOwn(props.draft.notes, entry.key);
+  const note = props.draft.notes[entry.key] ?? "";
+  const error = props.errors.notes[entry.key];
+  const field = `${props.idPrefix}-note-${entry.key.slice("org:".length)}`;
+  const kind = entry.kind === undefined ? "" : t(`admin.aiSettings.briefing.kind.${entry.kind}`);
+  // A company and its legal entity often share a name: the kind tells them apart.
+  const named = entry.kind === undefined ? entry.name : `${entry.name} (${kind})`;
+  const label = entry.gone
+    ? t("admin.aiSettings.briefing.noteGone", { department: entry.name })
+    : t("admin.aiSettings.briefing.noteLabel", { department: named });
+  return (
+    <div className="flex min-w-0 flex-col gap-1.5" data-org-entry={entry.key}>
+      <div className="flex flex-wrap items-baseline gap-x-2">
+        <h4 className="font-medium text-sm">{entry.name}</h4>
+        {kind !== "" && <span className="text-text-3 text-xs">{kind}</span>}
+      </div>
+      {props.technical && entry.id !== undefined && (
+        <span className="font-mono text-text-3 text-xs">{entry.id}</span>
+      )}
+      {open ? (
+        <>
+          <label htmlFor={field} className="sr-only">
+            {label}
+          </label>
+          <textarea
+            id={field}
+            value={note}
+            onChange={(event) => props.onChange(entry.key, event.currentTarget.value)}
+            disabled={props.pending}
+            rows={3}
+            data-org-note={entry.key}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={`${field}-count${error ? ` ${field}-error` : ""}`}
+            className={fieldClass(error, "min-h-[5rem] max-w-[48rem] resize-y px-3 py-2 leading-5")}
+          />
+          <div className="flex flex-wrap items-center gap-3">
+            <ByteCount
+              id={`${field}-count`}
+              used={utf8Bytes(note)}
+              max={INTERVIEW_DEPARTMENT_NOTE_MAX_BYTES}
+            />
+            <Button
+              className="min-h-8"
+              disabled={props.pending}
+              aria-label={t("admin.aiSettings.briefing.removeNoteNamed", { name: named })}
+              onClick={() => props.onRemove(entry.key)}
+            >
+              {t("admin.aiSettings.briefing.removeNote")}
+            </Button>
+          </div>
+          <FieldError id={`${field}-error`} text={props.errorText(error)} />
+        </>
+      ) : (
+        <div>
+          <Button
+            className="min-h-8"
+            disabled={props.pending || props.full}
+            data-org-add={entry.key}
+            aria-label={t("admin.aiSettings.briefing.addNoteNamed", { name: named })}
+            onClick={() => props.onAdd(entry.key)}
+          >
+            {t("admin.aiSettings.briefing.addNote")}
+          </Button>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -625,9 +823,14 @@ function VersionBody(props: {
   const actionText = useActionText();
   const query = useQuery(interviewBriefingVersionQuery(props.version));
   const version = query.data;
-  const departments = useMainDepartments(true);
-  const nameOf = (key: string) =>
-    departments?.find((choice) => `org:${choice.id}` === key)?.name ?? key.slice("org:".length);
+  const tree = useMainOrgTree(true);
+  const nodes = new Map(orgNodes(tree ?? []).map((node) => [node.key as string, node]));
+  /** The kind of a note's element, „nicht mehr im Hauptstand“ once `main` is known without it. */
+  const kindOf = (key: string) => {
+    const node = nodes.get(key);
+    if (node !== undefined) return t(`admin.aiSettings.briefing.kind.${node.kind}`);
+    return tree === undefined ? "" : t("admin.aiSettings.briefing.versionNoteGone");
+  };
   let body: ReactNode;
   if (query.isPending) body = <p role="status">{t("admin.aiSettings.briefing.versionLoading")}</p>;
   else if (query.isError || version === undefined)
@@ -653,7 +856,12 @@ function VersionBody(props: {
             <dl className="flex flex-col gap-2 text-sm">
               {version.departmentNotes.map((note) => (
                 <div key={note.department}>
-                  <dt className="font-medium">{nameOf(note.department)}</dt>
+                  <dt className="flex flex-wrap items-baseline gap-x-2">
+                    <span className="font-medium">
+                      {nodes.get(note.department)?.name ?? note.department.slice("org:".length)}
+                    </span>
+                    <span className="text-text-3 text-xs">{kindOf(note.department)}</span>
+                  </dt>
                   <dd className="whitespace-pre-wrap break-words text-text-2">{note.note}</dd>
                 </div>
               ))}

@@ -33,6 +33,19 @@ function guide(page: string, locale: Locale): HelpGuide {
   return { href: docsUrl(page), language, fallback: language !== locale };
 }
 
+/**
+ * The AI guide's section on the briefing's org notes and how a department gets onto `main`
+ * (ADR-0017, update 2026-12-12), in the reader's language.
+ */
+export function briefingOrgGuide(locale: Locale): HelpGuide {
+  return guide(
+    locale === "de"
+      ? "de/operate/ai-assistant#hinweise-zur-organisation"
+      : "operate/ai-assistant#notes-on-the-organization",
+    locale,
+  );
+}
+
 /** Current presentation audience, with the scoped interview entry for a roleless identity. */
 export function audienceGuide(context: HelpContext): HelpGuide {
   const { locale, role, audience } = context;

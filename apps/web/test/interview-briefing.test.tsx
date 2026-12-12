@@ -163,6 +163,8 @@ async function openPage(
     readonly locale?: "de" | "en";
     readonly failWrite?: boolean;
     role?: "admin" | "expert";
+    /** `main` is the empty repository. */
+    readonly noMain?: boolean;
   } = {},
 ) {
   const server = briefingServer(options);
@@ -170,7 +172,9 @@ async function openPage(
     url: URL,
     locale: options.locale,
     session: session({ role: options.role ?? "admin" }),
-    workspace: { result: await compiledExample(), files: EXAMPLE_FILES, commit: EXAMPLE_COMMIT },
+    workspace: options.noMain
+      ? "ref_not_found"
+      : { result: await compiledExample(), files: EXAMPLE_FILES, commit: EXAMPLE_COMMIT },
     routes: server.routes,
   });
   await queriesSettled(app.queryClient);
@@ -193,11 +197,17 @@ describe("the project briefing on Administration · KI-Assistent", () => {
     expect(briefingField().value).toBe(V3.briefing);
     expect(screen.getByText(`${V3.briefingBytes} von 20.000 Bytes`)).toBeTruthy();
     expect(
-      (screen.getByRole("textbox", { name: "Hinweis für Einkauf" }) as HTMLTextAreaElement).value,
+      (
+        screen.getByRole("textbox", {
+          name: "Hinweis für Einkauf (Abteilung)",
+        }) as HTMLTextAreaElement
+      ).value,
     ).toBe("Lieferantenbewertung und Excel-Listen");
+    // Without a note an entry offers „Hinweis hinzufügen“.
+    expect(screen.queryByRole("textbox", { name: "Hinweis für Vertrieb (Abteilung)" })).toBeNull();
     expect(
-      (screen.getByRole("textbox", { name: "Hinweis für Vertrieb" }) as HTMLTextAreaElement).value,
-    ).toBe("");
+      screen.getByRole("button", { name: "Hinweis hinzufügen: Vertrieb (Abteilung)" }),
+    ).toBeTruthy();
     // A note of a department main no longer declares stays editable, named by its id.
     expect(
       (
@@ -227,7 +237,14 @@ describe("the project briefing on Administration · KI-Assistent", () => {
     await user.clear(briefingField());
     await user.click(briefingField());
     await user.paste("# Projekt Nordlicht\nNeue Fassung.");
-    await user.click(screen.getByRole("textbox", { name: "Hinweis für Vertrieb" }));
+    await user.click(
+      screen.getByRole("button", { name: "Hinweis hinzufügen: Vertrieb (Abteilung)" }),
+    );
+    await holds(
+      () =>
+        document.activeElement ===
+        screen.getByRole("textbox", { name: "Hinweis für Vertrieb (Abteilung)" }),
+    );
     await user.paste("Angebote im CRM");
     await user.clear(
       screen.getByRole("textbox", { name: "Hinweis für alt (nicht mehr im Hauptstand)" }),
@@ -310,9 +327,10 @@ describe("the project briefing on Administration · KI-Assistent", () => {
     await shown(() => screen.queryByText("Projektbriefing zurückgesetzt."));
     expect(server.writes()).toEqual([{ method: "DELETE", url: BRIEFING, body: undefined }]);
     expect(briefingField().value).toBe("");
+    expect(screen.queryByRole("textbox", { name: "Hinweis für Einkauf (Abteilung)" })).toBeNull();
     expect(
-      (screen.getByRole("textbox", { name: "Hinweis für Einkauf" }) as HTMLTextAreaElement).value,
-    ).toBe("");
+      screen.getByRole("button", { name: "Hinweis hinzufügen: Einkauf (Abteilung)" }),
+    ).toBeTruthy();
     expect(within(screen.getByRole("table")).getAllByRole("row")[1]?.textContent).toContain(
       "zurückgesetzt",
     );
@@ -323,7 +341,11 @@ describe("the project briefing on Administration · KI-Assistent", () => {
     await user.click(screen.getByRole("button", { name: "Version 3 ansehen" }));
     let dialog = await screen.findByRole("dialog", { name: "Projektbriefing · Version 3" });
     await shown(() => within(dialog).queryByText("Lieferantenbewertung und Excel-Listen"));
-    expect(within(dialog).getByText("Einkauf")).toBeTruthy();
+    // Each note by its element's name and kind; a gone one by its id.
+    expect(within(dialog).getByText("Einkauf").nextElementSibling?.textContent).toBe("Abteilung");
+    expect(within(dialog).getByText("alt").nextElementSibling?.textContent).toBe(
+      "nicht mehr im Hauptstand",
+    );
     expect(
       within(dialog).queryByRole("button", { name: "Diese Version wiederherstellen" }),
     ).toBeNull();
@@ -333,7 +355,7 @@ describe("the project briefing on Administration · KI-Assistent", () => {
     await user.click(screen.getByRole("button", { name: "Version 2 ansehen" }));
     dialog = await screen.findByRole("dialog", { name: "Projektbriefing · Version 2" });
     await shown(() => within(dialog).queryByText(/Zweite Fassung\./));
-    expect(within(dialog).getByText("Keine Abteilungshinweise.")).toBeTruthy();
+    expect(within(dialog).getByText("Keine Hinweise zur Organisation.")).toBeTruthy();
     expect(
       within(dialog).getByText(/aus Version 1 wiederhergestellt am .* von Gelöschter Benutzer/),
     ).toBeTruthy();
@@ -374,7 +396,12 @@ describe("the project briefing on Administration · KI-Assistent", () => {
   test("a reload after a failed one brings another admin's texts into untouched fields only", async () => {
     const { user, server, queryClient } = await openPage();
     const note = (name: string) =>
-      screen.getByRole("textbox", { name: `Hinweis für ${name}` }) as HTMLTextAreaElement;
+      screen.getByRole("textbox", {
+        name: `Hinweis für ${name} (Abteilung)`,
+      }) as HTMLTextAreaElement;
+    await user.click(
+      screen.getByRole("button", { name: "Hinweis hinzufügen: Vertrieb (Abteilung)" }),
+    );
     await user.click(note("Vertrieb"));
     await user.paste("Angebote im CRM");
     server.failing.read = true;
@@ -455,7 +482,7 @@ describe("the project briefing on Administration · KI-Assistent", () => {
     await openPage({ locale: "en" });
     expect(screen.getByRole("heading", { level: 2, name: "Project briefing" })).toBeTruthy();
     expect(briefingField("Briefing (Markdown or plain text)").value).toBe(V3.briefing);
-    expect(screen.getByRole("textbox", { name: "Note for Einkauf" })).toBeTruthy();
+    expect(screen.getByRole("textbox", { name: "Note for Einkauf (Department)" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Save briefing" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Load file …" })).toBeTruthy();
     expect(screen.getByRole("heading", { level: 2, name: "Versions" })).toBeTruthy();
@@ -472,5 +499,143 @@ describe("the project briefing on Administration · KI-Assistent", () => {
     await shown(() => screen.queryByText(/Nur für Administratoren/));
     expect(screen.queryByRole("heading", { name: "Projektbriefing" })).toBeNull();
     expect(fetchMock.mock.calls.some(([url]) => String(url).startsWith(BRIEFING))).toBe(false);
+  });
+
+  test("the notes follow main's org structure: company, legal entities, sites, nested departments", async () => {
+    await openPage();
+    const section = briefingField().closest("section") as HTMLElement;
+    const entry = (name: string) => {
+      const [heading] = within(section).getAllByRole("heading", { level: 4, name });
+      return heading?.closest("[data-org-entry]") as HTMLElement;
+    };
+    const parentEntry = (name: string) =>
+      entry(name).closest("li")?.parentElement?.closest("li")?.querySelector("[data-org-entry]");
+    // The company at the top, everything else nested below it.
+    // The company and its legal entity share the name; the first is the company.
+    const company = entry("Muster Fertigung GmbH");
+    expect(company.getAttribute("data-org-entry")).toBe("org:muster");
+    expect(
+      screen.getByRole("button", {
+        name: "Hinweis hinzufügen: Muster Fertigung GmbH (Gesellschaft)",
+      }),
+    ).toBeTruthy();
+    expect(within(company).getByText("Unternehmen")).toBeTruthy();
+    expect(company.closest("li")?.parentElement?.closest("li")).toBeNull();
+    expect(entry("Muster Service GmbH").textContent).toContain("Gesellschaft");
+    expect(parentEntry("Muster Service GmbH")).toBe(company);
+    expect(entry("Werk A").textContent).toContain("Standort");
+    expect(parentEntry("Werk B")).toBe(company);
+    // Departments nest by partOf: Einkauf below Geschäftsführung, which sits below the company.
+    expect(parentEntry("Geschäftsführung")).toBe(company);
+    expect(parentEntry("Einkauf")).toBe(entry("Geschäftsführung"));
+    expect(parentEntry("Vertrieb")).toBe(entry("Geschäftsführung"));
+    // Legal entities, then sites, then departments, each by name.
+    const order = within(section)
+      .getAllByRole("heading", { level: 4 })
+      .map((heading) => heading.textContent);
+    expect(order.slice(0, 6)).toEqual([
+      "Muster Fertigung GmbH",
+      "Muster Fertigung GmbH",
+      "Muster Service GmbH",
+      "Werk A",
+      "Werk B",
+      "Geschäftsführung",
+    ]);
+    // Ids only in Expert mode.
+    expect(within(company).queryByText("muster")).toBeNull();
+    // The rule above the tree, with the help link.
+    const rule = section.querySelector("[data-org-rule]") as HTMLElement;
+    expect(rule.textContent).toContain("Die Liste zeigt die Organisation des Hauptstands (main).");
+    expect(rule.textContent).toContain("Rollen-Zuordnung");
+    expect(
+      within(rule).getByRole("link", { name: "Mehr dazu in der Hilfe" }).getAttribute("href"),
+    ).toBe("/help/de/operate/ai-assistant#hinweise-zur-organisation");
+  });
+
+  test("the filter narrows the tree by name or id and keeps the path to a match", async () => {
+    const { user } = await openPage();
+    const filter = screen.getByRole("searchbox", { name: "Organisation filtern" });
+    await user.type(filter, "einkauf");
+    const headings = () =>
+      screen.getAllByRole("heading", { level: 4 }).map((heading) => heading.textContent);
+    await holds(() => !headings().includes("Vertrieb"));
+    expect(headings()).toEqual(["Muster Fertigung GmbH", "Geschäftsführung", "Einkauf"]);
+    await user.clear(filter);
+    await user.type(filter, "werk_b");
+    await holds(() => headings().includes("Werk B") && !headings().includes("Werk A"));
+    await user.clear(filter);
+    await user.type(filter, "gibt es nicht");
+    await shown(() => screen.queryByText("Kein Eintrag passt zum Filter."));
+  });
+
+  test("a note is added on a site and the company, edited and removed; the save sends org keys", async () => {
+    const { user, server } = await openPage();
+    await user.click(screen.getByRole("button", { name: "Hinweis hinzufügen: Werk A (Standort)" }));
+    const site = screen.getByRole("textbox", { name: "Hinweis für Werk A (Standort)" });
+    await holds(() => document.activeElement === site);
+    await user.paste("Zwei Schichten");
+    expect(screen.getAllByText("14 von 2.000 Bytes").length).toBeGreaterThan(0);
+    await user.click(
+      screen.getByRole("button", {
+        name: "Hinweis hinzufügen: Muster Fertigung GmbH (Unternehmen)",
+      }),
+    );
+    await user.paste("Übernahme im Sommer");
+    // Removing Einkauf's note closes it and gives the focus back to „Hinweis hinzufügen“.
+    await user.click(
+      screen.getByRole("button", { name: "Entfernen: Hinweis für Einkauf (Abteilung)" }),
+    );
+    const add = screen.getByRole("button", { name: "Hinweis hinzufügen: Einkauf (Abteilung)" });
+    await holds(() => document.activeElement === add);
+    expect(screen.queryByRole("textbox", { name: "Hinweis für Einkauf (Abteilung)" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Briefing speichern" }));
+    await shown(() => screen.queryByText("Projektbriefing gespeichert."));
+    expect(server.writes().at(-1)?.body).toEqual({
+      briefing: V3.briefing,
+      departmentNotes: [
+        { department: "org:alt", note: "Abteilung aus dem alten Stand" },
+        { department: "org:muster", note: "Übernahme im Sommer" },
+        { department: "org:werk_a", note: "Zwei Schichten" },
+      ],
+    });
+  });
+
+  test("notes on keys main no longer declares stay in their own group, to copy or remove", async () => {
+    const { user, server } = await openPage();
+    const group = screen.getByRole("region", { name: "Nicht mehr im Hauptstand" });
+    const field = within(group).getByRole("textbox", {
+      name: "Hinweis für alt (nicht mehr im Hauptstand)",
+    }) as HTMLTextAreaElement;
+    expect(field.value).toBe("Abteilung aus dem alten Stand");
+    await user.click(within(group).getByRole("button", { name: "Entfernen: Hinweis für alt" }));
+    await holds(() => screen.queryByRole("region", { name: "Nicht mehr im Hauptstand" }) === null);
+    await user.click(screen.getByRole("button", { name: "Briefing speichern" }));
+    await shown(() => screen.queryByText("Projektbriefing gespeichert."));
+    expect(server.writes().at(-1)?.body).toEqual({
+      briefing: V3.briefing,
+      departmentNotes: [
+        { department: "org:einkauf", note: "Lieferantenbewertung und Excel-Listen" },
+      ],
+    });
+  });
+
+  test("Expert mode shows each entry's id in a muted line", async () => {
+    localStorage.setItem("c4v.audience.u-dirk", "expert");
+    await openPage();
+    const company = document.querySelector('[data-org-entry="org:muster"]') as HTMLElement;
+    expect(within(company).getByText("muster").className).toContain("font-mono");
+  });
+
+  test("an empty main says so instead of a tree; every stored note waits in the group", async () => {
+    await openPage({ noMain: true });
+    await shown(() =>
+      screen.queryByText(
+        "Der Hauptstand hat noch kein Unternehmen. Sobald es dort mit seinen Abteilungen besteht, erscheint es hier.",
+      ),
+    );
+    expect(screen.queryByRole("searchbox", { name: "Organisation filtern" })).toBeNull();
+    const group = screen.getByRole("region", { name: "Nicht mehr im Hauptstand" });
+    expect(within(group).getAllByRole("textbox")).toHaveLength(2);
+    expect(document.querySelector("[data-org-rule]")).not.toBeNull();
   });
 });

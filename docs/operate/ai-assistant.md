@@ -93,8 +93,9 @@ Each request carries:
   began: its steps in order with lanes, performers, systems and data, its place on the value
   streams, its predecessors and follow-ups, open hand-off hints and the check's findings about it,
   so the assistant can walk through it with the people who run it;
-- the project briefing with the department's note, and the interview's focus, when an admin or
-  the inviter set them ([below](#project-briefing-and-focus)): background for the questions;
+- the project briefing with the notes on the department and the units above it (its parent
+  departments, sites, legal entities and the company), and the interview's focus, when an admin
+  or the inviter set them ([below](#project-briefing-and-focus)): background for the questions;
 - what the assistant looked up while answering: text from the department's own files and the
   keys and names listed above;
 - C4visual's fixed instructions and the descriptions of the assistant's tools.
@@ -229,7 +230,8 @@ know a company (a new owner's first 100 days, a reorganisation, an ERP selection
 
 - **Project briefing** (Administration · AI assistant, „Project briefing“): one Markdown or
   plain-text text for every interview, pasted or loaded from a `.md` or `.txt` file of at most
-  20,000 bytes, plus an optional note of at most 2,000 bytes per department. Write the company,
+  20,000 bytes, plus an optional note of at most 2,000 bytes on any unit of the organization
+  ([below](#notes-on-the-organization)). Write the company,
   products, sites, the project's goal, the words people use, known systems and what to watch for
   ([writing a good briefing](../getting-started/rollout.md#give-the-interviews-a-project-briefing)).
 - **Focus** of one interview (the invitation dialog): process review, master data, systems, tools
@@ -250,6 +252,31 @@ empties it. Only admins read or change it, from a login session; it is not in an
 reach. Anything typed into it is sent to Anthropic with every interview request, so the same
 rule applies as for interviews: no credentials, no personal or sensitive information about
 colleagues or customers.
+
+### Notes on the organization
+
+„Notes on the organization“ shows the organization of the main state (`main`) as a tree: the
+company at the top, then its legal entities and sites, then the departments nested as they are
+part of each other (`partOf`). A filter above the tree narrows it by name (or by id, shown in
+Expert mode). Each entry can carry one note of at most 2,000 bytes („Add note“, „Remove“), at most
+100 notes in all.
+
+An interview for a department receives, in this order, the notes of its parent departments from
+the top down, of the sites the department names and their legal entities, of the company, and
+its own note, each with where it comes from, so a note on a production area also reaches the assembly and
+parts manufacturing departments below it. Together they are at most 8,000 bytes: beyond that the farthest parent
+departments are left out first, then the company's, the legal entities' and the sites' notes;
+the department's own note always goes along. A note on another department never reaches the
+interview.
+
+Only departments that exist on `main` can be given a note or be invited to an interview: the
+tree is `main`'s organization, nothing else, and the invitation dialog says the same below its
+department select. On an install whose `main` still holds the demo company, the tree shows the
+demo's departments until your own company replaces them. A new department gets onto `main`
+through the role mapping („Other department“, [Sign-in](sign-in.md)), the spreadsheet import, the
+editor or git; with an empty `main` the panel says so instead of showing a tree. A note whose
+unit `main` no longer declares stays in its own group „No longer on the main state“, so you can
+copy its text to another entry or remove it; no interview receives it.
 
 ## What it costs
 

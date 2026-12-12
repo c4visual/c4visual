@@ -14,6 +14,7 @@ import { compiledQuery } from "../views/compiled";
 import { Chip } from "../views/ui/panel";
 import { AddMappingDialog } from "./add-mapping-dialog";
 import { AdminPage, useIsAdmin, useReloadSessionWhenForbidden } from "./admin-page";
+import { type OrgTreeNode, orgTree } from "./org-tree";
 import { roleMappingsQuery } from "./queries";
 import { RemoveMappingDialog } from "./remove-mapping-dialog";
 import {
@@ -39,6 +40,23 @@ export function useMainDepartments(enabled = true): readonly DepartmentChoice[] 
   const missing = main.error instanceof ApiRequestError && main.error.code === "ref_not_found";
   return useMemo(
     () => (model !== undefined ? departmentChoices(model, locale) : missing ? [] : undefined),
+    [model, missing, locale],
+  );
+}
+
+/**
+ * `main`'s org structure for the project briefing's notes (`orgTree`, ADR-0017, update
+ * 2026-12-12): `undefined` while `main` loads or when it could not be read; `[]` when the
+ * repository has no `main` yet or `main` declares no org element. Not read while `enabled` is
+ * false.
+ */
+export function useMainOrgTree(enabled = true): readonly OrgTreeNode[] | undefined {
+  const { locale } = useLocale();
+  const main = useQuery({ ...compiledQuery(DEFAULT_REF), enabled });
+  const model = main.data?.model;
+  const missing = main.error instanceof ApiRequestError && main.error.code === "ref_not_found";
+  return useMemo(
+    () => (model !== undefined ? orgTree(model, locale) : missing ? [] : undefined),
     [model, missing, locale],
   );
 }
