@@ -106,8 +106,21 @@ function appliedOrThrow(result: ApplyResult): AppliedOperations {
     });
   return result;
 }
+/**
+ * The operations with `reviewStatus "draft"` on every `addProcess` (ADR-0017 update
+ * 2026-12-12): every process an interview creates starts as a draft, whatever the draft step
+ * sent. Written into the intent itself, never applied at planning time, so a stored intent,
+ * also one stored before the rule, replays to the plan it was confirmed with (#420).
+ */
+export function asDraftProcesses(
+  operations: readonly InterviewOperation[],
+): readonly InterviewOperation[] {
+  return operations.map((operation) =>
+    operation.op === "addProcess" ? { ...operation, reviewStatus: "draft" } : operation,
+  );
+}
 function generatedOrThrow(result: ProcessDraftResult, offset = 0) {
-  if (result.ok) return result;
+  if (result.ok) return { ...result, operations: asDraftProcesses(result.operations) };
   if (result.reason === "operation_refused")
     throw new ApiProblem("invalid_edit", "Process operation was refused", {
       index: offset + result.index,
@@ -481,7 +494,8 @@ export class InterviewDraftPlanner {
         scopedOperation(operation, baseCompiled.model, department, index);
     };
     verifyOperations();
-    if (input.change && "operations" in input.change) operations.push(...input.change.operations);
+    if (input.change && "operations" in input.change)
+      operations.push(...asDraftProcesses(input.change.operations));
     if (input.change && "description" in input.change) {
       const description = ProcessDescriptionSchema.parse(input.change.description);
       if (description.department !== department)

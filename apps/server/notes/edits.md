@@ -246,7 +246,9 @@ Guided forms and the review queue send edit operations (`EditOperationSchema`), 
   `ModelService.commitsChanging`), each compared on the process itself (compiles of the commit
   and its first parent, mostly cached), with the audit event's actor and channel where one
   exists (`reviewStatusLog`) and else the commit's author (`source: "git"`). The interview may
-  draft the operation with `draft` or `in_review` only (`scopedOperation`), and the engine's
-  interview mode gives every `addProcess` `reviewStatus: "draft"` (ADR-0017 update
-  2026-12-12). Tests: `test/review-status.test.ts`, the exception in `test/permissions.test.ts`,
+  draft the operation with `draft` or `in_review` only (`scopedOperation`), and the interview
+  planner writes `reviewStatus: "draft"` into every `addProcess` it accepts
+  (`asDraftProcesses` in `ai/interview-draft-plan.ts`, ADR-0017 update 2026-12-12). The intent
+  carries it, the engine plans operations as given, so a stored submission replays to its
+  confirmed plan, also one stored before the rule (#420). Tests: `test/review-status.test.ts`, the exception in `test/permissions.test.ts`,
   the interview's in `test/interview-draft-scope.test.ts`.

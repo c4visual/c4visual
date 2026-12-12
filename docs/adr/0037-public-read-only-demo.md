@@ -54,9 +54,11 @@ the checks.
   trust, and a marker would say only that the demo was loaded, not that nothing followed, so the
   content itself is compared. An empty repository starts only while the local admin may sign in
   to load the demo. The database is checked beside the repository: the server also refuses to
-  start when PostgreSQL holds any change proposal (`requireNoProposals`). A visitor reads
-  proposals, their comments and their authors from there (ADR-0023), the demo's load creates
-  none, and a database of an earlier install under a fresh repository would otherwise show them.
+  start when PostgreSQL holds any change proposal, comment on a process or its reply (ADR-0044)
+  or AI value stream report or draft (ADR-0045) (`requireNoForeignAppData`, #420). A visitor
+  reads them and their authors from there (ADR-0023), the demo's load creates none, a public
+  demo has no AI key, and a database of an earlier install under a fresh repository would
+  otherwise show them.
 - **No other way in or out.** The mode refuses to start together with OIDC (`C4V_OIDC_*`), a
   push mirror (`C4V_MIRROR_*`) or an AI key (`ANTHROPIC_API_KEY*`). Git over HTTP and MCP sign-in
   default to off in it, and `C4V_GIT_HTTP=true` or `C4V_MCP_OAUTH=true` is refused. So are

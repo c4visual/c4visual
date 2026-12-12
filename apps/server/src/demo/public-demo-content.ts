@@ -1,6 +1,14 @@
 import type { CommitInfo, FileSet, GitWorkspace } from "@c4visual/workspace";
+import { sql } from "drizzle-orm";
+import type { AnyPgTable } from "drizzle-orm/pg-core";
 import type { Database } from "../db/client.ts";
-import { proposals } from "../db/schema.ts";
+import {
+  elementCommentReplies,
+  elementComments,
+  proposals,
+  valueStreamReportDrafts,
+  valueStreamReports,
+} from "../db/schema.ts";
 import type { DemoStep } from "./demo-layer.ts";
 import { readDemoLayer } from "./demo-layer.ts";
 
@@ -239,19 +247,27 @@ export async function requirePublicDemoContent(
 }
 
 /**
- * Refuses to start a public demo on a database that holds change proposals. The repository check
- * does not see them: with only the repository replaced, or `DATABASE_URL` pointing at an earlier
- * install's database, the start-up reconcile keeps closed proposals and declines open ones without
- * a branch, and a visitor would read their titles, comments and authors. The demo's load creates
- * no proposal, so any row is another install's.
+ * Refuses to start a public demo on a database that holds another install's app data a visitor
+ * would read (#420): change proposals, comments on processes and their replies (ADR-0044), AI
+ * value stream reports and their drafts (ADR-0045). The repository check does not see them: with
+ * only the repository replaced, or `DATABASE_URL` pointing at an earlier install's database, a
+ * visitor would read their titles, texts and authors. The demo's load creates none of them and a
+ * public demo has no AI key, so any row is another install's.
  *
  * @throws PublicDemoRefusal
  */
-export async function requireNoProposals(db: Database): Promise<void> {
-  const [row] = await db.select({ number: proposals.number }).from(proposals).limit(1);
-  if (row !== undefined) {
+export async function requireNoForeignAppData(db: Database): Promise<void> {
+  const holds = async (table: AnyPgTable): Promise<boolean> =>
+    (await db.select({ one: sql<number>`1` }).from(table).limit(1)).length > 0;
+  const found: string[] = [];
+  if (await holds(proposals)) found.push("change proposals");
+  if ((await holds(elementComments)) || (await holds(elementCommentReplies)))
+    found.push("comments");
+  if ((await holds(valueStreamReports)) || (await holds(valueStreamReportDrafts)))
+    found.push("AI value stream reports");
+  if (found.length > 0) {
     throw new PublicDemoRefusal(
-      "the database holds change proposals, which the demo company does not have; start the " +
+      `the database holds ${found.join(", ")}, which the demo company does not have; start the ` +
         "public demo on an empty database",
     );
   }

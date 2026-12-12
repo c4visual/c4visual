@@ -27,7 +27,7 @@ import {
   visitorMayCall,
 } from "../src/auth/public-demo.ts";
 import type { PublicDemoConfig } from "../src/config.ts";
-import { proposals, roleAssignments, sessions, users } from "../src/db/schema.ts";
+import { elementComments, proposals, roleAssignments, sessions, users } from "../src/db/schema.ts";
 import { readDemoLayer } from "../src/demo/demo-layer.ts";
 import {
   demoRefsOf,
@@ -302,6 +302,34 @@ describe("start-up", () => {
       .from(users)
       .where(eq(users.provider, PUBLIC_DEMO_PROVIDER));
     expect(visitors).toEqual([]);
+  });
+
+  test("refuses a database that holds another install's process comments, without a proposal (#420)", async () => {
+    const { shared } = demo();
+    const server = await startServer({
+      config: { publicDemo: VISITORS_ONLY, localAdmin: null, repoPath: shared.repoPath },
+      deps: { workspace: shared.workspace },
+    });
+    const [author] = await server.db
+      .insert(users)
+      .values({ provider: "test", subject: "someone" })
+      .returning({ id: users.id });
+    await server.db.insert(elementComments).values({
+      elementKey: "process:foreign",
+      kind: "note",
+      body: "secret",
+      author: author?.id as string,
+      commit: "a".repeat(40),
+      fingerprint: "f",
+    });
+    const error = await server.app.ready().then(
+      () => null,
+      (failure: unknown) => failure,
+    );
+    expect(error).toBeInstanceOf(PublicDemoRefusal);
+    expect((error as Error).message).toContain(
+      "the database holds comments, which the demo company does not have",
+    );
   });
 
   test("starts on the demo, with one visitor who is a viewer and nothing more", async () => {

@@ -55,7 +55,7 @@ import type { Database } from "./db/client.ts";
 import { isDatabaseUnavailableError } from "./db/errors.ts";
 import {
   PublicDemoCommits,
-  requireNoProposals,
+  requireNoForeignAppData,
   requirePublicDemoContent,
 } from "./demo/public-demo-content.ts";
 import { ApiProblem, apiError, codeForStatus, unreadableFileDetails } from "./errors.ts";
@@ -1089,8 +1089,9 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
         config.demoDir,
         config.publicDemo.adminLogin,
       );
-      // Nor on a database with another install's change proposals, which a visitor would read.
-      await requireNoProposals(db);
+      // Nor on a database with another install's proposals, comments or AI reports, which a
+      // visitor would read (#420).
+      await requireNoForeignAppData(db);
       publicDemoCommits?.update(content);
       publicDemo.setVisitor(await upsertPublicDemoVisitor(db));
       app.log.warn(

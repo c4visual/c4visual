@@ -35,7 +35,7 @@ With `C4V_PUBLIC_DEMO=true` the server does not start, and says why, when:
 |---|---|
 | A repository that is not the demo company: another branch, tag or other ref, a changed or added file, a commit beyond the demo's or a history that differs from it | Nothing but the demo may be public. The repository is compared with the demo company of the running version, ref by ref, commit by commit and file by file |
 | An empty repository, without `C4V_PUBLIC_DEMO_ADMIN_LOGIN=true` | Nobody could load the demo company |
-| A database that holds change proposals | The demo company has none, so they belong to another install, and visitors would read their titles, comments and authors. Start the public demo on an empty database |
+| A database that holds change proposals, comments on processes or AI value stream reports | The demo company has none, so they belong to another install, and visitors would read their titles, texts and authors. Start the public demo on an empty database |
 | Any `C4V_OIDC_*` variable | Nobody signs in through an identity provider in a public demo |
 | Any `C4V_MIRROR_*` variable | A demo is not mirrored to a git host |
 | `ANTHROPIC_API_KEY` or `ANTHROPIC_API_KEY_FILE` | The interview AI costs money per call |
