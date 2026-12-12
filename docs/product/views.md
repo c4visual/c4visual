@@ -1014,6 +1014,41 @@ the column and row totals stand in the headers („in 3 Prozessen“, „6 Schri
 they stay visible while the matrix scrolls; columns are the systems the shown processes use, so a
 department's matrix has no empty columns.*
 
+## Comments on processes and steps
+
+*What came up when we went through this process with its key users, and what of it is still
+open?* Comments are app data beside the model ([ADR-0044](../adr/0044-comments-on-processes-are-app-data.md)):
+they live in PostgreSQL, never in git, and belong to `main`'s processes, so the process page shows
+them on `main` only.
+
+- **On the process page:** the panel „Kommentare“ below the journey pane, its open count beside
+  the heading, „Offene | Alle“, every comment with its kind and state as chips (never colour
+  alone), its step (a link that shows the step), author and time, „Prozess seither geändert“, its
+  replies and the actions the answer allows (state select, „Antworten“, „Löschen“). The quick entry
+  at the bottom writes on the process: one field and the kind as a select, „Hinweis“ by default;
+  Ctrl+Enter sends.
+- **On a step:** the BPMN pane draws a neutral chip with a speech bubble and the number of open
+  comments in the step's top row, before change chips and findings, and the legend names it; a
+  process without BPMN shows the count in its step list. The step details carry „Kommentar zum
+  Schritt“, which opens the quick entry for that step in place. Exports never draw the chips.
+- **Presenting:** the floating bar holds „Kommentar“ beside „Systemnamen anzeigen“: a popover with
+  the quick entry, on the step chosen on the diagram or the process („Bezug“).
+- **Process map:** in KeyUser and Expert mode a card with open comments shows their number on its
+  bottom edge and in its accessible name.
+- **Overview „Kommentare“** (`/r/$ref/e/comments`, a tab of Architektur for Experts and admins;
+  the palette lists it in Expert mode): one row per comment over `main`'s processes (Prozess,
+  Schritt, Art, Status, Kommentar, Autor, Datum, Abteilung, Stufen, „Prozess seither geändert“ or
+  „Prozess entfernt“/„Prozess archiviert“, Antworten) and „Öffnen“ to the process; filters in the
+  address (Wertstrom, Stufe, Abteilung, Prozess, Art, Status, Autor, von/bis, „Nur seither
+  geänderte Prozesse“); „Je Prozess“ and „Je Stufe“ count the shown rows, all and open; the export
+  saves the shown rows as CSV (`tableCsv`'s formula guard) or `.xlsx`. The table is derived in
+  `packages/views` (`deriveProcessCommentOverview`, `filterProcessComments`,
+  `processCommentCounts`, `processCommentLabels`).
+
+Who may do what is the server's: every reading role writes and replies (not the public demo's
+visitor), Experts, admins and the department's KeyUsers set the state, the author deletes before a
+reply, admins always.
+
 ## View and catalog exports
 
 The existing dropdown button „Exportieren“ sits in each diagram/table page's header action slot

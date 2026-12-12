@@ -132,7 +132,9 @@ a refresh, what happens to closed branches, and who may do what with which token
   (soft delete).
 - A comment may **anchor** to a changed element by its `elementKey` (e.g. `element:erp.pps`). The
   anchor column is generic: comments on any element, outside proposals, can follow later without a
-  migration. They stay in the backlog.
+  migration. They stay in the backlog. (Update 2026-12-12: comments on processes and their steps
+  outside proposals are [ADR-0044](0044-comments-on-processes-are-app-data.md), in a table of
+  their own, `element_comments`, since they have no proposal number.)
 - An Expert or admin may mark a comment as a **Rückfrage** (`requestsChanges`). It sets the review
   state `changes_requested`, which the author sees on the proposal and in "Meine Vorschläge" until
   they reply, add a commit or refresh the proposal; any of these resets it.

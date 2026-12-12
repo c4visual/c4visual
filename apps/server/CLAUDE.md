@@ -119,6 +119,7 @@ src/model/           ModelService, compare, compile cache/pool/worker, app commi
 src/write/           the write path: gate, renamed keys, trailers, audit port, commits, edits,
                      imports, maintained-by, scenarios
 src/proposals/       ProposalService, store, comments, paths, review (+ cache), refresh
+src/comments/        process comments (ADR-0044): service, fingerprint
 src/routes/          one file per route group; descriptors.ts (addContractRoute, addRoute)
 src/upload/          extract, staged uploads, commit/propose
 src/git/             smart-HTTP pushes: receive, hook channel, push policy, messages, git-hook.mjs
@@ -152,6 +153,7 @@ vite.config.ts       the bundles (pnpm build → dist/)
 - [Spreadsheet import (ADR-0032)](notes/spreadsheet-import.md): read before changing
   `write/imports.ts` or `routes/imports.ts`.
 - [Proposals (ADR-0023)](notes/proposals.md): read before changing `proposals/` or the proposal routes.
+- [Process comments (ADR-0044)](notes/process-comments.md): read before changing `comments/`, `routes/process-comments.ts` or the rename listeners of `ModelService`.
 - [Snapshots (ADR-0004)](notes/snapshots.md): read before changing `routes/snapshots.ts`.
 - [Email notifications (ADR-0036)](notes/email-notifications.md): read before changing `mail/`.
 - [Colour profiles (ADR-0039)](notes/colour-profiles.md): read before changing `routes/colour-profiles.ts` or the profile preference.

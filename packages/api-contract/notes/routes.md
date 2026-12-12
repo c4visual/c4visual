@@ -223,3 +223,12 @@ hook sends (server: `requireTokenScope`).
   (`UploadPreview.baseCommit`; `proposal_changed` when it moved), which keeps its title and
   description (both are `bad_request`). Staging onto a proposal ref needs its author or a
   reviewer, as `commitToProposal` (an interview proposal: a reviewer only). The answer is the proposal's `ProposalSummary`.
+
+## Process comments (ADR-0044)
+
+`src/process-comments.ts`: `listProcessComments` and `processCommentCounts` (`read`),
+`createProcessComment`, `replyToProcessComment`, `setProcessCommentState`,
+`deleteProcessComment` (`conflict` once it has a reply, for its author) and
+`deleteProcessCommentReply` (`propose`), all `viewer`: every reading role comments; resolving and
+deleting are the handler's rules. Texts are 1-2000 characters, plain, no NUL; the step is a BPMN or
+DSL id. Answers carry `changedSince`, `canResolve` and `canDelete` for the caller.

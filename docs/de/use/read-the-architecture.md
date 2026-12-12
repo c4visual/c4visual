@@ -223,6 +223,32 @@ oben links nennt den Prozess und enthält die Zoomknöpfe, **Alles einpassen**,
 auf einen Schritt hebt ihn weiter hervor; seine Details zeigt die Seite wieder, wenn die
 Präsentation endet. Ein Prozess ohne BPMN-Diagramm hat kein **Präsentieren**.
 
+### Anmerkungen in der Prüfung festhalten
+
+Wenn Sie einen Prozess mit seinen Key-Usern durchgehen, halten Sie fest, was auffällt, direkt auf
+der Prozessseite, auf `main`: Kommentieren darf jeder, der das Modell liest, auch Betrachter. Ein
+Kommentar ist eine Anmerkung, keine Änderung: Das Modell bleibt, wie es ist, bis jemand die Änderung
+vorschlägt.
+
+1. **Kommentare** unter dem Systemweg listet die Kommentare zum Prozess und zu seinen Schritten; der
+   Chip neben der Überschrift zählt die offenen. **Offene** zeigt die offenen, **Alle** jeden. Der
+   Kommentar zu einem Schritt nennt seinen Schritt: Ein Klick zeigt diesen Schritt.
+2. Für einen Kommentar zum ganzen Prozess schreiben Sie in das Feld unten in **Kommentare**, wählen
+   die **Art** (**Hinweis**, wenn Sie nicht **Änderungswunsch**, **Frage** oder **Problem** wählen)
+   und wählen **Kommentieren**. <kbd>Strg</kbd>+<kbd>Enter</kbd> sendet ihn auch.
+3. Für einen Kommentar zu einem Schritt klicken Sie den Schritt an; **Kommentar zum Schritt** in
+   seinen Details öffnet dasselbe Feld für diesen Schritt. Ein Schritt mit offenen Kommentaren trägt
+   im Ablauf eine kleine Sprechblase mit ihrer Anzahl.
+4. Beim Präsentieren öffnet **Kommentar** in der Leiste das Feld, ohne die Präsentation zu verlassen:
+   zum angeklickten Schritt oder zum Prozess (**Bezug**).
+
+Unter einem Kommentar fügt **Antworten** eine kurze Antwort hinzu. Experten, Admins und die Key-User
+der Abteilung des Prozesses setzen den **Status**: **offen**, **erledigt** oder **verworfen**; der
+Kommentar nennt dann, wer das wann getan hat. Ihren eigenen Kommentar löschen Sie, solange niemand
+geantwortet hat; ein Admin löscht jeden. Ein Kommentar, dessen Prozess sich seit dem Schreiben
+geändert hat, sagt **Prozess seither geändert**. Kommentare bleiben beim Prozess, wenn er umbenannt
+wird, und bei einem entfernten oder archivierten. Exporte des Ablaufs zeigen sie nie.
+
 Ein **Medienbruch** heißt: Zwischen zwei Schritten gehen Daten ohne Schnittstelle von einem System
 ins andere, von Hand. Hier gehen Zeit und Qualität verloren, deshalb lohnt sich der Blick hierher
 zuerst.
@@ -420,8 +446,9 @@ beenden**; <kbd>Esc</kbd> beendet sie auch. In der Präsentation zoomt das Rad o
 
 ## Schnittstellen und Prozesse als Tabellen lesen
 
-**Architektur** hat die Reiter **Überblick**, **Schnittstellen** und **Prozesse × Systeme**. Die
-beiden Tabellen beantworten eine Frage ohne Diagramm; die Befehlspalette öffnet sie auch.
+**Architektur** hat die Reiter **Überblick**, **Schnittstellen** und **Prozesse × Systeme**, für
+Experten und Admins auch **Kommentare** ([Die Kommentare zu Prozessen abarbeiten](review-and-decide.md#die-kommentare-zu-prozessen-abarbeiten)).
+Die Tabellen beantworten eine Frage ohne Diagramm; die Befehlspalette öffnet sie auch.
 
 ### Schnittstellen
 

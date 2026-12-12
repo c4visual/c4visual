@@ -296,6 +296,26 @@ proposal. So you do the rest:
    usually conflicts with the first after it is merged.
 4. **Merge**, or **Decline** with a reason. Either ends the person's access to the proposal.
 
+## Work through the comments on processes
+
+Reviews of a process with its key users leave comments on the process page
+([Note remarks during a review](read-the-architecture.md#note-remarks-during-a-review)). They
+change nothing in the model; **Comments** on **Architecture** gathers them for Experts and admins.
+
+1. Open **Architecture** › **Comments** (on `main`; the command palette finds it too). One row per
+   comment: the process, the step, **Kind**, **State**, the comment, who wrote it and when, the
+   department, the stages, **Process changed since** (or that the process was removed or
+   archived) and the number of replies. **Open** opens the comment's process.
+2. **Filters** narrows the rows by value stream, stage, department, process, kind, state, author,
+   the days written and **Only processes changed since**. The filters are part of the address.
+3. **Per process** and **Per stage** count the shown comments and how many of them are open.
+4. **Export** saves exactly the shown rows as CSV or a workbook. A comment that starts like a
+   formula is written with a leading apostrophe, so a spreadsheet never runs it.
+
+Turn a comment into a change with a proposal of your own, then set its state to **done** on the
+process page; **rejected** says it will not be done. MCP clients read the same list with
+`list_process_comments` ([MCP tools](../model/expert-tools.md)).
+
 ## Who may do what
 
 | Action | Viewer | Key user | Expert, admin |
@@ -308,6 +328,9 @@ proposal. So you do the rest:
 | Promote and map local elements | | | ✓ |
 | Invite to an interview | | | ✓ |
 | Delete anyone's comment | | | Admin |
+| Comment on processes and steps, reply | ✓ | ✓ | ✓ |
+| Set a process comment's state | | Processes of own department | ✓ |
+| Read the overview **Comments** | | | ✓ |
 
 The server enforces these rules, whatever the view mode shows. An API token with the scopes read and
 propose never merges, declines or resolves, also for an Expert.

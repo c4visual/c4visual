@@ -60,3 +60,8 @@ IP addresses.
   `null`; never a user name tried or an address).
   `AuditProposal.title` is the current title, `null` when the proposal is not stored or its title
   was redacted. Fields of other types are `null` (`paths` empty).
+
+## `process-comment-delete` (ADR-0044)
+
+A deleted process comment or reply: `processComment { id, process, reply }`, never the text; kind
+filter `process-comments`.

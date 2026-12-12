@@ -212,6 +212,31 @@ top left names the process and holds the zoom buttons, **Fit all**, **Show syste
 **End presentation**; <kbd>Esc</kbd> ends it too. Clicking a step still highlights it; its details
 show again when the presentation ends. A process without a BPMN diagram has no **Present**.
 
+### Note remarks during a review
+
+When you go through a process with its key users, note what comes up right on the process page,
+on `main`: everyone who reads the model may comment, viewers too. A comment is a remark, not a
+change: the model stays as it is until someone proposes the change.
+
+1. **Comments** below the system path lists the comments on the process and its steps; the chip
+   beside the heading counts the open ones. **Open** shows the open ones, **All** every one. A
+   step's comment names its step: a click shows that step.
+2. To comment on the whole process, write into the field at the bottom of **Comments**, pick the
+   **Kind** (**Note** unless you choose **Change request**, **Question** or **Problem**) and
+   choose **Add comment**. <kbd>Ctrl</kbd>+<kbd>Enter</kbd> sends it too.
+3. To comment on one step, click the step; **Comment on the step** in its details opens the same
+   field for that step. A step with open comments carries a small speech bubble with their number
+   in the flow.
+4. While presenting, **Comment** in the bar opens the field without leaving the presentation: on
+   the step you clicked, or on the process (**About**).
+
+Under a comment, **Reply** adds a short answer. Experts, admins and the key users of the process's
+department set the **State**: **open**, **done** or **rejected**; the comment then names who did
+it and when. You delete your own comment as long as nobody replied; an admin deletes any. A comment
+whose process changed since it was written says **Process changed since**. Comments stay with the
+process when it is renamed, and with a removed or archived one. Exports of the flow never show
+them.
+
 A **Manual handover** (Medienbruch) means that between two steps data passes from one system to
 another without an interface, by hand. This is where time and quality get lost, so these are the
 places to look first.
@@ -400,8 +425,9 @@ it too. In a presentation the wheel zooms without a key.
 
 ## Read interfaces and processes as tables
 
-**Architecture** has the tabs **Overview**, **Interfaces** and **Processes × systems**. The two
-tables answer a question without a diagram; the command palette opens them too.
+**Architecture** has the tabs **Overview**, **Interfaces** and **Processes × systems**, for Experts
+and admins also **Comments** ([Work through the comments on processes](review-and-decide.md#work-through-the-comments-on-processes)).
+The tables answer a question without a diagram; the command palette opens them too.
 
 ### Interfaces
 

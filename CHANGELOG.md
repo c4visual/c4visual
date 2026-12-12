@@ -53,6 +53,16 @@ existing files.
   names the process and marks changes to other processes. The data notice goes to version 7: an
   interview already begun asks for consent again before its next answer. The upgrade adds a column
   to two tables; no step of its own (#400).
+- Comments on processes and steps: on a process page on `main`, everyone who reads the model
+  notes a remark in the panel **Comments**, on a step with **Comment on the step**, or while
+  presenting with **Comment** in the bar, as a note, question, change request or problem. Steps
+  and the process map's cards show their open comments; Experts, admins and the department's key
+  users mark them done or rejected; the author deletes one before it has a reply, an admin any.
+  Comments follow a process renamed in the app and stay with a removed or archived one. Experts
+  and admins read them all under **Architecture** › **Comments** with filters, counts per process
+  and stage and a download; MCP clients with `list_process_comments`. They are kept in the
+  database, never in git, and never sent to the AI. The upgrade adds two tables; no step of its
+  own (#401).
 
 ### Changed
 
