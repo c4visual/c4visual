@@ -15,7 +15,7 @@ test("all workspace manifests share the root release version", () => {
   }
 });
 
-test("compose.yaml and the quick start pull the image of the root version by default", () => {
+test("compose.yaml, the quick start and the Kubernetes base run the image of the root version", () => {
   if (version === "0.0.0") return; // Placeholder until the owner's first release decision.
   // The publisher's version tag: a `+build` suffix becomes `_` (docs/process/release.md, step 2).
   const image = `ghcr.io/c4visual/c4visual:${version.replaceAll("+", "_")}`;
@@ -26,6 +26,12 @@ test("compose.yaml and the quick start pull the image of the root version by def
       file,
     ).toEqual([image]);
   }
+  // The Kubernetes base (deploy/kubernetes, ADR-0001): the tag alone; an install's overlay pins
+  // the digest the release names (docs/operate/install.md, "Kubernetes").
+  const base = read("deploy/kubernetes/base/c4visual.yaml");
+  expect([...base.matchAll(/^ {10}image: (.+)$/gm)].map(([, reference]) => reference)).toEqual([
+    image,
+  ]);
 });
 
 test("a chosen release version has its own changelog heading", () => {

@@ -222,6 +222,28 @@ container with `docker cp` (the daemon cannot see the runner's checkout), runs i
 and with dbt's usage reporting off, and removes the container and the image; the build cache keeps
 the layers, so a later run downloads nothing.
 
+## The job `kubernetes`
+
+The CI job `kubernetes` runs [`scripts/k8s-smoke.mjs`](../../scripts/k8s-smoke.mjs)
+(`pnpm k8s-smoke`) on the Kubernetes base `deploy/kubernetes/base`
+([install.md](../operate/install.md#kubernetes), ADR-0001): it renders the base with kustomize
+and validates it with kubeconform (both as the CI-only images of `.github/kustomize` and
+`.github/kubeconform`, ADR-0016; the files reach the containers by `docker cp`), builds the image
+as `docker` does, creates a one-node kind cluster in the runner's Docker daemon (the kind binary
+checked against its SHA-256, the node image by digest), loads the image into it and applies the
+base with an overlay of throwaway secrets in a namespace under the Pod Security Standard
+`restricted`. It reaches the server through a NodePort that kind publishes on `127.0.0.1` and
+checks health, the pod's user and read-only root file system, a sign-in, an upload, a git clone
+over `/git` with an API token, a restart and a second clone; `kubectl` is the one inside the kind
+node (`docker exec`). The script deletes the cluster and the image, passed or failed; the job's
+last step deletes them again after a cancelled run and trims the build cache to 15 GB.
+
+It does not follow the scope: `scripts/ci-scope.mjs` prints `kubernetes=true` for every run that
+is not a pull request, and for a pull request only when it changes `deploy/kubernetes/`, the
+Dockerfile or `.dockerignore`, a root `compose*.yaml`, `.github/kustomize/` or
+`.github/kubeconform/`, `scripts/k8s-smoke.mjs` or `scripts/compose-stack.mjs`, or the job's own
+lines in `ci.yml` (compared with the base). Otherwise the job ends green after its `Scope` step.
+
 ## Commands
 
 Run from the repository root. Needs Docker Desktop (or Docker Engine) and the GitHub CLI, logged
@@ -315,7 +337,7 @@ and the system drive within days.
 | Where | What it does |
 |---|---|
 | `.github/runner/compose.yaml`, `configs.daemon` | Each daemon's `daemon.json`: `builder.gc` with `defaultReservedSpace` and `defaultMaxUsedSpace` of 15 GB. BuildKit removes the least recently used entries above that after a build, whatever the disk's size. |
-| `ci.yml`, last step of `docker` and `e2e` | `docker builder prune --force --reserved-space 15GB`, also after a failed or cancelled run (`if: always()`); `continue-on-error`, so it never fails a job. |
+| `ci.yml`, last step of `docker`, `e2e` and `kubernetes` | `docker builder prune --force --reserved-space 15GB`, also after a failed or cancelled run (`if: always()`); `continue-on-error`, so it never fails a job. |
 | `job-completed.sh` | The same prune after every job of every workflow (the weekly image scan has no such step), and `docker image prune` for images a rebuild left untagged. |
 | `pnpm ci-runner prune` | The same two commands in every daemon, by hand. |
 
