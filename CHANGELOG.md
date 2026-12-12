@@ -86,7 +86,7 @@ existing files.
   C4V-VS-010, and the maturity score gets a seventh dimension, **Target fit**, weighing 15
   beside the other 100. A value stream without a target keeps its findings and its score. The
   process map shows a stage's target as the tooltip of its head; MCP's `get_process_map` and
-  `get_value_stream_maturity` return it. `expects`, `avoids` and `guideline` are new soft
+  `get_value_stream_maturity` return it, and the AI review judges the value stream against it. `expects`, `avoids` and `guideline` are new soft
   keywords: files that use them as ids keep compiling. The demo company's Maschinenauftrag states
   a target (#407).
 
