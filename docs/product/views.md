@@ -578,15 +578,13 @@ beside them.
 - **Target** (spec 1.4): a stage head's tooltip names what the stage expects and avoids and its
   guidelines; a step outside the target carries the info C4V-VS-010 like every VS finding (card
   badge, process page, „Auffälligkeiten“).
-- **Data:** value streams and stages with their targets, process `stage`, `triggers`,
-  `notTriggers`, the hand-off analysis, the maturity analysis.
 - **Weekly review and trend** (#398): „Verlauf des Reifegrads“, the score of each report as a
   small line chart (once two have a score; date, commit and score on hover or with the arrow
   keys), and for admins „Automatisch bewerten“: off or weekly on a weekday, with the next check
   and the last check's outcome and reason. The server's hourly job makes a report as author
   „Zeitplan“ only when `main` moved since the stream's last report.
-- **Data:** value streams and stages, process `stage`, `triggers`, `notTriggers`, the hand-off
-  analysis, the maturity analysis.
+- **Data:** value streams and stages with their targets, process `stage`, `triggers`,
+  `notTriggers`, the hand-off analysis, the maturity analysis.
 
 ## Editing screens
 
