@@ -970,7 +970,8 @@ describe("the panel across stream and report switches, links and loads (#422)", 
   test.each(["stored", "narrow"] as const)(
     "a report's link opens the map with its panel when the map would start hidden (%s)",
     async (why) => {
-      const width = window.innerWidth;
+      // The window's own property, restored exactly: tests share workers (`isolate: false`).
+      const width = Object.getOwnPropertyDescriptor(window, "innerWidth");
       if (why === "stored") localStorage.setItem("c4v.processMap.open", "false");
       else Object.defineProperty(window, "innerWidth", { configurable: true, value: 800 });
       try {
@@ -980,7 +981,8 @@ describe("the panel across stream and report switches, links and loads (#422)", 
         // The stored choice is the user's: the link does not change it.
         expect(localStorage.getItem("c4v.processMap.open")).toBe(why === "stored" ? "false" : null);
       } finally {
-        Object.defineProperty(window, "innerWidth", { configurable: true, value: width });
+        if (width === undefined) Reflect.deleteProperty(window, "innerWidth");
+        else Object.defineProperty(window, "innerWidth", width);
       }
     },
   );
