@@ -17,6 +17,10 @@ import type { defaultAiSettings } from "../src/ai/defaults.ts";
 import { InterviewAnthropic } from "../src/ai/interview-anthropic.ts";
 import { readAiSettings } from "../src/ai/settings.ts";
 import {
+  VALUE_STREAM_DRAFT_PROMPT_VERSION,
+  valueStreamDraftInstructions,
+} from "../src/ai/value-stream-draft.ts";
+import {
   VALUE_STREAM_REPORT_PROMPT_VERSION,
   VALUE_STREAM_REPORT_SCHEMA,
   validateReport,
@@ -430,6 +434,9 @@ describe("validateReport", () => {
       VALUE_STREAM_REPORT_SCHEMA.properties.strengths.items.properties.dimension.enum,
     ).toContain("targetFit");
     expect(valueStreamReportInstructions("de")).toContain("`targets`");
+    // The draft of an idea (#399) reads the same context.
+    expect(VALUE_STREAM_DRAFT_PROMPT_VERSION).toBe("2");
+    expect(valueStreamDraftInstructions("de")).toContain("`targets`");
     const context = {
       processes: [],
       names: { "process:a": "A" },
