@@ -454,6 +454,7 @@ describe("enum params (diagnosticEnumParams)", () => {
         "fieldType",
         "propertyFormat",
         "tableRole",
+        "targetMiss",
       ]);
       expect(Object.keys(enums.tableRole ?? {}).sort()).toEqual([
         "dimension",
@@ -472,5 +473,42 @@ describe("enum params (diagnosticEnumParams)", () => {
         "unsupportedId",
       ]);
     }
+  });
+});
+
+describe("C4V-VS-010 (spec 1.4): the target miss as an enum label, the targets as keys and text", () => {
+  const miss = (targetMiss: string, targets: readonly string[]): Diagnostic => ({
+    code: "C4V-VS-010",
+    severity: "info",
+    params: {
+      process: "process:o2c",
+      step: "Task_Angebot",
+      stage: "stage:o2c.auftrag",
+      system: "element:excel",
+      targetMiss,
+      targets,
+    },
+    target: "process:o2c",
+    source: { file: "departments/vertrieb/vertrieb.c4v" },
+  });
+  const names: Record<string, string> = {
+    "process:o2c": "Order-to-Cash",
+    "stage:o2c.auftrag": "Auftrag",
+    "element:excel": "Excel",
+    "element:erp": "ERP",
+  };
+  // A category is no key: a reader's fallback shows it as written.
+  const byName = (key: string) => names[key] ?? dslPath(key);
+
+  test("outside: the expected categories and systems", () => {
+    expect(renderDiagnostic(miss("outside", ["crm", "element:erp"]), "en", byName)).toBe(
+      "The step “Task_Angebot” of the process “Order-to-Cash” on the stage “Auftrag” runs in “Excel”, against the target of its value stream (expected: crm, ERP). Link the step to an expected system, or adjust the target if it no longer holds.",
+    );
+  });
+
+  test("avoided: what the system matches, in German", () => {
+    expect(renderDiagnostic(miss("avoided", ["spreadsheet"]), "de", byName)).toContain(
+      "abweichend vom Zielbild des Wertstroms (gemieden: spreadsheet)",
+    );
   });
 });

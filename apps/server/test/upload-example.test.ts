@@ -198,12 +198,13 @@ describe("upload of the example workspace into an empty repository", {
       sorted(einkaufWarnings),
     );
 
-    // Element detail: the order-to-cash process and its Medienbruch finding.
+    // Element detail: the order-to-cash process, its Medienbruch and its step outside the value
+    // stream's target (spec 1.4).
     const o2c = await getJson(server.app, cookie, "/api/v1/refs/main/elements/process%3Ao2c");
     const element = ElementResponse.parse(o2c.body);
     expect(element.element).toMatchObject({ key: "process:o2c", kind: "process" });
-    expect(summary(element.diagnostics)).toEqual(
-      expected.filter((row) => row.target === "process:o2c"),
+    expect(sorted(summary(element.diagnostics))).toEqual(
+      sorted(expected.filter((row) => row.target === "process:o2c")),
     );
 
     // The commit-id URL answers the same, and nothing was compiled after the commit: the staged
