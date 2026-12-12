@@ -1032,6 +1032,8 @@
       "renamed": "umbenannt",
       "retyped": "Typ geändert"
     },
+    "comments_one": "{{count}} offener Kommentar",
+    "comments_other": "{{count}} offene Kommentare",
     "describe": {
       "finding": "{{severity}}: {{label}}",
       "reads": "liest: {{data}}",
@@ -1049,6 +1051,7 @@
       "task": "Aufgabe"
     },
     "legend": {
+      "comments": "offene Kommentare",
       "label": "Legende",
       "system": "System"
     },
@@ -7440,6 +7443,37 @@
         "data": {
           "linked": "verknüpft",
           "missing": "ohne Daten"
+        }
+      },
+      "processComments": {
+        "changed": "geändert",
+        "column": {
+          "author": "Autor",
+          "changed": "Prozess seither geändert",
+          "comment": "Kommentar",
+          "date": "Datum",
+          "department": "Abteilung",
+          "kind": "Art",
+          "process": "Prozess",
+          "replies": "Antworten",
+          "stages": "Stufen",
+          "state": "Status",
+          "step": "Schritt"
+        },
+        "kind": {
+          "change_request": "Änderungswunsch",
+          "note": "Hinweis",
+          "problem": "Problem",
+          "question": "Frage"
+        },
+        "state": {
+          "done": "erledigt",
+          "open": "offen",
+          "rejected": "verworfen"
+        },
+        "status": {
+          "archived": "Prozess archiviert",
+          "removed": "Prozess entfernt"
         }
       },
       "reports": {

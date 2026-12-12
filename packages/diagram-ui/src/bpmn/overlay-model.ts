@@ -61,6 +61,8 @@ export interface BpmnTaskOverlay {
   readonly severity?: BpmnFindingSeverity;
   /** How it differs from the compared diagram, in `BPMN_CHANGE_KINDS` order, each kind once. */
   readonly changes: readonly BpmnChangeKind[];
+  /** Open comments on the step (`BpmnTaskInfo.comments`); 0 for none. */
+  readonly comments: number;
 }
 
 /**
@@ -124,6 +126,7 @@ function overlayOf(
     findings,
     ...(severity === undefined ? {} : { severity }),
     changes,
+    comments: Math.max(0, Math.floor(info?.comments ?? 0)),
   };
 }
 

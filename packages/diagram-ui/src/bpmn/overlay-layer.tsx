@@ -222,6 +222,7 @@ export function useBpmnOverlayLayer(
     () => SEVERITIES.filter((severity) => splitIds(severitiesKey).includes(severity)),
     [severitiesKey],
   );
+  const hasComments = overlays.some((overlay) => overlay.comments > 0);
   const highlightedIds = idsKey(highlighted);
   const highlightedSet = useMemo(() => new Set(splitIds(highlightedIds)), [highlightedIds]);
 
@@ -323,6 +324,7 @@ export function useBpmnOverlayLayer(
       <BpmnLegend
         severities={legendSeverities}
         showSystemNames={showSystemNames}
+        comments={hasComments}
         {...(changes === undefined ? {} : { changesAgainst: changes.against })}
       />
     ),

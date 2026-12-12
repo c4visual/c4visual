@@ -1032,6 +1032,8 @@
       "renamed": "renamed",
       "retyped": "type changed"
     },
+    "comments_one": "{{count}} open comment",
+    "comments_other": "{{count}} open comments",
     "describe": {
       "finding": "{{severity}}: {{label}}",
       "reads": "reads: {{data}}",
@@ -1049,6 +1051,7 @@
       "task": "Task"
     },
     "legend": {
+      "comments": "open comments",
       "label": "Legend",
       "system": "System"
     },
@@ -7440,6 +7443,37 @@
         "data": {
           "linked": "linked",
           "missing": "no data"
+        }
+      },
+      "processComments": {
+        "changed": "changed",
+        "column": {
+          "author": "Author",
+          "changed": "Process changed since",
+          "comment": "Comment",
+          "date": "Date",
+          "department": "Department",
+          "kind": "Kind",
+          "process": "Process",
+          "replies": "Replies",
+          "stages": "Stages",
+          "state": "State",
+          "step": "Step"
+        },
+        "kind": {
+          "change_request": "Change request",
+          "note": "Note",
+          "problem": "Problem",
+          "question": "Question"
+        },
+        "state": {
+          "done": "done",
+          "open": "open",
+          "rejected": "rejected"
+        },
+        "status": {
+          "archived": "Process archived",
+          "removed": "Process removed"
         }
       },
       "reports": {
