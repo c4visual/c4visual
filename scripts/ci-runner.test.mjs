@@ -114,8 +114,8 @@ test("the daemons, the hook, CI's last steps and `ci-runner prune` keep the same
   const hook = read(".github/runner/job-completed.sh");
   expect(hook).toContain(`\n${trim} >/dev/null 2>&1\n`);
   expect(hook).toContain("\ndocker image prune --force >/dev/null 2>&1\n");
-  // The jobs docker and e2e (scripts/ci.test.mjs pins the steps).
-  expect(read(".github/workflows/ci.yml").split(trim)).toHaveLength(3);
+  // The jobs docker, e2e and kubernetes (scripts/ci.test.mjs pins the steps).
+  expect(read(".github/workflows/ci.yml").split(trim)).toHaveLength(4);
   // By hand: the same two commands in each daemon's container.
   const script = read("scripts/ci-runner.mjs");
   expect(script).toContain('["builder", "prune", "--force", "--reserved-space", limit.text]');
@@ -146,6 +146,7 @@ test("every workflow job asks for these runners only while CI_RUNNER is self-hos
     "ci.yml server": runner,
     "ci.yml docker": runner,
     "ci.yml e2e": runner,
+    "ci.yml kubernetes": runner,
     "ci.yml windows": "windows-latest",
     "ci.yml dco": runner,
     "coverage.yml coverage": runner,

@@ -497,6 +497,44 @@ jobs:
         continue-on-error: true
         run: docker image rm --force c4visual:e2e && docker builder prune --force --reserved-space 15GB
 
+  # The Kubernetes reference manifests (deploy/kubernetes/base, ADR-0001): renders the base with
+  # kustomize and validates it with kubeconform (both CI-only images pinned in .github/, ADR-0016),
+  # builds the image, applies the base with throwaway secrets to a kind cluster in the runner's
+  # Docker daemon and checks health, a sign-in, an upload, a git clone over /git with an API token
+  # and a restart (scripts/k8s-smoke.mjs). On `main`, and on a pull request only when it changes
+  # the base, the image, a compose file, the job's tools or scripts, or these lines
+  # (scripts/ci-scope.mjs, `kubernetes`); otherwise the job ends green after the scope. Needs git
+  # but no pnpm on the runner.
+  kubernetes:
+    name: Kubernetes manifests and kind smoke test
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ${{ vars.CI_RUNNER == 'self-hosted' && fromJSON('["self-hosted", "c4visual"]') || 'ubuntu-latest' }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
+      - name: Scope
+        id: scope
+        run: node scripts/ci-scope.mjs "$GITHUB_EVENT_NAME" | tee -a "$GITHUB_OUTPUT"
+
+      - name: Render, validate and smoke-test the Kubernetes base in kind
+        if: steps.scope.outputs.kubernetes != 'false'
+        run: node scripts/k8s-smoke.mjs
+
+      # The script deletes its cluster and image, passed or failed; a cancelled run may leave them,
+      # so they go here too: the cluster is its one node container. Then the build cache, cut back
+      # to 15 GB as in the jobs docker and e2e. Never fails the job.
+      - name: Delete the kind cluster and trim the Docker build cache
+        if: always() && steps.scope.outputs.kubernetes != 'false'
+        continue-on-error: true
+        run: docker rm --force c4visual-k8s-control-plane; docker image rm --force c4visual:k8s-smoke; docker builder prune --force --reserved-space 15GB
+
   # Windows, where the main development machine runs: Langium writes CRLF there, so a
   # generator that forgets `normalize-eol` leaves the committed generated code dirty, which
   # ubuntu-latest never sees. Lean: install, generate, the generated-code check and the tests in
