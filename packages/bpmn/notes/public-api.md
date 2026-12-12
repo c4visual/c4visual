@@ -18,7 +18,11 @@ Everything is exported from `src/index.ts`; `test/index.test.ts` pins the runtim
   Lane and branch order remain intentional. Longest-path columns advance left to right; bounded
   structured branch tracks give each lane separate rows, including empty-branch corridors.
   Plain sequences use compact node/label-envelope columns and occupied single-track lane
-  space; diagrams with any gateway retain branch-sized columns/corridors. Columns and tracks
+  space. Diagrams with gateways size each column band by its nodes and labels (with their track
+  offsets) and the gap after it by the corridors it needs (#391): 80 units by default, a split's
+  40 + 32 per further branch + 20 + 40, an exclusive split's answer label (280) on top, a loop
+  split's exit answer (280 + 40) when the exit target is the next column; no fixed column width
+  and no row floor beyond the plain one (the tallest node or label sets the cell). Columns and tracks
   follow the forward flows (a loop's repeat flow left out); the repeated part stays on the loop's
   track. The repeat flow leaves the loop split upwards into an empty corridor row just above that
   track (an enclosing loop's above a nested one's), crosses lanes in the gap left of the split's

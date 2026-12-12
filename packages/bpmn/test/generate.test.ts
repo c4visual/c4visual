@@ -692,3 +692,78 @@ describe("loops and parallel blocks", () => {
     }
   });
 });
+
+test("a short two-branch parallel process across two lanes is compact, not branch-grid wide (#391)", async () => {
+  const base = parallel();
+  const value: ProcessDescription = {
+    ...base,
+    lanes: [
+      ...base.lanes,
+      { id: "Lane_Request", name: "Anfrage", performer: "role:sales.request" },
+    ],
+    nodes: [
+      ...base.nodes
+        .filter(({ id }) => id !== "End")
+        .map((node) =>
+          node.id === "Start" || node.id === "Fork" ? { ...node, lane: "Lane_Request" } : node,
+        ),
+      { id: "Task_Check", kind: "task", name: "Preise prüfen", lane: "Lane_Sales" },
+      { id: "Task_Send", kind: "task", name: "Angebot senden", lane: "Lane_Sales" },
+      { id: "End", kind: "noneEnd", lane: "Lane_Sales" },
+    ],
+    flows: [
+      ...base.flows.filter(({ id }) => id !== "Finish"),
+      { id: "Check", source: "Merge", target: "Task_Check" },
+      { id: "Send", source: "Task_Check", target: "Task_Send" },
+      { id: "Finish", source: "Task_Send", target: "End" },
+    ],
+  };
+  await expectXmlEdgesClear(value);
+  const layout = layoutDraft(value);
+  const box = (id: string) => {
+    const found = layout.nodes.get(id);
+    if (!found) throw Error(`No box for ${id}`);
+    return found;
+  };
+  const gap = (from: string, to: string) => box(to).x - (box(from).x + box(from).width);
+  // The fixed 900-unit columns made this 5,738 × 940; the bands now follow their content.
+  expect(layout.pool.width).toBeLessThanOrEqual(2_000);
+  // A plain step-to-step gap is the two 40-unit approaches; a split's adds its corridors.
+  expect(gap("Start", "Fork")).toBe(80);
+  expect(gap("Merge", "Task_Check")).toBe(80);
+  expect(gap("Task_Check", "Task_Send")).toBe(80);
+  // The second branch's track is offset 3 × 18 to the right within the same band.
+  expect(gap("Fork", "Task_P_A")).toBe(40 + 32 + 20 + 40);
+  expect(gap("Fork", "Task_P_B")).toBe(40 + 32 + 20 + 40 + 3 * 18);
+  // Cells follow the tallest node: a task row, not a fixed branch row.
+  expect(layout.pool.height).toBeLessThanOrEqual(800);
+});
+
+test("short exclusive choices with labels are compact, not branch-grid wide (#391)", async () => {
+  // The fixed 900-unit columns made one choice 3,938 and two in a row 6,638 wide.
+  for (const [value, bound] of [
+    [choices(1, 1), 2_000],
+    [choices(1, 2), 3_200],
+  ] as const) {
+    await expectXmlEdgesClear(value);
+    const layout = layoutDraft(value);
+    const box = (id: string) => {
+      const found = layout.nodes.get(id);
+      if (!found) throw Error(`No box for ${id}`);
+      return found;
+    };
+    const gap = (from: string, to: string) => box(to).x - (box(from).x + box(from).width);
+    expect(layout.pool.width).toBeLessThanOrEqual(bound);
+    // The split's band holds its 140-unit name label on each side of the 50-unit diamond.
+    const label = 140 - 25;
+    expect(gap("Start", "Split_0")).toBe(80 + label);
+    // Two corridors, then the branch label's room before the branch tasks.
+    expect(gap("Split_0", "Task_A_0")).toBe(label + 40 + 32 + 20 + 40 + 20 + 280);
+    expect(layout.pool.height).toBeLessThan(600);
+  }
+  const two = layoutDraft(choices(1, 2));
+  const join = two.nodes.get("Join_0");
+  const next = two.nodes.get("Split_1");
+  if (!join || !next) throw Error("No boxes for the two choices");
+  expect(next.x - (join.x + join.width)).toBe(80 + 140 - 25);
+});
