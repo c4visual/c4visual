@@ -43,7 +43,7 @@ import { dslPath, nameOf } from "../views/text";
 import { formatScore } from "./maturity";
 import { ReportScheduleControl } from "./report-schedule";
 import { ScoreTrend } from "./score-trend";
-import { IdeaDraft, IdeaProposal } from "./value-stream-idea-draft";
+import { budgetSentText, IdeaDraft, IdeaProposal } from "./value-stream-idea-draft";
 
 /** The reports of one value stream: the newest whole, the list, `main`'s commit, the start state. */
 export function valueStreamReportsQuery(valueStream: ValueStreamKey) {
@@ -72,7 +72,12 @@ export function startBlock(
 /** The text key of a failed „KI-Bewertung erstellen“, by the API's error code and details. */
 export type ReportErrorText =
   | { readonly key: "unavailable"; readonly reason: AiUnavailableDetails["availability"] }
-  | { readonly key: "budget"; readonly reason: AiBudgetExhaustedDetails["scope"] }
+  | {
+      readonly key: "budget";
+      readonly reason: AiBudgetExhaustedDetails["scope"];
+      /** Refused after the token count: the context did go to the provider (#423). */
+      readonly sent: boolean;
+    }
   | { readonly key: "reportFailed"; readonly reason: AiReportFailedDetails["reason"] }
   | { readonly key: "noStream" | "failed" };
 
@@ -88,7 +93,11 @@ export function reportErrorText(error: unknown): ReportErrorText {
     }
     case "ai_budget_exhausted": {
       const details = AiBudgetExhaustedDetails.safeParse(error.details);
-      return { key: "budget", reason: details.success ? details.data.scope : "report" };
+      return {
+        key: "budget",
+        reason: details.success ? details.data.scope : "report",
+        sent: details.success && details.data.sent === true,
+      };
     }
     case "ai_report_failed": {
       const details = AiReportFailedDetails.safeParse(error.details);
@@ -101,13 +110,16 @@ export function reportErrorText(error: unknown): ReportErrorText {
   }
 }
 
+/** What a cut context left out, in the order the panel names it (#423). */
+const CUT_PARTS = ["processes", "processesWithStepsCut", "findings", "measures"] as const;
+
 /** The text of a failed start. */
 function errorMessage(t: TFunction, failure: ReportErrorText): string {
   switch (failure.key) {
     case "unavailable":
       return t(`explore.processMap.report.error.unavailable.${failure.reason}`);
     case "budget":
-      return t(`explore.processMap.report.error.budget.${failure.reason}`);
+      return `${t(`explore.processMap.report.error.budget.${failure.reason}`)} ${budgetSentText(t, failure.sent)}`;
     case "reportFailed":
       return t(`explore.processMap.report.error.reportFailed.${failure.reason}`);
     default:
@@ -350,6 +362,17 @@ function ReportView(props: {
           </span>
         )}
       </p>
+      {report.cut !== undefined && (
+        <p className="m-0 text-[13px] text-text-2" data-report-cut="">
+          {t("explore.processMap.report.cut.title")}{" "}
+          {CUT_PARTS.flatMap((part) => {
+            const count = report.cut?.[part];
+            return count === undefined
+              ? []
+              : [t(`explore.processMap.report.cut.${part}`, { count })];
+          }).join(", ")}
+        </p>
+      )}
       {report.overall !== "" && (
         <p className="m-0 max-w-[720px] whitespace-pre-line text-[14px]" lang={report.locale}>
           {report.overall}

@@ -86,6 +86,13 @@ const repository = useSharedRepository(async (_workspace, repoPath) => {
   ]);
   return { main: main as string };
 });
+/** The same workspace for the rename test, whose commit moves its main. */
+const renameRepository = useSharedRepository(async (_workspace, repoPath) => {
+  const [main] = await writeCommits(repoPath, [
+    { ref: "main", parent: null, files: FILES, message: "initial" },
+  ]);
+  return { main: main as string };
+});
 const startServer = useTestServer({ warm: true, compiles: true });
 
 /** Monday 2026-12-14, 09:00 UTC: a schedule saved the week before is due on Mondays. */
@@ -109,7 +116,7 @@ const generated: Reply = (response) => {
 };
 
 /** A server with mail (a recording transport), the key and the scripted provider. */
-async function withServer(generation: Reply = generated) {
+async function withServer(generation: Reply = generated, repoPath = repository().repoPath) {
   const provider = await scriptedAnthropic(async (request, response) => {
     if (request.path.endsWith("count_tokens")) {
       response.writeHead(200, { "content-type": "application/json" });
@@ -123,7 +130,7 @@ async function withServer(generation: Reply = generated) {
   const anthropic = new InterviewAnthropic({ apiKey: KEY, fetch: provider.fetch });
   const server = await startServer({
     config: {
-      repoPath: repository().repoPath,
+      repoPath,
       ai: { apiKey: KEY, defaultModel: "claude-opus-5-5" },
       mail: {
         smtp: parseSmtpUrl("smtp://mailer:secret@mail.example.com:587"),
@@ -153,7 +160,12 @@ async function configure(
 }
 
 /** A scheduler of its own (as a second server process would have) on the server's database. */
-function schedulerOf(server: TestServer, anthropic: InterviewAnthropic, now = MONDAY) {
+function schedulerOf(
+  server: TestServer,
+  anthropic: InterviewAnthropic,
+  now = MONDAY,
+  signal?: AbortSignal,
+) {
   const log = { info() {}, warn() {}, error() {} };
   const reports = new ValueStreamReportService({
     db: server.db,
@@ -162,6 +174,7 @@ function schedulerOf(server: TestServer, anthropic: InterviewAnthropic, now = MO
     recordAudit: async () => {},
     defaultModel: "claude-opus-5-5",
     log,
+    ...(signal ? { signal } : {}),
   });
   return new ValueStreamReportScheduler({
     db: server.db,
@@ -174,6 +187,7 @@ function schedulerOf(server: TestServer, anthropic: InterviewAnthropic, now = MO
     recordAudit: async () => {},
     now: () => now,
     log,
+    ...(signal ? { signal } : {}),
   });
 }
 
@@ -443,6 +457,71 @@ describe("the hourly check", () => {
     expect(sent).toHaveLength(1);
   });
 
+  test("a limit that refuses only after the count uses the week: the context is not sent every hour (#423)", async () => {
+    const { server, provider, sent, anthropic } = await withServer();
+    await scheduleMondays(server);
+    await person(server, "admin");
+    // The smallest report (256 + 1000) fits, the counted one (1200 + 120 + 256 + 1000) does not.
+    await configure(server, { maxOutputTokens: 1000, reportTokenLimit: 1300 });
+    expect(await schedulerOf(server, anthropic).runDue()).toBe(1);
+    expect(await scheduleRow(server)).toMatchObject({
+      lastOutcome: "skipped",
+      lastReason: "report",
+      lastRunAt: MONDAY,
+    });
+    expect(await schedulerOf(server, anthropic, new Date("2026-12-14T10:00:00Z")).runDue()).toBe(0);
+    expect(provider.requests.map((request) => request.path)).toEqual(["/v1/messages/count_tokens"]);
+    await server.app.mail.tick();
+    expect(sent.map((mail) => mail.subject)).toEqual([
+      "C4visual: Bericht übersprungen: Budget erschöpft",
+    ]);
+  });
+
+  test("a shutdown during the check leaves the running and the remaining schedules due (#423)", async () => {
+    let release: () => void = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let started: () => void = () => {};
+    const generating = new Promise<void>((resolve) => {
+      started = resolve;
+    });
+    const { server, anthropic } = await withServer(async (response) => {
+      started();
+      await held;
+      generated(response);
+    });
+    await scheduleMondays(server);
+    // Checked after o2c; main has no such stream, which would use its week.
+    await server.db
+      .insert(valueStreamReportSchedules)
+      .values({ valueStream: "valueStream:zzz", weekday: 1, updatedAt: LAST_WEEK });
+    const closing = new AbortController();
+    try {
+      const run = schedulerOf(server, anthropic, MONDAY, closing.signal).runDue();
+      await generating;
+      closing.abort();
+      expect(await run).toBe(0);
+    } finally {
+      release();
+    }
+    const rows = await server.db
+      .select()
+      .from(valueStreamReportSchedules)
+      .orderBy(valueStreamReportSchedules.valueStream);
+    expect(
+      rows.map((row) => ({
+        valueStream: row.valueStream,
+        lastOutcome: row.lastOutcome,
+        lastRunAt: row.lastRunAt,
+        leaseOwner: row.leaseOwner,
+      })),
+    ).toEqual([
+      { valueStream: "valueStream:o2c", lastOutcome: null, lastRunAt: null, leaseOwner: null },
+      { valueStream: "valueStream:zzz", lastOutcome: null, lastRunAt: null, leaseOwner: null },
+    ]);
+  });
+
   test("two server processes at once: one takes the lease, the report runs once", async () => {
     let release: () => void = () => {};
     const held = new Promise<void>((resolve) => {
@@ -472,6 +551,64 @@ describe("the hourly check", () => {
       .from(valueStreamReports)
       .where(eq(valueStreamReports.valueStream, "valueStream:o2c"));
     expect(reports).toHaveLength(1);
+  });
+});
+
+describe("an F2 rename of the value stream (#423)", () => {
+  test("its reports and weekly schedule follow the new key", async () => {
+    const { server, anthropic } = await withServer(generated, renameRepository().repoPath);
+    await scheduleMondays(server);
+    await olderReport(server);
+    const expert = await sessionFor(server, [{ role: "expert" }]);
+    const renamed = await server.app.inject({
+      method: "POST",
+      url: "/api/v1/refs/main/commits",
+      headers: { cookie: expert.cookie },
+      payload: {
+        expectedParent: renameRepository().seeded.main,
+        changes: {
+          upsert: [
+            {
+              path: "catalog/value-streams.c4v",
+              content: 'valueStream order_to_cash "Order-to-Cash" {\n  stage auftrag "Auftrag"\n}',
+            },
+            {
+              path: "departments/vertrieb/vertrieb.c4v",
+              content: (FILES["departments/vertrieb/vertrieb.c4v"] ?? "").replace(
+                "stage o2c.auftrag",
+                "stage order_to_cash.auftrag",
+              ),
+            },
+          ],
+        },
+        origin: "editor",
+        renamedKeys: {
+          "valueStream:o2c": "valueStream:order_to_cash",
+          "stage:o2c.auftrag": "stage:order_to_cash.auftrag",
+        },
+      },
+    });
+    expect(renamed.statusCode, renamed.body).toBe(201);
+    const reports = await server.db
+      .select({ valueStream: valueStreamReports.valueStream })
+      .from(valueStreamReports);
+    expect(reports).toEqual([{ valueStream: "valueStream:order_to_cash" }]);
+    const schedules = ValueStreamReportSchedulesResponse.parse(
+      (
+        await server.app.inject({
+          method: "GET",
+          url: ROUTES.valueStreamReportSchedules.path,
+          headers: { cookie: await login(server.app) },
+        })
+      ).json(),
+    );
+    expect(schedules.schedules.map((entry) => entry.valueStream)).toEqual([
+      "valueStream:order_to_cash",
+    ]);
+    // The next Monday's check reports on the renamed stream.
+    expect(await schedulerOf(server, anthropic).runDue()).toBe(1);
+    const [row] = await server.db.select().from(valueStreamReportSchedules);
+    expect(row).toMatchObject({ valueStream: "valueStream:order_to_cash", lastOutcome: "created" });
   });
 });
 

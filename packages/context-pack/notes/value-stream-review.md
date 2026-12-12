@@ -29,7 +29,10 @@ report of a value stream reads, and the only keys a report point may name.
 - **No records (ADR-0040 §9):** declared names, descriptions, properties, keys and finding messages
   only; never data rows, samples or counts of data.
 - **Caps** (`VALUE_STREAM_REVIEW_LIMITS`): 60 processes, 80 steps per process, 200 findings, 80
-  KPIs; what is cut is counted in `truncated` / `stepsCut`.
+  KPIs; what is cut is counted in `truncated` / `stepsCut`, and a stage whose placed processes
+  were cut carries `processesCut`, so it never reads as an empty stage (#423). Over the findings'
+  cap errors are kept before warnings before infos, the kept ones in their own order; under the
+  cap the bytes are as before. The server keeps the counts with the report (`cut`).
 - **Keys:** `names` maps every element key anywhere in the context (but in finding messages) to
   its display name; `valueStreamReviewKeys` is that set, the refs the server keeps.
 - **Sizing:** the demo company's two value streams give 82 KB and 33 KB of JSON; a live run

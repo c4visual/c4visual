@@ -31,40 +31,47 @@ export const AI_REPORT_TOKEN_DEFAULTS = {
   reportTokenLimit: 200_000,
   reportMonthlyTokenLimit: 5_000_000,
 } as const;
+const tokenLimit = z.int().min(1).max(1_000_000_000);
+const AI_SETTINGS_FIELDS = {
+  enabled: z.boolean(),
+  /** Configurable identifier, not an arbitrary URL or provider credential. */
+  model: z.string().regex(/^[a-zA-Z][a-zA-Z0-9._:-]{0,127}$/),
+  effort: AiEffort,
+  /** Tokens, input plus output (including thinking); not currency or request counts. */
+  interviewTokenLimit: tokenLimit,
+  monthlyTokenLimit: tokenLimit,
+  maxOutputTokens: z.int().min(1).max(128_000),
+  retention: InterviewRetention,
+  /** Tokens one value stream report may use (ADR-0045); its count, margin and output allowance. */
+  reportTokenLimit: tokenLimit,
+  /** Tokens all value stream reports of a UTC month may use together, within the monthly limit. */
+  reportMonthlyTokenLimit: tokenLimit,
+};
+const fitsLimits = (value: {
+  readonly maxOutputTokens: number;
+  readonly interviewTokenLimit: number;
+  readonly monthlyTokenLimit: number;
+}) =>
+  value.maxOutputTokens <= value.interviewTokenLimit &&
+  value.maxOutputTokens <= value.monthlyTokenLimit;
+const FITS_LIMITS = { message: "Output allowance must fit both token limits" };
+/** The stored settings: a row saved before the reports existed reads their limits as defaults. */
 export const AiSettings = z
   .strictObject({
-    enabled: z.boolean(),
-    /** Configurable identifier, not an arbitrary URL or provider credential. */
-    model: z.string().regex(/^[a-zA-Z][a-zA-Z0-9._:-]{0,127}$/),
-    effort: AiEffort,
-    /** Tokens, input plus output (including thinking); not currency or request counts. */
-    interviewTokenLimit: z.int().min(1).max(1_000_000_000),
-    monthlyTokenLimit: z.int().min(1).max(1_000_000_000),
-    maxOutputTokens: z.int().min(1).max(128_000),
-    retention: InterviewRetention,
-    /** Tokens one value stream report may use (ADR-0045); its count, margin and output allowance. */
-    reportTokenLimit: z
-      .int()
-      .min(1)
-      .max(1_000_000_000)
-      .default(AI_REPORT_TOKEN_DEFAULTS.reportTokenLimit),
-    /** Tokens all value stream reports of a UTC month may use together, within the monthly limit. */
-    reportMonthlyTokenLimit: z
-      .int()
-      .min(1)
-      .max(1_000_000_000)
-      .default(AI_REPORT_TOKEN_DEFAULTS.reportMonthlyTokenLimit),
+    ...AI_SETTINGS_FIELDS,
+    reportTokenLimit: tokenLimit.default(AI_REPORT_TOKEN_DEFAULTS.reportTokenLimit),
+    reportMonthlyTokenLimit: tokenLimit.default(AI_REPORT_TOKEN_DEFAULTS.reportMonthlyTokenLimit),
   })
-  .refine(
-    (value) =>
-      value.maxOutputTokens <= value.interviewTokenLimit &&
-      value.maxOutputTokens <= value.monthlyTokenLimit,
-    { message: "Output allowance must fit both token limits" },
-  );
+  .refine(fitsLimits, FITS_LIMITS);
 export type AiSettings = z.infer<typeof AiSettings>;
-/** All settings are replaced together; a missing or unknown field is rejected. */
-export const UpdateAiSettingsRequest = AiSettings;
-export type UpdateAiSettingsRequest = AiSettings;
+/**
+ * All settings are replaced together; a missing or unknown field is rejected, the report limits
+ * included (#423: an older page's save would otherwise reset them to the defaults).
+ */
+export const UpdateAiSettingsRequest = z
+  .strictObject(AI_SETTINGS_FIELDS)
+  .refine(fitsLimits, FITS_LIMITS);
+export type UpdateAiSettingsRequest = z.infer<typeof UpdateAiSettingsRequest>;
 export const AI_AVAILABILITY_STATES = ["disabled", "missing_key", "available"] as const;
 export const AiAvailability = z.enum(AI_AVAILABILITY_STATES);
 export type AiAvailability = z.infer<typeof AiAvailability>;

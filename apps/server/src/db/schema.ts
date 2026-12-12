@@ -35,6 +35,7 @@ import {
   VALUE_STREAM_REPORT_RUN_REASONS,
   type ValueStreamDraftRefusal,
   type ValueStreamImpact,
+  type ValueStreamReportCut,
   type ValueStreamReportPoint,
 } from "@c4visual/api-contract";
 import type { CompileResult } from "@c4visual/engine";
@@ -992,6 +993,8 @@ export const valueStreamReports = pgTable(
         readonly strengths: readonly ValueStreamReportPoint[];
         readonly weaknesses: readonly ValueStreamReportPoint[];
         readonly ideas: readonly ValueStreamReportPoint[];
+        /** What the context's caps left out (#423); absent when nothing was. */
+        readonly cut?: ValueStreamReportCut;
       }>()
       .notNull(),
     authorKind: text("author_kind", { enum: ["user", "schedule"] }).notNull(),

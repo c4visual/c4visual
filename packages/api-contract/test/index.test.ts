@@ -639,6 +639,7 @@ test("the package exports exactly the documented runtime API", () => {
     "ValueStreamReport",
     "ValueStreamReportAuthor",
     "ValueStreamReportBlock",
+    "ValueStreamReportCut",
     "ValueStreamReportDimension",
     "ValueStreamReportFailure",
     "ValueStreamReportIdeaDraftState",

@@ -36,6 +36,15 @@ import { PROPOSALS_QUERY_KEY } from "../proposals/queries";
 import { nameOf } from "../views/text";
 import { formatScore } from "./maturity";
 
+/** Whether a budget refusal came before anything was sent or after the token count (#423). */
+export function budgetSentText(t: TFunction, sent: boolean): string {
+  return t(
+    sent
+      ? "explore.processMap.report.error.sentForCount"
+      : "explore.processMap.report.error.nothingSent",
+  );
+}
+
 /** The text of a failed draft or proposal, by the API's error code and details. */
 export function draftErrorText(t: TFunction, error: unknown): string {
   if (!(error instanceof ApiRequestError)) return t("explore.processMap.report.draft.error.failed");
@@ -48,9 +57,10 @@ export function draftErrorText(t: TFunction, error: unknown): string {
     }
     case "ai_budget_exhausted": {
       const details = AiBudgetExhaustedDetails.safeParse(error.details);
-      return t(
+      const refused = t(
         `explore.processMap.report.draft.error.budget.${details.success ? details.data.scope : "report"}`,
       );
+      return `${refused} ${budgetSentText(t, details.success && details.data.sent === true)}`;
     }
     case "ai_report_failed": {
       const details = AiReportFailedDetails.safeParse(error.details);

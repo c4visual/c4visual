@@ -236,12 +236,16 @@ läuft in der nächsten Woche. Eine fällige Prüfung:
 - sendet **keine Anfrage**, wenn die letzte Bewertung des Wertstroms schon den aktuellen Stand von
   `main` beurteilt hat: Eine ruhige Woche kostet nichts („main unverändert, nichts gesendet“);
 - sendet **keine Anfrage**, solange der Assistent ausgeschaltet ist oder keinen Schlüssel hat oder
-  eine Token-Grenze die Bewertung ablehnt; sie hält den Grund fest und versucht es bei der nächsten
-  stündlichen Prüfung dieser Woche erneut;
+  eine Token-Grenze schon die kleinste Bewertung ablehnt; sie hält den Grund fest und versucht es
+  bei der nächsten stündlichen Prüfung dieser Woche erneut. Lehnt eine Grenze erst ab, wenn die
+  Tokens der Bewertung gezählt sind, ging der Kontext des Wertstroms zum Zählen hinaus: Diese
+  Prüfung verbraucht den Lauf der Woche, damit der Kontext nicht stündlich gesendet wird;
 - sendet sonst eine Bewertungsanfrage, dieselbe wie „KI-Bewertung erstellen“, in der Sprache von
   `defaultLocale` in `c4visual.json`, und bewahrt den Bericht mit dem Autor „Zeitplan“ auf. Eine
   Bewertung, die scheitert (die KI hat abgelehnt oder unbrauchbar geantwortet, der Anbieter ist
-  ausgefallen), wird in dieser Woche nicht wiederholt; ihre Tokens bleiben gezählt.
+  ausgefallen), wird in dieser Woche nicht wiederholt; ihre Tokens bleiben gezählt. Ein Herunterfahren
+  des Servers mitten in einer Prüfung hält nichts fest: Die Bewertung bleibt beim nächsten Start
+  fällig.
 
 Das Panel zeigt dem Admin, ab wann die nächste Prüfung läuft, und die letzte Prüfung mit Ergebnis
 und Grund. Eine geplante Bewertung zählt gegen dieselben Grenzen wie eine von Hand gestartete; eine

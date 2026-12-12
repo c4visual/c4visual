@@ -356,9 +356,7 @@ describe("colour classes name a token (#422)", () => {
     import: "default",
   });
   /** A utility that takes a colour, followed by a name of a token family: `text-text-link`. */
-  const FAMILIES = [
-    ...new Set(TOKENS.map((token) => token.split("-")[0] as string)),
-  ].join("|");
+  const FAMILIES = [...new Set(TOKENS.map((token) => token.split("-")[0] as string))].join("|");
   const CLASS = new RegExp(
     `(?<![\\w-])(?:text|bg|border|ring|outline|fill|stroke|decoration|divide|placeholder|caret|accent|from|via|to)-((?:${FAMILIES})(?:-[a-z0-9]+)*)(?![\\w-])`,
     "g",

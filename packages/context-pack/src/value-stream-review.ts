@@ -198,6 +198,11 @@ export interface ValueStreamReviewContext {
     readonly name: string;
     readonly description?: string;
     readonly processes: readonly ProcessKey[];
+    /**
+     * The stream's processes placed on this stage that the cap left out (`truncated.processes`),
+     * so a cut stage never reads as an empty one; absent when none was cut.
+     */
+    readonly processesCut?: number;
   }[];
   readonly processes: readonly ReviewProcess[];
   readonly systems: readonly ReviewSystem[];
@@ -458,8 +463,22 @@ export function valueStreamReviewContext(
           onStream.has(diagnostic.params.followUp)),
     )
     .sort(compareDiagnostics);
+  // Over the cap, errors are kept before warnings and warnings before infos; the kept ones stay in
+  // the findings' own order.
+  const rank: Readonly<Record<string, number>> = { error: 0, warning: 1, info: 2 };
+  const keptFindings = new Set(
+    allFindings
+      .map((diagnostic, index) => ({ diagnostic, index }))
+      .sort(
+        (a, b) =>
+          (rank[a.diagnostic.severity] ?? 3) - (rank[b.diagnostic.severity] ?? 3) ||
+          a.index - b.index,
+      )
+      .slice(0, VALUE_STREAM_REVIEW_LIMITS.findings)
+      .map((entry) => entry.diagnostic),
+  );
   const findings: ReviewFinding[] = allFindings
-    .slice(0, VALUE_STREAM_REVIEW_LIMITS.findings)
+    .filter((diagnostic) => keptFindings.has(diagnostic))
     .map((diagnostic) => ({
       code: diagnostic.code,
       severity: diagnostic.severity,
@@ -479,6 +498,9 @@ export function valueStreamReviewContext(
       processes: kept
         .filter((entry) => entry.stage === stage.key)
         .map((entry) => entry.process.key),
+      processesCut: ((cut) => (cut > 0 ? cut : undefined))(
+        placed.slice(kept.length).filter((entry) => entry.stage === stage.key).length,
+      ),
     }),
   );
   const truncated = compact({

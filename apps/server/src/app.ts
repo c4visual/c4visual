@@ -23,6 +23,7 @@ import type { InterviewReplan } from "./ai/session-types.ts";
 import { describeAiSettings, readAiSettings } from "./ai/settings.ts";
 import { ValueStreamDraftService } from "./ai/value-stream-draft.ts";
 import {
+  followValueStreamRenames,
   VALUE_STREAM_REPORT_TIMEOUT_MS,
   ValueStreamReportService,
 } from "./ai/value-stream-report.ts";
@@ -776,6 +777,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     keyConfigured: ai.apiKey !== null,
     defaultModel: ai.defaultModel,
     recordAudit,
+    signal: reportsClosing.signal,
     log: app.log,
     ...(deps.now ? { now: deps.now } : {}),
   });
@@ -787,6 +789,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
       : { intervalMs: deps.valueStreamReportScheduleIntervalMs }),
   });
   app.addHook("onClose", () => valueStreamReportSchedule.stop());
+  models.onKeysRenamedOnMain((renamed) => followValueStreamRenames(db, renamed, app.log));
   registerValueStreamReportRoutes(app, {
     reports: valueStreamReports,
     drafts: valueStreamDrafts,

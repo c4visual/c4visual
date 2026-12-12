@@ -93,6 +93,11 @@ export interface ValueStreamReportSchedulerOptions {
   readonly recordAudit: RecordAudit;
   readonly now?: () => Date;
   readonly leaseMs?: number;
+  /**
+   * Aborted when the server closes: the check stops, and a schedule whose check it cut short stays
+   * due, its outcome unrecorded, for the next start.
+   */
+  readonly signal?: AbortSignal;
   readonly log: {
     info(object: object, message: string): void;
     warn(object: object, message: string): void;
@@ -211,6 +216,7 @@ export class ValueStreamReportScheduler {
       .orderBy(asc(valueStreamReportSchedules.valueStream));
     let checked = 0;
     for (const row of rows) {
+      if (this.options.signal?.aborted) break;
       if (dueFrom(row) > now) continue;
       if (await this.runOne(row.valueStream)) checked += 1;
     }
@@ -248,15 +254,20 @@ export class ValueStreamReportScheduler {
         .where(mine);
       return false;
     }
+    const release = () =>
+      db.update(valueStreamReportSchedules).set({ leaseOwner: null, leaseUntil: null }).where(mine);
     let decision: ScheduleDecision;
     try {
       decision = await this.decide(valueStream);
     } catch (error) {
-      this.options.log.error({ err: error, valueStream }, "scheduled value stream report failed");
-      await db
-        .update(valueStreamReportSchedules)
-        .set({ leaseOwner: null, leaseUntil: null })
-        .where(mine);
+      if (!this.options.signal?.aborted)
+        this.options.log.error({ err: error, valueStream }, "scheduled value stream report failed");
+      await release();
+      return false;
+    }
+    // A shutdown cut the check short: what it found is the shutdown's, not the schedule's.
+    if (this.options.signal?.aborted && decision.outcome !== "created") {
+      await release();
       return false;
     }
     const at = this.now();
@@ -337,7 +348,10 @@ export class ValueStreamReportScheduler {
           return skipped(details.availability === "missing_key" ? "missing_key" : "disabled");
         case "ai_budget_exhausted": {
           const scope = ValueStreamReportBlock.safeParse(details.scope);
-          return skipForBudget(scope.success ? scope.data : "report");
+          const skip = await skipForBudget(scope.success ? scope.data : "report");
+          // Refused after the token count, the context went to the provider: trying again every
+          // hour would send it every hour, so this uses the week's run (#423).
+          return details.sent === true ? { ...skip, consumed: true } : skip;
         }
         case "ai_report_failed": {
           const reason = ValueStreamReportFailure.safeParse(details.reason);

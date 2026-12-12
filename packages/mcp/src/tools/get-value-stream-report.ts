@@ -50,6 +50,17 @@ export const GetValueStreamReportOutputSchema = z.strictObject({
         .array(z.strictObject({ process: out.key, startedAt: z.string() }))
         .optional()
         .describe("Process interviews about a process it names, started after it."),
+      cut: z
+        .strictObject({
+          processes: z.number().optional(),
+          findings: z.number().optional(),
+          measures: z.number().optional(),
+          processesWithStepsCut: z.number().optional(),
+        })
+        .optional()
+        .describe(
+          "The AI read a cut context: the processes, findings and KPIs left out and the processes whose steps were cut; absent when it read the whole value stream.",
+        ),
     })
     .optional()
     .describe("The report; absent when the value stream has none yet."),
@@ -84,6 +95,7 @@ function reportOutput(report: ValueStreamReport, mainCommit: string | undefined)
     ...(report.interviews.length > 0
       ? { interviews: report.interviews.map((entry) => ({ ...entry })) }
       : {}),
+    ...(report.cut === undefined ? {} : { cut: { ...report.cut } }),
   };
 }
 

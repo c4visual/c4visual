@@ -4101,6 +4101,13 @@
           "report_month": "Die Token-Grenze für Wertstrom-Bewertungen ist in diesem Monat aufgebraucht."
         },
         "bySchedule": "Zeitplan",
+        "cut": {
+          "findings": "Befunde {{count}}",
+          "measures": "Kennzahlen {{count}}",
+          "processes": "Prozesse {{count}}",
+          "processesWithStepsCut": "Prozesse mit gekürzten Schritten {{count}}",
+          "title": "Aus einem gekürzten Kontext bewertet, ausgelassen:"
+        },
         "draft": {
           "action": "Als Vorschlag entwerfen",
           "alsoAffects": "betrifft auch: {{stream}}",
@@ -4117,9 +4124,9 @@
               "refusal": "Kein Entwurf: Die KI hat die Anfrage abgelehnt."
             },
             "budget": {
-              "month": "Kein Entwurf: Er würde die Monatsgrenze des KI-Assistenten überschreiten. Nichts wurde gesendet.",
-              "report": "Kein Entwurf: Er würde die Token-Grenze je Wertstrom-Bewertung überschreiten. Nichts wurde gesendet.",
-              "report_month": "Kein Entwurf: Er würde die Monatsgrenze der Wertstrom-Bewertungen überschreiten. Nichts wurde gesendet."
+              "month": "Kein Entwurf: Er würde die Monatsgrenze des KI-Assistenten überschreiten.",
+              "report": "Kein Entwurf: Er würde die Token-Grenze je Wertstrom-Bewertung überschreiten.",
+              "report_month": "Kein Entwurf: Er würde die Monatsgrenze der Wertstrom-Bewertungen überschreiten."
             },
             "changed": "main hat sich seit dem Entwurf geändert; er wurde neu geplant. Prüfen Sie die Auswirkung und erstellen Sie den Vorschlag dann.",
             "compileErrors": "Kein Vorschlag: Auf dem aktuellen Stand von main brächte der Entwurf neue Fehler.",
@@ -4174,12 +4181,13 @@
         "earlier": "Alle Bewertungen ({{count}})",
         "error": {
           "budget": {
-            "month": "Keine Bewertung: Sie würde die Monatsgrenze des KI-Assistenten überschreiten. Nichts wurde gesendet.",
-            "report": "Keine Bewertung: Sie würde die Token-Grenze je Wertstrom-Bewertung überschreiten. Nichts wurde gesendet.",
-            "report_month": "Keine Bewertung: Sie würde die Monatsgrenze der Wertstrom-Bewertungen überschreiten. Nichts wurde gesendet."
+            "month": "Keine Bewertung: Sie würde die Monatsgrenze des KI-Assistenten überschreiten.",
+            "report": "Keine Bewertung: Sie würde die Token-Grenze je Wertstrom-Bewertung überschreiten.",
+            "report_month": "Keine Bewertung: Sie würde die Monatsgrenze der Wertstrom-Bewertungen überschreiten."
           },
           "failed": "Die Bewertung ist fehlgeschlagen. Versuchen Sie es erneut.",
           "noStream": "Keine Bewertung: main hat diesen Wertstrom nicht.",
+          "nothingSent": "Nichts wurde gesendet.",
           "reportFailed": {
             "invalid_response": "Keine Bewertung: Die Antwort der KI war unbrauchbar. Versuchen Sie es erneut.",
             "max_tokens": "Keine Bewertung: Die Antwort der KI war zu lang und wurde abgeschnitten.",
@@ -4187,6 +4195,7 @@
             "provider": "Keine Bewertung: Der KI-Anbieter hat nicht geantwortet. Versuchen Sie es später erneut.",
             "refusal": "Keine Bewertung: Die KI hat die Anfrage abgelehnt."
           },
+          "sentForCount": "Der Kontext ging zum Zählen der Token an den KI-Anbieter; erstellt wurde nichts.",
           "unavailable": {
             "disabled": "Keine Bewertung: Der KI-Assistent ist ausgeschaltet.",
             "missing_key": "Keine Bewertung: Für den KI-Assistenten ist kein Schlüssel eingerichtet."

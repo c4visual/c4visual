@@ -791,6 +791,7 @@ export {
   ValueStreamReport,
   ValueStreamReportAuthor,
   ValueStreamReportBlock,
+  ValueStreamReportCut,
   ValueStreamReportDimension,
   ValueStreamReportFailure,
   ValueStreamReportIdeaDraftState,

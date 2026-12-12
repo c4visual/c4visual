@@ -4101,6 +4101,13 @@
           "report_month": "The token limit for value stream reviews is used up this month."
         },
         "bySchedule": "schedule",
+        "cut": {
+          "findings": "findings {{count}}",
+          "measures": "KPIs {{count}}",
+          "processes": "processes {{count}}",
+          "processesWithStepsCut": "processes with cut steps {{count}}",
+          "title": "Reviewed from a cut context, left out:"
+        },
         "draft": {
           "action": "Draft as proposal",
           "alsoAffects": "also affects: {{stream}}",
@@ -4117,9 +4124,9 @@
               "refusal": "No draft: the AI declined the request."
             },
             "budget": {
-              "month": "No draft: it would exceed the AI assistant's monthly limit. Nothing was sent.",
-              "report": "No draft: it would exceed the token limit per value stream review. Nothing was sent.",
-              "report_month": "No draft: it would exceed the monthly limit of value stream reviews. Nothing was sent."
+              "month": "No draft: it would exceed the AI assistant's monthly limit.",
+              "report": "No draft: it would exceed the token limit per value stream review.",
+              "report_month": "No draft: it would exceed the monthly limit of value stream reviews."
             },
             "changed": "main has changed since the draft; it was planned again. Check the impact, then create the proposal.",
             "compileErrors": "No proposal: on main's current state the draft would introduce new errors.",
@@ -4174,12 +4181,13 @@
         "earlier": "All reviews ({{count}})",
         "error": {
           "budget": {
-            "month": "No review: it would exceed the AI assistant's monthly limit. Nothing was sent.",
-            "report": "No review: it would exceed the token limit per value stream review. Nothing was sent.",
-            "report_month": "No review: it would exceed the monthly limit of value stream reviews. Nothing was sent."
+            "month": "No review: it would exceed the AI assistant's monthly limit.",
+            "report": "No review: it would exceed the token limit per value stream review.",
+            "report_month": "No review: it would exceed the monthly limit of value stream reviews."
           },
           "failed": "The review failed. Please try again.",
           "noStream": "No review: main has no such value stream.",
+          "nothingSent": "Nothing was sent.",
           "reportFailed": {
             "invalid_response": "No review: the AI's answer was unusable. Please try again.",
             "max_tokens": "No review: the AI's answer was too long and was cut off.",
@@ -4187,6 +4195,7 @@
             "provider": "No review: the AI provider did not answer. Please try again later.",
             "refusal": "No review: the AI declined the request."
           },
+          "sentForCount": "The context went to the AI provider to count its tokens; nothing was made.",
           "unavailable": {
             "disabled": "No review: the AI assistant is switched off.",
             "missing_key": "No review: no key is set up for the AI assistant."

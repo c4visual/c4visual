@@ -50,7 +50,9 @@ One provider request (and the token count before it, ADR-0017) carries:
   (with their owning department) those use; the departments' names; the findings whose target is
   the stream, a stage or one of its processes, as messages in the locale; the whole maturity
   breakdown of #396; and a `names` map of every key. Caps: 60 processes, 80 steps per process,
-  200 findings, 80 KPIs, the cut counted.
+  200 findings, 80 KPIs, the cut counted; a stage whose processes were cut says how many
+  (`processesCut`), findings over the cap keep errors before warnings before infos, and a report
+  keeps what its context left out (`cut`), shown in the panel and by MCP (#423).
 - The context is **pure and byte-identical per commit and locale** (invariant 2): no ref name,
   time, user or install address; **never records** (ADR-0040 §9): declared names, descriptions,
   properties, keys and finding messages only.
@@ -119,7 +121,8 @@ processes beyond the names its processes hand over to, no user account, no key.
   margin) no longer fits a limit, the request is refused from the database alone
   (`ai_budget_exhausted`, the button disabled with the reason); the locked reservation after the
   count stays the authoritative check. The count request itself sends the context, as for
-  interviews.
+  interviews: a refusal after it says so (`ai_budget_exhausted`'s `sent`), the panel then never
+  says „Nichts wurde gesendet“ (#423).
 - **Admins see the month's report spend** on the KI-Assistent page beside the month's usage.
 - Each call has 120 seconds (an interview call 60), the same retry policy on a rate limit or an
   overload.
@@ -250,7 +253,10 @@ per value stream, so Experts get a fresh report and the score's trend without an
   without a key: `skipped` (`disabled`, `missing_key`), the week's run not used, tried again next
   hour; otherwise the report of this decision as author `schedule` (no actor) in the workspace's
   `defaultLocale`, with the same budget, refusals and ledger. A refused budget is `skipped` with
-  its scope and is tried again next hour (nothing is sent: the database alone refuses it); a
+  its scope and is tried again next hour (nothing is sent: the database alone refuses it); one
+  the locked reservation refuses after the token count (the context went out to be counted, the
+  answer's `sent`) uses the week's run, so the context is never counted hourly (#423); a
+  check a server shutdown cuts short records nothing and stays due; a
   failed report (`ai_report_failed`) uses the week's run, its tokens charged, so a failing
   provider is not asked hourly. The schedule row keeps the last check (time, outcome, reason,
   report) for the admins.

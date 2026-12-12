@@ -349,6 +349,32 @@ describe("the AI review report of a value stream", () => {
     );
   });
 
+  test("a report made from a cut context says what was left out (#423)", async () => {
+    const cut = { ...LATEST, cut: { processes: 12, processesWithStepsCut: 2, findings: 30 } };
+    const { section } = await openPanel("viewer", server({ ...reports(), latest: cut }));
+    expect(section.querySelector("[data-report-cut]")?.textContent).toBe(
+      "Aus einem gekürzten Kontext bewertet, ausgelassen: Prozesse 12, Prozesse mit gekürzten Schritten 2, Befunde 30",
+    );
+  });
+
+  test("a whole report has no such line", async () => {
+    const { section } = await openPanel("viewer", server(reports()));
+    expect(section.querySelector("[data-report-cut]")).toBeNull();
+  });
+
+  test("a limit that refused after the token count never says that nothing was sent (#423)", async () => {
+    const api = server(reports(), async () =>
+      apiErrorResponse(409, "ai_budget_exhausted", { scope: "report_month", sent: true }),
+    );
+    const { section, user } = await openPanel("expert", api);
+    await user.click(within(section).getByRole("button", { name: "KI-Bewertung erstellen" }));
+    await waitFor(() =>
+      expect(section.querySelector('[data-report-error="budget"]')?.textContent).toBe(
+        "Keine Bewertung: Sie würde die Monatsgrenze der Wertstrom-Bewertungen überschreiten. Der Kontext ging zum Zählen der Token an den KI-Anbieter; erstellt wurde nichts.",
+      ),
+    );
+  });
+
   test("a new report replaces the list's newest after it is made", async () => {
     let list = reports();
     const made: ValueStreamReport = {

@@ -2,6 +2,7 @@ import { compile } from "@c4visual/engine";
 import { valueStreamMaturity, valueStreamsInOrder } from "@c4visual/model";
 import { beforeAll, describe, expect, test } from "vitest";
 import {
+  VALUE_STREAM_REVIEW_LIMITS,
   type ValueStreamReviewContext,
   valueStreamReviewContext,
   valueStreamReviewJson,
@@ -202,6 +203,44 @@ describe("value stream review context", () => {
     const json = valueStreamReviewJson(de);
     expect(json).not.toMatch(/\d{4}-\d{2}-\d{2}T/);
     expect(json).not.toMatch(/"(ref|commit|user|createdAt)"/);
+  });
+});
+
+describe("over the caps (#423)", () => {
+  test("a stage whose processes the cap left out says so, unlike an empty one", async () => {
+    const count = VALUE_STREAM_REVIEW_LIMITS.processes + 1;
+    const processes = Array.from(
+      { length: count },
+      (_, index) => `  process p${String(index).padStart(3, "0")} "P ${index}" {
+    category core
+    stage lang.${index === count - 1 ? "versand" : "auftrag"}
+  }`,
+    ).join("\n\n");
+    const files = new Map([
+      ["c4visual.json", '{ "dslVersion": "0", "defaultLocale": "de" }'],
+      ["catalog/organization.c4v", 'company muster "Muster Fertigung GmbH" {}'],
+      [
+        "catalog/value-streams.c4v",
+        `valueStream lang "Lang" {
+  stage auftrag "Auftrag"
+  stage leer "Leer"
+  stage versand "Versand"
+}`,
+      ],
+      ["departments/vertrieb/vertrieb.c4v", `department vertrieb "Vertrieb" {\n${processes}\n}`],
+    ]);
+    const context = valueStreamReviewContext(await compile(files), "valueStream:lang", {
+      locale: "de",
+    });
+    if (context === undefined) throw new Error("no context");
+    expect(context.truncated).toEqual({ processes: 1 });
+    const stage = (key: string) => context.stages.find((entry) => entry.key === key);
+    expect(stage("stage:lang.versand")).toEqual({
+      key: "stage:lang.versand",
+      name: "Versand",
+      processesCut: 1,
+    });
+    expect(stage("stage:lang.leer")).toEqual({ key: "stage:lang.leer", name: "Leer" });
   });
 });
 
