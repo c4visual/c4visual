@@ -493,13 +493,15 @@ export class ProcessCommentService {
    * `main`. A removed process's comments stay. Run once at startup; answers how many moved.
    */
   async followMissedRenames(): Promise<number> {
-    const state = await this.mainState();
-    if (state === null) return 0;
+    // The comments first: an install without any compiles nothing at startup.
     const anchors = await this.db
       .selectDistinct({ key: elementComments.elementKey, commit: elementComments.commit })
       .from(elementComments)
       .where(sql`${elementComments.elementKey} like 'process:%'`)
       .orderBy(elementComments.elementKey, elementComments.commit);
+    if (anchors.length === 0) return 0;
+    const state = await this.mainState();
+    if (state === null) return 0;
     let moved = 0;
     for (const anchor of anchors) {
       if (processOf(state.model, anchor.key) !== undefined) continue;
