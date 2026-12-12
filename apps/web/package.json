@@ -44,7 +44,7 @@
     "react-dom": "^19.3.1",
     "react-i18next": "^18.0.3",
     "tailwind-merge": "^3.7.3",
-    "vscode-languageserver": "~10.1.2",
+    "vscode-languageserver": "~11.0.2",
     "vscode-languageserver-protocol": "~3.18.7",
     "zod": "^4.6.7"
   },
