@@ -217,3 +217,36 @@ The briefing, the inviter's focus, the plain notice and the explicit consent are
   opening's process part and the fixed block's mode, a frozen prefix, no part for a department
   interview, the soft focus and a drawn diagram never rewritten), `test/interview-opening-notice.test.ts`
   (the process part counts as `process-context`), `test/interview-review.test.ts`.
+
+## Notes along the org structure of `main` (ADR-0017 update 2026-12-12, #395)
+
+- **Keys.** A note's key is any org key (`BriefingOrgKey`, `BriefingDepartmentKey` its alias):
+  department, site, legal entity or company. The wire field stays `department`, the column
+  `department_notes` (org id → text); stored notes stay valid. The server does not compare keys
+  with `main` (a note on an element `main` dropped stays, the web lists it apart). No migration.
+- **Inheritance (`inheritedOrgNotes` in `ai/briefing.ts`).** Pure, on a `CompanyModel`: the
+  department's `partOf` ancestors from the top down (a cycle ends the walk), its `sites` in their
+  written order, their legal entities (each once, in the sites' order), the company, its own note;
+  each `{ origin, name, note }` with origin `parentDepartment`, `site`, `legalEntity`, `company`,
+  `thisDepartment`, the text trimmed, blanks left out. Over `INTERVIEW_ORG_NOTES_MAX_BYTES`
+  (8,000, UTF-8 of the texts) the farthest ancestors go first, then the company, the legal
+  entities and the sites (the last first); the own note (at most 2,000 bytes) always stays.
+  Without a model or when it lacks the department: the own note only, named by its id.
+- **When it is read.** `readBriefingForInterview(db, department, model)`; `InterviewAgent` passes
+  `orgModel(base)`: the compile of the session's `acceptedBaseCommit` (`compiledCommit`), shared
+  with the process context in one promise; a failed compile gives `null` (own note only), so the
+  briefing never fails an interview. Frozen in the prefix like before.
+- **Prompt.** The context JSON's `departmentNote` becomes `orgNotes`. The fixed `SYSTEM` text's
+  "Interview context" sentence names the list, its order and origins, and that a note on a unit
+  above was written for every department below it; "a note" → "any note" in the no-quote rule.
+  The SHA-256 of `SYSTEM` (UTF-8) goes from
+  `00a50eb4f446e9da20fbb0828b805c2a6500920e7b13976394121b9e86c05d88` to
+  `ffee2f6bf513477077cfbf2079066099f3dd55a7131084c07832e3faf2531b8b`. Running interviews keep
+  their frozen prefix. The data notice names the project briefing already: its version stays 7.
+- **Audit.** Unchanged: `interview-briefing-change` holds the action and the version, never a
+  text or an org element.
+- **Tests:** `test/interview-org-notes.test.ts` (order and origins over nested departments, three
+  sites and two legal entities, blanks, no model, the cap's drop order, a cycle),
+  `test/interview-agent-briefing.test.ts` (the company's and the own note reach the provider in
+  order, another department's never), `test/interview-briefing-routes.test.ts` (site, legal
+  entity and company keys accepted, other namespaces refused), `test/interview-briefing-prompt.test.ts`.

@@ -1,5 +1,6 @@
 import {
   INTERVIEW_BRIEFING_VERSIONS_KEPT,
+  INTERVIEW_ORG_NOTES_MAX_BYTES,
   type InterviewBriefingAction,
   type InterviewBriefingResponse,
   type InterviewBriefingVersion,
@@ -8,19 +9,29 @@ import {
   type UpdateInterviewBriefingRequest,
   utf8Bytes,
 } from "@c4visual/api-contract";
+import {
+  type CompanyModel,
+  type Department,
+  elementsOfKind,
+  type LegalEntity,
+  type OrgElement,
+  type OrgKey,
+  type Site,
+} from "@c4visual/model";
 import { and, desc, eq, lt, notInArray, sql } from "drizzle-orm";
 import type { Database } from "../db/client.ts";
 import { interviewBriefingVersions, users } from "../db/schema.ts";
 import type { AuditActor, RecordAudit } from "../write/audit.ts";
 
-// The interview's project briefing (ADR-0017, update 2026-11-16): app data in PostgreSQL, one row
-// per saved version, the newest is current. Only admins read or write it over REST; an interview
+// The interview's project briefing (ADR-0017, updates 2026-11-16 and 2026-12-12): app data in
+// PostgreSQL, one row per saved version, the newest is current. Notes are stored by org id (the
+// column keeps its name `department_notes`): a department, site, legal entity or the company. Only admins read or write it over REST; an interview
 // reads the current one on the server when it starts its first answer (`readBriefingForInterview`).
 
 type Row = typeof interviewBriefingVersions.$inferSelect;
 type Joined = { readonly row: Row; readonly displayName: string | null; readonly known: boolean };
 
-/** Notes as stored (department id → text), sorted by department, as the wire's org keys. */
+/** Notes as stored (org id → text), sorted by id, as the wire's org keys. */
 function notesOut(notes: Record<string, string>): InterviewDepartmentNote[] {
   return Object.keys(notes)
     .sort()
@@ -149,18 +160,115 @@ export async function writeInterviewBriefing(
   });
 }
 
+/** Where an org note an interview receives comes from, seen from the interviewed department. */
+export type InterviewOrgNoteOrigin =
+  | "parentDepartment"
+  | "site"
+  | "legalEntity"
+  | "company"
+  | "thisDepartment";
+
+/** One org note as the interview context carries it: its origin, the element's name, the text. */
+export interface InterviewOrgNote {
+  readonly origin: InterviewOrgNoteOrigin;
+  readonly name: string;
+  readonly note: string;
+}
+
 /**
- * What an interview's first answer carries (ADR-0017, update 2026-11-16): the current briefing
- * and the interview department's note, `null` when both are empty. Server side only.
+ * What an interview's first answer carries (ADR-0017, updates 2026-11-16 and 2026-12-12): the
+ * current briefing and the org notes along the department's org structure on `main`, `null` when
+ * all are empty. Server side only.
  */
 export interface InterviewBriefingContext {
   readonly briefing: string;
-  readonly departmentNote: string;
+  readonly orgNotes: readonly InterviewOrgNote[];
 }
 
+const isDepartment = (element: OrgElement | undefined): element is Department =>
+  element?.kind === "department";
+
+/**
+ * The org notes an interview of `department` (a plain id) receives, in this order: the notes of
+ * its `partOf` ancestors from the top down, of the sites it names (`sites`) and their legal
+ * entities, of the company, then its own (ADR-0017, update 2026-12-12). Together at most
+ * `INTERVIEW_ORG_NOTES_MAX_BYTES`: over it the farthest ancestors go first, then the company, the
+ * legal entities (the last first) and the sites (the last first); the department's own note
+ * (at most `INTERVIEW_DEPARTMENT_NOTE_MAX_BYTES`) always stays. Without a model (or when it does
+ * not declare the department) only the own note, named by its id. Pure and deterministic.
+ */
+export function inheritedOrgNotes(
+  model: CompanyModel | null,
+  department: string,
+  notes: Readonly<Record<string, string>>,
+): InterviewOrgNote[] {
+  const noteOf = (key: OrgKey) => {
+    const text = Object.hasOwn(notes, key.slice("org:".length))
+      ? notes[key.slice("org:".length)]
+      : undefined;
+    return typeof text === "string" ? text.trim() : "";
+  };
+  const own = `org:${department}` as OrgKey;
+  const self = model?.elements[own];
+  const ownNote = noteOf(own);
+  if (!isDepartment(self)) {
+    return ownNote ? [{ origin: "thisDepartment", name: department, note: ownNote }] : [];
+  }
+  const at = (key: OrgKey | undefined): OrgElement | undefined =>
+    key === undefined ? undefined : model?.elements[key];
+  // Nearest first; a cycle (C4V-ORG-001) ends the walk where it repeats.
+  const ancestors: Department[] = [];
+  const seen = new Set<string>([own]);
+  for (let parent = at(self.partOf); isDepartment(parent) && !seen.has(parent.key); ) {
+    seen.add(parent.key);
+    ancestors.push(parent);
+    parent = at(parent.partOf);
+  }
+  const sites = self.sites.map(at).filter((site): site is Site => site?.kind === "site");
+  const entities: LegalEntity[] = [];
+  for (const site of sites) {
+    const entity = at(site.legalEntity);
+    if (entity?.kind === "legalEntity" && !entities.includes(entity)) entities.push(entity);
+  }
+  const [company] = model ? elementsOfKind(model, "company") : [];
+  type Entry = InterviewOrgNote & { readonly drop: number };
+  const entry = (element: OrgElement, origin: InterviewOrgNoteOrigin, drop: number): Entry[] => {
+    const note = noteOf(element.key as OrgKey);
+    return note ? [{ origin, name: element.name, note, drop }] : [];
+  };
+  // `drop`: the order in which notes leave over the cap, lowest first (the own note never).
+  const far = ancestors.length;
+  const entries: Entry[] = [
+    ...[...ancestors].reverse().flatMap((item, index) => entry(item, "parentDepartment", index)),
+    ...sites.flatMap((item, index) =>
+      entry(item, "site", far + 1 + entities.length + (sites.length - 1 - index)),
+    ),
+    ...entities.flatMap((item, index) =>
+      entry(item, "legalEntity", far + 1 + (entities.length - 1 - index)),
+    ),
+    ...(company ? entry(company, "company", far) : []),
+    ...entry(self, "thisDepartment", Number.POSITIVE_INFINITY),
+  ];
+  let total = entries.reduce((sum, item) => sum + utf8Bytes(item.note), 0);
+  const dropped = new Set<Entry>();
+  for (const item of [...entries].sort((a, b) => a.drop - b.drop)) {
+    if (total <= INTERVIEW_ORG_NOTES_MAX_BYTES || item.drop === Number.POSITIVE_INFINITY) break;
+    dropped.add(item);
+    total -= utf8Bytes(item.note);
+  }
+  return entries
+    .filter((item) => !dropped.has(item))
+    .map(({ origin, name, note }) => ({ origin, name, note }));
+}
+
+/**
+ * The current briefing and the org notes of an interview of `department` (a plain id) along the
+ * org structure of `model`, the compile of `main` when the interview began.
+ */
 export async function readBriefingForInterview(
   db: Database,
   department: string,
+  model: CompanyModel | null = null,
 ): Promise<InterviewBriefingContext | null> {
   const [current] = await db
     .select({
@@ -171,8 +279,7 @@ export async function readBriefingForInterview(
     .orderBy(desc(interviewBriefingVersions.version))
     .limit(1);
   if (!current) return null;
-  const note = current.departmentNotes[department];
-  const departmentNote = typeof note === "string" ? note.trim() : "";
+  const orgNotes = inheritedOrgNotes(model, department, current.departmentNotes);
   const briefing = current.briefing.trim();
-  return briefing || departmentNote ? { briefing, departmentNote } : null;
+  return briefing || orgNotes.length ? { briefing, orgNotes } : null;
 }

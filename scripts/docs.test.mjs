@@ -706,7 +706,7 @@ describe("security and data-flow overview", () => {
     // The focus is sent in the interview context block beside the project briefing.
     const guide = squash(read("docs/operate/ai-assistant.md"));
     expect(guide).toContain(
-      "the project briefing with the department's note, and the interview's focus",
+      "the project briefing with the notes on the department and the units above it (its parent departments, sites, legal entities and the company), and the interview's focus",
     );
     const label = (locale) =>
       JSON.parse(read(`packages/i18n/src/locales/${locale}/ui.json`)).admin.aiSettings.dataFields[

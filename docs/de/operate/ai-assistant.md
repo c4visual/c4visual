@@ -109,9 +109,10 @@ Jede Anfrage enthält:
   Daten, sein Platz in den Wertströmen, seine Vorgänger und Nachfolger, offene Übergabehinweise und
   die Befunde der Prüfung dazu, damit der Assistent ihn mit den Personen durchgehen kann, die ihn
   ausführen;
-- das Projektbriefing mit dem Hinweis zur Abteilung und den Schwerpunkt des Interviews, wenn ein
-  Admin oder die einladende Person sie festgelegt hat ([unten](#projektbriefing-und-schwerpunkt)):
-  Hintergrund für die Fragen;
+- das Projektbriefing mit den Hinweisen zur Abteilung und zu den Einheiten über ihr (übergeordnete
+  Abteilungen, Standorte, Gesellschaften und das Unternehmen) und den Schwerpunkt des Interviews,
+  wenn ein Admin oder die einladende Person sie festgelegt hat
+  ([unten](#projektbriefing-und-schwerpunkt)): Hintergrund für die Fragen;
 - was der Assistent beim Antworten nachgeschlagen hat: Text aus den eigenen Dateien der Abteilung
   und die oben genannten Schlüssel und Namen;
 - die festen Anweisungen von C4visual und die Beschreibungen der Werkzeuge des Assistenten.
@@ -259,7 +260,8 @@ ERP-Auswahl):
 
 - **Projektbriefing** (Administration · KI-Assistent, „Projektbriefing“): ein Markdown- oder
   Klartext für jedes Interview, eingefügt oder aus einer `.md`- oder `.txt`-Datei mit höchstens
-  20.000 Bytes geladen, dazu ein optionaler Hinweis mit höchstens 2.000 Bytes je Abteilung.
+  20.000 Bytes geladen, dazu ein optionaler Hinweis mit höchstens 2.000 Bytes zu jeder Einheit der
+  Organisation ([unten](#hinweise-zur-organisation)).
   Schreiben Sie das Unternehmen, Produkte, Standorte, das Ziel des Vorhabens, die Begriffe, die die
   Menschen verwenden, bekannte Systeme und worauf zu achten ist
   ([ein gutes Briefing schreiben](../getting-started/rollout.md#den-interviews-ein-projektbriefing-mitgeben)).
@@ -283,6 +285,32 @@ stellt sie als neue wieder her; „Zurücksetzen“ leert es. Nur Admins lesen o
 einer Anmeldesitzung; kein API-Token reicht an es heran. Alles, was darin steht, geht mit jeder
 Interview-Anfrage an Anthropic, es gilt also dieselbe Regel wie für Interviews: keine Zugangsdaten,
 keine persönlichen oder sensiblen Informationen über Kollegen oder Kunden.
+
+### Hinweise zur Organisation
+
+„Hinweise zur Organisation“ zeigt die Organisation des Hauptstands (`main`) als Baum: oben das
+Unternehmen, darunter seine Gesellschaften und Standorte, dann die Abteilungen, so verschachtelt,
+wie sie zueinander gehören (`partOf`). Ein Filter über dem Baum grenzt ihn nach dem Namen ein
+(oder nach der Kennung, die der Expertenmodus zeigt). Jeder Eintrag kann einen Hinweis mit
+höchstens 2.000 Bytes tragen („Hinweis hinzufügen“, „Entfernen“), insgesamt höchstens 100 Hinweise.
+
+Ein Interview für eine Abteilung erhält in dieser Reihenfolge die Hinweise ihrer übergeordneten
+Abteilungen von oben nach unten, der Standorte, die die Abteilung nennt, und ihrer Gesellschaften,
+des Unternehmens und ihren eigenen Hinweis, jeweils mit seiner Herkunft. Ein Hinweis zur
+Produktion erreicht so auch die Montage und die Teilefertigung darunter. Zusammen sind es höchstens
+8.000 Bytes: Darüber entfallen zuerst die entferntesten übergeordneten Abteilungen, dann die
+Hinweise des Unternehmens, der Gesellschaften und der Standorte; der eigene Hinweis der Abteilung
+geht immer mit. Der Hinweis zu einer anderen Abteilung erreicht das Interview nie.
+
+Nur Abteilungen, die im Hauptstand bestehen, erhalten einen Hinweis oder lassen sich zum Interview
+einladen: Der Baum ist die Organisation von `main`, nichts anderes, und der Einladungsdialog sagt
+dasselbe unter seiner Abteilungsauswahl. Enthält `main` noch das Beispielunternehmen, zeigt der
+Baum dessen Abteilungen, bis Ihr eigenes Unternehmen sie ersetzt. In den Hauptstand kommt eine neue
+Abteilung über die Rollen-Zuordnung („Andere Abteilung“, [Anmeldung](sign-in.md)), den
+Tabellen-Import, den Editor oder git; ist `main` leer, sagt das Panel das, statt einen Baum zu
+zeigen. Ein Hinweis zu einer Einheit, die `main` nicht mehr kennt, bleibt in seiner eigenen Gruppe
+„Nicht mehr im Hauptstand“, damit Sie seinen Text zu einem anderen Eintrag übernehmen oder ihn
+entfernen können; kein Interview erhält ihn.
 
 ## Was es kostet
 

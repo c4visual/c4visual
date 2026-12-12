@@ -286,6 +286,7 @@ export function InviteDialog(props: {
                 value={department}
                 disabled={isPending || props.departmentsPending}
                 aria-invalid={submitted && !departmentValid}
+                aria-describedby={`${id}-department-rule`}
                 onChange={(event) => {
                   reset();
                   setDepartment(event.currentTarget.value);
@@ -301,6 +302,14 @@ export function InviteDialog(props: {
                 ))}
               </select>
             </label>
+            {/* Only `main`'s departments can be invited (ADR-0017, update 2026-12-12). */}
+            <p
+              id={`${id}-department-rule`}
+              className="-mt-2.5 text-sm text-text-3"
+              data-invite-department-rule=""
+            >
+              {t("interview.invitations.departmentRule")}
+            </p>
             {departmentValid && (
               <div className="flex flex-col gap-1.5">
                 <label className="font-semibold text-xs" htmlFor={`${id}-process`}>

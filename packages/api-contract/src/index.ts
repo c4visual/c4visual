@@ -318,11 +318,13 @@ export {
 } from "./import";
 export {
   BriefingDepartmentKey,
+  BriefingOrgKey,
   INTERVIEW_BRIEFING_ACTIONS,
   INTERVIEW_BRIEFING_MAX_BYTES,
   INTERVIEW_BRIEFING_VERSIONS_KEPT,
   INTERVIEW_DEPARTMENT_NOTE_MAX_BYTES,
   INTERVIEW_DEPARTMENT_NOTES_MAX,
+  INTERVIEW_ORG_NOTES_MAX_BYTES,
   InterviewBriefingAction,
   InterviewBriefingAuthor,
   InterviewBriefingResponse,

@@ -440,7 +440,13 @@ test("English invitation labels and main-only navigation follow actual locale/ro
   expect(row.querySelector(`time[datetime="${CREATED}"]`)).toBeNull();
   expect(app.router.state.location.pathname).toBe("/r/main/review/interviews");
   await app.user.click(screen.getByRole("button", { name: "Invite" }));
-  expect(await screen.findByRole("dialog", { name: "Invite to an interview" })).toBeTruthy();
+  const dialog = await screen.findByRole("dialog", { name: "Invite to an interview" });
+  // The rule below the department select (ADR-0017, update 2026-12-12).
+  expect(
+    within(dialog).getByText(
+      "Only departments of the main state (main) can be invited. A new department gets there through the role mapping, the spreadsheet import, the editor or git.",
+    ),
+  ).toBeTruthy();
 });
 
 test.each([
@@ -638,6 +644,13 @@ test("missing selection focuses the first invalid field without sending an invit
   const app = await setup();
   await app.user.click(await screen.findByRole("button", { name: "Einladen" }));
   const dialog = await screen.findByRole("dialog");
+  // Below the department select: only main's departments can be invited, and how one gets there
+  // (ADR-0017, update 2026-12-12).
+  const rule = within(dialog).getByText(
+    /^Nur Abteilungen des Hauptstands \(main\) lassen sich einladen\./,
+  );
+  expect(rule.textContent).toContain("Rollen-Zuordnung, den Tabellen-Import, den Editor oder git");
+  expect(within(dialog).getByLabelText("Abteilung").getAttribute("aria-describedby")).toBe(rule.id);
   await app.user.click(within(dialog).getByRole("button", { name: "Einladen" }));
   expect(await within(dialog).findByRole("alert")).toBeTruthy();
   expect(document.activeElement).toBe(within(dialog).getByLabelText("Person"));

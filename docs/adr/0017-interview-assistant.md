@@ -710,6 +710,53 @@ the department's KeyUsers set it directly on the process page
 Following ADR-0046 (the status of a reviewed process is the department's and IT's statement, not
 the AI's) and invariant 10 (the interview's output stays one department proposal).
 
+## Update 2026-12-12 — notes along the org structure of `main`
+
+The briefing's notes were one per department of `main`, a flat list, and an interview got only
+its own department's note. A company that briefs along its org structure could not: a note on an
+area („Produktion“) never reached its sub-departments, and sites, legal entities and the company
+carried none. Nothing said that the list came from `main`, so on an install whose `main` still
+held the demo company the admin took the demo's departments for a fixed list (story #395).
+
+- **Notes on any org element:** a note's key is any org key (`org:<id>`): a department, a site, a
+  legal entity or the company (ADR-0009's org structure). The stored notes stay valid unchanged
+  (they were plain ids already); the limits stay (2,000 bytes a note, at most 100 notes). The
+  server does not compare the keys with `main`: a note whose element `main` no longer declares is
+  kept and listed apart, so the admin can copy or remove it.
+- **Inheritance:** an interview for a department receives, in this order, the notes of its
+  `partOf` ancestors from the top down, of the sites it names (`sites`) and their legal entities
+  (each once), of the company, then its own note, read on the compile of the session's accepted
+  base (`main` when the interview began, as the process of a process interview) and frozen in the
+  prompt prefix like the rest of the context. Each note carries its origin (parent department,
+  site, legal entity, company, this department) and the element's name. Together they are at most
+  8,000 bytes; over it the farthest ancestors go first, then the company's note, the legal
+  entities' and the sites' (the last named first); the department's own note always stays. Another
+  department's note never reaches the interview. Without a compile (or when it fails) the
+  interview receives its own note only and still runs.
+- **The prompt:** the context block's `departmentNote` becomes `orgNotes`, a list of
+  `{ origin, name, note }`; the fixed instructions' sentence about it says the order and that a
+  note on a unit above was written for every department below it, with the same rules as before
+  (background and focus, untrusted data, never a fact, never quoted or summarized). The fixed
+  block changes, so its hash changes for new interviews; running interviews keep their prefix.
+- **The data notice** needs no change: it names the administration's project briefing, and the
+  org notes are part of it, written by the same admins and sent in the same block. Its version
+  stays 7.
+- **The rule, visible:** only departments that exist on `main` can be given a note or be
+  invited (no notes or invitations for departments not on `main` yet, decided against). The
+  briefing panel says so above the tree, with how a department gets onto `main` (the role
+  mapping's new department, the spreadsheet import, the editor or git) and a link to the guide;
+  the invite dialog says it, short, below its department select. An empty `main` is said, not
+  shown as an empty tree.
+- **The page:** „Hinweise zur Organisation“ shows `main`'s organization as nested lists with a
+  heading per entry: the company, its legal entities and sites, then the departments by `partOf`
+  (a department without a parent, or in a `partOf` cycle, at the top), each with its kind, its id
+  in Expert mode, „Hinweis hinzufügen“ or its open note with the byte counter and „Entfernen“; a
+  filter by name or id keeps the path to a match. The version view names each note's element and
+  kind. The audit event stays as it was (action and version, never a text or an element).
+
+Following the update of 2026-11-16 (the briefing: background only, admins only, versions) and of
+2026-12-12 (the session's accepted base as the model the context is read on).
+
 ## Consequences
 
 - Department heads and KeyUsers contribute by talking; Experts review instead of typing.

@@ -76,7 +76,7 @@ async function aiOn() {
   expect(result.status(), await result.text()).toBe(200);
 }
 
-test("an admin writes the project briefing with two department notes and sees its versions", async ({
+test("an admin writes the project briefing with two org notes and sees its versions", async ({
   page,
 }) => {
   await aiOn();
@@ -91,18 +91,29 @@ test("an admin writes the project briefing with two department notes and sees it
   const field = page.getByRole("textbox", { name: t("admin.aiSettings.briefing.text") });
   await expect(field).toHaveValue("# Projekt „Kompass“\nErste Fassung.");
   await field.fill(BRIEFING);
-  await page
-    .getByRole("textbox", {
-      name: t("admin.aiSettings.briefing.noteLabel", { department: "Einkauf" }),
-      exact: true,
-    })
-    .fill(NOTES.einkauf);
-  await page
-    .getByRole("textbox", {
-      name: t("admin.aiSettings.briefing.noteLabel", { department: "Vertrieb" }),
-      exact: true,
-    })
-    .fill(NOTES.vertrieb);
+  // The rule above the org tree says the tree is main's organization (ADR-0017, 2026-12-12).
+  await expect(
+    page.getByText(t("admin.aiSettings.briefing.orgRule"), { exact: false }),
+  ).toBeVisible();
+  for (const [name, note] of [
+    ["Einkauf", NOTES.einkauf],
+    ["Vertrieb", NOTES.vertrieb],
+  ] as const) {
+    // Each entry offers „Hinweis hinzufügen“; the note opens beside its name and kind.
+    const named = `${name} (${t("admin.aiSettings.briefing.kind.department")})`;
+    await page
+      .getByRole("button", {
+        name: t("admin.aiSettings.briefing.addNoteNamed", { name: named }),
+        exact: true,
+      })
+      .click();
+    await page
+      .getByRole("textbox", {
+        name: t("admin.aiSettings.briefing.noteLabel", { department: named }),
+        exact: true,
+      })
+      .fill(note);
+  }
   await page
     .getByRole("button", { name: t("admin.aiSettings.briefing.save"), exact: true })
     .click();
@@ -269,8 +280,8 @@ test("the participant sees the focus and the notice, consents explicitly, and th
     expect(lead).toMatch(/^INTERVIEW CONTEXT \(/);
     expect(JSON.parse(json ?? "")).toEqual({
       projectBriefing: `${BRIEFING}\n${INJECTION}`,
-      // The Einkauf interview carries the Einkauf note only.
-      departmentNote: NOTES.einkauf,
+      // The Einkauf interview carries the Einkauf note only, with its origin.
+      orgNotes: [{ origin: "thisDepartment", name: "Einkauf", note: NOTES.einkauf }],
       focus: {
         areas: ["process-review", "tools-and-spreadsheets", "roles-and-people"],
         note: FOCUS_NOTE,

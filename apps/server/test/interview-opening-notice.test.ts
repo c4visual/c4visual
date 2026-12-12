@@ -107,7 +107,7 @@ function sentFields(body: MessageCreateParamsStreaming): Set<Field> {
         continue;
       }
       expect(lead).toMatch(/^INTERVIEW CONTEXT/);
-      expect(["projectBriefing", "departmentNote", "focus"]).toEqual(
+      expect(["projectBriefing", "orgNotes", "focus"]).toEqual(
         expect.arrayContaining(Object.keys(value)),
       );
       fields.add("project-briefing");
