@@ -191,6 +191,19 @@ export function layoutDraft(value: ProcessDescription): DraftLayout {
   // Diagrams with gateways: each column band is as wide as its nodes and labels (with their
   // track offsets), and the gap after it is as wide as its corridors need (issue #391).
   const gatewayCenters = new Map<number, number>();
+  // Per column: the most branches of a split in it. Every split's corridors leave the band
+  // right of it, so the answers of the column start after the widest one's (#429).
+  const columnBranches = new Map<number, number>();
+  for (const node of value.nodes)
+    if (isSplit(node)) {
+      const column = columns.get(node.id) ?? 0;
+      columnBranches.set(column, Math.max(columnBranches.get(column) ?? 0, node.branches.length));
+    }
+  /** Where the answers of `column`'s gap may start: right of all its splits' corridors. */
+  const answersFrom = (column: number, bandRight: number) => {
+    const count = columnBranches.get(column);
+    return count === undefined ? -Infinity : bandRight + 40 + (count - 1) * CORRIDOR + 20;
+  };
   if (!plain) {
     const extents = new Map<number, { left: number; right: number }>();
     const gaps = new Map<number, number>();
@@ -211,12 +224,17 @@ export function layoutDraft(value: ProcessDescription): DraftLayout {
       if (isSplit(node)) {
         // The branch corridors leave right of the band, 32 apart, clear of the next band's
         // 40-unit approaches; an exclusive split's answers sit between them and the targets.
-        const corridors = 40 + (node.branches.length - 1) * CORRIDOR + 20 + 40;
+        const count = columnBranches.get(column) ?? node.branches.length;
+        const corridors = 40 + (count - 1) * CORRIDOR + 20 + 40;
         widen(column, node.kind === "xorSplit" ? corridors + 20 + LABEL_WIDTH : corridors);
       } else if (node.kind === "loopSplit") {
-        // The exit answer sits between the split and the target's 40-unit approach.
-        const exit = edgesById.get(node.exit.flow)?.target ?? "";
-        if ((columns.get(exit) ?? 0) === column + 1) widen(column, LABEL_WIDTH + 40);
+        // Both answers start right of the split (the repeat one 12 right of its centre, the exit
+        // one 20 right of its edge), whose centre lies at least half a label inside the band:
+        // they end 20 before the next band's 40-unit approach (#429).
+        widen(column, 25 + 20 + LABEL_WIDTH / 2 + 20 + 40);
+        // Beside a split of the same column they start after its corridors.
+        const count = columnBranches.get(column);
+        if (count !== undefined) widen(column, 40 + (count - 1) * CORRIDOR + 20 + LABEL_WIDTH + 60);
       }
     }
     let previous: { center: number; right: number } | undefined;
@@ -306,7 +324,9 @@ export function layoutDraft(value: ProcessDescription): DraftLayout {
       points.push(point);
     }
     const height = labelHeight(split.repeat.label);
-    return { points, label: { x: sx + 12, y: splitY + 14, width: LABEL_WIDTH, height } };
+    const column = columns.get(split.id) ?? 0;
+    const x = Math.max(sx + 12, answersFrom(column, bands.get(column)?.right ?? sx));
+    return { points, label: { x, y: splitY + 14, width: LABEL_WIDTH, height } };
   };
   const edgeBoxes = new Map<string, DraftEdge>();
   for (const flow of value.flows) {
@@ -345,10 +365,11 @@ export function layoutDraft(value: ProcessDescription): DraftLayout {
     );
     let label: BpmnBounds | undefined;
     if (source?.kind === "loopSplit") {
-      // The exit answer sits above the flow's first horizontal run, right of the split.
+      // The exit answer sits above the flow's first horizontal run, right of the split, in the
+      // gap the split reserved (#429).
       const name = source.exit.label;
       label = {
-        x: (sx + turn - LABEL_WIDTH) / 2,
+        x: Math.max(sx + 20, answersFrom(columns.get(source.id) ?? 0, sourceRight)),
         y: sy - labelHeight(name) - 14,
         width: LABEL_WIDTH,
         height: labelHeight(name),
@@ -356,11 +377,14 @@ export function layoutDraft(value: ProcessDescription): DraftLayout {
     } else if (source?.kind === "xorSplit" && branch) {
       const name = source.branches[branch.index]?.label ?? "";
       const fromLabel = labels.get(source.id);
-      const toLabel = labels.get(flow.target);
-      const left = Math.max(turn + 20, (fromLabel ? fromLabel.x + fromLabel.width : sx) + 20);
-      const right = Math.min(tx - 20, (toLabel?.x ?? tx) - 20);
+      // Right of the split's corridors, in the gap the split reserved: it ends 20 before the
+      // next band's 40-unit approach, where other flows run vertically (#429).
+      const left = Math.max(
+        answersFrom(columns.get(flow.source) ?? 0, sourceRight),
+        (fromLabel ? fromLabel.x + fromLabel.width : sx) + 20,
+      );
       label = {
-        x: (left + right - LABEL_WIDTH) / 2,
+        x: left,
         y: routeY - labelHeight(name) - 14,
         width: LABEL_WIDTH,
         height: labelHeight(name),

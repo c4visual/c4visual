@@ -31,6 +31,9 @@ and separately terminal branches. Public generated-XML waypoints must avoid unre
 rectangles, including equal-length crossed-lane branches, nested three-lane assignments and
 three branches at both supported levels. Long DE/EN fixtures are exact generator snapshots and
 join the unchanged imported-file/modeler-save roundtrip suite.
+`test/generate-labels.test.ts` holds every flow clear of every node and answer label (#429): two
+reported three- and two-lane cases and 1,500 seeded nested processes from `test/random-process.ts`
+(exclusive, parallel and loop blocks, empty branches, 40–65-character answers).
 
 `apps/web/e2e/writes/generated-bpmn.spec.ts` imports those exact fixtures into the real bpmn-js
 modeler, checks rendered SVG text against other labels/node shapes and inside its own task,
