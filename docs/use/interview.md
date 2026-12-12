@@ -16,8 +16,8 @@ until then nothing in the company architecture changes.
 2. Sign in. If you have no other role in C4visual, **My Interviews** opens straight away. Otherwise
    you find the page under your initials at the top right.
 3. **My Interviews** lists your invitations with **Department**, **Status**, **Invitation expires**
-   and **Last activity**. An invitation about one process of your department names it under the
-   department ("Interview about the process …"); see
+   and **Last activity**. An invitation about one process of your department names that process under
+   the department; see
    [An interview about one process](#an-interview-about-one-process).
 4. Each row has one action, by its state, as the table below shows. Opening it sends nothing to the
    AI yet.
@@ -127,8 +127,8 @@ and **What will be sent as a proposal** lists each of them before you send
 ## An interview about one process
 
 IT can invite you to talk about one process of your department, often after a review found gaps
-in it. The start screen then says which process ("Interview about the process …") and that the
-assistant works in two passes:
+in it. The start screen then names the process and says that the assistant works in
+two passes:
 
 1. Checking: the assistant walks through the process as C4visual holds it today, step by step
    and in its order: who does the step, in which system, with which data. For each step it asks

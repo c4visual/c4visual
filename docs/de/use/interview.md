@@ -18,7 +18,7 @@ ihn, bevor er gilt; bis dahin ändert sich an der Unternehmensarchitektur nichts
    **Meine Interviews**. Sonst finden Sie die Seite über Ihre Initialen oben rechts.
 3. **Meine Interviews** listet Ihre Einladungen mit **Abteilung**, **Status**,
    **Einladung gültig bis** und **Letzte Aktivität**. Eine Einladung zu einem Prozess Ihrer
-   Abteilung nennt ihn unter der Abteilung („Interview zum Prozess …“); siehe
+   Abteilung nennt diesen Prozess unter der Abteilung; siehe
    [Ein Interview zu einem Prozess](#ein-interview-zu-einem-prozess).
 4. Jede Zeile hat eine Aktion, je nach Stand, wie die Tabelle unten zeigt. Das Öffnen sendet noch
    nichts an die KI.
@@ -134,8 +134,8 @@ und **Das wird als Vorschlag gesendet** listet jede von ihnen, bevor Sie senden
 ## Ein Interview zu einem Prozess
 
 Die IT kann Sie zu einem einzelnen Prozess Ihrer Abteilung einladen, oft nachdem eine Prüfung
-Lücken darin gefunden hat. Der Startbildschirm nennt dann den Prozess („Interview zum Prozess …“)
-und sagt, dass der Assistent in zwei Durchgängen arbeitet:
+Lücken darin gefunden hat. Der Startbildschirm nennt dann den Prozess und sagt, dass der Assistent in
+zwei Durchgängen arbeitet:
 
 1. Prüfen: Der Assistent geht den Prozess so durch, wie C4visual ihn heute kennt, Schritt für
    Schritt und in seiner Reihenfolge: wer den Schritt ausführt, in welchem System, mit welchen
