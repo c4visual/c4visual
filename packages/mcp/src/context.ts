@@ -352,6 +352,36 @@ export interface McpCompareQuery {
  * given) that is no ref or commit of the workspace; `unrelated_histories`, in `fork` mode only:
  * the two share no history, so there is no branch point (compare them `direct`).
  */
+/**
+ * One comment on a process of the default ref (ADR-0044, `list_process_comments`): app data the
+ * host keeps outside the model. `author` is the author's display name (`null` without one).
+ */
+export interface McpProcessComment {
+  readonly id: string;
+  readonly process: string;
+  /** The step's BPMN element id or DSL step id; absent for the process as a whole. */
+  readonly step?: string;
+  readonly kind: "change_request" | "question" | "note" | "problem";
+  readonly state: "open" | "done" | "rejected";
+  readonly body: string;
+  readonly author: string | null;
+  /** The author's user id, for `mine`. */
+  readonly authorId: string;
+  /** ISO date-time. */
+  readonly createdAt: string;
+  /** The process changed on the host's default-ref head since the comment was written. */
+  readonly changedSince: boolean;
+  /** Number of replies. */
+  readonly replies: number;
+}
+
+/** The comments `listProcessComments` answers, with the head they compare with. */
+export interface McpProcessComments {
+  /** The default ref's head the comments' `changedSince` compares with; `null` without one. */
+  readonly commit: string | null;
+  readonly comments: readonly McpProcessComment[];
+}
+
 export type McpCompareRefused =
   | { readonly refused: "unknown_ref"; readonly ref: string }
   | { readonly refused: "unrelated_histories" };
@@ -446,6 +476,12 @@ export interface McpContext {
    * server, through `compareRefModels`; the CLI does not).
    */
   compareRefs?(query: McpCompareQuery): Promise<CompareResponse | McpCompareRefused>;
+  /**
+   * Every live comment on a process of the default ref (ADR-0044), oldest first, deleted ones left
+   * out. Read-only. Optional: `list_process_comments` is registered only when the host
+   * implements it (the server, through its comment service; the CLI does not).
+   */
+  listProcessComments?(): Promise<McpProcessComments>;
   /** Receives unexpected errors of a tool call, for logging. Optional. */
   onError?(error: unknown, tool: string): void;
 }

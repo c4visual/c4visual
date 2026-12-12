@@ -5,6 +5,7 @@
 import { type CompileResult, compile } from "@c4visual/engine";
 import type { Locale } from "@c4visual/i18n";
 import {
+  COMMENT_TOOL_NAMES,
   COMPARE_TOOL_NAMES,
   createMcpServer,
   GetFileOutputSchema,
@@ -308,6 +309,7 @@ describe("POST /mcp access", () => {
         ...READ_TOOL_NAMES,
         ...PROPOSAL_TOOL_NAMES,
         ...COMPARE_TOOL_NAMES,
+        ...COMMENT_TOOL_NAMES,
         ...WRITE_TOOL_NAMES,
       ]);
       const listed = ListFilesOutputSchema.parse(

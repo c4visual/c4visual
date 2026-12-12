@@ -473,6 +473,7 @@ describe("Expert tools guide", () => {
       "READ_TOOL_NAMES",
       "PROPOSAL_TOOL_NAMES",
       "COMPARE_TOOL_NAMES",
+      "COMMENT_TOOL_NAMES",
       "WRITE_TOOL_NAMES",
     ].flatMap((name) => constNames("packages/mcp/src/tools/tool.ts", name));
     expect(tools.length).toBeGreaterThan(10);

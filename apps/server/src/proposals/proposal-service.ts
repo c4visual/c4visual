@@ -2900,6 +2900,7 @@ export class ProposalService {
             compiled: toSide.result,
             mergedPaths: [...toSide.files.keys()],
             paths: files.map((file) => file.path),
+            renamedKeys,
           },
           { origin: "merge", proposal: row.number, actor },
         );

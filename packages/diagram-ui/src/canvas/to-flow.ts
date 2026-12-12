@@ -56,6 +56,8 @@ export type ElementNodeData = {
   readonly hintCount?: number;
   /** The process map: a management or support process, drawn as a chip in its band. */
   readonly chip?: boolean;
+  /** The process map: the process's open comments (ADR-0044, `ViewCanvasProps.processComments`). */
+  readonly commentCount?: number;
 };
 
 /** A process map row as `ProcessLaneNode` draws it (the approved design „Prozesslandkarte · Matrix“). */

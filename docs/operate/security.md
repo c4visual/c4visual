@@ -133,6 +133,7 @@ install through git or an upload, like any other change.
 | PostgreSQL: audit log | Who changed what, when and through which channel. No IP addresses, no file content | 365 days by default ([Audit log](#audit-log)) |
 | PostgreSQL: interviews | Invitations with the inviter's focus; for a person who has not signed in yet, the email address the invitation waits for; the conversation, the draft, the accepted data notice, token counts; the admins' project briefing with its department notes and its version history (the newest 50 versions, each with the admin who saved it) | The conversation and draft are always deleted after a set period, by default 90 days after the proposal is closed ([What is kept, and for how long](ai-assistant.md#what-is-kept-and-for-how-long)) |
 | PostgreSQL: mail outbox | With mail configured, per waiting notification: the person's user id, the proposal's number and the kind of event; per waiting interview invitation mail: which invitation and the department's name. No address and no text. Each person's two mail switches are with their preferences | A sent entry is deleted after a day; a waiting one is sent, or dropped 24 hours after it was due ([Email notifications](email-notifications.md#personal-data-and-the-audit-log)) |
+| PostgreSQL: process comments | The comments on processes and their steps noted in reviews ([ADR-0044](../adr/0044-comments-on-processes-are-app-data.md)): the process key and step, kind, state, the text and its replies, the author's and the resolver's user ids and times, the commit of `main` and a fingerprint of the process then | Until deleted: the author deletes a comment before it has a reply, an admin any; the text is emptied at once, the row stays without it. No automatic expiry |
 | PostgreSQL: colour profiles | The names and colours of the colour profiles an admin saved, and which one is the company default ([Colours](customization.md#colours)). No personal data | Until an admin deletes them |
 | PostgreSQL: caches | Compiled models per commit; rebuilt from git on demand | Pruned hourly ([Compiling](running.md#compiling)) |
 | Server memory | Uploads waiting for their confirmation, the mirror's and the mail's status | Until used, expired or the next restart |
@@ -311,7 +312,9 @@ interview carries:
 - C4visual's fixed instructions and the descriptions of the assistant's tools.
 
 **Never sent:** other departments' files, the API key (it authenticates the request and is in
-no content), user accounts, and anything outside the department and the catalog summary. A
+no content), user accounts, the comments on processes
+([ADR-0044](../adr/0044-comments-on-processes-are-app-data.md)), and anything outside the
+department and the catalog summary. A
 token count before each call is itself a request with the same content.
 
 **What the AI can do** is bounded on the server, not by the prompt: it looks up only the
@@ -451,8 +454,9 @@ creations and revocations, role mappings and direct roles, sign-ins and failed l
 interview invitations (also those waiting for a first sign-in, without their address), changes of the AI settings and of the interview's project briefing (the
 action and version, never its text), each „Check connection“ of the AI provider with its
 answer, redactions, each „Sync now“ of the mirror, each notification mail queued for a person
-(its kind, the proposal and the recipient, never the address or the text), each test mail and
-each change of a colour profile (its name, never its colours)
+(its kind, the proposal and the recipient, never the address or the text), each test mail,
+each change of a colour profile (its name, never its colours) and each deleted comment on a
+process (its id, the process and the reply, never the text)
 ([What it records](running.md#what-it-records), [ADR-0021](../adr/0021-one-write-path.md)).
 
 - **Who reads it:** admins only, from a login session; an API token cannot.

@@ -69,6 +69,7 @@ const KIND_LABELS = {
   mail: "admin.audit.kind.mail",
   "local-accounts": "admin.audit.kind.localAccounts",
   "colour-profiles": "admin.audit.kind.colourProfiles",
+  "process-comments": "admin.audit.kind.processComments",
 } as const satisfies Record<AuditKind, string>;
 
 /** Company data goes into the sentences escaped, and is shown unescaped (no HTML from it). */
@@ -550,6 +551,11 @@ function whatValues(
     case "localAccountPasswordChanged":
     case "localAccountPasswordChangedOwn":
       return { person: personText(t, what.person), username: what.username };
+    case "processCommentDeleted":
+    case "processCommentReplyDeleted":
+      return {
+        process: what.process.startsWith("process:") ? what.process.slice(8) : what.process,
+      };
     case "colourProfileCreated":
     case "colourProfileUpdated":
     case "colourProfileDeleted":

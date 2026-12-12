@@ -31,6 +31,7 @@ import {
   valueStreamsInOrder,
 } from "@c4visual/model";
 import type { ProcessMapRequest, ViewGraph, ViewProcessRelations } from "@c4visual/views";
+import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ChevronDownIcon, ChevronUpIcon } from "lucide-react";
 import { type ReactNode, useId, useLayoutEffect, useMemo, useState } from "react";
@@ -41,6 +42,7 @@ import { cn } from "../../lib/utils";
 import { useAudience } from "../../preferences/audience-provider";
 import { readPreference, writePreference } from "../../preferences/storage";
 import { GraphExportMenu } from "../export/export-menu";
+import { COMMENTS_REF, processCommentCountsQuery } from "../process-comments/comments-data";
 import type { Compiled } from "../views/compiled";
 import { PresentButton } from "../views/presentation";
 import { dslPath, nameOf } from "../views/text";
@@ -111,6 +113,10 @@ export function ProcessMapSection(props: {
     [model, stream, compiled],
   );
   const [maturityOpen, setMaturityOpen] = useState(false);
+  // Open comments per process on the cards (ADR-0044): KeyUser and Expert modes, on `main`.
+  const showsComments =
+    !management && currentRef === COMMENTS_REF && session !== undefined && session.role !== null;
+  const commentCounts = useQuery({ ...processCommentCountsQuery, enabled: showsComments });
 
   const request = useMemo(
     (): ProcessMapRequest | undefined =>
@@ -322,6 +328,9 @@ export function ProcessMapSection(props: {
               onOpen={onOpen}
               hint={t("explore.processMap.hint")}
               processMapCorner={picker}
+              {...(showsComments && commentCounts.data !== undefined
+                ? { processComments: commentCounts.data.open }
+                : {})}
               // The grid fills the card edge to edge; the zoom controls stand bottom right, clear of
               // the band and row names on the left.
               fitPadding={0}

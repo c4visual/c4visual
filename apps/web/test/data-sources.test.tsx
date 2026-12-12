@@ -78,7 +78,14 @@ describe("the tab and the palette", () => {
       within(tabs)
         .getAllByRole("button")
         .map((tab) => tab.textContent),
-    ).toEqual(["Überblick", "Schnittstellen", "Datenquellen", "Prozesse × Systeme"]);
+    ).toEqual([
+      "Überblick",
+      "Schnittstellen",
+      "Datenquellen",
+      "Prozesse × Systeme",
+      // ADR-0044: the comments' analysis, for Experts and admins.
+      "Kommentare",
+    ]);
     await user.click(within(tabs).getByRole("button", { name: "Datenquellen" }));
     await waitFor(() => expect(currentPath(router)).toBe("/r/main/e/data-sources"));
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Datenquellen");

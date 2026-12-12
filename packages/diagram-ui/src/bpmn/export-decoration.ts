@@ -43,6 +43,8 @@ export function vectorDecoration(
     if (
       element.localName === "button" ||
       element.hasAttribute("hidden") ||
+      // App data beside the model (open comments, ADR-0044): never in an export.
+      element.hasAttribute("data-export-skip") ||
       element.classList.contains("sr-only")
     )
       return;

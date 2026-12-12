@@ -47,6 +47,12 @@ export interface BpmnTaskInfo {
    * already stands for it.
    */
   readonly findings?: readonly BpmnTaskFinding[];
+  /**
+   * Open comments on the step (ADR-0044): a neutral chip with a speech bubble and the count in
+   * the top row, and the count in the task's description. App data, not the model: never drawn
+   * into an export. Absent or 0: no chip.
+   */
+  readonly comments?: number;
 }
 
 /** Per BPMN element id. Tasks of the diagram without an entry count as unmapped. */

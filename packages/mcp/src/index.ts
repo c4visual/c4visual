@@ -18,6 +18,8 @@ export type {
   McpFileListing,
   McpOverlayRefused,
   McpPermission,
+  McpProcessComment,
+  McpProcessComments,
   McpProposal,
   McpProposalFile,
   McpProposalPage,
@@ -84,11 +86,17 @@ export {
 } from "./tools/get-value-stream-maturity";
 export { type ListDiagnosticsOutput, ListDiagnosticsOutputSchema } from "./tools/list-diagnostics";
 export { type ListFilesOutput, ListFilesOutputSchema } from "./tools/list-files";
+export {
+  type ListProcessCommentsOutput,
+  ListProcessCommentsOutputSchema,
+} from "./tools/list-process-comments";
 export { type ListProposalsOutput, ListProposalsOutputSchema } from "./tools/list-proposals";
 export { type ListRefsOutput, ListRefsOutputSchema } from "./tools/list-refs";
 export { type SearchElementsOutput, SearchElementsOutputSchema } from "./tools/search-elements";
 export {
+  COMMENT_TOOL_NAMES,
   COMPARE_TOOL_NAMES,
+  type CommentToolName,
   type CompareToolName,
   PROPOSAL_TOOL_NAMES,
   type ProposalToolName,

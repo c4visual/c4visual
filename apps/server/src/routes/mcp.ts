@@ -7,6 +7,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { requireAuth } from "../auth/access.ts";
 import { authorOf } from "../auth/author.ts";
+import type { ProcessCommentService } from "../comments/service.ts";
 import type { Database } from "../db/client.ts";
 import { apiError } from "../errors.ts";
 import { type McpProposals, mcpLocale, serverMcpContext } from "../mcp/context.ts";
@@ -59,6 +60,8 @@ export interface McpRouteDependencies {
   readonly models: ModelService;
   /** The one proposal writer, for `propose_change` (ADR-0023). */
   readonly proposals: ProposalService;
+  /** The comments on processes, for `list_process_comments` (ADR-0044). */
+  readonly processComments?: ProcessCommentService | undefined;
   /** The repository, for `compare_refs` (merge base, commit counts, trailers). */
   readonly workspace: () => Promise<GitWorkspace>;
   readonly publicUrl: string;
@@ -101,6 +104,7 @@ export function registerMcpRoutes(app: FastifyInstance, deps: McpRouteDependenci
           models,
           proposals,
           compare,
+          processComments: deps.processComments,
           locale,
           onError: (error, tool) => request.log.error({ err: error, tool }, "mcp tool failed"),
         }),

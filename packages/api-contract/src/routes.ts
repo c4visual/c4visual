@@ -129,6 +129,17 @@ import {
 } from "./oauth";
 import { UpdateUserPreferencesRequest, UserPreferences } from "./preferences";
 import {
+  CreateProcessCommentReplyRequest,
+  CreateProcessCommentRequest,
+  ProcessComment,
+  ProcessCommentCountsResponse,
+  ProcessCommentParams,
+  ProcessCommentReplyParams,
+  ProcessCommentsQuery,
+  ProcessCommentsResponse,
+  SetProcessCommentStateRequest,
+} from "./process-comments";
+import {
   PreviewRefreshRequest,
   ProposalConflicts,
   RefreshPreview,
@@ -2468,6 +2479,102 @@ export const ROUTES = {
     request: { body: SetDefaultColourProfileRequest },
     response: ColourProfilesResponse,
     errors: ["not_found"],
+  },
+  // Comments on processes and steps (ADR-0044): app data, every reading role reads and writes
+  // them, so the role is `viewer`; resolving (Experts, admins, the process department's KeyUsers)
+  // and deleting (the author before a reply, admins always) are decided by the handler. Token
+  // scopes: reads `read`, writes `propose`, as proposal comments. The public demo's visitor only
+  // reads (ADR-0037).
+  /**
+   * The comments on `main`'s processes, oldest first, deleted ones left out: of one `process`, or
+   * of all; `state` keeps those in any of the given states. Each says whether its process
+   * changed since it was written (`changedSince`, against the answer's `commit`).
+   */
+  listProcessComments: {
+    method: "GET",
+    path: "/api/v1/process-comments",
+    role: "viewer",
+    tokenScope: "read",
+    status: 200,
+    request: { query: ProcessCommentsQuery },
+    response: ProcessCommentsResponse,
+    errors: [],
+  },
+  /** The open comments per process key, for the process map's cards. */
+  processCommentCounts: {
+    method: "GET",
+    path: "/api/v1/process-comments/open-counts",
+    role: "viewer",
+    tokenScope: "read",
+    status: 200,
+    response: ProcessCommentCountsResponse,
+    errors: [],
+  },
+  /**
+   * Writes a comment on a process of `main`'s head, or on one of its steps. `ref_not_found`:
+   * `main` has no commit yet; `element_not_found`: no such process on `main`, or the process has
+   * no such step (a DSL step or a flow node of its BPMN file).
+   */
+  createProcessComment: {
+    method: "POST",
+    path: "/api/v1/process-comments",
+    role: "viewer",
+    tokenScope: "propose",
+    status: 201,
+    request: { body: CreateProcessCommentRequest },
+    response: ProcessComment,
+    errors: ["ref_not_found", "element_not_found"],
+  },
+  /** Adds a reply to a comment's thread; answers the comment with its replies. */
+  replyToProcessComment: {
+    method: "POST",
+    path: "/api/v1/process-comments/:id/replies",
+    role: "viewer",
+    tokenScope: "propose",
+    status: 201,
+    request: { params: ProcessCommentParams, body: CreateProcessCommentReplyRequest },
+    response: ProcessComment,
+    errors: ["comment_not_found"],
+  },
+  /**
+   * Sets a comment's state (offen, erledigt, verworfen): Experts, admins and KeyUsers of the
+   * process's department; anyone else is `forbidden`. Records who and when.
+   */
+  setProcessCommentState: {
+    method: "PUT",
+    path: "/api/v1/process-comments/:id/state",
+    role: "viewer",
+    tokenScope: "propose",
+    status: 200,
+    request: { params: ProcessCommentParams, body: SetProcessCommentStateRequest },
+    response: ProcessComment,
+    errors: ["comment_not_found"],
+  },
+  /**
+   * Soft-deletes a comment: its author while it has no reply (`conflict` once one exists),
+   * admins always; anyone else is `forbidden`. One `process-comment-delete` audit event, never
+   * the text.
+   */
+  deleteProcessComment: {
+    method: "DELETE",
+    path: "/api/v1/process-comments/:id",
+    role: "viewer",
+    tokenScope: "propose",
+    status: 204,
+    request: { params: ProcessCommentParams },
+    response: NoContent,
+    errors: ["comment_not_found", "conflict"],
+  },
+  /** Soft-deletes a reply: its author or an admin (`forbidden` otherwise); audited as a comment. */
+  deleteProcessCommentReply: {
+    method: "DELETE",
+    path: "/api/v1/process-comments/:id/replies/:replyId",
+    role: "viewer",
+    tokenScope: "propose",
+    status: 204,
+    request: { params: ProcessCommentReplyParams },
+    response: NoContent,
+    errors: ["comment_not_found"],
   },
 } as const satisfies Readonly<Record<string, RouteDescriptor>>;
 

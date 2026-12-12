@@ -151,6 +151,21 @@ describe("the process map on the canvas", () => {
     expect(document.querySelector('[data-legend="processMap:hint"]')).not.toBeNull();
   });
 
+  test("open comments (ADR-0044): a count on the card and in its name, only where there are some", () => {
+    renderWithI18n(
+      <ViewCanvas
+        graph={GRAPH}
+        processComments={{ "process:auftrag": 3, "process:angebot": 0, "process:gone": 2 }}
+      />,
+      i18n,
+    );
+    const commented = nodeOf("process:auftrag");
+    expect(commented.querySelector("[data-process-comments]")?.textContent).toBe("3");
+    expect(commented.getAttribute("aria-label")).toContain("3 offene Kommentare");
+    expect(nodeOf("process:angebot").querySelector("[data-process-comments]")).toBeNull();
+    expect(document.querySelectorAll("[data-process-comments]")).toHaveLength(1);
+  });
+
   test("a selected process marks its predecessor and hint by tag and fades the rest", () => {
     renderWithI18n(<ViewCanvas graph={GRAPH} selection="process:auftrag" />, i18n);
     const selected = nodeOf("process:auftrag");

@@ -200,6 +200,21 @@ export {
   measureCoverageLine,
 } from "./tables/measure-coverage";
 export {
+  deriveProcessCommentOverview,
+  filterProcessComments,
+  PROCESS_COMMENT_COLUMNS,
+  type ProcessCommentCount,
+  type ProcessCommentFilter,
+  type ProcessCommentInput,
+  type ProcessCommentOverview,
+  type ProcessCommentRow,
+  type ProcessCommentStatus,
+  processCommentAuthors,
+  processCommentChangeLabel,
+  processCommentCounts,
+  processCommentLabels,
+} from "./tables/process-comments";
+export {
   deriveProcessSystemMatrix,
   filterProcessSystemMatrix,
   type ProcessSystemCell,

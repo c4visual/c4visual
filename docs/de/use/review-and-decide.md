@@ -316,6 +316,31 @@ zurückziehen. Den Rest machen also Sie:
    Abteilung gerät meist mit dem ersten in Konflikt, sobald dieses übernommen ist.
 4. **Übernehmen**, oder **Ablehnen** mit Grund. Beides beendet den Zugang der Person zum Vorschlag.
 
+## Die Kommentare zu Prozessen abarbeiten
+
+Prüfungen eines Prozesses mit seinen Key-Usern hinterlassen Kommentare auf der Prozessseite
+([Anmerkungen in der Prüfung festhalten](read-the-architecture.md#anmerkungen-in-der-prüfung-festhalten)).
+Sie ändern nichts am Modell; **Kommentare** unter **Architektur** sammelt sie für Experten und
+Admins.
+
+1. Öffnen Sie **Architektur** › **Kommentare** (auf `main`; die Befehlspalette findet sie auch).
+   Eine Zeile je Kommentar: der Prozess, der Schritt, **Art**, **Status**, der Kommentar, wer ihn
+   wann geschrieben hat, die Abteilung, die Stufen, **Prozess seither geändert** (oder dass der
+   Prozess entfernt oder archiviert ist) und die Zahl der Antworten. **Öffnen** öffnet den Prozess
+   des Kommentars.
+2. **Filter** grenzt die Zeilen nach Wertstrom, Stufe, Abteilung, Prozess, Art, Status, Autor, den
+   Tagen des Schreibens und **Nur seither geänderte Prozesse** ein. Die Filter sind Teil der
+   Adresse.
+3. **Je Prozess** und **Je Stufe** zählen die gezeigten Kommentare und wie viele davon offen sind.
+4. **Exportieren** speichert genau die gezeigten Zeilen als CSV oder Arbeitsmappe. Ein Kommentar,
+   der wie eine Formel beginnt, bekommt ein vorangestelltes Apostroph, damit eine Tabellenkalkulation
+   ihn nie ausführt.
+
+Machen Sie aus einem Kommentar eine Änderung mit einem eigenen Vorschlag und setzen Sie danach
+seinen Status auf der Prozessseite auf **erledigt**; **verworfen** sagt, dass es nicht umgesetzt
+wird. MCP-Clients lesen dieselbe Liste mit `list_process_comments`
+([MCP-Werkzeuge](../model/expert-tools.md)).
+
 ## Wer was darf
 
 | Aktion | Betrachter | Key-User | Experte, Admin |
@@ -328,6 +353,9 @@ zurückziehen. Den Rest machen also Sie:
 | Lokale Elemente übernehmen und zuordnen | | | ✓ |
 | Zum Interview einladen | | | ✓ |
 | Kommentare anderer löschen | | | Admin |
+| Prozesse und Schritte kommentieren, antworten | ✓ | ✓ | ✓ |
+| Den Status eines Prozesskommentars setzen | | Prozesse der eigenen Abteilung | ✓ |
+| Die Übersicht **Kommentare** lesen | | | ✓ |
 
 Der Server setzt diese Regeln durch, was auch immer der Ansichtsmodus zeigt. Ein API-Token mit den
 Bereichen Lesen und Vorschlagen übernimmt, lehnt ab und löst nie etwas, auch nicht für einen Experten.

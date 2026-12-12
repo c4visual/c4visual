@@ -45,6 +45,7 @@ import { Route as RRefLandscapeRouteImport } from "./../routes/r.$ref.landscape"
 import { Route as RRefMyAreaRouteImport } from "./../routes/r.$ref.my-area";
 import { Route as RRefEIndexRouteImport } from "./../routes/r.$ref.e.index";
 import { Route as RRefEKeyRouteImport } from "./../routes/r.$ref.e.$key";
+import { Route as RRefECommentsRouteImport } from "./../routes/r.$ref.e.comments";
 import { Route as RRefEInterfacesRouteImport } from "./../routes/r.$ref.e.interfaces";
 import { Route as RRefEProcessMatrixRouteImport } from "./../routes/r.$ref.e.process-matrix";
 import { Route as RRefKpisIndexRouteImport } from "./../routes/r.$ref.kpis.index";
@@ -246,6 +247,11 @@ const RRefEKeyRoute = RRefEKeyRouteImport.update({
   path: "/e/$key",
   getParentRoute: () => RRefRoute,
 } as any);
+const RRefECommentsRoute = RRefECommentsRouteImport.update({
+  id: "/e/comments",
+  path: "/e/comments",
+  getParentRoute: () => RRefRoute,
+} as any);
 const RRefEInterfacesRoute = RRefEInterfacesRouteImport.update({
   id: "/e/interfaces",
   path: "/e/interfaces",
@@ -386,6 +392,7 @@ export interface FileRoutesByFullPath {
   "/interviews/$id/": typeof InterviewsIdIndexRoute;
   "/r/$ref/": typeof RRefIndexRoute;
   "/r/$ref/e/$key": typeof RRefEKeyRoute;
+  "/r/$ref/e/comments": typeof RRefECommentsRoute;
   "/r/$ref/e/interfaces": typeof RRefEInterfacesRoute;
   "/r/$ref/e/process-matrix": typeof RRefEProcessMatrixRoute;
   "/r/$ref/kpis/$key": typeof RRefKpisKeyRoute;
@@ -439,6 +446,7 @@ export interface FileRoutesByTo {
   "/interviews/$id": typeof InterviewsIdIndexRoute;
   "/r/$ref": typeof RRefIndexRoute;
   "/r/$ref/e/$key": typeof RRefEKeyRoute;
+  "/r/$ref/e/comments": typeof RRefECommentsRoute;
   "/r/$ref/e/interfaces": typeof RRefEInterfacesRoute;
   "/r/$ref/e/process-matrix": typeof RRefEProcessMatrixRoute;
   "/r/$ref/kpis/$key": typeof RRefKpisKeyRoute;
@@ -498,6 +506,7 @@ export interface FileRoutesById {
   "/interviews/$id/": typeof InterviewsIdIndexRoute;
   "/r/$ref/": typeof RRefIndexRoute;
   "/r/$ref/e/$key": typeof RRefEKeyRoute;
+  "/r/$ref/e/comments": typeof RRefECommentsRoute;
   "/r/$ref/e/interfaces": typeof RRefEInterfacesRoute;
   "/r/$ref/e/process-matrix": typeof RRefEProcessMatrixRoute;
   "/r/$ref/kpis/$key": typeof RRefKpisKeyRoute;
@@ -558,6 +567,7 @@ export interface FileRouteTypes {
     | "/interviews/$id/"
     | "/r/$ref/"
     | "/r/$ref/e/$key"
+    | "/r/$ref/e/comments"
     | "/r/$ref/e/interfaces"
     | "/r/$ref/e/process-matrix"
     | "/r/$ref/kpis/$key"
@@ -611,6 +621,7 @@ export interface FileRouteTypes {
     | "/interviews/$id"
     | "/r/$ref"
     | "/r/$ref/e/$key"
+    | "/r/$ref/e/comments"
     | "/r/$ref/e/interfaces"
     | "/r/$ref/e/process-matrix"
     | "/r/$ref/kpis/$key"
@@ -669,6 +680,7 @@ export interface FileRouteTypes {
     | "/interviews/$id/"
     | "/r/$ref/"
     | "/r/$ref/e/$key"
+    | "/r/$ref/e/comments"
     | "/r/$ref/e/interfaces"
     | "/r/$ref/e/process-matrix"
     | "/r/$ref/kpis/$key"
@@ -956,6 +968,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof RRefEKeyRouteImport;
       parentRoute: typeof RRefRoute;
     };
+    "/r/$ref/e/comments": {
+      id: "/r/$ref/e/comments";
+      path: "/e/comments";
+      fullPath: "/r/$ref/e/comments";
+      preLoaderRoute: typeof RRefECommentsRouteImport;
+      parentRoute: typeof RRefRoute;
+    };
     "/r/$ref/e/interfaces": {
       id: "/r/$ref/e/interfaces";
       path: "/e/interfaces";
@@ -1186,6 +1205,7 @@ interface RRefRouteChildren {
   RRefMyAreaRoute: typeof RRefMyAreaRoute;
   RRefIndexRoute: typeof RRefIndexRoute;
   RRefEKeyRoute: typeof RRefEKeyRoute;
+  RRefECommentsRoute: typeof RRefECommentsRoute;
   RRefEInterfacesRoute: typeof RRefEInterfacesRoute;
   RRefEProcessMatrixRoute: typeof RRefEProcessMatrixRoute;
   RRefKpisKeyRoute: typeof RRefKpisKeyRoute;
@@ -1217,6 +1237,7 @@ const RRefRouteChildren: RRefRouteChildren = {
   RRefMyAreaRoute: RRefMyAreaRoute,
   RRefIndexRoute: RRefIndexRoute,
   RRefEKeyRoute: RRefEKeyRoute,
+  RRefECommentsRoute: RRefECommentsRoute,
   RRefEInterfacesRoute: RRefEInterfacesRoute,
   RRefEProcessMatrixRoute: RRefEProcessMatrixRoute,
   RRefKpisKeyRoute: RRefKpisKeyRoute,

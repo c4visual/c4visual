@@ -149,6 +149,11 @@ export interface ViewCanvasProps {
    */
   readonly processMapCorner?: ReactNode;
   /**
+   * The process map: open comments per process key (ADR-0044), a small count on each card
+   * with comments and in its accessible name. App data the page reads; absent: none.
+   */
+  readonly processComments?: Readonly<Record<string, number>>;
+  /**
    * The smallest zoom the canvas starts with (e.g. `READABLE_ZOOM`): a larger graph is panned to
    * instead of shrunk further. The fit-view control still shows the whole graph. Default: none.
    */
@@ -251,6 +256,7 @@ function CanvasBody({
   controlsPosition = "bottom-left",
   fitPadding,
   processMapCorner,
+  processComments,
   minFitZoom,
   fitFill,
   fitFrom,
@@ -392,7 +398,19 @@ function CanvasBody({
   const nodes = useMemo(
     () =>
       flow.nodes.map((node) => {
-        const state = withState(node, node.id === selection, node.id === tabStop);
+        const plain = withState(node, node.id === selection, node.id === tabStop);
+        const comments =
+          graph.processMap !== undefined && processComments !== undefined
+            ? (processComments[node.id] ?? 0)
+            : 0;
+        const state: CanvasFlowNode =
+          comments > 0
+            ? ({
+                ...plain,
+                data: { ...plain.data, commentCount: comments },
+                ariaLabel: `${plain.ariaLabel ?? ""}, ${t("canvas.processMap.comments", { count: comments })}`,
+              } as CanvasFlowNode)
+            : plain;
         const role = roles.get(node.id);
         if (role === undefined) return state;
         return {
@@ -404,7 +422,7 @@ function CanvasBody({
               : `${state.ariaLabel ?? ""}, ${t(`canvas.processMap.role.${role}`)}`,
         } as CanvasFlowNode;
       }),
-    [flow, selection, tabStop, roles, t],
+    [flow, selection, tabStop, roles, t, graph.processMap, processComments],
   );
   const edges = useMemo(
     () =>

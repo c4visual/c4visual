@@ -34,3 +34,6 @@
   (permission `comment`), through `ctx.commentOnProposal` (server: `ProposalService.addComment`
   over `mcp`), so an AI client answers a Rückfrage in words; the author's comment resets it
   (ADR-0023). Registered only when the host implements `commentOnProposal` (the server).
+
+- `listProcessComments` (ADR-0044): the host's comments on the default ref's processes for
+  `list_process_comments`; optional, so the CLI lists no such tool.

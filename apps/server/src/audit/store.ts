@@ -9,6 +9,7 @@ import {
   type AuditKind,
   AuditLogin,
   AuditPendingInvitation,
+  AuditProcessComment,
   type AuditQuery,
   type AuditUser,
   isTokenScope,
@@ -207,6 +208,12 @@ function rowOf(event: AuditEvent): NewAuditRow {
         ...acting,
         details: { action: event.action, profileId: event.profileId, name: event.name },
       };
+    case "process-comment-delete":
+      // Never the comment's text: its id, its process and the reply's id only (ADR-0044).
+      return {
+        ...acting,
+        details: { comment: event.comment, process: event.process, reply: event.reply },
+      };
     case "comment-delete":
       // Never the comment's text: its id, the proposal and the proposal's status only.
       return {
@@ -270,6 +277,7 @@ const KIND_CONDITIONS: Readonly<Record<AuditKind, SQL>> = {
   mail: inArray(auditEvents.type, ["mail-queue", "mail-test"]),
   "local-accounts": eq(auditEvents.type, "local-account"),
   "colour-profiles": eq(auditEvents.type, "colour-profile"),
+  "process-comments": eq(auditEvents.type, "process-comment-delete"),
 };
 
 /** Display names compare without case and accents, the same on every host. */
@@ -513,6 +521,9 @@ function entryOf(row: JoinedRow): AuditEntry {
       : {}),
     ...(event.type === "local-account" ? { account: accountOf(details, row) } : {}),
     ...(event.type === "colour-profile" ? { colourProfile: colourProfileOf(details) } : {}),
+    ...(event.type === "process-comment-delete"
+      ? { processComment: processCommentOf(details) }
+      : {}),
     ...((event.type === "interview-invite" ||
       event.type === "interview-cancel" ||
       event.type === "interview-proposal-revoke") &&
@@ -548,6 +559,16 @@ function accountOf(details: Record<string, unknown>, row: JoinedRow): AuditEntry
         action: action.data,
       }
     : null;
+}
+
+/** The comment, process and reply of a `process-comment-delete` event (ADR-0044). */
+function processCommentOf(details: Record<string, unknown>): AuditEntry["processComment"] {
+  const comment = AuditProcessComment.safeParse({
+    id: details.comment,
+    process: details.process,
+    reply: details.reply ?? null,
+  });
+  return comment.success ? comment.data : null;
 }
 
 /** The action, id and name of a `colour-profile` event (ADR-0039). */

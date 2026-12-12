@@ -25,6 +25,7 @@ import {
   deriveLoadTable,
   deriveMeasureCatalog,
   deriveMeasureCoverage,
+  deriveProcessCommentOverview,
   deriveReportInventory,
   deriveSourceCoverage,
   deriveStoredIn,
@@ -48,6 +49,7 @@ import {
   measureCoverageLabels,
   measureCoverageLine,
   NODE_CATEGORIES,
+  processCommentLabels,
   reportInventoryLabels,
   sourceCoverageLine,
   VIEW_CHANGES,
@@ -182,6 +184,21 @@ function vocabularyKeys(): EmittedKey[] {
   ];
 }
 
+/** A comment of the overview's labels (ADR-0044). */
+function comment(process: string, kind: string, state: string, changedSince: boolean) {
+  return {
+    id: "1",
+    process,
+    kind,
+    state,
+    body: "Text",
+    author: { id: "u", displayName: "Anna" },
+    createdAt: "2026-12-12T10:00:00.000Z",
+    changedSince,
+    replies: [],
+  };
+}
+
 /**
  * The download rows of the KPI and report tables and of the data tables (the bus
  * matrix, every field list, the coverage and its line) over the example, Expert columns too.
@@ -225,6 +242,15 @@ function exampleTableLabels(): unknown[] {
     measureCoverageLabels(measureCoverage, measureCoverage.rows, true),
     measureCoverageLine(measureCoverage.rows),
     reportInventoryLabels(reports, reports.rows, true),
+    processCommentLabels(
+      deriveProcessCommentOverview(exampleModel(), [
+        ...["change_request", "question", "note", "problem"].flatMap((kind) =>
+          ["open", "done", "rejected"].map((state) => comment("process:o2c", kind, state, true)),
+        ),
+        comment("process:auftrag_fax", "note", "open", false),
+        comment("process:entfernt", "note", "open", false),
+      ]),
+    ),
     busMatrixLabels(busMatrix, busMatrix.rows, true),
     dataCoverageLabels(coverage, coverage.facts, true),
     dataCoverageLine(coverage),

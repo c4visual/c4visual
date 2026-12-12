@@ -43,6 +43,7 @@ import {
 } from "@c4visual/views";
 import { Handle, type NodeProps, Position } from "@xyflow/react";
 import { memo, type ReactNode } from "react";
+import { CommentIcon } from "../bpmn/task-overlay";
 import { Badges } from "./badges";
 import type { ProcessRole } from "./process-map";
 import type { ElementFlowNode, GroupFlowNode } from "./to-flow";
@@ -157,6 +158,18 @@ export const ProcessCardNode = memo(function ProcessCardNode({
         </span>
       )}
       {badges.length > 0 && <Badges badges={badges} className="absolute -top-2.5 left-2" />}
+      {(data.commentCount ?? 0) > 0 && (
+        // Open comments (ADR-0044) on the bottom edge, away from the tags; the count is also in
+        // the card's accessible name.
+        <span
+          aria-hidden="true"
+          className="absolute right-1.5 -bottom-2 inline-flex items-center gap-0.5 rounded border border-border-control bg-surface px-1 font-semibold text-[11px] text-text-2 leading-4"
+          data-process-comments=""
+        >
+          <CommentIcon />
+          {data.commentCount}
+        </span>
+      )}
     </div>
   );
 });

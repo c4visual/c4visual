@@ -43,6 +43,31 @@ const CHANGE_KEY = {
   relinked: "bpmn.change.relinked",
 } as const satisfies Record<BpmnChangeKind, string>;
 
+/**
+ * The open-comment chip (ADR-0044): neutral like a change chip, a speech bubble and the count.
+ * `data-export-skip`: comments are app data, an export shows the model only.
+ */
+export const commentChipClass =
+  "inline-flex shrink-0 items-center gap-0.5 rounded-sm border border-border-control bg-surface px-1 text-xs leading-4 font-semibold text-text-2";
+
+/** Speech bubble: open comments on the step. */
+export function CommentIcon(): ReactNode {
+  return (
+    <svg
+      aria-hidden="true"
+      className={iconClass}
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2Z" />
+    </svg>
+  );
+}
+
 /** The translated severity words (shared `diagnostics.severity.*`). */
 const SEVERITY_KEY = {
   error: "diagnostics.severity.error",
@@ -194,12 +219,17 @@ export function TaskOverlay({
       }),
     ),
     overlay.unmapped ? t("bpmn.unmapped") : "",
+    overlay.comments > 0 ? t("bpmn.comments", { count: overlay.comments }) : "",
     showSystemNames === false ? "" : overlay.systems.join(", "),
     overlay.reads.length > 0 ? t("bpmn.describe.reads", { data: overlay.reads.join(", ") }) : "",
     overlay.writes.length > 0 ? t("bpmn.describe.writes", { data: overlay.writes.join(", ") }) : "",
   ].filter((part) => part !== "");
   const systems = (showSystemNames ?? details) ? overlay.systems : [];
-  const top = overlay.changes.length > 0 || overlay.findings.length > 0 || overlay.unmapped;
+  const top =
+    overlay.changes.length > 0 ||
+    overlay.findings.length > 0 ||
+    overlay.unmapped ||
+    overlay.comments > 0;
   const reads = details ? overlay.reads : [];
   const writes = details ? overlay.writes : [];
 
@@ -212,6 +242,12 @@ export function TaskOverlay({
         >
           {top ? (
             <div className={rowClass} data-row="findings">
+              {overlay.comments > 0 ? (
+                <span className={commentChipClass} data-chip="comments" data-export-skip="">
+                  <CommentIcon />
+                  {overlay.comments}
+                </span>
+              ) : null}
               {overlay.changes.map((change, index) => (
                 <span key={change} className={changeChipClass} data-change={change}>
                   {changes[index]}
@@ -297,6 +333,8 @@ export interface BpmnLegendProps {
    * with the change chips and "geändert gegenüber <against>: Chip und dunkler Rand".
    */
   readonly changesAgainst?: string;
+  /** Some step has open comments (ADR-0044): the legend names the comment chip. */
+  readonly comments?: boolean;
 }
 
 /** Legend of the badge and marker styles, shown below the diagram. */
@@ -304,6 +342,7 @@ export function BpmnLegend({
   severities,
   changesAgainst,
   showSystemNames = true,
+  comments = false,
 }: BpmnLegendProps) {
   const { t } = useTranslation("ui");
   return (
@@ -340,6 +379,14 @@ export function BpmnLegend({
           {t("bpmn.unmapped")}
         </span>
       </li>
+      {comments ? (
+        <li className="flex items-center gap-1" data-legend="comments" data-export-skip="">
+          <span className={commentChipClass}>
+            <CommentIcon />
+          </span>
+          {t("bpmn.legend.comments")}
+        </li>
+      ) : null}
       {severities.map((severity) => (
         <li key={severity}>
           <span className={findingChipClass[severity]} data-severity={severity}>

@@ -36,6 +36,7 @@ describe("taskOverlays", () => {
         writes: ["Kundenauftrag"],
         findings: [],
         changes: [],
+        comments: 0,
       },
     ]);
   });

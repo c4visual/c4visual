@@ -317,6 +317,8 @@ export function DiagramPanel(props: {
   readonly controlsPosition?: "bottom-left" | "bottom-right";
   /** The process map's top-left corner (ViewCanvas `processMapCorner`): its value stream picker. */
   readonly processMapCorner?: ReactNode;
+  /** The process map's open comments per process key (ViewCanvas `processComments`, ADR-0044). */
+  readonly processComments?: Readonly<Record<string, number>>;
   /** Flex sizing; default: grows beside a side panel (basis 640px in a wrapping row). */
   readonly className?: string;
   /**
@@ -454,6 +456,9 @@ export function DiagramPanel(props: {
             {...(props.controlsPosition === undefined
               ? {}
               : { controlsPosition: props.controlsPosition })}
+            {...(props.processComments === undefined
+              ? {}
+              : { processComments: props.processComments })}
             {...(props.processMapCorner === undefined
               ? {}
               : { processMapCorner: props.processMapCorner })}

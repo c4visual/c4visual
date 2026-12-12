@@ -23,6 +23,7 @@ import {
   type McpFileListing,
   type McpMessage,
   type McpOverlayRefused,
+  type McpProcessComments,
   type McpProposal,
   type McpProposalFile,
   type McpProposalPage,
@@ -41,6 +42,7 @@ import {
   principalFromAuth,
   type Transport,
 } from "../auth/permissions.ts";
+import type { ProcessCommentService } from "../comments/service.ts";
 import { ApiProblem } from "../errors.ts";
 import { DEFAULT_LOCALE, localeFromAcceptLanguage } from "../locale.ts";
 import { type CompareDependencies, compareRefModels } from "../model/compare.ts";
@@ -277,6 +279,11 @@ export interface ServerMcpContextOptions {
    * the tool is not listed.
    */
   readonly compare?: CompareDependencies | undefined;
+  /**
+   * The comments on processes (ADR-0044), for `list_process_comments`; absent: no
+   * `listProcessComments`, so the tool is not listed.
+   */
+  readonly processComments?: ProcessCommentService | undefined;
 }
 
 /** `ApiProblem`s that mean "no proposal you may read": the tools answer `not_found`. */
@@ -326,9 +333,12 @@ export function proposalsQueryOf(query: McpProposalsQuery): ProposalsQuery | und
  * ADR-0023); its refusals are {@link commentRefusal}'s.
  * `compareRefs` (`compare_refs`) answers exactly `GET /api/v1/compare`'s comparison
  * ({@link compareMcpRefs}).
+ * `listProcessComments` (`list_process_comments`, ADR-0044) answers what
+ * `GET /api/v1/process-comments` answers the caller, with each comment's reply count instead
+ * of its replies.
  */
 export function serverMcpContext(options: ServerMcpContextOptions): McpContext {
-  const { auth, models, proposals, compare } = options;
+  const { auth, models, proposals, compare, processComments } = options;
   const reader = () => ({
     principal: principalFromAuth(auth, MCP_TRANSPORT),
     transport: MCP_TRANSPORT,
@@ -485,6 +495,29 @@ export function serverMcpContext(options: ServerMcpContextOptions): McpContext {
       return { ref, commit, content: await models.readFile(commit, path) };
     },
     ...(propose === undefined ? {} : { propose }),
+    ...(processComments === undefined
+      ? {}
+      : {
+          async listProcessComments(): Promise<McpProcessComments> {
+            const listed = await processComments.list(reader().principal, {});
+            return {
+              commit: listed.commit,
+              comments: listed.comments.map((comment) => ({
+                id: comment.id,
+                process: comment.process,
+                ...(comment.step === undefined ? {} : { step: comment.step }),
+                kind: comment.kind,
+                state: comment.state,
+                body: comment.body,
+                author: comment.author.displayName,
+                authorId: comment.author.id,
+                createdAt: comment.createdAt,
+                changedSince: comment.changedSince,
+                replies: comment.replies.length,
+              })),
+            };
+          },
+        }),
     ...(compare === undefined
       ? {}
       : { compareRefs: (query: McpCompareQuery) => compareMcpRefs(compare, query) }),

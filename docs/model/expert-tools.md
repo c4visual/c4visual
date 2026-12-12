@@ -993,7 +993,7 @@ claude mcp add c4visual-local -- node /path/to/c4visual.mjs mcp /path/to/clone
   a folder inside a clone, the tools read that folder of each commit; a commit without the folder
   reads as an empty workspace.
 - Locally there are no proposals and no comparison: `list_proposals`, `get_proposal`,
-  `compare_refs`, `propose_change` and `comment_on_proposal` are not offered (`c4visual diff`
+  `compare_refs`, `list_process_comments`, `propose_change` and `comment_on_proposal` are not offered (`c4visual diff`
   compares two revisions on the command line). Change the files yourself, check them with
   `validate_dsl` or `c4visual validate`, and commit and push with git.
 - The process runs as you and reads what you can read: there are no roles here.
@@ -1032,6 +1032,7 @@ there instead of guessing them.
 | `list_proposals` | Proposals: open by default, yours, with a Rückfrage, by target or department (server only) |
 | `get_proposal` | One proposal with its history, the review comments and the files it changes (server only) |
 | `compare_refs` | What a scenario, proposal or snapshot changes against another ref (`main` by default): the elements (schemas, tables and columns included) added, removed and changed field by field, the value scales that differ, and the findings it brings or resolves; from the branch point (`fork`, the default) or as they are (`direct`) (server only) |
+| `list_process_comments` | The comments people noted on processes and their steps in reviews: change requests, questions, notes and problems, open, done or rejected, by value stream, stage, department, process, kind, state, author or date, with the counts per process and stage and whether the process changed since (server only) |
 | `propose_change` | Creates a proposal, or adds a commit to one (server only, scope „Propose“) |
 | `comment_on_proposal` | Adds a comment to an open proposal, for example to answer a Rückfrage (server only, scope „Propose“) |
 

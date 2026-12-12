@@ -227,11 +227,28 @@ export interface CommitMergeFilesRequest {
   /** Exact final workspace paths, including applied conflict resolutions. */
   readonly mergedPaths: readonly string[];
   /**
+   * The keys the merge renames on `ref` (a proposal's composed renames, `proposalRenamedKeys`):
+   * no trailer, the merged commits carry theirs. Only for the {@link KeysRenamedListener}s, so
+   * app data keyed by element (ADR-0044) follows a rename merged into `main`.
+   */
+  readonly renamedKeys?: RenamedKeys | undefined;
+  /**
    * Called with the new commit before the branch moves (`GitWorkspace`'s `beforeRefUpdate`): a
    * proposal records its write intent there, so a failure after the ref moved can be finished.
    */
   readonly beforeRefUpdate?: ((commit: string) => Promise<void>) | undefined;
 }
+
+/**
+ * Told after a commit moved `main` with renamed keys (ADR-0044): an editor save or edit with
+ * `renamedKeys`, or a proposal merge whose commits renamed keys. App data anchored by element key
+ * (comments) moves to the new keys in the same write. A failure is logged at error and the
+ * commit stands, as for the audit.
+ */
+export type KeysRenamedListener = (renamed: {
+  readonly commit: string;
+  readonly renamedKeys: RenamedKeys;
+}) => Promise<void>;
 
 /** Where a failed audit record is logged (Fastify's logger fits). */
 export interface ErrorLog {
@@ -383,6 +400,8 @@ export class ModelService {
   private readonly pendingFileReads = new Map<string, Promise<FileSet>>();
   /** {@link ModelServiceOptions.verifiedCommits}. */
   private readonly verifiedCommits: VerifiedCommits | undefined;
+  /** {@link onKeysRenamedOnMain}'s listeners, called in registration order. */
+  private readonly renameListeners: KeysRenamedListener[] = [];
   /**
    * The commits {@link onVerifiedDemo} found descending from the verified roots of `demo`, for
    * that answer of `verifiedCommits`; starts over with another.
@@ -830,6 +849,7 @@ export class ModelService {
     if (result.status !== "committed") return result;
     if (request.compiled !== undefined) await this.cache.put(result.commit, request.compiled);
     if (!durable) await this.appCommitWritten({ ...metadata, commit: result.commit });
+    await this.keysRenamed(request.ref, result.commit, meta.renamedKeys);
     try {
       await this.recordAudit({
         type: "ref-update",
@@ -914,6 +934,7 @@ export class ModelService {
     });
     if (result.status !== "committed") return result;
     await this.cache.put(result.commit, request.compiled);
+    await this.keysRenamed(request.ref, result.commit, request.renamedKeys);
     await this.recordMerge({
       ref: request.ref,
       commit: result.commit,
@@ -977,6 +998,32 @@ export class ModelService {
       this.log,
       { ref: merge.ref, commit: merge.commit },
     );
+  }
+
+  /**
+   * Registers a listener for renames that reached `main` ({@link KeysRenamedListener}): called
+   * after every commit or merge this service writes onto `main` with at least one renamed key.
+   */
+  onKeysRenamedOnMain(listener: KeysRenamedListener): void {
+    this.renameListeners.push(listener);
+  }
+
+  /** Tells the rename listeners about a write onto `main` that renamed keys; failures are logged. */
+  private async keysRenamed(
+    ref: string,
+    commit: string,
+    renamedKeys: RenamedKeys | undefined,
+  ): Promise<void> {
+    if (ref !== "main" || renamedKeys === undefined || Object.keys(renamedKeys).length === 0) {
+      return;
+    }
+    for (const listener of this.renameListeners) {
+      try {
+        await listener({ commit, renamedKeys });
+      } catch (error) {
+        this.log.error({ err: error, ref, commit }, "renamed keys not followed");
+      }
+    }
   }
 
   /**

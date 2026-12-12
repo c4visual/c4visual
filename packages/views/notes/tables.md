@@ -221,3 +221,16 @@ and exports can reuse them.
 - Tests: `test/tables.test.ts` on the example mirror (20 interfaces, 2 manual; every filter; the
   matrix's cells, order, totals and department filter; determinism and independence of the
   element order; the CSV rules).
+
+## The comment overview (ADR-0044)
+
+`tables/process-comments.ts`: `deriveProcessCommentOverview(model, comments)` joins the comments
+the page fetched (`ProcessCommentInput`, the API's `ProcessComment` fits; views does not import
+`api-contract`) with the model: the step's name, the department, the stages (each once) and their
+value streams (`stage:<stream>.<stage>` → `valueStream:<stream>`), and the status `active`,
+`archived` (`isArchivedProcess`) or `removed` (the key no longer resolves). Rows keep the
+comments' order. `filterProcessComments` combines value stream, stage, department, process, kinds,
+states, author (user id), from/to (the UTC day `YYYY-MM-DD`) and changed;
+`processCommentCounts` counts per process and stage (a process on two stages counts on both), most
+first; `processCommentLabels` gives the download rows (`views.table.processComments.*`), whose
+comment text `tableCsv` guards like every cell.

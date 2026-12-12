@@ -20,6 +20,8 @@ import {
   MAIL_KINDS,
   OPEN_INTERVIEW_STATUSES,
   ORIGINS,
+  PROCESS_COMMENT_KINDS,
+  PROCESS_COMMENT_STATES,
   PROPOSAL_EVENT_TYPES,
   PROPOSAL_ORIGINS,
   PROPOSAL_REDACTABLE_FIELDS,
@@ -634,6 +636,72 @@ export const proposalComments = pgTable(
     deletedBy: uuid("deleted_by").references(() => users.id),
   },
   (table) => [index("proposal_comments_number_idx").on(table.number, table.id)],
+);
+
+/**
+ * Comments on model elements (ADR-0044): remarks on a process (`element_key` `process:<id>`) or
+ * one of its steps (`step`: its BPMN element id or DSL step id), noted while it is reviewed. App
+ * data (invariant 1), never in git; anchored by the stable key (invariant 3), which a rename on
+ * `main` moves in the same write (`comments/service.ts`, `followRenames`). The key column is
+ * generic, so comments on other elements can follow without a migration. `commit` is the head of
+ * `main` it was written on, `fingerprint` the process's content then (`comments/fingerprint.ts`),
+ * so the analysis tells whether the process changed since. Plain text, never rendered as HTML and
+ * never logged. A deleted comment (soft delete) keeps its row for its replies' order: its text is
+ * emptied and `deleted_at`/`deleted_by` set.
+ */
+export const elementComments = pgTable(
+  "element_comments",
+  {
+    /** The API's `ProcessCommentId` is its decimal text. */
+    id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    elementKey: text("element_key").notNull(),
+    step: text("step"),
+    kind: text("kind", { enum: PROCESS_COMMENT_KINDS }).notNull(),
+    state: text("state", { enum: PROCESS_COMMENT_STATES }).notNull().default("open"),
+    body: text("body").notNull(),
+    author: uuid("author")
+      .notNull()
+      .references(() => users.id),
+    commit: text("commit").notNull(),
+    fingerprint: text("fingerprint").notNull(),
+    createdAt: timestamptz("created_at").notNull().defaultNow(),
+    /** Who set the state last (Experts, admins, the department's KeyUsers) and when. */
+    stateChangedAt: timestamptz("state_changed_at"),
+    stateChangedBy: uuid("state_changed_by").references(() => users.id),
+    deletedAt: timestamptz("deleted_at"),
+    /** The author or an admin. */
+    deletedBy: uuid("deleted_by").references(() => users.id),
+  },
+  (table) => [
+    index("element_comments_element_key_idx").on(table.elementKey, table.id),
+    check("element_comments_kind_check", sql`${table.kind} in (${sqlList(PROCESS_COMMENT_KINDS)})`),
+    check(
+      "element_comments_state_check",
+      sql`${table.state} in (${sqlList(PROCESS_COMMENT_STATES)})`,
+    ),
+  ],
+);
+
+/**
+ * The replies of an element comment (ADR-0044), oldest first by `id`: plain text, soft-deleted
+ * like the comment (text emptied). Gone with their comment's row.
+ */
+export const elementCommentReplies = pgTable(
+  "element_comment_replies",
+  {
+    id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    comment: bigint("comment", { mode: "number" })
+      .notNull()
+      .references(() => elementComments.id, { onDelete: "cascade" }),
+    body: text("body").notNull(),
+    author: uuid("author")
+      .notNull()
+      .references(() => users.id),
+    createdAt: timestamptz("created_at").notNull().defaultNow(),
+    deletedAt: timestamptz("deleted_at"),
+    deletedBy: uuid("deleted_by").references(() => users.id),
+  },
+  (table) => [index("element_comment_replies_comment_idx").on(table.comment, table.id)],
 );
 
 /**

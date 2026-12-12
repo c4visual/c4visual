@@ -146,6 +146,7 @@ erreicht die Installation über Git oder einen Upload, wie jede andere Änderung
 | PostgreSQL: Audit-Log | Wer was wann über welchen Kanal geändert hat. Keine IP-Adressen, keine Dateiinhalte | Standardmäßig 365 Tage ([Audit-Log](#audit-log)) |
 | PostgreSQL: Interviews | Einladungen mit dem Schwerpunkt der einladenden Person; für eine Person, die sich noch nicht angemeldet hat, die E-Mail-Adresse, auf die die Einladung wartet; das Gespräch, der Entwurf, der akzeptierte Datenhinweis, Token-Zählungen; das Projektbriefing der Admins mit seinen Abteilungshinweisen und seinem Versionsverlauf (die neuesten 50 Versionen, jede mit dem Admin, der sie gespeichert hat) | Gespräch und Entwurf werden immer nach einer festgelegten Frist gelöscht, standardmäßig 90 Tage nach dem Schließen des Vorschlags ([Was aufbewahrt wird und wie lange](ai-assistant.md#was-aufbewahrt-wird-und-wie-lange)) |
 | PostgreSQL: Mail-Ausgang | Bei konfigurierter Mail je wartender Benachrichtigung: die Benutzer-ID der Person, die Nummer des Vorschlags und die Art des Ereignisses; je wartender Interview-Einladung per E-Mail: welche Einladung und der Name der Abteilung. Keine Adresse und kein Text. Die zwei Mail-Schalter jeder Person liegen bei ihren Einstellungen | Ein gesendeter Eintrag wird nach einem Tag gelöscht; ein wartender wird gesendet oder 24 Stunden nach seiner Fälligkeit verworfen ([E-Mail-Benachrichtigungen](email-notifications.md#personenbezogene-daten-und-das-protokoll)) |
+| PostgreSQL: Prozesskommentare | Die Kommentare zu Prozessen und ihren Schritten aus den Prüfungen ([ADR-0044](../../adr/0044-comments-on-processes-are-app-data.md)): Prozessschlüssel und Schritt, Art, Status, der Text und seine Antworten, die Benutzer-IDs und Zeiten von Autor und Erlediger, der Commit von `main` und ein Fingerabdruck des Prozesses zu diesem Zeitpunkt | Bis zur Löschung: Der Autor löscht einen Kommentar, solange er keine Antwort hat, ein Admin jeden; der Text wird sofort geleert, die Zeile bleibt ohne ihn. Kein automatisches Ablaufen |
 | PostgreSQL: Farbprofile | Die Namen und Farben der Farbprofile, die ein Admin gespeichert hat, und welches davon der Unternehmensstandard ist ([Farben](customization.md#farben)). Keine personenbezogenen Daten | Bis ein Admin sie löscht |
 | PostgreSQL: Caches | Kompilierte Modelle je Commit; bei Bedarf aus Git neu gebaut | Stündlich bereinigt ([Kompilieren](running.md#kompilieren)) |
 | Arbeitsspeicher des Servers | Uploads, die auf ihre Bestätigung warten, der Status des Mirrors und der Mail | Bis sie verwendet werden oder ablaufen, oder bis zum nächsten Neustart |
@@ -341,8 +342,9 @@ Anfrage eines Interviews:
 - die festen Anweisungen von C4visual und die Beschreibungen der Werkzeuge des Assistenten.
 
 **Nie gesendet:** die Dateien anderer Abteilungen, der API-Schlüssel (er authentifiziert die Anfrage
-und steht in keinem Inhalt), Benutzerkonten und alles außerhalb der Abteilung und der
-Katalogzusammenfassung. Eine Token-Zählung vor jedem Aufruf ist selbst eine Anfrage mit demselben
+und steht in keinem Inhalt), Benutzerkonten, die Kommentare zu Prozessen
+([ADR-0044](../../adr/0044-comments-on-processes-are-app-data.md)) und alles außerhalb der
+Abteilung und der Katalogzusammenfassung. Eine Token-Zählung vor jedem Aufruf ist selbst eine Anfrage mit demselben
 Inhalt.
 
 **Was die KI tun kann**, ist auf dem Server begrenzt, nicht durch den Prompt: Sie schlägt nur in den
@@ -485,8 +487,9 @@ aktiviert, gelöscht, Passwort geändert; nie ein Passwort), Interview-Einladung
 KI-Einstellungen und des Projektbriefings der Interviews (Aktion und Version, nie sein Text), jedes
 „Verbindung prüfen“ beim KI-Anbieter mit seiner Antwort, Schwärzungen, jedes „Jetzt spiegeln“ des
 Mirrors, jede für eine Person eingereihte Benachrichtigungsmail (ihre Art, der Vorschlag und der
-Empfänger, nie die Adresse oder der Text), jede Testmail und jede Änderung eines Farbprofils (sein
-Name, nie seine Farben)
+Empfänger, nie die Adresse oder der Text), jede Testmail, jede Änderung eines Farbprofils (sein
+Name, nie seine Farben) und jeder gelöschte Kommentar zu einem Prozess (seine ID, der Prozess und die
+Antwort, nie der Text)
 ([Was es aufzeichnet](running.md#was-es-festhält), [ADR-0021](../../adr/0021-one-write-path.md)).
 
 - **Wer es liest:** nur Admins, aus einer Anmeldesitzung; ein API-Token kann es nicht.

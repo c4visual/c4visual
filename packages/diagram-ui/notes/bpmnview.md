@@ -209,3 +209,14 @@ in the bpmn-js `NavigatedViewer` (pan, zoom).
   modules and the titles.
 - Uses the bpmn-js services through structural types (`viewer-services.ts`), so diagram-js is not
   a direct dependency. The component imports its stylesheets (`css.d.ts` declares `*.css`).
+
+## Open comments on a step (ADR-0044)
+
+`BpmnTaskInfo.comments` (open comments of the step, from the page) gives the overlay a neutral
+chip with a speech bubble (`CommentIcon`) and the count, first in the top row, and „n offene
+Kommentare“ in the task's description; the legend names the chip while a step has one. Chip and
+legend entry carry `data-export-skip`, which `export-decoration.ts` skips: comments are app data,
+an export shows the model. An entry made only for its count keeps `mapped: false`, so an unmapped
+task keeps its marker. On the canvas, `ViewCanvasProps.processComments` (process key → open
+count) puts the count on a process map card's bottom edge (`data-process-comments`) and into its
+accessible name (`canvas.processMap.comments`).

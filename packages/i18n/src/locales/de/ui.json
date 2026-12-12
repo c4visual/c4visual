@@ -477,6 +477,7 @@
         "mail": "E-Mail",
         "mirror": "Spiegelung",
         "model": "Modell",
+        "processComments": "Prozesskommentare",
         "proposals": "Vorschläge",
         "roleAssignments": "Direkte Rollen",
         "roleMappings": "Rollen-Zuordnung",
@@ -563,6 +564,8 @@
         "pendingBound": "hat sich als {{person}} zum ersten Mal angemeldet; die wartende Einladung für {{department}} wurde zum Interview",
         "pendingInvited": "hat eine Adresse, die sich noch nicht angemeldet hat, zu einem Interview für {{department}} eingeladen",
         "pendingRevoked": "hat eine auf die erste Anmeldung wartende Interview-Einladung für {{department}} widerrufen",
+        "processCommentDeleted": "hat einen Kommentar zum Prozess {{process}} gelöscht",
+        "processCommentReplyDeleted": "hat eine Antwort auf einen Kommentar zum Prozess {{process}} gelöscht",
         "proposalChanged": "hat Vorschlag {{proposal}} geändert",
         "proposalCreated": "hat Vorschlag {{proposal}} angelegt",
         "proposalDeleted": "hat den Zweig von Vorschlag {{proposal}} gelöscht",
@@ -1032,6 +1035,8 @@
       "renamed": "umbenannt",
       "retyped": "Typ geändert"
     },
+    "comments_one": "{{count}} offener Kommentar",
+    "comments_other": "{{count}} offene Kommentare",
     "describe": {
       "finding": "{{severity}}: {{label}}",
       "reads": "liest: {{data}}",
@@ -1049,6 +1054,7 @@
       "task": "Aufgabe"
     },
     "legend": {
+      "comments": "offene Kommentare",
       "label": "Legende",
       "system": "System"
     },
@@ -1255,6 +1261,8 @@
     },
     "open": "{{name}} öffnen",
     "processMap": {
+      "comments_one": "{{count}} offener Kommentar",
+      "comments_other": "{{count}} offene Kommentare",
       "legend": {
         "selected": "Ausgewählt"
       },
@@ -3072,11 +3080,96 @@
       },
       "subtitle": "Alle Elemente des Katalogs und der Abteilungen",
       "tabs": {
+        "comments": "Kommentare",
         "dataSources": "Datenquellen",
         "interfaces": "Schnittstellen",
         "overview": "Überblick",
         "processMatrix": "Prozesse × Systeme"
       }
+    },
+    "comments": {
+      "delete": "Löschen",
+      "deleteReply": "Antwort löschen",
+      "empty": "Noch keine Kommentare zu diesem Prozess.",
+      "emptyOpen": "Keine offenen Kommentare.",
+      "entry": {
+        "cancel": "Abbrechen",
+        "kind": "Art",
+        "label": "Kommentar zum Prozess",
+        "labelStep": "Kommentar zu „{{step}}“",
+        "placeholder": "Was ist in der Prüfung aufgefallen?",
+        "sent": "Kommentar gespeichert.",
+        "submit": "Kommentieren"
+      },
+      "error": "Das hat nicht geklappt. Versuchen Sie es noch einmal.",
+      "hint": "Anmerkungen aus der Prüfung mit den KeyUsern. Sie ändern das Modell nicht.",
+      "loadError": "Die Kommentare konnten nicht geladen werden.",
+      "onProcess": "Zum Prozess",
+      "onStep": "Schritt „{{step}}“",
+      "openCount": "{{count}} offen",
+      "page": {
+        "byProcess": "Je Prozess",
+        "byStage": "Je Stufe",
+        "countOf": "{{shown}} von {{count}}",
+        "count_one": "{{count}} Kommentar",
+        "count_other": "{{count}} Kommentare",
+        "empty": "Noch keine Kommentare zu Prozessen.",
+        "emptyFiltered": "Kein Kommentar passt zu den Filtern.",
+        "fileName": "kommentare",
+        "filter": {
+          "author": {
+            "all": "Alle Personen",
+            "label": "Autor"
+          },
+          "changed": "Nur seither geänderte Prozesse",
+          "from": "Geschrieben ab",
+          "kind": {
+            "all": "Alle Arten",
+            "label": "Art"
+          },
+          "process": {
+            "all": "Alle Prozesse",
+            "label": "Prozess"
+          },
+          "stage": {
+            "all": "Alle Stufen",
+            "label": "Stufe"
+          },
+          "state": {
+            "all": "Alle",
+            "label": "Status"
+          },
+          "to": "Geschrieben bis",
+          "valueStream": {
+            "all": "Alle Wertströme",
+            "label": "Wertstrom"
+          }
+        },
+        "forExperts": "Die Auswertung der Kommentare ist für Experten und Admins.",
+        "onlyMain": "Kommentare gibt es zu den Prozessen auf main.",
+        "open": "Öffnen",
+        "openOf": "{{open}} offen von {{total}}",
+        "subtitle": "Was in den Prüfungen der Prozesse offen ist, wo und welcher Art.",
+        "title": "Kommentare"
+      },
+      "presentButton": "Kommentar",
+      "replies": "Antworten",
+      "reply": {
+        "label": "Ihre Antwort",
+        "open": "Antworten",
+        "submit": "Antwort senden"
+      },
+      "show": {
+        "all": "Alle",
+        "label": "Kommentare anzeigen",
+        "open": "Offene"
+      },
+      "stateChanged": "{{state}} gesetzt von {{name}},",
+      "stateLabel": "Status",
+      "stepButton": "Kommentar zum Schritt",
+      "target": "Bezug",
+      "title": "Kommentare",
+      "unknownUser": "Unbekannt"
     },
     "dataModel": {
       "breadcrumb": "Pfad im Datenmodell",
@@ -6975,6 +7068,7 @@
         "landscape": "Systeme, Abteilungen und Schnittstellen",
         "masterData": "Stammdaten × Systeme",
         "myArea": "Rollen, Systeme und Stammdaten Ihrer Abteilung",
+        "processComments": "Offene Anmerkungen aus den Prüfungen der Prozesse",
         "processMatrix": "Welcher Prozess welches System nutzt",
         "processes": "Prozessschritte und beteiligte Systeme",
         "reports": "Tabelle aller Berichte",
@@ -7440,6 +7534,37 @@
         "data": {
           "linked": "verknüpft",
           "missing": "ohne Daten"
+        }
+      },
+      "processComments": {
+        "changed": "geändert",
+        "column": {
+          "author": "Autor",
+          "changed": "Prozess seither geändert",
+          "comment": "Kommentar",
+          "date": "Datum",
+          "department": "Abteilung",
+          "kind": "Art",
+          "process": "Prozess",
+          "replies": "Antworten",
+          "stages": "Stufen",
+          "state": "Status",
+          "step": "Schritt"
+        },
+        "kind": {
+          "change_request": "Änderungswunsch",
+          "note": "Hinweis",
+          "problem": "Problem",
+          "question": "Frage"
+        },
+        "state": {
+          "done": "erledigt",
+          "open": "offen",
+          "rejected": "verworfen"
+        },
+        "status": {
+          "archived": "Prozess archiviert",
+          "removed": "Prozess entfernt"
         }
       },
       "reports": {
