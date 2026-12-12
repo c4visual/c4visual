@@ -1342,8 +1342,8 @@ describe("language client against the working-copy language server", () => {
     expect((await edits("Kunden-Management"))?.rejectReason).toBe(
       "„Kunden-Management“ ist kein gültiger Bezeichner oder ein reserviertes Wort. Vorschlag: kunden_management",
     );
-    // A step's id is a BPMN element id (line 33, `step Task_Angebot`); departments wait.
-    const step = await rename.resolveRenameLocation?.(model(VERTRIEB), at(33, 12), TOKEN);
+    // A step's id is a BPMN element id (line 34, `step Task_Angebot`); departments wait.
+    const step = await rename.resolveRenameLocation?.(model(VERTRIEB), at(34, 12), TOKEN);
     expect(step?.rejectReason).toBe(
       "„Task_Angebot“ ist die ID eines BPMN-Elements und lässt sich hier nicht umbenennen.",
     );
@@ -1356,7 +1356,7 @@ describe("language client against the working-copy language server", () => {
     expect((await edits("system"))?.rejectReason).toBe(
       "“system” is not a valid identifier or is a reserved word.",
     );
-    const english = await rename.resolveRenameLocation?.(model(VERTRIEB), at(33, 12), TOKEN);
+    const english = await rename.resolveRenameLocation?.(model(VERTRIEB), at(34, 12), TOKEN);
     expect(english?.rejectReason).toBe(
       "“Task_Angebot” is the id of a BPMN element and cannot be renamed here.",
     );

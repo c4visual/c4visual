@@ -19,7 +19,7 @@ diff --git a/catalog/interfaces.c4v b/catalog/interfaces.c4v
 diff --git a/departments/versand_export/versand_export.c4v b/departments/versand_export/versand_export.c4v
 --- a/departments/versand_export/versand_export.c4v
 +++ b/departments/versand_export/versand_export.c4v
-@@ -55,7 +55,6 @@ department versand_export "Versand und Export" {
+@@ -56,7 +56,6 @@ department versand_export "Versand und Export" {
      step Task_Spedition {
        system wms
        reads lieferschein
@@ -30,7 +30,7 @@ diff --git a/departments/versand_export/versand_export.c4v b/departments/versand
 diff --git a/departments/vertrieb/vertrieb.c4v b/departments/vertrieb/vertrieb.c4v
 --- a/departments/vertrieb/vertrieb.c4v
 +++ b/departments/vertrieb/vertrieb.c4v
-@@ -133,7 +133,6 @@ department vertrieb "Vertrieb" {
+@@ -135,7 +135,6 @@ department vertrieb "Vertrieb" {
      step Task_Versand {
        system wms
        reads lieferschein

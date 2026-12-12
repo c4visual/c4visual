@@ -8,6 +8,7 @@ import {
   type ProposalRedactableField,
   type RoleMapping,
 } from "@c4visual/api-contract";
+import { type ElementKey, isReviewStatus } from "@c4visual/model";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import type { TFunction } from "i18next";
@@ -17,11 +18,12 @@ import { Button } from "../../components/ui/button";
 import { useLocale } from "../../i18n/use-locale";
 import { useRefs } from "../../lib/api";
 import { isForbidden } from "../../lib/auth";
-import { shortCommit } from "../../lib/refs";
+import { DEFAULT_REF, shortCommit } from "../../lib/refs";
 import { cn } from "../../lib/utils";
 import { formatDateTime } from "../account/api-tokens";
 import { FilterSelect } from "../proposals/proposal-list-page";
 import { ORIGIN_LABELS } from "../proposals/proposal-text";
+import { compiledQuery } from "../views/compiled";
 import { Chip, Segmented } from "../views/ui/panel";
 import { AdminPage, useIsAdmin, useReloadSessionWhenForbidden } from "./admin-page";
 import {
@@ -70,6 +72,7 @@ const KIND_LABELS = {
   "local-accounts": "admin.audit.kind.localAccounts",
   "colour-profiles": "admin.audit.kind.colourProfiles",
   "process-comments": "admin.audit.kind.processComments",
+  "review-status": "admin.audit.kind.reviewStatus",
 } as const satisfies Record<AuditKind, string>;
 
 /** Company data goes into the sentences escaped, and is shown unescaped (no HTML from it). */
@@ -294,6 +297,8 @@ function personText(t: TFunction, person: AuditPerson): string {
 type RoleOf = (mapping: Pick<RoleMapping, "role" | "department">) => string;
 /** A department's name on `main`, else its id. */
 type DepartmentOf = (department: string) => string;
+/** A process's name on `main`, else its id (#402). */
+type ProcessOf = (process: string) => string;
 
 function AuditTable(props: { readonly entries: readonly AuditEntry[] }) {
   const { t } = useTranslation();
@@ -306,6 +311,19 @@ function AuditTable(props: { readonly entries: readonly AuditEntry[] }) {
     ),
   );
   const roleOf = useMappingRole(departments);
+  // `main`'s processes name a review status change (#402); read only when needed.
+  const main = useQuery({
+    ...compiledQuery(DEFAULT_REF),
+    enabled: props.entries.some((entry) => entry.reviewStatus != null),
+  });
+  const mainModel = main.data?.model;
+  const processOf = useCallback<ProcessOf>(
+    (process) => {
+      const element = mainModel?.elements[process as ElementKey];
+      return element?.kind === "process" ? element.name : process.replace(/^process:/, "");
+    },
+    [mainModel],
+  );
   const departmentOf = useCallback<DepartmentOf>(
     (department) => {
       const id = department.replace(/^org:/, "");
@@ -349,6 +367,7 @@ function AuditTable(props: { readonly entries: readonly AuditEntry[] }) {
               entry={entry}
               roleOf={roleOf}
               departmentOf={departmentOf}
+              processOf={processOf}
               refs={refs}
             />
           ))}
@@ -362,6 +381,7 @@ function AuditRow(props: {
   readonly entry: AuditEntry;
   readonly roleOf: RoleOf;
   readonly departmentOf: DepartmentOf;
+  readonly processOf: ProcessOf;
   readonly refs: ReadonlySet<string> | undefined;
 }) {
   const { t } = useTranslation();
@@ -385,7 +405,12 @@ function AuditRow(props: {
         </span>
       </td>
       <td className={cn(CELL, "px-2")}>
-        <WhatCell entry={entry} roleOf={props.roleOf} departmentOf={props.departmentOf} />
+        <WhatCell
+          entry={entry}
+          roleOf={props.roleOf}
+          departmentOf={props.departmentOf}
+          processOf={props.processOf}
+        />
       </td>
       <td className={cn(CELL, "px-2")}>
         {entry.origin === null ? "–" : <Chip>{t(ORIGIN_LABELS[entry.origin])}</Chip>}
@@ -402,6 +427,7 @@ function WhatCell(props: {
   readonly entry: AuditEntry;
   readonly roleOf: RoleOf;
   readonly departmentOf: DepartmentOf;
+  readonly processOf: ProcessOf;
 }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -413,7 +439,7 @@ function WhatCell(props: {
       <span>
         <Trans
           i18nKey={`admin.audit.what.${whatKey(what)}`}
-          values={whatValues(t, what, props.roleOf, props.departmentOf)}
+          values={whatValues(t, what, props.roleOf, props.departmentOf, props.processOf)}
           components={{ code: <code className="break-all font-mono text-xs" /> }}
           tOptions={ESCAPED}
         />
@@ -482,6 +508,7 @@ function whatValues(
   what: AuditWhat,
   roleOf: RoleOf,
   departmentOf: DepartmentOf,
+  processOf: ProcessOf,
 ): Record<string, string | number> {
   switch (what.key) {
     case "refChanged":
@@ -579,6 +606,14 @@ function whatValues(
     case "colourProfileDeleted":
     case "colourProfileDefault":
       return { name: what.name };
+    case "reviewStatusSet":
+    case "reviewStatusRemoved":
+      return {
+        process: processOf(what.process),
+        old: reviewStatusText(t, what.old),
+        new: reviewStatusText(t, what.new),
+        channel: t(`admin.audit.channel.${what.channel ?? "rest"}`),
+      };
     case "mailQueued":
       return {
         person: personText(t, what.person),
@@ -596,6 +631,12 @@ function whatValues(
     case "unknown":
       return {};
   }
+}
+
+/** A review status in words: the built-in value's label, an own value as written, „ohne Status“. */
+function reviewStatusText(t: TFunction, status: string | null): string {
+  if (status === null) return t("admin.audit.noStatus");
+  return isReviewStatus(status) ? t(`review_status.${status}`, { ns: "enums" }) : status;
 }
 
 /**
@@ -621,8 +662,12 @@ function CommitCell(props: { readonly commits: AuditCommits | undefined }) {
         <span className={cn(mono, "break-all")}>{commits.ref}</span>
       )}
       <span className="whitespace-nowrap text-text-3 text-xs">
-        <CommitLink commit={commits.old} fallback={t("admin.audit.commitNew")} />
-        {" → "}
+        {commits.single !== true && (
+          <>
+            <CommitLink commit={commits.old} fallback={t("admin.audit.commitNew")} />
+            {" → "}
+          </>
+        )}
         <CommitLink commit={commits.new} fallback={t("admin.audit.commitDeleted")} />
       </span>
     </span>

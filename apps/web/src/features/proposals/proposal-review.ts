@@ -17,6 +17,7 @@ import {
   type FilterOperator,
   formulaText,
   isElementKey,
+  isReviewStatus,
   type MeasureFormula,
   type ModelDiff,
   type PropertyScaleChange,
@@ -323,6 +324,16 @@ export function fieldLabelParts(path: readonly string[]): FieldLabelPart[] {
   return parts;
 }
 
+/** A process's `review_status` property (#402). */
+function isReviewStatusField(kind: ElementKind, path: readonly string[]): boolean {
+  return (
+    kind === "process" &&
+    path.length === 2 &&
+    path[0] === "properties" &&
+    path[1] === "review_status"
+  );
+}
+
 /** Only field positions count: a BPMN node can itself be named properties. */
 function isPropertyField(path: readonly string[]): boolean {
   return (
@@ -535,6 +546,10 @@ export function shownValue(
   if (measure !== undefined) return measure;
   const code = codeValueText(value, kind, path) ?? landingText(value, kind, path);
   if (code !== undefined) return { kind: "text", text: code };
+  // A process's review status by its label (#402): „Entwurf → Abgestimmt“.
+  if (isReviewStatusField(kind, path) && isReviewStatus(value)) {
+    return { kind: "enum", set: "review_status", value };
+  }
   if (typeof value === "string") {
     if (isRenameField(path) && isElementKey(value)) return { kind: "element", key: value };
     if (!isPropertyField(path) && REFERENCE_FIELDS.has(path.at(-1) ?? "") && isElementKey(value)) {

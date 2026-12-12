@@ -111,6 +111,7 @@ import type {
   MergeStage,
   MergeTreeOptions,
   MergeTreeResult,
+  PathCommit,
   RefConflict,
   RefHead,
   RefTarget,
@@ -1076,6 +1077,57 @@ export class GitWorkspace {
       if (commit === undefined || !isObjectId(commit)) continue;
       const values = lines.map((line) => line.trim()).filter((line) => line !== "");
       if (values.length > 0) commits.push({ commit, values });
+    }
+    return commits;
+  }
+
+  /**
+   * The newest commits of `head`'s first-parent history (a full commit id; the branch's own line,
+   * as `main` moved) that add or remove a line matching `pattern` (an extended regular
+   * expression, `git log -G`) in one of `paths` (workspace paths) against their first parent,
+   * newest first, at most `limit` (1–1000): a merged proposal is its merge commit, never the
+   * proposal's own commits. Each with its author and first parent. The server finds the commits
+   * that changed a process's review status with it (#402).
+   */
+  async commitsChanging(
+    head: string,
+    paths: readonly string[],
+    pattern: string,
+    limit: number,
+  ): Promise<PathCommit[]> {
+    const tip = assertObjectId(head, "head");
+    if (!Number.isInteger(limit) || limit < 1 || limit > 1000) {
+      throw new RangeError(`Not a commit limit: ${limit}`);
+    }
+    if (paths.length === 0) return [];
+    for (const path of paths) {
+      if (path.startsWith("-") || path.includes("\0")) throw new RangeError(`Not a path: ${path}`);
+    }
+    const result = await this.git([
+      "log",
+      "-z",
+      "--first-parent",
+      "--diff-merges=first-parent",
+      "--no-patch",
+      `--max-count=${limit}`,
+      "--extended-regexp",
+      `-G${pattern}`,
+      "--format=%H%x1f%P%x1f%an%x1f%ae%x1f%aI",
+      tip,
+      "--",
+      ...paths.map((path) => `:(literal)${path}`),
+    ]);
+    const commits: PathCommit[] = [];
+    for (const record of result.stdout.toString("utf8").split("\0")) {
+      const [commit, parents, name, email, date] = record.trim().split("\x1f");
+      if (commit === undefined || !isObjectId(commit)) continue;
+      const parent = parents?.split(" ")[0];
+      commits.push({
+        commit,
+        parent: parent !== undefined && isObjectId(parent) ? parent : null,
+        author: { name: name ?? "", email: email ?? "" },
+        date: date ?? "",
+      });
     }
     return commits;
   }

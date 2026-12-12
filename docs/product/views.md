@@ -542,6 +542,22 @@ beside them.
 - **Archived processes:** under the map, „Aktiv“ and „Archiviert (n)“ (shown once the area has
   an archived process, `list=archived` in the address) switch the cards; an archived card is
   marked „Archiviert“ and has „Wiederherstellen“ for who may change its department's processes.
+- **Einfärben nach** (#402): „Standard“ (default, remembered per browser), „Status“
+  (`review_status`), „Lebenszyklus“ and „Abteilung“ tint the plain and faded cards with the
+  colour profile's palette colours (ADR-0039 update 2026-12-12; Standard: Entwurf blue, In
+  Abstimmung amber, Abgestimmt green, Überarbeitung nötig red, „ohne Status“ neutral, the
+  departments in row order); the selection, predecessors, follow-ups and hints keep their looks
+  on top. The legend lists the values present; the presentation, the exports and `c4visual
+  export process-map --color-by` draw the same.
+- **Review status** (#402, [ADR-0046](../adr/0046-keyusers-commit-process-review-status.md)):
+  the process page's header carries a status chip; one click opens the four values and „Status
+  entfernen“ (keyboard reachable), and the save commits directly for Experts, admins and the
+  department's KeyUsers, with a confirmation line and „Rückgängig“ for 10 seconds (a second
+  commit). „Statusverlauf“ on the page lists every change (date, person, old → new, the commit),
+  from the audit log and, for a push or an editor commit, from the git history. The department
+  list shows each process's status, filters by it and its count line names how many are
+  approved. The scenario diff and the proposal review show a change as one line („Status:
+  Entwurf → Abgestimmt“).
 - **Without a value stream:** an explanation, and for Experts and admins „Order-to-Cash als
   Vorlage übernehmen“.
 - **Present and export:** „Präsentieren“ with the area and the hints in the presentation bar;
@@ -584,7 +600,7 @@ beside them.
   and the last check's outcome and reason. The server's hourly job makes a report as author
   „Zeitplan“ only when `main` moved since the stream's last report.
 - **Data:** value streams and stages with their targets, process `stage`, `triggers`,
-  `notTriggers`, the hand-off analysis, the maturity analysis.
+  `notTriggers`, the hand-off analysis, the maturity analysis, process `review_status`.
 
 ## Editing screens
 

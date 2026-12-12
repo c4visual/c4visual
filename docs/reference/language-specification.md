@@ -57,7 +57,10 @@ them. Spec 1.3 also makes `lifecycle` and `lifecycle_until` well-known on proces
 [ADR-0009](../adr/0009-first-class-domain-concepts.md) update 2026-12-06): `lifecycle
 "end_of_life"` archives a process ([§13](#archived-processes-spec-13)). This adds no keyword and
 no reserved word; a process `lifecycle` that was a free property before is now checked like a
-system's (C4V-VAL-005, C4V-VAL-006), and one written `end_of_life` archives its process.
+system's (C4V-VAL-005, C4V-VAL-006), and one written `end_of_life` archives its process. Spec 1.3
+also makes `review_status` well-known on processes (§5, [ADR-0009](../adr/0009-first-class-domain-concepts.md)
+update 2026-12-12): a process's review status ([§13](#review-status-spec-13)), checked like
+`lifecycle` (C4V-VAL-006); again no keyword and no reserved word.
 
 **Version label (spec 1.4).** The **target** of a value stream and its stages: the systems or
 system categories its steps should run in, those they should not, and guidelines
@@ -375,6 +378,7 @@ keys, what they hold and on which elements:
 | `users` | whole number: the approximate number of users | system, module |
 | `disposition` | `keep`, `invest`, `migrate` or `retire` | system, module |
 | `code` | text: the code under which the source systems store the org element (a Werk's plant number, a legal entity's company code; spec 1.2) | site, legalEntity |
+| `review_status` | `draft`, `in_review`, `approved` or `rework`: how far the process's modelling has got (§13, spec 1.3); without it a process has no status | process |
 
 ```c4v
 system erp "ERP" {
@@ -1688,6 +1692,30 @@ process reklamation_fax "Reklamation per Fax" {
 - A workspace that declares its own `propertyScale lifecycle` (§5) archives the processes whose
   value is written exactly `end_of_life`.
 
+### Review status (spec 1.3)
+
+How far a process's **modelling** has got is its review status, the well-known property
+`review_status` (§5): `draft` (Entwurf), `in_review` (In Abstimmung), `approved` (Abgestimmt) or
+`rework` (Überarbeitung nötig). It says nothing about whether the process runs; that is its
+`lifecycle`. There is no keyword of its own
+([ADR-0009](../adr/0009-first-class-domain-concepts.md) update 2026-12-12).
+
+```c4v
+process angebot_erstellen "Angebot erstellen" {
+  category core
+  properties { review_status "approved" }
+}
+```
+
+- A process without the key has no status („ohne Status“); it is never treated as approved.
+- Another value is C4V-VAL-006 (warning, at the value), as for `lifecycle`; a `propertyScale
+  review_status` (§5) replaces the four values with the company's own words.
+- The status changes no finding and no view's content. The process page and the process list
+  show it, the process map can colour its cards by it, and the diff shows a change as one line.
+- Who set it and when is not in the model: the app's log and the git history answer it
+  ([ADR-0046](../adr/0046-keyusers-commit-process-review-status.md)). An archived process keeps
+  its status as written; the app sets none on it.
+
 ## 14. Merge semantics
 
 1. **Collect** all files of a ref and classify them by folder (§3).
@@ -2954,6 +2982,7 @@ department vertrieb "Vertrieb" {
     category core
     stage o2c.angebot
     triggers auftrag_erfassen
+    properties { review_status "approved" }
     step angebot_anlegen "Angebot anlegen" {
       system crm
       reads kunde
@@ -2966,6 +2995,7 @@ department vertrieb "Vertrieb" {
     stage o2c.auftrag
     triggers lieferung_abwickeln
     notTriggers auftrag_aendern
+    properties { review_status "approved" }
     step auftrag_anlegen "Auftrag anlegen" {
       system erp
       reads angebot, kunde
@@ -2977,6 +3007,7 @@ department vertrieb "Vertrieb" {
     category core
     stage o2c.auftrag
     triggers lieferung_abwickeln
+    properties { review_status "in_review" }
     step auftrag_anpassen "Auftrag anpassen" {
       system erp
       reads kundenauftrag
@@ -2993,6 +3024,7 @@ department logistik "Logistik" {
     category core
     stage o2c.versand
     triggers rechnung_stellen
+    properties { review_status "draft" }
     step lieferung_anlegen "Lieferung anlegen" {
       system erp
       reads kundenauftrag
@@ -3044,3 +3076,7 @@ tools, and the Angebot stage has both guidelines. Every step with a system runs 
 expects it, so the maturity score's „Zielbild“ dimension is met in full. Were „Angebot anlegen“
 linked to the ERP instead, it would get the info C4V-VS-010 (`targetMiss` `outside`, `targets`
 `crm`).
+
+The review statuses (§13) say how far the modelling has got: the two Vertrieb processes on the
+order are „Abgestimmt“, „Auftrag ändern“ is „In Abstimmung“, „Lieferung abwickeln“ a draft, and
+the processes of Buchhaltung and „Kunden pflegen“ have no status yet („ohne Status“).

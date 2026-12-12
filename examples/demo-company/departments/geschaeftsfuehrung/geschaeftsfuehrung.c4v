@@ -14,6 +14,7 @@ department geschaeftsfuehrung "Geschäftsführung" {
   process managementbericht "Managementbericht erstellen" {
     category management
     capabilities berichtswesen
+    properties { review_status "approved" }
 
     step kennzahlen "Monatskennzahlen zusammenstellen" {
       system bi

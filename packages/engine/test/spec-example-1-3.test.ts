@@ -1,6 +1,13 @@
 import { readFileSync } from "node:fs";
 import { type CompileResult, compile } from "@c4visual/engine";
-import { type FileSet, processHandOffs, SOFT_KEYWORDS, valueStreamsInOrder } from "@c4visual/model";
+import {
+  elementsOfKind,
+  type FileSet,
+  processHandOffs,
+  processReviewStatus,
+  SOFT_KEYWORDS,
+  valueStreamsInOrder,
+} from "@c4visual/model";
 import { beforeAll, describe, expect, test } from "vitest";
 
 // The spec's example of spec 1.3 (spec §19): the blocks of that section are one workspace, each
@@ -93,6 +100,24 @@ describe("the spec's example of spec 1.3 (spec §19)", () => {
     expect(handOffs["process:auftrag_aendern"]?.predecessors).toEqual([]);
     expect(handOffs["process:kunden_pflegen"]?.places).toEqual([]);
     expect(Object.values(handOffs).flatMap((h) => h.hints)).toEqual([]);
+  });
+
+  test("carries the review statuses the section names (#402)", () => {
+    const statuses = Object.fromEntries(
+      elementsOfKind(result.model, "process").map((process) => [
+        process.id,
+        processReviewStatus(result.model, process) ?? null,
+      ]),
+    );
+    expect(statuses).toEqual({
+      angebot_erstellen: "approved",
+      auftrag_aendern: "in_review",
+      auftrag_erfassen: "approved",
+      kunden_pflegen: null,
+      lieferung_abwickeln: "draft",
+      rechnung_stellen: null,
+      zahlung_buchen: null,
+    });
   });
 
   test("without its notTriggers line, the order entry gets the hint the section names", async () => {

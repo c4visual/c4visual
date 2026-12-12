@@ -92,6 +92,7 @@ const GRAPH: ViewGraph = {
     hints: true,
     departments: {},
     refs: {},
+    reviewStatuses: {},
   },
 };
 

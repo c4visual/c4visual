@@ -37,6 +37,7 @@ department einkauf "Einkauf" {
     notTriggers p2p
     bpmn "processes/beschaffung-komponenten.bpmn"
     capabilities beschaffung, lieferantenmanagement
+    properties { review_status "approved" }
 
     lane Lane_Einkaeufer { role einkaeufer }
     lane Lane_Konstrukteur { role konstruktion.konstrukteur_mechanik }
@@ -87,6 +88,7 @@ department einkauf "Einkauf" {
     capabilities beschaffung
     // Diese Schritte liegen vor der abschließenden Buchung der Lieferantenrechnung.
     notTriggers bestellvorschlaege, beschaffung_komponenten, wareneingang
+    properties { review_status "approved" }
 
     step bedarf "Bedarf ermitteln" {
       system erp.pps
@@ -126,6 +128,7 @@ department einkauf "Einkauf" {
   process lieferant_anlegen "Neue Lieferanten anlegen und freigeben" {
     category support
     capabilities lieferantenmanagement
+    properties { review_status "approved" }
 
     step selbstauskunft "Selbstauskunft im Lieferantenportal anfordern" {
       system lieferantenportal
@@ -151,6 +154,7 @@ department einkauf "Einkauf" {
   process rahmenvertrag "Rahmenverträge und Abrufe" {
     category support
     capabilities beschaffung
+    properties { review_status "approved" }
 
     step vertrag "Rahmenvertrag anlegen" {
       system erp.einkauf
@@ -174,6 +178,7 @@ department einkauf "Einkauf" {
   process auftragsbestaetigungen "Auftragsbestätigungen der Lieferanten erfassen" {
     category support
     capabilities beschaffung
+    properties { review_status "approved" }
 
     step empfangen "Auftragsbestätigung per EDI empfangen" {
       system edi
@@ -196,6 +201,7 @@ department einkauf "Einkauf" {
   process liefermahnung "Liefermahnung" {
     category support
     capabilities beschaffung
+    properties { review_status "rework" }
 
     step liste "Überfällige Bestellungen auswerten" {
       system bi
@@ -220,6 +226,7 @@ department einkauf "Einkauf" {
     triggers beschaffung_komponenten
     notTriggers p2p
     capabilities beschaffung, bestandsfuehrung
+    properties { review_status "approved" }
 
     step pruefen "Bestellvorschläge prüfen" {
       system erp.einkauf
@@ -242,6 +249,7 @@ department einkauf "Einkauf" {
   process sonderbedarf "Sonderbedarf erfassen und freigeben" {
     category support
     capabilities beschaffung
+    properties { review_status "draft" }
 
     step erfassen "Bestellanforderung für den Sonderbedarf erfassen" {
       system erp.einkauf

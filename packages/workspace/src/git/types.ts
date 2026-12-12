@@ -182,6 +182,16 @@ export interface TrailerCommit {
   readonly values: readonly string[];
 }
 
+/** A commit of `GitWorkspace.commitsChanging`: its id, first parent, author and author date. */
+export interface PathCommit {
+  readonly commit: string;
+  /** The first parent; `null` for a root commit. */
+  readonly parent: string | null;
+  readonly author: { readonly name: string; readonly email: string };
+  /** The author date, ISO 8601 with offset (`%aI`). */
+  readonly date: string;
+}
+
 export interface TagInfo {
   /** Short name, e.g. `snapshot/ist-2026-q4`. */
   readonly name: string;

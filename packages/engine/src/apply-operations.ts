@@ -256,7 +256,13 @@ async function planInOrder(
       ? undefined
       : { department: options.interview.department, basePaths, createdPaths };
   await pipeline.parseHintBpmn();
-  for (const [index, operation] of operations.entries()) {
+  for (const [index, written] of operations.entries()) {
+    // ADR-0017 update 2026-12-12 (#402): every process an interview creates starts as a draft,
+    // whatever the draft step sent.
+    const operation: InterviewOperation =
+      options.interview !== undefined && written.op === "addProcess"
+        ? { ...written, reviewStatus: "draft" }
+        : written;
     const plan = planOperation(
       linked,
       operation,

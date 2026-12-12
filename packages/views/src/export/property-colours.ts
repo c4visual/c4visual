@@ -12,6 +12,7 @@ import {
   DATA_MODEL_COLOR_PROPERTY,
   NODE_CATEGORIES,
   type NodeCategory,
+  PROCESS_MAP_DEPARTMENT_PROPERTY,
   type ViewGraph,
   type ViewPropertyBucket,
   type ViewPropertyColoring,
@@ -51,6 +52,9 @@ export const STANDARD_PROPERTY_COLOURS = {
     external_provider: "pink",
   },
   disposition: { keep: "blue", invest: "green", migrate: "amber", retire: "red" },
+  // A process's review status (#402): Entwurf blue, In Abstimmung amber, Abgestimmt green,
+  // Überarbeitung nötig red; „ohne Status“ has no colour (the neutral card).
+  review_status: { draft: "blue", in_review: "amber", approved: "green", rework: "red" },
 } as const satisfies Readonly<Record<string, Readonly<Record<string, PropertyPaletteColour>>>>;
 
 /**
@@ -69,6 +73,22 @@ export const STANDARD_SYSTEM_KIND_COLOURS = {
   external: "grey",
 } as const satisfies Readonly<Record<NodeCategory, PropertyPaletteColour>>;
 
+/**
+ * Standard's colours of the process map's departments (`PROCESS_MAP_DEPARTMENT_PROPERTY`, #402):
+ * given to the departments in the order of their buckets (the map's rows), round and round; no
+ * red (a finding's colour) and no grey (the neutral card).
+ */
+export const STANDARD_DEPARTMENT_COLOURS = [
+  "blue",
+  "teal",
+  "violet",
+  "amber",
+  "green",
+  "pink",
+  "indigo",
+  "orange",
+] as const satisfies readonly PropertyPaletteColour[];
+
 /** One property's colours: value → palette colour name. */
 export type PropertyValueColours = Readonly<Record<string, string>>;
 
@@ -85,7 +105,9 @@ const NONE: PropertyValueColours = Object.freeze({});
  * Standard's colours of `property`, by the value as a card shows it: each built-in value and each
  * alias of one (`hoch` takes `high`'s colour), so a workspace's own scale that writes the German
  * words takes them too. The system colourings (`DATA_MODEL_COLOR_PROPERTY`): each system of
- * `systems` its kind's colour (`STANDARD_SYSTEM_KIND_COLOURS`). Empty for any other property
+ * `systems` its kind's colour (`STANDARD_SYSTEM_KIND_COLOURS`). The process map's departments
+ * (`PROCESS_MAP_DEPARTMENT_PROPERTY`): each department of `systems` (the buckets) the next of
+ * `STANDARD_DEPARTMENT_COLOURS`. Empty for any other property
  * (dates, numbers, text, own keys).
  */
 export function standardColours(
@@ -93,6 +115,7 @@ export function standardColours(
   systems?: SystemKinds,
 ): PropertyValueColours {
   if (property === DATA_MODEL_COLOR_PROPERTY) return systemKindColours(systems);
+  if (property === PROCESS_MAP_DEPARTMENT_PROPERTY) return departmentColours(systems);
   if (property === undefined || !Object.hasOwn(STANDARD_PROPERTY_COLOURS, property)) return NONE;
   const defaults: Readonly<Record<string, PropertyPaletteColour>> =
     STANDARD_PROPERTY_COLOURS[property as keyof typeof STANDARD_PROPERTY_COLOURS];
@@ -105,6 +128,20 @@ export function standardColours(
     if (value !== undefined && Object.hasOwn(defaults, value)) {
       colours[spelling] = defaults[value] as PropertyPaletteColour;
     }
+  }
+  return colours;
+}
+
+/** Each department of `buckets` (by key), in their order → `STANDARD_DEPARTMENT_COLOURS`. */
+function departmentColours(buckets: SystemKinds | undefined): PropertyValueColours {
+  const colours: Record<string, PropertyPaletteColour> = {};
+  let index = 0;
+  for (const { value } of buckets ?? []) {
+    if (value === undefined || Object.hasOwn(colours, value)) continue;
+    colours[value] = STANDARD_DEPARTMENT_COLOURS[
+      index % STANDARD_DEPARTMENT_COLOURS.length
+    ] as PropertyPaletteColour;
+    index++;
   }
   return colours;
 }

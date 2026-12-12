@@ -32,6 +32,7 @@ department qualitaet "Qualitätsmanagement" {
     triggers auftragsversand
     bpmn "processes/endpruefung.bpmn"
     capabilities endpruefung, qualitaetspruefung
+    properties { review_status "approved" }
 
     lane Lane_Pruefer { role qualitaetspruefer }
     lane Lane_Montage { role montage.montagemeister }
@@ -68,6 +69,7 @@ department qualitaet "Qualitätsmanagement" {
     notTriggers wartung
     bpmn "processes/reklamation.bpmn"
     capabilities reklamationsmanagement
+    properties { review_status "approved" }
 
     lane Lane_Reklamation { role reklamationsmanager }
     lane Lane_Service { role service.servicetechniker }
@@ -106,6 +108,7 @@ department qualitaet "Qualitätsmanagement" {
   process pruefplanung "Prüfplanung" {
     category support
     capabilities qualitaetspruefung
+    properties { review_status "approved" }
 
     step merkmale "Prüfmerkmale der Verzahnung aus der Zeichnung ableiten" {
       manual
@@ -124,6 +127,7 @@ department qualitaet "Qualitätsmanagement" {
   process wareneingangspruefung "Wareneingangsprüfung" {
     category support
     capabilities qualitaetspruefung
+    properties { review_status "approved" }
 
     step umfang "Prüfumfang festlegen" {
       manual
@@ -149,6 +153,7 @@ department qualitaet "Qualitätsmanagement" {
   process audit "Lieferanten- und Systemaudits" {
     category management
     capabilities auditmanagement, lieferantenmanagement
+    properties { review_status "in_review" }
 
     step planen "Auditprogramm planen" {
       system qms
@@ -168,6 +173,7 @@ department qualitaet "Qualitätsmanagement" {
   process pruefmittel "Prüfmittel überwachen" {
     category support
     capabilities qualitaetspruefung
+    properties { review_status "draft" }
 
     step faellig "Fällige Kalibrierungen ermitteln" {
       system pruefmittelliste
@@ -186,6 +192,7 @@ department qualitaet "Qualitätsmanagement" {
   process lieferantenreklamation "Lieferantenreklamation" {
     category support
     capabilities reklamationsmanagement, lieferantenmanagement
+    properties { review_status "approved" }
 
     step erfassen "Mangel erfassen und Lieferanten informieren" {
       system qms

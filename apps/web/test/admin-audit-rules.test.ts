@@ -473,3 +473,37 @@ test("a value stream's report schedule names the stream and the weekday, or that
   ).toEqual({ key: "valueStreamScheduleOff", valueStream: "valueStream:o2c" });
   expect(auditWhat(entry(made))).toEqual({ key: "unknown" });
 });
+
+test("a review status change: the process, both statuses, the channel and its one commit (#402)", () => {
+  const reviewStatus = {
+    process: "process:o2c",
+    old: "draft",
+    new: "approved",
+    role: "keyuser",
+  } as const;
+  const change = entry({
+    type: "process-review-status",
+    origin: null,
+    old: null,
+    transport: "mcp",
+    reviewStatus,
+  });
+  expect(auditWhat(change)).toEqual({
+    key: "reviewStatusSet",
+    process: "process:o2c",
+    old: "draft",
+    new: "approved",
+    channel: "mcp",
+  });
+  expect(auditWhat({ ...change, reviewStatus: { ...reviewStatus, new: null } }).key).toBe(
+    "reviewStatusRemoved",
+  );
+  expect(auditCommits(change)).toEqual({
+    ref: "main",
+    exists: true,
+    old: null,
+    new: B,
+    single: true,
+  });
+  expect(auditWhat(entry({ type: "process-review-status" }))).toEqual({ key: "unknown" });
+});

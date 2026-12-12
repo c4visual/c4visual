@@ -246,14 +246,20 @@ describe("completion inside properties", () => {
     ]);
   });
 
-  test("a process offers its lifecycle keys and values, a step's properties nothing", async () => {
+  test("a process offers its lifecycle and review status keys and values, a step's properties nothing", async () => {
     const file = "departments/v/v.c4v";
     expect(
       await labelsAt(`department v "V" { process p "P" { properties { <|> } } }`, file),
-    ).toEqual(["lifecycle", "lifecycle_until"]);
+    ).toEqual(["lifecycle", "lifecycle_until", "review_status"]);
     expect(
       await labelsAt(`department v "V" { process p "P" { properties { lifecycle <|> } } }`, file),
     ).toEqual(['"planned"', '"active"', '"phase_out"', '"end_of_life"']);
+    expect(
+      await labelsAt(
+        `department v "V" { process p "P" { properties { review_status <|> } } }`,
+        file,
+      ),
+    ).toEqual(['"draft"', '"in_review"', '"approved"', '"rework"']);
     expect(
       await labelsAt(
         `department v "V" { process p "P" { step s "S" { properties { <|> } } } }`,

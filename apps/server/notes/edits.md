@@ -223,3 +223,30 @@ Guided forms and the review queue send edit operations (`EditOperationSchema`), 
   resolves it. A restore of a process that is not archived plans nothing. The interview's manual
   draft route refuses both ("Archiving a process belongs to the process page"). Tests:
   `test/archive-process-auth.test.ts`, the refusals in `test/interview-draft-scope.test.ts`.
+- **The review status** (#402, [ADR-0046](../../../docs/adr/0046-keyusers-commit-process-review-status.md)):
+  `setProcessReviewStatus` (`POST /api/v1/refs/:ref/elements/:key/review-status`, keyuser,
+  scope `commit`, `main` or a scenario: `WritableRef`) is `write/review-status.ts`'s
+  `setReviewStatus`: per attempt the head, the server's own plan of exactly one
+  `setProcessReviewStatus` (`invalid_edit` `archived_process` on an archived process), then
+  `authorizePlan` with `reviewStatus: true`, which `authorizeChange` reads as the ADR-0046
+  exception (a KeyUser's `commit` over `rest` on paths of the own departments, the token scope
+  still `commit`, so KeyUsers set it from a session; never set from a request), the limits, the
+  gate and `commitFiles` (origin `form`, the author, the ref-update audit) with compare-and-swap;
+  a lost one re-plans (`EDIT_COMMIT_ATTEMPTS`, then `ref_changed`). The same status answers
+  `commit: null` and writes nothing. Every change is one audit event `process-review-status`
+  (`write/review-status-log.ts`: process key, old and new status, the actor's role, ref, commit;
+  kind `review-status`; migration 0055 adds the type to the check constraint): here, in
+  `commitEdits` for a batch that holds the operation (an Expert's form commit), and in
+  `ProposalService.merge` for the stored operations of the merged proposal (the merger as actor,
+  the proposal's channel from its origin, `channelOfOrigin`). Operation proposals, the editor,
+  uploads, MCP and git keep the planned-path rules: a KeyUser's batch with anything else stays a
+  proposal. `processReviewHistory` (`GET …/elements/:key/review-history`, viewer, `read`;
+  `model/review-history.ts`) lists the commits of the ref's first-parent history whose diff
+  touches a `review_status` line of the process's file (`GitWorkspace.commitsChanging`,
+  `ModelService.commitsChanging`), each compared on the process itself (compiles of the commit
+  and its first parent, mostly cached), with the audit event's actor and channel where one
+  exists (`reviewStatusLog`) and else the commit's author (`source: "git"`). The interview may
+  draft the operation with `draft` or `in_review` only (`scopedOperation`), and the engine's
+  interview mode gives every `addProcess` `reviewStatus: "draft"` (ADR-0017 update
+  2026-12-12). Tests: `test/review-status.test.ts`, the exception in `test/permissions.test.ts`,
+  the interview's in `test/interview-draft-scope.test.ts`.

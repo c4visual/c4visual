@@ -6,7 +6,9 @@
   [ADR-0022](0022-semantic-edit-operations.md) (forms express semantic edit operations); review
   and merge of proposals extended by [ADR-0023](0023-change-proposal-workflow.md); extended by
   [ADR-0025](0025-bpmn-modeler-saves.md) (`.bpmn` files saved by the modeler are re-serialised,
-  not text-edited)
+  not text-edited); amended by [ADR-0046](0046-keyusers-commit-process-review-status.md)
+  (2026-12-12, #402: the first direct-commit exception, a KeyUser commits the review status of
+  the own department's processes without a proposal)
 - **Date:** 2026-11-04
 
 ## Context
@@ -40,3 +42,12 @@ formatting and comments of hand-written files.
 - **Read-only web UI:** simplest, weakest adoption.
 - **Full visual editing** (drag-and-drop canvas writing back to DSL): highest potential, by far the
   most work and the hardest part to get right. Can build on the edit API later.
+
+## Update 2026-12-12 (#402): the review status is committed directly
+
+KeyUser changes stay change proposals, with one exception decided by the owner on 2026-12-12:
+the review status of a process of the KeyUser's own department (`review_status`, one closed-list
+property) is committed directly, logged and shown in the process's „Statusverlauf“
+([ADR-0046](0046-keyusers-commit-process-review-status.md)). A save that combines it with any
+other edit stays a proposal. ADR-0026 and ADR-0041 widen what a KeyUser may *propose*; ADR-0046 is
+the only change a KeyUser *commits*.

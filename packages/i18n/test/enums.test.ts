@@ -154,6 +154,8 @@ const valueSets: Record<string, readonly string[]> = {
     "scada",
     "other",
   ],
+  // §5: well-known property `review_status` (spec 1.3, #402)
+  review_status: ["draft", "in_review", "approved", "rework"],
   // §8: table `kind` (spec 1.2)
   tableKind: ["date"],
   // §8: the derived roles of a table (spec 1.2), also the `role` of C4V-SRC-017
@@ -177,6 +179,7 @@ const valueSets: Record<string, readonly string[]> = {
     "users",
     "disposition",
     "code",
+    "review_status",
   ],
 };
 

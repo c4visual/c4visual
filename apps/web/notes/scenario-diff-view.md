@@ -87,7 +87,12 @@ the change overlay's (`ViewChanges` of `@c4visual/views`, `packages/diagram-ui`)
   a chip and a `ScaleLine` sentence per scale. A diff with only a scale change is none of the
   "no changes" texts, and the chip's count (`changeCount`, the server's model/scales and distinct diagram-process count)
   includes it. Following the Proposal, Editor and Scenario designs: the same
-  chips, blocks and field lines as an element's change, no new look. Loading and the refusals (`unrelated_histories`, `ref_not_found`,
+  chips, blocks and field lines as an element's change, no new look. **A process's review
+  status** (#402) is one field line „Status: Entwurf → Abgestimmt“ everywhere the field
+  renderer runs (this list, the review page, the save dialog): `field-row.tsx` names the property
+  `review_status` of a process by `enums:wellKnownProperty.review_status`, and `shownValue`
+  (`proposal-review.ts`) shows a built-in value as the enum `review_status`
+  (`test/field-change.test.tsx`). Loading and the refusals (`unrelated_histories`, `ref_not_found`,
   other) as a 13px `text-3` line (`comparisonProblem`). While the model or the view loads and
   after either failed, the list stands beside the state messages in place of the diagram (same
   `flex-[999_1_640px]` wrapper); once the graph is there it and the element panel stay

@@ -30,6 +30,7 @@ department einkauf "Einkauf" {
     capabilities beschaffung
     stage auftragsabwicklung.beschaffung
     triggers plan_to_produce
+    properties { review_status "in_review" }
 
     step bedarf "Bedarf ermitteln" {
       system erp.pps

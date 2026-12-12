@@ -26,6 +26,7 @@ department finanzen "Finanzen" {
     stage aftermarket.faktura
     bpmn "processes/mahnwesen.bpmn"
     capabilities forderungsmanagement, zahlungsverkehr
+    properties { review_status "approved" }
 
     lane Lane_Debitoren { role debitorenbuchhalter }
     lane Lane_Innendienst { role vertrieb.innendienst }
@@ -62,6 +63,7 @@ department finanzen "Finanzen" {
   process monatsabschluss "Monatsabschluss" {
     category management
     capabilities finanzbuchhaltung
+    properties { review_status "approved" }
 
     step abgrenzen "Abgrenzungen und Rückstellungen buchen" {
       system erp.fibu
@@ -88,6 +90,7 @@ department finanzen "Finanzen" {
   process eingangsrechnung "Eingangsrechnungen erfassen und freigeben" {
     category support
     capabilities finanzbuchhaltung
+    properties { review_status "approved" }
 
     step empfangen "Rechnung empfangen und auslesen" {
       system erechnung
@@ -110,6 +113,7 @@ department finanzen "Finanzen" {
   process zahlungslauf "Zahlungslauf Kreditoren" {
     category support
     capabilities zahlungsverkehr
+    properties { review_status "approved" }
 
     step vorschlag "Zahlungsvorschlag erstellen" {
       system erp.fibu

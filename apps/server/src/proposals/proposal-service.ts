@@ -44,6 +44,7 @@ import {
   type ScenarioProposalResponse,
 } from "@c4visual/api-contract";
 import {
+  type CompanyModel,
   diff,
   type ElementKey,
   type MovedPaths,
@@ -119,6 +120,12 @@ import {
   replayMaintainedBy,
 } from "../write/maintained-by.ts";
 import { type CompiledModel, requireGenuineRenames } from "../write/renamed-keys.ts";
+import {
+  channelOfOrigin,
+  recordReviewStatusChanges,
+  reviewStatusChanges,
+  reviewStatusProcesses,
+} from "../write/review-status-log.ts";
 import {
   MOVED_PATH_TRAILER,
   PROPOSAL_TRAILER,
@@ -2914,6 +2921,9 @@ export class ProposalService {
         await deleteEvent(this.db, intent);
         throw error;
       }
+      // ADR-0046: the review statuses the proposal's stored operations set, logged once the
+      // target moved, with the proposal's channel.
+      await this.logReviewStatuses(row, actor, principal.role, commit, fromSide, toSide);
       try {
         await updateEventData(this.db, intent, { ...intentData, commit });
         await this.archiveAndDelete(workspace, row, head);
@@ -4920,6 +4930,36 @@ export class ProposalService {
         at: close.at,
       });
     });
+  }
+
+  /**
+   * One `process-review-status` event per process whose status a merged proposal's stored
+   * `setProcessReviewStatus` operations changed (ADR-0046): the merger as actor, the channel the
+   * proposal came through (`channelOfOrigin`). Never rejects; nothing to log without such an
+   * operation (an editor, upload or git proposal stores none).
+   */
+  private async logReviewStatuses(
+    row: { readonly number: number; readonly origin: Origin; readonly targetRef: string },
+    actor: AuditActor,
+    role: Principal["role"],
+    commit: string,
+    before: { readonly result: { readonly model: CompanyModel } },
+    after: { readonly result: { readonly model: CompanyModel } },
+  ): Promise<void> {
+    try {
+      const stored = await loadProposalOperations(this.db, row.number);
+      const processes = reviewStatusProcesses(stored.flatMap((batch) => batch.operations));
+      if (processes.length === 0) return;
+      await recordReviewStatusChanges(this.recordAudit, this.log, {
+        actor: { ...actor, transport: channelOfOrigin(row.origin) },
+        role,
+        ref: row.targetRef,
+        commit,
+        changes: reviewStatusChanges(before.result.model, after.result.model, processes),
+      });
+    } catch (error) {
+      this.log.error({ err: error, number: row.number }, "review status log failed");
+    }
   }
 
   private async audit(event: RefUpdateEvent): Promise<void> {

@@ -288,6 +288,9 @@ describe("route table", () => {
       createValueStreamDraftProposal: "none",
       valueStreamReportSchedules: "none",
       setValueStreamReportSchedule: "none",
+      // ADR-0046: a direct commit; KeyUsers' tokens carry no `commit`, so they set it in a session.
+      setProcessReviewStatus: "commit",
+      processReviewHistory: "read",
     };
     for (const [name, route] of routes) {
       expect(route.tokenScope, name).toBe(expected[name]);

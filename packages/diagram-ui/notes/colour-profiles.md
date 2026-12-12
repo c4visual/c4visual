@@ -38,5 +38,9 @@ with a palette colour; never "nicht angegeben", "gemischt" or a name outside the
 coloured card or lane takes the tint as background (`propertyFill(facet, colour)`, borders keep
 their priority: local, focus, findings, change states), its value line the palette text
 (`propertyTextClass`) and `data-palette`; the legend sample takes tint and border.
-`propertySwatchClass` is that sample for Administration · Farben. Without a provider (VS Code,
+`propertySwatchClass` is that sample for Administration · Farben. The process map's cards
+(#402, `ProcessCardNode`) take the tint and the palette border in their default and faded looks
+only (`data-palette`, the value in the title); a selection's looks (selected, predecessor,
+follow-up, hint) stay as approved, so the colouring never hides them
+(`test/process-map-colouring.test.tsx`). Without a provider (VS Code,
 other hosts) everything is „Standard“, with its default colours.

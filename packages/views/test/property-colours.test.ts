@@ -32,6 +32,7 @@ test("every built-in value of a closed value set has a palette colour", () => {
     "criticality",
     "hosting",
     "disposition",
+    "review_status",
   ]);
 });
 

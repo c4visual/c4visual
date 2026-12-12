@@ -130,7 +130,7 @@ c4visual assess . --json > maturity.json
 
 ```text
 Maschinenauftrag: maturity 8.4 / 10
-  Coverage: 93 % (weight 17 %)
+  Coverage: 90 % (weight 17 %)
   Flow continuity: 93 % (weight 17 %)
   System support: 91 % (weight 17 %)
   Data: 59 % (weight 13 %)
@@ -177,7 +177,7 @@ DWH system. Compiler errors exit with code `1` and write nothing; warnings are a
 | `--grouping <value>` | Landscape: `department` (default), `site` or `isa95`. |
 | `--parts <value>` | Landscape at `L3`: `functional` or `technical`. |
 | `--collapsed <value>` | Landscape: `auto` (default), `all` or `none`. |
-| `--color-by <value>` | Landscape: a property key (`lifecycle`, `criticality`, `hosting`, `disposition` or a key with a `propertyScale`). Capabilities: `coverage`, `local`, `property` or `systemProperty`. Data model: `standard` (default) or `leadingSystem`. Lineage: `standard` (default) or `system`. |
+| `--color-by <value>` | Landscape: a property key (`lifecycle`, `criticality`, `hosting`, `disposition` or a key with a `propertyScale`). Capabilities: `coverage`, `local`, `property` or `systemProperty`. Data model: `standard` (default) or `leadingSystem`. Lineage: `standard` (default) or `system`. Process map: `standard` (default), `reviewStatus`, `lifecycle` or `department`. |
 | `--property <key>` | The property key of a capability colouring. |
 | `--measure <id>` | Lineage: the KPI, by id (`nettoumsatz`) or key (`measure:nettoumsatz`). |
 | `--report <id>` | Lineage: the report, by id (`monatsbericht`) or key (`report:monatsbericht`). |

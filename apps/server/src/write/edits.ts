@@ -52,6 +52,12 @@ import {
   maintainedByOfPlan,
   maintainedDepartments,
 } from "./maintained-by.ts";
+import {
+  type ReviewStatusLog,
+  recordReviewStatusChanges,
+  reviewStatusChanges,
+  reviewStatusProcesses,
+} from "./review-status-log.ts";
 
 // The edit routes (ADR-0022 "Preview, re-plan, submit"): guided forms and review-queue actions
 // send semantic edit operations, never text. `previewEdits` plans them on the ref's head and
@@ -324,7 +330,8 @@ function extraKeys(applied: AppliedOperations): ElementKey[] {
  * {@link maintainedByOfPlan} on the plan's base model). Refused: 403
  * `forbidden` with `details { reason, paths }`, `paths` the planned paths refused on their own
  * (all of them when only the whole set is refused), and `scope` for a missing token scope
- * (ADR-0024); the message names the reason (`refusalMessage`).
+ * (ADR-0024); the message names the reason (`refusalMessage`). `reviewStatus`: the plan is the
+ * server's own one `setProcessReviewStatus` (ADR-0046, `write/review-status.ts`).
  */
 export function authorizePlan(
   principal: Principal,
@@ -332,9 +339,10 @@ export function authorizePlan(
   plan: Pick<EditPlan, "paths">,
   transport: Transport,
   maintainedBy: readonly MaintainedByChange[],
+  reviewStatus = false,
 ): void {
   const ask = (paths: readonly string[]) =>
-    authorizeChange(principal, { ...request, paths, transport, maintainedBy });
+    authorizeChange(principal, { ...request, paths, transport, maintainedBy, reviewStatus });
   const verdict = ask(plan.paths);
   if (verdict.allowed) return;
   const refused = plan.paths.filter((path) => !ask([path]).allowed);
@@ -453,6 +461,7 @@ export async function previewEdits(
 export async function commitEdits(
   deps: EditDependencies,
   input: CommitEditsInput,
+  audit: ReviewStatusLog = {},
 ): Promise<CommitEditsResponse> {
   const { ref, principal, transport } = input;
   const extra = checkedExtras(input.extraChanges, deps.limits);
@@ -541,7 +550,21 @@ export async function commitEdits(
         actor: { userId: principal.userId, tokenId: principal.tokenId, transport },
       },
     );
-    if (result.status === "committed") return { ref, commit: result.commit, parent: head };
+    if (result.status === "committed") {
+      // ADR-0046: a status set in the batch is logged as on the status route.
+      await recordReviewStatusChanges(audit.recordAudit, audit.log, {
+        actor: { userId: principal.userId, tokenId: principal.tokenId, transport },
+        role: principal.role,
+        ref,
+        commit: result.commit,
+        changes: reviewStatusChanges(
+          plan.base.model,
+          plan.applied.result.model,
+          reviewStatusProcesses(input.operations),
+        ),
+      });
+      return { ref, commit: result.commit, parent: head };
+    }
   }
   // Every attempt lost its compare-and-swap: the head keeps moving. On a proposal ref the answer is
   // the proposal's own (`proposal_changed`, as the contract lists it).

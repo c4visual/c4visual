@@ -9,6 +9,7 @@ import {
   type ProcessJourney,
   processHandOffs,
   processJourney,
+  processReviewStatus,
   sequenceOf,
   systemOf,
 } from "@c4visual/model";
@@ -85,6 +86,12 @@ export const GetProcessJourneyOutputSchema = z.strictObject({
     .optional()
     .describe("Ids of DSL steps the BPMN sequence flow does not reach (C4V-PR-002)."),
   handOffs: HandOffsOutputSchema,
+  reviewStatus: z
+    .string()
+    .optional()
+    .describe(
+      "For a process: its review status (`review_status`: draft, in_review, approved, rework); absent: no status, never approved.",
+    ),
   diagnostics: out.diagnostics,
   names: out.names,
 });
@@ -97,8 +104,8 @@ export const getProcessJourneyTool = defineTool({
   description: [
     "Follows a business process step by step through the IT landscape: which system each step runs on, who performs it, which data moves between systems and through which interfaces, and where data is handed over by hand (Medienbruch, media discontinuity).",
     "`process` is a process key or id, e.g. 'process:o2c' or 'o2c' (find processes with search_elements kinds=['process']). Steps follow the BPMN sequence flow when the process has a BPMN file, else the written order.",
-    "Returns { ref, commit?, process: { key, department, bpmnFile?, order: 'bpmn'|'written' }, systems, interfaces, steps, flows, unplacedSteps?, handOffs, diagnostics?, names }:",
-    "systems / interfaces = keys in the order the journey first reaches them; steps = [{ n, id, name?, system?, element?, performer?, reads?, writes?, via?, manual? }] (element = the module the step runs on when it is a part of `system`); flows = what crosses system borders, in step order: { type: 'handover', step, fromStep, from, to, data, interfaces, medienbruch? } when a step reads data another step wrote on another system, from every step whose write reaches it along the flows: after a join one per branch, and over a loop flow or from another pool along a message flow the writer can have a higher n (medienbruch: true when no interface other than a protocol `manual` one carries the data, finding C4V-PR-003; `interfaces` then lists the manual interfaces that document it; a step without a system, done by hand, is passed through, and `interfaces` can be a chain through an integration hub, whose systems `systems` lists between `from` and `to`), and { type: 'via', step, from, to, interfaces } for an interface a step calls; handOffs = the process's place on each value stream and its hand-offs: { stages: [{ valueStream, stage }], followUps, predecessors, declined?, hints: [{ process, data }] } (get_process_map draws a whole stream); diagnostics = findings about the process with localized messages; names = display name per key.",
+    "Returns { ref, commit?, process: { key, department, bpmnFile?, order: 'bpmn'|'written' }, systems, interfaces, steps, flows, unplacedSteps?, handOffs, reviewStatus?, diagnostics?, names }:",
+    "systems / interfaces = keys in the order the journey first reaches them; steps = [{ n, id, name?, system?, element?, performer?, reads?, writes?, via?, manual? }] (element = the module the step runs on when it is a part of `system`); flows = what crosses system borders, in step order: { type: 'handover', step, fromStep, from, to, data, interfaces, medienbruch? } when a step reads data another step wrote on another system, from every step whose write reaches it along the flows: after a join one per branch, and over a loop flow or from another pool along a message flow the writer can have a higher n (medienbruch: true when no interface other than a protocol `manual` one carries the data, finding C4V-PR-003; `interfaces` then lists the manual interfaces that document it; a step without a system, done by hand, is passed through, and `interfaces` can be a chain through an integration hub, whose systems `systems` lists between `from` and `to`), and { type: 'via', step, from, to, interfaces } for an interface a step calls; handOffs = the process's place on each value stream and its hand-offs: { stages: [{ valueStream, stage }], followUps, predecessors, declined?, hints: [{ process, data }] } (get_process_map draws a whole stream); reviewStatus = its review status (draft, in_review, approved, rework), absent without one; diagnostics = findings about the process with localized messages; names = display name per key.",
     'Example: get_process_journey {"process":"o2c"} -> {"process":{"key":"process:o2c","order":"bpmn",…},"systems":["element:crm","element:erp","element:wms","element:speditionsportal","element:dms"],"interfaces":["interface:erp_wms","interface:wms_spedition","interface:wms_erp","interface:erp_dms_belege"],"flows":[{"type":"handover","step":"Task_Auftrag","fromStep":"Task_Angebot","from":"element:crm","to":"element:erp","data":["data:angebot"],"interfaces":[],"medienbruch":true},…],"diagnostics":[{"code":"C4V-PR-003",…}],…}',
   ].join("\n"),
   input: {
@@ -151,6 +158,9 @@ export const getProcessJourneyTool = defineTool({
       flows,
       ...(journey.unplacedSteps.length === 0 ? {} : { unplacedSteps: journey.unplacedSteps }),
       handOffs: handOffsOutput(processHandOffs(model)[process.key]),
+      ...(processReviewStatus(model, process) === undefined
+        ? {}
+        : { reviewStatus: processReviewStatus(model, process) }),
       ...(findings.length === 0 ? {} : { diagnostics: findings }),
     };
     return { ...refOf(compiled), ...body, names: namesOf(model, body) };

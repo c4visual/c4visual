@@ -48,6 +48,7 @@ department arbeitsvorbereitung "Arbeitsvorbereitung" {
     category support
     bpmn "processes/artikel-anlegen.bpmn"
     capabilities produktentwicklung, produktionsplanung, beschaffung
+    properties { review_status "approved" }
 
     lane Lane_Konstrukteur { role konstruktion.konstrukteur_mechanik }
     lane Lane_Disponent { role disponent }
@@ -118,6 +119,7 @@ department arbeitsvorbereitung "Arbeitsvorbereitung" {
     category support
     bpmn "processes/arbeitsplan-anlegen.bpmn"
     capabilities produktionsplanung, nc_programmierung
+    properties { review_status "approved" }
 
     lane Lane_Arbeitsplaner { role arbeitsplaner }
     lane Lane_NC { role nc_programmierer }
@@ -159,6 +161,7 @@ department arbeitsvorbereitung "Arbeitsvorbereitung" {
     triggers materialbereitstellung
     bpmn "processes/fertigung-planen.bpmn"
     capabilities produktionsplanung, fertigungssteuerung
+    properties { review_status "approved" }
 
     lane Lane_Disponent { role disponent }
     lane Lane_Fertigungssteuerung { role fertigungssteuerer }
@@ -200,6 +203,7 @@ department arbeitsvorbereitung "Arbeitsvorbereitung" {
   process vorkalkulation "Vorkalkulation neuer Varianten" {
     category support
     capabilities produktkonfiguration
+    properties { review_status "approved" }
 
     step zeiten "Fertigungs- und Montagezeiten aus ähnlichen Varianten ableiten" {
       system erp.pps
@@ -223,6 +227,7 @@ department arbeitsvorbereitung "Arbeitsvorbereitung" {
   process lohnarbeit "Arbeitsgänge fremdvergeben (Lohnarbeit)" {
     category support
     capabilities beschaffung, fertigungssteuerung
+    properties { review_status "approved" }
 
     step anstossen "Fremdarbeitsgang (Nitrieren, Beschichten) anstoßen" {
       system erp.pps
@@ -259,6 +264,7 @@ department arbeitsvorbereitung "Arbeitsvorbereitung" {
   process kapazitaet_ueberwachen "Kapazität und Reihenfolge je Arbeitsplatz überwachen" {
     category support
     capabilities fertigungssteuerung
+    properties { review_status "in_review" }
 
     step uebertragen "Auslastung in die Planungsliste übertragen" {
       system kapazitaetsplanung
@@ -280,6 +286,7 @@ department arbeitsvorbereitung "Arbeitsvorbereitung" {
   process terminverzug "Liefertermin-Verzug überwachen und umterminieren" {
     category support
     capabilities produktionsplanung, projektmanagement
+    properties { review_status "in_review" }
 
     step rueckstand "Rückstandsliste auswerten" {
       system bi
@@ -303,6 +310,7 @@ department arbeitsvorbereitung "Arbeitsvorbereitung" {
   process strukturfehler "Strukturfehler in Stücklisten bereinigen" {
     category support
     capabilities produktionsplanung, aenderungswesen
+    properties { review_status "draft" }
 
     step auswerten "Fehlerliste der Stücklistenprüfung auswerten" {
       system erp.pps

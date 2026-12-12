@@ -177,6 +177,12 @@
     "sftp": "SFTP",
     "soap": "SOAP"
   },
+  "review_status": {
+    "approved": "Approved",
+    "draft": "Draft",
+    "in_review": "In review",
+    "rework": "Needs rework"
+  },
   "snapshotKind": {
     "periodic": "Periodic snapshot"
   },
@@ -231,6 +237,7 @@
     "lifecycle": "Lifecycle",
     "lifecycle_until": "Phase ends on",
     "notice_period_months": "Notice period (months)",
+    "review_status": "Review status",
     "users": "Number of users",
     "vendor_support_until": "Vendor support until"
   }

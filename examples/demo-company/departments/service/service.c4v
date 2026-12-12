@@ -50,6 +50,7 @@ department service "Service und Ersatzteile" {
     notTriggers auftragsversand, faktura
     bpmn "processes/ersatzteilauftrag.bpmn"
     capabilities ersatzteilverkauf, versandabwicklung
+    properties { review_status "approved" }
 
     lane Lane_Ersatzteilvertrieb { role ersatzteilvertrieb }
     lane Lane_Lager { role logistik.lager }
@@ -97,6 +98,7 @@ department service "Service und Ersatzteile" {
     stage aftermarket.einsatz
     triggers faktura
     capabilities serviceeinsatz
+    properties { review_status "in_review" }
 
     step planen "Fällige Wartungen einplanen" {
       system fsm
@@ -124,6 +126,7 @@ department service "Service und Ersatzteile" {
     stage aftermarket.einsatz
     triggers wartung
     capabilities serviceeinsatz
+    properties { review_status "in_review" }
 
     step annehmen "Serviceanfrage annehmen" {
       system fsm
@@ -152,6 +155,7 @@ department service "Service und Ersatzteile" {
     stage aftermarket.einsatz
     triggers serviceeinsatz
     capabilities fernservice
+    properties { review_status "draft" }
 
     step verbinden "Verbindung zum Servoantrieb aufbauen" {
       system fernwartung
@@ -175,6 +179,7 @@ department service "Service und Ersatzteile" {
   process fehlteile "Fehlteile für Ersatzteilaufträge beschaffen" {
     category support
     capabilities ersatzteilverkauf, beschaffung
+    properties { review_status "rework" }
 
     step verfolgen "Fehlteile in der Access-Datenbank verfolgen" {
       system ersatzteilanfragen
@@ -195,6 +200,7 @@ department service "Service und Ersatzteile" {
   process termintreue_ersatzteile "Termintreue der Ersatzteilaufträge überwachen" {
     category management
     capabilities ersatzteilverkauf, berichtswesen
+    properties { review_status "in_review" }
 
     step auswerten "Liefertreue auswerten" {
       system bi

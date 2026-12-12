@@ -26,6 +26,7 @@ department auftragsabwicklung "Auftragszentrum" {
     notTriggers o2c
     bpmn "processes/auftrag-anlegen.bpmn"
     capabilities auftragsabwicklung
+    properties { review_status "approved" }
 
     lane Lane_Auftragsmanager { role auftragsmanager }
     lane Lane_Debitoren { role finanzen.debitorenbuchhalter }
@@ -64,6 +65,7 @@ department auftragsabwicklung "Auftragszentrum" {
     notTriggers o2c
     bpmn "processes/auftragsklaerung.bpmn"
     capabilities auftragsabwicklung, projektmanagement
+    properties { review_status "approved" }
 
     lane Lane_Projektleitung { role projektleiter }
     lane Lane_Innendienst { role vertrieb.innendienst }
@@ -104,6 +106,7 @@ department auftragsabwicklung "Auftragszentrum" {
     triggers mahnwesen
     bpmn "processes/faktura.bpmn"
     capabilities auftragsabwicklung, forderungsmanagement
+    properties { review_status "approved" }
 
     lane Lane_Fakturist { role fakturist }
     lane Lane_Debitoren { role finanzen.debitorenbuchhalter }
@@ -141,6 +144,7 @@ department auftragsabwicklung "Auftragszentrum" {
   process kunde_anlegen "Neukunden anlegen (Adresse, Bank, Bonität)" {
     category support
     capabilities kundenbetreuung, forderungsmanagement
+    properties { review_status "approved" }
 
     step kontakt "Kontakt- und Vertriebsdaten im CRM anlegen" {
       system crm
@@ -173,6 +177,7 @@ department auftragsabwicklung "Auftragszentrum" {
   process proformarechnung "Proforma- und Vorauskassenrechnung erstellen" {
     category support
     capabilities auftragsabwicklung
+    properties { review_status "in_review" }
 
     step erstellen "Proformarechnung aus dem Auftrag erstellen" {
       system erp.vertrieb
@@ -191,6 +196,7 @@ department auftragsabwicklung "Auftragszentrum" {
   process gutschrift "Storno und Gutschrift" {
     category support
     capabilities auftragsabwicklung, finanzbuchhaltung
+    properties { review_status "draft" }
 
     step pruefen "Gutschriftsgrund prüfen" {
       system erp.vertrieb
@@ -220,6 +226,7 @@ department auftragsabwicklung "Auftragszentrum" {
     // Der Ersatzteilauftrag übernimmt bereits den Versand und die Faktura des Austauschantriebs.
     notTriggers auftragsversand, faktura
     capabilities auftragsabwicklung
+    properties { review_status "draft" }
 
     step antrieb "Typenschlüssel und Ausführung des installierten Antriebs klären" {
       system fsm

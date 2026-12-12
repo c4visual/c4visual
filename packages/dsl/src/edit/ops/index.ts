@@ -42,6 +42,7 @@ import { planSetLanePerformer } from "./set-lane-performer.js";
 import { planSetMaintainedBy } from "./set-maintained-by.js";
 import { planSetMeasureField, planSetReportField } from "./set-measure-field.js";
 import { planSetProcessBpmn } from "./set-process-bpmn.js";
+import { planSetProcessReviewStatus } from "./set-process-review-status.js";
 import { planAddUsage, planRemoveUsage } from "./usage.js";
 import {
   planAddFollowUp,
@@ -139,4 +140,5 @@ export const PLANNERS: { readonly [K in EditOperationKind]?: OperationPlanner<K>
   removeProcess: planRemoveProcess,
   archiveProcess: planArchiveProcess,
   restoreProcess: planRestoreProcess,
+  setProcessReviewStatus: planSetProcessReviewStatus,
 };

@@ -186,6 +186,27 @@ Whoever may change the process, its department's key users, Experts and admins, 
 there to answer a hint or to remove a follow-up;
 [Value streams and hand-offs](../model/value-streams.md#answer-a-hint-in-the-form) describes them.
 
+## Colour the map by status, lifecycle or department
+
+**Colour by** in the filter row colours the process cards. **Standard**, the default, leaves them
+white; the browser remembers your choice.
+
+| Colour by | Colours a card by |
+|---|---|
+| **Review status** | How far its modelling has got: **Draft** blue, **In review** amber, **Approved** green, **Needs rework** red; a process without a status (**no status**) stays white |
+| **Lifecycle** | Whether it runs: planned, active or phasing out |
+| **Department** | The department that runs it, one colour per row |
+
+The **Legend** lists the values the map shows. A selected process, its predecessors, its
+follow-ups and a hint's card keep their marks on top of the colour, so the colour never hides what
+a selection shows. The presentation and the **Export** draw the same colours. An admin can change
+the colours in a colour profile
+([Customize C4visual](../operate/customization.md#colours)).
+
+A review session can walk the map by status: open a process, agree on it, set its status on its
+page ([Mark how far a process is agreed](keep-your-department-current.md#mark-how-far-a-process-is-agreed)),
+and the map shows the progress.
+
 ## Discuss an area in full screen
 
 For a workshop with a department, or a meeting about one stage:

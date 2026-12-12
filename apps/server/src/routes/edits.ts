@@ -3,11 +3,16 @@ import type { FastifyInstance } from "fastify";
 import { principalOf, transportOf } from "../auth/access.ts";
 import { authorOf } from "../auth/author.ts";
 import type { Database } from "../db/client.ts";
+import { reviewHistory } from "../model/review-history.ts";
+import type { RecordAudit } from "../write/audit.ts";
 import { commitEdits, type EditDependencies, editOrigin, previewEdits } from "../write/edits.ts";
+import { setReviewStatus } from "../write/review-status.ts";
 import { addContractRoute, BODY_OVERHEAD } from "./descriptors.ts";
 
 export interface EditRouteDependencies extends EditDependencies {
   readonly db: Database;
+  /** The audit port: `process-review-status` events (#402, ADR-0046). */
+  readonly recordAudit?: RecordAudit | undefined;
 }
 
 /**
@@ -18,6 +23,9 @@ export interface EditRouteDependencies extends EditDependencies {
  * transport (`transportOf`) and the author (`authorOf` the user); `write/edits.ts` plans,
  * authorizes, gates and commits. Both take `extraChanges` (generated files), so their body
  * limit is the change-set routes' (the upload limit, JSON escaping doubling text at worst).
+ * `setProcessReviewStatus` (keyuser, `commit`; ADR-0046) plans and commits one review status
+ * (`write/review-status.ts`); `processReviewHistory` (viewer, `read`) answers a process's
+ * „Statusverlauf“ (`model/review-history.ts`).
  */
 export function registerEditRoutes(app: FastifyInstance, deps: EditRouteDependencies): void {
   const bodyLimit = deps.limits.maxBytes * 2 + BODY_OVERHEAD;
@@ -41,17 +49,21 @@ export function registerEditRoutes(app: FastifyInstance, deps: EditRouteDependen
     API.commitEdits,
     async ({ params, body }, request) => {
       const principal = principalOf(request);
-      const committed = await commitEdits(deps, {
-        principal,
-        transport: transportOf(request),
-        ref: params.ref,
-        operations: body.operations,
-        extraChanges: body.extraChanges,
-        expectedHead: body.expectedHead,
-        planHash: body.planHash,
-        message: body.message,
-        author: await authorOf(deps.db, principal.userId),
-      });
+      const committed = await commitEdits(
+        deps,
+        {
+          principal,
+          transport: transportOf(request),
+          ref: params.ref,
+          operations: body.operations,
+          extraChanges: body.extraChanges,
+          expectedHead: body.expectedHead,
+          planHash: body.planHash,
+          message: body.message,
+          author: await authorOf(deps.db, principal.userId),
+        },
+        { recordAudit: deps.recordAudit, log: request.log },
+      );
       request.log.info(
         {
           ref: params.ref,
@@ -64,5 +76,29 @@ export function registerEditRoutes(app: FastifyInstance, deps: EditRouteDependen
       return committed;
     },
     { bodyLimit, fileLimits: deps.limits },
+  );
+
+  addContractRoute(app, API.setProcessReviewStatus, async ({ params, body }, request) => {
+    const principal = principalOf(request);
+    const result = await setReviewStatus(
+      { ...deps, log: request.log },
+      {
+        principal,
+        transport: transportOf(request),
+        ref: params.ref,
+        process: params.key,
+        status: body.status,
+        author: await authorOf(deps.db, principal.userId),
+      },
+    );
+    request.log.info(
+      { ref: params.ref, commit: result.commit, process: params.key },
+      "review status set",
+    );
+    return result;
+  });
+
+  addContractRoute(app, API.processReviewHistory, async ({ params }) =>
+    reviewHistory(deps, params.ref, params.key),
   );
 }

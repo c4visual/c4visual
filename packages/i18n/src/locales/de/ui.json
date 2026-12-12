@@ -454,6 +454,12 @@
       "title": "Rolle zuweisen"
     },
     "audit": {
+      "channel": {
+        "git": "git",
+        "interview": "Interview",
+        "mcp": "MCP",
+        "rest": "Web"
+      },
       "column": {
         "commit": "Stand",
         "origin": "Herkunft",
@@ -484,6 +490,7 @@
         "model": "Modell",
         "processComments": "Prozesskommentare",
         "proposals": "Vorschläge",
+        "reviewStatus": "Prozessstatus",
         "roleAssignments": "Direkte Rollen",
         "roleMappings": "Rollen-Zuordnung",
         "sessions": "Sitzungen"
@@ -503,6 +510,7 @@
       "more": "Weitere laden",
       "moreFiles_one": "und {{count}} weitere",
       "moreFiles_other": "und {{count}} weitere",
+      "noStatus": "ohne Status",
       "origin": {
         "all": "Jede Herkunft",
         "label": "Herkunft"
@@ -580,6 +588,8 @@
         "refChanged": "hat <code>{{ref}}</code> geändert",
         "refCreated": "hat <code>{{ref}}</code> angelegt",
         "refDeleted": "hat <code>{{ref}}</code> gelöscht",
+        "reviewStatusRemoved": "hat den Status von {{process}} entfernt, vorher {{old}} ({{channel}})",
+        "reviewStatusSet": "hat den Status von {{process}} von {{old}} auf {{new}} gesetzt ({{channel}})",
         "sessionsEnded_one": "hat {{count}} Sitzung von {{person}} beendet",
         "sessionsEnded_other": "hat {{count}} Sitzungen von {{person}} beendet",
         "sessionsEnded_zero": "hat die Sitzungen von {{person}} beendet (keine war offen)",
@@ -661,12 +671,14 @@
         "teal": "Petrol",
         "violet": "Violett"
       },
+      "processDepartment": "Abteilung (Prozesslandkarte)",
       "profiles": "Profile",
       "rename": "Umbenennen",
       "renamed": "Das Profil heißt jetzt „{{name}}“.",
       "reset": "Zurücksetzen",
       "resetAll": "Alles auf Standard zurücksetzen",
       "retry": "Erneut versuchen",
+      "reviewStatus": "Status (Prozesslandkarte)",
       "save": "Speichern",
       "saveBar": "Farben speichern",
       "saved": "„{{name}}“ ist gespeichert.",
@@ -1387,7 +1399,7 @@
         "area": "Prozesslandkarte: der Bereich, eine Abteilung mit ihren Unterabteilungen, als ID (vertrieb) oder Schlüssel (org:vertrieb); Standard: alle Abteilungen.",
         "audience": "Anzeigemodus: management (Standard), keyUser oder expert.",
         "collapsed": "Landschaft: auto (Standard), all oder none.",
-        "colorBy": "Landschaft: ein Eigenschaftsschlüssel (lifecycle, criticality, hosting, disposition oder ein Schlüssel mit propertyScale). Fähigkeiten: coverage, local, property oder systemProperty. Datenmodell: standard (Vorgabe) oder leadingSystem. Herkunft: standard (Vorgabe) oder system.",
+        "colorBy": "Landschaft: ein Eigenschaftsschlüssel (lifecycle, criticality, hosting, disposition oder ein Schlüssel mit propertyScale). Fähigkeiten: coverage, local, property oder systemProperty. Datenmodell: standard (Vorgabe) oder leadingSystem. Herkunft: standard (Vorgabe) oder system. Prozesslandkarte: standard (Vorgabe), reviewStatus, lifecycle oder department.",
         "content": "Was eine CSV-Datei enthält: systems, masterData, interfaces, capabilities, measures, fields oder tables (Standard: aus ihren Spalten).",
         "example": "Schreibt stattdessen das Beispielunternehmen Muster Fertigung GmbH (deutsche Inhalte, absichtlich mit Befunden); --lang wählt dann nur die Sprache der Meldungen.",
         "focus": "Elementschlüssel des Ausschnitts; beim Prozess erforderlich, beim Datenmodell eine Bewegungsdaten-Art (ihr Stern).",
@@ -1702,6 +1714,7 @@
       "forbiddenTokenScope": "Ihrem API-Token fehlt dafür die Berechtigung „{{scope}}“.",
       "forbiddenTransport": "Über diesen Zugang ist die Änderung nicht erlaubt.",
       "invalid": {
+        "archived_process": "{{process}} ist archiviert. Ein archivierter Prozess bekommt keinen Status; stellen Sie ihn zuerst wieder her.",
         "depends_on_local": "{{element}} lässt sich noch nicht in den Katalog übernehmen: Es hängt von {{local}} ab, das noch lokal ist.",
         "duplicate_declaration": "{{element}} ist mehrfach deklariert. Entfernen Sie zuerst die übrigen Deklarationen, dann lässt es sich zuordnen oder in den Katalog übernehmen.",
         "file_exists": "Die Datei {{file}} wurde nicht in diesem Entwurf angelegt. Ergänzen Sie sie, statt sie neu anzulegen.",
@@ -2196,6 +2209,8 @@
       "setProcessCapabilities_removed": "Fähigkeitsverknüpfungen von Prozess {{process}} entfernen",
       "setProcessCategory": "Prozess {{process}} als {{category}} einordnen",
       "setProcessCategory_removed": "Kategorie von Prozess {{process}} entfernen",
+      "setProcessReviewStatus": "Status von Prozess {{process}} auf „{{status}}“ setzen",
+      "setProcessReviewStatus_removed": "Status von Prozess {{process}} entfernen",
       "setProcessStage": "Prozess {{process}} dem Abschnitt {{stage}} zuordnen",
       "setProcessStage_removed": "Prozess {{process}} aus dem Wertstrom {{valueStream}} nehmen",
       "setProperty": "Eigenschaft „{{key}}“ von {{element}} auf „{{value}}“ setzen",
@@ -3987,6 +4002,7 @@
           "groupsWithOneLeadingSystem": "Datengruppen mit genau einem führenden System",
           "handOffsResolved": "Übergaben eingetragen oder abgelehnt",
           "handoversWithoutMedienbruch": "Übergaben ohne Medienbruch",
+          "processesApproved": "Abgestimmte Prozesse",
           "processesConnected": "Prozesse mit Vorgänger und Nachfolger",
           "processesWithBpmn": "Prozesse mit BPMN-Diagramm",
           "processesWithLifecycle": "Prozesse mit Lebenszyklus",
@@ -4031,6 +4047,7 @@
           "localSystem": "lokales System (Schatten-IT)",
           "medienbruch": "Medienbruch",
           "openHandOffHint": "Übergabe nicht eingetragen",
+          "processNotApproved": "nicht abgestimmt",
           "processOffStream": "Kernprozess auf keinem Wertstrom",
           "processWithoutBpmn": "kein BPMN-Diagramm",
           "processWithoutFollowUp": "kein Nachfolger",
@@ -4270,6 +4287,7 @@
       "withoutItCell_other": "{{process}}: {{count}} Schritte ohne IT"
     },
     "processes": {
+      "approved": "davon {{count}} abgestimmt",
       "archived": {
         "chip": "Archiviert",
         "empty": "In diesem Bereich gibt es keine archivierten Prozesse.",
@@ -4311,6 +4329,41 @@
         "triggers": "„{{name}}“ nennt ihn als Nachfolger"
       },
       "title": "Prozess löschen"
+    },
+    "reviewStatus": {
+      "approveAnyway": "Trotzdem abstimmen",
+      "cancel": "Abbrechen",
+      "change": "Status ändern, jetzt: {{status}}",
+      "chip": "Status: {{status}}",
+      "filter": {
+        "all": "Alle",
+        "empty": "In diesem Bereich hat kein Prozess diesen Status.",
+        "label": "Status"
+      },
+      "history": {
+        "change": "{{old}} → {{new}}",
+        "channel": {
+          "git": "per git",
+          "interview": "im Interview",
+          "mcp": "über MCP",
+          "rest": "im Web"
+        },
+        "empty": "Der Status dieses Prozesses wurde noch nicht geändert.",
+        "error": "Der Statusverlauf lässt sich gerade nicht laden.",
+        "loading": "Statusverlauf wird geladen …",
+        "more": "Ältere Änderungen sind nicht aufgeführt.",
+        "title": "Statusverlauf",
+        "unknownPerson": "Unbekannt"
+      },
+      "menu": "Status setzen",
+      "none": "ohne Status",
+      "openComments_one": "{{count}} offener Kommentar – trotzdem abstimmen?",
+      "openComments_other": "{{count}} offene Kommentare – trotzdem abstimmen?",
+      "remove": "Status entfernen",
+      "removed": "Status entfernt.",
+      "saving": "Wird gespeichert …",
+      "set": "Status auf „{{status}}“ gesetzt.",
+      "undo": "Rückgängig"
     },
     "start": {
       "action": "Eigenes Unternehmen anlegen",
@@ -7668,6 +7721,10 @@
       "wholeObject": "ganzes Objekt"
     },
     "processMap": {
+      "colour": {
+        "department": "Abteilung",
+        "noStatus": "ohne Status"
+      },
       "emptyBand": "noch keine eingetragen",
       "group": {
         "managementBand": "Managementprozesse",

@@ -31,6 +31,7 @@ department teilefertigung "Verzahnung und Teilefertigung" {
     triggers montage
     bpmn "processes/teile-fertigen.bpmn"
     capabilities fertigungssteuerung, bde_mde
+    properties { review_status "approved" }
 
     lane Lane_Fertigungsplaner { role fertigungsplaner }
     lane Lane_Maschinenbediener { role maschinenbediener }
@@ -73,6 +74,7 @@ department teilefertigung "Verzahnung und Teilefertigung" {
   process stoerung_beheben "Maschinenstörung melden und beheben" {
     category support
     capabilities bde_mde, instandhaltung
+    properties { review_status "rework" }
 
     step melden "Störung an der Maschine melden" {
       system mes
@@ -99,6 +101,7 @@ department teilefertigung "Verzahnung und Teilefertigung" {
   process werkzeuge_bereitstellen "Werkzeuge bereitstellen" {
     category support
     capabilities betriebsmittel
+    properties { review_status "approved" }
 
     step liste "Werkzeugbedarf der Schicht ermitteln" {
       system werkzeugverwaltung

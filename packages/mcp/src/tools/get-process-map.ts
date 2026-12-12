@@ -8,6 +8,7 @@ import {
   type OrgKey,
   type ProcessKey,
   processHandOffs,
+  processReviewStatus,
   type StageKey,
   valueStreamsInOrder,
 } from "@c4visual/model";
@@ -55,6 +56,12 @@ export const GetProcessMapOutputSchema = z.strictObject({
     .describe(
       "Hand-off hints (C4V-VS-004) between processes on the map: `followUp` reads the transaction data `process` writes, neither declared nor declined.",
     ),
+  reviewStatuses: z
+    .record(z.string(), z.string())
+    .optional()
+    .describe(
+      "The review status (`review_status`: draft, in_review, approved, rework) of every process on the map that has one, by process key; a process missing here has no status (never approved).",
+    ),
   names: out.names,
 });
 
@@ -66,7 +73,7 @@ export const getProcessMapTool = defineTool({
   description: [
     "Returns a value stream's process map as data (ADR-0043): its stages as columns, the departments with the core processes placed on its stages, the management and support processes, the core processes placed on no value stream, and the follow-ups and hand-off hints between them.",
     "`valueStream` is a value stream key or id (default: the workspace's first); `area` a department key or id, which narrows the map to it and the departments below it.",
-    "Returns { ref, commit?, valueStreams, valueStream?, area?, stages?, targets?, rows?, management?, support?, unplaced?, followUps?, hints?, names }: rows = [{ department, partOf?, processes: [{ process, stage }] }] in the stream's order; followUps = [{ process, followUp }] declared with `triggers`; hints = [{ process, followUp, data }] suggested by data flows (C4V-VS-004); targets = [{ stage, expectsCategories?, expectsSystems?, avoidsCategories?, avoidsSystems?, guidelines? }], the value stream's target per stage (spec 1.4), absent without one; a step outside it is the info C4V-VS-010. Without any value stream only `valueStreams: []` and `names`. A process's own hand-offs are in get_element and get_process_journey (`handOffs`).",
+    "Returns { ref, commit?, valueStreams, valueStream?, area?, stages?, targets?, rows?, management?, support?, unplaced?, followUps?, hints?, reviewStatuses?, names }: rows = [{ department, partOf?, processes: [{ process, stage }] }] in the stream's order; followUps = [{ process, followUp }] declared with `triggers`; hints = [{ process, followUp, data }] suggested by data flows (C4V-VS-004); targets = [{ stage, expectsCategories?, expectsSystems?, avoidsCategories?, avoidsSystems?, guidelines? }], the value stream's target per stage (spec 1.4), absent without one; a step outside it is the info C4V-VS-010; reviewStatuses = { process key: draft | in_review | approved | rework } for the processes on the map that have a review status. Without any value stream only `valueStreams: []` and `names`. A process's own hand-offs are in get_element and get_process_journey (`handOffs`).",
     'Example: get_process_map {"valueStream":"auftragsabwicklung"} -> {"valueStream":"valueStream:auftragsabwicklung","stages":["stage:auftragsabwicklung.auftrag",…],"rows":[{"department":"org:vertrieb","partOf":"org:geschaeftsfuehrung","processes":[{"process":"process:o2c","stage":"stage:auftragsabwicklung.auftrag"}]},…],"followUps":[{"process":"process:o2c","followUp":"process:p2p"}],…}',
   ].join("\n"),
   input: {
@@ -177,6 +184,12 @@ export const getProcessMapTool = defineTool({
           hints.push({ process, followUp: hint.process, data: [...hint.data] });
     }
     const targets = stageTargetsOf(chosen);
+    const reviewStatuses: Record<string, string> = {};
+    for (const process of [...drawn].sort(compareElementKeys)) {
+      const element = model.elements[process];
+      const status = element?.kind === "process" ? processReviewStatus(model, element) : undefined;
+      if (status !== undefined) reviewStatuses[process] = status;
+    }
     const body = {
       valueStreams,
       valueStream: streamKey,
@@ -189,6 +202,7 @@ export const getProcessMapTool = defineTool({
       ...(unplaced.length === 0 ? {} : { unplaced }),
       ...(followUps.length === 0 ? {} : { followUps }),
       ...(hints.length === 0 ? {} : { hints }),
+      ...(Object.keys(reviewStatuses).length === 0 ? {} : { reviewStatuses }),
     };
     return { ...refOf(compiled), ...body, names: namesOf(model, body) };
   },

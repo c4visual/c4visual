@@ -27,6 +27,7 @@ department controlling "Controlling" {
   process kostenstellenbericht "Kostenstellenbericht erstellen" {
     category management
     capabilities berichtswesen
+    properties { review_status "in_review" }
 
     step daten "Istkosten je Kostenstelle auswerten" {
       system bi
@@ -46,6 +47,7 @@ department controlling "Controlling" {
   process nachkalkulation "Nachkalkulation der Baureihen und Serienprojekte" {
     category management
     capabilities berichtswesen, produktkonfiguration
+    properties { review_status "draft" }
 
     step istkosten "Istkosten den Fertigungs- und Montageaufträgen zuordnen" {
       system erp.kore

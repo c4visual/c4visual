@@ -22,6 +22,7 @@ department versand_export "Versand und Export" {
     triggers faktura
     bpmn "processes/auftragsversand.bpmn"
     capabilities versandabwicklung, exportabwicklung
+    properties { review_status "approved" }
 
     lane Lane_Versand { role versand }
     lane Lane_Export { role exportsachbearbeiter }
@@ -70,6 +71,7 @@ department versand_export "Versand und Export" {
   process ausfuhr_ersatzteile "Ausfuhr von Ersatzteilen abwickeln" {
     category support
     capabilities exportabwicklung
+    properties { review_status "approved" }
 
     step anmeldung "Sammelausfuhranmeldung erstellen" {
       system zollsoftware

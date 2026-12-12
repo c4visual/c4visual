@@ -22,6 +22,7 @@ import {
   OVER_TIME_AGGREGATIONS,
   PROCESS_CATEGORIES,
   REPORT_FIELDS,
+  REVIEW_STATUSES,
   type ReportField,
   SCHEMA_FIELDS,
   type SchemaField,
@@ -464,6 +465,10 @@ export function summaryKey(summary: OperationSummary): SummaryKey {
       return "edit.summary.archiveProcess";
     case "restoreProcess":
       return "edit.summary.restoreProcess";
+    case "setProcessReviewStatus":
+      return removed(params).includes("status")
+        ? "edit.summary.setProcessReviewStatus_removed"
+        : "edit.summary.setProcessReviewStatus";
   }
 }
 
@@ -484,6 +489,13 @@ export function summaryText(
     return options.t(summaryKey(summary), {
       ...values,
       category: options.t(`processCategory.${category}`, { ns: "enums" }),
+    });
+  }
+  const status = REVIEW_STATUSES.find((value) => value === summary.params.status);
+  if (summary.op === "setProcessReviewStatus" && status !== undefined) {
+    return options.t(summaryKey(summary), {
+      ...values,
+      status: options.t(`review_status.${status}`, { ns: "enums" }),
     });
   }
   const direction = MEASURE_DIRECTIONS.find((value) => value === summary.params.direction);

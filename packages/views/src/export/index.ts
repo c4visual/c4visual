@@ -9,6 +9,7 @@ export {
   type PropertyPaletteColour,
   type PropertyValueColours,
   propertyLegendRows,
+  STANDARD_DEPARTMENT_COLOURS,
   STANDARD_PROPERTY_COLOURS,
   STANDARD_SYSTEM_KIND_COLOURS,
   type SystemKinds,

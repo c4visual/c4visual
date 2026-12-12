@@ -30,7 +30,7 @@ describe("validate examples/muster-fertigung", () => {
     expect(lines.at(-2)).toBe("");
     expect(lines.at(-1)).toBe("0 errors, 15 warnings, 13 infos");
     expect(lines).toContain(
-      "examples/muster-fertigung/departments/vertrieb/vertrieb.c4v:40:10  Warning  C4V-PR-003  " +
+      "examples/muster-fertigung/departments/vertrieb/vertrieb.c4v:41:10  Warning  C4V-PR-003  " +
         "Manual handover (Medienbruch) in the process “o2c”: “angebot” passes from “crm” (step “Task_Angebot”) " +
         "to “erp” (step “Task_Auftrag”), but no interface carries it. The data is handed over by hand.",
     );
@@ -68,7 +68,7 @@ describe("validate examples/muster-fertigung", () => {
       message: expect.stringContaining("Manual handover (Medienbruch) in the process “o2c”"),
       target: "process:o2c",
       file: "departments/vertrieb/vertrieb.c4v",
-      line: 40,
+      line: 41,
       column: 10,
       endLine: expect.any(Number),
       endColumn: expect.any(Number),
@@ -102,7 +102,7 @@ describe("validate examples/muster-fertigung", () => {
   test("the folder defaults to the cwd; paths are printed relative to it", async () => {
     const { code, stdout } = await runCli(["validate", "--lang", "en"], { cwd: EXAMPLE });
     expect(code).toBe(0);
-    expect(stdout).toContain("departments/vertrieb/vertrieb.c4v:40:10  Warning  C4V-PR-003");
+    expect(stdout).toContain("departments/vertrieb/vertrieb.c4v:41:10  Warning  C4V-PR-003");
     expect(stdout).not.toContain("examples/");
   });
 

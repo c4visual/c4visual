@@ -36,6 +36,9 @@
   (Experts and admins only); department `setProcessStage`, `addFollowUp`, `removeFollowUp`,
   `declineHandOff` (see
   [Update 2026-12-05 (value stream operations)](#update-2026-12-05-value-stream-operations)).
+- **Updated:** 2026-12-12: the department variant `setProcessReviewStatus` and `addProcess`'s
+  optional `reviewStatus` (see
+  [Update 2026-12-12 (the review status of a process)](#update-2026-12-12-the-review-status-of-a-process)).
 - **Extends:** [ADR-0007](0007-editing-dsl-and-guided-forms.md) (forms express semantic
   operations).
   **Amends:** [ADR-0017](0017-interview-assistant.md) (the draft tools' inputs are these
@@ -560,6 +563,34 @@ new variant.
   and gated; the proposal is `proposeOperations` with the Expert as principal, so the paths are
   authorized and the operations and their summaries stored with the proposal
   (`proposal_operations`), as for a form's „Als Vorschlag senden“.
+
+## Update 2026-12-12 (the review status of a process)
+
+An additive amendment (story #402; the well-known property `review_status` of
+[ADR-0009](0009-first-class-domain-concepts.md#update-2026-12-12-review-status-of-a-process)):
+one new department variant and one optional field, under the vocabulary rule above, with the
+planner, schema accept and reject tests, `edit.summary.setProcessReviewStatus` (and `_removed`)
+in de and en and round-trip tests.
+
+| Variant | Kind | Writes |
+|---|---|---|
+| `setProcessReviewStatus` | department | `{ process, status }`: the process's `properties` entry `review_status` set to `draft`, `in_review`, `approved` or `rework` (the first entry's value replaced, else an entry added to its first `properties` block, else a `properties` block after its statements, as `archiveProcess` writes it), or with `status: null` every entry removed and a `properties` block left empty |
+| `addProcess` (field) | department | the optional `reviewStatus`: `properties { review_status "…" }` in the new declaration, before its steps |
+
+- **Refused on an archived process** (`lifecycle "end_of_life"`): the new failure reason
+  `archived_process` (`{ process }`); restore the process first.
+- **Authorization is the planned path:** the process's department file only, so a KeyUser
+  proposes it for the own department's processes and is refused on another department's.
+- **Committed directly:** a batch of exactly this one operation (`isReviewStatusBatch` in
+  `packages/model`) is the exception of [ADR-0046](0046-keyusers-commit-process-review-status.md):
+  Experts, admins and the department's KeyUsers commit it over the route `setProcessReviewStatus`
+  without a proposal. Any other batch keeps the rules above.
+- **Idempotent:** the same status plans no edit.
+- **The interview:** every process it creates gets `reviewStatus: "draft"`; it may draft the
+  operation for its own department's processes with `draft` or `in_review`, never `approved`,
+  `rework` or a removal ([ADR-0017](0017-interview-assistant.md#update-2026-12-12--review-status)).
+- **The UI:** the status chip in the process page's header (four values and „Status entfernen“),
+  „Rückgängig“ for 10 seconds; the process list's status column and filter.
 
 ## Consequences
 

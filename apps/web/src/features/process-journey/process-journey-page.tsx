@@ -10,7 +10,9 @@
  * `compare`), "Änderungen zeigen" draws the change overlay on the journey pane and the
  * ProcessReview change marks on the Flow pane (`flow-changes.ts`). Opened
  * from a cell of "Prozesse × Systeme" (`?system=`), the steps on that system are
- * highlighted and the first of them is shown, until a step or an item is chosen.
+ * highlighted and the first of them is shown, until a step or an item is chosen. The header's
+ * status chip sets the review status directly (#402, `ReviewStatusChip`); „Statusverlauf“ below
+ * lists its changes (`ReviewHistorySection`).
  */
 import {
   BpmnView,
@@ -96,6 +98,8 @@ import {
 import { type JourneySystem, NO_SYSTEM, stepsOnSystem } from "./journey-search";
 import { ProcessEditMenu } from "./process-edit-menu";
 import { CoverageChip } from "./process-list-page";
+import { ReviewHistorySection } from "./review-history-section";
+import { ReviewStatusChip } from "./review-status-chip";
 import { StepLinkEdit } from "./step-link-edit";
 import { type StepLinkEntry, stepLinkEntry } from "./step-links";
 
@@ -230,6 +234,7 @@ export function ProcessJourneyPage(props: {
               </p>
             </section>
           )}
+          <ReviewHistorySection currentRef={currentRef} process={key} />
         </>
       )}
     </PresentationFrame>
@@ -327,6 +332,13 @@ function JourneyHeader(props: {
               isArchivedProcess(props.compiled.model, summary.process) && (
                 <Chip>{t("explore.processes.archived.chip")}</Chip>
               )}
+            {props.compiled !== undefined && process !== undefined && (
+              <ReviewStatusChip
+                model={props.compiled.model}
+                process={process}
+                currentRef={props.currentRef}
+              />
+            )}
             <Chip>
               {t(
                 summary.process.bpmnFile === undefined
@@ -670,6 +682,8 @@ function Journey(props: {
                   </p>
                 }
                 controls={
+                  // The status chip as in the header (#402): a review session sets it while
+                  // presenting, by the same rules (`ReviewStatusChip`).
                   <>
                     {systemNames}
                     {comments.mayWrite && (
@@ -680,6 +694,11 @@ function Journey(props: {
                           : { step: { id: step.id, name: step.name ?? step.id } })}
                       />
                     )}
+                    <ReviewStatusChip
+                      model={compiled.model}
+                      process={props.process}
+                      currentRef={currentRef}
+                    />
                   </>
                 }
                 zoom={flowHandle}

@@ -190,6 +190,27 @@ describe("FieldLine: the save dialog's sentence", () => {
     expect(monoTexts(expert.root)).toEqual(["erp", "spreadsheet"]);
   });
 
+  test("a process's review status reads as one line „Status: Entwurf → Abgestimmt“ (#402)", () => {
+    const status: FieldChange = {
+      type: "value",
+      path: ["properties", "review_status"],
+      before: "draft",
+      after: "approved",
+    };
+    expect(line(status).text).toBe("Status: Entwurf → Abgestimmt");
+    expect(line(status, { locale: "en" }).text).toBe("Review status: Draft → Approved");
+    expect(row(status, "keyuser").text).toContain("Entwurf");
+    expect(row(status, "keyuser").text).toContain("Abgestimmt");
+    const removed: FieldChange = {
+      type: "value",
+      path: ["properties", "review_status"],
+      before: "rework",
+    };
+    expect(line(removed).text).toBe("Status: Überarbeitung nötig entfernt");
+    // On another element kind it stays a property as written.
+    expect(line(status, { element: SYSTEM }).text).toContain("review_status");
+  });
+
   test("a whole new or removed step, or a changed record, is named by its label alone", () => {
     const added: FieldChange = {
       type: "value",

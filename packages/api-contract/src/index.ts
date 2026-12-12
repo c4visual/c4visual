@@ -72,6 +72,7 @@ export {
   AuditProposalEdit,
   AuditQuery,
   AuditRedaction,
+  AuditReviewStatus,
   AuditRoleAssignment,
   AuditRoleMapping,
   AuditSessions,
@@ -248,12 +249,14 @@ export {
   InterfaceTriggerSchema,
   InterviewOperationSchema,
   InterviewSetMeasureFieldSchema,
+  InterviewSetProcessReviewStatusSchema,
   InvalidEditDetails,
   KeyUserAddFieldSchema,
   KeyUserSetFieldSchema,
   OperationSummarySchema,
   PlanHash,
   PreviewEditsRequest,
+  ReviewStatusSchema,
   SYSTEM_CATEGORY_DESCRIPTION,
   WriteDepartmentTextSchema,
 } from "./edits";
@@ -633,6 +636,16 @@ export {
   ReviewAddedElements,
   ReviewAddedField,
 } from "./review-additions";
+export {
+  ProcessReviewHistory,
+  ProcessReviewHistoryParams,
+  ProcessReviewStatusParams,
+  REVIEW_HISTORY_MAX,
+  ReviewHistoryEntry,
+  ReviewStatusText,
+  SetProcessReviewStatusRequest,
+  SetProcessReviewStatusResponse,
+} from "./review-status";
 export {
   AdminUser,
   CreateRoleAssignmentRequest,

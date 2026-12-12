@@ -262,14 +262,15 @@ describe("full-text keywords", () => {
       "170",
       "invest",
     ]);
-    expect(byKey.get("process:p2p")?.fullText).toEqual(["core", "Kernprozess"]);
+    // Its review status (#402) is a property value like any other.
+    expect(byKey.get("process:p2p")?.fullText).toEqual(["core", "Kernprozess", "in_review"]);
     // An asset's vendor; an element without any optional field has no full text.
     expect(byKey.get("element:cnc_01")?.fullText).toEqual(["Beispiel Werkzeugmaschinen AG"]);
     expect(byKey.get("element:erp.einkauf")?.fullText).toEqual([]);
     // Without labels the category is the value alone.
     expect(
       paletteElements(model, "de", "expert").find(({ key }) => key === "process:p2p")?.fullText,
-    ).toEqual(["core"]);
+    ).toEqual(["core", "in_review"]);
   });
 
   test("a full-text match is found below every name/path match, never instead of one", async () => {

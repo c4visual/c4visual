@@ -127,5 +127,26 @@ drawn by diagram-ui's canvas (`process-map-nodes.tsx`, `process-map.ts`).
   report; the focusable group does the same with ←/→/Home/End (Escape clears) and speaks it through
   a polite live region; the „Alle Bewertungen“ list is the table view. `trendPoints` and
   `trendLayout` are pure and tested.
-- **Tests:** `test/process-map-search.test.ts` (address, keys, areas, show or hide),
+- **„Einfärben nach“** (#402): Standard, Status (`review_status`), Lebenszyklus, Abteilung
+  (`MapColorControl`, the request's `colorBy`), remembered per browser
+  (`c4v.processMap.colorBy`, `initialColorBy`, default Standard), with „Farbprofil“
+  (`ColourProfileSelect`) beside it while it colours. The section wraps itself in
+  `ColourProfileProvider`, so the canvas, its legend, the presentation and `GraphExportMenu`
+  draw the profile's colours; diagram-ui keeps the selection's looks over the tint. The header's
+  facts add „davon n abgestimmt“ (`approvedOnMap`: the rows and „Nicht zugeordnet“, no band).
+- **Review status** (#402, ADR-0046): every card under the map shows its status
+  (`ReviewStatusTag`, Standard's colour); „Status“ (`StatusFilter`) lists one status or „ohne
+  Status“, kept as `status=` in the address (`parseProcessMapSearch`). The process page's chip
+  (`review-status-chip.tsx`) sets it directly for who may (`mayReviewStatus` in
+  `review-status.ts`: Experts, admins, the department's KeyUsers, on `main` or a scenario, not
+  Management mode, not on an archived process) through `setProcessReviewStatus`, never a
+  proposal: a confirmation line with „Rückgängig“ for `UNDO_MS` (a second commit with the old
+  status), refusals in the edit forms' words (`editProblem`); „Abgestimmt“ while the process has
+  open comments (#401, `processCommentCountsQuery`) first asks „n offene Kommentare – trotzdem
+  abstimmen?“ (`data-review-status-confirm`, „Trotzdem abstimmen“ or „Abbrechen“). „Statusverlauf“
+  (`review-history-section.tsx`, `processReviewHistory` under `refQueryKey`) lists the changes
+  for every reader, each commit linked to its landscape as the audit log links them. Test
+  helpers answer the history route with no entries (`test/helpers.tsx`).
+- **Tests:** `test/review-status.test.tsx` (access, chip, undo, read-only, history, list filter,
+  map colouring), `test/process-map-search.test.ts` (address, keys, areas, show or hide),
   `e2e/process-map.spec.ts` (selection, area, hiding on the golden example).

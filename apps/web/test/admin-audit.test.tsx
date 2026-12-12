@@ -656,6 +656,43 @@ describe("audit log page", () => {
     );
   });
 
+  test("a review status change names the process as main does, both statuses and the channel (#402)", async () => {
+    const status = (
+      n: number,
+      process: string,
+      old: string | null,
+      next: string | null,
+      transport: AuditEntry["transport"],
+    ) =>
+      entry(n, {
+        type: "process-review-status",
+        origin: null,
+        old: null,
+        new: B,
+        transport,
+        reviewStatus: { process, old, new: next, role: "keyuser" },
+      });
+    await openPage({
+      server: auditServer([
+        status(1, "process:o2c", "draft", "approved", "rest"),
+        status(2, "process:alt", null, "in_review", "interview"),
+        status(3, "process:o2c", "approved", null, "mcp"),
+      ]),
+      example: true,
+    });
+    await screen.findByRole("table");
+    await waitFor(() =>
+      expect(rows().map((row) => row[2])).toEqual([
+        "hat den Status von Order-to-Cash von Entwurf auf Abgestimmt gesetzt (Web)",
+        "hat den Status von alt von ohne Status auf In Abstimmung gesetzt (Interview)",
+        "hat den Status von Order-to-Cash entfernt, vorher Abgestimmt (MCP)",
+      ]),
+    );
+    // Its one commit, no „neu →“.
+    expect(rows()[0]?.[4]).toContain("e4f5a6b");
+    expect(rows()[0]?.[4]).not.toContain("→");
+  });
+
   test("ending a person's sessions names the person and the count", async () => {
     const ended = (n: number, user: AuditEntry["actor"], count: number) =>
       entry(n, {

@@ -24,6 +24,10 @@
  *   faded. Lightness and the tag tell them apart, never colour alone. Without a selection a card
  *   with hints shows their count („1 Hinweis“).
  * - **Chips:** a band's management or support process, its name on one line.
+ * - **„Einfärben nach“** (#402): a card or chip whose value has a palette colour (the colour
+ *   profile's, else Standard's: `useCanvasColours`) takes the palette's tint and border in its
+ *   default and faded looks, `data-palette` and the value in its title; the looks of a selection
+ *   (selected, predecessor, follow-up, hint) stay as they are, so the colouring never hides them.
  *
  * The sizes come from the layout (`packages/views/src/layout/process-map-columns.ts`).
  */
@@ -48,7 +52,9 @@ import { Handle, type NodeProps, Position } from "@xyflow/react";
 import { memo, type ReactNode } from "react";
 import { CommentIcon } from "../bpmn/task-overlay";
 import { Badges } from "./badges";
+import { facetColour, PALETTE_CLASSES, useCanvasColours } from "./palette";
 import type { ProcessRole } from "./process-map";
+import { propertyText } from "./property";
 import type { ElementFlowNode, GroupFlowNode } from "./to-flow";
 import { useTranslate } from "./use-translate";
 import { cx, labelText, type Translate } from "./vocabulary";
@@ -132,6 +138,14 @@ export const ProcessCardNode = memo(function ProcessCardNode({
   const role = data.processRole;
   // A stage focus fades the cards off it, as a selection fades the unrelated ones.
   const look = role ?? (node.emphasis === "context" ? "faded" : "default");
+  // „Einfärben nach“ tints only the default and faded looks: a selection's roles keep theirs.
+  const canvasColours = useCanvasColours();
+  const facet = node.propertyFacet;
+  const colour =
+    facet === undefined || (look !== "default" && look !== "faded")
+      ? undefined
+      : facetColour(facet, canvasColours);
+  const title = facet === undefined ? node.label : `${node.label} · ${propertyText(facet, t)}`;
   const tag =
     role === "predecessor" || role === "followUp" || role === "hint"
       ? { look: TAG_LOOK[role], text: t(`canvas.processMap.tag.${role}`) }
@@ -146,9 +160,18 @@ export const ProcessCardNode = memo(function ProcessCardNode({
     <div
       className={cx(
         "relative flex size-full cursor-pointer items-center rounded-lg font-sans text-text transition-opacity",
-        CARD_LOOK[look],
+        colour === undefined
+          ? CARD_LOOK[look]
+          : cx(
+              "border",
+              PALETTE_CLASSES[colour].border,
+              PALETTE_CLASSES[colour].fill,
+              look === "faded" && "opacity-[0.42]",
+            ),
       )}
+      data-process-card=""
       data-process-role={role}
+      data-palette={colour}
       data-process-chip={chip ? "" : undefined}
       data-emphasis={node.emphasis}
       style={{
@@ -162,7 +185,7 @@ export const ProcessCardNode = memo(function ProcessCardNode({
         <span
           className="block truncate font-medium"
           style={{ fontSize: PROCESS_CHIP_SIZE }}
-          title={node.label}
+          title={title}
         >
           {node.label}
         </span>
@@ -177,7 +200,7 @@ export const ProcessCardNode = memo(function ProcessCardNode({
             WebkitBoxOrient: "vertical",
             hyphens: "manual",
           }}
-          title={node.label}
+          title={title}
         >
           {node.label}
         </span>

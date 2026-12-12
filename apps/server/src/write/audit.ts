@@ -350,9 +350,28 @@ export interface ValueStreamReportScheduleEvent {
   readonly weekday: number | null;
 }
 
+/**
+ * A process's review status changed through an operation (#402, ADR-0046): the direct commit of
+ * `setProcessReviewStatus`, an Expert's form commit holding it, or the merge of a proposal that
+ * stored it (`actor.transport` then the proposal's channel). The process key, never its name; the
+ * old and new status (`null` „ohne Status“), the actor's role then, the ref and the commit.
+ */
+export interface ProcessReviewStatusEvent {
+  readonly type: "process-review-status";
+  readonly actor: AuditActor;
+  readonly role: UserRole | null;
+  readonly process: string;
+  readonly old: string | null;
+  readonly new: string | null;
+  /** Short branch name (`main`, `scenario/erp-2027`). */
+  readonly ref: string;
+  readonly commit: string;
+}
+
 export type AuditEvent =
   | ValueStreamReportEvent
   | ValueStreamReportScheduleEvent
+  | ProcessReviewStatusEvent
   | InterviewInvitationEvent
   | InvitationMailEvent
   | PendingInvitationEvent

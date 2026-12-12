@@ -98,6 +98,14 @@ export const WELL_KNOWN_PROPERTIES = [
   // The code the source systems store the org element under (a plant number, a company code):
   // an org dimension table's key column holds it (ADR-0009 update 2026-11-29, ADR-0042 §5).
   { key: "code", type: "text", kinds: ["site", "legalEntity"] },
+  // How far a process's modelling has got (ADR-0009 update 2026-12-12, #402, spec 1.3): never
+  // whether the process runs (that is `lifecycle`). Without it a process is „ohne Status“.
+  {
+    key: "review_status",
+    type: "value",
+    kinds: ["process"],
+    values: ["draft", "in_review", "approved", "rework"],
+  },
 ] as const satisfies readonly WellKnownProperty[];
 
 export type WellKnownPropertyKey = (typeof WELL_KNOWN_PROPERTIES)[number]["key"];
@@ -274,6 +282,40 @@ export function isArchivedProcess(
 /** The processes that are not archived (`isArchivedProcess`), in `elementsOfKind` order. */
 export function activeProcesses(model: CompanyModel): readonly Process[] {
   return elementsOfKind(model, "process").filter((process) => !isArchivedProcess(model, process));
+}
+
+/**
+ * The review statuses of a process (`review_status`, ADR-0009 update 2026-12-12, #402), in the
+ * order of a review: Entwurf, In Abstimmung, Abgestimmt, Überarbeitung nötig.
+ */
+export const REVIEW_STATUSES = ["draft", "in_review", "approved", "rework"] as const;
+
+export type ReviewStatus = (typeof REVIEW_STATUSES)[number];
+
+/** `true` for one of `REVIEW_STATUSES`. */
+export function isReviewStatus(value: unknown): value is ReviewStatus {
+  return typeof value === "string" && (REVIEW_STATUSES as readonly string[]).includes(value);
+}
+
+/**
+ * A process's review status (`review_status`, ADR-0009 update 2026-12-12, #402): the built-in
+ * value, or the text as written when the workspace declares its own `propertyScale review_status`
+ * or writes a value outside the list (C4V-VAL-006). `undefined` for a process without the key,
+ * „ohne Status“: never treated as approved.
+ */
+export function processReviewStatus(
+  model: Pick<CompanyModel, "propertyScales">,
+  process: Pick<ModelElement, "kind" | "properties">,
+): string | undefined {
+  return portfolioValue(model, process, "review_status");
+}
+
+/** `true` when the process's review status is `approved` (Abgestimmt). */
+export function isApprovedProcess(
+  model: Pick<CompanyModel, "propertyScales">,
+  process: Pick<ModelElement, "kind" | "properties">,
+): boolean {
+  return process.kind === "process" && processReviewStatus(model, process) === "approved";
 }
 
 /** The currency of `cost_per_year` when `c4visual.json` names none (spec §3). */

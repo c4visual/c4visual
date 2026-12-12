@@ -17,12 +17,18 @@
  *   process page. Enter or a double click opens the process.
  * - **Show or hide:** remembered per browser (`c4v.processMap.open`); without a choice, open from
  *   `PROCESS_MAP_OPEN_FROM` px on (desktop), closed below (tablet portrait, phone).
+ * - **„Einfärben nach“** (#402): Standard, Status, Lebenszyklus or Abteilung, remembered per
+ *   browser (`c4v.processMap.colorBy`, default Standard), with „Farbprofil“ beside it as on the
+ *   landscape (ADR-0039); the canvas, its legend, the presentation and the exports draw the same.
+ *   The count line names how many of the map's processes are approved.
  * - **Without a value stream:** a short explanation; Experts and admins also get „Order-to-Cash
  *   als Vorlage übernehmen“ (`StarterStreamAction`, #234), the starter value stream as one
  *   operation on the guided forms' write path.
  * - **Maturity** (#396): the badge at the start of the filter row opens the stream's maturity
  *   panel below the map (`maturity-panel.tsx`), not in a presentation.
  */
+
+import { ColourProfileProvider } from "@c4visual/diagram-ui";
 import {
   type CompanyModel,
   type OrgKey,
@@ -30,7 +36,15 @@ import {
   valueStreamMaturity,
   valueStreamsInOrder,
 } from "@c4visual/model";
-import type { ProcessMapRequest, ViewGraph, ViewProcessRelations } from "@c4visual/views";
+import {
+  PROCESS_MAP_COLOR_BY,
+  PROCESS_MAP_MANAGEMENT_ID,
+  PROCESS_MAP_SUPPORT_ID,
+  type ProcessMapColorBy,
+  type ProcessMapRequest,
+  type ViewGraph,
+  type ViewProcessRelations,
+} from "@c4visual/views";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ChevronDownIcon, ChevronUpIcon } from "lucide-react";
@@ -40,9 +54,12 @@ import { Button } from "../../components/ui/button";
 import { useSession } from "../../lib/api";
 import { cn } from "../../lib/utils";
 import { useAudience } from "../../preferences/audience-provider";
+import { useColourProfile } from "../../preferences/colour-profile";
 import { readPreference, writePreference } from "../../preferences/storage";
 import { GraphExportMenu } from "../export/export-menu";
+import { ColourProfileSelect } from "../landscape/answer-controls";
 import { COMMENTS_REF, processCommentCountsQuery } from "../process-comments/comments-data";
+import { FilterSelect } from "../proposals/proposal-list-page";
 import type { Compiled } from "../views/compiled";
 import { PresentButton } from "../views/presentation";
 import { dslPath, nameOf } from "../views/text";
@@ -63,6 +80,14 @@ export const PROCESS_MAP_MIN_ZOOM = 0.7;
 export const PROCESS_MAP_OPEN_FROM = 1024;
 
 const OPEN_PREFERENCE = "processMap.open";
+
+const COLOR_PREFERENCE = "processMap.colorBy";
+
+/** „Einfärben nach“ as this browser last chose it (#402); Standard without a choice. */
+export function initialColorBy(): ProcessMapColorBy {
+  const stored = readPreference(COLOR_PREFERENCE);
+  return PROCESS_MAP_COLOR_BY.find((value) => value === stored) ?? "standard";
+}
 
 /** Whether the map starts open: the browser's choice, else by the window's width. */
 export function initiallyOpen(width: number | undefined): boolean {
@@ -117,6 +142,12 @@ export function ProcessMapSection(props: {
   const showsComments =
     !management && currentRef === COMMENTS_REF && session !== undefined && session.role !== null;
   const commentCounts = useQuery({ ...processCommentCountsQuery, enabled: showsComments });
+  const [colorBy, setColorBy] = useState<ProcessMapColorBy>(initialColorBy);
+  const chooseColorBy = (value: ProcessMapColorBy) => {
+    writePreference(COLOR_PREFERENCE, value);
+    setColorBy(value);
+  };
+  const colourProfile = useColourProfile();
 
   const request = useMemo(
     (): ProcessMapRequest | undefined =>
@@ -128,11 +159,12 @@ export function ProcessMapSection(props: {
             ...(keys.area === undefined ? {} : { area: keys.area }),
             ...(keys.stage === undefined ? {} : { stage: keys.stage }),
             ...(search.hints === "off" ? { hints: false } : {}),
+            ...(colorBy === "standard" ? {} : { colorBy }),
             audience: viewAudience(audience),
             filters: {},
             ref: currentRef,
           },
-    [stream, keys.area, keys.stage, search.hints, audience, currentRef],
+    [stream, keys.area, keys.stage, search.hints, colorBy, audience, currentRef],
   );
   // Laid out once the card's width is known: a narrower map widens its columns to fill it.
   const cardWidth = useCardWidth();
@@ -205,14 +237,18 @@ export function ProcessMapSection(props: {
   }
 
   const filters = (
-    <MapFilters
-      model={model}
-      areas={stream === undefined ? [] : processMapAreas(model, stream.valueStream.key)}
-      area={keys.area}
-      hints={management ? undefined : search.hints !== "off"}
-      onArea={(value) => set({ area: value?.slice("org:".length), process: undefined })}
-      onHints={(value) => set({ hints: value ? undefined : "off" })}
-    />
+    <span className="flex flex-wrap items-center gap-x-4 gap-y-2">
+      <MapFilters
+        model={model}
+        areas={stream === undefined ? [] : processMapAreas(model, stream.valueStream.key)}
+        area={keys.area}
+        hints={management ? undefined : search.hints !== "off"}
+        onArea={(value) => set({ area: value?.slice("org:".length), process: undefined })}
+        onHints={(value) => set({ hints: value ? undefined : "off" })}
+      />
+      <MapColorControl value={colorBy} onChange={chooseColorBy} />
+      {colorBy !== "standard" && <ColourProfileSelect />}
+    </span>
   );
   const badge =
     maturity === undefined ? null : (
@@ -248,6 +284,7 @@ export function ProcessMapSection(props: {
     />
   );
   const counts = graph?.processMap?.counts;
+  const approved = approvedOnMap(graph);
   const countLine = [
     stream?.valueStream.name,
     t("explore.processMap.count.stages", { count: stream?.stages.length ?? 0 }),
@@ -255,6 +292,7 @@ export function ProcessMapSection(props: {
       ? []
       : [
           t("explore.processMap.count.processes", { count: counts.processes }),
+          ...(approved > 0 ? [t("explore.processes.approved", { count: approved })] : []),
           t("explore.processMap.count.departments", { count: counts.departments }),
           ...(graph?.processMap?.hints === true && counts.hints > 0
             ? [t("explore.processMap.count.hints", { count: counts.hints })]
@@ -291,7 +329,8 @@ export function ProcessMapSection(props: {
     </>
   );
   return (
-    <>
+    // The user's colour profile for the cards, the legend and the exports (ADR-0039).
+    <ColourProfileProvider colours={colourProfile.colours}>
       {props.header({ subtitle: countLine, actions })}
       <MapFrame>
         {!open ? (
@@ -375,7 +414,54 @@ export function ProcessMapSection(props: {
           </div>
         )}
       </MapFrame>
-    </>
+    </ColourProfileProvider>
+  );
+}
+
+/**
+ * How many processes of the map's rows and „Nicht zugeordnet“ are approved (#402): the count
+ * line's „davon 3 abgestimmt“, counted as the line's processes are (no band).
+ */
+export function approvedOnMap(graph: ViewGraph | undefined): number {
+  const statuses = graph?.processMap?.reviewStatuses ?? {};
+  return (graph?.nodes ?? []).filter(
+    (node) =>
+      node.kind === "process" &&
+      node.parent !== PROCESS_MAP_MANAGEMENT_ID &&
+      node.parent !== PROCESS_MAP_SUPPORT_ID &&
+      statuses[node.id] === "approved",
+  ).length;
+}
+
+/** „Einfärben nach“ of the map (#402): Standard, Status, Lebenszyklus or Abteilung. */
+function MapColorControl(props: {
+  readonly value: ProcessMapColorBy;
+  readonly onChange: (value: ProcessMapColorBy) => void;
+}) {
+  const { t } = useTranslation();
+  const label = t("explore.landscape.colorBy");
+  const labels: Readonly<Record<ProcessMapColorBy, string>> = {
+    standard: t("explore.landscape.standard"),
+    reviewStatus: t("wellKnownProperty.review_status", { ns: "enums" }),
+    lifecycle: t("wellKnownProperty.lifecycle", { ns: "enums" }),
+    department: t("views.processMap.colour.department"),
+  };
+  return (
+    <span
+      className="inline-flex items-center gap-2 text-[13px] text-text-3"
+      data-process-map-color=""
+    >
+      {label}
+      <FilterSelect
+        label={label}
+        value={props.value}
+        options={PROCESS_MAP_COLOR_BY.map((value) => ({ value, label: labels[value] }))}
+        parse={(value) => PROCESS_MAP_COLOR_BY.find((option) => option === value)}
+        onChange={(value) => {
+          if (value !== undefined) props.onChange(value);
+        }}
+      />
+    </span>
   );
 }
 

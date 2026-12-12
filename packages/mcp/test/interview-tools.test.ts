@@ -3,6 +3,7 @@ import {
   InterfaceTriggerSchema,
   InterviewOperationSchema,
   InterviewSetMeasureFieldSchema,
+  InterviewSetProcessReviewStatusSchema,
   KeyUserAddFieldSchema,
   KeyUserSetFieldSchema,
   LANE_PERFORMER_DESCRIPTION,
@@ -183,7 +184,8 @@ test("the actual public definitions reuse strict shared schemas and remain separ
   // operations are department operations and part of it; `setMeasureField` in its
   // interview form, without a KPI's data links (ADR-0017 update 2026-11-28).
   // A process's place and hand-offs (ADR-0043) are department operations too (ADR-0017 update
-  // 2026-12-06). Deleting a process (`removeProcess`, ADR-0022 update 2026-12-06) is not.
+  // 2026-12-06). Deleting a process (`removeProcess`, ADR-0022 update 2026-12-06) is not. A
+  // process's review status only as `draft` or `in_review` (ADR-0017 update 2026-12-12).
   const interviewKind = (kind: string) =>
     !isCatalogOperationKind(kind) &&
     !["removeProcess", "archiveProcess", "restoreProcess"].includes(kind);
@@ -194,7 +196,9 @@ test("the actual public definitions reuse strict shared schemas and remain separ
       .map((option) =>
         option.unwrap().shape.op.value === "setMeasureField"
           ? InterviewSetMeasureFieldSchema
-          : option,
+          : option.unwrap().shape.op.value === "setProcessReviewStatus"
+            ? InterviewSetProcessReviewStatusSchema
+            : option,
       ),
     KeyUserAddFieldSchema,
     KeyUserSetFieldSchema,

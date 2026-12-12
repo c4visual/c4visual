@@ -454,6 +454,12 @@
       "title": "Assign role"
     },
     "audit": {
+      "channel": {
+        "git": "git",
+        "interview": "interview",
+        "mcp": "MCP",
+        "rest": "web"
+      },
       "column": {
         "commit": "Commit",
         "origin": "Origin",
@@ -484,6 +490,7 @@
         "model": "Model",
         "processComments": "Process comments",
         "proposals": "Proposals",
+        "reviewStatus": "Process status",
         "roleAssignments": "Direct roles",
         "roleMappings": "Role mapping",
         "sessions": "Sessions"
@@ -503,6 +510,7 @@
       "more": "Load more",
       "moreFiles_one": "and {{count}} more",
       "moreFiles_other": "and {{count}} more",
+      "noStatus": "no status",
       "origin": {
         "all": "Any origin",
         "label": "Origin"
@@ -580,6 +588,8 @@
         "refChanged": "changed <code>{{ref}}</code>",
         "refCreated": "created <code>{{ref}}</code>",
         "refDeleted": "deleted <code>{{ref}}</code>",
+        "reviewStatusRemoved": "removed the status of {{process}}, before {{old}} ({{channel}})",
+        "reviewStatusSet": "set the status of {{process}} from {{old}} to {{new}} ({{channel}})",
         "sessionsEnded_one": "ended {{count}} session of {{person}}",
         "sessionsEnded_other": "ended {{count}} sessions of {{person}}",
         "sessionsEnded_zero": "ended the sessions of {{person}} (none was open)",
@@ -661,12 +671,14 @@
         "teal": "Teal",
         "violet": "Violet"
       },
+      "processDepartment": "Department (process map)",
       "profiles": "Profiles",
       "rename": "Rename",
       "renamed": "The profile is now called “{{name}}”.",
       "reset": "Reset",
       "resetAll": "Reset all to Standard",
       "retry": "Try again",
+      "reviewStatus": "Status (process map)",
       "save": "Save",
       "saveBar": "Save colours",
       "saved": "“{{name}}” is saved.",
@@ -1387,7 +1399,7 @@
         "area": "Process map: the area, a department with its sub-departments, by id (vertrieb) or key (org:vertrieb); default: every department.",
         "audience": "Audience: management (default), keyUser or expert.",
         "collapsed": "Landscape: auto (default), all or none.",
-        "colorBy": "Landscape: a property key (lifecycle, criticality, hosting, disposition or a key with a propertyScale). Capabilities: coverage, local, property or systemProperty. Data model: standard (default) or leadingSystem. Lineage: standard (default) or system.",
+        "colorBy": "Landscape: a property key (lifecycle, criticality, hosting, disposition or a key with a propertyScale). Capabilities: coverage, local, property or systemProperty. Data model: standard (default) or leadingSystem. Lineage: standard (default) or system. Process map: standard (default), reviewStatus, lifecycle or department.",
         "content": "What a CSV file contains: systems, masterData, interfaces, capabilities, measures, fields or tables (default: from its columns).",
         "example": "Write the example company Muster Fertigung GmbH instead (German content, findings on purpose); --lang then only sets the language of the messages.",
         "focus": "Element key of the focus; required for a process journey, for the data model a record (its star).",
@@ -1702,6 +1714,7 @@
       "forbiddenTokenScope": "Your API token lacks the permission “{{scope}}” for this.",
       "forbiddenTransport": "The change is not allowed over this access.",
       "invalid": {
+        "archived_process": "{{process}} is archived. An archived process gets no status; restore it first.",
         "depends_on_local": "{{element}} cannot be promoted to the catalog yet: it depends on {{local}}, which is still local.",
         "duplicate_declaration": "{{element}} is declared more than once. Remove the other declarations first; then it can be mapped or taken into the catalog.",
         "file_exists": "The file {{file}} was not created by this draft. Append to it instead of creating it again.",
@@ -2196,6 +2209,8 @@
       "setProcessCapabilities_removed": "Remove the capability links of process {{process}}",
       "setProcessCategory": "Classify process {{process}} as {{category}}",
       "setProcessCategory_removed": "Remove the category of process {{process}}",
+      "setProcessReviewStatus": "Set the status of process {{process}} to “{{status}}”",
+      "setProcessReviewStatus_removed": "Remove the status of process {{process}}",
       "setProcessStage": "Place process {{process}} on the stage {{stage}}",
       "setProcessStage_removed": "Take process {{process}} off the value stream {{valueStream}}",
       "setProperty": "Set the property “{{key}}” of {{element}} to “{{value}}”",
@@ -3987,6 +4002,7 @@
           "groupsWithOneLeadingSystem": "Data groups with exactly one leading system",
           "handOffsResolved": "Hand-offs recorded or declined",
           "handoversWithoutMedienbruch": "Handovers without a Medienbruch",
+          "processesApproved": "Approved processes",
           "processesConnected": "Processes with a predecessor and a follow-up",
           "processesWithBpmn": "Processes with a BPMN diagram",
           "processesWithLifecycle": "Processes with a lifecycle",
@@ -4031,6 +4047,7 @@
           "localSystem": "local system (shadow IT)",
           "medienbruch": "Medienbruch",
           "openHandOffHint": "hand-off not recorded",
+          "processNotApproved": "not approved",
           "processOffStream": "core process on no value stream",
           "processWithoutBpmn": "no BPMN diagram",
           "processWithoutFollowUp": "no follow-up",
@@ -4270,6 +4287,7 @@
       "withoutItCell_other": "{{process}}: {{count}} steps without IT"
     },
     "processes": {
+      "approved": "{{count}} of them approved",
       "archived": {
         "chip": "Archived",
         "empty": "There are no archived processes in this area.",
@@ -4311,6 +4329,41 @@
         "triggers": "“{{name}}” names it as a follow-up"
       },
       "title": "Delete process"
+    },
+    "reviewStatus": {
+      "approveAnyway": "Approve anyway",
+      "cancel": "Cancel",
+      "change": "Change the status, now: {{status}}",
+      "chip": "Status: {{status}}",
+      "filter": {
+        "all": "All",
+        "empty": "No process in this area has this status.",
+        "label": "Status"
+      },
+      "history": {
+        "change": "{{old}} → {{new}}",
+        "channel": {
+          "git": "by git",
+          "interview": "in an interview",
+          "mcp": "over MCP",
+          "rest": "on the web"
+        },
+        "empty": "The status of this process has not changed yet.",
+        "error": "The status history cannot be loaded right now.",
+        "loading": "Loading the status history …",
+        "more": "Older changes are not listed.",
+        "title": "Status history",
+        "unknownPerson": "Unknown"
+      },
+      "menu": "Set the status",
+      "none": "no status",
+      "openComments_one": "{{count}} open comment – approve anyway?",
+      "openComments_other": "{{count}} open comments – approve anyway?",
+      "remove": "Remove the status",
+      "removed": "Status removed.",
+      "saving": "Saving …",
+      "set": "Status set to “{{status}}”.",
+      "undo": "Undo"
     },
     "start": {
       "action": "Set up your own company",
@@ -7668,6 +7721,10 @@
       "wholeObject": "whole object"
     },
     "processMap": {
+      "colour": {
+        "department": "Department",
+        "noStatus": "no status"
+      },
       "emptyBand": "none declared yet",
       "group": {
         "managementBand": "Management processes",

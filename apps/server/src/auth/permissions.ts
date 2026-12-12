@@ -161,6 +161,12 @@ export interface ChangeRequest {
    * ignored.
    */
   readonly maintainedBy?: readonly MaintainedByChange[] | undefined;
+  /**
+   * ADR-0046: the change is exactly one `setProcessReviewStatus` the server planned itself
+   * (`write/review-status.ts`), never taken from a request. A `commit` over `rest` by a KeyUser
+   * is then allowed on paths of the KeyUser's departments, as a `propose` would be.
+   */
+  readonly reviewStatus?: boolean | undefined;
 }
 
 /**
@@ -269,6 +275,10 @@ function refAllowed(action: ChangeAction, target: string | undefined): boolean {
  * - The field exception (ADR-0041), on the same entries: a `propose` may also change a
  *   `catalog/` path whose change comes from key-user field operations alone when one department
  *   of every field operation's list is in the scope checked ({@link exceptionAllows}).
+ * - The review status exception (ADR-0046): a `commit` with `request.reviewStatus` (one
+ *   `setProcessReviewStatus` the server planned) by a KeyUser over `rest`, onto `main` or a
+ *   scenario, with every path in `departments/<id>/**` of the KeyUser's departments; the token
+ *   scope `commit` still applies. Grants never commit.
  *
  * Every path must pass {@link normalizeWorkspacePath}, for every role (`path`). The checks run in
  * this order, and the first failure is the reason: `path`, `transport` (a token on interview, or
@@ -296,6 +306,19 @@ export function authorizeChange(principal: Principal, request: ChangeRequest): A
   // The role's verdict; a refusal on department scope still lets a grant decide.
   let roleRefusal: RefusalReason | null = null;
   const { role } = principal;
+  // ADR-0046: a KeyUser commits the review status of the own department's processes.
+  if (
+    action === "commit" &&
+    request.reviewStatus === true &&
+    role !== null &&
+    hasRole(role, "keyuser") &&
+    !hasRole(role, "expert")
+  ) {
+    if (!scoped) return refuse("token-scope");
+    return inDepartments(paths, principal.departments, NO_EXEMPTIONS)
+      ? ALLOWED
+      : refuse("department");
+  }
   if (role !== null && hasRole(role, ACTION_ROLE[action])) {
     if (!scoped) return refuse("token-scope");
     if (action !== "propose" || hasRole(role, "expert")) return ALLOWED;

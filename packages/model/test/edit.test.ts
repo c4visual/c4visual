@@ -18,6 +18,7 @@ import {
   type HistoryRole,
   isCatalogOperationKind,
   isHandOffOperationKind,
+  isReviewStatusBatch,
   MEASURE_DATA_LINK_FIELDS,
   MEASURE_FIELDS,
   propertyTargetKind,
@@ -102,6 +103,8 @@ test("EDIT_OPERATION_KINDS names every variant of EditOperation, each once", () 
     // ADR-0022 update 2026-12-06: archiving and restoring a process (#272).
     "archiveProcess",
     "restoreProcess",
+    // ADR-0022 update 2026-12-12: a process's review status (#402).
+    "setProcessReviewStatus",
   ]);
 });
 
@@ -329,7 +332,23 @@ test("EDIT_FAILURE_REASONS is the closed list of ADR-0022", () => {
     "invalid_text",
     "file_exists",
     "duplicate_declaration",
+    "archived_process",
   ]);
+});
+
+test("a review status batch is exactly one setProcessReviewStatus (ADR-0046)", () => {
+  const status = {
+    op: "setProcessReviewStatus",
+    process: "process:o2c",
+    status: "approved",
+  } as const;
+  const archive = { op: "archiveProcess", process: "process:o2c" } as const;
+  expect(isReviewStatusBatch([status])).toBe(true);
+  expect(isReviewStatusBatch([{ ...status, status: null }])).toBe(true);
+  expect(isReviewStatusBatch([])).toBe(false);
+  expect(isReviewStatusBatch([status, status])).toBe(false);
+  expect(isReviewStatusBatch([status, archive])).toBe(false);
+  expect(isReviewStatusBatch([archive])).toBe(false);
 });
 
 test("the closed field list per kind (ADR-0032) and the kind a key addresses", () => {

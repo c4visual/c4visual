@@ -530,6 +530,7 @@ const VISITOR_READS = [
   "listProposals",
   "model",
   "processCommentCounts",
+  "processReviewHistory",
   "proposal",
   "proposalActivity",
   "proposalComments",

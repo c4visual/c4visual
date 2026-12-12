@@ -34,6 +34,12 @@ proposal body or login-session data. The interview sentences name the department
   event deleted it; and
   `old → new` short commits linked to `/r/<commit>/landscape`, "neu" / "gelöscht"). The subtitle
   adds the server's `retentionDays` (0: "Einträge werden nicht gelöscht.").
+- **Process status** (#402, ADR-0046): a `process-review-status` event reads „hat den Status von
+  Order-to-Cash von Entwurf auf Abgestimmt gesetzt (Web)“ (removed: „… entfernt, vorher
+  Abgestimmt (MCP)“): the process named as `main` names it (`compiledQuery(DEFAULT_REF)`, read
+  only when such a row is listed), else by its id; „ohne Status“ for none; the channel from the
+  transport (`admin.audit.channel.*`). STAND shows its one commit, no `old →` (`auditCommits`'
+  `single`). The Art „Prozessstatus“ is the kind `review-status`.
 - **API-Tokens (alle):** every user's tokens sorted by person, then name (`sortAllTokens`), the
   risk note "Gruppen gelten bis zum Widerruf.", hint "12 Tokens · 4 Personen", a search (`?q=`,
   person, email or token name; the field keeps its own text so fast typing is not lost to the

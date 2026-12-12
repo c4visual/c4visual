@@ -273,7 +273,7 @@ Target fit 13 %). A value stream without a target scores as if the dimension did
 
 | Dimension | Weight | What counts |
 |---|---|---|
-| Coverage | 20 % | The stages with at least one process (C4V-VS-005); the core processes of the departments involved that stand on some value stream (C4V-VS-006); the processes with a BPMN diagram |
+| Coverage | 20 % | The stages with at least one process (C4V-VS-005); the core processes of the departments involved that stand on some value stream (C4V-VS-006); the processes with a BPMN diagram; the processes whose review status is approved (`review_status "approved"`; a process without a status does not count) |
 | Flow continuity | 20 % | The follow-ups recorded between the stream's processes and the hints declined with `notTriggers`, against the open hand-off hints (C4V-VS-004); the processes with a predecessor and a follow-up (the first stage with a process needs no predecessor, the last no follow-up); the follow-ups that are not archived (C4V-VS-009) |
 | System support | 20 % | The steps with a system (steps marked `manual` do not count); the handovers between systems without a Medienbruch (C4V-PR-003); the systems and interfaces the steps use that are not `local` (shadow IT) |
 | Data | 15 % | The transaction data written on the stream that another of its processes reads at the same or a later stage (data written only at the last stage does not count); the Stammdaten groups read with exactly one leading system; the fields of that data with a description (data without any field counts as one undescribed field) |
@@ -283,14 +283,15 @@ Target fit 13 %). A value stream without a target scores as if the dimension did
 
 The score is no finding: it adds no diagnostic and changes none. In the demo company the
 Maschinenauftrag scores 8.4 (8.2 without its target: 110 of 116 steps run where the target says,
-Target fit 95 %) and the Aftermarket-Auftrag, which states no target, 8.1; both lose most in
+Target fit 95 %) and the Aftermarket-Auftrag, which states no target, 7.9; both lose most in
 Steering (no process has an owner or a lifecycle yet) and in Data (most fields have no
-description).
+description), the Aftermarket-Auftrag also in Coverage (several of its processes are not approved
+yet).
 
 **How to raise it:** the panel lists the elements that cost points, each with its reason.
 
 - Place a process on every stage, and the departments' core processes on a value stream; draw a
-  BPMN diagram for the processes.
+  BPMN diagram for the processes; agree on them and set their status to approved.
 - Answer each hand-off hint with `triggers` or `notTriggers`; name a follow-up for every process
   in the middle of the stream.
 - Link every step that runs on a system to it; replace a Medienbruch by an interface; promote
@@ -350,16 +351,22 @@ It needs the AI switched on by an admin ([AI assistant](../operate/ai-assistant.
 - The [process map](../use/process-map.md) on „Processes“, and „Before / After“ on every
   process page.
 - The command line exports the map: `c4visual export process-map --stream maschinenauftrag
-  --area vertrieb` ([CLI](../reference/cli.md)).
-- AI clients read it over MCP with `get_process_map`, the target per stage included; `get_element` and
-  `get_process_journey` name a process's predecessors, follow-ups and hints
-  ([Editor, git, VS Code and MCP](expert-tools.md)).
+  --area vertrieb` ([CLI](../reference/cli.md)), with `--color-by reviewStatus` coloured by the
+  processes' review status.
+- AI clients read it over MCP with `get_process_map`, the target per stage and the review statuses
+  included; `get_element` and `get_process_journey` name a process's predecessors, follow-ups and
+  hints, and its review status ([Editor, git, VS Code and MCP](expert-tools.md)).
 - The target: the stage heads' tooltip on the process map, the „Target fit“ dimension of the
   maturity score and the findings C4V-VS-010.
 - The maturity score: the badge on the process map, `c4visual assess` and the MCP tool
   `get_value_stream_maturity`.
 - The AI review report: the maturity panel of the process map and the MCP tool
   `get_value_stream_report`.
+- A process's review status (`review_status`: `draft`, `in_review`, `approved`, `rework`; spec
+  1.3) says how far its place, follow-ups and steps are agreed. A review session can walk the map
+  coloured by „Review status“ and set each process's status on its page; the department's key
+  users save it without a proposal
+  ([ADR-0046](../adr/0046-keyusers-commit-process-review-status.md)).
 
 ## Where next
 

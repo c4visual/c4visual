@@ -168,6 +168,8 @@ export function scoreOperationShare(
       case "addFollowUp":
       case "removeFollowUp":
       case "declineHandOff":
+      // A process's review status (#402): the process it marks.
+      case "setProcessReviewStatus":
       // A delete, an archive or a restore is no interview operation; a stray one still names its
       // process.
       case "removeProcess":

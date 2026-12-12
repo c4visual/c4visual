@@ -109,6 +109,7 @@ function requestOf(options: ViewExportArguments, ref: string): ViewRequest {
         type: "processMap",
         ...(options.valueStream === undefined ? {} : { valueStream: options.valueStream }),
         ...(options.area === undefined ? {} : { area: options.area }),
+        ...(options.processMapColorBy === undefined ? {} : { colorBy: options.processMapColorBy }),
       };
   }
 }

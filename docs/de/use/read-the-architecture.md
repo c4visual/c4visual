@@ -219,7 +219,9 @@ der Wertströme des Unternehmens auf ([Die Prozesslandkarte lesen](process-map.m
 **Präsentieren** neben **Systemnamen anzeigen** zeigt nur den Ablauf, bildschirmfüllend und ganz,
 für einen Workshop: Seitenkopf, Schritt-Details und Systemweg sind ausgeblendet. Die kleine Leiste
 oben links nennt den Prozess und enthält die Zoomknöpfe, **Alles einpassen**,
-**Systemnamen anzeigen** und **Präsentation beenden**; <kbd>Esc</kbd> beendet sie auch. Ein Klick
+**Systemnamen anzeigen**, den Status des Prozesses (dort setzen Sie ihn wie im Seitenkopf, so
+stimmt eine Abstimmungsrunde den Prozess ab, während sie ihn zeigt) und
+**Präsentation beenden**; <kbd>Esc</kbd> beendet sie auch. Ein Klick
 auf einen Schritt hebt ihn weiter hervor; seine Details zeigt die Seite wieder, wenn die
 Präsentation endet. Ein Prozess ohne BPMN-Diagramm hat kein **Präsentieren**.
 

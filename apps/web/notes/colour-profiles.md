@@ -6,7 +6,10 @@ the accent chip "Unternehmensstandard". The editor below shows the chosen profil
 draft (`colours.ts`: `colourProperties`, `withColour`, `withoutProperty`, `sameColours`): one
 section per `landscapeColorProperties` key with the values of `landscapeColorValues` (the facets
 the cards get), then the data model's leading systems (`DATA_MODEL_COLOR_PROPERTY`, values of
-`dataModelColorValues`, heading „Führendes System (Datenmodell)“), plus values and properties the profile names that the model (the last ref's)
+`dataModelColorValues`, heading „Führendes System (Datenmodell)“), then the process map's
+review status (`review_status`, the four built-in values or the workspace's own scale, heading
+„Status (Prozesslandkarte)“) and its departments (`PROCESS_MAP_DEPARTMENT_PROPERTY`, the
+departments with an active process by key, heading „Abteilung (Prozesslandkarte)“; #402), plus values and properties the profile names that the model (the last ref's)
 no longer has, so they can be reset. Each value has native radio buttons „Standard“ and the ten
 palette colours (`PALETTE_CLASSES` of diagram-ui) beside a sample in its look
 (`propertySwatchClass`, `propertyTextClass`). Standard's default colours (`standardColours` of

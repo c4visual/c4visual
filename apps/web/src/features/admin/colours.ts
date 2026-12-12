@@ -6,12 +6,19 @@ import {
   ROUTES,
   type SaveColourProfileRequest,
 } from "@c4visual/api-contract";
-import type { CompanyModel } from "@c4visual/model";
+import {
+  activeProcesses,
+  type CompanyModel,
+  compareElementKeys,
+  propertyScaleOf,
+  REVIEW_STATUSES,
+} from "@c4visual/model";
 import {
   DATA_MODEL_COLOR_PROPERTY,
   dataModelColorValues,
   landscapeColorProperties,
   landscapeColorValues,
+  PROCESS_MAP_DEPARTMENT_PROPERTY,
   type ViewPropertyFacet,
 } from "@c4visual/views";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -97,7 +104,8 @@ export interface ColourProperty {
 /**
  * The properties „Einfärben nach“ offers (`landscapeColorProperties`) with their values, then the
  * data model's leading system (`DATA_MODEL_COLOR_PROPERTY`: the systems a record is
- * created in or a Stammdaten group is led by) when the model has one, then the properties and
+ * created in or a Stammdaten group is led by) when the model has one, then the process map's
+ * review status and its departments (#402, `PROCESS_MAP_DEPARTMENT_PROPERTY`), then the properties and
  * values the profile colours that the model does not have (a scale since removed), so they can be
  * reset. Without a model: the four decided fields with their built-in values.
  */
@@ -107,12 +115,18 @@ export function colourProperties(
 ): readonly ColourProperty[] {
   const source = model ?? { propertyScales: {} };
   const systems = "elements" in source ? dataModelColorValues(source as CompanyModel) : [];
+  const departments = "elements" in source ? processDepartmentValues(source as CompanyModel) : [];
   const known = [
     ...landscapeColorProperties(source).map((key) => ({
       key,
       values: landscapeColorValues(source, key),
     })),
     ...(systems.length === 0 ? [] : [{ key: DATA_MODEL_COLOR_PROPERTY, values: systems }]),
+    // The process map's colourings (#402): the review status, then the departments.
+    { key: "review_status", values: reviewStatusValues(source) },
+    ...(departments.length === 0
+      ? []
+      : [{ key: PROCESS_MAP_DEPARTMENT_PROPERTY, values: departments }]),
   ];
   const withExtra = known.map((property) => {
     const extra = Object.keys(colours[property.key] ?? {})
@@ -138,6 +152,30 @@ export function colourProperties(
         .map((value): ViewPropertyFacet => ({ value, label: { text: value } })),
     }));
   return [...withExtra, ...gone];
+}
+
+/**
+ * The review status's values (#402): the workspace's own `propertyScale review_status` as written,
+ * else the four built-in ones with their labels.
+ */
+function reviewStatusValues(
+  model: Pick<CompanyModel, "propertyScales">,
+): readonly ViewPropertyFacet[] {
+  const scale = propertyScaleOf(model, "review_status");
+  if (scale !== undefined)
+    return [...new Set(scale.values)].map((value) => ({ value, label: { text: value } }));
+  return REVIEW_STATUSES.map((value) => ({
+    value,
+    label: { key: `review_status.${value}`, params: { ns: "enums" } },
+  }));
+}
+
+/** The departments with an active process (#402), by key, named as the map names them. */
+function processDepartmentValues(model: CompanyModel): readonly ViewPropertyFacet[] {
+  const keys = new Set(activeProcesses(model).map((process) => process.department));
+  return [...keys]
+    .sort(compareElementKeys)
+    .map((key) => ({ value: key, label: { text: model.elements[key]?.name ?? key } }));
 }
 
 /** The draft with `value` of `property` set to `colour`, or back at Standard (`undefined`). */

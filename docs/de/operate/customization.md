@@ -280,6 +280,12 @@ dieselben Farben ([ADR-0039](../../adr/0039-colour-profiles-are-app-settings.md)
   er sich später ändert. Wird ein Profil gelöscht, sieht, wer es gewählt hatte, wieder den
   Unternehmensstandard. Sehen Sie selbst ein anderes Profil als den Unternehmensstandard, sagt
   „Farben“ das, mit „Dem Unternehmensstandard folgen“.
+- „Einfärben nach“ der Prozesslandkarte (2026-12-12) nutzt dieselben Profile: „Status“ mit den
+  Standardfarben Entwurf Blau, In Abstimmung Bernstein, Abgestimmt Grün, Überarbeitung nötig Rot
+  („ohne Status“ bleibt neutral), „Lebenszyklus“ wie oben und „Abteilung“, das jeder Abteilung in
+  der Reihenfolge der Zeilen der Karte eine eigene Farbe gibt (Blau, Petrol, Violett, Bernstein,
+  Grün, Pink, Indigo, Orange). Ein Profil überschreibt jede davon Wert für Wert; die Abteilungen
+  stehen unter dem Schlüssel `processDepartment`.
 - Die Farben erscheinen in der Landschaft, in ihrer Legende, beim Präsentieren und in jedem Bild,
   das aus der App exportiert wird (SVG, PNG, PDF). `c4visual export` auf der Kommandozeile hat keine
   Datenbank und behält die Standardfarben.
