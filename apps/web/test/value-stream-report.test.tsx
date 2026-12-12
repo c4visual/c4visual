@@ -12,7 +12,7 @@ import type {
 } from "@c4visual/api-contract";
 import { compile } from "@c4visual/engine";
 import { type LocaleResources, resources } from "@c4visual/i18n";
-import { screen, waitFor, within } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { createInstance } from "i18next";
 import { initReactI18next } from "react-i18next";
 import { describe, expect, test } from "vitest";
@@ -63,8 +63,12 @@ const MAIN = "3333333333333333333333333333333333333333";
 const OLDER = "1111111111111111111111111111111111111111";
 const compiled = compile(FILES);
 
-async function workspace() {
-  return { result: await compiled, files: FILES, commit: MAIN };
+async function workspace(files: ReadonlyMap<string, string> = FILES) {
+  return {
+    result: files === FILES ? await compiled : await compile(files),
+    files,
+    commit: MAIN,
+  };
 }
 
 const LATEST: ValueStreamReport = {
@@ -193,11 +197,15 @@ function server(
   };
 }
 
-async function openPanel(role: Session["role"], api: Server) {
+async function openPanel(
+  role: Session["role"],
+  api: Server,
+  options: { readonly aiAvailable?: boolean; readonly files?: ReadonlyMap<string, string> } = {},
+) {
   const app = await renderApp({
     url: "/r/main/process",
-    workspace: await workspace(),
-    session: session({ role }),
+    workspace: await workspace(options.files),
+    session: session({ role, aiAvailable: options.aiAvailable ?? true }),
     routes: api.routes,
   });
   await app.user.click(await screen.findByRole("button", { name: /^Reifegrad/ }));
@@ -288,6 +296,24 @@ describe("the AI review report of a value stream", () => {
     const text = section.querySelector(`[data-report-block="${block}"]`) as HTMLElement;
     expect(text.textContent).toContain(reason);
     expect(button.getAttribute("aria-describedby")).toBe(text.id);
+  });
+
+  test("no interview link while AI is off, and none to an archived process (#426)", async () => {
+    const off = await openPanel("expert", server(reports()), { aiAvailable: false });
+    expect(off.section.querySelector("[data-report-interview]")).toBeNull();
+    cleanup();
+    const archived = new Map(FILES);
+    archived.set(
+      "departments/vertrieb/vertrieb.c4v",
+      (FILES.get("departments/vertrieb/vertrieb.c4v") as string).replace(
+        "    stage o2c.versand\n",
+        '    stage o2c.versand\n    properties { lifecycle "end_of_life" }\n',
+      ),
+    );
+    const { section } = await openPanel("expert", server(reports()), { files: archived });
+    const weakness = section.querySelector('[data-report-section="weaknesses"]') as HTMLElement;
+    expect(within(weakness).getByRole("link", { name: "Liefern" })).toBeTruthy();
+    expect(weakness.querySelector("[data-report-interview]")).toBeNull();
   });
 
   test.each(["viewer", "keyuser"] as const)(

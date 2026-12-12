@@ -693,6 +693,9 @@ test("forged retained process evidence is unavailable, without inventing summari
   expect(response.statusCode, response.body).toBe(200);
   expect(response.json().evidence).toBeNull();
   expect(response.json().freeTextFiles).toEqual([]);
+  // The interview's process is still named: its line does not claim main lost it (#426).
+  expect(response.json().process).toBe("process:anfrage");
+  expect(response.json().names["process:anfrage"]).toBe("Anfrage bearbeiten");
 });
 test("large transcript is explicitly bounded and copied without private provider fields", async () => {
   const current = await s.current();

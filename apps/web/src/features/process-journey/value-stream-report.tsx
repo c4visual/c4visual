@@ -20,7 +20,14 @@ import {
   type ValueStreamReportPoint,
   type ValueStreamReportsResponse,
 } from "@c4visual/api-contract";
-import type { CompanyModel, ElementKey, OrgKey, ProcessKey, ValueStreamKey } from "@c4visual/model";
+import {
+  type CompanyModel,
+  type ElementKey,
+  isArchivedProcess,
+  type OrgKey,
+  type ProcessKey,
+  type ValueStreamKey,
+} from "@c4visual/model";
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import type { TFunction } from "i18next";
@@ -231,7 +238,7 @@ export function ValueStreamReviewSection(props: {
           currentRef={props.currentRef}
           details={props.details}
           technical={props.technical}
-          interviews={canStart && props.details}
+          interviews={canStart && props.details && session?.aiAvailable === true}
           drafts={canStart}
           blocked={block !== undefined}
         />
@@ -395,7 +402,8 @@ function PointItem(props: {
   const processes = props.interviewLinks
     ? point.refs.flatMap((key) => {
         const element = model.elements[key as ProcessKey];
-        return element?.kind === "process"
+        // An archived process cannot be invited to (#426).
+        return element?.kind === "process" && !isArchivedProcess(model, element)
           ? [{ key: element.key, department: element.department as OrgKey }]
           : [];
       })

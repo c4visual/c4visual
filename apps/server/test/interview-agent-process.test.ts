@@ -85,7 +85,8 @@ test("the opening names the process and its two passes from the process in full"
     name: "Auftrag annehmen",
     diagram: "drawn",
     unlinkedSteps: ["freigeben"],
-    unmappedTasks: ["archivieren"],
+    // The drawn label from the diagram (#426).
+    unmappedTasks: [{ id: "archivieren", name: "Ablegen", lane: "Lane_clerk" }],
     followUps: ["process:quote"],
     hints: [{ process: "process:liefern", data: ["data:auftrag"] }],
   });
@@ -163,6 +164,45 @@ test("the focus is soft and the drawn diagram stays untouched: its change become
     expect.objectContaining({ reason: "drawn_diagram", statement: DRAWN }),
   );
   // The drawn diagram is the same file, byte for byte; nothing was generated for it.
+  expect(row.content.generatedBpmn).toEqual([]);
+  const bpmn = row.content.draft?.preview?.bpmn.find((file) => file.path === ORDER_BPMN_PATH);
+  expect(bpmn?.content).toBe(ORDER_BPMN);
+});
+
+test("a drawn task without a step is linked by its id, the drawing unchanged; a name stays refused (#426)", async () => {
+  const link = {
+    op: "linkStep",
+    process: "process:order",
+    step: "archivieren",
+    manual: true,
+  } as const;
+  const named = { ...link, name: "Im ERP ablegen" };
+  const unknown = { op: "linkStep", process: "process:order", step: "fehlt", manual: true };
+  script = (index) =>
+    index === 0
+      ? scriptedEvents([
+          { name: "draft_operations", input: { operations: [named] } },
+          { name: "draft_operations", input: { operations: [unknown] } },
+          { name: "draft_operations", input: { operations: [link] } },
+        ])
+      : scriptedEvents([], "Danke, Ablegen machen Sie von Hand.");
+  const result = await s.turn({ text: "Ablegen machen wir von Hand.", locale: "de" });
+  expect(result.kind).toBe("complete");
+  const [, second] = generations();
+  const [refusedName, refusedUnknown, linked] = toolResults(second) as { ok?: boolean }[];
+  expect(refusedName?.ok).not.toBe(true);
+  expect(JSON.stringify(refusedName)).toContain("drawn before the interview");
+  expect(refusedUnknown?.ok).not.toBe(true);
+  expect(JSON.stringify(refusedUnknown)).toContain("is none of its steps");
+  expect(linked).toEqual({ ok: true, data: { accepted: true, operations: 1 } });
+  const row = await s.current();
+  expect(row.content.operations).toEqual([link]);
+  // The step is created at the task: the draft's step order now holds it.
+  const sequences = row.content.draft?.preview?.stepSequences as
+    | Record<string, { order: readonly string[] }>
+    | undefined;
+  expect(sequences?.["process:order"]?.order).toContain("archivieren");
+  // The drawing is the same file, byte for byte.
   expect(row.content.generatedBpmn).toEqual([]);
   const bpmn = row.content.draft?.preview?.bpmn.find((file) => file.path === ORDER_BPMN_PATH);
   expect(bpmn?.content).toBe(ORDER_BPMN);

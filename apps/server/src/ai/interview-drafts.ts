@@ -637,13 +637,13 @@ export class InterviewDraftService {
       return planned.compiled.model;
     };
     /**
-     * The model a drawn diagram's check of `process` reads: its element (whether it is drawn, its
+     * The compile a drawn diagram's check of `process` reads: its element (whether it is drawn, its
      * steps' ids and names). The operations of `diagramTarget` each change only the process they
      * name, so pending ones on other processes leave that element as it is and need no plan
      * first; any other pending operation (one that adds a process or points it at a diagram, or
      * changes a role) is planned before the check, as `model` does.
      */
-    const modelOf = async (process: ProcessKey) => {
+    const compiledOf = async (process: ProcessKey) => {
       if (
         pending?.operations.some((operation) => {
           const target = diagramTarget(operation);
@@ -652,7 +652,7 @@ export class InterviewDraftService {
       )
         await flush();
       planned ??= await run(undefined);
-      return planned.compiled.model;
+      return planned.compiled;
     };
     const describe = async (description: ProcessDescription, index: number) => {
       try {
@@ -791,7 +791,13 @@ export class InterviewDraftService {
         continue;
       }
       if (target !== undefined) {
-        const refusal = drawnDiagramRefusal(operation, await modelOf(target));
+        const compiled = await compiledOf(target);
+        const refusal = drawnDiagramRefusal(
+          operation,
+          compiled.model,
+          (process) =>
+            compiled.bpmnCoverage.find((coverage) => coverage.process === process)?.unmapped ?? [],
+        );
         if (refusal) throw new DraftRefusalError(refusal, index);
       }
       if (operation.op === "removeDeclaration" && operation.element.startsWith("role:")) {

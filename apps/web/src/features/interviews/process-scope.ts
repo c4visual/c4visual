@@ -13,6 +13,7 @@ export function outsideInterviewProcess(
 ): boolean {
   if (process == null) return false;
   if (summary.op === "addProcess") return true;
-  const target = summary.params.process;
+  // An element-keyed operation (setDescription and the like) names its process as `element`.
+  const target = summary.params.process ?? summary.params.element;
   return typeof target === "string" && target.startsWith("process:") && target !== process;
 }

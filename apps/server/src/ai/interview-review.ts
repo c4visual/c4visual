@@ -1,5 +1,6 @@
 import {
   AiSettings,
+  type InterviewProposalEvidence,
   type InterviewProposalEvidenceRecord,
   type InterviewProposalReview,
 } from "@c4visual/api-contract";
@@ -39,6 +40,33 @@ const denied = () => new ApiProblem("forbidden", "Interview review access is una
 
 /** Canonical SQL association, effective roles, exact cookie, retention and close intent are read
  * together after all compiler/Git awaits. No further async work occurs after this final read. */
+/**
+ * The element keys a review names (`names`): a process interview's process, also when the
+ * evidence is unavailable, so its line does not claim `main` lost it; and every element key an
+ * operation's summary names, single or in a list (follow-ups, stages, KPIs and whatever a later
+ * operation adds), without a hand-kept list of parameter names (#426).
+ */
+export function interviewReviewReferences(
+  process: ElementKey | null,
+  evidence: Pick<InterviewProposalEvidence, "summaries" | "processSummaries"> | null,
+): ElementKey[] {
+  const references = new Set<ElementKey>();
+  if (process !== null) references.add(process);
+  for (const summary of evidence?.summaries ?? [])
+    for (const value of Object.values(summary.params))
+      for (const key of Array.isArray(value) ? value : [value])
+        if (typeof key === "string" && isElementKey(key)) references.add(key);
+  for (const summary of evidence?.processSummaries ?? []) {
+    references.add(summary.process);
+    for (const point of summary.openPoints)
+      if (point.kind === "approximation") {
+        references.add(point.process);
+        references.add(point.data);
+      }
+  }
+  return [...references];
+}
+
 export class InterviewReviewService {
   private readonly db: Database;
   private readonly models: ModelService;
@@ -132,63 +160,20 @@ export class InterviewReviewService {
       steps: {},
     };
     const freeTextFiles: InterviewProposalReview["freeTextFiles"] = [];
-    if (
-      initial.canonical &&
-      initial.commit !== null &&
-      evidence !== null &&
-      !("state" in evidence)
-    ) {
-      const references = new Set<ElementKey>();
-      const keyParams = new Set([
-        "by",
-        "department",
-        "element",
-        "local",
-        "owner",
-        "part",
-        "partOf",
-        "performer",
-        "process",
-        "role",
-        "source",
-        "system",
-        "target",
-        "capabilities",
-        "carries",
-        "reads",
-        "sites",
-        "usedBy",
-        "uses",
-        "via",
-        "writes",
-      ]);
-      for (const summary of evidence.summaries)
-        for (const [param, value] of Object.entries(summary.params)) {
-          if (!keyParams.has(param)) continue;
-          for (const key of Array.isArray(value) ? value : [value])
-            if (isElementKey(key)) references.add(key);
-        }
-      // A process interview's process is named on the review (ADR-0017, 2026-12-12).
-      const process = processOf(initial);
-      if (process !== null) references.add(process);
-      for (const summary of evidence.processSummaries) {
-        references.add(summary.process);
-        for (const point of summary.openPoints)
-          if (point.kind === "approximation") {
-            references.add(point.process);
-            references.add(point.data);
-          }
-      }
+    const process = processOf(initial);
+    const usable = evidence !== null && !("state" in evidence) ? evidence : null;
+    if (initial.canonical && initial.commit !== null && (usable !== null || process !== null)) {
+      const references = interviewReviewReferences(process, usable);
       const compiled = await this.models.readCompiled(initial.commit);
       names = previewNames(
         compiled.result.model,
         compiled.result.model,
         { added: [], removed: [], changed: [] },
         [],
-        [...references],
+        references,
       );
       const paths = new Set(
-        evidence.summaries
+        (usable?.summaries ?? [])
           .filter((item) => item.op === "writeDepartmentText")
           .map((item) => item.params.path),
       );

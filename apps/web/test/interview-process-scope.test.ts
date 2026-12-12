@@ -33,6 +33,14 @@ test("an operation is outside the interview's process when it changes or adds an
       "process:o2c",
     ),
   ).toBe(false);
+  // An element-keyed operation on another process is outside it too (#426).
+  const describe = (element: string) => ({
+    op: "setDescription" as const,
+    params: { element, description: "x" },
+  });
+  expect(outsideInterviewProcess(describe("process:p2p"), "process:o2c")).toBe(true);
+  expect(outsideInterviewProcess(describe("process:o2c"), "process:o2c")).toBe(false);
+  expect(outsideInterviewProcess(describe("element:erp"), "process:o2c")).toBe(false);
   // A department interview marks nothing.
   expect(outsideInterviewProcess(on("process:p2p"), null)).toBe(false);
 });

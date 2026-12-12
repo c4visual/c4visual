@@ -166,7 +166,14 @@ function ParticipantProcess({ row }: { readonly row: InterviewInvitation }) {
           ? t("interview.invitations.processLine", { name: row.processName })
           : t("interview.invitations.unknownProcess")}
       </h3>
-      <p className="text-sm text-text-2">{t("interview.participant.processPasses")}</p>
+      {/* A process main no longer has is not walked: the interview covers the department (#426). */}
+      <p className="text-sm text-text-2">
+        {t(
+          row.processName
+            ? "interview.participant.processPasses"
+            : "interview.participant.processGone",
+        )}
+      </p>
     </section>
   );
 }

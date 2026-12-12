@@ -934,6 +934,18 @@ test("a process interview's start screen names the process and its two passes; t
   expect(await screen.findByText("Interview zum Prozess Order-to-Cash")).toBeTruthy();
 });
 
+test("a process main no longer has promises no walk through it (#426)", async () => {
+  await setup({ row: { ...ROW, process: "process:o2c", processName: null } });
+  await screen.findByRole("button", { name: "Interview beginnen" });
+  expect(
+    screen.getByRole("heading", {
+      name: "Interview zu einem Prozess, der nicht mehr im Hauptstand ist",
+    }),
+  ).toBeTruthy();
+  expect(screen.queryByText(/zuerst Schritt für Schritt mit Ihnen durch/)).toBeNull();
+  expect(screen.getByText("Das Interview umfasst stattdessen die ganze Abteilung.")).toBeTruthy();
+});
+
 test("a department interview's start screen names no process", async () => {
   await setup();
   await screen.findByRole("button", { name: "Interview beginnen" });

@@ -837,6 +837,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     anthropic: interviewAnthropic,
     providerFailed: (reason, at) => aiProviderStatus.recordFailure(reason, at),
     compiledCommit: (commit) => models.compiledCommit(commit),
+    readFile: (commit, path) => models.readFile(commit, path),
     log: app.log,
     ...(deps.now ? { now: deps.now } : {}),
   });

@@ -186,15 +186,17 @@ The briefing, the inviter's focus, the plain notice and the explicit consent are
 ## The process interview (ADR-0017 update 2026-12-12)
 
 - **Context (`ai/interview-process-context.ts`).** `interviewProcessContext(compiled, process,
-  locale)` builds the process in full from a compile: steps in the journey's order
+  department, locale)` builds the process in full from a compile: steps in the journey's order
   (`processJourney`, `sequenceOf`) with `lane` (the BPMN lane id), performer, system (the step's
   element as written), reads, writes, via and `manual`; the process's lanes; `unlinkedSteps` (no
   system, not manual), `unmappedTasks` (`bpmnCoverage`), `medienbrueche` (the journey's manual
   handovers); `stages`, `followUps`, `predecessors`, `declined`, `hints` (`processHandOffs`);
   `findings` (diagnostics targeting the process, and C4V-VS-004 naming it as the follow-up, worded
   by `renderDiagnostic` in the locale with names); `scorePoints` (#396's maturity score through
-  `processScorePoints`, which returns nothing until that score exists, so the part is left out);
-  `names` for every key in it. A process the compile lacks is `{ key, found: false }`. Pure: the
+  `processScorePoints`, every loss of the process, also beyond the panel's `MAX_MATURITY_LOSSES`
+  (#426)); `names` for every key in it. A process the compile lacks, one now declared by another
+  department than the interview's, or an archived one is `{ key, found: false }` (#426): nothing
+  of another department's process reaches the provider. Pure: the
   model functions on the main thread, no compiler runtime.
 - **When it is read.** `InterviewAgent.processContext` at the first call, beside the briefing and
   the focus, from `compiledCommit(session.acceptedBaseCommit)` (`InterviewAgentOptions.compiledCommit`,
