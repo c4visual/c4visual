@@ -709,6 +709,7 @@ candidate. The file holds no SQL of a model, no records, no samples and no count
 |---|---|
 | `c4visual validate [dir]` | Compiles the workspace and prints its findings |
 | `c4visual build [dir] --out model.json` | Writes the compiled model and its findings as JSON (without `--out` to stdout); written also when there are errors |
+| `c4visual assess [dir]` | Prints the maturity score of each value stream with its dimensions (`--stream <id>` for one, `--json` with the elements that lost points; [the maturity score](value-streams.md#the-maturity-score)) |
 | `c4visual export <view> [dir] --format svg --out picture.svg` | Saves a standalone picture of a derived view, with its legend, source and date |
 | `c4visual export context [dir] --format markdown --out pack.md` | Saves the AI context pack, the business data model for an AI assistant, as Markdown or JSON ([export the AI context pack](#export-the-ai-context-pack)) |
 | `c4visual export dbt [dir] --system <id> --out models/_c4visual.yml` | Saves the dbt file of a DWH system: its sources with tests, the reports as exposures, the semantic models and metrics ([export the dbt file](#export-the-dbt-file)) |
@@ -720,7 +721,7 @@ candidate. The file holds no SQL of a model, no records, no samples and no count
 - `[dir]` is the workspace folder, by default the current one.
 - `init --name` names the company, not a department folder. The empty workspace always starts
   with IT at `departments/it/it.c4v`; company names such as Con or AUX remain valid.
-- `--ref <rev>` (validate, build, export, mcp) reads a commit of a git repository instead of the folder:
+- `--ref <rev>` (validate, build, assess, export, mcp) reads a commit of a git repository instead of the folder:
   `[dir]` is then a bare repository, a clone's top folder or its `.git` folder, and `<rev>` is any
   revision git understands (`main`, `origin/scenario/erp-2027`, `snapshot/ist-2026`, `main~1`, a
   commit id). In a clone, `scenario/<slug>` and `proposal/<n>` also read the branch fetched from
@@ -1016,6 +1017,7 @@ there instead of guessing them.
 | `list_diagnostics` | Findings, filtered by severity, code, target, department or file |
 | `get_process_journey` | A process: its steps in order, the systems and interfaces it uses, the handovers and Medienbrüche, and its hand-offs: its stage on each value stream, its follow-ups, predecessors and hand-off hints (`get_element` names them for a process too) |
 | `get_process_map` | A value stream's process map as data: its stages, the departments with the processes on each stage, the management and support processes, the processes on no value stream, and the follow-ups and hand-off hints between them; narrowed to a department with `area` |
+| `get_value_stream_maturity` | A value stream's maturity score from 1.0 to 10.0, computed by fixed rules: its six dimensions with weight, score and counts, and the elements that lost points, each with a reason ([the maturity score](value-streams.md#the-maturity-score)); with `ref` a snapshot's or scenario's score to compare |
 | `get_masterdata_lineage` | Stammdaten: the objects, or one object with its groups, leading systems, consumers and gaps |
 | `get_capability_coverage` | The capabilities and how they are covered, or one capability in full |
 | `validate_dsl` | The findings of changed file texts against the ref, without saving anything |

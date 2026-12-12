@@ -17,6 +17,7 @@ c4visual <command> [folder] [options]
 |---|---|
 | [`validate`](#c4visual-validate) | Checks a workspace and prints its findings |
 | [`build`](#c4visual-build) | Compiles a workspace and writes the model, findings and analyses as JSON |
+| [`assess`](#c4visual-assess) | Prints the maturity score of each value stream with its dimensions |
 | [`export`](#c4visual-export) | Writes a view as SVG, the AI context pack, or the dbt file of a DWH system |
 | [`diff`](#c4visual-diff) | Compares two revisions of a git repository |
 | [`import`](#c4visual-import) | Imports a spreadsheet into a workspace folder |
@@ -44,7 +45,7 @@ prints the options of one command.
 
 ## Read a git revision
 
-`validate`, `build`, `export` and `mcp` read a folder's files by default. With `--ref <rev>` they
+`validate`, `build`, `assess`, `export` and `mcp` read a folder's files by default. With `--ref <rev>` they
 read the commit `<rev>` (a branch, tag, commit id or any other git revision) from the git
 repository in the folder instead: a bare repository, a clone or its `.git` folder. In a folder
 inside a clone, they read that folder of the commit. Nothing is checked out.
@@ -102,6 +103,39 @@ Compiles a workspace and writes the result as JSON: the model, the findings and 
 
 ```sh
 c4visual build . --out model.json
+```
+
+## c4visual assess
+
+```text
+c4visual assess [folder] [options]
+```
+
+Prints the maturity score of each value stream, from 1.0 to 10.0, with its six dimensions, as the
+process map's badge shows it ([The maturity score](../model/value-streams.md#the-maturity-score)).
+The score is computed by fixed rules from the model: the same commit gives the same score. It is
+no check: the exit code is `0` also when the workspace has errors, `2` for a usage or IO failure.
+
+| Option | Does |
+|---|---|
+| `--ref <rev>` | Reads the commit `<rev>` instead of the folder's files: compare a snapshot or a scenario with today. |
+| `--stream <id>` | Only this value stream, by id (`maschinenauftrag`) or key (`valueStream:maschinenauftrag`). Default: every value stream. An unknown one exits with code `2`. |
+| `--json` | Prints JSON on stdout: per value stream its score, each dimension's score, weight and counts, and the elements that lost points with a reason. |
+
+```sh
+c4visual assess .
+c4visual assess . --ref snapshot/ist-2026-q3 --stream maschinenauftrag
+c4visual assess . --json > maturity.json
+```
+
+```text
+Maschinenauftrag: maturity 8.2 / 10
+  Coverage: 93 % (weight 20 %)
+  Flow continuity: 93 % (weight 20 %)
+  System support: 91 % (weight 20 %)
+  Data: 59 % (weight 15 %)
+  Steering: 10 % (weight 10 %)
+  Consistency: 100 % (weight 15 %)
 ```
 
 ## c4visual export

@@ -19,6 +19,7 @@ import {
   type System,
   semanticModel,
   sequenceOf,
+  valueStreamMaturities,
 } from "@c4visual/model";
 import { describe, expect, test } from "vitest";
 import {
@@ -1091,6 +1092,81 @@ describe("examples/demo-company-layer: what the refs show", () => {
     expect(origin?.sourceColumns.map((c) => c.column)).toEqual([
       "schema:erp_dbo.rechnungsposition.nettowert",
     ]);
+  });
+});
+
+describe("examples/demo-company-layer: value stream maturity (#396)", () => {
+  // The scores the docs quote (docs/use/process-map.md, docs/model/value-streams.md): a rule change
+  // that moves one changes this test and those examples deliberately.
+  const scores = (result: CompileResult) =>
+    valueStreamMaturities(result.model, result).map((maturity) =>
+      maturity.assessable
+        ? [
+            maturity.valueStream,
+            maturity.score,
+            Object.fromEntries(maturity.dimensions.map((entry) => [entry.dimension, entry.score])),
+          ]
+        : [maturity.valueStream, maturity.reason],
+    );
+
+  test("main: Maschinenauftrag 8.2, Aftermarket-Auftrag 8.1", () => {
+    expect(scores(main)).toEqual([
+      [
+        "valueStream:maschinenauftrag",
+        8.2,
+        {
+          coverage: 0.928,
+          flow: 0.934,
+          systemSupport: 0.913,
+          data: 0.59,
+          steering: 0.1,
+          consistency: 1,
+        },
+      ],
+      [
+        "valueStream:aftermarket",
+        8.1,
+        {
+          coverage: 0.852,
+          flow: 0.939,
+          systemSupport: 0.926,
+          data: 0.55,
+          steering: 0.1,
+          consistency: 1,
+        },
+      ],
+    ]);
+  });
+
+  test("Ist 2026-Q3 → main → Soll 2027: the scenario's fixed Medienbruch raises system support", () => {
+    const support = (result: CompileResult) =>
+      valueStreamMaturities(result.model, result).flatMap((maturity) =>
+        maturity.assessable
+          ? [
+              maturity.dimensions.find((entry) => entry.dimension === "systemSupport")?.criteria ??
+                [],
+            ]
+          : [],
+      )[0];
+    // main adds the WMS → carrier portal interface a step calls (a catalog one, no shadow IT);
+    // the scenario removes a Medienbruch, and its steps use one catalog system or interface fewer.
+    expect(support(predecessor)).toEqual([
+      { criterion: "stepsWithSystem", met: 116, total: 116 },
+      { criterion: "handoversWithoutMedienbruch", met: 30, total: 35 },
+      { criterion: "systemsNotLocal", met: 52, total: 59 },
+    ]);
+    expect(support(main)).toEqual([
+      { criterion: "stepsWithSystem", met: 116, total: 116 },
+      { criterion: "handoversWithoutMedienbruch", met: 30, total: 35 },
+      { criterion: "systemsNotLocal", met: 53, total: 60 },
+    ]);
+    expect(support(scenario)).toEqual([
+      { criterion: "stepsWithSystem", met: 116, total: 116 },
+      { criterion: "handoversWithoutMedienbruch", met: 30, total: 34 },
+      { criterion: "systemsNotLocal", met: 52, total: 59 },
+    ]);
+    expect(scores(predecessor).map((entry) => entry[1])).toEqual([8.2, 8.1]);
+    expect(scores(scenario).map((entry) => entry[1])).toEqual([8.2, 8.1]);
   });
 });
 

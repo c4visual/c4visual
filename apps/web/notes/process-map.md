@@ -60,5 +60,17 @@ drawn by diagram-ui's canvas (`process-map-nodes.tsx`, `process-map.ts`).
   the map (`process-list-page.tsx`, „Aktiv“ / „Archiviert (n)“, shown once the area has an
   archived process) to the archived ones, each with „Wiederherstellen“; the map itself never
   draws an archived process (`activeProcesses`).
+- **Maturity** (#396, `maturity-panel.tsx`, `maturity.ts`): `valueStreamMaturity` of
+  `packages/model` on the main thread (the compiled model and its step order: a few journeys per
+  stream, cheap beside a layout). The badge („Reifegrad 6,4 / 10“, or „noch nicht bewertbar“)
+  starts the filter row (not the presentation bar) and, without stages, the picker's row; it
+  toggles the panel below the map and the details strip (`aria-expanded`, `aria-controls`). The
+  panel: the score, a bar, percent and weight per dimension, the criteria's counts, and for
+  KeyUser and Expert the losses in a `<details>` (names linked: a process to its journey,
+  anything else to its element page; Experts read the keys). „Vergleichen mit …“ is a native
+  select (main unless shown, snapshots, scenarios, and on a demo ref the other demo refs), kept in
+  component state, not the address; the compared ref's model is `compiledQuery(ref)`, the
+  server's compile, as the scenario comparison of a system's dependents reads it. The change per
+  dimension is the difference of the shown percents. Tests: `test/process-map-maturity.test.tsx`.
 - **Tests:** `test/process-map-search.test.ts` (address, keys, areas, show or hide),
   `e2e/process-map.spec.ts` (selection, area, hiding on the golden example).

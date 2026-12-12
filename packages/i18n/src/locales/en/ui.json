@@ -1278,6 +1278,16 @@
     }
   },
   "cli": {
+    "assess": {
+      "dimension": "{{dimension}}: {{percent}} % (weight {{weight}} %)",
+      "none": "The workspace has no value stream.",
+      "notAssessable": {
+        "noProcesses": "{{stream}}: not assessable yet, no core process stands on a stage.",
+        "noStages": "{{stream}}: not assessable yet, the value stream has no stages."
+      },
+      "score": "{{stream}}: maturity {{score}} / 10",
+      "unknownStream": "No value stream “{{stream}}”. There are: {{streams}}."
+    },
     "build": {
       "wrote": "Wrote “{{path}}”: {{elements}} elements from {{files}} files."
     },
@@ -1341,6 +1351,7 @@
       "commandHelp": "Run “c4visual <command> --help” for the options of a command.",
       "commands": "Commands",
       "description": {
+        "assess": "Print the maturity of each value stream (1.0 to 10.0) with its dimensions, computed by fixed rules from the model.",
         "build": "Compile a workspace and write the result (model, diagnostics, analyses) as JSON.",
         "diff": "Compare two revisions of a git repository: the elements added, removed and changed between them, and the value scales that differ.",
         "export": "Export a view as SVG, the AI context pack as Markdown or JSON, or the dbt file of a DWH system (folder or Git ref).",
@@ -1384,6 +1395,7 @@
         "refMcp": "Serve the git repository in the folder (bare, a clone or its .git folder) instead of the folder's files: list_refs lists main, scenario/*, proposal/* and snapshot/*, and the tools read <rev> by default. In a folder inside a clone, that folder of each commit.",
         "report": "Lineage: the report whose KPIs are drawn, by id (monatsbericht) or key (report:monatsbericht).",
         "stream": "Process map: the value stream, by id (auftragsabwicklung) or key (valueStream:auftragsabwicklung); default: the workspace's first.",
+        "streamAssess": "Only this value stream, by id (maschinenauftrag) or key (valueStream:maschinenauftrag); default: every one.",
         "system": "dbt: the DWH system the file is for, by id (bi) or key (element:bi).",
         "theme": "Picture theme: light (default) or dark.",
         "today": "Reference date of the date-relative hints (vendor support ended, contract end within the notice period) as YYYY-MM-DD (default: today).",
@@ -3845,6 +3857,85 @@
       "hintText": "{{process}} ({{department}}) reads {{data}}, which this process writes, but is not declared as its follow-up.",
       "hintTitle": "Hint · not declared",
       "hints": "Hints from data flows",
+      "maturity": {
+        "badge": "Maturity {{score}} / 10",
+        "badgeNone": "Maturity: not assessable yet",
+        "close": "Close",
+        "compare": {
+          "change": "Change",
+          "failed": "{{ref}} could not be loaded.",
+          "here": "This version",
+          "label": "Compare with …",
+          "loading": "Loading {{ref}} …",
+          "missing": "{{ref}} does not have this value stream.",
+          "none": "No comparison",
+          "notAssessable": "Not assessable yet in {{ref}}.",
+          "summary": "{{base}}: {{before}} → this version: {{after}}"
+        },
+        "count": "{{met}} of {{total}}",
+        "criterion": {
+          "coreProcessesPlaced": "Core processes of the departments involved on a value stream",
+          "dataReadLater": "Transaction data a later process reads",
+          "dataWithMeasure": "Transaction data with a KPI",
+          "fieldsDescribed": "Fields with a description",
+          "followUpsActive": "Follow-ups that are not archived",
+          "groupsWithOneLeadingSystem": "Data groups with exactly one leading system",
+          "handOffsResolved": "Hand-offs recorded or declined",
+          "handoversWithoutMedienbruch": "Handovers without a Medienbruch",
+          "processesConnected": "Processes with a predecessor and a follow-up",
+          "processesWithBpmn": "Processes with a BPMN diagram",
+          "processesWithLifecycle": "Processes with a lifecycle",
+          "processesWithOwner": "Processes with an owner",
+          "stagesWithProcess": "Stages with a process",
+          "stepsWithSystem": "Steps with a system",
+          "systemsNotLocal": "Systems and interfaces without shadow IT",
+          "withoutFindings": "Value stream, stages and processes without a finding"
+        },
+        "dimension": {
+          "consistency": "Consistency",
+          "coverage": "Coverage",
+          "data": "Data",
+          "flow": "Flow continuity",
+          "steering": "Steering",
+          "systemSupport": "System support"
+        },
+        "empty": "Nothing recorded yet that supports this dimension: 0 points.",
+        "intro": "Computed by fixed rules from the model: the same version gives the same score. Six weighted dimensions, each from 0 to 100 %.",
+        "lossesTitle": "What costs points",
+        "more_one": "… and {{count}} more element",
+        "more_other": "… and {{count}} more elements",
+        "noLosses": "Nothing costs points.",
+        "notAssessable": {
+          "noProcesses": "No core process stands on a stage of {{stream}} yet: not assessable yet.",
+          "noStages": "{{stream}} has no stages yet: not assessable yet."
+        },
+        "nothing": "nothing to count",
+        "reason": {
+          "archivedFollowUp": "follow-up archived",
+          "dataNotReadLater": "read by no later process",
+          "dataWithoutFields": "no fields described",
+          "dataWithoutMeasure": "no KPI",
+          "fieldWithoutDescription": "field without a description",
+          "finding": "finding {{code}}",
+          "groupWithSeveralLeadingSystems": "several leading systems",
+          "groupWithoutLeadingSystem": "no leading system",
+          "localInterface": "local interface (shadow IT)",
+          "localSystem": "local system (shadow IT)",
+          "medienbruch": "Medienbruch",
+          "openHandOffHint": "hand-off not recorded",
+          "processOffStream": "core process on no value stream",
+          "processWithoutBpmn": "no BPMN diagram",
+          "processWithoutFollowUp": "no follow-up",
+          "processWithoutLifecycle": "no lifecycle",
+          "processWithoutOwner": "no owner (business_owner)",
+          "processWithoutPredecessor": "no predecessor",
+          "stageWithoutProcess": "stage without a process",
+          "stepWithoutSystem": "step without a system"
+        },
+        "step": "Step {{step}}",
+        "title": "Maturity · {{stream}}",
+        "weight": "Weight {{weight}} %"
+      },
       "noStages": "{{stream}} has no stages yet.",
       "open": "Open process",
       "place": "{{stream}} › {{stage}} · {{department}}",

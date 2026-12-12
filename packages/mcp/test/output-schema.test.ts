@@ -74,6 +74,7 @@ describe("listing", () => {
         "systems",
       ],
       get_process_map: ["names", "ref", "valueStreams"],
+      get_value_stream_maturity: ["names", "ref", "valueStreams"],
       // Two forms (overview or one object/capability): only the shared fields are required.
       get_masterdata_lineage: ["names", "ref"],
       get_capability_coverage: ["names", "ref"],
@@ -314,6 +315,7 @@ test("public read schemas match the registered output contracts", async () => {
       list_diagnostics: mcp.ListDiagnosticsOutputSchema,
       get_process_journey: mcp.GetProcessJourneyOutputSchema,
       get_process_map: mcp.GetProcessMapOutputSchema,
+      get_value_stream_maturity: mcp.GetValueStreamMaturityOutputSchema,
       get_masterdata_lineage: mcp.GetMasterDataLineageOutputSchema,
       get_capability_coverage: mcp.GetCapabilityCoverageOutputSchema,
       validate_dsl: mcp.ValidateDslOutputSchema,

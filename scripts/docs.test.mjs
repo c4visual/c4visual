@@ -496,7 +496,16 @@ describe("Expert tools guide", () => {
   test("names every command of the command line and its exit codes", () => {
     const text = guide();
     const commands = constNames("apps/cli/src/args.ts", "COMMANDS");
-    expect(commands).toEqual(["validate", "build", "export", "diff", "import", "init", "mcp"]);
+    expect(commands).toEqual([
+      "validate",
+      "build",
+      "assess",
+      "export",
+      "diff",
+      "import",
+      "init",
+      "mcp",
+    ]);
     for (const command of commands) expect(text, command).toContain(`| \`c4visual ${command}`);
     for (const option of ["--ref <rev>", "--max-warnings", "--json", "--lang"])
       expect(text, option).toContain(option);
@@ -821,7 +830,16 @@ describe("the reference pages", () => {
   test("Command line documents every command with each of its options", () => {
     const args = read("apps/cli/src/args.ts");
     const commands = [...args.matchAll(/^ {2}(\w+): \[/gm)].map(([, name]) => name);
-    expect(commands).toEqual(["validate", "build", "export", "diff", "import", "init", "mcp"]);
+    expect(commands).toEqual([
+      "validate",
+      "build",
+      "assess",
+      "export",
+      "diff",
+      "import",
+      "init",
+      "mcp",
+    ]);
     const flags = Object.fromEntries(
       [...args.matchAll(/^ {2}(\w+): \{ flag: "(--[a-z-]+)"/gm)].map(([, name, flag]) => [
         name,

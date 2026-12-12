@@ -101,6 +101,35 @@ oder lehnt den Hinweis dauerhaft ab. Beide Antworten lassen den Hinweis verschwi
 - Im Modus **Management** zeigt die Karte keine Hinweise, nur, was die Abteilungen eingetragen
   haben. Wechseln Sie oben zu **Key-User** oder **Expert**, um sie zu sehen.
 
+## Den Reifegrad lesen
+
+Das Abzeichen am Anfang der Zeile über der Karte, etwa **Reifegrad 8,2 / 10**, ist der Reifegrad
+des Wertstroms: wie vollständig und stimmig er beschrieben ist, von 1,0 bis 10,0. C4visual berechnet
+ihn nach festen Regeln aus dem Modell, derselbe Stand ergibt also immer dieselbe Zahl. Ein
+Wertstrom ohne Abschnitte oder ohne zugeordneten Kernprozess zeigt **Reifegrad: noch nicht
+bewertbar**. [Wertströme und Übergaben](../model/value-streams.md#der-reifegrad) erklärt jede
+Regel.
+
+Ein Klick auf das Abzeichen öffnet das Panel unter der Karte:
+
+| Teil | Zeigt |
+|---|---|
+| Die Zahl | Den Reifegrad des Wertstroms von 1,0 bis 10,0 |
+| Eine Dimension | **Abdeckung**, **Durchgängigkeit**, **Systemunterstützung**, **Daten**, **Steuerung** und **Konsistenz**, jeweils mit Balken, Prozentwert und Gewicht |
+| Die Zählungen | Was die Dimension gezählt hat, etwa *Abschnitte mit Prozess: 8 von 8* |
+| **Was Punkte kostet** | Die Elemente, die Punkte gekostet haben, jeweils mit ihrer Seite verlinkt und mit dem Grund, etwa *kein BPMN-Diagramm* |
+
+Im Modus **Management** zeigt das Panel die Zahl und die Dimensionen; **Key-User** und **Expert**
+sehen auch, was Punkte kostet.
+
+Im Beispielunternehmen hat der Maschinenauftrag 8,2: vollständig bei der **Konsistenz**, hoch bei
+**Abdeckung** und **Durchgängigkeit**, niedrig bei der **Steuerung**, weil noch kein Prozess
+Verantwortliche oder einen Lebenszyklus hat.
+
+**Vergleichen mit …** im Panel wählt den Ist-Stand, einen Snapshot oder ein Szenario. Das Panel
+zeigt dann beide Zahlen und die Änderung jeder Dimension, etwa vom Ist 2026-Q3 über heute bis zum
+Soll 2027. **Schließen** schließt das Panel.
+
 ## Die Nachbarn eines Prozesses auf seiner Seite sehen
 
 Die Prozessseite zeigt dieselben Nachbarn unter **Vorher / Nachher**: seine Vorgänger, den Prozess

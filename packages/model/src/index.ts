@@ -147,6 +147,21 @@ export {
 export { systemOf } from "./analysis/system-of";
 export { type TableLoad, tableLoads } from "./analysis/table-loads";
 export {
+  MATURITY_DIMENSIONS,
+  MATURITY_LOSS_REASONS,
+  MAX_MATURITY_LOSSES,
+  type MaturityCriterionCount,
+  type MaturityCriterionId,
+  type MaturityDimension,
+  type MaturityDimensionId,
+  type MaturityLoss,
+  type MaturityLossReason,
+  type MaturityNotAssessableReason,
+  type ValueStreamMaturity,
+  valueStreamMaturities,
+  valueStreamMaturity,
+} from "./analysis/value-stream-maturity";
+export {
   compareDiagnostics,
   type Diagnostic,
   type DiagnosticCode,

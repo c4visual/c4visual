@@ -126,7 +126,17 @@ export function humanReport(
     where,
     maxWarnings,
   );
-  if (git === undefined) return lines;
+  const read = refLines(compiled, context);
+  return read.length === 0 ? lines : [...read, ...lines];
+}
+
+/**
+ * With `--ref`, the line that names the commit (and the folder of its tree) and a blank line;
+ * nothing for a folder.
+ */
+export function refLines(compiled: CompiledFolder, context: CommandContext): string[] {
+  const { root, git } = compiled.workspace;
+  if (git === undefined) return [];
   const read =
     git.folder === ""
       ? compiled.messages.text("cli.ref.read", {
@@ -140,5 +150,5 @@ export function humanReport(
           folder: git.folder,
           path: context.show(git.repository),
         });
-  return [read, "", ...lines];
+  return [read, ""];
 }

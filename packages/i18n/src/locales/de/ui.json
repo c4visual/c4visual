@@ -1278,6 +1278,16 @@
     }
   },
   "cli": {
+    "assess": {
+      "dimension": "{{dimension}}: {{percent}} % (Gewicht {{weight}} %)",
+      "none": "Der Arbeitsbereich hat keinen Wertstrom.",
+      "notAssessable": {
+        "noProcesses": "{{stream}}: noch nicht bewertbar, kein Kernprozess steht auf einem Abschnitt.",
+        "noStages": "{{stream}}: noch nicht bewertbar, der Wertstrom hat keine Abschnitte."
+      },
+      "score": "{{stream}}: Reifegrad {{score}} / 10",
+      "unknownStream": "Kein Wertstrom „{{stream}}“. Vorhanden: {{streams}}."
+    },
     "build": {
       "wrote": "„{{path}}“ geschrieben: {{elements}} Elemente aus {{files}} Dateien."
     },
@@ -1341,6 +1351,7 @@
       "commandHelp": "„c4visual <Befehl> --help“ zeigt die Optionen eines Befehls.",
       "commands": "Befehle",
       "description": {
+        "assess": "Gibt den Reifegrad jedes Wertstroms (1,0 bis 10,0) mit seinen Dimensionen aus, nach festen Regeln aus dem Modell berechnet.",
         "build": "Kompiliert einen Workspace und schreibt das Ergebnis (Modell, Befunde, Analysen) als JSON.",
         "diff": "Vergleicht zwei Revisionen eines Git-Repositorys: die Elemente, die dazwischen hinzugekommen, entfernt oder geändert sind, und die Werteskalen, die sich unterscheiden.",
         "export": "Eine Ansicht als SVG, das KI-Kontextpaket als Markdown oder JSON oder die dbt-Datei eines DWH-Systems exportieren (Ordner oder Git-Ref).",
@@ -1384,6 +1395,7 @@
         "refMcp": "Stellt das Git-Repository im Ordner (Bare-Repository, Klon oder dessen .git-Ordner) statt der Dateien des Ordners bereit: list_refs listet main, scenario/*, proposal/* und snapshot/*, und die Werkzeuge lesen standardmäßig <Revision>. In einem Ordner innerhalb eines Klons diesen Ordner jedes Commits.",
         "report": "Herkunft: der Bericht, dessen Kennzahlen gezeichnet werden, als ID (monatsbericht) oder Schlüssel (report:monatsbericht).",
         "stream": "Prozesslandkarte: der Wertstrom, als ID (auftragsabwicklung) oder Schlüssel (valueStream:auftragsabwicklung); Standard: der erste des Arbeitsbereichs.",
+        "streamAssess": "Nur dieser Wertstrom, per ID (maschinenauftrag) oder Schlüssel (valueStream:maschinenauftrag); Standard: jeder.",
         "system": "dbt: das DWH-System, für das die Datei ist, als ID (bi) oder Schlüssel (element:bi).",
         "theme": "Bildthema: light (Standard) oder dark.",
         "today": "Stichtag der datumsabhängigen Hinweise (Herstellersupport abgelaufen, Vertragsende innerhalb der Kündigungsfrist) als JJJJ-MM-TT (Standard: heute).",
@@ -3845,6 +3857,85 @@
       "hintText": "{{process}} ({{department}}) liest {{data}}, das dieser Prozess schreibt, ist aber nicht als Nachfolger eingetragen.",
       "hintTitle": "Hinweis · nicht eingetragen",
       "hints": "Hinweise aus Datenflüssen",
+      "maturity": {
+        "badge": "Reifegrad {{score}} / 10",
+        "badgeNone": "Reifegrad: noch nicht bewertbar",
+        "close": "Schließen",
+        "compare": {
+          "change": "Änderung",
+          "failed": "{{ref}} ließ sich nicht laden.",
+          "here": "Dieser Stand",
+          "label": "Vergleichen mit …",
+          "loading": "{{ref}} wird geladen …",
+          "missing": "{{ref}} hat diesen Wertstrom nicht.",
+          "none": "Kein Vergleich",
+          "notAssessable": "In {{ref}} noch nicht bewertbar.",
+          "summary": "{{base}}: {{before}} → dieser Stand: {{after}}"
+        },
+        "count": "{{met}} von {{total}}",
+        "criterion": {
+          "coreProcessesPlaced": "Kernprozesse der beteiligten Abteilungen auf einem Wertstrom",
+          "dataReadLater": "Bewegungsdaten, die ein späterer Prozess liest",
+          "dataWithMeasure": "Bewegungsdaten mit Kennzahl",
+          "fieldsDescribed": "Felder mit Beschreibung",
+          "followUpsActive": "Nachfolger, die nicht archiviert sind",
+          "groupsWithOneLeadingSystem": "Datengruppen mit genau einem führenden System",
+          "handOffsResolved": "Übergaben eingetragen oder abgelehnt",
+          "handoversWithoutMedienbruch": "Übergaben ohne Medienbruch",
+          "processesConnected": "Prozesse mit Vorgänger und Nachfolger",
+          "processesWithBpmn": "Prozesse mit BPMN-Diagramm",
+          "processesWithLifecycle": "Prozesse mit Lebenszyklus",
+          "processesWithOwner": "Prozesse mit Verantwortlichen",
+          "stagesWithProcess": "Abschnitte mit Prozess",
+          "stepsWithSystem": "Schritte mit System",
+          "systemsNotLocal": "Systeme und Schnittstellen ohne Schatten-IT",
+          "withoutFindings": "Wertstrom, Abschnitte und Prozesse ohne Befund"
+        },
+        "dimension": {
+          "consistency": "Konsistenz",
+          "coverage": "Abdeckung",
+          "data": "Daten",
+          "flow": "Durchgängigkeit",
+          "steering": "Steuerung",
+          "systemSupport": "Systemunterstützung"
+        },
+        "empty": "Noch nichts erfasst, das diese Dimension stützt: 0 Punkte.",
+        "intro": "Nach festen Regeln aus dem Modell berechnet: derselbe Stand ergibt dieselbe Zahl. Sechs gewichtete Dimensionen, je von 0 bis 100 %.",
+        "lossesTitle": "Was Punkte kostet",
+        "more_one": "… und {{count}} weiteres Element",
+        "more_other": "… und {{count}} weitere Elemente",
+        "noLosses": "Nichts kostet Punkte.",
+        "notAssessable": {
+          "noProcesses": "Noch kein Kernprozess steht auf einem Abschnitt von {{stream}}: noch nicht bewertbar.",
+          "noStages": "{{stream}} hat noch keine Abschnitte: noch nicht bewertbar."
+        },
+        "nothing": "nichts zu zählen",
+        "reason": {
+          "archivedFollowUp": "Nachfolger archiviert",
+          "dataNotReadLater": "von keinem späteren Prozess gelesen",
+          "dataWithoutFields": "keine Felder beschrieben",
+          "dataWithoutMeasure": "keine Kennzahl",
+          "fieldWithoutDescription": "Feld ohne Beschreibung",
+          "finding": "Befund {{code}}",
+          "groupWithSeveralLeadingSystems": "mehrere führende Systeme",
+          "groupWithoutLeadingSystem": "kein führendes System",
+          "localInterface": "lokale Schnittstelle (Schatten-IT)",
+          "localSystem": "lokales System (Schatten-IT)",
+          "medienbruch": "Medienbruch",
+          "openHandOffHint": "Übergabe nicht eingetragen",
+          "processOffStream": "Kernprozess auf keinem Wertstrom",
+          "processWithoutBpmn": "kein BPMN-Diagramm",
+          "processWithoutFollowUp": "kein Nachfolger",
+          "processWithoutLifecycle": "kein Lebenszyklus",
+          "processWithoutOwner": "keine Verantwortlichen (business_owner)",
+          "processWithoutPredecessor": "kein Vorgänger",
+          "stageWithoutProcess": "Abschnitt ohne Prozess",
+          "stepWithoutSystem": "Schritt ohne System"
+        },
+        "step": "Schritt {{step}}",
+        "title": "Reifegrad · {{stream}}",
+        "weight": "Gewicht {{weight}} %"
+      },
       "noStages": "{{stream}} hat noch keine Abschnitte.",
       "open": "Prozess öffnen",
       "place": "{{stream}} › {{stage}} · {{department}}",

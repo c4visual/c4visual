@@ -95,9 +95,11 @@ export function helpLines(messages: Messages, command?: CommandName): string[] {
           ? "cli.help.option.todayExport"
           : command === "init" && name === "lang"
             ? "cli.help.option.langInit"
-            : command === "mcp" && name === "ref"
-              ? "cli.help.option.refMcp"
-              : OPTION_TEXT[name],
+            : command === "assess" && name === "stream"
+              ? "cli.help.option.streamAssess"
+              : command === "mcp" && name === "ref"
+                ? "cli.help.option.refMcp"
+                : OPTION_TEXT[name],
     );
   const lines = [
     `${t("cli.help.usage")}: c4visual ${command} ${operands(command)} ${options}`,

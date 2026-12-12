@@ -17,5 +17,14 @@ test("the package index exports exactly the public runtime API", () => {
     "run",
   ]);
   expect(cli.EXIT_CODES).toEqual({ ok: 0, errors: 1, failure: 2 });
-  expect(cli.COMMANDS).toEqual(["validate", "build", "export", "diff", "import", "init", "mcp"]);
+  expect(cli.COMMANDS).toEqual([
+    "validate",
+    "build",
+    "assess",
+    "export",
+    "diff",
+    "import",
+    "init",
+    "mcp",
+  ]);
 });

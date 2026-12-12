@@ -20,11 +20,14 @@
  * - **Without a value stream:** a short explanation; Experts and admins also get „Order-to-Cash
  *   als Vorlage übernehmen“ (`StarterStreamAction`, #234), the starter value stream as one
  *   operation on the guided forms' write path.
+ * - **Maturity** (#396): the badge at the start of the filter row opens the stream's maturity
+ *   panel below the map (`maturity-panel.tsx`), not in a presentation.
  */
 import {
   type CompanyModel,
   type OrgKey,
   type ProcessKey,
+  valueStreamMaturity,
   valueStreamsInOrder,
 } from "@c4visual/model";
 import type { ProcessMapRequest, ViewGraph, ViewProcessRelations } from "@c4visual/views";
@@ -43,6 +46,7 @@ import { PresentButton } from "../views/presentation";
 import { dslPath, nameOf } from "../views/text";
 import { useViewGraph, viewAudience } from "../views/use-view-graph";
 import { DiagramPanel, StateMessage } from "../views/view-frame";
+import { MaturityBadge, MaturityPanel } from "./maturity-panel";
 import { type ProcessMapSearch, processMapAreas, processMapKeys } from "./process-map-search";
 import { starterStreamModes } from "./starter-stream";
 import { StarterStreamAction } from "./starter-stream-dialog";
@@ -98,6 +102,15 @@ export function ProcessMapSection(props: {
     writePreference(OPEN_PREFERENCE, String(!open));
     setOpen(!open);
   };
+  // The stream's maturity (#396): pure, from the compiled model and its BPMN step order.
+  const maturity = useMemo(
+    () =>
+      stream === undefined
+        ? undefined
+        : valueStreamMaturity(model, stream.valueStream.key, compiled),
+    [model, stream, compiled],
+  );
+  const [maturityOpen, setMaturityOpen] = useState(false);
 
   const request = useMemo(
     (): ProcessMapRequest | undefined =>
@@ -195,6 +208,25 @@ export function ProcessMapSection(props: {
       onHints={(value) => set({ hints: value ? undefined : "off" })}
     />
   );
+  const badge =
+    maturity === undefined ? null : (
+      <MaturityBadge
+        maturity={maturity}
+        open={maturityOpen}
+        onToggle={() => setMaturityOpen(!maturityOpen)}
+      />
+    );
+  const panel =
+    maturity === undefined || !maturityOpen ? null : (
+      <MaturityPanel
+        model={model}
+        maturity={maturity}
+        currentRef={currentRef}
+        details={!management}
+        technical={audience === "expert"}
+        onClose={() => setMaturityOpen(false)}
+      />
+    );
   const picker = (
     <StreamPicker
       label={t("explore.processMap.stream")}
@@ -263,11 +295,13 @@ export function ProcessMapSection(props: {
           <>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-border border-t px-[18px] py-3">
               <span className="w-[148px]">{picker}</span>
+              {badge}
               {filters}
             </div>
             <p className="m-0 px-[18px] pb-4 text-[14px] text-text-2">
               {t("explore.processMap.noStages", { stream: stream.valueStream.name })}
             </p>
+            {panel}
           </>
         ) : (
           <div className="flex flex-col gap-0 border-border border-t">
@@ -296,7 +330,12 @@ export function ProcessMapSection(props: {
                 title: `${title} · ${stream?.valueStream.name ?? ""}`,
                 controls: filters,
               }}
-              toolbar={filters}
+              toolbar={
+                <>
+                  {badge}
+                  {filters}
+                </>
+              }
               // A map with few rows (a fresh value stream) keeps no tall blank below its bands.
               minHeight={280}
               // The height follows the card's width: a map scaled down to fit leaves no blank.
@@ -322,6 +361,7 @@ export function ProcessMapSection(props: {
                 onClose={() => onSelect(null)}
               />
             )}
+            {panel}
           </div>
         )}
       </MapFrame>

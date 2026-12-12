@@ -234,6 +234,22 @@ read access to them and nothing else (#235).
   2026-11-29 (a header, one per Stammdaten object, fact and KPI, one physical chunk per fact and
   system); value streams are not part of it.
 
+## Update 2026-12-12 — the value stream maturity score
+
+#396 scores a value stream from 1.0 to 10.0 by fixed rules from the model (`valueStreamMaturity`
+of `packages/model`: six weighted dimensions, the counts behind each and the elements that lost
+points). An AI that reviews a value stream (the report of phase 2, #397) reads this breakdown; it
+never sets the number. This update adds read access to it and nothing else.
+
+- **`get_value_stream_maturity(valueStream?, ref?)`**, a new read tool: the score, each
+  dimension's weight, score and counts, and the elements that lost points with a reason code and
+  their key, the same analysis the process map's panel and `c4visual assess` show. With `ref` it
+  reads a snapshot or scenario, so two calls compare a value stream between refs.
+- A read tool like the others: on a ref, with the token scope `read`, for every role from
+  `viewer` on, through the same role checks as the REST API. `READ_TOOL_NAMES`, the MCP pins, the
+  expert-tools table and `docs/operate/security.md` list it.
+- No diagnostic: the score adds no finding and changes none. **The AI context pack is unchanged.**
+
 ## Consequences
 
 - MCP adds value with little effort, because it reads the compiled model.

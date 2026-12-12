@@ -9,7 +9,16 @@ import {
 import type { Message } from "./messages";
 
 /** The commands, in help order. */
-export const COMMANDS = ["validate", "build", "export", "diff", "import", "init", "mcp"] as const;
+export const COMMANDS = [
+  "validate",
+  "build",
+  "assess",
+  "export",
+  "diff",
+  "import",
+  "init",
+  "mcp",
+] as const;
 export type CommandName = (typeof COMMANDS)[number];
 
 export type OptionName =
@@ -83,6 +92,7 @@ export const OPTIONS: Readonly<Record<OptionName, OptionSpec>> = {
 export const COMMAND_OPTIONS: Readonly<Record<CommandName, readonly OptionName[]>> = {
   validate: ["ref", "today", "json", "maxWarnings", "lang"],
   build: ["ref", "out", "json", "maxWarnings", "lang"],
+  assess: ["ref", "stream", "json", "lang"],
   export: [
     "ref",
     "format",
@@ -133,8 +143,10 @@ export interface CommandOptions {
   readonly name?: string;
   /** `--out <file>` (build); `-` is stdout. */
   readonly out?: string;
+  /** `--stream <id>` (assess): only this value stream, by id or key. */
+  readonly stream?: string;
   /**
-   * `--ref <rev>` (validate, build, mcp): read the commit `rev` (any revision git understands) from
+   * `--ref <rev>` (validate, build, assess, mcp): read the commit `rev` (any revision git understands) from
    * the git repository at the folder argument instead of the folder's files.
    */
   readonly ref?: string;
@@ -369,6 +381,7 @@ export function parseCommandLine(argv: readonly string[]): CommandLine {
   const name = given.get("name")?.value;
   const out = given.get("out")?.value;
   const ref = given.get("ref")?.value;
+  const stream = command === "assess" ? given.get("stream")?.value : undefined;
   return {
     kind: "run",
     command,
@@ -383,6 +396,7 @@ export function parseCommandLine(argv: readonly string[]): CommandLine {
       ...(name === undefined ? {} : { name }),
       ...(out === undefined ? {} : { out }),
       ...(ref === undefined ? {} : { ref }),
+      ...(stream === undefined ? {} : { stream }),
       ...(today === undefined ? {} : { today }),
       ...(base === undefined || head === undefined ? {} : { revisions: [base, head] as const }),
       ...(file === undefined ? {} : { file }),

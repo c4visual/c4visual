@@ -546,8 +546,18 @@ beside them.
   Vorlage übernehmen“.
 - **Present and export:** „Präsentieren“ with the area and the hints in the presentation bar;
   SVG, PNG and PDF, and `c4visual export process-map`.
+- **Maturity** (#396): a badge at the start of the filter row, „Reifegrad 6,4 / 10“ („noch nicht
+  bewertbar“ without stages or placed core processes), opens a panel below the map: the score, a
+  bar with percent and weight per dimension (Abdeckung 20, Durchgängigkeit 20,
+  Systemunterstützung 20, Daten 15, Steuerung 10, Konsistenz 15) and the counts of its criteria.
+  Key-User and Expert also see „Was Punkte kostet“ per dimension, each element linked to its page
+  (Experts read the keys); Management sees the score and the dimensions. „Vergleichen mit …“ picks
+  `main`, a snapshot or a scenario and shows both scores and the change per dimension. The score
+  is computed by fixed rules from the model (`valueStreamMaturity` of `packages/model`), never
+  by an AI; the same commit gives the same score. Also `c4visual assess` and the MCP tool
+  `get_value_stream_maturity`.
 - **Data:** value streams and stages, process `stage`, `triggers`, `notTriggers`, the hand-off
-  analysis.
+  analysis, the maturity analysis.
 
 ## Editing screens
 

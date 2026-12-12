@@ -198,6 +198,55 @@ dieser Befunde.
 
 [Diagnostics](../../reference/diagnostics.md) nennt jede Meldung vollständig.
 
+## Der Reifegrad
+
+Jeder Wertstrom bekommt einen Reifegrad von 1,0 bis 10,0. C4visual berechnet ihn nach festen
+Regeln aus dem Modell: Derselbe Stand ergibt dieselbe Zahl, und keine KI legt sie fest. Er zeigt,
+wie vollständig und stimmig der Wertstrom beschrieben ist: ob jeder Abschnitt Prozesse hat, ob die
+Übergaben eingetragen sind, ob Systeme die Schritte unterstützen, ob die Daten beschrieben und
+gesteuert sind und ob die Angaben zueinander passen. Die Prozesslandkarte zeigt ihn als Abzeichen
+neben der Wertstrom-Auswahl ([Die Prozesslandkarte lesen](../use/process-map.md#den-reifegrad-lesen)),
+`c4visual assess` gibt ihn aus ([CLI](../../reference/cli.md#c4visual-assess)), und KI-Clients lesen
+ihn mit `get_value_stream_maturity`.
+
+Gezählt werden die *eigenen Prozesse* des Wertstroms: seine Kernprozesse (`category core` oder
+keine Kategorie), die auf einem seiner Abschnitte stehen. Archivierte Prozesse zählen nicht. Ein
+Wertstrom ohne Abschnitte oder ohne einen solchen Prozess ist *noch nicht bewertbar* und bekommt
+keine Zahl.
+
+Jede Dimension zählt ihre Kriterien als *erfüllt von gesamt* und bekommt den Mittelwert der
+Kriterien, die etwas zählen, von 0 bis 100 %. Eine Dimension, in der nichts zählt (Prozesse ohne
+Schritte, keine gelesenen oder geschriebenen Daten), bekommt 0. Der Reifegrad ist 1 plus 9 mal
+der gewichtete Mittelwert der Dimensionen, auf eine Nachkommastelle gerundet.
+
+| Dimension | Gewicht | Was zählt |
+|---|---|---|
+| Abdeckung | 20 % | Die Abschnitte mit mindestens einem Prozess (C4V-VS-005); die Kernprozesse der beteiligten Abteilungen, die in einem Wertstrom stehen (C4V-VS-006); die Prozesse mit BPMN-Diagramm |
+| Durchgängigkeit | 20 % | Die zwischen den Prozessen des Wertstroms eingetragenen Nachfolger und die mit `notTriggers` abgelehnten Hinweise, gegen die offenen Übergabehinweise (C4V-VS-004); die Prozesse mit Vorgänger und Nachfolger (der erste Abschnitt mit einem Prozess braucht keinen Vorgänger, der letzte keinen Nachfolger); die Nachfolger, die nicht archiviert sind (C4V-VS-009) |
+| Systemunterstützung | 20 % | Die Schritte mit System (als `manual` markierte Schritte zählen nicht); die Übergaben zwischen Systemen ohne Medienbruch (C4V-PR-003); die Systeme und Schnittstellen der Schritte, die nicht `local` sind (Schatten-IT) |
+| Daten | 15 % | Die im Wertstrom geschriebenen Bewegungsdaten, die ein anderer seiner Prozesse im selben oder einem späteren Abschnitt liest (nur im letzten Abschnitt geschriebene Daten zählen nicht); die gelesenen Datengruppen der Stammdaten mit genau einem führenden System; die Felder dieser Daten mit Beschreibung (Daten ohne Felder zählen als ein Feld ohne Beschreibung) |
+| Steuerung | 10 % | Die im Wertstrom geschriebenen Bewegungsdaten, die eine Kennzahl auswertet (`from` oder über eine `formula`); die Prozesse mit Verantwortlichen (die Eigenschaft `business_owner`); die Prozesse mit `lifecycle` |
+| Konsistenz | 15 % | Der Wertstrom, seine Abschnitte und Prozesse ohne einen Befund von C4V-VS-001, -002, -003, -007 oder -008 |
+
+Der Reifegrad ist kein Befund: Er fügt keine Meldung hinzu und ändert keine. Im
+Beispielunternehmen hat der Maschinenauftrag 8,2 und der Aftermarket-Auftrag 8,1; beide verlieren
+am meisten bei der Steuerung (noch kein Prozess hat Verantwortliche oder einen Lebenszyklus) und bei
+den Daten (die meisten Felder haben keine Beschreibung).
+
+**So steigt er:** Das Panel nennt die Elemente, die Punkte kosten, jeweils mit dem Grund.
+
+- Ordnen Sie jedem Abschnitt einen Prozess zu und die Kernprozesse der Abteilungen einem
+  Wertstrom; zeichnen Sie für die Prozesse ein BPMN-Diagramm.
+- Beantworten Sie jeden Übergabehinweis mit `triggers` oder `notTriggers`; tragen Sie für jeden
+  Prozess in der Mitte des Wertstroms einen Nachfolger ein.
+- Verknüpfen Sie jeden Schritt, der auf einem System läuft, mit ihm; ersetzen Sie einen
+  Medienbruch durch eine Schnittstelle; übernehmen oder ordnen Sie lokale Systeme und
+  Schnittstellen zu.
+- Beschreiben Sie die Felder der Daten, die entlang des Wertstroms fließen; geben Sie jeder
+  Datengruppe der Stammdaten genau ein führendes System.
+- Legen Sie Kennzahlen über die Bewegungsdaten des Wertstroms an; setzen Sie `business_owner` und
+  `lifecycle` an den Prozessen.
+
 ## Wo es sich zeigt
 
 - Die [Prozesslandkarte](../use/process-map.md) unter „Prozesse“ und „Vorher / Nachher“ auf jeder
@@ -207,6 +256,8 @@ dieser Befunde.
 - KI-Clients lesen sie über MCP mit `get_process_map`; `get_element` und `get_process_journey`
   nennen Vorgänger, Nachfolger und Hinweise eines Prozesses
   ([Editor, Git, VS Code und MCP](expert-tools.md)).
+- Der Reifegrad: das Abzeichen auf der Prozesslandkarte, `c4visual assess` und das MCP-Werkzeug
+  `get_value_stream_maturity`.
 
 ## Wie es weitergeht
 

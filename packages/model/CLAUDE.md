@@ -86,6 +86,7 @@ src/
                         semantic-joins (the physical join paths),
                         metricflow (a measure's MetricFlow projection, ADR-0040 §8)
                         process-handoffs (places, follow-ups, predecessors, hand-off hints; spec 1.3)
+                        value-stream-maturity (a value stream's score, dimensions and losses, #396)
                         system-dependents (what depends on a system, the scenario compare)
                         table-loads (the loads of the physical tables and their covering interfaces,
   SRC-003/SRC-005 and the loads table) diff.ts               semantic diff of two models: keys,
@@ -115,5 +116,7 @@ src/
   `analysis/semantic-joins.ts`, the join rules, the fragments or their caps.
 - [What depends on a system](notes/system-dependents.md): read before changing
   `analysis/system-dependents.ts`, the move marks or the Berichtswesen tile's counts.
+- [Value stream maturity](notes/value-stream-maturity.md): read before changing
+  `analysis/value-stream-maturity.ts`, its dimensions, weights, criteria or loss reasons.
 - [Well-known properties (spec §5, ADR-0009 update 2026-11-14)](notes/well-known-properties.md):
   read before changing `portfolio.ts`, the portfolio fields or C4V-VAL-005 to 009.

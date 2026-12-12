@@ -111,6 +111,10 @@ change there is deliberate and updates this section.
   (ADR-0009 update 2026-12-06); `activeProcesses(model)` the others. `processHandOffs`, the
   value-stream rules, C4V-PR-003 and the views' process list, map and matrix see only the active
   ones; an archived process's `processHandOffs` entry is empty.
+  `valueStreamMaturity(model, key, context?)` and `valueStreamMaturities(model, context?)`
+  (`analysis/value-stream-maturity.ts`, #396) score a value stream from 1.0 to 10.0 with its
+  `MATURITY_DIMENSIONS` (weights, criteria), `MATURITY_LOSS_REASONS` and at most
+  `MAX_MATURITY_LOSSES` losses per dimension ([Value stream maturity](value-stream-maturity.md)).
   `ModelElement` is the union; `ElementOfKind<K>`,
   `ElementOfNamespace<N>` and `KIND_NAMESPACE` (spec §4 as data) relate kinds and namespaces.
   - Every element has `kind`, `key`, `id` (last path segment), `name`, the common attributes

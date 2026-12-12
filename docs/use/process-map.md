@@ -96,6 +96,35 @@ declines the hint for good. Either answer removes the hint.
 - In **Management** mode the map shows no hints, only what the departments declared. Switch to
   **Key user** or **Expert** at the top to see them.
 
+## Read the maturity score
+
+The badge at the start of the row above the map, such as **Maturity 8.2 / 10**, is the value
+stream's maturity: how completely and consistently it is described, from 1.0 to 10.0. C4visual
+computes it by fixed rules from the model, so the same version always gives the same score. A
+value stream without stages or without a placed core process shows **Maturity: not assessable
+yet**. [Value streams and hand-offs](../model/value-streams.md#the-maturity-score) explains
+every rule.
+
+A click on the badge opens the panel below the map:
+
+| Part | Shows |
+|---|---|
+| The score | The value stream's maturity from 1.0 to 10.0 |
+| A dimension | **Coverage**, **Flow continuity**, **System support**, **Data**, **Steering** and **Consistency**, each with its bar, its percent and its weight |
+| The counts | What the dimension counted, such as *Stages with a process: 8 of 8* |
+| **What costs points** | The elements that lost points, each linked to its page with the reason, such as *no BPMN diagram* |
+
+In **Management** mode the panel shows the score and the dimensions; **Key user** and **Expert**
+also see what costs points.
+
+In the demo company the Maschinenauftrag scores 8.2: complete in **Consistency**, high in
+**Coverage** and **Flow continuity**, low in **Steering**, since no process has an owner or a
+lifecycle yet.
+
+**Compare with …** in the panel picks the current state, a snapshot or a scenario. The panel then
+shows both scores and the change of each dimension, for example from the Ist 2026-Q3 to today and
+to the Soll 2027. **Close** closes the panel.
+
 ## See a process's neighbours on its page
 
 The process page shows the same neighbours under **Before / After**: its predecessors, the

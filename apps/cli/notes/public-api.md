@@ -16,7 +16,9 @@
 - JSON shapes: `ValidationJson` (`validate --json`: `workspace`, `ref?`, `commit?`, `folder?`, `locale`,
   `valid`, `counts`, `maxWarnings?`, `tooManyWarnings?`, `diagnostics: DiagnosticJson[]` with `code`, `severity`,
   `message`, `target?`, `file?`, `line?`, `column?`, `endLine?`, `endColumn?`, `params`),
-  `BuildJson` (`build --out <file> --json`: `ValidationJson` + `out`), `InitJson` (`workspace`,
+  `BuildJson` (`build --out <file> --json`: `ValidationJson` + `out`), `AssessJson` (`assess
+  --json`: `workspace`, `ref?`, `commit?`, `folder?`, `locale`, `valueStreams:
+  ValueStreamMaturity[]` of `packages/model`), `InitJson` (`workspace`,
   `locale` = the written `defaultLocale`, `files`), `DiffJson` (`diff --json`: `workspace` = the
   absolute `[dir]`, `folder?`, `base` and `head` as `DiffSideJson { ref, commit }`, `mergeBase`
   (`null` for unrelated histories), `changeCount`, `diff: ModelDiff`), `ImportJson` (`import
