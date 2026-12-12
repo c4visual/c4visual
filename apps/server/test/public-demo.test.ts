@@ -525,8 +525,11 @@ const VISITOR_READS = [
   "identitySession",
   "importTemplate",
   "listColourProfiles",
+  // ADR-0044: the visitor reads the comments on processes, never writes one.
+  "listProcessComments",
   "listProposals",
   "model",
+  "processCommentCounts",
   "proposal",
   "proposalActivity",
   "proposalComments",
