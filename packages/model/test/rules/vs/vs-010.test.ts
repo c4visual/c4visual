@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { diagnosticsDelta } from "../../../src/diagnostics-delta";
 import type { CompanyModel, ModelElement } from "../../../src/model";
 import { vs010 } from "../../../src/rules/vs/vs-010";
 import {
@@ -87,10 +88,29 @@ describe("C4V-VS-010: a step outside its stage's target", () => {
           stage: "stage:o2c.angebot",
           system: "element:excel",
           targetMiss: "outside",
-          targets: ["erp", "element:crm"],
+          targets: ["element:crm", "erp"],
         },
       ],
     ]);
+  });
+
+  test("a rename of an expected system changes no finding (#432)", () => {
+    const findings = (erp: string) =>
+      vs010.check(
+        model(
+          ...SYSTEMS.filter((element) => element.key !== "element:erp"),
+          system(erp, { category: "erp" }),
+          system("mes", { category: "mes" }),
+          ...stream({ auftrag: { expectsSystems: [erp, "mes"] } }),
+          placed("p", "o2c.auftrag", ["crm"]),
+        ),
+      );
+    const delta = diagnosticsDelta(findings("erp"), findings("sap"), {
+      renamedKeys: { "element:erp": "element:sap" },
+    });
+    expect(findings("erp")).toHaveLength(1);
+    expect(delta.introduced).toEqual([]);
+    expect(delta.resolved).toEqual([]);
   });
 
   test("a stage's expects replaces its stream's; avoids add up", () => {

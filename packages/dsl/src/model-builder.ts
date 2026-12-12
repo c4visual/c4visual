@@ -735,8 +735,8 @@ function targetOf(statements: readonly AstNode[]): ValueStreamTarget {
     expectsSystems: unique(listKeys(expects, ast.isExpectsStatement, "element")),
     avoidsCategories: unique(strings(avoids.flatMap((statement) => statement.values))),
     avoidsSystems: unique(listKeys(avoids, ast.isAvoidsStatement, "element")),
-    guidelines: strings(
-      statements.filter(ast.isGuidelineStatement).map((statement) => statement.value),
+    guidelines: unique(
+      strings(statements.filter(ast.isGuidelineStatement).map((statement) => statement.value)),
     ),
   };
 }

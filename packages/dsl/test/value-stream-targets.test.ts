@@ -93,6 +93,15 @@ describe("the AST → model builder", () => {
       guidelines: [],
     });
   });
+
+  test("a repeated guideline counts once (#432)", async () => {
+    const built = await buildClean({
+      [SYSTEMS]: FILES[SYSTEMS] ?? "",
+      [STREAMS]:
+        'valueStream v "V" {\n  guideline "G"\n  guideline "G"\n  stage a "A" { guideline "G" }\n}\n',
+    });
+    expect(elementOf(built, "valueStream:v", "valueStream")).toMatchObject({ guidelines: ["G"] });
+  });
 });
 
 describe("checks", () => {

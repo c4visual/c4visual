@@ -6,6 +6,7 @@ import {
   valueStreamHasTarget,
 } from "../../analysis/value-stream-targets";
 import { compareDiagnostics, type Diagnostic } from "../../diagnostic";
+import { compareStrings } from "../../keys";
 import { activeProcesses } from "../../portfolio";
 import { finding, type Rule } from "../rule";
 
@@ -53,10 +54,12 @@ export const vs010: Rule = {
               stage: stage.key,
               system: fit.system,
               targetMiss: fit.fit,
-              targets:
-                fit.fit === "avoided"
-                  ? [...fit.avoidedSystems, ...fit.avoidedCategories]
-                  : [...target.expectsCategories, ...target.expectsSystems],
+              // Sorted as a whole, so a rename's diagnostics delta maps it onto the same list
+              // (#432): the delta keeps a sorted key list sorted under the new names.
+              targets: (fit.fit === "avoided"
+                ? [...fit.avoidedSystems, ...fit.avoidedCategories]
+                : [...target.expectsCategories, ...target.expectsSystems]
+              ).sort(compareStrings),
             }),
           );
         }
